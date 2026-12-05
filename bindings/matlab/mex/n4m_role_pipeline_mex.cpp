@@ -43,6 +43,7 @@ struct Entry {
     std::vector<std::string> methods;
     std::vector<ParamsOwner> params;
     std::vector<std::string> features;
+    int64_t fit_rows = 0;  // rows of the last successful fit
     ~Entry() {
         pipeline.reset();
         params.clear();
@@ -611,8 +612,18 @@ mxArray* operate(Entry& entry, std::string command, const mxArray* data, const m
         return out.release();
     }
     int64_t width = 0;
-    check(command == "transform" ? n4m_role_pipeline_transform_cols(entry.pipeline.get(), &width) :
-          n4m_role_pipeline_n_outputs(entry.pipeline.get(), &width), entry.context, "output_width");
+    const n4m_status_t width_status = command == "transform" ?
+        n4m_role_pipeline_transform_cols(entry.pipeline.get(), &width) :
+        n4m_role_pipeline_n_outputs(entry.pipeline.get(), &width);
+    // The width getters carry no context: a recipe of sample filters only
+    // has no predict-time operation, and the operation itself states it.
+    if (width_status == N4M_ERR_UNSUPPORTED && command == "transform")
+        check(n4m_role_pipeline_transform(entry.context, entry.pipeline.get(), &X, nullptr),
+              entry.context, command.c_str());
+    else if (width_status == N4M_ERR_UNSUPPORTED)
+        check(n4m_role_pipeline_predict(entry.context, entry.pipeline.get(), &X, nullptr),
+              entry.context, command.c_str());
+    check(width_status, entry.context, "output_width");
     require(width >= 0 && static_cast<uint64_t>(width) <= std::numeric_limits<mwSize>::max(),
             "invalid native output width");
     MxOwner out(mxCreateDoubleMatrix(static_cast<mwSize>(X.rows), static_cast<mwSize>(width), mxREAL));
@@ -664,6 +675,7 @@ void dispatch(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
         check(n4m_role_pipeline_fit(entry.context, candidate.get(), &storage.inputs),
               entry.context, "role_pipeline_fit");
         entry.pipeline = std::move(candidate);
+        entry.fit_rows = storage.X.rows;
     } else if (command == "import_states") {
         require(nrhs == 3 && nlhs == 0, "import_states(handle, states) takes no outputs");
         import_states(entry, prhs[2]);
@@ -709,6 +721,20 @@ void dispatch(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
             for (int64_t i = 0; i < rows; ++i) B_data[i + j * rows] = row_major[i * cols + j];
         plhs[0] = B.release();
         plhs[1] = b.release();
+    } else if (command == "fit_keep_mask") {
+        // ABI 2.27: one logical per row of the last fit, true when every
+        // sample filter kept the row (refused after import_states).
+        require(nrhs == 2 && nlhs == 1, "fit_keep_mask(handle) requires one output");
+        const int64_t rows = entry.fit_rows;
+        require(static_cast<uint64_t>(rows) <= std::numeric_limits<mwSize>::max(),
+                "fit_keep_mask rows exceed host matrix limits");
+        std::vector<uint8_t> mask(rows > 0 ? static_cast<size_t>(rows) : 1);
+        check(n4m_role_pipeline_fit_keep_mask(entry.context, entry.pipeline.get(), mask.data(), rows),
+              entry.context, "fit_keep_mask");
+        MxOwner out(mxCreateLogicalMatrix(static_cast<mwSize>(rows), 1));
+        mxLogical* data = mxGetLogicals(out.get());
+        for (size_t i = 0; i < static_cast<size_t>(rows); ++i) data[i] = mask[i] != 0;
+        plhs[0] = out.release();
     } else if (command == "classes") {
         require(nrhs == 2 && nlhs == 1, "classes(handle) requires one output");
         plhs[0] = classes(entry);

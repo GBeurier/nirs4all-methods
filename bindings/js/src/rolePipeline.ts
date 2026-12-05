@@ -279,6 +279,27 @@ export class RolePipeline {
         return this;
     }
 
+    /**
+     * Training keep mask of the last fit (ABI 2.27, n4m_role_pipeline_fit_keep_mask):
+     * one entry per row given to fit, true when every sample filter kept it. A
+     * pipeline restored with fromStates has none (refused).
+     */
+    fitKeepMask(rows: number): boolean[] {
+        const m = getModule();
+        const handle = this.handle();
+        if (!Number.isSafeInteger(rows) || rows < 1) throw new RangeError(`rows must be a positive integer, got ${rows}`);
+        const buf = m._malloc(rows);
+        try {
+            withContext((ctx) => {
+                checkStatus(m.ccall("n4m_role_pipeline_fit_keep_mask", "number",
+                    ["number", "number", "number", "i64"], [ctx, handle, buf, BigInt(rows)]) as number, ctx);
+            });
+            return Array.from(m.HEAPU8.subarray(buf, buf + rows), (v) => v !== 0);
+        } finally {
+            m._free(buf);
+        }
+    }
+
     /** Predictions of a final regressor. */
     predict(X: Matrix, featureNames?: string[]): Matrix {
         return this.matrixOp("n4m_role_pipeline_predict", "n4m_role_pipeline_n_outputs", X, featureNames);

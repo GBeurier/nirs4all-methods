@@ -31,7 +31,7 @@ compile_error!(
 );
 
 const ABI_MAJOR: u32 = 2;
-const ABI_MINOR: u32 = 26;
+const ABI_MINOR: u32 = 27;
 const OK: i32 = 0;
 const NOT_FITTED: i32 = 6;
 const DTYPE_I64: i32 = 4;
@@ -1310,6 +1310,12 @@ extern "C" {
         intercept_size: i64,
     ) -> i32;
     fn n4m_role_pipeline_n_outputs(pipeline: *const RolePipelineRaw, out: *mut i64) -> i32;
+    fn n4m_role_pipeline_fit_keep_mask(
+        ctx: *mut ContextRaw,
+        pipeline: *const RolePipelineRaw,
+        mask: *mut u8,
+        n: i64,
+    ) -> i32;
     fn n4m_role_pipeline_transform(
         ctx: *mut ContextRaw,
         pipeline: *const RolePipelineRaw,

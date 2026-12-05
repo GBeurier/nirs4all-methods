@@ -648,6 +648,7 @@ SYMBOLS = (
     ("n4m_role_pipeline_export_state_to_buffer", (c_void_p, c_void_p, c_int32, c_uint32, c_void_p, c_size_t, POINTER(c_size_t)), c_int),
     ("n4m_role_pipeline_feature_name", (c_void_p, c_int64, POINTER(c_char_p)), c_int),
     ("n4m_role_pipeline_fit", (c_void_p, c_void_p, c_void_p), c_int),
+    ("n4m_role_pipeline_fit_keep_mask", (c_void_p, c_void_p, POINTER(c_uint8), c_int64), c_int),
     ("n4m_role_pipeline_import_states", (c_void_p, c_void_p, c_int32, c_void_p, POINTER(c_size_t)), c_int),
     ("n4m_role_pipeline_input_affine_coefficients_v1", (c_void_p, c_void_p, POINTER(c_double), c_int64, POINTER(c_double), c_int64), c_int),
     ("n4m_role_pipeline_is_fitted", (c_void_p, POINTER(c_int32)), c_int),

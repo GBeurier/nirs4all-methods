@@ -116,7 +116,23 @@ testthat::test_that("every manifest estimator has a generated R constructor", {
                               "diagnostics.spectral_reference_qc", "diagnostics.spectral_events_qc",
                               "diagnostics.spectral_population_events_qc",
                               "diagnostics.spectral_noise_proxy", "diagnostics.local_density",
-                              "diagnostics.pca_reference_qc")))
+                              "diagnostics.pca_reference_qc",
+                              # The composite filter role (ABI 2.27) postdates the frozen
+                              # fixture; its parity with the CompositeFilter handle API is
+                              # the native test_role_pipeline.cpp::test_composite_filter.
+                              "filters.composite")))
+})
+
+testthat::test_that("a composite filter with one kernel is that kernel", {
+  set.seed(5)
+  X <- matrix(stats::rnorm(240), 40, 6)
+  X[7, ] <- X[7, ] * 9
+  lev <- n4m_estimator_fit(n4m_high_leverage(threshold_multiplier = 1.5), X)
+  for (mode in c("any", "all")) {
+    comp <- n4m_estimator_fit(
+      n4m_composite(mode = mode, with_quality = FALSE, leverage_threshold_multiplier = 1.5), X)
+    testthat::expect_identical(n4m_sample_mask(comp, X), n4m_sample_mask(lev, X))
+  }
 })
 
 testthat::test_that("StandardScale fits population moments on training rows only", {

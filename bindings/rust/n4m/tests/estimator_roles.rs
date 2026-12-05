@@ -587,6 +587,9 @@ fn replays_the_cross_language_fixture() {
         // The separate standardized profile postdates the historical replay packet.
         assert!(listed.insert("models.multiblock.mb_pls_standardized_simpls"));
         assert!(listed.insert("utilities.finite_column_quantiles"));
+        // The composite sample-filter role (ABI 2.27) postdates the frozen fixture; the native
+        // test (test_role_pipeline.cpp::test_composite_filter) proves it equals the handle API.
+        assert!(listed.insert("filters.composite"));
         let intrinsic_cases = intrinsic["cases"].as_array().unwrap();
         assert_eq!(intrinsic_cases.len(), 6);
         for case in intrinsic_cases {

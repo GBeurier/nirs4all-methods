@@ -16,6 +16,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   is refused, with its evidence, for every SNV option set it has no form for and
   for scopes with an exactly constant row. The selected references, the
   tolerances and the numerical kernels are unchanged.
+- ABI 2.27.0: `n4m_role_pipeline_fit_keep_mask` returns the training keep
+  mask of a role-pipeline fit (one entry per fitted row, the composition of
+  every sample filter). A role pipeline may now hold sample filters only (a
+  retention recipe): it keeps no state, refuses every predict-time call and
+  import, and its result is that mask. The bindings expose it as Python
+  `RolePipeline.fit_keep_mask_`, JS `RolePipeline.fitKeepMask(rows)`, Rust
+  `RolePipeline::fit_keep_mask`, R `n4m_role_pipeline_fit_keep_mask()` and
+  Octave `RolePipeline.fitKeepMask()`. Python and R record it at fit, so it
+  survives pickling and `saveRDS()`; a pipeline imported from states has
+  none. `filters.composite` gains the `sample_filter` estimator role (one
+  leverage and one quality kernel combined natively), with constructors in
+  every binding.
 - JS `NativeProcedure.runTyped(X, y?, inputs?)` returns every output of a
   procedure in native order as `{ name, kind, value }`, read through the same
   generic result C API and readers as `run()`: a double matrix is a row-major

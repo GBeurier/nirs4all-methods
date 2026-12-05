@@ -71,6 +71,7 @@
 \alias{n4m_spectral_noise_proxy}
 \alias{n4m_spectral_population_events_qc}
 \alias{n4m_spectral_reference_qc}
+\alias{n4m_composite}
 \alias{n4m_correlation}
 \alias{n4m_high_leverage}
 \alias{n4m_spectral_quality}
@@ -301,6 +302,7 @@ n4m_spectral_events_qc(valid_mask = c(), axis_basis = "index", axis_values = c()
 n4m_spectral_noise_proxy(valid_mask = c())
 n4m_spectral_population_events_qc(valid_mask = c(), axis_basis = "index", axis_values = c(), outlier_threshold = 8.0, min_spectra = 5L)
 n4m_spectral_reference_qc(valid_mask = c(), reference_mode = "dataset_mean", reference_valid_mask = c())
+n4m_composite(mode = "any", with_leverage = TRUE, leverage_method = "hat", leverage_threshold_multiplier = 2.0, leverage_absolute_threshold = NULL, leverage_n_components = 0L, leverage_center = TRUE, with_quality = TRUE, quality_max_nan_ratio = 0.1, quality_max_zero_ratio = 0.5, quality_min_variance = 1e-08, quality_max_value = NULL, quality_min_value = NULL, quality_check_inf = TRUE)
 n4m_correlation(threshold = 0.0, top_k = -1L)
 n4m_high_leverage(method = "hat", threshold_multiplier = 2.0, absolute_threshold = NULL, n_components = 0L, center = TRUE)
 n4m_spectral_quality(max_nan_ratio = 0.1, max_zero_ratio = 0.5, min_variance = 1e-08, max_value = NULL, min_value = NULL, check_inf = TRUE)
@@ -605,6 +607,11 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{left_edge}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{length_scale}{Native parameter (double); defaults come from the n4m manifest.}
 \item{level}{Native parameter (int); defaults come from the n4m manifest.}
+\item{leverage_absolute_threshold}{Native parameter (double); defaults come from the n4m manifest.}
+\item{leverage_center}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{leverage_method}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{leverage_n_components}{Native parameter (int); defaults come from the n4m manifest.}
+\item{leverage_threshold_multiplier}{Native parameter (double); defaults come from the n4m manifest.}
 \item{lower_percentile}{Native parameter (double); defaults come from the n4m manifest.}
 \item{max_components}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_depth}{Native parameter (int); defaults come from the n4m manifest.}
@@ -716,6 +723,12 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{probabilities}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{probability}{Native parameter (double); defaults come from the n4m manifest.}
 \item{profile}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{quality_check_inf}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{quality_max_nan_ratio}{Native parameter (double); defaults come from the n4m manifest.}
+\item{quality_max_value}{Native parameter (double); defaults come from the n4m manifest.}
+\item{quality_max_zero_ratio}{Native parameter (double); defaults come from the n4m manifest.}
+\item{quality_min_value}{Native parameter (double); defaults come from the n4m manifest.}
+\item{quality_min_variance}{Native parameter (double); defaults come from the n4m manifest.}
 \item{randomization_seed}{Native parameter (int); defaults come from the n4m manifest.}
 \item{rank}{Native parameter (int); defaults come from the n4m manifest.}
 \item{rank_method}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -826,7 +839,9 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{window_length}{Native parameter (int); defaults come from the n4m manifest.}
 \item{window_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{with_center}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{with_leverage}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{with_mean}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{with_quality}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{with_scale}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{with_std}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{y_factor}{Native parameter (double); defaults come from the n4m manifest.}
@@ -907,6 +922,7 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_spectral_noise_proxy}: \code{diagnostics.spectral_noise_proxy} (generic)
 \item \code{n4m_spectral_population_events_qc}: \code{diagnostics.spectral_population_events_qc} (generic)
 \item \code{n4m_spectral_reference_qc}: \code{diagnostics.spectral_reference_qc} (generic)
+\item \code{n4m_composite}: \code{filters.composite} (sample_filter)
 \item \code{n4m_correlation}: \code{filters.correlation} (selector)
 \item \code{n4m_high_leverage}: \code{filters.high_leverage} (sample_filter)
 \item \code{n4m_spectral_quality}: \code{filters.spectral_quality} (sample_filter)

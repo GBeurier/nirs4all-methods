@@ -1246,6 +1246,19 @@ impl RolePipeline {
     fn n_outputs(&self) -> Result<usize, Error> {
         self.width(|p, out| unsafe { n4m_role_pipeline_n_outputs(p, out) })
     }
+    /// Training keep mask of the last fit (ABI 2.27): one entry per row
+    /// given to [`Self::fit`], `true` when every sample filter kept it.
+    /// Refused for a pipeline rebuilt with [`Self::import_states`].
+    pub fn fit_keep_mask(&self, ctx: &Context, rows: usize) -> Result<Vec<bool>, Error> {
+        let mut mask = vec![0u8; rows];
+        check(
+            unsafe {
+                n4m_role_pipeline_fit_keep_mask(ctx.ptr(), self.ptr(), mask.as_mut_ptr(), rows as i64)
+            },
+            Some(ctx.ptr()),
+        )?;
+        Ok(mask.into_iter().map(|keep| keep != 0).collect())
+    }
     /// Fitted raw-input affine map `X * coefficients + intercept`.
     /// A non-affine predictive step is refused by the native pipeline.
     pub fn input_affine_coefficients(&self, ctx: &Context) -> Result<(Matrix, Vec<f64>), Error> {

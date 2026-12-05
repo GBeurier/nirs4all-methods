@@ -168,6 +168,31 @@ assert(numel(filtered.exportStates()) == 2);
 roundtrip(filtered, filteredSteps, X);
 filtered.close();
 
+% ABI 2.27: the training keep mask of the fit, and retention recipes of
+% sample filters only, whose sole result is that mask.
+Xr = [X; X + 1; X - 1; 2 * X];
+yr = [Y(:, 1); Y(:, 1) + 1; Y(:, 1) - 1; Y(:, 1)];
+yr(5) = 80;
+yr(17) = -90;
+withModel = n4m.RolePipeline({step('filters.y_outlier', struct()), ridge});
+expect_refusal(@() withModel.fitKeepMask(), 'not fitted');
+withModel.fit(Xr, yr);
+keep = withModel.fitKeepMask();
+assert(islogical(keep) && isequal(size(keep), [24 1]) && ~keep(5) && ~keep(17) && sum(keep) >= 20);
+retention = n4m.RolePipeline({step('filters.y_outlier', struct())});
+retention.fit(Xr, yr);
+assert(isequal(retention.fitKeepMask(), keep));
+assert(isempty(retention.exportStates()));
+expect_refusal(@() retention.predict(Xr), 'sample filters only');
+expect_refusal(@() retention.transform(Xr), 'sample filters only');
+expect_refusal(@() retention.importStates({}), 'refit');
+imported = n4m.RolePipeline({step('filters.y_outlier', struct()), ridge});
+imported.importStates(withModel.exportStates());
+expect_refusal(@() imported.fitKeepMask(), 'recorded by fit');
+imported.close();
+retention.close();
+withModel.close();
+
 % Export permission is enforced by native per-state training-row metadata.
 kernelSteps = {step('preprocessing.scatter.snv', struct()), ...
     step('models.pls.kernel', struct('n_components', 1, 'kernel', 'rbf'))};

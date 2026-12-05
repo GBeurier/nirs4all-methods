@@ -932,6 +932,38 @@ const ParamSpec kParams_diagnostics_spectral_reference_qc[] = {
     {"reference_mode", N4M_METHOD_PARAM_ENUM, true, kDefault_diagnostics_spectral_reference_qc_reference_mode, nullptr, 1, kNaN, kNaN, kChoices_diagnostics_spectral_reference_qc_reference_mode, 2, false, false},
     {"reference_valid_mask", N4M_METHOD_PARAM_INT_ARRAY, true, kDefault_diagnostics_spectral_reference_qc_reference_valid_mask, nullptr, 0, 0.0, 1.0, nullptr, 0, false, false},
 };
+const std::int64_t kDefault_filters_composite_mode[] = {0};
+const char* const kChoices_filters_composite_mode[] = {"any", "all"};
+const std::int64_t kDefault_filters_composite_with_leverage[] = {1};
+const std::int64_t kDefault_filters_composite_leverage_method[] = {0};
+const char* const kChoices_filters_composite_leverage_method[] = {"hat", "pca"};
+const double kDefault_filters_composite_leverage_threshold_multiplier[] = {2.0};
+const double kDefault_filters_composite_leverage_absolute_threshold[] = {kNaN};
+const std::int64_t kDefault_filters_composite_leverage_n_components[] = {0};
+const std::int64_t kDefault_filters_composite_leverage_center[] = {1};
+const std::int64_t kDefault_filters_composite_with_quality[] = {1};
+const double kDefault_filters_composite_quality_max_nan_ratio[] = {0.1};
+const double kDefault_filters_composite_quality_max_zero_ratio[] = {0.5};
+const double kDefault_filters_composite_quality_min_variance[] = {1e-08};
+const double kDefault_filters_composite_quality_max_value[] = {kNaN};
+const double kDefault_filters_composite_quality_min_value[] = {kNaN};
+const std::int64_t kDefault_filters_composite_quality_check_inf[] = {1};
+const ParamSpec kParams_filters_composite[] = {
+    {"mode", N4M_METHOD_PARAM_ENUM, true, kDefault_filters_composite_mode, nullptr, 1, kNaN, kNaN, kChoices_filters_composite_mode, 2, false, false},
+    {"with_leverage", N4M_METHOD_PARAM_BOOL, true, kDefault_filters_composite_with_leverage, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"leverage_method", N4M_METHOD_PARAM_ENUM, true, kDefault_filters_composite_leverage_method, nullptr, 1, kNaN, kNaN, kChoices_filters_composite_leverage_method, 2, false, false},
+    {"leverage_threshold_multiplier", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_filters_composite_leverage_threshold_multiplier, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"leverage_absolute_threshold", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_filters_composite_leverage_absolute_threshold, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"leverage_n_components", N4M_METHOD_PARAM_INT, true, kDefault_filters_composite_leverage_n_components, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
+    {"leverage_center", N4M_METHOD_PARAM_BOOL, true, kDefault_filters_composite_leverage_center, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"with_quality", N4M_METHOD_PARAM_BOOL, true, kDefault_filters_composite_with_quality, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"quality_max_nan_ratio", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_filters_composite_quality_max_nan_ratio, 1, 0.0, 1.0, nullptr, 0, false, false},
+    {"quality_max_zero_ratio", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_filters_composite_quality_max_zero_ratio, 1, 0.0, 1.0, nullptr, 0, false, false},
+    {"quality_min_variance", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_filters_composite_quality_min_variance, 1, 0.0, kNaN, nullptr, 0, false, false},
+    {"quality_max_value", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_filters_composite_quality_max_value, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"quality_min_value", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_filters_composite_quality_min_value, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"quality_check_inf", N4M_METHOD_PARAM_BOOL, true, kDefault_filters_composite_quality_check_inf, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+};
 const double kDefault_filters_correlation_threshold[] = {0.0};
 const std::int64_t kDefault_filters_correlation_top_k[] = {-1};
 const ParamSpec kParams_filters_correlation[] = {
@@ -2280,6 +2312,7 @@ const MethodSpec kMethods[] = {
     {"diagnostics.spectral_noise_proxy", "n4m.diagnostics.spectral_noise_proxy", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_spectral_noise_proxy, 1, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_spectral_noise_proxy},
     {"diagnostics.spectral_population_events_qc", "n4m.diagnostics.spectral_population_events_qc", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_spectral_population_events_qc, 5, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_spectral_population_events_qc},
     {"diagnostics.spectral_reference_qc", "n4m.diagnostics.spectral_reference_qc", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_spectral_reference_qc, 3, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE}, "", nullptr, &run_spectral_reference_qc},
+    {"filters.composite", "n4m.outlier_detection.composite", N4M_METHOD_ESTIMATOR, N4M_ROLE_SAMPLE_FILTER, kParams_filters_composite, 14, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "not_serializable", &make_filter_composite, nullptr},
     {"filters.correlation", "n4m.feature_selection.filter.correlation", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_filters_correlation, 2, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "selection", &make_select_correlation, nullptr},
     {"filters.high_leverage", "n4m.outlier_detection.high_leverage", N4M_METHOD_ESTIMATOR, N4M_ROLE_SAMPLE_FILTER, kParams_filters_high_leverage, 5, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "leverage_model", &make_filter_high_leverage, nullptr},
     {"filters.spectral_quality", "n4m.outlier_detection.spectral_quality", N4M_METHOD_ESTIMATOR, N4M_ROLE_SAMPLE_FILTER, kParams_filters_spectral_quality, 6, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_filter_spectral_quality, nullptr},

@@ -70,6 +70,7 @@ std::unique_ptr<Adapter> make_cls_pls_lda(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_cls_pls_logistic(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_cls_pls_qda(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_cls_sparse_pls_da(const MethodSpec& spec);
+std::unique_ptr<Adapter> make_filter_composite(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_filter_high_leverage(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_filter_spectral_quality(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_filter_x_outlier(const MethodSpec& spec);

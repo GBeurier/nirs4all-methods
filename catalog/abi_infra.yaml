@@ -238,6 +238,7 @@ infra_abi_symbols:
   - n4m_role_pipeline_export_state_to_buffer
   - n4m_role_pipeline_feature_name
   - n4m_role_pipeline_fit
+  - n4m_role_pipeline_fit_keep_mask
   - n4m_role_pipeline_import_states
   - n4m_role_pipeline_input_affine_coefficients_v1
   - n4m_role_pipeline_is_fitted

@@ -9,6 +9,7 @@
 \alias{n4m_role_pipeline_info}
 \alias{n4m_role_pipeline_fit_result}
 \alias{n4m_role_pipeline_input_affine}
+\alias{n4m_role_pipeline_fit_keep_mask}
 \alias{n4m_classes.n4m_role_pipeline}
 \alias{print.n4m_role_pipeline}
 \title{Native role pipelines}
@@ -24,6 +25,8 @@ n4m_role_pipeline(steps)
 \method{n4m_estimator_transform}{n4m_role_pipeline}(object, X, ...)
 
 n4m_role_pipeline_input_affine(object)
+
+n4m_role_pipeline_fit_keep_mask(object)
 
 n4m_role_pipeline_export(object, allow_training_rows = FALSE)
 
@@ -99,6 +102,13 @@ data frame.
 \code{n4m_classes()} the classes of a classifier pipeline.
 }
 \details{
+A recipe may also hold sample filters only (a retention recipe,
+ABI 2.27): its fit keeps no state and it has no predict-time operation.
+\code{n4m_role_pipeline_fit_keep_mask()} returns the training keep mask of
+the fit, one logical per row of \code{X} (\code{TRUE} when every sample
+filter kept the row); it is recorded at fit and refused for an imported
+pipeline. Hosts map it to their own sample identifiers.
+
 \code{n4m_role_pipeline_input_affine()} returns the fitted raw-input affine
 map as a list with a coefficient matrix and an intercept vector. The native
 pipeline refuses a recipe with a non-affine predictive step.

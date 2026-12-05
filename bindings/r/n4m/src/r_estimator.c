@@ -969,12 +969,18 @@ SEXP r_n4m_role_pipeline_op(SEXP ptr, SEXP X, SEXP names, SEXP kind) {
         n4m_context_destroy(ctx);
         return r_est_int64_vector(buf, n);
     }
-    int64_t cols = 0;
-    st = op == 1 ? n4m_role_pipeline_transform_cols(p, &cols) : n4m_role_pipeline_n_outputs(p, &cols);
-    if (st != N4M_OK) r_est_fail("n4m_role_pipeline output width", st, ctx, NULL, NULL);
     const r_rp_matrix_fn fns[] = {n4m_role_pipeline_predict, n4m_role_pipeline_transform,
                                   n4m_role_pipeline_decision_function,
                                   n4m_role_pipeline_predict_proba};
+    int64_t cols = 0;
+    st = op == 1 ? n4m_role_pipeline_transform_cols(p, &cols) : n4m_role_pipeline_n_outputs(p, &cols);
+    /* The width getters carry no context: let the operation itself state why
+     * it is unsupported (a recipe of sample filters only). */
+    if (st == N4M_ERR_UNSUPPORTED) {
+        const n4m_status_t why = fns[op](ctx, p, &Xv, NULL);
+        if (why != N4M_OK) r_est_fail("n4m_role_pipeline", why, ctx, NULL, NULL);
+    }
+    if (st != N4M_OK) r_est_fail("n4m_role_pipeline output width", st, ctx, NULL, NULL);
     SEXP out = PROTECT(Rf_allocMatrix(REALSXP, (int)n, (int)cols));
     n4m_matrix_view_t Ov = r_est_view(out, "out");
     st = fns[op](ctx, p, &Xv, &Ov);
@@ -1097,6 +1103,26 @@ SEXP r_n4m_role_pipeline_step_fit_result(SEXP ptr, SEXP step) {
     /* The estimator is released by its finalizer, after the copy into R. */
     PROTECT(r_est_wrap(est));
     SEXP out = r_est_result_list(res);
+    UNPROTECT(1);
+    return out;
+}
+
+/* Training keep mask of the last fit (ABI 2.27): a logical vector with one
+ * entry per row given to the fit, TRUE when every sample filter kept the row.
+ * The core refuses a pipeline imported from states (a fit fact, not a state
+ * fact) and a row count that differs from the fit. */
+SEXP r_n4m_role_pipeline_fit_keep_mask(SEXP ptr, SEXP rows) {
+    n4m_role_pipeline_t* p = r_rp_get(ptr);
+    const double n = Rf_asReal(rows);
+    if (!R_FINITE(n) || n < 0 || n != floor(n) || n > (double)R_XLEN_T_MAX)
+        Rf_error("rows must be a non-negative whole number");
+    uint8_t* buf = (uint8_t*)R_alloc((size_t)(n > 0 ? n : 1), 1);
+    n4m_context_t* ctx = r_est_context();
+    n4m_status_t st = n4m_role_pipeline_fit_keep_mask(ctx, p, buf, (int64_t)n);
+    if (st != N4M_OK) r_est_fail("n4m_role_pipeline_fit_keep_mask", st, ctx, NULL, NULL);
+    n4m_context_destroy(ctx);
+    SEXP out = PROTECT(Rf_allocVector(LGLSXP, (R_xlen_t)n));
+    for (R_xlen_t k = 0; k < (R_xlen_t)n; ++k) LOGICAL(out)[k] = buf[k] != 0;
     UNPROTECT(1);
     return out;
 }

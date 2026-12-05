@@ -40,6 +40,7 @@ _ROLE_NAMES = {
     1 << 4: "sample_filter",
 }
 _ROLE_CLASSIFIER = 1 << 2
+_ROLE_SAMPLE_FILTER = 1 << 4
 _EXPORT_ALLOW_TRAINING_ROWS = 1
 
 
@@ -142,6 +143,12 @@ class RolePipeline(BaseEstimator):
     class labels for a classifier (non-terminal steps that require ``y`` then
     receive the class ids). DataFrame column names are stored and checked at
     every later call; arrays are positional.
+
+    ``fit_keep_mask_`` (ABI 2.27) is the training keep mask of the fit: one
+    bool per fitted row, true when every sample filter kept the row. A recipe
+    of sample filters only (a retention recipe) keeps no state and has no
+    predict-time operation; that mask is its result. The mask is a fact of
+    the fit: a pipeline built by :meth:`from_states` has none.
     """
 
     def __init__(self, steps=()):
@@ -274,12 +281,17 @@ class RolePipeline(BaseEstimator):
         else:
             self.feature_names_in_ = np.asarray(names, dtype=object)
         self._label_names_ = label_names
+        self.__dict__.pop("fit_keep_mask_", None)
         n = ctypes.c_int64()
         check(
             lib.n4m_role_pipeline_n_features_in(handle, ctypes.byref(n)),
             "n_features_in",
         )
         self.n_features_in_ = int(n.value)
+        if self._terminal_role(handle) == _ROLE_SAMPLE_FILTER:
+            # A retention recipe: no regressor or classifier, no outputs.
+            self._y_1d_ = False
+            return
         check(lib.n4m_role_pipeline_n_outputs(handle, ctypes.byref(n)), "n_outputs")
         # One output column comes back 1-D unless the fit target was a matrix.
         self._y_1d_ = n.value == 1 if y_1d is None else y_1d
@@ -327,11 +339,23 @@ class RolePipeline(BaseEstimator):
                     ),
                     "RolePipeline.fit",
                 )
+                rows = int(keep[0].shape[0])  # the float64 X given to the fit
+                mask = np.empty(rows, dtype=np.uint8)
+                ctx.check(
+                    lib.n4m_role_pipeline_fit_keep_mask(
+                        ctx.handle,
+                        handle,
+                        mask.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
+                        rows,
+                    ),
+                    "RolePipeline.fit_keep_mask",
+                )
             del keep
         except BaseException:
             self._release(handle)
             raise
         self._publish(handle, names, label_names, y_1d if not classifier else None)
+        self.fit_keep_mask_ = mask.astype(bool)
         return self
 
     @staticmethod
@@ -370,8 +394,18 @@ class RolePipeline(BaseEstimator):
     def _matrix(self, symbol: str, width_symbol: str, X) -> np.ndarray:
         handle = self._handle()
         cols = ctypes.c_int64()
-        check(getattr(lib, width_symbol)(handle, ctypes.byref(cols)), width_symbol)
+        status = getattr(lib, width_symbol)(handle, ctypes.byref(cols))
         with _Context() as ctx:
+            if status == Status.ERR_UNSUPPORTED:
+                # The width getters carry no context; the operation states why
+                # (a recipe of sample filters only has none at predict time).
+                X_arr = as_f64_2d(X)
+                X_view = numpy_to_view(X_arr)
+                ctx.check(
+                    getattr(lib, symbol)(ctx.handle, handle, ctypes.byref(X_view), None),
+                    symbol,
+                )
+            check(status, width_symbol)
             X_arr = self._rows(ctx, X)
             out = np.empty((X_arr.shape[0], cols.value), dtype=np.float64)
             X_view, out_view = numpy_to_view(X_arr), numpy_to_view(out)
@@ -568,7 +602,9 @@ class RolePipeline(BaseEstimator):
 
     def __getstate__(self) -> dict[str, Any]:
         state = {k: v for k, v in self.__dict__.items() if k != "_handle_"}
-        if self.__dict__.get("_handle_") is not None:
+        handle = self.__dict__.get("_handle_")
+        # A retention recipe keeps no state; its keep mask is pickled as is.
+        if handle is not None and self._terminal_role(handle) != _ROLE_SAMPLE_FILTER:
             state["_n4me_states_"] = [
                 s[1] for s in self.export_states(allow_training_rows=True)
             ]

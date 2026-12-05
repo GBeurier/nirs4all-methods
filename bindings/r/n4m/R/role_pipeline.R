@@ -107,9 +107,11 @@
   unname(values)
 }
 
-.n4m_role_state <- function(object, pointer, names, levels, y_vector) {
+.n4m_role_state <- function(object, pointer, names, levels, y_vector, keep = NULL) {
   object$state <- list2env(list(
     pointer = pointer,
+    # Training keep mask of the fit (a fit fact): NULL for an imported pipeline.
+    keep = keep,
     # Kept so saveRDS()/readRDS() rehydrate without refitting (a local
     # checkpoint; n4m_role_pipeline_export() refuses training rows by default).
     n4me = .Call("r_n4m_role_pipeline_export", pointer, TRUE, PACKAGE = "n4m"),
@@ -178,7 +180,14 @@
 #'   finite numbers with an entry for every class id of the fitted state.
 #' @param x A role pipeline to print.
 #' @param ... Unused.
-#' @details \code{n4m_role_pipeline_input_affine()} returns the fitted raw-input
+#' @details A recipe may also hold sample filters only (a retention recipe,
+#'   ABI 2.27): its fit keeps no state and it has no predict-time operation.
+#'   \code{n4m_role_pipeline_fit_keep_mask()} returns the training keep mask of
+#'   the fit, one logical per row of \code{X} (\code{TRUE} when every sample
+#'   filter kept the row); it is recorded at fit and refused for an imported
+#'   pipeline. Hosts map it to their own sample identifiers.
+#'
+#'   \code{n4m_role_pipeline_input_affine()} returns the fitted raw-input
 #'   affine map as a list with a coefficient matrix and an intercept vector.
 #'   The native pipeline refuses a recipe with a non-affine predictive step.
 #' @return \code{n4m_role_pipeline()} an unfitted pipeline;
@@ -236,7 +245,8 @@ n4m_estimator_fit.n4m_role_pipeline <- function(object, X, y = NULL, sample_weig
   pointer <- .Call("r_n4m_role_pipeline_fit", .n4m_role_ids(object$steps),
                    .n4m_role_params(object$steps), x$X, y_matrix, inputs, x$names,
                    PACKAGE = "n4m")
-  .n4m_role_state(object, pointer, x$names, levels, !is.null(y) && is.null(dim(y)))
+  keep <- .Call("r_n4m_role_pipeline_fit_keep_mask", pointer, n, PACKAGE = "n4m")
+  .n4m_role_state(object, pointer, x$names, levels, !is.null(y) && is.null(dim(y)), keep)
 }
 
 # TRUE when the final step plays the classifier role (as the core decides it).
@@ -275,6 +285,18 @@ n4m_estimator_transform.n4m_role_pipeline <- function(object, X, ...) {
 #' @export
 n4m_role_pipeline_input_affine <- function(object) {
   .Call("r_n4m_role_pipeline_input_affine", .n4m_role_pointer(object), PACKAGE = "n4m")
+}
+
+#' @rdname n4m_role_pipeline
+#' @export
+n4m_role_pipeline_fit_keep_mask <- function(object) {
+  if (is.null(object$state)) stop("n4m role pipeline is not fitted", call. = FALSE)
+  keep <- object$state$keep
+  if (is.null(keep)) {
+    stop("the training keep mask is recorded by fit; a pipeline imported from states has none",
+         call. = FALSE)
+  }
+  keep
 }
 
 #' @rdname n4m_role_pipeline

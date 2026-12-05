@@ -269,3 +269,40 @@ testthat::test_that("role pipelines expose the fitted raw-input affine map", {
   snv <- n4m_estimator_fit(n4m_role_pipeline(list("preprocessing.scatter.snv", ridge)), X, y)
   testthat::expect_error(n4m_role_pipeline_input_affine(snv), "step 0.*snv")
 })
+
+testthat::test_that("the training keep mask composes the sample filters of the fit (ABI 2.27)", {
+  d <- toy()
+  d$y[c(4, 17)] <- d$y[c(4, 17)] + 60
+  lev <- list(method_id = "filters.high_leverage", params = list(threshold_multiplier = 1.2))
+  fit <- n4m_estimator_fit(
+    n4m_role_pipeline(list("filters.y_outlier", lev, "models.regularized.ridge")), d$X, d$y)
+  keep <- n4m_role_pipeline_fit_keep_mask(fit)
+  # The same filters run by hand: each one sees the rows the previous kept.
+  first <- n4m_sample_mask(n4m_estimator_fit(n4m_y_outlier(), d$X, d$y), d$X, d$y)
+  rows <- which(first)
+  hat <- n4m_estimator_fit(n4m_high_leverage(threshold_multiplier = 1.2), d$X[rows, , drop = FALSE])
+  second <- n4m_sample_mask(hat, d$X[rows, , drop = FALSE])
+  expected <- rep(FALSE, nrow(d$X))
+  expected[rows[second]] <- TRUE
+  testthat::expect_identical(keep, expected)
+  testthat::expect_false(keep[4] || keep[17])
+  testthat::expect_true(any(!second))
+
+  # A retention recipe (sample filters only) keeps no state and has no
+  # predict-time operation; its result is the keep mask of the fit.
+  only <- n4m_estimator_fit(n4m_role_pipeline(list("filters.y_outlier", lev)), d$X, d$y)
+  testthat::expect_identical(n4m_role_pipeline_fit_keep_mask(only), expected)
+  testthat::expect_length(n4m_role_pipeline_export(only), 0L)
+  testthat::expect_error(predict(only, d$X), "sample filters only")
+  testthat::expect_error(n4m_estimator_transform(only, d$X), "sample filters only")
+  testthat::expect_error(n4m_role_pipeline_import(list("filters.y_outlier", lev), list()),
+                         "refit")
+  # The mask is a fit fact: a pipeline imported from states has none.
+  imported <- n4m_role_pipeline_import(
+    list("filters.y_outlier", lev, "models.regularized.ridge"), n4m_role_pipeline_export(fit))
+  testthat::expect_error(n4m_role_pipeline_fit_keep_mask(imported), "recorded by fit")
+  # It survives saveRDS()/readRDS() with the fitted object.
+  path <- tempfile(fileext = ".rds")
+  saveRDS(only, path)
+  testthat::expect_identical(n4m_role_pipeline_fit_keep_mask(readRDS(path)), expected)
+})

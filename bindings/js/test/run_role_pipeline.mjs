@@ -174,5 +174,33 @@ for (const steps of [["models.regularized.ridge"], ["preprocessing.scatter.snv",
     /not used by any step of the pipeline 'groups'/);
 }
 
+// ABI 2.27: the training keep mask of a fit, and retention recipes of sample
+// filters only (no model, no predict-time operation, the mask is the result).
+{
+    const y = Array.from(fx.y_train);
+    y[3] += 500;
+    y[11] -= 500;
+    const lev = { method_id: "filters.high_leverage", params: { threshold_multiplier: 1.2 } };
+    const withModel = n4m.RolePipeline.fromSteps(["filters.y_outlier", lev, "models.regularized.ridge"]);
+    assert.throws(() => withModel.fitKeepMask(xTrain.rows), /not fitted/i);
+    withModel.fit(xTrain, y);
+    const keep = withModel.fitKeepMask(xTrain.rows);
+    assert.equal(keep.length, xTrain.rows);
+    assert.ok(!keep[3] && !keep[11] && keep.some((k) => k));
+    assert.throws(() => withModel.fitKeepMask(xTrain.rows - 1), /fitted on/);
+    const retention = n4m.RolePipeline.fromSteps(["filters.y_outlier", lev]).fit(xTrain, y);
+    assert.deepEqual(retention.fitKeepMask(xTrain.rows), keep);
+    assert.equal(retention.exportStates().length, 0);
+    assert.throws(() => retention.predict(xTrain), /unsupported|sample filters only/i);
+    assert.throws(() => retention.transform(xTrain), /unsupported|sample filters only/i);
+    assert.throws(() => n4m.RolePipeline.fromStates(["filters.y_outlier", lev], []), /refit/);
+    const imported = n4m.RolePipeline.fromStates(["filters.y_outlier", lev, "models.regularized.ridge"],
+                                                 withModel.exportStates());
+    assert.throws(() => imported.fitKeepMask(xTrain.rows), /recorded by fit/);
+    imported.dispose();
+    retention.dispose();
+    withModel.dispose();
+}
+
 console.log(`role pipeline: ${fx.cases.length} shared cases, ${fx.label_cases.length} label cases, ` +
             `${fx.name_cases.length} name cases, 2 cross-language pipelines OK`);

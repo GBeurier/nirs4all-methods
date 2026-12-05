@@ -408,3 +408,30 @@ fn raw_input_affine_exports_predictive_transforms_and_refuses_nonlinear_steps() 
         .message
         .contains("step 0"));
 }
+
+#[test]
+fn fit_keep_mask_reports_the_filters_of_the_fit_and_retention_recipes_have_no_model() {
+    let fx = fixture();
+    let ctx = Context::new().unwrap();
+    let train = Dense::new(&fx["x_train"]);
+    let targets = Dense::new(&fx["y_train"]);
+    let filter = ("filters.y_outlier", None);
+    let mut with_model =
+        RolePipeline::new(&ctx, &[filter, ("models.regularized.ridge", None)]).unwrap();
+    assert!(with_model.fit_keep_mask(&ctx, train.rows).is_err());
+    with_model
+        .fit(&ctx, &FitInputs::new(train.view()).y(targets.view()))
+        .unwrap();
+    let kept = with_model.fit_keep_mask(&ctx, train.rows).unwrap();
+    assert_eq!(kept.len(), train.rows);
+    assert!(with_model.fit_keep_mask(&ctx, train.rows + 1).is_err());
+
+    // The same filter alone: a retention recipe with the same keep mask.
+    let mut retention = RolePipeline::new(&ctx, &[filter]).unwrap();
+    retention
+        .fit(&ctx, &FitInputs::new(train.view()).y(targets.view()))
+        .unwrap();
+    assert_eq!(retention.fit_keep_mask(&ctx, train.rows).unwrap(), kept);
+    let refused = retention.predict(&ctx, train.view(), None).unwrap_err();
+    assert!(refused.message.contains("unsupported"), "{}", refused.message);
+}

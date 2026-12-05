@@ -5,7 +5,10 @@
 // (exclude) for any rows. The Y-outlier filter reads the one-column target at
 // fit and apply; the others read X and ignore Y. Filters are train-only DAG
 // nodes, so a kernel without state serialization (X-outlier: forests, LOF,
-// MCD) is simply not SERIALIZABLE.
+// MCD) is simply not SERIALIZABLE. The composite filter fits at most one
+// leverage and one quality kernel on the same rows and combines their masks
+// with n4m_filter_composite_combine (the kernel of the CompositeFilter
+// handle API).
 
 #include <cmath>
 #include <cstdint>
@@ -15,6 +18,7 @@
 
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/state_io.hpp"
+#include "core/filters/composite.h"
 #include "core/filters/high_leverage.h"
 #include "core/filters/spectral_quality.h"
 #include "core/filters/x_outlier.h"
@@ -169,7 +173,83 @@ std::unique_ptr<Adapter> sample_filter(FilterKernel<S> kernel) {
 int is_set(double v) { return std::isnan(v) ? 0 : 1; }
 double or_zero(double v) { return std::isnan(v) ? 0.0 : v; }
 
+// The composite's sub-kernels: each one optional, both fitted on the same rows.
+struct CompositeState {
+    int mode = N4M_FILTER_COMPOSITE_ANY;
+    n4m_filter_leverage_state_t* leverage = nullptr;
+    n4m_filter_quality_state_t* quality = nullptr;
+};
+
+void composite_free(CompositeState* s) {
+    if (s == nullptr) return;
+    n4m_filter_leverage_state_free(s->leverage);
+    n4m_filter_quality_state_free(s->quality);
+    delete s;
+}
+
+CompositeState* composite_new(const Params& p) {
+    auto* s = new CompositeState;
+    s->mode = p.get_int("mode") == 0 ? N4M_FILTER_COMPOSITE_ANY : N4M_FILTER_COMPOSITE_ALL;
+    bool ok = true;
+    if (p.get_bool("with_leverage")) {
+        const double absolute = p.get_double("leverage_absolute_threshold");
+        s->leverage = n4m_filter_leverage_state_new(
+            to_i32(p.get_int("leverage_method")), p.get_double("leverage_threshold_multiplier"),
+            is_set(absolute), or_zero(absolute), to_i32(p.get_int("leverage_n_components")),
+            p.get_bool("leverage_center") ? 1 : 0);
+        ok = s->leverage != nullptr;
+    }
+    if (ok && p.get_bool("with_quality")) {
+        const double max_value = p.get_double("quality_max_value");
+        const double min_value = p.get_double("quality_min_value");
+        s->quality = n4m_filter_quality_state_new(
+            p.get_double("quality_max_nan_ratio"), p.get_double("quality_max_zero_ratio"),
+            p.get_double("quality_min_variance"), is_set(max_value), or_zero(max_value),
+            is_set(min_value), or_zero(min_value), p.get_bool("quality_check_inf") ? 1 : 0);
+        ok = s->quality != nullptr;
+    }
+    if (!ok) {
+        composite_free(s);
+        return nullptr;
+    }
+    return s;
+}
+
+n4m_status_t composite_apply(const CompositeState* s, const Rows& r, std::uint8_t* mask) {
+    const auto n = static_cast<std::size_t>(r.rows);
+    std::vector<std::uint8_t> leverage(s->leverage != nullptr ? n : 0);
+    std::vector<std::uint8_t> quality(s->quality != nullptr ? n : 0);
+    std::vector<const std::uint8_t*> submasks;
+    if (s->leverage != nullptr) {
+        const n4m_status_t st = n4m_filter_leverage_state_apply(
+            s->leverage, r.data, r.rows, r.cols, leverage.data(), nullptr, nullptr, nullptr);
+        if (st != N4M_OK) return st;
+        submasks.push_back(leverage.data());
+    }
+    if (s->quality != nullptr) {
+        const n4m_status_t st = n4m_filter_quality_state_apply(
+            s->quality, r.data, r.rows, r.cols, quality.data(), nullptr, nullptr, nullptr);
+        if (st != N4M_OK) return st;
+        submasks.push_back(quality.data());
+    }
+    return n4m_filter_composite_combine(s->mode, submasks.empty() ? nullptr : submasks.data(),
+                                        static_cast<int>(submasks.size()), r.rows, mask,
+                                        nullptr, nullptr, nullptr);
+}
+
 }  // namespace
+
+std::unique_ptr<Adapter> make_filter_composite(const MethodSpec&) {
+    using S = CompositeState;
+    return sample_filter<S>(
+        {[](const Params& p) { return composite_new(p); }, composite_free, false,
+         [](S* s, const Rows& r) {
+             return s->leverage != nullptr
+                        ? n4m_filter_leverage_state_fit(s->leverage, r.data, r.rows, r.cols)
+                        : N4M_OK;
+         },
+         composite_apply, nullptr, nullptr});
+}
 
 std::unique_ptr<Adapter> make_filter_y_outlier(const MethodSpec&) {
     using S = n4m_filter_y_outlier_state_t;

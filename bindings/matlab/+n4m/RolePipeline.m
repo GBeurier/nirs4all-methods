@@ -82,6 +82,15 @@ classdef RolePipeline < handle
             value = n4m.n4m_role_pipeline_mex('step_fit_result', obj.handle(), step);
         end
 
+        function value = fitKeepMask(obj)
+            % FITKEEPMASK Training keep mask of the last fit (ABI 2.27).
+            % One logical per row of the fitted X, true when every sample
+            % filter kept the row. A recipe of sample filters only (no
+            % regressor or classifier) has this mask as its sole result.
+            % Native code refuses it after importStates (a fit fact).
+            value = n4m.n4m_role_pipeline_mex('fit_keep_mask', obj.handle());
+        end
+
         function value = isFitted(obj)
             value = n4m.n4m_role_pipeline_mex('is_fitted', obj.handle());
         end

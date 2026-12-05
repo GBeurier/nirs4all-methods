@@ -260,6 +260,7 @@ N4M_API n4m_status_t n4m_role_pipeline_transform_cols(const n4m_role_pipeline_t*
                                                       int64_t* out) {
     if (pipeline == nullptr || out == nullptr) return N4M_ERR_NULL_POINTER;
     if (!pipeline->fitted) return N4M_ERR_NOT_FITTED;
+    if (!pipeline->has_terminal) return N4M_ERR_UNSUPPORTED;
     *out = rp::pipeline_transform_cols(*pipeline);
     return N4M_OK;
 }
@@ -268,6 +269,7 @@ N4M_API n4m_status_t n4m_role_pipeline_n_outputs(const n4m_role_pipeline_t* pipe
                                                  int64_t* out) {
     if (pipeline == nullptr || out == nullptr) return N4M_ERR_NULL_POINTER;
     if (!pipeline->fitted) return N4M_ERR_NOT_FITTED;
+    if (!pipeline->has_terminal) return N4M_ERR_UNSUPPORTED;
     return n4m_estimator_n_outputs(&pipeline->terminal(), out);
 }
 
@@ -332,6 +334,7 @@ N4M_API n4m_status_t n4m_role_pipeline_classes(const n4m_role_pipeline_t* pipeli
                                                int64_t* out_count) {
     if (pipeline == nullptr) return N4M_ERR_NULL_POINTER;
     if (!pipeline->fitted) return N4M_ERR_NOT_FITTED;
+    if (!pipeline->has_terminal) return N4M_ERR_UNSUPPORTED;
     return n4m_estimator_classes(&pipeline->terminal(), out, capacity, out_count);
 }
 
@@ -370,7 +373,8 @@ N4M_API n4m_status_t n4m_role_pipeline_input_affine_coefficients_v1(
     return guarded(ctx, [&]() {
         ctx->clear_error();
         std::vector<double> B, b;
-        n4m_status_t s = rp::pipeline_input_affine(ctx, *pipeline, B, b);
+        n4m_status_t s = pipeline->fitted ? rp::pipeline_require_terminal(ctx, *pipeline) : N4M_OK;
+        if (s == N4M_OK) s = rp::pipeline_input_affine(ctx, *pipeline, B, b);
         if (s != N4M_OK) return s;
         if (coefficients == nullptr || intercept == nullptr) {
             ctx->set_error("coefficients and intercept must be non-NULL");
@@ -386,4 +390,12 @@ N4M_API n4m_status_t n4m_role_pipeline_input_affine_coefficients_v1(
         std::copy(b.begin(), b.end(), intercept);
         return N4M_OK;
     });
+}
+
+N4M_API n4m_status_t n4m_role_pipeline_fit_keep_mask(n4m_context_t* ctx,
+                                                     const n4m_role_pipeline_t* pipeline,
+                                                     uint8_t* mask, int64_t n) {
+    const n4m_status_t st = check_args(ctx, pipeline);
+    if (st != N4M_OK) return st;
+    return guarded(ctx, [&]() { return rp::pipeline_fit_keep_mask(ctx, *pipeline, mask, n); });
 }

@@ -18,6 +18,8 @@ from n4m.roles import (
     SNV,
     PLSRegression,
     Ridge,
+    Composite,
+    HighLeverageFilter,
     RolePipeline,
     YOutlierFilter,
 )
@@ -484,3 +486,48 @@ def test_zero_rows_give_empty_outputs_whatever_the_steps():
     ).fit(X, labels)
     assert classifier.predict(X[:0]).shape == (0,)
     assert classifier.decision_function(X[:0]).shape == (0, 2)
+
+
+def test_fit_keep_mask_composes_the_filters_and_retention_recipes_have_no_model():
+    X, y = data()
+    y[[4, 17]] += 60.0
+    lev = ("filters.high_leverage", {"threshold_multiplier": 1.2})
+    fit = RolePipeline(["filters.y_outlier", lev, "models.regularized.ridge"]).fit(X, y)
+    # The same filters run by hand: each one sees the rows the previous kept.
+    first = YOutlierFilter().fit(X, y).get_mask(X, y)
+    rows = np.flatnonzero(first)
+    second = HighLeverageFilter(threshold_multiplier=1.2).fit(X[rows]).get_mask(X[rows])
+    expected = np.zeros(len(X), dtype=bool)
+    expected[rows[second]] = True
+    assert fit.fit_keep_mask_.dtype == bool
+    np.testing.assert_array_equal(fit.fit_keep_mask_, expected)
+    assert not expected[4] and not expected[17] and not second.all()
+
+    only = RolePipeline(["filters.y_outlier", lev]).fit(X, y)
+    np.testing.assert_array_equal(only.fit_keep_mask_, expected)
+    assert only.export_states() == []
+    for call in (only.predict, only.transform):
+        with pytest.raises(N4MError, match="sample filters only"):
+            call(X)
+    with pytest.raises(N4MError, match="refit"):
+        RolePipeline.from_states(["filters.y_outlier", lev], [])
+    restored = pickle.loads(pickle.dumps(only))
+    np.testing.assert_array_equal(restored.fit_keep_mask_, expected)
+    # The mask is a fit fact: a pipeline built from states has none.
+    imported = RolePipeline.from_states(
+        ["filters.y_outlier", lev, "models.regularized.ridge"],
+        [s[1] for s in fit.export_states()],
+    )
+    assert not hasattr(imported, "fit_keep_mask_")
+
+
+def test_composite_filter_with_one_kernel_is_that_kernel():
+    rng = np.random.default_rng(5)
+    X = rng.normal(size=(40, 6))
+    X[7] *= 9.0
+    lev = HighLeverageFilter(threshold_multiplier=1.5).fit(X).get_mask(X)
+    for mode in ("any", "all"):
+        comp = Composite(
+            mode=mode, with_quality=False, leverage_threshold_multiplier=1.5
+        ).fit(X)
+        np.testing.assert_array_equal(comp.get_mask(X), lev)

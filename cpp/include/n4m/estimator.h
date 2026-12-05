@@ -468,6 +468,15 @@ N4M_API n4m_status_t n4m_estimator_import_from_buffer(n4m_context_t* ctx, const 
  *   - An input no step uses is refused by name.
  * Every error names the step: "step <i> (<method id>): <message>".
  *
+ * Retention recipes (ABI 2.27): a recipe made of sample filters only is
+ * valid. Its fit runs the filters on the training rows (Y, or the labels as
+ * one column, also reaches the filters that declare it optional) and keeps
+ * no state: n4m_role_pipeline_n_states is 0, import_states is
+ * N4M_ERR_UNSUPPORTED, and transform, transform_cols, n_outputs, predict,
+ * predict_labels, decision_function, predict_proba, classes and
+ * input_affine_coefficients_v1 return N4M_ERR_UNSUPPORTED. Its result is
+ * n4m_role_pipeline_fit_keep_mask.
+ *
  * Feature identity: names set with n4m_role_pipeline_set_feature_names are
  * part of the fitted pipeline; n4m_role_pipeline_check_features refuses a
  * width mismatch and, when names are stored and given, any missing, renamed
@@ -606,6 +615,18 @@ N4M_API n4m_status_t n4m_role_pipeline_classes(const n4m_role_pipeline_t* pipeli
 N4M_API n4m_status_t n4m_role_pipeline_input_affine_coefficients_v1(
     n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline, double* coefficients,
     int64_t coefficients_size, double* intercept, int64_t intercept_size);
+/* ABI 2.27. Training keep mask of the last successful fit: mask[i] is 1
+ * when every sample filter of the recipe kept row i of the X given to
+ * n4m_role_pipeline_fit, else 0 (all 1 without filters). Each filter is
+ * fitted on and applied to the rows the previous filters kept, in recipe
+ * order, exactly as fit routes them. n must equal the number of fit rows
+ * (N4M_ERR_SHAPE_MISMATCH otherwise). The mask is a fact of the fit, not of
+ * the states: N4M_ERR_UNSUPPORTED after n4m_role_pipeline_import_states,
+ * N4M_ERR_NOT_FITTED before a fit. Hosts map it to their fit sample
+ * identities. */
+N4M_API n4m_status_t n4m_role_pipeline_fit_keep_mask(n4m_context_t* ctx,
+                                                     const n4m_role_pipeline_t* pipeline,
+                                                     uint8_t* mask, int64_t n);
 /* N4ME state of stateful step `state` (see state_index). States that embed
  * training rows export only with N4M_EXPORT_ALLOW_TRAINING_ROWS. */
 N4M_API n4m_status_t n4m_role_pipeline_export_state_size(n4m_context_t* ctx,

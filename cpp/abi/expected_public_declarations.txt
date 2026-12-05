@@ -630,6 +630,7 @@ n4m_status_t n4m_role_pipeline_export_state_size(n4m_context_t* ctx, const n4m_r
 n4m_status_t n4m_role_pipeline_export_state_to_buffer( n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline, int32_t state, uint32_t flags, void* buffer, size_t buffer_size, size_t* out_written);
 n4m_status_t n4m_role_pipeline_feature_name(const n4m_role_pipeline_t* pipeline, int64_t index, const char** out_borrowed);
 n4m_status_t n4m_role_pipeline_fit(n4m_context_t* ctx, n4m_role_pipeline_t* pipeline, const n4m_fit_inputs_v1_t* inputs);
+n4m_status_t n4m_role_pipeline_fit_keep_mask(n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline, uint8_t* mask, int64_t n);
 n4m_status_t n4m_role_pipeline_import_states(n4m_context_t* ctx, n4m_role_pipeline_t* pipeline, int32_t n_states, const void* const* states, const size_t* state_sizes);
 n4m_status_t n4m_role_pipeline_input_affine_coefficients_v1( n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline, double* coefficients, int64_t coefficients_size, double* intercept, int64_t intercept_size);
 n4m_status_t n4m_role_pipeline_is_fitted(const n4m_role_pipeline_t* pipeline, int32_t* out);

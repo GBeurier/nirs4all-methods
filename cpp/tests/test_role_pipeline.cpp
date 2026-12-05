@@ -6,6 +6,7 @@
 // fitted pipeline is compared bitwise with the same chain of estimators run
 // by hand through n4m_estimator_*.
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -549,6 +550,181 @@ void test_i32_narrowing_step(Data& d) {
     }
 }
 
+std::vector<uint8_t> keep_mask(const n4m_role_pipeline_t* p, int64_t n) {
+    std::vector<uint8_t> mask(static_cast<size_t>(n), 7);
+    CHECK(n4m_role_pipeline_fit_keep_mask(ctx_, p, mask.data(), n) == N4M_OK);
+    return mask;
+}
+
+std::vector<uint8_t> estimator_mask(const char* id, const n4m_params_t* params,
+                                    n4m_matrix_view_t X, n4m_matrix_view_t* Y) {
+    n4m_estimator_t* est = fit_one(id, params, inputs(&X, Y));
+    std::vector<uint8_t> mask(static_cast<size_t>(X.rows));
+    CHECK(n4m_estimator_apply_mask(ctx_, est, &X, Y, mask.data(), X.rows) == N4M_OK);
+    n4m_estimator_destroy(est);
+    return mask;
+}
+
+// ABI 2.27: the training keep mask of a fit, for recipes with a model and
+// for recipes of sample filters only (retention recipes).
+void test_fit_keep_mask(Data& d) {
+    current_ = "fit keep mask";
+    auto X = view(d.x, kRows, kCols);
+    auto Y = view(d.y, kRows, 1);
+    n4m_params_t* lev = params_for("filters.high_leverage");
+    CHECK(n4m_params_set_double(lev, "threshold_multiplier", 1.2) == N4M_OK);
+
+    // Two filters then a model: the second filter is fitted on the rows the
+    // first kept; the mask is over the original fit rows.
+    n4m_role_pipeline_t* p =
+        make({"filters.y_outlier", "filters.high_leverage", "models.regularized.ridge"},
+             {nullptr, lev, nullptr});
+    std::vector<uint8_t> none(kRows);
+    expect_error(n4m_role_pipeline_fit_keep_mask(ctx_, p, none.data(), kRows), N4M_ERR_NOT_FITTED,
+                 "not fitted");
+    auto in = inputs(&X, &Y);
+    CHECK(n4m_role_pipeline_fit(ctx_, p, &in) == N4M_OK);
+    const auto first = estimator_mask("filters.y_outlier", nullptr, X, &Y);
+    CHECK(first[7] == 0);
+    std::vector<double> xs;
+    std::vector<size_t> rows;
+    for (size_t i = 0; i < first.size(); ++i) {
+        if (first[i] == 0) continue;
+        rows.push_back(i);
+        xs.insert(xs.end(), d.x.begin() + static_cast<long>(i * kCols),
+                  d.x.begin() + static_cast<long>((i + 1) * kCols));
+    }
+    const auto second =
+        estimator_mask("filters.high_leverage", lev, view(xs, static_cast<int64_t>(rows.size()), kCols), nullptr);
+    std::vector<uint8_t> expected(kRows, 0);
+    for (size_t k = 0; k < rows.size(); ++k) expected[rows[k]] = second[k];
+    CHECK(std::count(second.begin(), second.end(), 0) > 0);
+    CHECK(keep_mask(p, kRows) == expected);
+    expect_error(n4m_role_pipeline_fit_keep_mask(ctx_, p, none.data(), kRows - 1),
+                 N4M_ERR_SHAPE_MISMATCH, "39 entries; the pipeline was fitted on 40 rows");
+    // Imported states carry no fit fact.
+    auto state = export_state(p, 0);
+    n4m_role_pipeline_t* restored =
+        make({"filters.y_outlier", "filters.high_leverage", "models.regularized.ridge"},
+             {nullptr, lev, nullptr});
+    CHECK(import(restored, {state}) == N4M_OK);
+    expect_error(n4m_role_pipeline_fit_keep_mask(ctx_, restored, none.data(), kRows),
+                 N4M_ERR_UNSUPPORTED, "recorded by fit");
+    n4m_role_pipeline_destroy(restored);
+    n4m_role_pipeline_destroy(p);
+
+    // No filter: every row kept.
+    p = make({"models.regularized.ridge"});
+    in = inputs(&X, &Y);
+    CHECK(n4m_role_pipeline_fit(ctx_, p, &in) == N4M_OK);
+    CHECK(keep_mask(p, kRows) == std::vector<uint8_t>(kRows, 1));
+    n4m_role_pipeline_destroy(p);
+
+    // Retention recipe: the same filters without a model.
+    p = make({"filters.y_outlier", "filters.high_leverage"}, {nullptr, lev});
+    int32_t n_states = -1;
+    CHECK(n4m_role_pipeline_n_states(p, &n_states) == N4M_OK && n_states == 0);
+    in = inputs(&X, &Y);
+    CHECK(n4m_role_pipeline_fit(ctx_, p, &in) == N4M_OK);
+    CHECK(keep_mask(p, kRows) == expected);
+    std::vector<double> o(kRows);
+    auto O = view(o, kRows, 1);
+    expect_error(n4m_role_pipeline_predict(ctx_, p, &X, &O), N4M_ERR_UNSUPPORTED,
+                 "sample filters only");
+    std::vector<double> t(static_cast<size_t>(kRows * kCols));
+    auto T = view(t, kRows, kCols);
+    expect_error(n4m_role_pipeline_transform(ctx_, p, &X, &T), N4M_ERR_UNSUPPORTED,
+                 "sample filters only");
+    int64_t width = 0, count = 0;
+    CHECK(n4m_role_pipeline_transform_cols(p, &width) == N4M_ERR_UNSUPPORTED);
+    CHECK(n4m_role_pipeline_n_outputs(p, &width) == N4M_ERR_UNSUPPORTED);
+    CHECK(n4m_role_pipeline_classes(p, nullptr, 0, &count) == N4M_ERR_UNSUPPORTED);
+    double coef = 0.0, intercept = 0.0;
+    expect_error(n4m_role_pipeline_input_affine_coefficients_v1(ctx_, p, &coef, 1, &intercept, 1),
+                 N4M_ERR_UNSUPPORTED, "sample filters only");
+    int64_t label = 0;
+    expect_error(n4m_role_pipeline_predict_labels(ctx_, p, &X, &label, 1), N4M_ERR_UNSUPPORTED,
+                 "sample filters only");
+    expect_error(import(p, {}), N4M_ERR_UNSUPPORTED, "keeps no fitted state");
+    n4m_role_pipeline_destroy(p);
+
+    // Y also reaches a filter that only declares it optional, without a model.
+    p = make({"filters.high_leverage"}, {lev});
+    in = inputs(&X, &Y);
+    CHECK(n4m_role_pipeline_fit(ctx_, p, &in) == N4M_OK);
+    CHECK(keep_mask(p, kRows) == estimator_mask("filters.high_leverage", lev, X, nullptr));
+    n4m_role_pipeline_destroy(p);
+    n4m_params_destroy(lev);
+
+    // A filter that keeps a partially missing row: no model reads the rows.
+    std::vector<double> holes = d.x;
+    holes[3 * kCols + 1] = std::numeric_limits<double>::quiet_NaN();  // 1 of 10 values
+    for (int64_t j = 0; j < 6; ++j) holes[static_cast<size_t>(5 * kCols + j)] = std::numeric_limits<double>::quiet_NaN();
+    auto H = view(holes, kRows, kCols);
+    n4m_params_t* quality = params_for("filters.spectral_quality");
+    CHECK(n4m_params_set_double(quality, "max_nan_ratio", 0.25) == N4M_OK);
+    p = make({"filters.spectral_quality"}, {quality});
+    in = inputs(&H, nullptr);
+    CHECK(n4m_role_pipeline_fit(ctx_, p, &in) == N4M_OK);
+    const auto kept = keep_mask(p, kRows);
+    CHECK(kept == estimator_mask("filters.spectral_quality", quality, H, nullptr));
+    CHECK(kept[3] == 1 && kept[5] == 0);
+    n4m_role_pipeline_destroy(p);
+    // The same filter before a model: the kept row reaches the model.
+    p = make({"filters.spectral_quality", "models.regularized.ridge"}, {quality, nullptr});
+    in = inputs(&H, &Y);
+    expect_error(n4m_role_pipeline_fit(ctx_, p, &in), N4M_ERR_INVALID_ARGUMENT,
+                 "step 1 (models.regularized.ridge)");
+    n4m_role_pipeline_destroy(p);
+    n4m_params_destroy(quality);
+
+    // Still refused: a transformer without a final model.
+    n4m_role_pipeline_t* refused = nullptr;
+    expect_error(create({"filters.y_outlier", "preprocessing.scatter.snv"}, {}, &refused),
+                 N4M_ERR_INVALID_ARGUMENT, "ends with one regressor or classifier");
+    CHECK(refused == nullptr);
+}
+
+// The composite role combines the leverage and quality kernels exactly as
+// the CompositeFilter handle API does.
+void test_composite_filter(Data& d) {
+    current_ = "composite filter";
+    std::vector<double> x = d.x;
+    for (int64_t j = 0; j < kCols; ++j) x[static_cast<size_t>(11 * kCols + j)] = 4.0;  // above max_value
+    auto X = view(x, kRows, kCols);
+    for (int32_t mode : {0, 1}) {
+        n4m_params_t* params = params_for("filters.composite");
+        CHECK(n4m_params_set_enum(params, "mode", mode == 0 ? "any" : "all") == N4M_OK);
+        CHECK(n4m_params_set_double(params, "leverage_absolute_threshold", 0.3) == N4M_OK);
+        CHECK(n4m_params_set_double(params, "quality_max_value", 3.0) == N4M_OK);
+        CHECK(n4m_params_set_double(params, "quality_min_variance", 0.02) == N4M_OK);
+        n4m_role_pipeline_t* p = make({"filters.composite"}, {params});
+        auto in = inputs(&X, nullptr);
+        CHECK(n4m_role_pipeline_fit(ctx_, p, &in) == N4M_OK);
+
+        n4m_filter_leverage_handle_t* lev = nullptr;
+        n4m_filter_quality_handle_t* quality = nullptr;
+        n4m_filter_composite_handle_t* composite = nullptr;
+        CHECK(n4m_outlier_detection_high_leverage_create(&lev, 0, 2.0, 1, 0.3, 0, 1) == N4M_OK);
+        CHECK(n4m_outlier_detection_high_leverage_fit(lev, X) == N4M_OK);
+        CHECK(n4m_outlier_detection_spectral_quality_create(&quality, 0.1, 0.5, 0.02, 1, 3.0, 0, 0.0, 1) == N4M_OK);
+        CHECK(n4m_outlier_detection_composite_create(&composite, mode) == N4M_OK);
+        CHECK(n4m_outlier_detection_composite_add_leverage(composite, lev) == N4M_OK);
+        CHECK(n4m_outlier_detection_composite_add_quality(composite, quality) == N4M_OK);
+        std::vector<uint8_t> expected(kRows);
+        CHECK(n4m_outlier_detection_composite_apply(composite, X, expected.data(), nullptr) == N4M_OK);
+        n4m_outlier_detection_composite_destroy(composite);
+        n4m_outlier_detection_spectral_quality_destroy(quality);
+        n4m_outlier_detection_high_leverage_destroy(lev);
+
+        CHECK(keep_mask(p, kRows) == expected);
+        CHECK(estimator_mask("filters.composite", params, X, nullptr) == expected);
+        if (mode == 0) CHECK(expected[11] == 0);
+        n4m_role_pipeline_destroy(p);
+        n4m_params_destroy(params);
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -572,6 +748,8 @@ int main() {
     run([&] { test_training_rows(d); });
     run([&] { test_zero_rows(d); });
     run([&] { test_i32_narrowing_step(d); });
+    run([&] { test_fit_keep_mask(d); });
+    run([&] { test_composite_filter(d); });
     n4m_context_destroy(ctx_);
     std::printf("n4m_role_pipeline_tests: %d failures\n", failures);
     return failures == 0 ? 0 : 1;

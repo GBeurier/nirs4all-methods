@@ -28,6 +28,14 @@ struct n4m_role_pipeline_s {
     std::vector<std::unique_ptr<n4m_estimator_s>> states;
     std::int64_t n_features = 0;
     bool fitted = false;
+    // False for a recipe of sample filters only (ABI 2.27): it has no
+    // regressor or classifier, so no fitted state and no predict-time
+    // operation; its result is the training keep mask.
+    bool has_terminal = true;
+    // ABI 2.27: one entry per row given to the last successful fit, 1 when
+    // every sample filter kept the row. Empty after import (a fit fact, not
+    // a state fact).
+    std::vector<std::uint8_t> fit_keep;
 
     const n4m_estimator_s& terminal() const { return *states.back(); }
 };
@@ -59,6 +67,12 @@ n4m_status_t pipeline_check_output(n4m_context_t* ctx, const n4m_matrix_view_t* 
 n4m_status_t pipeline_transform(n4m_context_t* ctx, const n4m_role_pipeline_s& pipeline,
                                 const n4m_matrix_view_t* X, n4m_matrix_view_t* out);
 std::int64_t pipeline_transform_cols(const n4m_role_pipeline_s& pipeline) noexcept;
+// N4M_ERR_UNSUPPORTED with a message for a recipe of sample filters only,
+// which has no regressor or classifier and no predict-time operation.
+n4m_status_t pipeline_require_terminal(n4m_context_t* ctx, const n4m_role_pipeline_s& pipeline);
+// Writes the training keep mask of the last fit (n entries, one per fit row).
+n4m_status_t pipeline_fit_keep_mask(n4m_context_t* ctx, const n4m_role_pipeline_s& pipeline,
+                                    std::uint8_t* mask, std::int64_t n);
 // Rewrites the context message as "<where>: <message>" and returns st.
 n4m_status_t pipeline_error(n4m_context_t* ctx, n4m_status_t st, const char* where);
 // "step <i> (<method id>)" and "state <k> (step <i> (<method id>))".

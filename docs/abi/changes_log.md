@@ -1,5 +1,40 @@
 # ABI — Changes Log
 
+## 2026-12-05 — ABI 2.27.0: training keep mask, retention recipes and the composite filter role (unreleased)
+
+ABI 2.27.0 is an additive minor. It adds one symbol and one catalog role; no
+existing signature, structure, enum, N4ME layout or format version changes.
+The Python and JavaScript loaders and the Rust crate require ABI 2.27 and
+refuse a 2.26 library. The project candidate stays 1.6.0.
+
+- `n4m_role_pipeline_fit_keep_mask(ctx, pipeline, mask, n)` writes the
+  training keep mask of the last successful fit: `n` `uint8_t` entries, one
+  per row given to the fit, 1 when every sample filter kept the row. The
+  mask composes the filters in step order (each filter sees the rows the
+  previous ones kept) and is mapped back to the original rows. It is a fact
+  of the fit, not of the fitted states, so it is not in N4ME:
+  `N4M_ERR_NOT_FITTED` before a fit, `N4M_ERR_UNSUPPORTED` for a pipeline
+  imported from states, `N4M_ERR_SHAPE_MISMATCH` when `n` is not the fitted
+  row count. Hosts map it to their own sample identifiers.
+- Retention recipes. A role pipeline may now hold sample filters only. Such
+  a recipe has no regressor or classifier: its fit keeps no state
+  (`n_states` 0) and its result is the keep mask. Every predict-time call
+  (`transform`, `transform_cols`, `n_outputs`, `predict`, `predict_labels`,
+  `decision_function`, `predict_proba`, `classes`, the input affine map)
+  returns `N4M_ERR_UNSUPPORTED`, and `import_states` refuses it ("refit
+  it"). `y` reaches the filters that declare it optional. A recipe that ends
+  with any other non-terminal step is still refused at create, and a filter
+  that rejects a row with missing values still makes a recipe with a model
+  fail (the model step refuses the remaining NaN), as before.
+- Catalog: `filters.composite` gains the `sample_filter` estimator role
+  (adapter `filter_composite`, state `not_serializable`, `y` optional). It
+  fits at most one leverage and one quality kernel on the same rows and
+  combines their masks with `n4m_filter_composite_combine` (`mode` `any` or
+  `all`), the same as the CompositeFilter handle API. Its parameters are the
+  handle parameters with `leverage_` and `quality_` prefixes.
+- Existing callers: a pipeline with a terminal step fits, predicts,
+  exports and imports exactly as in 2.26.0; its N4ME states are unchanged.
+
 ## 2026-12-05 — ABI 2.26.0: declared calibration unit of the resampler and splice correction (unreleased)
 
 ABI 2.26.0 is an additive minor. It adds no symbol, signature, structure or

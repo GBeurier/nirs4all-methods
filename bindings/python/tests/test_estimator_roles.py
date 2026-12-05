@@ -314,6 +314,7 @@ def test_cross_language_fixture_states_replay():
         "preprocessing.signal_conversion.from_kubelka_munk",
         "preprocessing.resampling.axis_unit_conversion",
         "preprocessing.signal_conversion.splice_correction",
+        "filters.composite",
     }
     assert legacy_methods.isdisjoint(new_methods)
     # Preserve every old fixture packet; StandardScale has its actual native
@@ -327,6 +328,8 @@ def test_cross_language_fixture_states_replay():
     # The spectral conversions postdate the fixture; the native analytic contract
     # (test_estimator.cpp::test_spectral_conversions) and the external-reference
     # parity fixture (test_spectral_conversions.py) cover them.
+    # The composite filter role (ABI 2.27) postdates the fixture; the native
+    # test_role_pipeline.cpp::test_composite_filter proves it equals the handle API.
     assert legacy_methods | new_methods == {
         m for m, c in _REGISTRY.items() if issubclass(c, roles.NativeEstimator)
     }

@@ -25,6 +25,13 @@ constexpr const char* kInputNames[N4M_FIT_INPUT_COUNT] = {
 constexpr std::uint32_t kIntermediateRoles = N4M_ROLE_TRANSFORMER | N4M_ROLE_SELECTOR;
 constexpr std::uint32_t kTerminalRoles = N4M_ROLE_REGRESSOR | N4M_ROLE_CLASSIFIER;
 
+// Y reaches a step that requires it; in a recipe of sample filters only (no
+// model to supervise) it also reaches the filters that declare it optional.
+bool routes_y(const n4m_role_pipeline_s& p, const MethodSpec& spec) noexcept {
+    const auto y = spec.inputs[N4M_FIT_INPUT_Y];
+    return y == N4M_INPUT_REQUIRED || (!p.has_terminal && y == N4M_INPUT_OPTIONAL);
+}
+
 bool column_input(int k) noexcept {
     return k == N4M_FIT_INPUT_FEATURE_GROUPS || k == N4M_FIT_INPUT_BLOCKS ||
            k == N4M_FIT_INPUT_AXIS || k == N4M_FIT_INPUT_TARGET_DOMAIN;
@@ -181,10 +188,10 @@ n4m_status_t check_routing(n4m_context_t* ctx, const n4m_role_pipeline_s& p,
     for (std::size_t s = 0; s < p.steps.size(); ++s) {
         const auto& step = p.steps[s];
         const MethodSpec& spec = spec_of(step);
-        const bool terminal = s + 1 == p.steps.size();
+        const bool terminal = p.has_terminal && s + 1 == p.steps.size();
         for (int k = 0; k < N4M_FIT_INPUT_COUNT; ++k) {
             if (spec.inputs[k] == N4M_INPUT_NONE || !present(in, k)) continue;
-            if (k == N4M_FIT_INPUT_Y && spec.inputs[k] != N4M_INPUT_REQUIRED) continue;
+            if (k == N4M_FIT_INPUT_Y && !routes_y(p, spec)) continue;
             if (column_input(k) && !original_columns) {
                 if (spec.inputs[k] != N4M_INPUT_REQUIRED) continue;
                 ctx->set_errorf(
@@ -195,8 +202,7 @@ n4m_status_t check_routing(n4m_context_t* ctx, const n4m_role_pipeline_s& p,
             }
             used[k] = true;
         }
-        if (!terminal && spec.inputs[N4M_FIT_INPUT_Y] == N4M_INPUT_REQUIRED &&
-            in.Y == nullptr && in.labels != nullptr) {
+        if (!terminal && routes_y(p, spec) && in.Y == nullptr && in.labels != nullptr) {
             used[N4M_FIT_INPUT_LABELS] = true;
         }
         if ((step.role & kIntermediateRoles) != 0) original_columns = false;
@@ -312,6 +318,7 @@ void reset(n4m_role_pipeline_s& p) noexcept {
     p.states.clear();
     p.n_features = 0;
     p.fitted = false;
+    p.fit_keep.clear();
 }
 
 }  // namespace
@@ -339,7 +346,9 @@ n4m_status_t pipeline_create(n4m_context_t* ctx, std::int32_t n_steps,
                              const char* const* method_ids, const n4m_params_t* const* params,
                              std::unique_ptr<n4m_role_pipeline_s>& out) {
     if (n_steps < 1) {
-        set_error(ctx, "a role pipeline needs at least one step (a regressor or classifier)");
+        set_error(ctx,
+                  "a role pipeline needs at least one step (a regressor or classifier, or a "
+                  "sample filter)");
         return N4M_ERR_INVALID_ARGUMENT;
     }
     auto p = std::make_unique<n4m_role_pipeline_s>();
@@ -373,16 +382,15 @@ n4m_status_t pipeline_create(n4m_context_t* ctx, std::int32_t n_steps,
         }
         const bool last = s + 1 == n_steps;
         std::uint32_t role = 0;
-        if (last) {
-            if ((spec.roles & kTerminalRoles) == 0) {
-                ctx->set_errorf(
-                    "step %d (%s): a role pipeline ends with one regressor or classifier; "
-                    "this step is not one",
-                    s, id);
-                return N4M_ERR_INVALID_ARGUMENT;
-            }
+        if (last && (spec.roles & kTerminalRoles) != 0) {
             role = (spec.roles & N4M_ROLE_REGRESSOR) != 0 ? N4M_ROLE_REGRESSOR
                                                           : N4M_ROLE_CLASSIFIER;
+        } else if (last && ((spec.roles & N4M_ROLE_SAMPLE_FILTER) == 0 || after_filters)) {
+            ctx->set_errorf(
+                "step %d (%s): a role pipeline ends with one regressor or classifier, or "
+                "holds sample filters only; this step is not one",
+                s, id);
+            return N4M_ERR_INVALID_ARGUMENT;
         } else if ((spec.roles & N4M_ROLE_SAMPLE_FILTER) != 0) {
             if (after_filters) {
                 ctx->set_errorf(
@@ -405,6 +413,8 @@ n4m_status_t pipeline_create(n4m_context_t* ctx, std::int32_t n_steps,
         const std::int32_t state_index = role == N4M_ROLE_SAMPLE_FILTER ? -1 : n_states++;
         p->steps.push_back({index, std::move(values), role, state_index});
     }
+    // Only sample filters (every earlier step is one): a retention recipe.
+    p->has_terminal = p->steps.back().role != N4M_ROLE_SAMPLE_FILTER;
     out = std::move(p);
     return N4M_OK;
 }
@@ -459,21 +469,25 @@ n4m_status_t pipeline_fit(n4m_context_t* ctx, n4m_role_pipeline_s& p,
     }
     st = check_routing(ctx, p, rows.in);
     if (st != N4M_OK) return st;
+    const std::int64_t n_rows = rows.rows();
 
     std::vector<std::unique_ptr<n4m_estimator_s>> states;
     bool original_columns = true;
+    // Fit row of each current training row, for the keep mask.
+    std::vector<std::int64_t> origin(static_cast<std::size_t>(rows.rows()));
+    for (std::size_t i = 0; i < origin.size(); ++i) origin[i] = static_cast<std::int64_t>(i);
     for (std::size_t s = 0; s < p.steps.size(); ++s) {
         const auto& step = p.steps[s];
         const MethodSpec& spec = spec_of(step);
         const std::string where = step_label(p, s);
-        const bool terminal = s + 1 == p.steps.size();
+        const bool terminal = p.has_terminal && s + 1 == p.steps.size();
         const n4m_fit_inputs_v1_t& all = rows.in;
         auto declared = [&](int k) { return spec.inputs[k] != N4M_INPUT_NONE && present(all, k); };
 
         n4m_fit_inputs_v1_t in{};
         in.struct_size = sizeof(in);
         in.X = &rows.X;
-        if (spec.inputs[N4M_FIT_INPUT_Y] == N4M_INPUT_REQUIRED) {
+        if (routes_y(p, spec)) {
             if (all.Y != nullptr) {
                 in.Y = &rows.Y;
             } else if (!terminal && all.labels != nullptr) {
@@ -537,7 +551,13 @@ n4m_status_t pipeline_fit(n4m_context_t* ctx, n4m_role_pipeline_s& p,
                 ctx->set_errorf("%s: the filter removed every training row", where.c_str());
                 return N4M_ERR_INVALID_ARGUMENT;
             }
-            if (static_cast<std::int64_t>(kept.size()) != rows.rows()) rows.keep(kept);
+            if (static_cast<std::int64_t>(kept.size()) != rows.rows()) {
+                rows.keep(kept);
+                for (std::size_t i = 0; i < kept.size(); ++i) {
+                    origin[i] = origin[static_cast<std::size_t>(kept[i])];
+                }
+                origin.resize(kept.size());
+            }
             continue;
         }
         if (!terminal) {
@@ -556,6 +576,8 @@ n4m_status_t pipeline_fit(n4m_context_t* ctx, n4m_role_pipeline_s& p,
         }
         states.push_back(std::move(est));
     }
+    p.fit_keep.assign(static_cast<std::size_t>(n_rows), 0);
+    for (std::int64_t r : origin) p.fit_keep[static_cast<std::size_t>(r)] = 1;
     p.states = std::move(states);
     p.n_features = n_features;
     p.fitted = true;
@@ -565,6 +587,10 @@ n4m_status_t pipeline_fit(n4m_context_t* ctx, n4m_role_pipeline_s& p,
 n4m_status_t pipeline_import(n4m_context_t* ctx, n4m_role_pipeline_s& p, std::int32_t n_states,
                              const void* const* buffers, const std::size_t* sizes) {
     reset(p);
+    if (!p.has_terminal) {
+        set_error(ctx, "a recipe of sample filters only keeps no fitted state to import; refit it");
+        return N4M_ERR_UNSUPPORTED;
+    }
     std::vector<const n4m_role_pipeline_s::Step*> stateful;
     for (const auto& step : p.steps) {
         if (step.state_index >= 0) stateful.push_back(&step);
@@ -731,6 +757,7 @@ n4m_status_t run_transformers(n4m_context_t* ctx, const n4m_role_pipeline_s& p,
 n4m_status_t pipeline_features(n4m_context_t* ctx, const n4m_role_pipeline_s& p,
                                const n4m_matrix_view_t* X, std::vector<double>& store,
                                n4m_matrix_view_t& features) {
+    if (p.fitted && !p.has_terminal) return pipeline_require_terminal(ctx, p);
     const std::size_t count = p.fitted ? p.states.size() - 1 : 0;
     return run_transformers(ctx, p, X, count, store, features, nullptr);
 }
@@ -754,6 +781,7 @@ n4m_status_t pipeline_transform(n4m_context_t* ctx, const n4m_role_pipeline_s& p
         set_error(ctx, "role pipeline is not fitted");
         return N4M_ERR_NOT_FITTED;
     }
+    if (!p.has_terminal) return pipeline_require_terminal(ctx, p);
     n4m_status_t st = check_input_view(ctx, X, "X");
     if (st == N4M_OK) st = pipeline_check_output(ctx, out, X->rows, pipeline_transform_cols(p));
     if (st != N4M_OK) return st;
@@ -769,6 +797,39 @@ n4m_status_t pipeline_transform(n4m_context_t* ctx, const n4m_role_pipeline_s& p
             dst[i * out->row_stride + j * out->col_stride] = at(*X, i, j);
         }
     }
+    return N4M_OK;
+}
+
+n4m_status_t pipeline_require_terminal(n4m_context_t* ctx, const n4m_role_pipeline_s& p) {
+    if (p.has_terminal) return N4M_OK;
+    set_error(ctx,
+              "the recipe holds sample filters only: it has no regressor or classifier and no "
+              "predict-time operation (read its training keep mask)");
+    return N4M_ERR_UNSUPPORTED;
+}
+
+n4m_status_t pipeline_fit_keep_mask(n4m_context_t* ctx, const n4m_role_pipeline_s& p,
+                                    std::uint8_t* mask, std::int64_t n) {
+    if (!p.fitted) {
+        set_error(ctx, "role pipeline is not fitted");
+        return N4M_ERR_NOT_FITTED;
+    }
+    if (p.fit_keep.empty()) {
+        set_error(ctx,
+                  "the training keep mask is recorded by fit; a pipeline imported from states "
+                  "has none");
+        return N4M_ERR_UNSUPPORTED;
+    }
+    if (n != static_cast<std::int64_t>(p.fit_keep.size())) {
+        ctx->set_errorf("the mask holds %lld entries; the pipeline was fitted on %lld rows",
+                        static_cast<long long>(n), static_cast<long long>(p.fit_keep.size()));
+        return N4M_ERR_SHAPE_MISMATCH;
+    }
+    if (mask == nullptr) {
+        set_error(ctx, "mask is NULL");
+        return N4M_ERR_NULL_POINTER;
+    }
+    std::copy(p.fit_keep.begin(), p.fit_keep.end(), mask);
     return N4M_OK;
 }
 
