@@ -60,6 +60,12 @@ def fold_comparison(route: dict, owner: dict, other: dict) -> dict:
         "r-sdk-dag-cv": "Owner Methods vs R SDK DAG-ML CV fold contract",
         "r-sdk-portable": "Owner Methods vs R SDK portable pipeline",
         "python-core-portable": "Owner Methods vs Core Python portable pipeline",
+        # Direct Methods binding calls (execution mode out-n4a), not SDK routes.
+        "js-wasm-split-native": "Owner Methods vs Methods JS/WASM splitNative",
+        "js-wasm-role": "Owner Methods vs Methods JS/WASM role class",
+        "octave-procedure": "Owner Methods vs Methods Octave n4m.procedure",
+        "rust-linked-procedure": "Owner Methods vs Methods Rust crate, linked runtime",
+        "rust-dynamic-procedure": "Owner Methods vs Methods Rust crate, dynamic runtime",
     }.get(route["id"])
     if route["role"] == "reference":
         runtime = other["runtime"]

@@ -24,6 +24,16 @@ fixture uses a single target. Each run is audited
 for sample and group leakage and compared with the owner Python SDK run.
 Core seals every run in a results-only archive; ``--replay`` reruns each
 archived route in a fresh process and requires the exact recorded order.
+
+``--host`` adds the direct Methods binding routes of ``splitter_host_routes`` (JS/WASM,
+Octave, Rust linked and dynamic) on the same cohort. They call the binding's own splitter
+entry point and run no SDK, so they are recorded with the execution mode ``out-n4a``
+and keep their outputs inline in the comparison index, never as ``in-n4a`` archives.
+``--no-r`` leaves out the R SDK routes, ``--replay-index`` reruns the direct routes of a
+finished run in fresh processes from its sealed owner archives, and ``--negative-control``
+moves one fold-defining parameter in the hosts' request only, which no host may survive.
+The release staging (``verify_fold_case``) accepts only sealed SDK runs: it rejects an
+index that carries direct routes with ``every fold route must be a sealed SDK run``.
 """
 
 from __future__ import annotations
@@ -34,6 +44,7 @@ import json
 import os
 import shutil
 import subprocess
+from collections import Counter
 from dataclasses import replace
 from importlib.metadata import version
 from pathlib import Path
@@ -43,6 +54,7 @@ from zipfile import ZipFile
 
 import numpy as np
 
+from benchmarks.cross_binding import splitter_host_routes as direct
 from benchmarks.cross_binding.matched_typed_evidence import (
     fold_comparison as comparison,
     project_fold_case,
@@ -53,6 +65,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     compare_fold_outputs,
     path_key,
     read_archive,
+    read_archives,
     write_json,
 )
 from benchmarks.cross_binding.qualify_registry_splitters import Case
@@ -139,7 +152,7 @@ def portable_definition(test_size: float) -> dict:
 
 def recipe(node: dict) -> dict:
     return {
-        "language": "r" if node["host"] == "nirs4all-r-sdk" else "python",
+        "language": {"nirs4all-r-sdk": "r", **direct.LANGUAGES}.get(node["host"], "python"),
         "profile": PROFILE,
         "comparison_scope": "matched",
         "pipeline": [
@@ -164,8 +177,14 @@ def r_native_route(method: str, params: dict) -> dict:
     return {"id": "r-sdk-native-split", "role": "binding", "node": node, "recipe": recipe(node)}
 
 
-def plan_routes(method: str, case: Case) -> list[dict]:
-    """Return every route eligible for this case, owner Python SDK run first."""
+def plan_routes(
+    method: str, case: Case, *, r: bool = True, direct_routes=()
+) -> list[dict]:
+    """Return every route eligible for this case, owner Python SDK run first.
+
+    ``r=False`` leaves out the R SDK routes. ``direct_routes`` appends the Methods binding routes
+    of ``splitter_host_routes``, which are direct binding calls and never SDK pipelines.
+    """
     native = METHODS[method]
     python = {"host": "nirs4all-python-sdk", "method": method, "params": case.params}
     if method in GROUPED_METHODS:
@@ -196,13 +215,16 @@ def plan_routes(method: str, case: Case) -> list[dict]:
             },
         },
     ]
+    hosts = [direct.plan_route(route, method, case.params) for route in direct_routes]
     multiresponse = case.y is not None and case.y.shape[1] > 1
     r_route = r_native_route(method, case.params)
     if multiresponse:
-        return [*routes, r_route] if method in MULTIRESPONSE_METHODS else routes
+        extra = [r_route] if r and method in MULTIRESPONSE_METHODS else []
+        return [*routes, *extra, *hosts]
     r_node = r_route["node"]
-    routes.append(r_route)
-    if method in FOLD_METHODS:
+    if r:
+        routes.append(r_route)
+    if r and method in FOLD_METHODS:
         routes.append(
             {
                 "id": "r-sdk-dag-cv",
@@ -229,6 +251,8 @@ def plan_routes(method: str, case: Case) -> list[dict]:
                 "nirs4all_core.run_portable_pipeline",
             ),
         ):
+            if host == "nirs4all-r-sdk" and not r:
+                continue
             node = (
                 r_node if host == "nirs4all-r-sdk" else {"host": host, "method": method}
             )
@@ -245,7 +269,7 @@ def plan_routes(method: str, case: Case) -> list[dict]:
                     },
                 }
             )
-    return routes
+    return [*routes, *hosts]
 
 
 def ranks(ids: list[str], train: list[str], test: list[str]) -> list[int]:
@@ -255,6 +279,24 @@ def ranks(ids: list[str], train: list[str], test: list[str]) -> list[int]:
     order = {sample: rank for rank, sample in enumerate(train, start=1)}
     order.update({sample: -rank for rank, sample in enumerate(test, start=1)})
     return [order[sample] for sample in ids]
+
+
+def host_output(ids: list[str], folds: list[dict]) -> list[dict]:
+    """Fold outputs of a binding that reports row indices (a lone index is a JSON scalar)."""
+
+    def rows(value) -> list[str]:
+        values = [value] if isinstance(value, (int, float)) else (value or [])
+        return [ids[int(row)] for row in values]
+
+    return [
+        {
+            "name": f"fold-{index}",
+            "input_partition": "fit",
+            "sample_ids": ids,
+            "values": ranks(ids, rows(fold["train"]), rows(fold["test"])),
+        }
+        for index, fold in enumerate(folds)
+    ]
 
 
 def core_portable(inputs: dict, node: dict) -> tuple[list[dict], dict]:
@@ -364,18 +406,24 @@ def experiment(method: str, settings: dict) -> dict:
             "numpy": ("numpy",),
         }
         reference_versions = {dep: version(dep) for dep in dependencies[package]}
-    rows = []
+    rows, refusals = [], []
+    hosts = settings.get("hosts")
+    direct_routes = direct.routes_of(hosts["families"]) if hosts else []
     for case in cohort_cases(method):
         scenario = case.label.replace("/", "-")
+        if settings.get("cases") and f"splitters.{method}/{scenario}" not in settings["cases"]:
+            continue
         inputs = case_inputs(case)
         routes = [
             {**route, "recipe": recipe(route["node"])}
-            for route in plan_routes(method, case)
+            for route in plan_routes(
+                method, case, r=settings.get("r") is not None, direct_routes=direct_routes
+            )
         ]
         runs = {}
         for route in routes:
             host = route["recipe"]["pipeline"][0]["host"]
-            if host == "nirs4all-r-sdk":
+            if host == "nirs4all-r-sdk" or host in direct.LANGUAGES:
                 continue
             outputs, observations, elapsed_ms = execute(route, scenario, inputs)
             runtime = {**sdk_runtime, **native_runtime, **observations}
@@ -409,9 +457,41 @@ def experiment(method: str, settings: dict) -> dict:
                         "observations": run["observations"],
                     },
                 }
+        host_routes = [route["id"] for route in routes if route["id"] in direct.ROUTES]
+        if host_routes:
+            work = hosts["work"] / path_key(method) / path_key(scenario)
+            outcomes = direct.run_case(
+                hosts, work, scenario, method, inputs, case.params, host_routes
+            )
+            for route_id, outcome in outcomes.items():
+                try:
+                    if outcome["status"] == "ok":
+                        runs[route_id] = {
+                            "outputs": host_output(
+                                inputs["fit"]["sample_ids"], outcome["folds"]
+                            ),
+                            "runtime": {
+                                **outcome["runtime"],
+                                "elapsed_ms": outcome["elapsed_ms"],
+                            },
+                        }
+                        continue
+                    kind, reason = outcome["kind"], outcome["reason"]
+                except (ValueError, IndexError, KeyError, TypeError) as error:
+                    kind, reason = "FoldContract", f"{type(error).__name__}: {error}"
+                refusals.append(
+                    {
+                        "case": f"splitters.{method}/{scenario}",
+                        "route": route_id,
+                        "kind": kind,
+                        "reason": " ".join(str(reason).split()),
+                    }
+                )
         records, comparisons = [], []
         owner = runs["python-sdk-methods"]
         for route in routes:
+            if route["id"] not in runs:
+                continue
             run = runs[route["id"]]
             audit = leakage_audit(method, inputs, run["outputs"])
             observations = run["runtime"].get("observations", {})
@@ -427,7 +507,7 @@ def experiment(method: str, settings: dict) -> dict:
             records.append(
                 {
                     "id": route["id"],
-                    "mode": "in-n4a",
+                    "mode": route.get("mode", "in-n4a"),
                     "role": route["role"],
                     "recipe": route["recipe"],
                     "outputs": run["outputs"],
@@ -436,7 +516,8 @@ def experiment(method: str, settings: dict) -> dict:
                 }
             )
             if route["id"] != "python-sdk-methods":
-                comparisons.append(comparison(route, owner, run))
+                control = bool(hosts and hosts.get("negative_control"))
+                comparisons.append(compare_route(route, owner, run, tolerate=control))
         rows.append(
             {
                 "id": scenario,
@@ -445,7 +526,18 @@ def experiment(method: str, settings: dict) -> dict:
                 "comparisons": comparisons,
             }
         )
-    return {"method_id": f"splitters.{method}", "cases": rows}
+    return {"method_id": f"splitters.{method}", "cases": rows, "refusals": refusals}
+
+
+def compare_route(route: dict, owner: dict, run: dict, *, tolerate: bool = False) -> dict:
+    try:
+        return comparison(route, owner, run)
+    except ValueError as error:
+        if not tolerate:
+            raise
+        # A negative control may change the fold count: its folds cannot be accepted.
+        return {"name": None, "route": route["id"], "order_required": True,
+                "passed": False, "error": str(error)}
 
 
 def r_settings(args: argparse.Namespace) -> dict:
@@ -579,51 +671,229 @@ def replay(archives: list[Path], args: argparse.Namespace) -> int:
     return int(not all(item["exact_replay"] for item in report))
 
 
+def host_settings(args: argparse.Namespace, library: Path) -> dict | None:
+    """Settings of the direct Methods binding hosts selected with ``--host``; None when none is."""
+    if not args.host:
+        return None
+    families = list(direct.FAMILIES) if "all" in args.host else args.host
+    needed = {
+        "js-wasm": ("wasm_package",),
+        "octave": ("octave_home", "octave_package"),
+        "rust-linked": ("rust_linked",),
+        "rust-dynamic": ("rust_dynamic",),
+    }
+    missing = [
+        "--" + name.replace("_", "-")
+        for family in families
+        for name in needed[family]
+        if getattr(args, name) is None
+    ]
+    if missing:
+        raise SystemExit(f"The selected hosts need {', '.join(missing)}")
+    sha = hashlib.sha256(library.read_bytes()).hexdigest()
+    return {
+        "families": families,
+        "library": library,
+        "library_sha256": sha,
+        "revision": runtime_versions(library)[0]["library_revision"],
+        "node": args.node,
+        "wasm_package": args.wasm_package,
+        "octave_home": args.octave_home,
+        "octave_package": args.octave_package,
+        "rust_linked": args.rust_linked,
+        "rust_dynamic": args.rust_dynamic,
+        "timeout": args.host_timeout,
+        "expect_wasm_sha256": args.expect_wasm_sha256,
+        "negative_control": args.negative_control,
+        "work": args.out / "work",
+    }
+
+
+def replay_direct(indexes: list[Path], args: argparse.Namespace, hosts: dict) -> int:
+    """Rerun the direct routes of finished runs in fresh host processes.
+
+    The fit cohort and parameters come from the Core-sealed owner archive of each case, not from
+    the earlier run's memory. Every fresh fold must equal the sealed owner result and, value for
+    value, the outputs the earlier run recorded for that route.
+    """
+    cases = []
+    for path in indexes:
+        index = json.loads(path.read_bytes())
+        method = index["method_id"].removeprefix("splitters.")
+        cases += [(path, method, case["id"], {row["id"]: row for row in case["runs"]})
+                  for case in index["cases"]]
+    owners = read_archives(
+        [path.parent / rows["python-sdk-methods"]["archive"] for path, _, _, rows in cases],
+        args.core_sdk,
+        args.node,
+    )
+    report = []
+    for (path, method, scenario, rows), owner in zip(cases, owners, strict=True):
+        recorded = {
+            route: row
+            for route, row in rows.items()
+            if route in direct.ROUTES and direct.ROUTES[route][0] in hosts["families"]
+        }
+        for route, row in recorded.items():
+            if row["mode"] != direct.MODE:
+                raise ValueError(f"{scenario}/{route}: a direct binding route is not {direct.MODE}")
+            if row["runtime"]["native_library_sha256"] != hosts["library_sha256"]:
+                raise ValueError(f"{scenario}/{route}: recorded on another libn4m than this one")
+        if not recorded:
+            continue
+        step = owner["recipe"]["pipeline"][0]
+        fresh = direct.run_case(
+            hosts, hosts["work"] / method / scenario, scenario, method, owner["dataset"],
+            step["params"], list(recorded),
+        )
+        ids = owner["dataset"]["fit"]["sample_ids"]
+        for route, row in recorded.items():
+            entry = {"index": str(path), "case": f"splitters.{method}/{scenario}", "route": route}
+            if fresh[route]["status"] != "ok":
+                report.append({**entry, "exact_replay": False, "reason": fresh[route]["reason"]})
+                continue
+            outputs = host_output(ids, fresh[route]["folds"])
+            outcome = compare_fold_outputs(outputs, owner["result"]["outputs"])
+            identical = [o["values"] for o in outputs] == [o["values"] for o in row["outputs"]]
+            report.append({**entry, **outcome,
+                           "exact_replay": outcome["order_differences"] == 0 and identical,
+                           "recorded_identical": identical})
+    print(json.dumps(report, indent=2))
+    return int(not report or not all(item["exact_replay"] for item in report))
+
+
+def write_tsv(path: Path, tag: str, columns: tuple, rows: list[dict]) -> None:
+    """Grep-able rows: every line starts with ``tag``."""
+    lines = ["\t".join(("tag", *columns))]
+    lines += ["\t".join((tag, *(str(row[name]) for name in columns))) for row in rows]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def summarize(results: list[dict], probes: list[dict]) -> dict:
+    totals = Counter()
+    for result in results:
+        for row in result["cases"]:
+            for run in row["runs"]:
+                audit = "pass" if run["runtime"]["leakage_audit"]["passed"] else "fail"
+                totals[f"{run['id']}:leakage-audit-{audit}"] += 1
+            for check in row["comparisons"]:
+                totals[f"{check['route']}:{'pass' if check['passed'] else 'fail'}"] += 1
+                totals[f"{check['route']}:order_differences"] += check.get("order_differences") or 0
+        for refusal in result["refusals"]:
+            totals[f"{refusal['route']}:refused"] += 1
+    return {
+        "totals": dict(sorted(totals.items())),
+        "refusals": sum(len(result["refusals"]) for result in results),
+        "probes": {"total": len(probes),
+                   "unexpected_acceptance": sum(row["outcome"] != "refused" for row in probes)},
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--core-sdk", required=True, type=Path)
     parser.add_argument("--node", default="node")
-    parser.add_argument("--rscript", required=True)
+    parser.add_argument("--rscript")
     parser.add_argument(
-        "--r-libs", required=True, help="R library path with nirs4all, n4m, dagml"
+        "--r-libs", help="R library path with nirs4all, n4m, dagml"
     )
-    parser.add_argument("--r-sdk-revision", required=True)
+    parser.add_argument("--r-sdk-revision")
+    parser.add_argument("--no-r", action="store_true", help="Leave out every R SDK route")
     parser.add_argument("--native-library", required=True, type=Path)
     parser.add_argument("--dag-cli", type=Path)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--preview", type=Path, help="Extend the sealed preview with native R multiresponse SPXY runs")
     parser.add_argument("--method", choices=METHODS, action="append")
+    parser.add_argument("--case", action="append", help="Only this splitters.<method>/<scenario>")
     parser.add_argument("--replay", type=Path, action="append")
+    direct_group = parser.add_argument_group("direct Methods binding routes (mode out-n4a)")
+    direct_group.add_argument(
+        "--host", action="append", choices=[*direct.FAMILIES, "all"]
+    )
+    direct_group.add_argument("--wasm-package", type=Path, help="Methods npm dist directory")
+    direct_group.add_argument("--octave-home", type=Path)
+    direct_group.add_argument("--octave-package", type=Path)
+    direct_group.add_argument("--rust-linked", type=Path)
+    direct_group.add_argument("--rust-dynamic", type=Path)
+    direct_group.add_argument("--host-timeout", type=int, default=3600)
+    direct_group.add_argument("--expect-library-sha256")
+    direct_group.add_argument("--expect-wasm-sha256")
+    direct_group.add_argument(
+        "--replay-index", type=Path, action="append",
+        help="comparison-index.json of a finished run: rerun its direct routes from the sealed archives",
+    )
+    direct_group.add_argument(
+        "--negative-control", action="store_true",
+        help="Move one fold-defining parameter in the hosts' request only: no host may then match",
+    )
     args = parser.parse_args()
+    uses_r = not args.no_r
+    if uses_r and not (args.rscript and args.r_libs and args.r_sdk_revision):
+        parser.error("--rscript, --r-libs and --r-sdk-revision are required unless --no-r")
     if args.preview:
-        if args.out is None or args.replay:
-            parser.error("--preview requires a new --out directory")
+        if args.out is None or args.replay or not uses_r:
+            parser.error("--preview requires R and a new --out directory")
         return extend_multiresponse(args)
-    if args.dag_cli is None:
+    if uses_r and args.dag_cli is None:
         parser.error("--dag-cli is required for the full cohort and DAG replay")
     if args.replay:
+        if not uses_r:
+            parser.error("--replay reruns archived SDK routes and needs R")
         return replay(args.replay, args)
     if args.out is None:
         parser.error("--out is required for new experiments")
     library = Path(os.environ["N4M_LIB_PATH"]).resolve()
     if library != args.native_library.resolve():
         parser.error("N4M_LIB_PATH and --native-library must name the same library")
-    settings = {"library": library, "r": r_settings(args)}
+    if args.expect_library_sha256 and (
+        hashlib.sha256(library.read_bytes()).hexdigest() != args.expect_library_sha256
+    ):
+        parser.error("N4M_LIB_PATH is not the expected candidate library")
+    hosts = host_settings(args, library)
+    if args.replay_index:
+        if hosts is None or args.out.exists():
+            parser.error("--replay-index needs --host and a new --out directory")
+        return replay_direct(args.replay_index, args, hosts)
+    settings = {
+        "library": library,
+        "r": r_settings(args) if uses_r else None,
+        "hosts": hosts,
+        "cases": set(args.case) if args.case else None,
+    }
     args.out.mkdir(parents=True, exist_ok=True)
-    failed = 0
+    results = []
     for method in args.method or sorted(METHODS):
-        results = experiment(method, settings)
-        collect(results, "test", args.out / method, args.core_sdk, args.node)
-        failed += sum(
-            not comparison["passed"]
-            for row in results["cases"]
-            for comparison in row["comparisons"]
-        ) + sum(
-            not run["runtime"]["leakage_audit"]["passed"]
-            for row in results["cases"]
-            for run in row["runs"]
-        )
-    return int(failed > 0)
+        result = experiment(method, settings)
+        if result["cases"]:
+            collect(result, "test", args.out / method, args.core_sdk, args.node)
+            results.append(result)
+    probes = direct.probe(hosts, hosts["work"], hosts["families"]) if hosts else []
+    summary = summarize(results, probes)
+    if hosts:
+        refusals = [row for result in results for row in result["refusals"]]
+        write_tsv(args.out / "refusals.tsv", "REFUSAL", ("route", "case", "kind", "reason"), refusals)
+        write_tsv(args.out / "probes.tsv", "PROBE", ("outcome", "route", "probe", "kind", "reason"), probes)
+        runtimes = {}
+        for result in results:
+            for row in result["cases"]:
+                for run in row["runs"]:
+                    if run["mode"] == direct.MODE:
+                        runtimes.setdefault(direct.ROUTES[run["id"]][0], run["runtime"])
+        write_json(args.out / "summary.json", {
+            "profile": PROFILE, "native_library": str(library),
+            "native_library_sha256": hosts["library_sha256"], "negative_control": args.negative_control,
+            "host_runtimes": runtimes, **summary,
+        })
+    print(json.dumps(summary, indent=2))
+    checks = [c for result in results for row in result["cases"] for c in row["comparisons"]]
+    if args.negative_control:
+        # The control worked only if no perturbed host fold was accepted as matching the owner.
+        return int(any(c["passed"] for c in checks if c["route"] in direct.ROUTES))
+    failed = sum(not check["passed"] for check in checks) + sum(
+        not run["runtime"]["leakage_audit"]["passed"]
+        for result in results for row in result["cases"] for run in row["runs"]
+    )
+    return int(failed > 0 or summary["probes"]["unexpected_acceptance"] > 0)
 
 
 if __name__ == "__main__":

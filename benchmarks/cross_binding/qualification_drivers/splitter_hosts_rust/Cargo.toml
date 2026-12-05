@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+[package]
+name = "n4m-rust-splitter-hosts"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# One binary per Methods runtime linkage, as in the Rust PLS qualification crate:
+# `methods-linked` maps libn4m before `main`; `methods-dynamic` opens the file named by
+# N4M_LIBRARY_PATH. Build with `--config patch.crates-io.n4m.path=<checkout>/bindings/rust/n4m`.
+[features]
+default = ["methods-dynamic"]
+methods-dynamic = ["n4m/dynamic"]
+methods-linked = ["n4m/linked"]
+
+[dependencies]
+n4m = { version = ">=0.6, <0.7", default-features = false }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[workspace]
