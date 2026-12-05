@@ -552,11 +552,6 @@ def _reduce(spec: DonorOpSpec, out: Any) -> np.ndarray:
     return np.asarray(out, dtype=np.float64).ravel()
 
 
-def _n_components(spec: DonorOpSpec) -> int:
-    nc = spec.idiom_kwargs.get("n_components")
-    return int(nc) if nc is not None else 5
-
-
 def cross_parity(spec: DonorOpSpec, n4m_vec: np.ndarray, ref_vec: np.ndarray,
                  rows: int, tol_rel: float) -> tuple[bool, float, float]:
     """Compare n4m vs nirs4all UNDER spec.parity_convention.
@@ -568,7 +563,6 @@ def cross_parity(spec: DonorOpSpec, n4m_vec: np.ndarray, ref_vec: np.ndarray,
     """
     conv = spec.parity_convention
     if conv == "pca_sign":
-        k = _n_components(spec)
         a = n4m_vec.reshape(rows, -1)
         b = ref_vec.reshape(rows, -1)
         if a.shape != b.shape:

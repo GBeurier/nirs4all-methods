@@ -430,7 +430,7 @@ def render(csv_path: Path, out_path: Path,
                 "method's gate-2 tolerance or below the binding drift band")
     out.append(f"- {ICON_FAIL} **divergent** — outside the gate's tolerance band")
     out.append(f"- {ICON_TIMEOUT} cell hit the 24 h wall-clock guard")
-    out.append(f"- `—` see *Why a cell is empty* below\n")
+    out.append("- `—` see *Why a cell is empty* below\n")
 
     out.append("**Bold** = fastest cell on the row, **counted only among "
                 f"cells whose relevant gate is {ICON_OK}**. For internal "

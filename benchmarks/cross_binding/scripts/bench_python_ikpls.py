@@ -6,7 +6,6 @@ sklearn's PLSRegression but written in numpy + numba (PyPI: ikpls).
 from __future__ import annotations
 
 import json
-import sys
 import numpy as np
 
 from _common import (parse_args, time_runs_seeded, emit_record,

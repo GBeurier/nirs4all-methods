@@ -246,7 +246,6 @@ def _model_fit_predict_pls4all(ctx, cfg, X, Y, *, n_components,
                                algorithm, solver, deflation, X_eval=None, **_) -> object:
     """Use the canonical model API for methods that are not MethodResult
     entry points (`pls`, `pcr`, `opls`)."""
-    import pls4all
     from pls4all._model import Model
 
     cfg.algorithm = algorithm
@@ -1148,7 +1147,6 @@ def _n_pls_pls4all(ctx, cfg, X, Y, *, n_components, mode_j, mode_k,
     import pls4all
     X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
     Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
-    n = int(X_arr.shape[0])
     p = int(X_arr.shape[1])
     j = int(mode_j)
     k = int(mode_k)

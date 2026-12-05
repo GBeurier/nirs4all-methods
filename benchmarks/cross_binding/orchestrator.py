@@ -25,7 +25,6 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import math
 import os
 import shutil
 import subprocess
@@ -34,7 +33,6 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from typing import Iterable
 
 import numpy as np
 
@@ -1255,7 +1253,6 @@ def main():
     # ---- Phase 3: resolve resume / defer rules per cell (sequential, fast) ----
     pending_cells: list[dict] = []
     cell_count = 0
-    print_lock = threading.Lock()
     for cell in cells_to_run:
         algo, name, n, p, thr, build = (cell["algo"], cell["name"], cell["n"],
                                          cell["p"], cell["thr"], cell["build"])
