@@ -386,7 +386,9 @@ def measure(args) -> int:
     (args.out / "results.sha256").write_text(f"{sha(raw)}  results.json\n")
     summarize(records)
     print(f"sealed: {len(reopened)} results-only Core archives reopened")
-    return 0 if all(r["status"] in {"matched", "refused"} for r in records) else 1
+    # Expected refusals (held-out rows, positional permutations) are judged inside a run that ran;
+    # a route process that failed is never a pass.
+    return 0 if all(r["status"] == "matched" for r in records) else 1
 
 
 def summarize(records: list[dict]) -> None:
