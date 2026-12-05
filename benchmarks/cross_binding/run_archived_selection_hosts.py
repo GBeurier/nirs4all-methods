@@ -218,13 +218,15 @@ def run_rust(args, jobs, work, linkage):
 
 
 def run_octave(args, found, work):
-    """Octave through DAG-ML: REFIT, export and a fresh target-free replay per scope (no fold vector input).
+    """Octave through DAG-ML: REFIT, export and a fresh target-free replay per scope.
 
-    The owner Octave adapter accepts only ``block_sizes``, ``feature_groups``, ``X_target`` and ``sample_weight`` as extra
-    fit inputs, so a selector that takes the archived ``fold_ids`` is reported as unsupported, not run with another
-    fold plan. The Octave controller returns predictions only: the selected columns are read from the exported REFIT
-    selector state with the Methods Python binding (declared in ``selection_reader``), which also projects the
-    held-out rows.
+    A selector that takes the archived ``fold_ids`` receives it through the DAG adapter's sample-ID keyed ``fold_ids``
+    row input, at REFIT only, when ``--octave-fold-ids`` is given; the fit audit must show the archived vector of the
+    fit rows. Without the flag such a scope stays unsupported, never run under another fold plan. The Octave
+    controller returns predictions only, and the MEX ``RolePipeline.stepFitResult`` publishes no entry for an
+    imported selector state: the selected columns are read
+    from the exported REFIT selector state with the Methods Python binding (declared in ``selection_reader``), which
+    also projects the held-out rows.
     """
     import importlib.metadata
 
@@ -246,7 +248,7 @@ def run_octave(args, found, work):
     results = []
     for scope in found:
         name = f"{scope['method']}--{scope['id']}"
-        if scope["fold_ids"]:
+        if scope["fold_ids"] and not args.octave_fold_ids:
             results.append({"id": name, "unsupported": OCTAVE_FOLD_GAP})
             continue
         fit, evaluate = scope["dataset"]["fit"], scope["dataset"]["evaluate"]
@@ -259,8 +261,9 @@ def run_octave(args, found, work):
         label = "sel-" + hashlib.sha256(name.encode()).hexdigest()[:12]
         directory = work / "octave" / label
         directory.mkdir(parents=True)
-        predictions, runtime, dsl, payload = run_dag_octave(args, adapter, dataset, steps, {}, label, directory,
-                                                            node="model:selection-ridge")
+        predictions, runtime, dsl, payload = run_dag_octave(
+            args, adapter, dataset, steps, {}, label, directory, node="model:selection-ridge",
+            fold_ids=fit["fold_ids"] if scope["fold_ids"] else None)
         saved = json.loads(payload.decode("utf-8"))
         qualified = [f"data:x/{column}" for column in names]
         if saved["schema"] != "dagml.methods.regression.v1" or saved["feature_names"] != qualified or len(saved["states"]) != 2:
@@ -277,11 +280,14 @@ def run_octave(args, found, work):
             dag_extension_sha256=file_sha256(Path(dag_native.__file__)),
             dag_octave_adapter_sha256=file_sha256(args.dag_source / OWNER_ADAPTER),
             dag_octave_driver_sha256=file_sha256(args.dag_source / OWNER_DRIVER),
+            octave_role_pipeline_mex_sha256=file_sha256(args.methods_octave / "+n4m" / "n4m_role_pipeline_mex.mex"),
             refit_artifact_sha256=hashlib.sha256(payload).hexdigest(), dag_label=label,
             projection_executor="n4m Python binding transform of the Octave-fitted selector state")
         if list(ENTRYPOINTS) != runtime["entrypoints"]:
             raise ValueError(f"{name}: unexpected DAG entrypoints")
-        expected = expected_inputs(scope["dataset"], False)
+        expected = expected_inputs(scope["dataset"], scope["fold_ids"])
+        if scope["fold_ids"] and runtime["fold_ids_raw_f64le_sha256"] != expected["sha256"]["fold_ids"]:
+            raise ValueError(f"{name}: the Octave fit received another fold vector than the archived one")
         results.append({
             "id": name, "runtime": runtime,
             "recipe": {"language": "Octave", "pipeline": [{"id": "model", "kind": "model", "inputs": [],
@@ -458,6 +464,8 @@ def main():
     parser.add_argument("--dag-adapter-revision")
     parser.add_argument("--octave", type=Path)
     parser.add_argument("--methods-octave", type=Path)
+    parser.add_argument("--octave-fold-ids", action="store_true",
+                        help="pass archived fold vectors to the DAG Octave adapter's fold_ids row input")
     parser.add_argument("--r-sdk-source", type=Path)
     parser.add_argument("--r-sdk-revision")
     parser.add_argument("--r-library", type=Path)

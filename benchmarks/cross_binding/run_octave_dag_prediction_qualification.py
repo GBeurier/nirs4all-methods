@@ -290,7 +290,7 @@ def owner_adapter(source, expected_revision=DAG_REVISION):
 
 def prepared_worker(
     adapter, args, work, stage, partition, operator, targets, node=NODE, *, target_names=("y",),
-    allow_training_rows=False, fit_inputs=None, allow_missing=False,
+    allow_training_rows=False, fit_inputs=None, allow_missing=False, row_inputs=None,
 ):
     sources = {
         SOURCE: {
@@ -306,6 +306,8 @@ def prepared_worker(
         response_options["fit_inputs"] = fit_inputs
     if allow_missing:
         response_options["allow_missing_features"] = True
+    if row_inputs:
+        response_options["row_inputs"] = row_inputs
     prepared = adapter.prepare_octave(args.octave, work, stage, sources, {node: operator}, targets, **response_options)
     wrapper = Path(prepared["workdir"]) / "run-frozen-worker"
     wrapper.write_text(
@@ -344,8 +346,14 @@ def binary64_digest(values):
 
 
 def run_dag_octave(args, adapter, dataset, steps, node_params, label, work, node=NODE, *,
-                   target_names=None, allow_training_rows=False, fit_inputs=None, allow_missing=False):
+                   target_names=None, allow_training_rows=False, fit_inputs=None, allow_missing=False,
+                   fold_ids=None):
     """Fit one RolePipeline by DAG REFIT, then replay it in a fresh target-free worker.
+
+    ``fold_ids`` (one integer per fit row, in ``dataset["fit"]`` order) is passed to the
+    REFIT worker only, as the sample-ID keyed ``fold_ids`` row input of the DAG adapter;
+    the target-free replay never receives it. The fit audit must show the vector of the
+    fit rows in their REFIT order.
 
     Returns the held-out predictions in evaluation order, the route runtime, the
     DAG recipe and the exported REFIT artifact payload (the Methods states).
@@ -363,9 +371,16 @@ def run_dag_octave(args, adapter, dataset, steps, node_params, label, work, node
         "sample_ids": fit["sample_ids"],
         "values": target_rows,
     }
+    row_inputs = None
+    if fold_ids is not None:
+        if len(fold_ids) != len(fit["sample_ids"]) or any(
+                isinstance(v, bool) or not isinstance(v, (int, float)) or v != int(v) for v in fold_ids):
+            raise ValueError("The fold vector needs one integer per fit sample ID")
+        row_inputs = {"fold_ids": {"sample_ids": list(fit["sample_ids"]), "values": [int(v) for v in fold_ids]}}
     capture = prepared_worker(
         adapter, args, work, "capture", fit, operator, targets, node, target_names=target_columns,
         allow_training_rows=allow_training_rows, fit_inputs=fit_inputs, allow_missing=allow_missing,
+        row_inputs=row_inputs,
     )
     binary64_transport = isinstance(json.loads(Path(capture["config"]).read_bytes())["sources"][SOURCE]["rows"], dict)
     exported = []
@@ -486,6 +501,13 @@ def run_dag_octave(args, adapter, dataset, steps, node_params, label, work, node
             if inputs != attached:
                 raise ValueError("The Octave controller received different additional fit input values")
             runtime["fit_input_raw_f64le_sha256"] = attached
+    if fold_ids is not None:
+        (fit_record,) = [row for row in fit_events if row["operation"] == "fit"]
+        # The adapter joins the vector to its REFIT rows by sample ID; the fit order is fit["sample_ids"].
+        if fit_record.get("fold_ids_sha256") != binary64_digest([float(v) for v in fold_ids]):
+            raise ValueError("The Octave controller did not fit with the archived fold vector of its rows")
+        runtime["fold_ids_raw_f64le_sha256"] = fit_record["fold_ids_sha256"]
+        runtime["fold_ids_transport"] = "DAG adapter row input keyed by fit sample ID (REFIT only)"
     return values, runtime, dsl, exported[0]
 
 
