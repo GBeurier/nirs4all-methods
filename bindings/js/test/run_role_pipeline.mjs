@@ -202,5 +202,45 @@ for (const steps of [["models.regularized.ridge"], ["preprocessing.scatter.snv",
     withModel.dispose();
 }
 
+// ABI 2.28: EPO fitted on a measured external parameter (its d) per row and
+// applied with the d of new rows; the spectral encoding transformer role scores
+// like the standalone encoder.
+{
+    const y = Array.from(fx.y_train);
+    const d = y.map((v, i) => 0.1 * v + 0.05 * (i % 7));
+    const xNew = matrix(fx.x_test);
+    const dNew = Array.from({ length: xNew.rows }, (_, i) => 0.3 - 0.11 * i);
+    const steps = [{ methodId: "preprocessing.orthogonalization.epo", params: { scale: true } },
+        "models.regularized.ridge"];
+    // d = y is the derived-D fit: the same fitted states.
+    const derived = n4m.RolePipeline.fromSteps(steps).fit(xTrain, y);
+    const explicit = n4m.RolePipeline.fromSteps(steps).fit(xTrain, y, { externalParameter: y });
+    assert.deepEqual(explicit.exportStates(), derived.exportStates());
+    const measured = n4m.RolePipeline.fromSteps(steps).fit(xTrain, y, { externalParameter: d });
+    const withD = measured.transform(xNew, undefined, { externalParameter: dNew });
+    assert.deepEqual(measured.transform(xNew, undefined, { externalParameter: dNew }).data, withD.data);
+    assert.notDeepEqual(measured.transform(xNew).data, withD.data);
+    assert.throws(() => measured.transform(xNew, undefined, { externalParameter: dNew.slice(1) }),
+                  /externalParameter/);
+    assert.throws(() => measured.transform(xNew, undefined, { externalParameter: dNew.map(() => NaN) }),
+                  /not finite/);
+    assert.throws(() => n4m.RolePipeline.fromSteps(["preprocessing.scatter.snv", "models.regularized.ridge"])
+        .fit(xTrain, y, { externalParameter: d }), /not used by any step/);
+    for (const p of [derived, explicit, measured]) p.dispose();
+
+    for (const [params, options] of [
+        [{ kind: "lvse", width: 4, rank: 2 }, { kind: "lvse", width: 4, rank: 2 }],
+        [{ kind: "gcu", rank: 1, max_iter: 100, tol: 1e-8 }, { kind: "gcu", rank: 1, maxIter: 100, tolerance: 1e-8 }],
+    ]) {
+        const encoded = n4m.RolePipeline.fromSteps([
+            { methodId: "preprocessing.feature_selection.spectral_encoding", params }, "models.regularized.ridge",
+        ]).fit(xTrain, y);
+        const standalone = new n4m.SpectralEncoder(options).fit(xTrain);
+        assert.deepEqual(encoded.transform(xNew).data, standalone.transform(xNew).data);
+        standalone.dispose();
+        encoded.dispose();
+    }
+}
+
 console.log(`role pipeline: ${fx.cases.length} shared cases, ${fx.label_cases.length} label cases, ` +
             `${fx.name_cases.length} name cases, 2 cross-language pipelines OK`);

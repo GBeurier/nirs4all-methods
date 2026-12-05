@@ -169,6 +169,10 @@
 #' @param y Responses (regression) or class labels (classification).
 #' @param sample_weight,groups,feature_groups,blocks,axis,X_target,fold_ids
 #'   Optional fit inputs, routed natively to the steps that declare them.
+#' @param external_parameter Optional measured value per row (ABI 2.28; the
+#'   external d of EPO), routed to the steps that declare it: at fit one per
+#'   row of \code{X}; at \code{n4m_estimator_transform()} one per new row,
+#'   applied by those steps instead of their calibration-only transform.
 #' @param type For a final classifier: \code{"class"}, \code{"prob"} or
 #'   \code{"decision"}.
 #' @param allow_training_rows Export states that embed training rows.
@@ -223,7 +227,8 @@ n4m_role_pipeline <- function(steps) {
 n4m_estimator_fit.n4m_role_pipeline <- function(object, X, y = NULL, sample_weight = NULL,
                                                 groups = NULL, feature_groups = NULL,
                                                 blocks = NULL, axis = NULL, X_target = NULL,
-                                                fold_ids = NULL, ...) {
+                                                fold_ids = NULL, external_parameter = NULL,
+                                                ...) {
   x <- .n4m_role_x(X)
   n <- nrow(x$X)
   labels <- NULL
@@ -241,7 +246,8 @@ n4m_estimator_fit.n4m_role_pipeline <- function(object, X, y = NULL, sample_weig
   inputs <- .n4m_fit_inputs(x$X, list(
     labels = labels, sample_weight = sample_weight, groups = groups,
     feature_groups = feature_groups, blocks = blocks, axis = axis,
-    X_target = if (is.null(X_target)) NULL else .n4m_role_x(X_target)$X, fold_ids = fold_ids))
+    X_target = if (is.null(X_target)) NULL else .n4m_role_x(X_target)$X, fold_ids = fold_ids,
+    external_parameter = external_parameter))
   pointer <- .Call("r_n4m_role_pipeline_fit", .n4m_role_ids(object$steps),
                    .n4m_role_params(object$steps), x$X, y_matrix, inputs, x$names,
                    PACKAGE = "n4m")
@@ -277,8 +283,12 @@ predict.n4m_role_pipeline <- function(object, newdata, type = c("class", "prob",
 
 #' @rdname n4m_role_pipeline
 #' @export
-n4m_estimator_transform.n4m_role_pipeline <- function(object, X, ...) {
-  .n4m_role_op(object, X, 1L)
+n4m_estimator_transform.n4m_role_pipeline <- function(object, X, external_parameter = NULL, ...) {
+  if (is.null(external_parameter)) return(.n4m_role_op(object, X, 1L))
+  x <- .n4m_role_x(X)
+  inputs <- .n4m_fit_inputs(x$X, list(external_parameter = external_parameter))
+  .Call("r_n4m_role_pipeline_transform_inputs", .n4m_role_pointer(object), x$X, x$names, inputs,
+        PACKAGE = "n4m")
 }
 
 #' @rdname n4m_role_pipeline

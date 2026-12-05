@@ -317,8 +317,9 @@ class RolePipeline(BaseEstimator):
         """Fit every step natively.
 
         Extra keyword inputs (``sample_weight``, ``groups``, ``feature_groups``,
-        ``blocks``, ``axis``, ``X_target``, ``fold_ids``) reach the steps whose
-        manifest declares them; the core refuses those no step uses.
+        ``blocks``, ``axis``, ``X_target``, ``fold_ids``, ``external_parameter``)
+        reach the steps whose manifest declares them; the core refuses those no
+        step uses.
         """
         handle = self._create()
         try:
@@ -417,11 +418,36 @@ class RolePipeline(BaseEstimator):
             )
         return out
 
-    def transform(self, X) -> np.ndarray:
-        """Rows after the transformers and selectors (the final step's input)."""
-        return self._matrix(
-            "n4m_role_pipeline_transform", "n4m_role_pipeline_transform_cols", X
+    def transform(self, X, *, external_parameter=None) -> np.ndarray:
+        """Rows after the transformers and selectors (the final step's input).
+
+        ``external_parameter`` (one finite value per row of X, ABI 2.28) is the
+        measured external parameter of the new rows: the transformers that
+        declare it (EPO) apply it instead of their calibration-only transform.
+        """
+        if external_parameter is None:
+            return self._matrix(
+                "n4m_role_pipeline_transform", "n4m_role_pipeline_transform_cols", X
+            )
+        handle = self._handle()
+        cols = ctypes.c_int64()
+        check(
+            lib.n4m_role_pipeline_transform_cols(handle, ctypes.byref(cols)),
+            "n4m_role_pipeline_transform_cols",
         )
+        with _Context() as ctx:
+            X_arr = self._rows(ctx, X)
+            keep: list[Any] = []
+            inputs = _fit_inputs(keep, X_arr, external_parameter=external_parameter)
+            out = np.empty((X_arr.shape[0], cols.value), dtype=np.float64)
+            out_view = numpy_to_view(out)
+            ctx.check(
+                lib.n4m_role_pipeline_transform_with_inputs(
+                    ctx.handle, handle, ctypes.addressof(inputs), ctypes.byref(out_view)
+                ),
+                "n4m_role_pipeline_transform_with_inputs",
+            )
+        return out
 
     def predict(self, X) -> np.ndarray:
         """Predictions of a regressor, or class labels of a classifier."""

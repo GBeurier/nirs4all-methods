@@ -282,6 +282,17 @@ N4M_API n4m_status_t n4m_role_pipeline_transform(n4m_context_t* ctx,
     return guarded(ctx, [&]() { return rp::pipeline_transform(ctx, *pipeline, X, out); });
 }
 
+N4M_API n4m_status_t n4m_role_pipeline_transform_with_inputs(n4m_context_t* ctx,
+                                                             const n4m_role_pipeline_t* pipeline,
+                                                             const n4m_fit_inputs_v1_t* inputs,
+                                                             n4m_matrix_view_t* out) {
+    const n4m_status_t st = check_args(ctx, pipeline);
+    if (st != N4M_OK) return st;
+    return guarded(ctx, [&]() {
+        return rp::pipeline_transform_with_inputs(ctx, *pipeline, inputs, out);
+    });
+}
+
 N4M_API n4m_status_t n4m_role_pipeline_predict(n4m_context_t* ctx,
                                                const n4m_role_pipeline_t* pipeline,
                                                const n4m_matrix_view_t* X,

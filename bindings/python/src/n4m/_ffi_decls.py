@@ -664,6 +664,7 @@ SYMBOLS = (
     ("n4m_role_pipeline_step_info_v1", (c_void_p, c_int32, c_void_p), c_int),
     ("n4m_role_pipeline_transform", (c_void_p, c_void_p, POINTER(MatrixView), POINTER(MatrixView)), c_int),
     ("n4m_role_pipeline_transform_cols", (c_void_p, POINTER(c_int64)), c_int),
+    ("n4m_role_pipeline_transform_with_inputs", (c_void_p, c_void_p, c_void_p, POINTER(MatrixView)), c_int),
     ("n4m_search_space_add_categorical", (c_void_p, c_char_p, c_int, c_void_p, c_int32), c_int),
     ("n4m_search_space_add_constraint", (c_void_p, c_int, POINTER(c_char_p), POINTER(c_char_p), c_int32), c_int),
     ("n4m_search_space_add_float", (c_void_p, c_char_p, c_double, c_double, c_double, c_int32), c_int),

@@ -315,6 +315,7 @@ def test_cross_language_fixture_states_replay():
         "preprocessing.resampling.axis_unit_conversion",
         "preprocessing.signal_conversion.splice_correction",
         "filters.composite",
+        "preprocessing.feature_selection.spectral_encoding",
     }
     assert legacy_methods.isdisjoint(new_methods)
     # Preserve every old fixture packet; StandardScale has its actual native
@@ -330,6 +331,10 @@ def test_cross_language_fixture_states_replay():
     # parity fixture (test_spectral_conversions.py) cover them.
     # The composite filter role (ABI 2.27) postdates the fixture; the native
     # test_role_pipeline.cpp::test_composite_filter proves it equals the handle API.
+    # The spectral encoder role (ABI 2.28) postdates the fixture; the native
+    # test_role_pipeline.cpp::test_spectral_encoder_role and the Python
+    # test_spectral_encoding_role_equals_the_standalone_encoder prove it equals the
+    # standalone LVSE / GCU encoders, N4ME replay included.
     assert legacy_methods | new_methods == {
         m for m, c in _REGISTRY.items() if issubclass(c, roles.NativeEstimator)
     }
@@ -846,11 +851,13 @@ def reference_transformer(cls, est):
 
 
 # Role-only methods without a legacy n4m.transform class; their external-reference
-# parity lives in test_spectral_conversions.py.
+# parity lives in test_spectral_conversions.py (the spectral encoder: in
+# test_spectral_encoding.py, and test_role_pipeline.py against n4m.decomposition).
 ROLE_ONLY_CLASSES = {
     "AxisUnitConversion",
     "FromKubelkaMunk",
     "ReflectanceFromReferences",
+    "SpectralEncoding",
     "SpliceCorrection",
 }
 

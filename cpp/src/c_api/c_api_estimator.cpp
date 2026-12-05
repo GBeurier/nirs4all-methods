@@ -27,7 +27,7 @@ namespace {
 
 constexpr const char* kInputNames[N4M_FIT_INPUT_COUNT] = {
     "y",    "labels",        "sample_weight", "groups",  "feature_groups",
-    "blocks", "axis", "target_domain", "fold_ids"};
+    "blocks", "axis", "target_domain", "fold_ids", "external_parameter"};
 
 template <typename Fn>
 n4m_status_t guarded(n4m_context_t* ctx, Fn&& fn) noexcept {
@@ -130,11 +130,14 @@ n4m_status_t normalize_inputs(n4m_context_t* ctx, const MethodSpec& spec,
     in.X_target = v.X_target;
     in.fold_ids = v.fold_ids;
     in.n_fold_ids = v.fold_ids != nullptr ? v.n_fold_ids : 0;
+    in.external_parameter = v.external_parameter;
+    in.n_external_parameter = v.external_parameter != nullptr ? v.n_external_parameter : 0;
 
     const bool present[N4M_FIT_INPUT_COUNT] = {
         in.Y != nullptr,          in.labels != nullptr,         in.sample_weight != nullptr,
         in.groups != nullptr,     in.feature_groups != nullptr, in.block_sizes != nullptr,
-        in.axis != nullptr,       in.X_target != nullptr,       in.fold_ids != nullptr};
+        in.axis != nullptr,       in.X_target != nullptr,       in.fold_ids != nullptr,
+        in.external_parameter != nullptr};
     for (int k = 0; k < N4M_FIT_INPUT_COUNT; ++k) {
         if (spec.inputs[k] == N4M_INPUT_REQUIRED && !present[k]) {
             set_error_named(ctx, "missing required fit input", kInputNames[k]);
@@ -164,6 +167,15 @@ n4m_status_t normalize_inputs(n4m_context_t* ctx, const MethodSpec& spec,
         if (in.n_fold_ids != rows) return fail("fold_ids");
         for (std::int64_t i = 0; i < rows; ++i) {
             if (in.fold_ids[i] < 0) return fail("fold_ids");
+        }
+    }
+    if (in.external_parameter != nullptr) {
+        if (in.n_external_parameter != rows) return fail("external_parameter");
+        for (std::int64_t i = 0; i < rows; ++i) {
+            if (!std::isfinite(in.external_parameter[i])) {
+                set_error_named(ctx, "fit input is not finite", "external_parameter");
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
         }
     }
     if (in.block_sizes != nullptr) {
@@ -280,7 +292,11 @@ N4M_API n4m_status_t n4m_method_info_v1(int32_t index, n4m_method_info_v1_t* out
             spec->factory != nullptr ? spec->factory(*spec)->public_capabilities() : 0;
         info.state_format = spec->state_format;
         for (int k = 0; k < N4M_FIT_INPUT_COUNT; ++k) info.inputs[k] = spec->inputs[k];
-        return write_descriptor(out, sizeof(n4m_method_info_v1_t), info);
+        // ABI 2.28 appended inputs[N4M_FIT_INPUT_EXTERNAL_PARAMETER]: a caller
+        // with the 9-entry 2.27 layout (72 bytes on wasm32) gets that prefix.
+        constexpr std::size_t kInputs227 = offsetof(n4m_method_info_v1_t, inputs) +
+                                           N4M_FIT_INPUT_EXTERNAL_PARAMETER * sizeof(std::int32_t);
+        return write_descriptor(out, kInputs227, info);
     });
 }
 

@@ -531,3 +531,56 @@ def test_composite_filter_with_one_kernel_is_that_kernel():
             mode=mode, with_quality=False, leverage_threshold_multiplier=1.5
         ).fit(X)
         np.testing.assert_array_equal(comp.get_mask(X), lev)
+
+
+def test_external_parameter_reaches_epo_at_fit_and_transform():
+    """ABI 2.28: EPO fitted on the measured d of each row, applied with the d of new rows."""
+    from n4m.domain_adaptation.orthogonalization import EPO
+
+    rng = np.random.default_rng(7)
+    X, Xn = rng.normal(size=(30, 6)), rng.normal(size=(5, 6))
+    y, d, dn = rng.normal(size=30), rng.uniform(-0.2, 1.1, 30), rng.uniform(-0.2, 1.1, 5)
+    for scale in (False, True):
+        pipe = RolePipeline(
+            [("preprocessing.orthogonalization.epo", {"scale": scale}), "models.regularized.ridge"]
+        ).fit(X, y, external_parameter=d)
+        reference = EPO(scale=scale).fit(X, d)
+        np.testing.assert_array_equal(
+            pipe.transform(Xn, external_parameter=dn), reference.transform_with_d(Xn, dn)
+        )
+        # Without the new rows' d: the calibration-only transform, unchanged.
+        np.testing.assert_array_equal(pipe.transform(Xn), reference.transform(Xn))
+        with pytest.raises(ValueError, match="external_parameter"):
+            pipe.transform(Xn, external_parameter=dn[:4])
+    with pytest.raises(N4MError, match="not used by any step"):
+        RolePipeline(["preprocessing.scatter.snv", "models.regularized.ridge"]).fit(
+            X, y, external_parameter=d
+        )
+
+
+@pytest.mark.parametrize(
+    ("params", "encoder"),
+    [
+        ({"kind": "lvse", "width": 4, "rank": 2}, ("LVSE", {"width": 4, "rank": 2})),
+        (
+            {"kind": "gcu", "rank": 1, "max_iter": 100, "tol": 1e-8},
+            ("GCU", {"rank": 1, "max_iter": 100, "tol": 1e-8}),
+        ),
+    ],
+)
+def test_spectral_encoding_role_equals_the_standalone_encoder(params, encoder):
+    """ABI 2.28: the transformer role of spectral_encoding scores like LVSE / GCU."""
+    import n4m.decomposition as decomposition
+
+    rng = np.random.default_rng(11)
+    X, Xn, y = rng.normal(size=(25, 10)), rng.normal(size=(4, 10)), rng.normal(size=25)
+    pipe = RolePipeline(
+        [("preprocessing.feature_selection.spectral_encoding", params), "models.regularized.ridge"]
+    ).fit(X, y)
+    name, kwargs = encoder
+    standalone = getattr(decomposition, name)(**kwargs)
+    standalone.fit(X)
+    try:
+        np.testing.assert_array_equal(pipe.transform(Xn), standalone.transform(Xn))
+    finally:
+        standalone.close()

@@ -1,5 +1,46 @@
 # ABI — Changes Log
 
+## 2026-12-05 — ABI 2.28.0: external row parameter of EPO and the spectral encoding role (unreleased)
+
+ABI 2.28.0 is an additive minor. It adds one symbol, one fit input, one
+catalog role and one N4ME state block; no existing signature, enum value or
+format version changes. The Python and JavaScript loaders and the Rust crate
+require ABI 2.28 and refuse a 2.27 library. The project candidate stays 1.6.0.
+
+- Fit input `N4M_FIT_INPUT_EXTERNAL_PARAMETER` (9; `N4M_FIT_INPUT_COUNT` is
+  now 10): `external_parameter` / `n_external_parameter` are appended to
+  `n4m_fit_inputs_v1_t`, one finite measured value per row of `X`. A caller
+  with the shorter 2.27 struct passes it as absent (`struct_size`). Its
+  length and finiteness are checked natively ("fit input has an incompatible
+  length", "fit input is not finite"), and a method or pipeline that does not
+  declare it refuses it, as every other input.
+- `n4m_method_info_v1_t.inputs` gains that entry. A caller with the 9-entry
+  2.27 layout (72 bytes on wasm32) still receives the descriptor prefix.
+- `preprocessing.orthogonalization.epo` declares `external_parameter`
+  optional. Given, EPO fits its projection on that measured d of each row
+  instead of deriving d from the univariate `y` (still required, unchanged
+  when the input is absent: the derived-D EPO fits and exports the same
+  bytes as in 2.27).
+- `n4m_role_pipeline_transform_with_inputs(ctx, pipeline, inputs, out)`
+  transforms new rows with their row inputs. Only `X` and
+  `external_parameter` are accepted (any other input: "is not a transform
+  input"); without `external_parameter` it is `n4m_role_pipeline_transform`.
+  Each transformer that declares the input applies the d of each new row
+  (`n4m_domain_adaptation_epo_transform_with_d`); the others transform as
+  before. It is refused when no transformer declares it, or for another
+  length (`N4M_ERR_SHAPE_MISMATCH`) or a non-finite value. Inside a pipeline
+  fit and at `transform` / `predict`, EPO passes its calibration-only
+  transform to the next step, as in 2.27.
+- Catalog: `preprocessing.feature_selection.spectral_encoding` gains the
+  `transformer` estimator role (adapter `tr_spectral_encoding`, state
+  `spectral_encoding`, `y` optional). Parameter `kind` (`lvse` or `gcu`) and
+  the encoder settings (`width`, `rank`, `overlap`, `standardize`, `snv`,
+  `max_iter`, `tol`) map to `n4m_decomposition_spectral_create`; fit and
+  transform are the encoder's (component scores, `output_cols` columns), with
+  an N4ME state holding the fitted center, scale and basis.
+- Existing callers: every 2.27 recipe, fit input, standalone EPO and the
+  standalone LVSE/GCU encoder API behave exactly as before.
+
 ## 2026-12-05 — ABI 2.27.0: training keep mask, retention recipes and the composite filter role (unreleased)
 
 ABI 2.27.0 is an additive minor. It adds one symbol and one catalog role; no

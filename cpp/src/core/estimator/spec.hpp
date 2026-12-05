@@ -140,6 +140,8 @@ struct FitInputs {
     const n4m_matrix_view_t* X_target = nullptr;
     const std::int64_t* fold_ids = nullptr;
     std::int64_t n_fold_ids = 0;
+    const double* external_parameter = nullptr;
+    std::int64_t n_external_parameter = 0;
 };
 
 // One state block of an N4ME payload.
@@ -163,6 +165,12 @@ class Adapter {
 
     virtual n4m_status_t transform(n4m_context_t*, const n4m_matrix_view_t&,
                                    n4m_matrix_view_t&) const {
+        return N4M_ERR_UNSUPPORTED;
+    }
+    // Transform of new rows with the row inputs the method declares for them
+    // (external_parameter); in.X holds the rows, already checked.
+    virtual n4m_status_t transform_with_inputs(n4m_context_t*, const FitInputs&,
+                                               n4m_matrix_view_t&) const {
         return N4M_ERR_UNSUPPORTED;
     }
     virtual n4m_status_t predict(n4m_context_t*, const n4m_matrix_view_t&,

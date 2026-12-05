@@ -218,28 +218,63 @@ std::unique_ptr<Adapter> make_tr_osc(const MethodSpec&) {
          n4m_transform_osc_transform, n4m_transform_osc_destroy, {}, {}, {}})), kAffineAligned);
 }
 
-// EPO: the external parameter d comes through y (one continuous value per
-// row). Without d for new rows the EPO transform is its calibration-only
-// form (centering and uncentering at the calibration mean of d).
+// EPO: the external parameter d is the measured external_parameter fit input
+// when given (ABI 2.28), else y (one continuous value per row). Without d for
+// new rows the EPO transform is its calibration-only form (centering and
+// uncentering at the calibration mean of d); transform_with_inputs applies
+// X - (d - mean_d) B with the d of each new row.
 std::unique_ptr<Adapter> make_tr_epo(const MethodSpec&) {
-    return with_traits(fitted(with_core_state<n4m_pp_epo_handle_t>(
-        {[](n4m_pp_epo_handle_t** h, const Params& p) {
-             return n4m_domain_adaptation_epo_create(h, p.get_bool("scale") ? 1 : 0);
-         },
-         [](n4m_context_t* ctx, n4m_pp_epo_handle_t* h, const FitInputs& in) {
-             if (in.Y->cols != 1) {
-                 set_error(ctx, "EPO needs a univariate external parameter d (y)");
-                 return N4M_ERR_SHAPE_MISMATCH;
-             }
-             std::vector<double> x_storage, y_storage;
-             const n4m_matrix_view_t d = contiguous_view(*in.Y, y_storage);
-             return n4m_domain_adaptation_epo_fit(h, contiguous_view(*in.X, x_storage),
-                                                  static_cast<const double*>(d.data), d.rows);
-         },
-         n4m_domain_adaptation_epo_transform, n4m_domain_adaptation_epo_destroy, {}, {}, {}})), kAffineAligned);
+    return with_traits(
+        fitted<n4m_pp_epo_handle_t>(with_core_state<n4m_pp_epo_handle_t>(
+                   {[](n4m_pp_epo_handle_t** h, const Params& p) {
+                        return n4m_domain_adaptation_epo_create(h, p.get_bool("scale") ? 1 : 0);
+                    },
+                    [](n4m_context_t* ctx, n4m_pp_epo_handle_t* h, const FitInputs& in) {
+                        std::vector<double> x_storage, y_storage;
+                        const n4m_matrix_view_t x = contiguous_view(*in.X, x_storage);
+                        if (in.external_parameter != nullptr) {
+                            return n4m_domain_adaptation_epo_fit(h, x, in.external_parameter,
+                                                                 in.n_external_parameter);
+                        }
+                        if (in.Y->cols != 1) {
+                            set_error(ctx, "EPO needs a univariate external parameter d (y)");
+                            return N4M_ERR_SHAPE_MISMATCH;
+                        }
+                        const n4m_matrix_view_t d = contiguous_view(*in.Y, y_storage);
+                        return n4m_domain_adaptation_epo_fit(
+                            h, x, static_cast<const double*>(d.data), d.rows);
+                    },
+                    n4m_domain_adaptation_epo_transform, n4m_domain_adaptation_epo_destroy, {}, {},
+                    {}}),
+               {},
+               [](const n4m_pp_epo_handle_t* h, n4m_matrix_view_t x, const FitInputs& in,
+                  n4m_matrix_view_t out) {
+                   return n4m_domain_adaptation_epo_transform_with_d(
+                       h, x, in.external_parameter, in.n_external_parameter, out);
+               }),
+        kAffineAligned);
 }
 
 // ---- projections -----------------------------------------------------------
+
+// Spectral encoders (LVSE, GCU; preprocessing.feature_selection.spectral_encoding):
+// the n4m_decomposition_spectral_* handle fitted on X, its component scores as
+// the output columns.
+std::unique_ptr<Adapter> make_tr_spectral_encoding(const MethodSpec&) {
+    return with_traits(fitted(with_core_state<n4m_spectral_encoder_t>(
+        {[](n4m_spectral_encoder_t** h, const Params& p) {
+             return n4m_decomposition_spectral_create(
+                 to_i32(p.get_int("kind")), to_i32(p.get_int("width")), to_i32(p.get_int("rank")),
+                 p.get_double("overlap"), p.get_bool("standardize") ? 1 : 0,
+                 p.get_bool("snv") ? 1 : 0, to_i32(p.get_int("max_iter")), p.get_double("tol"), h);
+         },
+         fit_on_x(n4m_decomposition_spectral_fit), n4m_decomposition_spectral_transform,
+         n4m_decomposition_spectral_destroy,
+         [](const n4m_spectral_encoder_t* h, std::int64_t, std::int64_t* out) {
+             return n4m_decomposition_spectral_output_cols(h, out);
+         },
+         {}, {}})), 0);
+}
 
 std::unique_ptr<Adapter> make_tr_flexible_pca(const MethodSpec&) {
     return with_traits(fitted(with_core_state<n4m_pp_flex_pca_handle_t>(

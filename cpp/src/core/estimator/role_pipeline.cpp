@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <type_traits>
@@ -20,7 +21,7 @@ namespace {
 
 constexpr const char* kInputNames[N4M_FIT_INPUT_COUNT] = {
     "y", "labels", "sample_weight", "groups", "feature_groups",
-    "blocks", "axis", "target_domain", "fold_ids"};
+    "blocks", "axis", "target_domain", "fold_ids", "external_parameter"};
 
 constexpr std::uint32_t kIntermediateRoles = N4M_ROLE_TRANSFORMER | N4M_ROLE_SELECTOR;
 constexpr std::uint32_t kTerminalRoles = N4M_ROLE_REGRESSOR | N4M_ROLE_CLASSIFIER;
@@ -69,7 +70,7 @@ double at(const n4m_matrix_view_t& v, std::int64_t i, std::int64_t j) {
 struct TrainingRows {
     n4m_fit_inputs_v1_t in{};
     n4m_matrix_view_t X{}, Y{}, label_column{};
-    std::vector<double> x_store, y_store, weights_store, label_column_store;
+    std::vector<double> x_store, y_store, weights_store, label_column_store, parameter_store;
     std::vector<std::int64_t> labels_store, groups_store, folds_store;
 
     std::int64_t rows() const noexcept { return X.rows; }
@@ -123,6 +124,10 @@ struct TrainingRows {
             in.fold_ids = gather(in.fold_ids, folds_store);
             in.n_fold_ids = n;
         }
+        if (in.external_parameter != nullptr) {
+            in.external_parameter = gather(in.external_parameter, parameter_store);
+            in.n_external_parameter = n;
+        }
     }
 };
 
@@ -163,7 +168,8 @@ n4m_status_t read_inputs(n4m_context_t* ctx, const n4m_fit_inputs_v1_t* raw,
                       {in.labels, in.n_labels, "labels"},
                       {in.sample_weight, in.n_sample_weight, "sample_weight"},
                       {in.groups, in.n_groups, "groups"},
-                      {in.fold_ids, in.n_fold_ids, "fold_ids"}};
+                      {in.fold_ids, in.n_fold_ids, "fold_ids"},
+                      {in.external_parameter, in.n_external_parameter, "external_parameter"}};
     for (const auto& input : row_inputs) {
         if (input.data != nullptr && input.length != n) {
             set_error_named(ctx, "fit input has an incompatible length", input.name);
@@ -176,7 +182,8 @@ n4m_status_t read_inputs(n4m_context_t* ctx, const n4m_fit_inputs_v1_t* raw,
 bool present(const n4m_fit_inputs_v1_t& in, int k) noexcept {
     const void* fields[N4M_FIT_INPUT_COUNT] = {in.Y,     in.labels,         in.sample_weight,
                                                in.groups, in.feature_groups, in.block_sizes,
-                                               in.axis,   in.X_target,       in.fold_ids};
+                                               in.axis,   in.X_target,       in.fold_ids,
+                                               in.external_parameter};
     return fields[k] != nullptr;
 }
 
@@ -510,6 +517,10 @@ n4m_status_t pipeline_fit(n4m_context_t* ctx, n4m_role_pipeline_s& p,
             in.fold_ids = all.fold_ids;
             in.n_fold_ids = all.n_fold_ids;
         }
+        if (declared(N4M_FIT_INPUT_EXTERNAL_PARAMETER)) {
+            in.external_parameter = all.external_parameter;
+            in.n_external_parameter = all.n_external_parameter;
+        }
         for (int k : {N4M_FIT_INPUT_FEATURE_GROUPS, N4M_FIT_INPUT_BLOCKS, N4M_FIT_INPUT_AXIS,
                       N4M_FIT_INPUT_TARGET_DOMAIN}) {
             if (!declared(k) || !original_columns) continue;
@@ -713,10 +724,12 @@ namespace {
 
 // Runs X through the first `count` stateful steps (transformers/selectors).
 // The last one writes into `final_out` when given, else into `store`.
+// `rows` (transform_with_inputs) holds the row inputs of X: a step whose
+// manifest declares one of them transforms with it.
 n4m_status_t run_transformers(n4m_context_t* ctx, const n4m_role_pipeline_s& p,
                               const n4m_matrix_view_t* X, std::size_t count,
                               std::vector<double>& store, n4m_matrix_view_t& features,
-                              n4m_matrix_view_t* final_out) {
+                              n4m_matrix_view_t* final_out, const FitInputs* rows = nullptr) {
     if (!p.fitted) {
         set_error(ctx, "role pipeline is not fitted");
         return N4M_ERR_NOT_FITTED;
@@ -750,7 +763,16 @@ n4m_status_t run_transformers(n4m_context_t* ctx, const n4m_role_pipeline_s& p,
             next.assign(static_cast<std::size_t>(X->rows * cols), 0.0);
             out_view = row_major(next, X->rows, cols);
         }
-        st = nested(ctx, [&] { return n4m_estimator_transform(ctx, &est, &features, &out_view); });
+        const bool with_rows =
+            rows != nullptr && rows->external_parameter != nullptr &&
+            method_at(est.method_index)->inputs[N4M_FIT_INPUT_EXTERNAL_PARAMETER] != N4M_INPUT_NONE;
+        if (with_rows) {
+            FitInputs in = *rows;
+            in.X = &features;
+            st = nested(ctx, [&] { return est.adapter->transform_with_inputs(ctx, in, out_view); });
+        } else {
+            st = nested(ctx, [&] { return n4m_estimator_transform(ctx, &est, &features, &out_view); });
+        }
         if (st != N4M_OK) return pipeline_error(ctx, st, state_label(p, i).c_str());
         if (last && final_out != nullptr) break;
         store.swap(next);
@@ -805,6 +827,64 @@ n4m_status_t pipeline_transform(n4m_context_t* ctx, const n4m_role_pipeline_s& p
         }
     }
     return N4M_OK;
+}
+
+n4m_status_t pipeline_transform_with_inputs(n4m_context_t* ctx, const n4m_role_pipeline_s& p,
+                                            const n4m_fit_inputs_v1_t* inputs,
+                                            n4m_matrix_view_t* out) {
+    if (inputs == nullptr) {
+        set_error(ctx, "transform inputs are NULL");
+        return N4M_ERR_NULL_POINTER;
+    }
+    constexpr std::size_t kMin = offsetof(n4m_fit_inputs_v1_t, X) + sizeof(void*);
+    if (inputs->struct_size < kMin) {
+        set_error(ctx, "n4m_fit_inputs_v1_t.struct_size is too small");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    n4m_fit_inputs_v1_t in{};
+    std::memcpy(&in, inputs, std::min<std::size_t>(inputs->struct_size, sizeof(in)));
+    for (int k = 0; k < N4M_FIT_INPUT_COUNT; ++k) {
+        if (k != N4M_FIT_INPUT_EXTERNAL_PARAMETER && present(in, k)) {
+            set_error_named(ctx, "input is not a transform input", kInputNames[k]);
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+    }
+    if (in.external_parameter == nullptr) return pipeline_transform(ctx, p, in.X, out);
+    if (!p.fitted) {
+        set_error(ctx, "role pipeline is not fitted");
+        return N4M_ERR_NOT_FITTED;
+    }
+    if (!p.has_terminal) return pipeline_require_terminal(ctx, p);
+    n4m_status_t st = check_input_view(ctx, in.X, "X");
+    if (st == N4M_OK) st = pipeline_check_output(ctx, out, in.X->rows, pipeline_transform_cols(p));
+    if (st != N4M_OK) return st;
+    if (in.n_external_parameter != in.X->rows) {
+        set_error_named(ctx, "transform input has an incompatible length", "external_parameter");
+        return N4M_ERR_SHAPE_MISMATCH;
+    }
+    for (std::int64_t i = 0; i < in.X->rows; ++i) {
+        if (!std::isfinite(in.external_parameter[i])) {
+            set_error_named(ctx, "transform input is not finite", "external_parameter");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+    }
+    const std::size_t count = p.states.size() - 1;
+    bool used = false;
+    for (std::size_t i = 0; i < count; ++i) {
+        used = used || method_at(p.states[i]->method_index)
+                               ->inputs[N4M_FIT_INPUT_EXTERNAL_PARAMETER] != N4M_INPUT_NONE;
+    }
+    if (!used) {
+        set_error_named(ctx, "transform input is not used by any transformer of the pipeline",
+                        "external_parameter");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    FitInputs rows{};
+    rows.external_parameter = in.external_parameter;
+    rows.n_external_parameter = in.n_external_parameter;
+    std::vector<double> store;
+    n4m_matrix_view_t features{};
+    return run_transformers(ctx, p, in.X, count, store, features, out, &rows);
 }
 
 n4m_status_t pipeline_require_terminal(n4m_context_t* ctx, const n4m_role_pipeline_s& p) {

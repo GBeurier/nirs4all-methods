@@ -72,7 +72,10 @@ const newMethods = ["preprocessing.scaling.standard_scale", "models.pls.opls",
     "preprocessing.signal_conversion.splice_correction",
     // The composite filter role (ABI 2.27) postdates the fixture; the native
     // test_role_pipeline.cpp::test_composite_filter proves it equals the handle API.
-    "filters.composite"];
+    "filters.composite",
+    // The spectral encoding transformer role (ABI 2.28) postdates the fixture; the native
+    // test_role_pipeline.cpp::test_spectral_encoder_role proves it equals the encoder handle.
+    "preprocessing.feature_selection.spectral_encoding"];
 const newProcedures = ["aom_pop.aom_chain_scores", "aom_pop.linear_ridge_grid", "utilities.finite_column_quantiles", "utilities.ragged_summary",
     "diagnostics.spectral_reference_qc", "diagnostics.spectral_events_qc",
     "diagnostics.spectral_population_events_qc",

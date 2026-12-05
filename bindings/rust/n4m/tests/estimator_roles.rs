@@ -590,6 +590,10 @@ fn replays_the_cross_language_fixture() {
         // The composite sample-filter role (ABI 2.27) postdates the frozen fixture; the native
         // test (test_role_pipeline.cpp::test_composite_filter) proves it equals the handle API.
         assert!(listed.insert("filters.composite"));
+        // The spectral encoding transformer role (ABI 2.28) postdates the frozen fixture; the
+        // native test (test_role_pipeline.cpp::test_spectral_encoder_role) proves it equals the
+        // standalone encoder.
+        assert!(listed.insert("preprocessing.feature_selection.spectral_encoding"));
         let intrinsic_cases = intrinsic["cases"].as_array().unwrap();
         assert_eq!(intrinsic_cases.len(), 6);
         for case in intrinsic_cases {

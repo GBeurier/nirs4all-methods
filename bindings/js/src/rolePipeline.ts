@@ -33,7 +33,13 @@ export type RoleStep =
     | { methodId: string; params?: Record<string, ParamValue> }
     | { class: string; params?: Record<string, ParamValue> };
 
+/** Row inputs of new rows for transform (ABI 2.28). */
+export interface TransformInputs {
+    externalParameter?: Float64Array | number[];
+}
+
 /** Role a step plays in the pipeline. */
+
 export type PipelineRole = "transformer" | "regressor" | "classifier" | "selector" | "sample_filter";
 
 export interface RolePipelineStepInfo {
@@ -305,9 +311,40 @@ export class RolePipeline {
         return this.matrixOp("n4m_role_pipeline_predict", "n4m_role_pipeline_n_outputs", X, featureNames);
     }
 
-    /** Rows after the transformers and selectors (the final step's input). */
-    transform(X: Matrix, featureNames?: string[]): Matrix {
-        return this.matrixOp("n4m_role_pipeline_transform", "n4m_role_pipeline_transform_cols", X, featureNames);
+    /**
+     * Rows after the transformers and selectors (the final step's input). With
+     * `inputs.externalParameter` (ABI 2.28, one finite value per row of X), the
+     * transformers that declare it (EPO) apply the measured parameter of each
+     * new row instead of their calibration-only transform.
+     */
+    transform(X: Matrix, featureNames?: string[], inputs: TransformInputs = {}): Matrix {
+        if (inputs.externalParameter === undefined) {
+            return this.matrixOp("n4m_role_pipeline_transform", "n4m_role_pipeline_transform_cols", X, featureNames);
+        }
+        const m = getModule();
+        const handle = this.handle();
+        const widthPtr = m._malloc(8);
+        const allocs: Alloc[] = [];
+        try {
+            checkStatus(m.ccall("n4m_role_pipeline_transform_cols", "number", ["number", "number"],
+                [handle, widthPtr]) as number);
+            const cols = readI64(widthPtr);
+            const ov = makeMatrixView(new Float64Array(X.rows * cols), X.rows, cols);
+            try {
+                withFitInputs(X, undefined, false, { externalParameter: inputs.externalParameter },
+                    (struct) => withContext((ctx) => {
+                        this.checkFeatures(ctx, X, featureNames, allocs);
+                        checkStatus(m.ccall("n4m_role_pipeline_transform_with_inputs", "number",
+                            ["number", "number", "number", "number"], [ctx, handle, struct, ov.viewPtr]) as number, ctx);
+                    }));
+                return { data: m.HEAPF64.slice(ov.dataPtr / 8, ov.dataPtr / 8 + X.rows * cols), rows: X.rows, cols };
+            } finally {
+                ov.free();
+            }
+        } finally {
+            m._free(widthPtr);
+            allocs.forEach((a) => a.free());
+        }
     }
 
     /** Class scores of a final classifier, one column per class in classes() order. */

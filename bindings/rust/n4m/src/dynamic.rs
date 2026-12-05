@@ -227,6 +227,7 @@ macro_rules! n4m_symbols {
             n4m_role_pipeline_n_outputs(pipeline: *const RolePipelineRaw, out: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_role_pipeline_fit_keep_mask(ctx: *mut ContextRaw, pipeline: *const RolePipelineRaw, mask: *mut u8, n: i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_role_pipeline_transform(ctx: *mut ContextRaw, pipeline: *const RolePipelineRaw, x: *const MatrixView, out: *mut MatrixView) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_role_pipeline_transform_with_inputs(ctx: *mut ContextRaw, pipeline: *const RolePipelineRaw, inputs: *const FitInputsV1Raw, out: *mut MatrixView) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_role_pipeline_predict(ctx: *mut ContextRaw, pipeline: *const RolePipelineRaw, x: *const MatrixView, out: *mut MatrixView) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_role_pipeline_decision_function(ctx: *mut ContextRaw, pipeline: *const RolePipelineRaw, x: *const MatrixView, out: *mut MatrixView) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_role_pipeline_predict_proba(ctx: *mut ContextRaw, pipeline: *const RolePipelineRaw, x: *const MatrixView, out: *mut MatrixView) -> i32 => RUNTIME_UNAVAILABLE;

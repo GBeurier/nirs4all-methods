@@ -73,6 +73,12 @@ struct FittedKernel {
     std::function<n4m_status_t(H*, n4m_state_reader_t*, std::int64_t n_features)> load;
 };
 
+// Optional transform of new rows with their row inputs (contiguous X), for a
+// kernel that takes them (Adapter::transform_with_inputs).
+template <typename H>
+using RowInputTransform =
+    std::function<n4m_status_t(const H*, n4m_matrix_view_t, const FitInputs&, n4m_matrix_view_t)>;
+
 // Fit result read from a fitted kernel and the fit (or replayed) parameters
 // (nullptr: none). The adapter rebuilds it after every fit and every state
 // load, so an imported state publishes the same entries as the fit that
@@ -83,8 +89,9 @@ using FittedResult = std::function<n4m_method_result_t*(const H*, const Params&)
 template <typename H>
 class FittedTransformAdapter final : public Adapter {
   public:
-    explicit FittedTransformAdapter(FittedKernel<H> kernel, FittedResult<H> result = {})
-        : kernel_(std::move(kernel)), result_fn_(std::move(result)) {}
+    explicit FittedTransformAdapter(FittedKernel<H> kernel, FittedResult<H> result = {},
+                                    RowInputTransform<H> rows = {})
+        : kernel_(std::move(kernel)), result_fn_(std::move(result)), rows_fn_(std::move(rows)) {}
 
     std::uint64_t capabilities() const noexcept override {
         return N4M_CAP_TRANSFORM | N4M_CAP_SERIALIZABLE;
@@ -108,6 +115,15 @@ class FittedTransformAdapter final : public Adapter {
         if (out.cols != out_cols_) return N4M_ERR_SHAPE_MISMATCH;
         return contiguous_call(X, out, [this](n4m_matrix_view_t x, n4m_matrix_view_t o) {
             return kernel_.transform(handle_.get(), x, o);
+        });
+    }
+
+    n4m_status_t transform_with_inputs(n4m_context_t*, const FitInputs& in,
+                                       n4m_matrix_view_t& out) const override {
+        if (!rows_fn_) return N4M_ERR_UNSUPPORTED;
+        if (out.cols != out_cols_) return N4M_ERR_SHAPE_MISMATCH;
+        return contiguous_call(*in.X, out, [this, &in](n4m_matrix_view_t x, n4m_matrix_view_t o) {
+            return rows_fn_(handle_.get(), x, in, o);
         });
     }
 
@@ -196,6 +212,7 @@ class FittedTransformAdapter final : public Adapter {
     };
     FittedKernel<H> kernel_;
     FittedResult<H> result_fn_;
+    RowInputTransform<H> rows_fn_;
     std::unique_ptr<n4m_method_result_t, DestroyResult> result_;
     std::unique_ptr<H, Destroy> handle_{nullptr, Destroy{kernel_.destroy}};
     std::int64_t n_features_ = 0;
@@ -203,8 +220,10 @@ class FittedTransformAdapter final : public Adapter {
 };
 
 template <typename H>
-std::unique_ptr<Adapter> fitted(FittedKernel<H> kernel, FittedResult<H> result = {}) {
-    return std::make_unique<FittedTransformAdapter<H>>(std::move(kernel), std::move(result));
+std::unique_ptr<Adapter> fitted(FittedKernel<H> kernel, FittedResult<H> result = {},
+                                RowInputTransform<H> rows = {}) {
+    return std::make_unique<FittedTransformAdapter<H>>(std::move(kernel), std::move(result),
+                                                       std::move(rows));
 }
 
 }  // namespace n4m::estimator

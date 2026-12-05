@@ -18,11 +18,11 @@ n4m_role_pipeline(steps)
 
 \method{n4m_estimator_fit}{n4m_role_pipeline}(object, X, y = NULL, sample_weight = NULL,
   groups = NULL, feature_groups = NULL, blocks = NULL, axis = NULL,
-  X_target = NULL, fold_ids = NULL, ...)
+  X_target = NULL, fold_ids = NULL, external_parameter = NULL, ...)
 
 \method{predict}{n4m_role_pipeline}(object, newdata, type = c("class", "prob", "decision"), ...)
 
-\method{n4m_estimator_transform}{n4m_role_pipeline}(object, X, ...)
+\method{n4m_estimator_transform}{n4m_role_pipeline}(object, X, external_parameter = NULL, ...)
 
 n4m_role_pipeline_input_affine(object)
 
@@ -55,6 +55,11 @@ or recipe tokens \code{list(class = "n4m:<id>", params = list())}.}
 
 \item{sample_weight, groups, feature_groups, blocks, axis, X_target, fold_ids}{Optional
 fit inputs, routed natively to the steps that declare them.}
+
+\item{external_parameter}{Optional measured value per row (ABI 2.28; the
+external d of EPO), routed to the steps that declare it: at fit one per
+row of \code{X}; at \code{n4m_estimator_transform()} one per new row,
+applied by those steps instead of their calibration-only transform.}
 
 \item{type}{For a final classifier: \code{"class"}, \code{"prob"} or
 \code{"decision"}.}

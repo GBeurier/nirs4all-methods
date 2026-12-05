@@ -24,7 +24,7 @@ n4m_estimator_fit(object, X, y = NULL, ...)
 
 \method{n4m_estimator_fit}{n4m_estimator}(object, X, y = NULL, sample_weight = NULL,
   groups = NULL, feature_groups = NULL, blocks = NULL, axis = NULL,
-  X_target = NULL, fold_ids = NULL, ...)
+  X_target = NULL, fold_ids = NULL, external_parameter = NULL, ...)
 
 \method{predict}{n4m_regressor}(object, newdata, ...)
 
@@ -68,10 +68,12 @@ or numeric vector, one per row) for classifiers: integer labels are the class
 ids (within int64), strings and other finite numbers become a label table;
 missing (NA) and non-finite labels are refused. Nothing is recycled: another
 length is an error.}
-\item{sample_weight, groups, feature_groups, blocks, axis, X_target, fold_ids}{
+\item{sample_weight, groups, feature_groups, blocks, axis, X_target, fold_ids, external_parameter}{
 Optional fit inputs; each method declares which ones it requires and the
 native core refuses the others. Per-row inputs have one entry per row of
-\code{X}, \code{feature_groups} and \code{axis} one per column.}
+\code{X}, \code{feature_groups} and \code{axis} one per column.
+\code{external_parameter} (ABI 2.28) is one finite measured value per row
+(the external d of EPO).}
 \item{newdata}{Numeric matrix of new samples.}
 \item{type}{For classifiers: \code{"class"} (labels, a factor when the
 estimator was fitted on a factor or character vector), \code{"prob"} (class

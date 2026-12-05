@@ -49,6 +49,7 @@ estimator:
   state: "epo"
   inputs:
     y: "required"
+    external_parameter: "optional"
   params:
     - name: "scale"
       type: "bool"

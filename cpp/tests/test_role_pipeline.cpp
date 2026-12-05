@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -727,6 +728,210 @@ void test_composite_filter(Data& d) {
 
 }  // namespace
 
+// ABI 2.28: EPO fitted on the measured external parameter of each row, and
+// applied with the parameter of new rows, equals the EPO handle API; y keeps
+// its derived-d meaning without it.
+void test_external_parameter(Data& d) {
+    current_ = "external parameter";
+    std::vector<double> param(kRows);
+    for (int64_t i = 0; i < kRows; ++i) param[i] = 0.3 + 0.02 * static_cast<double>((i * 7) % 13);
+    auto X = view(d.x, kRows, kCols);
+    auto Y = view(d.y, kRows, 1);
+    std::vector<double> fresh(d.x.begin(), d.x.begin() + 5 * kCols);
+    auto Xn = view(fresh, 5, kCols);
+    const std::vector<double> fresh_d = {1.0, -0.2, 0.5, 0.75, 0.1};
+    for (int scale : {0, 1}) {
+        n4m_params_t* epo = params_for("preprocessing.orthogonalization.epo");
+        CHECK(n4m_params_set_bool(epo, "scale", scale) == N4M_OK);
+        n4m_role_pipeline_t* p = make({"preprocessing.orthogonalization.epo", "models.regularized.ridge"},
+                                      {epo, nullptr});
+        auto in = inputs(&X, &Y);
+        in.external_parameter = param.data();
+        in.n_external_parameter = kRows;
+        CHECK(n4m_role_pipeline_fit(ctx_, p, &in) == N4M_OK);
+
+        // Reference: the EPO handle fitted on d, applied with the new d.
+        n4m_pp_epo_handle_t* h = nullptr;
+        CHECK(n4m_domain_adaptation_epo_create(&h, scale) == N4M_OK);
+        CHECK(n4m_domain_adaptation_epo_fit(h, X, param.data(), kRows) == N4M_OK);
+        std::vector<double> expected(5 * kCols), calibration(5 * kCols);
+        auto E = view(expected, 5, kCols);
+        auto C = view(calibration, 5, kCols);
+        CHECK(n4m_domain_adaptation_epo_transform_with_d(h, Xn, fresh_d.data(), 5, E) == N4M_OK);
+        CHECK(n4m_domain_adaptation_epo_transform(h, Xn, C) == N4M_OK);
+        n4m_domain_adaptation_epo_destroy(h);
+
+        auto rows = inputs(&Xn, nullptr);
+        rows.external_parameter = fresh_d.data();
+        rows.n_external_parameter = 5;
+        std::vector<double> out(5 * kCols), plain(5 * kCols);
+        auto O = view(out, 5, kCols);
+        auto P = view(plain, 5, kCols);
+        CHECK(n4m_role_pipeline_transform_with_inputs(ctx_, p, &rows, &O) == N4M_OK);
+        CHECK(out == expected);
+        // Without row inputs: the calibration-only transform, as before.
+        auto bare = inputs(&Xn, nullptr);
+        CHECK(n4m_role_pipeline_transform_with_inputs(ctx_, p, &bare, &P) == N4M_OK);
+        CHECK(plain == calibration);
+        CHECK(n4m_role_pipeline_transform(ctx_, p, &Xn, &P) == N4M_OK && plain == calibration);
+
+        // Refusals: a response at transform time, a length, a missing value.
+        rows.Y = &Y;
+        expect_error(n4m_role_pipeline_transform_with_inputs(ctx_, p, &rows, &O),
+                     N4M_ERR_INVALID_ARGUMENT, "is not a transform input 'y'");
+        rows.Y = nullptr;
+        rows.n_external_parameter = 4;
+        expect_error(n4m_role_pipeline_transform_with_inputs(ctx_, p, &rows, &O),
+                     N4M_ERR_SHAPE_MISMATCH, "'external_parameter'");
+        std::vector<double> holed = fresh_d;
+        holed[2] = std::nan("");
+        rows.external_parameter = holed.data();
+        rows.n_external_parameter = 5;
+        expect_error(n4m_role_pipeline_transform_with_inputs(ctx_, p, &rows, &O),
+                     N4M_ERR_INVALID_ARGUMENT, "not finite");
+        n4m_role_pipeline_destroy(p);
+
+        // Derived d: y alone still fits EPO on y, unchanged.
+        p = make({"preprocessing.orthogonalization.epo", "models.regularized.ridge"}, {epo, nullptr});
+        auto derived = inputs(&X, &Y);
+        CHECK(n4m_role_pipeline_fit(ctx_, p, &derived) == N4M_OK);
+        CHECK(n4m_domain_adaptation_epo_create(&h, scale) == N4M_OK);
+        CHECK(n4m_domain_adaptation_epo_fit(h, X, d.y.data(), kRows) == N4M_OK);
+        CHECK(n4m_domain_adaptation_epo_transform_with_d(h, Xn, fresh_d.data(), 5, E) == N4M_OK);
+        n4m_domain_adaptation_epo_destroy(h);
+        rows.external_parameter = fresh_d.data();
+        CHECK(n4m_role_pipeline_transform_with_inputs(ctx_, p, &rows, &O) == N4M_OK);
+        CHECK(out == expected);
+        n4m_role_pipeline_destroy(p);
+        n4m_params_destroy(epo);
+    }
+
+    // A fit length that differs from X, and a parameter no step declares.
+    n4m_role_pipeline_t* p = make({"preprocessing.orthogonalization.epo", "models.regularized.ridge"});
+    auto in = inputs(&X, &Y);
+    in.external_parameter = param.data();
+    in.n_external_parameter = kRows - 1;
+    expect_error(n4m_role_pipeline_fit(ctx_, p, &in), N4M_ERR_SHAPE_MISMATCH, "'external_parameter'");
+    n4m_role_pipeline_destroy(p);
+    p = make({"preprocessing.scatter.snv", "models.regularized.ridge"});
+    in.n_external_parameter = kRows;
+    expect_error(n4m_role_pipeline_fit(ctx_, p, &in), N4M_ERR_INVALID_ARGUMENT,
+                 "not used by any step of the pipeline 'external_parameter'");
+    auto plain_in = inputs(&X, &Y);
+    CHECK(n4m_role_pipeline_fit(ctx_, p, &plain_in) == N4M_OK);
+    auto rows = inputs(&Xn, nullptr);
+    rows.external_parameter = fresh_d.data();
+    rows.n_external_parameter = 5;
+    std::vector<double> out(5 * kCols);
+    auto O = view(out, 5, kCols);
+    expect_error(n4m_role_pipeline_transform_with_inputs(ctx_, p, &rows, &O), N4M_ERR_INVALID_ARGUMENT,
+                 "not used by any transformer");
+    n4m_role_pipeline_destroy(p);
+
+    // The standalone estimator takes the parameter too; a caller with the
+    // shorter 2.27 struct passes it as absent (derived d from y).
+    n4m_estimator_t* est = nullptr;
+    CHECK(n4m_estimator_create(ctx_, "preprocessing.orthogonalization.epo", nullptr, &est) == N4M_OK);
+    auto short_in = inputs(&X, &Y);
+    short_in.external_parameter = param.data();
+    short_in.n_external_parameter = kRows;
+    short_in.struct_size = offsetof(n4m_fit_inputs_v1_t, external_parameter);
+    CHECK(n4m_estimator_fit(ctx_, est, &short_in) == N4M_OK);
+    n4m_estimator_destroy(est);
+
+    // The method descriptor declares it; a 2.27 caller (9 inputs) gets that prefix.
+    int32_t index = -1;
+    CHECK(n4m_method_find("preprocessing.orthogonalization.epo", &index) == N4M_OK);
+    n4m_method_info_v1_t info{};
+    info.struct_size = sizeof(info);
+    CHECK(n4m_method_info_v1(index, &info) == N4M_OK);
+    CHECK(info.inputs[N4M_FIT_INPUT_Y] == N4M_INPUT_REQUIRED);
+    CHECK(info.inputs[N4M_FIT_INPUT_EXTERNAL_PARAMETER] == N4M_INPUT_OPTIONAL);
+    const std::size_t v227 = offsetof(n4m_method_info_v1_t, inputs) + 9 * sizeof(int32_t);
+    n4m_method_info_v1_t older{};
+    older.struct_size = static_cast<uint32_t>(v227);
+    older.inputs[N4M_FIT_INPUT_EXTERNAL_PARAMETER] = -7;
+    CHECK(n4m_method_info_v1(index, &older) == N4M_OK);
+    CHECK(older.inputs[N4M_FIT_INPUT_Y] == N4M_INPUT_REQUIRED);
+    CHECK(older.inputs[N4M_FIT_INPUT_EXTERNAL_PARAMETER] == -7);
+    older.struct_size = static_cast<uint32_t>(v227 - 1);
+    CHECK(n4m_method_info_v1(index, &older) == N4M_ERR_INVALID_ARGUMENT);
+}
+
+// ABI 2.28: the spectral encoder transformer role equals the
+// n4m_decomposition_spectral_* handle (LVSE and GCU), and its N4ME state
+// replays the same component scores.
+void test_spectral_encoder_role(Data& d) {
+    current_ = "spectral encoder role";
+    auto X = view(d.x, kRows, kCols);
+    auto Y = view(d.y2, kRows, 2);
+    std::vector<double> fresh(d.x.begin() + 3 * kCols, d.x.begin() + 9 * kCols);
+    auto Xn = view(fresh, 6, kCols);
+    struct Case {
+        const char* kind;
+        int32_t native_kind, width, rank, iterations;
+        double tolerance;
+    };
+    for (const Case& c : {Case{"lvse", 0, 4, 2, 60, 1e-3}, Case{"gcu", 1, 64, 1, 100, 1e-8}}) {
+        n4m_params_t* enc = params_for("preprocessing.feature_selection.spectral_encoding");
+        CHECK(n4m_params_set_enum(enc, "kind", c.kind) == N4M_OK);
+        CHECK(n4m_params_set_int(enc, "width", c.width) == N4M_OK);
+        CHECK(n4m_params_set_int(enc, "rank", c.rank) == N4M_OK);
+        CHECK(n4m_params_set_int(enc, "max_iter", c.iterations) == N4M_OK);
+        CHECK(n4m_params_set_double(enc, "tol", c.tolerance) == N4M_OK);
+        n4m_role_pipeline_t* p =
+            make({"preprocessing.feature_selection.spectral_encoding", "models.regularized.ridge"},
+                 {enc, nullptr});
+        auto in = inputs(&X, &Y);
+        CHECK(n4m_role_pipeline_fit(ctx_, p, &in) == N4M_OK);
+
+        n4m_spectral_encoder_t* h = nullptr;
+        CHECK(n4m_decomposition_spectral_create(c.native_kind, c.width, c.rank, 0.0, 1, 0,
+                                                c.iterations, c.tolerance, &h) == N4M_OK);
+        CHECK(n4m_decomposition_spectral_fit(h, X) == N4M_OK);
+        int64_t q = 0;
+        CHECK(n4m_decomposition_spectral_output_cols(h, &q) == N4M_OK);
+        std::vector<double> expected(static_cast<size_t>(6 * q));
+        auto E = view(expected, 6, q);
+        CHECK(n4m_decomposition_spectral_transform(h, Xn, E) == N4M_OK);
+        n4m_decomposition_spectral_destroy(h);
+
+        int64_t cols = 0;
+        CHECK(n4m_role_pipeline_transform_cols(p, &cols) == N4M_OK && cols == q);
+        std::vector<double> out(static_cast<size_t>(6 * q));
+        auto O = view(out, 6, q);
+        CHECK(n4m_role_pipeline_transform(ctx_, p, &Xn, &O) == N4M_OK);
+        CHECK(out == expected);
+        n4m_role_pipeline_step_info_v1_t info{};
+        info.struct_size = sizeof(info);
+        CHECK(n4m_role_pipeline_step_info_v1(p, 0, &info) == N4M_OK);
+        CHECK(info.role == N4M_ROLE_TRANSFORMER && info.n_features_out == q && info.column_aligned == 0);
+
+        n4m_role_pipeline_t* again =
+            make({"preprocessing.feature_selection.spectral_encoding", "models.regularized.ridge"},
+                 {enc, nullptr});
+        CHECK(import(again, {export_state(p, 0), export_state(p, 1)}) == N4M_OK);
+        std::fill(out.begin(), out.end(), 0.0);
+        CHECK(n4m_role_pipeline_transform(ctx_, again, &Xn, &O) == N4M_OK);
+        CHECK(out == expected);
+        n4m_role_pipeline_destroy(again);
+        n4m_role_pipeline_destroy(p);
+        n4m_params_destroy(enc);
+    }
+    // The kernel's own refusal of SNV for GCU reaches the caller at fit.
+    n4m_params_t* enc = params_for("preprocessing.feature_selection.spectral_encoding");
+    CHECK(n4m_params_set_enum(enc, "kind", "gcu") == N4M_OK);
+    CHECK(n4m_params_set_bool(enc, "snv", 1) == N4M_OK);
+    n4m_role_pipeline_t* p =
+        make({"preprocessing.feature_selection.spectral_encoding", "models.regularized.ridge"},
+             {enc, nullptr});
+    auto in = inputs(&X, &Y);
+    expect_error(n4m_role_pipeline_fit(ctx_, p, &in), N4M_ERR_INVALID_ARGUMENT,
+                 "step 0 (preprocessing.feature_selection.spectral_encoding)");
+    n4m_role_pipeline_destroy(p);
+    n4m_params_destroy(enc);
+}
+
 int main() {
     if (n4m_context_create(&ctx_) != N4M_OK) return 1;
     int failures = 0;
@@ -750,6 +955,8 @@ int main() {
     run([&] { test_i32_narrowing_step(d); });
     run([&] { test_fit_keep_mask(d); });
     run([&] { test_composite_filter(d); });
+    run([&] { test_external_parameter(d); });
+    run([&] { test_spectral_encoder_role(d); });
     n4m_context_destroy(ctx_);
     std::printf("n4m_role_pipeline_tests: %d failures\n", failures);
     return failures == 0 ? 0 : 1;

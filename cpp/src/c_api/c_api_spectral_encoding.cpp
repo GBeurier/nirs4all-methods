@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+#include <cmath>
+#include <cstdint>
 #include <limits>
 #include <new>
 
 #include "core/common/matrix_view.hpp"
+#include "core/estimator/core_state.hpp"
+#include "core/estimator/state_io.hpp"
 #include "core/spectral_encoding.hpp"
 #include "n4m/n4m.h"
 
@@ -159,3 +163,51 @@ n4m_status_t n4m_decomposition_spectral_export_affine(const n4m_spectral_encoder
     }
 }
 }  // extern C
+
+// Fitted-state serialization for the transformer role (core_state.hpp). The
+// encoder settings are the role parameters, replayed before the load; the
+// state holds the learned arrays: output count, center and scale (one per
+// input column) and the q x p basis.
+namespace n4m::estimator {
+
+n4m_status_t kernel_save(const n4m_spectral_encoder_t* h, n4m_state_writer_t* w) {
+    const auto& v = h->value;
+    if (!v.outputs) return N4M_ERR_NOT_FITTED;
+    n4m_state_write_i64(w, static_cast<std::int64_t>(v.outputs));
+    n4m_state_write_f64_array(w, v.center.data(), static_cast<std::int64_t>(v.center.size()));
+    n4m_state_write_f64_array(w, v.scale.data(), static_cast<std::int64_t>(v.scale.size()));
+    n4m_state_write_f64_array(w, v.basis.data(), static_cast<std::int64_t>(v.basis.size()));
+    return N4M_OK;
+}
+
+n4m_status_t kernel_load(n4m_spectral_encoder_t* h, n4m_state_reader_t* r,
+                         std::int64_t n_features) {
+    std::int64_t outputs = 0;
+    if (!n4m_state_read_i64(r, &outputs) || outputs <= 0 || n_features <= 0
+        || static_cast<std::uint64_t>(outputs) > r->remaining() / 8
+               / static_cast<std::uint64_t>(n_features)) {
+        return N4M_ERR_CORRUPT_BUFFER;
+    }
+    const auto p = static_cast<std::size_t>(n_features);
+    auto& v = h->value;
+    std::vector<double> center(p), scale(p), basis(static_cast<std::size_t>(outputs) * p);
+    if (!n4m_state_read_f64_array(r, center.data(), n_features)
+        || !n4m_state_read_f64_array(r, scale.data(), n_features)
+        || !n4m_state_read_f64_array(r, basis.data(), outputs * n_features)) {
+        return N4M_ERR_CORRUPT_BUFFER;
+    }
+    for (std::size_t j = 0; j < p; ++j)
+        if (!std::isfinite(center[j]) || !(scale[j] > 0) || !std::isfinite(scale[j]))
+            return N4M_ERR_CORRUPT_BUFFER;
+    for (double b : basis)
+        if (!std::isfinite(b))
+            return N4M_ERR_CORRUPT_BUFFER;
+    v.features = p;
+    v.outputs = static_cast<std::size_t>(outputs);
+    v.center = std::move(center);
+    v.scale = std::move(scale);
+    v.basis = std::move(basis);
+    return N4M_OK;
+}
+
+}  // namespace n4m::estimator

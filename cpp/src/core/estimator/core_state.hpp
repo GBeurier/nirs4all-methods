@@ -30,6 +30,7 @@ N4M_CORE_STATE_IO(n4m_pp_baseline_handle_t)
 N4M_CORE_STATE_IO(n4m_pp_log_handle_t)
 N4M_CORE_STATE_IO(n4m_pp_derivate_handle_t)
 N4M_CORE_STATE_IO(n4m_pp_resampler_handle_t)
+N4M_CORE_STATE_IO(n4m_spectral_encoder_t)
 
 #undef N4M_CORE_STATE_IO
 

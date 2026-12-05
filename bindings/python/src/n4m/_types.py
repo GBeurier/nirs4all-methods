@@ -288,10 +288,12 @@ class FitInputsV1(Structure):
         ("X_target", c_void_p),
         ("fold_ids", c_void_p),
         ("n_fold_ids", c_int64),
+        ("external_parameter", c_void_p),
+        ("n_external_parameter", c_int64),
     ]
 
 
-FIT_INPUT_COUNT = 9
+FIT_INPUT_COUNT = 10
 
 
 class MethodInfoV1(Structure):

@@ -306,3 +306,46 @@ testthat::test_that("the training keep mask composes the sample filters of the f
   saveRDS(only, path)
   testthat::expect_identical(n4m_role_pipeline_fit_keep_mask(readRDS(path)), expected)
 })
+
+testthat::test_that("external_parameter reaches EPO at fit and transform (ABI 2.28)", {
+  d <- toy()
+  n <- nrow(d$X)
+  ext <- 0.1 * d$y + 0.05 * ((seq_len(n) - 1) %% 7)
+  new_rows <- d$X[1:5, , drop = FALSE] + 0.01
+  ext_new <- 0.3 - 0.11 * (0:4)
+  epo <- list(method_id = "preprocessing.orthogonalization.epo", params = list(scale = TRUE))
+  steps <- list(epo, "models.regularized.ridge")
+  # d = y is the derived-D fit: the same fitted states.
+  derived <- n4m_estimator_fit(n4m_role_pipeline(steps), d$X, d$y)
+  explicit <- n4m_estimator_fit(n4m_role_pipeline(steps), d$X, d$y, external_parameter = d$y)
+  testthat::expect_identical(n4m_role_pipeline_export(explicit), n4m_role_pipeline_export(derived))
+  measured <- n4m_estimator_fit(n4m_role_pipeline(steps), d$X, d$y, external_parameter = ext)
+  with_d <- n4m_estimator_transform(measured, new_rows, external_parameter = ext_new)
+  testthat::expect_identical(dim(with_d), dim(new_rows))
+  testthat::expect_false(identical(with_d, n4m_estimator_transform(measured, new_rows)))
+  testthat::expect_error(n4m_estimator_transform(measured, new_rows, external_parameter = ext_new[-1]),
+                         "external_parameter")
+  testthat::expect_error(n4m_estimator_transform(measured, new_rows, external_parameter = NA * ext_new),
+                         "not finite")
+  testthat::expect_error(n4m_estimator_fit(n4m_role_pipeline(list("preprocessing.scatter.snv",
+                                                                  "models.regularized.ridge")),
+                                           d$X, d$y, external_parameter = ext),
+                         "not used by any step")
+})
+
+testthat::test_that("the spectral encoding role scores like the standalone encoder (ABI 2.28)", {
+  d <- toy()
+  new_rows <- d$X[1:5, , drop = FALSE] + 0.01
+  id <- "preprocessing.feature_selection.spectral_encoding"
+  lvse <- n4m_estimator_fit(n4m_role_pipeline(list(
+    list(method_id = id, params = list(kind = "lvse", width = 4L, rank = 2L)),
+    "models.regularized.ridge")), d$X, d$y)
+  testthat::expect_identical(n4m_estimator_transform(lvse, new_rows),
+                             spectral_transform(lvse_fit(d$X, width = 4L, rank = 2L), new_rows))
+  gcu <- n4m_estimator_fit(n4m_role_pipeline(list(
+    list(method_id = id, params = list(kind = "gcu", rank = 1L, max_iter = 100L, tol = 1e-8)),
+    "models.regularized.ridge")), d$X, d$y)
+  testthat::expect_identical(n4m_estimator_transform(gcu, new_rows),
+                             spectral_transform(gcu_fit(d$X, rank = 1L, max_iter = 100L, tol = 1e-8),
+                                                new_rows))
+})

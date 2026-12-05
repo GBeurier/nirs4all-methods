@@ -241,6 +241,7 @@ model.close();
 expect_refusal(@() model.predict(X), 'closed');
 destructed = n4m.RolePipeline(steps);
 delete(destructed);
+external_parameter_and_encoder();
 if nargin < 1
     fixturePath = getenv('N4M_ROLE_PIPELINE_FIXTURE');
 end
@@ -250,6 +251,42 @@ if isempty(fixturePath)
 end
 test_fixture(fixturePath);
 fprintf('MATLAB/Octave native RolePipeline lifecycle, operations and N4ME OK\n');
+end
+
+function external_parameter_and_encoder()
+% ABI 2.28: EPO fitted on the measured d of each row and applied with the d
+% of new rows; the spectral encoding role scores like n4m.LVSE / n4m.GCU.
+rng(31);
+X = randn(30, 6); y = randn(30, 1); Xn = randn(5, 6);
+d = 0.1 * y + 0.05 * mod((0:29)', 7); dn = 0.3 - 0.11 * (0:4)';
+steps = {step('preprocessing.orthogonalization.epo', struct('scale', true)), ...
+    step('models.regularized.ridge', struct())};
+derived = n4m.RolePipeline(steps); derived.fit(X, y);
+explicit = n4m.RolePipeline(steps); explicit.fit(X, y, struct('external_parameter', y));
+assert(isequal(explicit.exportStates(), derived.exportStates()));
+measured = n4m.RolePipeline(steps); measured.fit(X, y, struct('external_parameter', d));
+withD = measured.transformWithInputs(Xn, struct('external_parameter', dn));
+assert(isequal(size(withD), size(Xn)) && ~isequal(withD, measured.transform(Xn)));
+assert(isequal(measured.transformWithInputs(Xn, struct()), measured.transform(Xn)));
+expect_refusal(@() measured.transformWithInputs(Xn, struct('external_parameter', dn(2:end))), ...
+    'external_parameter');
+expect_refusal(@() measured.transformWithInputs(Xn, struct('labels', int64(1:5)')), ...
+    'not a transform input');
+snv = n4m.RolePipeline({step('preprocessing.scatter.snv', struct()), ...
+    step('models.regularized.ridge', struct())});
+expect_refusal(@() snv.fit(X, y, struct('external_parameter', d)), 'not used by any step');
+id = 'preprocessing.feature_selection.spectral_encoding';
+lvse = n4m.RolePipeline({step(id, struct('kind', 'lvse', 'width', 4, 'rank', 2)), ...
+    step('models.regularized.ridge', struct())});
+lvse.fit(X, y);
+encoder = n4m.LVSE(4, 2); encoder.fit(X);
+assert(isequal(lvse.transform(Xn), encoder.transform(Xn)));
+gcu = n4m.RolePipeline({step(id, struct('kind', 'gcu', 'rank', 1, 'max_iter', 100, 'tol', 1e-8)), ...
+    step('models.regularized.ridge', struct())});
+gcu.fit(X, y);
+handle = n4m.GCU(1, 100, 1e-8); handle.fit(X);
+assert(isequal(gcu.transform(Xn), handle.transform(Xn)));
+delete(encoder); delete(handle);
 end
 
 function value = step(method, params)

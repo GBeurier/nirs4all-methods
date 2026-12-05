@@ -10,7 +10,8 @@ classdef RolePipeline < handle
     %
     % fit(X,Y,aux) takes full real double matrices. Optional aux fields are
     % labels, sample_weight, groups, feature_groups, block_sizes, axis,
-    % X_target and fold_ids. Integer inputs must fit int64 exactly. For a
+    % X_target, fold_ids and external_parameter (ABI 2.28: one finite measured
+    % value per row, the external d of EPO). Integer inputs must fit int64 exactly. For a
     % classifier, pass Y=[] and integer class IDs in aux.labels.
     %
     % predict/transform/decisionFunction/predictProba/predictLabels take X
@@ -115,6 +116,15 @@ classdef RolePipeline < handle
         function value = transform(obj, X, featureNames)
             if nargin < 3, featureNames = {}; end
             value = n4m.n4m_role_pipeline_mex('transform', obj.handle(), X, featureNames);
+        end
+
+        function value = transformWithInputs(obj, X, aux, featureNames)
+            %TRANSFORMWITHINPUTS transform of new rows with their row inputs (ABI 2.28).
+            % aux may hold external_parameter (one value per row of X): the
+            % steps that declare it (EPO) apply it instead of their
+            % calibration-only transform. Other fields are refused natively.
+            if nargin < 4, featureNames = {}; end
+            value = n4m.n4m_role_pipeline_mex('transform_with_inputs', obj.handle(), X, aux, featureNames);
         end
 
         function value = decisionFunction(obj, X, featureNames)

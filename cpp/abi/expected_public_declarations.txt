@@ -646,6 +646,7 @@ n4m_status_t n4m_role_pipeline_set_feature_names(n4m_context_t* ctx, n4m_role_pi
 n4m_status_t n4m_role_pipeline_step_info_v1(const n4m_role_pipeline_t* pipeline, int32_t step, n4m_role_pipeline_step_info_v1_t* out);
 n4m_status_t n4m_role_pipeline_transform(n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline, const n4m_matrix_view_t* X, n4m_matrix_view_t* out);
 n4m_status_t n4m_role_pipeline_transform_cols(const n4m_role_pipeline_t* pipeline, int64_t* out);
+n4m_status_t n4m_role_pipeline_transform_with_inputs(n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline, const n4m_fit_inputs_v1_t* inputs, n4m_matrix_view_t* out);
 n4m_status_t n4m_search_space_add_categorical(n4m_search_space_t* space, const char* name, n4m_cat_type_t type, const void* values, int32_t n_values);
 n4m_status_t n4m_search_space_add_constraint(n4m_search_space_t* space, n4m_constraint_kind_t kind, const char* const* param_refs, const char* const* label_refs, int32_t n_refs);
 n4m_status_t n4m_search_space_add_float(n4m_search_space_t* space, const char* name, double low, double high, double step, int32_t log);

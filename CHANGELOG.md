@@ -16,6 +16,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   is refused, with its evidence, for every SNV option set it has no form for and
   for scopes with an exactly constant row. The selected references, the
   tolerances and the numerical kernels are unchanged.
+- ABI 2.28.0: the typed fit input `external_parameter` (one measured value
+  per row) and `n4m_role_pipeline_transform_with_inputs`. EPO declares it:
+  a role pipeline fits EPO on the measured d of each calibration row and
+  transforms new rows with their own d, as the standalone
+  `EPO.fit(X, d)` / `transform_with_d` do; without it EPO derives d from `y`
+  exactly as before. `preprocessing.feature_selection.spectral_encoding`
+  gains the `transformer` role (LVSE or GCU component scores, N4ME state).
+  The bindings expose Python `RolePipeline.fit(..., external_parameter=)` /
+  `transform(X, external_parameter=)` and the `SpectralEncoding` role class,
+  JS `fit(X, y, {externalParameter})` / `transform(X, names, {externalParameter})`,
+  Rust `FitInputs::external_parameter` / `RolePipeline::transform_with_inputs`,
+  R `external_parameter =` at fit and `n4m_estimator_transform()`, and Octave
+  `fit(X, Y, struct('external_parameter', d))` / `transformWithInputs`.
 - ABI 2.27.0: `n4m_role_pipeline_fit_keep_mask` returns the training keep
   mask of a role-pipeline fit (one entry per fitted row, the composition of
   every sample filter). A role pipeline may now hold sample filters only (a

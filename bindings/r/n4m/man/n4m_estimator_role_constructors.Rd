@@ -140,6 +140,7 @@
 \alias{n4m_second_derivative}
 \alias{n4m_flexible_pca}
 \alias{n4m_flexible_svd}
+\alias{n4m_spectral_encoding}
 \alias{n4m_epo}
 \alias{n4m_osc}
 \alias{n4m_axis_unit_conversion}
@@ -371,6 +372,7 @@ n4m_savitzky_golay(window_length = 5L, polyorder = 2L, deriv = 0L, delta = 1.0, 
 n4m_second_derivative(delta = 1.0, edge_order = 2L)
 n4m_flexible_pca(n_components = 5.0)
 n4m_flexible_svd(n_components = 5.0)
+n4m_spectral_encoding(kind = "lvse", width = 64L, rank = 4L, overlap = 0.0, standardize = TRUE, snv = FALSE, max_iter = 60L, tol = 0.001)
 n4m_epo(scale = TRUE)
 n4m_osc(n_components = 1L, scale = TRUE)
 n4m_axis_unit_conversion(source_unit = "nm", target_unit = "cm-1", spectral_density = FALSE)
@@ -598,6 +600,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{kernel}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{kernel_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{kernel_width}{Native parameter (int); defaults come from the n4m manifest.}
+\item{kind}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{l1_lambda}{Native parameter (double); defaults come from the n4m manifest.}
 \item{lam}{Native parameter (double); defaults come from the n4m manifest.}
 \item{lam_0}{Native parameter (double); defaults come from the n4m manifest.}
@@ -700,6 +703,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{order}{Native parameter (int); defaults come from the n4m manifest.}
 \item{outlier_threshold}{Native parameter (double); defaults come from the n4m manifest.}
 \item{overall_strength}{Native parameter (double); defaults come from the n4m manifest.}
+\item{overlap}{Native parameter (double); defaults come from the n4m manifest.}
 \item{p}{Native parameter (double); defaults come from the n4m manifest.}
 \item{p_range}{Native parameter (double); defaults come from the n4m manifest.}
 \item{pad_mode}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -772,6 +776,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{slope_min}{Native parameter (double); defaults come from the n4m manifest.}
 \item{slope_std}{Native parameter (double); defaults come from the n4m manifest.}
 \item{smooth_half_window}{Native parameter (int); defaults come from the n4m manifest.}
+\item{snv}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{solver}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{source_unit}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{sparsity_lambda}{Native parameter (double); defaults come from the n4m manifest.}
@@ -779,6 +784,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{splices}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{spline_degree}{Native parameter (int); defaults come from the n4m manifest.}
 \item{spline_points}{Native parameter (int); defaults come from the n4m manifest.}
+\item{standardize}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{start}{Native parameter (int); defaults come from the n4m manifest.}
 \item{std_penalty}{Native parameter (double); defaults come from the n4m manifest.}
 \item{step}{Native parameter (int); defaults come from the n4m manifest.}
@@ -828,6 +834,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{weight_floor}{Native parameter (double); defaults come from the n4m manifest.}
 \item{weights}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{white_reference}{Native parameter (double_array); defaults come from the n4m manifest.}
+\item{width}{Native parameter (int); defaults come from the n4m manifest.}
 \item{width_hi}{Native parameter (int); defaults come from the n4m manifest.}
 \item{width_high}{Native parameter (int); defaults come from the n4m manifest.}
 \item{width_lo}{Native parameter (int); defaults come from the n4m manifest.}
@@ -991,6 +998,7 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_second_derivative}: \code{preprocessing.derivatives.second_derivative} (transformer)
 \item \code{n4m_flexible_pca}: \code{preprocessing.feature_selection.flexible_pca} (transformer)
 \item \code{n4m_flexible_svd}: \code{preprocessing.feature_selection.flexible_svd} (transformer)
+\item \code{n4m_spectral_encoding}: \code{preprocessing.feature_selection.spectral_encoding} (transformer)
 \item \code{n4m_epo}: \code{preprocessing.orthogonalization.epo} (transformer)
 \item \code{n4m_osc}: \code{preprocessing.orthogonalization.osc} (transformer)
 \item \code{n4m_axis_unit_conversion}: \code{preprocessing.resampling.axis_unit_conversion} (transformer)

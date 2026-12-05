@@ -216,7 +216,7 @@ static double* r_est_double(SEXP v) {
 
 /* Fit / procedure inputs over R objects. `inputs` is a named list among
  * labels, sample_weight, groups, feature_groups, blocks, axis, X_target,
- * fold_ids (R 1-based ids are not used: class labels, groups and fold ids are
+ * fold_ids, external_parameter (R 1-based ids are not used: class labels, groups and fold ids are
  * opaque integers, feature groups are labels, blocks are sizes). */
 typedef struct {
     n4m_fit_inputs_v1_t in;
@@ -243,6 +243,9 @@ static void r_est_inputs(r_est_inputs_t* s, SEXP X, SEXP y, SEXP inputs) {
         } else if (strcmp(name, "sample_weight") == 0) {
             s->in.sample_weight = r_est_double(v);
             s->in.n_sample_weight = n;
+        } else if (strcmp(name, "external_parameter") == 0) {
+            s->in.external_parameter = r_est_double(v);
+            s->in.n_external_parameter = n;
         } else if (strcmp(name, "axis") == 0) {
             s->in.axis = r_est_double(v);
             s->in.n_axis = n;
@@ -984,6 +987,36 @@ SEXP r_n4m_role_pipeline_op(SEXP ptr, SEXP X, SEXP names, SEXP kind) {
     SEXP out = PROTECT(Rf_allocMatrix(REALSXP, (int)n, (int)cols));
     n4m_matrix_view_t Ov = r_est_view(out, "out");
     st = fns[op](ctx, p, &Xv, &Ov);
+    if (st != N4M_OK) {
+        UNPROTECT(1);
+        r_est_fail("n4m_role_pipeline", st, ctx, NULL, NULL);
+    }
+    n4m_context_destroy(ctx);
+    UNPROTECT(1);
+    return out;
+}
+
+/* transform_inputs(ptr, X, names, inputs): transform of new rows with their
+ * row inputs (ABI 2.28: external_parameter only). The columns are checked
+ * first. */
+SEXP r_n4m_role_pipeline_transform_inputs(SEXP ptr, SEXP X, SEXP names, SEXP inputs) {
+    n4m_role_pipeline_t* p = r_rp_get(ptr);
+    r_est_inputs_t s;
+    r_est_inputs(&s, X, R_NilValue, inputs);
+    n4m_context_t* ctx = r_est_context();
+    n4m_status_t st = n4m_role_pipeline_check_features(ctx, p, (int64_t)Rf_ncols(X),
+                                                       r_rp_names(names));
+    if (st != N4M_OK) r_est_fail("n4m_role_pipeline_check_features", st, ctx, NULL, NULL);
+    int64_t cols = 0;
+    st = n4m_role_pipeline_transform_cols(p, &cols);
+    if (st == N4M_ERR_UNSUPPORTED) {
+        const n4m_status_t why = n4m_role_pipeline_transform_with_inputs(ctx, p, &s.in, NULL);
+        if (why != N4M_OK) r_est_fail("n4m_role_pipeline", why, ctx, NULL, NULL);
+    }
+    if (st != N4M_OK) r_est_fail("n4m_role_pipeline output width", st, ctx, NULL, NULL);
+    SEXP out = PROTECT(Rf_allocMatrix(REALSXP, Rf_nrows(X), (int)cols));
+    n4m_matrix_view_t Ov = r_est_view(out, "out");
+    st = n4m_role_pipeline_transform_with_inputs(ctx, p, &s.in, &Ov);
     if (st != N4M_OK) {
         UNPROTECT(1);
         r_est_fail("n4m_role_pipeline", st, ctx, NULL, NULL);

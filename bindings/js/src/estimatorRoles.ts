@@ -73,15 +73,17 @@ export interface FitInputs {
     axis?: Float64Array | number[];
     XTarget?: Matrix;
     foldIds?: number[];
+    /** ABI 2.28: the measured external parameter of each row (EPO's d), finite. */
+    externalParameter?: Float64Array | number[];
 }
 
 // n4m_fit_inputs_v1_t on wasm32 (pointers 4 bytes, int64 8-aligned); checked
 // against offsetof() of the C header when the layout was written.
-const FIT_INPUTS_SIZE = 120;
+const FIT_INPUTS_SIZE = 136;
 const OFF = {
     X: 4, Y: 8, labels: 12, nLabels: 16, sampleWeight: 24, nSampleWeight: 32, groups: 40, nGroups: 48,
     featureGroups: 56, nFeatureGroups: 64, blocks: 72, nBlocks: 80, axis: 88,
-    nAxis: 96, XTarget: 104, foldIds: 108, nFoldIds: 112,
+    nAxis: 96, XTarget: 104, foldIds: 108, nFoldIds: 112, externalParameter: 120, nExternalParameter: 128,
 } as const;
 
 /** Runs `fn` with a fresh native context, destroyed afterwards. */
@@ -243,7 +245,7 @@ function targetMatrix(y: Matrix | Float64Array | ArrayLike<number>, rows: number
 
 /**
  * Runs `fn` over an n4m_fit_inputs_v1_t built from the given data. Per-row
- * inputs (y, labels, sampleWeight, groups, foldIds) must have one entry per
+ * inputs (y, labels, sampleWeight, groups, foldIds, externalParameter) must have one entry per
  * row of X and per-column inputs (featureGroups, axis) one per column; the
  * lengths are checked here with the argument named, and again natively.
  */
@@ -261,6 +263,7 @@ export function withFitInputs<T>(X: Matrix, y: Matrix | Float64Array | ArrayLike
         const rows = "one per row of X";
         const cols = "one per column of X";
         if (inputs.sampleWeight) checkLength("sampleWeight", inputs.sampleWeight, X.rows, rows);
+        if (inputs.externalParameter) checkLength("externalParameter", inputs.externalParameter, X.rows, rows);
         for (const [name, values] of [["groups", inputs.groups], ["foldIds", inputs.foldIds]] as const) {
             if (values) {
                 checkLength(name, values, X.rows, rows);
@@ -298,6 +301,10 @@ export function withFitInputs<T>(X: Matrix, y: Matrix | Float64Array | ArrayLike
         if (inputs.blocks) setArray(OFF.blocks, OFF.nBlocks, allocI64(inputs.blocks), inputs.blocks.length);
         if (inputs.axis) setArray(OFF.axis, OFF.nAxis, allocF64(inputs.axis), inputs.axis.length);
         if (inputs.foldIds) setArray(OFF.foldIds, OFF.nFoldIds, allocI64(inputs.foldIds), inputs.foldIds.length);
+        if (inputs.externalParameter) {
+            setArray(OFF.externalParameter, OFF.nExternalParameter, allocF64(inputs.externalParameter),
+                inputs.externalParameter.length);
+        }
         if (inputs.XTarget) {
             const tv = makeMatrixView(inputs.XTarget.data, inputs.XTarget.rows, inputs.XTarget.cols);
             allocs.push({ ptr: tv.viewPtr, free: tv.free });

@@ -33,7 +33,7 @@ const EXPORT_ALLOW_TRAINING_ROWS: u32 = 1 << 0;
 
 c_enum!(MethodKind { Estimator=1, Procedure=2 });
 c_enum!(InputRequirement { None=0, Optional=1, Required=2 });
-c_enum!(FitInput { Y=0, Labels=1, SampleWeight=2, Groups=3, FeatureGroups=4, Blocks=5, Axis=6, TargetDomain=7, FoldIds=8 });
+c_enum!(FitInput { Y=0, Labels=1, SampleWeight=2, Groups=3, FeatureGroups=4, Blocks=5, Axis=6, TargetDomain=7, FoldIds=8, ExternalParameter=9 });
 c_enum!(ParamType { Int=1, Double=2, Bool=3, Enum=4, IntArray=5, DoubleArray=6 });
 c_enum!(ResultEntryKind { DoubleMatrix=0, IntVector=1, Int64Vector=2, Scalar=3, StringVector=4 });
 
@@ -424,6 +424,7 @@ pub struct FitInputs<'a> {
     axis: Option<&'a [f64]>,
     x_target: Option<MatrixRef<'a>>,
     fold_ids: Option<&'a [i64]>,
+    external_parameter: Option<&'a [f64]>,
 }
 impl<'a> FitInputs<'a> {
     pub fn new(x: MatrixRef<'a>) -> Self {
@@ -438,6 +439,7 @@ impl<'a> FitInputs<'a> {
             axis: None,
             x_target: None,
             fold_ids: None,
+            external_parameter: None,
         }
     }
     /// Continuous targets, one row per row of `X`.
@@ -484,6 +486,11 @@ impl<'a> FitInputs<'a> {
         self.fold_ids = Some(fold_ids);
         self
     }
+    /// Measured external parameter of each row (ABI 2.28; EPO's d), finite.
+    pub fn external_parameter(mut self, values: &'a [f64]) -> Self {
+        self.external_parameter = Some(values);
+        self
+    }
     fn with_raw<R>(&self, call: impl FnOnce(&FitInputsV1Raw) -> R) -> R {
         fn parts<T>(values: Option<&[T]>) -> (*const T, i64) {
             values.map_or((ptr::null(), 0), |v| (v.as_ptr(), v.len() as i64))
@@ -498,6 +505,7 @@ impl<'a> FitInputs<'a> {
         let (block_sizes, n_blocks) = parts(self.blocks);
         let (axis, n_axis) = parts(self.axis);
         let (fold_ids, n_fold_ids) = parts(self.fold_ids);
+        let (external_parameter, n_external_parameter) = parts(self.external_parameter);
         let view = |v: &Option<MatrixView>| v.as_ref().map_or(ptr::null(), |v| v as *const _);
         call(&FitInputsV1Raw {
             struct_size: mem::size_of::<FitInputsV1Raw>() as u32,
@@ -518,6 +526,8 @@ impl<'a> FitInputs<'a> {
             x_target: view(&x_target),
             fold_ids,
             n_fold_ids,
+            external_parameter,
+            n_external_parameter,
         })
     }
 }
@@ -1241,6 +1251,24 @@ impl RolePipeline {
         let cols = self.width(|p, out| unsafe { n4m_role_pipeline_transform_cols(p, out) })?;
         self.matrix_op(ctx, x, names, cols, |x, out| unsafe {
             n4m_role_pipeline_transform(ctx.ptr(), self.ptr(), x, out)
+        })
+    }
+    /// [`Self::transform`] of new rows with their row inputs (ABI 2.28): only
+    /// `x` and [`FitInputs::external_parameter`]; the transformers that
+    /// declare it (EPO) apply the d of each new row instead of their
+    /// calibration-only transform.
+    pub fn transform_with_inputs(
+        &self,
+        ctx: &Context,
+        inputs: &FitInputs<'_>,
+        names: Option<&[&str]>,
+    ) -> Result<Matrix, Error> {
+        let cols = self.width(|p, out| unsafe { n4m_role_pipeline_transform_cols(p, out) })?;
+        self.check_features(ctx, inputs.x.cols(), names)?;
+        inputs.with_raw(|raw| {
+            matrix_output(inputs.x.rows(), cols, |out| unsafe {
+                n4m_role_pipeline_transform_with_inputs(ctx.ptr(), self.ptr(), raw, out)
+            }, ctx)
         })
     }
     fn n_outputs(&self) -> Result<usize, Error> {

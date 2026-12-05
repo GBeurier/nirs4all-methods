@@ -66,6 +66,10 @@ n4m_status_t pipeline_check_output(n4m_context_t* ctx, const n4m_matrix_view_t* 
                                    std::int64_t rows, std::int64_t cols);
 n4m_status_t pipeline_transform(n4m_context_t* ctx, const n4m_role_pipeline_s& pipeline,
                                 const n4m_matrix_view_t* X, n4m_matrix_view_t* out);
+// transform with the row inputs of the new rows (external_parameter only).
+n4m_status_t pipeline_transform_with_inputs(n4m_context_t* ctx, const n4m_role_pipeline_s& pipeline,
+                                            const n4m_fit_inputs_v1_t* inputs,
+                                            n4m_matrix_view_t* out);
 std::int64_t pipeline_transform_cols(const n4m_role_pipeline_s& pipeline) noexcept;
 // N4M_ERR_UNSUPPORTED with a message for a recipe of sample filters only,
 // which has no regressor or classifier and no predict-time operation.

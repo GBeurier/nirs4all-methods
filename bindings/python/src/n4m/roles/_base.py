@@ -75,6 +75,7 @@ _FIT_INPUT_NAMES = (
     "axis",
     "X_target",
     "fold_ids",
+    "external_parameter",
 )
 
 
@@ -257,10 +258,12 @@ def _fit_inputs(
     axis=None,
     X_target=None,
     fold_ids=None,
+    external_parameter=None,
 ) -> FitInputsV1:
     """``n4m_fit_inputs_v1_t`` over the given data; ``keep`` holds the buffers.
 
-    Per-row inputs (y, labels, sample_weight, groups, fold_ids) must have one
+    Per-row inputs (y, labels, sample_weight, groups, fold_ids,
+    external_parameter) must have one
     entry per row of X and per-column inputs (feature_groups, axis) one per
     column: they are checked here, before any reshaping, and again natively.
     """
@@ -286,6 +289,12 @@ def _fit_inputs(
         )
         keep.append(w)
         inputs.sample_weight, inputs.n_sample_weight = w.ctypes.data, w.size
+    if external_parameter is not None:
+        d = _vector(
+            external_parameter, "external_parameter", n_rows, "one per row of X", np.float64
+        )
+        keep.append(d)
+        inputs.external_parameter, inputs.n_external_parameter = d.ctypes.data, d.size
     for name, value, length, what, ptr_field, len_field in (
         ("groups", groups, n_rows, "one per row of X", "groups", "n_groups"),
         (
@@ -429,8 +438,9 @@ class NativeEstimator(NativeMethod):
     ...); a generated class inherits exactly the roles its native method
     declares, so a pure regressor has no ``transform`` and vice versa.
     Optional fit inputs (``feature_groups``, ``blocks``, ``X_target``,
-    ``sample_weight``, ``groups``, ``axis``, ``fold_ids``) are fit keywords, as
-    they are data, not hyperparameters.
+    ``sample_weight``, ``groups``, ``axis``, ``fold_ids``,
+    ``external_parameter``) are fit keywords, as they are data, not
+    hyperparameters.
     """
 
     def fit(
@@ -445,6 +455,7 @@ class NativeEstimator(NativeMethod):
         axis=None,
         X_target=None,
         fold_ids=None,
+        external_parameter=None,
     ):
         """Fit the native estimator; unused inputs are refused by the core.
 
@@ -471,6 +482,7 @@ class NativeEstimator(NativeMethod):
             axis=axis,
             X_target=X_target,
             fold_ids=fold_ids,
+            external_parameter=external_parameter,
         )
         with _Context() as ctx:
             params = self._native_params(ctx)

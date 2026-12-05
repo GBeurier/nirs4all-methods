@@ -312,7 +312,7 @@ struct FitStorage {
     std::vector<int64_t> labels, groups, feature_groups, blocks, folds;
     FitStorage(const mxArray* x, const mxArray* y, const mxArray* aux) {
         closed_fields(aux, {"labels", "sample_weight", "groups", "feature_groups", "block_sizes",
-                            "axis", "X_target", "fold_ids"});
+                            "axis", "X_target", "fold_ids", "external_parameter"});
         X = matrix(x);
         inputs.struct_size = sizeof(inputs);
         inputs.X = &X;
@@ -337,6 +337,11 @@ struct FitStorage {
             inputs.sample_weight = double_data(value);
             require(vector_shape(value), "sample_weight must be a vector");
             inputs.n_sample_weight = mxGetNumberOfElements(value);
+        }
+        if (const mxArray* value = mxGetField(aux, 0, "external_parameter")) {
+            inputs.external_parameter = double_data(value);
+            require(vector_shape(value), "external_parameter must be a vector");
+            inputs.n_external_parameter = mxGetNumberOfElements(value);
         }
         if (const mxArray* value = mxGetField(aux, 0, "axis")) {
             inputs.axis = double_data(value);
@@ -640,6 +645,27 @@ mxArray* operate(Entry& entry, std::string command, const mxArray* data, const m
     check(status, entry.context, command.c_str());
     return out.release();
 }
+// ABI 2.28: transform of new rows with their row inputs (external_parameter).
+mxArray* transform_with_inputs(Entry& entry, const mxArray* data, const mxArray* aux,
+                               const mxArray* features) {
+    const MxOwner empty(mxCreateDoubleMatrix(0, 0, mxREAL));
+    FitStorage storage(data, empty.get(), aux);
+    check_features(entry, storage.X, features);
+    int64_t width = 0;
+    const n4m_status_t width_status = n4m_role_pipeline_transform_cols(entry.pipeline.get(), &width);
+    if (width_status == N4M_ERR_UNSUPPORTED)
+        check(n4m_role_pipeline_transform_with_inputs(entry.context, entry.pipeline.get(),
+              &storage.inputs, nullptr), entry.context, "transform_with_inputs");
+    check(width_status, entry.context, "output_width");
+    require(width >= 0 && static_cast<uint64_t>(width) <= std::numeric_limits<mwSize>::max(),
+            "invalid native output width");
+    MxOwner out(mxCreateDoubleMatrix(static_cast<mwSize>(storage.X.rows), static_cast<mwSize>(width),
+                                     mxREAL));
+    auto view = matrix(out.get());
+    check(n4m_role_pipeline_transform_with_inputs(entry.context, entry.pipeline.get(),
+          &storage.inputs, &view), entry.context, "transform_with_inputs");
+    return out.release();
+}
 void dispatch(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     require(nrhs >= 1, "RolePipeline command is required");
     const std::string command = text(prhs[0]);
@@ -743,6 +769,10 @@ void dispatch(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
                command == "predict_labels") {
         require(nrhs == 4 && nlhs == 1, "operation(handle, X, feature_names) requires one output");
         plhs[0] = operate(entry, command, prhs[2], prhs[3]);
+    } else if (command == "transform_with_inputs") {
+        require(nrhs == 5 && nlhs == 1,
+                "transform_with_inputs(handle, X, aux, feature_names) requires one output");
+        plhs[0] = transform_with_inputs(entry, prhs[2], prhs[3], prhs[4]);
     } else if (command == "n_features_in" || command == "n_outputs" || command == "transform_cols") {
         require(nrhs == 2 && nlhs == 1, "width(handle) requires one output");
         int64_t value = 0;

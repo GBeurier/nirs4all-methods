@@ -104,6 +104,7 @@ SEXP r_n4m_role_pipeline_info(SEXP);
 SEXP r_n4m_role_pipeline_step_fit_result(SEXP, SEXP);
 SEXP r_n4m_role_pipeline_input_affine(SEXP);
 SEXP r_n4m_role_pipeline_fit_keep_mask(SEXP, SEXP);
+SEXP r_n4m_role_pipeline_transform_inputs(SEXP, SEXP, SEXP, SEXP);
 SEXP r_n4m_procedure_run(SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP r_n4m_procedure_run_typed(SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP r_n4m_manifest_json(void);
@@ -311,6 +312,7 @@ static const R_CallMethodDef callMethods[] = {
     {"r_n4m_role_pipeline_fit", (DL_FUNC)&r_n4m_role_pipeline_fit, 6},
     {"r_n4m_role_pipeline_import", (DL_FUNC)&r_n4m_role_pipeline_import, 4},
     {"r_n4m_role_pipeline_op", (DL_FUNC)&r_n4m_role_pipeline_op, 4},
+    {"r_n4m_role_pipeline_transform_inputs", (DL_FUNC)&r_n4m_role_pipeline_transform_inputs, 4},
     {"r_n4m_role_pipeline_export", (DL_FUNC)&r_n4m_role_pipeline_export, 2},
     {"r_n4m_role_pipeline_input_affine", (DL_FUNC)&r_n4m_role_pipeline_input_affine, 1},
     {"r_n4m_role_pipeline_fit_keep_mask", (DL_FUNC)&r_n4m_role_pipeline_fit_keep_mask, 2},

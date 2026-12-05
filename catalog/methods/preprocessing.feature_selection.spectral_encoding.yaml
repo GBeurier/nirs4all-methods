@@ -53,7 +53,7 @@ bindings:
     class: "LVSE"
     legacy_aliases: []
 publications: []
-notes: "Shared lifecycle for LVSE (kind 0) and GCU (kind 1). Python exposes LVSE and GCU; R exposes lvse_fit and gcu_fit; WASM exposes SpectralEncoder. Exact SVD, no implicit subsampling. See docs/methods/spectral_encoding.md."
+notes: "Shared lifecycle for LVSE (kind 0) and GCU (kind 1). Python exposes LVSE and GCU; R exposes lvse_fit and gcu_fit; WASM exposes SpectralEncoder. The transformer role (ABI 2.28) fits the same encoder: kind lvse or gcu, max_iter and tol are the GCU iterations and tolerance, and overlap must stay below 1. Exact SVD, no implicit subsampling. See docs/methods/spectral_encoding.md."
 c_surface:
   - "n4m_decomposition_spectral_create"
   - "n4m_decomposition_spectral_destroy"
@@ -61,6 +61,46 @@ c_surface:
   - "n4m_decomposition_spectral_output_cols"
   - "n4m_decomposition_spectral_transform"
   - "n4m_decomposition_spectral_export_affine"
+estimator:
+  kind: "estimator"
+  adapter: "tr_spectral_encoding"
+  roles: "[transformer]"
+  state: "spectral_encoding"
+  inputs:
+    y: "optional"
+  params:
+    - name: "kind"
+      type: "enum"
+      choices: "[lvse, gcu]"
+      default: "lvse"
+    - name: "width"
+      type: "int"
+      default: 64
+      min: 1
+    - name: "rank"
+      type: "int"
+      default: 4
+      min: 1
+    - name: "overlap"
+      type: "double"
+      default: 0.0
+      min: 0.0
+      max: 1.0
+    - name: "standardize"
+      type: "bool"
+      default: true
+    - name: "snv"
+      type: "bool"
+      default: false
+    - name: "max_iter"
+      type: "int"
+      default: 60
+      min: 1
+    - name: "tol"
+      type: "double"
+      default: 0.001
+      min: 0.0
+      max: 1.0
 fq_name: "n4m.decomposition.spectral_encoding"
 leaf: "spectral_encoding"
 legacy_ids:

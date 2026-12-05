@@ -120,7 +120,11 @@ testthat::test_that("every manifest estimator has a generated R constructor", {
                               # The composite filter role (ABI 2.27) postdates the frozen
                               # fixture; its parity with the CompositeFilter handle API is
                               # the native test_role_pipeline.cpp::test_composite_filter.
-                              "filters.composite")))
+                              "filters.composite",
+                              # The spectral encoding transformer role (ABI 2.28) postdates
+                              # the fixture; test-role-pipeline.R and the native
+                              # test_spectral_encoder_role compare it with the encoder.
+                              "preprocessing.feature_selection.spectral_encoding")))
 })
 
 testthat::test_that("a composite filter with one kernel is that kernel", {

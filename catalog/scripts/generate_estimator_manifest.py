@@ -44,6 +44,7 @@ INPUTS = [
     "axis",
     "target_domain",
     "fold_ids",
+    "external_parameter",
 ]
 REQUIREMENTS = {
     "none": "N4M_INPUT_NONE",

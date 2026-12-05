@@ -99,7 +99,8 @@ typedef enum n4m_fit_input_t {
     N4M_FIT_INPUT_AXIS = 6,
     N4M_FIT_INPUT_TARGET_DOMAIN = 7,
     N4M_FIT_INPUT_FOLD_IDS = 8,
-    N4M_FIT_INPUT_COUNT = 9
+    N4M_FIT_INPUT_EXTERNAL_PARAMETER = 9, /* ABI 2.28 */
+    N4M_FIT_INPUT_COUNT = 10
 } n4m_fit_input_t;
 
 typedef enum n4m_method_param_type_t {
@@ -122,7 +123,10 @@ typedef struct n4m_method_info_v1_t {
     int32_t n_params;
     uint64_t capabilities;        /* N4M_CAP_* of a fitted estimator, 0 for procedures */
     const char* state_format;     /* N4ME state block format, "" if none */
-    int32_t inputs[N4M_FIT_INPUT_COUNT]; /* n4m_input_requirement_t */
+    int32_t inputs[N4M_FIT_INPUT_COUNT]; /* n4m_input_requirement_t; ABI 2.28
+                                            appends external_parameter, and
+                                            callers with the 9-entry 2.27
+                                            layout get the prefix */
 } n4m_method_info_v1_t;
 
 typedef struct n4m_param_info_v1_t {
@@ -218,6 +222,13 @@ typedef struct n4m_fit_inputs_v1_t {
     const n4m_matrix_view_t* X_target;       /* target-domain / slave spectra */
     const int64_t* fold_ids;                 /* internal-CV test fold per row */
     int64_t n_fold_ids;
+    /* ABI 2.28; callers with the shorter 2.27 layout pass it as absent.
+     * The measured external parameter of each row (EPO's d: temperature,
+     * moisture, ...), finite, one per row. Unlike y it is an input, not a
+     * response: a method that declares it also takes it for new rows
+     * (n4m_role_pipeline_transform_with_inputs). */
+    const double* external_parameter;
+    int64_t n_external_parameter;
 } n4m_fit_inputs_v1_t;
 
 /* ---- Estimator life cycle ------------------------------------------- */
@@ -460,8 +471,9 @@ N4M_API n4m_status_t n4m_estimator_import_from_buffer(n4m_context_t* ctx, const 
  *   - Y reaches every step whose manifest requires y, with all its columns.
  *     Without Y, the non-terminal steps that require y receive the class
  *     labels as one double column (classification recipes).
- *   - labels, sample_weight, groups and fold_ids reach the steps that
- *     declare them. Sample filters subset every row-aligned input.
+ *   - labels, sample_weight, groups, fold_ids and external_parameter reach
+ *     the steps that declare them. Sample filters subset every row-aligned
+ *     input.
  *   - feature_groups, blocks, axis and X_target describe the pipeline input
  *     columns: they reach the steps that declare them only while no
  *     transformer or selector has changed the columns.
@@ -615,6 +627,24 @@ N4M_API n4m_status_t n4m_role_pipeline_classes(const n4m_role_pipeline_t* pipeli
 N4M_API n4m_status_t n4m_role_pipeline_input_affine_coefficients_v1(
     n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline, double* coefficients,
     int64_t coefficients_size, double* intercept, int64_t intercept_size);
+/* ABI 2.28. transform for row inputs that a fitted step needs again for new
+ * rows. inputs->X holds the new rows; the only other input accepted is
+ * external_parameter (finite, one per row of X), which reaches every
+ * transformer whose manifest declares it, in place of its calibration-only
+ * transform: preprocessing.orthogonalization.epo then applies
+ * X - (d - mean_d) B with the measured d of each new row. Refusals:
+ * N4M_ERR_INVALID_ARGUMENT naming any other given input ("is not a
+ * transform input") or an external_parameter that no transformer declares;
+ * N4M_ERR_SHAPE_MISMATCH for a length other than X->rows; otherwise as
+ * n4m_role_pipeline_transform (same output shape). Without row inputs it
+ * equals n4m_role_pipeline_transform. A pipeline fit routes
+ * external_parameter to the fit of the steps that declare it, and passes
+ * the calibration-only transform of the training rows to the next step, as
+ * transform and predict do for new rows. */
+N4M_API n4m_status_t n4m_role_pipeline_transform_with_inputs(n4m_context_t* ctx,
+                                                             const n4m_role_pipeline_t* pipeline,
+                                                             const n4m_fit_inputs_v1_t* inputs,
+                                                             n4m_matrix_view_t* out);
 /* ABI 2.27. Training keep mask of the last successful fit: mask[i] is 1
  * when every sample filter of the recipe kept row i of the X given to
  * n4m_role_pipeline_fit, else 0 (all 1 without filters). Each filter is

@@ -133,6 +133,10 @@
   if (!is.null(inputs$sample_weight)) {
     inputs$sample_weight <- as.double(.n4m_vector(inputs$sample_weight, "sample_weight", n, rows))
   }
+  if (!is.null(inputs$external_parameter)) {
+    inputs$external_parameter <- as.double(
+      .n4m_vector(inputs$external_parameter, "external_parameter", n, rows))
+  }
   if (!is.null(inputs$feature_groups)) {
     inputs$feature_groups <- .n4m_integers(
       .n4m_vector(inputs$feature_groups, "feature_groups", p, "one per column of X"),
@@ -186,9 +190,10 @@
 #'   are the class ids (within int64), strings and other finite numbers become
 #'   a label table; missing (NA) and non-finite labels are refused. Nothing is
 #'   recycled: another length is an error.
-#' @param sample_weight,groups,feature_groups,blocks,axis,X_target,fold_ids
+#' @param sample_weight,groups,feature_groups,blocks,axis,X_target,fold_ids,external_parameter
 #'   Optional fit inputs; each method declares which ones it requires and the
-#'   native core refuses the others.
+#'   native core refuses the others. \code{external_parameter} (ABI 2.28) is
+#'   one finite measured value per row of \code{X} (the external d of EPO).
 #' @param newdata Numeric matrix of new samples.
 #' @param type For classifiers: \code{"class"} (labels), \code{"prob"}
 #'   (class probabilities, for methods that define them) or \code{"decision"}
@@ -218,7 +223,8 @@ n4m_estimator_fit <- function(object, X, y = NULL, ...) UseMethod("n4m_estimator
 #' @export
 n4m_estimator_fit.n4m_estimator <- function(object, X, y = NULL, sample_weight = NULL, groups = NULL,
                                   feature_groups = NULL, blocks = NULL, axis = NULL,
-                                  X_target = NULL, fold_ids = NULL, ...) {
+                                  X_target = NULL, fold_ids = NULL,
+                                  external_parameter = NULL, ...) {
   X <- .n4m_as_matrix(X)
   levels <- NULL
   labels <- NULL
@@ -235,7 +241,8 @@ n4m_estimator_fit.n4m_estimator <- function(object, X, y = NULL, sample_weight =
   inputs <- .n4m_fit_inputs(X, list(labels = labels, sample_weight = sample_weight,
                                     groups = groups, feature_groups = feature_groups,
                                     blocks = blocks, axis = axis, X_target = X_target,
-                                    fold_ids = fold_ids))
+                                    fold_ids = fold_ids,
+                                    external_parameter = external_parameter))
   params <- object$params[!vapply(object$params, is.null, logical(1))]
   pointer <- .Call("r_n4m_estimator_fit", object$method_id, params, X, y_matrix,
                    inputs, PACKAGE = "n4m")
