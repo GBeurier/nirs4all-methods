@@ -1936,6 +1936,70 @@ fixed point is a single unit entry, so that route cannot observe the row's
 weights. It would have to request `return_lineage` and read `partner_indices`
 and `primary_weights`, which the procedure already declares.
 
+### Supervised mixtures on the host SDKs
+
+Mixup and LocalMixup mix two calibration rows and their targets, so their host runs are a second profile of the
+host contract (`collect_augmentation_hosts --profile mixture`, `MIXTURE_HOSTS` in `augmentation_host_evidence`). Each
+owner seals them under a wire of its own: `nirs4all-core.sample-mixture-qualification` (the Core JS/WASM host and the
+two Core Rust linkage modes), `nirs4all-r.supervised-mixture-qualification` and
+`dag-ml.octave-supervised-mixture-qualification`. All three are registered in both readers
+(`pipeline_qualification.QUALIFICATION_WIRES`, `pipeline_archive_evidence.mjs`), and an archive opens only under the wire
+and owner it declares. The scopes are the preview's `generated_calibration_mixture` scopes with their same-SDK C++
+reference: `augmentation.mixup.mixup` (`joint-global-v1`, `joint-global-seed107-v1`) and
+`augmentation.mixup.local_mixup` (`joint-neighbors-2-v1`, `-2-seed107-v1`, `-5-v1`, `-5-seed107-v1`).
+
+The comparison is the same `sdk_generated_rows_vs_portable` edge with the lineage `MIXTURE_LINEAGE`: partition, both parent
+IDs, both convex weights, the mixed target, axis and unit, never the generated IDs. A Core host states only the first
+parent's weight (`primary_weights`); the second is `1 - w`, the pair the Python SDK records. The host's binary64 rows are
+rounded to the Python SDK's binary32 storage with no tolerance, the report records their distance to the binary32 rows
+(`float64_vs_binary32_sdk_max_abs`) and, between hosts, the bit identity of rows, targets and weights. The same rows must
+equal the C++ reference exactly, and the C++ reference must have made the very call the host made: one `mixture` call with
+the recipe's parameters plus `return_lineage`, received rows and targets of the same digests. Terminal regressors (the Core
+ridge, the R and Octave PLS) only measure the fit integrity of the split on the held-out rows; they are sealed beside the
+mixed rows, required to be finite, to cover exactly the held-out rows and to differ from the unaugmented fit, and are
+never compared.
+
+Beyond the structural contract of the single-parent profile a mixture run must show: the explicit integer seed of the
+Python recipe, in the recipe and in the observations; exactly two sealed outputs (the mixed block and the held-out
+predictions); both parents calibration rows, the first parents being the calibration rows in order; weights strictly
+inside (0, 1) summing to one; mixed spectra and targets equal to the recorded convex combination (`validate_mixed_calibration`);
+targets that actually differ from the inherited ones; and the augmenter's received input (shape, rows and targets) equal
+to the calibration data by digest. A row may be its own second parent only for global Mixup, and the run must report
+those rows (`same_parent_rows`, 1-based `self_parent_rows`): the staged note lists them. A fold or cross-validation request
+is an owner refusal that does not draw or fit; the host records that it was refused and a sealed fold result is a third
+output and is refused as such. Octave also records the refusal of a declaration without targets.
+
+The build proof comes last, as for the single-parent hosts, and is not waived. The R host needs the SDK version, the
+install-tree digest, the n4m R version and shared-object digest, the DAG-ML version and the digests of the DAG-ML and Core
+CLIs; the Core WASM host the Core version, the Core native and the Methods WebAssembly, JavaScript and estimator-role
+digests, the host source digest and the Methods version; each Core Rust mode the Core version, the host source digest and
+the executable digest; Octave the DAG-ML version, the Octave executable and the digest of the extension, adapter, driver,
+binding, lane files, MEX files and CLIs. Each is given to the collector as `--expect KEY=VALUE` and compared with what the
+run recorded, so a run that states a build it did not run is refused. A run that does not record a required fact is
+refused for exactly that fact: the first sealed Core Rust and Octave mixture runs record neither the Core SDK version and
+executable digest nor the DAG-ML version, so those two routes stay unqualified until their owners seal the proof.
+
+```sh
+python -m benchmarks.cross_binding.collect_augmentation_hosts --profile mixture --host r \
+  --preview "$MIXTURE_NATIVE_PREVIEW" --runs "$R_RUN_DIR" --out /tmp/r-mixtures \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --sdk-commit "$R_SDK_COMMIT" \
+  --library-sha256 "$N4M_LIB_SHA256" --revision "$METHODS_REVISION" \
+  --expect sdk_version=0.8.0 --expect sdk_install_tree="$R_TREE_SHA256" ... --report /tmp/r-mixtures.json
+python -m benchmarks.cross_binding.stage_spectral_sdk_preview --preview "$MIXTURE_NATIVE_PREVIEW" \
+  --out /tmp/preview-with-mixture-hosts --core-sdk "$NIRS4ALL_SDK_MODULE" \
+  --spectral-host-replays /tmp/r-mixtures --spectral-host-replays /tmp/wasm-mixtures
+```
+
+Stage every attached host in one run: the stager replaces a scope's variants from the receipts it is given. In the strict
+release matrix a mixture run sealed under the Core or Octave mixture wire maps its Methods linkage and its DAG-ML engine
+like the single-parent wires (`RUST_AUGMENTATION_RUN`, `OCTAVE_AUGMENTATION_RUN`). These are host SDK routes, not native
+DAG-ML parity, and carry no binding timing.
+
+The documentation host's replay page reads single-parent origin lineage only (`lineageOperand` in
+`docs/_static/pipeline-replay.mjs` requires one `generated_calibration` output): it does not yet open the mixture host
+archives, which the staged receipts declare under their mixture wires, and the page would list each as that operand's own
+refusal while the Python and C++ rows stay. The matrix and the receipts do not depend on it.
+
 ### Staging the sealed diagnostic SDK cohort
 
 The Python SDK collector (`run_diagnostic_qualification`), the R SDK cohort

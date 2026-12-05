@@ -7,6 +7,9 @@ export const WASM_AUGMENTATION_WIRE = "nirs4all.wasm-sample-augmentation-qualifi
 export const DAG_CLASSIFICATION_WIRE = "dag-ml.host-classification-qualification";
 export const RUST_AUGMENTATION_WIRE = "nirs4all-core.rust-sample-augmentation-qualification";
 export const OCTAVE_AUGMENTATION_WIRE = "dag-ml.octave-sample-augmentation-qualification";
+export const CORE_MIXTURE_WIRE = "nirs4all-core.sample-mixture-qualification";
+export const R_MIXTURE_WIRE = "nirs4all-r.supervised-mixture-qualification";
+export const OCTAVE_MIXTURE_WIRE = "dag-ml.octave-supervised-mixture-qualification";
 const WIRE_OWNERS = {
   [METHODS_WIRE]: "nirs4all-methods",
   [R_AUGMENTATION_WIRE]: "nirs4all-r",
@@ -14,6 +17,9 @@ const WIRE_OWNERS = {
   [DAG_CLASSIFICATION_WIRE]: "dag-ml",
   [RUST_AUGMENTATION_WIRE]: "nirs4all-core",
   [OCTAVE_AUGMENTATION_WIRE]: "dag-ml",
+  [CORE_MIXTURE_WIRE]: "nirs4all-core",
+  [R_MIXTURE_WIRE]: "nirs4all-r",
+  [OCTAVE_MIXTURE_WIRE]: "dag-ml",
 };
 
 export function requireEvidence(condition, message) {

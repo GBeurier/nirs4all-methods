@@ -18,6 +18,12 @@ and that the same rows equal the independent reference (scenario tolerance) and 
 of the host are also compared with those of every other host the preview already holds. That is recorded in
 the report only: hosts store binary64 rows and are compared at their storage precision, so a sub-ULP
 difference between two hosts' libm is not a failure and is never hidden.
+
+``--profile mixture`` collects the supervised two-parent profile (Mixup, LocalMixup) instead: the scopes are the
+preview's mixed-calibration scopes, each host row is matched by parents, weights and mixed target, and the receipt also
+holds the host to the very C++ call the same-SDK C++ reference made (parameters with ``return_lineage``, calibration
+rows and targets by digest). The report adds the float64 distance to the binary32 SDK rows and, between hosts, the bit
+identity of rows, mixed targets and weights.
 """
 
 from __future__ import annotations
@@ -33,7 +39,9 @@ import yaml
 
 from benchmarks.cross_binding.augmentation_host_evidence import (
     HOSTS,
+    MIXTURE_HOSTS,
     WIRES,
+    Context,
     forwarded_axis,
     verify_augmentation_host_run,
 )
@@ -44,12 +52,14 @@ from benchmarks.cross_binding.matched_route_evidence import (
 )
 from benchmarks.cross_binding.pipeline_qualification import (
     METHODS_WIRE,
+    MIXED_CALIBRATION,
     path_key,
     read_archives,
     write_json,
 )
 
 PROTOCOL = "python-sdk-generated-calibration-v1"
+MIXTURE_PROTOCOL = "python-sdk-generated-mixture-v1"  # the supervised two-parent profile of a host (``MIXTURE_HOSTS``)
 CATALOG = Path(__file__).resolve().parents[2] / "catalog" / "methods"
 
 
@@ -100,7 +110,8 @@ def collect(preview: Path, runs: list[Path], out: Path, sdk: Path, node: str, *,
     index = json.loads((preview / "index.json").read_bytes())
     sealed = sealed_archives(host, runs)
     indexed = {(method, case["id"]): case for method, entry in index.items() for case in entry["cases"]
-               if case.get("kind") == "spectra" and str(method).startswith("augmentation.")}
+               if case.get("kind") == "spectra" and str(method).startswith("augmentation.")
+               and (not host.mixture or case.get("partition") == MIXED_CALIBRATION)}
     selected = sorted(only) if only is not None else sorted(indexed)
     if only is None and set(sealed) != set(indexed):
         raise ValueError(f"{host.label} runs and indexed scopes differ: only sealed {sorted(set(sealed) - set(indexed))[:3]}, "
@@ -119,6 +130,10 @@ def collect(preview: Path, runs: list[Path], out: Path, sdk: Path, node: str, *,
     return report
 
 
+def _bits(values) -> bytes:
+    return np.asarray(values, dtype="<f8").tobytes()
+
+
 def _float64_against(archived: dict, peer: dict) -> dict:
     """The binary64 rows of two hosts of the same scope: bits, largest difference and cells that differ."""
     (ours,), (theirs,) = _outputs(archived)["outputs"], _outputs(peer)["outputs"]
@@ -126,9 +141,29 @@ def _float64_against(archived: dict, peer: dict) -> dict:
     if a.shape != b.shape:
         raise ValueError("generated rows have different shapes")
     difference = np.abs(a - b)
-    return {"bit_identical": a.tobytes() == b.tobytes(), "max_abs": float(difference.max()),
-            "cells_differing": int(np.count_nonzero(a != b)), "cells": int(a.size),
-            "binary32_identical": bool(np.array_equal(a.astype(np.float32), b.astype(np.float32)))}
+    result = {"bit_identical": a.tobytes() == b.tobytes(), "max_abs": float(difference.max()),
+              "cells_differing": int(np.count_nonzero(a != b)), "cells": int(a.size),
+              "binary32_identical": bool(np.array_equal(a.astype(np.float32), b.astype(np.float32)))}
+    if ours.get("partition") == MIXED_CALIBRATION:  # the mixed targets, both weights and parents of the same rows
+        result.update(parent_ids_equal=ours["parent_ids"] == theirs["parent_ids"],
+                      y_bit_identical=_bits(ours["y"]) == _bits(theirs["y"]),
+                      parent_weights_bit_identical=_bits(ours["parent_weights"]) == _bits(theirs["parent_weights"]))
+    return result
+
+
+def _cpp_call_problems(host, method, native, archived, cpp_record) -> list[str]:
+    """A mixture host ran the owner call the same-SDK C++ reference ran: its parameters and the very rows and targets."""
+    calls = cpp_record["run"]["runtime"].get("estimator_calls")
+    context = Context(host, method, native, archived)
+    try:
+        params, received = host.step(context)["params"], host.augment_input(context)
+    except (KeyError, TypeError, ValueError):
+        return ["the host's augmenter call cannot be read"]
+    if not (isinstance(calls, list) and len(calls) == 1 and calls[0].get("call") == "mixture"
+            and calls[0].get("params") == {**params, "return_lineage": True}
+            and received == (calls[0].get("x_shape"), calls[0].get("x_raw_f64le_sha256"), calls[0].get("y_raw_f64le_sha256"))):
+        return ["the C++ reference called the owner with other parameters, rows or targets than the host"]
+    return []
 
 
 def _collect_scope(preview, out, sdk, node, index, case, method, scenario, source, host, sdk_commit, library_sha256,
@@ -162,9 +197,10 @@ def _collect_scope(preview, out, sdk, node, index, case, method, scenario, sourc
         problems.append("Methods build or revision differs from the expected candidate")
     problems += [f"{host.label} runtime {key} differs from the expected value" for key, value in expect.items()
                  if runtime.get(key) != value]
-    if (case.get("partition") != "generated_calibration" or case.get("language") != "Python"
-            or case["comparison"]["status"] != "pass" or scenario_row.get("comparisonProtocol") != PROTOCOL):
-        problems.append("the indexed scope is not a passing Python generated-calibration scope")
+    partition, protocol = (MIXED_CALIBRATION, MIXTURE_PROTOCOL) if host.mixture else ("generated_calibration", PROTOCOL)
+    if (case.get("partition") != partition or case.get("language") != "Python"
+            or case["comparison"]["status"] != "pass" or scenario_row.get("comparisonProtocol") != protocol):
+        problems.append(f"the indexed scope is not a passing Python {'mixed' if host.mixture else 'generated'}-calibration scope")
     if scenario_row["native"]["referenceDelta"].get("tolerance") != case.get("tolerance"):
         problems.append("the scenario and the case record different tolerances")
     forwarded = forwarded_axis(host, method, native, archived)
@@ -174,13 +210,15 @@ def _collect_scope(preview, out, sdk, node, index, case, method, scenario, sourc
     comparison = edge({route: _outputs(native), host.run_id: _outputs(archived)}, route, host.run_id, GENERATED_ROWS_KIND,
                       {"atol": 0.0, "rtol": 0.0}, binary32_right=True)
     comparison["left_archive_sha256"] = native["sha256"]
+    verified = {}
     try:  # the stager's own contract; a refusal lists every reason, so a scope that fails only the build proof says so
-        verify_augmentation_host_run(host, method, native, archived, comparison, route)
+        verified = verify_augmentation_host_run(host, method, native, archived, comparison, route)
     except ValueError as error:
         problems.append(str(error))
     audit = {"reference_max_abs": None, "cpp_max_abs": None}
     tolerance = case["tolerance"]
-    reference_check = edge({"python-reference": _outputs(reference), host.run_id: _outputs(archived)}, "python-reference",
+    label = "reference" if host.mixture else "python-reference"  # a mixture's reference is the same-SDK C++ run
+    reference_check = edge({label: _outputs(reference), host.run_id: _outputs(archived)}, label,
                            host.run_id, GENERATED_ROWS_KIND, {"atol": tolerance, "rtol": 0.0}, binary32_right=True)
     audit["reference_max_abs"] = reference_check["max_abs_error"]
     checks = [comparison, reference_check]
@@ -189,6 +227,10 @@ def _collect_scope(preview, out, sdk, node, index, case, method, scenario, sourc
                          GENERATED_ROWS_KIND, {"atol": 0.0, "rtol": 0.0}, binary32_right=True)
         audit["cpp_max_abs"] = cpp_check["max_abs_error"]
         checks.append(cpp_check)
+        if host.mixture:
+            problems += _cpp_call_problems(host, method, native, archived, cpp_record)
+    elif host.mixture:
+        problems.append("the scope has no same-SDK C++ reference")
     if any(check["status"] != "pass" for check in checks):
         problems.append("generated rows differ: " + ", ".join(f"{c['left']}={c['max_abs_error']:.3g}" for c in checks
                                                               if c["status"] != "pass"))
@@ -196,6 +238,10 @@ def _collect_scope(preview, out, sdk, node, index, case, method, scenario, sourc
         return "; ".join(problems)
     audit["float64_vs_hosts"] = {run["id"]: _float64_against(archived, record)
                                  for (run, _), record in zip(peers, peer_records, strict=True)}
+    if host.mixture:  # the host's float64 rows against the binary32 rows of the Python SDK, at their stored precision
+        (ours,), (theirs,) = _outputs(archived)["outputs"], _outputs(native)["outputs"]
+        audit["float64_vs_binary32_sdk_max_abs"] = float(np.max(np.abs(np.asarray(ours["values"], dtype="<f8")
+                                                                         - np.asarray(theirs["values"], dtype="<f8"))))
     directory = out / method / scenario
     if directory.exists():
         raise FileExistsError(directory)
@@ -210,7 +256,7 @@ def _collect_scope(preview, out, sdk, node, index, case, method, scenario, sourc
                        "archive": f"{folder}/{host.run_id}.n4a"}],
              "comparisons": [comparison]}
     write_json(directory / "comparison-index.json", {"method_id": method, "cases": [entry]})
-    return {"method": method, "scenario": scenario, "seed": runtime["seed"], "archive_sha256": archived["sha256"],
+    return {"method": method, "scenario": scenario, "seed": verified["seed"], "archive_sha256": archived["sha256"],
             "python_binding_sha256": native["sha256"], "forwarded_axis": forwarded, "declared_axis": declared,
             "binding_max_abs": comparison["max_abs_error"], "tolerance": tolerance, **audit}
 
@@ -218,6 +264,8 @@ def _collect_scope(preview, out, sdk, node, index, case, method, scenario, sourc
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", choices=sorted(HOSTS), required=True, help="the host SDK route that sealed the runs")
+    parser.add_argument("--profile", choices=("origin", "mixture"), default="origin",
+                        help="the single-parent generated-calibration profile, or the supervised two-parent mixture")
     parser.add_argument("--preview", type=Path, required=True, help="staged preview that holds the Python scopes")
     parser.add_argument("--runs", type=Path, action="append", required=True,
                         help="run directory of <method>/<scenario>/<run id>.n4a (repeatable)")
@@ -238,7 +286,8 @@ def main():
     expect = dict(item.split("=", 1) for item in args.expect)
     only = {tuple(item.split("/", 1)) for item in args.scope} or None
     args.out.mkdir(parents=True)
-    report = collect(args.preview, args.runs, args.out, args.core_sdk, args.node, host=HOSTS[args.host],
+    report = collect(args.preview, args.runs, args.out, args.core_sdk, args.node,
+                     host=(MIXTURE_HOSTS if args.profile == "mixture" else HOSTS)[args.host],
                      sdk_commit=args.sdk_commit, library_sha256=args.library_sha256, revision=args.revision,
                      expect=expect, only=only)
     write_json(args.report, report)

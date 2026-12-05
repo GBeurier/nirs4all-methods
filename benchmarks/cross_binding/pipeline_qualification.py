@@ -138,9 +138,14 @@ WASM_AUGMENTATION_WIRE = "nirs4all.wasm-sample-augmentation-qualification"
 DAG_CLASSIFICATION_WIRE = "dag-ml.host-classification-qualification"
 RUST_AUGMENTATION_WIRE = "nirs4all-core.rust-sample-augmentation-qualification"
 OCTAVE_AUGMENTATION_WIRE = "dag-ml.octave-sample-augmentation-qualification"
+# Supervised two-parent mixtures (Mixup, LocalMixup) are sealed by each owner under a wire of their own: the Core JS/WASM
+# and Core Rust hosts share one, the R SDK and the Octave DAG-ML controller each have theirs.
+CORE_MIXTURE_WIRE = "nirs4all-core.sample-mixture-qualification"
+R_MIXTURE_WIRE = "nirs4all-r.supervised-mixture-qualification"
+OCTAVE_MIXTURE_WIRE = "dag-ml.octave-supervised-mixture-qualification"
 QUALIFICATION_WIRES = frozenset({
     METHODS_WIRE, R_AUGMENTATION_WIRE, WASM_AUGMENTATION_WIRE, DAG_CLASSIFICATION_WIRE,
-    RUST_AUGMENTATION_WIRE, OCTAVE_AUGMENTATION_WIRE,
+    RUST_AUGMENTATION_WIRE, OCTAVE_AUGMENTATION_WIRE, CORE_MIXTURE_WIRE, R_MIXTURE_WIRE, OCTAVE_MIXTURE_WIRE,
 })
 
 

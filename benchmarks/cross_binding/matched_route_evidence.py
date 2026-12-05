@@ -26,6 +26,7 @@ import numpy as np
 
 from benchmarks.cross_binding.pipeline_qualification import (
     METHODS_WIRE,
+    MIXED_CALIBRATION,
     path_key,
     read_archives,
 )
@@ -48,6 +49,10 @@ PORTABLE_KINDS = {"pipeline_variant_vs_portable", "sdk_variant_vs_portable", "pi
 # Hosts that cannot record the digest of the archive they came from name the recipe member they replayed.
 RECIPE_MEMBER_LINK_KINDS = {GENERATED_ROWS_KIND}
 GENERATED_LINEAGE = ("partition", "origin_ids", "origin_sample_indices", "y", "axis", "axis_unit")
+# A supervised two-parent mixture has no single origin: each row is named by both calibration parents (a row may be its
+# own second parent), their convex weights and the mixed target.
+MIXTURE_LINEAGE = ("partition", "parent_ids", "parent_weights", "y", "axis", "axis_unit")
+GENERATED_PARTITIONS = frozenset({"generated_calibration", MIXED_CALIBRATION})
 DIRECT_BASELINE_KINDS = {"alternate_sdk_vs_standalone"}
 CONTROL_KINDS = {
     "binding_vs_standalone", "sdk_binding_vs_standalone", "standalone_variant_vs_portable",
@@ -90,12 +95,15 @@ def edge(runs: dict, left: str, right: str, kind: str, tolerance: dict, *, binar
         # The generated row IDs belong to each SDK and differ by design. The rows are the same rows
         # when they come from the same origins in the same order, with the same targets and axis.
         keys = ()
-        for key in GENERATED_LINEAGE:
+        mixture = a.get("partition") == MIXED_CALIBRATION
+        for key in MIXTURE_LINEAGE if mixture else GENERATED_LINEAGE:
             if key not in a or key not in b or a[key] != b[key]:
                 raise ValueError(f"{left} vs {right}: different {key}")
+        anchor = "parent_ids" if mixture else "origin_ids"
         for side, output in ((left, a), (right, b)):
-            if not (len(output["sample_ids"]) == len(set(output["sample_ids"])) == len(output["origin_ids"])):
-                raise ValueError(f"{side}: generated rows need one distinct identity per origin row")
+            if not (len(output["sample_ids"]) == len(set(output["sample_ids"])) == len(output[anchor])):
+                raise ValueError(f"{side}: generated rows need one distinct identity per "
+                                 f"{'parent pair' if mixture else 'origin row'}")
     else:
         keys = ("sample_ids", *keys)
     for key in keys:
@@ -126,7 +134,9 @@ def edge(runs: dict, left: str, right: str, kind: str, tolerance: dict, *, binar
         "max_abs_error": float(error.max()),
         "status": "pass" if np.all(error <= bound) else "fail",
         "comparison_scope": (
-            "generated calibration spectra and source-row lineage"
+            "generated mixed calibration spectra, parent IDs, weights and targets"
+            if kind == GENERATED_ROWS_KIND and a.get("partition") == MIXED_CALIBRATION
+            else "generated calibration spectra and source-row lineage"
             if kind in {"sdk_build_replay_vs_portable", GENERATED_ROWS_KIND} and a.get("partition")
             else "calibration fit and ordered held-out spectra"
         ),
@@ -288,11 +298,20 @@ def comparable_outputs(record: dict) -> list[dict]:
 
     A sample-augmentation run sealed under its owner's wire may also seal the held-out predictions its terminal
     step made: the comparison reads only its generated rows, and the other outputs stay with the host's own checks.
+    A supervised mixture states its first parent's weight as ``primary_weights`` and the second parent's weight is the
+    remainder of the convex combination, exactly as the Python SDK records the pair (``w``, ``1 - w``).
     """
     outputs = record["result"]["outputs"]
     if record.get("wire", METHODS_WIRE) == METHODS_WIRE:
         return outputs
-    return [output for output in outputs if output.get("partition") == "generated_calibration"]
+    return [_both_weights(output) for output in outputs if output.get("partition") in GENERATED_PARTITIONS]
+
+
+def _both_weights(output: dict) -> dict:
+    """The output with both parents' weights, when it states only the first parent's."""
+    if output.get("partition") == MIXED_CALIBRATION and "parent_weights" not in output and "primary_weights" in output:
+        return {**output, "parent_weights": [[weight, 1 - weight] for weight in output["primary_weights"]]}
+    return output
 
 
 def _outputs(runs: dict, records: dict) -> dict:

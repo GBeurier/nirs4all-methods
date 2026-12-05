@@ -223,6 +223,10 @@ digest, a runtime or archive digest the receipt states differently from the arch
 unlisted archive, one archive under two wires) and, with `--forged DIR`, serves the
 resealed forgeries named by `DIR/forged.json`, asserting that each is refused as that
 operand's own row while the primary and reference rows and the valid peers stay verified.
+
+The supervised Mixup and LocalMixup host archives (mixture wires, parent lineage, a held-out block beside the mixed rows) are
+collected with `collect_augmentation_hosts --profile mixture` and are not yet opened by the page; see
+[supervised mixtures on the host SDKs](../../parity/SCIENTIFIC_QUALIFICATION.md#supervised-mixtures-on-the-host-sdks).
 A receipt that states the same runtime in another key order, or the archive's own
 `right_archive_sha256`, must still verify.
 

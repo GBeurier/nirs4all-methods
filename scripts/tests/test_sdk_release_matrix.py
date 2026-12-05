@@ -496,6 +496,51 @@ def test_dag_engine_names_without_a_full_proof_leave_the_engine_unrecorded(evide
     assert scope["bindings"]["octave"]["matched_binding_check"]["status"] == "unrecorded_engine"
 
 
+CORE_MIXTURE = "nirs4all-core.sample-mixture-qualification"
+OCTAVE_MIXTURE = "dag-ml.octave-supervised-mixture-qualification"
+
+
+@pytest.mark.parametrize("mode", ["linked", "dynamic"])
+def test_a_sealed_core_mixture_run_maps_its_attested_runtime_linkage_like_an_augmentation_run(evidence, mode):
+    sealed_rust_run(evidence[0], mode, wire=CORE_MIXTURE)
+    scope = matrix_for(evidence)["methods"][METHOD]["scopes"][0]
+    assert scope["bindings"]["rust_linked"]["status"] == ("covered_by_matched_check" if mode == "linked" else "missing")
+
+
+@pytest.mark.parametrize("change", [
+    {"recipe_mode": "dynamic"},
+    {"attested": "dynamic"},
+    {"wire": OCTAVE_MIXTURE},                        # another owner's mixture wire: its run is not a Core Rust run
+    {"wire": "nirs4all-r.supervised-mixture-qualification"},
+    {"methods_runtime_linkage": "static"},
+])
+def test_a_mixture_run_without_a_full_linkage_proof_maps_nothing(evidence, change):
+    sealed_rust_run(evidence[0], "linked", **{"wire": CORE_MIXTURE, **change})
+    matrix = matrix_for(evidence)
+    assert matrix["methods"][METHOD]["scopes"][0]["bindings"]["rust_linked"]["status"] == "missing"
+    assert any("linkage disagrees with binding rust_linked" in error for error in matrix["errors"])
+
+
+def test_a_sealed_octave_mixture_run_names_its_dag_engine_like_an_augmentation_run(evidence):
+    sealed_octave_run(evidence[0], wire=OCTAVE_MIXTURE)
+    matrix = matrix_for(evidence)
+    assert matrix["errors"] == []
+    assert matrix["methods"][METHOD]["scopes"][0]["bindings"]["octave"]["status"] == "covered_by_matched_check"
+
+
+@pytest.mark.parametrize("change", [
+    {"dag_source_dirty": True},
+    {"dag_ml_version": ""},
+    {"wire": CORE_MIXTURE},                          # another owner's mixture wire
+    {"wire": None},
+])
+def test_an_octave_mixture_run_without_a_full_engine_proof_leaves_the_engine_unrecorded(evidence, change):
+    sealed_octave_run(evidence[0], **{"wire": OCTAVE_MIXTURE, **change})
+    (scope,) = matrix_for(evidence)["methods"][METHOD]["scopes"]
+    assert scope["bindings"]["octave"]["status"] == "missing"
+    assert scope["bindings"]["octave"]["matched_binding_check"]["status"] == "unrecorded_engine"
+
+
 def test_analysis_build_is_a_baseline_only_where_native_evidence_requires_it(evidence):
     sdk, native, _, _ = evidence
     write_archive(sdk / "m/tall/python-binding.n4a", "binding",

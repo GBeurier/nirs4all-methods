@@ -51,10 +51,14 @@ BINDING_LANGUAGES = {route: language for language, route in HOST_ROUTES.items()}
 }
 RUST_LINKAGE = {"rust_linked": "linked", "rust_dynamic": "dynamic"}
 # A sealed Core Rust sample-augmentation run records its Methods library linkage as `methods_runtime_linkage`, not as the
-# matched-route field `methods_binding_linkage`; this is the run record that carries it.
-RUST_AUGMENTATION_RUN = "nirs4all-core.rust-sample-augmentation-qualification.run"
-# A sealed Octave DAG-ML augmentation run names its engine `dag_ml_version` and `dag_source_commit`, not `dag_version`.
-OCTAVE_AUGMENTATION_RUN = "dag-ml.octave-sample-augmentation-qualification.run"
+# matched-route field `methods_binding_linkage`; these are the run records that carry it (the single-parent augmentation wire
+# and the supervised-mixture wire that the Core JS/WASM and Core Rust hosts share).
+RUST_AUGMENTATION_RUN = frozenset({"nirs4all-core.rust-sample-augmentation-qualification.run",
+                                   "nirs4all-core.sample-mixture-qualification.run"})
+# A sealed Octave DAG-ML augmentation run names its engine `dag_ml_version` and `dag_source_commit`, not `dag_version`; the
+# single-parent augmentation wire and the supervised-mixture wire both do.
+OCTAVE_AUGMENTATION_RUN = frozenset({"dag-ml.octave-sample-augmentation-qualification.run",
+                                     "dag-ml.octave-supervised-mixture-qualification.run"})
 CAPABILITY_BUILDS = {
     (False, False, False): PORTABLE,
     (True, False, False): "blas-on",
@@ -512,9 +516,9 @@ class Archives:
         return {"computed": None, "recorded": recorded, "basis": "no Methods library fingerprint"}
 
 
-def _sealed_run(manifest: dict, content_type: str) -> bool:
-    """Whether the archive's run record is sealed under the given content type."""
-    return any(item.get("kind") == "run" and (item.get("content_type") or {}).get("id") == content_type
+def _sealed_run(manifest: dict, content_types: frozenset[str]) -> bool:
+    """Whether the archive's run record is sealed under one of the given content types."""
+    return any(item.get("kind") == "run" and (item.get("content_type") or {}).get("id") in content_types
                for item in manifest.get("artifacts") or ())
 
 
