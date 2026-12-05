@@ -38,6 +38,13 @@ from comparison_inventory import (
     validation_inventory,
     write_validation_csv,
 )
+from comparison_matched_spectral import (
+    MATCHED_DIRECT_SPECTRAL,
+    add_matched_direct_spectral,
+    admitted_spectral_cells,
+    load_matched_direct_spectral,
+    matched_direct_spectral_protocols,
+)
 from comparison_pipeline import configure_pipeline_preview, stage_pipeline_preview
 from comparison_registry import (
     MB_PLS_RECEIPT,
@@ -193,6 +200,9 @@ def presentation(docs, raw, key, companions=None):
             elif source == MATCHED_DIAGNOSTICS:
                 add_matched_diagnostics(data, receipt)
                 label = "Matched diagnostic binding results"
+            elif source == MATCHED_DIRECT_SPECTRAL:
+                add_matched_direct_spectral(data, receipt, admitted_spectral_cells(companions))
+                label = "Matched direct spectral binding results"
             else:
                 label = "Catalog qualification report"
             if source in {"family-evidence-v1.json", "registry-evidence-v1.json", "synthetic-registry-evidence-v1.json", VARIANT_RECEIPT, MB_PLS_RECEIPT}:
@@ -442,6 +452,11 @@ def load_qualification(path, families=None, registry=None):
         matched = path.parent / "matched-diagnostic-hosts"
         if (matched / MATCHED_DIAGNOSTICS).is_file():
             companions[MATCHED_DIAGNOSTICS] = load_matched_diagnostics(matched, evidence["release_sha"], companions[ROLES][0])
+    direct_spectral = path.parent / "matched-direct-spectral-hosts"
+    if (direct_spectral / MATCHED_DIRECT_SPECTRAL).is_file():
+        if not {"coverage-v1.json", "catalog-execution-v1.json"} <= companions.keys():
+            raise ValueError("Matched direct spectral evidence needs the coverage and catalog reports that admitted its scenarios")
+        companions[MATCHED_DIRECT_SPECTRAL] = load_matched_direct_spectral(direct_spectral, evidence["release_sha"], companions)
     return evidence, companions
 
 
@@ -470,7 +485,8 @@ def configure_comparison(app, docs):
             raise ValueError("Prediction evidence does not qualify the selected source SHA")
         recorded = {"predict-evidence-v1.json": evidence}
         for name, (receipt, path) in companions.items():
-            formatter = {STANDALONE: standalone_protocols, MATCHED_DIAGNOSTICS: diagnostic_protocols}.get(name)
+            formatter = {STANDALONE: standalone_protocols, MATCHED_DIAGNOSTICS: diagnostic_protocols,
+                         MATCHED_DIRECT_SPECTRAL: matched_direct_spectral_protocols}.get(name)
             recorded[name] = formatter(receipt) if formatter else receipt
             if name in SCOPED_PROFILES:
                 cells = verified_cases(name, receipt, path, companions["coverage-v1.json"][0])

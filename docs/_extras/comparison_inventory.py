@@ -91,26 +91,36 @@ def _canonical_binding_led(route, cases):
     """One comparison per binding row: the canonical reference when the row has one, else the matched C++ run.
 
     The choice is made row by row, so a comparison with the canonical reference on one scenario never stands in
-    for the measurement against the C++ run of another, and a failure of either kind stays a failure."""
-    canonical, matched = [], []
+    for the measurement against the C++ run of another, and a failure of either kind stays a failure. A failing
+    binding reads `partial` only by the rule every other cell follows: each failing row carries its own reviewed
+    limit and another comparison passes. Scenarios of the method that the binding did not run are named."""
+    canonical, matched, gaps = [], [], {}
     for case in cases:
-        for row in (case.get("native") or {}, *case.get("variants", ())):
-            if row.get("bindingRoute") != route or row.get("executionRoute") == "native_c_abi":
-                continue
+        rows = [row for row in (case.get("native") or {}, *case.get("variants", ()))
+                if row.get("bindingRoute") == route and row.get("executionRoute") != "native_c_abi"]
+        if not rows and route in case.get("bindingGaps", {}):
+            gaps[case["id"]] = case["bindingGaps"][route]
+        for row in rows:
             if check := _canonical_check(case, row):
-                canonical.append(check)
+                canonical.append((case, row, check))
             elif check := _matched_cpp_check(case, row):
-                matched.append((case, check))
+                matched.append((case, row, check))
     if not matched:
-        return _measurement_led(canonical, "Binding versus the canonical reference")
-    label = ("Binding versus n4m C++ on the exact matched inputs" if not canonical else
-             "Binding versus the canonical reference or n4m C++ on the exact matched inputs")
-    led = _measurement_led([*canonical, *(check for _, check in matched)], label)
-    scenarios = {id(case): case for case, _ in matched}.values()
-    differing = sum(case["native"]["referenceCheck"] == "fail" for case in scenarios)
-    if led["state"] == "pass" and differing:
-        led["detail"] += (f" · n4m C++ differs from the canonical reference in {differing} of {len(scenarios)} "
-                          "matched scenarios, see the reference column")
+        led = _measurement_led([check for *_, check in canonical], "Binding versus the canonical reference")
+    else:
+        label = ("Binding versus n4m C++ on the exact matched inputs" if not canonical else
+                 "Binding versus the canonical reference or n4m C++ on the exact matched inputs")
+        led = _measurement_led([check for *_, check in (*canonical, *matched)], label)
+        scenarios = {id(case): case for case, _, _ in matched}.values()
+        differing = sum(case["native"]["referenceCheck"] == "fail" for case in scenarios)
+        if led["state"] == "pass" and differing:
+            led["detail"] += (f" · n4m C++ differs from the canonical reference in {differing} of {len(scenarios)} "
+                              "matched scenarios, see the reference column")
+    led = _with_reviewed_limit(led, [*canonical, *matched])
+    if gaps and led["state"] != "pending":
+        noun = "scenario has" if len(gaps) == 1 else "scenarios have"
+        led["detail"] += (f" · {len(gaps)} further direct {noun} no run of this binding "
+                          f"({'; '.join(dict.fromkeys(gaps.values()))})")
     return led
 
 

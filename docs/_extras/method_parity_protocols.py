@@ -75,6 +75,15 @@ PROTOCOLS = {
         "Run the standalone C++ probe and the default bindings on the same recorded inputs.",
         "run_matched_diagnostic_hosts.py",
     ),
+    "matched-direct-spectral-hosts-v1": (
+        "Direct binding spectral tests",
+        (
+            "Run the generic fit and transform role of each binding on the exact arrays of the direct spectral "
+            "scenario, then compare each output with C++ bit for bit and with the independent reference by the "
+            "recorded rule."
+        ),
+        "run_matched_direct_spectral_hosts.py",
+    ),
 }
 
 

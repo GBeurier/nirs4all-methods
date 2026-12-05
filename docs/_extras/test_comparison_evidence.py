@@ -1576,3 +1576,438 @@ def test_sdk_reference_without_an_identity_proof_stays_at_its_archived_version_a
 
     assert pipeline["reference"]["version"] == "0.0.1-archived" and pipeline["reference"]["referenceOtherVersion"]
     assert "canonicalReferenceOperand" not in pipeline and not pipeline["reference"].get("canonicalImplementation")
+
+
+# --- direct spectral cohort: the five hosts and the Python binding against the independent reference ---------------
+
+SPECTRAL_HOSTS = ("r", "js_wasm", "octave", "rust_linked", "rust_dynamic")
+REFERENCE_RULE = {"metric": "elementwise_allclose", "output": "output", "rtol": 1e-10, "atol": 1e-11}
+EXACT_RULE = {"metric": "elementwise_allclose", "output": "output", "rtol": 0, "atol": 0}
+
+
+def spectral_runtime():
+    return {
+        "r": {"r": "4.3.3", "package_version": "1.6.0", "native_version": "1.6.0+abi.2.26.0"},
+        "js-wasm": {"node": "v24.16.0", "package_version": "1.6.0+abi.2.26.0", "wasm_sha256": "39ea4c5b27f6485bea1e60e455e8cf49"},
+        "octave": {"octave": "10.3.0", "package_version": "1.6.0+abi.2.26.0"},
+        "rust-linked": {"version": "1.6.0+abi.2.26.0", "git_revision": "r1"},
+        "rust-dynamic": {"version": "1.6.0+abi.2.26.0", "git_revision": "r1"},
+    }
+
+
+def spectral_cell(scenario="live-spectral/test.method/a/b", method="test.method", reference=("pass", 5e-13), hosts=None):
+    """One cell of the cohort receipt: C++ against the reference, Python and the hosts on the same two edges."""
+    hosts = hosts or {}
+    cpp_status, cpp_delta = reference
+    cell = {
+        "method": method, "operation": "fit_transform", "source_kind": "independent_reference",
+        "canonical_reference": "spectral_reference", "scenario": {"id": scenario, "parameters": {"p": 1}, "inputs": {}},
+        "operands": {"spectral_reference": {"symbol": "ref.call", "status": "measured"},
+                     "native_c_abi": {"symbol": "n4m", "status": "measured"},
+                     "python_roles": {"symbol": "n4m.roles", "status": "measured"}},
+        "comparisons": [{"left": "native_c_abi", "right": "spectral_reference", **REFERENCE_RULE, "status": cpp_status,
+                         "max_absolute_delta": cpp_delta},
+                        {"left": "python_roles", "right": "native_c_abi", **EXACT_RULE, "status": "pass", "max_absolute_delta": 0.0},
+                        {"left": "python_roles", "right": "spectral_reference", **REFERENCE_RULE, "status": cpp_status,
+                         "max_absolute_delta": cpp_delta}],
+        "bit_exact_vs_native": {}, "bit_identity_vs_native": {}, "binding_reference_status": {"python": cpp_status},
+        "reference_status": cpp_status, "status": "pass", "fresh_native_equals_recorded": True,
+    }
+    for route in SPECTRAL_HOSTS:
+        host = {"identical": True, "ulp": 0, "native_delta": 0.0, "reference": reference, **hosts.get(route, {})}
+        status, delta = host["reference"]
+        cell["operands"][f"{route}_roles"] = {"symbol": f"{route} role", "status": "measured"}
+        identity = {"identical": host["identical"], "entries": 100, "differing_entries": 0 if host["identical"] else 7,
+                    "max_ulp": host["ulp"]}
+        cell["bit_exact_vs_native"][route], cell["bit_identity_vs_native"][route] = host["identical"], identity
+        cell["binding_reference_status"][route] = status
+        cell["comparisons"] += [
+            {"left": f"{route}_roles", "right": "native_c_abi", **EXACT_RULE,
+             "status": "pass" if host["identical"] else "divergence", "max_absolute_delta": host["native_delta"]},
+            {"left": f"{route}_roles", "right": "spectral_reference", **REFERENCE_RULE, "status": status,
+             "max_absolute_delta": delta}]
+    return cell
+
+
+def archived_of(*cells):
+    """What the release gate admitted for these cells: the method and operation of each frozen scenario."""
+    return {cell["scenario"]["id"]: {"method": cell["method"], "operation": cell["operation"]} for cell in cells}
+
+
+def spectral_receipt(*cells):
+    return {"revision": "r1", "native": {"version": "1.6.0+abi.2.26.0", "git_revision": "r1"},
+            "source_archive": {"release_sha": "r1"}, "packages": {"rust_crate": "0.6.0"}, "hosts": spectral_runtime(),
+            "harness": {"status": ""}, "cells": list(cells)}
+
+
+def published_spectral_scenario(cell, **more):
+    """The scenario the family receipt published for the cell: reference, C++ and the Python binding."""
+    check = {"pass": "pass", "divergence": "fail"}[cell["reference_status"]]
+    delta = {"value": cell["comparisons"][0]["max_absolute_delta"], "metric": "max. absolute error"}
+    return {"id": cell["scenario"]["id"], "canonicalReferenceOperand": "reference", "libraries": [],
+            "reference": {"name": "ref", "language": "R", "version": "1", "symbol": "ref.call", "status": "measured"},
+            "native": {"name": "n4m", "language": "C++", "executionRoute": "native_c_abi", "referenceCheck": check,
+                       "referenceDelta": delta},
+            "variants": [{"name": "Methods Python · output", "language": "Python", "implementationType": "binding",
+                          "bindingRoute": "python", "nativeCheck": "pass", "nativeDelta": {"value": 0.0, "metric": "max. absolute error"},
+                          "note": "Elementwise allclose · rtol 0 · atol 0"}], **more}
+
+
+def spectral_method(*scenarios, mid="test.method"):
+    reference = {"name": "ref", "language": "R", "version": "1"}
+    return {"name": "Test", "id": mid, "family": "Test", "canonicalReference": {"kind": "external", "measurement": reference},
+            "validation": {"category": "reproducible_reference", "status": "validated", "reason": "Required checks passed."},
+            "scenarios": list(scenarios)}
+
+
+def test_the_hosts_join_the_frozen_scenario_with_a_bit_identity_check_and_their_own_reference_check():
+    from comparison_matched_spectral import HOST_ROUTES, add_matched_direct_spectral
+
+    # npm/WASM is four ulp from C++ and, measured on its own output, a different distance from the reference.
+    cell = spectral_cell(hosts={"js_wasm": {"identical": False, "ulp": 4, "native_delta": 1.1e-13, "reference": ("pass", 4.8e-13)}})
+    scenario = published_spectral_scenario(cell)
+    method = spectral_method(scenario)
+    view = {"methods": [method], "scenarioCount": 7}
+    add_matched_direct_spectral(view, spectral_receipt(cell), archived_of(cell))
+    assert view["scenarioCount"] == 7 and method["scenarios"] == [scenario]       # no scenario is created or counted twice
+    python, *hosts = scenario["variants"]
+    assert [row["bindingRoute"] for row in hosts] == list(HOST_ROUTES) == list(SPECTRAL_HOSTS)
+    assert python["nativeCheck"] == "pass" and python["nativeDelta"]["value"] == 0.0          # what was published stays
+    assert python["referenceCheck"] == "pass" and python["referenceDelta"]["value"] == 5e-13
+    assert "rtol 1e-10 · atol 1e-11" in python["note"]
+    exact = next(row for row in hosts if row["bindingRoute"] == "r")
+    assert exact["implementationType"] == "binding" and not exact["primaryBinding"]
+    # The shared table names a row by its symbol when it has one: the binding keeps the route name of the other
+    # binding rows and carries the called symbol in its note.
+    assert "symbol" not in exact and exact["implementationName"] == "Methods R" and "r role" in exact["note"]
+    # The version is the binding package's, like the other binding rows; the library it loaded is in the note.
+    assert exact["version"] == "1.6.0" and "libn4m 1.6.0+abi.2.26.0" in exact["note"]
+    rust = next(row for row in hosts if row["bindingRoute"] == "rust_linked")
+    assert rust["version"] == "0.6.0"
+    assert (exact["nativeCheck"], exact["referenceCheck"]) == ("pass", "pass") and exact["bitIdentity"]["identical"]
+    assert exact["nativeDelta"] == {"value": 0.0, "metric": "max. absolute error", "tolerance": 0}
+    assert "R 4.3.3" in exact["note"] and "bit-identical to the C++ output" in exact["note"]
+    near = next(row for row in hosts if row["bindingRoute"] == "js_wasm")
+    # Bit identity stays a separate, failing fact at the exact tolerance; the verdict against the reference is its own.
+    assert near["nativeCheck"] == "fail" and near["nativeDelta"] == {"value": 1.1e-13, "metric": "max. absolute error", "tolerance": 0}
+    assert near["referenceCheck"] == "pass" and near["referenceDelta"]["value"] == 4.8e-13      # not the C++ value
+    assert near["bitIdentity"] == {"identical": False, "entries": 100, "differing_entries": 7, "max_ulp": 4}
+    assert "7 of 100 entries differ from the C++ output, by up to 4 ulp" in near["note"]
+    assert "referenceDelta" in near and "tolerance" not in near["referenceDelta"]               # a relative rule has no single bound
+    assert GAP_TEXT in scenario["basisNote"]
+
+
+GAP_TEXT = "ran the generic fit and transform role on the exact arrays of this scenario"
+
+
+def test_a_refused_host_is_a_row_without_a_verdict_and_an_unpublished_scenario_is_an_error():
+    from comparison_matched_spectral import add_matched_direct_spectral
+
+    cell = spectral_cell()
+    cell["operands"]["octave_roles"] = {"symbol": "octave role", "status": "refused", "reason": "the MEX call refused the input"}
+    cell["comparisons"] = [e for e in cell["comparisons"] if e["left"] != "octave_roles"]
+    cell["bit_exact_vs_native"].pop("octave")
+    cell["bit_identity_vs_native"].pop("octave")
+    scenario = published_spectral_scenario(cell)
+    add_matched_direct_spectral({"methods": [spectral_method(scenario)], "scenarioCount": 0}, spectral_receipt(cell), archived_of(cell))
+    refused = next(row for row in scenario["variants"] if row.get("bindingRoute") == "octave")
+    assert refused["nativeCheck"] == "unavailable" and "referenceCheck" not in refused and "nativeDelta" not in refused
+    assert refused["note"] == "the MEX call refused the input"
+    with pytest.raises(ValueError, match="not published"):
+        add_matched_direct_spectral({"methods": [spectral_method()], "scenarioCount": 0}, spectral_receipt(cell),
+                                    archived_of(cell))
+
+
+def test_scenarios_of_a_run_method_that_no_host_ran_are_named_not_counted_as_covered():
+    from comparison_matched_spectral import add_matched_direct_spectral
+
+    ran = spectral_cell()
+    other = spectral_cell(scenario="live-spectral/test.method/a/mask")
+    published = [published_spectral_scenario(ran), published_spectral_scenario(other)]
+    stranger = published_spectral_scenario(spectral_cell(scenario="live-spectral/other.method/a/b", method="other.method"))
+    archived = {ran["scenario"]["id"]: {"method": "test.method", "operation": "fit_transform"},
+                other["scenario"]["id"]: {"method": "test.method", "operation": "get_mask"},
+                stranger["id"]: {"method": "other.method", "operation": "get_mask"}}
+    view = {"methods": [spectral_method(*published), spectral_method(stranger, mid="other.method")], "scenarioCount": 0}
+    add_matched_direct_spectral(view, spectral_receipt(ran), archived)
+    assert "bindingGaps" not in published[0]
+    assert set(published[1]["bindingGaps"]) == set(SPECTRAL_HOSTS)
+    assert "get_mask operation is outside" in published[1]["bindingGaps"]["r"]
+    assert "bindingGaps" not in stranger                     # a method the cohort never touched has no host rows to qualify
+
+
+def beads_cell(**changes):
+    """The documented uniform BEADS cell as the frozen receipt records it, for the exact-configuration recognizer."""
+    from benchmarks.cross_binding import validation_limits as limits
+
+    cell = {"method": limits.BEADS_ID, "status": "fail", "canonical_reference": "spectral_reference",
+            "scenario": {"id": limits.BEADS_NATIVE_SCENARIO, "parameters": dict(limits.BEADS_PARAMS),
+                         "inputs": {"X": {"sha256": limits.BEADS_INPUT_SHA256["uniform"]}}},
+            "operands": {"spectral_reference": {"symbol": "BEADS toolbox.beads", "status": "measured",
+                                                "source_sha256": limits.BEADS_TOOLBOX_SHA256,
+                                                "versions": dict(limits.BEADS_REFERENCE_VERSIONS)}},
+            "comparisons": [{"left": "native_c_abi", "right": "spectral_reference", "output": "output", "rtol": 1e-7,
+                             "atol": 1e-6, "status": "divergence", "max_absolute_delta": 1.3e-3}]}
+    return {**cell, **changes}
+
+
+def beads_projection(hosts=None, **archived_changes):
+    from comparison_matched_spectral import add_matched_direct_spectral
+
+    from benchmarks.cross_binding import validation_limits as limits
+
+    cell = spectral_cell(scenario=limits.BEADS_NATIVE_SCENARIO, method=limits.BEADS_ID, reference=("divergence", 1.3e-3), hosts=hosts)
+    scenario = published_spectral_scenario(cell, reviewedLimit=limits.BEADS_LIMIT_NOTE)
+    method = spectral_method(scenario, mid=limits.BEADS_ID)
+    add_matched_direct_spectral({"methods": [method], "scenarioCount": 0}, spectral_receipt(cell),
+                                {limits.BEADS_NATIVE_SCENARIO: beads_cell(**archived_changes)})
+    return method, scenario
+
+
+def test_the_reviewed_limit_marks_only_bit_identical_bindings_that_repeat_the_measured_failure():
+    from benchmarks.cross_binding import validation_limits as limits
+
+    _method, scenario = beads_projection()
+    rows = [row for row in scenario["variants"]]
+    assert {row["bindingRoute"] for row in rows} == {"python", *SPECTRAL_HOSTS}
+    for row in rows:
+        assert row["referenceCheck"] == "fail" and row["referenceDelta"]["value"] == 1.3e-3      # the failure is kept
+        assert row["reviewedReferenceLimit"] == limits.BEADS_LIMIT_NOTE
+    # A host that is not bit-identical to the failing C++ run, or measures another delta, or passes, gets no pointer.
+    _method, scenario = beads_projection(hosts={
+        "r": {"identical": False, "ulp": 2, "native_delta": 3e-16, "reference": ("divergence", 1.3e-3)},
+        "octave": {"reference": ("divergence", 1.31e-3)},
+        "rust_linked": {"reference": ("pass", 1e-7)}})
+    marked = {row["bindingRoute"] for row in scenario["variants"] if "reviewedReferenceLimit" in row}
+    assert marked == {"python", "js_wasm", "rust_dynamic"}
+    # Another documented configuration (input, parameters, toolbox, tolerance) is never recognized.
+    for change in ({"scenario": {**beads_cell()["scenario"], "parameters": {"lam_0": 0.2}}},
+                   {"status": "pass"}, {"method": "preprocessing.baselines.airpls"}):
+        _, scenario = beads_projection(**change)
+        assert not any("reviewedReferenceLimit" in row for row in scenario["variants"])
+        assert all(row["referenceCheck"] == "fail" for row in scenario["variants"])
+
+
+def binding_cells(*scenarios):
+    from comparison_inventory import BINDING_VALIDATION_ROUTES, validation_inventory
+
+    method = spectral_method(*scenarios)
+    method["validation"] = {"category": "reproducible_reference", "status": "partial", "reason": "Reviewed."}
+    cells = validation_inventory({"methods": [method]})[1]["rows"][0]["cells"]
+    return {route: cells[route] for route, _, _ in BINDING_VALIDATION_ROUTES}
+
+
+def test_a_failing_binding_cell_reads_partial_only_through_the_reviewed_limit_of_every_failing_row():
+    from comparison_matched_spectral import add_matched_direct_spectral
+
+    from benchmarks.cross_binding import validation_limits as limits
+
+    passing = spectral_cell(scenario="live-spectral/beads/gaussian", method=limits.BEADS_ID)
+    uniform = spectral_cell(scenario=limits.BEADS_NATIVE_SCENARIO, method=limits.BEADS_ID, reference=("divergence", 1.3e-3))
+    scenarios = [published_spectral_scenario(passing), published_spectral_scenario(uniform, reviewedLimit=limits.BEADS_LIMIT_NOTE)]
+    receipt = spectral_receipt(passing, uniform)
+    add_matched_direct_spectral({"methods": [spectral_method(*scenarios, mid=limits.BEADS_ID)], "scenarioCount": 0}, receipt,
+                                {**archived_of(passing), uniform["scenario"]["id"]: beads_cell()})
+    cells = binding_cells(*scenarios)
+    assert {cells[route]["state"] for route in ("python", *SPECTRAL_HOSTS)} == {"partial"}
+    assert cells["r"]["detail"] == limits.BEADS_LIMIT_NOTE
+
+    # Each guard on its own: the cell is a failure again, and only the cells that lose their pointer.
+    wasm = scenarios[1]["variants"][2]
+    assert wasm["bindingRoute"] == "js_wasm"
+    marker = wasm.pop("reviewedReferenceLimit")
+    assert {route: cell["state"] for route, cell in binding_cells(*scenarios).items() if cell["state"] == "fail"} == {"js_wasm": "fail"}
+    wasm["reviewedReferenceLimit"] = marker + " (another limit)"
+    assert binding_cells(*scenarios)["js_wasm"]["state"] == "fail"
+    wasm["reviewedReferenceLimit"] = marker
+    del scenarios[1]["reviewedLimit"]                    # the release gate recognized no reviewed limit for the scenario
+    assert {cell["state"] for route, cell in binding_cells(*scenarios).items() if route != "variants"} == {"fail"}
+    scenarios[1]["reviewedLimit"] = limits.BEADS_LIMIT_NOTE
+    scenarios[0]["variants"][1]["referenceCheck"] = "pass"
+    scenarios[1]["variants"][1]["referenceCheck"] = "fail"
+    del scenarios[1]["variants"][1]["reviewedReferenceLimit"]
+    assert binding_cells(*scenarios)["r"]["state"] == "fail"
+    # Nothing is rescued without another passing comparison: a lone failing scenario stays a failure.
+    only = [scenarios[1]]
+    scenarios[1]["variants"][1]["reviewedReferenceLimit"] = limits.BEADS_LIMIT_NOTE
+    assert binding_cells(*only)["python"]["state"] == "fail"
+
+
+def test_a_binding_that_agrees_with_the_reference_is_validated_although_it_is_not_bit_identical_to_cpp():
+    from comparison_matched_spectral import add_matched_direct_spectral
+
+    near = {"identical": False, "ulp": 4, "native_delta": 1.1e-13, "reference": ("pass", 4.8e-13)}
+    cell = spectral_cell(hosts={"js_wasm": near})
+    scenario = published_spectral_scenario(cell)
+    add_matched_direct_spectral({"methods": [spectral_method(scenario)], "scenarioCount": 0}, spectral_receipt(cell), archived_of(cell))
+    cells = binding_cells(scenario)
+    assert {route: cells[route]["state"] for route in ("python", *SPECTRAL_HOSTS)} == {route: "pass" for route in ("python", *SPECTRAL_HOSTS)}
+    assert cells["js_wasm"]["detail"].startswith("Binding versus the canonical reference ·")
+    # The same binding outside the reference's own rule is a failure, whatever C++ does.
+    wasm = next(row for row in scenario["variants"] if row.get("bindingRoute") == "js_wasm")
+    wasm["referenceCheck"] = "fail"
+    assert binding_cells(scenario)["js_wasm"]["state"] == "fail"
+    assert binding_cells(scenario)["r"]["state"] == "pass"
+
+
+def test_a_binding_without_a_run_on_part_of_the_method_says_so_and_a_route_without_rows_stays_pending():
+    from comparison_matched_spectral import add_matched_direct_spectral
+
+    ran = spectral_cell()
+    gap = spectral_cell(scenario="live-spectral/test.method/a/mask")
+    scenarios = [published_spectral_scenario(ran), published_spectral_scenario(gap)]
+    add_matched_direct_spectral({"methods": [spectral_method(*scenarios)], "scenarioCount": 0}, spectral_receipt(ran),
+                                {**archived_of(ran), gap["scenario"]["id"]: {"method": "test.method", "operation": "get_mask"}})
+    cells = binding_cells(*scenarios)
+    assert cells["r"]["state"] == "pass" and "1 further direct scenario has no run of this binding" in cells["r"]["detail"]
+    assert "get_mask operation is outside" in cells["r"]["detail"]
+    assert "further direct" not in cells["python"]["detail"]                      # the Python binding ran on both
+    nothing = spectral_method(published_spectral_scenario(spectral_cell(scenario="live-spectral/x/a")))
+    from comparison_inventory import validation_inventory
+    assert validation_inventory({"methods": [nothing]})[1]["rows"][0]["cells"]["r"]["state"] == "pending"
+
+
+def direct_spectral_receipt_dir(tmp_path, reference_shift=0.0, outputs=None):
+    """A receipt directory as the cohort writes it, over a one-scenario archive, and the companions the site loads it with."""
+    import json
+
+    import numpy as np
+
+    from benchmarks.cross_binding import run_matched_direct_spectral_hosts as cohort
+    from benchmarks.cross_binding.run_matched_diagnostic_hosts import store
+
+    archive, out = tmp_path / "archive", tmp_path / "run"
+    archive.mkdir()
+    out.mkdir()
+    x = np.arange(12.0).reshape(3, 4)
+    native = (x + 1) * 2
+    operand = lambda values, **more: {"language": "Python", "status": "measured", "output": store(archive, values), **more}
+    library = tmp_path / "libn4m.so"
+    library.write_bytes(b"library")
+    sha = hashlib.sha256(b"library").hexdigest()
+    cell = {
+        "method": "preprocessing.scaling.demo", "operation": "fit_transform", "source_kind": "independent_reference",
+        "canonical_reference": "spectral_reference", "profile_id": "live_spectral_v1/demo",
+        "scenario": {"id": "live-spectral/preprocessing.scaling.demo/a/b", "parameters": {"scale": 2.0},
+                     "inputs": {"X": store(archive, x)}, "seed": 1},
+        "operands": {
+            "spectral_reference": operand(native + reference_shift, symbol="reference.demo", version="1.0", language="R"),
+            "native_c_abi": operand(native, symbol="n4m", language="C++", library_sha256=sha, library_revision="r1"),
+            "python_roles": operand(native, symbol="n4m.roles")},
+        "comparisons": [
+            {"left": "native_c_abi", "right": "spectral_reference", "output": "output", "metric": "elementwise_allclose",
+             "rtol": 0, "atol": 1e-6, "status": "pass"},
+            {"left": "python_roles", "right": "native_c_abi", "output": "output", "metric": "elementwise_allclose",
+             "rtol": 0, "atol": 0, "status": "pass"}],
+        "status": "pass"}
+    prepared = {"record": {
+        "files_sha256": {"X": hashlib.sha256(cohort.raw(x)).hexdigest()}, "shapes": {"X": [3, 4]}, "control": None,
+        "perturbed": None, "layout": cohort.LAYOUT, "parameters_sha256": cohort.digest_of(cell["scenario"]["parameters"]),
+        "request_parameters_sha256": cohort.digest_of([])}}
+    runtimes = {family: spectral_runtime()[family] for family in cohort.ROUTES.values()}
+    values = outputs or {route: native.copy() for route in cohort.ROUTES}
+    built = cohort.build_cell(out, archive, cell, native, values, prepared, {}, runtimes, {})
+    receipt = {"schema": cohort.SCHEMA, "mode": cohort.MODE, "role": cohort.ROLE, "profile": cohort.PROFILE, "revision": "r1",
+               "negative_control": None, "source_archive": {"release_sha": "r1", "path": str(archive), "sha256": "0" * 64},
+               "native": {"path": str(library), "sha256": sha, "git_revision": "r1", "version": "1.6.0+abi.2.26.0"},
+               "packages": {"rust_crate": "0.6.0"}, "hosts": spectral_runtime(), "executables": {},
+               "harness": {"status": ""}, "cells": [built], "summary": {"routes": list(cohort.ROUTES)}}
+    (out / cohort.ARTIFACT).write_text(json.dumps(receipt))
+    family = tmp_path / "family-evidence-v1.json"
+    family.write_text(json.dumps({"cells": [cell]}))
+    coverage = {"family_reference_check": {"sha256": hashlib.sha256(family.read_bytes()).hexdigest(),
+                                           "direct_reference_scenario_ids": [cell["scenario"]["id"]]}}
+    companions = {"coverage-v1.json": (coverage, tmp_path / "coverage-v1.json"),
+                  "family-evidence-v1.json": (json.loads(family.read_text()), family)}
+    return out, receipt, companions, cell
+
+
+def test_the_site_loads_a_direct_spectral_receipt_only_when_every_claim_replays(tmp_path):
+    import json
+
+    from comparison_matched_spectral import (
+        MATCHED_DIRECT_SPECTRAL,
+        load_matched_direct_spectral,
+    )
+
+    from benchmarks.cross_binding import run_matched_direct_spectral_hosts as cohort
+
+    assert MATCHED_DIRECT_SPECTRAL == cohort.ARTIFACT
+    out, receipt, companions, _cell = direct_spectral_receipt_dir(tmp_path)
+    loaded, path = load_matched_direct_spectral(out, "r1", companions)
+    assert path == out / cohort.ARTIFACT and loaded["cells"][0]["binding_status"] == "exact"
+
+    def refuses(change, message, companions=companions):
+        changed = json.loads(json.dumps(receipt))
+        change(changed)
+        (out / cohort.ARTIFACT).write_text(json.dumps(changed))
+        with pytest.raises(ValueError, match=message):
+            load_matched_direct_spectral(out, "r1", companions)
+        (out / cohort.ARTIFACT).write_text(json.dumps(receipt))
+
+    refuses(lambda r: r.update(revision="r2"), "different source revision")
+    refuses(lambda r: r["native"].update(git_revision="r2"), "different source revision")
+    refuses(lambda r: r["harness"].update(status=" M benchmarks/x.py"), "clean harness")
+    refuses(lambda r: r["cells"][0].update(fresh_native_equals_recorded=False), "clean harness")
+    refuses(lambda r: r.update(negative_control="reverse-rows"), "negative control")
+    refuses(lambda r: r["cells"][0]["comparisons"][-1].update(max_absolute_delta=0.5), "does not replay")
+    refuses(lambda r: r["cells"][0]["inputs"]["files_sha256"].update(X="0" * 64), "bytes the hosts received")
+    refuses(lambda r: r["cells"][0]["operands"]["spectral_reference"].update(version="9.9"), "reference identity")
+    refuses(lambda r: r["hosts"]["js-wasm"].update(package_version="1.5.2+abi.2.20.0"), "loaded library version")
+    refuses(lambda r: r["hosts"]["rust-linked"].update(git_revision="r0"), "library revision")
+    # The archive is the authority: a family receipt that changed after the gate admitted it, or a scenario it did not
+    # admit, or a cell whose recorded rule is not the archived one, is refused.
+    changed_family = json.loads(json.dumps(companions["family-evidence-v1.json"][0]))
+    changed_family["cells"][0]["comparisons"][0]["atol"] = 1e-3
+    path = companions["family-evidence-v1.json"][1]
+    stale = {**companions, "coverage-v1.json": ({"family_reference_check": {**companions["coverage-v1.json"][0]["family_reference_check"],
+                                                                           "sha256": "0" * 64}}, path)}
+    refuses(lambda r: None, "admitted", stale)
+    unadmitted = {**companions, "coverage-v1.json": ({"family_reference_check": {
+        **companions["coverage-v1.json"][0]["family_reference_check"], "direct_reference_scenario_ids": []}}, path)}
+    refuses(lambda r: None, "scenario differs", unadmitted)
+    relaxed = {**companions, "family-evidence-v1.json": (changed_family, path)}
+    refuses(lambda r: None, "rule the archive recorded|archived cell digest", relaxed)
+
+
+def test_the_site_reads_the_direct_spectral_receipt_next_to_the_prediction_evidence(tmp_path, monkeypatch):
+    import json
+
+    import comparison_site
+
+    base = {"release_sha": "a" * 40, "source_dirty": False}
+    predict = tmp_path / "predict-evidence-v1.json"
+    predict.write_text(json.dumps(base))
+    folder = tmp_path / "matched-direct-spectral-hosts"
+    folder.mkdir()
+    (folder / comparison_site.MATCHED_DIRECT_SPECTRAL).write_text("{}")
+    with pytest.raises(ValueError, match="needs the coverage and catalog reports"):
+        comparison_site.load_qualification(predict)
+    calls = []
+    monkeypatch.setattr(comparison_site, "load_matched_direct_spectral",
+                        lambda directory, revision, companions: calls.append((directory, revision)) or ({"cells": []}, directory))
+    (tmp_path / "coverage-v1.json").write_text(json.dumps({**base, "family_reference_check": {}}))
+    recorded = {"predict-evidence-v1.json": {"sha256": hashlib.sha256(predict.read_bytes()).hexdigest()}}
+    (tmp_path / "catalog-execution-v1.json").write_text(json.dumps({**base, "artifacts": recorded}))
+    _evidence, companions = comparison_site.load_qualification(predict)
+    assert calls == [(folder, "a" * 40)] and comparison_site.MATCHED_DIRECT_SPECTRAL in companions
+
+
+def test_the_protocol_names_the_binding_that_is_not_bit_identical_and_its_verdict_against_the_reference():
+    from comparison_matched_spectral import matched_direct_spectral_protocols
+    from method_parity_protocols import protocol_sections
+
+    near = {"js_wasm": {"identical": False, "ulp": 4, "native_delta": 1.1e-13, "reference": ("pass", 4.8e-13)}}
+    cell, bad = spectral_cell(hosts=near), spectral_cell(scenario="live-spectral/test.method/a/c", reference=("divergence", 1e-3))
+    receipt = spectral_receipt(cell, bad)
+    protocols = matched_direct_spectral_protocols(receipt)
+    ok, failed = protocols["cells"]
+    assert ok["status"] == "pass" and failed["status"] == "fail"             # the recorded divergence stays a failure
+    assert ok["route_limits"] == [
+        "Methods npm / WASM: 7 of 100 entries differ from the C++ output, by up to 4 ulp; against the reference pass"
+    ]
+    assert protocols["source_dirty"] is False and protocols["release_sha"] == "r1"
+    sections = protocol_sections({"matched-direct-spectral-hosts-v1.json": protocols}, link_source=False)
+    html = "".join(sections["test.method"])
+    assert "Direct binding spectral tests" in html and "run_matched_direct_spectral_hosts.py" in html
+    assert "4 ulp" in html and "live-spectral/test.method/a/c" in html
