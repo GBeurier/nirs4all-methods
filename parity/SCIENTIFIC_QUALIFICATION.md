@@ -1530,7 +1530,10 @@ python -m benchmarks.cross_binding.run_wasm_fold_routes attach --out "$OUT" \
 archive alone. It requires the same folds in order, the same held-out
 statistics and the same module bytes. `control` moves one fold-defining
 parameter in the Core request only, and no route may reproduce the owner's
-folds. The two-target holdout needs a DAG-ML build that declares the per-target
+folds. Data Twinning rounds `1 / test_size` to an integer, so a small shift can
+leave the split unchanged (0.4 and 0.5 both give 2); the control halves
+`test_size` for that splitter so the integer moves. A request Methods refuses
+after the move counts as not reproducing the owner's folds. The two-target holdout needs a DAG-ML build that declares the per-target
 report profile. A runtime without it refuses before any fit. The pinned DAG-ML
 0.5.0 peer of Core refuses those cases.
 
