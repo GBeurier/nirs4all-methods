@@ -240,9 +240,10 @@ def measure(args: argparse.Namespace) -> None:
             comparison |= {"left": ev.PROFILES[profile]["route"], "right": "python-reference"}
             sealed_cases[scope["method"]].append({"id": scope["id"], "inputs": scope["dataset"], "runs": [run],
                                                   "comparisons": [comparison]})
-            measurements[scope["id"]] = {"verified": ev.verify_measurement(measurement, scope["dataset"], profile),
-                                         "comparison": comparison, "difference": difference,
-                                         "owner_archive": proof.get("archive")}
+            # Two methods can carry the same scope id: the key names the method too.
+            measurements[f"{scope['method']}/{scope['id']}"] = {
+                "verified": ev.verify_measurement(measurement, scope["dataset"], profile),
+                "comparison": comparison, "difference": difference, "owner_archive": proof.get("archive")}
             continue
         live = r_measurement(args, profile, scope) if refusal["kind"] == "domain" else None
         receipts.append(ev.refusal_receipt(profile, scope["id"], scope["params"], refusal, live, signatures[profile]))
