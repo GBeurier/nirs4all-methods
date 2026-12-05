@@ -66,6 +66,7 @@ bindings/js
 parity/methodology
 parity/tolerances
 parity/estimator_roles_coverage
+parity/pls_logistic_reference
 parity/beads_solver_sensitivity
 parity/airpls_stopping
 parity/missing_aware_nipals_imputation

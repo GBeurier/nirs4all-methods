@@ -189,15 +189,19 @@ def convert_case(root: Path, out: Path, method: str, case: dict, scenario: dict,
             del case["libraryArchives"][index]
             del records[index]
         for row, record in zip(scenario["libraries"], records, strict=True):
+            # Its earlier comparison named the previous live reference, which is no longer the reference of the scope.
+            row["note"] = row["note"].replace(" · Compared with the live reference:",
+                                              f" · Compared with the previous live reference ({old_reference['name']}):")
             _rebase_third_party(method, case, row, record, chain, declared_tolerance(case), against=AGAINST,
                                 operand=RUN_ID)
         scenario["libraries"].append(scipy)
         case["libraryArchives"].append({"label": "SciPy SDK archive (previous reference)",
                                         "path": (folder / "python-reference.n4a").as_posix(),
                                         "sha256": previous["sha256"]})
-    scenario["basisNote"] = (f"{scenario['basisNote']} The reference of this scope is the {CHAIN_NAME} chain of the "
-                             f"{old_reference['name']} scope's own dataset; the previous {old_reference['name']} "
-                             "reference is kept as a measured third-party row.")
+    scenario["basisNote"] = (f"{scenario['basisNote']} The reference of this scope is the {CHAIN_NAME} chain declared in "
+                             "its reference row, run on the same dataset, folds, rows and graph as the portable pipeline. "
+                             f"The previous {old_reference['name']} reference is kept as a measured third-party row; the "
+                             "direct C++ CLI and the C++ pipeline are compared with the chain.")
     if cli is not None and case.get("matchedReceipt"):
         attach_direct(out, folder, case, cli, chain, node)
     return {"case": case["id"], "chain_sha256": chain["sha256"], "checks": {k: v["status"] for k, v in checks.items()}}
