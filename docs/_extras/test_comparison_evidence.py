@@ -2448,3 +2448,109 @@ def test_the_staged_sdk_index_carries_the_published_recipe(tmp_path):
     staged = json.loads((tmp_path / "site" / "pipeline-preview" / "index.json").read_text())
     assert staged[method]["sdkRecipe"] == sdk_recipes.public(method) and "canonicalReference" not in staged[method]
     assert "sdkRecipe" not in staged["other"]
+
+
+def _variants_receipt(*digests):
+    return {"release_sha": "a" * 40, "source_dirty": False, "cells": [
+        {"operands": {"native_c_abi": {"native_library_sha256": digest}, "sklearn": {}}} for digest in digests]}
+
+
+def test_candidate_library_comes_from_the_role_receipt_or_the_unique_portable_build():
+    from comparison_site import ROLES, candidate_library
+
+    variants = ("compute-variants-evidence-v1.json", (_variants_receipt("1" * 64, "1" * 64), None))
+    assert candidate_library(dict([variants])) == "1" * 64
+    # The binding-role receipt, when present, is the declared identity.
+    assert candidate_library({ROLES: ({"native": {"sha256": "2" * 64}}, None), variants[0]: variants[1]}) == "2" * 64
+    # Several portable builds, a cell without a digest or no CPU-build receipt leave the root without an identity.
+    assert candidate_library({variants[0]: (_variants_receipt("1" * 64, "3" * 64), None)}) is None
+    assert candidate_library({variants[0]: (_variants_receipt("1" * 64, None), None)}) is None
+    assert candidate_library({variants[0]: (_variants_receipt(), None)}) is None
+    assert candidate_library({}) is None
+
+
+@pytest.fixture
+def standalone_root(tmp_path, monkeypatch):
+    """An evidence root with a CPU-build receipt, a current catalog and both standalone receipt directories."""
+    import json
+
+    import comparison_site
+
+    def build(*digests, catalog=True):
+        base = {"release_sha": "a" * 40, "source_dirty": False}
+        blobs = {"predict-evidence-v1.json": json.dumps(base).encode(),
+                 "compute-variants-evidence-v1.json": json.dumps({**base, **_variants_receipt(*digests)}).encode()}
+        for name, blob in blobs.items():
+            (tmp_path / name).write_bytes(blob)
+        if catalog:
+            artifacts = {name: {"sha256": hashlib.sha256(blob).hexdigest()} for name, blob in blobs.items()}
+            (tmp_path / "catalog-execution-v1.json").write_text(json.dumps({**base, "artifacts": artifacts}))
+        for directory, name in (("standalone-native", comparison_site.STANDALONE),
+                                ("matched-diagnostic-hosts", comparison_site.MATCHED_DIAGNOSTICS)):
+            (tmp_path / directory).mkdir(exist_ok=True)
+            (tmp_path / directory / name).write_text("{}")
+        calls = []
+        monkeypatch.setattr(comparison_site, "load_standalone", lambda *args: calls.append(("standalone", *args[1:])) or ({}, None))
+        monkeypatch.setattr(comparison_site, "load_matched_diagnostics",
+                            lambda *args: calls.append(("matched", *args[1:])) or ({}, None))
+        return comparison_site.load_qualification(tmp_path / "predict-evidence-v1.json"), calls
+
+    return build
+
+
+def test_standalone_receipts_are_read_for_the_exact_library_of_the_root_without_the_binding_campaign(standalone_root):
+    (_, companions), calls = standalone_root("1" * 64, "1" * 64)
+    assert calls == [("standalone", "a" * 40, "1" * 64), ("matched", "a" * 40, "1" * 64)]
+    assert {"standalone-originals-evidence-v1.json", "matched-diagnostic-hosts-v1.json"} <= set(companions)
+
+
+@pytest.mark.parametrize("digests", [("1" * 64, "3" * 64), ("1" * 64, None), ()])
+def test_standalone_receipts_stay_unread_when_the_root_names_no_single_library(standalone_root, digests):
+    (_, companions), calls = standalone_root(*digests)
+    assert calls == []
+    assert "standalone-originals-evidence-v1.json" not in companions
+
+
+def test_standalone_receipts_stay_unread_without_a_current_catalog(standalone_root):
+    assert standalone_root("1" * 64, catalog=False)[1] == []
+
+
+def test_matched_diagnostics_must_name_the_revision_and_library_of_the_root(tmp_path):
+    import json
+
+    from comparison_standalone import load_matched_diagnostics
+
+    def receipt(**changes):
+        data = {"candidate": {"git_revision": "a" * 40, "sha256": "1" * 64},
+                "driver_source": {"dirty": False}, "host_source": {"clean": True}}
+        for key, value in changes.items():
+            data[key] = {**data[key], **value}
+        (tmp_path / "matched-diagnostic-hosts-v1.json").write_text(json.dumps(data))
+
+    for changes in ({"candidate": {"git_revision": "b" * 40}}, {"candidate": {"sha256": "2" * 64}},
+                    {"driver_source": {"dirty": True}}, {"host_source": {"clean": False}}):
+        receipt(**changes)
+        with pytest.raises(ValueError, match="different source or library provenance"):
+            load_matched_diagnostics(tmp_path, "a" * 40, "1" * 64)
+
+
+def test_standalone_originals_must_verify_against_the_library_and_a_clean_driver(tmp_path, monkeypatch):
+    import json
+
+    import comparison_standalone
+
+    (tmp_path / comparison_standalone.ARTIFACT).write_text(json.dumps({"driver": {"source_dirty": False}}))
+    seen = []
+
+    def project(directory, revision, library):
+        seen.append((revision, library))
+        return {"verified": library == "1" * 64, "errors": ["library differs"]}
+
+    monkeypatch.setattr(comparison_standalone, "project", project)
+    assert comparison_standalone.load_standalone(tmp_path, "a" * 40, "1" * 64)[0]["driver"] == {"source_dirty": False}
+    with pytest.raises(ValueError, match="library differs"):
+        comparison_standalone.load_standalone(tmp_path, "a" * 40, "2" * 64)
+    assert seen == [("a" * 40, "1" * 64), ("a" * 40, "2" * 64)]
+    (tmp_path / comparison_standalone.ARTIFACT).write_text(json.dumps({"driver": {"source_dirty": True}}))
+    with pytest.raises(ValueError, match="Invalid standalone"):
+        comparison_standalone.load_standalone(tmp_path, "a" * 40, "1" * 64)

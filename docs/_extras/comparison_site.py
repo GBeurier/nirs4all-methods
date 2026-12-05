@@ -397,6 +397,20 @@ def _stage_arrays(evidence, raw_dir, out):
         (out / path).write_bytes(contents)
 
 
+def candidate_library(companions):
+    """SHA-256 of the portable libn4m that the evidence root's native receipts are bound to, or None.
+
+    The binding-role receipt names it. A root without that receipt still records it in every portable cell of the CPU build
+    variants; several digests, or none, leave the root without an identity and its standalone receipts unread.
+    """
+    if ROLES in companions:
+        return companions[ROLES][0]["native"]["sha256"]
+    variants = companions.get("compute-variants-evidence-v1.json")
+    digests = {cell["operands"]["native_c_abi"].get("native_library_sha256") for cell in variants[0]["cells"]
+               if "native_c_abi" in cell["operands"]} if variants else set()
+    return next(iter(digests)) if len(digests) == 1 and None not in digests else None
+
+
 def load_qualification(path, families=None, registry=None):
     """Read the prediction manifest and same-revision companion receipts."""
     primary = path.read_bytes()
@@ -446,12 +460,13 @@ def load_qualification(path, families=None, registry=None):
             else:
                 raise ValueError("Catalog report does not match the evidence bytes: " + ", ".join(stale))
     standalone = path.parent / "standalone-native"
-    if ROLES in companions and "catalog-execution-v1.json" in companions:
+    library = candidate_library(companions)
+    if library and "catalog-execution-v1.json" in companions:
         if (standalone / STANDALONE).is_file():
-            companions[STANDALONE] = load_standalone(standalone, evidence["release_sha"], companions[ROLES][0])
+            companions[STANDALONE] = load_standalone(standalone, evidence["release_sha"], library)
         matched = path.parent / "matched-diagnostic-hosts"
         if (matched / MATCHED_DIAGNOSTICS).is_file():
-            companions[MATCHED_DIAGNOSTICS] = load_matched_diagnostics(matched, evidence["release_sha"], companions[ROLES][0])
+            companions[MATCHED_DIAGNOSTICS] = load_matched_diagnostics(matched, evidence["release_sha"], library)
     direct_spectral = path.parent / "matched-direct-spectral-hosts"
     if (direct_spectral / MATCHED_DIRECT_SPECTRAL).is_file():
         if not {"coverage-v1.json", "catalog-execution-v1.json"} <= companions.keys():

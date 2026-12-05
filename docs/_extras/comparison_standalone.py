@@ -11,12 +11,11 @@ from benchmarks.cross_binding.run_matched_diagnostic_hosts import ARTIFACT as MA
 from benchmarks.cross_binding.run_matched_diagnostic_hosts import verification_errors
 
 
-def load_standalone(directory, revision, binding_receipt):
-    """Use the same candidate and fixture identity as the verified binding campaign."""
+def load_standalone(directory, revision, native_sha256):
+    """Admit standalone C++ outputs measured on the exact candidate library of the evidence root."""
     path = directory / ARTIFACT
-    native = binding_receipt["native"]
     data = json.loads(path.read_bytes())
-    projection = project(directory, revision, native["sha256"])
+    projection = project(directory, revision, native_sha256)
     if not projection["verified"] or data["driver"]["source_dirty"]:
         raise ValueError(f"Invalid standalone C++ evidence: {projection['errors']}")
     return data, path
@@ -79,11 +78,11 @@ def standalone_protocols(receipt):
     }
 
 
-def load_matched_diagnostics(directory, revision, binding_receipt):
+def load_matched_diagnostics(directory, revision, native_sha256):
     path = directory / MATCHED_DIAGNOSTICS
     receipt = json.loads(path.read_bytes())
     candidate = receipt["candidate"]
-    if (candidate["git_revision"] != revision or candidate["sha256"] != binding_receipt["native"]["sha256"]
+    if (candidate["git_revision"] != revision or candidate["sha256"] != native_sha256
             or receipt["driver_source"]["dirty"] or not receipt["host_source"]["clean"]):
         raise ValueError("Matched diagnostics have different source or library provenance")
     if errors := verification_errors(directory, receipt):
