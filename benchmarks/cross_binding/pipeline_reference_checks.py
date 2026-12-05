@@ -68,7 +68,7 @@ def _qualified_cpp_receipt(case):
     return receipt if qualified else None
 
 
-def _at_archived_output_precision(case, path, candidate, row, reference_output):
+def _at_archived_output_precision(case, path, candidate, row, reference, output, reference_output):
     """Verify that a host replays the binary32 SDK capture that the actual C++ run of this scope reproduces.
 
     The host must also have matched the portable SDK operand exactly at that precision (its own route check), so the
@@ -83,22 +83,31 @@ def _at_archived_output_precision(case, path, candidate, row, reference_output):
     runtime = run["runtime"]
     if run["role"] != "binding" or runtime.get("source_archive_sha256") != cpp["sourceArchiveSha256"]:
         return False
+    if reference_output.get("dtype") != "float32":
+        return False
+    recipe = candidate["recipe"]
+    profile, _ = _named_axis_recipe(recipe)
+    if profile == "archived-python-sdk-positional-v1":
+        # The stager verified this route's exact dataset, owner-reported width and output positions.
+        # The canonical edge uses the same storage precision and retains the unrounded difference.
+        return (runtime.get("input_archive_sha256") == cpp["sourceArchiveSha256"]
+                and runtime.get("source_dataset_sha256", candidate["datasetSha256"]) == reference["datasetSha256"]
+                and output.get("axis_provenance") == reference_output.get("axis_provenance") == "One-based output order"
+                and runtime.get("owner_output_width") == reference_output["shape"][1])
     if runtime.get("engine") == "nirs4all-r-sdk":
-        return (reference_output.get("dtype") == "float32" and candidate["recipe"]["language"] == "R"
+        return (recipe["language"] == "R"
                 and runtime.get("input_archive_sha256") == cpp["sourceArchiveSha256"])
-    if candidate["recipe"].get("language") == "Rust":
-        return (reference_output.get("dtype") == "float32"
-                and runtime.get("methods_binding_linkage") in {"linked", "dynamic"}
+    if recipe.get("language") == "Rust":
+        return (runtime.get("methods_binding_linkage") in {"linked", "dynamic"}
                 and runtime.get("spectra_axis_basis") and runtime.get("fitted_state_replay_exact")
                 and runtime.get("input_archive_sha256") == cpp["sourceArchiveSha256"])
-    if candidate["recipe"].get("language") == "Octave":
-        return (reference_output.get("dtype") == "float32"
-                and runtime.get("engine") == "dag-ml-octave-role-pipeline"
+    if recipe.get("language") == "Octave":
+        return (runtime.get("engine") == "dag-ml-octave-role-pipeline"
                 and runtime.get("spectra_axis_basis") and runtime.get("typed_output", {}).get("replay", {}).get("sha256")
                 and runtime.get("input_archive_sha256") == cpp["sourceArchiveSha256"])
-    return (reference_output.get("dtype") == "float32" and path == case.get("wasmReplay")
+    return (path == case.get("wasmReplay")
             and runtime.get("engine") == "core-wasm-sdk"
-            and candidate["recipe"].get("inputProfile") in WASM_ARCHIVED_SPECTRA_PROFILES)
+            and profile in WASM_ARCHIVED_SPECTRA_PROFILES)
 
 
 def _named_axis_operand(case, candidate, reference, output, expected):
@@ -305,7 +314,7 @@ def add_reference_checks(root: Path, entries: dict, node: str = "node") -> None:
                     stored = (f"Comparison uses the binary32 storage precision of this archive "
                               f"(before rounding the stock rows, max |Δ| {raw['max_abs_error']:.3g}).")
                     row["note"] = " · ".join(filter(None, (row.get("note"), stored)))
-                elif _at_archived_output_precision(case, path, candidate, row, expected):
+                elif _at_archived_output_precision(case, path, candidate, row, reference, output, expected):
                     # The verified host output retains float64. The SDK capture stores binary32, as the reference
                     # and the C++ archive of this scope do. The delta before rounding stays on the row.
                     effective_rule.update(left="reference", right="candidate", right_rounded_to_binary32=True)

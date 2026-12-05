@@ -105,6 +105,30 @@ def test_the_reference_precision_is_the_only_rounding_applied(monkeypatch, tmp_p
     assert "binary32" not in row["note"]
 
 
+@pytest.mark.parametrize("language", ["JavaScript", "Octave", "Rust"])
+def test_positional_outputs_use_the_verified_cpp_reference_storage(monkeypatch, tmp_path, language):
+    position = {"name": "component_scores", "axis": [1, 2, 3], "axis_unit": "component index",
+                "axis_provenance": "One-based output order"}
+    expected = reference_output(**position)
+    del expected["raw_fitted_axis"]
+    output = {**host_output(), **position}
+    profile_key = "input_profile" if language == "Rust" else "inputProfile"
+    recipe = {"language": language, "pipeline": [], profile_key: "archived-python-sdk-positional-v1"}
+    host = record("binding", output, recipe=recipe)
+    host["run"]["runtime"].update(source_archive_sha256=SOURCE, input_archive_sha256=SOURCE, owner_output_width=3)
+    reference = record("reference", expected)
+    receipt = {"sourceArchiveSha256": SOURCE,
+               "comparison": {"status": "pass", "right_rounded_to_binary32": False}}
+
+    row = check(monkeypatch, tmp_path, host, reference=reference, tolerance=0.0, cppNative=receipt)
+    assert row["referenceCheck"] == "pass" and row["referenceDelta"]["value"] == 0.0
+    assert f"before rounding, max |Δ| {OFFSET:.3g}" in row["note"]
+
+    host["run"]["runtime"]["input_archive_sha256"] = "b" * 64
+    row = check(monkeypatch, tmp_path, host, reference=reference, tolerance=0.0, cppNative=receipt)
+    assert row["referenceCheck"] == "fail" and row["referenceDelta"]["value"] == OFFSET
+
+
 def test_a_real_difference_is_measured_and_the_primary_result_is_not_copied(monkeypatch, tmp_path):
     host = host_record()
     host["result"]["outputs"][0]["values"][1][2] += 1e-5
