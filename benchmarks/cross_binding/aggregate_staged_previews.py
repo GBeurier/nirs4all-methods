@@ -48,6 +48,9 @@ SCIENTIFIC_CASE_KEYS = frozenset({"id", "label", "kind", "language", "comparison
 # What a retirement may re-derive: rows computed from the re-recorded archives (the claim itself is compared separately).
 RETIRABLE_ROWS = frozenset({"comparison", "directControls"})
 COMPARISON_CLAIM = ("left", "right", "metric", "tolerance", "status")
+# Scenario fields that are read off the re-recorded archives (the reference's version and score, the measured delta, the notes that
+# quote them). A retirement records their change; every other field of the scenario, the reference's name and symbol included, must stay.
+RETIRABLE_SCENARIO_FIELDS = {"reference": frozenset({"version", "score", "note"}), "native": frozenset({"referenceDelta", "note"})}
 # Run-environment fields that record a measurement of time, never a version: left out of the recorded environment changes.
 TIMING_MARKERS = ("elapsed", "timing")
 # Files a later staging may legitimately rewrite when it adds host rows (they list archives, they are not evidence themselves).
@@ -259,9 +262,20 @@ def retirement(earlier: Choice, later: Choice, reason: str | None) -> dict:
             problems.append(f"case field {key} is lost")
     if earlier.scenario.get("comparisonProtocol") != later.scenario.get("comparisonProtocol"):
         problems.append("comparison protocol differs")
+    scenario_changes = {}
     for key in sorted(set(earlier.scenario) | set(later.scenario)):
-        if key != "variants" and earlier.scenario.get(key) != later.scenario.get(key):
+        before, after = earlier.scenario.get(key), later.scenario.get(key)
+        if key == "variants" or before == after:
+            continue
+        allowed = RETIRABLE_SCENARIO_FIELDS.get(key)
+        if not (allowed and isinstance(before, dict) and isinstance(after, dict)):
             problems.append(f"scenario field {key} differs")
+            continue
+        moved = {name for name in set(before) | set(after) if before.get(name) != after.get(name)}
+        if moved - allowed:
+            problems.append(f"scenario field {key}.{sorted(moved - allowed)} differs")
+        scenario_changes.update({f"{key}.{name}": [before.get(name), after.get(name)] for name in sorted(moved & allowed)
+                                 if name != "note"})
     if len(later.scenario.get("variants", [])) < len(earlier.scenario.get("variants", [])):
         problems.append("scenario variants are lost")
     identities = {}
@@ -290,7 +304,7 @@ def retirement(earlier: Choice, later: Choice, reason: str | None) -> dict:
             "archive_sha256": {role: [digest(earlier.source.root / earlier.case[role]), digest(later.source.root / later.case[role])]
                                for role in ("native", "reference")},
             "environment_changes": {role: _environment_changes(earlier, later, role) for role in ("native", "reference")},
-            "reference_result": reference,
+            "reference_result": reference, "scenario_changes": scenario_changes,
             "comparison": [earlier.case.get("comparison"), later.case.get("comparison")],
             "files_changed": sorted(name for name in before if name in after and before[name] != after[name]),
             "files_missing_in_later": sorted(name for name in before if name not in after),

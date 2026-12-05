@@ -29,14 +29,15 @@ def archive(path: Path, *, dataset="d1", recipe="r1", result="x1", run=None):
 
 
 def stage(root: Path, method=METHOD, case="c1", *, value=0.0, extra=None, binding=None, reference=None, runtime_dir=True, variants=0,
-          **fields):
+          scenario_fields=None, **fields):
     directory = root / method / case
     archive(directory / "python-binding.n4a", **(binding or {}))
     archive(directory / "python-reference.n4a", **{"run": {"role": "reference"}, **(reference or {})})
     case_row = {"id": case, "label": case, "kind": "spectra", "language": "Python", "native": f"{method}/{case}/python-binding.n4a",
                 "reference": f"{method}/{case}/python-reference.n4a", "tolerance": 0.0,
                 "comparison": {"metric": "m", "value": value, "status": "pass"}, **fields}
-    scenario = {"id": case, "comparisonProtocol": "p-v1", "variants": [], "native": {"name": "n"}, "reference": {"name": "r"}}
+    scenario = {"id": case, "comparisonProtocol": "p-v1", "variants": [], "native": {"name": "n"}, "reference": {"name": "r"},
+                **(scenario_fields or {})}
     for number in range(variants):
         archive(directory / f"host{number}.n4a", run={"role": "variant"})
         case_row.setdefault("variantArchives", []).append({"label": f"host{number}", "path": f"{method}/{case}/host{number}.n4a"})
@@ -186,16 +187,19 @@ def result(*values, ids=("s1", "s2")):
                        "metrics": {"rmse": 1.0}})
 
 
-def rerecorded(tmp_path, *, later_reference=None, later_binding=None, later_fields=None, tolerance=1e-8):
+def rerecorded(tmp_path, *, later_reference=None, later_binding=None, later_fields=None, later_scenario=None, tolerance=1e-8):
     """The same scenario twice: the later one re-recorded in another interpreter (versions and elapsed time move)."""
     claim = {"metric": "rmse_rel", "status": "pass", "left": "binding", "right": "reference", "tolerance": tolerance}
     environment = {"runtime": {"library_revision": REVISION, "python": "3.11.15", "scikit_learn": "1.9.1", "elapsed_ms": 1.0}}
     first = stage(tmp_path / "a", binding={"result": result(1.0, 2.0), "run": environment},
                   reference={"result": result(1.0, 2.0), "run": {"role": "reference", **environment}},
-                  comparison={**claim, "value": 1.0e-14})
+                  comparison={**claim, "value": 1.0e-14},
+                  scenario_fields={"native": {"name": "n", "referenceDelta": 1.0e-14}, "reference": {"name": "r", "version": "1.9.1"}})
     later = {"runtime": {"library_revision": REVISION, "python": "3.11.14", "scikit_learn": "1.4.2", "elapsed_ms": 9.0}}
     second = stage(tmp_path / "b", binding={"result": result(1.0, 2.0), "run": later, **(later_binding or {})},
                    reference={"result": result(1.0, 2.0 + 1e-15), "run": {"role": "reference", **later}, **(later_reference or {})},
+                   scenario_fields={"native": {"name": "n", "referenceDelta": 1.1e-14}, "reference": {"name": "r", "version": "1.4.2"},
+                                    **(later_scenario or {})},
                    **{"comparison": {**claim, "value": 1.1e-14}, **(later_fields or {})})
     return first, second
 
@@ -213,6 +217,7 @@ def test_a_rerecorded_scenario_is_replaced_only_by_an_explicit_documented_retire
     assert overlap["reason"] == "pinned reference runtime" and overlap["reference_result"]["max_abs_difference"] == pytest.approx(1e-15, rel=0.1)
     assert overlap["environment_changes"]["native"] == {"python": ["3.11.15", "3.11.14"], "scikit_learn": ["1.9.1", "1.4.2"]}
     assert overlap["comparison"][0]["value"] == 1.0e-14 and overlap["comparison"][1]["value"] == 1.1e-14
+    assert overlap["scenario_changes"] == {"reference.version": ["1.9.1", "1.4.2"], "native.referenceDelta": [1.0e-14, 1.1e-14]}
     assert report["aggregate"]["cases_by_source"] == {"b": 1}
 
 
@@ -226,6 +231,9 @@ def test_a_rerecorded_scenario_is_replaced_only_by_an_explicit_documented_retire
     ({"later_fields": {"comparison": {"metric": "rmse_rel", "status": "fail", "left": "binding", "right": "reference",
                                       "tolerance": 1e-8, "value": 1.0}}}, "comparison claim differs"),
     ({"later_fields": {"outputKind": "other"}}, "case field outputKind differs"),
+    ({"later_scenario": {"reference": {"name": "other", "version": "1.4.2"}}}, r"scenario field reference.\['name'\] differs"),
+    ({"later_scenario": {"comparisonProtocol": "p-v2"}}, "comparison protocol differs"),
+    ({"later_scenario": {"label": "x"}}, "scenario field label differs"),
 ])
 def test_a_retirement_refuses_anything_but_the_same_measurement(tmp_path, change, message):
     first, second = rerecorded(tmp_path, **change)
