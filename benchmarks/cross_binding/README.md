@@ -534,6 +534,46 @@ dataset and recipe through the same route, requires the sealed result exactly
 and identical linked and dynamic Rust results, and writes `cold.json` and its
 digest.
 
+### EPO external D and spectral-encoding scores through the SDK pipelines
+
+`benchmarks.cross_binding.row_inputs.run_row_input_hosts --archives ROOT`
+refits the five matched `python-binding` archives of the transform-variants
+preview (`preprocessing.orthogonalization.epo/external-d-centered-{false,true}`
+and `preprocessing.feature_selection.spectral_encoding/{lvse-heldout-scores,
+gcu-heldout,gcu-changed-other-rows}`) through each host SDK. The recipe is
+the archived step and a terminal Ridge. Role pipelines end with an
+estimator, and the archives have no target, so the Ridge target is each fit
+sample's archived index. It never reaches the transform, and no prediction
+is compared. EPO receives the measured D of each row as the row input
+`external_parameter` (Methods ABI 2.28), keyed by sample ID: the fit rows'
+D at fit, from `calibration_d`, and the evaluate rows' D at transform, from
+`all_d`. LVSE and GCU become the `spectral_encoding` role with `kind`
+`lvse` or `gcu`.
+
+| Route | Pipeline and result |
+| --- | --- |
+| `wasm` | Core WASM `N4mRolePipeline.fitSpectra` with `rowInputs`, then `transformSpectra` or `componentScores` |
+| `rust-dynamic`, `rust-linked` | Core Rust `fit_spectra_with_rows`, then `transform_spectra_with_rows` or `component_scores` (`rust_pls_qualification --row-inputs`) |
+| `r` | R SDK `nirs4all_fit_role_recipe(row_inputs=)`, then `nirs4all_preprocess(row_inputs=)` or `nirs4all_component_scores` |
+| `octave` | DAG-ML packaged REFIT on the fit rows, then a cold replay on the evaluate rows in a fresh, target-free Octave worker. The typed data port is `RolePipeline.transformWithInputs` |
+
+A spectra result is on the output axis stated by Methods. EPO is column
+aligned, so its output axis is the input axis. The R host checks the
+manifest `column_aligned` flags, because `nirs4all_spectral_axis()` certifies
+only a fit axis that a step publishes. Component scores are numbered from 1
+in the Methods output order (unit `component index`). Every value is
+compared with the archive exactly at the archived binary32 precision, in
+the archived evaluate order.
+
+`reversed` permutes the fit rows, the evaluate rows and their D. It must
+match by sample ID, and a positional comparison must be refused.
+`missing-d` drops the D of one evaluate row, and every route must refuse it.
+`invalid-rank` sets `rank: 0`, below the manifest minimum of 1, and every
+route must refuse it. Each archived-variant run is sealed as a results-only
+Core archive and reopened. `--cold OUT` refits every sealed archive in a
+fresh process, requires the sealed result exactly and requires identical
+linked and dynamic Rust results.
+
 ## Held-out classification in the Python SDK
 
 Run `benchmarks.cross_binding.run_classification_qualification` with the

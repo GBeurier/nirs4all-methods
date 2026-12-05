@@ -24,6 +24,7 @@ use sha2::{Digest, Sha256};
 
 mod named_axis;
 mod retention;
+mod row_inputs;
 
 const CORE_REVISION: &str = env!("N4A_CORE_REVISION");
 // Core's role pipeline needs a terminal learner. It is fitted on the
@@ -577,6 +578,14 @@ fn main() -> Result<(), String> {
             );
         };
         return retention::run(case, library_path, revision);
+    }
+    if args.first().map(String::as_str) == Some("--row-inputs") {
+        let [_, case, library_path, revision] = args.as_slice() else {
+            return Err(
+                "usage: n4m-rust-pls-qualification --row-inputs CASE_JSON LIBN4M REVISION".into(),
+            );
+        };
+        return row_inputs::run(case, library_path, revision);
     }
     if args.first().map(String::as_str) == Some("--replay") {
         let [_, sealed, library_path, revision] = args.as_slice() else {
