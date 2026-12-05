@@ -54,6 +54,11 @@ the browser comparison. The comparisons against the chain therefore cover labels
 | previous SciPy reference (independent SIMPLS and `scipy.optimize.root`) vs the chain | 7.1e-14 | 1.7e-13 |
 | the chain run directly (outside the SDK graph) vs the same chain sealed from the SDK graph | 0 (byte identical) | 0 (byte identical) |
 
+On the two `-matched-routes` cases the same comparisons also cover `prediction_probabilities` (portable pipeline, C++
+pipeline and standalone C++ CLI against the chain): 1.2e-13 (1735) and 2.2e-13 (1799), with the same tolerance. The
+exact comparison of the C++ pipeline with the portable pipeline (tolerance 0, bit identical on labels, scores and
+probabilities) is kept beside it; it is the claim about the n4m numerics, the chain is the claim about the reference.
+
 The SDK archive and the CLI receipt use the same chain, versions, parameters and held-out rows. The C++ builds with BLAS
 and OpenMP were run directly and agree with the portable build to `1e-12`.
 
@@ -79,6 +84,12 @@ n4m C++ results are compared with it by the standalone C++ CLI and by the C++ pi
 `composition` so the metadata contract can tell a deliberately declared chain from an undeclared composite; a row with
 the same symbol and no declaration stays an analytical control and cannot become canonical. Nothing substitutes a
 reference automatically, no reviewed limit is involved, and no tolerance was widened.
+
+One consequence is worth stating. While the n4m C++ pipeline was the canonical reference of these scopes, the matrix
+displayed the exact comparison of the portable pipeline with it (tolerance 0). With an external canonical reference the
+displayed comparison is the one against that reference at the field tolerance the staged scope already declared for its
+external comparison (`1e-8` on `decision_scores`, unchanged), and the exact C++ pipeline comparison stays in the case
+(`cppNative.bindingComparison`, tolerance 0, difference 0). The strict gate reads the same data in both cases.
 
 ## Limits
 
