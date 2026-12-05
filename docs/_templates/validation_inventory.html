@@ -11,7 +11,7 @@
 {% set nav_active = 'validation' %}{% include 'comparison_nav.html' %}
 </div></header>
 <main class="shell n4-validation">
-<div class="intro"><div><h1>Validation matrix</h1><p>Each mode has its own evidence. The C++ column records direct native execution. Open a method to inspect its actual comparisons and protocols.</p></div>
+<div class="intro"><div><h1>Validation matrix</h1><p>Open a method to inspect the comparisons in either mode. The CSV includes the native verdict, open pipeline checks and coverage across both modes.</p></div>
 {% if validation_inventory %}<a class="n4-validation-download" href="{{ pathto('_static/method-validation.csv', 1) }}" download>Download CSV ↓</a>{% endif %}</div>
 {% if validation_inventory %}
 {% set rows = validation_inventory | map(attribute="rows") | sum(start=[]) %}

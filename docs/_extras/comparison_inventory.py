@@ -388,14 +388,22 @@ def validation_inventory(view, reports=None):
     return [{"name": name, "rows": groups[category]} for category, name in CATEGORIES.items()]
 
 
-def write_validation_csv(path, groups):
+def write_validation_csv(path, groups, sdk_matrix=None):
     fields = ("name", "id", "family", "category", "reference_language", "reference_library", "reference_callable", "reference_version",
               "status", "reason", "validation_profiles", "failed_scenarios", "first_failure", "documentation",
-              "n4a", "sdk_failed_scenarios", "sdk_first_failure",
+              "n4a", "sdk_failed_scenarios", "sdk_first_failure", "sdk_coverage_complete", "sdk_open_checks",
+              "both_modes_covered",
               *(route for route, _, _ in (*VALIDATION_ROUTES, *SDK_VALIDATION_ROUTES)))
+    sdk_methods = sdk_matrix["methods"] if sdk_matrix else {}
     with path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=fields, extrasaction="ignore")
         writer.writeheader()
-        writer.writerows({**row, "validation_profiles": row["variants"],
+        for group in groups:
+            for row in group["rows"]:
+                record = {**row, "validation_profiles": row["variants"],
                           **{route: cell["state"] for route, cell in row["cells"].items()}}
-                         for group in groups for row in group["rows"])
+                if sdk_matrix and (sdk := sdk_methods.get(row["id"])):
+                    complete = sdk["complete"] and not sdk_matrix["errors"]
+                    record.update(sdk_coverage_complete=complete, sdk_open_checks=len(sdk["gaps"]),
+                                  both_modes_covered=complete and row["status_id"] in {"validated", "partial"})
+                writer.writerow(record)

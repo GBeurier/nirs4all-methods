@@ -945,6 +945,19 @@ def test_validation_inventory_keeps_status_separate_from_method_type(tmp_path):
         index = {row["id"]: row for row in csv.DictReader(stream)}
     assert index["test.failed"]["status"] == "Validation failed"
     assert index["test.failed"]["category"] == "Reproducible reference"
+    assert index["test.pls"]["sdk_coverage_complete"] == ""
+
+    proof = {"errors": [], "methods": {
+        "test.pls": {"complete": False, "gaps": [{"kind": "binding"}]},
+        "test.failed": {"complete": True, "gaps": []},
+    }}
+    write_validation_csv(path, groups, proof)
+    with path.open(newline="") as stream:
+        index = {row["id"]: row for row in csv.DictReader(stream)}
+    assert index["test.pls"]["sdk_open_checks"] == "1"
+    assert index["test.pls"]["both_modes_covered"] == "False"
+    assert index["test.failed"]["sdk_coverage_complete"] == "True"
+    assert index["test.failed"]["both_modes_covered"] == "False"
 
 
 def test_validation_matrix_keeps_native_and_sdk_provenance_separate():

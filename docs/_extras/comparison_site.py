@@ -576,6 +576,7 @@ def configure_comparison(app, docs):
         from scripts import sdk_release_matrix as release_matrix
 
         (out / release_matrix.MATRIX_RECEIPT).unlink(missing_ok=True)
+        matrix = None
         if pipeline_preview is not None and predict_path:
             # Development previews publish the incomplete matrix; a release site must be complete.
             matrix = release_matrix.build_matrix(
@@ -603,7 +604,7 @@ def configure_comparison(app, docs):
             catalog = companions.get("catalog-execution-v1.json")
             digests = catalog[0]["artifacts"] if catalog else {}
             if any(group["rows"] for group in inventory):
-                write_validation_csv(out / "method-validation.csv", inventory)
+                write_validation_csv(out / "method-validation.csv", inventory, matrix)
             for name, (receipt, source) in companions.items():
                 if name in {ROLES, DEDICATED}:
                     continue
