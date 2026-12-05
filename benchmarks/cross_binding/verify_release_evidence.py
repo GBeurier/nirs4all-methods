@@ -136,6 +136,7 @@ from benchmarks.cross_binding.spectral_live_evidence import (
     Q_RESIDUALS_LIMIT_ATOL,
     SPLINE_REFERENCE_PACKAGES,
     SPLINE_SMOOTHING,
+    prospectr_snv_refusal,
 )
 from benchmarks.cross_binding.synthetic_registry_campaign import (
     REPORT as SYNTHETIC_ARTIFACT,
@@ -431,6 +432,7 @@ def _live_spectral_receipts(
                 ("native_c_abi", "spectral_reference", "output"),
                 ("python_roles", "native_c_abi", "output"),
             }
+            third_party = set()
             if row["method"] == "preprocessing.resampling.axis_unit_conversion" or "axis" in reference:
                 if any(
                     operand["axis"]["shape"] != [direct["output"]["shape"][1]]
@@ -458,10 +460,35 @@ def _live_spectral_receipts(
                 if any(tuple(operand["output"]["shape"]) != expected_shape
                        for operand in (binding, reference, direct, third)):
                     raise ValueError("Expected the complete baseline-corrected spectra from all BEADS operands")
-                required.add(("pybaselines", "spectral_reference", "output"))
+                third_party.add("pybaselines")
+            prospectr_symbol = None
+            if row["method"] == "preprocessing.scatter.snv":
+                if prospectr_snv_refusal(row["scenario"]["parameters"], evaluation) is None:
+                    prospectr_symbol = "prospectr::standardNormalVariate"
+            elif row["method"] == "preprocessing.scatter.msc" and case.endswith("/fitted-reference"):
+                prospectr_symbol = "prospectr::msc"
+            if prospectr_symbol:
+                prospectr = operands.get("prospectr", {})
+                if (
+                    prospectr.get("status") != "measured"
+                    or prospectr.get("symbol") != prospectr_symbol
+                    or prospectr.get("language") != "R"
+                    or prospectr.get("versions") != {"R": "4.3.3", "prospectr": "0.2.8"}
+                    or prospectr["output"]["shape"] != reference["output"]["shape"]
+                ):
+                    raise ValueError("Invalid versioned prospectr measurement")
+                third_party.add("prospectr")
+            elif "prospectr" in operands:
+                raise ValueError("Unexpected prospectr measurement for this spectral scenario")
+            required.update((key, "spectral_reference", "output") for key in third_party)
             if Counter((edge["left"], edge["right"], edge["output"])
                        for edge in row["comparisons"]) != Counter(required):
                 raise ValueError("Missing or duplicate spectral output comparisons")
+            native_comparison = next(
+                edge for edge in row["comparisons"]
+                if (edge["left"], edge["right"], edge["output"]) ==
+                ("native_c_abi", "spectral_reference", "output")
+            )
             for edge in row["comparisons"]:
                 expected_tolerance = (0, 0) if edge["right"] == "native_c_abi" else BEADS_TOLERANCE
                 if (edge["metric"] != "elementwise_allclose"
@@ -469,6 +496,8 @@ def _live_spectral_receipts(
                         or ((row["method"] == BEADS or edge["right"] == "native_c_abi")
                             and (edge["rtol"], edge["atol"]) != expected_tolerance)):
                     raise ValueError("Invalid spectral comparison rule")
+                if edge["left"] == "prospectr" and any(edge[key] != native_comparison[key] for key in ("atol", "rtol")):
+                    raise ValueError("Prospectr comparison does not use the canonical tolerance")
                 if row["method"] == Q_RESIDUALS and edge["right"] == "spectral_reference":
                     if (edge["rtol"], edge["atol"], edge.get("last_column_atol")) != (0, 1e-9, Q_RESIDUALS_LIMIT_ATOL):
                         raise ValueError("Invalid Q residual or control-limit tolerance")
@@ -480,7 +509,7 @@ def _live_spectral_receipts(
                                             rel_tol=1e-13, abs_tol=0.0)):
                     raise ValueError("Spectral outcome does not replay")
             native_passed = all(
-                edge["status"] == "pass" for edge in row["comparisons"] if edge["left"] != "pybaselines"
+                edge["status"] == "pass" for edge in row["comparisons"] if edge["left"] not in third_party
             )
             if row["status"] != ("pass" if native_passed else "fail"):
                 raise ValueError("Spectral verdict disagrees with the native comparison")
