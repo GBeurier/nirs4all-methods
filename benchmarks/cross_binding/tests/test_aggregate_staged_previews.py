@@ -128,6 +128,21 @@ def test_an_existing_prediction_host_receipt_cannot_disappear(tmp_path):
         run_merge(tmp_path, [("a", first), ("b", second)])
 
 
+@pytest.mark.parametrize("field", ["diagnosticBuilds", "partitionBuilds", "selectionBuilds"])
+def test_cpu_build_receipts_extend_a_case_without_replacing_prior_evidence(tmp_path, field):
+    portable = {"build": "dev-release", "comparison": {"status": "pass"}}
+    accelerated = {"build": "blas-on", "comparison": {"status": "pass"}}
+    first = stage(tmp_path / "a", **{field: [portable]})
+    second = stage(tmp_path / "b", runtime_dir=False, **{field: [portable, accelerated]})
+
+    report, _ = run_merge(tmp_path, [("a", first), ("b", second)])
+    assert report["overlaps"][0]["decision"] == "extension"
+    [retained] = json.loads((tmp_path / "out" / "index.json").read_bytes())[METHOD]["cases"]
+    assert retained[field] == [portable, accelerated]
+    with pytest.raises(aggregate.ConflictError, match=f"case field {field} is not preserved"):
+        run_merge(tmp_path / "other", [("b", second), ("a", first)])
+
+
 def test_direct_comparisons_can_be_added_to_a_matched_case(tmp_path):
     first = stage(tmp_path / "a", directControls={"operands": [], "comparisons": []})
     results = {"operands": [{"id": "cpp"}], "comparisons": [{"value": 0.0001, "status": "pass"}]}
