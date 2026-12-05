@@ -8,6 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Added
 
+- R `n4m_run_typed(procedure, X, ...)` returns every output of a generic
+  procedure in native order with its native kind, type and shape, read
+  through the existing generic result C API: a double matrix keeps its rows
+  and columns (none included), a scalar is one double without `dim`, an
+  int32 vector is an R integer vector, an int64 vector is the exact decimal
+  text of each value and a string vector is UTF-8. Nothing is rounded or
+  widened; an int32 minimum, which is `NA_integer_` in R, is refused. Its
+  parameters must already have the R storage of their native type.
+  `n4m_run()` and its double-only output are unchanged.
+  `n4m_git_revision()` returns the revision the loaded libn4m was built
+  from. The C ABI and the package version are unchanged.
 - R `n4m_role_pipeline_steps()` adds the `affine` and `column_aligned`
   columns that `n4m_role_pipeline_step_info_v1` reports since ABI 2.24.
   Existing columns are unchanged. `n4m_role_pipeline_fit_result(object,

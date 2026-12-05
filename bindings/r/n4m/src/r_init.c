@@ -10,6 +10,7 @@
 /* r_gateway.c */
 SEXP r_n4m_version(void);
 SEXP r_n4m_abi_version(void);
+SEXP r_n4m_git_revision(void);
 SEXP r_n4m_fit(SEXP X, SEXP Y, SEXP algo, SEXP n_components, SEXP store_scores,
                     SEXP center_x, SEXP scale_x, SEXP center_y, SEXP scale_y,
                     SEXP embedded_snv_savgol);
@@ -103,6 +104,7 @@ SEXP r_n4m_role_pipeline_info(SEXP);
 SEXP r_n4m_role_pipeline_step_fit_result(SEXP, SEXP);
 SEXP r_n4m_role_pipeline_input_affine(SEXP);
 SEXP r_n4m_procedure_run(SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP r_n4m_procedure_run_typed(SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP r_n4m_manifest_json(void);
 
 /* native ask/tell optimization */
@@ -232,6 +234,7 @@ static const R_CallMethodDef callMethods[] = {
     /* core */
     {"r_n4m_version",     (DL_FUNC)&r_n4m_version,     0},
     {"r_n4m_abi_version", (DL_FUNC)&r_n4m_abi_version, 0},
+    {"r_n4m_git_revision", (DL_FUNC)&r_n4m_git_revision, 0},
     {"r_n4m_fit",         (DL_FUNC)&r_n4m_fit,         10},
     {"r_n4m_predict",     (DL_FUNC)&r_n4m_predict,     2},
     {"r_n4m_model_export", (DL_FUNC)&r_n4m_model_export, 1},
@@ -301,6 +304,7 @@ static const R_CallMethodDef callMethods[] = {
     {"r_n4m_estimator_classes", (DL_FUNC)&r_n4m_estimator_classes, 1},
     {"r_n4m_estimator_apply_mask", (DL_FUNC)&r_n4m_estimator_apply_mask, 3},
     {"r_n4m_procedure_run", (DL_FUNC)&r_n4m_procedure_run, 5},
+    {"r_n4m_procedure_run_typed", (DL_FUNC)&r_n4m_procedure_run_typed, 5},
     {"r_n4m_manifest_json", (DL_FUNC)&r_n4m_manifest_json, 0},
     {"r_n4m_role_pipeline_validate", (DL_FUNC)&r_n4m_role_pipeline_validate, 2},
     {"r_n4m_role_pipeline_fit", (DL_FUNC)&r_n4m_role_pipeline_fit, 6},

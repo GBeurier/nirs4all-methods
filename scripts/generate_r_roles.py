@@ -41,7 +41,12 @@ ROLE_METHODS = {
     ],
     "splitter": ["S3method(n4m_split, n4m_splitter)", "export(n4m_split)"],
     "augmenter": ["S3method(n4m_augment, n4m_augmenter)", "export(n4m_augment)"],
-    "generic": ["S3method(n4m_run, n4m_procedure)", "export(n4m_run)"],
+    "generic": [
+        "S3method(n4m_run, n4m_procedure)",
+        "S3method(n4m_run_typed, n4m_procedure)",
+        "export(n4m_run)",
+        "export(n4m_run_typed)",
+    ],
     "selector": [
         "S3method(n4m_estimator_transform, n4m_selector)",
         "S3method(n4m_selected_indices, n4m_selector)",

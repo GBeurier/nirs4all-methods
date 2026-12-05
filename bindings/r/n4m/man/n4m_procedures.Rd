@@ -6,6 +6,8 @@
 \alias{n4m_augment.n4m_augmenter}
 \alias{n4m_run}
 \alias{n4m_run.n4m_procedure}
+\alias{n4m_run_typed}
+\alias{n4m_run_typed.n4m_procedure}
 \title{Generic native procedures}
 \usage{
 n4m_split(object, X, y = NULL, groups = NULL)
@@ -19,6 +21,10 @@ n4m_augment(object, X, y = NULL, axis = NULL)
 n4m_run(object, X, y = NULL, ...)
 
 \method{n4m_run}{n4m_procedure}(object, X, y = NULL, ...)
+
+n4m_run_typed(object, X, y = NULL, ...)
+
+\method{n4m_run_typed}{n4m_procedure}(object, X, y = NULL, ...)
 }
 \arguments{
 \item{object}{A procedure from one of the generated constructors
@@ -38,7 +44,23 @@ same draw and returned with its shape).
 With \code{return_lineage = TRUE}, the list also contains
 \code{lineage} with 1-based \code{partner_indices} and numeric
 \code{primary_weights}.
-\code{n4m_run()} returns a named list of the native outputs.
+\code{n4m_run()} returns a named list of the native outputs; int32
+and int64 vectors are doubles (an int64 beyond 2^53 is rounded) and a
+scalar is not told apart from a one-element vector.
+
+\code{n4m_run_typed()} returns every native output in native order, as
+a list of class \code{n4m_procedure_result} named by output. Each
+element is \code{list(name, kind, value)}, where \code{kind} is the
+native result kind and \code{value} keeps its type and shape:
+\code{"double_matrix"}, a double matrix with the native rows and
+columns (none included); \code{"scalar"}, one double without
+\code{dim}; \code{"int_vector"}, an integer vector (an int32 minimum,
+which is \code{NA_integer_} in R, is refused); \code{"int64_vector"},
+the exact decimal text of each int64 (R has no int64 type; use
+\code{bit64::as.integer64()} for arithmetic); \code{"string_vector"},
+UTF-8 strings. Its parameters must have the R storage of their
+native type, without coercion: integer or double numbers, one logical
+for a boolean, one string for an enum.
 }
 \description{
 Constructors such as \code{n4m_kennard_stone()}, \code{n4m_gaussian_noise()}

@@ -28,6 +28,19 @@ split <- kennard_stone_split(X)
 X_snv <- snv_transform(X)
 ```
 
+A generic procedure runs with `n4m_run()`, which returns its outputs as
+doubles. `n4m_run_typed()` returns the same outputs in native order with
+their native kind: double matrices with their native shape, scalars without
+`dim`, int32 vectors as integers and int64 vectors as exact decimal text.
+`n4m_version()`, `n4m_abi_version()` and `n4m_git_revision()` identify the
+loaded library.
+
+```r
+typed <- n4m_run_typed(n4m_finite_column_quantiles(probabilities = 0.5), X)
+typed$finite_counts$kind   # "int64_vector"
+typed$finite_counts$value  # one decimal string per column
+```
+
 Some catalog methods are exposed through R even when the full Python role
 package has no wrapper. Conversely, a catalog entry without an R symbol has no
 invented R call: use its linked C ABI surface or a binding that exports it.

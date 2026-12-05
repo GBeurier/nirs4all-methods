@@ -14,3 +14,12 @@ n4m_version <- function() {
 n4m_abi_version <- function() {
   .Call("r_n4m_abi_version", PACKAGE = "n4m")
 }
+
+
+#' Git revision the loaded libn4m was built from.
+#'
+#' @return A character scalar, empty when the library recorded none.
+#' @export
+n4m_git_revision <- function() {
+  .Call("r_n4m_git_revision", PACKAGE = "n4m")
+}

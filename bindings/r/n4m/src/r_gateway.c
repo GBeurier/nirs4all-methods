@@ -128,6 +128,11 @@ SEXP r_n4m_version(void) {
     return r_make_string(n4m_get_version_string());
 }
 
+/* Git revision the loaded libn4m was built from ("" when not recorded). */
+SEXP r_n4m_git_revision(void) {
+    return r_make_string(n4m_get_git_revision());
+}
+
 SEXP r_n4m_abi_version(void) {
     SEXP out = PROTECT(Rf_allocVector(INTSXP, 3));
     INTEGER(out)[0] = (int)n4m_get_abi_version_major();

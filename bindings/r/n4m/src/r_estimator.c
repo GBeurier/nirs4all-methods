@@ -13,9 +13,11 @@
 #include <R.h>
 #include <Rinternals.h>
 #include <R_ext/Visibility.h>
+#include <inttypes.h>
 #include <limits.h>
 #include <math.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "n4m/n4m.h"
@@ -87,9 +89,35 @@ static int r_est_whole(double d) {
            d == floor(d);
 }
 
-/* Sets each element of a named list with the manifest type of that name. */
+/* Strict R storage of one value for a manifest parameter type: numbers are
+ * integer or double vectors (no logical, string or list, no NA integer),
+ * booleans one non-NA logical, enums one non-NA string. */
+static int r_est_strict_value(int32_t type, SEXP v) {
+    const int number = (TYPEOF(v) == INTSXP && !Rf_isFactor(v)) || TYPEOF(v) == REALSXP;
+    if (number && TYPEOF(v) == INTSXP) {
+        for (R_xlen_t k = 0; k < XLENGTH(v); ++k)
+            if (INTEGER(v)[k] == NA_INTEGER) return 0;
+    }
+    switch (type) {
+        case N4M_METHOD_PARAM_INT:
+        case N4M_METHOD_PARAM_DOUBLE:
+        case N4M_METHOD_PARAM_INT_ARRAY:
+        case N4M_METHOD_PARAM_DOUBLE_ARRAY:
+            return number;
+        case N4M_METHOD_PARAM_BOOL:
+            return TYPEOF(v) == LGLSXP && XLENGTH(v) == 1 && LOGICAL(v)[0] != NA_LOGICAL;
+        case N4M_METHOD_PARAM_ENUM:
+            return TYPEOF(v) == STRSXP && XLENGTH(v) == 1 && STRING_ELT(v, 0) != NA_STRING;
+        default:
+            return 0;
+    }
+}
+
+/* Sets each element of a named list with the manifest type of that name.
+ * With `strict`, each value must also have the R storage of its type
+ * (r_est_strict_value) instead of being coerced. */
 static n4m_status_t r_est_set_params(n4m_params_t* params, int32_t index, SEXP values,
-                                     const char** bad) {
+                                     const char** bad, int strict) {
     SEXP names = Rf_getAttrib(values, R_NamesSymbol);
     n4m_method_info_v1_t info;
     memset(&info, 0, sizeof(info));
@@ -117,6 +145,7 @@ static n4m_status_t r_est_set_params(n4m_params_t* params, int32_t index, SEXP v
         const int array = pi.type == N4M_METHOD_PARAM_INT_ARRAY ||
                           pi.type == N4M_METHOD_PARAM_DOUBLE_ARRAY;
         if (!array && XLENGTH(v) != 1) return N4M_ERR_INVALID_ARGUMENT;
+        if (strict && !r_est_strict_value(pi.type, v)) return N4M_ERR_INVALID_ARGUMENT;
         switch (pi.type) {
             case N4M_METHOD_PARAM_INT: {
                 const double d = Rf_asReal(v);
@@ -240,12 +269,12 @@ static void r_est_inputs(r_est_inputs_t* s, SEXP X, SEXP y, SEXP inputs) {
 
 /* Validated native parameters of method `index` from a named R list. */
 static n4m_params_t* r_est_params(n4m_context_t* ctx, int32_t index, SEXP values,
-                                  const char* id) {
+                                  const char* id, int strict) {
     n4m_params_t* params = NULL;
     n4m_status_t st = n4m_params_create(ctx, index, &params);
     if (st != N4M_OK) r_est_fail("n4m_params_create", st, ctx, NULL, NULL);
     const char* bad = "";
-    st = r_est_set_params(params, index, values, &bad);
+    st = r_est_set_params(params, index, values, &bad, strict);
     if (st != N4M_OK) {
         n4m_context_destroy(ctx);
         n4m_params_destroy(params);
@@ -268,7 +297,7 @@ SEXP r_n4m_estimator_fit(SEXP method_id, SEXP values, SEXP X, SEXP y, SEXP input
     r_est_inputs_t s;
     r_est_inputs(&s, X, y, inputs);
     n4m_context_t* ctx = r_est_context();
-    n4m_params_t* params = r_est_params(ctx, index, values, id);
+    n4m_params_t* params = r_est_params(ctx, index, values, id, 0);
     n4m_estimator_t* est = NULL;
     n4m_status_t st = n4m_estimator_create(ctx, id, params, &est);
     if (st != N4M_OK) r_est_fail("n4m_estimator_create", st, ctx, params, NULL);
@@ -343,7 +372,7 @@ SEXP r_n4m_procedure_run(SEXP method_id, SEXP values, SEXP X, SEXP y, SEXP input
     r_est_inputs_t s;
     r_est_inputs(&s, X, y, inputs);
     n4m_context_t* ctx = r_est_context();
-    n4m_params_t* params = r_est_params(ctx, index, values, id);
+    n4m_params_t* params = r_est_params(ctx, index, values, id, 0);
     n4m_method_result_t* res = NULL;
     n4m_status_t st = n4m_procedure_run(ctx, index, params, &s.in, &res);
     if (st != N4M_OK) r_est_fail("n4m_procedure_run", st, ctx, params, NULL);
@@ -383,6 +412,152 @@ SEXP r_n4m_procedure_run(SEXP method_id, SEXP values, SEXP X, SEXP y, SEXP input
     n4m_method_result_destroy(res);
     Rf_setAttrib(out, R_NamesSymbol, names);
     UNPROTECT(2);
+    return out;
+}
+
+/* ---- typed procedure results ------------------------------------------ */
+
+/* The result is owned by an external pointer while R values are built, so an
+ * R error (allocation, refusal) never leaks it. */
+static void r_est_result_finalize(SEXP ptr) {
+    n4m_method_result_t* res = (n4m_method_result_t*)R_ExternalPtrAddr(ptr);
+    if (res != NULL) {
+        n4m_method_result_destroy(res);
+        R_ClearExternalPtr(ptr);
+    }
+}
+
+/* Native result kind labels, indexed by N4M_RESULT_*. */
+static const char* const r_est_kind_labels[] = {"double_matrix", "int_vector", "int64_vector",
+                                                "scalar", "string_vector"};
+
+static void r_est_entry_check(n4m_status_t st, const char* name) {
+    if (st != N4M_OK) Rf_error("procedure result entry '%s': %s", name, n4m_status_to_string(st));
+}
+
+/* One entry value in the R type of its native kind, or an R error; nothing is
+ * rounded or widened. double_matrix: a double matrix with the native rows and
+ * columns (zero-extent included); int_vector: an integer vector (int32 minimum
+ * is NA_integer_ in R and is refused); int64_vector: the exact decimal text of
+ * each int64 (R has no int64 type); scalar: one double without dim;
+ * string_vector: UTF-8 strings. */
+static SEXP r_est_typed_value(const n4m_method_result_t* res, const char* name, int32_t kind) {
+    SEXP out = R_NilValue;
+    if (kind == N4M_RESULT_DOUBLE_MATRIX) {
+        const double* d = NULL;
+        int64_t rows = 0, cols = 0;
+        r_est_entry_check(n4m_method_result_get_double_matrix(res, name, &d, &rows, &cols), name);
+        if (rows < 0 || cols < 0 || rows > INT_MAX || cols > INT_MAX || (rows && cols && d == NULL))
+            Rf_error("procedure result matrix '%s' has no R matrix shape", name);
+        out = PROTECT(Rf_allocMatrix(REALSXP, (int)rows, (int)cols));
+        double* o = REAL(out);
+        for (int64_t i = 0; i < rows; ++i)
+            for (int64_t j = 0; j < cols; ++j) o[(R_xlen_t)(j * rows + i)] = d[i * cols + j];
+    } else if (kind == N4M_RESULT_INT_VECTOR) {
+        const int32_t* d = NULL;
+        int32_t n = 0;
+        r_est_entry_check(n4m_method_result_get_int_vector(res, name, &d, &n), name);
+        if (n < 0 || (n && d == NULL)) Rf_error("procedure result vector '%s' is invalid", name);
+        out = PROTECT(Rf_allocVector(INTSXP, n));
+        for (int32_t k = 0; k < n; ++k) {
+            if (d[k] == NA_INTEGER)
+                Rf_error("int32 entry '%s' holds -2147483648, which R reads as NA", name);
+            INTEGER(out)[k] = d[k];
+        }
+    } else if (kind == N4M_RESULT_INT64_VECTOR) {
+        const int64_t* d = NULL;
+        int64_t n = 0;
+        r_est_entry_check(n4m_method_result_get_int64_vector(res, name, &d, &n), name);
+        if (n < 0 || n > R_XLEN_T_MAX || (n && d == NULL))
+            Rf_error("procedure result vector '%s' is invalid", name);
+        out = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)n));
+        for (int64_t k = 0; k < n; ++k) {
+            char text[24];
+            snprintf(text, sizeof(text), "%" PRId64, d[k]);
+            SET_STRING_ELT(out, (R_xlen_t)k, Rf_mkChar(text));
+        }
+    } else if (kind == N4M_RESULT_SCALAR) {
+        double v = 0.0;
+        r_est_entry_check(n4m_method_result_get_scalar(res, name, &v), name);
+        out = PROTECT(Rf_ScalarReal(v));
+    } else if (kind == N4M_RESULT_STRING_VECTOR) {
+        int64_t n = 0;
+        r_est_entry_check(n4m_method_result_get_string_vector_size(res, name, &n), name);
+        if (n < 0 || n > R_XLEN_T_MAX) Rf_error("procedure result vector '%s' is invalid", name);
+        out = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)n));
+        for (int64_t k = 0; k < n; ++k) {
+            const char* text = NULL;
+            int64_t bytes = 0;
+            r_est_entry_check(n4m_method_result_get_string_vector_entry(res, name, k, &text, &bytes),
+                              name);
+            if (bytes < 0 || bytes > INT_MAX || (bytes && text == NULL))
+                Rf_error("String in '%s' exceeds R's byte limit", name);
+            SET_STRING_ELT(out, (R_xlen_t)k, Rf_mkCharLenCE(text ? text : "", (int)bytes, CE_UTF8));
+        }
+    } else {
+        Rf_error("Unknown native result kind %d for '%s'", kind, name);
+    }
+    UNPROTECT(1);
+    return out;
+}
+
+/* procedure_typed(method_id, params, X, y, inputs) -> list of every result
+ * entry in native order, each list(name, kind, value), named by entry, class
+ * "n4m_procedure_result". Parameters must have the R storage of their
+ * manifest type (strict). The untyped r_n4m_procedure_run is unchanged. */
+SEXP r_n4m_procedure_run_typed(SEXP method_id, SEXP values, SEXP X, SEXP y, SEXP inputs) {
+    if (!Rf_isString(method_id) || XLENGTH(method_id) != 1 || STRING_ELT(method_id, 0) == NA_STRING)
+        Rf_error("method_id must be one string");
+    if (TYPEOF(values) != VECSXP ||
+        (XLENGTH(values) && Rf_isNull(Rf_getAttrib(values, R_NamesSymbol))))
+        Rf_error("procedure parameters must be a named list");
+    const char* id = NULL;
+    const int32_t index = r_est_find(method_id, &id);
+    r_est_inputs_t s;
+    r_est_inputs(&s, X, y, inputs);
+    SEXP holder = PROTECT(R_MakeExternalPtr(NULL, R_NilValue, R_NilValue));
+    R_RegisterCFinalizerEx(holder, r_est_result_finalize, TRUE);
+    n4m_context_t* ctx = r_est_context();
+    n4m_params_t* params = r_est_params(ctx, index, values, id, 1);
+    n4m_method_result_t* res = NULL;
+    n4m_status_t st = n4m_procedure_run(ctx, index, params, &s.in, &res);
+    if (st != N4M_OK) r_est_fail("n4m_procedure_run", st, ctx, params, NULL);
+    n4m_params_destroy(params);
+    n4m_context_destroy(ctx);
+    R_SetExternalPtrAddr(holder, res);
+
+    int32_t count = 0;
+    st = n4m_method_result_entry_count(res, &count);
+    if (st != N4M_OK || count < 0) Rf_error("n4m_method_result_entry_count: %s", n4m_status_to_string(st));
+    SEXP out = PROTECT(Rf_allocVector(VECSXP, count));
+    SEXP names = PROTECT(Rf_allocVector(STRSXP, count));
+    for (int32_t i = 0; i < count; ++i) {
+        const char* name = NULL;
+        int32_t kind = -1;
+        st = n4m_method_result_entry(res, i, &name, &kind);
+        if (st != N4M_OK || name == NULL)
+            Rf_error("n4m_method_result_entry: %s", n4m_status_to_string(st));
+        if (kind < N4M_RESULT_DOUBLE_MATRIX || kind > N4M_RESULT_STRING_VECTOR)
+            Rf_error("Unknown native result kind %d for '%s'", kind, name);
+        SEXP label = PROTECT(Rf_mkCharCE(name, CE_UTF8));
+        SEXP entry = PROTECT(Rf_allocVector(VECSXP, 3));
+        SEXP fields = PROTECT(Rf_allocVector(STRSXP, 3));
+        SET_STRING_ELT(fields, 0, Rf_mkChar("name"));
+        SET_STRING_ELT(fields, 1, Rf_mkChar("kind"));
+        SET_STRING_ELT(fields, 2, Rf_mkChar("value"));
+        SET_VECTOR_ELT(entry, 0, Rf_ScalarString(label));
+        SET_VECTOR_ELT(entry, 1, Rf_mkString(r_est_kind_labels[kind]));
+        SET_VECTOR_ELT(entry, 2, r_est_typed_value(res, name, kind));
+        Rf_setAttrib(entry, R_NamesSymbol, fields);
+        SET_STRING_ELT(names, i, label);
+        SET_VECTOR_ELT(out, i, entry);
+        UNPROTECT(3);
+    }
+    Rf_setAttrib(out, R_NamesSymbol, names);
+    Rf_setAttrib(out, R_ClassSymbol, Rf_mkString("n4m_procedure_result"));
+    n4m_method_result_destroy(res);
+    R_ClearExternalPtr(holder);
+    UNPROTECT(3);
     return out;
 }
 
@@ -694,7 +869,7 @@ static n4m_role_pipeline_t* r_rp_create(n4m_context_t* ctx, SEXP method_ids, SEX
         /* An unknown id is reported by the native create, step included. */
         if (n4m_method_find(ids[k], &index) != N4M_OK) continue;
         if (n4m_params_create(ctx, index, &params[k]) != N4M_OK ||
-            r_est_set_params(params[k], index, VECTOR_ELT(values, k), &bad) != N4M_OK) {
+            r_est_set_params(params[k], index, VECTOR_ELT(values, k), &bad, 0) != N4M_OK) {
             failed = k;
         }
     }

@@ -378,12 +378,13 @@ print.n4m_method <- function(x, ...) {
   invisible(x)
 }
 
-.n4m_procedure_run <- function(object, X, y = NULL, inputs = list()) {
+.n4m_procedure_run <- function(object, X, y = NULL, inputs = list(), typed = FALSE) {
   X <- .n4m_as_matrix(X)
   y_matrix <- if (is.null(y)) NULL else .n4m_targets(y, nrow(X))
   inputs <- .n4m_fit_inputs(X, inputs)
   params <- object$params[!vapply(object$params, is.null, logical(1))]
-  .Call("r_n4m_procedure_run", object$method_id, params, X, y_matrix, inputs, PACKAGE = "n4m")
+  entry <- if (typed) "r_n4m_procedure_run_typed" else "r_n4m_procedure_run"
+  .Call(entry, object$method_id, params, X, y_matrix, inputs, PACKAGE = "n4m")
 }
 
 #' Generic native procedures
@@ -410,7 +411,23 @@ print.n4m_method <- function(x, ...) {
 #'   With \code{return_lineage = TRUE}, the list also contains
 #'   \code{lineage} with 1-based \code{partner_indices} and numeric
 #'   \code{primary_weights}.
-#'   \code{n4m_run()} returns a named list of the native outputs.
+#'   \code{n4m_run()} returns a named list of the native outputs; int32
+#'   and int64 vectors are doubles (an int64 beyond 2^53 is rounded) and a
+#'   scalar is not told apart from a one-element vector.
+#'
+#'   \code{n4m_run_typed()} returns every native output in native order, as
+#'   a list of class \code{n4m_procedure_result} named by output. Each
+#'   element is \code{list(name, kind, value)}, where \code{kind} is the
+#'   native result kind and \code{value} keeps its type and shape:
+#'   \code{"double_matrix"}, a double matrix with the native rows and
+#'   columns (none included); \code{"scalar"}, one double without
+#'   \code{dim}; \code{"int_vector"}, an integer vector (an int32 minimum,
+#'   which is \code{NA_integer_} in R, is refused); \code{"int64_vector"},
+#'   the exact decimal text of each int64 (R has no int64 type; use
+#'   \code{bit64::as.integer64()} for arithmetic); \code{"string_vector"},
+#'   UTF-8 strings. Its parameters must have the R storage of their
+#'   native type, without coercion: integer or double numbers, one logical
+#'   for a boolean, one string for an enum.
 #' @name n4m_procedures
 NULL
 
@@ -452,6 +469,16 @@ n4m_run <- function(object, X, y = NULL, ...) UseMethod("n4m_run")
 #' @export
 n4m_run.n4m_procedure <- function(object, X, y = NULL, ...) {
   .n4m_procedure_run(object, X, y, list(...))
+}
+
+#' @rdname n4m_procedures
+#' @export
+n4m_run_typed <- function(object, X, y = NULL, ...) UseMethod("n4m_run_typed")
+
+#' @rdname n4m_procedures
+#' @export
+n4m_run_typed.n4m_procedure <- function(object, X, y = NULL, ...) {
+  .n4m_procedure_run(object, X, y, list(...), typed = TRUE)
 }
 
 #' Native manifest and method lookup
