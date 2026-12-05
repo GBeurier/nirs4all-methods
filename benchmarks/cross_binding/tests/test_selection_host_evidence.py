@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from benchmarks.cross_binding.matched_route_evidence import recompute, selection_edge
+from benchmarks.cross_binding.method_operations import OPERATIONS
 from benchmarks.cross_binding.run_archived_selection_hosts import native_fold_plan
 from benchmarks.cross_binding.selection_host_evidence import (
     COMPARISON_KIND,
@@ -192,3 +193,24 @@ def test_a_sealed_selection_output_that_differs_from_its_dataset_is_refused():
 def test_the_octave_gap_names_its_owner_contract():
     assert "fold_ids" in OCTAVE_FOLD_GAP and "sample_weight" in OCTAVE_FOLD_GAP
     assert set(READERS) == {"r", "wasm", "rust", "octave"} and "Python binding" in READERS["octave"]
+
+
+def test_an_operation_of_one_method_id_is_verified_against_its_generic_role_not_the_card_id():
+    """``selection.interval`` is one card with two operations; the archived selector step runs ``selection.interval_select``."""
+    method = "selection.interval"
+    params = {"n_components": 2, "interval_width": 4, "interval_step": 2}
+    step = {**OPERATIONS[method]["interval_select"]["step"], "params": params}
+    data = dataset()
+    row = scope(data, [0, 2])
+    row["method"], row["source"]["recipe"]["pipeline"][0] = method, step
+    recipe = {"language": "R", "pipeline": host_steps("selection.interval_select", params)}
+    run = host_run("r", row, observation(data, [0, 2]), {"engine": "nirs4all-r-sdk"}, recipe, ARGS)
+    comparison = host_comparison("r", row, run)
+    archived = {"datasetSha256": row["source"]["datasetSha256"], "run": {"role": "binding", "mode": "in-n4a", "runtime": run["runtime"]},
+                "recipe": run["recipe"], "result": {"outputs": run["outputs"]}}
+    native = {key: value for key, value in row["source"].items() if key != "raw"}
+    verify_selection_run(method, native, row["source"]["raw"], archived, comparison)
+    # The card id alone is not the tested operator: a host that ran the generator's role is refused.
+    wrong = {**archived, "recipe": {**archived["recipe"], "pipeline": host_steps(method, params)}}
+    with pytest.raises(ValueError, match="incompatible"):
+        verify_selection_run(method, native, row["source"]["raw"], wrong, comparison)

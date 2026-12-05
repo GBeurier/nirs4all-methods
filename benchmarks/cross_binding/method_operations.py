@@ -16,6 +16,13 @@ compute different things, so a stock package that supports one says nothing abou
     fixed-width windows, fits PLS on each with cross-validation on the response and returns the band of lowest pooled
     held-out error. Its comparators are the cross-validated interval selectors ``mdatools::ipls`` and ``pls::simpls.fit``.
 
+Each operation also names the generic Methods role that runs it (``role_method``): ``interval_generator`` is the
+transformer role ``selection.interval`` itself; ``interval_select`` is the selector role ``selection.interval_select``,
+a role-only Method id that declares no symbol (``n4m_feature_selection_interval_select`` stays with
+``selection.interval``, so the card's ABI partition above is unchanged). The selector role takes the archived operand
+parameters verbatim (``n_components``, ``interval_width``, ``interval_step``), reads the archived fold vector as its
+``fold_ids`` fit input and otherwise ``cv`` contiguous folds of ``n // cv`` rows, the last absorbing the remainder.
+
 ``proven_operation`` decides which one a scope ran, from its primary archive only: a live SDK pipeline run of the Methods
 binding whose digest-verified recipe holds the operation's exact pipeline step, under the operation's own comparison
 protocol. A label, a scope name, an archive path, a substring or the absence of another archive proves nothing. Whatever
@@ -33,6 +40,7 @@ FEATURE_PROTOCOL = "python-sdk-feature-output-v1"
 OPERATIONS = {
     "selection.interval": {
         "interval_generator": {
+            "role_method": "selection.interval",
             "abi": (
                 "n4m_feature_selection_interval_generator_create",
                 "n4m_feature_selection_interval_generator_destroy",
@@ -50,6 +58,7 @@ OPERATIONS = {
             "reference": "numpy.concatenate (ordered interval slices)",
         },
         "interval_select": {
+            "role_method": "selection.interval_select",
             "abi": ("n4m_feature_selection_interval_select",),
             "summary": ("Supervised selector: fixed-width windows scored by the pooled cross-validated PLS error "
                         "against the response; the band of lowest error is returned."),
@@ -88,6 +97,7 @@ def describe() -> dict:
         method: {
             "operations": {
                 name: {
+                    "role_method": operation["role_method"],
                     "abi": list(operation["abi"]),
                     "summary": operation["summary"],
                     "protocol": operation["protocol"],
@@ -106,6 +116,14 @@ def describe() -> dict:
         }
         for method, operations in OPERATIONS.items()
     }
+
+
+def role_method(method: str, step: dict) -> str:
+    """The generic Methods role that runs an archived step: that of the operation whose exact step it is, else the Method id."""
+    for operation in OPERATIONS.get(method, {}).values():
+        if all(step.get(key) == value for key, value in operation["step"].items()):
+            return operation["role_method"]
+    return method
 
 
 def _unproven(reason: str) -> dict:

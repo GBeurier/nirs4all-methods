@@ -23,6 +23,7 @@ from hashlib import sha256
 import numpy as np
 
 from benchmarks.cross_binding.matched_route_evidence import selection_edge
+from benchmarks.cross_binding.method_operations import role_method
 from benchmarks.cross_binding.spectral_replay_evidence import WASM_TERMINAL
 
 SOURCE_ROUTE = "python-binding"
@@ -190,7 +191,7 @@ def verify_selection_run(method: str, native: dict, dataset_raw: bytes, archived
             or native["recipe"]["pipeline"][1].get("operator") != SELECTION_OBSERVER
             or comparison["comparison_kind"] != COMPARISON_KIND or comparison["metric"] != "selection_exact"
             or archived["run"]["role"] != "binding" or archived["run"]["mode"] != "in-n4a"
-            or tested != f"n4m:{method}" or params != primary_step["params"] or len(steps) != 2
+            or tested != f"n4m:{role_method(method, primary_step)}" or params != primary_step["params"] or len(steps) != 2
             or steps[1] != WASM_TERMINAL
             or runtime.get("engine") != spec["engine"] or runtime.get("fitted_state_replay_exact") is not True
             or runtime.get("library_revision") != baseline.get("library_revision")

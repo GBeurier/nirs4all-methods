@@ -2646,6 +2646,18 @@ They compute different things, so a stock package that supports one says nothing
 | `interval_generator` | `n4m_feature_selection_interval_generator_*` | `n4m.roles.IntervalGenerator` | `python-sdk-feature-output-v1` | Transform. Cuts the spectrum into half-open bands of `interval_size` columns every `step` columns, truncates the last band and concatenates the bands in order. It reads no response, scores no interval and selects none. | NumPy concatenation of the ordered slices |
 | `interval_select` | `n4m_feature_selection_interval_select` | `n4m.feature_selection.Selector(interval_select)` | `python-sdk-supervised-selection-v1` | Supervised selector. Scans fixed-width windows, scores each by the pooled cross-validated PLS error against the response and returns the band of lowest error. | `mdatools::ipls`, `pls::simpls.fit` |
 
+Each operation also names the generic Methods role that runs it, so that a host can fit the operation by its own role
+id and never by the card id of the group: `interval_generator` is the transformer role `selection.interval`
+(`interval_size`, `step`), and `interval_select` is the selector role `selection.interval_select`
+(`n_components`, `interval_width`, `interval_step`, `cv`; inputs `y` required and `fold_ids` optional). The role
+`selection.interval_select` is role-only: it declares no symbol (`abi_symbols: []`), so the symbols above, the partition
+of the card `selection.interval` and the table are unchanged, and the role runs `n4m_feature_selection_interval_select`
+through the generic selector adapter with the numerical result of the legacy `Selector(interval_select)` on the
+contiguous `cv`-fold plan. A caller's `fold_ids` replace that plan and `cv` is then not read. The archived operation
+`{n_components, interval_width, interval_step}` with its recorded fold vector as `fold_ids` is the role's own input, so
+the stager (`role_method`) offers the archived selector step to R, Core WASM, Core Rust and Octave hosts as
+`selection.interval_select`, and refuses a host recipe that names the generator's role instead.
+
 `mdatools::ipls` (cross-validated forward iPLS on Venetian-blinds segments, which can return a union of windows) and
 `pls::simpls.fit` (independent SIMPLS fits per window on identical contiguous folds, the first minimum of pooled
 held-out error selecting one band) both need the response and a cross-validated error. Each supports `interval_select`

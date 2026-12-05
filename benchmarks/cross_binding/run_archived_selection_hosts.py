@@ -31,6 +31,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 from benchmarks.cross_binding.matched_route_evidence import verify_host_receipt
+from benchmarks.cross_binding.method_operations import role_method
 from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     read_archives,
@@ -93,14 +94,16 @@ def scopes(args, manifest):
                     or source["result"]["outputs"][0]["name"] != "selected-spectra"):
                 raise ValueError(f"{path}: not a Python SDK selection operand of {method}/{case['id']}")
             step = recipe["pipeline"][0]
-            entry = manifest.get(step["method"])
+            # A Method id that groups several operations runs each one through its own generic role.
+            role = role_method(method, step)
+            entry = manifest.get(role)
             reason = None
             if (runtime.get("library_revision"), runtime.get("native_library_sha256")) != (args.revision, args.library_sha):
                 reason = "different source build"
             elif entry is None or step["method"] != method:
                 reason = "method absent from the frozen role manifest"
             elif "selector" not in entry["roles"]:
-                reason = (f"the Methods role method {method} has roles {entry['roles']}, not selector: its archived "
+                reason = (f"the Methods role method {role} has roles {entry['roles']}, not selector: its archived "
                           f"operand ({', '.join(sorted(step['params']))}) is not expressible as a generic role")
             elif extra := sorted(set(step["params"]) - {param["name"] for param in entry["params"]}):
                 reason = f"archived parameters {extra} are not parameters of the Methods role method"
@@ -114,7 +117,8 @@ def scopes(args, manifest):
                             if present and isinstance(folds, int) else None)
             ref_output = reference["result"]["outputs"][0]
             found.append({
-                "method": method, "id": case["id"], "path": path, "source": source, "dataset": dataset,
+                "method": method, "role_method": role, "id": case["id"], "path": path, "source": source,
+                "dataset": dataset,
                 "dataset_raw": raw, "params": step["params"], "fold_ids": declared and present,
                 "fold_policy": {"declared_by_method": declared, "archived_vector_present": present,
                                 "passed_as_fit_input": declared and present,
@@ -134,7 +138,7 @@ def stage(work: Path, host: str, scope: dict) -> tuple[Path, Path, dict]:
     name = f"{scope['method']}--{scope['id']}"
     directory = work / host / name
     directory.mkdir(parents=True)
-    recipe = {"language": HOSTS[host]["language"], "pipeline": host_steps(scope["method"], scope["params"])}
+    recipe = {"language": HOSTS[host]["language"], "pipeline": host_steps(scope["role_method"], scope["params"])}
     (directory / "dataset.json").write_bytes(scope["dataset_raw"])
     write_json(directory / "recipe.json", recipe)
     return directory / "dataset.json", directory / "recipe.json", recipe
@@ -255,7 +259,7 @@ def run_octave(args, found, work):
         dataset = {"fit": {"sample_ids": fit["sample_ids"], "x": fit["x"], "feature_names": names,
                            "y": [float(row[0]) for row in fit["y"]]},
                    "evaluate": {"sample_ids": evaluate["sample_ids"], "x": evaluate["x"], "feature_names": names}}
-        steps = [{"methodId": scope["method"], "params": scope["params"]},
+        steps = [{"methodId": scope["role_method"], "params": scope["params"]},
                  {"methodId": terminal["class"].removeprefix("n4m:"), "params": terminal["params"]}]
         label = "sel-" + hashlib.sha256(name.encode()).hexdigest()[:12]
         directory = work / "octave" / label
@@ -269,8 +273,8 @@ def run_octave(args, found, work):
             raise ValueError(f"{name}: unexpected Octave REFIT artifact")
         state = bytes(saved["states"][0])
         selector = NativeEstimator.from_n4me(state)
-        if selector._method_id != scope["method"]:
-            raise ValueError(f"{name}: the exported first state is not the {scope['method']} selector")
+        if selector._method_id != scope["role_method"]:
+            raise ValueError(f"{name}: the exported first state is not the {scope['role_method']} selector")
         order = [int(index) for index in selector.selected_indices_]
         projected = selector.transform(np.asarray(evaluate["x"], dtype=np.float64))
         runtime.update(
@@ -306,7 +310,7 @@ def measure(host, scope, result, runtime, recipe, args):
     """Verify one host result and type it as one sealed case of its method."""
     run = host_run(host, scope, result, runtime, recipe, args)
     steps = result.get("steps")
-    if steps is not None and ([step["method_id"] for step in steps] != [scope["method"], "models.regularized.ridge"]
+    if steps is not None and ([step["method_id"] for step in steps] != [scope["role_method"], "models.regularized.ridge"]
                               or [step["role"] for step in steps] != ["selector", "regressor"]):
         raise ValueError(f"{host} {scope['method']}/{scope['id']}: unexpected fitted step roles")
     comparison = host_comparison(host, scope, run)

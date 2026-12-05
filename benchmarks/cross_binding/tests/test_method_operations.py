@@ -15,6 +15,7 @@ from benchmarks.cross_binding.method_operations import (
     describe,
     excused,
     proven_operation,
+    role_method,
 )
 
 REPO = Path(__file__).resolve().parents[3]
@@ -50,6 +51,33 @@ def test_the_select_recipe_step_and_profile_are_the_selector_runners():
     assert SELECT["step"]["operator"] == runner.INTERVAL_OPERATOR
     assert SELECT["step"]["method"] == runner.INTERVAL_METHOD == METHOD
     assert SELECT["profile"] == SELECT["protocol"] == runner.PROFILE == hosted.PROFILE == SELECTION_PROTOCOL
+
+
+def test_each_operation_names_the_generic_role_that_runs_it_and_the_catalog_declares_that_role():
+    yaml = pytest.importorskip("yaml")
+    cards = {name: yaml.safe_load((REPO / "catalog" / "methods" / f"{name}.yaml").read_text())
+             for name in ("selection.interval", "selection.interval_select")}
+    assert GENERATOR["role_method"] == "selection.interval" and SELECT["role_method"] == "selection.interval_select"
+    generator, selector = (cards[GENERATOR["role_method"]]["estimator"], cards[SELECT["role_method"]]["estimator"])
+    assert generator["roles"] == "[transformer]" and selector["roles"] == "[selector]"
+    # The operation's own parameters are the role's parameters, so the archived operands go to it verbatim.
+    assert {"interval_width", "interval_step", "n_components"} <= {param["name"] for param in selector["params"]}
+    assert selector["inputs"]["y"] == "required" and selector["inputs"]["fold_ids"] == "optional"
+    # Only the card of the generator owns the symbols; the selector role is role-only and declares none.
+    assert cards["selection.interval_select"]["abi_symbols"] == [] and cards["selection.interval_select"]["c_surface"] == "none"
+    assert set(SELECT["abi"]) <= set(cards["selection.interval"]["abi_symbols"])
+
+
+def test_the_role_of_an_archived_step_is_that_of_its_exact_operation():
+    assert role_method(METHOD, dict(SELECT["step"])) == "selection.interval_select"
+    assert role_method(METHOD, {**SELECT["step"], "params": {"interval_width": 4}}) == "selection.interval_select"
+    assert role_method(METHOD, dict(GENERATOR["step"])) == "selection.interval"
+    # A step that is the exact step of no operation, or a Method id with no operations, keeps the Method id.
+    assert role_method(METHOD, {**SELECT["step"], "operator": "n4m.feature_selection.Selector(other)"}) == METHOD
+    assert role_method(METHOD, {}) == METHOD
+    assert role_method("selection.cars", dict(SELECT["step"])) == "selection.cars"
+    assert {role["role_method"] for role in describe()[METHOD]["operations"].values()} == {
+        "selection.interval", "selection.interval_select"}
 
 
 def test_the_feature_output_protocol_is_the_one_the_stager_gives_a_feature_output_scope():
