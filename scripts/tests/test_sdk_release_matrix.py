@@ -43,7 +43,7 @@ DATASET = json.dumps({"fit": [1, 2], "evaluate": [3]}).encode()
 
 
 def write_archive(path, role, runtime, dataset=DATASET, language="Python", pipeline=(), result=b"{}",
-                  method=METHOD, mode="in-n4a", recipe_extra=None):
+                  method=METHOD, mode="in-n4a", recipe_extra=None, wire=None):
     members = {
         "dataset.json": dataset,
         "recipe.json": json.dumps({"language": language, **(recipe_extra or {}), "pipeline": pipeline}).encode(),
@@ -53,6 +53,9 @@ def write_archive(path, role, runtime, dataset=DATASET, language="Python", pipel
     }
     manifest = {"container_id": path.stem, "members": [
         {"path": name, "sha256": hashlib.sha256(data).hexdigest()} for name, data in members.items()]}
+    if wire:  # the content types an owner seals its records under
+        manifest["artifacts"] = [{"kind": kind, "content_type": {"id": f"{wire}.{kind}", "version": 1}}
+                                 for kind in ("dataset", "recipe", "run", "result")]
     path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(path, "w") as archive:
         archive.writestr("manifest.json", json.dumps(manifest))
@@ -419,6 +422,42 @@ def test_linked_rust_coverage_requires_recorded_linkage(evidence):
     matrix = matrix_for(evidence)
     cell = matrix["methods"][METHOD]["scopes"][0]["bindings"]["rust_linked"]
     assert cell["status"] == "missing"
+    assert any("linkage disagrees with binding rust_linked" in error for error in matrix["errors"])
+
+
+RUST_AUGMENTATION = "nirs4all-core.rust-sample-augmentation-qualification"
+
+
+def sealed_rust_run(sdk, mode, wire=RUST_AUGMENTATION, recipe_mode=None, attested=None, **runtime):
+    """A Core Rust augmentation run: its linkage is `methods_runtime_linkage`, never the matched-route field."""
+    record = {key: value for key, value in MATCHED_ROUTES["rust_dynamic"][1].items() if key != "methods_binding_linkage"}
+    record |= {"methods_runtime_linkage": mode, "attestation": {"linkage": attested or mode}, **runtime}
+    write_archive(sdk / "m/tall/rust_linked.n4a", "binding", record, language="Rust", wire=wire,
+                  recipe_extra={"methods_runtime_linkage": recipe_mode or mode})
+
+
+def test_sealed_rust_augmentation_run_maps_its_attested_runtime_linkage(evidence):
+    sealed_rust_run(evidence[0], "linked")
+    matrix = matrix_for(evidence)
+    assert matrix["errors"] == []
+    assert matrix["methods"][METHOD]["scopes"][0]["bindings"]["rust_linked"]["status"] == "covered_by_matched_check"
+    sealed_rust_run(evidence[0], "dynamic")  # the linked route cannot be covered by a dynamic run
+    matrix = matrix_for(evidence)
+    assert matrix["methods"][METHOD]["scopes"][0]["bindings"]["rust_linked"]["status"] == "missing"
+    assert any("linkage disagrees with binding rust_linked" in error for error in matrix["errors"])
+
+
+@pytest.mark.parametrize("change", [
+    {"recipe_mode": "dynamic"},                      # the recipe names another mode than the runtime
+    {"attested": "dynamic"},                         # the library attestation names another mode
+    {"wire": "nirs4all-r.sample-augmentation-qualification"},   # sealed under another owner's wire
+    {"wire": None},                                  # not a sealed qualification run at all
+    {"methods_runtime_linkage": "static"},           # not a linkage mode
+])
+def test_runtime_linkage_without_a_full_proof_maps_nothing(evidence, change):
+    sealed_rust_run(evidence[0], "linked", **change)
+    matrix = matrix_for(evidence)
+    assert matrix["methods"][METHOD]["scopes"][0]["bindings"]["rust_linked"]["status"] == "missing"
     assert any("linkage disagrees with binding rust_linked" in error for error in matrix["errors"])
 
 

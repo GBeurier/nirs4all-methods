@@ -50,6 +50,9 @@ BINDING_LANGUAGES = {route: language for language, route in HOST_ROUTES.items()}
     "rust_linked": "rust", "rust_dynamic": "rust",
 }
 RUST_LINKAGE = {"rust_linked": "linked", "rust_dynamic": "dynamic"}
+# A sealed Core Rust sample-augmentation run records its Methods library linkage as `methods_runtime_linkage`, not as the
+# matched-route field `methods_binding_linkage`; this is the run record that carries it.
+RUST_AUGMENTATION_RUN = "nirs4all-core.rust-sample-augmentation-qualification.run"
 CAPABILITY_BUILDS = {
     (False, False, False): PORTABLE,
     (True, False, False): "blas-on",
@@ -444,7 +447,7 @@ class Archives:
             "role": run.get("role"),
             "mode": run.get("mode"),
             "language": recipe.get("language"),
-            "methods_binding_linkage": runtime.get("methods_binding_linkage"),
+            "methods_binding_linkage": _binding_linkage(manifest, runtime, recipe),
             "execution": self._execution(run),
             "engine": self._engine(runtime),
             "cpp_pipeline_reference": is_cpp_pipeline_reference(recipe, run),
@@ -505,6 +508,25 @@ class Archives:
             return {"wasm_sha256": wasm, "computed": "wasm" if packaged else None, "recorded": recorded,
                     "basis": "packaged Methods WASM runtime" if packaged else "unidentified Methods WASM"}
         return {"computed": None, "recorded": recorded, "basis": "no Methods library fingerprint"}
+
+
+def _binding_linkage(manifest: dict, runtime: dict, recipe: dict) -> str | None:
+    """The Methods library linkage an archive declares for its binding route.
+
+    Matched route archives record it as `methods_binding_linkage`. A Core Rust sample-augmentation run records it as
+    `methods_runtime_linkage`; it counts only when that run record is the sealed Rust augmentation wire's and the runtime,
+    the recipe and the library attestation all name the same mode. Anything else keeps the field it recorded (or none).
+    """
+    if (declared := runtime.get("methods_binding_linkage")) is not None:
+        return declared
+    sealed = any(item.get("kind") == "run" and (item.get("content_type") or {}).get("id") == RUST_AUGMENTATION_RUN
+                 for item in manifest.get("artifacts") or ())
+    mode = runtime.get("methods_runtime_linkage")
+    attestation = runtime.get("attestation")
+    if (sealed and mode in RUST_LINKAGE.values() and recipe.get("methods_runtime_linkage") == mode
+            and isinstance(attestation, dict) and attestation.get("linkage") == mode):
+        return mode
+    return None
 
 
 def _accepted(verdict: str | None, reviewed: bool) -> bool:
