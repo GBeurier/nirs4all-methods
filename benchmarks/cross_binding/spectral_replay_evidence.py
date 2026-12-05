@@ -27,6 +27,7 @@ POSITIONAL_OUTPUT_UNITS = {
     "wavelet_features": "feature index",
     "filter_bank_features": "feature index",
     "positional_features": "feature index",
+    "ordinal_bin_indices": "feature index",
 }
 # The Python SDK publishes its output axis rounded to 12 significant digits beside the exact `raw_fitted_axis`.
 PUBLISHED_AXIS_DIGITS = 12

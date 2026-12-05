@@ -25,6 +25,7 @@ export const POSITIONAL_OUTPUT_UNITS = {
   wavelet_features: "feature index",
   filter_bank_features: "feature index",
   positional_features: "feature index",
+  ordinal_bin_indices: "feature index",
 };
 
 function pairedTarget(fit, evaluate, domain) {

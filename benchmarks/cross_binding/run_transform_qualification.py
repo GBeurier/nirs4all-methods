@@ -147,17 +147,14 @@ from benchmarks.cross_binding.spectral_live_evidence import (
 from benchmarks.cross_binding.spectral_live_evidence import (
     spectra as live_spectra,
 )
+from benchmarks.cross_binding.spectral_replay_evidence import (
+    POSITIONAL_OUTPUT_UNITS,
+    positional_output,
+)
 
 METHOD = "preprocessing.resampling.resampler"
 UNIT = "cm-1"
 CAPTURE = "qualification_capture_spectra"
-POSITIONAL_OUTPUT_UNITS = {
-    "component_scores": "component index",
-    "wavelet_coefficients": "coefficient index",
-    "wavelet_features": "feature index",
-    "filter_bank_features": "feature index",
-    "positional_features": "feature index",
-}
 
 
 def declared_unit(axis_unit, supplied: str) -> dict:
@@ -912,12 +909,12 @@ class CaptureSpectra(OperatorController):
                     raise ValueError(
                         "Component scores must not inherit spectral coordinates"
                     )
+            elif kind == "ordinal_bin_indices":
+                if not np.all((values >= 0) & (values == np.trunc(values))):
+                    raise ValueError("Ordinal bin indices must be nonnegative integers")
             elif dataset.header_unit(0) != "index":
                 raise ValueError("Feature output requires a positional input axis")
-            output = spectra(
-                ids, np.arange(1, values.shape[1] + 1), values, "One-based output order"
-            )
-            output.update(name=kind, axis_unit=POSITIONAL_OUTPUT_UNITS[kind])
+            output = positional_output(kind, ids, values)
         else:
             unit = dataset.header_unit(0)
             if unit == UNIT:
@@ -1617,7 +1614,7 @@ def collect_same_width(
                 binding,
                 reference,
                 f"SDK-hosted Methods vs {profile.reference}",
-                5e-7,
+                0.0 if profile.output_kind == "ordinal_bin_indices" else 5e-7,
                 record_failure=record_failure or profile.record_failure,
             )
             if comparison_note is not None:
@@ -2344,6 +2341,7 @@ def collect_binning_alignment(output: Path, core_sdk: Path, node: str) -> None:
             {"edges": edges},
             {"numpy": version("numpy")},
             prepare_evaluation=range_edge_witness,
+            output_kind="ordinal_bin_indices",
         ),
     ]
     for strategy in ("uniform", "quantile"):
@@ -2360,6 +2358,7 @@ def collect_binning_alignment(output: Path, core_sdk: Path, node: str) -> None:
                 params,
                 {"scikit_learn": version("scikit-learn")},
                 variant=strategy,
+                output_kind="ordinal_bin_indices",
             )
         )
     for width in (24, 50, 220):

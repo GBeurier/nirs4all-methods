@@ -1526,8 +1526,11 @@ nonuniform SNV weights are recorded in the recipes.
 The `binning-alignment` profile compares ordinal uniform and quantile bins with
 scikit-learn, fixed-edge binning with NumPy, and whole-spectrum and interval
 cross-correlation with SciPy. The fixed-edge cases contain each exact edge
-and its adjacent binary32 values. The Icoshift interval lengths divide the
-input widths.
+and its adjacent binary32 values. The binning cases capture held-out
+`ordinal_bin_indices` in feature order and require exact array equality. Their
+input wavelengths remain in the dataset. Host replays use the positional
+transform profile and the Methods-reported output width. The Icoshift interval
+lengths divide the input widths.
 
 The separate `icoshift-short-tail` profile retains a failing comparison. A
 50-channel spectrum ends in a two-channel interval. Four nonzero lags tie at

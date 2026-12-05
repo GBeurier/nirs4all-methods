@@ -652,6 +652,7 @@ async function startSpectra(entry) {
         wavelet_features: "wavelet features",
         filter_bank_features: "filter-bank features",
         positional_features: "positional features",
+        ordinal_bin_indices: "ordinal bin indices",
         block_reconstruction: "reconstructed block channels",
         calibration_fitted_values: scalar ? "fitted response" : "fitted responses",
         heldout_response_values: scalar ? "predicted response" : "predicted responses",

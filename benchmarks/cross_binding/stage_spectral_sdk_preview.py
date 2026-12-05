@@ -285,7 +285,7 @@ def spectral_pair(directory, method, case, sdk, node, opened=None):
         (output,) = evidence["result"]["outputs"]
         if output["name"] not in {
             "spectra", "component_scores", "wavelet_coefficients", "wavelet_features",
-            "filter_bank_features", "positional_features", "block_reconstruction",
+            "filter_bank_features", "positional_features", "ordinal_bin_indices", "block_reconstruction",
             "calibration_fitted_values", "heldout_response_values", "oof_base_predictions",
         }:
             raise ValueError(f"{method}/{identifier}: expected an observed feature matrix")
