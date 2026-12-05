@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 """Verify and project portable C++ runs from executed SDK pipelines."""
 
+import json
+import shutil
+from hashlib import sha256
 from itertools import islice
 
 import numpy as np
@@ -502,6 +505,58 @@ def _project_external(method, case, scenario, primary, cpp, reference, revision)
         row["reviewedReferenceLimit"] = case["reviewedLimit"]
     scenario["variants"].append(row)
     case.setdefault("variantArchives", []).append({"path": receipt["archive"], "label": "n4m C++ pipeline archive"})
+
+
+def stage_cpp_pipeline_replays(root, entries, campaigns):
+    """Attach separately measured C++ operands to their unchanged primary and reference archives."""
+    cases = {(method, case["id"]): case for method, entry in entries.items() for case in entry["cases"]}
+    copied = 0
+    for campaign in campaigns:
+        source = campaign.resolve()
+        index = json.loads((source / "index.json").read_bytes())
+        for method, entry in index.items():
+            for earlier in entry["cases"]:
+                fields = [key for key in ("cppReference", "cppNative") if key in earlier]
+                if not fields:
+                    continue
+                (key,) = fields
+                case = cases[method, earlier["id"]]
+                receipt = earlier[key]
+                if case.get(key) == receipt:
+                    continue
+                if "cppReference" in case or "cppNative" in case:
+                    raise ValueError(f"{method}/{case['id']}: a different C++ operand is already staged")
+                anchors = {"native": receipt["sourceArchiveSha256"]}
+                if key == "cppNative":
+                    anchors["reference"] = receipt["referenceArchiveSha256"]
+                for role, expected in anchors.items():
+                    archive = (root / case[role]).resolve()
+                    if not archive.is_relative_to(root) or sha256(archive.read_bytes()).hexdigest() != expected:
+                        raise ValueError(f"{method}/{case['id']}: the {role} archive changed since the C++ run")
+
+                relative = receipt["archive"]
+                archive, target = (source / relative).resolve(), (root / relative).resolve()
+                if (not archive.is_relative_to(source / method) or not target.is_relative_to(root / method)
+                        or archive.suffix != ".n4a"):
+                    raise ValueError(f"{method}/{case['id']}: invalid staged C++ archive path {relative}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with archive.open("rb") as payload, target.open("xb") as destination:
+                    shutil.copyfileobj(payload, destination)
+                if "referenceIdentity" in earlier:
+                    identity = earlier["referenceIdentity"]
+                    proof, target_proof = (source / identity["proof"]).resolve(), (root / identity["proof"]).resolve()
+                    if not proof.is_relative_to(source / method) or not target_proof.is_relative_to(root / method):
+                        raise ValueError(f"{method}/{case['id']}: invalid staged reference proof path")
+                    content = proof.read_bytes()
+                    if (sha256(content).hexdigest() != identity["sha256"]
+                            or (target_proof.exists() and target_proof.read_bytes() != content)):
+                        raise ValueError(f"{method}/{case['id']}: incompatible reference identity proof")
+                    if not target_proof.exists():
+                        target_proof.write_bytes(content)
+                    case["referenceIdentity"] = identity
+                case[key] = receipt
+                copied += 1
+    return copied
 
 
 def apply_cpp_pipeline_runs(root, entries, revision):

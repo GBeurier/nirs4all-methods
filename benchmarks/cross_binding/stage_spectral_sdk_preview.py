@@ -45,6 +45,7 @@ from benchmarks.cross_binding.build_conformance import (
     rows_agree,
 )
 from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
+    stage_cpp_pipeline_replays,
     staged_cpp_reference,
 )
 from benchmarks.cross_binding.diagnostic_host_evidence import (
@@ -2688,6 +2689,8 @@ def main():
                         help="Attach sealed Octave, R and Core WASM DAG-ML procedure-chart runs to their Python SDK diagnostics")
     parser.add_argument("--stack-recorded", action="append", type=Path, default=[])
     parser.add_argument("--predictions", action="append", type=Path, default=[])
+    parser.add_argument("--cpp-pipeline-replays", action="append", type=Path, default=[],
+                        help="Attach separately measured C++ operands to their original SDK archive pair")
     parser.add_argument("--preview", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--core-sdk", type=Path, required=True)
@@ -2825,6 +2828,8 @@ def main():
             )
         for source in args.diagnostic_procedure_hosts:
             stage_procedure_hosts(source, stage, catalog, args.core_sdk, args.node)
+        if args.cpp_pipeline_replays:
+            report["cpp_pipeline_replays"] = stage_cpp_pipeline_replays(stage, catalog, args.cpp_pipeline_replays)
         verify_sdk_numerical_limits(stage, catalog, args.core_sdk, args.node)
         report_runtimes = verify_wasm_replay_runtime(stage, catalog, args.core_sdk, args.node, executor, assign=True)
         if set(report_runtimes) - {wasm_replay_runtimes.DEFAULT_ROOT}:

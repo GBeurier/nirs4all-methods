@@ -6,6 +6,7 @@ import os
 import shutil
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
+from pathlib import Path
 from types import MappingProxyType
 
 import pytest
@@ -124,6 +125,31 @@ def test_archive_from_another_dataset_is_rejected(archives, tmp_path):
     archives.update(records)
     with pytest.raises(ValueError, match="different datasets"):
         verify_matched_case(tmp_path, METHOD, case, tmp_path, "node")
+
+
+@pytest.mark.parametrize("reference_matches", [True, False])
+def test_staging_cpp_operands_requires_the_measured_archive_pair(tmp_path, reference_matches):
+    raw, campaign = (tmp_path / name for name in ("raw", "campaign"))
+    folder = Path(METHOD) / CASE
+    native, reference, cpp = (str(folder / name) for name in ("native.n4a", "reference.n4a", "cpp.n4a"))
+    (raw / folder).mkdir(parents=True)
+    (campaign / folder).mkdir(parents=True)
+    (raw / native).write_bytes(b"matched binding")
+    (raw / reference).write_bytes(b"reference" if reference_matches else b"a different recording")
+    (campaign / cpp).write_bytes(b"measured C++")
+    target = {"id": CASE, "native": native, "reference": reference}
+    receipt = {"archive": cpp, "sourceArchiveSha256": hashlib.sha256(b"matched binding").hexdigest(),
+               "referenceArchiveSha256": hashlib.sha256(b"reference").hexdigest()}
+    (campaign / "index.json").write_text(json.dumps({METHOD: {"cases": [{**target, "cppNative": receipt}]}}))
+    catalog = {METHOD: {"cases": [target]}}
+
+    if reference_matches:
+        assert stage_spectral_sdk_preview.stage_cpp_pipeline_replays(raw, catalog, [campaign]) == 1
+        assert target["cppNative"] == receipt and (raw / cpp).read_bytes() == b"measured C++"
+    else:
+        with pytest.raises(ValueError, match="reference archive changed"):
+            stage_spectral_sdk_preview.stage_cpp_pipeline_replays(raw, catalog, [campaign])
+        assert "cppNative" not in target and not (raw / cpp).exists()
 
 
 def test_refresh_host_keeps_the_native_receipt_and_timing(tmp_path, monkeypatch):
