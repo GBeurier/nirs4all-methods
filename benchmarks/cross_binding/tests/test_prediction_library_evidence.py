@@ -6,8 +6,12 @@ import pytest
 
 from benchmarks.cross_binding.prediction_library_evidence import (
     IKPLS_SYMBOL,
+    MBPLS_SYMBOL,
+    block_widths,
     compare_library,
     library_implementation,
+    library_profile,
+    library_profiles,
     library_row,
 )
 
@@ -120,3 +124,116 @@ def test_ikpls_rows_report_the_recorded_profile_only():
         library["run"]["runtime"] = dict(zip(("ikpls", "numpy"), pins, strict=True))
         with pytest.raises(ValueError, match="expected ikpls 6.1.2 with NumPy 2.4.6"):
             library_row(method, library, canonical, IKPLS_SYMBOL)
+
+
+EQUAL = "models.multiblock.mb_pls"
+STANDARDIZED = "models.multiblock.mb_pls_standardized_simpls"
+
+
+def mb_canonical(method, features, blocks=3):
+    operator, params = (
+        ("numpy_reference.EqualBlockMBPLS", {"n_components": 2, "n_blocks": blocks})
+        if method == EQUAL
+        else (
+            "r_reference.StandardizedMBPLS",
+            {"n_components": 2, "n_blocks": blocks, "standardized": True},
+        )
+    )
+    return {
+        "recipe": {
+            "language": "Python",
+            "pipeline": [
+                {"id": "folds", "params": {"n_splits": 2}},
+                {"id": "learner", "operator": operator, "params": params},
+            ],
+        },
+        "datasetSha256": "same",
+        "dataset": {"fit": {"x": [[0.0] * features]}},
+        "result": {
+            "outputs": [
+                {"name": "prediction", "sample_ids": ["one"], "values": [[1.0]]}
+            ]
+        },
+    }
+
+
+def test_mbpls_slots_are_declared_for_both_mb_pls_profiles_beside_the_r_slot():
+    assert set(library_profiles(EQUAL)) == {
+        "python-third-party",
+        "python-third-party-mbpls",
+    }
+    assert set(library_profiles(STANDARDIZED)) == {"python-third-party-mbpls"}
+    assert library_profile(STANDARDIZED, MBPLS_SYMBOL)[1:4] == (
+        "mbpls",
+        "1.0.4",
+        "mbpls.MBPLS (NIPALS)",
+    )
+    assert block_widths(mb_canonical(EQUAL, 64)["recipe"], mb_canonical(EQUAL, 64)["dataset"]) == [
+        21,
+        21,
+        22,
+    ]
+    assert block_widths(mb_canonical(EQUAL, 12, 2)["recipe"], None) is None
+
+
+@pytest.mark.parametrize(
+    "method, features, status, warned",
+    [
+        (EQUAL, 12, "informational", True),
+        (EQUAL, 64, "informational", True),
+        (STANDARDIZED, 12, "pass", False),
+        (STANDARDIZED, 64, "informational", True),
+    ],
+)
+def test_mbpls_is_an_exact_counterpart_only_for_the_standardized_profile_with_equal_widths(
+    method, features, status, warned
+):
+    canonical = mb_canonical(method, features)
+    library = deepcopy(canonical)
+    library["recipe"]["pipeline"][-1].update(
+        library_implementation(method, canonical["recipe"], MBPLS_SYMBOL)
+    )
+    library["run"] = {"mode": "in-n4a", "role": "third_party", "runtime": {"mbpls": "1.0.4"}}
+    if warned:
+        library["result"]["outputs"][0]["values"] = [[1.5]]
+    else:
+        library["result"] = canonical["result"]
+    row = library_row(method, library, canonical, MBPLS_SYMBOL)
+    assert (row["referenceCheck"], row["externalWarning"], row["language"]) == (status, warned, "Python")
+    assert ("tolerance" in row["referenceDelta"]) is (not warned)
+    assert library["recipe"]["pipeline"][-1]["params"].get("standardized") is (method == STANDARDIZED or None)
+    with pytest.raises(ValueError, match="expected mbpls 1.0.4"):
+        library["run"]["runtime"] = {"mbpls": "1.0.3"}
+        library_row(method, library, canonical, MBPLS_SYMBOL)
+
+
+def test_mbpls_refuses_an_unstandardized_standardized_reference():
+    canonical = mb_canonical(STANDARDIZED, 12)
+    canonical["recipe"]["pipeline"][-1]["params"]["standardized"] = False
+    with pytest.raises(ValueError, match="requires a component count"):
+        library_implementation(STANDARDIZED, canonical["recipe"], MBPLS_SYMBOL)
+
+
+def test_mbpls_adapter_is_the_pls_of_the_concatenated_blocks():
+    """With one response mbpls is PLS on the concatenated blocks: centered, or column-standardized without a block weight."""
+    import numpy as np
+
+    pytest.importorskip("mbpls")
+    from sklearn.cross_decomposition import PLSRegression
+
+    from benchmarks.parity_timing.registry import MbPlsPackageReference
+
+    generator = np.random.default_rng(3)
+    X, query = generator.normal(size=(30, 10)), generator.normal(size=(7, 10))
+    y = X[:, :3].sum(axis=1, keepdims=True) + 0.1 * generator.normal(size=(30, 1))
+    unscaled = MbPlsPackageReference(2, 3)
+    unscaled.fit(X, y)
+    centered = PLSRegression(n_components=2, scale=False).fit(X - X.mean(0), y - y.mean(0))
+    expected = centered.predict(query - X.mean(0)) + y.mean(0)
+    assert np.allclose(unscaled.predict(query), expected, rtol=0, atol=1e-10)
+    standardized = MbPlsPackageReference(2, 3, standardized=True)
+    standardized.fit(X, y)
+    scaled = (X - X.mean(0)) / X.std(0)
+    reference = PLSRegression(n_components=2, scale=False).fit(scaled, y - y.mean(0))
+    expected = reference.predict((query - X.mean(0)) / X.std(0)) + y.mean(0)
+    assert np.allclose(standardized.predict(query), expected, rtol=0, atol=1e-10)

@@ -39,6 +39,53 @@ PROFILES = {
 }
 
 
+EQUAL_BLOCK_METHOD = "models.multiblock.mb_pls"
+STANDARDIZED_BLOCK_METHOD = "models.multiblock.mb_pls_standardized_simpls"
+MBPLS_SYMBOL = "mbpls_reference.MBPLS"
+MBPLS_VERSION = "1.0.4"
+MBPLS_CALL = "mbpls.MBPLS (NIPALS)"
+
+
+def mbpls_warning(standardized: bool):
+    """The external warning of Python mbpls for one MB-PLS profile, given the block widths of the scope.
+
+    mbpls has regression-derived superweights: with one response it is the PLS of the concatenated blocks.
+    That is not the equal-block-score operation. It is the standardized SIMPLS profile only while every block
+    has the same width, because its column standardization applies no block weight.
+    """
+
+    def warning(widths):
+        if not standardized:
+            return (
+                "Python mbpls (NIPALS, unscaled) derives regression-derived superweights: with one response it fits "
+                "the PLS of the concatenated centered blocks instead of averaging the normalized per-block weights "
+                "of the equal-block-score operation. Its delta is a measured external variant, not a defect of "
+                "either implementation."
+            )
+        if widths is not None and len(set(widths)) == 1:
+            return None
+        return (
+            "Python mbpls standardizes every column but applies no 1/sqrt(variables) block weight. The blocks of "
+            f"this scope have unequal widths {list(widths) if widths else 'unknown'}, so the contributions differ "
+            "from the canonical block scaling (equal widths make the weight a common scalar). Its delta is a "
+            "measured external variant, not a defect of either implementation."
+        )
+
+    return warning
+
+
+MBPLS_ALTERNATIVES = {
+    standardized: {
+        "python-third-party-mbpls": (
+            MBPLS_SYMBOL,
+            "mbpls",
+            MBPLS_VERSION,
+            MBPLS_CALL,
+            mbpls_warning(standardized),
+        )
+    }
+    for standardized in (False, True)
+}
 PLS_METHOD = "models.pls.pls_regression"
 PLS_ALTERNATIVES = {
     "python-third-party-ikpls": (
@@ -57,6 +104,7 @@ PLS_ALTERNATIVES = {
     ),
 }
 IKPLS_SYMBOL = PLS_ALTERNATIVES["python-third-party-ikpls"][0]
+PYTHON_SYMBOLS = (IKPLS_SYMBOL, MBPLS_SYMBOL)  # libraries that run inside the Python SDK, not through R
 IKPLS_NUMPY = "2.4.6"
 # Superseded IKPLS profile, accepted only to audit archives that record it.
 ARCHIVED_IKPLS_PROFILES = {
@@ -68,6 +116,10 @@ def library_profiles(method: str) -> dict:
     profiles = {"python-third-party": PROFILES[method]} if method in PROFILES else {}
     if method == PLS_METHOD:
         profiles.update(PLS_ALTERNATIVES)
+    if method == EQUAL_BLOCK_METHOD:
+        profiles.update(MBPLS_ALTERNATIVES[False])
+    if method == STANDARDIZED_BLOCK_METHOD:
+        profiles.update(MBPLS_ALTERNATIVES[True])
     return profiles
 
 
@@ -80,13 +132,24 @@ def library_profile(method: str, symbol: str | None):
     raise ValueError(f"{method}: unexpected alternate learner {symbol}")
 
 
-def library_warning(profile, output):
+def block_widths(recipe: dict, dataset: dict | None):
+    """The block widths a block-count reference recipe splits the archived spectra into, or None."""
+    count = recipe["pipeline"][-1]["params"].get("n_blocks")
+    if count is None or not dataset:
+        return None
+    features = len(dataset["fit"]["x"][0])
+    width = features // count
+    return [width] * (count - 1) + [features - width * (count - 1)]
+
+
+def library_warning(profile, output, widths=None):
     if profile[0] == IKPLS_SYMBOL and np.shape(output["values"])[1] > 1:
         return (
             "The IKPLS adapter fits one centered model per response using no scaling. "
             "The canonical control fits one joint PLS2 model with shared latent scores."
         )
-    return profile[-1]
+    warning = profile[-1]
+    return warning(widths) if callable(warning) else warning
 
 
 def library_implementation(
@@ -98,6 +161,7 @@ def library_implementation(
         "models.pls.pls_regression": "sklearn.cross_decomposition.PLSRegression",
         "models.pls.pcr": "sklearn.pipeline.Pipeline",
         "models.multiblock.mb_pls": "numpy_reference.EqualBlockMBPLS",
+        STANDARDIZED_BLOCK_METHOD: "r_reference.StandardizedMBPLS",
     }
     if learner["id"] != "learner" or learner["operator"] != expected[method]:
         raise ValueError(f"{method}: unexpected canonical prediction recipe")
@@ -117,24 +181,35 @@ def library_implementation(
                 "The matched R PCR profile requires centered PCA and least squares"
             )
         params = {"n_components": params["pca"]["n_components"]}
-    elif method == "models.multiblock.mb_pls" and set(params) != {
+    elif method == EQUAL_BLOCK_METHOD and set(params) != {
         "n_components",
         "n_blocks",
     }:
         raise ValueError(
             "The equal-block reference requires a component count and block count"
         )
+    elif method == STANDARDIZED_BLOCK_METHOD and (
+        set(params) != {"n_components", "n_blocks", "standardized"}
+        or params["standardized"] is not True
+    ):
+        raise ValueError(
+            "The standardized reference requires a component count, block count and standardization"
+        )
     else:
         params = {
             name: params[name]
-            for name in ("n_components", "n_blocks")
+            for name in (
+                "n_components",
+                "n_blocks",
+                *(("standardized",) if method == STANDARDIZED_BLOCK_METHOD else ()),
+            )
             if name in params
         }
     return {"operator": symbol, "params": params}
 
 
 def compare_library(
-    method: str, left: dict, right: dict, symbol: str | None = None
+    method: str, left: dict, right: dict, symbol: str | None = None, widths=None
 ) -> tuple[dict, str]:
     if (
         left["name"] != "prediction"
@@ -152,7 +227,7 @@ def compare_library(
         if near_zero
         else ("Relative RMSE", parity.rmse_rel, REFERENCE_TOLERANCE)
     )
-    warning = library_warning(library_profile(method, symbol), right)
+    warning = library_warning(library_profile(method, symbol), right, widths)
     delta = {"metric": metric, "value": value}
     if not warning:
         delta["tolerance"] = tolerance
@@ -187,18 +262,22 @@ def library_row(
             raise ValueError(
                 f"{method}: expected ikpls {version} with NumPy {IKPLS_NUMPY}"
             )
+    elif symbol == MBPLS_SYMBOL:
+        if runtime.get("mbpls") != version:
+            raise ValueError(f"{method}: expected {package} {version}")
     elif runtime.get("r_latent_reference", {}).get(package) != version or (
         runtime.get("r_latent_reference", {}).get("r") != "4.3.3"
     ):
         raise ValueError(f"{method}: expected R 4.3.3 and {package} {version}")
     (left,), (right,) = (record["result"]["outputs"] for record in (archive, canonical))
-    warning = library_warning(profile, right)
-    delta, status = compare_library(method, left, right, symbol)
+    widths = block_widths(reference_recipe, canonical.get("dataset"))
+    warning = library_warning(profile, right, widths)
+    delta, status = compare_library(method, left, right, symbol, widths)
     return {
         "name": package,
         "symbol": call,
         "version": version,
-        "language": "Python" if symbol == IKPLS_SYMBOL else "R",
+        "language": "Python" if symbol in PYTHON_SYMBOLS else "R",
         "status": "measured",
         "referenceDelta": delta,
         "referenceCheck": status,

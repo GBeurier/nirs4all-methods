@@ -37,6 +37,9 @@ from benchmarks.cross_binding.pipeline_qualification import (
 from benchmarks.cross_binding.prediction_library_evidence import (
     IKPLS_NUMPY,
     IKPLS_SYMBOL,
+    MBPLS_SYMBOL,
+    PYTHON_SYMBOLS,
+    block_widths,
     compare_library,
     library_implementation,
     library_profile,
@@ -136,7 +139,13 @@ def measure_slot(plan: dict, runtime: dict, pins, sdk_predictions) -> dict:
                 "timing_scope": TIMING_SCOPE,
             },
         }
-        delta, status = compare_library(method, run["outputs"][0], expected, symbol)
+        delta, status = compare_library(
+            method,
+            run["outputs"][0],
+            expected,
+            symbol,
+            block_widths(reference["recipe"], plan["data"]),
+        )
         runs.append(run)
         comparisons.append(
             {"left": run["id"], "right": "python-reference", "status": status, **delta}
@@ -150,12 +159,14 @@ def measure_slot(plan: dict, runtime: dict, pins, sdk_predictions) -> dict:
 
 
 def library_pins(symbol: str, r_pins: dict) -> dict:
-    """Pins an archive records for one library: IKPLS and NumPy, or the R package versions."""
-    return (
-        {"ikpls": version("ikpls")}
-        if symbol == IKPLS_SYMBOL
-        else {"r_latent_reference": r_pins}
-    )
+    """Pins an archive records for one library: IKPLS or mbpls and their scikit-learn compatibility, or R versions."""
+    if symbol == IKPLS_SYMBOL:
+        return {"ikpls": version("ikpls")}
+    if symbol == MBPLS_SYMBOL:
+        from benchmarks.parity_timing.registry import mbpls_scikit_learn_compat
+
+        return {"mbpls": version("mbpls"), "mbpls_scikit_learn": mbpls_scikit_learn_compat()}
+    return {"r_latent_reference": r_pins}
 
 
 def measure(args) -> int:
@@ -176,7 +187,7 @@ def measure(args) -> int:
         library_profile(method, symbol)[1]
         for method, chosen in routes.items()
         for symbol in chosen.values()
-        if symbol != IKPLS_SYMBOL
+        if symbol not in PYTHON_SYMBOLS
     }
     r_pins = stock.r_latent_runtime(packages) if packages else {}
     args.out.mkdir(parents=True)

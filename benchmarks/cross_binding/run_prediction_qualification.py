@@ -46,6 +46,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
 from benchmarks.cross_binding.prediction_library_evidence import (
     IKPLS_NUMPY,
     IKPLS_SYMBOL,
+    MBPLS_SYMBOL,
     PLS_ALTERNATIVES,
     compare_library,
     library_implementation,
@@ -77,6 +78,7 @@ from benchmarks.parity_timing.registry import (
     MatchedEnsemblePlsRReference,
     MbPlsEqualBlockNumPyReference,
     MbPlsMultiblockRReference,
+    MbPlsPackageReference,
     NPlsNumPyReference,
     O2PlsNumPyReference,
     PcrRReference,
@@ -98,6 +100,7 @@ from benchmarks.parity_timing.registry import (
     _OplsRoplsReference,
     _PlsRglmReference,
     _RobustPlsChemometricsReference,
+    mbpls_scikit_learn_compat,
 )
 
 EXTENDED_MODELS = {
@@ -706,6 +709,7 @@ class LatentReference(RegressorMixin, BaseEstimator):
                 "r_reference.BoostingPLS": _BoostingPlsRReference,
                 "numpy_reference.EqualBlockMBPLS": MbPlsEqualBlockNumPyReference,
                 "r_reference.StandardizedMBPLS": MbPlsMultiblockRReference,
+                MBPLS_SYMBOL: MbPlsPackageReference,
                 "numpy_reference.ROSA": RosaNumPyReference,
                 "r_reference.MIRPLS": _MirPlsRReference,
                 "numpy_reference.O2PLS": O2PlsNumPyReference,
@@ -764,6 +768,7 @@ def sdk_model(step: dict):
             "numpy_reference.",
             "kernlab_pls_reference.",
             "ikpls_reference.",
+            "mbpls_reference.",
             "r_reference.",
             "octave_reference.",
             "diplslib.",
@@ -1233,6 +1238,7 @@ def evaluate_scenario(scenario: Scenario, runtime: dict) -> dict:
                         ),
                     }
                     for route, (symbol, *_) in library_profiles(method).items()
+                    if symbol != MBPLS_SYMBOL
                 ],
             )
         )
@@ -1300,6 +1306,10 @@ def replay_archive(archive: Path, core_sdk: Path, node: str) -> dict:
             matched = run["runtime"]["ikpls"] == version("ikpls") and run["runtime"][
                 "numpy"
             ] == version("numpy")
+        elif symbol == MBPLS_SYMBOL:
+            matched = run["runtime"]["mbpls"] == version("mbpls") and run["runtime"][
+                "mbpls_scikit_learn"
+            ] == mbpls_scikit_learn_compat()
         else:
             matched = all(
                 run["runtime"]["r_latent_reference"][key] == value

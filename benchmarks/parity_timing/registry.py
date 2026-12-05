@@ -3172,8 +3172,48 @@ class MbPlsEqualBlockNumPyReference(ReferenceAdapter):
         return prediction
 
 
+def _mbpls_estimator():
+    """Return ``mbpls.mbpls.MBPLS`` usable with the installed scikit-learn.
+
+    mbpls 1.0.4 passes ``force_all_finite`` to ``check_array``; scikit-learn 1.8 renamed it ``ensure_all_finite``.
+    The library stays unmodified: only its imported ``check_array`` name is wrapped, once, to translate that keyword
+    when scikit-learn no longer accepts it. :func:`mbpls_scikit_learn_compat` states whether the translation is active.
+    """
+    import inspect
+
+    from mbpls import mbpls as module
+    from sklearn.utils import validation
+
+    if "force_all_finite" not in inspect.signature(validation.check_array).parameters:
+        original = module.check_array
+        if not getattr(original, "n4m_keyword_translation", False):
+            def check_array(*args, force_all_finite=None, **kwargs):
+                if force_all_finite is not None:
+                    kwargs["ensure_all_finite"] = force_all_finite
+                return original(*args, **kwargs)
+
+            check_array.n4m_keyword_translation = True
+            module.check_array = check_array
+    return module.MBPLS
+
+
+def mbpls_scikit_learn_compat() -> str:
+    """Whether the installed scikit-learn needs the ``force_all_finite`` keyword translation of mbpls."""
+    import inspect
+
+    from sklearn.utils import validation
+
+    return ("native" if "force_all_finite" in inspect.signature(validation.check_array).parameters
+            else "force_all_finite translated to ensure_all_finite (library unmodified)")
+
+
 class MbPlsPackageReference(ReferenceAdapter):
-    """Published mbpls with regression-derived superweights and matched centering."""
+    """Published mbpls with regression-derived superweights.
+
+    The unscaled profile keeps the calibration centering outside the library, as the equal-block-score operation
+    centers. The standardized profile lets the library standardize the raw blocks (column unit variance, no block
+    weight), which is the sqrt-of-variables block scaling only when every block has the same width.
+    """
 
     library_name = "mbpls"
     library_version = "1.0.4"
@@ -3181,26 +3221,33 @@ class MbPlsPackageReference(ReferenceAdapter):
     profile_label = "NIPALS regression superweights"
     notes = "Python mbpls 1.0.4 uses regression-derived superweights on centered, unscaled blocks."
 
-    def __init__(self, n_components: int, n_blocks: int) -> None:
+    def __init__(self, n_components: int, n_blocks: int, standardized: bool = False) -> None:
         self._k = int(n_components)
         self._n_blocks = int(n_blocks)
+        self._standardized = bool(standardized)
 
     def fit(self, X, Y, **kwargs):
         from importlib.metadata import version
 
-        from mbpls.mbpls import MBPLS
-
         self.library_version = version(self.library_name)
         X = np.asarray(X, dtype=np.float64)
         Y = np.asarray(Y, dtype=np.float64).reshape(X.shape[0], -1)
+        estimator = _mbpls_estimator()
+        if self._standardized:
+            self._fit = estimator(n_components=self._k, method="NIPALS", standardize=True)
+            self._fit.fit(_split_into_blocks(X, self._n_blocks), Y)
+            return
         self._x_mean = X.mean(axis=0)
         self._y_mean = Y.mean(axis=0)
         blocks = _split_into_blocks(X - self._x_mean, self._n_blocks)
-        self._fit = MBPLS(n_components=self._k, method="NIPALS", standardize=False)
+        self._fit = estimator(n_components=self._k, method="NIPALS", standardize=False)
         self._fit.fit(blocks, Y - self._y_mean)
 
     def predict(self, X):
-        blocks = _split_into_blocks(np.asarray(X, dtype=np.float64) - self._x_mean, self._n_blocks)
+        X = np.asarray(X, dtype=np.float64)
+        if self._standardized:
+            return np.asarray(self._fit.predict(_split_into_blocks(X, self._n_blocks)), dtype=np.float64)
+        blocks = _split_into_blocks(X - self._x_mean, self._n_blocks)
         return np.asarray(self._fit.predict(blocks), dtype=np.float64) + self._y_mean
 
 
