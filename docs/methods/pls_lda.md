@@ -4,7 +4,7 @@ _Group_: **Classification & GLM** · _Registry tolerance_: `1e-08`
 
 ## Description
 
-PLS-LDA — LDA on PLS scores (§17 Phase 4)
+PLS-LDA — LDA on PLS scores
 
 > **Registry note** — Centered unscaled SIMPLS followed by shared-covariance moment LDA with empirical priors.
 

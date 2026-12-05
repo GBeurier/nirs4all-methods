@@ -4,7 +4,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
-SPA Successive Projections (§18 Phase 5e)
+SPA Successive Projections
 
 ### Parameters
 

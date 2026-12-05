@@ -4,7 +4,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
-VIP_SPA — VIP-mask then SPA greedy (Phase 53)
+VIP_SPA — VIP-mask then SPA greedy
 
 ### Parameters
 

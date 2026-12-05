@@ -4,7 +4,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
-|Coef| top-k selection (§18 Phase 5a, method=1)
+|Coef| top-k selection
 
 ### Parameters
 

@@ -4,7 +4,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
 
 ## Description
 
-Interval/iPLS forward selection (§18 Phase 5b)
+Interval/iPLS forward selection
 
 > **Registry note** — Select one fixed-width window by pooled CV prediction error. R pls supplies independent SIMPLS fits on the same folds.
 

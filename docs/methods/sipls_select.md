@@ -5,7 +5,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
-siPLS synergistic interval selection (§18 Phase 5q)
+siPLS synergistic interval selection
 
 ### Parameters
 

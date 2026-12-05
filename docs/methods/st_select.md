@@ -4,7 +4,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
-ST-PLS soft-thresholded sparse PLS (§18 Phase 5u)
+ST-PLS soft-thresholded sparse PLS
 
 ### Parameters
 

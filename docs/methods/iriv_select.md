@@ -4,7 +4,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
-Iteratively Retains Informative Variables (Phase 51)
+Iteratively Retains Informative Variables
 
 ### Parameters
 

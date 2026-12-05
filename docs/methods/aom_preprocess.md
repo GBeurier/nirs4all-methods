@@ -5,7 +5,7 @@ _Group_: **Diagnostic** · _Registry tolerance_: `1e-08`
 
 ## Description
 
-AOM preprocessing pipeline (§17 Phase 4)
+AOM preprocessing pipeline
 
 ### Parameters
 

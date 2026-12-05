@@ -27,9 +27,9 @@ Each fixture is a single JSON file conforming to `fixture_schema_v1.json`.
 `X` and `Y` are dense matrices, each with `{ shape, layout, dtype, rng_seed?, values }`.
 
 - `shape` is `[rows, cols]` (always 2-D, even for univariate `Y` which has `cols == 1`).
-- `layout` is `row_major` or `col_major`. Phase 0 fixtures use row-major exclusively.
-- `dtype` is `f64` or `f32`. Phase 0 uses `f64`.
-- `rng_seed` is included when the matrix was generated via a deterministic RNG (every synthetic Phase 0 fixture sets it).
+- `layout` is `row_major` or `col_major`.
+- `dtype` is `f64` or `f32`.
+- `rng_seed` is included when the matrix was generated via a deterministic RNG.
 - `values` is a flat array of `rows * cols` numbers in the declared layout.
 
 ## `expected`
@@ -56,4 +56,4 @@ For an executable check, use the per-field thresholds recorded by the fixture or
 
 ## Determinism
 
-Every Phase 0 fixture is deterministic: same library versions + same seeds + same `git_revision_sha` produce a byte-identical JSON. `manifest.json` records the SHA-256 of each fixture so the parity-gate workflow detects accidental drift.
+The deterministic generator reproduces each fixture with the same library versions, seeds and `git_revision_sha`. `manifest.json` records the SHA-256 of each fixture so the parity-gate workflow detects accidental drift.

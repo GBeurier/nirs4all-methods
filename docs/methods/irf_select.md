@@ -4,7 +4,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
-Interval Random Frog (Phase 52)
+Interval Random Frog
 
 ### Parameters
 

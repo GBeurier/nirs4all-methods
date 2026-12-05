@@ -4,7 +4,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
-UVE noise-thresholded selection (§18 Phase 5d)
+UVE noise-thresholded selection
 
 ### Parameters
 

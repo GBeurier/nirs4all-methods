@@ -4,7 +4,7 @@ _Group_: **Nonlinear / local** · _Registry tolerance_: `1e-08`
 
 ## Description
 
-LW-PLS — Locally-weighted PLS (§17 Phase 4)
+LW-PLS — Locally-weighted PLS
 
 > **Registry note** — Strict parity uses scikit-learn PLSRegression on the query-local, distance-weighted designs. The k-NN cutoff variant is available via cfg.solver = SIMPLS.
 

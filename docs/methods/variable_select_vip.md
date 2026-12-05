@@ -4,7 +4,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
-VIP top-k variable selection (§18 Phase 5a, method=0)
+VIP top-k variable selection
 
 ### Parameters
 

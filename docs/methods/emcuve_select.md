@@ -4,7 +4,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
-EMCUVE ensemble MC-UVE (§18 Phase 5n)
+EMCUVE ensemble MC-UVE
 
 ### Parameters
 

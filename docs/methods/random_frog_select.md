@@ -4,7 +4,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
-Random Frog selection (§18 Phase 5g)
+Random Frog selection
 
 ### Parameters
 

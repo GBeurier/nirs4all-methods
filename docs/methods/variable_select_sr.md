@@ -4,7 +4,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
-Selectivity-Ratio top-k (§18 Phase 5a, method=2)
+Selectivity-Ratio top-k
 
 ### Parameters
 

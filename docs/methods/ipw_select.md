@@ -4,7 +4,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
-IPW-PLS iterative predictor weighting (§18 Phase 5t)
+IPW-PLS iterative predictor weighting
 
 ### Parameters
 

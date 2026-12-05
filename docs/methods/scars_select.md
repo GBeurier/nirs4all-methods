@@ -4,7 +4,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
-SCARS stability + CARS (§18 Phase 5h)
+SCARS stability + CARS
 
 ### Parameters
 

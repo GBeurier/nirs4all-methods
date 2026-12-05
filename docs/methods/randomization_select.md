@@ -4,7 +4,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
-Randomization-test selector (§18 Phase 5o)
+Randomization-test selector
 
 ### Parameters
 

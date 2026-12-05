@@ -93,8 +93,7 @@ parity/
 │   ├── synthetic_pcr_tiny_pls1_v1.json
 │   └── synthetic_pcr_small_pls2_v1.json
 ├── tolerances.md                  Pair-wise abs / rel tolerance table.
-├── python_generator/              Pinned scikit-learn + NumPy/SciPy preprocessing/SIMPLS/kernel/wide/oscores/power/randomized/canonical/PLSSVD/PLS-DA/PLS-LDA/PLS-logistic/MB-PLS/LW-PLS/OPLS/OPLS-DA/SVD/PCR/validation/CV/variable-selection/interval-selection/stability-selection/UVE/SPA/CARS/RandomFrog/SCARS/GA/Shaving/BVE/T2/WVC adapters.
-└── r_generator/                   Pinned pls / ropls / mixOmics adapters.
+└── python_generator/              Pinned Python fixture producers.
 ```
 
 ## Regenerating the fixtures
@@ -111,18 +110,12 @@ A clean clone passes without an `AOM_v0` checkout. The AOM and POP fixtures are
 frozen, so `--check` returns them unchanged. See the
 [parity methodology](../docs/parity/methodology.md#fixture-replay).
 
-R-side regeneration uses `renv` and produces the canonical cross-implementation
-fixtures once the R generator lands:
-
-```bash
-cd parity/r_generator
-Rscript -e 'renv::restore()'
-Rscript generate_fixtures.R --check       # asserts bit-identity
-```
+For live R references and SDK runs, use the commands and version requirements in
+[Scientific qualification](SCIENTIFIC_QUALIFICATION.md).
 
 ## Current status
 
-The checked-in fixtures are green in CI. NIPALS fixtures are generated from
+CI verifies the committed regression fixtures. NIPALS fixtures are generated from
 scikit-learn `PLSRegression`; SIMPLS fixtures are generated from a deterministic
 NumPy port of the local `nirs4all`/AOM SIMPLS reference; SVD fixtures are
 generated from NumPy covariance-SVD directions with regression deflation.

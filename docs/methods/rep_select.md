@@ -4,7 +4,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
-REP-PLS repeated coefficient pruning (§18 Phase 5s)
+REP-PLS repeated coefficient pruning
 
 ### Parameters
 

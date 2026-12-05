@@ -4,7 +4,7 @@ _Group_: **Calibration transfer** · _Registry tolerance_: `1e-08`
 
 ## Description
 
-Elastic Component Regression (Phase 50)
+Elastic Component Regression
 
 > **Registry note** — One-shot octave-cli libPLS 1.95 `ecr(X, y, A, 'center', alpha)`. Methods uses the libPLS relative convergence criterion and solves the symmetric eigenproblem directly when the bounded iteration leaves the dominant direction unresolved.
 

@@ -4,7 +4,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
-Backward Variable Elimination (§18 Phase 5k)
+Backward Variable Elimination
 
 ### Parameters
 

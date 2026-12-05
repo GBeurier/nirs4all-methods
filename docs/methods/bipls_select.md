@@ -4,7 +4,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
-biPLS backward interval elimination (§18 Phase 5p)
+biPLS backward interval elimination
 
 ### Parameters
 

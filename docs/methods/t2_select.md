@@ -4,7 +4,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
-T²-PLS loading-weight selection (§18 Phase 5l)
+T²-PLS loading-weight selection
 
 ### Parameters
 

@@ -8907,7 +8907,7 @@ METHODS: list[MethodSpec] = [
                "from `$xdecomp$Q` and the same dof formula pls4all uses."),
     ),
     # ====================================================================
-    # §17 — Phase 4 new fit shims (5 entries)
+    # Additional PLS models and preprocessing
     # ====================================================================
     MethodSpec(
         name="mb_pls",
@@ -8943,7 +8943,7 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="lw_pls",
-        description="LW-PLS — Locally-weighted PLS (§17 Phase 4)",
+        description="LW-PLS — Locally-weighted PLS",
         pls4all_fn=_lw_pls_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 3, "n_neighbors": 30},
@@ -8957,7 +8957,7 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="pls_lda",
-        description="PLS-LDA — LDA on PLS scores (§17 Phase 4)",
+        description="PLS-LDA — LDA on PLS scores",
         pls4all_fn=_pls_lda_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 3, "n_classes": 3},
@@ -8990,7 +8990,7 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="aom_preprocess",
-        description="AOM preprocessing pipeline (§17 Phase 4)",
+        description="AOM preprocessing pipeline",
         pls4all_fn=_aom_preprocess_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_operators": 3, "gating_mode": 0},
@@ -9025,12 +9025,12 @@ METHODS: list[MethodSpec] = [
         paper_only="Original Methods per-component progressive operator selection under common validation folds.",
     ),
     # ====================================================================
-    # §18 — Phase 5 selector shims (21 entries). All compare via a (1, p)
+    # Variable selectors. All compare via a (1, p)
     # 0/1 mask materialized from `selected_indices`.
     # ====================================================================
     MethodSpec(
         name="variable_select_vip",
-        description="VIP top-k variable selection (§18 Phase 5a, method=0)",
+        description="VIP top-k variable selection",
         pls4all_fn=lambda ctx, cfg, X, Y, **kw: (
             _variable_select_rank_pls4all(
                 ctx, cfg, X, Y,
@@ -9050,7 +9050,7 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="variable_select_coef",
-        description="|Coef| top-k selection (§18 Phase 5a, method=1)",
+        description="|Coef| top-k selection",
         pls4all_fn=lambda ctx, cfg, X, Y, **kw: (
             _variable_select_rank_pls4all(
                 ctx, cfg, X, Y,
@@ -9068,7 +9068,7 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="variable_select_sr",
-        description="Selectivity-Ratio top-k (§18 Phase 5a, method=2)",
+        description="Selectivity-Ratio top-k",
         pls4all_fn=lambda ctx, cfg, X, Y, **kw: (
             _variable_select_rank_pls4all(
                 ctx, cfg, X, Y,
@@ -9086,7 +9086,7 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="interval_select",
-        description="Interval/iPLS forward selection (§18 Phase 5b)",
+        description="Interval/iPLS forward selection",
         pls4all_fn=_interval_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "interval_width": 5,
@@ -9108,7 +9108,7 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="bipls_select",
-        description="biPLS backward interval elimination (§18 Phase 5p)",
+        description="biPLS backward interval elimination",
         pls4all_fn=_bipls_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "interval_width": 5,
@@ -9126,7 +9126,7 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="sipls_select",
-        description="siPLS synergistic interval selection (§18 Phase 5q)",
+        description="siPLS synergistic interval selection",
         pls4all_fn=_sipls_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "interval_width": 5,
@@ -9140,7 +9140,7 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="stability_select",
-        description="Stability/MCUVE selection (§18 Phase 5c)",
+        description="Stability/MCUVE selection",
         pls4all_fn=_stability_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "top_k": 10},
@@ -9154,7 +9154,7 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="uve_select",
-        description="UVE noise-thresholded selection (§18 Phase 5d)",
+        description="UVE noise-thresholded selection",
         pls4all_fn=_uve_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "noise_features": 5,
@@ -9170,7 +9170,7 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="spa_select",
-        description="SPA Successive Projections (§18 Phase 5e)",
+        description="SPA Successive Projections",
         pls4all_fn=_spa_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "top_k": 10},
@@ -9204,7 +9204,7 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="random_frog_select",
-        description="Random Frog selection (§18 Phase 5g)",
+        description="Random Frog selection",
         pls4all_fn=_random_frog_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "n_iterations": 10,
@@ -9225,7 +9225,7 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="scars_select",
-        description="SCARS stability + CARS (§18 Phase 5h)",
+        description="SCARS stability + CARS",
         pls4all_fn=_scars_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "n_iterations": 8,
@@ -9283,7 +9283,7 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="bve_select",
-        description="Backward Variable Elimination (§18 Phase 5k)",
+        description="Backward Variable Elimination",
         pls4all_fn=_bve_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "n_steps": 35,
@@ -9299,7 +9299,7 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="t2_select",
-        description="T²-PLS loading-weight selection (§18 Phase 5l)",
+        description="T²-PLS loading-weight selection",
         pls4all_fn=_t2_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4,
@@ -9331,7 +9331,7 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="wvc_threshold_select",
-        description="WVC threshold-based selection (§18 Phase 5r)",
+        description="WVC threshold-based selection",
         pls4all_fn=_wvc_threshold_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "threshold_factor": 0.5,
@@ -9349,7 +9349,7 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="emcuve_select",
-        description="EMCUVE ensemble MC-UVE (§18 Phase 5n)",
+        description="EMCUVE ensemble MC-UVE",
         pls4all_fn=_emcuve_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "noise_features": 5,
@@ -9369,7 +9369,7 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="randomization_select",
-        description="Randomization-test selector (§18 Phase 5o)",
+        description="Randomization-test selector",
         pls4all_fn=_randomization_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "n_permutations": 50,
@@ -9387,7 +9387,7 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="rep_select",
-        description="REP-PLS repeated coefficient pruning (§18 Phase 5s)",
+        description="REP-PLS repeated coefficient pruning",
         pls4all_fn=_rep_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 3, "n_steps": 9,
@@ -9408,7 +9408,7 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="ipw_select",
-        description="IPW-PLS iterative predictor weighting (§18 Phase 5t)",
+        description="IPW-PLS iterative predictor weighting",
         pls4all_fn=_ipw_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "n_iterations": 5,
@@ -9425,7 +9425,7 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="st_select",
-        description="ST-PLS soft-thresholded sparse PLS (§18 Phase 5u)",
+        description="ST-PLS soft-thresholded sparse PLS",
         pls4all_fn=_st_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4,
@@ -9441,10 +9441,10 @@ METHODS: list[MethodSpec] = [
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
-    # ---- §19 Phase 50+ numerical methods (ECR / IRIV / IRF) ----
+    # Elastic component regression and additional selectors
     MethodSpec(
         name="ecr",
-        description="Elastic Component Regression (Phase 50)",
+        description="Elastic Component Regression",
         pls4all_fn=_ecr_pls4all,
         cell_params={"n_samples": 200, "n_features": 50,
                       "n_components": 4, "alpha": 0.5},
@@ -9460,7 +9460,7 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="iriv_select",
-        description="Iteratively Retains Informative Variables (Phase 51)",
+        description="Iteratively Retains Informative Variables",
         pls4all_fn=_iriv_select_pls4all,
         cell_params={"n_samples": 80, "n_features": 25,
                       "n_components": 4, "max_rounds": 3,
@@ -9478,7 +9478,7 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="irf_select",
-        description="Interval Random Frog (Phase 52)",
+        description="Interval Random Frog",
         pls4all_fn=_irf_select_pls4all,
         cell_params={"n_samples": 120, "n_features": 30,
                       "n_components": 3, "n_iterations": 30,
@@ -9499,7 +9499,7 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="vip_spa_select",
-        description="VIP_SPA — VIP-mask then SPA greedy (Phase 53)",
+        description="VIP_SPA — VIP-mask then SPA greedy",
         pls4all_fn=_vip_spa_select_pls4all,
         cell_params={"n_samples": 80, "n_features": 40,
                       "n_components": 4, "vip_threshold": 0.3,

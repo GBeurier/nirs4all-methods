@@ -4,7 +4,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
-WVC threshold-based selection (§18 Phase 5r)
+WVC threshold-based selection
 
 ### Parameters
 

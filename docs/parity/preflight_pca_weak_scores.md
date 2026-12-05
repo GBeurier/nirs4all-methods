@@ -94,7 +94,6 @@ The following checks passed (exit 0):
 - Independent oracle script: all frozen binary64 goldens reproduced at 100 digits.
 - A separate 25 by 24 tall-input probe retained bit-identical complete PCA outputs
   against published WASM 1.4.1 after sharing the projection loop.
-- Independent Opus plan and implementation reviews found no blocking issues.
 
 The C ABI regression exercises both public Preflight entrypoints. Tests retain
 PC5 as resolved, check prefix invariance with different k, verify score variance
