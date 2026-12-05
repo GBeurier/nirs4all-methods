@@ -26,7 +26,7 @@ that records a revision or library digest must match the candidate, and forbidde
     merge  --source NAME=DIR ... --runtime-from NAME --out DIR --report FILE [--supersede METHOD/CASE=SOURCE ...]
            [--retire METHOD/CASE=SOURCE ...] [--decisions FILE] [--wasm-runtime ID=DIR ...] [--link]
     verify --preview DIR --revision SHA [--library-sha NAME=SHA ...] [--forbid TEXT ...]
-    stager-verify --preview DIR --core-sdk index.js --node NODE
+    stager-verify --preview DIR --core-sdk index.js --node NODE [--lineage FILE] [--workers N]
 """
 
 import argparse
@@ -581,22 +581,65 @@ def verify(preview: Path, revision: str, library_shas: dict[str, str], forbid: l
             "ok": not problems}
 
 
-def stager_verify(preview: Path, core_sdk: Path, node: str) -> dict:
-    """Run the stager's own Core-based verifiers once over the aggregate: every claim, the reviewed numerical limits and,
-    with Core reading each WASM archive's recorded runtime, the routing to the packaged runtimes (``assign`` is off: the
-    aggregate must already name them)."""
+class _Serial:
+    """The ``executor`` the stager's verifiers expect, running inline: the parallelism is one level up, across cases."""
+
+    @staticmethod
+    def map(function, iterable):
+        return map(function, iterable)
+
+
+def stager_verify(preview: Path, core_sdk: Path, node: str, lineage: dict | None = None, workers: int = 6) -> dict:
+    """Run the stager's own Core-based verifiers over the aggregate, one case at a time so that every failure is reported.
+
+    Each case goes through ``verify_preview_results`` (its recorded claims re-derived from its sealed archives) and
+    ``verify_sdk_numerical_limits``; then Core reads each WASM archive's recorded runtime and ``verify_wasm_replay_runtime``
+    routes it to a packaged runtime (``assign`` is off: the aggregate must already name it). Nothing is relaxed: a case that
+    the current stager refuses is a failure, whatever staging produced it. With ``lineage`` each failure names the source
+    that supplied the case's files."""
     from concurrent.futures import ThreadPoolExecutor
 
     from benchmarks.cross_binding import stage_spectral_sdk_preview as stager
 
     catalog = json.loads((preview / "index.json").read_bytes())
-    before = deepcopy(catalog)
-    with ThreadPoolExecutor(max_workers=4) as executor:
-        stager.verify_preview_results(preview, catalog, core_sdk, node, executor)
-        stager.verify_sdk_numerical_limits(preview, catalog, core_sdk, node)
-        runtimes = stager.verify_wasm_replay_runtime(preview, catalog, core_sdk, node, executor, assign=False)
-    return {"cases": sum(len(e["cases"]) for e in catalog.values()), "wasm_cases_by_runtime": runtimes,
-            "index_unchanged_by_verifiers": catalog == before}
+    source_of = {}
+    for name, record in (lineage or {}).items():
+        parts = name.split("/", 2)
+        if len(parts) == 3:
+            source_of[(parts[0], parts[1])] = record["source"]
+
+    def one(job):
+        method, case_id = job
+        entry = catalog[method]
+        subset = {method: {"name": entry["name"], "scenarios": [s for s in entry["scenarios"] if s["id"] == case_id],
+                           "cases": [c for c in entry["cases"] if c["id"] == case_id]}}
+        before = deepcopy(subset)
+        try:
+            stager.verify_preview_results(preview, subset, core_sdk, node, _Serial)
+            stager.verify_sdk_numerical_limits(preview, subset, core_sdk, node)
+        except Exception as error:  # noqa: BLE001 - every refusal of the stager is a finding, not a crash
+            return {"method": method, "case": case_id, "source": source_of.get((method, case_id)),
+                    "error": f"{type(error).__name__}: {error}"[:600]}
+        return {"method": method, "case": case_id, "index_changed": subset != before}
+
+    jobs = [(method, case["id"]) for method, entry in catalog.items() for case in entry["cases"]]
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        results = list(executor.map(one, jobs))
+        runtime_error = None
+        try:
+            runtimes = stager.verify_wasm_replay_runtime(preview, catalog, core_sdk, node, executor, assign=False)
+        except Exception as error:  # noqa: BLE001
+            runtimes, runtime_error = {}, f"{type(error).__name__}: {error}"[:600]
+    failures = [row for row in results if "error" in row]
+    changed = [f"{row['method']}/{row['case']}" for row in results if row.get("index_changed")]
+    sources = Counter(row["source"] for row in failures)
+    verified_by_source = Counter(source_of.get((row["method"], row["case"])) for row in results if "error" not in row)
+    return {"cases": len(jobs), "cases_verified": len(jobs) - len(failures), "failures": failures,
+            "failures_by_source": dict(sorted(sources.items(), key=str)),
+            "verified_by_source": dict(sorted(verified_by_source.items(), key=str)),
+            "wasm_cases_by_runtime": runtimes, "wasm_runtime_error": runtime_error,
+            "index_changed_by_verifiers": changed,
+            "ok": not failures and not changed and runtime_error is None}
 
 
 def _pairs(values: list[str], what: str) -> dict[str, str]:
@@ -649,6 +692,8 @@ def main(argv=None) -> int:
     staging.add_argument("--preview", type=Path, required=True)
     staging.add_argument("--core-sdk", type=Path, required=True)
     staging.add_argument("--node", default="node")
+    staging.add_argument("--lineage", type=Path, help="merge lineage: names the source of every failing case")
+    staging.add_argument("--workers", type=int, default=6)
     staging.add_argument("--report", type=Path, required=True)
     args = parser.parse_args(argv)
     if args.command == "merge":
@@ -676,12 +721,15 @@ def main(argv=None) -> int:
         lineage = json.loads(args.lineage.read_bytes()) if args.lineage else None
         report = verify(args.preview, args.revision, _pairs(args.library_sha, "--library-sha"), args.forbid, lineage)
     else:
-        report = stager_verify(args.preview, args.core_sdk, args.node)
+        lineage = json.loads(args.lineage.read_bytes()) if args.lineage else None
+        report = stager_verify(args.preview, args.core_sdk, args.node, lineage, args.workers)
     args.report.write_text(dump(report), encoding="utf-8")
-    print(json.dumps({k: v for k, v in report.items() if k != "problems"}, indent=1))
+    print(json.dumps({k: v for k, v in report.items() if k not in ("problems", "failures")}, indent=1))
     for problem in report.get("problems", [])[:30]:
         print("PROBLEM", problem, file=sys.stderr)
-    return 0 if report.get("ok", report.get("index_unchanged_by_verifiers", False)) else 1
+    for failure in report.get("failures", [])[:30]:
+        print("FAILURE", failure["method"], failure["case"], failure["error"][:200], file=sys.stderr)
+    return 0 if report["ok"] else 1
 
 
 if __name__ == "__main__":

@@ -409,3 +409,29 @@ def test_one_proof_file_cannot_serve_cases_from_two_sources(tmp_path):
     second = with_proof(stage(tmp_path / "b", case="c2", runtime_dir=False), "c2", '{"proof": "second"}')
     with pytest.raises(aggregate.ConflictError, match="cases of one proof file come from a and b"):
         run_merge(tmp_path, [("a", first), ("b", second)])
+
+
+def test_stager_verify_reports_every_case_the_stager_refuses_and_names_its_source(tmp_path, monkeypatch):
+    from benchmarks.cross_binding import stage_spectral_sdk_preview as stager
+
+    root = stage(stage(stage(tmp_path / "a", case="c1"), case="c2"), case="c3")
+    seen = []
+
+    def refuse(stage_root, catalog, sdk, node, executor):
+        ((method, entry),) = catalog.items()
+        (case,) = entry["cases"]
+        seen.append(case["id"])
+        if case["id"] != "c1":
+            raise ValueError(f"{method}/{case['id']}: staged matched rows differ from their archives")
+
+    monkeypatch.setattr(stager, "verify_preview_results", refuse)
+    monkeypatch.setattr(stager, "verify_sdk_numerical_limits", lambda *args: None)
+    monkeypatch.setattr(stager, "verify_wasm_replay_runtime", lambda *args, **kwargs: {})
+    lineage = {f"{METHOD}/{case}/python-binding.n4a": {"sha256": "0" * 64, "source": source}
+               for case, source in (("c1", "base"), ("c2", "base"), ("c3", "diag"))}
+    report = aggregate.stager_verify(root, Path("sdk.js"), "node", lineage, workers=2)
+    assert sorted(seen) == ["c1", "c2", "c3"], "a failing case must not stop the others"
+    assert not report["ok"] and report["cases"] == 3 and report["cases_verified"] == 1
+    assert {(row["case"], row["source"]) for row in report["failures"]} == {("c2", "base"), ("c3", "diag")}
+    assert report["failures_by_source"] == {"base": 1, "diag": 1} and report["verified_by_source"] == {"base": 1}
+    assert all("differ from their archives" in row["error"] for row in report["failures"])
