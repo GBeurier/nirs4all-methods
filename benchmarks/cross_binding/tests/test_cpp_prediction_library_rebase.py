@@ -2,7 +2,9 @@
 
 import pytest
 
-from benchmarks.cross_binding.cpp_pipeline_reference_evidence import _rebase_prediction_library
+from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
+    _rebase_prediction_library,
+)
 from benchmarks.cross_binding.prediction_library_evidence import MBPLS_SYMBOL
 
 EQUAL = "models.multiblock.mb_pls"

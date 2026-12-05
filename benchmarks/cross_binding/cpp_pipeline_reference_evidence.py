@@ -240,7 +240,10 @@ def _rebase_prediction_library(method, case, row, record, cpp):
     run only within its tolerance. The row keeps the profile's own warning and note: only the check and the delta
     are measured again, against the canonical operand.
     """
-    from benchmarks.cross_binding.prediction_library_evidence import block_widths, compare_library
+    from benchmarks.cross_binding.prediction_library_evidence import (
+        block_widths,
+        compare_library,
+    )
 
     if (record["run"]["method"] != method or record["run"]["role"] != "third_party"
             or record["datasetSha256"] != cpp["datasetSha256"]):
