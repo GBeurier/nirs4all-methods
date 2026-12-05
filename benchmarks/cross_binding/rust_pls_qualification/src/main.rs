@@ -1132,6 +1132,22 @@ fn report(receipt: Receipt) -> Result<(), String> {
     Ok(())
 }
 
+/// Methods role that runs one operation of a Method id that groups several: (method id, archived operator, role id).
+/// `benchmarks/cross_binding/method_operations.py` declares the operations; a test pins this table to it.
+const OPERATION_ROLES: &[(&str, &str, &str)] = &[(
+    "selection.interval",
+    "n4m.feature_selection.Selector(interval_select)",
+    "selection.interval_select",
+)];
+
+/// The Methods role id of an archived step: that of the operation whose exact operator it is, else the Method id.
+fn operation_role<'a>(method: &'a str, step: &Value) -> &'a str {
+    OPERATION_ROLES
+        .iter()
+        .find(|(id, operator, _)| *id == method && step["operator"] == *operator)
+        .map_or(method, |(_, _, role)| role)
+}
+
 /// Fit the owner selector of a Python SDK selection operand, then a terminal ridge, on the archived
 /// calibration rows. The selected columns come from the N4ME state of the fitted selector step in native
 /// order; the held-out spectra are the fitted pipeline's transform and the predictions its terminal learner's.
@@ -1154,9 +1170,10 @@ fn selection_run(
     {
         return Err("unsupported source selection profile".into());
     }
-    let entry = manifest_entry(method)?;
+    let role_id = operation_role(method, &steps[0]);
+    let entry = manifest_entry(role_id)?;
     if !listed(&entry, "roles", "selector") {
-        return Err(format!("{method} is not a Methods selector role"));
+        return Err(format!("{role_id} is not a Methods selector role"));
     }
     let params = steps[0]["params"].clone();
     let fit = &dataset["fit"];
@@ -1195,11 +1212,11 @@ fn selection_run(
     }
     let terminal = json!({"alpha":0.125,"center_x":true,"center_y":true,"scale_x":false});
     let owner_steps = vec![
-        json!({"class":format!("n4m:{method}"),"params":params}),
+        json!({"class":format!("n4m:{role_id}"),"params":params}),
         json!({"class":format!("n4m:{TRANSFORM_TERMINAL}"),"params":terminal}),
     ];
     let recipe_steps = vec![
-        json!({"id":"tested","operator":format!("n4m:{method}"),"params":params}),
+        json!({"id":"tested","operator":format!("n4m:{role_id}"),"params":params}),
         json!({"id":"terminal","operator":format!("n4m:{TRANSFORM_TERMINAL}"),"params":terminal}),
     ];
     let owner_recipe = json!({ "pipeline": owner_steps });
@@ -1216,36 +1233,42 @@ fn selection_run(
     let fitted = N4mRolePipeline::fit_recipe_with_inputs(&owner_recipe, &inputs, Some(&names))?;
     let rows = eval_ids.len();
     let ctx = Context::new().map_err(|e| e.to_string())?;
-    let observe = |pipeline: &N4mRolePipeline| -> Result<(Vec<i64>, Vec<u8>, Vec<f64>, Vec<f64>), String> {
-        let info = pipeline.pipeline().steps().map_err(|e| e.to_string())?;
-        if info.len() != 2
-            || info[0].method_id != method
-            || info[0].role != roles::ROLE_SELECTOR
-            || info[1].role != roles::ROLE_REGRESSOR
-        {
-            return Err("expected one fitted selector followed by one regressor".into());
-        }
-        let states = pipeline
-            .pipeline()
-            .export_states(&ctx, false)
-            .map_err(|e| e.to_string())?;
-        let state = states
-            .first()
-            .ok_or("the fitted pipeline exports no selector state")?
-            .clone();
-        let selector = roles::Estimator::from_n4me(&ctx, &state).map_err(|e| e.to_string())?;
-        let order = selector.selected_indices().map_err(|e| e.to_string())?;
-        let x = matrix_ref(&x_eval, rows, width)?;
-        let out = pipeline
-            .pipeline()
-            .transform(&ctx, x, Some(&names))
-            .map_err(|e| e.to_string())?;
-        if out.rows != rows || out.cols != order.len() || !out.data.iter().all(|v| v.is_finite()) {
-            return Err("the selector must project the held-out rows onto its selected columns".into());
-        }
-        let predicted = predict(pipeline, &x_eval, rows, 1, &names)?;
-        Ok((order, state, out.data, predicted))
-    };
+    let observe =
+        |pipeline: &N4mRolePipeline| -> Result<(Vec<i64>, Vec<u8>, Vec<f64>, Vec<f64>), String> {
+            let info = pipeline.pipeline().steps().map_err(|e| e.to_string())?;
+            if info.len() != 2
+                || info[0].method_id != role_id
+                || info[0].role != roles::ROLE_SELECTOR
+                || info[1].role != roles::ROLE_REGRESSOR
+            {
+                return Err("expected one fitted selector followed by one regressor".into());
+            }
+            let states = pipeline
+                .pipeline()
+                .export_states(&ctx, false)
+                .map_err(|e| e.to_string())?;
+            let state = states
+                .first()
+                .ok_or("the fitted pipeline exports no selector state")?
+                .clone();
+            let selector = roles::Estimator::from_n4me(&ctx, &state).map_err(|e| e.to_string())?;
+            let order = selector.selected_indices().map_err(|e| e.to_string())?;
+            let x = matrix_ref(&x_eval, rows, width)?;
+            let out = pipeline
+                .pipeline()
+                .transform(&ctx, x, Some(&names))
+                .map_err(|e| e.to_string())?;
+            if out.rows != rows
+                || out.cols != order.len()
+                || !out.data.iter().all(|v| v.is_finite())
+            {
+                return Err(
+                    "the selector must project the held-out rows onto its selected columns".into(),
+                );
+            }
+            let predicted = predict(pipeline, &x_eval, rows, 1, &names)?;
+            Ok((order, state, out.data, predicted))
+        };
     let observed = observe(&fitted)?;
     let fitted_state = fitted.to_json(false)?;
     let restored = N4mRolePipeline::from_json(&fitted_state)?;

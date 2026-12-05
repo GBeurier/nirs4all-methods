@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import json
+import os
 from hashlib import sha256
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -10,7 +12,11 @@ import pytest
 
 from benchmarks.cross_binding.matched_route_evidence import recompute, selection_edge
 from benchmarks.cross_binding.method_operations import OPERATIONS
-from benchmarks.cross_binding.run_archived_selection_hosts import native_fold_plan
+from benchmarks.cross_binding.run_archived_selection_hosts import (
+    bound_binding_library,
+    native_fold_plan,
+    native_manifest,
+)
 from benchmarks.cross_binding.selection_host_evidence import (
     COMPARISON_KIND,
     OCTAVE_FOLD_GAP,
@@ -214,3 +220,21 @@ def test_an_operation_of_one_method_id_is_verified_against_its_generic_role_not_
     wrong = {**archived, "recipe": {**archived["recipe"], "pipeline": host_steps(method, params)}}
     with pytest.raises(ValueError, match="incompatible"):
         verify_selection_run(method, native, row["source"]["raw"], wrong, comparison)
+
+
+LIBRARY = os.environ.get("N4M_LIB_PATH")
+
+
+@pytest.mark.skipif(not LIBRARY or not Path(LIBRARY).is_file(), reason="needs the libn4m under test in N4M_LIB_PATH")
+def test_the_role_manifest_and_the_binding_come_from_the_library_under_qualification():
+    manifest = native_manifest(Path(LIBRARY))
+    role = manifest["selection.interval_select"]
+    assert role["roles"] == ["selector"] and role["inputs"]["y"] == "required" and role["inputs"]["fold_ids"] == "optional"
+    assert {param["name"] for param in role["params"]} == {"n_components", "interval_width", "interval_step", "cv"}
+    assert manifest["selection.interval"]["roles"] == ["transformer"]
+    from n4m.roles._base import manifest as binding_manifest
+
+    assert binding_manifest()["methods"] == list(manifest.values())
+    bound_binding_library(Path(LIBRARY))
+    with pytest.raises(ValueError, match="Python binding mapped"):
+        bound_binding_library(Path(LIBRARY).parent / "another" / "libn4m.so")

@@ -474,9 +474,18 @@ with the Python binding and records this read path in the receipt. With
 `--octave-fold-ids`, Octave receives the archived fold vector through
 the DAG adapter's sample-ID keyed `fold_ids` row input at REFIT only, and the
 fit audit must show that vector for the fit rows. A scope the host cannot
-receive (Octave without `--octave-fold-ids`; the `selection.interval` window
-generator has no generic selector role) is reported as unmatched, never run
-with another plan. Attach the sealed roots
+receive (Octave without `--octave-fold-ids`) is reported as unmatched, never run
+with another plan. The `interval_select` operation of `selection.interval` is
+fitted under its own generic role `selection.interval_select` (see
+`method_operations.OPERATIONS`: `role_method`), with the archived
+`n_components`, `interval_width` and `interval_step` and the archived fold
+vector as `fold_ids`; its window generator is a spectra transform, never a
+selector scope. The Core Rust harness carries the same operator-to-role table
+(`OPERATION_ROLES` in `rust_pls_qualification/src/main.rs`, pinned by
+`test_method_operations`). `--methods-sdk` is only the role manifest and module
+of the WASM host: for the other hosts the manifest is read from
+`--native-library` itself, and the Octave route refuses a Python binding that
+mapped another `libn4m`. Attach the sealed roots
 with `stage_spectral_sdk_preview --selection-host-replays ROOT`. Later host
 runs can be added to an existing case. The stager rechecks every receipt and
 refuses duplicate host routes.

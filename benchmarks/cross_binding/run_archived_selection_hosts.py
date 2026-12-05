@@ -19,6 +19,7 @@ A case that no role can express is listed with its reason, never silently skippe
 from __future__ import annotations
 
 import argparse
+import ctypes
 import hashlib
 import json
 import os
@@ -64,6 +65,32 @@ def native_fold_plan(rows: int, folds: int) -> list[int]:
     """The canonical contiguous fold plan of the Methods selector adapters: size max(1, n // k), the last fold absorbs the rest."""
     size = max(1, rows // folds)
     return [min(index // size, folds - 1) for index in range(rows)]
+
+
+def native_manifest(library: Path) -> dict[str, dict]:
+    """The role manifest of the exact library under qualification, read through its C ABI.
+
+    The Methods WASM module is only needed to run the WASM host; every other host qualifies the native library itself,
+    whose own ``n4m_method_manifest_json`` is the manifest its roles are resolved from.
+    """
+    native = ctypes.CDLL(str(library))
+    native.n4m_method_manifest_json.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_size_t)]
+    needed = ctypes.c_size_t()
+    if native.n4m_method_manifest_json(None, 0, ctypes.byref(needed)):
+        raise RuntimeError(f"{library.name}: n4m_method_manifest_json refused the size query")
+    buffer = ctypes.create_string_buffer(needed.value)
+    size = ctypes.c_size_t(needed.value)
+    if native.n4m_method_manifest_json(buffer, size.value, ctypes.byref(size)):
+        raise RuntimeError(f"{library.name}: n4m_method_manifest_json failed")
+    return {entry["method_id"]: entry for entry in json.loads(buffer.raw[:size.value])["methods"]}
+
+
+def bound_binding_library(library: Path) -> None:
+    """Refuse a Python binding that loaded another libn4m than the one under qualification."""
+    mapped = {Path(line.split(maxsplit=5)[-1]).resolve() for line in Path("/proc/self/maps").read_text().splitlines()
+              if "/libn4m.so" in line}
+    if mapped != {library.resolve()}:
+        raise ValueError(f"The Python binding mapped {sorted(map(str, mapped))}, not {library}")
 
 
 def scopes(args, manifest):
@@ -235,6 +262,10 @@ def run_octave(args, found, work):
 
     from dag_ml import _dag_ml as dag_native
     from n4m.roles._base import NativeEstimator
+    from n4m.roles._base import manifest as binding_manifest
+
+    binding_manifest()  # load the binding's libn4m now, so that the reader below is attested
+    bound_binding_library(args.native_library)
 
     from benchmarks.cross_binding.run_octave_dag_prediction_qualification import (
         ENTRYPOINTS,
@@ -383,7 +414,7 @@ def replay_sealed(args, host, sealed, work):
 
 def campaign(args):
     args.library_sha = sha(args.native_library.read_bytes())
-    manifest = {name: entry for name, entry in methods_manifest(args).items()}
+    manifest = methods_manifest(args) if args.methods_sdk else native_manifest(args.native_library)
     found, withheld = scopes(args, manifest)
     args.out.mkdir(parents=True)
     summary = {"revision": args.revision, "native_library_sha256": args.library_sha, "preview": str(args.preview),
@@ -457,8 +488,11 @@ def campaign(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("preview", "native-library", "core-sdk", "methods-sdk", "out"):
+    for name in ("preview", "native-library", "core-sdk", "out"):
         parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument("--methods-sdk", type=Path,
+                        help="Methods WASM module (the role manifest of the WASM host); without it the role manifest "
+                             "is read from --native-library")
     parser.add_argument("--revision", required=True)
     parser.add_argument("--node", default="node")
     parser.add_argument("--method", action="append")
@@ -488,14 +522,15 @@ def main():
         parser.error("--out must be a new directory outside the preview")
     if "r" in args.host and not (args.r_sdk_source and args.r_sdk_revision and args.r_library):
         parser.error("the r host needs --r-sdk-source, --r-sdk-revision and --r-library")
-    if "wasm" in args.host and not args.wasm_core_sdk:
-        parser.error("the wasm host needs --wasm-core-sdk")
+    if "wasm" in args.host and not (args.wasm_core_sdk and args.methods_sdk):
+        parser.error("the wasm host needs --wasm-core-sdk and --methods-sdk")
     if "octave" in args.host and not (args.dag_source and args.dag_adapter_revision and args.octave and args.methods_octave):
         parser.error("the octave host needs --dag-source, --dag-adapter-revision, --octave and --methods-octave")
     for host in args.host:
         if host.startswith("rust") and not args.rust_executable[host.removeprefix("rust-")]:
             parser.error(f"the {host} host needs --{host}")
-    args.methods_sdk = args.methods_sdk.resolve(strict=True)
+    if args.methods_sdk:
+        args.methods_sdk = args.methods_sdk.resolve(strict=True)
     return campaign(args)
 
 

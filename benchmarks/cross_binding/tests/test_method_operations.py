@@ -80,6 +80,16 @@ def test_the_role_of_an_archived_step_is_that_of_its_exact_operation():
         "selection.interval", "selection.interval_select"}
 
 
+def test_the_rust_harness_maps_each_grouped_operation_to_the_same_generic_role():
+    source = (REPO / "benchmarks" / "cross_binding" / "rust_pls_qualification" / "src" / "main.rs").read_text()
+    table = re.search(r"const OPERATION_ROLES: [^=]*= &\[(.*?)\];", source, re.DOTALL).group(1)
+    rows = set(re.findall(r'"([^"]+)",\s*"([^"]+)",\s*"([^"]+)",?', table))
+    expected = {(method, operation["step"]["operator"], operation["role_method"])
+                for method, operations in OPERATIONS.items() for operation in operations.values()
+                if operation["role_method"] != method}
+    assert rows == expected == {(METHOD, SELECT["step"]["operator"], "selection.interval_select")}
+
+
 def test_the_feature_output_protocol_is_the_one_the_stager_gives_a_feature_output_scope():
     source = (REPO / "benchmarks" / "cross_binding" / "stage_spectral_sdk_preview.py").read_text()
     assert f'protocol = "{FEATURE_PROTOCOL}"' in source
