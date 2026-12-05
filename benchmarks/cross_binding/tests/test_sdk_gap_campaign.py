@@ -199,7 +199,7 @@ def test_output_may_not_overlap_the_input(world):
                        "--out", str(world / "evidence" / "out")])
 
 
-def test_view_holds_only_planned_cases_and_links_originals(world):
+def test_view_holds_only_planned_cases_with_archives_inside_its_root(world):
     cli(world, "plan")
     plan = json.loads((world / "out" / "plan.json").read_text())
     index = json.loads((world / "evidence" / "index.json").read_text())
@@ -209,7 +209,12 @@ def test_view_holds_only_planned_cases_and_links_originals(world):
     assert [row["id"] for row in json.loads((view / "index.json").read_text())[method]["cases"]] == ["one"]
     assert [row["id"] for row in json.loads((view / method / "comparison-index.json").read_text())["cases"]] == ["one"]
     assert not (view / method / "two").exists()
-    assert (view / method / "one").resolve() == (world / "evidence" / method / "one").resolve()
+    original = world / "evidence" / method / "one"
+    placed = view / method / "one"
+    assert placed.resolve().is_relative_to(view)
+    assert {file.name: file.read_bytes() for file in placed.iterdir()} == {
+        file.name: file.read_bytes() for file in original.iterdir()
+    }
 
 
 def test_run_records_outcomes_and_never_counts_unknown_as_success(world, counted):
@@ -621,7 +626,8 @@ def test_view_gives_the_spectra_runner_the_original_python_binding_cases(rust_wo
     opened = view_sources(view)
     assert opened.keys() == jobs.keys()
     for scope_id, path in opened.items():
-        assert path.resolve() == (evidence / jobs[scope_id]["archive"]).resolve()
+        assert path.resolve() == (view / jobs[scope_id]["archive"]).resolve()
+        assert path.resolve().is_relative_to(view)
         assert campaign.sha256_file(path) == jobs[scope_id]["sources"][0]
     assert sorted(item.name for item in (view / METHOD).iterdir()) == [
         "augmented", "comparison-index.json", "plain"]

@@ -5,8 +5,8 @@ Inputs are a ``scripts/sdk_release_matrix.py`` JSON and the staged preview evide
 root whose ``index.json`` it audited (the SHA-256 must match). ``plan`` writes the
 method x scenario x route jobs that an executable runner family can answer, grouped
 into one shard per (family, method), and the grouped gaps nothing can answer, each
-with its reason. ``run`` executes the shards through the unchanged runners over a view
-of the evidence that holds only the planned cases, as symlinks to the original archives.
+with its reason. ``run`` executes the shards through the unchanged runners over a copy
+of the evidence that holds only the planned cases.
 A matched spectral shard instead gets the cohort root that the Rust collector's ``--evidence``
 mode reads, built from the matched receipts of its cases. An Octave spectra shard gets the manifest
 of the typed Octave cohort: the environment pins of the explicit ``--octave-spectral-manifest``
@@ -602,7 +602,7 @@ def _tally(plan: dict) -> dict:
 
 
 def make_view(view: Path, evidence: Path, index: dict, shard: dict) -> Path:
-    """Write an index holding only the shard's cases and link their original archive folders."""
+    """Materialize the planned cases inside the directory the runner is allowed to read."""
     method, scopes, folders = shard["method"], set(shard["scopes"]), set(shard["cases"])
     entry = index[method]
     write_json(view / "index.json", {method: {**entry,
@@ -611,8 +611,12 @@ def make_view(view: Path, evidence: Path, index: dict, shard: dict) -> Path:
     source, target = evidence / method, view / method
     target.mkdir(parents=True)
     for item in sorted(source.iterdir()):
-        if item.name != "comparison-index.json" and (item.is_file() or item.name in folders):
-            (target / item.name).symlink_to(item.resolve())
+        if item.name == "comparison-index.json":
+            continue
+        if item.is_file():
+            shutil.copy2(item, target / item.name)
+        elif item.name in folders:
+            shutil.copytree(item, target / item.name)
     if (source / "comparison-index.json").is_file():
         receipt = json.loads((source / "comparison-index.json").read_bytes())
         write_json(target / "comparison-index.json",
