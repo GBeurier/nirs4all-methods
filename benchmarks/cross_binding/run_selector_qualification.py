@@ -9,6 +9,7 @@ import os
 import subprocess
 import sys
 import warnings
+import zipfile
 from contextlib import redirect_stdout
 from importlib.metadata import version
 from pathlib import Path
@@ -34,7 +35,10 @@ from benchmarks.cross_binding.pipeline_qualification import (
 )
 from benchmarks.cross_binding.qualify_registry_selectors import Case, cases
 from benchmarks.cross_binding.run_transform_qualification import runtime_versions
-from benchmarks.cross_binding.selector_library_evidence import ALTERNATIVES
+from benchmarks.cross_binding.selector_library_evidence import (
+    alternatives,
+    declared_methods,
+)
 from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
 from benchmarks.parity_timing import registry
 
@@ -327,7 +331,68 @@ def column_filter_cases():
                 )
 
 
-def experiment(method: str, library: Path, third_party: bool = False) -> dict:
+def read_sealed(path: Path) -> dict:
+    """Read one sealed run with its members exactly as stored (Python JSON keeps ``3.0`` a float, Core's reader does not).
+
+    Every member is re-hashed against the container manifest, so a replay can only reproduce the archive's own bytes.
+    """
+    with zipfile.ZipFile(path) as container:
+        manifest = json.loads(container.read("manifest.json"))
+        records = {}
+        for member in manifest["members"]:
+            data = container.read(member["path"])
+            if (
+                len(data) != member["byte_length"]
+                or hashlib.sha256(data).hexdigest() != member["sha256"]
+            ):
+                raise ValueError(f"{path}: member {member['path']} does not match its manifest")
+            records[member["path"].removesuffix(".json")] = json.loads(data)
+    if set(records) != {"dataset", "recipe", "run", "result"}:
+        raise ValueError(f"{path}: unexpected member inventory {sorted(records)}")
+    return {**records, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+
+
+def load_base(directory: Path, method: str) -> dict:
+    """Read the sealed runs of an earlier run of one method, keyed by (scenario, route)."""
+    index = json.loads((directory / "comparison-index.json").read_bytes())
+    if index["method_id"] != method:
+        raise ValueError(f"{directory}: holds {index['method_id']}, not {method}")
+    return {
+        (case["id"], run["id"]): read_sealed(directory / run["archive"])
+        for case in index["cases"]
+        for run in case["runs"]
+    }
+
+
+def reused_run(record: dict, role: str, inputs: dict, recipe: dict, route: dict) -> dict:
+    """An archived run replayed verbatim, once its dataset and recipe equal the regenerated ones."""
+    if record["dataset"] != json.loads(json.dumps(inputs)) or record["recipe"] != recipe:
+        raise ValueError(
+            f"{record['run']['scenario']}/{role}: the archive was not produced from this dataset and recipe"
+        )
+    run = record["run"]
+    if (run["role"], run["mode"]) != (role, "in-n4a"):
+        raise ValueError(f"{run['scenario']}: archived run is not the {role} operand")
+    return {
+        **route,
+        "role": role,
+        "mode": "in-n4a",
+        "recipe": record["recipe"],
+        "outputs": record["result"]["outputs"],
+        "metrics": record["result"].get("metrics", {}),
+        "runtime": run["runtime"],
+        "reused_archive_sha256": record["sha256"],
+    }
+
+
+def experiment(
+    method: str,
+    library: Path,
+    third_party: bool = False,
+    base: dict | None = None,
+) -> dict:
+    """Run the operands of one method. With ``base``, every archived run is replayed verbatim and only the declared
+    alternatives the base lacks are executed, so the extension keeps the earlier archives byte for byte."""
     native_runtime, sdk_runtime = runtime_versions(library)
     native_runtime["qualification_source_sha256"] = hashlib.sha256(
         Path(__file__).read_bytes()
@@ -385,6 +450,7 @@ def experiment(method: str, library: Path, third_party: bool = False) -> dict:
                 else f"n4m.roles.{SELECTORS[method].__name__}",
                 case.parameters,
                 {**sdk_runtime, **native_runtime},
+                None,
             ),
             (
                 "reference",
@@ -394,34 +460,19 @@ def experiment(method: str, library: Path, third_party: bool = False) -> dict:
                     **sdk_runtime,
                     "reference_versions": reference_versions,
                 },
+                None,
             ),
         ]
         if third_party:
-            for alternative, (package, operator, language, _) in ALTERNATIVES[
-                method
-            ].items():
-                spec = registry.get_method(case.registry_method)
+            spec = registry.get_method(case.registry_method)
+            # A registry cell without a stock counterpart (``variable_select_coef``) declares none and runs two operands.
+            declared = alternatives(method, case.registry_method)
+            for alternative, (package, operator, language, _) in declared.items():
                 params = {**spec.cell_params, **case.reference_parameters}
-                adapter = dict(spec.extra_references)[alternative](**params)
-                if adapter is None:
-                    raise RuntimeError(
-                        f"{method}: reference {alternative} is unavailable"
-                    )
                 operands.append(
-                    (
-                        "third_party",
-                        operator,
-                        params,
-                        {
-                            **sdk_runtime,
-                            "alternative": alternative,
-                            "reference_versions": alternative_versions(
-                                package, language, adapter
-                            ),
-                        },
-                    )
+                    ("third_party", operator, params, (package, language), alternative)
                 )
-        for role, operator, params, runtime in operands:
+        for role, operator, params, runtime, alternative in operands:
             recipe = {
                 "language": "python",
                 "profile": profile,
@@ -444,9 +495,28 @@ def experiment(method: str, library: Path, third_party: bool = False) -> dict:
             }
             route = {}
             if role == "third_party":
-                alternative = runtime["alternative"]
                 recipe["pipeline"][0]["alternative"] = alternative
                 route["id"] = f"python-third-party-{alternative}"
+            archived = (base or {}).get((identifier, route.get("id", f"python-{role}")))
+            if archived is not None:
+                runs.append(reused_run(archived, role, inputs, recipe, route))
+                continue
+            if base is not None and role != "third_party":
+                raise ValueError(f"{identifier}: the base run has no {role} archive")
+            if role == "third_party":
+                package, language = runtime
+                adapter = dict(registry.get_method(case.registry_method).extra_references)[
+                    alternative
+                ](**params)
+                if adapter is None:
+                    raise RuntimeError(
+                        f"{method}: reference {alternative} is unavailable"
+                    )
+                runtime = {
+                    **sdk_runtime,
+                    "alternative": alternative,
+                    "reference_versions": alternative_versions(package, language, adapter),
+                }
             output, receipt, elapsed_ms = sdk_select(identifier, inputs, recipe)
             runs.append(
                 {
@@ -463,9 +533,9 @@ def experiment(method: str, library: Path, third_party: bool = False) -> dict:
                     },
                 }
             )
-        binding, reference, *alternatives = [run["outputs"][0] for run in runs]
+        binding, reference, *others = [run["outputs"][0] for run in runs]
         comparisons = [compare_selection(binding, reference)]
-        for run, output in zip(runs[2:], alternatives, strict=True):
+        for run, output in zip(runs[2:], others, strict=True):
             comparisons.append(
                 {
                     "route": run["id"],
@@ -496,6 +566,11 @@ def main() -> int:
     parser.add_argument("--out", type=Path)
     parser.add_argument("--method", choices=sorted(available | {INTERVAL_METHOD}))
     parser.add_argument("--third-party", action="store_true")
+    parser.add_argument(
+        "--extend",
+        type=Path,
+        help="Earlier run root: replay its archives verbatim and execute only the missing declared alternatives",
+    )
     parser.add_argument("--replay", type=Path, action="append")
     args = parser.parse_args()
     if args.replay:
@@ -518,12 +593,32 @@ def main() -> int:
         return int(not all(item["exact_replay"] for item in report))
     if args.out is None or args.method is None:
         parser.error("--method and --out are required for new experiments")
-    if args.third_party and args.method not in ALTERNATIVES:
-        parser.error(f"--third-party supports: {', '.join(sorted(ALTERNATIVES))}")
-    results = experiment(
-        args.method, Path(os.environ["N4M_LIB_PATH"]), args.third_party
+    if args.third_party and args.method not in declared_methods():
+        parser.error(f"--third-party supports: {', '.join(declared_methods())}")
+    if args.extend and not args.third_party:
+        parser.error("--extend adds declared third-party alternatives; pass --third-party")
+    base = (
+        load_base(args.extend / args.method, args.method)
+        if args.extend
+        else None
     )
+    results = experiment(
+        args.method, Path(os.environ["N4M_LIB_PATH"]), args.third_party, base
+    )
+    reused = {
+        (case["id"], run.get("id", f"python-{run['role']}")): run.pop(
+            "reused_archive_sha256"
+        )
+        for case in results["cases"]
+        for run in case["runs"]
+        if "reused_archive_sha256" in run
+    }
     collect(results, "test", args.out, args.core_sdk, args.node)
+    # Sealing is deterministic: every replayed run must come back as the very archive it was read from.
+    for (scenario, route), digest in reused.items():
+        sealed = hashlib.sha256((args.out / scenario / f"{route}.n4a").read_bytes()).hexdigest()
+        if sealed != digest:
+            raise RuntimeError(f"{scenario}/{route}: the replayed archive differs from the base archive")
     return int(any(not row["comparisons"][0]["passed"] for row in results["cases"]))
 
 

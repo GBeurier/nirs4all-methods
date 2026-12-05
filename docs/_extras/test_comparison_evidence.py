@@ -186,8 +186,16 @@ def test_r_selection_reference_keeps_its_identity_in_the_python_sdk(tmp_path):
         "r": {"name": "pls", "language": "R", "version": "2.8.5", "symbol": symbol},
     }
     scenarios = {key: {"id": key, "reference": row, "variants": []} for key, row in records.items()}
+    from benchmarks.cross_binding.tests.test_hosted_reference import (
+        recipe as hosted_recipe,
+    )
+    from benchmarks.cross_binding.tests.test_hosted_reference import (
+        runtime as hosted_runtime,
+    )
+
     recipes = {
-        "python": {"language": "python", "profile": "python-sdk-supervised-selection-v1"},
+        # The Python-hosted archive proves R and pls through its receipt: audited adapter, legacy engine, versions.
+        "python": hosted_recipe(symbol, "reference", "selection.bipls", "bipls_select"),
         "r": {"language": "R", "pipeline": [{"steps": [
             {"call": symbol, "library": "pls", "r_source": "fit <- pls::simpls.fit(x, y, 2)"},
         ]}]},
@@ -196,7 +204,7 @@ def test_r_selection_reference_keeps_its_identity_in_the_python_sdk(tmp_path):
     for key, recipe in recipes.items():
         with ZipFile(tmp_path / f"{key}.n4a", "w") as archive:
             archive.writestr("run.json", json.dumps({
-                "runtime": {"reference_versions": {"R": "4.3.3", "pls": "2.8-5"}} if key == "python" else {},
+                "runtime": hosted_runtime({"R": "4.3.3", "pls": "2.8-5"}) if key == "python" else {},
             }))
             archive.writestr("recipe.json", json.dumps(recipe))
     pipeline = [scenarios[key] for key in recipes]
@@ -208,6 +216,46 @@ def test_r_selection_reference_keeps_its_identity_in_the_python_sdk(tmp_path):
     assert (reference["language"], reference["symbol"]) == ("R", "pls::simpls.fit")
     assert records["python"]["executionHost"] == "python"
     assert all(row["canonicalReferenceOperand"] == "reference" for row in scenarios.values())
+
+
+def test_selector_profile_label_alone_does_not_relabel_the_hosted_reference_as_r(tmp_path):
+    import json
+    from zipfile import ZipFile
+
+    import pytest
+    from comparison_pipeline import _annotate_pipeline_references
+
+    from benchmarks.cross_binding.hosted_reference import HostedReferenceError
+    from benchmarks.cross_binding.tests.test_hosted_reference import (
+        recipe as hosted_recipe,
+    )
+    from benchmarks.cross_binding.tests.test_hosted_reference import (
+        runtime as hosted_runtime,
+    )
+
+    symbol = "_BackwardPlsReference"
+    # The old rule relabelled any archive that carried the profile string and an R and pls version pair.
+    runtimes = {
+        "label": {"reference_versions": {"R": "4.3.3", "pls": "2.8-5"}},
+        "dirty": hosted_runtime({"R": "4.3.3", "pls": "2.8-5"}, sdk_source_dirty=True),
+        "other adapter": hosted_runtime({"R": "4.3.3", "pls": "2.8-5"}),
+    }
+    for label, runtime in runtimes.items():
+        operator = "_Unaudited" if label == "other adapter" else symbol
+        recipe = hosted_recipe(operator, "reference", "selection.bipls", "bipls_select")
+        with ZipFile(tmp_path / f"{label}.n4a", "w") as archive:
+            archive.writestr("run.json", json.dumps({"runtime": runtime}))
+            archive.writestr("recipe.json", json.dumps(recipe))
+        cases = [{"id": label, "kind": "selection", "reference": f"{label}.n4a"}]
+        row = {"name": "R pls", "language": "Python", "version": "2.8-5", "symbol": operator}
+        scenario = {"id": label, "reference": row, "variants": []}
+        _annotate_pipeline_references(tmp_path, {"selection.bipls": {"cases": cases, "scenarios": [scenario]}})
+        assert (row["name"], row["language"]) == ("R pls", "Python") and "displaySymbol" not in row, label
+        # A row that does claim R for an archive that does not prove it is refused instead of published.
+        claim = {**row, "name": "pls", "language": "R"}
+        with pytest.raises(HostedReferenceError, match="claims R"):
+            _annotate_pipeline_references(
+                tmp_path, {"selection.bipls": {"cases": cases, "scenarios": [{"id": label, "reference": claim}]}})
 
 
 def test_witness_description_does_not_become_a_reference_callable():

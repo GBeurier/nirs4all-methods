@@ -32,6 +32,12 @@ from benchmarks.cross_binding.diagnostic_host_evidence import (
     require_same_diagnostic_experiment,
     stage_diagnostic_hosts,
 )
+from benchmarks.cross_binding.hosted_reference import (
+    PROFILE,
+    alternative_identity,
+    reference_identity,
+)
+from benchmarks.cross_binding.hosted_reference import refusal as hosted_refusal
 from benchmarks.cross_binding.matched_route_evidence import (
     CONTROL_KINDS,
     DIRECT_BASELINE_KINDS,
@@ -78,10 +84,6 @@ from benchmarks.cross_binding.run_sdk_prediction_variants import (
 )
 from benchmarks.cross_binding.run_sdk_prediction_variants import (
     compare as compare_build_outputs,
-)
-from benchmarks.cross_binding.selector_library_evidence import (
-    ALTERNATIVES,
-    EXPECTED_VERSIONS,
 )
 from benchmarks.cross_binding.stack_sdk_evidence import (
     METHOD_NAMES as STACK_METHOD_NAMES,
@@ -449,15 +451,14 @@ def selection_output(record, context):
 
 
 def selection_libraries(directory, method, case, reference, sdk, node):
+    """Third-party rows of one case. Language, package and version are read from each archive's execution receipt."""
     identifier = path_key(case["id"])
     context = f"{method}/{identifier}"
-    alternatives = ALTERNATIVES.get(method, {})
     rows, links, comparisons = [], [], []
     for run in case.get("runs", []):
         if run["role"] != "third_party":
             continue
         alternative = run["runtime"]["alternative"]
-        package, symbol, runtime_name, note = alternatives[alternative]
         route = f"python-third-party-{alternative}"
         filename = f"{route}.n4a"
         if run["id"] != route or run["archive"] != f"{identifier}/{filename}":
@@ -467,28 +468,27 @@ def selection_libraries(directory, method, case, reference, sdk, node):
         runtime = metadata["runtime"]
         recipe = record["recipe"]
         step = recipe["pipeline"][0]
+        identity = alternative_identity(method, recipe, runtime)
+        if identity is None:
+            raise ValueError(f"{context}: {hosted_refusal(recipe, runtime, 'third_party', method)}")
         if ((metadata["method"], metadata["scenario"], metadata["role"]) != (method, identifier, "third_party")
                 or runtime != run["runtime"]
                 or record["datasetSha256"] != reference["datasetSha256"]
                 or recipe["profile"] != reference["recipe"]["profile"]
                 or graph_shape(recipe, "test") != graph_shape(reference["recipe"], "test")
                 or (step["method"], step["operand"], step["alternative"], step["operator"])
-                != (method, "third_party", alternative, symbol)):
+                != (method, "third_party", alternative, identity["symbol"])):
             raise ValueError(f"{context}: unmatched alternate selector archive")
         output = selection_output(record, context)
         difference = compare_selection(output, reference["result"]["outputs"][0])
-        versions = runtime["reference_versions"]
-        if versions != EXPECTED_VERSIONS[alternative]:
-            raise ValueError(f"{context}: alternate selector runtime pin differs")
         rows.append({
-            "name": package, "symbol": symbol, "version": versions[package],
-            "language": runtime_name, "status": "measured", "referenceCheck": "informational",
-            "externalWarning": True,
-            "note": f"nirs4all {runtime['sdk_version']} · {runtime_name} {versions[runtime_name]}. {note}",
+            "name": identity["name"], "symbol": identity["symbol"], "version": identity["version"],
+            "language": identity["language"], "status": "measured", "referenceCheck": "informational",
+            "externalWarning": True, "note": identity["note"],
             "referenceDelta": {"metric": "Different selected columns", "value": difference["membership_differences"]},
         })
         links.append({
-            "path": f"{method}/{identifier}/{filename}", "label": f"{package} SDK archive",
+            "path": f"{method}/{identifier}/{filename}", "label": f"{identity['name']} SDK archive",
             "sha256": record["sha256"],
         })
         comparisons.append({"route": route, "status": "informational", "different_columns": difference["different_columns"]})
@@ -511,23 +511,29 @@ def selection_pair(directory, method, case, sdk, node):
         outputs[role] = output
         paths[field] = f"{method}/{identifier}/{filename}"
         runtime = record["run"]["runtime"]
+        recipe = record["recipe"]
+        symbol = recipe["pipeline"][0]["operator"]
         if role == "binding":
-            name, release = "n4m (Python SDK)", runtime["methods_version"]
-            detail = f"Python {runtime['python']}"
+            operands[field] = {
+                "name": "n4m (Python SDK)", "symbol": symbol, "version": runtime["methods_version"],
+                "language": "Python", "status": "measured",
+                "note": f"nirs4all {runtime['sdk_version']} · Python {runtime['python']}",
+            }
+        elif recipe["profile"] == PROFILE:
+            # An R adapter hosted by the Python SDK: the identity is the R package the receipt proves, not the host.
+            identity = reference_identity(recipe, runtime)
+            if identity is None:
+                raise ValueError(f"{method}/{identifier}: {hosted_refusal(recipe, runtime)}")
+            operands[field] = {**identity, "status": "measured"}
         else:
+            # An in-process Python library: the receipt names the package and its installed version.
             versions = runtime["reference_versions"]
-            if "R" in versions:
-                name, release = "R pls", versions["pls"]
-                detail = f"R {versions['R']} via Python {runtime['python']}"
-            else:
-                package = "scipy" if "scipy" in versions else "scikit-learn"
-                name, release = ("SciPy" if package == "scipy" else package), versions[package]
-                detail = f"Python {runtime['python']}"
-        operands[field] = {
-            "name": name, "symbol": record["recipe"]["pipeline"][0]["operator"],
-            "version": release, "language": "Python", "status": "measured",
-            "note": f"nirs4all {runtime['sdk_version']} · {detail}",
-        }
+            package = "scipy" if "scipy" in versions else "scikit-learn"
+            operands[field] = {
+                "name": "SciPy" if package == "scipy" else package, "symbol": symbol,
+                "version": versions[package], "language": "Python", "status": "measured",
+                "note": f"nirs4all {runtime['sdk_version']} · Python {runtime['python']}",
+            }
 
     if records["binding"]["datasetSha256"] != records["reference"]["datasetSha256"]:
         raise ValueError(f"{method}/{identifier}: selector inputs differ")
