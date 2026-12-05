@@ -48,6 +48,9 @@ IDENTITY_MEMBERS = ("dataset.json", "recipe.json", "result.json")
 # Case fields that a richer later staging of the same case may add to (a list may only grow, a scalar may only appear).
 ADDITIVE_CASE_KEYS = frozenset({"variantArchives", "cppNative", "cppReference", "wasmReplay", "spectralHostReceipt",
                                 "buildConformance", "hostChecks", "libraryArchives", "referenceIdentity", "directControls"})
+# Scenario fields that a richer later staging of the same case may add to: a list may only grow, every earlier entry kept
+# (``variants`` is checked on its own; ``libraries`` lists the third-party results a re-staging attached to the same archives).
+ADDITIVE_SCENARIO_KEYS = frozenset({"libraries"})
 # Case fields that must never differ between two stagings of one case, adjudicated or not.
 SCIENTIFIC_CASE_KEYS = frozenset({"id", "label", "kind", "language", "comparison", "tolerance", "exploratory", "outputKind",
                                   "native", "reference", "archiveScenario", "orderDifferences", "matchedReceipt",
@@ -252,8 +255,11 @@ def adjudicate(earlier: Choice, later: Choice, winner: str | None) -> dict:
     binding_changed = sorted(name for name in changed if Path(name).name not in REWRITABLE_FILES)
     scenario_changed = sorted(key for key in set(earlier.scenario) | set(later.scenario)
                               if key != "variants" and earlier.scenario.get(key) != later.scenario.get(key))
+    scenario_grown = [key for key in scenario_changed if key in ADDITIVE_SCENARIO_KEYS
+                      and _grows(earlier.scenario.get(key) or [], later.scenario.get(key) or [])]
     variants_grow = _grows(earlier.scenario.get("variants", []), later.scenario.get("variants", []))
-    extension = not missing and not binding_changed and not scenario_changed and variants_grow
+    extension = (not missing and not binding_changed and all(key in scenario_grown for key in scenario_changed)
+                 and variants_grow)
     record = {"method": earlier.method, "case": earlier.case["id"], "earlier": earlier.source.name, "later": later.source.name,
               "identity_sha256": {role: ids[role][0] for role in ids}, "files_changed": changed, "files_missing_in_later": missing,
               "files_added": sorted(name for name in after if name not in before), "scenario_fields_changed": scenario_changed,

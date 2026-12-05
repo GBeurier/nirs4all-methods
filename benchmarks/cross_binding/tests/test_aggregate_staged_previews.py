@@ -570,3 +570,29 @@ def test_a_library_refresh_changes_nothing_but_the_stated_shape(tmp_path, change
     second = with_library(stage(tmp_path / "b", runtime_dir=False, scenario_fields={"libraries": ["x"]}), **change)
     with pytest.raises(aggregate.ConflictError, match=message):
         run_merge(tmp_path, [("a", first), ("b", second)], supersede={f"{METHOD}/c1": "b"})
+
+
+def with_libraries(root: Path, *names: str):
+    """Rewrite the case of ``root`` so that its scenario lists ``names`` as third-party libraries."""
+    index = json.loads((root / "index.json").read_text())
+    index[METHOD]["scenarios"][0]["libraries"] = [{"name": name, "language": "R"} for name in names]
+    (root / "index.json").write_text(aggregate.dump(index))
+    return root
+
+
+def test_a_later_staging_may_add_third_party_library_rows_to_a_scenario(tmp_path):
+    first = with_libraries(stage(tmp_path / "a"), "scipy")
+    second = with_libraries(stage(tmp_path / "b"), "scipy", "prospectr")
+    report, _ = run_merge(tmp_path, [("a", first), ("b", second)])
+    (overlap,) = report["overlaps"]
+    assert overlap["decision"] == "extension" and overlap["scenario_fields_changed"] == ["libraries"]
+    kept = json.loads((tmp_path / "out" / "index.json").read_text())[METHOD]["scenarios"][0]["libraries"]
+    assert [row["name"] for row in kept] == ["scipy", "prospectr"]
+
+
+@pytest.mark.parametrize("later", [("prospectr",), ("scipy-other", "prospectr")])
+def test_a_later_staging_that_drops_or_changes_a_library_row_is_not_an_extension(tmp_path, later):
+    first = with_libraries(stage(tmp_path / "a"), "scipy")
+    second = with_libraries(stage(tmp_path / "b"), *later)
+    with pytest.raises(aggregate.ConflictError, match="competing provenance"):
+        run_merge(tmp_path, [("a", first), ("b", second)])
