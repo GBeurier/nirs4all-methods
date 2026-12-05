@@ -8,7 +8,13 @@ from pathlib import Path
 import pytest
 
 from benchmarks.cross_binding import adopt_reference_chain as adopt
-from benchmarks.cross_binding.classification_third_party import LOGISTIC, outputs_sha256
+from benchmarks.cross_binding.classification_third_party import (
+    LOGISTIC,
+    PROBABILITIES,
+    inverse_link_probabilities,
+    match_output_fields,
+    outputs_sha256,
+)
 from benchmarks.cross_binding.run_classification_reference_chain import (
     PROFILE,
     RUN_ID,
@@ -16,7 +22,7 @@ from benchmarks.cross_binding.run_classification_reference_chain import (
 )
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "docs" / "_extras"))
-import comparison_reference  # noqa: E402
+import comparison_reference
 
 IDS = ["a", "b"]
 CLASSES = ["cedar", "fir", "spruce"]
@@ -92,6 +98,49 @@ def test_a_chain_that_is_not_the_verified_reference_run_is_refused(changes, mess
 def test_a_chain_beyond_the_declared_tolerance_of_the_c_plus_plus_run_is_refused_not_adopted():
     with pytest.raises(ValueError, match=r"differs from \['cpp'\] beyond the declared tolerance"):
         _verify(_chain(), cpp_shift=1e-6)
+
+
+def _with_probabilities(outputs: list[dict]) -> list[dict]:
+    return [*outputs, inverse_link_probabilities(outputs[1])]
+
+
+def test_inverse_link_probabilities_normalize_and_are_the_softmax_of_the_scores():
+    block = inverse_link_probabilities(_outputs()[1])
+    assert block["name"] == PROBABILITIES and block["classes"] == CLASSES and block["sample_ids"] == IDS
+    assert all(abs(sum(row) - 1.0) < 1e-15 for row in block["values"])
+    assert block["values"][1][0] == pytest.approx(1.0 / (1.0 + 2.718281828459045 ** -1 + 2.718281828459045 ** 2))
+
+
+def test_the_chain_exposes_the_fields_of_the_archive_it_is_compared_with():
+    own = _outputs()
+    assert match_output_fields(own, ["prediction_labels", "decision_scores"]) is own
+    assert match_output_fields(own, ["prediction_labels", "decision_scores", PROBABILITIES]) == _with_probabilities(own)
+    for wanted in (["prediction_labels"], ["prediction_labels", PROBABILITIES], ["decision_scores", "prediction_labels"]):
+        with pytest.raises(ValueError, match="the compared archive"):
+            match_output_fields(own, wanted)
+
+
+def test_a_matched_case_chain_with_derived_probabilities_is_verified_against_the_same_fields():
+    own = _outputs()
+    chain = _chain()
+    chain["result"] = {"outputs": _with_probabilities(own)}
+    chain["run"]["runtime"]["direct_outputs_sha256"] = outputs_sha256(own)
+    primary = _record("binding", _with_probabilities(own), "n4m.roles.PLSLogistic")
+    previous = _record("reference", _with_probabilities(_outputs(1e-12)), "SIMPLS + scipy.optimize.root")
+    cpp = _record("methods", _with_probabilities(own), "n4m_cpp.standalone_fit_classify")
+    checks = adopt.verify_chain("m/s", CASE, primary, chain, previous, cpp)
+    assert {name: check["status"] for name, check in checks.items()} == {"pipeline": "pass", "previous": "pass",
+                                                                           "cpp": "pass"}
+    assert [field["field"] for field in checks["pipeline"]["fields"]] == ["prediction_labels", "decision_scores",
+                                                                          PROBABILITIES]
+    # The portable archive exposes probabilities but the chain archive does not: the pair would not open in the browser.
+    with pytest.raises(ValueError, match="does not expose the fields of the portable archive"):
+        adopt.verify_chain("m/s", CASE, primary, _chain(), previous, cpp)
+    # A derived field that is not the inverse link of the scores is refused.
+    forged = copy.deepcopy(chain)
+    forged["result"]["outputs"][2]["values"][0] = [0.5, 0.25, 0.25]
+    with pytest.raises(ValueError, match="not the inverse link of its scores"):
+        adopt.verify_chain("m/s", CASE, primary, forged, previous, cpp)
 
 
 def test_the_reference_row_is_a_valid_declared_composition_with_recorded_versions():

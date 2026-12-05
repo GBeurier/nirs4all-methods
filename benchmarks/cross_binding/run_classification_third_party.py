@@ -35,6 +35,7 @@ from benchmarks.cross_binding.classification_third_party import (
     Recorder,
     direct_blocks,
     identity_of,
+    match_output_fields,
     observation_of,
     outputs_sha256,
     python_identity,
@@ -192,6 +193,8 @@ def replay(archives: list[Path], core_sdk: Path, node: str, factories: dict) -> 
         recorder = Recorder(profile, np.array(inputs["fit"]["x"]), np.array(inputs["evaluate"]["x"]))
         fresh, _, _ = sdk_classify(archived["run"]["scenario"].removesuffix("-third-party"), inputs, recipe,
                                    third_party=recorder)
+        if archived["run"]["runtime"].get("derived_outputs"):
+            fresh = match_output_fields(fresh, [block["name"] for block in archived["result"]["outputs"]])
         report.append({"archive": str(path), "exact_replay": fresh == archived["result"]["outputs"]})
     return report
 

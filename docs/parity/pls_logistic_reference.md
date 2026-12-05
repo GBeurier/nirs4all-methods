@@ -39,7 +39,12 @@ reference row) valid for this objective and these scopes only.
 ## What was measured
 
 Every figure is the maximum absolute difference of the declared field (`decision_scores`); labels are compared
-exactly and agree on every held-out row. The tolerance of the field is `1e-8` and was not changed.
+exactly and agree on every held-out row. The tolerance of the field is `1e-8`, the one the staged scope already
+declared, and was not changed. The two `-matched-routes` cases also archive `prediction_probabilities`; the chain
+archive of those cases carries the same field, computed as the multinomial inverse link of the chain's own scores
+(softmax with the baseline class at zero, the formula that reproduces the binding's own probabilities bit for bit, and
+the response of `mgcv`'s multinomial family), so that the archives of a case expose the same fields and open together in
+the browser comparison. The comparisons against the chain therefore cover labels, scores and probabilities there.
 
 | comparison | 1735 (k = 2) | 1799 (k = 1) |
 |---|---|---|

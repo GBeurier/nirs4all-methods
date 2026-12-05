@@ -29,6 +29,7 @@ from benchmarks.cross_binding.classification_third_party import (
     KKT_LIMIT,
     LOGISTIC,
     SLOPE_PENALTY,
+    match_output_fields,
     outputs_sha256,
 )
 from benchmarks.cross_binding.cpp_pipeline_reference_evidence import _rebase_third_party
@@ -91,7 +92,9 @@ def reference_row(chain: dict) -> dict:
                  f"the archived outputs byte for byte (digest {chain['run']['runtime']['direct_outputs_sha256'][:12]}) · "
                  "Baseline-class score equations of the fitted state hold to "
                  f"{chain['run']['runtime']['third_party_observation']['kkt_residual']:.2g} (limit {KKT_LIMIT:g}) · "
-                 f"{SCOPE_TEXT}"),
+                 + ("Class probabilities are the multinomial inverse link of the chain's own scores (softmax with the "
+                    "baseline class at zero) · " if chain["run"]["runtime"].get("derived_outputs") else "")
+                 + SCOPE_TEXT),
     }
 
 
@@ -109,8 +112,14 @@ def verify_chain(label: str, case: dict, primary: dict, chain: dict, previous: d
     versions = runtime.get("reference_versions") or {}
     if not all(versions.get(key) for key in ("R", "pls", "mgcv")):
         raise ValueError(f"{label}: the chain archive does not record its R, pls and mgcv versions")
-    if runtime.get("direct_outputs_sha256") != outputs_sha256(chain["result"]["outputs"]):
+    outputs = chain["result"]["outputs"]
+    own = [block for block in outputs if block["name"] in {"prediction_labels", node["observation"]}]
+    if runtime.get("direct_outputs_sha256") != outputs_sha256(own):
         raise ValueError(f"{label}: the direct run of the chain differs from its SDK outputs")
+    if [block["name"] for block in outputs] != [block["name"] for block in primary["result"]["outputs"]]:
+        raise ValueError(f"{label}: the chain archive does not expose the fields of the portable archive")
+    if match_output_fields(own, [block["name"] for block in outputs]) != outputs:
+        raise ValueError(f"{label}: a derived field of the chain archive is not the inverse link of its scores")
     if not (observation.get("kkt_residual") is not None and observation["kkt_residual"] <= KKT_LIMIT):
         raise ValueError(f"{label}: the archived mgcv fit does not satisfy its score equations")
     tolerance = declared_tolerance(case)

@@ -38,7 +38,10 @@ from pathlib import Path
 import numpy as np
 from threadpoolctl import threadpool_limits
 
-from benchmarks.cross_binding.classification_third_party import direct_blocks
+from benchmarks.cross_binding.classification_third_party import (
+    direct_blocks,
+    match_output_fields,
+)
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_CLASSIFICATION_OPERATOR,
     CPP_METHOD_BASIS,
@@ -122,11 +125,11 @@ def run_reference(method: str, case, inputs: dict, matrices: dict, declared: str
                         inputs["classes"], inputs["evaluate"]["sample_ids"], fields)
 
 
-def run_chain(inputs: dict, params: dict, declared: str) -> list[dict]:
-    """The declared output of the independent reference chain, run directly outside the SDK graph."""
+def run_chain(inputs: dict, params: dict, declared: str, wanted: list[str]) -> list[dict]:
+    """The output of the independent reference chain, run directly outside the SDK graph, with the fields of its archive."""
     from benchmarks.cross_binding.run_classification_reference_chain import PROFILE
 
-    return direct_blocks(PROFILE, inputs, params, declared)
+    return match_output_fields(direct_blocks(PROFILE, inputs, params, declared), wanted)
 
 
 def run_pipeline(scenario: str, inputs: dict, recipe: dict, fields, runner: dict) -> tuple[list[dict], dict, dict]:
@@ -201,7 +204,7 @@ def measure_case(args, case_dir: Path, runners: dict) -> dict:
         })
     direct = {run["runtime"]["build_profile"]: run for run in runs}
     if chain:
-        live = run_chain(inputs, case.params, declared)
+        live = run_chain(inputs, case.params, declared, [block["name"] for block in reference["result"]["outputs"]])
         # The chain is an R chain driven from Python: its own process receipt names the languages and packages.
         live_run = {"id": "r-reference-direct", "language": "R",
                     "runtime": {**shared, "reference_versions": reference["run"]["runtime"]["reference_versions"],

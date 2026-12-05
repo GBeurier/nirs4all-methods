@@ -746,6 +746,35 @@ def outputs_sha256(outputs: list[dict]) -> str:
     return digest.hexdigest()
 
 
+PROBABILITIES = "prediction_probabilities"
+
+
+def inverse_link_probabilities(scores: dict) -> dict:
+    """The multinomial inverse link of a block of link scores: softmax over the classes (the baseline column is zero).
+
+    This is the formula the binding applies to its own decision scores (the two agree bit for bit on the archived
+    binding outputs) and the response of ``mgcv``'s multinomial family.
+    """
+    values = np.asarray(scores["values"], dtype=np.float64)
+    exponentials = np.exp(values - values.max(axis=1, keepdims=True))
+    return {"name": PROBABILITIES, "sample_ids": scores["sample_ids"], "classes": scores["classes"],
+            "values": (exponentials / exponentials.sum(axis=1, keepdims=True)).tolist()}
+
+
+def match_output_fields(blocks: list[dict], wanted: list[str]) -> list[dict]:
+    """The blocks of a PLS-logistic chain with the output fields of the archive it is compared with.
+
+    The chain returns the labels and its declared link scores. When the archives of the case also carry class
+    probabilities, those are the inverse link of the same scores, so that both sides expose the same fields.
+    """
+    names = [block["name"] for block in blocks]
+    if wanted == names:
+        return blocks
+    if wanted == [*names, PROBABILITIES] and "decision_scores" in names:
+        return [*blocks, inverse_link_probabilities(blocks[names.index("decision_scores")])]
+    raise ValueError(f"the chain returns {names}, the compared archive {wanted}")
+
+
 def direct_blocks(profile: Profile, inputs: dict, params: dict, declared: str) -> list[dict]:
     """Run a profile's chain once on the archived calibration and held-out rows, outside the SDK graph.
 

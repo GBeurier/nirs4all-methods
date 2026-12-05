@@ -33,6 +33,7 @@ from benchmarks.cross_binding.classification_third_party import (
     Recorder,
     direct_blocks,
     identity_of,
+    match_output_fields,
     observation_of,
     outputs_sha256,
     python_identity,
@@ -93,6 +94,9 @@ def run_case(root: Path, method: str, case: dict, core_sdk: Path, node: str) -> 
     direct = direct_blocks(PROFILE, inputs, step["params"], declared)
     if direct != blocks:
         raise ValueError(f"{label}: the direct {PROFILE.run_id} run differs from its SDK run")
+    # The archive exposes the fields of the portable archive it is compared with (class probabilities of the matched
+    # cases are the inverse link of the chain's own scores); the digest of the direct run covers the chain's own outputs.
+    blocks = match_output_fields(blocks, [output["name"] for output in primary["result"]["outputs"]])
     identity = identity_of(PROFILE, adapter.receipt)
     runtime = {
         "python": python_identity()["Python"], "numpy": python_identity()["numpy"],
@@ -101,6 +105,7 @@ def run_case(root: Path, method: str, case: dict, core_sdk: Path, node: str) -> 
         "elapsed_ms": elapsed, "timing_scope": "Full Python SDK stratified CV, refit and classification output capture",
         "reference_versions": identity, "third_party_observation": observation_of(PROFILE, adapter.receipt),
         "dataset_sha256": primary["dataset_sha256"], "direct_outputs_sha256": outputs_sha256(direct),
+        "derived_outputs": [block["name"] for block in blocks[len(direct):]],
         "qualification_source_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         "qualification_git_commit": _git("rev-parse", "HEAD"),
         "qualification_source_dirty": bool(_git("status", "--porcelain")),
