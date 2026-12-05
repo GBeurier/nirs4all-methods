@@ -63,7 +63,9 @@ def test_staged_prediction_verdict_is_replayed_from_core_results(tmp_path, monke
 
 
 def test_cpu_diagnostic_comparison_keeps_exact_integer_fields_and_missing_values():
-    from benchmarks.cross_binding.sdk_cpu_build_evidence import compare_diagnostic_builds
+    from benchmarks.cross_binding.sdk_cpu_build_evidence import (
+        compare_diagnostic_builds,
+    )
 
     def run(score, label):
         return {
@@ -381,6 +383,24 @@ def test_generated_calibration_rows_require_truthful_origin_and_target():
             verify_case(case, "fit")
 
 
+def test_standalone_diagnostic_receipt_rejects_missing_reference_cases(tmp_path, monkeypatch):
+    from benchmarks.cross_binding import diagnostics_live_evidence as diagnostics
+
+    revision, portable = "a" * 40, "b" * 64
+    build = {"library": {"sha256": portable}, "binary": {}}
+    receipt = {"schema_version": 1, "release_sha": revision, "source_dirty": False, "source_sha256": {},
+               "reference_versions": diagnostics.PINS, "native_builds": {"dev-release": build, "analysis-all": build},
+               "cells": []}
+    (tmp_path / diagnostics.ARTIFACT).write_text(json.dumps(receipt))
+    monkeypatch.setattr(diagnostics, "source_hashes", dict)
+    monkeypatch.setattr(diagnostics, "verify_artifact", lambda *_: tmp_path)
+
+    checked, errors = diagnostics.verify(tmp_path, revision, portable, None)
+
+    assert checked == {}
+    assert errors == ["Unexpected diagnostics scenario inventory"]
+
+
 def test_diagnostic_fields_keep_aggregate_shape_and_missing_values():
     left = {
         "name": "diagnostic", "kind": "diagnostic_fields", "operation": "repeatability",
@@ -598,7 +618,9 @@ def test_standalone_cpp_pipeline_reference_requires_a_cpp_operator():
 
 
 def test_original_fold_cpp_reference_checks_within_fold_order():
-    from benchmarks.cross_binding.cpp_pipeline_reference_evidence import native_comparison
+    from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
+        native_comparison,
+    )
 
     ordered = {"name": "fold-0", "input_partition": "fit", "sample_ids": ["one", "two", "three"],
                "values": [1, 2, -1]}
@@ -611,7 +633,9 @@ def test_original_fold_cpp_reference_checks_within_fold_order():
 
 
 def test_original_prediction_cpp_reference_measures_the_actual_error():
-    from benchmarks.cross_binding.cpp_pipeline_reference_evidence import native_comparison
+    from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
+        native_comparison,
+    )
 
     actual = {"name": "prediction", "sample_ids": ["holdout"], "values": [1.0]}
     expected = {**actual, "values": [1.125]}
@@ -622,7 +646,9 @@ def test_original_prediction_cpp_reference_measures_the_actual_error():
 
 
 def test_original_prediction_variant_keeps_its_verified_backend_tolerance():
-    from benchmarks.cross_binding.pipeline_reference_checks import _prediction_variant_rule
+    from benchmarks.cross_binding.pipeline_reference_checks import (
+        _prediction_variant_rule,
+    )
 
     case = {"kind": "prediction", "cppReference": {"archive": "native.n4a"}}
     rule = {"metric": "max_abs", "tolerance": 0.0}
@@ -634,7 +660,9 @@ def test_original_prediction_variant_keeps_its_verified_backend_tolerance():
 
 
 def test_r_spectral_rounding_requires_the_same_binary32_capture():
-    from benchmarks.cross_binding.pipeline_reference_checks import _at_archived_output_precision
+    from benchmarks.cross_binding.pipeline_reference_checks import (
+        _at_archived_output_precision,
+    )
 
     stored = {"status": "pass", "right_rounded_to_binary32": False}
     case = {"cppReference": {"sourceArchiveSha256": "source", "comparison": stored}, "spectralHostReceipt": "hosts.json"}

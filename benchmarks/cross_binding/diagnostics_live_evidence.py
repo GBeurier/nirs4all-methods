@@ -605,7 +605,7 @@ def verify(
                 verify_artifact(directory, build[field])
         wanted = {
             scenario_id(entry, label)
-            for entry in WIRE
+            for entry in (*PREFLIGHT, *ANALYSIS)
             for label in declaration(entry)[-1]
         }
         observed = Counter(cell["scenario"]["id"] for cell in receipt["cells"])
