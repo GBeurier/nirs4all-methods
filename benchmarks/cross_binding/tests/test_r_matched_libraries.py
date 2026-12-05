@@ -1,5 +1,9 @@
 """Check which canonical references have an exact R ``pls`` pipeline and how its row reads."""
 
+import json
+from pathlib import Path
+
+import numpy as np
 import pytest
 
 from benchmarks.cross_binding.run_r_matched_libraries import r_learner
@@ -56,3 +60,54 @@ def test_library_row_states_the_external_warning_without_a_pass_bound():
     warned = _library_row(record, {**comparison, "external_warning": "Different deflation."})
     assert (warned["referenceCheck"], warned["note"], "tolerance" in warned["referenceDelta"]) == (
         "informational", "Different deflation.", False)
+
+
+def sealed_archive(tmp_path, monkeypatch, outputs):
+    """A stand-in sealed library archive read through Core and an R driver answering ``outputs``."""
+    import hashlib
+    import json
+    import zipfile
+    from types import SimpleNamespace
+
+    from benchmarks.cross_binding import run_r_matched_libraries as runner
+
+    raw = json.dumps({"fit": {"x": [[1.0]], "y": [0.1]}, "evaluate": {}}).encode()
+    archives = tmp_path / "archives"
+    (archives / "m" / "case").mkdir(parents=True)
+    with zipfile.ZipFile(archives / "m" / "case" / f"{runner.RUN_ID}.n4a", "w") as bundle:
+        bundle.writestr("dataset.json", raw)
+    record = {
+        "run": {"method": "m", "scenario": "case", "role": "third_party", "mode": "in-n4a",
+                "runtime": {"library_version": "2.8.5"}},
+        "recipe": {"language": "R", "pipeline": []},
+        "datasetSha256": hashlib.sha256(raw).hexdigest(),
+        "sha256": "a" * 64,
+        "result": {"outputs": {"p": [1.0]}},
+    }
+    sent = []
+    monkeypatch.setattr(runner, "r_environment", lambda *_: {})
+    monkeypatch.setattr(runner, "read_archives", lambda paths, *_: [record for _ in paths])
+    monkeypatch.setattr(
+        runner, "run_r",
+        lambda _rscript, _env, data, *_: sent.append(data) or [{"outputs": outputs, "runtime": {"library_version": "2.8.5"}}])
+    library, source = tmp_path / "libn4m.so", tmp_path / "src"
+    library.write_bytes(b"lib")
+    source.mkdir()
+    args = SimpleNamespace(archives=archives, native_library=library, r_sdk_source=source, r_sdk_revision="rev",
+                           core_sdk=Path("sdk.js"), node="node", rscript="Rscript", out=tmp_path / "replay.json")
+    return runner, args, sent
+
+
+def test_cold_replay_refits_from_the_archived_dataset_and_demands_equal_outputs(tmp_path, monkeypatch):
+    runner, args, sent = sealed_archive(tmp_path, monkeypatch, {"p": [1.0]})
+    assert runner.cold_replay(args) == 0
+    assert json.loads(args.out.read_text())["exact"] == 1
+    # The calibration targets reach R at the SDK's binary32 storage, as they were measured.
+    assert sent[0]["fit"]["y"] == [float(np.float32(0.1))]
+
+
+def test_cold_replay_reports_an_inexact_refit(tmp_path, monkeypatch):
+    runner, args, _ = sealed_archive(tmp_path, monkeypatch, {"p": [1.0 + 1e-12]})
+    assert runner.cold_replay(args) == 1
+    report = json.loads(args.out.read_text())
+    assert (report["exact"], report["inexact"][0]["outputs_exact"]) == (0, False)

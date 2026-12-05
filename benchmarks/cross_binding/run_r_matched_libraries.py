@@ -208,6 +208,44 @@ def replay(args, env, plan: dict, case: dict, record: dict) -> dict:
     return {"case": case["id"], "archive_sha256": record["sha256"], "replay_exact": exact}
 
 
+def cold_replay(args) -> int:
+    """Refit sealed R library archives in fresh R processes from nothing but their own members.
+
+    Each archive is read through Core; its recorded recipe and ``dataset.json`` member (calibration
+    targets at the SDK's binary32 storage, as measured) go to the R SDK driver, whose predictions,
+    pinned runtime and input digests must equal the archive exactly.
+    """
+    args.native_library = args.native_library.resolve(strict=True)
+    source = args.r_sdk_source.resolve(strict=True)
+    env = r_environment(args.native_library, source, args.r_sdk_revision)
+    archives = sorted(args.archives.glob(f"*/*/{RUN_ID}.n4a"))
+    if not archives:
+        raise ValueError(f"{args.archives}: no sealed {RUN_ID} archive")
+    records = read_archives(archives, args.core_sdk, args.node)
+    rows = []
+    for path, record in zip(archives, records, strict=True):
+        run = record["run"]
+        if (run["role"], run["mode"], record["recipe"]["language"]) != ("third_party", "in-n4a", "R"):
+            raise ValueError(f"{path}: not a sealed R third-party SDK run")
+        raw = zipfile.ZipFile(path).read("dataset.json")
+        if sha(raw) != record["datasetSha256"]:
+            raise ValueError(f"{path}: dataset.json differs from the Core-verified digest")
+        data = json.loads(raw)
+        fit = {**data["fit"], "y": np.asarray(data["fit"]["y"], dtype="<f4").astype("<f8").tolist()}
+        (fresh,) = run_r(args.rscript, env, {**data, "fit": fit}, [{"id": RUN_ID,
+                                                                    "role": "third_party", "recipe": record["recipe"]}],
+                         run["method"], run["scenario"])
+        stable = {key: value for key, value in run["runtime"].items() if key in fresh["runtime"]}
+        rows.append({"method": run["method"], "case": run["scenario"], "archive_sha256": record["sha256"],
+                     "outputs_exact": fresh["outputs"] == record["result"]["outputs"],
+                     "runtime_exact": fresh["runtime"] == stable})
+    bad = [row for row in rows if not (row["outputs_exact"] and row["runtime_exact"])]
+    write_json(args.out, {"r_sdk_revision": args.r_sdk_revision, "native_sha256": sha(args.native_library.read_bytes()),
+                          "archives": len(rows), "exact": len(rows) - len(bad), "inexact": bad, "rows": rows})
+    print(json.dumps({"archives": len(rows), "exact": len(rows) - len(bad)}))
+    return 1 if bad else 0
+
+
 def stage_case(args, method: str, results: Path, host: dict, published: tuple[dict, dict]) -> dict:
     """Verify a library host with the staged case it names and project only its library rows."""
     from benchmarks.cross_binding.stage_spectral_sdk_preview import matched_pair
@@ -293,8 +331,15 @@ def main() -> int:
     measuring.add_argument("--method", action="append", required=True)
     measuring.add_argument("--workers", type=int, default=4)
     measuring.add_argument("--case", action="append", help="Restrict to these matched case IDs (repeatable)")
+    replaying = commands.add_parser("replay", help="Refit sealed R library archives cold, from their own members")
+    for key in ("archives", "r-sdk-source", "native-library", "core-sdk"):
+        replaying.add_argument(f"--{key}", required=True, type=Path)
+    replaying.add_argument("--out", required=True, type=Path)
+    replaying.add_argument("--r-sdk-revision", required=True)
+    replaying.add_argument("--rscript", required=True)
+    replaying.add_argument("--node", required=True)
     args = parser.parse_args()
-    return stage(args) if args.command == "stage" else measure(args)
+    return {"stage": stage, "replay": cold_replay}.get(args.command, measure)(args)
 
 
 def measure(args) -> int:
