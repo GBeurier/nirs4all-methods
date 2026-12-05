@@ -9,9 +9,10 @@ and C++ pipeline runner; it changes no archive and computes no number.
 * ``plan``    reads every sealed archive through Core, checks the candidate identity of each scope, and
               writes one table per scope: the build, the binding and reference archives, the reference
               identity, the R SDK outcome, the direct-binding scenario that provably used the same inputs
-              and why each host without a result has none.
+              and the routes without an admitted archived run among the inputs (not measured in this stage).
 * ``stage``   links the planned roots (a subset by ``--method``), runs the stager once over them and
-              re-verifies every staged claim from its own archives. The index must not change.
+              re-verifies every staged claim from its own archives. The index must not change. A plan with
+              identity errors is refused.
 * ``compose`` projects the staged scenarios through the site's canonical-reference selection, with and
               without the published direct (CLI) scenarios, and lists the methods whose canonical
               identity differs between the two execution modes.
@@ -59,18 +60,13 @@ SUITES = {
     "cuda": ("python-sdk-extra/cuda", "cuda-on"),
 }
 R_SUITES = {"initial", "extended", "supplemental"}
-# Hosts that run no diagnostic inside an .n4a. The cause names the owner API that is absent, not a harness gap.
-N4A_HOSTS_ABSENT = {
-    "js_wasm": (
-        "Core WASM role pipelines admit only manifest estimators with a recipe role (bindings/wasm/src/n4m-roles.js), "
-        "and the DAG-ML terminal-procedure route runs a procedure on a model data port, not on raw X"
-    ),
-    "octave": (
-        "the DAG typed Octave route hosts one N4mRolePipeline model node [transform, terminal Ridge] with the "
-        "x_transformed port; it has no procedure node or typed result port"
-    ),
-    "rust_linked": "Core Rust replays Methods predictor archives; it has no results-only procedure archive replay",
-    "rust_dynamic": "the same Core Rust API as rust_linked, dynamically linked",
+# Routes with no admitted archived diagnostic run among this stage's inputs. The stage measures what the sealed runs
+# contain. It assesses no capability of these routes and closes no matrix requirement for them.
+N4A_HOSTS_NOT_MEASURED = {
+    "js_wasm": "Core WASM role pipeline or DAG-ML v1 terminal-procedure",
+    "octave": "typed Octave procedure",
+    "rust_linked": "Core Rust archive replay",
+    "rust_dynamic": "dynamically linked Core Rust archive replay",
 }
 HOST_ROUTES = ("python", "r", "octave", "js_wasm", "rust_linked", "rust_dynamic")
 
@@ -179,17 +175,23 @@ def r_outcomes(runs: Path, scopes: dict) -> tuple[dict, dict]:
 
 
 def wasm_accounting(path: Path | None) -> dict:
-    """Return {(method, case): category} from the DAG-ML terminal-procedure accounting of the sealed SDK cohort."""
+    """Return {(method, case): category} from the DAG-ML v1 terminal-procedure accounting of the sealed SDK cohort."""
     if path is None:
         return {}
     record = json.loads(path.read_bytes())
     return {(row["method"], row["scenario"]): row["category"] for row in record["rows"]}
 
 
-def host_absent(wasm: dict, key: tuple) -> dict:
+def hosts_not_measured(wasm: dict, key: tuple) -> dict:
+    """Return, per route without an admitted archived run in the inputs, that it was not measured in this stage.
+
+    The optional DAG-ML v1 accounting category of the scope is recorded as a fact of that accounting only.
+    """
     hosts = {}
-    for host, cause in N4A_HOSTS_ABSENT.items():
-        row = {"outcome": "unsupported", "absent_owner_api": cause}
+    for host, route in N4A_HOSTS_NOT_MEASURED.items():
+        row = {"outcome": "not_measured",
+               "reason": f"no admitted archived {route} run of this scope is among this stage's inputs; "
+                         "not measured or admitted in this stage"}
         if host == "js_wasm" and key in wasm:
             row["dag_terminal_procedure_category"] = wasm[key]
         hosts[host] = row
@@ -384,7 +386,7 @@ def plan(args) -> int:
             "direct_hosts": (direct_row(direct, cells[direct["id"]],
                                         sealed_output_link(exact, direct, args.runs / "matched-hosts"))
                              if direct else None),
-            "n4a_hosts": host_absent(wasm, key),
+            "n4a_hosts": hosts_not_measured(wasm, key),
             "errors": problems,
         }
         rows.append(row)
@@ -448,8 +450,8 @@ def link_roots(plan_document: dict, out: Path, methods: set | None) -> tuple[lis
 
 def stage(args) -> int:
     document = json.loads(args.plan.read_bytes())
-    if document["errors"] and not args.allow_plan_errors:
-        raise SystemExit(f"the plan has {len(document['errors'])} identity errors; fix them or pass --allow-plan-errors")
+    if document["errors"]:
+        raise SystemExit(f"the plan has {len(document['errors'])} identity errors; fix them and plan again")
     out = args.out.resolve()
     if out.exists():
         raise SystemExit(f"refusing to overwrite {out}")
@@ -652,7 +654,7 @@ def gaps(rows: list[dict], cases: dict, ledger: dict) -> dict:
                 cause = "not replayed: the scope is not the canonical operand of its method"
             result["cpp_native"][cause].append(scope)
         for host, state in row["n4a_hosts"].items():
-            result[f"n4a_{host}"][state["absent_owner_api"]].append(scope)
+            result[f"n4a_{host}"][state["reason"]].append(scope)
     return {gap: dict(causes) for gap, causes in result.items()}
 
 
@@ -677,7 +679,6 @@ def main() -> int:
     common(stage_parser, plan=True, core_sdk=True, out=True)
     stage_parser.add_argument("--node", default="node")
     stage_parser.add_argument("--method", action="append")
-    stage_parser.add_argument("--allow-plan-errors", action="store_true")
     compose_parser = commands.add_parser("compose")
     common(compose_parser, preview=True, site_composition=True, out=True, repo=True)
     cpp_parser = commands.add_parser("cpp")

@@ -1802,8 +1802,8 @@ The Python SDK collector (`run_diagnostic_qualification`), the R SDK cohort
 joins what they measured into one staged preview that the aggregate and the
 release matrix can read. It reads sealed runs and calls the existing stager and
 C++ pipeline runner; it runs no SDK, builds no library and computes no number.
-The harness owns the collector. Methods owns every number, the SDKs own their
-controllers, and the DAG-ML, Core and host owners own the absent APIs listed below.
+The harness owns the collector. Methods owns every number, and the SDKs, DAG-ML,
+Core and host owners own their controllers and routes.
 
 ```sh
 python -m benchmarks.cross_binding.run_diagnostic_stage plan \
@@ -1829,7 +1829,8 @@ python -m benchmarks.cross_binding.run_diagnostic_stage summary \
 candidate revision, the library digest of the scope's build (`dev-release`,
 `analysis-all` for fANOVA and mixed effects, `cuda-on` for the CUDA sweep),
 one SDK revision, clean sources and one dataset for the binding and the
-reference. A violation is a plan error and `stage` refuses to run. Run `cpp` in
+reference. A violation is a plan error and `stage` refuses to run; it has no
+override, so a plan with bad lineage never becomes a staged preview. Run `cpp` in
 the interpreter that sealed the SDK runs: the runner compares the Python, SDK and
 libn4m identity of the sealed run with its own.
 
@@ -1867,13 +1868,18 @@ layout is reported as `layout_unmapped`: a per-method adapter would be needed,
 and nothing is claimed. Direct routes are not staged as host rows. They have no
 archive, so the matrix would have to read a host without a sealed run.
 
-Hosts without a diagnostic in an `.n4a` stay gaps with the absent owner API:
+The stage measures the archived runs it is given. A route with no admitted
+archived diagnostic run among the inputs is recorded per scope as
+`not_measured` ("not measured or admitted in this stage"). That is a statement
+about the inputs, not about the route: it does not say the owner lacks the
+capability and it closes no matrix requirement. The routes in the sealed
+e1168a37 inputs are:
 
-| host | cause |
+| route | state in this stage |
 | --- | --- |
-| Core JS/WASM | role pipelines admit manifest estimators only. The DAG-ML terminal-procedure route (`wasm-dag-diagnostic-qualification`) runs a procedure on a model data port, and its accounting scores none of the 153 sealed scopes because each runs on raw X. |
-| Octave | the DAG typed route hosts `[transform, Ridge]` with the `x_transformed` port, and has no procedure node or result port. |
-| Rust linked and dynamic | Core Rust replays predictor archives and has no results-only procedure replay. |
+| Core JS/WASM (role pipeline, DAG-ML v1 terminal procedure) | no admitted archived run among the inputs. The optional `--wasm-accounting` file is the DAG-ML v1 terminal-procedure accounting of the sealed cohort (`wasm-dag-diagnostic-qualification`); its category per scope is recorded as `dag_terminal_procedure_category`. That v1 accounting qualifies none of the 153 scopes because each runs on raw X. It is a fact of that accounting, not of other routes or later versions. |
+| Octave (typed procedure) | no admitted archived run among the inputs. |
+| Rust linked and dynamic (Core archive replay) | no admitted archived run among the inputs. |
 
 The C++ pipeline probe (`n4m_diagnostics_live_native`) has fixtures for the
 preflight, tree SHAP, nonlinear model-agnostic, fANOVA and mixed-effects

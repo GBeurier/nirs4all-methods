@@ -127,10 +127,17 @@ def test_the_dag_accounting_names_the_category_of_the_scopes_it_covers(tmp_path)
     path = tmp_path / "accounting.json"
     path.write_text(json.dumps({"rows": [{"method": "m", "scenario": "a", "category": "not_admitted_method/x_only_inputs"}]}))
     wasm = stage.wasm_accounting(path)
-    assert stage.host_absent(wasm, ("m", "a"))["js_wasm"]["dag_terminal_procedure_category"] == "not_admitted_method/x_only_inputs"
-    assert "dag_terminal_procedure_category" not in stage.host_absent(wasm, ("m", "b"))["js_wasm"]
-    assert set(stage.host_absent({}, ("m", "a"))) == {"js_wasm", "octave", "rust_linked", "rust_dynamic"}
+    assert stage.hosts_not_measured(wasm, ("m", "a"))["js_wasm"]["dag_terminal_procedure_category"] == "not_admitted_method/x_only_inputs"
+    assert "dag_terminal_procedure_category" not in stage.hosts_not_measured(wasm, ("m", "b"))["js_wasm"]
+    assert set(stage.hosts_not_measured({}, ("m", "a"))) == {"js_wasm", "octave", "rust_linked", "rust_dynamic"}
     assert stage.wasm_accounting(None) == {}
+
+
+def test_a_route_without_an_admitted_run_is_not_measured_and_never_unsupported():
+    for host, row in stage.hosts_not_measured({}, ("m", "a")).items():
+        assert row["outcome"] == "not_measured", host
+        assert "not measured or admitted in this stage" in row["reason"], host
+        assert "unsupported" not in json.dumps(row) and "absent" not in json.dumps(row), host
 
 
 def container(members):
@@ -270,7 +277,7 @@ def test_a_standalone_oracle_is_standalone_only_when_the_executed_reference_has_
 
 
 def test_the_summary_lists_each_gap_with_its_cause():
-    absent = {host: {"absent_owner_api": "absent"} for host in stage.N4A_HOSTS_ABSENT}
+    absent = {host: {"outcome": "not_measured", "reason": "not measured"} for host in stage.N4A_HOSTS_NOT_MEASURED}
     rows = [
         {"method": "m", "case": "a", "r_sdk": {"outcome": "sealed"}, "cpp_pipeline": {"supported_by_probe": True},
          "direct_hosts": {"sealed_binding_vs_standalone_cpp": {"status": "layout_unmapped"}}, "n4a_hosts": absent},
@@ -284,7 +291,21 @@ def test_the_summary_lists_each_gap_with_its_cause():
     assert [scopes for scopes in gaps["direct_hosts_output_link"].values()] == [["m/a"]]
     assert [scopes for scopes in gaps["cpp_native"].values()] == [["m/b"]]
     assert "no standalone C++ diagnostic fixture" in next(iter(gaps["cpp_native"]))
-    assert gaps["n4a_octave"] == {"absent": ["m/a", "m/b"]}
+    assert gaps["n4a_octave"] == {"not measured": ["m/a", "m/b"]}
+
+
+def test_a_plan_with_identity_errors_is_refused_and_has_no_override(tmp_path, monkeypatch):
+    plan = tmp_path / "plan.json"
+    plan.write_text(json.dumps({"errors": ["m/a: Methods revision is not the candidate"], "scopes": []}))
+    arguments = ["stage", "--plan", str(plan), "--core-sdk", "core.js", "--out", str(tmp_path / "preview")]
+    monkeypatch.setattr("sys.argv", ["run_diagnostic_stage", *arguments])
+    with pytest.raises(SystemExit, match="1 identity errors"):
+        stage.main()
+    assert not (tmp_path / "preview").exists()
+    monkeypatch.setattr("sys.argv", ["run_diagnostic_stage", *arguments, "--allow-plan-errors"])
+    with pytest.raises(SystemExit) as refused:
+        stage.main()
+    assert refused.value.code == 2
 
 
 def test_planned_roots_link_only_the_selected_methods_and_the_sealed_r_host(tmp_path):
