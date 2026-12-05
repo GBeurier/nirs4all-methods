@@ -208,7 +208,7 @@ def test_complete_scope_is_ready_and_keeps_both_binding_axes(evidence):
 
 
 def test_canonical_pipeline_requires_a_separate_cpp_run(evidence):
-    sdk, _, composition, _ = evidence
+    sdk, _, composition, catalog = evidence
     method = composition["methods"][0]
     direct = method["scenarios"][0]
     identity = {"kind": "external", "measurement": direct["reference"]}
@@ -245,6 +245,14 @@ def test_canonical_pipeline_requires_a_separate_cpp_run(evidence):
     matrix = matrix_for(evidence)
     assert matrix["release_ready"], gap_message(matrix)
     assert matrix["summary"]["cells"]["cpp_native"] == {"covered": 1}
+    catalog[METHOD]["validation"]["category"] = None
+    matrix = matrix_for(evidence)
+    assert not matrix["errors"]
+    [scope] = matrix["methods"][METHOD]["scopes"]
+    assert scope["cpp_native"]["status"] == "covered"
+    assert not scope["cpp_native"]["required"]
+    catalog[METHOD]["validation"]["category"] = "reproducible_reference"
+
     case["cppNative"]["referenceArchiveSha256"] = "c" * 64
     index_path.write_text(json.dumps(index))
     matrix = matrix_for(evidence)
@@ -961,7 +969,7 @@ def test_a_replayed_archive_of_another_source_build_route_or_role_is_not_credite
 
 def test_a_typed_record_on_a_scope_that_has_no_typed_check_is_not_credited(evidence):
     typed_conformed(evidence, kind="prediction")
-    matrix, cell = compute_cell(evidence)
+    _, cell = compute_cell(evidence)
     assert cell["status"] == "build_conformance_mismatch" and "not a typed SDK check" in cell["reason"]
 
 

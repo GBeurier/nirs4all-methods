@@ -697,10 +697,11 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
         if not native_reference:
             reference_cell["status"] = "native_pipeline_reference_identity_mismatch"
     scope["reference"] = reference_cell
-    independent = (obligation["validation_category"] == "reproducible_reference" and reference
-                   and not reference["cpp_pipeline_reference"]
-                   and reference["execution"] == "sdk_pipeline" and reference["dataset_member_sha256"] == dataset
-                   and reference["role"] in {"reference", "third_party"})
+    external_pipeline = (reference and not reference["cpp_pipeline_reference"]
+                         and reference["execution"] == "sdk_pipeline"
+                         and reference["dataset_member_sha256"] == dataset
+                         and reference["role"] in {"reference", "third_party"})
+    independent = obligation["validation_category"] == "reproducible_reference" and external_pipeline
 
     operation = proven_operation(method, scenario.get("comparisonProtocol"), primary, archives.recipe(case["native"]))
     if operation is not None:
@@ -727,7 +728,7 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
             cell = _cell(archive, row.get("referenceCheck"),
                          reviewed and row.get("reviewedReferenceLimit") == case["reviewedLimit"], dataset,
                          required=native_required, comparator="reference")
-            if not (archive and primary and reference and independent and archive["cpp_pipeline_method"]
+            if not (archive and primary and external_pipeline and archive["cpp_pipeline_method"]
                     and archive["source_archive_sha256"] == primary["sha256"] == native_receipt["sourceArchiveSha256"]
                     and archive["build"]["computed"] == baseline
                     and archive["build"]["library_sha256"] == primary["build"].get("library_sha256")
