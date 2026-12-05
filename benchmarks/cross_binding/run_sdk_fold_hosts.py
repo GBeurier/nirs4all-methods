@@ -24,13 +24,15 @@ import argparse
 import copy
 import hashlib
 import json
+import os
 import shutil
 import sys
 import zipfile
 from collections import Counter
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, TemporaryFile
 
 from benchmarks.cross_binding.fold_host_evidence import HOSTS, FoldHost
 from benchmarks.cross_binding.matched_typed_evidence import fold_comparison
@@ -116,6 +118,11 @@ def attach_case(stage: Path, identifier: str, case: dict, scenario: dict, lane: 
     return {"rows": report}
 
 
+def tree(directory: Path) -> dict[str, str]:
+    """Every file below a directory with its digest."""
+    return {path.relative_to(directory).as_posix(): digest(path) for path in sorted(directory.rglob("*")) if path.is_file()}
+
+
 def strict_difference(before: Path, after: Path, methods: list[str], cases: set[tuple[str, str]] | None = None) -> dict:
     """Prove that ``after`` differs from ``before`` only by the three attached routes of each case.
 
@@ -140,7 +147,8 @@ def strict_difference(before: Path, after: Path, methods: list[str], cases: set[
             raise ValueError(f"{method}: cases or scenarios were added, removed or reordered")
         for case_id, old in cases_before.items():
             if cases is not None and (method, case_id) not in cases:
-                if old != cases_after[case_id] or scenarios_before[case_id] != scenarios_after[case_id]:
+                if (old != cases_after[case_id] or scenarios_before[case_id] != scenarios_after[case_id]
+                        or tree(before / method / case_id) != tree(after / method / case_id)):
                     raise ValueError(f"{method}/{case_id}: an unselected case changed")
                 continue
             new, label = cases_after[case_id], f"{method}/{case_id}"
@@ -440,14 +448,27 @@ def negatives(args: argparse.Namespace) -> int:
     return int(any(not item["refused"] or not item["as_expected"] for item in report))
 
 
-def refusal_text(error: Exception) -> str:
-    """What refused the mutation: Core's own error when its reader process failed, else the harness's message."""
-    stderr = getattr(error, "stderr", None)
-    if isinstance(stderr, bytes):
-        stderr = stderr.decode("utf-8", "replace")
-    if isinstance(stderr, str) and "Error:" in stderr:
-        return " ".join(line.strip() for line in stderr.splitlines() if "Error:" in line)
-    return str(error)
+@contextmanager
+def captured_stderr():
+    """Capture what child processes write to stderr (Core's reader reports its refusal there, not in the exception)."""
+    sys.stderr.flush()
+    box: list[str] = []
+    with TemporaryFile("w+b") as sink:
+        saved = os.dup(2)
+        os.dup2(sink.fileno(), 2)
+        try:
+            yield box
+        finally:
+            os.dup2(saved, 2)
+            os.close(saved)
+            sink.seek(0)
+            box.append(sink.read().decode("utf-8", "replace"))
+
+
+def refusal_text(error: Exception, stderr: str) -> str:
+    """What refused the mutation: Core's own error lines when its reader process failed, else the harness's message."""
+    lines = [line.strip() for line in stderr.splitlines() if "Error:" in line]
+    return " ".join(lines) if lines else str(error)
 
 
 def run_negative(stage: Path, identifier: str, case: dict, scenario: dict, host: FoldHost, original: Path, item: Negative,
@@ -485,13 +506,17 @@ def run_negative(stage: Path, identifier: str, case: dict, scenario: dict, host:
                     if check["route"] == host.route:
                         check["route"] = route
         write_json(directory / RECEIPT, receipt)
-        try:
-            verify_staged_matched(copy_root, identifier, case, scenario, args.core_sdk, args.node)
-        except Exception as error:  # noqa: BLE001 - any refusal counts; the message must name the fault
-            message = " ".join(refusal_text(error).split())
-            return {"name": item.name, "refused": True, "as_expected": any(part in message for part in item.expected.split("|")),
-                    "expected": item.expected, "message": message[:400]}
-    return {"name": item.name, "refused": False, "as_expected": False, "expected": item.expected, "message": ""}
+        refusal = None
+        with captured_stderr() as stderr:
+            try:
+                verify_staged_matched(copy_root, identifier, case, scenario, args.core_sdk, args.node)
+            except Exception as error:  # noqa: BLE001 - any refusal counts; the message must name the fault
+                refusal = error
+    if refusal is None:
+        return {"name": item.name, "refused": False, "as_expected": False, "expected": item.expected, "message": ""}
+    message = " ".join(refusal_text(refusal, stderr[0]).split())
+    return {"name": item.name, "refused": True, "as_expected": any(part in message for part in item.expected.split("|")),
+            "expected": item.expected, "message": message[:400]}
 
 
 def main() -> int:
