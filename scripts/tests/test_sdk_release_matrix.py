@@ -151,6 +151,42 @@ def test_external_warning_requires_a_measured_delta(evidence, delta, status):
     assert scope["third_parties"]["r:pls"]["status"] == status
 
 
+def promote_to_cpp_reference(sdk, *, source=None):
+    """Replace the archived reference by the C++ SDK run that is the canonical operand of the scope."""
+    from benchmarks.cross_binding.pipeline_qualification import (
+        CPP_PREDICTION_OPERATOR,
+        CPP_REFERENCE_BASIS,
+    )
+
+    digest = hashlib.sha256((sdk / "m/tall/python-binding.n4a").read_bytes()).hexdigest()
+    write_archive(sdk / "m/tall/cpp-sdk-reference.n4a", "reference", {
+        **SDK, "native_library_sha256": PORTABLE_SHA, "build_profile": "dev-release",
+        "evidence_basis": CPP_REFERENCE_BASIS, "implementation_language": "C++", "native_probe_sha256": "a" * 64,
+        "source_archive_sha256": source or digest,
+    }, pipeline=[{"id": "folds"}, {"id": "learner", "operator": CPP_PREDICTION_OPERATOR, "method": METHOD}])
+
+    def edit(case, scenario):
+        case["reference"] = "m/tall/cpp-sdk-reference.n4a"
+        case["cppReference"] = {"archive": "m/tall/cpp-sdk-reference.n4a"}
+        scenario["canonicalReferenceOperand"] = "reference"
+        scenario["libraries"][0].update(referenceCheck="informational", externalWarning=True,
+                                         referenceDelta={"value": 0.03}, note="The external solver differs.")
+
+    edit_index(sdk, edit)
+
+
+@pytest.mark.parametrize("source, status", [
+    (None, "documented_external_difference"),
+    ("0" * 64, "comparison_not_accepted"),
+])
+def test_a_warned_library_difference_is_documented_against_the_canonical_cpp_run_only(evidence, source, status):
+    sdk, _, _, _ = evidence
+    promote_to_cpp_reference(sdk, source=source)
+    (scope,) = matrix_for(evidence)["methods"][METHOD]["scopes"]
+    assert scope["reference"].get("cpp_pipeline") is (source is None)
+    assert scope["third_parties"]["r:pls"]["status"] == status
+
+
 def test_complete_scope_is_ready_and_keeps_both_binding_axes(evidence):
     matrix = matrix_for(evidence)
     assert matrix["errors"] == [] and matrix["release_ready"], gap_message(matrix)

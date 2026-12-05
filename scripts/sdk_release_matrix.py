@@ -841,9 +841,11 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
         delta = row.get("referenceDelta")
         value = delta.get("value") if isinstance(delta, dict) else None
         has_measured_delta = type(value) is int or (type(value) is float and math.isfinite(value))
+        # The reference is either an independent SDK pipeline or the verified C++ SDK run that is itself canonical:
+        # an external library that differs from either is a documented external definition, never an agreement.
         if (cell["status"] == "comparison_not_accepted" and cell["verdict"] == "informational"
-                and independent and _accepted(verdict, reviewed) and row.get("externalWarning")
-                and has_measured_delta and row.get("note")):
+                and (independent or reference_cell.get("cpp_pipeline")) and _accepted(verdict, reviewed)
+                and row.get("externalWarning") and has_measured_delta and row.get("note")):
             cell.update(status="documented_external_difference", reason=row["note"])
         previous = parties.get(found[0], {}).get("status")
         if previous not in {"covered", "documented_external_difference"} or cell["status"] == "covered":
