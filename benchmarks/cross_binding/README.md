@@ -2052,3 +2052,22 @@ binding result with C++ when the fixture and case identities match and the
 standalone result exactly reproduces the portable fixture for the required
 operations. The native versus independent-reference comparison retains its
 own outcome and tolerance.
+
+## DAG results of REFIT-only paired-role diagnostics
+
+Stage the original results-only archives with
+`python -m benchmarks.cross_binding.paired_procedure_results --primary PRIMARY
+--out OUTPUT --core-sdk CORE_JS --dag-sdk DAG_WASM_DIRECTORY
+--host BINDING=RECEIPT_JSON`. Repeat `--host` for `r`, `js_wasm`,
+`rust_dynamic` and `rust_linked`. The primary directory contains the Methods
+comparison indexes and the original `python-binding.n4a` files. Each host
+receipt is the producer's `evidence.json` beside its `archives/` directory.
+
+Core verifies the container and calls the DAG record validator. The intake
+matches the raw dataset and recipe identities, the REFIT method and sample
+order, and the controller version to the measured host receipt. It copies the
+archive bytes unchanged and writes `procedure-results.json` with the related
+primary archive SHA-256, host archive SHA-256 and receipt provenance. Rust
+linkage and cold reproduction are producer receipt facts. The index supplies
+archive links for inspection. Scientific comparison and release coverage use
+their own numerical receipts.
