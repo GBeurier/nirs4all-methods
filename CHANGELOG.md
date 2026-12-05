@@ -63,7 +63,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   members are the source's byte for byte, with an old-to-new proof bound by digest:
   the matrix then reports both methods complete (the n4a canonical-reference gap and
   the two missing `cpp_native` cells close, the portable C++ runs agree with the stock
-  rows after binary32 rounding). The tolerances and numerical kernels are unchanged.
+  rows after binary32 rounding). The aggregate merges that stage under one contract (`reference_adoption`, read by the producer, the stager-side verification and `aggregate_staged_previews.py`): the `referenceAdoption` proof binds the old and new archives and the earlier case row for row, the NumPy witness, its identity proof and every receipt link stay, the declared parameters and `epsilon_clip` adapter are identical, the rows are compared at the case's own typed absolute tolerance (the proof may not widen it) and a missing or edited proof, an unrelated scope, a mismatched source, a dropped role or build, an altered historical receipt or a pass the numbers do not give is refused. The tolerances and numerical kernels are unchanged.
 - JS `NativeProcedure.runTyped(X, y?, inputs?)` returns every output of a
   procedure in native order as `{ name, kind, value }`, read through the same
   generic result C API and readers as `run()`: a double matrix is a row-major

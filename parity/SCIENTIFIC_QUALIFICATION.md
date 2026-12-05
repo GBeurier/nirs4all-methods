@@ -1071,12 +1071,47 @@ Matrix, both methods, the same composition before (B4 unchanged) and after: befo
 `third_party` gaps and the n4a `canonical_reference` gap each, `cpp_native` missing on
 two forward scopes; after, `complete: true` with no gap, `reference` and `cpp_native`
 covered on twelve of twelve and the twelve `r:mdatools` / `r:stats` cells covered. The
-aggregator (`aggregate_staged_previews.py merge --adopt`) still refuses this stage for
-three reasons that belong to it: the case field `referenceAdoption` differs, the
-`referenceIdentity` of the superseded NumPy witness is not preserved, and a spectral
-case declares its tolerance in `tolerance`, which its adoption check does not read. The
-stage is therefore a verified scoped source, not yet merged. Until those three points
-are decided, the n4a canonical-reference cell closes only in this scoped stage.
+aggregator merges this stage under the contract below (`reference_adoption.py`, read by
+the producer, the stager-side verification and `aggregate_staged_previews.py merge
+--adopt`); the three reasons it first refused it (the `referenceAdoption` case field, the
+`referenceIdentity` of the superseded NumPy witness, the spectral `tolerance` its adoption
+check did not read) are answered by the contract, not waived.
+
+**Aggregate contract of an adoption.** A case adopted through `--adopt` that pins
+`reference-adoption.json` by digest is accepted only when all of this holds, and refused
+with the failing point named otherwise:
+
+* the proof is intact and for this case and scope (it is defined for the two Kubelka-Munk
+  methods only), names archives of this case directory, and the adopted archive is the
+  sealed R SDK archive under the reference role (dataset, recipe and result are its
+  bytes, the run record differs by the role and the `derived_from` record only);
+* it describes the earlier case row for row: reference archive and digest, row,
+  comparison, reference identity pin, C++ receipt. The old NumPy archive stays byte for
+  byte, as the case's scientific control and an analytical-control library row; its
+  identity proof file is kept and carried by the merge; every run and comparison link of
+  the earlier receipt stays (a link may only gain the routing keys `left` and `right`);
+* every file and archive of the earlier case stays unchanged, except the C++ archive
+  measured against the old reference, which is sealed again; host, variant, build and
+  library rows may only grow;
+* the adopted run declares the transform parameters of the earlier reference
+  (`is_percent`, `epsilon`), the declared stock callable and protocol, and for the
+  forward the named `epsilon_clip` adapter with its file and function hashes (never the
+  raw stock default); the proof file, the case and the adopted archive agree on the
+  dataset;
+* the rows are compared within the case's own typed absolute spectral tolerance (`5e-7`,
+  identical in both stagings, never read from the proof, which may not state a wider
+  one); the only rounding is the binary32 storage the NumPy control archive itself has,
+  for the float32/float64 pair, and any other dtype pair is refused;
+* the comparison states a pass only when its value gives it.
+
+The aggregate `verify` re-checks the same contract on its own files, and
+`stager-verify` runs it beside the production stager's verification of each case.
+Merging the raw B4 entries of the two methods with this stage under twelve written
+`--adopt` decisions gives a twelve-case aggregate byte-identical to the stage (411
+files) that passes `verify` (158 archives, no problem) and `stager-verify` (12 of 12
+cases), and the published composition gives the same two method matrices as the stage:
+before, seven gaps each; after, `complete: true` and none.
+
 A clean SNV scope for the stock
 `prospectr::standardNormalVariate` is not added: it needs a new Python SDK scope
 (centre and scale at `ddof=1` without a constant row) in both execution modes and
