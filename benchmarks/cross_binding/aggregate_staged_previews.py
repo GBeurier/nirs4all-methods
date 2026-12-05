@@ -34,6 +34,7 @@ import json
 import os
 import shutil
 import sys
+import time
 import zipfile
 from collections import Counter
 from copy import deepcopy
@@ -439,6 +440,21 @@ class Linker:
         return destination
 
 
+def _publish(partial: Path, out: Path, *, attempts: int = 8, pause: float = 5.0) -> None:
+    """Move the finished merge into place. On a Windows-backed volume the move is refused while any process (an indexer, a
+    ``find`` or ``du`` somebody started inside the tree) holds a handle in it, so a refusal is retried with a growing pause;
+    the finished tree is kept for a manual move if every attempt fails."""
+    for attempt in range(1, attempts + 1):
+        try:
+            partial.rename(out)
+            return
+        except PermissionError as error:
+            if attempt == attempts:
+                raise ConflictError(f"{partial} is complete but could not be moved to {out} ({error}); something holds a "
+                                    "handle inside it. The merge report is lost: run the merge again") from error
+            time.sleep(pause * attempt)
+
+
 def merge(sources: list[Source], runtime_from: str, out: Path, supersede: dict[str, str],
           sums: dict[str, dict[str, str]], retire: dict[str, str] | None = None,
           reasons: dict[str, str] | None = None, wasm_runtimes: dict[str, Path] | None = None,
@@ -543,7 +559,7 @@ def merge(sources: list[Source], runtime_from: str, out: Path, supersede: dict[s
     except BaseException:
         shutil.rmtree(partial, ignore_errors=True)  # a refused merge leaves nothing that blocks the retry
         raise
-    partial.rename(out)
+    _publish(partial, out)
     totals = Counter(source.name for source in (choice.source for choice in chosen.values()))
     return {
         "sources": [{"name": s.name, "root": str(s.root), "index_sha256": digest(s.root / "index.json"),

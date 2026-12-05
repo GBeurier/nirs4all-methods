@@ -411,6 +411,29 @@ def test_one_proof_file_cannot_serve_cases_from_two_sources(tmp_path):
         run_merge(tmp_path, [("a", first), ("b", second)])
 
 
+def test_a_move_refused_while_something_holds_the_tree_is_retried(tmp_path, monkeypatch):
+    partial, out = tmp_path / "x.partial", tmp_path / "x"
+    partial.mkdir()
+    real, calls = Path.rename, []
+
+    def flaky(self, target):
+        calls.append(self)
+        if len(calls) < 3:
+            raise PermissionError(13, "held")
+        return real(self, target)
+
+    monkeypatch.setattr(Path, "rename", flaky)
+    monkeypatch.setattr(aggregate.time, "sleep", lambda seconds: None)
+    aggregate._publish(partial, out)
+    assert out.is_dir() and len(calls) == 3
+    stuck = tmp_path / "y.partial"
+    stuck.mkdir()
+    monkeypatch.setattr(Path, "rename", lambda self, target: (_ for _ in ()).throw(PermissionError(13, "held")))
+    with pytest.raises(aggregate.ConflictError, match="could not be moved"):
+        aggregate._publish(stuck, tmp_path / "y", attempts=2)
+    assert stuck.is_dir(), "the finished tree stays for a manual move"
+
+
 def test_stager_verify_reports_every_case_the_stager_refuses_and_names_its_source(tmp_path, monkeypatch):
     from benchmarks.cross_binding import stage_spectral_sdk_preview as stager
 
