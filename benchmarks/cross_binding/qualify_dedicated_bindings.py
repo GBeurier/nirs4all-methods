@@ -1,4 +1,4 @@
-"""Measure non-generic catalog methods through their existing public host routes."""
+"""Measure dedicated public host routes, including methods with estimator roles."""
 
 from __future__ import annotations
 
@@ -356,6 +356,16 @@ def expected_routes() -> dict[tuple[str, str], str]:
     return expected
 
 
+def dedicated_catalog(planned: dict[tuple[str, str], str]) -> dict[str, dict]:
+    """Include the dedicated surface when a method also has a generic role."""
+    measured = {method for method, _ in planned}
+    return {
+        method["method_id"]: method
+        for method in load_methods()
+        if not method.get("estimator") or method["method_id"] in measured
+    }
+
+
 def exact_rows(log: str, prefix: str, count: int) -> list:
     values = [line.removeprefix(prefix) for line in log.splitlines() if line.startswith(prefix)]
     if prefix == "VARIANCE ":
@@ -505,13 +515,9 @@ def verify_dedicated_bindings(
             if native_revision.encode() not in dependency.read_bytes():
                 raise ValueError(f"{route} loads a different dedicated native revision")
 
-    catalog = {
-        method["method_id"]: method
-        for method in load_methods()
-        if not method.get("estimator")
-    }
-    inventory = {row["method_id"]: row for row in data["inventory"]}
     planned = expected_routes()
+    catalog = dedicated_catalog(planned)
+    inventory = {row["method_id"]: row for row in data["inventory"]}
     if inventory.keys() != catalog.keys() or len(inventory) != len(data["inventory"]):
         raise ValueError("Dedicated catalog method inventory drift")
     for method, doc in catalog.items():
@@ -930,9 +936,7 @@ def main() -> int:
 
     inventory = []
     observed = {row["method_id"] for row in rows}
-    for method in load_methods():
-        if method.get("estimator"):
-            continue
+    for method in dedicated_catalog(expected_routes()).values():
         surface = method.get("c_surface")
         exported = (
             {name: hasattr(library, name) for name in surface if isinstance(name, str)}
@@ -950,7 +954,7 @@ def main() -> int:
     unused = observed - {row["method_id"] for row in inventory}
     if unused:
         raise ValueError(
-            f"Dedicated drivers incorrectly reference generic methods: {sorted(unused)}"
+            f"Dedicated drivers reference methods outside the catalog: {sorted(unused)}"
         )
 
     report = {
