@@ -64,7 +64,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/component_an
 
 ## Catalog note
 
-Exact per-tree marginal integration under explicit independent uniform product domains. Native forest surrogate; first-order and pairwise variance fractions averaged after per-tree normalization; tree dispersion is not CI. Optional static backend, no Python fanova code.
+Exact per-tree marginal integration under explicit independent uniform product domains. Native forest surrogate; first-order and pairwise variance fractions averaged after per-tree normalization; tree dispersion is not CI. Optional static backend; no code from the Python fanova package is used, which is measured only as an external reference.
 
 
 _See also_: [methods index](index.md).
