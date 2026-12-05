@@ -766,6 +766,20 @@ digest and the comparison of every field. This protocol measures agreement
 between builds. Backend dispatch measurements use the separate runtime
 witness protocols.
 
+When the site is projected, `apply_sdk_cpu_builds` re-reads each sealed build
+archive once and recomputes its receipt with the same checks as the matrix
+(`sdk_cpu_build_evidence.typed_row`): method, scenario, role `variant`, mode,
+recipe, dataset digest, SDK and host identity, execution route, Methods
+revision and build identity, the source archive digest and the typed
+comparison. Each build becomes a `buildConformance` record whose comparison
+names its check (`kind`). The release matrix recomputes that comparison from
+both archives and credits the build without any displayed row. The raw
+`partitionBuilds`, `selectionBuilds` and `diagnosticBuilds` receipts stay on
+the case. A build is displayed as a variant row only when its run recorded a
+backend call of that build (`backend_dispatch`) or when its comparison failed;
+replays that recorded no dispatch witness show no row, and no row carries a
+timing.
+
 Use the same command with `--kind folds` or `--kind retention` to replay
 splitters or calibration filters on all three builds. For splitters, build
 agreement requires identical membership and within-fold order. Comparison
@@ -2240,8 +2254,11 @@ the audit requires an archive-backed SDK pipeline for every route below:
   (see `build_conformance.py`), which names the build archive and the scope's
   portable archive by SHA-256. The audit recomputes its comparison from both
   archives' digest-verified predictions and requires the same inputs, recipe and
-  owner revision. The record makes no dispatch claim. A failed or unreplayable
-  record is not coverage, and a build with no archive stays missing;
+  owner revision. The record makes no dispatch claim. A fold, selection,
+  retention or diagnostic scope records the typed comparison of its outputs
+  (`kind` names the check) instead of a relative RMSE, and the same replay
+  applies. A failed or unreplayable record is not coverage, and a build with no
+  archive stays missing;
 - each third-party package among the native comparators, keyed by the R
   package of `pkg::fn`, the Python import root or a single package name.
 

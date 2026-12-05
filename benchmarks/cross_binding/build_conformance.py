@@ -21,6 +21,13 @@ cannot carry fields it never recorded. The build archive then names the replayed
 archive by its SHA-256 (``input_archive_sha256``), the owner and SDK identity of
 both archives must agree, and the tolerance is the profile constant, not a value
 either archive declares.
+
+A *typed* record covers the SDK checks that have no prediction values: fold sets,
+selected columns, kept calibration rows and diagnostic fields. Its comparison is
+the owner's typed comparison of the two archives' outputs, and names that check in
+``kind``. Everything else is the same record: the archives are named by SHA-256,
+the matrix recomputes the comparison from them and the record makes no dispatch
+claim. ``typed_row`` in ``sdk_cpu_build_evidence`` validates and recomputes it.
 """
 
 from __future__ import annotations
@@ -48,6 +55,8 @@ REPLAY_PINNED_RUNTIME = (
     "engine", "entrypoint", "python", "numpy",
 )
 COMPARISON_KEYS = ("metric", "value", "tolerance", "max_absolute_difference", "status")
+# The SDK checks whose record carries a typed comparison instead of a relative RMSE.
+TYPED_KINDS = ("diagnostics", "folds", "retention", "selection")
 ROW_KEYS = {"build", "archive", "archiveSha256", "sourceArchiveSha256", "comparison"}
 SHA256 = re.compile(r"[a-f0-9]{64}")
 
@@ -126,14 +135,21 @@ def require_same_scope(build: str, candidate: dict, portable: dict) -> None:
         raise ValueError("build archive differs in its input, recipe or runtime")
 
 
-def conformance_row(build: str, archive: str, archive_sha256: str, source_sha256: str, check: dict) -> dict:
+def conformance_row(build: str, archive: str, archive_sha256: str, source_sha256: str, check: dict,
+                    keys: tuple[str, ...] = COMPARISON_KEYS) -> dict:
     return {
         "build": build,
         "archive": archive,
         "archiveSha256": archive_sha256,
         "sourceArchiveSha256": source_sha256,
-        "comparison": {key: check[key] for key in COMPARISON_KEYS},
+        "comparison": {key: check[key] for key in keys},
     }
+
+
+def typed(row) -> bool:
+    """Whether a record carries a typed comparison, which names the SDK check it ran."""
+    comparison = row.get("comparison") if isinstance(row, dict) else None
+    return isinstance(comparison, dict) and comparison.get("kind") in TYPED_KINDS
 
 
 def build_row(build: str, archive: str, candidate: dict, portable: dict) -> dict:
@@ -158,25 +174,39 @@ def _number(value) -> bool:
 
 def well_formed(row) -> bool:
     comparison = row.get("comparison") if isinstance(row, dict) else None
-    return (
+    if not (
         isinstance(row, dict) and set(row) == ROW_KEYS
         and all(isinstance(row[key], str) for key in ("build", "archive"))
         and all(isinstance(row[key], str) and SHA256.fullmatch(row[key])
                 for key in ("archiveSha256", "sourceArchiveSha256"))
-        and isinstance(comparison, dict) and set(comparison) == set(COMPARISON_KEYS)
+        and isinstance(comparison, dict)
+    ):
+        return False
+    if typed(row):
+        return comparison.get("status") in ("pass", "fail")
+    return (
+        set(comparison) == set(COMPARISON_KEYS)
         and comparison["status"] in {"pass", "fail"} and comparison["metric"] == "rmse_rel"
         and all(_number(comparison[key]) for key in ("value", "tolerance", "max_absolute_difference"))
     )
 
 
 def rows_agree(recomputed: list[dict], claimed: list[dict]) -> bool:
-    """Compare claimed records with their replay; floats differ only by rounding."""
+    """Compare claimed records with their replay; floats differ only by rounding.
+
+    A typed comparison is recomputed by the same deterministic code from the same
+    stored outputs, so it must be equal as stored.
+    """
     if len(recomputed) != len(claimed):
         return False
     for row, claim in zip(recomputed, claimed, strict=True):
         if not well_formed(claim) or any(row[key] != claim[key] for key in ROW_KEYS - {"comparison"}):
             return False
         a, b = row["comparison"], claim["comparison"]
+        if typed(claim) or typed(row):
+            if a != b:
+                return False
+            continue
         if any(a[key] != b[key] for key in COMPARISON_KEYS if key != "value"):
             return False
         if not math.isclose(a["value"], b["value"], rel_tol=1e-12, abs_tol=0):

@@ -27,6 +27,7 @@ from benchmarks.cross_binding.build_conformance import FIELD as CONFORMANCE
 from benchmarks.cross_binding.build_conformance import (
     build_row,
     rows_agree,
+    typed,
     well_formed,
 )
 from benchmarks.cross_binding.method_operations import (
@@ -40,6 +41,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     is_cpp_pipeline_reference,
 )
 from benchmarks.cross_binding.scope_identity import Side, partition
+from benchmarks.cross_binding.sdk_cpu_build_evidence import typed_row
 
 SCHEMA = "nirs4all-methods.sdk-release-matrix.v1"
 MATRIX_RECEIPT = "sdk-release-matrix-v1.json"
@@ -131,8 +133,10 @@ POLICY = {
     "build_conformance": "A build is covered by a displayed variant row or by a build conformance "
                          "record of the same scope. A record names the build archive and the "
                          "portable archive of the scope by SHA-256. The audit recomputes its "
-                         "comparison from both archives' digest-verified predictions, and the "
-                         "inputs, recipe, owner revision and build identity must match. The "
+                         "comparison from both archives' digest-verified outputs (predictions, "
+                         "or the typed comparison of a fold, selection, retention or diagnostic "
+                         "scope), and the inputs, recipe, owner revision and build identity "
+                         "must match. The "
                          "record proves numerical agreement only; it makes no claim that the "
                          "build's backend was dispatched. A failed or unreplayable record is not "
                          "coverage and an absent archive stays missing.",
@@ -578,8 +582,10 @@ def _build_conformance(method: str, case: dict, primary: dict | None, dataset: s
 
     A record covers its build only when both archives read intact, match the
     recorded digests, hold the same scope and are identified by native receipts
-    as the recorded build, and the comparison recomputed from their predictions
-    equals the record. Dispatch is not consulted: a build can conform without it.
+    as the recorded build, and the comparison recomputed from their outputs
+    equals the record: predictions for a prediction scope, the typed comparison
+    for a fold, selection, retention or diagnostic scope. Dispatch is not
+    consulted: a build can conform without it.
     """
     claims, cells, unmapped = case.get(CONFORMANCE), {}, []
     if claims is None:
@@ -604,8 +610,9 @@ def _build_conformance(method: str, case: dict, primary: dict | None, dataset: s
                 problems.append(f"the archive was run on {computed}")
             if not problems and computed is not None:
                 try:
-                    row = build_row(build, claim["archive"], archives.evidence(claim["archive"]),
-                                    archives.evidence(case["native"]))
+                    candidate, portable = archives.evidence(claim["archive"]), archives.evidence(case["native"])
+                    row = (typed_row(build, claim["archive"], candidate, portable, case) if typed(claim)
+                           else build_row(build, claim["archive"], candidate, portable))
                 except (KeyError, TypeError, ValueError, BadZipFile) as error:
                     problems.append(f"it cannot be replayed ({error})")
                 else:

@@ -17,6 +17,7 @@ from benchmarks.cross_binding.method_operations import (
     excused,
     proven_operation,
 )
+from benchmarks.cross_binding.sdk_cpu_build_evidence import typed_row
 from scripts.sdk_release_matrix import (
     PRIVATE_PORTS,
     _cell_state,
@@ -744,6 +745,138 @@ def test_malformed_conformance_field_is_an_integrity_error(evidence):
     assert any("invalid or duplicate build conformance record" in error for error in matrix["errors"])
     edit_index(evidence[0], lambda case, scenario: case.update({FIELD: "blas-on"}))
     assert any("not a list" in error for error in matrix_for(evidence)["errors"])
+
+
+ROUTE = {"code": "nirs4all.explicit_legacy_engine", "engine": "legacy", "operation": "run", "schema_version": 1}
+TYPED_HOST = {**SDK, "python": "3.11.15", "numpy": "2.4.6", "sdk_version": "1.4.15", "library_revision": "e" * 40}
+IDS = ["a", "b", "c", "d"]
+FOLDS = [{"name": "fold-0", "input_partition": "fit", "sample_ids": IDS, "values": [1, 2, -1, -1]},
+         {"name": "fold-1", "input_partition": "fit", "sample_ids": IDS, "values": [-1, -1, 1, 2]}]
+# The same membership sets with the within-fold order of the first fold swapped.
+SWAPPED = [{**FOLDS[0], "values": [2, 1, -1, -1]}, FOLDS[1]]
+
+
+def read_record(path):
+    """The record `typed_row` reads from a sealed archive: run, recipe, result, dataset digest and archive digest."""
+    with zipfile.ZipFile(path) as archive:
+        found = {name: archive.read(f"{name}.json") for name in ("run", "recipe", "result", "dataset")}
+    return {"run": json.loads(found["run"]), "recipe": json.loads(found["recipe"]),
+            "result": json.loads(found["result"]), "datasetSha256": hashlib.sha256(found["dataset"]).hexdigest(),
+            "sha256": sealed(path)}
+
+
+def typed_conformed(evidence, build="blas-on", sha=BLAS_SHA, outputs=FOLDS, damage=None, kind="folds"):
+    """Turn the BLAS display row into a typed record of a replayed CPU-build archive of the fold set.
+
+    ``damage`` rewrites the sealed build archive after its record was computed (runtime fields, or its ``role``),
+    and re-seals the record's digest.
+    """
+    sdk = evidence[0]
+    primary, path = sdk / "m/tall/python-binding.n4a", sdk / f"m/tall/python-{build}.n4a"
+
+    def seal(role="variant", **changes):
+        runtime = {**TYPED_HOST, "native_library_sha256": sha, "build_profile": build, "route": ROUTE,
+                   "source_archive_sha256": sealed(primary), **changes}
+        write_archive(path, role, runtime, result=json.dumps({"outputs": outputs}).encode())
+
+    write_archive(primary, "binding", {**TYPED_HOST, "native_library_sha256": PORTABLE_SHA,
+                                       "build_profile": "dev-release", "engine_receipt": ROUTE},
+                  result=json.dumps({"outputs": FOLDS}).encode())
+    seal()
+    claim = typed_row(build, f"m/tall/python-{build}.n4a", read_record(path), read_record(primary),
+                      {"id": "tall", "kind": "folds"})
+    if damage:
+        seal(**damage)
+        claim = {**claim, "archiveSha256": sealed(path)}
+
+    def attach(case, scenario):
+        case["kind"] = kind
+        case["variantArchives"] = [link for link in case["variantArchives"] if link["label"] != "BLAS"]
+        scenario["variants"] = [row for row in scenario["variants"] if row["name"] != "BLAS"]
+        case[FIELD] = [claim]
+
+    edit_index(sdk, attach)
+    return claim, path
+
+
+def test_typed_build_conformance_covers_its_build_without_a_variant_row(evidence):
+    claim, _ = typed_conformed(evidence)
+    assert claim["comparison"]["kind"] == "folds" and claim["comparison"]["status"] == "pass"
+    index = json.loads((evidence[0] / "index.json").read_bytes())[METHOD]
+    assert all(row["implementationType"] != "build" for row in index["scenarios"][0]["variants"])
+    matrix, cell = compute_cell(evidence)
+    assert matrix["errors"] == [] and matrix["release_ready"], gap_message(matrix)
+    assert cell["status"] == "covered" and cell["axis"] == "build conformance" and cell["verdict"] == "pass"
+    assert cell["archive"] == "m/tall/python-blas-on.n4a"
+    assert matrix["summary"]["cells"]["compute:blas-on"] == {"covered": 1}
+    assert read_record(evidence[0] / "m/tall/python-blas-on.n4a")["run"]["role"] == "variant"
+    assert read_record(evidence[0] / "m/tall/python-binding.n4a")["run"]["role"] == "binding"
+    assert "dispatch" not in json.dumps(cell)
+
+
+def test_a_changed_fold_order_is_an_explicit_typed_failure(evidence):
+    claim, _ = typed_conformed(evidence, outputs=SWAPPED)
+    assert claim["comparison"]["status"] == "fail" and claim["comparison"]["order_differences"] == 2
+    matrix, cell = compute_cell(evidence)
+    assert cell["status"] == "comparison_not_accepted" and cell["verdict"] == "fail"
+    assert matrix["errors"] == [] and matrix["summary"]["gaps"] == {"compute": 1}
+    assert not matrix["release_ready"]
+
+    def forge(case, scenario):
+        case[FIELD][0]["comparison"]["status"] = "pass"
+
+    edit_index(evidence[0], forge)
+    matrix, cell = compute_cell(evidence)
+    assert cell["status"] == "build_conformance_mismatch" and "does not replay" in cell["reason"]
+    assert any("build conformance record rejected" in error for error in matrix["errors"])
+
+
+def test_a_typed_record_must_name_the_scope_primary_and_the_identified_build(evidence):
+    typed_conformed(evidence)
+
+    def other_source(case, scenario):
+        case[FIELD][0]["sourceArchiveSha256"] = sealed(evidence[0] / "m/tall/python-reference.n4a")
+
+    edit_index(evidence[0], other_source)
+    matrix, cell = compute_cell(evidence)
+    assert cell["status"] == "build_conformance_mismatch" and "primary archive" in cell["reason"]
+
+    typed_conformed(evidence, sha=PORTABLE_SHA)  # a build archive that loaded the portable library
+    matrix, cell = compute_cell(evidence)
+    assert cell["status"] == "build_conformance_mismatch" and "run on dev-release" in cell["reason"]
+    assert not matrix["release_ready"]
+
+    typed_conformed(evidence, sha="c" * 64)
+    matrix, cell = compute_cell(evidence)
+    assert cell["status"] == "unidentified_build" and matrix["errors"] == []
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"damage": {"source_archive_sha256": "7" * 64}},
+    {"damage": {"build_profile": "omp-on"}},
+    {"damage": {"route": {**ROUTE, "engine": "dag"}}},
+    {"damage": {"sdk_version": "1.4.16"}},
+    {"damage": {"role": "binding"}},
+], ids=["source-digest", "build", "route", "sdk", "role"])
+def test_a_replayed_archive_of_another_source_build_route_or_role_is_not_credited(evidence, kwargs):
+    typed_conformed(evidence, **kwargs)
+    matrix, cell = compute_cell(evidence)
+    assert cell["status"] == "build_conformance_mismatch" and not matrix["release_ready"]
+    assert "cannot be replayed" in cell["reason"] or "run on" in cell["reason"]
+
+
+def test_a_typed_record_on_a_scope_that_has_no_typed_check_is_not_credited(evidence):
+    typed_conformed(evidence, kind="prediction")
+    matrix, cell = compute_cell(evidence)
+    assert cell["status"] == "build_conformance_mismatch" and "not a typed SDK check" in cell["reason"]
+
+
+def test_a_numeric_retention_record_keeps_the_prediction_replay(evidence):
+    conformed(evidence)
+    edit_index(evidence[0], lambda case, scenario: case.update(kind="retention"))
+    matrix, cell = compute_cell(evidence)
+    assert matrix["errors"] == [] and matrix["release_ready"], gap_message(matrix)
+    assert cell["status"] == "covered" and cell["axis"] == "build conformance"
 
 
 CUDA_SHA = "d" * 64
