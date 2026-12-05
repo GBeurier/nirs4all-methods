@@ -54,6 +54,7 @@ CAPTURE = "qualification_capture_selection"
 PROFILE = "python-sdk-supervised-selection-v1"
 COLUMN_FILTER_PROFILE = "python-sdk-column-filter-v1"
 INTERVAL_METHOD = "selection.interval"
+INTERVAL_SELECTOR_METHOD = "selection.interval_select"
 INTERVAL_OPERATOR = "n4m.feature_selection.Selector(interval_select)"
 COLUMN_REFERENCES = {
     "filters.correlation": ("scipy.stats.pearsonr", "scipy"),
@@ -487,8 +488,9 @@ def experiment(
     versions = registry.R_PACKAGE_VERSIONS
     rows = []
     shape_report = []
+    fixture_method = INTERVAL_METHOD if method == INTERVAL_SELECTOR_METHOD else method
     for case in column_filter_cases() if method in COLUMN_REFERENCES else cases():
-        if case.method != method:
+        if case.method != fixture_method:
             continue
         x, y = (case.inputs[key].astype(np.float32) for key in ("X", "Y"))
         rng = np.random.default_rng(case.seed + 1)
@@ -690,7 +692,7 @@ def main() -> int:
     parser.add_argument("--core-sdk", required=True, type=Path)
     parser.add_argument("--node", default="node")
     parser.add_argument("--out", type=Path)
-    parser.add_argument("--method", choices=sorted(available | {INTERVAL_METHOD}))
+    parser.add_argument("--method", choices=sorted(available | {INTERVAL_METHOD, INTERVAL_SELECTOR_METHOD}))
     parser.add_argument("--third-party", action="store_true")
     parser.add_argument(
         "--extend",
