@@ -816,10 +816,20 @@ def verify_prediction_pair(source, method, case, scenario, sdk, node):
     return paths[0].parent, archive_scenario
 
 
+def _build_variants(case, scenario):
+    """Split the build rows and archive links from the host rows a later host staging appended to them."""
+    rows, links = scenario.get("variants", []), case.get("variantArchives", [])
+    if len(rows) != len(links):
+        return rows, links  # unpaired: the build comparison below refuses them as recorded
+    pairs = [(row, link) for row, link in zip(rows, links, strict=True) if row.get("implementationType") != "binding"]
+    return [row for row, _ in pairs], [link for _, link in pairs]
+
+
 def verify_prediction_variants(source, directory, portable, case, scenario, sdk, node):
     runtime = portable["run"]["runtime"]
     tolerance = runtime.get("variant_tolerance")
-    if tolerance is None and not (case.get("variantArchives") or scenario.get("variants") or CONFORMANCE in case):
+    recorded_rows, recorded_links = _build_variants(case, scenario)
+    if tolerance is None and not (recorded_links or recorded_rows or CONFORMANCE in case):
         return
     require_build(runtime, PORTABLE)
     if (runtime["build_profile"] != PORTABLE or not isinstance(tolerance, (int, float))
@@ -866,7 +876,7 @@ def verify_prediction_variants(source, directory, portable, case, scenario, sdk,
         if row:
             rows.append(row)
             links.append({"label": f"{row['name']} SDK archive", "path": path.as_posix()})
-    if rows != scenario.get("variants", []) or links != case.get("variantArchives", []):
+    if rows != recorded_rows or links != recorded_links:
         raise ValueError(f"{directory}: variant rows or archive links disagree with the recorded runs")
     if CONFORMANCE in case and not rows_agree(conformance, case[CONFORMANCE]):
         raise ValueError(f"{directory}: build conformance records disagree with the archived builds")

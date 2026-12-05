@@ -1,11 +1,13 @@
 """Language-specific identity of a host final fit of an archived Python SDK regression."""
 
 from copy import deepcopy
+from pathlib import Path
 
 import pytest
 
 from benchmarks.cross_binding.stage_spectral_sdk_preview import (
     _archived_prediction_host_check,
+    verify_prediction_variants,
 )
 
 METHOD = "aom_pop.aom_pls"
@@ -154,3 +156,27 @@ def test_octave_must_have_transported_the_exact_binary64_matrices():
 def test_an_unknown_language_is_refused():
     record, run = host("R")
     assert not check("Julia", record, run)
+
+
+def host_variants():
+    row = {"name": "Core WASM SDK", "implementationType": "binding", "bindingRoute": "js_wasm"}
+    return row, {"label": "Core WASM SDK archive", "path": "m/s/core-wasm-sdk/core-wasm-sdk.n4a"}
+
+
+def test_host_rows_alone_leave_the_cpu_build_check_to_the_build_archives():
+    row, link = host_variants()
+    primary = {"run": {"runtime": {}}}  # a staged SDK archive: no build stamp and no variant tolerance
+    case = {"id": "s", "variantArchives": [link]}
+    verify_prediction_variants(Path("/nonexistent"), Path("m/s"), primary, case, {"variants": [row]}, None, "node")
+
+
+def test_a_build_row_still_needs_the_stamped_portable_primary_and_matching_archives():
+    row, link = host_variants()
+    build = {"name": "BLAS build", "implementationType": "build"}
+    primary = {"run": {"runtime": {}}}
+    case = {"id": "s", "variantArchives": [{"label": "BLAS", "path": "m/s/python-blas-on.n4a"}, link]}
+    with pytest.raises(ValueError, match="does not match the requested build"):
+        verify_prediction_variants(Path("/nonexistent"), Path("m/s"), primary, case, {"variants": [build, row]}, None, "node")
+    with pytest.raises(ValueError):  # unpaired rows and links are never accepted
+        verify_prediction_variants(Path("/nonexistent"), Path("m/s"), primary, {"id": "s", "variantArchives": [link]},
+                                   {"variants": [build, row]}, None, "node")
