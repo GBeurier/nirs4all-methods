@@ -1,7 +1,15 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Run C++ and the sklearn reference outside n4a on matched prediction inputs."""
+"""Run C++ and the stock reference outside n4a on matched prediction inputs.
+
+The live reference is the callable the sealed SDK reference archive recorded: scikit-learn, an R package through
+``Rscript``, the GNU Octave libPLS or ``diPLSlib``. It is called in its own process family on the arrays the archived SDK
+refit consumed, and the portable C++ probe is a plain executable over the public C ABI. The case is refused, with its
+reason, whenever the installed reference differs from the archived package versions or the materialized inputs differ from
+the archived refit.
+"""
 
 import argparse
+import copy
 import hashlib
 import json
 import os
@@ -24,10 +32,13 @@ from benchmarks.cross_binding.matched_route_evidence import (
 from benchmarks.cross_binding.pipeline_qualification import write_json
 from benchmarks.cross_binding.qualify_spectral_variants import identify_build
 from benchmarks.cross_binding.run_prediction_qualification import (
+    R_LATENT_PACKAGES,
     archived_refit_sample_weight,
     materialize_prediction_dataset,
+    octave_runtime,
     prediction_fit_arrays,
     prediction_fit_fingerprints,
+    r_latent_runtime,
     sdk_model,
     sdk_predictions,
 )
@@ -59,6 +70,27 @@ def _prediction_run(identifier, role, language, learner, values, runtime, sample
     }
 
 
+_ENVIRONMENTS = {}
+
+
+def _reference_environment(operator):
+    """Installed versions of the stock callable behind a sealed reference operator, or None outside the stock cohort."""
+    if operator not in _ENVIRONMENTS:
+        environment = {"numpy": version("numpy"), "scikit_learn": version("scikit-learn")}
+        if operator.startswith(("sklearn.", "sklearn_reference.")):
+            found = environment
+        elif operator in R_LATENT_PACKAGES:
+            found = {**environment, "r_latent_reference": r_latent_runtime({R_LATENT_PACKAGES[operator]})}
+        elif operator.startswith("octave_reference."):
+            found = {**environment, "octave": octave_runtime()}
+        elif operator == "diplslib.DIPLS":
+            found = {**environment, "diplslib": version("diPLSlib")}
+        else:
+            found = None
+        _ENVIRONMENTS[operator] = found
+    return copy.deepcopy(_ENVIRONMENTS[operator])
+
+
 def _sample_weight(native, reference):
     """Re-observe both SDK refits before applying weights to a direct call."""
     influence = native["recipe"].get("fit_influence")
@@ -80,23 +112,20 @@ def _sample_weight(native, reference):
     return weights, {"weight_refit_replay": proof}
 
 
-def _measure(method, verified, builds, revision, versions):
+def _measure(method, verified, builds, revision):
     case = verified["case"]
     primary, = (row for row in case["comparisons"] if row["comparison_kind"] in PRIMARY_KINDS)
     native, reference = (verified["records"][primary[key]] for key in ("left", "right"))
     ref_learner = reference["recipe"]["pipeline"][-1]
     learner = native["recipe"]["pipeline"][-1]
-    if (reference["recipe"].get("language") != "Python"
-            or not ref_learner.get("operator", "").startswith(("sklearn.", "sklearn_reference."))):
-        return "reference outside the sklearn prediction cohort"
-    if native["recipe"].get("na_policy") or native["recipe"].get("target_domain"):
-        return "requires the missing-data or domain-specific direct protocol"
-    if set(learner["params"]) & {"feature_groups", "blocks"}:
-        return "requires declared block widths or feature-group IDs"
+    if reference["recipe"].get("language") != "Python":
+        return "reference archive is not a Python SDK run"
+    if (versions := _reference_environment(ref_learner.get("operator", ""))) is None:
+        return "reference outside the stock-library prediction cohort"
     if not learner["operator"].startswith("n4m.roles."):
         return "archive does not use a Methods role"
     if any(reference["run"]["runtime"].get(key) != value for key, value in versions.items()):
-        return "installed sklearn routes differ from the archived package versions"
+        return "installed reference routes differ from the archived package versions"
 
     data, _ = materialize_prediction_dataset(case["id"], native["dataset"], native["recipe"])
     arrays = prediction_fit_arrays(data)
@@ -110,6 +139,19 @@ def _measure(method, verified, builds, revision, versions):
     weights, proof = _sample_weight(native, reference)
     sample_ids = native["dataset"]["evaluate"]["sample_ids"]
     fit_args = {"sample_weight": weights} if weights is not None else {}
+    # Feature groups, block widths and the unlabelled target-domain rows are fit inputs of the role, not hyper-parameters.
+    probe_params = {key: value for key, value in learner["params"].items() if key not in {"blocks", "feature_groups"}}
+    probe_inputs = {}
+    if "feature_groups" in learner["params"]:
+        probe_inputs["feature_groups"] = np.asarray(learner["params"]["feature_groups"])
+    if "blocks" in learner["params"]:
+        probe_inputs["block_sizes"] = np.asarray(learner["params"]["blocks"])
+    if native["recipe"].get("target_domain"):
+        domain = native["dataset"]["target_domain"]
+        if set(domain["sample_ids"]) & set(native["dataset"]["fit"]["sample_ids"] + sample_ids):
+            raise ValueError(f"{method}/{case['id']}: target-domain rows share identities with the calibration or held-out rows")
+        probe_inputs["target_domain"] = np.asarray(domain["x"], dtype=np.float64)
+        fit_args["X_target"] = probe_inputs["target_domain"]
     expected = sdk_model(ref_learner).fit(train, target, **fit_args).predict(test)
     expected = np.asarray(expected).reshape(len(sample_ids), -1)
     shared = {"dataset_sha256": verified["dataset_sha256"], "effective_input_sha256": inputs}
@@ -134,8 +176,9 @@ def _measure(method, verified, builds, revision, versions):
             raise ValueError(f"{method}/{case['id']}/{build}: SDK and CLI source or input identities differ")
         prediction, _ = probe_transform(
             info["probe"], info["library_path"], revision, metadata["library_version"],
-            method, learner["params"], train, test, target, None, False,
+            method, probe_params, train, test, target, None, False,
             env=info["env"], threads=metadata["effective_threads"], role="predict", sample_weights=weights,
+            **probe_inputs,
         )
         cpp_learner = {**learner, "operator": "n4m_estimator_fit + n4m_estimator_predict", "method": method}
         runs.append(_prediction_run(f"cli-cpp-{build}", "direct", "C++", cpp_learner, prediction,
@@ -163,7 +206,6 @@ def _measure(method, verified, builds, revision, versions):
 def campaign(args):
     index = json.loads((args.preview / "index.json").read_bytes())
     builds = {name: identify_build(args.build_root, key, name, args.revision) for key, name in BUILDS.items()}
-    versions = {"numpy": version("numpy"), "scikit_learn": version("scikit-learn")}
     jobs = []
     for method, entry in index.items():
         if args.method and method not in args.method:
@@ -187,26 +229,37 @@ def campaign(args):
         directory = args.preview / method
         hosts = tuple((directory, host) for host in receipt["hosts"])
         replays = tuple(receipt["replays"])
-        checked = verify_matched_case(directory, method, raw, args.core_sdk, args.node, hosts, replays)
-        measured = _measure(method, checked, builds, args.revision, versions)
-        if isinstance(measured, str):
-            return measured
-        runs, edges = measured
-        raw = {**raw, "runs": [*raw["runs"], *runs], "comparisons": [*raw["comparisons"], *edges]}
-        checked = verify_matched_case(directory, method, raw, args.core_sdk, args.node, hosts, replays)
-        _, updated = matched_pair(checked, method, case["id"], receipt["hardware"])
+        try:
+            checked = verify_matched_case(directory, method, raw, args.core_sdk, args.node, hosts, replays)
+            measured = _measure(method, checked, builds, args.revision)
+            if isinstance(measured, str):
+                return measured
+            runs, edges = measured
+            raw = {**raw, "runs": [*raw["runs"], *runs], "comparisons": [*raw["comparisons"], *edges]}
+            checked = verify_matched_case(directory, method, raw, args.core_sdk, args.node, hosts, replays)
+            _, updated = matched_pair(checked, method, case["id"], receipt["hardware"])
+        except Exception as error:  # noqa: BLE001 - one refused case is reported with its reason, never hides the others
+            return f"{type(error).__name__}: {error}"[:300]
         return relative, {**receipt, "case": raw}, updated["directControls"], edges
 
     methods = set()
     counts = Counter()
-    omissions = Counter()
+    omissions = {}
     with TemporaryDirectory(dir=args.out.parent) as work, threadpool_limits(limits=1), ThreadPoolExecutor(max_workers=args.workers) as pool:
         stage = Path(work) / "preview"
-        copy = os.link if args.preview.stat().st_dev == Path(work).stat().st_dev else shutil.copy2
-        shutil.copytree(args.preview, stage, copy_function=copy)
-        for (method, case), outcome in zip(jobs, pool.map(measure, jobs), strict=True):
+        link = os.link if args.preview.stat().st_dev == Path(work).stat().st_dev else shutil.copy2
+        outcomes = list(pool.map(measure, jobs))
+        if args.slice:
+            # Only the methods that gained a measurement: every file of their case directories, unchanged, plus the new receipts.
+            stage.mkdir()
+            for method in sorted({method for (method, _), outcome in zip(jobs, outcomes, strict=True)
+                                  if not isinstance(outcome, str)}):
+                shutil.copytree(args.preview / method, stage / method, copy_function=link)
+        else:
+            shutil.copytree(args.preview, stage, copy_function=link)
+        for (method, case), outcome in zip(jobs, outcomes, strict=True):
             if isinstance(outcome, str):
-                omissions[outcome] += 1
+                omissions.setdefault(outcome, []).append(f"{method}/{case['id']}")
                 continue
             relative, receipt, controls, comparisons = outcome
             temp = stage / relative.with_suffix(".tmp")
@@ -216,10 +269,11 @@ def campaign(args):
             methods.add(method)
             counts.update(edge["status"] for edge in comparisons)
         temporary_index = stage / "index.tmp"
-        write_json(temporary_index, index)
+        write_json(temporary_index, {method: index[method] for method in sorted(methods)} if args.slice else index)
         temporary_index.replace(stage / "index.json")
-        stage.rename(args.out)
-    print(json.dumps({"methods": sorted(methods), "comparisons": dict(counts), "omissions": dict(omissions)}, indent=2))
+        if methods:
+            stage.rename(args.out)
+    print(json.dumps({"methods": sorted(methods), "comparisons": dict(counts), "omissions": omissions}, indent=2))
     return 1 if counts["fail"] or not methods else 0
 
 
@@ -231,6 +285,9 @@ def main():
     parser.add_argument("--node", default="node")
     parser.add_argument("--method", action="append")
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--slice", action="store_true",
+                        help="write only the methods that gained a direct measurement (their complete case directories "
+                             "and index entries) instead of a complete copy of the preview")
     args = parser.parse_args()
     args.out, args.preview = args.out.resolve(), args.preview.resolve()
     if args.out.exists() or args.out.is_relative_to(args.preview):

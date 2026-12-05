@@ -58,3 +58,21 @@ def test_concurrent_weight_replays_never_overlap(monkeypatch):
     for thread in threads:
         thread.join()
     assert max(overlaps) == 1, "SDK replays overlapped"
+
+
+def test_only_stock_library_references_are_run_directly(monkeypatch):
+    monkeypatch.setattr(cli, "_ENVIRONMENTS", {})
+    monkeypatch.setattr(cli, "version", lambda package: {"numpy": "2.4.6", "scikit-learn": "1.9.1", "diPLSlib": "2.5.0"}[package])
+    monkeypatch.setattr(cli, "r_latent_runtime", lambda packages: {"r": "4.3.3", **dict.fromkeys(packages, "9.9")})
+    monkeypatch.setattr(cli, "octave_runtime", lambda: "10.3.0")
+    base = {"numpy": "2.4.6", "scikit_learn": "1.9.1"}
+    assert cli._reference_environment("sklearn_reference.WeightedPLS") == base
+    assert cli._reference_environment("r_reference.PLSGLM") == {**base, "r_latent_reference": {"r": "4.3.3", "plsRglm": "9.9"}}
+    assert cli._reference_environment("octave_reference.ECR") == {**base, "octave": "10.3.0"}
+    assert cli._reference_environment("diplslib.DIPLS") == {**base, "diplslib": "2.5.0"}
+    # A NumPy port of the algorithm is a control of the harness, never the canonical stock reference.
+    assert cli._reference_environment("numpy_reference.ROSA") is None
+    assert cli._reference_environment("r_reference.NotARegisteredReference") is None
+    # The caller may edit its copy without changing what the next case sees.
+    cli._reference_environment("r_reference.PLSGLM")["r_latent_reference"]["r"] = "other"
+    assert cli._reference_environment("r_reference.PLSGLM")["r_latent_reference"]["r"] == "4.3.3"
