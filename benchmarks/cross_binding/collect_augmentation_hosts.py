@@ -175,8 +175,6 @@ def _collect_scope(preview, out, sdk, node, index, case, method, scenario, sourc
         verify_augmentation_host_run(host, method, native, archived, comparison, route)
     except ValueError as error:
         problems.append(str(error))
-    if problems:
-        return "; ".join(problems)
     audit = {"reference_max_abs": None, "cpp_max_abs": None}
     tolerance = case["tolerance"]
     reference_check = edge({"python-reference": _outputs(reference), host.run_id: _outputs(archived)}, "python-reference",
@@ -189,8 +187,10 @@ def _collect_scope(preview, out, sdk, node, index, case, method, scenario, sourc
         audit["cpp_max_abs"] = cpp_check["max_abs_error"]
         checks.append(cpp_check)
     if any(check["status"] != "pass" for check in checks):
-        return "generated rows differ: " + ", ".join(f"{c['left']}={c['max_abs_error']:.3g}" for c in checks
-                                                     if c["status"] != "pass")
+        problems.append("generated rows differ: " + ", ".join(f"{c['left']}={c['max_abs_error']:.3g}" for c in checks
+                                                              if c["status"] != "pass"))
+    if problems:
+        return "; ".join(problems)
     audit["float64_vs_hosts"] = {run["id"]: _float64_against(archived, record)
                                  for (run, _), record in zip(peers, peer_records, strict=True)}
     directory = out / method / scenario
