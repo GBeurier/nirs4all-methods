@@ -26,6 +26,116 @@ export function readResultStrings(result: number, key: number, scratch: number):
     return values;
 }
 
+/** Native kind of a result entry, named after n4m_method_result_entry_kind_t. */
+export type MethodResultKind =
+    "double_matrix" | "int_vector" | "int64_vector" | "scalar" | "string_vector";
+
+/** Kind names indexed by their n4m_method_result_entry_kind_t value. */
+const RESULT_KINDS: readonly MethodResultKind[] =
+    ["double_matrix", "int_vector", "int64_vector", "scalar", "string_vector"];
+
+/**
+ * One named result entry with its native kind. Every value is a JS-owned copy:
+ * a row-major binary64 matrix with the native rows and columns (zero extents
+ * included), one binary64 scalar (distinct from a 1x1 matrix), int32 values, exact
+ * signed int64 values as BigInt, or UTF-8 strings.
+ */
+export type TypedResultEntry =
+    | { readonly name: string; readonly kind: "double_matrix"; readonly value: Matrix }
+    | { readonly name: string; readonly kind: "int_vector"; readonly value: Int32Array }
+    | { readonly name: string; readonly kind: "int64_vector"; readonly value: BigInt64Array }
+    | { readonly name: string; readonly kind: "scalar"; readonly value: number }
+    | { readonly name: string; readonly kind: "string_vector"; readonly value: string[] };
+
+function readCount(m: ReturnType<typeof getModule>, at: number, what: string): number {
+    const count = BigInt(m.getValue(at, "i64"));
+    if (count < 0n || count > BigInt(Number.MAX_SAFE_INTEGER)) {
+        throw new RangeError(`Invalid native ${what}.`);
+    }
+    return Number(count);
+}
+
+/** Copy one entry of a borrowed result; `kind` is its n4m_method_result_entry_kind_t. */
+export function readTypedEntry(result: number, name: string, kind: number): TypedResultEntry {
+    const m = getModule();
+    const kindName = RESULT_KINDS[kind];
+    if (kindName === undefined) throw new RangeError(`Unknown native result kind ${kind} for '${name}'.`);
+    const keyBytes = m.lengthBytesUTF8(name) + 1;
+    const key = m._malloc(keyBytes);
+    const scratch = m._malloc(24);
+    try {
+        m.stringToUTF8(name, key, keyBytes);
+        if (kindName === "double_matrix") {
+            checkStatus(m.ccall("n4m_method_result_get_double_matrix", "number",
+                ["number", "number", "number", "number", "number"],
+                [result, key, scratch, scratch + 8, scratch + 16]));
+            const rows = readCount(m, scratch + 8, `row count of '${name}'`);
+            const cols = readCount(m, scratch + 16, `column count of '${name}'`);
+            const start = (m.getValue(scratch, "i32") >>> 0) / 8;
+            if (rows * cols > m.HEAPF64.length - start) {
+                throw new RangeError(`Invalid double matrix buffer for '${name}'.`);
+            }
+            // Same-type typed-array copy: every binary64 bit pattern is kept.
+            return { name, kind: kindName, value: { data: m.HEAPF64.slice(start, start + rows * cols), rows, cols } };
+        }
+        if (kindName === "scalar") {
+            checkStatus(m.ccall("n4m_method_result_get_scalar", "number",
+                ["number", "number", "number"], [result, key, scratch]));
+            return { name, kind: kindName, value: m.getValue(scratch, "double") };
+        }
+        if (kindName === "int_vector") {
+            checkStatus(m.ccall("n4m_method_result_get_int_vector", "number",
+                ["number", "number", "number", "number"], [result, key, scratch, scratch + 8]));
+            const start = (m.getValue(scratch, "i32") >>> 0) / 4;
+            const size = m.getValue(scratch + 8, "i32");
+            if (size < 0) throw new RangeError(`Invalid native length of '${name}'.`);
+            return { name, kind: kindName, value: m.HEAP32.slice(start, start + size) };
+        }
+        if (kindName === "int64_vector") {
+            checkStatus(m.ccall("n4m_method_result_get_int64_vector", "number",
+                ["number", "number", "number", "number"], [result, key, scratch, scratch + 8]));
+            const start = m.getValue(scratch, "i32") >>> 0;
+            const size = readCount(m, scratch + 8, `length of '${name}'`);
+            if (size > Math.floor((m.HEAPU8.byteLength - start) / 8)) {
+                throw new RangeError(`Invalid int64 vector buffer for '${name}'.`);
+            }
+            const value = new BigInt64Array(size);
+            const view = new DataView(m.HEAPU8.buffer, m.HEAPU8.byteOffset + start, size * 8);
+            for (let i = 0; i < size; i += 1) value[i] = view.getBigInt64(i * 8, true);
+            return { name, kind: kindName, value };
+        }
+        return { name, kind: kindName, value: readResultStrings(result, key, scratch) };
+    } finally {
+        m._free(key);
+        m._free(scratch);
+    }
+}
+
+/**
+ * Every entry of a borrowed n4m_method_result_t, in native enumeration order
+ * (n4m_method_result_entry), each with its native kind. The caller keeps
+ * ownership of `result`.
+ */
+export function readTypedEntries(result: number): TypedResultEntry[] {
+    const m = getModule();
+    const scratch = m._malloc(8);
+    try {
+        checkStatus(m.ccall("n4m_method_result_entry_count", "number", ["number", "number"],
+            [result, scratch]));
+        const count = m.getValue(scratch, "i32");
+        const entries: TypedResultEntry[] = [];
+        for (let i = 0; i < count; ++i) {
+            checkStatus(m.ccall("n4m_method_result_entry", "number",
+                ["number", "number", "number", "number"], [result, i, scratch, scratch + 4]));
+            entries.push(readTypedEntry(result, m.UTF8ToString(m.getValue(scratch, "i32")),
+                m.getValue(scratch + 4, "i32")));
+        }
+        return entries;
+    } finally {
+        m._free(scratch);
+    }
+}
+
 export class MethodResult {
     private _ptr: number;
 
@@ -78,6 +188,11 @@ export class MethodResult {
 
     get handle(): number {
         return this._ptr;
+    }
+
+    /** Every entry in native order with its native kind (see TypedResultEntry). */
+    entries(): TypedResultEntry[] {
+        return readTypedEntries(this._ptr);
     }
 
     /** Read a named double matrix by name. Returns a copy in JS-owned memory. */

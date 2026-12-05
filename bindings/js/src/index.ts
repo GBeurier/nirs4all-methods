@@ -51,10 +51,10 @@ export {
     ppDestroy,
     type PpOperator,
 } from "./preprocessing.js";
-export { MethodResult } from "./methodResult.js";
+export { MethodResult, type MethodResultKind, type TypedResultEntry } from "./methodResult.js";
 export { NativeModel, type ComponentResolution } from "./nativeModel.js";
 export { NativeEstimator, NativeMethod, NativeProcedure, manifest, methodClass, type AffineCoefficients,
-         type LatentStructure, type ModelImportanceKind, type ModelImportanceOptions, type Augmenter, type Classifier, type FitInputs, type Fold, type ParamType, type ParamValue, type ProbabilisticClassifier, type Procedure, type ProcedureOutput, type Regressor, type SampleFilter, type Selector, type Splitter, type TargetMixingAugmenter, type TargetMixingResult, type Transformer } from "./estimatorRoles.js";
+         type LatentStructure, type ModelImportanceKind, type ModelImportanceOptions, type Augmenter, type Classifier, type FitInputs, type Fold, type ParamType, type ParamValue, type ProbabilisticClassifier, type Procedure, type ProcedureOutput, type ProcedureResult, type Regressor, type SampleFilter, type Selector, type Splitter, type TargetMixingAugmenter, type TargetMixingResult, type Transformer } from "./estimatorRoles.js";
 export * from "./estimatorRolesGenerated.js";
 export { RolePipeline, type ClassLabel, type PipelineRole, type RolePipelineState, type RolePipelineStepInfo, type RoleStep } from "./rolePipeline.js";
 export { MultimodalPipeline, MultimodalClassifierPipeline, type MultimodalClassLabel, type MultimodalRecipe, type MultimodalSourceSchema, type MultimodalSourceSchemas, type MultimodalBlocks, type RawTensor } from "./multimodalPipeline.js";
@@ -97,6 +97,13 @@ export function version(): string {
     const m = getModule();
     const ptr = m.ccall("n4m_get_version_string", "number",
                          [], []) as number;
+    return ptr === 0 ? "" : m.UTF8ToString(ptr);
+}
+
+/** Git revision the loaded WASM module was built from, or "" when none was recorded. */
+export function gitRevision(): string {
+    const m = getModule();
+    const ptr = m.ccall("n4m_get_git_revision", "number", [], []) as number;
     return ptr === 0 ? "" : m.UTF8ToString(ptr);
 }
 

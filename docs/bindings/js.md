@@ -25,5 +25,18 @@ method-result producer; see the
 [binding README](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/README.md)
 for its required context, configuration, and matrix-view setup.
 
+A generic procedure's `run()` returns its outputs by name, with integer
+vectors as JS numbers. `runTyped()` returns the same outputs in native order
+with their native kind: double matrices with their native shape, scalars as
+numbers, int32 vectors as `Int32Array` and int64 vectors as exact
+`BigInt64Array`. `version()`, `abiVersion()` and `gitRevision()` identify the
+loaded WASM module.
+
+```js
+const typed = new n4m.FiniteColumnQuantiles({ probabilities: [0.5] }).runTyped(X);
+typed.map((entry) => entry.kind);  // ["int64_vector", "double_matrix"]
+typed[0].value;                    // BigInt64Array, one count per column
+```
+
 Build and run the checked binding locally with `npm run build`, then stage the
 WASM artifact and run `npm test` from `bindings/js`.

@@ -10,7 +10,7 @@
 // (Regressor, Transformer, ...). Parameters, defaults, required inputs,
 // fitting and the portable N4ME state are native; this file marshals only.
 
-import { readResultStrings } from "./methodResult.js";
+import { readTypedEntries, readTypedEntry, type TypedResultEntry } from "./methodResult.js";
 import { checkStatus, getModule, makeMatrixView } from "./ffi.js";
 import type { Matrix } from "./types.js";
 
@@ -425,18 +425,7 @@ export abstract class NativeEstimator extends NativeMethod {
                 [handle, out]) as number;
             if (status === 10) return null;  // N4M_ERR_UNSUPPORTED: no fit diagnostics
             checkStatus(status);
-            const result = m.getValue(out, "i32");
-            checkStatus(m.ccall("n4m_method_result_entry_count", "number", ["number", "number"],
-                [result, out]) as number);
-            const count = m.getValue(out, "i32");
-            const entries: Record<string, ProcedureOutput> = {};
-            for (let i = 0; i < count; ++i) {
-                checkStatus(m.ccall("n4m_method_result_entry", "number",
-                    ["number", "number", "number", "number"], [result, i, out, out + 4]) as number);
-                const name = m.UTF8ToString(m.getValue(out, "i32"));
-                entries[name] = readEntry(result, name, m.getValue(out + 4, "i32"));
-            }
-            return entries;
+            return untypedOutputs(m.getValue(out, "i32"));
         } finally {
             m._free(out);
         }
@@ -813,7 +802,11 @@ export interface Fold {
     test: number[];
 }
 
-/** A named output: a matrix, an integer vector or a scalar. */
+/**
+ * A named output: a matrix, an integer vector, strings or a scalar. Integer
+ * vectors are JS numbers (an int64 beyond 2^53 rounds) and the native kind is
+ * not kept; NativeProcedure.runTyped() keeps both.
+ */
 export type ProcedureOutput = Matrix | number[] | string[] | number;
 
 /** Base of the generated procedures: one native run, no fitted state. */
@@ -892,62 +885,40 @@ export abstract class NativeProcedure extends NativeMethod {
 
     protected runOutputs(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>,
                          inputs: FitInputs = {}): Record<string, ProcedureOutput> {
-        return this.runRaw(X, y, inputs, (result) => {
-            const m = getModule();
-            const scratch = m._malloc(8);
-            try {
-                checkStatus(m.ccall("n4m_method_result_entry_count", "number", ["number", "number"],
-                    [result, scratch]) as number);
-                const count = m.getValue(scratch, "i32");
-                const out: Record<string, ProcedureOutput> = {};
-                for (let i = 0; i < count; ++i) {
-                    checkStatus(m.ccall("n4m_method_result_entry", "number",
-                        ["number", "number", "number", "number"], [result, i, scratch, scratch + 4]) as number);
-                    const name = m.UTF8ToString(m.getValue(scratch, "i32"));
-                    out[name] = readEntry(result, name, m.getValue(scratch + 4, "i32"));
-                }
-                return out;
-            } finally {
-                m._free(scratch);
-            }
-        });
+        return this.runRaw(X, y, inputs, untypedOutputs);
+    }
+
+    /**
+     * Run once and return every native output in native order with its native
+     * kind (see TypedResultEntry): binary64 matrices with their native shape,
+     * a scalar distinct from a 1x1 matrix, int32 vectors as Int32Array, int64
+     * vectors as exact BigInt64Array, strings as UTF-8. Inputs, parameters and
+     * refusals are those of run(); the untyped outputs of run() are unchanged.
+     */
+    runTyped(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>,
+             inputs: FitInputs = {}): ProcedureResult {
+        return this.runRaw(X, y, inputs, readTypedEntries);
     }
 }
 
-/** One named result entry (kinds of n4m_method_result_entry_kind_t). */
+/** Every output of one procedure run, in native order (NativeProcedure.runTyped). */
+export type ProcedureResult = TypedResultEntry[];
+
+/** The untyped view of one entry: integer vectors become number[] (int64 values beyond 2^53 round). */
+function untypedOutput(entry: TypedResultEntry): ProcedureOutput {
+    if (entry.kind === "int_vector") return Array.from(entry.value);
+    if (entry.kind === "int64_vector") return Array.from(entry.value, Number);
+    return entry.value;
+}
+
+/** Untyped outputs by name (run(), fitResult()). */
+function untypedOutputs(result: number): Record<string, ProcedureOutput> {
+    const out: Record<string, ProcedureOutput> = {};
+    for (const entry of readTypedEntries(result)) out[entry.name] = untypedOutput(entry);
+    return out;
+}
+
+/** One named entry, untyped; `kind` is its n4m_method_result_entry_kind_t. */
 function readEntry(result: number, name: string, kind: number): ProcedureOutput {
-    const m = getModule();
-    const key = cString(name);
-    const scratch = m._malloc(24);
-    try {
-        if (kind === 0) {
-            checkStatus(m.ccall("n4m_method_result_get_double_matrix", "number",
-                ["number", "number", "number", "number", "number"],
-                [result, key.ptr, scratch, scratch + 8, scratch + 16]) as number);
-            const rows = readI64(scratch + 8);
-            const cols = readI64(scratch + 16);
-            const data = m.getValue(scratch, "i32") / 8;
-            return { data: m.HEAPF64.slice(data, data + rows * cols), rows, cols };
-        }
-        if (kind === 3) {
-            checkStatus(m.ccall("n4m_method_result_get_scalar", "number", ["number", "number", "number"],
-                [result, key.ptr, scratch]) as number);
-            return m.getValue(scratch, "double");
-        }
-        if (kind === 1) {
-            checkStatus(m.ccall("n4m_method_result_get_int_vector", "number",
-                ["number", "number", "number", "number"], [result, key.ptr, scratch, scratch + 8]) as number);
-            const base = m.getValue(scratch, "i32");
-            return Array.from({ length: m.getValue(scratch + 8, "i32") }, (_, i) => m.getValue(base + 4 * i, "i32"));
-        }
-        if (kind === 4) return readResultStrings(result, key.ptr, scratch);
-        if (kind !== 2) throw new RangeError(`Unknown native result kind ${kind} for '${name}'.`);
-        checkStatus(m.ccall("n4m_method_result_get_int64_vector", "number",
-            ["number", "number", "number", "number"], [result, key.ptr, scratch, scratch + 8]) as number);
-        const base = m.getValue(scratch, "i32");
-        return Array.from({ length: readI64(scratch + 8) }, (_, i) => readI64(base + 8 * i));
-    } finally {
-        key.free();
-        m._free(scratch);
-    }
+    return untypedOutput(readTypedEntry(result, name, kind));
 }

@@ -8,6 +8,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Added
 
+- JS `NativeProcedure.runTyped(X, y?, inputs?)` returns every output of a
+  procedure in native order as `{ name, kind, value }`, read through the same
+  generic result C API and readers as `run()`: a double matrix is a row-major
+  `Float64Array` with its native rows and columns (none included), a scalar
+  is one number (not a 1x1 matrix), an int32 vector is an `Int32Array`, an
+  int64 vector is a `BigInt64Array` with every signed value exact and a
+  string vector is UTF-8 strings. Binary64 values are copied bit for bit.
+  `MethodResult.entries()` gives the same typed entries for any result
+  handle, and `gitRevision()` returns the revision the loaded WASM module was
+  built from. `run()`, `fitResult()` and the augmenter outputs keep their
+  untyped values (an int64 beyond 2^53 still rounds there). The C ABI
+  (2.26.0), the WASM module and the package version are unchanged.
 - R `n4m_run_typed(procedure, X, ...)` returns every output of a generic
   procedure in native order with its native kind, type and shape, read
   through the existing generic result C API: a double matrix keeps its rows

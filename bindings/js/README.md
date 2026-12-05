@@ -196,6 +196,10 @@ const coef = res.matrix("coefficients");          // typed array + shape
 res.destroy(); cfg.destroy(); ctx.destroy();
 ```
 
+`res.entries()` lists every entry in native order as `{ name, kind, value }`
+with its native kind (an int64 vector is an exact `BigInt64Array`). A generic
+procedure gives the same typed entries with `procedure.runTyped(X)`.
+
 ## Layout
 
 ```
