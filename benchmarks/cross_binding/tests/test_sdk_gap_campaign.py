@@ -336,6 +336,22 @@ def test_stage_publishes_only_verified_shards_on_a_separate_root(world, counted,
         cli(world, "stage", "--resume", "--core-sdk", str(core), "--stage-root", str(world / "evidence" / "stage"))
 
 
+def test_staging_accepts_a_raw_preview_with_the_same_archives(world, counted, stager):
+    raw = world / "raw-preview"
+    shutil.copytree(world / "evidence", raw)
+    index = json.loads((raw / "index.json").read_text())
+    index["preprocessing.ok"]["scenarios"][0]["label"] = "Measured scope"
+    (raw / "index.json").write_text(json.dumps(index))
+    options = ("--core-sdk", str(world / "core.js"), "--stage-preview", str(raw))
+    assert cli(world, "stage", *options) == 0
+    [argv] = stager
+    assert argv[argv.index("--preview") + 1] == str(raw)
+
+    (raw / "preprocessing.ok/one/python-binding.n4a").write_bytes(b"another measurement")
+    with pytest.raises(ValueError, match="different native archive"):
+        cli(world, "stage", "--resume", *options)
+
+
 REQUIRED_FLAGS = {  # the required options of each runner's own argument parser
     "wasm_transforms": {"--evidence", "--revision", "--core-sdk", "--methods-sdk", "--output"},
     "cpu_transforms": {"--preview", "--build-root", "--core-sdk", "--out", "--revision"},

@@ -911,7 +911,8 @@ def stage(plan: dict, outcomes: dict, evidence: Path, args, root: Path) -> dict:
     from scripts.sdk_release_matrix import NATIVE_BUILD_RECEIPTS
 
     stage_root = Path(args.stage_root) if args.stage_root else root / "stage"
-    for forbidden in (evidence.resolve(), Path(plan["matrix"]["path"]).resolve(), root / "shards"):
+    source = args.stage_preview.resolve(strict=True) if args.stage_preview else evidence
+    for forbidden in (evidence, source, Path(plan["matrix"]["path"]).resolve(), root / "shards"):
         resolved = stage_root.resolve()
         if resolved == forbidden or forbidden in resolved.parents or resolved in forbidden.parents:
             raise ValueError(f"stage root {stage_root} overlaps the input {forbidden}")
@@ -934,7 +935,20 @@ def stage(plan: dict, outcomes: dict, evidence: Path, args, root: Path) -> dict:
         return {**result, "status": "pending", "reason": "no verified shard results to stage"}
     if args.core_sdk is None:
         return {**result, "status": "pending", "reason": "--core-sdk not supplied"}
-    argv = _argv("stage_spectral_sdk_preview", ("--preview", evidence), ("--out", stage_root / "preview"),
+    if source != evidence:
+        measured = read_json(source / "index.json")
+        for method, entry in read_json(evidence / "index.json").items():
+            cases = {case["id"]: case for case in measured.get(method, {}).get("cases", [])}
+            for case in entry["cases"]:
+                original = cases.get(case["id"], {})
+                for role in ("native", "reference"):
+                    if path := case.get(role):
+                        audited = (evidence / path).resolve(strict=True)
+                        raw = (source / original.get(role, "")).resolve()
+                        if (not audited.is_relative_to(evidence) or not raw.is_relative_to(source)
+                                or not raw.is_file() or sha256_file(audited) != sha256_file(raw)):
+                            raise ValueError(f"{method}/{case['id']}: staging preview has a different {role} archive")
+    argv = _argv("stage_spectral_sdk_preview", ("--preview", source), ("--out", stage_root / "preview"),
                  ("--core-sdk", args.core_sdk), ("--node", args.node), ("--methods-sdk", args.methods_sdk),
                  ("--matched-report", stage_root / "matched-report.json"),
                  ("--refresh-hosts", "--matched-hosts" in flags))
@@ -945,7 +959,7 @@ def stage(plan: dict, outcomes: dict, evidence: Path, args, root: Path) -> dict:
     if args.native_evidence:
         audit_paths += [args.native_evidence / name for name in ("catalog-execution-v1.json", *NATIVE_BUILD_RECEIPTS)]
     identity = {"plan": plan["plan_sha256"], "argv": sha256_bytes(json.dumps(argv).encode()),
-                "source_tree": tree_sha256(evidence), "runtime": runtime_digests(args, "stage"),
+                "source_tree": tree_sha256(source), "runtime": runtime_digests(args, "stage"),
                 "audit": {str(path): sha256_file(path) for path in audit_paths if path.is_file()},
                 "results": {shard: outcomes[shard]["result_tree_sha256"] for shard in sorted(outcomes)
                             if outcomes[shard].get("result_tree_sha256")}}
@@ -959,7 +973,7 @@ def stage(plan: dict, outcomes: dict, evidence: Path, args, root: Path) -> dict:
             return {**result, **recorded, "reused": True}
     elif stage_root.exists():
         raise FileExistsError(f"{stage_root} exists and is not a staged campaign output")
-    needed = int(directory_bytes(evidence) * 1.2)
+    needed = int(directory_bytes(source) * 1.2)
     free = shutil.disk_usage(next(path for path in (stage_root, *stage_root.parents) if path.exists())).free
     if free < needed:
         return {**result, "status": "pending", "reason": f"the stager copies the preview: {needed} bytes needed, "
@@ -1014,6 +1028,8 @@ def parser() -> argparse.ArgumentParser:
                      help="also plan the Python SDK's positional outputs (component scores, wavelet coefficients, "
                      "filter-bank and positional features) on the spectra hosts, compared by one-based position")
     cli.add_argument("--stage-root", type=Path, help="separate root for the staged preview (default: <out>/stage)")
+    cli.add_argument("--stage-preview", type=Path,
+                     help="raw measured preview to extend when --evidence is the rendered site index")
     cli.add_argument("--composition", type=Path, help="comparison-predict.json for the post-stage audit")
     cli.add_argument("--native-evidence", type=Path, help="native receipts directory for the post-stage audit")
     return cli
