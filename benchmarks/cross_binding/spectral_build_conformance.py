@@ -207,9 +207,8 @@ def project(preview: Path, roots: list[Path], out: Path, core: Path, node: str,
             scopes=transform_scopes, portable_matches=same_outputs, accelerated=ACCELERATED) -> dict:
     """Copy ``preview`` and add every verified build conformance record and the observed variant rows.
 
-    ``scopes(index)`` lists the (method, case) scopes the replay roots must cover exactly. A case that already
-    records build conformance is refused: earlier receipts are never rewritten. ``portable_matches`` raises when
-    a portable replay is not its primary reproduced.
+    ``scopes(index)`` lists the (method, case) scopes the replay roots must cover exactly. An existing receipt for
+    a requested build cannot be replaced. ``portable_matches`` raises when a portable replay differs from its primary.
     """
     sealed = {}
     for root in roots:
@@ -233,7 +232,10 @@ def project(preview: Path, roots: list[Path], out: Path, core: Path, node: str,
             key = (method, case["id"])
             primary, member = primaries[key], sealed[key]
             scenario = next(row for row in index[method]["scenarios"] if row["id"] == case["id"])
-            if FIELD in case:
+            prior = case.get(FIELD, [])
+            if any(not well_formed(row) or row["sourceArchiveSha256"] != primary["sha256"] for row in prior):
+                raise ValueError(f"{method}/{case['id']}: existing build conformance does not match the primary")
+            if FIELD in case and (not prior or {row["build"] for row in prior}.intersection(accelerated)):
                 raise ValueError(f"{method}/{case['id']}: the scope already records build conformance")
             rows, links, claims = [], list(case.get("variantArchives", [])), []
             portable = member["records"][f"python-{PORTABLE}"]
@@ -256,14 +258,14 @@ def project(preview: Path, roots: list[Path], out: Path, core: Path, node: str,
                     links.append({"label": f"{display['name']} SDK archive", "path": path})
             if not all(well_formed(claim) for claim in claims):
                 raise ValueError(f"{method}/{case['id']}: malformed build conformance records")
-            case[FIELD] = claims
+            case[FIELD] = [*prior, *claims]
             if links or "variantArchives" in case:
                 case["variantArchives"] = links
             scenario["variants"] = [*scenario["variants"], *rows]
             shown += len(rows)
         write_json_like(staged / INDEX, index)
         staged.rename(out)
-    return {"cases": len(cases), "conformance_records": sum(len(case[FIELD]) for _, case in cases),
+    return {"cases": len(cases), "conformance_records": len(cases) * len(accelerated),
             "displayed_variant_rows": shown}
 
 

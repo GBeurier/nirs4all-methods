@@ -171,7 +171,7 @@ def test_a_keep_mask_conforms_only_when_every_decision_and_the_retained_identiti
     for change in ({"retained_ids": ["c1", "c4", "c3"]}, {"retained_ids": ["c1", "c3"]}, {"sample_ids": ["c1", "c2", "c3", "c5"]}):
         other = built("blas-on", source)
         other["result"]["outputs"][0].update(change)
-        with pytest.raises(ValueError, match="different output identities|different prediction identities"):
+        with pytest.raises(ValueError, match="different (output|sample) identities"):
             build_row("blas-on", "m/c/python-blas-on.n4a", other, source)
 
 

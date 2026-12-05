@@ -166,7 +166,8 @@ class Preview:
 
     def attach(self, selectors=None):
         args = type("Args", (), {"cases": None, "case": selectors or self.selectors, "preview": self.preview, "replay": [self.replay],
-                                 "out": self.tmp / "out", "core_sdk": Path("core"), "node": "node", "include_cuda": False})
+                                 "out": self.tmp / "out", "core_sdk": Path("core"), "node": "node",
+                                 "include_cuda": False, "cuda_only": False})
         return prediction.attach(args)
 
     def staged(self):
@@ -198,6 +199,37 @@ def test_a_scope_that_already_records_build_conformance_is_never_rewritten(tmp_p
     with pytest.raises(ValueError, match="already records build conformance"):
         preview.attach()
     assert not (tmp_path / "out").exists()
+
+
+def test_cuda_replay_preserves_the_existing_cpu_receipts(tmp_path, monkeypatch):
+    preview = Preview(tmp_path, monkeypatch, dispatch={"blas-on": [call()]})
+    preview.attach()
+    staged = tmp_path / "out"
+    prior = preview.staged()["cases"][0][FIELD]
+    preview.served[staged / METHOD / SCENARIO / PRIMARY_NAME] = preview.source
+
+    root = tmp_path / "cuda"
+    folder = root / METHOD / SCENARIO
+    folder.mkdir(parents=True)
+    runs = []
+    for build in ("dev-release", "cuda-on"):
+        path = folder / f"python-{build}.n4a"
+        path.write_bytes(f"sealed {build}".encode())
+        preview.served[path] = built(build, preview.source)
+        runs.append({"id": f"python-{build}", "archive": f"{SCENARIO}/{path.name}"})
+    (root / METHOD / "comparison-index.json").write_text(json.dumps({
+        "method_id": METHOD, "cases": [{"id": SCENARIO, "runs": runs}],
+    }))
+
+    final = tmp_path / "with-cuda"
+    args = type("Args", (), {"cases": None, "case": preview.selectors, "preview": staged, "replay": [root],
+                             "out": final, "core_sdk": Path("core"), "node": "node",
+                             "include_cuda": False, "cuda_only": True})
+    assert prediction.attach(args)["conformance_records"] == 1
+    [case] = json.loads((final / "index.json").read_bytes())[METHOD]["cases"]
+    assert case[FIELD][:-1] == prior
+    assert case[FIELD][-1]["build"] == "cuda-on"
+    assert preview.staged()["cases"][0][FIELD] == prior
 
 
 @pytest.mark.parametrize(

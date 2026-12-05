@@ -166,7 +166,7 @@ def run_scope(member: dict, builds: dict, args, logs: Path) -> dict:
 
 def replay(args) -> int:
     builds = {preset: {**identify_build(args.build_root, key, preset, args.revision), "preset": preset}
-              for key, preset in PRESETS.items()}
+              for key, preset in PRESETS.items() if not args.cuda_only or preset == PORTABLE}
     args.cuda_device = describe_cuda_device(args.device or "0") if args.cuda_library else None
     if args.cuda_library:
         builds["cuda-on"] = {"library_path": args.cuda_library.resolve(strict=True)}
@@ -230,7 +230,11 @@ def same_prediction(method: str, case: dict, primary: dict, portable: dict) -> N
 
 def attach(args) -> dict:
     selectors = read_selectors(args.cases, args.case)
-    accelerated = (*ACCELERATED, "cuda-on") if args.include_cuda else ACCELERATED
+    accelerated = ACCELERATED
+    if args.cuda_only:
+        accelerated = ("cuda-on",)
+    elif args.include_cuda:
+        accelerated = (*ACCELERATED, "cuda-on")
     return project(args.preview, args.replay, args.out, args.core_sdk, args.node,
                    scopes=lambda index: selected_scopes(index, selectors), portable_matches=same_prediction,
                    accelerated=accelerated)
@@ -250,15 +254,20 @@ def main() -> int:
     run.add_argument("--revision", required=True)
     run.add_argument("--device", default="", help="CUDA device selector with --cuda-library (default 0); otherwise CUDA_VISIBLE_DEVICES")
     run.add_argument("--cuda-library", type=Path, help="Also replay on this CUDA libn4m build using the selected adapter")
+    run.add_argument("--cuda-only", action="store_true", help="Replay the portable baseline and the CUDA build")
     run.add_argument("--jobs", type=int, default=3)
     run.add_argument("--sdk-root", action="append", default=[], metavar="COMMIT=PATH",
                      help="SDK checkout of the commit that sealed some primaries, put first on PYTHONPATH for them")
     attached.add_argument("--replay", type=Path, action="append", required=True)
-    attached.add_argument("--include-cuda", action="store_true", help="Require the device replay in addition to the CPU builds")
+    cuda = attached.add_mutually_exclusive_group()
+    cuda.add_argument("--include-cuda", action="store_true", help="Require the device replay in addition to the CPU builds")
+    cuda.add_argument("--cuda-only", action="store_true", help="Attach the device replay alongside any existing CPU results")
     args = parser.parse_args()
     if not (args.cases or args.case):
         parser.error("Provide --cases or --case")
     if args.command == "replay":
+        if args.cuda_only and not args.cuda_library:
+            parser.error("--cuda-only requires --cuda-library")
         args.auditor = args.auditor.resolve(strict=True)
         args.sdk_root = {commit: Path(path).resolve(strict=True)
                          for commit, path in (text.split("=", 1) for text in args.sdk_root)}
