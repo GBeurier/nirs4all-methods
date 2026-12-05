@@ -1266,7 +1266,14 @@ the audit requires an archive-backed SDK pipeline for every route below:
   run uses a different build, coverage requires a direct comparison with
   the baseline before counting a binding. Native verification is reported
   alongside the two SDK axes;
-- every accelerated CPU build identified by a native receipt digest. A
+- every accelerated CPU build identified by a native receipt digest. The
+  CUDA build is identified by its own untimed native receipt,
+  `compute-variants-cuda-evidence-v1.json`, but it is required only for a
+  method and operation whose receipt cell holds an observed cuBLAS or
+  cuSOLVER call from a provider fingerprint. Every other scope keeps its
+  CUDA conformance as assessed and reports `applicability_unproven`, which
+  neither requires nor excludes CUDA, and a witnessed profile with no CUDA
+  cell stays a missing cell. A
   displayed variant row covers a build that dispatched its backend. A build
   without observed dispatch is covered by the case's `buildConformance` record
   (see `build_conformance.py`), which names the build archive and the scope's

@@ -59,10 +59,15 @@ NATIVE_BUILD_RECEIPTS = (
     "spectral-cpu-variants-evidence-v1.json",
     "native-variant-registry-diagnostics-v1.json",
     "compute-variants-evidence-v1.json",
+    "compute-variants-cuda-evidence-v1.json",
     "role-cpu-builds-evidence-v1.json",
     "diagnostics-live-evidence-v1.json",
 )
-ACCELERATED = {"blas-on", "omp-on", "blas-omp", "cuda-on"}
+CUDA = "cuda-on"
+ACCELERATED = {"blas-on", "omp-on", "blas-omp", CUDA}
+# A native receipt names the operation it ran; an SDK scope names its own. A witnessed CUDA run
+# establishes applicability only for the SDK scopes of the operation it exercised.
+CUDA_SCOPE_OPERATIONS = {"fit_predict": "prediction"}
 ARCHIVE_PATH = re.compile(r"[a-zA-Z0-9_./-]+")
 POLICY = {
     "scopes": "Each qualifying case in the SDK index is a declared SDK scope. Every catalog "
@@ -82,7 +87,11 @@ POLICY = {
               "A recorded profile that disagrees is an error; an unknown digest is unidentified. "
               "The portable baseline is dev-release unless every unaccelerated native "
               "measurement of the method used one other build, such as analysis-all for "
-              "optional backends. Each identified accelerated CPU build is required.",
+              "optional backends. Each identified accelerated CPU build is required. The CUDA "
+              "build is identified by its own untimed native receipt but is required only for a "
+              "method and operation whose receipt cell holds an observed cuBLAS or cuSOLVER "
+              "call. Any other scope keeps its CUDA conformance as assessed and reports "
+              "applicability_unproven, which neither requires nor excludes CUDA.",
     "build_conformance": "A build is covered by a displayed variant row or by a build conformance "
                          "record of the same scope. A record names the build archive and the "
                          "portable archive of the scope by SHA-256. The audit recomputes its "
@@ -136,8 +145,13 @@ def _find(directory: Path, name: str) -> Path | None:
     return None
 
 
-def native_builds(directory: Path | None) -> tuple[dict, dict, list[str]]:
-    """Map libn4m digests to named builds, then attribute native measurements by digest."""
+def native_builds(directory: Path | None) -> tuple[dict, dict, list[str], dict]:
+    """Map libn4m digests to named builds, then attribute native measurements by digest.
+
+    The fourth result holds, per catalog method, the CUDA profiles a native receipt witnessed:
+    a passing cell whose operand is the identified CUDA build and carries an observed
+    cuBLAS or cuSOLVER call from a provider fingerprint.
+    """
     identities: dict[str, dict] = {}
     errors: list[str] = []
     receipts = {}
@@ -180,16 +194,28 @@ def native_builds(directory: Path | None) -> tuple[dict, dict, list[str]]:
             identify(sha, build, capabilities, name)
 
     measured: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
+    witnessed: dict[str, list[dict]] = defaultdict(list)
     for name, data in receipts.items():
         for method, builds in (data.get("methods") or {}).items():
             for build, row in builds.items():
                 if row.get("status") == "pass":
                     measured[method][build].add(name)
-        for cell, _, _, sha, _ in operands(data):
+        for cell, _, operand, sha, _ in operands(data):
             if sha in identities:
+                build = identities[sha]["build"]
                 for method in _canonical_ids(cell):
-                    measured[method][identities[sha]["build"]].add(name)
-    return identities, {method: dict(builds) for method, builds in measured.items()}, errors
+                    measured[method][build].add(name)
+                witness = operand.get("kernel_witness") or {}
+                if (build == CUDA and cell.get("status") == "pass" and isinstance(cell.get("operation"), str)
+                        and witness.get("status") == "observed"
+                        and str(witness.get("symbol", "")).startswith(("cublas", "cusolver"))
+                        and re.fullmatch(r"[a-f0-9]{64}", str(witness.get("provider_sha256")))):
+                    for method in _canonical_ids(cell):
+                        witnessed[method].append({
+                            "operation": cell["operation"], "scenario": (cell.get("scenario") or {}).get("id"),
+                            "symbol": witness["symbol"], "provider_sha256": witness["provider_sha256"],
+                            "source": name})
+    return identities, {method: dict(builds) for method, builds in measured.items()}, errors, dict(witnessed)
 
 
 def baseline_build(measured: dict) -> str:
@@ -228,8 +254,14 @@ def _third_party(row: dict) -> tuple[str, dict] | None:
     }
 
 
-def native_obligations(composition: dict, catalog: dict, measured_builds: dict, compute: list[str]) -> dict:
-    """Collect the routes declared natively for each catalog method."""
+def native_obligations(composition: dict, catalog: dict, measured_builds: dict, compute: list[str],
+                       cuda: tuple[bool, dict] = (False, {})) -> dict:
+    """Collect the routes declared natively for each catalog method.
+
+    ``compute`` lists the accelerated CPU builds every method owes. ``cuda`` says whether the CUDA
+    build is identified and which profiles each method's native receipts witnessed.
+    """
+    cuda_identified, witnessed = cuda
     by_method = {method["id"]: method for method in composition["methods"]}
     obligations = {}
     for method_id in sorted(set(catalog) | set(by_method)):
@@ -263,6 +295,11 @@ def native_obligations(composition: dict, catalog: dict, measured_builds: dict, 
             "baseline_build": baseline,
             "native_measured_builds": {build: sorted(sources) for build, sources in sorted(builds.items())},
             "compute_builds": [build for build in compute if build != baseline],
+            "cuda_applicability": {
+                "identified": cuda_identified,
+                "status": "established" if witnessed.get(method_id) else "unproven",
+                "profiles": witnessed.get(method_id, []),
+            },
             "third_parties": {key: value for key, value in sorted(parties.items()) if value["identified"]},
             "unidentified_third_parties": {key: value for key, value in sorted(parties.items())
                                            if not value["identified"]},
@@ -605,11 +642,18 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
                           (False, True): "covered_by_matched_check"}.get((primary_qualified, matched_qualified), "missing")
     scope["bindings"] = bindings
     scope["compute"] = {}
-    for build in sorted(set(obligation["compute_builds"]) | set(compute)):
+    applicability = obligation["cuda_applicability"]
+    required = set(obligation["compute_builds"])
+    if applicability["identified"] and scope["operation"] in {
+            CUDA_SCOPE_OPERATIONS.get(profile["operation"]) for profile in applicability["profiles"]}:
+        required.add(CUDA)
+    for build in sorted(required | set(compute) | ({CUDA} if applicability["identified"] else set())):
         cell = compute.get(build) or {"archive": None, "verdict": None, "status": "missing"}
         cell = {**cell, "native_measured": build in obligation["native_measured_builds"]}
-        if build not in obligation["compute_builds"]:
-            cell["status"] = f"{cell['status']}_not_required"
+        if build not in required:
+            # A CUDA cell outside a witnessed profile is assessed but neither required nor excluded.
+            unproven = build == CUDA and applicability["identified"]
+            cell["status"] = f"{cell['status']}_{'applicability_unproven' if unproven else 'not_required'}"
         scope["compute"][build] = cell
 
     parties: dict[str, dict] = {}
@@ -676,7 +720,7 @@ def _scope_gaps(scope: dict) -> list[dict]:
         if cell["status"] in {"missing", "missing_direct_baseline_comparison"}:
             add("binding", route, cell)
     for build, cell in scope["compute"].items():
-        if not cell["status"].endswith("_not_required") and cell["status"] != "covered":
+        if not cell["status"].endswith(("_not_required", "_applicability_unproven")) and cell["status"] != "covered":
             add("compute", build, cell)
     for key, cell in scope["third_parties"].items():
         if (not cell["status"].endswith(("_not_declared", "_unidentified"))
@@ -702,9 +746,10 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
                  catalog: dict, revision: str, source_dirty: bool = False) -> dict:
     """Return the per-scope SDK release matrix and the gaps that block a release."""
     index = json.loads((sdk_root / "index.json").read_bytes())
-    identities, measured, errors = native_builds(native_dir)
-    compute = sorted({identity["build"] for identity in identities.values()} & ACCELERATED)
-    obligations = native_obligations(composition, catalog, measured, compute)
+    identities, measured, errors, witnessed = native_builds(native_dir)
+    built = {identity["build"] for identity in identities.values()}
+    compute = sorted(built & (ACCELERATED - {CUDA}))
+    obligations = native_obligations(composition, catalog, measured, compute, (CUDA in built, witnessed))
     composition_methods = {method["id"]: method for method in composition["methods"]}
     archives = Archives(sdk_root, identities, _packaged_wasm(sdk_root))
     for method_id, obligation in obligations.items():

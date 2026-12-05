@@ -1524,6 +1524,41 @@ archive and compare the complete output. Use `stage_spectral_sdk_preview
 witnesses locally. The stager verifies the records beside the variant rows
 and copies every archive of the case.
 
+### Native CUDA build receipt
+
+The CPU compute variants receipt cannot name a CUDA library. `qualify_compute_variants
+--cuda` runs the same three scenarios through the CUDA build's own
+`n4m_qualify_predict` and writes `compute-variants-cuda-evidence-v1.json`, the
+receipt that identifies `cuda-on` for the release matrix. Build the forwarding
+witness with `-DN4M_TRACE_CUDA` from `sdk_backend_audit.c`:
+
+```bash
+gcc -shared -fPIC -O2 -DN4M_TRACE_CUDA -I"$CUDA_HOME/include" \
+  -o cuda-on-witness.so benchmarks/cross_binding/sdk_backend_audit.c -ldl
+python -m benchmarks.cross_binding.qualify_compute_variants \
+  --portable build/dev-release/bench/cpp/n4m_qualify_predict \
+  --cuda build/cuda-on/bench/cpp/n4m_qualify_predict --build-revision "$BUILD_SHA" \
+  --cuda-witness cuda-on-witness.so --cuda-device "$GPU_UUID" --out cuda-evidence
+```
+
+`--build-revision` names the commit the libraries were built from when the
+harness runs from a different checkout. Each endpoint must report it and each
+library file must embed it. The receipt keeps `release_sha` for that build,
+adds `harness_revision` for the checkout that ran the tool and takes
+`source_dirty` from that checkout's own git status.
+
+Each cell compares the CUDA build with the portable build and with scikit-learn.
+The CUDA operand records the library digest the endpoint loaded, the capability
+stamp the library reports (`cuda=1`), the GPU, and a successful cuBLAS call from
+libn4m seen in a separate run. The tool refuses a build whose call was not
+observed from a provider it links. The receipt carries no timing: a CUDA run
+establishes identity, agreement and where CUDA applies, never speed.
+
+The matrix requires `cuda-on` only for a method and operation whose receipt cell
+carries that observed call. Elsewhere the CUDA cell is still assessed from its
+conformance record and reports `applicability_unproven`: not required, not
+claimed absent.
+
 `--reproject SOURCE --out OUT --core-sdk ENTRY` projects a finished run again
 without refitting any build. Core reads every sealed archive, each recorded
 comparison must replay from its predictions, and the visible rows of the stored

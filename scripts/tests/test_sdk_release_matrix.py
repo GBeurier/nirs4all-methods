@@ -516,3 +516,86 @@ def test_malformed_conformance_field_is_an_integrity_error(evidence):
     assert any("invalid or duplicate build conformance record" in error for error in matrix["errors"])
     edit_index(evidence[0], lambda case, scenario: case.update({FIELD: "blas-on"}))
     assert any("not a list" in error for error in matrix_for(evidence)["errors"])
+
+
+CUDA_SHA = "d" * 64
+CUDA_STAMP = "n4m-build-capabilities-v1;blas=0;openmp=0;cuda=1"
+
+
+def cuda_receipt(native, catalog_id=METHOD, operation="fit_predict", witness="observed", sha=CUDA_SHA):
+    """An untimed native CUDA receipt cell: the portable and the CUDA endpoint of one scenario."""
+    (native / "compute-variants-cuda-evidence-v1.json").write_text(json.dumps({
+        "profile": "linux-cuda-compute-variants",
+        "cells": [{"method": "pls", "catalog_id": catalog_id, "operation": operation, "status": "pass",
+                   "scenario": {"id": "native-scenario"}, "operands": {
+            "native_c_abi": {"status": "measured", "language": "C++", "native_library_sha256": PORTABLE_SHA,
+                             "build_capabilities": "n4m-build-capabilities-v1;blas=0;openmp=0;cuda=0"},
+            "native_cuda": {"status": "measured", "language": "C++", "native_library_sha256": sha,
+                            "build_capabilities": CUDA_STAMP,
+                            "kernel_witness": {"symbol": "cublasDgemm_v2", "status": witness,
+                                               "provider_sha256": "f" * 64}},
+        }}],
+    }))
+
+
+def cuda_cell(evidence):
+    return compute_cell(evidence, "cuda-on")
+
+
+def test_a_witnessed_cuda_profile_is_required_and_a_missing_cell_stays_a_gap(evidence):
+    conformed(evidence, build="cuda-on", sha=CUDA_SHA, show=True)
+    matrix, cell = cuda_cell(evidence)
+    assert cell["status"] == "unidentified_build_not_required" and matrix["errors"] == []
+    cuda_receipt(evidence[1])
+    matrix, cell = cuda_cell(evidence)
+    obligations = matrix["methods"][METHOD]["obligations"]
+    assert cell["status"] == "covered" and cell["axis"] == "build conformance" and cell["native_measured"]
+    assert matrix["errors"] == [] and matrix["release_ready"], gap_message(matrix)
+    # The CPU obligation is unchanged: CUDA never joins the builds every method owes.
+    assert obligations["compute_builds"] == ["blas-on"]
+    assert obligations["cuda_applicability"] == {"identified": True, "status": "established", "profiles": [{
+        "operation": "fit_predict", "scenario": "native-scenario", "symbol": "cublasDgemm_v2",
+        "provider_sha256": "f" * 64, "source": "compute-variants-cuda-evidence-v1.json"}]}
+    # Not waived: without its record the established profile owes a CUDA cell.
+    edit_index(evidence[0], lambda case, scenario: case.pop(FIELD))
+    matrix, cell = cuda_cell(evidence)
+    assert cell["status"] == "missing" and matrix["summary"]["gaps"] == {"compute": 1}
+    assert not matrix["release_ready"]
+
+
+def test_a_measured_cuda_build_without_a_witnessed_call_is_assessed_but_unproven(evidence):
+    conformed(evidence, build="cuda-on", sha=CUDA_SHA, show=True)
+    cuda_receipt(evidence[1], witness="unwitnessed")
+    matrix, cell = cuda_cell(evidence)
+    obligations = matrix["methods"][METHOD]["obligations"]
+    assert cell["status"] == "covered_applicability_unproven" and cell["native_measured"]
+    assert obligations["cuda_applicability"] == {"identified": True, "status": "unproven", "profiles": []}
+    # Applicability is unproven, not absent: the cell stays visible and blocks nothing.
+    edit_index(evidence[0], lambda case, scenario: case.pop(FIELD))
+    matrix, cell = cuda_cell(evidence)
+    assert cell["status"] == "missing_applicability_unproven"
+    assert matrix["summary"]["gaps"] == {} and matrix["release_ready"], gap_message(matrix)
+
+
+@pytest.mark.parametrize("receipt", [{"catalog_id": "models.unrelated.method"}, {"operation": "fit_transform"}],
+                         ids=["unrelated-method", "other-operation"])
+def test_cuda_is_not_required_outside_the_witnessed_method_and_operation(evidence, receipt):
+    cuda_receipt(evidence[1], **receipt)
+    matrix, cell = cuda_cell(evidence)
+    assert cell["status"] == "missing_applicability_unproven"
+    assert matrix["errors"] == [] and matrix["summary"]["gaps"] == {} and matrix["release_ready"], gap_message(matrix)
+
+
+def test_cpu_builds_stay_required_with_a_cuda_receipt_present(evidence):
+    cuda_receipt(evidence[1], catalog_id="models.unrelated.method")
+    (evidence[0] / "m/tall/python-blas-on.n4a").unlink()
+    matrix, cell = compute_cell(evidence)
+    assert cell["status"] == "missing" and matrix["summary"]["gaps"] == {"compute": 1}
+    assert matrix["methods"][METHOD]["scopes"][0]["compute"]["cuda-on"]["status"] == "missing_applicability_unproven"
+
+
+def test_a_cuda_receipt_cannot_relabel_another_builds_library(evidence):
+    cuda_receipt(evidence[1], sha=BLAS_SHA)
+    matrix = matrix_for(evidence)
+    assert any(f"libn4m {BLAS_SHA} is recorded as blas-on and cuda-on" in error for error in matrix["errors"])
+    assert not matrix["release_ready"]
