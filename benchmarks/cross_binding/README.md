@@ -1217,10 +1217,12 @@ The summary includes OK/skipped/error counts, median scores/timings,
 screen/refit PLS moment route totals, and paired win/loss/tie ratios against the
 chosen baseline.
 
-Fixture generation still has a separate dependency on the historical
-`AOM_v0` bench oracle path. A clean CI/release gate must either vendor that
-oracle, pin it through nirs4all, or skip those fixtures with an explicit
-policy marker.
+Fixture generation does not need the historical `AOM_v0` bench oracle: the
+six oracle-produced AOM and POP fixtures are frozen, and
+`generate-fixtures --check` returns them unchanged on a clean clone. Only the
+live `aom_global` timing suite in `benchmarks/runners` requires an oracle
+checkout. Original AOM and POP evidence is the analytic catalog profiles. See
+the [parity methodology](../../docs/parity/methodology.md#original-aom-and-pop-methods).
 
 ## Seeded augmentation qualification
 

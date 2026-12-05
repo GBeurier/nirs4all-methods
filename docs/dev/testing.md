@@ -15,9 +15,14 @@ ctest --preset dev-release --output-on-failure
 
 ```bash
 cd parity/python_generator
-python -m pip install -r requirements-lock.txt -e .
+python -m pip install -r requirements-lock.txt   # Python 3.10 to 3.12
+python -m pip install --no-deps -e .             # keep the lock's versions
 generate-fixtures --check --out ../fixtures
 ```
+
+This needs no `AOM_v0` checkout. See the
+[fixture replay notes](../parity/methodology.md#fixture-replay) for what the
+check compares and which fixtures it returns unchanged.
 
 ## Lockfile
 

@@ -101,12 +101,19 @@ parity/
 
 ```bash
 cd parity/python_generator
-python -m venv .venv && . .venv/bin/activate
-pip install -r requirements-lock.txt
-pip install -e .
+python3.11 -m venv .venv && . .venv/bin/activate   # Python 3.10 to 3.12
+python -m pip install -r requirements-lock.txt
+python -m pip install --no-deps -e .               # keep the lock's versions
 generate-fixtures --check       # asserts bit-identity with checked-in fixtures
 generate-fixtures --regenerate  # rewrites the JSONs from scratch
 ```
+
+`--no-deps` is required: the package metadata asks for `numpy>=2.0` while the
+lock pins NumPy 1.26.4, so a plain `pip install -e .` upgrades the pins and
+`--check` then fails on unchanged fixtures. A clean clone passes without an
+`AOM_v0` checkout. The AOM and POP fixtures are frozen, so `--check` returns
+them unchanged. See the
+[parity methodology](../docs/parity/methodology.md#fixture-replay).
 
 R-side regeneration uses `renv` and produces the canonical cross-implementation
 fixtures once the R generator lands:

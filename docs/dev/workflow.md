@@ -26,11 +26,19 @@ ctest --preset dev-debug --output-on-failure
 
 ```bash
 cd parity/python_generator
-python -m pip install -r requirements-lock.txt -e .
-generate-fixtures --regenerate
-generate-fixtures --check
+python3.11 -m venv .venv && . .venv/bin/activate   # Python 3.10 to 3.12
+python -m pip install -r requirements-lock.txt
+python -m pip install --no-deps -e .               # keep the lock's versions
+generate-fixtures --check                          # a clean clone passes as-is
+generate-fixtures --regenerate                     # only after changing a fixture producer
+generate-fixtures --check                          # then confirm, and review the diff
 ```
 
-Generate fixtures in the documented reference environment. Include the
-immutable fixture provenance and compare the affected public operations
-against the generated outputs.
+Both install steps are needed and `--no-deps` must stay: without it pip
+upgrades NumPy, SciPy and scikit-learn, and `--check` fails on unchanged
+fixtures. Generate fixtures in the documented reference environment. Include
+the immutable fixture provenance and compare the affected public operations
+against the generated outputs. The AOM and POP fixtures are frozen and are
+not regenerated without the historical oracle; the
+[parity methodology](../parity/methodology.md#fixture-replay) lists which
+fixtures `--check` replays and the limits.
