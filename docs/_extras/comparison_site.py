@@ -78,6 +78,19 @@ def qualification_passed(companions):
             and coverage.get("missing_methods") == [])
 
 
+def apply_reviewed_limits(method, report_row):
+    """Carry the release gate's reviewed numerical limits from the catalog report onto the displayed scenarios.
+
+    The report copies a limit only for a scenario the gate itself recognized (exact input, parameters, tolerance and
+    reference); this projection adds nothing of its own and leaves every recorded verdict and delta untouched.
+    """
+    limits = {item["scenario_id"]: item["reviewed_limit"] for item in report_row.get("observations", ())
+              if item.get("reviewed_limit")}
+    for case in method["scenarios"]:
+        if case["id"] in limits:
+            case["reviewedLimit"] = limits[case["id"]]
+
+
 def _write(path, obj):
     path.write_text(json.dumps(obj, separators=(",", ":"), allow_nan=False) + "\n", encoding="utf-8")
 
@@ -196,11 +209,7 @@ def presentation(docs, raw, key, companions=None):
                     add_portable_binding_profiles(method, row.get("portable_binding_profiles", ()))
                     add_named_workflow_scenarios(method, row.get("named_workflow_scenarios", ()))
                     add_portable_stack_scenarios(method, row.get("portable_stack_scenarios", ()))
-                    limits = {item["scenario_id"]: item["reviewed_limit"] for item in row.get("observations", ())
-                              if item.get("reviewed_limit")}
-                    for case in method["scenarios"]:
-                        if case["id"] in limits:
-                            case["reviewedLimit"] = limits[case["id"]]
+                    apply_reviewed_limits(method, row)
         data["methods"].sort(key=lambda m: (m["id"] != "models.pls.pls_regression", not m["scenarios"], m["name"], m["id"]))
         prefix = "Development preview" if raw["source_dirty"] else f"Source {raw['release_sha'][:12]}"
         data["caption"] = f"{prefix} · {data['date'][:10]} · {raw.get('profile', 'unspecified')} profile · {data['scenarioCount']} scenario records"
@@ -492,6 +501,7 @@ def configure_comparison(app, docs):
             add_portable_binding_profiles(method, result.get("portable_binding_profiles", ()))
             add_named_workflow_scenarios(method, result.get("named_workflow_scenarios", ()))
             add_portable_stack_scenarios(method, result.get("portable_stack_scenarios", ()))
+            apply_reviewed_limits(method, result)
         protocols = protocol_sections(verified, link_source=False)
         data["source"] = "coverage-v1.json"
         data["caption"] = (f"Development preview · {coverage['release_sha'][:12]} · "

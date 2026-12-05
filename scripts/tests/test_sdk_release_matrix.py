@@ -179,6 +179,46 @@ def test_canonical_pipeline_requires_a_separate_cpp_run(evidence):
 
 
 
+def _divergent_canonical_direct_scope(evidence):
+    """A direct (CLI) scope against an external canonical reference where n4m and a library both fail."""
+    sdk, _, composition, _ = evidence
+    method = composition["methods"][0]
+    direct = method["scenarios"][0]
+    identity = {"kind": "external", "measurement": direct["reference"]}
+    method["canonicalReference"] = identity
+    direct["canonicalReferenceOperand"] = "reference"
+    direct["native"] = {"name": "n4m", "executionRoute": "native_c_abi", "referenceCheck": "fail"}
+    direct["libraries"] = [{"name": "pybaselines", "language": "Python", "version": "1.2.1", "referenceCheck": "fail"}]
+    index = json.loads((sdk / "index.json").read_bytes())
+    index[METHOD]["canonicalReference"] = identity
+    (sdk / "index.json").write_text(json.dumps(index))
+    return direct
+
+
+def _divergence_gaps(evidence):
+    return sorted(gap["status"] for gap in matrix_for(evidence)["methods"][METHOD]["gaps"]
+                  if gap["kind"] == "canonical_divergence")
+
+
+def test_canonical_divergence_is_cleared_only_by_a_matching_reviewed_limit_on_each_failing_row(evidence):
+    direct = _divergent_canonical_direct_scope(evidence)
+    limit = "The authored Octave solver amplifies rounding on uniform spectra. See the BEADS solver study."
+    assert _divergence_gaps(evidence) == ["n4m exceeds the canonical tolerance without a reviewed limit",
+                                          "pybaselines exceeds the canonical tolerance without a reviewed limit"]
+    # The scenario's reviewed limit covers n4m's own row; a library row needs its own matching proof.
+    direct["reviewedLimit"] = limit
+    assert _divergence_gaps(evidence) == ["pybaselines exceeds the canonical tolerance without a reviewed limit"]
+    direct["libraries"][0]["reviewedReferenceLimit"] = "A different reviewed limit."
+    assert _divergence_gaps(evidence) == ["pybaselines exceeds the canonical tolerance without a reviewed limit"]
+    direct["libraries"][0]["reviewedReferenceLimit"] = limit
+    assert _divergence_gaps(evidence) == []
+    # The recorded failures are untouched, so the scope never reads as a pass.
+    assert direct["native"]["referenceCheck"] == direct["libraries"][0]["referenceCheck"] == "fail"
+    # A proof on the library row without the scenario's own reviewed limit clears nothing.
+    del direct["reviewedLimit"]
+    assert len(_divergence_gaps(evidence)) == 2
+
+
 def test_native_scope_names_are_diagnostic_and_declared_scopes_are_required(evidence):
     _, _, composition, catalog = evidence
     composition["methods"][0]["scenarios"].append({"id": "standalone-witness-v1", "status": "pass"})

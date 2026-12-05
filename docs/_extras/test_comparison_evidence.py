@@ -678,6 +678,77 @@ def test_direct_projection_keeps_the_native_delta_and_live_third_party_failure(t
         verified_cases(SPECTRAL, receipt, path, coverage)
 
 
+def _documented_beads_cell(**environment):
+    from benchmarks.cross_binding.tests.test_beads_reviewed_limit import uniform_row
+
+    cell = uniform_row()
+    cell["operands"].update({
+        "native_c_abi": {"language": "C++", "status": "measured", "library_version": "1.6.0"},
+        "python_roles": {"language": "Python", "status": "measured", "library_version": "1.6.0"},
+    })
+    cell["operands"]["spectral_reference"].update(language="Octave")
+    cell["operands"]["pybaselines"].update(language="Python")
+    cell["operands"]["pybaselines"]["versions"].update(environment)
+    return cell
+
+
+def _project_direct(cell):
+    from comparison_direct import SPECTRAL, add_direct_evidence
+
+    method = {"id": cell["method"], "scenarios": []}
+    add_direct_evidence({"methods": [method], "scenarioCount": 0}, SPECTRAL, {"cells": [cell]}, [cell])
+    (scenario,) = method["scenarios"]
+    return scenario
+
+
+def test_direct_projection_points_pybaselines_at_the_documented_limit_without_touching_the_measurement():
+    from benchmarks.cross_binding.validation_limits import (
+        BEADS_LIMIT_NOTE,
+        BEADS_PYBASELINES_NOTE,
+    )
+
+    scenario = _project_direct(_documented_beads_cell())
+    (library,) = scenario["libraries"]
+    # The measured verdicts and the exact deltas are exactly what the receipt recorded.
+    assert scenario["native"]["referenceCheck"] == "fail"
+    assert scenario["native"]["referenceDelta"] == {"value": 0.001314889202831182, "metric": "Max absolute difference"}
+    assert (library["name"], library["version"], library["referenceCheck"]) == ("pybaselines", "1.2.1", "fail")
+    assert library["referenceDelta"] == {"value": 0.001631533025886256, "metric": "Max absolute difference"}
+    # Only the pointer, the warning flag and the readable explanation are added.
+    assert library["reviewedReferenceLimit"] == BEADS_LIMIT_NOTE and library["externalWarning"] is True
+    assert library["note"].endswith(BEADS_PYBASELINES_NOTE)
+    assert "reviewedReferenceLimit" not in scenario["native"] and "reviewedLimit" not in scenario
+
+
+@pytest.mark.parametrize("environment", [{"scipy": "1.17.1"}, {"pybaselines": "1.2.0"}, {"numpy": "2.4.6"}])
+def test_direct_projection_leaves_other_pybaselines_environments_as_plain_failures(environment):
+    (library,) = _project_direct(_documented_beads_cell(**environment))["libraries"]
+    assert library["referenceCheck"] == "fail"
+    assert not {"reviewedReferenceLimit", "externalWarning"} & library.keys()
+    assert "External warning" not in library["note"]
+
+
+def test_direct_projection_does_not_hide_a_larger_pybaselines_difference():
+    cell = _documented_beads_cell()
+    cell["comparisons"][2]["max_absolute_delta"] = 0.05
+    (library,) = _project_direct(cell)["libraries"]
+    assert library["referenceCheck"] == "fail" and "reviewedReferenceLimit" not in library
+    assert library["referenceDelta"]["value"] == 0.05
+
+
+def test_reviewed_limits_reach_every_display_path_from_the_gate_report_only():
+    from comparison_site import apply_reviewed_limits
+
+    limit = "The authored Octave solver amplifies rounding on uniform spectra. See the BEADS solver study."
+    method = {"scenarios": [{"id": "fails"}, {"id": "passes"}, {"id": "absent"}]}
+    report = {"observations": [{"scenario_id": "fails", "reviewed_limit": limit},
+                               {"scenario_id": "passes", "reviewed_limit": None}]}
+    apply_reviewed_limits(method, report)
+    assert [case.get("reviewedLimit") for case in method["scenarios"]] == [limit, None, None]
+    apply_reviewed_limits(method, {})
+    assert method["scenarios"][0]["reviewedLimit"] == limit
+
+
 def test_validation_inventory_keeps_status_separate_from_method_type(tmp_path):
     import csv
 
@@ -736,6 +807,36 @@ def test_validation_matrix_keeps_native_and_sdk_provenance_separate():
     cells = groups[1]["rows"][0]["cells"]
     assert cells["python"]["state"] == "pass"
     assert cells["native_c_abi"]["state"] == "pending"
+
+
+def test_third_party_failure_is_partial_only_when_every_failure_carries_its_reviewed_limit():
+    from comparison_inventory import validation_inventory
+
+    reference = {"name": "BEADS toolbox", "language": "Octave", "version": "2014-10-29"}
+    limit = "The authored Octave solver amplifies rounding on uniform spectra. See the BEADS solver study."
+
+    def case(identifier, check, reviewed=None):
+        library = {"name": "pybaselines", "referenceCheck": check}
+        if reviewed:
+            library["reviewedReferenceLimit"] = reviewed
+        return {"id": identifier, "canonicalReferenceOperand": "reference", "reference": reference,
+                "native": {"language": "C++", "executionRoute": "native_c_abi", "referenceCheck": check},
+                "libraries": [library]}
+
+    method = {"name": "BEADS", "id": "test.beads", "family": "Baselines",
+              "canonicalReference": {"kind": "external", "measurement": reference},
+              "validation": {"category": "reproducible_reference", "status": "partial", "reason": limit},
+              "scenarios": [case("gaussian", "pass"), case("uniform", "fail", limit)]}
+
+    def third_party():
+        return validation_inventory({"methods": [method]})[1]["rows"][0]["cells"]["third_party"]
+
+    assert (third_party()["state"], third_party()["detail"]) == ("partial", limit)
+    method["scenarios"][1]["libraries"][0].pop("reviewedReferenceLimit")
+    assert third_party()["state"] == "fail"
+    method["scenarios"][1]["libraries"][0]["reviewedReferenceLimit"] = limit
+    method["scenarios"][0]["libraries"][0]["referenceCheck"] = "fail"   # an unreviewed failure elsewhere stays red
+    assert third_party()["state"] == "fail"
 
 
 def test_validation_matrix_distinguishes_cpp_from_sdk_bindings():

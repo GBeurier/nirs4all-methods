@@ -6,6 +6,8 @@ import json
 from comparison_data import check_outcome, seed_fields
 from comparison_hardware import timing_hardware
 
+from benchmarks.cross_binding.validation_limits import library_numerical_limit
+
 SPECTRAL = "live-spectral-v1.json"
 METRIC_LABELS = {"rmse_rel": "Relative RMSE"}
 SCOPED_PROFILES = {
@@ -154,6 +156,13 @@ def add_direct_evidence(view, filename, receipt, cells):
                     row["note"] = " · ".join(filter(None, (row["note"], detail)))
                 else:
                     row[field] = delta
+        if filename == SPECTRAL:
+            for key, row in rows.items():
+                # A measured failure keeps its verdict and exact delta; only an exactly matching documented
+                # configuration (versions, parameters, tolerance, input) gains the reviewed-limit pointer.
+                if row.get("referenceCheck") == "fail" and (limit := library_numerical_limit(cell, key)):
+                    row.update(reviewedReferenceLimit=limit[0], externalWarning=True)
+                    row["note"] = " · ".join(filter(None, (row["note"], limit[1])))
         if related := cell.get("diagnostics", {}).get("rank_two_matrix_completion"):
             rows["softimpute"] = {
                 "name": "softImpute", "symbol": "softImpute::softImpute + pls::plsr", "language": "R",

@@ -188,7 +188,7 @@ def _matrix_cells(method, report):
     pipeline = method.get("pipelineScenarios", ())
     cells["sdk_native_c_abi"] = _sdk_cpp_led(pipeline, canonical)
     for scenarios, prefix, scope in ((native, "", "Native"), (pipeline, "sdk_", "SDK")):
-        tiers, variants = [], []
+        tiers, variants, failures = [], [], []
         for case in scenarios:
             for row in case.get("libraries", ()):
                 if row.get("canonicalImplementation"):
@@ -200,12 +200,18 @@ def _matrix_cells(method, report):
                 else:
                     check = row.get("nativeCheck") if (prefix and case.get("native")) or id(case) in direct_cases else None
                 tiers.append(check)
+                if check == "fail":
+                    failures.append(row)
             for row in case.get("variants", ()):
                 if row.get("implementationType") == "build":
                     check = _canonical_check(case, row, bool(prefix)) if canonical else row.get("nativeCheck")
                     if check not in {None, "unavailable"}:
                         variants.append(check)
         cells[f"{prefix}third_party"] = _measurement_led(tiers, f"{scope} third-party comparisons")
+        if failures and "pass" in tiers and all(row.get("reviewedReferenceLimit") for row in failures):
+            # The failures stay measured failures; each one points at the reviewed limit it matched.
+            cells[f"{prefix}third_party"] = _led(
+                "partial", " · ".join(dict.fromkeys(row["reviewedReferenceLimit"] for row in failures)))
         if cells[f"{prefix}third_party"]["state"] == "caveat" and any(
             row.get("externalWarning") for case in scenarios for row in case.get("libraries", ())
         ):
