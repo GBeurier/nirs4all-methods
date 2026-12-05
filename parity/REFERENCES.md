@@ -217,8 +217,8 @@ outputs and the simplified libPLS CARS output are measured diagnostics.
 
 | Methods profile | Registry ID | Independent comparison |
 | --- | --- | --- |
-| Equal block scores | `mb_pls` | n4m C++ is the scientific reference. An independent NumPy reconstruction checks the score and deflation equations. Python `mbpls` NIPALS, R `multiblock` SIMPLS without block scaling, `ade4` uniform inertia, and `MBAnalysis` covariance superposition without scaling provide measured comparisons to distinct variants. |
-| Standardized SIMPLS | `mb_pls_standardized_simpls` | R `multiblock::mbpls(scale=TRUE, blockScale="sqrtnvar", method="simpls")` matches the column and block scaling of the native C ABI profile with `scale_x=1` and SIMPLS. |
+| Equal block scores | `mb_pls` | n4m C++ is the scientific reference, in the CLI and in the SDK (the C++ SDK run is the canonical operand of the archived scope). An independent NumPy reconstruction checks the score and deflation equations. Python `mbpls` NIPALS, R `multiblock` SIMPLS without block scaling, `ade4` uniform inertia, and `MBAnalysis` covariance superposition without scaling are external variants of a distinct algorithm. They run on the archived SDK scenarios and are recorded with their measured differences. |
+| Standardized SIMPLS | `mb_pls_standardized_simpls` | R `multiblock::mbpls(scale=TRUE, blockScale="sqrtnvar", method="simpls")` matches the column and block scaling of the native C ABI profile with `scale_x=1` and SIMPLS. `MBAnalysis::MBPLS(scale=TRUE, scale.block=TRUE)` and `ade4::mbpls(scale=TRUE)` give the same predictions. Python `mbpls` matches only when every block has the same width. |
 
 Use the stable generic roles `models.multiblock.mb_pls` for equal block
 scores and `models.multiblock.mb_pls_standardized_simpls` for standardized
@@ -238,6 +238,44 @@ scalar-response designs.
 The R `multiblock` adapter uses the package's fitted coefficients and applies
 the training transformations to held-out rows. This preserves calibration
 centering when an entire prediction batch has a different mean.
+
+### Independent libraries on the archived SDK scenarios
+
+No library reproduces the equal-block-score algorithm, so the profile keeps
+the native C++ reference and no reference change is proposed. The weights of
+`multiblock` (unscaled SIMPLS), `MBAnalysis` (covariance superposition) and
+Python `mbpls` (NIPALS) are regression-derived super-weights. For a single
+response they are equivalent to PLS of the concatenated centered blocks, so
+the three libraries give identical predictions and identical differences from
+the native reference. `ade4::mbpls` weights blocks by uniform inertia and
+gives a fourth distinct result.
+
+Relative held-out RMSE of each library against the native C++ operand on the
+six archived equal-profile scopes (block widths 6+6, 4+4+4, 32+32 and
+21+21+22; one and two components; target scaled as in the carriers):
+
+| Library | Relative RMSE range |
+| --- | --- |
+| `multiblock` 0.8.10, `MBAnalysis` 2.1.1, `mbpls` 1.0.4 | 0.0056 to 0.097 |
+| `ade4` 1.7.24 | 0.022 to 0.118 |
+
+The standardized profile reproduces on every archived scope for `multiblock`,
+`MBAnalysis` and `ade4`. For `mbpls`, which standardizes each column but does
+not apply the block weight `1/sqrt(width)`, the comparison passes on the
+three scopes with equal block widths and is recorded as informational on the
+unequal widths `21+21+22` (relative RMSE 0.0167).
+
+The R libraries run as real nirs4all-r SDK pipelines in the scope's matched
+carrier (`run_r_matched_libraries.py`, reusing `run_pipeline_qualification.R`),
+with the declared block widths, the carrier's held-out rows and target
+scaling, and the exact input digests of the archived run. Python `mbpls` runs
+through the Python SDK slot runner (`run_prediction_library_slots.py`).
+`mbpls` 1.0.4 passes the removed `force_all_finite` keyword to scikit-learn;
+the harness translates it to `ensure_all_finite` and records the translation
+in the runtime entry `mbpls_scikit_learn`. A library that is not exact on the
+equal profile is staged as `documented_external_difference`: the strict
+release matrix accepts it only next to a verified canonical C++ run of the
+same scope.
 
 Install the pinned Python dependencies and R 4.3.3 donor packages from the
 registry environment. Run the two fit-output registry cells and stage the

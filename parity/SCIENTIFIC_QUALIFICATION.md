@@ -188,6 +188,41 @@ two archived recipes in fresh R processes. Pass the output directory to
 `index.json` and paired Core results archives. The no-option cohort continues
 to select SIMPLS and PCR.
 
+To qualify the profiles on the archived SDK scenarios of a Methods preview,
+run each independent library as a real SDK pipeline in the scope's matched
+carrier. `run_r_matched_libraries.py` reuses `run_pipeline_qualification.R`,
+fits `multiblock`, `MBAnalysis` (2.1.1) or `ade4` (1.7.24) with the declared
+block widths, held-out rows, target scaling and input digests of the archived
+run, refits the archive in a fresh R process, and stages one library row per
+scope. Python `mbpls` runs through `run_prediction_library_slots.py` in the
+Python SDK. The standardized profile must pass for the three R libraries; the
+equal profile is recorded as `documented_external_difference` with the
+measured relative RMSE because no library implements equal block scores. The
+canonical n4m C++ SDK operand of the equal profile is produced with
+`run_cpp_pipeline_reference.py --relabel-native`.
+
+```sh
+for library in multiblock MBAnalysis ade4; do
+  python -m benchmarks.cross_binding.run_r_matched_libraries measure \
+    --preview "$PREVIEW" --r-sdk-source "$R_SDK_SOURCE" \
+    --r-sdk-revision "$R_SDK_BASE_REVISION" --native-library "$METHODS_SO_2" \
+    --core-sdk "$NIRS4ALL_SDK_MODULE" --rscript "$RSCRIPT" --node "$NODE" \
+    --method models.multiblock.mb_pls \
+    --method models.multiblock.mb_pls_standardized_simpls \
+    --library "$library" --out "/tmp/qualification-mbpls-$library"
+done
+```
+
+`mbpls` standardizes each column but has no block weight, so on the
+standardized profile it matches only when all blocks have the same width.
+It differs by about 0.017 relative RMSE on the `21+21+22` scope. On the
+equal profile `multiblock`, `MBAnalysis` and `mbpls` agree with each other
+(for a single response they are PLS of the concatenated blocks) and differ
+from the native reference by 0.0056 to 0.097 relative RMSE. `ade4` differs by
+0.022 to 0.118. `mbpls` 1.0.4 needs a keyword translation for scikit-learn 1.8
+and later (`force_all_finite` to `ensure_all_finite`); the runtime entry
+`mbpls_scikit_learn` records it.
+
 The Octave Methods MEX profile reads the input cohort and recipes from the R
 cohort archives above. It covers SIMPLS and PCR on the tall normal, wide
 heavy-tailed and nearly square bounded designs. For each case, it reruns both R
