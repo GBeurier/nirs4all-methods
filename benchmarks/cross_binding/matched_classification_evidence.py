@@ -10,7 +10,10 @@ pipeline. Its controls are sealed separately and attached by role:
 - the archived SDK binding that the fresh portable run must reproduce exactly;
 - one Rust Core result per build, each compared with that build's SDK archive;
 - one R SDK and one GNU Octave DAG-ML classification result, sealed under the DAG-ML host wire and compared with
-  the portable SDK pipeline field by field (``dag_classification_evidence``).
+  the portable SDK pipeline field by field (``dag_classification_evidence``);
+- the third-party comparators (scikit-learn compositions, stock R ``spls::splsda``), each run through the same Python SDK
+  graph in its own language, sealed as ``third_party`` archives and compared with the portable pipeline and the live
+  reference at the declared tolerance (``classification_library_evidence``).
 
 Verification reopens every archive through Core, checks the dataset, class
 order, held-out identities, binary64 estimator inputs and build identity, and
@@ -26,6 +29,13 @@ from pathlib import Path
 
 import numpy as np
 
+from benchmarks.cross_binding.classification_library_evidence import (
+    third_party_row,
+    verify_third_party_run,
+)
+from benchmarks.cross_binding.classification_third_party import (
+    PROFILES as THIRD_PARTY_PROFILES,
+)
 from benchmarks.cross_binding.dag_classification_evidence import (
     RUN_IDS as DAG_RUN_IDS,
 )
@@ -97,8 +107,8 @@ def _recomputed(row: dict, left: dict, right: dict, tolerance: float, label: str
 
 
 def _controls(label: str, case_id: str, scenario: str, controls) -> tuple:
-    """Sort attached control receipts into the reference, the sealed source, the Rust and the DAG-ML R or Octave hosts."""
-    reference, source, rust, dag = None, None, [], []
+    """Sort attached control receipts into the reference, the sealed source, the Rust, DAG-ML and third-party runs."""
+    reference, source, rust, dag, third = None, None, [], [], []
     for folder, control in controls:
         (run,) = control["runs"]
         if run["role"] == "reference" and control["id"] == f"{scenario}-reference":
@@ -111,11 +121,13 @@ def _controls(label: str, case_id: str, scenario: str, controls) -> tuple:
             rust.append((folder, control))
         elif run["id"] in DAG_RUN_IDS and control["id"] == scenario:
             dag.append((folder, control))
+        elif run["role"] == "third_party" and control["id"] == f"{scenario}-third-party":
+            third.append((folder, control))
         else:
             raise ValueError(f"{label}: unknown control receipt {control['id']}/{run['id']}")
     _require(reference is not None and source is not None,
              f"{label}: the live reference and the sealed SDK source are required")
-    return reference, source, rust, dag
+    return reference, source, rust, dag, third
 
 
 def _methods_wire_only(label: str, runs: dict) -> None:
@@ -179,7 +191,7 @@ def verify_classification_case(directory, method: str, case: dict, sdk, node, co
                                 "pipeline": [{"class": f"n4m:{method}", "params": step["params"]}]}
              and runs[wasm_id]["role"] == "binding", f"{label}: unexpected Core WASM recipe")
 
-    (reference_folder, reference_case), (source_folder, source_case), rust, dag = _controls(
+    (reference_folder, reference_case), (source_folder, source_case), rust, dag, third = _controls(
         label, case["id"], scenario, controls)
     reference_runs, reference_records = read_runs(reference_folder, method, reference_case, sdk, node)
     _methods_wire_only(f"{label}/reference", reference_runs)
@@ -273,6 +285,18 @@ def verify_classification_case(directory, method: str, case: dict, sdk, node, co
     names = [host["host"] for host in dag_hosts]
     _require(len(set(names)) == len(names), f"{label}: one DAG-ML host classification result per host")
     dag_hosts.sort(key=lambda host: host["host"])
+    reference_sha = _sha(reference_folder / reference_case["runs"][0]["archive"])
+    third_party = []
+    for folder, control in third:
+        control_runs, control_records = read_runs(folder, method, control, sdk, node)
+        _methods_wire_only(f"{label}/third_party", control_runs)
+        ((run_id, record),) = control_records.items()
+        facts = verify_third_party_run(label, method, control, control_runs[run_id], record, portable, reference,
+                                       expected_tolerance, portable_sha, reference_sha)
+        third_party.append({**facts, "runs": control_runs, "record": record})
+    _require(len({row["run"] for row in third_party}) == len(third_party)
+             and all(row["profile"] is THIRD_PARTY_PROFILES[method] for row in third_party),
+             f"{label}: one third-party result per declared comparator")
     wasm_sha = _sha(directory / runs[wasm_id]["archive"])
     _require(len(replays) == 1, f"{label}: one Core WASM replay is required")
     (replay,) = replays
@@ -285,7 +309,8 @@ def verify_classification_case(directory, method: str, case: dict, sdk, node, co
             "dataset_sha256": dataset, "portable": portable_id, "wasm": wasm_id, "builds": builds,
             "reference": {"id": reference_id, "record": reference, "case": reference_case,
                           "runs": reference_runs},
-            "source_sha256": source_sha, "rust": hosts, "dag_hosts": dag_hosts, "hosts": [], "replays": [replay]}
+            "source_sha256": source_sha, "rust": hosts, "dag_hosts": dag_hosts, "third_party": third_party,
+            "hosts": [], "replays": [replay]}
 
 
 def _field_summary(fields: list[dict]) -> str:
@@ -408,12 +433,22 @@ def project_classification_case(verified: dict, method: str, identifier: str, ha
                                                  for field in fields), default=0.0)}
         _, row = dag_host_row(dag_host["record"], dag_host, runtime["methods_version"], _delta(check, ""))
         add(run_id, {**row, "note": f"{row['note']} · {_field_summary(fields)}"})
+    libraries, library_links = [], []
+    for third in verified["third_party"]:
+        delta = _delta(third["pipeline"], " vs the portable pipeline")
+        row = third_party_row(third["record"], third, delta)
+        if row["externalWarning"]:
+            # A documented external difference makes no tolerance claim.
+            delta.pop("tolerance", None)
+        libraries.append(row)
+        library_links.append({"label": f"{libraries[-1]['name']} SDK archive",
+                              "path": f"{folder}/{third['run']}.n4a", "sha256": third["record"]["sha256"]})
     fit, evaluate = portable["dataset"]["fit"], portable["dataset"]["evaluate"]
     label = (f"{case['id']} · {len(fit['sample_ids'])} fit + {len(evaluate['sample_ids'])} held-out × "
              f"{len(fit['x'][0])} · {len(portable['dataset']['classes'])} classes")
     scenario = {
         "id": identifier, "label": label, "comparisonProtocol": PROTOCOL, "status": status,
-        "native": native, "reference": reference_operand, "libraries": [], "variants": variants,
+        "native": native, "reference": reference_operand, "libraries": libraries, "variants": variants,
         "basisNote": ("Every route fitted the same Core-verified binary32 spectra and integer class codes and "
                       "returned the held-out labels in the archived class order. Recorded estimator-input "
                       "fingerprints agree across routes. Each per-class output is compared only with the field "
@@ -433,6 +468,8 @@ def project_classification_case(verified: dict, method: str, identifier: str, ha
                         "tolerance": BINDING_TOLERANCE, "status": host["status"]}
                        for host in (*verified["rust"], *verified["dag_hosts"])],
     }
+    if library_links:
+        item["libraryArchives"] = library_links
     if identifier != case["id"]:
         item["archiveScenario"] = case["id"]
     return scenario, item

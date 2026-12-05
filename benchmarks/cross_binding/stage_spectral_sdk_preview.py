@@ -2174,7 +2174,12 @@ def refresh_matched_hosts(preview, stage, catalog, hosts, sdk, node, executor):
         temporary.replace(target / MATCHED_RECEIPT)
         (existing,) = (row for row in catalog[method]["scenarios"] if row["id"] == identifier)
         existing["variants"] = scenario["variants"]
-        for key in ("variantArchives", "hostChecks", "wasmReplay", wasm_replay_runtimes.FIELD):
+        keys = ["variantArchives", "hostChecks", "wasmReplay", wasm_replay_runtimes.FIELD]
+        if old.get("type") == "classification":
+            # Classifier cases also take their third-party library rows from the attached sealed runs.
+            existing["libraries"] = scenario["libraries"]
+            keys.append("libraryArchives")
+        for key in keys:
             if key in projection:
                 item[key] = projection[key]
             else:

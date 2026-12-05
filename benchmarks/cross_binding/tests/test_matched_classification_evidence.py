@@ -10,6 +10,10 @@ import numpy as np
 import pytest
 
 from benchmarks.cross_binding import matched_route_evidence
+from benchmarks.cross_binding.classification_third_party import (
+    PROFILES as THIRD_PARTY_PROFILES,
+)
+from benchmarks.cross_binding.classification_third_party import third_party_recipe
 from benchmarks.cross_binding.matched_classification_evidence import (
     BINDING_TOLERANCE,
     PROFILE,
@@ -225,6 +229,35 @@ def dag_cohort(cohort):
     return cohort
 
 
+@pytest.fixture
+def third_cohort(cohort):
+    """The cohort with a sealed scikit-learn composition run of the same case, compared with both archives."""
+    archives, root = cohort["archives"], cohort["root"]
+    profile = THIRD_PARTY_PROFILES[METHOD]
+    portable_sha = archives.sha("routes", CASE, "python-dev-release")
+    reference_sha = archives.sha("reference", f"{SCENARIO}-reference", "python-reference")
+    result = outputs(fields=("prediction_probabilities",))
+    runtime = {"sdk": "nirs4all", "entrypoint": "nirs4all.run", "engine": "legacy", "engine_receipt": {"engine": "legacy"},
+               "sdk_version": "1.4.15", "python": "3.11.14", "sdk_git_commit": "1" * 40, "sdk_source_dirty": False,
+               "qualification_git_commit": "2" * 40, "qualification_source_dirty": False, "dataset_sha256": DATASET,
+               "reference_versions": {"scikit-learn": "1.4.2", "numpy": "1.26.4", "scipy": "1.11.4"},
+               "third_party_observation": {"call": profile.call}}
+    control_id = f"{SCENARIO}-third-party"
+    sealed = archives.seal("third", control_id, profile.run_id, "third_party", third_party_recipe(RECIPE, profile),
+                           runtime, result)
+    reference_out = cohort["stored"]["python-reference"]["result"]["outputs"]
+    rows = [
+        {**classification_check({"outputs": cohort["portable_out"]}, {"outputs": result}, 1e-6, "python-dev-release",
+                                profile.run_id), "comparison_kind": "third_party_vs_pipeline", "dataset_sha256": DATASET,
+         "comparison_scope": SCOPE, "left_archive_sha256": portable_sha},
+        {**classification_check({"outputs": reference_out}, {"outputs": result}, 1e-6, "python-reference",
+                                profile.run_id), "comparison_kind": "third_party_vs_reference",
+         "dataset_sha256": DATASET, "comparison_scope": SCOPE, "reference_archive_sha256": reference_sha},
+    ]
+    cohort["controls"].append((root / "third", {"id": control_id, "runs": [sealed], "comparisons": rows}))
+    return cohort
+
+
 def verify(cohort):
     return verify_classification_case(cohort["directory"], METHOD, cohort["case"], None, None,
                                       tuple(cohort["controls"]), tuple(cohort["replays"]))
@@ -405,3 +438,57 @@ def test_two_results_of_one_dag_host_are_refused(dag_cohort):
     cohort["controls"].append((folder, deepcopy(control)))
     with pytest.raises(ValueError, match="one DAG-ML host classification result per host"):
         verify(cohort)
+
+
+def third_party(cohort):
+    return next(control for _, control in cohort["controls"] if control["runs"][0]["role"] == "third_party")
+
+
+def test_projects_the_third_party_run_as_a_library_row_with_its_archive(third_cohort):
+    scenario, item = project_classification_case(verify(third_cohort), METHOD, CASE)
+    (row,) = scenario["libraries"]
+    assert (row["name"], row["version"], row["language"], row["status"], row["referenceCheck"]) == (
+        "scikit-learn", "1.4.2", "Python", "measured", "pass")
+    assert row["externalWarning"] is False and THIRD_PARTY_PROFILES[METHOD].call in row["symbol"]
+    assert row["referenceDelta"]["metric"].endswith(" vs the portable pipeline")
+    assert row["referenceDelta"]["value"] == 0.0 and row["referenceDelta"]["tolerance"] == 1e-6
+    (link,) = item["libraryArchives"]
+    assert link["path"] == f"{METHOD}/{CASE}/python-third-party-scikit-learn.n4a"
+    assert link["sha256"] == third_cohort["stored"]["python-third-party-scikit-learn"]["sha256"]
+    assert [variant["name"] for variant in scenario["variants"]] == [
+        "BLAS build", "Core WASM SDK", "Core Rust SDK · dynamic"]
+
+
+def test_a_case_without_third_party_runs_has_no_library_rows(cohort):
+    scenario, item = project_classification_case(verify(cohort), METHOD, CASE)
+    assert scenario["libraries"] == [] and "libraryArchives" not in item
+
+
+@pytest.mark.parametrize("name, mutate, message", [
+    ("another dataset", lambda c: c["stored"]["python-third-party-scikit-learn"].__setitem__("datasetSha256", "e" * 64),
+     "dataset differs from the portable archive"),
+    ("a changed score", lambda c: c["stored"]["python-third-party-scikit-learn"]["result"]["outputs"][1][
+        "values"].__setitem__(0, [0.5, 0.5]), "Class probabilities|Invalid|differs"),
+    ("a dirty qualification checkout", lambda c: c["stored"]["python-third-party-scikit-learn"]["run"]["runtime"]
+     .__setitem__("qualification_source_dirty", True), "recorded clean"),
+    ("a comparison with another reference archive",
+     lambda c: third_party(c)["comparisons"][1].__setitem__("reference_archive_sha256", "0" * 64),
+     "recorded third_party_vs_reference differs"),
+])
+def test_a_third_party_run_that_is_not_the_declared_comparison_is_refused(third_cohort, name, mutate, message):
+    mutate(third_cohort)
+    with pytest.raises(ValueError, match=message):
+        verify(third_cohort)
+
+
+def test_a_third_party_receipt_of_another_scenario_is_not_attached(third_cohort):
+    third_party(third_cohort)["id"] = "holdout-2-third-party"
+    with pytest.raises(ValueError, match="unknown control receipt"):
+        verify(third_cohort)
+
+
+def test_two_results_of_one_third_party_comparator_are_refused(third_cohort):
+    folder, control = next(item for item in third_cohort["controls"] if item[1]["runs"][0]["role"] == "third_party")
+    third_cohort["controls"].append((folder, deepcopy(control)))
+    with pytest.raises(ValueError, match="one third-party result per declared comparator"):
+        verify(third_cohort)
