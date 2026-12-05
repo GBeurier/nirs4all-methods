@@ -295,6 +295,8 @@ def _r_libraries(a, view, result, shard):
              "--method", shard["method"], "--out", str(result)]
     for folder in shard["cases"]:
         argv += ["--case", folder]
+    if shard["family"] == "r_mixomics_libraries":
+        argv += ["--library", "mixOmics"]
     return argv, {}
 
 
@@ -366,6 +368,10 @@ FAMILIES = {family.name: family for family in (
     Family("r_libraries", (("third_party", "r:pls"),),
            ("core_sdk", "native_library", "r_sdk_source", "r_sdk_revision", "r_sdk_version"),
            _matched_receipt, _r_libraries, "--matched-hosts", "R pls learner in the nirs4all R SDK on matched regressions"),
+    Family("r_mixomics_libraries", (("third_party", "r:mixOmics"),),
+           ("core_sdk", "native_library", "r_sdk_source", "r_sdk_revision", "r_sdk_version"),
+           _matched_receipt, _r_libraries, "--matched-hosts",
+           "mixOmics::pls learner in the nirs4all R SDK on matched regressions"),
 )}
 # Route -> the families that measure it, in registry order.
 ANSWERS = {route: tuple(family for family in FAMILIES.values() if route in family.routes)
@@ -616,7 +622,7 @@ def runtime_digests(args, family: str) -> dict:
     if family == "cpu_transforms":
         paths.update({preset: args.build_root / preset / "cpp/src/libn4m.so"
                       for preset in ("dev-release", *CPU_BUILDS)})
-    if family in {"r_predictions", "r_libraries"}:
+    if family in {"r_predictions", "r_libraries", "r_mixomics_libraries"}:
         paths.update({str(path.relative_to(args.r_sdk_source)): path
                       for path in (args.r_sdk_source / "R").glob("*.R")})
         paths.update({name: args.r_sdk_source / name for name in ("DESCRIPTION", "NAMESPACE")})

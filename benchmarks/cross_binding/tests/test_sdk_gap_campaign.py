@@ -339,6 +339,8 @@ REQUIRED_FLAGS = {  # the required options of each runner's own argument parser
     "octave_spectra": {"--manifest", "--out"},
     "r_libraries": {"--preview", "--r-sdk-source", "--r-sdk-revision", "--r-sdk-version", "--native-library",
                     "--core-sdk", "--rscript", "--node", "--method", "--out", "--case"},
+    "r_mixomics_libraries": {"--preview", "--r-sdk-source", "--r-sdk-revision", "--r-sdk-version", "--native-library",
+                             "--core-sdk", "--rscript", "--node", "--method", "--out", "--case", "--library"},
     "rust_linked_predictions": {"--preview", "--native-library", "--rust-executable", "--core-sdk", "--out",
                                 "--revision"},
     "rust_dynamic_predictions": {"--preview", "--native-library", "--rust-executable", "--core-sdk", "--out",
@@ -355,7 +357,8 @@ REQUIRED_FLAGS = {  # the required options of each runner's own argument parser
 MODULES = {"wasm_transforms": "run_archived_wasm_transforms", "cpu_transforms": "replay_transform_builds",
            "r_predictions": "run_r_matched_predictions", "octave_predictions": "run_octave_matched_predictions",
            "octave_spectra": "run_octave_dag_transform_cohort",
-           "r_libraries": "run_r_matched_libraries", "rust_linked_predictions": "rust_pls_qualification.replay_preview",
+           "r_libraries": "run_r_matched_libraries", "r_mixomics_libraries": "run_r_matched_libraries",
+           "rust_linked_predictions": "rust_pls_qualification.replay_preview",
            "rust_dynamic_predictions": "rust_pls_qualification.replay_preview",
            "rust_linked_spectra": "rust_pls_qualification.collect_rust_transforms",
            "rust_dynamic_spectra": "rust_pls_qualification.collect_rust_transforms",
@@ -381,7 +384,11 @@ def test_family_commands_pass_every_required_runner_option(name):
     assert argv[:2] == ["-m", f"benchmarks.cross_binding.{MODULES[name]}"]
     assert REQUIRED_FLAGS[name] <= set(argv)
     # the typed Octave runner takes its method and cases from the manifest that ``prepare`` writes
-    assert ("measure" in argv) == (name == "r_libraries") and argv.count("--method") == int(name != "octave_spectra")
+    assert ("measure" in argv) == (name in {"r_libraries", "r_mixomics_libraries"}) and argv.count("--method") == int(
+        name != "octave_spectra")
+    assert ("--library" in argv) == (name == "r_mixomics_libraries")
+    if name == "r_mixomics_libraries":
+        assert argv[argv.index("--library") + 1] == "mixOmics"
     assert ("PYTHONPATH" in environment) == (name == "octave_predictions")
     if name.startswith("rust_"):
         linkage = "dynamic" if name.startswith("rust_dynamic_") else "linked"
