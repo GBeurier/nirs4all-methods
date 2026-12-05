@@ -1,11 +1,11 @@
 # Run one stock R package transform on the exact dataset of a Methods scope.
 #
-#   Rscript --vanilla r_external_transform.R direct DATASET.json PROFILE OUT.json [PARAMS.json]
+#   Rscript --vanilla r_external_transform.R direct DATASET.json PROFILE OUT.json [PARAMS.json [PROTOCOL]]
 #       A fresh process that never loads nirs4all: call the package callable exactly as its documentation does
 #       (SNV on each block; MSC fitted on the calibration rows, held-out rows through ref_spectrum; Kubelka-Munk
 #       forward as one whole-matrix call; Kubelka-Munk inverse as the Methods reference script, per value) and write
 #       the exact binary64 result.
-#   Rscript --vanilla r_external_transform.R sdk DATASET.json PROFILE OUT.json [PARAMS.json]
+#   Rscript --vanilla r_external_transform.R sdk DATASET.json PROFILE OUT.json [PARAMS.json [PROTOCOL]]
 #       The public R SDK entry point: the R-native recipe of nirs4all_external_transform(PROFILE) is exported,
 #       read back with nirs4all_r_pipeline_from_recipe(), fitted with nirs4all_fit() on the calibration rows and
 #       applied to the held-out rows with nirs4all_predict() and nirs4all_preprocess(), with traced call counts of
@@ -16,6 +16,12 @@
 #
 # PARAMS is the JSON of the Methods scope options ({"is_percent", "epsilon"} for the Kubelka-Munk forward,
 # {"is_percent"} for its inverse); the prospectr profiles take none.
+#
+# PROTOCOL names what reaches the stock Kubelka-Munk forward. "epsilon-clip" (the default of a measurement) runs the
+# named adapter `epsilon_clip` of km_epsilon_clip.R on each block first: it divides by the declared scale and clips the
+# reflectance fraction to [epsilon, 1 - epsilon], the physical-domain precondition the n4m role declares, and the stock
+# callable then receives the fraction. "raw-default" hands the stock callable the unclipped fraction, which is what its
+# own documentation does; it is kept as an external behaviour variant. The inverse has one protocol, "stock-default".
 #
 # Inputs and outputs are binary64 values encoded as base64 little-endian bytes, so no decimal round trip enters
 # a comparison. The profile table is closed: it names the package, callable and n4m role, never code.
@@ -42,6 +48,10 @@ package <- profiles[[profile]]$package
 callable <- profiles[[profile]]$callable
 km_forward <- identical(profile, "mdatools.prep.ref2km")
 km <- km_forward || identical(profile, "mdatools.prep.ref2km.uniroot_inverse")
+protocol <- if (length(args) >= 6L) args[[6L]] else if (km_forward) "raw-default" else "stock-default"
+if (!protocol %in% (if (km_forward) c("epsilon-clip", "raw-default") else "stock-default"))
+  stop("unknown protocol ", protocol, " for ", profile)
+clip <- identical(protocol, "epsilon-clip")
 if (identical(mode, "signature")) {
   fn <- getExportedValue(package, callable)
   writeLines(to_json(list(mode = "signature", profile = profile, callable = callable,
@@ -91,6 +101,27 @@ km_trace <- function() invisible(suppressMessages({
 }))
 km_functions <- if (km) list(prep.ref2km = function_sha("mdatools", "prep.ref2km"),
                              uniroot = function_sha("stats", "uniroot")) else NULL
+# What reaches the stock callable. With the adapter it is the clipped reflectance fraction (scale 1); without it, the
+# declared unit and scale, as the stock call documents. The n4m role always receives the raw rows and the epsilon option.
+stock_scale <- if (clip) 1 else scale
+stock_unit <- if (clip) "fraction" else unit
+adapter <- NULL
+fit$input <- fit$X; evaluate$input <- evaluate$X
+if (clip) {
+  adapter_file <- file.path(dirname(sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE)[[1L]])),
+                            "km_epsilon_clip.R")
+  source(adapter_file, local = FALSE)
+  epsilon <- as.numeric(params$epsilon)
+  adapted <- list(calibration = epsilon_clip(fit$X, scale, epsilon), heldout = epsilon_clip(evaluate$X, scale, epsilon))
+  block_record <- function(a) list(elements = length(a$mask), below = a$below, above = a$above,
+                                   mask_sha256 = sha_raw(as.raw(as.integer(t(a$mask)))),
+                                   input_f64le_sha256 = sha_raw(f64(a$value)))
+  adapter <- list(name = "epsilon_clip", file_sha256 = sha_file(adapter_file),
+                  function_sha256 = sha_raw(charToRaw(paste(deparse(epsilon_clip), collapse = "\n"))),
+                  scale = scale, epsilon = epsilon, lower = epsilon, upper = 1 - epsilon,
+                  calibration = block_record(adapted$calibration), heldout = block_record(adapted$heldout))
+  fit$input <- adapted$calibration$value; evaluate$input <- adapted$heldout$value
+}
 km_counted <- function(expr) {
   km_reset()
   value <- attempt(expr)
@@ -102,7 +133,7 @@ km_inverse_one <- function(f) {
   if (f == 0) return(1)
   stats::uniroot(function(r) km_one(r) - f, c(.Machine$double.xmin ^ 0.5, 1), tol = 1e-16)$root
 }
-km_methods_script <- function(X) if (km_forward) matrix(vapply(X / scale, km_one, 0.0), nrow(X)) else
+km_methods_script <- function(X) if (km_forward) matrix(vapply(X / stock_scale, km_one, 0.0), nrow(X)) else
   matrix(vapply(X, km_inverse_one, 0.0), nrow(X)) * scale
 km_n4m_step <- if (km_forward) sprintf("n4m::n4m_kubelka_munk(is_percent = %s, epsilon = %.17g)",
                                        toupper(isTRUE(params$is_percent)), as.numeric(params$epsilon)) else
@@ -119,12 +150,14 @@ if (identical(mode, "direct") && km) {
   km_trace()
   # The forward is the documented call, mdatools::prep.ref2km on the whole matrix; the inverse has no documented
   # call, so it is the Methods reference script. The script is also run for the forward, to show the two agree.
-  documented <- function(X) mdatools::prep.ref2km(X / scale)
-  script <- list(calibration = km_counted(km_methods_script(fit$X)), heldout = km_counted(km_methods_script(evaluate$X)))
-  primary <- if (km_forward) list(calibration = km_counted(documented(fit$X)), heldout = km_counted(documented(evaluate$X))) else script
-  result <- list(mode = "direct", profile = profile, params = params, nirs4all_loaded = "nirs4all" %in% loadedNamespaces(),
+  documented <- function(X) mdatools::prep.ref2km(X / stock_scale)
+  script <- list(calibration = km_counted(km_methods_script(fit$input)), heldout = km_counted(km_methods_script(evaluate$input)))
+  primary <- if (km_forward) list(calibration = km_counted(documented(fit$input)), heldout = km_counted(documented(evaluate$input))) else script
+  result <- list(mode = "direct", profile = profile, params = params, protocol = protocol, adapter = adapter,
+                 nirs4all_loaded = "nirs4all" %in% loadedNamespaces(),
                  dataset_sha256 = sha_file(dataset_path), callable_sha256 = km_functions,
-                 call = if (km_forward) paste0("mdatools::prep.ref2km(X", if (identical(unit, "percent")) " / 100", ")") else
+                 call = if (km_forward && clip) "mdatools::prep.ref2km(epsilon_clip(X, scale, epsilon)$value)" else if (km_forward)
+                   paste0("mdatools::prep.ref2km(X", if (identical(unit, "percent")) " / 100", ")") else
                    "Methods R_KM_SCRIPT: stats::uniroot per value over mdatools::prep.ref2km, root * scale",
                  calibration = primary$calibration, heldout = primary$heldout, methods_script = script,
                  runtime = list(R = rversion, stats = as.character(utils::packageVersion("stats")),
@@ -172,7 +205,7 @@ capture_learner <- function(seen) nirs4all_controller(
   name = "qualification_capture_transformed_rows")
 refusal <- function(expr) tryCatch({ force(expr); NULL }, error = conditionMessage)
 
-step <- if (km) nirs4all_external_transform(profile, reflectance_unit = unit) else nirs4all_external_transform(profile)
+step <- if (km) nirs4all_external_transform(profile, reflectance_unit = stock_unit) else nirs4all_external_transform(profile)
 pipeline <- nirs4all_pipeline(list(step), nirs4all_pls(2L))
 recipe_text <- as.character(nirs4all_export_pipeline(pipeline, format = "json", name = profile, scope = "r_native"))
 rebuilt <- nirs4all_r_pipeline_from_recipe(recipe_text)
@@ -180,16 +213,16 @@ seen <- new.env()
 observed <- nirs4all_pipeline(rebuilt$steps, capture_learner(seen))
 reset_calls()
 fitted <- NULL
-fit_refusal <- refusal(fitted <- nirs4all_fit(observed, fit$X, fit$y))
+fit_refusal <- refusal(fitted <- nirs4all_fit(observed, fit$input, fit$y))
 fit_calls <- calls_of()
 predict_refusal <- NULL; predict_calls <- if (km) list(prep.ref2km = 0L, uniroot = 0L) else 0L; heldout <- NULL; preprocess_equal <- NA
 if (is.null(fit_refusal)) {
   reset_calls()
-  predict_refusal <- refusal(nirs4all_predict(fitted, evaluate$X))
+  predict_refusal <- refusal(nirs4all_predict(fitted, evaluate$input))
   predict_calls <- calls_of()
   if (is.null(predict_refusal)) {
     heldout <- seen$predict
-    preprocess_equal <- identical(nirs4all_preprocess(fitted, evaluate$X), heldout)
+    preprocess_equal <- identical(nirs4all_preprocess(fitted, evaluate$input), heldout)
   }
 }
 state <- if (is.null(fitted)) NULL else fitted$step_states[[1L]]
@@ -222,7 +255,8 @@ sdk_root <- find.package("nirs4all")
 state_fields <- c("profile", "package", "callable", "operation", "fit_scope", "package_version", "n_features",
                   "params", "solver", "package_versions")
 result <- list(
-  mode = "sdk", profile = profile, params = params, dataset_sha256 = sha_file(dataset_path), recipe_text = recipe_text,
+  mode = "sdk", profile = profile, params = params, protocol = protocol, adapter = adapter,
+  dataset_sha256 = sha_file(dataset_path), recipe_text = recipe_text,
   rebuilt_profile = rebuilt$steps[[1L]]$profile, rebuilt_params = if (km) rebuilt$steps[[1L]]$params else NULL,
   callable_sha256 = km_functions, fit_calls = fit_calls, predict_calls = predict_calls,
   fit_refusal = fit_refusal, predict_refusal = predict_refusal,

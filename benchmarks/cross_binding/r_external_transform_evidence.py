@@ -31,6 +31,13 @@ WIRE = R_EXTERNAL_TRANSFORM_WIRE
 ROUTE = "r-prospectr-sdk"
 KM_ROUTE = "r-mdatools-sdk"
 KM_FAMILY = "kubelka_munk"
+# What reaches the stock Kubelka-Munk forward. ``epsilon-clip`` runs the named Methods adapter ``epsilon_clip`` first:
+# the n4m role's own clamp of the reflectance fraction to [epsilon, 1 - epsilon], the physical-domain precondition of
+# the observed formula, which mdatools::prep.ref2km has no form for. ``raw-default`` is the stock callable on the
+# unclipped fraction, kept as a separate external behaviour variant. The inverse has one protocol.
+PROTOCOL_CLIP, PROTOCOL_RAW, PROTOCOL_STOCK = "epsilon-clip", "raw-default", "stock-default"
+ADAPTER, ADAPTER_OPERATOR = "epsilon_clip", "reflectance_epsilon_clip"
+RAW_ROUTE_SUFFIX = "-raw-default"
 ENTRYPOINT = "nirs4all_r_pipeline_from_recipe; nirs4all_fit + nirs4all_predict + nirs4all_preprocess"
 OWNER_ROLE = "sdk-external-reference"
 GRAPH_KIND = "r_native_sdk"
@@ -171,6 +178,56 @@ def km_n4m_step(profile: str, params: dict) -> str:
     if profile == "mdatools.prep.ref2km":
         return f"n4m::n4m_kubelka_munk(is_percent = {flag}, epsilon = {float(params['epsilon']):.17g})"
     return f"n4m::n4m_from_kubelka_munk(is_percent = {flag})"
+
+
+def km_protocols(profile: str) -> tuple[str, ...]:
+    """The protocols a profile can be measured under."""
+    return (PROTOCOL_CLIP, PROTOCOL_RAW) if profile == "mdatools.prep.ref2km" else (PROTOCOL_STOCK,)
+
+
+def km_protocol(profile: str, measurement: dict) -> str:
+    """The protocol of a measurement; a record without one is the stock default of its profile."""
+    found = measurement.get("protocol", km_protocols(profile)[-1])
+    _require(found in km_protocols(profile), f"{found!r} is not a protocol of {profile}")
+    return found
+
+
+def km_route(profile: str, protocol: str) -> str:
+    """The run id (and archive name) of a protocol: the raw-default variant never takes the adapted route."""
+    route = PROFILES[profile]["route"]
+    return route + RAW_ROUTE_SUFFIX if profile == "mdatools.prep.ref2km" and protocol == PROTOCOL_RAW else route
+
+
+def km_step_unit(profile: str, params: dict, protocol: str) -> str:
+    """The reflectance unit the SDK step runs: the adapter hands it a fraction, so its step is a fraction step."""
+    return "fraction" if protocol == PROTOCOL_CLIP and profile == "mdatools.prep.ref2km" else km_unit(params)
+
+
+def km_adapt(params: dict, rows) -> tuple[np.ndarray, np.ndarray, int, int]:
+    """The named adapter, recomputed: the reflectance fraction clipped to ``[epsilon, 1 - epsilon]``, the clip mask and
+    the counts below and above. Division and comparison are IEEE binary64, so it is bit for bit the R function."""
+    scale, epsilon = (100.0 if params["is_percent"] else 1.0), float(params["epsilon"])
+    reflectance = np.asarray(rows, dtype=float) / scale
+    below, above = reflectance < epsilon, reflectance > 1 - epsilon
+    clipped = np.where(below, epsilon, np.where(above, 1 - epsilon, reflectance))
+    return clipped, below | above, int(below.sum()), int(above.sum())
+
+
+def mask_digest(mask) -> str:
+    """SHA-256 of a boolean mask as row-major bytes 0 and 1."""
+    return hashlib.sha256(np.ascontiguousarray(np.asarray(mask, dtype=np.uint8)).tobytes()).hexdigest()
+
+
+def adapter_record(params: dict, dataset: dict, *, function_sha256: str, file_sha256: str) -> dict:
+    """What the adapter must have recorded on this dataset: its parameters, counts, mask and output digests."""
+    epsilon = float(params["epsilon"])
+    record = {"name": ADAPTER, "file_sha256": file_sha256, "function_sha256": function_sha256,
+              "scale": 100.0 if params["is_percent"] else 1.0, "epsilon": epsilon, "lower": epsilon, "upper": 1 - epsilon}
+    for part, block in (("calibration", "fit"), ("heldout", "evaluate")):
+        clipped, mask, below, above = km_adapt(params, dataset[block]["x"])
+        record[part] = {"elements": int(mask.size), "below": below, "above": above, "mask_sha256": mask_digest(mask),
+                        "input_f64le_sha256": f64_digest(clipped)}
+    return record
 
 
 def scope_difference(profile: str, params: dict, dataset: dict) -> dict | None:
@@ -463,9 +520,13 @@ def _verify_km_measurement(measurement: dict, dataset: dict, profile: str, pins:
     """
     direct, sdk, params = measurement["direct"], measurement["sdk"], measurement["params"]
     forward = profile == "mdatools.prep.ref2km"
+    protocol = km_protocol(profile, measurement)
+    clip = protocol == PROTOCOL_CLIP
     _require(direct["mode"] == "direct" and sdk["mode"] == "sdk" and direct["profile"] == sdk["profile"] == profile
              and direct["params"] == sdk["params"] == params and km_option_refusal(profile, params) is None,
              "The measurement does not hold one direct and one SDK run of the profile with the scope's options")
+    _require(direct.get("protocol", protocol) == sdk.get("protocol", protocol) == protocol,
+             "The two runs did not run the declared protocol")
     _require(direct["nirs4all_loaded"] is False, "The stock callable ran in a process that loaded the SDK")
     _require(direct["dataset_sha256"] == sdk["dataset_sha256"] == measurement["dataset_file_sha256"],
              "The direct and SDK runs did not read the same dataset file")
@@ -478,7 +539,7 @@ def _verify_km_measurement(measurement: dict, dataset: dict, profile: str, pins:
              and sdk["runtime"]["native_library_sha256"] == pins.library_sha256, "The Methods library is not the pinned one")
     _require(direct["callable_sha256"] == sdk["callable_sha256"] and set(sdk["callable_sha256"]) == {"prep.ref2km", "uniroot"},
              "The stock function bodies differ between the direct process and the SDK process")
-    unit = km_unit(params)
+    unit = km_step_unit(profile, params, protocol)
     step, model = json.loads(sdk["recipe_text"])["pipeline"]
     _require(sdk["rebuilt_profile"] == profile and sdk["rebuilt_params"] == {"reflectance_unit": unit}
              and step == {"class": f"r.{profile}", "params": {"reflectance_unit": unit}} and "model" in model,
@@ -495,9 +556,20 @@ def _verify_km_measurement(measurement: dict, dataset: dict, profile: str, pins:
              "The fitted state is not the profile's")
     disjoint = heldout_disjoint(dataset)
     _require(disjoint["disjoint"], "The held-out rows are not disjoint from the calibration rows")
-    summary = {"profile": profile, "dataset_sha256": measurement["dataset_file_sha256"],
+    adapter = direct.get("adapter")
+    if clip:
+        _require(adapter is not None and adapter == sdk.get("adapter") and adapter.get("name") == ADAPTER
+                 and direct["callable_sha256"] == sdk["callable_sha256"],
+                 "The adapter differs between the direct process and the SDK process")
+        _require(adapter == adapter_record(params, dataset, function_sha256=adapter["function_sha256"],
+                                           file_sha256=adapter["file_sha256"]),
+                 "The adapter's options, clip counts, masks or output rows are not the dataset's own")
+    else:
+        _require(adapter is None and sdk.get("adapter") is None, "A protocol without the adapter recorded one")
+    summary = {"profile": profile, "protocol": protocol, "dataset_sha256": measurement["dataset_file_sha256"],
                "fit_calls": sdk["fit_calls"], "predict_calls": sdk["predict_calls"], "heldout_disjoint": disjoint}
     own = km_clamp(params, dataset) if forward else None
+    errors, relative = [], []
     for part, block, partition in (("calibration", "fit", "fit_calls"), ("heldout", "evaluate", "predict_calls")):
         left, right = _matrix(measurement, "direct", part), _matrix(measurement, "sdk", part)
         rows = dataset[block]
@@ -521,13 +593,24 @@ def _verify_km_measurement(measurement: dict, dataset: dict, profile: str, pins:
         other = decode_matrix(n4m[part])
         inside = np.abs(left - other) <= N4M_ATOL + N4M_RTOL * np.abs(other)
         mask = km_clamp_mask(params, rows["x"]) if forward else np.zeros(left.shape, dtype=bool)
-        _require(np.array_equal(~inside, mask),
-                 f"The n4m role leaves the predeclared rule on the {part} rows elsewhere than at the epsilon clamp")
+        if clip:
+            # The n4m role gets the raw rows and the epsilon option; the stock callable gets the adapter's clip of them.
+            _require(bool(np.all(inside)),
+                     f"The n4m role leaves the predeclared rule on the {part} rows although the adapter applies its clamp")
+        else:
+            _require(np.array_equal(~inside, mask),
+                     f"The n4m role leaves the predeclared rule on the {part} rows elsewhere than at the epsilon clamp")
+        errors.append(np.abs(left - other).ravel())
+        relative.append((np.abs(left - other) / np.abs(other)).ravel())
         summary[f"n4m_max_abs_{part}"] = float(np.max(np.abs(left - other)))
         summary[f"clamped_{part}"] = int(mask.sum())
         summary[f"n4m_outside_rule_{part}"] = int((~inside).sum())
     if own:
         _require(summary["clamped_calibration"] + summary["clamped_heldout"] == own["clamped"], "The clamp count is not the dataset's")
+    error, relative_error = np.concatenate(errors), np.concatenate(relative)
+    summary |= {"n4m_p95_abs": float(np.percentile(error, 95)), "n4m_max_abs": float(error.max()),
+                "n4m_p95_rel": float(np.percentile(relative_error, 95)), "n4m_max_rel": float(relative_error.max()),
+                "n4m_elements": int(error.size)}
     return summary
 
 
@@ -614,9 +697,30 @@ def refusal_receipt(profile: str, scope: str, params: dict, refusal: dict, measu
     return receipt
 
 
-def _step_params(profile: str, methods_params: dict) -> dict:
-    """The parameters of the profile's recipe step: none for prospectr, the declared unit for Kubelka-Munk."""
-    return {"reflectance_unit": km_unit(methods_params)} if PROFILES[profile]["family"] == KM_FAMILY else {}
+def _step_params(profile: str, methods_params: dict, protocol: str | None = None) -> dict:
+    """The parameters of the profile's recipe step: none for prospectr, the unit the stock call runs for Kubelka-Munk."""
+    if PROFILES[profile]["family"] != KM_FAMILY:
+        return {}
+    return {"reflectance_unit": km_step_unit(profile, methods_params, protocol or km_protocols(profile)[-1])}
+
+
+def verify_variant_pair(adapted: dict, raw: dict, dataset: dict, profile: str) -> dict:
+    """The adapted and the raw-default measurement of one scope: the same dataset and options, and stock rows that differ
+    at exactly the elements the adapter clips, bit for bit, and nowhere else. Both are verified on their own first."""
+    _require(profile == "mdatools.prep.ref2km" and km_protocol(profile, adapted) == PROTOCOL_CLIP
+             and km_protocol(profile, raw) == PROTOCOL_RAW, "A variant pair is an adapted and a raw-default forward run")
+    _require(adapted["params"] == raw["params"] and adapted["dataset_file_sha256"] == raw["dataset_file_sha256"],
+             "The two protocols did not run the same dataset and options")
+    verify_measurement(adapted, dataset, profile)
+    verify_measurement(raw, dataset, profile)
+    differing = {}
+    for part, block in (("calibration", "fit"), ("heldout", "evaluate")):
+        left, right = _matrix(adapted, "direct", part), _matrix(raw, "direct", part)
+        mask = km_clamp_mask(adapted["params"], dataset[block]["x"])
+        _require(np.array_equal(left != right, mask),
+                 f"The two protocols' {part} rows do not differ at exactly the elements the adapter clips")
+        differing[part] = int(mask.sum())
+    return {"differing_elements": differing, "equal_elsewhere": True}
 
 
 def _expected_calls(profile: str, dataset: dict, traced: dict) -> bool:
@@ -648,8 +752,15 @@ def third_party_run(measurement: dict, dataset: dict, profile: str, *, owner_pro
     evaluate = dataset["evaluate"]
     km = spec["family"] == KM_FAMILY
     methods_params = measurement["params"] if km else None
+    protocol = km_protocol(profile, measurement) if km else None
+    adapter = sdk.get("adapter") if km else None
+    steps = [{"operator": spec["symbol"], "params": _step_params(profile, methods_params, protocol), "id": "transform"},
+             {"id": "observer", "operator": "qualification_capture_transformed_rows"}]
+    if adapter:
+        # The named step runs before the external node and is recorded with what it did on this dataset.
+        steps.insert(0, {"operator": ADAPTER_OPERATOR, "id": ADAPTER, "params": adapter})
     return {
-        "id": spec["route"], "mode": "in-n4a", "role": "third_party",
+        "id": km_route(profile, protocol) if km else spec["route"], "mode": "in-n4a", "role": "third_party",
         "runtime": {
             "R": runtime["R"], spec["package"]: runtime["external_package"]["version"],
             **({"stats": runtime["stats"], "callable_sha256": sdk["callable_sha256"]} if km else {}),
@@ -667,11 +778,8 @@ def third_party_run(measurement: dict, dataset: dict, profile: str, *, owner_pro
         "recipe": {
             "language": "R", "engine": "nirs4all-r-sdk", "compute_dtype": "float64", "graph_kind": GRAPH_KIND,
             "r_native_recipe": sdk["recipe_text"],
-            **({"methods_params": methods_params} if km else {}),
-            "pipeline": [
-                {"operator": spec["symbol"], "params": _step_params(profile, methods_params), "id": "transform"},
-                {"id": "observer", "operator": "qualification_capture_transformed_rows"},
-            ],
+            **({"methods_params": methods_params, "protocol": protocol} if km else {}),
+            "pipeline": steps,
         },
         "outputs": [{
             "name": "spectra", "sample_ids": evaluate["sample_ids"], "axis": evaluate["axis"],
@@ -685,7 +793,7 @@ def third_party_run(measurement: dict, dataset: dict, profile: str, *, owner_pro
 
 
 def scope_comparison(profile: str, run_rows, reference: dict, *, atol: float, label: str,
-                     note: str | None = None) -> dict:
+                     note: str | None = None, protocol: str | None = None) -> dict:
     """Compare the held-out rows of the R SDK with the scope's binary32 reference rows.
 
     The reference is stored in binary32, so the binary64 rows are rounded to binary32 first, which is the storage
@@ -713,15 +821,17 @@ def scope_comparison(profile: str, run_rows, reference: dict, *, atol: float, la
                          "elements_beyond_atol": int(np.sum(np.abs(signed) > atol)),
                          "worst": {"row": int(worst[0]), "column": int(worst[1]), "signed": float(signed[worst])}},
         **({"external_note": note} if note else {}),
+        **({"protocol": protocol} if protocol else {}),
     }
 
 
-def verify_third_party_archive(observed: dict, reference: dict, pins: Pins | None = None) -> None:
+def verify_third_party_archive(observed: dict, reference: dict, pins: Pins | None = None, route: str | None = None) -> None:
     """Check a Core-verified Methods ``third_party`` record of an R SDK run against the scope's reference record.
 
     The graph is the R-native SDK graph, never the Python one: same node identities and structure, another
     language, engine and graph kind. The profile's symbol, the package version, the declared options and the owner
-    link are recorded.
+    link are recorded. ``route`` is the run id the case lists for the archive: it must be the route of the run's protocol,
+    so a raw-default run can never be published as the adapted one.
     """
     run, recipe, runtime = observed["run"], observed["recipe"], observed["run"]["runtime"]
     _require(observed["wire"] == "nirs4all-methods.pipeline-qualification" and run["role"] == "third_party"
@@ -732,19 +842,36 @@ def verify_third_party_archive(observed: dict, reference: dict, pins: Pins | Non
              and runtime["graph_kind"] == GRAPH_KIND and runtime["entrypoint"] == ENTRYPOINT
              and runtime["sdk"] == "nirs4all-r" and runtime["engine"] == "nirs4all-r-sdk",
              "The run is not an R-native SDK graph")
+    km = spec["family"] == KM_FAMILY
+    protocol = recipe.get("protocol") if km else None
+    pipeline = recipe["pipeline"]
+    _require(not km or protocol in km_protocols(profile), "The run does not name a protocol of its profile")
+    _require(route is None or route == (km_route(profile, protocol) if km else spec["route"]),
+             "The run id is not the route of its protocol")
+    adapter = [node for node in pipeline if node["id"] == ADAPTER]
+    _require(len(adapter) == (1 if protocol == PROTOCOL_CLIP else 0)
+             and (not adapter or pipeline[0] is adapter[0]),
+             "The adapter step is missing, repeated, or not before the external node (or present in a protocol without it)")
     structure = ("id", "kind", "inputs")
-    shape = [{key: node[key] for key in structure if key in node} for node in recipe["pipeline"]]
+    shape = [{key: node[key] for key in structure if key in node} for node in pipeline if node["id"] != ADAPTER]
     expected = [{key: node[key] for key in structure if key in node} for node in reference["recipe"]["pipeline"]]
     _require(shape == expected, "The R graph does not have the structure of the scope's graph")
-    (step,) = (node for node in recipe["pipeline"] if node["id"] == "transform")
+    (step,) = (node for node in pipeline if node["id"] == "transform")
     (own,) = (node for node in reference["recipe"]["pipeline"] if node["id"] == "transform")
-    km = spec["family"] == KM_FAMILY
     if km:
         _require(recipe.get("methods_params") == own["params"] and km_option_refusal(profile, own["params"]) is None
                  and runtime["stats"] == pins.r_version,
                  "The run does not carry the scope's declared options")
-    _require(step["operator"] == spec["symbol"] and step.get("params") == _step_params(profile, own["params"] if km else None),
-             "The transform is not the profile's callable with the declared unit")
+    if adapter:
+        # The recorded clip is the one the archived dataset gives, recomputed here from the rows the archive carries.
+        node = adapter[0]
+        _require(node["operator"] == ADAPTER_OPERATOR and node["params"] == adapter_record(
+            own["params"], observed["dataset"], function_sha256=node["params"].get("function_sha256"),
+            file_sha256=node["params"].get("file_sha256")),
+                 "The adapter step is not the exact clip of this dataset's rows")
+    _require(step["operator"] == spec["symbol"] and step.get("params") == _step_params(
+        profile, own["params"] if km else None, protocol),
+             "The transform is not the profile's callable with the unit it ran")
     _require(runtime["sdk_git_commit"] == pins.sdk_commit and runtime["sdk_source_dirty"] is False
              and runtime["library_revision"] == pins.methods_revision
              and runtime["native_library_sha256"] == pins.library_sha256 and runtime["R"] == pins.r_version
@@ -765,19 +892,31 @@ def library_row(observed: dict, difference: float, tolerance: float, passed: boo
     symbol = next(node["operator"] for node in observed["recipe"]["pipeline"] if node["id"] == "transform")
     profile = BY_METHOD[observed["run"]["method"]]
     spec = PROFILES[profile]
+    protocol = observed["recipe"].get("protocol")
     if note:
         found = scope_difference(profile, observed["recipe"].get("methods_params", {}), observed["dataset"])
-        _require(not passed and found is not None and note == found["reason"],
-                 "The documented difference is not the declared setting of this scope")
+        _require(protocol == PROTOCOL_RAW and not passed and found is not None and note == found["reason"],
+                 "The documented difference is not the declared setting of this scope, run as the raw stock default")
+    _require(protocol != PROTOCOL_RAW or note, "A raw-default run is published only as the documented external variant")
     name = spec["library"]
+    base = ("Compared against the external reference after the R SDK's binary64 rows are rounded to the binary32 storage "
+            "of the reference. The stock callable ran in the R-native SDK graph on the same rows.")
+    if protocol == PROTOCOL_CLIP:
+        record = next(node["params"] for node in observed["recipe"]["pipeline"] if node["id"] == ADAPTER)
+        clipped = sum(record[part]["below"] + record[part]["above"] for part in ("calibration", "heldout"))
+        total = sum(record[part]["elements"] for part in ("calibration", "heldout"))
+        base += (f" The named Methods step {ADAPTER} ran first: it divides by the declared scale and clips the reflectance "
+                 f"fraction to [{record['lower']:g}, {record['upper']:g}], the clamp of the n4m role, on {clipped} of "
+                 f"{total} elements (held-out {record['heldout']['below'] + record['heldout']['above']}); the stock "
+                 "callable then received that fraction unchanged.")
+    elif protocol == PROTOCOL_RAW:
+        note = ("External behaviour variant, the raw stock default (no epsilon clip): " + note)
     return {
         "name": name, "symbol": symbol, "version": runtime["stats"] if name == "stats" else runtime[spec["package"]],
         "language": "R", "status": "measured",
         "referenceDelta": {"metric": "Max absolute spectral difference", "value": difference, "tolerance": tolerance},
         "referenceCheck": "pass" if passed else "informational" if note else "fail", "externalWarning": bool(note),
-        "note": note or ("Compared against the external reference after the R SDK's binary64 rows are rounded to the "
-                         "binary32 storage of the reference. The stock callable ran in the R-native SDK graph on the "
-                         "same rows."),
+        "note": note or base,
     }
 
 

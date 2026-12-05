@@ -11,7 +11,7 @@ import subprocess
 import sys
 import tempfile
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from importlib.metadata import version
 from io import BytesIO
@@ -56,6 +56,8 @@ class ThirdParty:
     call: Callable
     # An interpreter other than Python returns ``(values, versions)`` and records that interpreter's versions.
     language: str = "Python"
+    # What the call recorded about itself (callable digests, adapter record); the call fills it, the cell carries it.
+    evidence: dict | None = None
 
 
 @dataclass(frozen=True)
@@ -79,6 +81,8 @@ class Case:
     target_domain: np.ndarray | None = None
     seed: int = 20261203
     external_reference: bool = False
+    # What the reference call recorded about itself (callable digests, adapter record); the call fills it, the cell carries it.
+    evidence: dict | None = None
 
 
 def canonical_scores(scores: np.ndarray) -> np.ndarray:
@@ -674,6 +678,71 @@ def r_km(x, mode):
     return np.loadtxt(values, delimiter=",", ndmin=2), {"R": r, "mdatools": mdatools}
 
 
+KM_ADAPTER_FILE = Path(__file__).with_name("qualification_drivers") / "km_epsilon_clip.R"
+KM_DEFAULT_EPSILON = 1e-10  # the catalog default of ``kubelka_munk.epsilon``, which the probe applies when none is declared
+# The stock Kubelka-Munk calls of the CLI mode, the very ones the R SDK driver runs in n4a mode: the forward is the
+# documented whole-matrix ``mdatools::prep.ref2km`` after the named adapter ``epsilon_clip`` (the same sourced file),
+# the inverse is ``stats::uniroot`` per value over ``mdatools::prep.ref2km``. ``forward-raw`` is the stock default.
+_R_KM_STOCK = """
+args <- commandArgs(trailingOnly = TRUE)
+case <- args[1]; scale <- as.numeric(args[2]); epsilon <- as.numeric(args[3]); adapter_file <- args[4]
+x <- as.matrix(read.csv(file("stdin"), header = FALSE))
+sha <- function(bytes) digest::digest(bytes, algo = "sha256", serialize = FALSE)
+function_sha <- function(pkg, name) sha(charToRaw(paste(deparse(getExportedValue(pkg, name)), collapse = "\\n")))
+km <- function(x) as.numeric(mdatools::prep.ref2km(matrix(x, 1, 1)))
+inverse <- function(f) {
+    if (f == 0) return(1)
+    stats::uniroot(function(r) km(r) - f, c(.Machine$double.xmin ^ 0.5, 1), tol = 1e-16)$root
+}
+adapter <- NULL
+if (case == "forward") {
+    source(adapter_file)
+    clipped <- epsilon_clip(x, scale, epsilon)
+    y <- mdatools::prep.ref2km(clipped$value)
+    f64 <- function(M) writeBin(as.double(t(M)), raw(), size = 8L, endian = "little")
+    adapter <- list(name = "epsilon_clip", file_sha256 = digest::digest(file = adapter_file, algo = "sha256"),
+                    function_sha256 = sha(charToRaw(paste(deparse(epsilon_clip), collapse = "\\n"))),
+                    scale = scale, epsilon = epsilon, lower = epsilon, upper = 1 - epsilon,
+                    elements = length(clipped$mask), below = clipped$below, above = clipped$above,
+                    mask_sha256 = sha(as.raw(as.integer(t(clipped$mask)))), input_f64le_sha256 = sha(f64(clipped$value)))
+} else if (case == "forward-raw") {
+    y <- mdatools::prep.ref2km(x / scale)
+} else {
+    y <- matrix(vapply(x, inverse, 0.0), nrow(x))
+}
+y <- as.matrix(y); attributes(y) <- list(dim = dim(y))
+record <- list(R = as.character(getRversion()), mdatools = as.character(packageVersion("mdatools")),
+               stats = as.character(packageVersion("stats")), protocol = case, adapter = adapter,
+               callable_sha256 = list(prep.ref2km = function_sha("mdatools", "prep.ref2km"),
+                                      uniroot = function_sha("stats", "uniroot")))
+cat(jsonlite::toJSON(record, auto_unbox = TRUE, digits = I(17L), null = "null"), "\\n", sep = "")
+cat(apply(y, 1, function(r) paste(sprintf("%.17g", r), collapse = ",")), sep = "\\n")
+"""
+
+
+def r_km_stock(x, case, *, scale=1.0, epsilon=KM_DEFAULT_EPSILON, evidence=None):
+    """One stock Kubelka-Munk call in a fresh R process: ``forward`` (named adapter, then the documented call),
+    ``forward-raw`` (the stock default, no clip) or ``inverse``. Returns the values and the R and mdatools versions;
+    ``evidence`` receives the process's own record: callable digests, adapter record and package versions."""
+    result = subprocess.run(
+        ["Rscript", "--vanilla", "-e", _R_KM_STOCK, case, repr(float(scale)), repr(float(epsilon)), str(KM_ADAPTER_FILE)],
+        input=csv_matrix(x),
+        check=True,
+        text=True,
+        capture_output=True,
+        timeout=60,
+    )
+    header, *values = result.stdout.splitlines()
+    record = json.loads(header)
+    if evidence is not None:
+        evidence.clear()
+        evidence.update(record)
+    return (
+        np.loadtxt(values, delimiter=",", ndmin=2),
+        {"R": record["R"], "mdatools": record["mdatools"]},
+    )
+
+
 _R_PROSPECTR = """
 args <- commandArgs(trailingOnly = TRUE)
 rows <- as.integer(args[2])
@@ -806,26 +875,63 @@ def conversion_cases(x, rng):
             lambda unit=unit: u.Dex(-absorbance).to_value(unit),
             params,
         )
-        yield Case(
-            prefix + "kubelka_munk",
-            label,
-            transmittance,
-            "mdatools::prep.ref2km",
-            (),
-            lambda: r_km(fraction, "forward"),
-            params,
-            language="R",
-        )
+        # The stock reference of every forward case is the documented mdatools call after the named adapter
+        # ``epsilon_clip`` (the clamp the n4m role declares), the same function and file as the R SDK mode; the
+        # native role gets the raw rows and the epsilon option. Where the clip changes nothing the adapter is the
+        # identity, and its record says so.
+        for suffix, epsilon, options in (
+            ("", KM_DEFAULT_EPSILON, params),
+            ("-epsilon-clip", 0.15, {**params, "epsilon": 0.15}),
+        ):
+            evidence: dict = {}
+            raw_evidence: dict = {}
+            scale = 100.0 if percent else 1.0
+            yield Case(
+                prefix + "kubelka_munk",
+                label + suffix,
+                transmittance,
+                "mdatools::prep.ref2km",
+                (),
+                lambda transmittance=transmittance, scale=scale, epsilon=epsilon, evidence=evidence: r_km_stock(
+                    transmittance,
+                    "forward",
+                    scale=scale,
+                    epsilon=epsilon,
+                    evidence=evidence,
+                ),
+                options,
+                language="R",
+                third_party=ThirdParty(
+                    "mdatools_raw_default",
+                    "mdatools::prep.ref2km (raw default, no epsilon clip)",
+                    (),
+                    lambda transmittance=transmittance, scale=scale, raw_evidence=raw_evidence: r_km_stock(
+                        transmittance,
+                        "forward-raw",
+                        scale=scale,
+                        evidence=raw_evidence,
+                    ),
+                    language="R",
+                    evidence=raw_evidence,
+                )
+                if suffix
+                else None,
+                evidence=evidence,
+            )
         f = np.exp(x / max(x.max(), 0.01) * 13 - 9)
+        inverse_evidence: dict = {}
         yield Case(
             prefix + "from_kubelka_munk",
             label,
             f,
             "stats::uniroot over mdatools::prep.ref2km",
             (),
-            lambda percent=percent, f=f: _inverse_km(f, percent),
+            lambda percent=percent, f=f, inverse_evidence=inverse_evidence: _inverse_km(
+                f, percent, inverse_evidence
+            ),
             params,
             language="R",
+            evidence=inverse_evidence,
         )
 
     for percent in (False, True):
@@ -884,8 +990,8 @@ def conversion_cases(x, rng):
         )
 
 
-def _inverse_km(f, percent):
-    result, versions = r_km(f, "inverse")
+def _inverse_km(f, percent, evidence=None):
+    result, versions = r_km_stock(f, "inverse", evidence=evidence)
     return result * (100 if percent else 1), versions
 
 
@@ -1199,6 +1305,15 @@ def measure(out, name, case, native_metadata, probe, library):
                 "output": store_array(out, values),
                 "timing": timing(elapsed, scope),
             }
+            recorded = (
+                case.evidence
+                if key == "spectral_reference"
+                else case.third_party.evidence
+                if case.third_party is not None and key == case.third_party.key
+                else None
+            )
+            if recorded:
+                operands[key]["evidence"] = dict(recorded)
             if axis:
                 operands[key]["axis"] = store_array(out, axis[0])
         except Exception as exc:  # noqa: BLE001
@@ -3034,7 +3149,7 @@ def filtering_cases(x):
 
 def live_spectral_results(
     out: Path,
-    method: str | None = None,
+    method: str | Collection[str] | None = None,
     *,
     scoped_preprocessing_only: bool = False,
     augmentation_only: bool = False,
@@ -3043,6 +3158,12 @@ def live_spectral_results(
 ) -> list[dict]:
     from n4m import version as n4m_version
     from n4m._ffi import lib, library_path
+
+    # One run can measure several catalog IDs: ``method`` is an ID or a collection of IDs.
+    selected = {method} if isinstance(method, str) else None if method is None else set(method)
+
+    def wanted(case):
+        return selected is None or case.method in selected
 
     native_metadata = {
         "library_revision": ctypes.string_at(lib.n4m_get_git_revision()).decode(),
@@ -3064,7 +3185,7 @@ def live_spectral_results(
         rows.extend(
             measure(out, "diagnostic", case, native_metadata, probe, library)
             for case in diagnostic_live_cases.cases(Case)
-            if method is None or case.method == method
+            if wanted(case)
         )
         if diagnostics_only:
             return rows
@@ -3097,7 +3218,7 @@ def live_spectral_results(
             rows.extend(
                 measure(out, name, case, native_metadata, probe, library)
                 for case in cases
-                if method is None or case.method == method
+                if wanted(case)
             )
     return rows
 
@@ -3105,7 +3226,11 @@ def live_spectral_results(
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--method", help="Run only the cases for this catalog ID")
+    parser.add_argument(
+        "--method",
+        action="append",
+        help="Run only the cases for this catalog ID; repeat it to run several IDs in one grouped run",
+    )
     parser.add_argument(
         "--scoped-preprocessing-only",
         action="store_true",

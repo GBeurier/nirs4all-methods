@@ -176,7 +176,7 @@ def spectral_libraries(directory, method, identifier, case, reference, sdk, node
             raise ValueError(f"{method}/{identifier}: unrelated third-party run")
         if r_sdk:
             # An R SDK run is another language's graph: its structure and identity are checked, not equated to Python's.
-            verify_third_party_archive(observed, reference)
+            verify_third_party_archive(observed, reference, route=route)
         (left,), (right,) = (record["result"]["outputs"] for record in (observed, reference))
         if any(left.get(key) != right.get(key) for key in ("name", "axis", "axis_unit", "sample_ids", "shape")):
             raise ValueError(f"{method}/{identifier}: third-party coordinates differ")
