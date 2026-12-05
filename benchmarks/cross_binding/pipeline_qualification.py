@@ -653,6 +653,15 @@ def classification_check(
     }
 
 
+def describe_classification(check: dict) -> str:
+    """The per-field outcome of a classification check in words."""
+    parts = []
+    for field in check["fields"]:
+        parts.append(f"{field['different_labels']} different labels" if "different_labels" in field
+                     else f"{field['field'].replace('_', ' ')} max |Δ| {field['maximum_absolute_difference']:.3g}")
+    return ", ".join(parts)
+
+
 def archive_members(directory: Path, method: str, case: dict, run: dict, route: str) -> list[dict]:
     directory.mkdir(parents=True)
     records = {

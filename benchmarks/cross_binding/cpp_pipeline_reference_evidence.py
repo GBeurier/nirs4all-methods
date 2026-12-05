@@ -17,6 +17,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     compare_fold_outputs,
     compare_retention,
     compare_selection,
+    describe_classification,
     graph_shape,
     is_cpp_pipeline_method,
     is_cpp_pipeline_reference,
@@ -205,7 +206,35 @@ def staged_cpp_reference(method, case, primary, cpp):
     return operand, {**receipt, "comparison": comparison}
 
 
-def _project(method, case, scenario, primary, reference, revision, related=None):
+def _rebase_third_party(method, case, row, record, cpp, tolerance):
+    """Recompute a third-party classifier row against the C++ run that becomes the canonical reference.
+
+    The matched projection compared the package with the portable pipeline, which this case proves identical to the
+    C++ run. A row keeps no check from an edge against another operand, so the sealed third-party archive is compared
+    with the C++ result itself at the declared tolerance of the field, labels exact.
+    """
+    if (record["run"]["method"] != method or record["run"]["role"] != "third_party"
+            or record["datasetSha256"] != cpp["datasetSha256"]):
+        raise ValueError(f"{method}/{case['id']}: the third-party archive is not a run of the C++ scope's dataset")
+    check = classification_check(cpp["result"], record["result"], tolerance, "n4m-cpp-pipeline",
+                                 record["run"]["scenario"])
+    if len(check["fields"]) == 1:
+        delta = {"metric": f"{CLASS_LABELS} vs the n4m C++ pipeline", "value": check["fields"][0]["different_labels"]}
+    else:
+        delta = {"metric": "Maximum per-class output difference vs the n4m C++ pipeline",
+                 "value": check["max_absolute_difference"]}
+    if check["status"] == "pass":
+        row.update(referenceCheck="pass", externalWarning=False)
+    else:
+        row["referenceCheck"] = "informational" if row.get("externalWarning") else "fail"
+    if not row.get("externalWarning"):
+        # A documented external difference makes no tolerance claim.
+        delta["tolerance"] = tolerance
+    row["referenceDelta"] = delta
+    row["note"] = f"{row['note']} · Compared with the n4m C++ pipeline run: {describe_classification(check)}"
+
+
+def _project(method, case, scenario, primary, reference, revision, related=None, libraries=()):
     scenario_reference = _verify_cpp(method, case, primary, reference, revision, case["cppReference"], True)
     comparison, metric, value = native_comparison(case, primary["result"], reference["result"])
     if comparison != case["cppReference"]["comparison"]:
@@ -213,6 +242,8 @@ def _project(method, case, scenario, primary, reference, revision, related=None)
     native = scenario["native"]
     previous_reference = case["reference"]
     previous_scenario = case.pop("referenceScenario", None)
+    third_party_tolerance = _declared_tolerance(case) if _classification(case) else None
+    # A case staged with its C++ reference has no earlier SDK reference to keep as a scientific control.
     if previous_reference != case["cppReference"]["archive"]:
         control = {"archive": previous_reference, "comparison": case["comparison"], "measurement": scenario["reference"]}
         if previous_scenario is not None:
@@ -234,6 +265,12 @@ def _project(method, case, scenario, primary, reference, revision, related=None)
     for row in [*scenario["variants"], *scenario["libraries"]]:
         row.pop("referenceCheck", None)
         row.pop("referenceDelta", None)
+    if libraries:
+        if len(libraries) != len(scenario["libraries"]):
+            raise ValueError(
+                f"{method}/{case['id']}: {len(scenario['libraries'])} library rows and {len(libraries)} archives")
+        for row, record in zip(scenario["libraries"], libraries, strict=True):
+            _rebase_third_party(method, case, row, record, reference, third_party_tolerance)
     if related is not None:
         if (related["run"]["method"] != method or related["run"]["role"] != "reference"
                 or related["datasetSha256"] != reference["datasetSha256"]
@@ -455,6 +492,8 @@ def apply_cpp_pipeline_runs(root, entries, revision):
             names = [case["native"], receipt["archive"]]
             if "cppNative" in case or (scenario.get("reference") or {}).get("externalWarning"):
                 names.append(case["reference"])
+            if _classification(case) and "cppReference" in case:
+                names.extend(link["path"] for link in case.get("libraryArchives", ()))
             for name in names:
                 path = (root / name).resolve()
                 if not path.is_relative_to(root) or path.suffix != ".n4a":
@@ -467,4 +506,5 @@ def apply_cpp_pipeline_runs(root, entries, revision):
                 _project_external(method, case, scenario, primary, cpp, next(records), revision)
             else:
                 related = next(records) if (scenario.get("reference") or {}).get("externalWarning") else None
-                _project(method, case, scenario, primary, cpp, revision, related)
+                third = [next(records) for _ in case.get("libraryArchives", ())] if _classification(case) else []
+                _project(method, case, scenario, primary, cpp, revision, related, third)

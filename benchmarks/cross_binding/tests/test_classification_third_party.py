@@ -23,6 +23,7 @@ from benchmarks.cross_binding.classification_third_party import (
     splsda_call,
     third_party_recipe,
 )
+from benchmarks.cross_binding.cpp_pipeline_reference_evidence import _rebase_third_party
 from benchmarks.cross_binding.pipeline_qualification import classification_check
 
 DATASET = "d" * 64
@@ -336,3 +337,45 @@ def test_a_stock_splsda_receipt_that_does_not_prove_its_call_or_labels_is_refuse
     mutate(sparse)
     with pytest.raises(ValueError, match=message):
         verify(sparse, SPARSE)
+
+
+def cpp_row(parts, *, warning=False, shift=0.0, labels=None):
+    """A displayed third-party row, the C++ record of the same scope and the sealed third-party record."""
+    cpp = {"datasetSha256": DATASET, "result": {"outputs": blocks(labels or ["cedar", "fir", "oak", "cedar"],
+                                                                   "prediction_probabilities", shift)}}
+    row = {"note": "measured", "externalWarning": warning, "name": "scikit-learn"}
+    record = {**parts[2], "run": {**parts[2]["run"], "method": QDA}}
+    return row, record, cpp
+
+
+def test_a_third_party_row_is_recomputed_against_the_cpp_operand_that_becomes_canonical(qda):
+    row, record, cpp = cpp_row(qda)
+    _rebase_third_party(QDA, {"id": "case"}, row, record, cpp, 1e-8)
+    assert row["referenceCheck"] == "pass" and row["referenceDelta"] == {
+        "metric": "Maximum per-class output difference vs the n4m C++ pipeline", "value": 0.0, "tolerance": 1e-8}
+    assert row["note"].endswith("Compared with the n4m C++ pipeline run: 0 different labels, "
+                                "prediction probabilities max |Δ| 0")
+    row, record, cpp = cpp_row(qda, shift=1e-3)
+    _rebase_third_party(QDA, {"id": "case"}, row, record, cpp, 1e-8)
+    assert row["referenceCheck"] == "fail" and row["referenceDelta"]["value"] == pytest.approx(1e-3)
+
+
+def test_a_documented_difference_stays_informational_against_the_cpp_operand_and_makes_no_tolerance_claim(sparse):
+    record = {**sparse[2], "run": {**sparse[2]["run"], "method": SPARSE}}
+    cpp = {"datasetSha256": DATASET, "result": {"outputs": blocks(["cedar", "fir", "fir", "cedar"])}}
+    row = {"note": "measured", "externalWarning": True}
+    _rebase_third_party(SPARSE, {"id": "case"}, row, record, cpp, 0.0)
+    assert row["referenceCheck"] == "informational" and row["externalWarning"] is True
+    assert row["referenceDelta"] == {"metric": "Different predicted class labels vs the n4m C++ pipeline", "value": 1}
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda record, cpp: record["run"].__setitem__("role", "reference"),
+    lambda record, cpp: record["run"].__setitem__("method", SPARSE),
+    lambda record, cpp: cpp.__setitem__("datasetSha256", "e" * 64),
+])
+def test_a_library_archive_that_is_not_a_third_party_run_of_the_cpp_scope_is_refused(qda, mutate):
+    row, record, cpp = cpp_row(qda)
+    mutate(record, cpp)
+    with pytest.raises(ValueError, match="not a run of the C\\+\\+ scope's dataset"):
+        _rebase_third_party(QDA, {"id": "case"}, row, record, cpp, 1e-8)

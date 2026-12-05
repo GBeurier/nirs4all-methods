@@ -28,7 +28,10 @@ from benchmarks.cross_binding.classification_third_party import (
     splsda_call,
     third_party_recipe,
 )
-from benchmarks.cross_binding.pipeline_qualification import classification_check
+from benchmarks.cross_binding.pipeline_qualification import (
+    classification_check,
+    describe_classification,
+)
 
 HEX40 = re.compile(r"[0-9a-f]{40}")
 PORTABLE_RUN = "python-dev-release"
@@ -132,14 +135,6 @@ def documented(facts: dict) -> bool:
     return bool(facts["status"] == "fail" and cause and cause["argmax_vs_methods"] == 0 and cause["lda_vs_methods"] > 0)
 
 
-def _summary(check: dict) -> str:
-    parts = []
-    for field in check["fields"]:
-        parts.append(f"{field['different_labels']} different labels" if "different_labels" in field
-                     else f"{field['field'].replace('_', ' ')} max |Δ| {field['maximum_absolute_difference']:.3g}")
-    return ", ".join(parts)
-
-
 def third_party_row(record: dict, facts: dict, delta: dict) -> dict:
     """The displayed library row of a verified third-party run."""
     profile, runtime = facts["profile"], record["run"]["runtime"]
@@ -149,8 +144,9 @@ def third_party_row(record: dict, facts: dict, delta: dict) -> dict:
              else f"Python {runtime['python']} · NumPy {versions['numpy']} · SciPy {versions['scipy']}")
     note = (f"{profile.call} ran in the nirs4all {runtime['sdk_version']} Python SDK pipeline ({runtime['engine']} engine) "
             f"on the portable pipeline's dataset, stratified folds, calibration refit and held-out rows · {stack} · "
-            f"Compared with the portable Methods pipeline: {_summary(facts['pipeline'])} · Compared with the live reference: "
-            f"{_summary(facts['reference'])} · Tolerance {facts['tolerance']:g} on the declared field, labels exact")
+            f"Compared with the portable Methods pipeline: {describe_classification(facts['pipeline'])} · "
+            f"Compared with the live reference: {describe_classification(facts['reference'])} · "
+            f"Tolerance {facts['tolerance']:g} on the declared field, labels exact")
     cause = facts["attribution"]
     if warning:
         note += (f" · Documented external difference: the same stock sparse PLS fit classified with the Methods rule "
