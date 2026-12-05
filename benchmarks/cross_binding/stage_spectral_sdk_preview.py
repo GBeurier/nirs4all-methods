@@ -18,6 +18,11 @@ from zipfile import ZipFile
 import numpy as np
 
 from benchmarks.cross_binding import wasm_replay_runtimes
+from benchmarks.cross_binding.adopt_reference_chain import (
+    LOGISTIC,
+    RUN_ID as CHAIN_RUN_ID,
+    verified_reference_chain,
+)
 from benchmarks.cross_binding.augmentation_host_evidence import (
     HOSTS_BY_RUN,
     augmentation_host_row,
@@ -998,6 +1003,17 @@ def classification_pair(directory, method, case, sdk, node):
     return scenario, item
 
 
+def reproject_classification_reference(stage, method, case, indexed, projected, sdk, node):
+    """Reapply an adopted reference after verifying the original classifier projection."""
+    if method == LOGISTIC and case["reference"] == f"{method}/{case['id']}/{CHAIN_RUN_ID}.n4a":
+        receipt = case.get("cppNative") or {}
+        cpp = f"{method}/{case['id']}/native-cpp/cpp-sdk-method.n4a"
+        if receipt.get("archive") != cpp:
+            raise ValueError(f"{method}/{case['id']}: missing matching C++ archive for the adopted classifier reference")
+        verified_reference_chain(stage, indexed, projected, stage / case["reference"], stage / cpp,
+                                 sdk, node, cpp_receipt=receipt)
+
+
 DIAGNOSTIC_METHOD_NAMES = {
     "aom_pop.aom_chain_scores": "AOM explicit-chain batch scores",
     "aom_pop.linear_ridge_grid": "Linear Ridge grid preparation",
@@ -1131,7 +1147,7 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
         kind = case.get("kind")
         if kind in {None, "prediction"}:
             return False
-        return (kind in {"diagnostics", "stack"} or bool(case.get("libraryArchives"))
+        return (kind in {"classification", "diagnostics", "stack"} or bool(case.get("libraryArchives"))
                 or (kind == "spectra" and case.get("language") == "JavaScript"))
 
     def claims():
@@ -1193,6 +1209,13 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
             return
         if receipt is None:
             raise ValueError(f"{method}/{case['id']}: missing original comparison receipt")
+        if case["kind"] == "classification":
+            verified, verified_case = classification_pair(stage / method, method, receipt, sdk, node)
+            reproject_classification_reference(stage, method, case, verified_case, verified, sdk, node)
+            if (any(case.get(key) != value for key, value in verified_case.items())
+                    or scientific_fields(verified) != scientific_fields(scenario)):
+                raise ValueError(f"{method}/{case['id']}: staged classification rows differ from their archives")
+            return
         if case.get("kind") == "stack":
             verified_scenario, verified_case = stack_pair(stage / method, method, receipt, sdk, node)
             scenario_matches = all(
@@ -2476,6 +2499,15 @@ def stage_matched(stage, catalog, verified_sources, sdk, node):
     return report
 
 
+def scientific_fields(row):
+    """Omit locally measured timings and descriptive prose from a staged scenario comparison."""
+    return {
+        key: ({field: value for field, value in operand.items() if field not in TIMING_FIELDS and field != "note"}
+              if key in {"native", "reference"} else operand)
+        for key, operand in row.items() if key not in {"hardware", "basisNote", "reviewedLimit"}
+    }
+
+
 def verify_staged_matched(stage, method, case, scenario, sdk, node):
     """Re-project a staged matched case from its stored receipt and sealed archives."""
     stored = json.loads((stage / case["matchedReceipt"]).read_bytes())
@@ -2489,6 +2521,8 @@ def verify_staged_matched(stage, method, case, scenario, sdk, node):
     else:
         verified = verify_matched_case(directory, method, stored["case"], sdk, node, hosts, tuple(stored["replays"]))
     projected, indexed = project_matched(verified, method, case["id"], stored["hardware"])
+    if case.get("kind") == "classification":
+        reproject_classification_reference(stage, method, case, indexed, projected, sdk, node)
     # C++ receipts, checked limits and local timing receipts are verified by
     # their own producers. Compare the matched receipt's scientific fields.
     # The WASM replay runtime a case names is checked against its packaged copy and the archives by
@@ -2503,13 +2537,6 @@ def verify_staged_matched(stage, method, case, scenario, sdk, node):
             raise ValueError(f"{method}/{case['id']}: the attached direct C++ receipt changed")
         supplemental = supplemental | {"directControls"}
     case_fields = {key: value for key, value in case.items() if key not in supplemental}
-
-    def scientific_fields(row):
-        return {
-            key: ({field: value for field, value in operand.items() if field not in TIMING_FIELDS and field != "note"}
-                  if key in {"native", "reference"} else operand)
-            for key, operand in row.items() if key not in {"hardware", "basisNote", "reviewedLimit"}
-        }
 
     if indexed != case_fields or scientific_fields(projected) != scientific_fields(scenario):
         raise ValueError(f"{method}/{case['id']}: staged matched rows differ from their archives")

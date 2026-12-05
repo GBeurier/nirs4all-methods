@@ -987,12 +987,15 @@ class _Serial:
 DIRECT_RECEIPT_FIELDS = ("comparison_kind", "left", "right", "status")
 
 
-def direct_receipt_error(preview: Path, method: str, case_id: str, direct: dict) -> str | None:
+def direct_receipt_error(preview: Path, method: str, case_id: str, direct: dict, reference: str | None = None) -> str | None:
     """Check the receipt form of ``directControls`` (a classifier's direct C++ CLI rows), which the stager has no verifier for.
 
     The case records the receipt's path and sha256 and the comparison rows of its ``cli-cpp-*`` runs; all three must be
     exactly what the receipt beside the case holds. Returns the first disagreement, or ``None``."""
-    expected = f"{method}/{case_id}/native-cpp/direct-receipt.json"
+    filename = "direct-receipt.json"
+    if method == "models.classification.pls_logistic" and reference == f"{method}/{case_id}/r-reference.n4a":
+        filename = "direct-receipt-r-reference.json"
+    expected = f"{method}/{case_id}/native-cpp/{filename}"
     if direct.get("receipt") != expected:
         return f"directControls receipt is {direct.get('receipt')!r}, not {expected!r}"
     path = preview / expected
@@ -1039,7 +1042,7 @@ def stager_verify(preview: Path, core_sdk: Path, node: str, lineage: dict | None
         direct = case.get("directControls")
         if isinstance(direct, dict) and "receipt" in direct:
             case.pop("directControls")
-            if problem := direct_receipt_error(preview, method, case_id, direct):
+            if problem := direct_receipt_error(preview, method, case_id, direct, case.get("reference")):
                 return {"method": method, "case": case_id, "source": source_of.get((method, case_id)), "error": problem}
         subset = {method: {"name": entry["name"], "scenarios": [s for s in entry["scenarios"] if s["id"] == case_id],
                            "cases": [case]}}

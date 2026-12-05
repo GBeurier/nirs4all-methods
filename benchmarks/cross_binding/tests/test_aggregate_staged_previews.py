@@ -550,6 +550,20 @@ def test_a_direct_receipt_that_disagrees_with_its_case_fails_before_the_stager_r
     assert not report["ok"] and message in report["failures"][0]["error"] and not seen
 
 
+def test_the_r_reference_direct_receipt_is_bound_to_the_adopted_logistic_scope(tmp_path):
+    method = "models.classification.pls_logistic"
+    case = "c1"
+    path = f"{method}/{case}/native-cpp/direct-receipt-r-reference.json"
+    (tmp_path / path).parent.mkdir(parents=True)
+    comparison = {"comparison_kind": "direct_vs_reference", "left": "cli-cpp-dev-release",
+                  "right": "r-reference", "status": "pass"}
+    payload = json.dumps({"cases": [{"comparisons": [comparison]}]}).encode()
+    (tmp_path / path).write_bytes(payload)
+    direct = {"receipt": path, "sha256": sha256(payload).hexdigest(), "comparisons": [comparison]}
+    assert aggregate.direct_receipt_error(tmp_path, method, case, direct, f"{method}/{case}/r-reference.n4a") is None
+    assert "not " in aggregate.direct_receipt_error(tmp_path, method, case, direct)
+
+
 def test_a_later_staging_may_add_direct_controls_but_not_change_the_ones_it_replaces(tmp_path):
     first = stage(tmp_path / "a")
     controls = {"receipt": f"{METHOD}/c1/direct-receipt.json", "sha256": "1" * 64, "comparisons": []}

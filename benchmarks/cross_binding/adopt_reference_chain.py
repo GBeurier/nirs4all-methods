@@ -23,6 +23,7 @@ import json
 import os
 import shutil
 import sys
+from copy import deepcopy
 from pathlib import Path
 
 from benchmarks.cross_binding.classification_third_party import (
@@ -32,7 +33,7 @@ from benchmarks.cross_binding.classification_third_party import (
     match_output_fields,
     outputs_sha256,
 )
-from benchmarks.cross_binding.cpp_pipeline_reference_evidence import _rebase_third_party
+from benchmarks.cross_binding.cpp_pipeline_reference_evidence import _project_external, _rebase_third_party
 from benchmarks.cross_binding.pipeline_qualification import (
     classification_check,
     graph_shape,
@@ -161,21 +162,9 @@ def _native_note(note: str, summary: str) -> str:
     return f"{head} · Compared with the reference: {summary}"
 
 
-def convert_case(root: Path, out: Path, method: str, case: dict, scenario: dict, chain_dir: Path, core_sdk: Path,
-                 node: str, cli: Path | None) -> dict:
-    """Rewrite one staged case in place (``case`` and ``scenario`` belong to the new index)."""
-    label = f"{method}/{case['id']}"
-    chain_path = chain_dir / method / read_scenario(root, case) / f"{RUN_ID}.n4a"
-    paths = [root / case["native"], chain_path, root / case["reference"], root / case["cppReference"]["archive"]]
-    sources = {"python-reference.n4a", "cpp-sdk-reference.n4a"}
-    if {paths[2].name, paths[3].name} != sources:
-        raise ValueError(f"{label}: unexpected previous reference or C++ reference archive")
-    primary, chain, previous, cpp = read_archives(paths, core_sdk, node)
-    checks = verify_chain(label, case, primary, chain, previous, cpp)
-    folder = Path(method) / case["id"]
-    target = out / folder / chain_path.name
-    shutil.copyfile(chain_path, target)
-    shutil.copyfile(chain_path.with_suffix(".receipt.json"), target.with_suffix(".receipt.json"))
+def project_reference_chain(case, scenario, chain, previous, records, checks):
+    """Project a verified R chain and rebase the comparison rows on that reference."""
+    folder = Path(LOGISTIC) / case["id"]
     check = checks["pipeline"]
     old_reference = scenario["reference"]
     scenario["reference"] = reference_row(chain)
@@ -186,13 +175,12 @@ def convert_case(root: Path, out: Path, method: str, case: dict, scenario: dict,
     scenario["status"] = check["status"]
     case["comparison"] = {"metric": LABELS, "value": check["fields"][0]["different_labels"], "status": check["status"]}
     case["classOutputs"] = check["fields"]
-    case["reference"] = (folder / chain_path.name).as_posix()
+    case["reference"] = (folder / f"{RUN_ID}.n4a").as_posix()
     for key in ("referenceScenario", "cppReference", "scientificControl", "directControls"):
         case.pop(key, None)
     scipy = _scipy_row(previous, classification_check(chain["result"], previous["result"],
                                                       declared_tolerance(case), RUN_ID, "python-reference"))
     if scenario["libraries"] or case.get("libraryArchives"):
-        records = read_archives([root / link["path"] for link in case["libraryArchives"]], core_sdk, node)
         mgcv_rows = [index for index, row in enumerate(scenario["libraries"])
                      if row.get("language") == "R" and row.get("name") == "mgcv"]
         for index in reversed(mgcv_rows):  # the chain is now the reference itself, not a library comparison
@@ -203,7 +191,7 @@ def convert_case(root: Path, out: Path, method: str, case: dict, scenario: dict,
             # Its earlier comparison named the previous live reference, which is no longer the reference of the scope.
             row["note"] = row["note"].replace(" · Compared with the live reference:",
                                               f" · Compared with the previous live reference ({old_reference['name']}):")
-            _rebase_third_party(method, case, row, record, chain, declared_tolerance(case), against=AGAINST,
+            _rebase_third_party(LOGISTIC, case, row, record, chain, declared_tolerance(case), against=AGAINST,
                                 operand=RUN_ID)
     # The previous live reference stays attached to every converted case, plain or matched, as a measured third-party row.
     scenario["libraries"].append(scipy)
@@ -214,6 +202,37 @@ def convert_case(root: Path, out: Path, method: str, case: dict, scenario: dict,
                              "its reference row, run on the same dataset, folds, rows and graph as the portable pipeline. "
                              f"The previous {old_reference['name']} reference is kept as a measured third-party row; the "
                              "direct C++ CLI and the C++ pipeline are compared with the chain.")
+
+
+def verified_reference_chain(root, case, scenario, chain_path, cpp_path, sdk, node, *, cpp_receipt=None):
+    """Re-read the retained operands and regenerate the reference comparison of a classifier scope."""
+    folder = Path(LOGISTIC) / case["id"]
+    paths = [root / case["native"], chain_path, root / case["reference"], cpp_path]
+    if paths[2] != root / folder / "python-reference.n4a":
+        raise ValueError(f"{folder}: unexpected previous reference archive")
+    primary, chain, previous, cpp, *libraries = read_archives(
+        [*paths, *(root / link["path"] for link in case.get("libraryArchives", []))], sdk, node,
+    )
+    checks = verify_chain(folder.as_posix(), case, primary, chain, previous, cpp)
+    project_reference_chain(case, scenario, chain, previous, libraries, checks)
+    if cpp_receipt is not None:
+        _project_external(LOGISTIC, {**deepcopy(case), "cppNative": cpp_receipt}, deepcopy(scenario),
+                          primary, cpp, chain, primary["run"]["runtime"]["library_revision"])
+    return chain, checks
+
+
+def convert_case(root: Path, out: Path, method: str, case: dict, scenario: dict, chain_dir: Path, core_sdk: Path,
+                 node: str, cli: Path | None) -> dict:
+    """Rewrite one staged case in place (``case`` and ``scenario`` belong to the new index)."""
+    chain_path = chain_dir / method / read_scenario(root, case) / f"{RUN_ID}.n4a"
+    folder = Path(method) / case["id"]
+    if case["cppReference"]["archive"] != (folder / "cpp-sdk-reference.n4a").as_posix():
+        raise ValueError(f"{folder}: unexpected C++ reference archive")
+    chain, checks = verified_reference_chain(root, case, scenario, chain_path, root / case["cppReference"]["archive"],
+                                             core_sdk, node)
+    target = out / folder / chain_path.name
+    shutil.copyfile(chain_path, target)
+    shutil.copyfile(chain_path.with_suffix(".receipt.json"), target.with_suffix(".receipt.json"))
     if cli is not None and case.get("matchedReceipt"):
         attach_direct(out, folder, case, cli, chain, node)
     return {"case": case["id"], "chain_sha256": chain["sha256"], "checks": {k: v["status"] for k, v in checks.items()}}
