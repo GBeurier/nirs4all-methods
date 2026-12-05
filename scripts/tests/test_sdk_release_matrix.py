@@ -131,6 +131,26 @@ def edit_index(sdk, change):
     (sdk / "index.json").write_text(json.dumps(index))
 
 
+@pytest.mark.parametrize("delta, status", [
+    ({"value": 0.03}, "documented_external_difference"),
+    ({}, "comparison_not_accepted"),
+    ({"value": "0.03"}, "comparison_not_accepted"),
+    ({"value": True}, "comparison_not_accepted"),
+    ({"value": float("nan")}, "comparison_not_accepted"),
+    ({"value": float("inf")}, "comparison_not_accepted"),
+])
+def test_external_warning_requires_a_measured_delta(evidence, delta, status):
+    sdk, _, _, _ = evidence
+
+    def add_warning(_, scenario):
+        scenario["libraries"][0].update(referenceCheck="informational", externalWarning=True,
+                                         referenceDelta=delta, note="The external solver uses a different penalty.")
+
+    edit_index(sdk, add_warning)
+    (scope,) = matrix_for(evidence)["methods"][METHOD]["scopes"]
+    assert scope["third_parties"]["r:pls"]["status"] == status
+
+
 def test_complete_scope_is_ready_and_keeps_both_binding_axes(evidence):
     matrix = matrix_for(evidence)
     assert matrix["errors"] == [] and matrix["release_ready"], gap_message(matrix)

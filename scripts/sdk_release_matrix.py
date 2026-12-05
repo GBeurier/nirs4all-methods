@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
 from collections import Counter, defaultdict
 from pathlib import Path, PurePosixPath
@@ -817,9 +818,12 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
         # A documented third-party discrepancy is an external definition; its check stays informational.
         if archive and archive["role"] not in {"reference", "third_party", "third-party-discrepancy"}:
             cell["status"] = "not_an_external_role"
+        delta = row.get("referenceDelta")
+        value = delta.get("value") if isinstance(delta, dict) else None
+        has_measured_delta = type(value) is int or (type(value) is float and math.isfinite(value))
         if (cell["status"] == "comparison_not_accepted" and cell["verdict"] == "informational"
                 and independent and _accepted(verdict, reviewed) and row.get("externalWarning")
-                and row.get("referenceDelta") is not None and row.get("note")):
+                and has_measured_delta and row.get("note")):
             cell.update(status="documented_external_difference", reason=row["note"])
         previous = parties.get(found[0], {}).get("status")
         if previous not in {"covered", "documented_external_difference"} or cell["status"] == "covered":
