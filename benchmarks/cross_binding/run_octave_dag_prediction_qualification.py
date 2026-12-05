@@ -16,6 +16,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import dag_ml
+import tomllib
 from dag_ml import _dag_ml as dag_native
 
 from benchmarks.cross_binding import pipeline_qualification as evidence
@@ -262,10 +263,15 @@ def owner_adapter(source, expected_revision=DAG_REVISION):
     revision = subprocess.check_output(
         ["git", "-C", str(source), "rev-parse", "HEAD"], text=True
     ).strip()
-    if revision != expected_revision or importlib.metadata.version("dag-ml") != "0.7.1":
-        raise ValueError(
-            f"Expected DAG-ML 0.7.1 and adapter source revision {expected_revision}"
-        )
+    if revision != expected_revision:
+        raise ValueError(f"Expected DAG-ML adapter revision {expected_revision}, found {revision}")
+    manifest = subprocess.check_output(
+        ["git", "-C", str(source), "show", f"{revision}:crates/dag-ml-py/pyproject.toml"], text=True,
+    )
+    expected_version = tomllib.loads(manifest)["project"]["version"]
+    installed = importlib.metadata.version("dag-ml")
+    if installed != expected_version:
+        raise ValueError(f"DAG-ML adapter revision {revision} requires version {expected_version}. Found {installed}.")
     subprocess.run(
         [
             "git",
