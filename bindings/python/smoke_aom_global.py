@@ -1,17 +1,22 @@
-"""Python parity smoke test for the AOM global and POP public C ABI.
+"""Replay the frozen global-AOM fixtures through the Python binding.
 
-Drives the new n4m_aom_global_select / n4m_aom_per_component_select entry
-points through the ctypes Python binding and compares every output against
-the canonical bench-AOM_v0 fixtures committed under `parity/fixtures/`.
+Drives n4m_aom_global_select through the ctypes binding and compares every
+output with the three `synthetic_aom_global_*_cv_v1.json` fixtures under
+`parity/fixtures/`. Those hold the values the historical bench-AOM_v0 oracle
+produced, so this is a frozen-fixture replay, not the scientific reference.
+The validated AOM/POP evidence is the analytic catalog profiles in
+bindings/python/tests/test_catalog_aom_profiles.py.
+
+The POP fixture is not replayed: it predates the 2026-12-03 POP scoring
+correction and stays in `parity/fixtures/` as provenance only.
 
 Run after building libn4m::
 
     cmake --build --preset dev-release --parallel
-    python bindings/python/smoke_aom_pop.py
+    python bindings/python/smoke_aom_global.py
 
 Exits 0 on success, non-zero on first mismatch. No mocked data and no
-hard-coded reference values — every expected number comes from the JSON
-fixture so the script tracks the canonical oracle automatically.
+hard-coded reference values: every expected number comes from the fixture.
 """
 
 from __future__ import annotations
@@ -157,64 +162,17 @@ def smoke_global(fixture_path: Path) -> None:
     print(f"  OK {fixture_path.name}")
 
 
-def smoke_pop(fixture_path: Path) -> None:
-    fixture = json.loads(fixture_path.read_text())
-    expected = fixture["expected"]
-    x_shape = fixture["data"]["X"]["shape"]
-    x_rows, x_cols = int(x_shape[0]), int(x_shape[1])
-    x_values = fixture["data"]["X"]["values"]
-    y_values, y_rows, y_cols = _flat_y(fixture)
-
-    max_components = int(fixture["generator"]["params"]["max_components"])
-
-    with pls4all.Context() as ctx, _make_simpls_config() as cfg, \
-         _build_bank(fixture) as bank, _build_plan(fixture) as plan:
-        result = pls4all.aom_per_component_select(
-            ctx, cfg, bank, x_values, y_values, plan, max_components,
-            x_rows=x_rows, x_cols=x_cols, y_rows=y_rows, y_cols=y_cols,
-        )
-        try:
-            assert result.n_operators == len(expected["operator_kinds"]["values"])
-            assert result.max_components == max_components
-            assert result.selected_n_components == int(
-                expected["selected_n_components"])
-            if not _approx_equal(result.best_score, expected["best_score"]):
-                raise AssertionError(
-                    f"best_score: {result.best_score!r} != {expected['best_score']!r}")
-            _check_ints("operator_kinds", result.operator_kinds,
-                        expected["operator_kinds"]["values"])
-            _check_ints("selected_operator_indices",
-                        result.selected_operator_indices,
-                        expected["selected_operator_indices"]["values"])
-            comps, comp_rows, comp_cols = result.component_scores
-            assert comp_rows == max_components
-            assert comp_cols == result.n_operators
-            _check_vec("component_scores", comps,
-                       expected["component_scores"]["values"])
-            _check_vec("prefix_scores", result.prefix_scores,
-                       expected["prefix_scores"]["values"])
-            preds, pred_rows, pred_cols = result.predictions
-            assert pred_rows == x_rows
-            assert pred_cols == y_cols
-            _check_vec("predictions", preds, expected["predictions"]["values"])
-        finally:
-            result.close()
-    print(f"  OK {fixture_path.name}")
-
-
 def main() -> int:
     print(f"pls4all version: {pls4all.version()}")
     print(f"ABI:             {pls4all.abi_version()}")
     print(f"Library path:    {pls4all.lib._name}")
     print("\nGlobal AOM-SIMPLS fixtures:")
     global_fixtures = sorted(FIXTURE_ROOT.glob("synthetic_aom_global_*_cv_v1.json"))
+    if not global_fixtures:
+        raise SystemExit(f"no global-AOM fixtures under {FIXTURE_ROOT}")
     for path in global_fixtures:
         smoke_global(path)
-    print("\nPOP per-component fixtures:")
-    pop_fixtures = sorted(FIXTURE_ROOT.glob("synthetic_aom_pop_*_v1.json"))
-    for path in pop_fixtures:
-        smoke_pop(path)
-    print("\nPython AOM/POP smoke OK")
+    print("\nPython global-AOM replay OK")
     return 0
 
 

@@ -1,5 +1,12 @@
-# Parity-generator lockfile. Re-pin with `pip-compile pyproject.toml --output-file=requirements-lock.txt`
-# whenever the pyproject pins change.
+# Parity-generator lockfile: the stack the committed fixtures are bit-identical
+# with (`generate-fixtures --check`). Install it with the package:
+# `pip install -r requirements-lock.txt -e .` on Python 3.10 or 3.11. (3.12
+# installs it, but `--check` then reports a different synthetic_ga_pls_wrapper_v1;
+# NumPy 1.26.4 has no wheel for 3.13 or later.) pyproject.toml admits these
+# versions and newer ones, but newer NumPy, SciPy and scikit-learn change the
+# last bits of some fixtures. Re-pin only together with a reviewed fixture
+# regeneration and parity/environments/env-py-sklearn-1.4/requirements.lock,
+# its mirror.
 #
 # Current checked-in fixtures use scikit-learn and deterministic NumPy
 # preprocessing/SIMPLS/kernel/wide/oscores/power/randomized/canonical/PLSSVD/PLS-DA/PLS-LDA/PLS-logistic/MB-PLS/LW-PLS/OPLS/OPLS-DA/SVD/PCR/metrics/classification/classification-extensions/variable-importance/variable-selection/interval-selection/stability-selection/UVE/SPA/CARS/RandomFrog/SCARS/GA/Shaving/BVE/T2/WVC/component-coefficients/validation/advanced-validation/CV/component-CV

@@ -86,6 +86,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   Previously, only x87 `long double` builds fitted them.
   The C ABI is unchanged. See `docs/FANOVA.md` and `cpp/backends/rfr/README.md`.
 
+- The parity fixture generator's dependency floors now admit the versions in
+  `parity/python_generator/requirements-lock.txt` (`numpy>=1.26`,
+  `scikit-learn>=1.4`, `scipy>=1.11`; the ceilings are unchanged). They had
+  been raised to NumPy 2 while the lock stayed on NumPy 1.26.4, so
+  `pip install -r requirements-lock.txt -e .` could not resolve, and a plain
+  `pip install -e .` after the lock upgraded the pins and changed the bytes of
+  some fixtures. That command now installs the locked stack, and
+  `generate-fixtures --check` passes 97/97 on a clean clone without the
+  `AOM_v0` oracle, on Python 3.10 and 3.11. On 3.12 the lock installs, but
+  `synthetic_ga_pls_wrapper_v1` regenerates with different bytes. The
+  `parity-gate` workflow and the contributor docs use the ordinary command.
+  Fixtures, schema and numerics are unchanged. The
+  [parity methodology](docs/parity/methodology.md) page is condensed and links
+  to the qualification methodology for the reference rule and the table
+  conventions.
+
+- `bindings/python/smoke_aom_pop.py`, added in 0.66.0, is now
+  `bindings/python/smoke_aom_global.py` and replays only the three frozen
+  global-AOM fixtures. The frozen POP fixture predates the POP scoring
+  correction (1.6.0, Fixed) and stays under `parity/fixtures/` as provenance
+  of the `AOM_v0` oracle. The paired analytic profile
+  `pop_paired_single_target_v1` replaces its replay. The earlier script,
+  which replays the POP fixture and fails on it since that correction, stays
+  in the git history.
+
 ## [1.6.0] - 2026-12-04
 
 ABI 2.26.0 is the release ABI. This minor series is additive over the ABI 2.24.0

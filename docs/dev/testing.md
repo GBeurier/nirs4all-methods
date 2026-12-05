@@ -15,8 +15,8 @@ ctest --preset dev-release --output-on-failure
 
 ```bash
 cd parity/python_generator
-python -m pip install -r requirements-lock.txt   # Python 3.10 to 3.12
-python -m pip install --no-deps -e .             # keep the lock's versions
+python3.11 -m venv .venv && . .venv/bin/activate   # Python 3.10 or 3.11
+python -m pip install -r requirements-lock.txt -e .
 generate-fixtures --check --out ../fixtures
 ```
 

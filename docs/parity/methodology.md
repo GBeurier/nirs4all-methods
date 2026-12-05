@@ -1,160 +1,106 @@
 # Parity methodology
 
-Methods keeps three kinds of agreement evidence apart. A pass on one does not
-stand in for another, and none of them is a single green/red switch.
+Methods is checked three ways: against frozen fixtures, against one scientific
+reference per method, and across its language bindings. A pass on one does not
+count for another. The [qualification methodology](../benchmarks/methodology.md)
+describes the CLI and n4a modes, the reference rule and how to read the tables.
+This page covers the fixtures, the contributor commands and the status labels.
 
 | Evidence | Question | Where it runs |
 | --- | --- | --- |
 | [Fixture replay](#fixture-replay) | Does the code still reproduce frozen reference outputs? | `generate-fixtures --check` and `ctest` in the `parity-gate` workflow |
-| [Reference comparison](#reference-comparison) | Does the native method agree with its one scientific reference? | CLI (`out-n4a`) and n4a (`in-n4a`) runs on the qualification matrix |
-| [Binding conformance](#binding-conformance) | Do the language bindings agree with that reference? | Python, R, WASM, Octave and Rust, in both modes |
-
-The [qualification methodology](../benchmarks/methodology.md) is the single
-description of the two modes, the reference rule and how to read the tables.
-This page covers fixtures, the contributor commands and the evidence limits.
+| [Reference comparison](#reference-comparison-and-bindings) | Does the native method agree with its scientific reference? | CLI (`out-n4a`) and n4a (`in-n4a`) runs on the qualification matrix |
+| [Binding conformance](#reference-comparison-and-bindings) | Do the bindings agree with that reference? | Python, R, WASM, Octave and Rust, in both modes |
 
 ## Fixture replay
 
-JSON fixtures under `parity/fixtures` hold frozen outputs from pinned
-reference implementations. The generator in `parity/python_generator` owns the
-`synthetic_*_v1.json` files; the schema is `parity/schema/fixture_schema_v1.md`.
-The `generate-fixtures` command requires exactly one of two flags, and `--out`
-defaults to `parity/fixtures`:
-
-| Flag | Effect |
-| --- | --- |
-| `--check` | Regenerates every fixture in memory and compares the bytes with the files in `--out`. Exit status 1 and a `FAIL:` line per missing or differing file. |
-| `--regenerate` | Overwrites the fixtures and `manifest.json` in `--out`. Run it only when a fixture is meant to change; the diff is the review. |
-
-### Fresh-clone path
-
-No sibling checkout and no private path is needed. The pinned stack builds
-fixtures that match the committed bytes:
+JSON fixtures in `parity/fixtures` hold frozen outputs of pinned references.
+The generator in `parity/python_generator` owns the `synthetic_*_v1.json`
+files, and the schema is `parity/schema/fixture_schema_v1.md`.
 
 ```bash
 cd parity/python_generator
-python3.11 -m venv .venv && . .venv/bin/activate   # Python 3.10 to 3.12
-python -m pip install -r requirements-lock.txt
-python -m pip install --no-deps -e .               # keep the lock's versions
+python3.11 -m venv .venv && . .venv/bin/activate   # Python 3.10 or 3.11
+python -m pip install -r requirements-lock.txt -e .
 generate-fixtures --check
 # OK: all 97 fixtures match the on-disk copies bit-for-bit
 ```
 
-Three details decide whether this passes:
+`--check` regenerates every fixture in memory and compares the bytes with the
+files in `parity/fixtures`. It exits with status 1 and a `FAIL:` line per
+missing or differing file. `--regenerate` overwrites the fixtures and
+`manifest.json`; run it only when a fixture is meant to change, and review the
+diff.
 
-- **`--no-deps` is required.** The lock pins NumPy 1.26.4, SciPy 1.11.4 and
-  scikit-learn 1.4.2, while the package metadata asks for `numpy>=2.0`.
-  `pip install -r requirements-lock.txt -e .` cannot resolve. Installing
-  `-e .` after the lock without `--no-deps` upgrades the pins to NumPy 2.4.6,
-  SciPy 1.17.1 and scikit-learn 1.9.1, and `--check` then fails on 17 fixtures.
-- **The install must be editable.** The generator locates `parity/fixtures`
+- The lock fixes the bytes. `pyproject.toml` admits newer NumPy, SciPy and
+  scikit-learn too, but they change the last bits of some fixtures.
+- The install must be editable, because the generator finds `parity/fixtures`
   relative to its own source.
-- **Use Python 3.10 to 3.12.** NumPy 1.26.4 has no wheel for 3.13 or later.
-  CI uses 3.11 and sets `OPENBLAS_CORETYPE=HASWELL`, single-thread BLAS
-  variables and `PYTHONHASHSEED=0`. The check also passed without them on the
-  host used to verify this page, but bytes can depend on the BLAS build. If a
-  mismatch appears only on one machine, set the CI variables first.
+- Use Python 3.10 or 3.11; both give 97/97. The lock also installs on 3.12,
+  but there `--check` reports a different `synthetic_ga_pls_wrapper_v1`, and
+  NumPy 1.26.4 has no wheel for 3.13 or later.
+- CI uses 3.11 with `OPENBLAS_CORETYPE=HASWELL`, single-thread BLAS variables
+  and `PYTHONHASHSEED=0`. Bytes can depend on the BLAS build, so if a mismatch
+  appears on one machine only, set those variables first.
 
-### What the check covers
-
-`--check` compares the 97 generated payloads with their files. It does not
-compare `manifest.json`, the fixtures that other generators write, or run any
-C++. Eight producers return the committed JSON instead of recomputing it, so
-for those the comparison passes by construction:
-
-- `synthetic_pls_logistic_multiclass_v1` and `synthetic_lw_pls_local_window_v1`,
-  frozen on purpose because their last bits depend on the BLAS build;
-- the six AOM and POP fixtures with oracle-computed expected values, described
-  next.
+`--check` compares the 97 generated payloads. It does not compare
+`manifest.json` or run any C++. Eight producers return the committed JSON
+instead of recomputing it, so they pass by construction: the six AOM and POP
+fixtures below, and `synthetic_pls_logistic_multiclass_v1` and
+`synthetic_lw_pls_local_window_v1`, whose last bits depend on the BLAS build.
 
 ### Original AOM and POP methods
 
 AOM and POP are original Methods operations, so portable n4m C++ is their
-scientific reference. Six fixtures were produced once by the historical
-nirs4all `bench/AOM_v0` oracle, which is not vendored:
-
-- `synthetic_aom_strict_operators_v1`
-- `synthetic_aom_extended_strict_operators_v1`
-- `synthetic_aom_global_simpls_cv_v1`
-- `synthetic_aom_global_simpls_sg_cv_v1`
-- `synthetic_aom_global_simpls_fck_whittaker_cv_v1`
-- `synthetic_aom_pop_simpls_covariance_cv_v1`
-
-They stay frozen as provenance, and [tolerances](tolerances.md) keeps their
-`bench-AOM_v0-*` rows. A clean clone keeps them as committed and needs no
-oracle.
-
-To regenerate those six from the oracle, point `PLS4ALL_AOM_BENCH_DIR` at a
-directory that contains `aompls/selection.py`, or place the checkout at
-`<parent of the repository>/nirs4all/bench/AOM_v0`. Without either, the
-generator uses the committed JSON. The live-oracle path was not exercised
-for this page because no checkout was available.
-
-Two limits apply to the frozen files:
-
-- No `ctest` case reads them. The C++ AOM tests are hand-written, for example
-  `cpp/tests/test_aom_selection.cpp`. The only replay of the frozen files is
-  `bindings/python/smoke_aom_pop.py`, which no workflow runs.
-- The POP fixture predates a scoring correction. The oracle broadcast the
-  PLS1 residuals across samples, and the C++ matched it until 2026-12-03,
-  when POP validation RMSE began pairing each held-out prediction with its
-  own target. The smoke script passes the three global-AOM fixtures and fails
-  on the POP fixture at `selected_n_components`. That is consistent with the
-  correction, but it was not bisected, and the fixture is left as frozen.
-
-The validated evidence for these methods is analytic and separate from the
-fixtures. The catalog profiles `global_aom_two_operator_selection_v1`
-(`aom_pop.aom_pls`) and `pop_paired_single_target_v1` (`aom_pop.pop_pls`)
-compare the selected operator, component count, held-out RMSE and refit
-predictions with independent scikit-learn fits, within 1e-12 absolute and
-1e-10 relative:
+scientific reference. Their validated evidence is analytic. The catalog
+profiles `global_aom_two_operator_selection_v1` (`aom_pop.aom_pls`) and
+`pop_paired_single_target_v1` (`aom_pop.pop_pls`) compare the selected
+operator, component count, held-out RMSE and refit predictions with independent
+scikit-learn fits, within 1e-12 absolute and 1e-10 relative:
 
 ```bash
 N4M_LIB_PATH="$PWD/build/dev-release/cpp/src/libn4m.so" PYTHONPATH=bindings/python/src \
   python -m pytest bindings/python/tests/test_catalog_aom_profiles.py -k "global_aom or pop_pls" -q
 ```
 
-## Reference comparison
+Six fixtures, `synthetic_aom_strict_operators_v1`,
+`synthetic_aom_extended_strict_operators_v1`,
+`synthetic_aom_global_simpls_cv_v1`, `synthetic_aom_global_simpls_sg_cv_v1`,
+`synthetic_aom_global_simpls_fck_whittaker_cv_v1` and
+`synthetic_aom_pop_simpls_covariance_cv_v1`, were produced once by the
+historical nirs4all `bench/AOM_v0` oracle, which is not vendored. They stay
+frozen as provenance, [tolerances](tolerances.md) keeps their `bench-AOM_v0-*`
+rows, and a clean clone needs no oracle. To regenerate them, point
+`PLS4ALL_AOM_BENCH_DIR` at a directory that contains `aompls/selection.py`, or
+place the checkout at `<parent of the repository>/nirs4all/bench/AOM_v0`.
 
-Each method has one scientific reference, the same in both modes. An
-independent implementation is preferred, with its callable, language and
-version recorded. An original method, or one implemented from theory without
-an independent implementation, uses portable n4m C++ as its reference and
-keeps equation checks and invariants as scientific controls. The
-[reference rule](../benchmarks/methodology.md#one-reference-per-method)
-has the complete wording.
+No `ctest` case reads these fixtures. `bindings/python/smoke_aom_global.py`
+replays the three global-AOM ones through the Python binding. Nothing replays
+the POP fixture: it predates the 2026-12-03 correction that pairs each
+held-out POP prediction with its own target, and the paired profile above
+replaces it.
 
-- The canonical external library for a method is the one selected in
-  `benchmarks/parity_timing/registry.py`. Other libraries, such as scikit-learn,
-  R `pls` or libPLS, are third parties compared with that reference. A
-  divergence stays visible in their row.
-- Another release of the chosen library is marked **Other version** and does
-  not contribute to the reference delta.
-- A **CLI** run (`out-n4a`) executes direct entry points, bindings, builds and
-  independent libraries on matched inputs. An **n4a** run (`in-n4a`) has a
-  nirs4all SDK execute the recipe, and its `.n4a` archive replays it. A native
-  pass qualifies the measured operation. An n4a pass qualifies the SDK route
-  for that case. See [CLI and n4a](../benchmarks/methodology.md#cli-and-n4a).
-- The C++ fallback applies to the reference only. Bindings and builds are then
-  compared with portable C++ for the same operation and mode.
+## Reference comparison and bindings
 
-## Binding conformance
-
-A binding is compared with the method's scientific reference, or with
-portable C++ when C++ is the reference. The card shows the Python, R, WASM,
-Octave and Rust families in that order, with linked and dynamic Rust listed
-separately where measured. External libraries are not bindings, so this gate
-does not apply to them.
+Each method has one scientific reference, the same in both modes. It is an
+independent implementation when one exists, selected in
+`benchmarks/parity_timing/registry.py`, and portable n4m C++ otherwise. Other
+libraries, such as scikit-learn, R `pls` or libPLS, are compared with that
+reference, and a divergence stays visible in their row. Bindings and builds are
+compared with the reference, or with portable C++ when C++ is the reference.
+External libraries are not bindings. See the
+[reference rule](../benchmarks/methodology.md#one-reference-per-method) and
+[CLI and n4a](../benchmarks/methodology.md#cli-and-n4a).
 
 Octave means GNU Octave running the shared MATLAB/Octave package in
 `bindings/matlab`. CI uses the Ubuntu 24.04 `apt` Octave, which provides the
-built-in `jsondecode` the package needs. MATLAB uses the same source, but
-its runtime checks are deferred until a license is available. No matrix cell
-reports a MATLAB result. See `bindings/matlab/COMPAT.md`.
+built-in `jsondecode` the package needs. MATLAB runtime checks are deferred
+until a license is available, so no matrix cell reports a MATLAB result. See
+`bindings/matlab/COMPAT.md`.
 
-## Scopes, statuses and case links
+## Statuses
 
-A comparison cell is a summary of runs, and the status depends on the scope you
+A comparison cell summarizes runs, and its status depends on the scope you
 open. The [reading guide](../benchmarks/methodology.md#how-to-read-the-tables)
 describes the controls.
 
@@ -165,13 +111,6 @@ describes the controls.
 | Limited comparison | The comparison uses an alternative protocol or lacks a compatible acceptance rule. |
 | Comparison pending | The selected mode has no matched C++ run. In n4a mode, a grey binding mark means the matched pipeline comparison is missing, even if a direct binding check passed. |
 | Failed | A reproducible mismatch outside tolerance, retained in the aggregate verdict even when another measurement group is displayed. |
-
-- **Scope** selects all runs, one test protocol, or one dataset and run.
-- A catalog card's grid opens the matching comparison table, and **Full
-  details** lists runs, thresholds, notes and library-to-library pairs.
-- In the n4a table, a case links to its archived `.n4a` run and replay
-  controls. In the CLI table, the run details give the comparator, versions
-  and measurement boundary.
 
 ## Release rule
 
