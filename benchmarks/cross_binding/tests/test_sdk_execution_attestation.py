@@ -1,5 +1,6 @@
 """The recorder attests which callables the SDK run called, at which versions, and changes nothing else."""
 
+import warnings
 from importlib import metadata
 
 import numpy as np
@@ -12,6 +13,7 @@ from benchmarks.cross_binding.reference_identity_proof import (
 from benchmarks.cross_binding.sdk_execution_attestation import (
     attestation_for,
     attesting,
+    is_declared,
     observe_sdk_run,
 )
 
@@ -68,6 +70,48 @@ def test_a_failed_run_leaves_no_attestation_and_restores_the_callable():
     with pytest.raises(RuntimeError), attesting({LABEL: ("numpy.diff",)}), observe_sdk_run(RECIPE) as observed:
         raise RuntimeError("the SDK run failed")
     assert np.diff is original and observed.attestation is None
+
+
+AUGMENTER_RECIPE = {"pipeline": [{"id": "sample-control", "operator": "sample_augmentation"},
+                                 {"id": "augmenter", "operator": LABEL, "params": {"seed": 1}},
+                                 {"id": "observer"}]}
+
+
+def test_the_augmenter_of_a_generated_batch_is_attested_like_a_transform():
+    assert not is_declared(LABEL)
+    with attesting({LABEL: ("numpy.diff",)}):
+        assert is_declared(LABEL) and not is_declared("another.label")
+        with observe_sdk_run(AUGMENTER_RECIPE) as observed:
+            np.diff(np.arange(5.0))
+            np.diff(np.arange(5.0))
+    assert not is_declared(LABEL)
+    assert observed.attestation["callables"] == {"numpy.diff": 2}
+
+
+def test_the_warnings_a_callable_raises_are_recorded_with_their_counts_and_raised_again_unchanged():
+    values = np.array([1.0, 0.0, 2.0])                       # log(0): NumPy raises a RuntimeWarning on every call
+    with warnings.catch_warnings(record=True) as plain:
+        warnings.simplefilter("always")
+        reference = np.log(values)
+    text = f"RuntimeWarning: {' '.join(str(plain[0].message).split())}"
+    with warnings.catch_warnings(record=True) as outside:
+        warnings.simplefilter("always")
+        with attesting({"numpy.log": ("numpy.log",)}), observe_sdk_run(
+                {"pipeline": [{"id": "augmenter", "operator": "numpy.log"}]}) as observed:
+            recorded = [np.log(values) for _ in range(3)]
+
+    assert len(plain) == 1 and all(np.array_equal(row, reference) for row in recorded)      # not a bit changed
+    assert observed.attestation["callables"] == {"numpy.log": 3}
+    assert observed.attestation["warnings"] == {text: 3}
+    # A caller that records warnings still sees every one of them, with the same category and message.
+    assert [(item.category, str(item.message)) for item in outside] == [(RuntimeWarning, str(plain[0].message))] * 3
+    assert not hasattr(np.log, "__wrapped__")                                      # the original is restored
+
+
+def test_an_attested_run_without_warnings_records_an_empty_warning_table():
+    with attesting({LABEL: ("numpy.diff",)}), observe_sdk_run(RECIPE) as observed:
+        np.diff(np.arange(4.0))
+    assert observed.attestation["warnings"] == {}
 
 
 def _inputs(rng, n, tag):

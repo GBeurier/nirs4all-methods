@@ -5,7 +5,9 @@ import hashlib
 import json
 import string
 import sys
+import warnings
 from importlib import metadata
+from pathlib import Path
 from zipfile import ZIP_STORED, ZipFile
 
 import numpy as np
@@ -15,12 +17,14 @@ from benchmarks.cross_binding import reference_identity_worker as worker
 from benchmarks.cross_binding.reference_identity_proof import (
     ATTESTATION,
     ATTESTATION_SCHEMA,
+    BATCH_CONTROL,
     PROOF_NAME,
     ProofError,
     attestation_refusal,
     matrix_digest,
     prove,
     proven_cases,
+    read_lock,
     read_sealed,
     rounded_digest,
     verify_receipt,
@@ -345,3 +349,250 @@ def test_only_a_verified_identity_makes_the_sealed_reference_the_canonical_cpp_o
     assert not _select(case, _with_proven_operand(scenario, None), False, "spectra")
     assert _select(case, _with_proven_operand(scenario, {"symbol": "numpy.diff"}), False, "spectra")
     assert "canonicalReferenceOperand" not in scenario
+
+
+# --- a generated calibration batch whose reference is one SciPy call ------------------------------------------------
+
+SPLINE = "scipy.interpolate.UnivariateSpline"
+SPLINE_METHOD = "augmentation.splines.spline_smoothing"
+HARNESS_LABEL = "scipy_reference.SplineSmoothing"
+SEED = 107
+SAMPLE_IDS = [f"s{i}" for i in range(len(FIT))]
+TARGETS = [float(i) for i in range(len(FIT))]
+
+
+def _spline_rows(fit):
+    from scipy.interpolate import UnivariateSpline
+
+    channels = np.arange(fit.shape[1])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return np.stack([UnivariateSpline(channels, row, k=3, s=1 / len(channels))(channels) for row in fit])
+
+
+def attested_spline_runtime(*, calls=None, packages=None, **runtime):
+    """The runtime of a recorder-attested SDK run that called the SciPy spline once per calibration row."""
+    scipy_version = metadata.version("scipy")
+    records = {name: {"version": metadata.version(name), "module": name, "file_sha256": "1" * 64, "record_verified": True}
+               for name in ("scipy", "numpy")}
+    block = {"schema": ATTESTATION_SCHEMA, "callables": {SPLINE: len(FIT)} if calls is None else calls,
+             "packages": records if packages is None else packages, "warnings": {}}
+    return {**RUNTIME, "numpy": NUMPY, "scipy": scipy_version, "seed": SEED, **runtime, ATTESTATION: block}
+
+
+def _seal_generated(path, *, label=HARNESS_LABEL, symbol=SPLINE, params=None, values=None, control=None,
+                    run_seed=SEED, origins=None, partition="generated_calibration", targets=None, runtime=None):
+    """A reference archive of one generated calibration batch, shaped like the augmentation harness' own."""
+    pytest.importorskip("scipy.interpolate")
+    params = {"seed": SEED} if params is None else params
+    values = _spline_rows(FIT) if values is None else values
+    origins = list(range(len(FIT))) if origins is None else origins
+    members = {
+        "dataset.json": {"fit": {"x": FIT.tolist(), "y": TARGETS, "sample_ids": SAMPLE_IDS},
+                         "evaluate": {"x": EVALUATE.tolist()}},
+        "recipe.json": {"language": "Python", "engine": "legacy", "pipeline": [
+            {"id": "sample-control", "operator": "sample_augmentation", "params": control or dict(BATCH_CONTROL)},
+            {"operator": label, "params": params, "reference_symbol": symbol, "id": "augmenter"},
+            {"id": "observer", "operator": "qualification_capture_augmented_calibration"}]},
+        "result.json": {"outputs": [{
+            "name": "spectra", "dtype": "float32", "shape": list(np.shape(values)), "partition": partition,
+            "values": np.asarray(values, dtype=np.float32).astype(np.float64).tolist(),
+            "origin_sample_indices": origins, "origin_ids": [SAMPLE_IDS[i] for i in origins],
+            "y": TARGETS if targets is None else targets}]},
+        "run.json": {"method": SPLINE_METHOD, "role": "reference", "mode": "in-n4a",
+                     "runtime": runtime or {**RUNTIME, "seed": run_seed}},
+    }
+    blobs = {name: json.dumps(value, sort_keys=True).encode() for name, value in members.items()}
+    manifest = {"members": [{"path": name, "byte_length": len(blob), "sha256": hashlib.sha256(blob).hexdigest()}
+                            for name, blob in blobs.items()]}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with ZipFile(path, "w", ZIP_STORED) as archive:
+        archive.writestr("manifest.json", json.dumps(manifest))
+        for name, blob in blobs.items():
+            archive.writestr(name, blob)
+
+
+def _generated_preview(tmp_path, **seal):
+    root = tmp_path / "preview"
+    _seal_generated(root / SPLINE_METHOD / "case" / "python-reference.n4a", **seal)
+    case = {"id": "case", "kind": "spectra", "partition": "generated_calibration", "language": "Python",
+            "native": f"{SPLINE_METHOD}/case/python-binding.n4a",
+            "reference": f"{SPLINE_METHOD}/case/python-reference.n4a"}
+    (root / "index.json").write_text(json.dumps({SPLINE_METHOD: {"cases": [case], "scenarios": []}}))
+    return root
+
+
+def _prove_generated(tmp_path, root, *, version=None, symbol=SPLINE, kind="external"):
+    pytest.importorskip("scipy.interpolate")
+    scipy_version = metadata.version("scipy")
+    composition = tmp_path / "composition.json"
+    composition.write_text(json.dumps({"methods": [{"id": SPLINE_METHOD, "canonicalReference": {
+        "kind": kind, "measurement": {"name": symbol, "language": "Python", "symbol": symbol,
+                                      "version": version or scipy_version}}}]}))
+    lock = tmp_path / "reference.lock"
+    lock.write_text(f"numpy=={NUMPY}\nscipy=={scipy_version}\n")
+    out = tmp_path / "proofs"
+    summary, entries = prove(root, composition, out, sys.executable, lock=lock, methods=[SPLINE_METHOD])
+    return out, summary, entries
+
+
+def test_the_spline_claim_names_scipy_as_the_package_that_owns_the_callable(tmp_path):
+    claim = worker.CLAIMS[SPLINE]
+    assert claim["dists"] == ("scipy", "numpy") and claim["version"] == "{scipy}" and claim["trace"] == (SPLINE,)
+    assert claim["labels"] == (HARNESS_LABEL,)
+    root = _generated_preview(tmp_path)
+    out, summary, entries = _prove_generated(tmp_path, root)
+
+    assert summary == {SPLINE_METHOD: {"eligible": 1}}
+    (entry,) = entries.values()
+    assert entry["status"] == "reproduced" and entry["maxAbs"] == 0.0 and entry["node"] == "augmenter"
+    assert entry["calls"] == {SPLINE: len(FIT)} and entry["seed"] == SEED and entry["referenceSymbol"] == SPLINE
+    identity = verify_receipt(root, SPLINE_METHOD, _attach(root, out, method=SPLINE_METHOD))
+    scipy_version = metadata.version("scipy")
+    assert (identity["name"], identity["language"], identity["symbol"], identity["version"]) == (
+        SPLINE, "Python", SPLINE, scipy_version)
+    # The identity is the owner's callable at its measured version: no composite package, no NumPy version.
+    assert "NumPy" not in identity["name"] and "/" not in identity["version"]
+
+
+def test_a_spline_archive_without_the_attestation_keeps_its_label_and_only_a_recorded_live_call_makes_it_canonical(tmp_path):
+    """The two sealed reference archives of the earlier stage held exactly this: the same bits, no attestation."""
+    archived = {"name": "NumPy and SciPy", "symbol": SPLINE, "version": f"{NUMPY} / 1.11.4", "language": "Python"}
+    plain = _generated_preview(tmp_path / "plain")
+    plain_out, *_ = _prove_generated(tmp_path / "plain", plain)
+    plain_case = _attach(plain, plain_out, method=SPLINE_METHOD)
+    runtime = {**RUNTIME, "seed": SEED}
+    identity = verify_receipt(plain, SPLINE_METHOD, plain_case)
+    published = expose_proven_reference(dict(archived), plain, SPLINE_METHOD, plain_case, runtime)
+
+    assert identity["proof"]["maxAbs"] == 0.0 and identity["attested"] is False
+    assert "attests no callable or package execution" in identity["attestationRefusal"]
+    assert published["name"] == "NumPy and SciPy" and published["identityWitness"]["executedByArchive"] is False
+    assert proven_cases(plain_out, plain, SPLINE_METHOD, attested_only=True) == {}
+
+    live = attested_spline_runtime()
+    root = _generated_preview(tmp_path / "live", runtime=live)
+    out, *_ = _prove_generated(tmp_path / "live", root)
+    case = _attach(root, out, method=SPLINE_METHOD)
+    identity = verify_receipt(root, SPLINE_METHOD, case)
+    published = expose_proven_reference(dict(archived), root, SPLINE_METHOD, case, live)
+
+    assert identity["attested"] is True and identity["attestationRefusal"] is None
+    assert (published["name"], published["symbol"], published["version"]) == (SPLINE, SPLINE, metadata.version("scipy"))
+    assert "NumPy and SciPy" not in json.dumps(published) and "identityWitness" not in published
+    assert f"executed by the archived run ({SPLINE} ×{len(FIT)})" in published["note"]
+    assert set(proven_cases(out, root, SPLINE_METHOD, attested_only=True)) == {"case"}
+
+
+@pytest.mark.parametrize(("name", "runtime", "reason"), [
+    ("the live call was recorded for another callable", attested_spline_runtime(calls={"scipy.interpolate.CubicSpline": 6}),
+     "not the proof's"),
+    ("the spline was declared but never called", attested_spline_runtime(calls={SPLINE: 0}), "not the proof's"),
+    ("run at another SciPy than the witness", attested_spline_runtime(packages={
+        "scipy": {"version": "0.0.1", "module": "scipy", "file_sha256": "1" * 64, "record_verified": True},
+        "numpy": {"version": NUMPY, "module": "numpy", "file_sha256": "1" * 64, "record_verified": True}}),
+     "the archived run executed scipy 0.0.1"),
+    ("NumPy not verified against its install record", attested_spline_runtime(packages={
+        "scipy": {"version": metadata.version("scipy"), "module": "scipy", "file_sha256": "1" * 64, "record_verified": True},
+        "numpy": {"version": NUMPY, "module": "numpy", "file_sha256": "1" * 64, "record_verified": False}}),
+     "did not record numpy verified"),
+])
+def test_a_spline_attestation_must_name_the_same_callable_and_package_versions(tmp_path, name, runtime, reason):
+    runtime = {**runtime, "seed": SEED}
+    root = _generated_preview(tmp_path, runtime=runtime)
+    out, *_ = _prove_generated(tmp_path, root)
+    case = _attach(root, out, method=SPLINE_METHOD)
+    identity = verify_receipt(root, SPLINE_METHOD, case)
+    assert identity["proof"]["maxAbs"] == 0.0 and identity["attested"] is False, name
+    assert reason in identity["attestationRefusal"], (name, identity["attestationRefusal"])
+    assert proven_cases(out, root, SPLINE_METHOD, attested_only=True) == {}, name
+
+
+@pytest.mark.parametrize(("seal", "reason"), [
+    ({"control": {"count": 1, "selection": "all", "variation_scope": "sample"}}, "sample control"),
+    ({"origins": [1, 0, 2, 3, 4, 5]}, "do not follow the calibration rows"),
+    ({"targets": [t + 1 for t in TARGETS]}, "do not follow the calibration rows"),
+    ({"run_seed": 7}, "seed is not the seed the run recorded"),
+    ({"params": {"seed": float(SEED)}}, "seed is not the seed the run recorded"),
+    ({"partition": "calibration"}, "not one generated calibration row"),
+])
+def test_a_batch_that_is_not_the_one_to_one_image_of_the_calibration_rows_is_refused_before_execution(
+        tmp_path, seal, reason):
+    root = _generated_preview(tmp_path, **seal)
+    _, summary, entries = _prove_generated(tmp_path, root)
+    (entry,) = entries.values()
+    assert summary == {SPLINE_METHOD: {"provenance_refused": 1}} and not entry["eligible"]
+    assert reason in entry["reason"] and "calls" not in entry
+
+
+@pytest.mark.parametrize(("seal", "status"), [
+    ({"symbol": "scipy.interpolate.CubicSpline"}, "label_not_claimed"),
+    ({"label": "scipy_reference.SplineXPerturbations"}, "label_not_claimed"),
+    ({"params": {"seed": SEED, "extra": 1}}, "parameter_mapping_refused"),
+])
+def test_another_declared_callable_label_or_option_set_is_reported_not_adapted(tmp_path, seal, status):
+    root = _generated_preview(tmp_path, **seal)
+    _, summary, entries = _prove_generated(tmp_path, root)
+    (entry,) = entries.values()
+    assert summary == {SPLINE_METHOD: {status: 1}} and not entry["eligible"] and entry["reason"]
+
+
+def test_an_output_that_the_spline_does_not_compute_is_a_reported_mismatch(tmp_path):
+    root = _generated_preview(tmp_path, values=_spline_rows(FIT) + 1e-3)
+    _, summary, entries = _prove_generated(tmp_path, root)
+    (entry,) = entries.values()
+    assert summary == {SPLINE_METHOD: {"differs": 1}} and not entry["eligible"] and entry["differing"] > 0
+
+
+def test_a_scipy_version_other_than_the_canonical_one_is_not_proven(tmp_path):
+    root = _generated_preview(tmp_path)
+    _, summary, entries = _prove_generated(tmp_path, root, version="1.11.4-not-installed")
+    (entry,) = entries.values()
+    assert summary == {SPLINE_METHOD: {"reproduced": 1}} and not entry["eligible"]
+    assert "is not the canonical reference" in entry["reason"]
+
+
+@pytest.mark.parametrize("tamper", ["seed", "symbol", "node", "archive-seed", "archive-control"])
+def test_a_generated_batch_receipt_is_refused_when_the_archive_or_its_bindings_change(tmp_path, tamper):
+    root = _generated_preview(tmp_path)
+    out, *_ = _prove_generated(tmp_path, root)
+    edits = {
+        "seed": lambda entry: entry.update(seed=8),
+        "symbol": lambda entry: entry.update(referenceSymbol="scipy.interpolate.CubicSpline"),
+        "node": lambda entry: entry.update(node="transform"),
+    }
+    case = _attach(root, out, edit=edits.get(tamper), method=SPLINE_METHOD)
+    if tamper == "archive-seed":
+        _seal_generated(root / case["reference"], run_seed=9)
+    if tamper == "archive-control":
+        _seal_generated(root / case["reference"], control={"count": 2, "selection": "all", "variation_scope": "batch"})
+    with pytest.raises(ProofError):
+        verify_receipt(root, SPLINE_METHOD, case)
+
+
+def test_a_proven_generated_batch_becomes_the_canonical_cpp_operand_and_an_unproven_one_does_not():
+    case = {"id": "c", "kind": "spectra", "language": "Python", "partition": "generated_calibration", "tolerance": 5e-7,
+            "comparison": {"metric": "Max absolute spectral difference", "status": "pass"}}
+    scenario = {"id": "c", "reference": {}}
+    assert not _select(case, _with_proven_operand(scenario, None), False, "spectra")
+    assert _select(case, _with_proven_operand(scenario, {"symbol": SPLINE}), False, "spectra")
+
+
+def test_the_worker_records_the_warnings_a_callable_raised_with_their_counts_instead_of_hiding_them(monkeypatch):
+    def noisy(fit, evaluate, params):
+        for _ in range(2):
+            warnings.warn("approximation returned, tolerance not met", UserWarning, stacklevel=1)
+        return evaluate
+
+    monkeypatch.setitem(worker.CLAIMS, "test.noisy", {**worker.CLAIMS["numpy.diff"], "trace": (), "dists": ("numpy",),
+                                                       "call": noisy})
+    result = worker.run([{"id": "x", "claim": "test.noisy", "params": {}, "fit": [[1.0]], "evaluate": [[2.0]],
+                          "dtype": "float32", "expected": [[2.0]]}])["results"]["x"]
+    assert result["status"] == "reproduced" and result["warnings"] == {
+        "UserWarning: approximation returned, tolerance not met": 2}
+
+
+def test_the_spline_reference_packages_of_the_harness_are_the_pinned_generator_lock():
+    spectral = pytest.importorskip("benchmarks.cross_binding.spectral_live_evidence")
+    lock = read_lock(Path(__file__).resolve().parents[3] / "parity/python_generator/requirements-lock.txt")
+    assert {name: lock[name] for name in spectral.SPLINE_REFERENCE_PACKAGES} == spectral.SPLINE_REFERENCE_PACKAGES

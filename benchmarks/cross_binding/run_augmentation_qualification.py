@@ -46,6 +46,11 @@ from benchmarks.cross_binding.run_transform_qualification import (
     sdk_run_runtime,
     spectra,
 )
+from benchmarks.cross_binding.sdk_execution_attestation import (
+    attesting,
+    is_declared,
+    observe_sdk_run,
+)
 from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
 from benchmarks.cross_binding.spectral_live_evidence import (
     SPLINE_REFERENCE_PACKAGES,
@@ -54,6 +59,10 @@ from benchmarks.cross_binding.spectral_live_evidence import (
 )
 
 CAPTURE = "qualification_capture_augmented_calibration"
+
+# Reference operators whose SDK run is attested (``--attest``): label -> the third-party callables the pipeline must
+# call. Each is the callable the claim table of the reference identity proof names for the same label.
+ATTESTED_REFERENCES = {"scipy_reference.SplineSmoothing": ("scipy.interpolate.UnivariateSpline",)}
 
 # The NumPy recipe uses the same explicit PCG64 seed and full-batch draw shape.
 PROFILES = {
@@ -121,13 +130,33 @@ class AugmentationReference(TransformerMixin, BaseEstimator):
         raise ValueError(f"Unknown independent augmentation equation {self.symbol!r}")
 
 
-class SharedReference(TransformerMixin, BaseEstimator):
-    """Reuse the independent augmentation equation on the SDK's calibration rows."""
+def spline_reference_in_process(x):
+    """The smoothing-spline oracle of ``spectral_live_evidence.spline_reference``, called in this interpreter.
 
-    def __init__(self, method, variant, parameters):
+    That oracle hands the batch to a child process, so an SDK run that uses it never calls SciPy itself. An attesting
+    run needs the callable to run inside ``nirs4all.run``: same equation and options (cubic, unit weights, band index
+    as abscissa, smoothing budget ``1 / channel count``), on the interpreter that holds the catalog's pinned versions.
+    """
+    if any(version(name) != expected for name, expected in SPLINE_REFERENCE_PACKAGES.items()):
+        raise RuntimeError("An in-process spline reference needs the NumPy 1.26.4 and SciPy 1.11.4 environment")
+    from scipy.interpolate import UnivariateSpline
+
+    channels = np.arange(x.shape[1])
+    return np.stack([UnivariateSpline(channels, row, k=3, s=1 / len(channels))(channels) for row in x])
+
+
+class SharedReference(TransformerMixin, BaseEstimator):
+    """Reuse the independent augmentation equation on the SDK's calibration rows.
+
+    ``in_process`` runs the smoothing spline inside this process (see ``spline_reference_in_process``): the SDK run then
+    calls ``scipy.interpolate.UnivariateSpline`` itself, which is what lets it attest the call.
+    """
+
+    def __init__(self, method, variant, parameters, in_process=False):
         self.method = method
         self.variant = variant
         self.parameters = parameters
+        self.in_process = in_process
 
     def fit(self, X, y=None):
         return self
@@ -147,6 +176,8 @@ class SharedReference(TransformerMixin, BaseEstimator):
             raise ValueError(
                 f"{self.method}/{self.variant}: calibration or reference parameters changed"
             )
+        if self.in_process and self.method == SPLINE_SMOOTHING:
+            return spline_reference_in_process(oracle.x)
         result = oracle.reference()
         return result[0] if oracle.external_reference else result
 
@@ -249,6 +280,16 @@ class CaptureAugmentedCalibration(OperatorController):
 def sdk_augmentation(
     scenario: str, inputs: dict, recipe: dict, *, native_probe=None,
 ) -> tuple[dict, dict, float]:
+    """Run the recipe through ``nirs4all.run``; inside ``attesting`` the run also records the callables it invoked."""
+    with observe_sdk_run(recipe) as observed:
+        output, route, elapsed = _sdk_augmentation(scenario, inputs, recipe, native_probe=native_probe)
+    observed.attach(route)
+    return output, route, elapsed
+
+
+def _sdk_augmentation(
+    scenario: str, inputs: dict, recipe: dict, *, native_probe=None,
+) -> tuple[dict, dict, float]:
     data = SpectroDataset(scenario)
     for partition, role in (("train", "fit"), ("test", "evaluate")):
         block = inputs[role]
@@ -284,7 +325,9 @@ def sdk_augmentation(
                 raise ValueError(f"Unknown native augmentation {symbol!r}")
             estimator = factory(**transform["params"])
         elif namespace in {"numpy_reference", "scipy_reference"}:
-            estimator = SharedReference(method_id, variant, transform["params"])
+            estimator = SharedReference(
+                method_id, variant, transform["params"], in_process=is_declared(transform["operator"])
+            )
         else:
             raise ValueError(f"Unknown augmentation namespace {namespace!r}")
     elif namespace == "n4m.roles":
@@ -498,20 +541,23 @@ def shared_witnesses(methods: list[str]):
 
 
 def collect_profiles(
-    output: Path, core_sdk: Path, node: str, *, shared: bool, methods: list[str]
+    output: Path, core_sdk: Path, node: str, *, shared: bool, methods: list[str], attest: bool = False
 ) -> int:
     native, sdk = runtime_versions(Path(library_path()).resolve())
     output.mkdir(parents=True, exist_ok=False)
     cases = defaultdict(list)
     observations = []
+    # Inside ``attesting`` the reference runs of the declared labels record the callables the SDK run called.
+    declared = ATTESTED_REFERENCES if attest else {}
     for witness in shared_witnesses(methods) if shared else starter_witnesses():
         report = {"method": witness.method, "scenario": witness.scenario}
         try:
             runs = []
             for planned in witness.alternatives:
-                result, receipt, elapsed = sdk_augmentation(
-                    witness.scenario, witness.inputs, planned["recipe"]
-                )
+                with attesting(declared):
+                    result, receipt, elapsed = sdk_augmentation(
+                        witness.scenario, witness.inputs, planned["recipe"]
+                    )
                 versions = (
                     native
                     if planned["role"] == "binding"
@@ -578,9 +624,17 @@ def main() -> None:
     parser.add_argument("--node", default="node")
     parser.add_argument("--shared-oracles", action="store_true")
     parser.add_argument("--method", action="append", default=[])
+    parser.add_argument(
+        "--attest",
+        action="store_true",
+        help="record the third-party callables the SDK run called (reference operators "
+        f"{sorted(ATTESTED_REFERENCES)}); run in the interpreter that holds the reference's pinned versions",
+    )
     args = parser.parse_args()
     if args.method and (not args.shared_oracles or args.replay):
         parser.error("--method selects measurements from --shared-oracles")
+    if args.attest and (not args.shared_oracles or args.replay):
+        parser.error("--attest records new --shared-oracles measurements")
     if args.replay:
         report = []
         for archive in args.replay:
@@ -630,6 +684,7 @@ def main() -> None:
                 args.node,
                 shared=args.shared_oracles,
                 methods=args.method,
+                attest=args.attest,
             )
         )
 

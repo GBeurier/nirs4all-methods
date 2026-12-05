@@ -8,8 +8,11 @@ install-record-verified package versions, under the run's runtime as ``execution
 proof (``reference_identity_proof.attestation_refusal``) accepts an archive as the canonical operand only through that
 block; a fresh standalone call of the same callable is a witness, not an execution of the archive.
 
-Opt-in and transparent: a run outside ``attesting``, or whose transform operator is not declared, records exactly what it
-recorded before. The counting wrapper calls the original callable with the original arguments and does not change a value.
+Opt-in and transparent: a run outside ``attesting``, or whose transform or augmenter operator is not declared, records
+exactly what it recorded before. The counting wrapper calls the original callable with the original arguments and does not
+change a value. The warnings the callable raises while it runs (SciPy's FITPACK "s too small" notice, for one) are
+recorded with their counts under ``warnings`` and raised again unchanged, so neither the run nor a caller that records
+warnings sees a difference.
 The package records reuse the proof worker's install-record check, so the witness and the archived run are verified the
 same way. The SDK serializes a function step as ``module.name`` and restores it by importing that path, so the counting
 wrapper keeps the original's module and name and replaces it where the SDK, the public module and the harness find it.
@@ -18,6 +21,7 @@ wrapper keeps the original's module and name and replaces it where the SDK, the 
 import functools
 import importlib
 import sys
+import warnings
 from contextlib import ExitStack, contextmanager
 from importlib import metadata
 
@@ -29,11 +33,13 @@ from benchmarks.cross_binding.reference_identity_proof import (
 
 _DECLARED = {}
 _LAST = None
+# The recipe nodes whose operator labels the callable under attestation: a transform, or the augmenter of a batch.
+NODES = ("transform", "augmenter")
 
 
 @contextmanager
 def attesting(callables):
-    """Attest the SDK runs whose transform operator is a key of ``callables``: label -> dotted callables they must call."""
+    """Attest the SDK runs whose transform or augmenter operator is a key of ``callables``: label -> callables they must call."""
     previous = dict(_DECLARED)
     _DECLARED.update({label: tuple(paths) for label, paths in callables.items()})
     try:
@@ -41,6 +47,15 @@ def attesting(callables):
     finally:
         _DECLARED.clear()
         _DECLARED.update(previous)
+
+
+def is_declared(operator):
+    """Whether SDK runs of this operator label are being attested, so the callable has to run in the SDK's own process."""
+    return bool(_DECLARED.get(operator))
+
+
+def _warning_text(item):
+    return f"{item.category.__name__}: {' '.join(str(item.message).split())}"
 
 
 def _resolve(path):
@@ -58,7 +73,7 @@ def _resolve(path):
 
 
 @contextmanager
-def _counting(path, counts, tables):
+def _counting(path, counts, raised, tables):
     """Count the calls of one dotted callable wherever it is found: its public module, its defining module (where the
     SDK re-imports a function step by name) and any harness table that captured the function object before the run."""
     owner, leaf = _resolve(path)
@@ -67,7 +82,16 @@ def _counting(path, counts, tables):
     @functools.wraps(original)
     def wrapper(*args, **kwargs):
         counts[path] = counts.get(path, 0) + 1
-        return original(*args, **kwargs)
+        caught = []
+        try:
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                return original(*args, **kwargs)
+        finally:
+            for item in caught:
+                text = _warning_text(item)
+                raised[text] = raised.get(text, 0) + 1
+                warnings.warn_explicit(item.message, item.category, item.filename, item.lineno, source=item.source)
 
     defining = sys.modules.get(getattr(original, "__module__", None))
     name = getattr(original, "__name__", None)
@@ -108,19 +132,20 @@ class _Observation:
 
 @contextmanager
 def observe_sdk_run(recipe, tables=()):
-    """Trace the declared callables of this recipe's transform operator while the SDK run executes inside the block."""
+    """Trace the declared callables of this recipe's transform or augmenter operator while the SDK run executes inside."""
     observation = _Observation()
-    node = next((step for step in recipe.get("pipeline", ()) if step.get("id") == "transform"), None)
+    node = next((step for step in recipe.get("pipeline", ()) if step.get("id") in NODES), None)
     declared = _DECLARED.get(node.get("operator")) if node else None
     if not declared:
         yield observation
         return
-    counts = {}
+    counts, raised = {}, {}
     with ExitStack() as stack:
         for path in declared:
-            stack.enter_context(_counting(path, counts, tables))
+            stack.enter_context(_counting(path, counts, raised, tables))
         yield observation
-    observation.attestation = {"schema": ATTESTATION_SCHEMA, "callables": dict(counts), "packages": _packages(declared)}
+    observation.attestation = {"schema": ATTESTATION_SCHEMA, "callables": dict(counts), "packages": _packages(declared),
+                               "warnings": dict(sorted(raised.items()))}
 
 
 def attestation_for(route):

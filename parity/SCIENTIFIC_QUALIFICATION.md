@@ -643,6 +643,35 @@ archive then attests the canonical versions and `proven_cases(..., attested_only
 admits it. The `elapsed_ms` of such a run includes the counting wrapper and is not a
 timing result.
 
+The same proof and attestation cover the reference of a generated calibration
+batch, whose node is the augmenter instead of a transform. The sealed recipe
+must declare the callable it stands for (`reference_symbol`), carry the batch
+control that draws one generated row per calibration row (`count 1`,
+`selection all`, `variation_scope batch`) and an augmenter seed equal to the seed
+the run recorded, and the output must hold the generated rows, their origin
+identities and their inherited targets in calibration order. The claim then runs
+on the archived calibration rows. `scipy.interpolate.UnivariateSpline` (cubic,
+unit weights, band index as abscissa, smoothing budget `1 / channel count`) is
+the claim of `augmentation.splines.spline_smoothing`; SciPy owns the callable, so
+the identity is that callable at the installed SciPy version, never a composite of
+NumPy and SciPy, and NumPy is attested as the array library it ran on.
+
+The augmentation harness oracle hands the spline to a child process, which an SDK
+run cannot attest. `run_augmentation_qualification --shared-oracles --method
+augmentation.splines.spline_smoothing --attest` therefore runs the same equation
+in the SDK's own process (`spline_reference_in_process`, bit-identical to the
+oracle) inside `sdk_execution_attestation.attesting`, in the interpreter that
+holds the catalog's pinned versions (NumPy 1.26.4, SciPy 1.11.4; the prediction
+lane's `venv-sklearn14` with the SDK dependency overlay of
+`pinned_reference_runtime`). The recorded archive carries the call count (one per
+calibration row) and the verified package versions. The recorder also keeps the
+warnings the callable raised while it ran, with their counts, under
+`execution_attestation.warnings` and raises them again unchanged; the proof records
+the same table for its own call (SciPy's FITPACK "s too small" notice on a noisy
+calibration row is part of what the spline computed, and is never hidden). Pass the
+same interpreter and `parity/python_generator/requirements-lock.txt` (the lock that
+pins those two versions) as `--spectral-python` and `--lock`.
+
 For matched Python regression, add `--kind prediction`. The SDK runs the
 recorded folds and final refit, and the estimator adapter forwards each
 prediction with the corresponding calibration to the C++ probe. It verifies

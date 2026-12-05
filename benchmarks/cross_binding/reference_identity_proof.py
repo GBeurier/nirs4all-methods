@@ -13,6 +13,10 @@ on the archived input bits with the archived options, and the row inherits the c
 * the callable computed the sealed output exactly after rounding to the archive precision, and
 * the identity so established equals the method's canonical measurement, field for field.
 
+A sealed reference may also be the augmenter of a generated calibration batch. The archive then has to declare the
+callable it stands for (``reference_symbol``), carry the one-generated-row-per-calibration-row batch control and
+the recorded seed, and hold the generated rows, origin identities and inherited targets in calibration order.
+
 Anything else is reported with its reason (mismatch, missing claim, native canonical reference) and keeps the
 existing canonical control. Nothing here times a run, edits an archive or reads an external result file.
 
@@ -45,6 +49,11 @@ PROOF_NAME = "reference-identity.json"
 WORKER = Path(__file__).with_name("reference_identity_worker.py")
 DEFAULT_LOCK = Path(__file__).resolve().parents[2] / "parity/environments/spectral-live-python.lock"
 TRANSFORM = "transform"
+AUGMENTER = "augmenter"
+CONTROL = "sample-control"
+GENERATED = "generated_calibration"
+# The SDK control that draws one generated row for every calibration row, as one batch.
+BATCH_CONTROL = {"count": 1, "selection": "all", "variation_scope": "batch"}
 REPRODUCED = "reproduced"
 REPRODUCED_DEFINED_ROWS = "reproduced_defined_rows"
 EXECUTED = {REPRODUCED, REPRODUCED_DEFINED_ROWS}
@@ -111,9 +120,33 @@ def rounded_digest(rows, dtype):
     return matrix_digest([list(stored[i * width:(i + 1) * width]) for i in range(len(rows))])
 
 
-def transform_node(recipe):
-    nodes = [node for node in recipe.get("pipeline", ()) if node.get("id") == TRANSFORM]
+def reference_node(recipe):
+    """The one node that produced the sealed reference: a transform, or the augmenter of a generated batch."""
+    nodes = [node for node in recipe.get("pipeline", ()) if node.get("id") in {TRANSFORM, AUGMENTER}]
     return nodes[0] if len(nodes) == 1 else None
+
+
+def generated_refusal(sealed, node):
+    """Why the sealed output of an augmenter is not the one-to-one image of the calibration batch, or None.
+
+    A claim maps each calibration row to one generated row. That holds only for the batch-scope control that
+    makes one row per calibration row, with the generated rows, their origin identities and inherited targets in
+    calibration order, and the seed the augmenter was given equal to the seed the run recorded.
+    """
+    fit = sealed["dataset"]["fit"]
+    output = sealed["result"]["outputs"][0]
+    controls = [item for item in sealed["recipe"]["pipeline"] if item.get("id") == CONTROL]
+    if len(controls) != 1 or controls[0].get("operator") != "sample_augmentation" or controls[0].get("params") != BATCH_CONTROL:
+        return "the sample control is not one generated row per calibration row drawn as one batch"
+    if output.get("partition") != GENERATED or output["shape"][0] != len(fit["x"]):
+        return "the sealed output is not one generated calibration row per calibration row"
+    if (output.get("origin_sample_indices") != list(range(len(fit["x"]))) or output.get("origin_ids") != fit["sample_ids"]
+            or output.get("y") != fit["y"]):
+        return "the generated rows do not follow the calibration rows, identities and targets in order"
+    seed = (node.get("params") or {}).get("seed")
+    if type(seed) is not int or seed != sealed["run"]["runtime"].get("seed"):
+        return "the augmenter seed is not the seed the run recorded"
+    return None
 
 
 def _normalize(name):
@@ -192,16 +225,19 @@ def plan_cases(index, methods=None, *, only_missing=True):
 def _source_case(preview, method, case, canonical, claims):
     """The sealed reference facts and either a job for the worker or the reason there is none."""
     sealed = read_sealed(preview / case["reference"])
-    node = transform_node(sealed["recipe"])
+    node = reference_node(sealed["recipe"])
     output = sealed["result"]["outputs"][0]
     entry = {"referenceArchiveSha256": sealed["sha256"], "datasetSha256": sealed["dataset_sha256"],
-             "label": node and node.get("operator"), "params": node and node.get("params"),
+             "node": node and node["id"], "label": node and node.get("operator"), "params": node and node.get("params"),
              "dtype": output["dtype"], "shape": output["shape"],
              "expectedSha256": rounded_digest(output["values"], output["dtype"]),
              "sdkRuntime": {key: sealed["run"]["runtime"].get(key) for key in (
                  "python", "numpy", "scipy", "sdk", "sdk_version", "sdk_git_commit", "sdk_source_dirty")}}
     entry["inputSha256"] = {"fit": matrix_digest(sealed["dataset"]["fit"]["x"]),
                             "evaluate": matrix_digest(sealed["dataset"]["evaluate"]["x"])}
+    if node is not None and node["id"] == AUGMENTER:
+        # The harness records the callable it stands for; the recorded seed is the run's own.
+        entry.update(referenceSymbol=node.get("reference_symbol"), seed=sealed["run"]["runtime"].get("seed"))
     canon = canonical.get(method)
     if canon is None:
         return entry, None, "native_reference", "the method has no canonical reference in the composition"
@@ -209,7 +245,7 @@ def _source_case(preview, method, case, canonical, claims):
         return entry, None, "native_reference", "the canonical reference is the native C++ implementation"
     claim = claims.get(canon["symbol"])
     if node is None:
-        return entry, None, "no_claim", "the sealed recipe has no single transform node"
+        return entry, None, "no_claim", "the sealed recipe has no single transform or augmenter node"
     if claim is None:
         return entry, None, "no_claim", (
             f"no single-call executable claim for {canon['symbol']}: the sealed reference ran the harness "
@@ -217,6 +253,12 @@ def _source_case(preview, method, case, canonical, claims):
     if node["operator"] not in claim["labels"]:
         return entry, None, "label_not_claimed", (
             f"{canon['symbol']} does not attest the sealed reference labelled {node['operator']}")
+    if node["id"] == AUGMENTER:
+        if node.get("reference_symbol") != canon["symbol"]:
+            return entry, None, "label_not_claimed", (
+                f"the sealed reference declares the callable {node.get('reference_symbol')!r}, not {canon['symbol']}")
+        if reason := generated_refusal(sealed, node):
+            return entry, None, "provenance_refused", reason
     job = {"id": f"{method}/{case['id']}", "claim": canon["symbol"], "params": node["params"],
            "fit": sealed["dataset"]["fit"]["x"], "evaluate": sealed["dataset"]["evaluate"]["x"],
            "dtype": output["dtype"], "expected": output["values"]}
@@ -327,7 +369,8 @@ def prove(preview, composition, out, python, *, lock=DEFAULT_LOCK, methods=None,
             eligible, reason = _judge(entry["canonical"]["symbol"], claim, entry["canonical"], outcome,
                                       results["environment"], pins)
             entry.update(status=outcome["status"], eligible=eligible, reason=reason, claim=outcome["claim"],
-                         calls=outcome.get("calls"), trace=list(claim["trace"]), maxAbs=outcome.get("max_abs"), differing=outcome.get("differing"),
+                         calls=outcome.get("calls"), trace=list(claim["trace"]), warnings=outcome.get("warnings", {}),
+                         maxAbs=outcome.get("max_abs"), differing=outcome.get("differing"),
                          directSha256=outcome.get("direct_sha256"), roundedSha256=outcome.get("rounded_sha256"),
                          excluded=outcome.get("excluded"))
             if outcome.get("input_sha256") not in (None, entry["inputSha256"]):
@@ -376,7 +419,7 @@ def verify_receipt(root, method, case, *, proof_path=None, proof_sha256=None, ar
     if not entry.get("eligible") or entry.get("status") not in EXECUTED or not entry.get("identity"):
         raise ProofError(f"{method}/{case['id']}: the proof does not attest an identity ({entry.get('reason')})")
     sealed = read_sealed(archive or root / case["reference"])
-    node = transform_node(sealed["recipe"])
+    node = reference_node(sealed["recipe"])
     output = sealed["result"]["outputs"][0]
     excluded = entry.get("excluded")
     undefined = None
@@ -389,6 +432,7 @@ def verify_receipt(root, method, case, *, proof_path=None, proof_sha256=None, ar
     checks = {
         "archive": entry["referenceArchiveSha256"] == sealed["sha256"],
         "dataset": entry["datasetSha256"] == sealed["dataset_sha256"],
+        "node": node is not None and entry.get("node", TRANSFORM) == node["id"],
         "label": node is not None and entry["label"] == node["operator"],
         "options": node is not None and entry["params"] == node["params"],
         "inputs": entry["inputSha256"] == {"fit": matrix_digest(sealed["dataset"]["fit"]["x"]),
@@ -400,6 +444,11 @@ def verify_receipt(root, method, case, *, proof_path=None, proof_sha256=None, ar
         # Rows outside the callable's domain are listed, re-derived from the archive and never hidden.
         "excluded": undefined if excluded else entry["status"] == REPRODUCED,
     }
+    if node is not None and node["id"] == AUGMENTER:
+        # The proof is bound to the callable the harness declared, the run's own seed and the calibration order.
+        checks["generation"] = (entry.get("referenceSymbol") == node.get("reference_symbol") == entry["claim"]
+                                and entry.get("seed") == sealed["run"]["runtime"].get("seed")
+                                and generated_refusal(sealed, node) is None)
     failed = [name for name, passed in checks.items() if not passed]
     if failed:
         raise ProofError(f"{method}/{case['id']}: the proof does not match its archive ({', '.join(failed)})")
@@ -408,7 +457,7 @@ def verify_receipt(root, method, case, *, proof_path=None, proof_sha256=None, ar
     return {**entry["identity"], "attested": refusal is None, "attestationRefusal": refusal,
             "proof": {"sha256": sha256_bytes(data), "maxAbs": entry["maxAbs"], "sdkRuntime": entry["sdkRuntime"],
                       "claim": entry["claim"], "interpreter": proof["worker"]["python"], "excluded": excluded,
-                      "calls": entry["calls"]}}
+                      "calls": entry["calls"], "warnings": entry.get("warnings", {})}}
 
 
 def proven_cases(proof_dir, preview, method, *, attested_only=False):

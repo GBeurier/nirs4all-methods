@@ -15,6 +15,7 @@ import json
 import platform
 import re
 import sys
+import warnings
 from contextlib import ExitStack, contextmanager
 from importlib import metadata
 from pathlib import Path
@@ -110,6 +111,20 @@ def _min_max_scaler(fit, evaluate, p):
     dark = np.asarray(p["dark_reference"], dtype=np.float64) if len(p["dark_reference"]) else np.zeros_like(white)
     # The two reference observations are the calibration of the featurewise affine map onto [0, 1] or [0, 100].
     return MinMaxScaler(feature_range=(0, 100 if p["as_percent"] else 1)).fit(np.stack((dark, white))).transform(evaluate)
+
+
+def _univariate_spline(fit, evaluate, p):
+    """The catalog's smoothing-spline reference applied to each calibration row of the batch.
+
+    Cubic, unit weights, the band index as abscissa and the smoothing budget ``s = 1 / channel count``
+    (``SciPy UnivariateSpline`` of the ``seeded_numerical_reference_v1`` profile). The recorded ``seed`` is
+    carried by the archive, not by the callable: the smoothing spline draws nothing.
+    """
+    from scipy.interpolate import UnivariateSpline
+
+    _require(set(p) == {"seed"} and type(p["seed"]) is int, "unexpected smoothing spline options")
+    channels = np.arange(fit.shape[1])
+    return np.stack([UnivariateSpline(channels, row, k=3, s=1 / len(channels))(channels) for row in fit])
 
 
 def _astropy_scale(unit_from, unit_to, multiplier):
@@ -272,6 +287,11 @@ CLAIMS = {
                                       ("scipy.signal.savgol_filter",), _scipy_savgol),
     "scipy.ndimage.gaussian_filter1d": _py("{scipy}", ("scipy.ndimage.gaussian_filter1d",), ("scipy", "numpy"),
                                            ("scipy.ndimage.gaussian_filter1d",), _scipy_gaussian),
+    # SciPy owns the callable, so it names the identity; NumPy is attested as the array library it ran on. The sealed
+    # reference is the augmenter of a generated calibration batch, one call per calibration row.
+    "scipy.interpolate.UnivariateSpline": _py(
+        "{scipy}", ("scipy_reference.SplineSmoothing",), ("scipy", "numpy"),
+        ("scipy.interpolate.UnivariateSpline",), _univariate_spline),
     "sklearn.preprocessing.normalize": _py(
         "scikit-learn {scikit-learn}", ("sklearn.preprocessing.Normalizer",), ("scikit-learn", "numpy"),
         ("sklearn.preprocessing.normalize",), _sklearn_normalize),
@@ -377,7 +397,9 @@ def run(jobs):
         result["input_sha256"] = {"fit": _digest(fit), "evaluate": _digest(evaluate)}
         counts = {}
         try:
-            with ExitStack() as stack:
+            # Library warnings are part of what the callable did on these bits: record them, never hide them.
+            with ExitStack() as stack, warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
                 for path in claim["trace"]:
                     stack.enter_context(_traced(path, counts))
                 direct = np.asarray(claim["call"](fit, evaluate, job["params"]), dtype=np.float64)
@@ -395,7 +417,12 @@ def run(jobs):
         rounded = direct.astype(dtype)
         expected = np.asarray(job["expected"], dtype=np.float64).astype(dtype)
         same_shape = rounded.shape == expected.shape
-        result.update(shape=list(direct.shape), dtype=str(dtype), calls=counts, direct_sha256=_digest(direct),
+        tally = {}
+        for item in caught:
+            text = f"{item.category.__name__}: {' '.join(str(item.message).split())}"
+            tally[text] = tally.get(text, 0) + 1
+        result.update(shape=list(direct.shape), dtype=str(dtype), calls=counts, warnings=dict(sorted(tally.items())),
+                      direct_sha256=_digest(direct),
                       rounded_sha256=_digest(rounded), expected_sha256=_digest(expected))
         if not same_shape:
             result.update(status="differs", max_abs=None, differing=None)
