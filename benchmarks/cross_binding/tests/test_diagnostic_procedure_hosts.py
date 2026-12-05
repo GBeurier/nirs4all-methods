@@ -429,3 +429,12 @@ def test_a_replay_runs_the_core_revision_its_own_archives_name():
     assert not hasattr(args, "core_revision")
     with pytest.raises(SystemExit, match="different Core revisions"):
         hosts.archived_core_revision(args, "rust_linked", [record("d0a7400"), record("03b5391")])
+
+def test_replay_wasm_refuses_a_module_not_used_by_the_archived_runtime():
+    expected = {name: "a" * 64 for name in hosts.WASM_MODULES}
+    modules = {name: {"sha256": digest} for name, digest in expected.items()}
+    record = {"run": {"runtime": {"host_runtime": {"modules": modules}}}}
+    hosts.verify_wasm_replay_modules([record], expected)
+    modules["dag_chart_host"]["sha256"] = "b" * 64
+    with pytest.raises(SystemExit, match="replay module dag_chart_host sha256 differs"):
+        hosts.verify_wasm_replay_modules([record], expected)

@@ -987,7 +987,19 @@ def archived_core_revision(args: argparse.Namespace, route: str, records: list[d
     revisions = {record["run"]["runtime"]["core_revision"] for record in records}
     if len(revisions) != 1:
         raise SystemExit(f"{route}: the sealed archives name different Core revisions {sorted(revisions)}")
-    return argparse.Namespace(**{**vars(args), "core_revision": revisions.pop()})
+    revision = revisions.pop()
+    if (pinned := getattr(args, "core_revision", None)) and pinned != revision:
+        raise SystemExit(f"{route}: the sealed Core revision is {revision}, expected {pinned}")
+    return argparse.Namespace(**{**vars(args), "core_revision": revision})
+
+
+def verify_wasm_replay_modules(records: list[dict], expected: dict) -> None:
+    for name in WASM_MODULES:
+        for record in records:
+            runtime = record["run"]["runtime"]["host_runtime"]
+            actual = runtime["modules"].get(name, {}).get("sha256")
+            if actual != expected[name]:
+                raise SystemExit(f"js_wasm: replay module {name} sha256 differs from the sealed run")
 
 
 def replay_wasm(args: argparse.Namespace, raw, wasm: dict, report: dict) -> None:
@@ -1005,9 +1017,11 @@ def replay_wasm(args: argparse.Namespace, raw, wasm: dict, report: dict) -> None
     if not records:
         return
     directory = args.work / "wasm-replay"
-    pinned = archived_core_revision(args, "js_wasm", [record for _, record in wasm.values()])
-    driven = run_wasm(args, wasm_request(pinned, chart_cases(raw, records, views, directory, "js_wasm"), "run", directory / "sealed"),
-                      directory)
+    archived = [record for _, record in wasm.values()]
+    pinned = archived_core_revision(args, "js_wasm", archived)
+    request = wasm_request(pinned, chart_cases(raw, records, views, directory, "js_wasm"), "run", directory / "sealed")
+    verify_wasm_replay_modules(archived, request["runtime"]["expect"])
+    driven = run_wasm(pinned, request, directory)
     fresh = {case["id"]: case for case in driven["cases"]}
     for label, (_, record) in wasm.items():
         if label in report["archives"]:
@@ -1066,7 +1080,10 @@ def replay_rust(args: argparse.Namespace, raw, route: str, group: dict, report: 
     if len(python_runtimes) != 1:
         raise SystemExit(f"{route}: the sealed archives name different Python Methods runtimes")
     expected = rust_expectations(args, route, json.loads(python_runtimes.pop()))
-    args = archived_core_revision(args, route, [record for _, _, _, record in charts.values()])
+    archived = [record for _, _, _, record in charts.values()]
+    args = archived_core_revision(args, route, archived)
+    if any(record["run"]["runtime"].get("driver_sha256") != expected["driver_sha256"] for record in archived):
+        raise SystemExit(f"{route}: replay driver sha256 differs from the sealed run")
     directory = args.work / f"{route}-replay"
     cases = chart_cases(raw, records, args.work / "view" / route, directory, route)
     fresh = run_rust(route, expected, rust_request(args, expected, cases, "run", directory / "sealed"), directory / "run")
@@ -1159,6 +1176,7 @@ def main(argv: list[str] | None = None) -> int:
     sealer.add_argument("--node", default="node")
     sealer.set_defaults(run=seal)
     replayer = commands.add_parser("replay", parents=[owner, wasm, rust], help="re-execute sealed archives in a fresh process")
+    replayer.add_argument("--core-revision", help="Require this Core revision in each selected chart's archived runtime")
     replayer.add_argument("--sealed", type=Path, required=True)
     replayer.add_argument("--out", type=Path, required=True)
     replayer.set_defaults(run=replay)
