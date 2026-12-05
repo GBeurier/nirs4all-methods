@@ -152,9 +152,11 @@ def test_refresh_host_keeps_the_native_receipt_and_timing(tmp_path, monkeypatch)
                  "comparisons": [{"right_archive_sha256": hashlib.sha256(baseline.read_bytes()).hexdigest()}]}
     hosts = {companion["comparisons"][0]["right_archive_sha256"]: [(host_root, METHOD, companion)]}
     new_link = {"path": f"{METHOD}/{CASE}/{new_host.name}"}
+    library = {"name": "pls", "referenceCheck": "pass"}
     monkeypatch.setattr(stage_spectral_sdk_preview, "verify_matched_case", lambda *args: {})
     monkeypatch.setattr(stage_spectral_sdk_preview, "project_matched",
-                        lambda *args: ({"variants": [{"name": "Rust"}]}, {**primary, "variantArchives": [new_link]}))
+                        lambda *args: ({"variants": [{"name": "Rust"}], "libraries": [library]},
+                                       {**primary, "variantArchives": [new_link], "libraryArchives": [new_link]}))
     with ThreadPoolExecutor() as executor:
         assert stage_spectral_sdk_preview.refresh_matched_hosts(
             preview, staging, methods, hosts, tmp_path, "node", executor,
@@ -162,6 +164,9 @@ def test_refresh_host_keeps_the_native_receipt_and_timing(tmp_path, monkeypatch)
     assert json.loads(receipt.read_bytes()) == old
     assert scenario["native"]["milliseconds"] == 0.27
     assert scenario["variants"] == [{"name": "Rust"}]
+    # A refreshed host that is a third-party library run also fills the library rows and their archive links.
+    assert scenario["libraries"] == [library]
+    assert item["libraryArchives"] == [new_link]
     assert (staging / item["cppNative"]["archive"]).read_bytes() == b"native"
     assert (staging / new_link["path"]).read_bytes() == b"new host"
 
