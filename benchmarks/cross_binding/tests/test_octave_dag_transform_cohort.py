@@ -237,3 +237,137 @@ def test_real_cohort_case(tmp_path):
     assert summary["max_abs_error"] == 0.0 and summary["unexpected_outcomes"] == []
     (archive,) = summary["reopened_archives"]
     assert archive["case"] == case.split("/")[1]
+
+
+# Named-axis profile: a recipe whose only required fit input is the archived spectral axis.
+AXIS_METHOD = "preprocessing.resampling.axis_unit_conversion"
+AXIS_ENTRY = {"inputs": {"y": "optional", "axis": "required"},
+              "params": [{"name": name} for name in ("source_unit", "target_unit", "spectral_density")]}
+AXIS_PARAMS = {"source_unit": "cm-1", "target_unit": "nm", "spectral_density": False}
+CM = {"axis": [8000.0, 7000.0], "axis_unit": "cm-1"}
+RAW_NM = [1e7 / 8000.0, 1e7 / 7000.0]  # 1250.0, 1428.5714285714287
+
+
+def axis_source(operator="n4m.roles.AxisUnitConversion", params=AXIS_PARAMS, evaluate=None):
+    fit = {"sample_ids": ["a", "b"], "x": [[1.0, 2.0], [3.0, 4.0]], **CM}
+    return {"recipe": {"language": "Python", "pipeline": [
+                {"operator": operator, "params": params, "id": "domain-transform"},
+                {"id": "observer", "operator": "qualification_capture_spectra"}]},
+            "dataset": {"fit": fit, "evaluate": evaluate or {"sample_ids": ["e1", "e2"],
+                                                             "x": [[5.0, 6.0], [7.0, 8.0]], **CM}}}
+
+
+def axis_plan(source, gap="unsupported_fit_input_profile", inputs=("axis",), entry=AXIS_ENTRY):
+    roles = {"n4m.roles.AxisUnitConversion": AXIS_METHOD}
+    return cohort.named_axis_plan(AXIS_METHOD, source, entry, roles, gap, {"recipe": {}, "inputs": list(inputs)})
+
+
+def test_manifest_fit_input_profiles_are_an_explicit_opt_in(tmp_path):
+    manifest = json.loads(MANIFEST.read_bytes())
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps({**manifest, "fit_input_profiles": ["axis"]}))
+    assert cohort.load_manifest(path)["fit_input_profiles"] == ["axis"]
+    for profiles in ([], ["blocks"], ["axis", "axis"], "axis"):
+        path.write_text(json.dumps({**manifest, "fit_input_profiles": profiles}))
+        with pytest.raises(ValueError, match="fit_input_profiles"):
+            cohort.load_manifest(path)
+
+
+def test_named_axis_plan_admits_one_axis_only_step_with_a_declared_unit():
+    gap, detail = axis_plan(axis_source())
+    assert gap is None and detail["recipe"]["inputProfile"] == cohort.NAMED_AXIS_PROFILE
+    assert detail["recipe"]["pipeline"] == [{"class": f"n4m:{AXIS_METHOD}", "params": AXIS_PARAMS}, WASM_TERMINAL]
+    assert cohort.role_steps(detail["recipe"])[0] == {"methodId": AXIS_METHOD, "params": AXIS_PARAMS}
+
+
+def test_named_axis_plan_maps_the_forwarding_sdk_adapters_and_infers_no_splice_option():
+    method = cohort.SDK_AXIS_ADAPTERS["MethodsSdkSplice"]
+    params = {"splices": [1.5], "reference_segment": 0, "method": "additive", "window": 1, "taper": 0,
+              "axis_unit": "cm-1"}
+    entry = {"params": [{"name": name} for name in params]}
+    source = axis_source("MethodsSdkSplice", params)
+    gap, detail = cohort.named_axis_plan(method, source, entry, {}, "unsupported_fit_input_profile",
+                                         {"recipe": {}, "inputs": ["axis"]})
+    assert gap is None and detail["recipe"]["pipeline"][0] == {"class": f"n4m:{method}", "params": params}
+    implicit = axis_source("MethodsSdkSplice", {key: value for key, value in params.items() if key != "taper"})
+    assert cohort.named_axis_plan(method, implicit, entry, {}, "unsupported_fit_input_profile",
+                                  {"recipe": {}, "inputs": ["axis"]})[0] == "unsupported_fit_input_profile"
+
+
+@pytest.mark.parametrize(("source", "gap", "inputs"), [
+    (axis_source(), "owner_not_column_aligned", ("axis",)),
+    (axis_source(), "unsupported_fit_input_profile", ("axis", "groups")),
+    (axis_source(), "unsupported_fit_input_profile", ("target_domain",)),
+    (axis_source("n4m.roles.Other"), "unsupported_fit_input_profile", ("axis",)),
+    (axis_source(evaluate={"sample_ids": ["e1"], "x": [[5.0, 6.0]], "axis": [8000.0, 7001.0], "axis_unit": "cm-1"}),
+     "unsupported_fit_input_profile", ("axis",)),
+    (axis_source(evaluate={"sample_ids": ["e1"], "x": [[5.0, 6.0]], "axis": CM["axis"], "axis_unit": "nm"}),
+     "unsupported_fit_input_profile", ("axis",)),
+])
+def test_named_axis_plan_keeps_every_other_plan_unchanged(source, gap, inputs):
+    detail = {"recipe": {}, "inputs": list(inputs)}
+    roles = {"n4m.roles.AxisUnitConversion": AXIS_METHOD}
+    assert cohort.named_axis_plan(AXIS_METHOD, source, AXIS_ENTRY, roles, gap, detail) == (gap, detail)
+
+
+def test_named_axis_plan_refuses_parameters_outside_the_manifest():
+    with pytest.raises(ValueError, match="not in the manifest"):
+        axis_plan(axis_source(params={**AXIS_PARAMS, "guess": 1}))
+
+
+def test_named_axis_spectra_publish_the_owner_axis_and_keep_its_raw_binary64():
+    applied = {"sample_ids": ["e2", "e1"], "shape": [2, 2], "values": [[9.0, 8.0], [7.0, 6.0]],
+               "axis": RAW_NM, "axis_unit": "nm"}
+    output = cohort.named_axis_spectra(applied, {"sample_ids": ["e1", "e2"]})
+    assert output["values"] == [[7.0, 6.0], [9.0, 8.0]] and output["axis_unit"] == "nm"
+    assert output["axis"] == [1250.0, 1428.57142857] and output["raw_fitted_axis"] == RAW_NM
+    exact = cohort.named_axis_spectra({**applied, "axis": [1250.0, 1400.0]}, {"sample_ids": ["e1", "e2"]})
+    assert exact["axis"] == [1250.0, 1400.0] and "raw_fitted_axis" not in exact
+    with pytest.raises(ValueError, match="one Methods coordinate"):
+        cohort.named_axis_spectra({key: value for key, value in applied.items() if key != "axis"},
+                                  {"sample_ids": ["e1", "e2"]})
+
+
+def named_axis_records():
+    native = axis_source()
+    stored = {"name": "spectra", "sample_ids": ["e1", "e2"], "axis": [1250.0, 1428.57142857], "axis_unit": "nm",
+              "raw_fitted_axis": RAW_NM, "dtype": "float32", "shape": [2, 2], "values": [[1.0, 2.0], [3.0, 4.0]]}
+    native["result"] = {"outputs": [stored]}
+    sealed = {**stored, "axis_provenance": cohort.NAMED_AXIS_PROVENANCE}
+    raw = digest(np.asarray(RAW_NM))
+    runtime = {"spectra_axis_basis": "owner_stated_named_axis", "named_axis": {
+        "profile": cohort.NAMED_AXIS_PROFILE, "fit_input": "axis", "fit_axis_unit": "cm-1", "replay_axis_unit": "cm-1",
+        "fit_axis_raw_f64le_sha256": digest(np.asarray(CM["axis"])),
+        "replay_axis_raw_f64le_sha256": digest(np.asarray(CM["axis"])),
+        "output_axis_unit": "nm", "output_axis_raw_f64le_sha256": raw, "refit_output_axis_raw_f64le_sha256": raw,
+        "axis_steps": [{"step": 0, "basis": "owner_fit_result", "fit_axis_verified": True}],
+        "published_axis_rule": cohort.PUBLISHED_AXIS_RULE,
+        "negative_controls": [{"replay": "cold", "declared_axis_unit": "nm", "status": "refused",
+                               "message": "Methods requires the fit axis in cm-1, not nm"}]}}
+    return native, {"run": {"runtime": runtime}, "result": {"outputs": [sealed]}}, {"raw_axis_bits_equal": True}
+
+
+def test_named_axis_verifier_accepts_a_complete_receipt():
+    cohort.verify_octave_named_axis(AXIS_METHOD, *named_axis_records())
+
+
+@pytest.mark.parametrize(("name", "mutate"), [
+    ("the named-axis profile", lambda n, a, c: a["run"]["runtime"].update(spectra_axis_basis="manifest_column_aligned")),
+    ("the declared fit and held-out axes",
+     lambda n, a, c: a["run"]["runtime"]["named_axis"].update(fit_axis_raw_f64le_sha256="0")),
+    ("the declared fit and held-out axes", lambda n, a, c: a["run"]["runtime"]["named_axis"].update(fit_axis_unit="nm")),
+    ("the published axis", lambda n, a, c: a["result"]["outputs"][0].update(axis=RAW_NM)),
+    ("the published axis", lambda n, a, c: a["result"]["outputs"][0].pop("axis_provenance")),
+    ("the owner axis", lambda n, a, c: a["run"]["runtime"]["named_axis"].update(output_axis_raw_f64le_sha256="0")),
+    ("the owner axis", lambda n, a, c: a["run"]["runtime"]["named_axis"].update(axis_steps=[])),
+    ("the archived raw axis", lambda n, a, c: n["result"]["outputs"][0].update(raw_fitted_axis=[1250.0, 1428.5714285714284])),
+    ("the archived raw axis", lambda n, a, c: c.update(raw_axis_bits_equal=False)),
+    ("the cold other-unit refusal", lambda n, a, c: a["run"]["runtime"]["named_axis"].update(negative_controls=[])),
+    ("the cold other-unit refusal",
+     lambda n, a, c: a["run"]["runtime"]["named_axis"]["negative_controls"][0].update(declared_axis_unit="cm-1")),
+])
+def test_named_axis_verifier_names_the_failed_check(name, mutate):
+    records = copy.deepcopy(named_axis_records())
+    mutate(*records)
+    with pytest.raises(ValueError, match=name):
+        cohort.verify_octave_named_axis(AXIS_METHOD, *records)
