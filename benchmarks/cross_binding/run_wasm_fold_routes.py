@@ -93,12 +93,19 @@ def profile_of(outputs: list[dict]) -> str:
     return "cv" if len(outputs) > 1 else "holdout"
 
 
-def perturbed(params: dict) -> dict:
+# Data Twinning (`split_splitter`) quantizes `test_size` through the integer r = round(1 / test_size): 0.4 and 0.5 both
+# give r = 2, so a +0.1 move there is an inert request that no comparator could tell from the original.
+QUANTIZED_TEST_SIZE = frozenset({"splitters.split_splitter"})
+
+
+def perturbed(params: dict, method_id: str = "") -> dict:
     """Negative control: move one fold-defining parameter of the Core request only."""
     if "n_splits" in params:
         return {**params, "n_splits": params["n_splits"] + 1}
     if "test_size" in params:
         size = params["test_size"]
+        if method_id in QUANTIZED_TEST_SIZE:
+            return {**params, "test_size": size / 2}
         return {**params, "test_size": size - 0.1 if size > 0.5 else size + 0.1}
     raise ValueError("no fold-defining parameter to perturb")
 
@@ -211,7 +218,7 @@ def measure(settings: dict, work: Path, name: str, cases: list, *, control: bool
     measured, identity = {}, None
     for profile in ROUTES:
         batch = [driver_case(f"{identifier}/{case['id']}", profile, record["dataset"], identifier.removeprefix("splitters."),
-                             perturbed(step["params"]) if control else step["params"])
+                             perturbed(step["params"], identifier) if control else step["params"])
                  for identifier, case, record in cases
                  if profile_of(record["result"]["outputs"]) == profile
                  for step in [record["recipe"]["pipeline"][0]]]
@@ -352,7 +359,7 @@ def control(args: argparse.Namespace, settings: dict) -> int:
     for identifier, case, record in cases:
         label = f"{identifier}/{case['id']}"
         profile, result = measured[label]
-        entry = {"case": label, "route": ROUTES[profile]["id"], "moved": perturbed(record["recipe"]["pipeline"][0]["params"])}
+        entry = {"case": label, "route": ROUTES[profile]["id"], "moved": perturbed(record["recipe"]["pipeline"][0]["params"], identifier)}
         if result["status"] != "ok":
             report.append({**entry, "outcome": "refused", "reason": " ".join(result["reason"].split())[:200]})
             continue

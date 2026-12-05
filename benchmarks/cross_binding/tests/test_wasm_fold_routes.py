@@ -47,6 +47,17 @@ def test_the_control_moves_one_fold_defining_parameter_and_leaves_the_case_untou
         routes.perturbed({"seed": 3})
 
 
+def test_a_quantizing_splitter_gets_a_move_that_leaves_its_quantization_class():
+    # Data Twinning rounds 1 / test_size to an integer r: +0.1 would turn 0.4 into 0.5 and keep r = 2 (an inert control).
+    def quantized(size):
+        return round(1 / size)
+
+    for size in (0.25, 0.4):
+        moved = routes.perturbed({"test_size": size, "seed": 0}, "splitters.split_splitter")["test_size"]
+        assert quantized(moved) != quantized(size)
+    assert quantized(routes.perturbed({"test_size": 0.4}, "splitters.spxy")["test_size"]) == quantized(0.5)
+
+
 def test_a_sealed_run_records_the_signed_folds_recipe_seed_and_module_identity():
     run = routes.sealed_run(SETTINGS, "cv", "binned_strat_group_kfold", OWNER, MEASURED, IDENTITY)
 
