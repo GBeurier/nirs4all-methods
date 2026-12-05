@@ -387,3 +387,52 @@ def test_a_new_third_party_run_carries_the_real_shape_and_names_its_ambient_regi
     assert {name: ambient for name, ambient in seen.items() if name in {
         "vip_spa_select", "vissa_select", "irf_select", "random_frog_select", "pso_select"}} == {
         "vip_spa_select": {"seed": 7}, "vissa_select": {}, "irf_select": {}, "random_frog_select": {}, "pso_select": {}}
+
+
+# --- the source proof the runner records ------------------------------------------------------------------------------
+
+def test_the_distribution_proof_verifies_every_recorded_file_and_catches_an_altered_one(tmp_path, monkeypatch):
+    import base64
+    import hashlib
+    import importlib
+
+    runner = pytest.importorskip("benchmarks.cross_binding.run_selector_qualification")
+    package = tmp_path / "fakepkg"
+    package.mkdir()
+    (package / "__init__.py").write_text("VALUE = 1\n")
+    digest = base64.urlsafe_b64encode(hashlib.sha256((package / "__init__.py").read_bytes()).digest()).rstrip(b"=").decode()
+    info = tmp_path / "fakepkg-1.0.dist-info"
+    info.mkdir()
+    (info / "METADATA").write_text("Metadata-Version: 2.1\nName: fakepkg\nVersion: 1.0\n")
+    (info / "RECORD").write_text(f"fakepkg/__init__.py,sha256={digest},10\nfakepkg-1.0.dist-info/RECORD,,\n")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.setitem(runner.PYTHON_SOURCES, "fakepkg", {"origin": "installed distribution", "note": "test"})
+    importlib.invalidate_caches()
+    proof = runner.source_proof("fakepkg")
+    assert (proof["record_verified"], proof["files_verified"]) == (True, 1)
+    assert set(proof["dependencies"]) == set(PYTHON_DEPENDENCIES)
+    (package / "__init__.py").write_text("VALUE = 2\n")
+    with pytest.raises(RuntimeError, match="does not match the distribution RECORD"):
+        runner.source_proof("fakepkg")
+
+
+@pytest.mark.parametrize("package", ["auswahl", "pyswarms"])
+def test_a_real_python_alternative_proves_its_source_in_the_qualified_runtime(package):
+    import importlib.util
+
+    runner = pytest.importorskip("benchmarks.cross_binding.run_selector_qualification")
+    if importlib.util.find_spec(package) is None:
+        pytest.skip(f"{package} is not importable here")
+    proof = runner.source_proof(package)
+    if proof["dependencies"] != PYTHON_DEPENDENCIES:
+        pytest.skip("not the qualified NumPy 1.26.4 / SciPy 1.11.4 / scikit-learn 1.4.2 runtime")
+    # The receipt the runner would write must satisfy the gate that stages it.
+    import platform
+
+    from benchmarks.cross_binding.hosted_reference import _python_provenance
+    assert _python_provenance(package, {"reference_provenance": {package: proof}, "python": platform.python_version()}) is None
+    if package == "auswahl":
+        assert (proof["origin"], proof["revision"], proof["checkout_clean"]) == (
+            PYTHON_SOURCES["auswahl"]["origin"], PYTHON_SOURCES["auswahl"]["revision"], True)
+    else:
+        assert proof["record_verified"] is True and proof["files_verified"] > 0

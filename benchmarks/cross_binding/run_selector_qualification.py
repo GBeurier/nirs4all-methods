@@ -110,11 +110,14 @@ def source_proof(package: str) -> dict:
         }
     else:
         distribution = importlib_metadata.distribution(package)
+        # The RECORD is relative to the site-packages that holds the imported package, wherever a symlink exposes it
+        # from; resolving the package directory checks the very files this process imports.
+        site = root.parent
         checked = 0
         for entry in distribution.files or ():
             if entry.hash is None or entry.suffix == ".pyc":
                 continue
-            data = Path(distribution.locate_file(entry)).read_bytes()
+            data = (site / entry).read_bytes()
             actual = base64.urlsafe_b64encode(hashlib.new(entry.hash.mode, data).digest()).rstrip(b"=").decode()
             if actual != entry.hash.value:
                 raise RuntimeError(f"{package}: {entry} does not match the distribution RECORD")

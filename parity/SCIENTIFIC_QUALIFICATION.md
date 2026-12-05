@@ -687,7 +687,10 @@ numeric failure because an adapter exists.
 withdrawn from PyPI and GitHub: its only identity is a clean git checkout of `LSX-UniWue/auswahl` at the revision the
 all-donors audit pinned (`selector_library_evidence.PYTHON_SOURCES`), used through `PYTHONPATH` and never installed.
 pyswarms is an installed distribution whose files must match its `RECORD`. Both record the numpy, scipy and
-scikit-learn versions they were qualified with (`PYTHON_DEPENDENCIES`); a different version is refused.
+scikit-learn versions they were qualified with (`PYTHON_DEPENDENCIES`); a different version is refused. The
+qualified runtime is the pinned reference interpreter (Python 3.11.14, NumPy 1.26.4, SciPy 1.11.4, scikit-learn
+1.4.2, `parity/environments/env-py-sklearn-1.4`) with the SDK's own dependencies overlaid by symlink, the pyswarms
+distribution symlinked beside it and the auswahl checkout on `PYTHONPATH`; nothing is installed.
 
 **Private ports are controls, not owed third parties.** `iriv_numpy_port` and `scars_numpy_port` are NumPy ports
 defined in `benchmarks/parity_timing/registry.py`: no installable package carries either name and their version is a
