@@ -233,6 +233,27 @@ def _rebase_third_party(method, case, row, record, cpp, tolerance, against="the 
     row["note"] = f"{row['note']} · Compared with {against} run: {describe_classification(check)}"
 
 
+def _rebase_prediction_library(method, case, row, record, cpp):
+    """Recompute a prediction library row against the C++ run that becomes the canonical reference.
+
+    The slot compared the library with the archived Python reference, which this case proves equal to the C++
+    run only within its tolerance. The row keeps the profile's own warning and note: only the check and the delta
+    are measured again, against the canonical operand.
+    """
+    from benchmarks.cross_binding.prediction_library_evidence import block_widths, compare_library
+
+    if (record["run"]["method"] != method or record["run"]["role"] != "third_party"
+            or record["datasetSha256"] != cpp["datasetSha256"]):
+        raise ValueError(f"{method}/{case['id']}: the third-party archive is not a run of the C++ scope's dataset")
+    learner = record["recipe"]["pipeline"][-1]
+    (left,), (right,) = record["result"]["outputs"], cpp["result"]["outputs"]
+    delta, status = compare_library(method, left, right, learner["operator"],
+                                    block_widths(record["recipe"], record["dataset"]))
+    if status == "informational" and not row.get("externalWarning"):
+        raise ValueError(f"{method}/{case['id']}: the profile warns but the row does not")
+    row.update(referenceCheck=status, referenceDelta=delta)
+
+
 def _project(method, case, scenario, primary, reference, revision, related=None, libraries=()):
     # The declared field tolerance is read before the staged class outputs are replaced by the C++ comparison.
     third_party_tolerance = _declared_tolerance(case) if _classification(case) and libraries else None
@@ -269,7 +290,10 @@ def _project(method, case, scenario, primary, reference, revision, related=None,
             raise ValueError(
                 f"{method}/{case['id']}: {len(scenario['libraries'])} library rows and {len(libraries)} archives")
         for row, record in zip(scenario["libraries"], libraries, strict=True):
-            _rebase_third_party(method, case, row, record, reference, third_party_tolerance)
+            if _classification(case):
+                _rebase_third_party(method, case, row, record, reference, third_party_tolerance)
+            else:
+                _rebase_prediction_library(method, case, row, record, reference)
     if related is not None:
         if (related["run"]["method"] != method or related["run"]["role"] != "reference"
                 or related["datasetSha256"] != reference["datasetSha256"]
@@ -495,7 +519,7 @@ def apply_cpp_pipeline_runs(root, entries, revision):
             names = [case["native"], receipt["archive"]]
             if "cppNative" in case or (scenario.get("reference") or {}).get("externalWarning"):
                 names.append(case["reference"])
-            if _classification(case) and "cppReference" in case:
+            if (_classification(case) or _prediction(case)) and "cppReference" in case:
                 names.extend(link["path"] for link in case.get("libraryArchives", ()))
             for name in names:
                 path = (root / name).resolve()
@@ -509,5 +533,6 @@ def apply_cpp_pipeline_runs(root, entries, revision):
                 _project_external(method, case, scenario, primary, cpp, next(records), revision)
             else:
                 related = next(records) if (scenario.get("reference") or {}).get("externalWarning") else None
-                third = [next(records) for _ in case.get("libraryArchives", ())] if _classification(case) else []
+                third = ([next(records) for _ in case.get("libraryArchives", ())]
+                         if _classification(case) or _prediction(case) else [])
                 _project(method, case, scenario, primary, cpp, revision, related, third)
