@@ -114,16 +114,18 @@ describes the controls.
 
 ## Release rule
 
-A release-quality run needs:
+Release qualification requires a passing fixture check, CTest run and direct
+and SDK evidence for the supported routes of the candidate. A reproducible
+reference comparison must pass its recorded numerical rule. A documented
+partial validation names the affected scenarios, mechanism and measured
+difference. An independent library that differs from the scientific reference
+keeps its own result and warning.
 
-- `generate-fixtures --check` and `ctest` green in CI;
-- binding conformance green for every shipped binding row;
-- the reference comparison green or explicitly relaxed, with the documented
-  limit recorded, for every shipped method;
-- missing external references classified as `paper_only` or `not_available`,
-  not hidden as infrastructure errors;
-- {ref}`tolerances <parity-tolerances>` strong enough that a wide selector mask
-  threshold reads as qualitative evidence, not exact agreement.
+Each method records whether it uses a reproducible external reference, has
+an external reference with a documented replay limit, or uses native C++ as
+the reference because the method is original or has no independent
+implementation. An unexecuted comparison remains pending. Numerical rules
+and qualitative evidence are described in the {ref}`tolerances <parity-tolerances>`.
 
 Release candidates are assembled with the
 [scientific qualification commands](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md).
