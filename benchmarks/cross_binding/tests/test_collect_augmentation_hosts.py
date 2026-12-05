@@ -17,6 +17,7 @@ from benchmarks.cross_binding.tests.test_augmentation_host_evidence import (
     SCENARIO,
     python_record,
     r_record,
+    rust_record,
     wasm_record,
 )
 
@@ -167,3 +168,40 @@ def test_a_scope_already_holding_this_hosts_run_is_refused(scope):
     (scope["preview"] / "index.json").write_text(json.dumps(index))
     report = run(scope)
     assert report["attached"] == [] and "already holds a Core WASM SDK run" in report["refused"][0]["reason"]
+
+
+RUST_COMMIT = "9" * 40
+RUST_EXPECT = {"sdk_version": "0.7.1", "harness_source_sha256": "8" * 64, "harness_executable_sha256": "5" * 64}
+
+
+def rust_run(scope, record, mode="linked", **override):
+    (scope["runs"] / METHOD / SCENARIO / "wasm-sdk-binding.n4a").rename(scope["runs"] / METHOD / SCENARIO / f"core-rust-{mode}.n4a")
+    scope["state"]["archived"] = record
+    scope["state"]["archived"]["sha256"] = sha256(ARCHIVE_BYTES).hexdigest()
+    return run(scope, **{"host": HOSTS[f"rust_{mode}"], "sdk_commit": RUST_COMMIT, "expect": dict(RUST_EXPECT), **override})
+
+
+@pytest.mark.parametrize("mode", ["linked", "dynamic"])
+def test_a_rust_run_that_records_its_published_version_and_executable_is_attached_per_linkage_mode(scope, mode):
+    report = rust_run(scope, rust_record(mode), mode)
+    assert [row["scenario"] for row in report["attached"]] == [SCENARIO] and report["refused"] == []
+    directory = scope["out"] / METHOD / SCENARIO
+    assert (directory / f"core-rust-{mode}" / f"core-rust-{mode}.n4a").read_bytes() == ARCHIVE_BYTES
+    (sealed,) = json.loads((directory / "comparison-index.json").read_bytes())["cases"][0]["runs"]
+    assert sealed["wire"] == HOSTS[f"rust_{mode}"].wire and sealed["id"] == f"core-rust-{mode}"
+
+
+def test_a_rust_run_as_sealed_today_is_refused_for_exactly_its_two_missing_proofs(scope):
+    report = rust_run(scope, rust_record(proven=False))
+    assert report["attached"] == [] and not (scope["out"] / METHOD).exists()
+    (refusal,) = report["refused"]
+    reasons = refusal["reason"].split("; ")
+    assert sorted(r for r in reasons if "differs from the expected value" in r) == [
+        "Core Rust SDK (linked) runtime harness_executable_sha256 differs from the expected value",
+        "Core Rust SDK (linked) runtime sdk_version differs from the expected value"]
+    assert len(reasons) == 3 and "no published Core version is recorded" in reasons[-1]  # nothing else is wrong with the run
+
+
+def test_a_rust_host_whose_exact_build_is_not_named_is_never_collected(scope):
+    with pytest.raises(ValueError, match="exact Core Rust SDK \\(linked\\) build is not named"):
+        rust_run(scope, rust_record(), expect={})

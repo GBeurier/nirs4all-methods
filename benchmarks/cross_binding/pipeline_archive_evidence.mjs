@@ -5,11 +5,13 @@ export const METHODS_WIRE = "nirs4all-methods.pipeline-qualification";
 export const R_AUGMENTATION_WIRE = "nirs4all-r.sample-augmentation-qualification";
 export const WASM_AUGMENTATION_WIRE = "nirs4all.wasm-sample-augmentation-qualification";
 export const DAG_CLASSIFICATION_WIRE = "dag-ml.host-classification-qualification";
+export const RUST_AUGMENTATION_WIRE = "nirs4all-core.rust-sample-augmentation-qualification";
 const WIRE_OWNERS = {
   [METHODS_WIRE]: "nirs4all-methods",
   [R_AUGMENTATION_WIRE]: "nirs4all-r",
   [WASM_AUGMENTATION_WIRE]: "nirs4all",
   [DAG_CLASSIFICATION_WIRE]: "dag-ml",
+  [RUST_AUGMENTATION_WIRE]: "nirs4all-core",
 };
 
 export function requireEvidence(condition, message) {

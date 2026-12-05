@@ -1749,7 +1749,9 @@ Python SDK's `sample_augmentation` controller does, and the host seals each run 
 under its owner's wire: the R SDK's `nirs4all_sample_augmentation` (owner `nirs4all-r`,
 content types `nirs4all-r.sample-augmentation-qualification.*`) and the Core JS/WASM
 `sample_augmentation` role step (owner `nirs4all`,
-`nirs4all.wasm-sample-augmentation-qualification.*`). `collect_augmentation_hosts --host
+`nirs4all.wasm-sample-augmentation-qualification.*`), and the Core Rust SDK's
+`N4mRolePipeline::fit_spectra` step (owner `nirs4all-core`,
+`nirs4all-core.rust-sample-augmentation-qualification.*`). `collect_augmentation_hosts --host
 <route>` pairs each sealed run with the Python SDK binding archive of the same method
 and scenario in a staged preview, opens both through Core under their own wire, and
 writes one host receipt per scope. `stage_spectral_sdk_preview --spectral-host-replays`
@@ -1773,6 +1775,19 @@ exact SDK commit, Methods library and Methods revision it was told to expect. A 
 whose build is not named in full is refused: the Core WASM host needs the published Core
 version, the Core native and Methods WebAssembly and JavaScript hashes, and the Methods
 version, each given as `--expect KEY=VALUE`.
+
+Core Rust is two hosts of one wire, `rust_linked` and `rust_dynamic` (run ids
+`core-rust-linked` and `core-rust-dynamic`), each on its own Methods linkage mode. The
+profile holds the clean Core commit and the host source hash, the linkage mode named
+identically by runtime, recipe and attestation, the attested library equal to the Python
+archive's, and the mapping the mode implies (the requested file mapped before the first
+call when linked; nothing mapped until one private snapshot when dynamic). Both modes are
+held to the same Python SDK archive and so to the same canonical reference rows. The
+build proof comes last, so a refusal that names nothing else says everything else held: a
+Core Rust run must also record the published Core version and the sha256 of the
+executable that ran, and a run that does not is refused by the stager and the collector
+whatever else it proves. Every reason is listed per scope, and `--expect` must name
+`sdk_version`, `harness_source_sha256` and `harness_executable_sha256`.
 
 The comparison is `sdk_generated_rows_vs_portable`. The generated IDs differ by design
 (`sample:<index>` against `<origin>::augmentation:<n>`), so rows are matched by origin

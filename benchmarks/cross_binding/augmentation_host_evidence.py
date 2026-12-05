@@ -2,7 +2,7 @@
 """Verify sealed host-SDK sample-augmentation runs against the Python SDK archive of the same scope.
 
 Each host SDK seals its own sample-augmentation qualification archives under its owner's wire (the R SDK
-under ``nirs4all-r``, Core JS/WASM under ``nirs4all``). Core opens them like any container, and
+under ``nirs4all-r``, Core JS/WASM under ``nirs4all``, Core Rust under ``nirs4all-core``). Core opens them like any container, and
 ``read_archives`` reads them under their wire only when the receipt names it. This module then holds the
 structural contract of such a run before the shared host comparison (``sdk_generated_rows_vs_portable``)
 is displayed. The contract is one; a host profile supplies only what the owners seal differently (wire,
@@ -16,7 +16,9 @@ runtime identity, recipe shape, the observations the SDK records, the displayed 
   that are none of the dataset IDs, each with its origin row, inherited target and the dataset axis. The
   rows are matched to the Python SDK's by origin, never by generated ID;
 * the host SDK's own observations (untouched base and held-out rows, its terminal fit, the fold scope when
-  it ran one) hold and bind to the sealed outputs by digest.
+  it ran one) hold and bind to the sealed outputs by digest;
+* a host whose build must be proven beyond its source commit (a published version and a hash of the
+  executable that ran) is refused unless the run records both: a capability that is not proven is not staged.
 
 It computes nothing new: the rows are the host's and the comparison is the shared elementwise one. This is a
 host SDK route, not native DAG-ML parity: the generated rows live inside the SDK.
@@ -35,6 +37,7 @@ import numpy as np
 from benchmarks.cross_binding.pipeline_qualification import (
     METHODS_WIRE,
     R_AUGMENTATION_WIRE,
+    RUST_AUGMENTATION_WIRE,
     WASM_AUGMENTATION_WIRE,
 )
 
@@ -64,6 +67,16 @@ WASM_OBSERVATIONS = ("training_ids_are_base_then_generated", "base_rows_unchange
                      "generated_targets_are_origin_targets", "origins_are_training_rows_in_order",
                      "caller_rows_not_mutated", "axis_forwarded_per_manifest", "sdk_generated_equals_direct_methods_call",
                      "heldout_prediction_equals_owner_fit_on_sdk_training_view", "v8_envelope_refused")
+
+
+# Core Rust SDK (one sealed run per Methods linkage mode)
+RUST_SDK = "nirs4all-core-rust"
+RUST_ENTRYPOINT = "nirs4all::N4mRolePipeline::fit_spectra + predict"
+RUST_TERMINAL = {"class": "n4m:models.regularized.ridge",
+                 "params": {"alpha": 0.125, "center_x": True, "center_y": True, "scale_x": False}}
+RUST_OBSERVATIONS = ("generated_ids_unique_and_new", "origins_are_calibration_rows_in_order",
+                     "generated_targets_are_origin_targets", "terminal_fit_equals_plain_fit_on_calibration_then_generated",
+                     "prediction_rows_are_heldout_rows")
 
 
 def _f64_digest(values) -> str:
@@ -98,7 +111,7 @@ class Host:
     sdk: str
     run_id: str  # the sealed run and its archive stem
     commit_key: str  # runtime key of the SDK's exact source commit
-    records_library: bool  # the SDK runs the Methods shared library and records its hash
+    library: Callable[[dict], tuple[str | None, str | None]]  # (Methods revision, libn4m sha256) a run records; None = not recorded
     expected_keys: tuple[str, ...]  # runtime keys a collector must be told the exact value of
     source_clean: Callable[[dict], bool]
     runtime: Callable[[Context], None]
@@ -106,6 +119,7 @@ class Host:
     observations: Callable[[Context], dict]
     outputs: int  # sealed outputs besides the generated rows
     row: Callable[[dict, dict, dict, dict], dict]
+    build_proof: Callable[[Context], None] = lambda c: None  # checked last: the published version and executable the run records
 
 
 def _r_runtime(c: Context) -> None:
@@ -234,16 +248,116 @@ def _wasm_row(archived: dict, facts: dict, comparison: dict, delta: dict) -> dic
     }
 
 
+def _rust_runtime(mode: str) -> Callable[[Context], None]:
+    """The linkage of one Methods library mode, attested by the run itself, and the source of the Core commit."""
+
+    def check(c: Context) -> None:
+        runtime, recipe = c.runtime, c.recipe
+        need = c.need
+        need(bool(HEX40.fullmatch(str(runtime.get("core_git_commit")))) and runtime.get("core_source_dirty") == "0",
+             "the Core commit is not recorded clean")
+        need(bool(HEX64.fullmatch(str(runtime.get("harness_source_sha256")))), "the host source is not identified")
+        need(runtime.get("methods_runtime_linkage") == recipe.get("methods_runtime_linkage") == mode, "linkage mode")
+        need(recipe.get("entrypoint") == RUST_ENTRYPOINT, "entrypoint")
+        attestation = runtime.get("attestation")
+        need(isinstance(attestation, dict) and attestation.get("linkage") == mode, "library attestation")
+        library = attestation["library_sha256"]
+        need(bool(HEX64.fullmatch(str(library))) and library == runtime.get("requested_library_sha256")
+             and library == c.base.get("native_library_sha256") and attestation.get("git_revision") == c.base.get("library_revision")
+             and attestation.get("version") == c.base.get("methods_version"), "Methods build differs")
+        before, after = runtime.get("mapped_libn4m_before_first_call"), runtime.get("mapped_libn4m_after")
+        if mode == "linked":  # the loader mapped the requested file before main
+            need(before == after == [attestation["source_library_path"]] and attestation["library_path"] == before[0],
+                 "linked library mapping")
+        else:  # nothing mapped until the host loaded one private snapshot of the attested file
+            need(before == [] and after == [attestation["library_path"]]
+                 and attestation["library_path"] != attestation["source_library_path"], "dynamic library mapping")
+
+    return check
+
+
+def _rust_step(c: Context) -> dict:
+    core = c.recipe.get("core_recipe")
+    need = c.need
+    need(isinstance(core, dict) and set(core) == {"sample_augmentation", "pipeline"}, "recipe definition")
+    steps = core["sample_augmentation"]
+    need(isinstance(steps, list) and len(steps) == 1 and set(steps[0]) == WASM_AUGMENTER_KEYS
+         and steps[0]["class"] == f"n4m:{c.method}", "augmenter step")
+    need(core["pipeline"] == [RUST_TERMINAL], "terminal step")
+    forwarded = c.observed.get("axis_input")
+    need(type(forwarded) is bool, "axis forwarding")
+    step = steps[0]
+    return {"params": step["params"], "variation_scope": step["variation_scope"], "count": step["count"],
+            "selection": step["selection"], "axis_forwarded": forwarded}
+
+
+def _rust_observations(c: Context) -> dict:
+    observed, held = c.observed, c.held
+    c.need(all(observed.get(key) is True for key in RUST_OBSERVATIONS) and observed.get("variation_scope") == "batch"
+           and observed.get("method_id") == c.method, "Core Rust observations")
+    c.need(isinstance(observed.get("max_abs_prediction_vs_no_augmentation"), float)
+           and observed["max_abs_prediction_vs_no_augmentation"] > 0, "the augmentation did not change the held-out prediction")
+    others = [output for output in c.result["outputs"] if output.get("partition") != GENERATED_PARTITION]
+    c.need(len(others) == 1, "held-out predictions")
+    (heldout,) = others
+    values = np.asarray(heldout.get("values", ()), dtype=float)
+    c.need(heldout.get("name") == "predictions" and heldout.get("partition") == "held_out"
+           and heldout.get("sample_ids") == held["sample_ids"] and heldout.get("dtype") == "float64"
+           and values.shape == (len(held["sample_ids"]),) and np.isfinite(values).all()
+           and observed.get("heldout_raw_f64le_sha256") == _f64_digest(values), "held-out predictions")
+    return {"heldout_rows": len(held["sample_ids"])}
+
+
+def _rust_build_proof(c: Context) -> None:
+    """What a Rust run must still prove beyond its commit: a published Core version and the executable that ran."""
+    runtime = c.runtime
+    c.need(isinstance(runtime.get("sdk_version"), str) and bool(SEMVER.fullmatch(runtime["sdk_version"])),
+           "no published Core version is recorded")
+    c.need(bool(HEX64.fullmatch(str(runtime.get("harness_executable_sha256")))),
+           "the executable that ran is not identified by a sha256")
+
+
+def _rust_row(mode: str) -> Callable[[dict, dict, dict, dict], dict]:
+    def row(archived: dict, facts: dict, comparison: dict, delta: dict) -> dict:
+        runtime = archived["run"]["runtime"]
+        attestation = runtime["attestation"]
+        return {
+            "name": f"Core Rust SDK ({mode})", "symbol": "N4mRolePipeline::fit_spectra (sample_augmentation)",
+            "version": attestation["version"],
+            "note": (f"Core {runtime['sdk_version']}, source {runtime['core_git_commit'][:8]}, executable sha256 "
+                     f"{runtime['harness_executable_sha256'][:12]} · Methods library sha256 {attestation['library_sha256'][:12]} "
+                     f"{mode}ly bound · explicit seed {facts['seed']}, batch scope, one generated row per calibration row. "
+                     "Rows are matched to the Python SDK by origin row, inherited target, axis and unit: generated IDs "
+                     "are SDK-local and differ by design, and the stored binary64 rows equal the binary32 ones at their "
+                     "storage precision. Core Rust host route, not native DAG-ML parity: the generated rows live inside "
+                     f"N4mRolePipeline::fit_spectra. The {facts['heldout_rows']} held-out predictions come from the "
+                     "terminal fit on the augmented rows."),
+            "language": "Rust", "implementationType": "binding", "bindingRoute": f"rust_{mode}", "status": "measured",
+            "nativeCheck": comparison["status"], "nativeDelta": delta,
+        }
+
+    return row
+
+
 HOSTS = {host.route: host for host in (
-    Host("r", "R SDK", R_AUGMENTATION_WIRE, "R", R_SDK, "r-sdk-binding", "sdk_git_commit", True, (),
+    Host("r", "R SDK", R_AUGMENTATION_WIRE, "R", R_SDK, "r-sdk-binding", "sdk_git_commit",
+         lambda runtime: (runtime.get("library_revision"), runtime.get("native_library_sha256")), (),
          lambda runtime: runtime.get("sdk_source_dirty") == "0", _r_runtime, _r_step, _r_observations, 0, _r_row),
     Host("js_wasm", "Core WASM SDK", WASM_AUGMENTATION_WIRE, "JavaScript", WASM_SDK, "wasm-sdk-binding",
-         "sdk_git_commit", False,
+         "sdk_git_commit", lambda runtime: (runtime.get("library_revision"), None),
          ("sdk_version", "core_native_wasm_sha256", "methods_wasm_sha256", "methods_js_sha256", "methods_version"),
          lambda runtime: runtime.get("sdk_source") == WASM_SOURCE, _wasm_runtime, _wasm_step, _wasm_observations, 1,
          _wasm_row),
+    *(Host(f"rust_{mode}", f"Core Rust SDK ({mode})", RUST_AUGMENTATION_WIRE, "Rust", RUST_SDK, f"core-rust-{mode}",
+           "core_git_commit",
+           lambda runtime: ((runtime.get("attestation") or {}).get("git_revision"),
+                            (runtime.get("attestation") or {}).get("library_sha256")),
+           ("sdk_version", "harness_source_sha256", "harness_executable_sha256"),
+           lambda runtime: runtime.get("core_source_dirty") == "0", _rust_runtime(mode), _rust_step, _rust_observations, 1,
+           _rust_row(mode), _rust_build_proof) for mode in ("linked", "dynamic")),
 )}
-HOSTS_BY_WIRE = {host.wire: host for host in HOSTS.values()}
+HOSTS_BY_RUN = {(host.wire, host.run_id): host for host in HOSTS.values()}
+WIRES = frozenset(host.wire for host in HOSTS.values())
 
 
 def forwarded_axis(host: Host, method: str, native: dict, archived: dict) -> bool:
@@ -288,7 +402,10 @@ def verify_augmentation_host_run(host: Host, method: str, native: dict, archived
          "an SDK-derived random state")
     need((step["variation_scope"], step["count"], step["selection"]) == ("batch", 1, "all")
          and control["params"] == CONTROL, "scope, count or selection")
-    need(recipe.get("source_case") == {"python_recipe_sha256": native["memberSha256"]["recipe"]},
+    linked = recipe.get("source_case")
+    need(isinstance(linked, dict) and linked.get("python_recipe_sha256") == native["memberSha256"]["recipe"]
+         and set(linked) <= {"python_recipe_sha256", "method", "scenario"}
+         and linked.get("method", method) == method and linked.get("scenario", c.scenario) == c.scenario,
          "recipe is not linked to the archived Python recipe")
     need(not step["axis_forwarded"] or fit["axis_unit"] == "nm", "axis forwarding")
 
@@ -325,10 +442,11 @@ def verify_augmentation_host_run(host: Host, method: str, native: dict, archived
          and comparison["right"] == host.run_id and comparison["metric"] == "elementwise_allclose"
          and comparison["atol"] == 0.0 and comparison["rtol"] == 0.0
          and comparison["right_rounded_to_binary32"] is True, "comparison")
+    host.build_proof(c)
     return {"seed": seed, "axis": DATASET_AXIS if step["axis_forwarded"] else None, "rows": rows, **extra}
 
 
 def augmentation_host_row(archived: dict, facts: dict, comparison: dict, delta: dict) -> tuple[str, dict]:
     """The displayed binding row of a verified host augmentation run, and its binding route."""
-    host = HOSTS_BY_WIRE[archived["wire"]]
+    host = HOSTS_BY_RUN[archived["wire"], comparison["right"]]
     return host.route, host.row(archived, facts, comparison, delta)

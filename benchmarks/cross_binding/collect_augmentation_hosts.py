@@ -33,7 +33,7 @@ import yaml
 
 from benchmarks.cross_binding.augmentation_host_evidence import (
     HOSTS,
-    HOSTS_BY_WIRE,
+    WIRES,
     forwarded_axis,
     verify_augmentation_host_run,
 )
@@ -84,7 +84,7 @@ def _peers(preview: Path, case: dict, host) -> list[tuple[dict, Path]]:
     peers = []
     for _, item in entries:
         for run in item["runs"]:
-            if run.get("wire") in HOSTS_BY_WIRE:
+            if run.get("wire") in WIRES:
                 if run["id"] == host.run_id:
                     raise ValueError(f"{item['id']}: the preview already holds a {host.label} run")
                 peers.append((run, preview / Path(receipt).parent / run["archive"]))
@@ -153,9 +153,9 @@ def _collect_scope(preview, out, sdk, node, index, case, method, scenario, sourc
     problems = []
     if runtime.get(host.commit_key) != sdk_commit or not host.source_clean(runtime):
         problems.append(f"{host.label} commit differs from the expected exact clean commit")
+    host_revision, host_library = host.library(runtime)
     if (primary_runtime.get("native_library_sha256") != library_sha256 or primary_runtime.get("library_revision") != revision
-            or runtime.get("library_revision") != revision
-            or (host.records_library and runtime.get("native_library_sha256") != library_sha256)):
+            or host_revision != revision or (host_library is not None and host_library != library_sha256)):
         problems.append("Methods build or revision differs from the expected candidate")
     problems += [f"{host.label} runtime {key} differs from the expected value" for key, value in expect.items()
                  if runtime.get(key) != value]
@@ -168,12 +168,15 @@ def _collect_scope(preview, out, sdk, node, index, case, method, scenario, sourc
     declared = declared_axis(method)
     if (declared == "required" and not forwarded) or (declared == "none" and forwarded):
         problems.append(f"axis forwarding contradicts the catalog ({declared})")
-    if problems:
-        return "; ".join(problems)
     comparison = edge({route: _outputs(native), host.run_id: _outputs(archived)}, route, host.run_id, GENERATED_ROWS_KIND,
                       {"atol": 0.0, "rtol": 0.0}, binary32_right=True)
     comparison["left_archive_sha256"] = native["sha256"]
-    verify_augmentation_host_run(host, method, native, archived, comparison, route)  # the stager's own contract
+    try:  # the stager's own contract; a refusal lists every reason, so a scope that fails only the build proof says so
+        verify_augmentation_host_run(host, method, native, archived, comparison, route)
+    except ValueError as error:
+        problems.append(str(error))
+    if problems:
+        return "; ".join(problems)
     audit = {"reference_max_abs": None, "cpp_max_abs": None}
     tolerance = case["tolerance"]
     reference_check = edge({"python-reference": _outputs(reference), host.run_id: _outputs(archived)}, "python-reference",

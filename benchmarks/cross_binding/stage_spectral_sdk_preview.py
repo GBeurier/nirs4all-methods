@@ -17,6 +17,11 @@ from types import MappingProxyType
 import numpy as np
 
 from benchmarks.cross_binding import wasm_replay_runtimes
+from benchmarks.cross_binding.augmentation_host_evidence import (
+    HOSTS_BY_RUN,
+    augmentation_host_row,
+    verify_augmentation_host_run,
+)
 from benchmarks.cross_binding.build_conformance import (
     FIELD as CONFORMANCE,
 )
@@ -87,11 +92,6 @@ from benchmarks.cross_binding.pipeline_qualification import (
     read_archives,
     validate_mixed_calibration,
     write_json,
-)
-from benchmarks.cross_binding.augmentation_host_evidence import (
-    HOSTS_BY_WIRE,
-    augmentation_host_row,
-    verify_augmentation_host_run,
 )
 from benchmarks.cross_binding.run_sdk_prediction_variants import (
     BUILDS,
@@ -1611,7 +1611,7 @@ def spectral_host_rows(stage, method, item, hosts, sdk, node, opened=None):
                 identity, row = build, _build_row(archived, comparison, "Python")
             elif comparison["comparison_kind"] == GENERATED_ROWS_KIND:
                 # Generated rows of a host SDK's own sample-augmentation run, sealed under its owner's wire.
-                host = HOSTS_BY_WIRE.get(archived.get("wire"))
+                host = HOSTS_BY_RUN.get((archived.get("wire"), run["id"]))
                 if host is None or run["role"] != "binding" or comparison["left"] != route:
                     raise ValueError(f"{method}/{item['id']}: incompatible host SDK augmentation run")
                 facts = verify_augmentation_host_run(host, method, native, archived, comparison, route)

@@ -1,4 +1,4 @@
-"""Host SDK sample-augmentation runs (R SDK, Core WASM): the structural contract, the origin-lineage comparison and the wire reader."""
+"""Host SDK sample-augmentation runs (R SDK, Core WASM, Core Rust): the structural contract, the origin-lineage comparison and the wire reader."""
 
 import json
 import shutil
@@ -12,6 +12,9 @@ import pytest
 from benchmarks.cross_binding import matched_route_evidence as route
 from benchmarks.cross_binding.augmentation_host_evidence import (
     HOSTS,
+    RUST_ENTRYPOINT,
+    RUST_SDK,
+    RUST_TERMINAL,
     WASM_ENTRYPOINT,
     WASM_NATIVE_SOURCE,
     WASM_SOURCE,
@@ -25,6 +28,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     DAG_CLASSIFICATION_WIRE,
     METHODS_WIRE,
     R_AUGMENTATION_WIRE,
+    RUST_AUGMENTATION_WIRE,
     WASM_AUGMENTATION_WIRE,
 )
 
@@ -710,3 +714,193 @@ def test_a_wasm_run_sealed_under_its_own_wire_is_not_a_browser_replay_archive(tm
     assert _wasm_replay_links(tmp_path, rows, links, wires) == ["s/js/core-wasm.n4a"]
     assert _wasm_replay_links(tmp_path, rows[:2], links[:2], wires) == []
     assert _wasm_replay_links(tmp_path, rows[:2], links[:2], {}) == ["s/wasm-sdk/wasm-sdk-binding.n4a"]
+
+
+# ---- Core Rust SDK: two profiles of the same contract, one per Methods linkage mode ----
+
+LIBRARY_PATH = "/candidate/libn4m.so.2.26.0"
+SNAPSHOT_PATH = "/tmp/private/libn4m.so.2.26.0"
+
+
+def rust_record(mode="linked", proven=True):
+    """A Core Rust run as the SDK seals it; ``proven=False`` lacks the published version and executable hash it never recorded."""
+    output = {"name": "spectra", "partition": "generated_calibration",
+              "sample_ids": [f"{origin}::augmentation:1" for origin in FIT_IDS], "origin_ids": FIT_IDS,
+              "origin_sample_indices": [0, 1, 2], "y": Y, "axis": AXIS, "axis_unit": "cm-1", "dtype": "float64",
+              "shape": [3, 4], "values": GENERATED}
+    predictions = {"name": "predictions", "partition": "held_out", "sample_ids": HELD_IDS, "dtype": "float64",
+                   "values": HELD_PREDICTIONS}
+    observations = {
+        "method_id": METHOD, "variation_scope": "batch", "axis_input": False, "seeds": [SEED],
+        "generated_ids_unique_and_new": True, "origins_are_calibration_rows_in_order": True,
+        "generated_targets_are_origin_targets": True, "terminal_fit_equals_plain_fit_on_calibration_then_generated": True,
+        "max_abs_prediction_vs_no_augmentation": 0.65, "prediction_rows_are_heldout_rows": True,
+        "augment_input": {"shape": [3, 4], "raw_f64le_sha256": _f64_digest(X)},
+        "generated_raw_f64le_sha256": _f64_digest(GENERATED), "heldout_raw_f64le_sha256": _f64_digest(HELD_PREDICTIONS)}
+    loaded = LIBRARY_PATH if mode == "linked" else SNAPSHOT_PATH
+    runtime = {
+        "methods_runtime_linkage": mode, "requested_library": LIBRARY_PATH, "requested_library_sha256": LIBRARY,
+        "attestation": {"source_library_path": LIBRARY_PATH, "linkage": mode, "library_path": loaded,
+                        "library_sha256": LIBRARY, "abi_version": [2, 26, 0], "version": METHODS_VERSION,
+                        "git_revision": REVISION, "build_info": "n4m-build-capabilities-v1;blas=0;openmp=0;cuda=0"},
+        "mapped_libn4m_before_first_call": [LIBRARY_PATH] if mode == "linked" else [], "language": "Rust",
+        "sdk": RUST_SDK, "core_git_commit": "9" * 40, "core_source_dirty": "0", "harness_source_sha256": "8" * 64,
+        "seed": SEED, "mapped_libn4m_after": [loaded]}
+    if proven:
+        runtime |= {"sdk_version": "0.7.1", "harness_executable_sha256": "5" * 64}
+    return {
+        "wire": RUST_AUGMENTATION_WIRE, "datasetSha256": "d" * 64, "sha256": "u" * 64, "dataset": dataset(),
+        "run": {"method": METHOD, "scenario": SCENARIO, "mode": "in-n4a", "role": "binding", "runtime": runtime},
+        "recipe": {"language": "Rust", "sdk": RUST_SDK, "entrypoint": RUST_ENTRYPOINT, "compute_dtype": "float64",
+                   "methods_runtime_linkage": mode,
+                   "source_case": {"method": METHOD, "scenario": SCENARIO, "python_recipe_sha256": RECIPE_DIGEST},
+                   "core_recipe": {"sample_augmentation": [{"class": f"n4m:{METHOD}", "params": deepcopy(PARAMS), "count": 1,
+                                                            "selection": "all", "variation_scope": "batch"}],
+                                   "pipeline": [deepcopy(RUST_TERMINAL)]}},
+        "result": {"outputs": [output, predictions], "observations": observations},
+    }
+
+
+def rust_comparison(native=None, archived=None, mode="linked"):
+    native, archived = native or python_record(), archived or rust_record(mode)
+    outputs = {ROUTE: {"outputs": native["result"]["outputs"]},
+               f"core-rust-{mode}": {"outputs": route.comparable_outputs(archived)}}
+    return edge(outputs, ROUTE, f"core-rust-{mode}", GENERATED_ROWS_KIND, {"atol": 0.0, "rtol": 0.0}, binary32_right=True)
+
+
+def rust_verify(native=None, archived=None, compared=None, mode="linked"):
+    native, archived = native or python_record(), archived or rust_record(mode)
+    return verify_augmentation_host_run(HOSTS[f"rust_{mode}"], METHOD, native, archived,
+                                        compared or rust_comparison(native, archived, mode), ROUTE)
+
+
+@pytest.mark.parametrize("mode", ["linked", "dynamic"])
+def test_a_proven_rust_run_is_verified_and_displayed_as_a_core_rust_host_route(mode):
+    facts = rust_verify(mode=mode)
+    assert facts == {"seed": SEED, "axis": None, "rows": 3, "heldout_rows": 2}
+    identity, row = augmentation_host_row(rust_record(mode), facts, rust_comparison(mode=mode),
+                                          {"metric": "m", "value": 0.0, "tolerance": 0.0})
+    assert identity == row["bindingRoute"] == f"rust_{mode}" and row["language"] == "Rust"
+    assert row["nativeCheck"] == "pass" and "not native DAG-ML parity" in row["note"] and "0.7.1" in row["note"]
+    assert "elapsed" not in row["note"] and row["version"] == METHODS_VERSION
+
+
+def test_a_rust_run_that_records_no_published_version_and_no_executable_is_refused_after_every_other_check():
+    for mode in ("linked", "dynamic"):
+        for missing, reason in (("sdk_version", "no published Core version"), ("harness_executable_sha256", "executable")):
+            archived = rust_record(mode)
+            del archived["run"]["runtime"][missing]
+            with pytest.raises(ValueError, match=reason):
+                rust_verify(archived=archived, mode=mode)
+    with pytest.raises(ValueError, match="no published Core version"):
+        rust_verify(archived=rust_record(proven=False))
+    # the build proof is the last check: a run that also differs elsewhere is refused for that, not for the missing proof
+    archived = rust_record(proven=False)
+    archived["run"]["runtime"]["seed"] = SEED + 1
+    with pytest.raises(ValueError, match="seed differs"):
+        rust_verify(archived=archived)
+
+
+def rust_runtime(key, value):
+    return mutate("archived", lambda r: r["run"]["runtime"].__setitem__(key, value))
+
+
+def rust_attestation(key, value):
+    return mutate("archived", lambda r: r["run"]["runtime"]["attestation"].__setitem__(key, value))
+
+
+def rust_core(key, value):
+    return mutate("archived", lambda r: r["recipe"]["core_recipe"].__setitem__(key, value))
+
+
+def rust_step(key, value):
+    return mutate("archived", lambda r: r["recipe"]["core_recipe"]["sample_augmentation"][0].__setitem__(key, value))
+
+
+def rust_observation(key, value):
+    return mutate("archived", lambda r: r["result"]["observations"].__setitem__(key, value))
+
+
+def rust_output(index, key, value):
+    return mutate("archived", lambda r: r["result"]["outputs"][index].__setitem__(key, value))
+
+
+def rust_drop_seed(native, archived):
+    del archived["recipe"]["core_recipe"]["sample_augmentation"][0]["params"]["seed"]
+
+
+RUST_REFUSED = {
+    "other wire": mutate("archived", lambda r: r.__setitem__("wire", WASM_AUGMENTATION_WIRE)),
+    "other scenario": mutate("archived", lambda r: r["run"].__setitem__("scenario", "another")),
+    "other dataset": mutate("archived", lambda r: r["dataset"]["fit"].__setitem__("y", [1.0, 2.0, 4.0])),
+    "not the Core Rust SDK": rust_runtime("sdk", "nirs4all-core"),
+    "Core commit not an exact commit": rust_runtime("core_git_commit", "f090709"),
+    "Core source dirty": rust_runtime("core_source_dirty", "1"),
+    "host source unidentified": rust_runtime("harness_source_sha256", None),
+    "published version is not a version": rust_runtime("sdk_version", "0.7.1-dev"),
+    "executable hash unidentified": rust_runtime("harness_executable_sha256", "short"),
+    "runtime names the other linkage": rust_runtime("methods_runtime_linkage", "dynamic"),
+    "recipe names the other linkage": mutate("archived", lambda r: r["recipe"].__setitem__("methods_runtime_linkage", "dynamic")),
+    "attestation names the other linkage": rust_attestation("linkage", "dynamic"),
+    "other library": rust_attestation("library_sha256", "b" * 64),
+    "other Methods revision": rust_attestation("git_revision", "f" * 40),
+    "other Methods version": rust_attestation("version", "1.5.2+abi.2.25.0"),
+    "requested library is another file": rust_runtime("requested_library_sha256", "b" * 64),
+    "library not mapped before the first call": rust_runtime("mapped_libn4m_before_first_call", []),
+    "another library mapped afterwards": rust_runtime("mapped_libn4m_after", ["/other/libn4m.so"]),
+    "other entrypoint": mutate("archived", lambda r: r["recipe"].__setitem__("entrypoint", "fit")),
+    "other terminal step": rust_core("pipeline", [{"class": "n4m:models.pls.pls_regression", "params": {"n_components": 3}}]),
+    "other method": rust_step("class", "n4m:augmentation.noise.hetero_noise"),
+    "other parameters": rust_step("params", {"sigma": 0.2, "seed": SEED}),
+    "no explicit seed": rust_drop_seed,
+    "seed differs from the runtime": rust_runtime("seed", SEED + 1),
+    "sample scope": rust_step("variation_scope", "sample"),
+    "more than one generated row": rust_step("count", 2),
+    "selection": rust_step("selection", "random"),
+    "unlinked recipe": mutate("archived", lambda r: r["recipe"].__setitem__(
+        "source_case", {"method": METHOD, "scenario": SCENARIO, "python_recipe_sha256": "0" * 64})),
+    "recipe of another scenario": mutate("archived", lambda r: r["recipe"]["source_case"].__setitem__("scenario", "other")),
+    "undeclared axis flag": rust_observation("axis_input", "yes"),
+    "origins reordered": rust_output(0, "origin_ids", ["fit-2", "fit-1", "fit-3"]),
+    "targets not inherited": rust_output(0, "y", [1.0, 2.0, 9.0]),
+    "generated IDs are the origin IDs": rust_output(0, "sample_ids", FIT_IDS),
+    "binary32 output": rust_output(0, "dtype", "float32"),
+    "observed rows are not the sealed rows": rust_observation("generated_raw_f64le_sha256", "0" * 64),
+    "no held-out predictions": mutate("archived", lambda r: r["result"]["outputs"].pop(1)),
+    "held-out predictions of other rows": rust_output(1, "sample_ids", ["held-1", "fit-1"]),
+    "held-out predictions not finite": rust_output(1, "values", [float("nan"), 2.5]),
+    "held-out digest differs": rust_observation("heldout_raw_f64le_sha256", "0" * 64),
+    "augmentation did not change the prediction": rust_observation("max_abs_prediction_vs_no_augmentation", 0.0),
+    "other method observed": rust_observation("method_id", "augmentation.noise.hetero_noise"),
+    **{f"observation {key} false": rust_observation(key, False) for key in (
+        "generated_ids_unique_and_new", "origins_are_calibration_rows_in_order", "generated_targets_are_origin_targets",
+        "terminal_fit_equals_plain_fit_on_calibration_then_generated", "prediction_rows_are_heldout_rows")},
+}
+
+
+@pytest.mark.parametrize("label", sorted(RUST_REFUSED))
+def test_a_rust_run_that_differs_in_provenance_is_refused(label):
+    native, archived = python_record(), rust_record()
+    RUST_REFUSED[label](native, archived)
+    try:
+        compared = rust_comparison(native, archived)
+    except (ValueError, KeyError):
+        return  # the shared comparison already refuses these rows
+    with pytest.raises(ValueError, match=r"incompatible Core Rust SDK \(linked\) augmentation run"):
+        rust_verify(native, archived, compared)
+
+
+def test_each_linkage_profile_refuses_the_other_modes_run_and_a_dynamic_run_that_was_never_snapshotted():
+    with pytest.raises(ValueError, match=r"incompatible Core Rust SDK \(dynamic\) augmentation run"):
+        verify_augmentation_host_run(HOSTS["rust_dynamic"], METHOD, python_record(), rust_record("linked"),
+                                     rust_comparison(mode="dynamic"), ROUTE)
+    archived = rust_record("dynamic")
+    archived["run"]["runtime"]["attestation"]["library_path"] = LIBRARY_PATH  # the requested file itself, not a snapshot
+    archived["run"]["runtime"]["mapped_libn4m_after"] = [LIBRARY_PATH]
+    with pytest.raises(ValueError, match="dynamic library mapping"):
+        rust_verify(archived=archived, mode="dynamic")
+
+
+def test_the_two_rust_modes_are_distinct_hosts_on_one_wire():
+    assert HOSTS["rust_linked"].wire == HOSTS["rust_dynamic"].wire == RUST_AUGMENTATION_WIRE
+    assert {HOSTS["rust_linked"].run_id, HOSTS["rust_dynamic"].run_id} == {"core-rust-linked", "core-rust-dynamic"}
