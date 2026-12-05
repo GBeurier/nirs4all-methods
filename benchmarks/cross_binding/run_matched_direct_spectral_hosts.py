@@ -17,9 +17,13 @@ adds the other bindings of the same generic role:
 Nothing is relabelled. A host reads the receipt's own arrays, written as little-endian binary64
 files whose digests are recorded before and after the run; doubles in the parameters travel as
 IEEE-754 bit patterns. A host is credited with agreement only when its output is bit-identical to
-the C++ output of the same scenario; the numeric comparison of that C++ output with the canonical
-reference (its bound and verdict, including a recorded divergence) is carried unchanged into the
-cell. Hosts that refuse, return another shape or load another libn4m are never counted as agreement.
+the C++ output of the same scenario, a fact recorded on its own (entries that differ and the distance in
+units in the last place). Separately, each binding output (the Python operand of the receipt and the hosts)
+is compared with the independent reference by the rule the receipt recorded for the C++ output of the same
+scenario (nothing widened, nothing inferred from the C++ delta); a recorded divergence of the C++ output
+stays a divergence. Hosts that refuse, return another shape or load another libn4m are never counted as agreement.
+``data_errors`` re-derives every claim from the stored arrays and the archived cells and is what the
+documentation build runs before it publishes the receipt.
 
 Only the generic ``fit_transform`` role is admitted. The other recorded operations (augmentation,
 masks, diagnostics, predictions) and the entries that need a dedicated API are listed with their
@@ -95,12 +99,63 @@ ORIENTED = ("_pca", "_svd")
 NEGATIVE_CONTROLS = ("perturb-parameter", "reverse-rows")
 
 
+# Bindings whose output is compared with the canonical reference. Python is the receipt's own binding operand,
+# carried unchanged; the other five are the hosts of this cohort.
+REFERENCE_ROUTES = ("python", *ROUTES)
+# The accepted rule of a recorded comparison is everything but its operands and its result.
+RESULT_FIELDS = {"left", "right", "status", "max_absolute_delta", "recorded_status", "value", "reason"}
+EXACT_RULE = {"metric": "elementwise_allclose", "output": "output", "rtol": 0, "atol": 0}
+LAYOUT = "row-major little-endian binary64"
+
+
 def operand_name(route: str) -> str:
     return f"{route}_roles"
 
 
 def double_bits(value: float) -> str:
     return struct.pack(">d", float(value)).hex()
+
+
+def digest_of(value) -> str:
+    return hashlib.sha256(json.dumps(value, sort_keys=True, allow_nan=False).encode()).hexdigest()
+
+
+def accepted_rule(edge: dict) -> dict:
+    """The comparison rule a receipt recorded for an edge: metric, output and tolerances, never operands or result."""
+    return {key: value for key, value in edge.items() if key not in RESULT_FIELDS}
+
+
+def canonical_edge(cell: dict) -> dict | None:
+    """The archived comparison of the C++ operand with the cell's independent reference, whose rule binds every host."""
+    reference = cell.get("canonical_reference")
+    return next((edge for edge in cell["comparisons"]
+                 if edge["left"] == "native_c_abi" and edge["right"] == reference
+                 and edge["metric"] == "elementwise_allclose"), None)
+
+
+def ordered(values: np.ndarray) -> np.ndarray:
+    """Binary64 bit patterns mapped monotonically onto unsigned integers: adjacent doubles differ by one."""
+    bits = np.ascontiguousarray(values, dtype="<f8").view("<u8")
+    return np.where(bits >> np.uint64(63), ~bits, bits | np.uint64(1 << 63))
+
+
+def bit_difference(host: np.ndarray, native: np.ndarray) -> dict:
+    """How far apart two outputs are bit for bit: entries that differ and the largest distance in units in the last place.
+
+    Any NaN equals any NaN. A difference involving a NaN on one side has no ulp distance (``max_ulp`` is None)."""
+    if host.shape != native.shape:
+        return {"identical": False, "entries": int(native.size), "differing_entries": None, "max_ulp": None}
+    a, b = np.ascontiguousarray(host, dtype="<f8"), np.ascontiguousarray(native, dtype="<f8")
+    both_nan = np.isnan(a) & np.isnan(b)
+    differing = ~(both_nan | (a.view("<u8") == b.view("<u8")))
+    count = int(differing.sum())
+    if not count:
+        return {"identical": True, "entries": int(a.size), "differing_entries": 0, "max_ulp": 0}
+    comparable = differing & ~np.isnan(a) & ~np.isnan(b)
+    one, two = ordered(a)[comparable], ordered(b)[comparable]
+    distance = np.where(one > two, one - two, two - one)
+    return {"identical": False, "entries": int(a.size), "differing_entries": count,
+            "max_ulp": int(distance.max()) if comparable.sum() == count else None}
 
 
 # --- admission -------------------------------------------------------------------------------
@@ -232,7 +287,10 @@ def write_case(work: Path, archive: Path, cell: dict, entry: dict, control: str 
         "y_cols": int(matrix(arrays["y"]).shape[1]) if "y" in arrays else 0,
         "files": files, "params": typed, "output": str(directory / "output.bin"),
     }
-    record = {"files_sha256": digests, "shapes": shapes, "control": control, "perturbed": moved}
+    record = {"files_sha256": digests, "shapes": shapes, "control": control, "perturbed": moved, "layout": LAYOUT,
+              # What the scenario recorded and what the hosts were sent (typed by the manifest; moved by a control).
+              "parameters_sha256": digest_of(cell["scenario"]["parameters"]),
+              "request_parameters_sha256": digest_of(typed)}
     return request, {"arrays": arrays, "record": record, "directory": directory}
 
 
@@ -319,26 +377,33 @@ def oriented(method: str, values: np.ndarray) -> np.ndarray:
     return canonical_scores(values) if method.endswith(ORIENTED) else values
 
 
+def carry(out: Path, archive: Path, ref: dict) -> dict:
+    """An archived array, byte for byte under its own digest (an integer reference stays an integer array)."""
+    read_archived(archive, ref)
+    target = out / ref["path"]
+    target.parent.mkdir(exist_ok=True)
+    if not target.exists():
+        shutil.copyfile(archive / ref["path"], target)
+    read_archived(out, ref)
+    return dict(ref)
+
+
 def build_cell(out: Path, archive: Path, cell: dict, native: np.ndarray, outputs: dict, prepared: dict,
                identity: dict, runtimes: dict, terminal_targets: dict) -> dict:
     """The receipt cell: the archived operands and edges, the fresh C++ operand, the host operands."""
     method = cell["method"]
     for ref in cell["scenario"]["inputs"].values():
-        target = out / ref["path"]
-        target.parent.mkdir(exist_ok=True)
-        if not target.exists():
-            shutil.copyfile(archive / ref["path"], target)
-        read_archived(out, ref)
+        carry(out, archive, ref)
     operands = {}
     for key, operand in cell["operands"].items():
         operands[key] = dict(operand)
         if "output" in operand:
-            operands[key]["output"] = store(out, read_archived(archive, operand["output"]))
+            operands[key]["output"] = carry(out, archive, operand["output"])
     recorded = cell["operands"]["native_c_abi"]["output"]["sha256"]
     fresh = oriented(method, native)
     operands["native_c_abi"] = {**cell["operands"]["native_c_abi"], "output": store(out, fresh), "status": "measured"}
     operands["native_c_abi"].pop("timing", None)
-    bit_exact = {}
+    bit_exact, bit_identity = {}, {}
     for route, family in ROUTES.items():
         key = operand_name(route)
         runtime = runtimes.get(family)
@@ -349,6 +414,7 @@ def build_cell(out: Path, archive: Path, cell: dict, native: np.ndarray, outputs
             operands[key] = {**base, "status": "refused", "reason": value or "no result"}
             continue
         bit_exact[route] = bits_equal(value, native)
+        bit_identity[route] = bit_difference(value, native)
         operands[key] = {**base, "status": "measured", "output": store(out, oriented(method, value))}
         if route == "octave":
             operands[key]["terminal_targets"] = terminal_targets.get("octave")
@@ -357,14 +423,21 @@ def build_cell(out: Path, archive: Path, cell: dict, native: np.ndarray, outputs
         comparisons.append({k: v for k, v in edge.items() if k not in {"status", "max_absolute_delta"}})
     for route in ROUTES:
         if operand_name(route) in operands and operands[operand_name(route)]["status"] == "measured":
-            comparisons.append({"left": operand_name(route), "right": "native_c_abi", "output": "output",
-                                "metric": "elementwise_allclose", "rtol": 0, "atol": 0})
+            comparisons.append({"left": operand_name(route), "right": "native_c_abi", **EXACT_RULE})
+    # Each binding output is also compared with the independent reference, by the rule the receipt recorded for the
+    # C++ output of the same scenario: nothing is widened for a binding and nothing is inferred from the C++ delta.
+    canonical = cell["canonical_reference"]
+    if (rule := canonical_edge(cell)) is not None and canonical in operands and "output" in operands[canonical]:
+        for route in REFERENCE_ROUTES:
+            operand = operands.get(operand_name(route))
+            if operand is not None and operand["status"] == "measured":
+                comparisons.append({"left": operand_name(route), "right": canonical, **accepted_rule(rule)})
     cell_out = {
         "method": method, "operation": cell["operation"], "family": family_of(method),
         "source_kind": cell["source_kind"], "canonical_reference": cell["canonical_reference"],
         "profile_id": cell["profile_id"], "profile": PROFILE, "mode": MODE, "role": ROLE,
         "scenario": cell["scenario"], "operands": operands, "comparisons": [],
-        "archived_cell_sha256": hashlib.sha256(json.dumps(cell, sort_keys=True).encode()).hexdigest(),
+        "archived_cell_sha256": digest_of(cell),
         "inputs": prepared["record"], "fresh_native_equals_recorded": operands["native_c_abi"]["output"]["sha256"] == recorded,
     }
     for edge in comparisons:
@@ -372,9 +445,14 @@ def build_cell(out: Path, archive: Path, cell: dict, native: np.ndarray, outputs
         replayed.pop("recorded_status", None)
         cell_out["comparisons"].append({**edge, **replayed})
     cell_out["bit_exact_vs_native"] = bit_exact
+    cell_out["bit_identity_vs_native"] = bit_identity
     cell_out["binding_status"] = binding_status(operands, bit_exact)
-    reference = [e for e in cell_out["comparisons"] if e["right"] == "spectral_reference" and e["left"] == "native_c_abi"]
+    reference = [e for e in cell_out["comparisons"] if e["right"] == canonical and e["left"] == "native_c_abi"]
     cell_out["reference_status"] = reference[0]["status"] if reference else "unmeasured"
+    cell_out["binding_reference_status"] = {
+        route: next((e["status"] for e in cell_out["comparisons"]
+                     if e["left"] == operand_name(route) and e["right"] == canonical), "unmeasured")
+        for route in REFERENCE_ROUTES}
     own = {"native_c_abi", "python_roles", *map(operand_name, ROUTES)}   # a third party never decides the verdict
     cell_out["status"] = "pass" if all(e["status"] == "pass" for e in cell_out["comparisons"] if e["left"] in own) else "fail"
     return cell_out
@@ -496,6 +574,9 @@ def assemble(args, out, archive, receipt, identity, probe, settings, cells, refu
         "summary": {
             "scenarios": len(cells), "routes": wanted, "binding_exact": states["exact"],
             "binding_not_exact": len(cells) - states["exact"], "by_route": {k: dict(v) for k, v in per_route.items()},
+            # The verdict of each binding output against the independent reference, by the receipt's own rule.
+            "by_route_reference": {route: dict(Counter(cell["binding_reference_status"][route] for cell in cells))
+                                   for route in REFERENCE_ROUTES if route == "python" or route in wanted},
             "reference_failures": sum(cell["reference_status"] != "pass" for cell in cells),
             "fresh_native_equals_recorded": sum(cell["fresh_native_equals_recorded"] for cell in cells),
         },
@@ -511,7 +592,8 @@ def write_table(out: Path, payload: dict) -> None:
     """The shared table: the canonical comparison of C++ next to every host's difference from C++."""
     routes = payload["summary"]["routes"]
     header = ["scenario", "method", "reference", "reference_bound", "cpp_vs_reference", "cpp_vs_reference_status",
-              *[f"{route}_delta_vs_cpp" for route in routes], "binding_status"]
+              *[f"{route}_delta_vs_cpp" for route in routes], *[f"{route}_vs_reference" for route in ("python", *routes)],
+              "binding_status"]
     lines = ["\t".join(header)]
     for cell in payload["cells"]:
         edges = {(e["left"], e["right"]): e for e in cell["comparisons"]}
@@ -521,6 +603,9 @@ def write_table(out: Path, payload: dict) -> None:
         for route in routes:
             edge = edges.get((operand_name(route), "native_c_abi"))
             deltas.append("refused" if edge is None else f"{edge['max_absolute_delta']:.3g}")
+        for route in ("python", *routes):
+            edge = edges.get((operand_name(route), cell["canonical_reference"]))
+            deltas.append("unmeasured" if edge is None else f"{edge['max_absolute_delta']:.3g} {edge['status']}")
         reference = cell["operands"]["spectral_reference"]
         label = f"{reference.get('symbol')} · {reference.get('language')} {reference.get('version')}"
         lines.append("\t".join([cell["scenario"]["id"], cell["method"], label, bound,
@@ -529,18 +614,125 @@ def write_table(out: Path, payload: dict) -> None:
     (out / "table.tsv").write_text("\n".join(lines) + "\n")
 
 
+def data_errors(directory: Path, payload: dict, archived: dict[str, dict]) -> list[str]:
+    """Everything a receipt claims that can be re-derived from its own stored arrays and the archived cells.
+
+    ``archived`` maps scenario id to the cell of the frozen live-spectral receipt (read from the archive or from the
+    verified family evidence). No host, library or toolchain is needed, so the documentation build runs the same check."""
+    errors = []
+    if payload["schema"] != SCHEMA or payload["mode"] != MODE or payload["role"] != ROLE:
+        errors.append("wrong schema, mode or role")
+    if payload["profile"] != PROFILE or payload["native"]["git_revision"] != payload["revision"]:
+        errors.append("wrong profile or native revision")
+    if payload.get("negative_control"):
+        errors.append(f"a negative control ({payload['negative_control']}) is not evidence")
+    for cell in payload["cells"]:
+        name = cell["scenario"]["id"]
+        source = archived.get(name)
+        if source is None or source["scenario"] != cell["scenario"]:
+            errors.append(f"{name}: scenario differs from the archive")
+            continue
+        if digest_of(source) != cell["archived_cell_sha256"]:
+            errors.append(f"{name}: archived cell digest differs")
+        try:
+            errors += [f"{name}: {message}" for message in cell_errors(directory, payload, cell, source)]
+        except (KeyError, TypeError, ValueError, OSError) as error:
+            errors.append(f"{name}: unreadable or incomplete cell ({type(error).__name__}: {error})")
+    return errors
+
+
+def cell_errors(directory: Path, payload: dict, cell: dict, source: dict) -> list[str]:
+    errors = []
+    record = cell["inputs"]
+    for key, ref in cell["scenario"]["inputs"].items():
+        values = read_output(directory, ref)
+        if record["files_sha256"].get(key) != hashlib.sha256(raw(values)).hexdigest():
+            errors.append(f"the bytes the hosts received for {key} are not the archived array")
+        if record["shapes"].get(key) != list(values.shape):
+            errors.append(f"the shape the hosts received for {key} is not the archived one")
+    if record.get("layout") != LAYOUT or record.get("control"):
+        errors.append("the inputs are not recorded as the archived arrays in the declared layout")
+    if record.get("parameters_sha256") != digest_of(cell["scenario"]["parameters"]):
+        errors.append("the recorded parameter digest is not the scenario's")
+    if not record.get("request_parameters_sha256"):
+        errors.append("the parameters the hosts were sent are not recorded")
+    canonical = cell["canonical_reference"]
+    archived_rule = canonical_edge(source)
+    own = {operand_name(route) for route in REFERENCE_ROUTES}
+    if archived_rule is None or canonical != source["canonical_reference"]:
+        errors.append("the archived cell records no comparison with its independent reference")
+        return errors
+    for key in (canonical, "python_roles", "pybaselines"):
+        if key in source["operands"] and "output" in source["operands"][key] and (
+                cell["operands"].get(key, {}).get("output") != source["operands"][key]["output"]):
+            errors.append(f"the {key} output is not the archived one")
+    reference = source["operands"][canonical]
+    carried = cell["operands"][canonical]
+    if {k: v for k, v in carried.items() if k != "timing"} != {k: v for k, v in reference.items() if k != "timing"}:
+        errors.append("the reference identity differs from the archive")
+    native = cell["operands"]["native_c_abi"]
+    if native["library_sha256"] != payload["native"]["sha256"] or native["library_revision"] != payload["revision"]:
+        errors.append("the C++ operand is not the candidate library")
+    expected = accepted_rule(archived_rule)
+    seen = set()
+    for edge in cell["comparisons"]:
+        again = replay(directory, cell, {**edge, "status": "unmeasured"})
+        if again["status"] != edge["status"] or again.get("max_absolute_delta") != edge.get("max_absolute_delta"):
+            errors.append(f"{edge['left']} vs {edge['right']} does not replay")
+        if edge["left"] not in own:
+            continue
+        if edge["right"] == "native_c_abi":
+            if accepted_rule(edge) != EXACT_RULE:
+                errors.append(f"{edge['left']} vs C++ is not the exact rule")
+        elif edge["right"] == canonical:
+            if accepted_rule(edge) != expected:
+                errors.append(f"{edge['left']} vs the reference does not use the rule the archive recorded")
+            seen.add(edge["left"])
+        else:
+            errors.append(f"{edge['left']} is compared with {edge['right']}")
+    measured = {operand_name(route) for route in REFERENCE_ROUTES
+                if cell["operands"].get(operand_name(route), {}).get("status") == "measured"}
+    if seen != measured:
+        errors.append("a measured binding has no comparison with the reference, or a refused one has")
+    for route in ROUTES:
+        operand = cell["operands"].get(operand_name(route))
+        if operand is None:
+            continue
+        exact = cell["bit_exact_vs_native"].get(route)
+        edge = next((e for e in cell["comparisons"] if e["left"] == operand_name(route) and e["right"] == "native_c_abi"), None)
+        measured_here = operand["status"] == "measured"
+        if (measured_here and edge is None) or measured_here != (route in cell["bit_exact_vs_native"]):
+            errors.append(f"{route} verdict is inconsistent")
+            continue
+        if not measured_here:
+            continue
+        host, fresh = read_output(directory, operand["output"]), read_output(directory, native["output"])
+        identity = cell["bit_identity_vs_native"].get(route)
+        if bool(identity and identity["identical"]) != bool(exact) or (edge["status"] == "pass") != bool(exact):
+            errors.append(f"{route}: the recorded bit identity is not its verdict")
+        if not cell["method"].endswith(ORIENTED):
+            # The stored arrays are the raw outputs: bit identity and the ulp distance are re-derived from them.
+            if identity != bit_difference(host, fresh) or exact != bits_equal(host, fresh):
+                errors.append(f"{route}: bit identity does not replay")
+        elif exact and not bits_equal(host, fresh):
+            errors.append(f"{route}: recorded exact but the stored oriented outputs differ")
+    if cell["binding_status"] == "exact" and not all(cell["bit_exact_vs_native"].get(route) for route in payload["summary"]["routes"]):
+        errors.append("exact without bit identity")
+    status = {route: next((e["status"] for e in cell["comparisons"] if e["left"] == operand_name(route) and e["right"] == canonical),
+                          "unmeasured") for route in REFERENCE_ROUTES}
+    if status != cell["binding_reference_status"]:
+        errors.append("the recorded verdicts against the reference are not the replayed ones")
+    return errors
+
+
 def verify(directory: Path) -> int:
     """Re-derive every recorded verdict from the stored arrays and re-check the identities."""
     directory = directory.resolve()
     payload = json.loads((directory / ARTIFACT).read_text())
     errors = []
-    if payload["schema"] != SCHEMA or payload["mode"] != MODE or payload["role"] != ROLE:
-        errors.append("wrong schema, mode or role")
     archive = Path(payload["source_archive"]["path"])
     if sha256(archive / "live-spectral-v1.json") != payload["source_archive"]["sha256"]:
         errors.append("the source archive changed")
-    if payload["profile"] != PROFILE or payload["native"]["git_revision"] != payload["revision"]:
-        errors.append("wrong profile or native revision")
     if sha256(Path(payload["native"]["path"])) != payload["native"]["sha256"]:
         errors.append("the native library changed")
     expected = Path(payload["native"]["path"]).resolve()
@@ -554,31 +746,7 @@ def verify(directory: Path) -> int:
         if sha256(Path(executable["path"])) != executable["sha256"]:
             errors.append(f"{route}: the host executable changed")
     archived = {cell["scenario"]["id"]: cell for cell in json.loads((archive / "live-spectral-v1.json").read_text())["cells"]}
-    for cell in payload["cells"]:
-        name = cell["scenario"]["id"]
-        source = archived.get(name)
-        if source is None or source["scenario"] != cell["scenario"]:
-            errors.append(f"{name}: scenario differs from the archive")
-            continue
-        if hashlib.sha256(json.dumps(source, sort_keys=True).encode()).hexdigest() != cell["archived_cell_sha256"]:
-            errors.append(f"{name}: archived cell digest differs")
-        for ref in cell["scenario"]["inputs"].values():
-            read_output(directory, ref)
-        for edge in cell["comparisons"]:
-            again = replay(directory, cell, {**edge, "status": "unmeasured"})
-            if again["status"] != edge["status"] or again.get("max_absolute_delta") != edge.get("max_absolute_delta"):
-                errors.append(f"{name}: {edge['left']} vs {edge['right']} does not replay")
-        for route in ROUTES:
-            operand = cell["operands"].get(operand_name(route))
-            if operand is None:
-                continue
-            exact = cell["bit_exact_vs_native"].get(route)
-            edge = next((e for e in cell["comparisons"] if e["left"] == operand_name(route)), None)
-            if (exact and edge is None) or (operand["status"] == "measured") != (route in cell["bit_exact_vs_native"]):
-                errors.append(f"{name}: {route} verdict is inconsistent")
-        if cell["binding_status"] == "exact" and not all(
-                cell["bit_exact_vs_native"].get(route) for route in payload["summary"]["routes"]):
-            errors.append(f"{name}: exact without bit identity")
+    errors += data_errors(directory, payload, archived)
     for error in errors:
         print(error, file=sys.stderr)
     print(f"{len(payload['cells'])} scenarios, {len(errors)} errors")

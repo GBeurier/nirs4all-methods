@@ -2,6 +2,7 @@
 """Host-free checks of the matched-direct spectral cohort: admission, typing, exactness and the receipt."""
 
 import hashlib
+import io
 import json
 import os
 import struct
@@ -136,6 +137,9 @@ def test_a_crashed_host_batch_is_split_until_the_failing_case_is_alone(monkeypat
     assert cohort.host_output(None, tmp_path / "x").startswith("the host process returned no result")
 
 
+LIBRARY_SHA = hashlib.sha256(b"library").hexdigest()
+
+
 def synthetic_cell(tmp_path, reference_shift=0.0):
     archive, inputs = archive_with(tmp_path, np.arange(12.0).reshape(3, 4))
     native = (np.arange(12.0).reshape(3, 4) + 1) * 2          # no zeros: a one-ulp step is then relative
@@ -146,7 +150,8 @@ def synthetic_cell(tmp_path, reference_shift=0.0):
         "scenario": {"id": "live-spectral/demo/a", "parameters": {"scale": 2.0}, "inputs": inputs, "seed": 1},
         "operands": {
             "spectral_reference": operand(native + reference_shift, symbol="reference.demo", version="1.0"),
-            "native_c_abi": operand(native, symbol="n4m", language="C++", timing={"value": 1.0}),
+            "native_c_abi": operand(native, symbol="n4m", language="C++", timing={"value": 1.0},
+                                    library_sha256=LIBRARY_SHA, library_revision="r1"),
             "python_roles": operand(native, symbol="n4m.roles"),
         },
         "comparisons": [
@@ -160,10 +165,19 @@ def synthetic_cell(tmp_path, reference_shift=0.0):
     return archive, cell, native
 
 
+def request_record(archive, cell):
+    """The record ``write_case`` keeps of what the hosts received, for the archived arrays of a synthetic cell."""
+    arrays = {name: cohort.read_archived(archive, ref) for name, ref in cell["scenario"]["inputs"].items()}
+    return {"files_sha256": {name: hashlib.sha256(cohort.raw(values)).hexdigest() for name, values in arrays.items()},
+            "shapes": {name: list(values.shape) for name, values in arrays.items()}, "control": None, "perturbed": None,
+            "layout": cohort.LAYOUT, "parameters_sha256": cohort.digest_of(cell["scenario"]["parameters"]),
+            "request_parameters_sha256": cohort.digest_of([{"name": "scale"}])}
+
+
 def build(tmp_path, archive, cell, native, outputs):
     out = tmp_path / "run"
     out.mkdir(parents=True, exist_ok=True)
-    prepared = {"record": {"files_sha256": {}, "shapes": {}, "control": None, "perturbed": None}}
+    prepared = {"record": request_record(archive, cell)}
     runtimes = {family: {"family": family} for family in cohort.ROUTES.values()}
     return out, cohort.build_cell(out, archive, cell, native, outputs, prepared, {}, runtimes, {})
 
@@ -198,21 +212,163 @@ def test_the_cell_credits_only_bit_identical_hosts_and_keeps_the_reference_verdi
     assert (edge["rtol"], edge["atol"]) == (0, 1e-6) and 9e-4 < edge["max_absolute_delta"] < 1.1e-3
 
 
-def recorded_run(tmp_path):
+def recorded_run(tmp_path, outputs=None, **shift):
     """A complete receipt directory over a synthetic archive, as ``run`` writes it."""
-    archive, cell, native = synthetic_cell(tmp_path)
+    archive, cell, native = synthetic_cell(tmp_path, **shift)
     (archive / "live-spectral-v1.json").write_text(json.dumps({"cells": [cell]}))
-    out, built = build(tmp_path, archive, cell, native, {route: native.copy() for route in cohort.ROUTES})
+    out, built = build(tmp_path, archive, cell, native, outputs or {route: native.copy() for route in cohort.ROUTES})
     library = tmp_path / "libn4m.so"
     library.write_bytes(b"library")
     payload = {
         "schema": cohort.SCHEMA, "mode": cohort.MODE, "role": cohort.ROLE, "profile": cohort.PROFILE, "revision": "r1",
+        "negative_control": None,
         "source_archive": {"path": str(archive), "sha256": cohort.sha256(archive / "live-spectral-v1.json")},
         "native": {"path": str(library), "sha256": cohort.sha256(library), "git_revision": "r1"},
         "hosts": {}, "executables": {}, "cells": [built], "summary": {"routes": list(cohort.ROUTES)},
     }
     (out / cohort.ARTIFACT).write_text(json.dumps(payload))
     return out, archive
+
+
+def edge_of(cell, left, right="spectral_reference"):
+    return next(e for e in cell["comparisons"] if e["left"] == left and e["right"] == right)
+
+
+def test_every_binding_is_compared_with_the_reference_by_the_rule_the_archive_recorded(tmp_path):
+    archive, cell, native = synthetic_cell(tmp_path)
+    cell["comparisons"][0].update(rtol=1e-10, atol=1e-6)          # a rule with a relative part, as the archive may record
+    outputs = {route: native.copy() for route in cohort.ROUTES}
+    outputs["js_wasm"] = np.nextafter(native, np.inf)               # not bit-identical, far inside the bound
+    outputs["octave"] = native + 5e-6                               # outside the bound although the C++ output is inside
+    _, built = build(tmp_path, archive, cell, native, outputs)
+    rule = {k: v for k, v in edge_of(built, "native_c_abi").items()
+            if k in {"metric", "output", "rtol", "atol"}}
+    assert rule == {"metric": "elementwise_allclose", "output": "output", "rtol": 1e-10, "atol": 1e-6}
+    for route in ("python", *cohort.ROUTES):
+        edge = edge_of(built, f"{route}_roles")
+        assert {k: v for k, v in edge.items() if k in rule} == rule      # the archive's rule, never another one
+    assert built["binding_reference_status"] == {
+        "python": "pass", "r": "pass", "js_wasm": "pass", "octave": "divergence", "rust_linked": "pass",
+        "rust_dynamic": "pass"}
+    # Bit identity with C++ is a separate fact: the near host passes the reference and still fails the exact edge.
+    assert not built["bit_exact_vs_native"]["js_wasm"] and edge_of(built, "js_wasm_roles", "native_c_abi")["status"] == "divergence"
+    assert built["bit_identity_vs_native"]["js_wasm"]["max_ulp"] == 1 and built["bit_identity_vs_native"]["r"]["identical"]
+    assert edge_of(built, "octave_roles")["max_absolute_delta"] == pytest.approx(5e-6, abs=1e-12)
+    # The verdict against the reference is computed from the host's own output, not inferred from the C++ edge.
+    assert built["reference_status"] == "pass" and built["status"] == "fail"
+
+
+def test_a_binding_that_equals_a_diverging_cpp_output_carries_the_same_measured_delta(tmp_path):
+    archive, cell, native = synthetic_cell(tmp_path, reference_shift=1e-3)
+    cell["comparisons"][0]["status"] = "divergence"
+    outputs = {route: native.copy() for route in cohort.ROUTES}
+    _, built = build(tmp_path, archive, cell, native, outputs)
+    cpp = edge_of(built, "native_c_abi")
+    assert cpp["status"] == "divergence"
+    for route in ("python", *cohort.ROUTES):
+        edge = edge_of(built, f"{route}_roles")
+        assert (edge["status"], edge["max_absolute_delta"]) == (cpp["status"], cpp["max_absolute_delta"])
+    assert set(built["binding_reference_status"].values()) == {"divergence"} and built["binding_status"] == "exact"
+
+
+def test_a_refused_host_has_no_comparison_with_the_reference(tmp_path):
+    archive, cell, native = synthetic_cell(tmp_path)
+    outputs = {route: native.copy() for route in cohort.ROUTES}
+    outputs["octave"] = "refused: no result"
+    _, built = build(tmp_path, archive, cell, native, outputs)
+    assert not any(e["left"] == "octave_roles" for e in built["comparisons"])
+    assert built["binding_reference_status"]["octave"] == "unmeasured"
+    assert built["binding_reference_status"]["r"] == "pass"
+
+
+def test_an_archived_integer_reference_keeps_its_bytes_and_its_digest(tmp_path):
+    archive, cell, native = synthetic_cell(tmp_path)
+    integers = np.rint(native).astype("<i8")
+    stream = io.BytesIO()
+    np.save(stream, integers, allow_pickle=False)
+    blob = stream.getvalue()
+    sha = hashlib.sha256(blob).hexdigest()
+    (archive / "arrays" / f"{sha}.npy").write_bytes(blob)
+    descriptor = {"sha256": sha, "path": f"arrays/{sha}.npy", "shape": list(integers.shape)}
+    cell["operands"]["spectral_reference"]["output"] = descriptor
+    _, built = build(tmp_path, archive, cell, integers.astype("<f8"), {route: integers.astype("<f8") for route in cohort.ROUTES})
+    assert built["operands"]["spectral_reference"]["output"] == descriptor           # not re-encoded as binary64
+    stored = (tmp_path / "run" / descriptor["path"]).read_bytes()
+    assert stored == blob and np.load(io.BytesIO(stored)).dtype == np.dtype("<i8")
+    assert built["binding_reference_status"]["js_wasm"] == "pass"
+
+
+def test_bit_difference_counts_entries_and_units_in_the_last_place():
+    one = np.array([1.0, 2.0, 0.0, np.nan])
+    assert cohort.bit_difference(one, one.copy()) == {"identical": True, "entries": 4, "differing_entries": 0, "max_ulp": 0}
+    moved = one.copy()
+    moved[1] = np.nextafter(np.nextafter(np.nextafter(2.0, 3.0), 3.0), 3.0)
+    assert cohort.bit_difference(moved, one) == {"identical": False, "entries": 4, "differing_entries": 1, "max_ulp": 3}
+    assert cohort.bit_difference(one, moved)["max_ulp"] == 3
+    assert cohort.bit_difference(np.array([-0.0]), np.array([0.0]))["max_ulp"] == 1           # the sign of zero
+    across = cohort.bit_difference(np.array([-np.nextafter(0.0, 1.0)]), np.array([np.nextafter(0.0, 1.0)]))
+    assert across["max_ulp"] == 3                                                              # -tiny, -0, +0, +tiny
+    assert cohort.bit_difference(np.array([np.nan]), np.array([1.0])) == {
+        "identical": False, "entries": 1, "differing_entries": 1, "max_ulp": None}             # no distance to a NaN
+    assert cohort.bit_difference(np.array([1.0]), np.array([1.0, 2.0]))["identical"] is False
+    assert cohort.bit_difference(np.array([np.nan]), np.array([-np.nan]))["identical"]
+
+
+def archived_cells(archive):
+    return {cell["scenario"]["id"]: cell for cell in json.loads((archive / "live-spectral-v1.json").read_text())["cells"]}
+
+
+def test_the_host_free_check_accepts_a_clean_receipt_and_names_each_kind_of_tampering(tmp_path):
+    out, archive = recorded_run(tmp_path, outputs=None)
+    receipt = json.loads((out / cohort.ARTIFACT).read_text())
+    archived = archived_cells(archive)
+    assert cohort.data_errors(out, receipt, archived) == []
+
+    def errors(change, source=None):
+        changed = json.loads(json.dumps(receipt))
+        change(changed)
+        return cohort.data_errors(out, changed, source or archived)
+
+    cell = lambda r: r["cells"][0]
+    rule_edge = lambda r, left, right: next(e for e in cell(r)["comparisons"] if e["left"] == left and e["right"] == right)
+    cases = {
+        "exact rule": lambda r: rule_edge(r, "r_roles", "native_c_abi").update(atol=1e-12),
+        "rule the archive recorded": lambda r: rule_edge(r, "rust_linked_roles", "spectral_reference").update(atol=1.0),
+        "octave_roles vs spectral_reference does not replay":
+            lambda r: rule_edge(r, "octave_roles", "spectral_reference").update(max_absolute_delta=9.0),
+        "no comparison with the reference": lambda r: cell(r)["comparisons"].remove(rule_edge(r, "js_wasm_roles", "spectral_reference")),
+        "bytes the hosts received": lambda r: cell(r)["inputs"]["files_sha256"].update(X="0" * 64),
+        "shape the hosts received": lambda r: cell(r)["inputs"]["shapes"].update(X=[4, 3]),
+        "parameter digest": lambda r: cell(r)["inputs"].update(parameters_sha256="0" * 64),
+        "not recorded": lambda r: cell(r)["inputs"].update(request_parameters_sha256=""),
+        "declared layout": lambda r: cell(r)["inputs"].update(layout="column-major"),
+        "candidate library": lambda r: cell(r)["operands"]["native_c_abi"].update(library_sha256="0" * 64),
+        "reference identity": lambda r: cell(r)["operands"]["spectral_reference"].update(symbol="another.reference"),
+        "bit identity": lambda r: cell(r)["bit_identity_vs_native"]["r"].update(identical=False),
+        "bit identity does not replay": lambda r: cell(r)["bit_identity_vs_native"]["r"].update(max_ulp=7),
+        "verdicts against the reference": lambda r: cell(r)["binding_reference_status"].update(r="divergence"),
+        "negative control": lambda r: r.update(negative_control="reverse-rows"),
+        "scenario differs": lambda r: cell(r)["scenario"]["parameters"].update(scale=3.0),
+        "archived cell digest": lambda r: cell(r).update(archived_cell_sha256="0" * 64),
+    }
+    for needle, change in cases.items():
+        found = errors(change)
+        assert found and any(needle in message for message in found), (needle, found)
+    # The archive is the authority for the rule: a receipt that kept its own rule against a changed archive is refused.
+    other = json.loads(json.dumps(archived))
+    next(iter(other.values()))["comparisons"][0]["atol"] = 1e-3
+    assert any("rule the archive recorded" in message for message in cohort.data_errors(out, receipt, other))
+    assert cohort.data_errors(out, receipt, {}) != []                                    # no archived cell, no evidence
+
+
+def test_a_host_output_that_is_not_the_one_the_receipt_recorded_is_caught(tmp_path):
+    outputs = None
+    out, archive = recorded_run(tmp_path, outputs=outputs)
+    receipt = json.loads((out / cohort.ARTIFACT).read_text())
+    other = store(out, np.zeros((3, 4)))
+    receipt["cells"][0]["operands"]["r_roles"]["output"] = other
+    found = cohort.data_errors(out, receipt, archived_cells(archive))
+    assert any("r_roles vs" in message for message in found)       # its recorded comparisons no longer replay
 
 
 def test_a_stale_native_run_is_flagged(tmp_path):
