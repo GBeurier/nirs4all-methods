@@ -234,6 +234,23 @@ node check_host_archives_browser.mjs --preview DIR --ui ui.iife.js \
 Run `check_wasm_replay_runtimes_browser.mjs` on the same preview to confirm that the
 supported WASM recipes still replay exactly.
 
+The R and GNU Octave classification results sealed by DAG-ML (wire
+`dag-ml.host-classification-qualification`) are declared by the `matched-receipt.json` of a matched
+classification case instead. `check_classifier_host_archives_browser.mjs` opens one such case in
+Chromium (`--method`/`--scenario` choose it; `--all` opens every matched case): both archives must
+show as verified operands with the archived typed result of the selected held-out sample and in
+the run overview, which names no fitted-state replay. It then forces each refusal through the
+page's own requests (a receipt naming the Methods wire, an unknown wire or two wires, the other
+host's runtime, another SDK commit or Methods build, another recorded digest, primary archive or
+difference, changed bytes, another host's archive or another dataset's archive at the declared
+path) and requires that only that operand's row and run overview fail while the primary pair,
+the archive links and the other host stay verified.
+
+```sh
+node check_classifier_host_archives_browser.mjs --preview DIR --ui ui.iife.js \
+  --playwright playwright/index.mjs --chrome /path/to/chrome [--method ID --scenario ID] [--all] [--receipt out.json]
+```
+
 ## Archived R and Core WASM SDK timings
 
 `python -m benchmarks.cross_binding.collect_sdk_replay_timings` reads a

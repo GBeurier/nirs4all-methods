@@ -110,15 +110,20 @@ function recordedComparatorLabel(entry, run) {
   return "Recorded comparator";
 }
 
-// A host receipt (spectral-hosts.json beside a case) states, for every host archive, the wire its owner sealed it
-// under (the Methods wire when none is named) and the comparison made against the primary archive. A host archive is
-// opened only under the wire its receipt declares: never by trying wires until one opens, because readability is not
-// eligibility. The R SDK archives are results only; the page verifies and compares them and never runs R.
+// A host receipt states, for every host archive, the wire its owner sealed it under (the Methods wire when none is
+// named) and the comparison made against the primary archive. Two receipts carry it: spectral-hosts.json beside a
+// spectral case, and the matched-receipt.json of a classification case (R and GNU Octave through DAG-ML). A host
+// archive is opened only under the wire its receipt declares: never by trying wires until one opens, because
+// readability is not eligibility. These archives are results only; the page verifies and compares them and never runs
+// R or Octave.
 const hostReceipts = new Map();
 
-// The runs a case's host receipt declares, by archive path (relative to the qualification root) and by run id.
+// The runs a case's host receipt declares, by archive path (relative to the qualification root) and by run id. Each
+// run keeps the receipt record it belongs to (its comparisons and, for a classification host, its recorded replay).
+// A matched receipt holds one record per host and names archives relative to the method folder, not its own folder.
 function hostRecord(item) {
-  const path = item.spectralHostReceipt;
+  const matched = !item.spectralHostReceipt && item.kind === "classification" ? item.matchedReceipt : undefined;
+  const path = item.spectralHostReceipt ?? matched;
   const none = { byPath: new Map(), byId: new Map(), comparisons: [] };
   if (!path) return Promise.resolve(none);
   if (!hostReceipts.has(path)) {
@@ -128,16 +133,18 @@ function hostRecord(item) {
     }));
   }
   return hostReceipts.get(path).then(receipt => {
-    const record = (Array.isArray(receipt) ? receipt : []).map(entry => entry?.[1])
-      .find(value => value?.id === (item.archiveScenario ?? item.id));
-    if (!record) return none;
-    const runs = (record.runs ?? []).map(run => {
-      const archive = new URL(run.archive, new URL(path, root));
+    const records = matched ? (Array.isArray(receipt?.hosts) ? receipt.hosts : [])
+      : [(Array.isArray(receipt) ? receipt : []).map(entry => entry?.[1])
+        .find(value => value?.id === (item.archiveScenario ?? item.id))].filter(Boolean);
+    if (!records.length) return none;
+    const base = matched ? new URL("../", new URL(path, root)) : new URL(path, root);
+    const runs = records.flatMap(record => (record.runs ?? []).map(run => {
+      const archive = new URL(run.archive, base);
       if (!archive.href.startsWith(root.href)) throw new Error("Invalid qualification asset path.");
-      return { run, path: archive.href.slice(root.href.length) };
-    });
+      return { run, path: archive.href.slice(root.href.length), record };
+    }));
     return { byPath: Map.groupBy(runs, item => item.path), byId: new Map(runs.map(item => [item.run.id, item])),
-      comparisons: record.comparisons ?? [] };
+      comparisons: records.flatMap(record => record.comparisons ?? []) };
   });
 }
 
@@ -166,21 +173,25 @@ function sameJson(left, right) {
     && keys.every(key => Object.hasOwn(right, key) && sameJson(left[key], right[key]));
 }
 
+// The archive is the measured host operand only if it records the runtime its verified host receipt states (SDK
+// revision, Methods build, seed, provenance): a resealed archive of the same method and dataset is another run, even
+// when its rounded result still agrees. The names of the differing fields are shown, never their values.
+function requireStatedRuntime(evidence, operand, run) {
+  const recorded = operand.run.runtime;
+  const stated = run.runtime;
+  const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value);
+  evidence.requireEvidence(isRecord(recorded) && isRecord(stated) && sameJson(recorded, stated),
+    `The archive records another runtime than its host receipt states${isRecord(recorded) && isRecord(stated)
+      ? ` (${[...new Set([...Object.keys(recorded), ...Object.keys(stated)])]
+        .filter(key => !sameJson(recorded[key], stated[key])).join(", ")})` : ""}.`);
+}
+
 function lineageOperand(evidence, primary, operand, run, comparison) {
   const need = evidence.requireEvidence;
   need(operand.run.method === primary.run.method && operand.run.scenario === primary.run.scenario
     && operand.run.role === run.role && operand.run.mode === run.mode,
   "The archive is another method, scenario or role than its host receipt states.");
-  // The archive is the measured host operand only if it records the runtime its verified host receipt states (SDK
-  // revision, Methods build, seed, provenance): a resealed archive of the same method and dataset is another run, even
-  // when its rounded result still agrees. The names of the differing fields are shown, never their values.
-  const recorded = operand.run.runtime;
-  const stated = run.runtime;
-  const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value);
-  need(isRecord(recorded) && isRecord(stated) && sameJson(recorded, stated),
-    `The archive records another runtime than its host receipt states${isRecord(recorded) && isRecord(stated)
-      ? ` (${[...new Set([...Object.keys(recorded), ...Object.keys(stated)])]
-        .filter(key => !sameJson(recorded[key], stated[key])).join(", ")})` : ""}.`);
+  requireStatedRuntime(evidence, operand, run);
   need(operand.datasetSha256 === primary.datasetSha256, "The archive does not contain the exact same input data.");
   need(comparison.left_archive_sha256 === primary.sha256,
     "The host receipt compares the archive with a different primary archive.");
@@ -222,6 +233,84 @@ function lineageOperand(evidence, primary, operand, run, comparison) {
     "The measured difference disagrees with the host receipt.");
   return { maxAbsoluteDifference, passed, rows, normalized: comparison.right_rounded_to_binary32,
     rowFor: origin => right.sample_ids[byOrigin.get(origin)] };
+}
+
+// What a verified classification host archive states about its typed result, and the limit of that claim.
+function classificationHostSummary({ fields, tolerance, passed }) {
+  const parts = fields.map(field => field.different_labels !== undefined
+    ? `${field.different_labels} different predicted labels`
+    : `${field.field.replaceAll("_", " ")} max |Δ| ${field.maximum_absolute_difference.toExponential(1)}`);
+  return `${parts.join(", ")} against the primary Python SDK archive (rule ${tolerance.toExponential(0)}${passed ? "" : ", outside the rule"})`
+    + " · results-only DAG-ML archive: its fitted state is not replayed here and the browser runs no R or Octave";
+}
+
+// The one run of the case's host receipt that declares this archive, with the record it belongs to.
+async function declaredHostRun(evidence, item, path) {
+  const [declared, ...more] = (await hostRecord(item)).byPath.get(path) ?? [];
+  evidence.requireEvidence(declared !== undefined && more.length === 0,
+    "The host receipt does not declare this archive exactly once.");
+  return declared;
+}
+
+// A classification host archive (R or GNU Octave through DAG-ML, sealed under the owner's wire) is the measured result of
+// its receipt run only if it records what the receipt states: its method, the scenario, role and mode of the receipt
+// record, its runtime, the exact input data of the primary archive, and the digest the recorded replay names. Its typed
+// result is then compared with the primary archive's field by field (labels exactly, per-class fields under the
+// receipt's tolerance, as the stage compared them) and must reproduce the recorded comparison. The archive is a result:
+// the page replays nothing, and the replay the lane recorded for it is not re-run.
+function classificationHostOperand(evidence, primary, operand, { run, record }) {
+  const need = evidence.requireEvidence;
+  const [comparison, ...more] = (record.comparisons ?? []).filter(item => item.left === run.id);
+  need(comparison !== undefined && more.length === 0, "The host receipt states no single comparison for the archive.");
+  need(operand.run.method === primary.run.method && operand.run.scenario === record.id
+    && operand.run.role === run.role && operand.run.mode === run.mode,
+  "The archive is another method, scenario, role or mode than its host receipt states.");
+  requireStatedRuntime(evidence, operand, run);
+  need(operand.datasetSha256 === primary.datasetSha256 && comparison.dataset_sha256 === primary.datasetSha256
+    && operand.recipe.source_case?.dataset_sha256 === operand.datasetSha256,
+  "The archive does not contain the exact same input data.");
+  need(comparison.right_archive_sha256 === primary.sha256,
+    "The host receipt compares the archive with a different primary archive.");
+  need(record.replay?.archive_sha256 === operand.sha256, "The host receipt records another digest for the archive.");
+  const tolerance = comparison.tolerance;
+  need(Number.isFinite(tolerance) && tolerance >= 0, "The host receipt states an unsupported comparison rule.");
+  const archived = operand.result.outputs;
+  need(archived.length === primary.result.outputs.length && new Set(archived.map(output => output.name)).size === archived.length,
+    "The archive stores other fields than the primary archive.");
+  const fields = primary.result.outputs.map(expected => {
+    const output = archived.find(candidate => candidate.name === expected.name);
+    const same = key => output?.[key]?.length === expected[key].length && expected[key].every((value, i) => output[key][i] === value);
+    need(same("sample_ids") && same("classes") && output.values.length === expected.values.length,
+      `The ${expected.name} field has other sample IDs, class order or rows than the primary archive.`);
+    if (expected.name === "prediction_labels") {
+      const different = expected.values.filter((label, i) => label !== output.values[i]).length;
+      return { field: expected.name, different_labels: different, passed: different === 0 };
+    }
+    let maximum = 0;
+    let passed = true;
+    expected.values.forEach((row, i) => {
+      need(Array.isArray(row) && row.length === expected.classes.length && output.values[i].length === row.length
+        && row.every(Number.isFinite) && output.values[i].every(Number.isFinite), `Invalid ${expected.name} row.`);
+      row.forEach((value, j) => {
+        const difference = Math.abs(output.values[i][j] - value);
+        maximum = Math.max(maximum, difference);
+        passed &&= difference <= tolerance + tolerance * Math.abs(value);
+      });
+    });
+    return { field: expected.name, maximum_absolute_difference: maximum, atol: tolerance, rtol: tolerance, passed };
+  });
+  need(sameJson(fields, comparison.fields) && comparison.status === (fields.every(field => field.passed) ? "pass" : "fail"),
+    "The measured difference disagrees with the host receipt.");
+  const numeric = fields.filter(field => field.maximum_absolute_difference !== undefined);
+  const labelsOutput = archived.find(output => output.name === "prediction_labels");
+  return { fields, tolerance, passed: comparison.status === "pass",
+    differentLabels: fields.find(field => field.different_labels !== undefined)?.different_labels ?? 0,
+    maxAbsoluteDifference: numeric.length ? Math.max(...numeric.map(field => field.maximum_absolute_difference)) : undefined,
+    // The archived typed result of one held-out sample (the label and every per-class field, in the archived class order).
+    resultAt: index => [`${labelsOutput.sample_ids[index]} · ${labelsOutput.values[index]}`,
+      ...archived.filter(output => output !== labelsOutput).map(output =>
+        `${output.name.replaceAll("_", " ")} ${output.classes.map((name, j) => `${name} ${output.values[index][j].toPrecision(4)}`).join(", ")}`)
+    ].join(" · ") };
 }
 
 function diagnostics(label, executionLabel, partition, predictions, references, comparisons) {
@@ -877,7 +966,21 @@ async function startResultTable(entry, kind) {
     head.append(heading);
   }
   const body = table.createTBody();
-  target.append(controls, links, table);
+  // Host archives sealed under another wire (R and GNU Octave through DAG-ML) are verified one by one beside the primary
+  // pair, so a refused operand never hides the pair or its peers.
+  const hostTable = document.createElement("table");
+  hostTable.className = "docutils align-default";
+  hostTable.hidden = true;
+  hostTable.createCaption().textContent = "Host archive operands";
+  const hostHead = hostTable.createTHead().insertRow();
+  for (const title of ["Operand", "Verdict", "Max |Δ|", "Selected held-out sample", "Result and diagnostic"]) {
+    const heading = document.createElement("th");
+    heading.scope = "col";
+    heading.textContent = title;
+    hostHead.append(heading);
+  }
+  const hostBody = hostTable.createTBody();
+  target.append(controls, links, table, ...(classification ? [hostTable] : []));
   if (entry.cases.some(item => item.id === initialScenario)) scenarios.input.value = initialScenario;
   const [core, evidence] = await Promise.all([
     import(new URL("runtime/core/src/index.js", root)),
@@ -885,6 +988,54 @@ async function startResultTable(entry, kind) {
   ]);
   let loadRequest = 0;
   let rows = [];
+  let hostRows = [];
+  // The archived typed result of each verified host operand for the selected held-out sample.
+  function renderHostSamples() {
+    const index = Math.max(observations.input.selectedIndex, 0);
+    for (const item of hostRows) if (item.at) item.line.cells[3].textContent = item.at(index);
+  }
+  async function showHosts(current, binding, request) {
+    const operandLine = (...cells) => {
+      const line = document.createElement("tr");
+      for (const text of cells) line.insertCell().textContent = text;
+      return line;
+    };
+    const finish = lines => {
+      if (request !== loadRequest) return;
+      hostRows = lines;
+      hostBody.replaceChildren(...lines.map(item => item.line));
+      hostTable.hidden = lines.length === 0;
+      renderHostSamples();
+    };
+    let host;
+    try {
+      host = await hostRecord(current);
+    } catch (error) {
+      finish([{ line: operandLine("Host receipt", "Refused", "", "", error.message) }]);
+      return;
+    }
+    const lines = [];
+    // A DAG-ML host run names its wire and carries the replay its lane recorded; a run that drops the wire stays listed
+    // (and is refused) rather than silently disappearing. Runs sealed by Methods (Rust, WASM, CPU builds) are not hosts here.
+    for (const declared of [...host.byPath.values()].flat().filter(({ run, record }) => run.wire !== undefined || record.replay !== undefined)) {
+      const label = (current.variantArchives ?? []).find(item => item.path === declared.path)?.label ?? declared.run.id;
+      try {
+        evidence.requireEvidence(current.variantArchives?.some(item => item.path === declared.path),
+          "The host receipt names an archive this case does not list.");
+        const operand = await readCaseArchive(evidence, core.openN4aContainer, current, declared.path);
+        const checked = classificationHostOperand(evidence, binding, operand, declared);
+        lines.push({ at: checked.resultAt, line: operandLine(label,
+          checked.passed ? "Verified" : "Verified, outside the rule",
+          checked.maxAbsoluteDifference === undefined ? "—" : checked.maxAbsoluteDifference.toExponential(1), "",
+          `${operand.recipe.language} through DAG-ML (${operand.run.runtime.dag_cli_version ?? "version unrecorded"}): `
+          + classificationHostSummary(checked)) });
+      } catch (error) {
+        lines.push({ line: operandLine(label, "Refused", "", "",
+          `${declared.path.split("/").at(-1)} · ${declared.run.wire ?? evidence.METHODS_WIRE} wire: ${error.message}`) });
+      }
+    }
+    finish(lines);
+  }
   function renderObservation() {
     const format = selections
       ? value => value === undefined ? "Excluded" : String(value)
@@ -901,11 +1052,15 @@ async function startResultTable(entry, kind) {
     }
     body.replaceChildren(fragment);
     table.hidden = false;
+    renderHostSamples();
   }
   async function load() {
     const request = ++loadRequest;
     observations.input.disabled = true;
     table.hidden = true;
+    hostTable.hidden = true;
+    hostRows = [];
+    hostBody.replaceChildren();
     links.replaceChildren();
     const resultLabel = {
       selection: "selections", retention: "calibration masks", classification: "classification", folds: "fold assignments",
@@ -932,6 +1087,10 @@ async function startResultTable(entry, kind) {
           ? binding.run.role === "methods" && binding.recipe.language === "R" && binding.recipe.profile === undefined
           : binding.run.role === "binding" && profile.includes(binding.recipe.profile))
         && reference.recipe.profile === binding.recipe.profile, "The archive does not belong to this scenario.");
+      if (classification) {
+        await showHosts(current, binding, request);
+        if (request !== loadRequest) return;
+      }
       const compare = {
         selection: evidence.selectionComparison, retention: evidence.retentionComparison,
         classification: evidence.classificationComparison, folds: evidence.foldComparison,
@@ -1049,6 +1208,10 @@ function showRunOverview(entry) {
       const baseline = baselinePath === run.archive ? current : await read(baselinePath);
       evidence.requireEvidence(current.run.method === method && baseline.run.method === method
         && current.datasetSha256 === baseline.datasetSha256, "The selected archive belongs to another method or dataset.");
+      // An archive sealed under the DAG-ML classification wire is shown only as the host result its receipt describes.
+      const classified = current.wire === evidence.DAG_CLASSIFICATION_WIRE
+        ? classificationHostOperand(evidence, baseline, current, await declaredHostRun(evidence, item, run.archive))
+        : undefined;
       if (active !== request) return;
       const hostRuntime = current.run.runtime;
       const scope = hostRuntime.comparison_scope ?? hostRuntime.scope;
@@ -1056,7 +1219,8 @@ function showRunOverview(entry) {
         ? `${hostRuntime.implementation_language} · ${current.recipe.language} pipeline host` : current.recipe.language;
       details = { archive: run.archive, href: new URL(run.archive, root).href,
         runtime: [language, hostRuntime.sdk, hostRuntime.sdk_version, hostRuntime.entrypoint,
-          scope].filter(Boolean).join(" · "),
+          scope, ...(classified ? [hostRuntime.dag_cli_version, classificationHostSummary(classified)] : [])]
+          .filter(Boolean).join(" · "),
         recipe: current.recipe };
       status = undefined;
     } catch (error) {

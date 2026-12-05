@@ -1864,6 +1864,25 @@ the page never runs R, and readability grants no replay. `check_host_archives_br
 loads such a staged preview in Chromium, forces each refusal and, with `--forged`, serves
 resealed forgeries of the archive.
 
+The page reads the R and GNU Octave classification results sealed by DAG-ML the same way. The
+`matched-receipt.json` of a matched classification case declares each such run with its wire
+(`dag-ml.host-classification-qualification`, owner `dag-ml`), the comparison with the portable
+Python SDK archive, and the cold replay the host lane recorded for that exact archive; its archive
+paths are relative to the method folder. The archive is opened once, under the declared wire. It
+must record the runtime its receipt run states (compared as JSON structure), the method, role and
+mode of the receipt run, the scenario of its receipt record, and the exact input data of the primary
+archive; the digest of the archive must be the one the recorded replay names, and the receipt must
+compare it with the opened primary archive. The page then recomputes the comparison by field name
+(labels exactly, each per-class field under the receipt's tolerance) and requires it to equal the
+receipt's. The classification page lists each host as a "Host archive operands" row (verdict, max |Δ|,
+the archived label and per-class fields of the selected held-out sample), and the run overview shows
+its runtime, recipe and result summary. A mismatch (wire, runtime, digest, primary archive, measured
+difference, another host's archive or another dataset's) is refused as that operand's own row and
+overview diagnostic; the primary pair, the other host and every other run stay. These archives are
+results only: no Archive V2 fitted-state replay is claimed, the lane's cold replay is not re-run, and
+the browser runs neither R nor GNU Octave. `check_classifier_host_archives_browser.mjs` verifies one
+representative case (every matched case with `--all`) in Chromium and forces each refusal.
+
 ```sh
 python -m benchmarks.cross_binding.collect_augmentation_hosts --host r \
   --preview "$PYTHON_SCOPES_PREVIEW" --runs "$R_RUN_DIR" ... --out /tmp/r-hosts \
