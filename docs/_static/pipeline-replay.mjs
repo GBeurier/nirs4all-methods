@@ -130,14 +130,36 @@ async function readCaseArchive(evidence, openN4aContainer, item, path) {
 // rounding, and only when the receipt states it.
 const LINEAGE_COMPARISON = "sdk_generated_rows_vs_portable";
 
+// Structural equality of two parsed JSON values: objects by their keys, whatever their order; arrays by position.
+function sameJson(left, right) {
+  if (left === null || right === null || typeof left !== "object" || typeof right !== "object") return left === right;
+  const keys = Object.keys(left);
+  return Array.isArray(left) === Array.isArray(right) && keys.length === Object.keys(right).length
+    && keys.every(key => Object.hasOwn(right, key) && sameJson(left[key], right[key]));
+}
+
 function lineageOperand(evidence, primary, operand, run, comparison) {
   const need = evidence.requireEvidence;
   need(operand.run.method === primary.run.method && operand.run.scenario === primary.run.scenario
     && operand.run.role === run.role && operand.run.mode === run.mode,
   "The archive is another method, scenario or role than its host receipt states.");
+  // The archive is the measured host operand only if it records the runtime its verified host receipt states (SDK
+  // revision, Methods build, seed, provenance): a resealed archive of the same method and dataset is another run, even
+  // when its rounded result still agrees. The names of the differing fields are shown, never their values.
+  const recorded = operand.run.runtime;
+  const stated = run.runtime;
+  const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value);
+  need(isRecord(recorded) && isRecord(stated) && sameJson(recorded, stated),
+    `The archive records another runtime than its host receipt states${isRecord(recorded) && isRecord(stated)
+      ? ` (${[...new Set([...Object.keys(recorded), ...Object.keys(stated)])]
+        .filter(key => !sameJson(recorded[key], stated[key])).join(", ")})` : ""}.`);
   need(operand.datasetSha256 === primary.datasetSha256, "The archive does not contain the exact same input data.");
   need(comparison.left_archive_sha256 === primary.sha256,
     "The host receipt compares the archive with a different primary archive.");
+  // A receipt that also states the digest of the host archive (right_archive_sha256) must state the opened one; the
+  // R sample-augmentation receipts do not state it, and none is required.
+  need(comparison.right_archive_sha256 === undefined || comparison.right_archive_sha256 === operand.sha256,
+    "The host receipt states another digest for the archive.");
   need(comparison.metric === "elementwise_allclose" && Number.isFinite(comparison.atol) && Number.isFinite(comparison.rtol)
     && typeof comparison.right_rounded_to_binary32 === "boolean", "The host receipt states an unsupported comparison rule.");
   const { fit, evaluate } = primary.dataset;

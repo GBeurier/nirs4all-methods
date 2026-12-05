@@ -6,9 +6,11 @@
  * show that archive as a verified operand (its measured difference equals the receipt's), offer its run in the run
  * overview, and never run R. A case without such an archive must show no operand table. Refusals are then forced through
  * the page's own requests: a receipt that names the wrong or an unknown wire, an archive whose bytes changed, a recorded
- * difference or primary digest that is false, an archive the case does not list, and (with --forged) resealed forgeries
- * of owner, schema version, member paths or content. Every refusal must be shown as that operand's own diagnostic while
- * the primary pair and the other operands stay loaded.
+ * difference or primary digest that is false, a runtime (seed, SDK revision, Methods build) or archive digest the receipt
+ * states differently from the archive, an archive the case does not list, and (with --forged) resealed forgeries of
+ * owner, schema version, member paths, content or recorded runtime. Every refusal must be shown as that operand's own
+ * diagnostic while the primary and reference rows and the other operands stay verified; a receipt that states the same
+ * runtime in another key order, or the archive's own digest, must still verify.
  *
  *   node check_host_archives_browser.mjs --preview DIR --ui ui.iife.js --playwright playwright/index.mjs
  *        --chrome /path/to/chrome [--page pipeline-replay.mjs] [--forged DIR] [--receipt out.json]
@@ -214,6 +216,7 @@ async function refusal(label, { method, item, hosted, primary }, route, expected
     const refused = rows.filter(text => /Refused/.test(text));
     assert.ok(refused.length > 0 && refused.some(text => expected.test(text)), `${label}: expected ${expected} in ${rows.join(" || ")}`);
     assert.ok(!/Cannot load/.test(status), `${label}: the primary pair must stay loaded: ${status}`);
+    assert.ok(rows.slice(0, 2).every(text => /Verified/.test(text)), `${label}: the primary and reference rows stay verified: ${rows.slice(0, 2).join(" || ")}`);
     assert.ok(await page.getByRole("link", { name: /archive/i }).count() >= 2, `${label}: the archive links stay`);
     let overview;
     if (overviewProbe) {
@@ -224,6 +227,21 @@ async function refusal(label, { method, item, hosted, primary }, route, expected
     }
     assert.deepEqual(errors.filter(error => !/^HTTP 404 /.test(error)), []);
     return { label, method, scenario: item.id, operands: rows, ...(overview && { overview: overview.slice(0, 400) }) };
+  } finally {
+    await context.close();
+  }
+}
+
+// A receipt variation that must not refuse the operand: its row is verified, beside the primary and reference rows.
+async function accepted(label, { method, item, hosted }, route) {
+  const { context, page, errors } = await open(method, item.id, { route });
+  try {
+    await loaded(page, label);
+    await settled(page, hosted.length, label);
+    const rows = (await operandTable(page).getByRole("row").allInnerTexts()).slice(1).map(text => text.replace(/\s+/g, " "));
+    assert.ok(rows.every(text => /Verified/.test(text) && !/Refused/.test(text)), `${label}: expected every row verified: ${rows.join(" || ")}`);
+    assert.deepEqual(errors, []);
+    return { label, operands: rows };
   } finally {
     await context.close();
   }
@@ -248,6 +266,27 @@ try {
   const flipped = Buffer.from(bytes);
   flipped[Math.floor(flipped.length / 2)] ^= 0x01;
   const wrong = { implementation: target.implementation, expect: /Cannot read this pipeline run\./ };
+  // Reading a sealed archive in the run overview grants nothing: the receipt's runtime refusal does not unread it.
+  const readable = { implementation: target.implementation, expect: /Pipeline parameters/ };
+  const sealedDigest = createHash("sha256").update(bytes).digest("hex");
+  const withPeer = edit => async page => {
+    const peer = `${target.path.replace(/\.n4a$/, "")}-peer.n4a`;
+    const index = structuredClone(catalog);
+    const { cases: listed, scenarios } = index[sample.method];
+    const subject = listed.find(item => item.id === sample.item.id);
+    subject.variantArchives.push({ label: `${target.label} (peer)`, path: peer });
+    const variants = scenarios.find(item => item.id === sample.item.id).variants;
+    variants.push(structuredClone(variants[subject.variantArchives.findIndex(item => item.path === target.path)]));
+    await page.route("**/qualification/index.json", route => route.fulfill(json(index)));
+    await rewriteReceipt((record, run, comparison) => {
+      const copy = structuredClone(run);
+      Object.assign(copy, { id: `${run.id}-peer`, archive: `${dirname(run.archive)}/${peer.split("/").at(-1)}` });
+      edit(copy);
+      record.runs.push(copy);
+      record.comparisons.push({ ...comparison, right: copy.id });
+    })(page);
+    await page.route(`**/qualification/${peer}`, route => route.fulfill({ status: 200, contentType: "application/octet-stream", body: bytes }));
+  };
   const refusals = [
     await refusal("receipt names the Methods wire for an archive sealed under another", sample, rewriteReceipt((_, run) => { delete run.wire; }),
       /Unsupported archived record/, wrong),
@@ -262,31 +301,44 @@ try {
       rewriteReceipt((_, run) => { run.archive = `../${sample.item.reference.split("/").at(-1)}`; }), /does not list/),
     await refusal("receipt declares an archive that is the primary Methods archive under the other wire", sample,
       serve(await readFile(join(preview, sample.item.native))), /Unsupported archived record/),
-    // The same sealed archive listed a second time and declared under an unknown wire: its row is refused, its peer is not.
-    await refusal("a refused operand does not hide its valid peer", sample, async page => {
-      const peer = `${target.path.replace(/\.n4a$/, "")}-peer.n4a`;
-      const index = structuredClone(catalog);
-      const { cases: listed, scenarios } = index[sample.method];
-      const subject = listed.find(item => item.id === sample.item.id);
-      subject.variantArchives.push({ label: `${target.label} (peer)`, path: peer });
-      const variants = scenarios.find(item => item.id === sample.item.id).variants;
-      variants.push(structuredClone(variants[subject.variantArchives.findIndex(item => item.path === target.path)]));
-      await page.route("**/qualification/index.json", route => route.fulfill(json(index)));
-      await rewriteReceipt((record, run, comparison) => {
-        record.runs.push({ ...run, id: `${run.id}-peer`, wire: "nirs4all-x.other-qualification", archive: `${dirname(run.archive)}/${peer.split("/").at(-1)}` });
-        record.comparisons.push({ ...comparison, right: `${run.id}-peer` });
-      })(page);
-      await page.route(`**/qualification/${peer}`, route => route.fulfill({ status: 200, contentType: "application/octet-stream", body: bytes }));
-    }, /Unknown archive wire/),
+    // The same sealed archive listed a second time with one declaration changed: its row is refused, its peer's is not.
+    await refusal("a refused operand does not hide its valid peer", sample, withPeer(peer => { peer.wire = "nirs4all-x.other-qualification"; }),
+      /Unknown archive wire/),
+    await refusal("a peer whose receipt states another seed is refused beside its valid peer", sample,
+      withPeer(peer => { peer.runtime.seed += 1; }), /another runtime than its host receipt states \(seed\)/),
+    await refusal("receipt states another seed", sample, rewriteReceipt((_, run) => { run.runtime.seed += 1; }),
+      /another runtime than its host receipt states \(seed\)/, readable),
+    await refusal("receipt states another SDK revision and Methods build", sample, rewriteReceipt((_, run) => {
+      run.runtime.sdk_git_commit = "0".repeat(40);
+      run.runtime.native_library_sha256 = "f".repeat(64);
+    }), /another runtime than its host receipt states \((?:sdk_git_commit, native_library_sha256|native_library_sha256, sdk_git_commit)\)/, readable),
+    await refusal("receipt states a runtime field the archive does not record", sample,
+      rewriteReceipt((_, run) => { run.runtime.provenance = "unrecorded"; }), /another runtime than its host receipt states \(provenance\)/),
+    await refusal("receipt omits a runtime field the archive records", sample,
+      rewriteReceipt((_, run) => { delete run.runtime.seed; }), /another runtime than its host receipt states \(seed\)/),
+    await refusal("receipt states no runtime", sample, rewriteReceipt((_, run) => { delete run.runtime; }),
+      /another runtime than its host receipt states\./),
+    await refusal("receipt states another digest for the host archive", sample,
+      rewriteReceipt((_, __, comparison) => { comparison.right_archive_sha256 = "0".repeat(64); }), /another digest for the archive/),
     // One archive declared under two wires has no single wire to be read under: neither declaration is trusted.
     await refusal("an archive declared under two wires", sample, rewriteReceipt((record, run, comparison) => {
       record.runs.push({ ...run, id: `${run.id}-again`, wire: "nirs4all-x.other-qualification" });
       record.comparisons.push({ ...comparison, right: `${run.id}-again` });
     }), /more than one wire/),
   ];
-  const peers = refusals.find(({ label }) => label.startsWith("a refused operand")).operands;
-  assert.ok(peers.some(text => /Verified/.test(text)) && peers.some(text => /Refused/.test(text)),
-    `The refused operand and its valid peer must both be shown: ${JSON.stringify(peers)}`);
+  // Beside the refused peer, the operand of the same archive stays verified (its own row, not the primary's).
+  for (const text of ["a refused operand", "a peer whose receipt"]) {
+    const peers = refusals.find(({ label }) => label.startsWith(text)).operands;
+    const own = peers.find(row => row.startsWith(`${target.label} `) && !row.startsWith(`${target.label} (peer)`));
+    const peer = peers.find(row => row.startsWith(`${target.label} (peer)`));
+    assert.ok(/Verified/.test(own) && /Refused/.test(peer), `The refused operand and its valid peer must both be shown: ${JSON.stringify(peers)}`);
+  }
+  const accepts = [
+    await accepted("receipt states its runtime in another key order", sample,
+      rewriteReceipt((_, run) => { run.runtime = Object.fromEntries(Object.entries(run.runtime).reverse()); })),
+    await accepted("receipt states the digest of the host archive", sample,
+      rewriteReceipt((_, __, comparison) => { comparison.right_archive_sha256 = sealedDigest; })),
+  ];
   const forged = [];
   const failures = [];
   if (values.forged) {
@@ -310,7 +362,7 @@ try {
     browser: browser.version(), origin: "http://127.0.0.1:<ephemeral>",
     page: { sha256: createHash("sha256").update(await readFile(files.get("/pipeline-replay.mjs"))).digest("hex") },
     ui: { sha256: createHash("sha256").update(await readFile(resolve(values.ui))).digest("hex") },
-    cases: receipts, refusals, forged,
+    cases: receipts, refusals, accepted: accepts, forged,
   };
   if (values.receipt) await writeFile(values.receipt, JSON.stringify(result, null, 2) + "\n");
   console.log(JSON.stringify(result, null, 2));

@@ -1753,10 +1753,16 @@ opens. For a case whose receipt compares an archive by `sdk_generated_rows_vs_po
 it lists the primary and reference archives and each such operand in one "Host archive
 operands" table. It recomputes the difference from the sealed rows, matched by origin row
 with the receipt's binary32 normalization, and requires it to equal the receipt's recorded
-value and rule. A mismatched owner, schema version, member path, scenario, dataset, origin
-lineage or digest, a receipt that names an unknown wire or two wires for one archive, and
-an archive the case does not list are refused as that operand's own row, with the wire and
-file named; the primary pair and the other operands stay. The run overview reads the same
+value and rule. The archive must also record the runtime its receipt run states (SDK
+revision, Methods build, seed and provenance, compared as JSON structure whatever the key
+order, so a resealed archive of the same method and dataset with other runtime provenance is
+not the measured host operand), and, when the receipt comparison states `right_archive_sha256`,
+the digest of the opened archive; the R sample-augmentation receipts state no such digest and
+none is required. A mismatched owner, schema version, member path, scenario, runtime,
+dataset, origin lineage or digest, a receipt that names an unknown wire or two wires for one
+archive, and an archive the case does not list are refused as that operand's own row, with the
+wire and file named (the differing runtime fields are named, not their values); the primary
+pair and the other operands stay. The run overview reads the same
 archive under the same declared wire. The R archive is a result, not a recipe to execute:
 the page never runs R, and readability grants no replay. `check_host_archives_browser.mjs`
 loads such a staged preview in Chromium, forces each refusal and, with `--forged`, serves

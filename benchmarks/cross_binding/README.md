@@ -201,9 +201,12 @@ through Core and compares it by origin row with the primary archive; see
 Chromium context: a case with such an archive must show it as a verified operand and in
 the run overview, and a case without one must show no operand table. It then forces
 each refusal (wrong or unknown wire, changed bytes, a false recorded difference or primary
-digest, an unlisted archive, one archive under two wires) and, with `--forged DIR`, serves
-the resealed forgeries named by `DIR/forged.json`, asserting that each is refused as that
-operand's own row while the primary pair and the valid peers stay.
+digest, a runtime or archive digest the receipt states differently from the archive, an
+unlisted archive, one archive under two wires) and, with `--forged DIR`, serves the
+resealed forgeries named by `DIR/forged.json`, asserting that each is refused as that
+operand's own row while the primary and reference rows and the valid peers stay verified.
+A receipt that states the same runtime in another key order, or the archive's own
+`right_archive_sha256`, must still verify.
 
 ```sh
 node check_host_archives_browser.mjs --preview DIR --ui ui.iife.js \
