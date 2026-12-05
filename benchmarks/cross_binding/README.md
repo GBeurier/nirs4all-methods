@@ -467,19 +467,19 @@ the terminal learner) through the R SDK, the Core WASM SDK, the Core Rust SDK
 vector is passed as the `fold_ids` fit input where the selector declares it.
 Each scope is sealed as a results-only `.n4a` with the exact ordered selected
 columns, the labelled axis and the binary32 projection of the held-out rows,
-and every archive is replayed in a fresh process before it counts. The host's
-selected indices come from its own SDK, except in Octave, whose MEX and DAG
-adapter return predictions only (`RolePipeline.stepFitResult` publishes no
-entry for an imported selector state): its selected columns are read from the
-exported selector state with the Methods Python binding, and the receipt says
-so. With `--octave-fold-ids`, Octave receives the archived fold vector through
+and every archive is replayed in a fresh process before it counts. The Octave
+qualification adapter returns its predictions and fitted selector state. The
+collector reads the selected columns from that state through the Methods C ABI
+with the Python binding and records this read path in the receipt. With
+`--octave-fold-ids`, Octave receives the archived fold vector through
 the DAG adapter's sample-ID keyed `fold_ids` row input at REFIT only, and the
 fit audit must show that vector for the fit rows. A scope the host cannot
 receive (Octave without `--octave-fold-ids`; the `selection.interval` window
 generator has no generic selector role) is reported as unmatched, never run
 with another plan. Attach the sealed roots
-with `stage_spectral_sdk_preview --selection-host-replays ROOT`, giving all
-hosts of a case in one call.
+with `stage_spectral_sdk_preview --selection-host-replays ROOT`. Later host
+runs can be added to an existing case. The stager rechecks every receipt and
+refuses duplicate host routes.
 
 `python -m benchmarks.cross_binding.replay_cpp_pipeline_archives --kind
 spectra|diagnostics --preview STAGED --build-root BUILD --revision REV

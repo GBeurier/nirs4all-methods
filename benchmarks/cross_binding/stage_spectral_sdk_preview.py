@@ -2008,9 +2008,10 @@ def stage_spectral_hosts(stage, catalog, roots, sdk, node, *, output="spectra"):
             receipt_path = (folder / receipt_filename).as_posix()
             if previous and previous != receipt_path:
                 raise ValueError(f"{method}/{item['id']}: invalid host receipt path")
-            if previous and output in {"prediction", "selection"}:
+            if previous and output == "prediction":
                 raise ValueError(f"{method}/{item['id']}: an archived {output} host receipt already exists")
             receipts = json.loads((stage / previous).read_bytes()) if previous else []
+            existing_selection_rows = sum(len(host["comparisons"]) for _, host in receipts) if output == "selection" else 0
             for source, host in attached:
                 host = deepcopy(host)
                 for run in host["runs"]:
@@ -2020,6 +2021,8 @@ def stage_spectral_hosts(stage, catalog, roots, sdk, node, *, output="spectra"):
                         raise ValueError(f"{method}/{item['id']}: invalid build archive name")
                     archive_path = Path(path_key(group)) / host_filename
                     target = stage / folder / archive_path
+                    if output == "selection" and target.exists():
+                        raise ValueError(f"{method}/{item['id']}: an archived selection host already uses {archive_path}")
                     target.parent.mkdir(exist_ok=True)
                     temporary = target.with_suffix(".n4a.tmp")
                     shutil.copyfile(source / archive_path, temporary)
@@ -2034,6 +2037,8 @@ def stage_spectral_hosts(stage, catalog, roots, sdk, node, *, output="spectra"):
             write_json(temporary, receipts)
             temporary.replace(stage / receipt_path)
             if output in {"prediction", "selection"}:
+                rows = rows[existing_selection_rows:]
+                links = links[existing_selection_rows:]
                 scenario["variants"].extend(rows)
                 item.setdefault("variantArchives", []).extend(links)
             else:

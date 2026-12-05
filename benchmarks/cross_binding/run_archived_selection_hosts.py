@@ -223,10 +223,9 @@ def run_octave(args, found, work):
     A selector that takes the archived ``fold_ids`` receives it through the DAG adapter's sample-ID keyed ``fold_ids``
     row input, at REFIT only, when ``--octave-fold-ids`` is given; the fit audit must show the archived vector of the
     fit rows. Without the flag such a scope stays unsupported, never run under another fold plan. The Octave
-    controller returns predictions only, and the MEX ``RolePipeline.stepFitResult`` publishes no entry for an
-    imported selector state: the selected columns are read
-    from the exported REFIT selector state with the Methods Python binding (declared in ``selection_reader``), which
-    also projects the held-out rows.
+    qualification adapter returns predictions and the REFIT payload. The collector reads the selected columns from
+    the fitted selector state through the Methods Python binding (declared in ``selection_reader``), which also
+    projects the held-out rows.
     """
     import importlib.metadata
 
