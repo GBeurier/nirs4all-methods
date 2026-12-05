@@ -16,13 +16,12 @@ does it without editing any sealed archive and without bypassing the role or sou
 """
 
 import argparse
-import hashlib
 import json
 import shutil
-import zipfile
 from pathlib import Path
 
 from benchmarks.cross_binding import r_external_transform_evidence as ev
+from benchmarks.cross_binding import reference_adoption
 from benchmarks.cross_binding.pipeline_qualification import collect, write_json
 from benchmarks.cross_binding.run_r_external_transforms import (
     FAMILIES,
@@ -32,33 +31,17 @@ from benchmarks.cross_binding.run_r_external_transforms import (
     sha256_file,
 )
 
-PROOF = "reference-adoption.json"
-MEMBERS = ("manifest.json", "dataset.json", "recipe.json", "result.json", "run.json")
+PROOF = reference_adoption.PROOF
 
 
 def _members(archive: Path) -> dict:
     """The members of a sealed archive as parsed from its exact bytes (the Core reader returns JSON through JavaScript)."""
-    with zipfile.ZipFile(archive) as container:
-        return {name: json.loads(container.read(name)) for name in ("dataset.json", "recipe.json", "result.json", "run.json")} | {
-            "bytes": {name: hashlib.sha256(container.read(name)).hexdigest() for name in MEMBERS}}
+    return reference_adoption.members(archive)
 
 
 def verify_promotion(source: Path, adopted: Path, derived: dict) -> dict:
-    """Prove that ``adopted`` is ``source`` under the reference role: the members that must not change do not, and the run
-    record differs only by its role and the derivation record. Returns the digests the proof records."""
-    one, two = _members(source), _members(adopted)
-    for name in ev.ADOPTION_UNCHANGED:
-        if one["bytes"][name] != two["bytes"][name]:
-            raise ValueError(f"{adopted.name}: {name} differs from the sealed source archive")
-    old, new = one["run.json"], two["run.json"]
-    runtime = {key: value for key, value in new["runtime"].items() if key != "derived_from"}
-    if (new["runtime"].get("derived_from") != derived or runtime != old["runtime"]
-            or {**new, "role": old["role"], "runtime": runtime} != old
-            or (new["role"], old["role"]) != ("reference", "third_party")):
-        raise ValueError(f"{adopted.name}: the run record is not the source's with only the role and the derivation changed")
-    return {"members_unchanged": {name: one["bytes"][name] for name in ev.ADOPTION_UNCHANGED},
-            "source_run": {key: old[key] for key in ("method", "scenario", "mode", "role")},
-            "adopted_run": {key: new[key] for key in ("method", "scenario", "mode", "role")}}
+    """Prove that ``adopted`` is ``source`` under the reference role (the contract's own check)."""
+    return reference_adoption.promotion(source, adopted, derived)
 
 
 def _case_proof(method: str, item: dict, scenario: dict, root: Path, source: Path, adopted: Path, control: Path,
@@ -83,21 +66,7 @@ def _case_proof(method: str, item: dict, scenario: dict, root: Path, source: Pat
 
 def verify_adoption(root: Path, method: str, case: dict) -> dict:
     """Re-check the proof of one adopted case against the files it names; returns the proof record of the case."""
-    receipt = case["referenceAdoption"]
-    document = (root / receipt["proof"]).resolve()
-    if not document.is_relative_to(root) or sha256_file(document) != receipt["sha256"]:
-        raise ValueError(f"{method}/{case['id']}: the reference adoption proof differs from its digest")
-    proof = json.loads(document.read_bytes())["cases"][case["id"]]
-    adopted = (root / case["reference"]).resolve()
-    if not adopted.is_relative_to(root) or proof["adopted"]["archive"] != case["reference"] or sha256_file(adopted) != proof["adopted"]["archive_sha256"]:
-        raise ValueError(f"{method}/{case['id']}: the case reference is not the adopted archive of its proof")
-    for name, digest in ((proof["source"]["archive"], proof["source"]["archive_sha256"]),
-                         (proof["previous"]["reference_archive"], proof["previous"]["reference_archive_sha256"])):
-        if sha256_file(root / name) != digest:
-            raise ValueError(f"{method}/{case['id']}: {name} differs from the digest of the proof")
-    if verify_promotion(root / proof["source"]["archive"], adopted, proof["adopted"]["derived_from"]) != proof["promotion"]:
-        raise ValueError(f"{method}/{case['id']}: the promotion differs from its proof")
-    return proof
+    return reference_adoption.check_proof(root.resolve(), method, case)
 
 
 def adopt(args: argparse.Namespace) -> None:

@@ -17,6 +17,10 @@ checked by their own stager run, byte for byte, and refuses to guess:
   the earlier reference result reproduced by the new one within the tolerance the case declares (computed, recorded), every host,
   variant, library and identity row kept, the earlier files all present. The rows measured against the reference (comparison,
   C++ pipeline, direct controls) are re-derived by the later staging; they may change but not disappear.
+  A case that carries ``referenceAdoption`` (a stock R SDK run promoted to the scope's reference, see ``reference_adoption``) is
+  adopted under that proof instead: the proof binds the old and the new archives and the original case row for row, the earlier
+  NumPy reference, its identity proof and its links are kept, the declared parameters and adapter are identical, and the rows are
+  compared within the case's own typed spectral tolerance (absolute, never the proof's). Without a valid proof it is refused.
 * A matched receipt that only **grows** (the earlier host groups present and equal, new groups added) is an extension.
 * Cases with different ids stay separate scopes, even when they describe the same scenario.
 * The packaged ``runtime/`` and the registered ``runtimes/<id>/`` come from one named source (more can be added with
@@ -47,7 +51,7 @@ from copy import deepcopy
 from hashlib import sha256
 from pathlib import Path
 
-from benchmarks.cross_binding import wasm_replay_runtimes
+from benchmarks.cross_binding import reference_adoption, wasm_replay_runtimes
 
 RECEIPT = "comparison-index.json"
 IDENTITY_MEMBERS = ("dataset.json", "recipe.json", "result.json")
@@ -472,6 +476,75 @@ def declared_tolerance(case: dict) -> float | None:
     return max(values) if values else None
 
 
+PROOF_ERRORS = (ValueError, KeyError, TypeError, OSError, zipfile.BadZipFile, json.JSONDecodeError)
+
+
+def adoption_proof(earlier: Choice, later: Choice) -> tuple[dict | None, list[str]]:
+    """The checked ``referenceAdoption`` of a later case, as ``(proof, problems)``.
+
+    ``(None, [])`` is an adoption without a proof (the generic rule applies). A later reference archive that derives from another
+    archive must have a proof, an invalid proof is a problem, and so is an earlier case the proof does not describe row for row."""
+    root = later.source.root
+    try:
+        derived = reference_adoption.derived_from(root / later.case["reference"])
+    except PROOF_ERRORS as error:
+        return None, [f"the later reference archive cannot be read: {error}"]
+    if "referenceAdoption" not in later.case:
+        return None, ["the later reference archive derives from another archive but the case carries no referenceAdoption"] if derived else []
+    problems = ["an adopted reference is not adopted again"] if "referenceAdoption" in earlier.case else []
+    try:
+        record = reference_adoption.check_case(root, later.method, later.case, later.scenario)
+        proof = reference_adoption.check_proof(root, later.method, later.case)
+        if error := reference_adoption.previous_state_error(proof, earlier.case, earlier.scenario):
+            problems.append(error)
+        previous = proof["previous"]
+        if digest(earlier.source.root / earlier.case["reference"]) != previous["reference_archive_sha256"]:
+            problems.append("the earlier reference archive is not the one the adoption proof names")
+        pinned = earlier.case.get("referenceIdentity")
+        if pinned and (not (earlier.source.root / pinned["proof"]).is_file() or digest(earlier.source.root / pinned["proof"]) != pinned["sha256"]):
+            problems.append("the earlier case's reference identity proof does not match its recorded sha256")
+        if (wanted := previous.get("reference_identity_sha256")) is not None:
+            kept = earlier.source.root / earlier.method / reference_adoption.IDENTITY_PROOF
+            if not kept.is_file() or digest(kept) != wanted:
+                problems.append("the earlier reference identity proof is not the one the adoption proof names")
+        problems += receipt_links_problems(earlier, later)
+    except PROOF_ERRORS as error:
+        return None, problems + [f"referenceAdoption: {error}"]
+    if problems:
+        return None, [f"referenceAdoption: {item}" for item in problems]
+    summary = {key: record[key] for key in ("proof_sha256", "tolerance", "adapter", "source_archive_sha256", "adopted_archive_sha256",
+                                            "earlier_reference_archive_sha256", "earlier_reference_rows")}
+    summary["tolerance_source"] = "the case's typed absolute spectral tolerance, equal in both stagings"
+    return {"record": record, "proof": proof, "summary": summary}, []
+
+
+def receipt_links_problems(earlier: Choice, later: Choice) -> list[str]:
+    """Every run and comparison link of the earlier receipt is still in the later one (a link may only gain its two routing keys)."""
+    if not earlier.receipt:
+        return []
+    if not later.receipt:
+        return ["the later staging dropped the comparison receipt of the case"]
+    old, new = earlier.receipt, later.receipt
+    problems = []
+    if {key: value for key, value in old.items() if key not in ("runs", "comparisons")} != {
+            key: value for key, value in new.items() if key not in ("runs", "comparisons")}:
+        problems.append("the comparison receipt changed beyond its runs and comparisons")
+    if not all(run in new.get("runs", []) for run in old.get("runs", [])):
+        problems.append("a run of the earlier comparison receipt is not kept")
+    if not all(reference_adoption.link_retained(row, new.get("comparisons", [])) for row in old.get("comparisons", [])):
+        problems.append("a comparison link of the earlier receipt is not kept")
+    return problems
+
+
+def adopted_files_problems(earlier: Choice, before: dict[str, str], after: dict[str, str]) -> list[str]:
+    """Files of the earlier case an adoption may not rewrite (a missing one is refused by the generic rule): only the C++ archive
+    measured against the old reference is re-sealed."""
+    remeasured = bool(earlier.case.get("cppNative"))
+    rewritten = sorted(name for name in before if name in after and before[name] != after[name]
+                       and not (remeasured and name.startswith(reference_adoption.REMEASURED_PREFIX)))
+    return [f"archives or files of the earlier case were rewritten: {rewritten[:5]}"] if rewritten else []
+
+
 def adoption(earlier: Choice, later: Choice, reason: str | None) -> dict:
     """Replace the reference of an earlier staging by an independently verified one, or raise ConflictError.
 
@@ -486,14 +559,19 @@ def adoption(earlier: Choice, later: Choice, reason: str | None) -> dict:
     if not reason:
         raise ConflictError(f"{label}: an adoption needs a written reason")
     problems: list[str] = []
+    proof, proof_problems = adoption_proof(earlier, later)
+    if proof_problems:  # a refused proof is final: the generic rules below would read archives the proof already found unreadable
+        raise ConflictError(f"{label}: not an adoption of an independent reference: {', '.join(proof_problems)}")
     for key in sorted(SCIENTIFIC_CASE_KEYS - ADOPTED_ROWS):
         if earlier.case.get(key) != later.case.get(key):
             problems.append(f"case field {key} differs")
-    free = SCIENTIFIC_CASE_KEYS | ADDITIVE_CASE_KEYS | DERIVED_CASE_KEYS | RESTATED_CASE_KEYS
+    free = SCIENTIFIC_CASE_KEYS | ADDITIVE_CASE_KEYS | DERIVED_CASE_KEYS | RESTATED_CASE_KEYS | (
+        {"referenceAdoption"} if proof else frozenset())
     for key in sorted(set(earlier.case) | set(later.case)):
         if key not in free and earlier.case.get(key) != later.case.get(key):
             problems.append(f"case field {key} differs")
-    for key in sorted(HOST_BOUND_CASE_KEYS & set(earlier.case)):
+    # The proof states the earlier reference identity and binds the file; the later case may then carry the pin or leave it to the proof.
+    for key in sorted((HOST_BOUND_CASE_KEYS - ({"referenceIdentity"} if proof else frozenset())) & set(earlier.case)):
         if not _grows(earlier.case[key], later.case.get(key)):
             problems.append(f"case field {key} is not preserved")
     if "libraryArchives" in earlier.case and not _grows(earlier.case["libraryArchives"], later.case.get("libraryArchives")):
@@ -549,15 +627,22 @@ def adoption(earlier: Choice, later: Choice, reason: str | None) -> dict:
     recorded = digest(earlier.source.root / earlier.case["native"]) != digest(later.source.root / later.case["native"])
     if recorded and (bound or any(earlier.case.get(key) for key in HOST_BOUND_CASE_KEYS)):
         problems.append("the native archive was re-recorded under rows bound to its digest")
-    tolerance = declared_tolerance(later.case)
-    if tolerance is None:
-        problems.append("the later case declares no field tolerance to check the reference result against")
+    if proof:
+        problems += adopted_files_problems(earlier, before, after)
+        tolerance = proof["record"]["tolerance"]
+    else:
+        tolerance = declared_tolerance(later.case)
+        if tolerance is None:
+            problems.append("the later case declares no field tolerance to check the reference result against")
     if problems:
         raise ConflictError(f"{label}: not an adoption of an independent reference: {', '.join(problems)}")
-    difference = result_difference(earlier, later, "reference", superset=True)
-    if not difference["relative_to_scale"] <= tolerance:
-        raise ConflictError(f"{label}: the adopted reference moves the earlier reference result by "
-                            f"{difference['relative_to_scale']:.3e} of its scale, outside the declared tolerance {tolerance}")
+    if proof:  # the rows were compared at the typed absolute tolerance by the contract; nothing is re-derived with another rule
+        difference = {**proof["record"]["earlier_reference_rows"]}
+    else:
+        difference = result_difference(earlier, later, "reference", superset=True)
+        if not difference["relative_to_scale"] <= tolerance:
+            raise ConflictError(f"{label}: the adopted reference moves the earlier reference result by "
+                                f"{difference['relative_to_scale']:.3e} of its scale, outside the declared tolerance {tolerance}")
     record = {"method": earlier.method, "case": earlier.case["id"], "earlier": earlier.source.name, "later": later.source.name,
               "decision": "adopted", "kept": later.source.name, "reason": reason,
               "identity_sha256": {"native": native[1], "reference_earlier": reference[0], "reference_later": reference[1]},
@@ -569,6 +654,8 @@ def adoption(earlier: Choice, later: Choice, reason: str | None) -> dict:
               "files_changed": changed, "files_added": sorted(name for name in after if name not in before)}
     if grown:
         record["matched_receipt_added_hosts"] = grown
+    if proof:
+        record["reference_adoption"] = proof["summary"]
     return record
 
 
@@ -587,6 +674,23 @@ def proof_file(choice: Choice) -> tuple[str, str] | None:
     if not file.is_file() or digest(file) != expected:
         raise ConflictError(f"{label}: the reference identity proof {path} is missing or does not match its recorded sha256")
     return path, expected
+
+
+def proof_files(choice: Choice) -> list[tuple[str, str]]:
+    """Every method-level proof file a case pins, each with its sha256 checked against its bytes: the reference identity proof, the
+    reference adoption proof, and the earlier identity proof an adoption proof names (the adopted case no longer pins it)."""
+    files = [pinned] if (pinned := proof_file(choice)) else []
+    adopted = choice.case.get("referenceAdoption")
+    if adopted:
+        label = f"{choice.method}/{choice.case['id']}"
+        try:
+            proof = reference_adoption.check_proof(choice.source.root, choice.method, choice.case)
+        except PROOF_ERRORS as error:
+            raise ConflictError(f"{label}: referenceAdoption: {error}") from error
+        files.append((adopted["proof"], adopted["sha256"]))
+        if (wanted := proof["previous"].get("reference_identity_sha256")) is not None:
+            files.append((f"{choice.method}/{reference_adoption.IDENTITY_PROOF}", wanted))
+    return list(dict.fromkeys(files))
 
 
 def route_runtimes(preview: Path, index: dict, *, assign: bool) -> dict[str, int]:
@@ -709,10 +813,9 @@ def merge(sources: list[Source], runtime_from: str, out: Path, supersede: dict[s
             shutil.copytree(choice.directory, target, copy_function=place)
             for relative, value in tree(target).items():
                 lineage[f"{method}/{identifier}/{relative}"] = {"sha256": value, "source": choice.source.name}
-            proof = proof_file(choice)
-            if proof:
+            for proof in proof_files(choice):
                 previous = proofs.setdefault(proof[0], (choice.source.name, proof[1]))
-                if previous != (choice.source.name, proof[1]):
+                if previous[1] != proof[1]:  # two sources may carry one proof file, byte for byte
                     raise ConflictError(f"{proof[0]}: cases of one proof file come from {previous[0]} and {choice.source.name}")
                 if not (partial / proof[0]).exists():
                     place(choice.source.root / proof[0], partial / proof[0])
@@ -784,6 +887,8 @@ def verify(preview: Path, revision: str, library_shas: dict[str, str], forbid: l
     known_libraries = {value: name for name, value in library_shas.items()}
     scopes = Counter()
     wasm_paths: set[str] = set()
+    adopted_references: set[str] = set()
+    derived_archives: set[str] = set()
     for method, entry in index.items():
         scenarios = {scenario["id"]: scenario for scenario in entry["scenarios"]}
         if set(scenarios) != {case["id"] for case in entry["cases"]} or len(scenarios) != len(entry["cases"]):
@@ -796,6 +901,12 @@ def verify(preview: Path, revision: str, library_shas: dict[str, str], forbid: l
             pinned = case.get("referenceIdentity")
             if pinned and (preview / str(pinned.get("proof"))).is_file() and digest(preview / pinned["proof"]) != pinned.get("sha256"):
                 problems.append(f"{method}/{case['id']}: the reference identity proof does not match its recorded sha256")
+            if case.get("referenceAdoption") is not None:
+                try:
+                    reference_adoption.check_case(preview, method, case, scenarios[case["id"]])
+                except PROOF_ERRORS as error:
+                    problems.append(f"{method}/{case['id']}: referenceAdoption: {error}")
+                adopted_references.add(case["reference"])
             wasm_paths.update(wasm_replay_runtimes.wasm_archives(case))
         listed = {case["id"] for case in entry["cases"]}
         for child in sorted((preview / method).iterdir()):
@@ -814,6 +925,8 @@ def verify(preview: Path, revision: str, library_shas: dict[str, str], forbid: l
             continue
         runtime = run.get("runtime", {})
         archives[(run.get("mode"), run.get("role"))] += 1
+        if isinstance(runtime.get("derived_from"), dict) and runtime["derived_from"].get("schema") == reference_adoption.SCHEMA:
+            derived_archives.add(relative)
         recorded_revisions = {key: runtime[key] for key in REVISION_FIELDS if runtime.get(key)}
         recorded_libraries = {key: runtime[key] for key in LIBRARY_FIELDS if runtime.get(key)}
         if not recorded_revisions and not recorded_libraries:
@@ -831,6 +944,8 @@ def verify(preview: Path, revision: str, library_shas: dict[str, str], forbid: l
             if needle in text:
                 forbidden[needle] += 1
                 problems.append(f"{relative}: records forbidden text {needle[:12]}")
+    problems += [f"{relative}: derives from another archive but no case adopts it as its reference"
+                 for relative in sorted(derived_archives - adopted_references)]
     missing_wasm = sorted(path for path in wasm_paths if not (preview / path).is_file())
     problems += [f"{path}: WASM archive missing" for path in missing_wasm]
     # Which packaged runtime each WASM replay was measured on: the stager's and the publisher's own routing, read from run.json.
@@ -924,6 +1039,12 @@ def stager_verify(preview: Path, core_sdk: Path, node: str, lineage: dict | None
                 return {"method": method, "case": case_id, "source": source_of.get((method, case_id)), "error": problem}
         subset = {method: {"name": entry["name"], "scenarios": [s for s in entry["scenarios"] if s["id"] == case_id],
                            "cases": [case]}}
+        if case.get("referenceAdoption") is not None:  # the contract of an adopted reference, beside the stager's own checks
+            try:
+                reference_adoption.check_case(preview, method, case, subset[method]["scenarios"][0])
+            except PROOF_ERRORS as error:
+                return {"method": method, "case": case_id, "source": source_of.get((method, case_id)),
+                        "error": f"referenceAdoption: {error}"[:600]}
         before = deepcopy(subset)
         try:
             stager.verify_preview_results(preview, subset, core_sdk, node, _Serial)

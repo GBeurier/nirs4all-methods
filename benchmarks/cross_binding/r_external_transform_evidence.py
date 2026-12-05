@@ -21,6 +21,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from benchmarks.cross_binding import reference_adoption
 from benchmarks.cross_binding.pipeline_qualification import R_EXTERNAL_TRANSFORM_WIRE
 from benchmarks.cross_binding.spectral_live_evidence import (
     PROSPECTR_SNV_OPTIONS,
@@ -893,17 +894,11 @@ def _clip_note(observed: dict) -> str:
             "callable then received that fraction unchanged.")
 
 
-ADOPTED_ROUTE = "r-mdatools-reference"
-ADOPTION_SCHEMA = "nirs4all-methods.reference-adoption.v1"
-# What a promotion may change. The members below are the source archive's, byte for byte.
-ADOPTION_UNCHANGED = ("dataset.json", "recipe.json", "result.json")
-
-
-def derivation(source_archive: str, source_sha256: str) -> dict:
-    """What a promoted archive records of the sealed third-party archive it was minted from."""
-    return {"schema": ADOPTION_SCHEMA, "source_archive": source_archive, "source_archive_sha256": source_sha256,
-            "source_route": KM_ROUTE, "source_role": "third_party", "operation": "role promotion",
-            "unchanged_members": list(ADOPTION_UNCHANGED)}
+# The contract of an adoption (routes, schema, what a promotion keeps) lives in ``reference_adoption``, which the aggregate reads too.
+ADOPTED_ROUTE = reference_adoption.ADOPTED_ROUTE
+ADOPTION_SCHEMA = reference_adoption.SCHEMA
+ADOPTION_UNCHANGED = reference_adoption.UNCHANGED
+derivation = reference_adoption.derivation
 
 
 def adopted_run(members: dict, source_archive: str, source_sha256: str) -> dict:

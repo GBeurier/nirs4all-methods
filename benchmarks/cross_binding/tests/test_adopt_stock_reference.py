@@ -17,7 +17,8 @@ from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
 )
 
 METHOD = "preprocessing.signal_conversion.kubelka_munk"
-SOURCE = "scope/r-mdatools-sdk.n4a"
+CASE = f"{METHOD}/scope"
+SOURCE = f"{CASE}/r-mdatools-sdk.n4a"
 SOURCE_RUN = {"method": METHOD, "scenario": "scope", "mode": "in-n4a", "role": "third_party",
               "runtime": {"R": "4.3.3", "mdatools": "0.15.0", "sdk": "nirs4all-r"}}
 RECIPE = {"language": "R", "engine": "nirs4all-r-sdk", "pipeline": [{"id": "transform", "operator": "mdatools::prep.ref2km"}]}
@@ -42,7 +43,7 @@ def promoted_run(source_sha256: str) -> dict:
 @pytest.fixture
 def archives(tmp_path):
     source_sha = seal(tmp_path / SOURCE, SOURCE_RUN)
-    adopted = tmp_path / "scope" / f"{ev.ADOPTED_ROUTE}.n4a"
+    adopted = tmp_path / CASE / f"{ev.ADOPTED_ROUTE}.n4a"
     seal(adopted, promoted_run(source_sha))
     return tmp_path, source_sha, adopted
 
@@ -83,20 +84,20 @@ class TestPromotion:
 
 def case_and_proof(root: Path, source_sha: str, adopted: Path):
     """A case and the proof file that binds it to the archives of the fixture."""
-    control = root / "scope" / "python-reference.n4a"
+    control = root / CASE / "python-reference.n4a"
     control.write_bytes(b"the previous reference")
     derived = ev.derivation(SOURCE, source_sha)
     proof = {"schema": ev.ADOPTION_SCHEMA, "method": METHOD, "cases": {"scope": {
-        "previous": {"reference_archive": "scope/python-reference.n4a",
+        "previous": {"reference_archive": f"{CASE}/python-reference.n4a",
                      "reference_archive_sha256": hashlib.sha256(control.read_bytes()).hexdigest()},
         "source": {"archive": SOURCE, "archive_sha256": source_sha},
-        "adopted": {"archive": "scope/r-mdatools-reference.n4a", "archive_sha256": hashlib.sha256(adopted.read_bytes()).hexdigest(),
+        "adopted": {"archive": f"{CASE}/r-mdatools-reference.n4a", "archive_sha256": hashlib.sha256(adopted.read_bytes()).hexdigest(),
                     "derived_from": derived},
         "promotion": adopt.verify_promotion(root / SOURCE, adopted, derived)}}}
-    document = root / "reference-adoption.json"
+    document = root / METHOD / "reference-adoption.json"
     document.write_text(json.dumps(proof), encoding="utf-8")
-    return {"id": "scope", "reference": "scope/r-mdatools-reference.n4a",
-            "referenceAdoption": {"proof": "reference-adoption.json", "sha256": hashlib.sha256(document.read_bytes()).hexdigest()}}
+    return {"id": "scope", "reference": f"{CASE}/r-mdatools-reference.n4a",
+            "referenceAdoption": {"proof": f"{METHOD}/reference-adoption.json", "sha256": hashlib.sha256(document.read_bytes()).hexdigest()}}
 
 
 class TestAdoptionProof:
@@ -108,12 +109,12 @@ class TestAdoptionProof:
     def test_an_edited_proof_file_is_refused(self, archives):
         root, source_sha, adopted = archives
         case = case_and_proof(root, source_sha, adopted)
-        document = root / "reference-adoption.json"
+        document = root / METHOD / "reference-adoption.json"
         document.write_text(document.read_text(encoding="utf-8").replace("scope/", "scope//"), encoding="utf-8")
         with pytest.raises(ValueError, match="differs from its digest"):
             adopt.verify_adoption(root.resolve(), METHOD, case)
 
-    @pytest.mark.parametrize("victim", [SOURCE, "scope/python-reference.n4a", "scope/r-mdatools-reference.n4a"])
+    @pytest.mark.parametrize("victim", [SOURCE, f"{CASE}/python-reference.n4a", f"{CASE}/r-mdatools-reference.n4a"])
     def test_a_replaced_archive_is_refused(self, archives, victim):
         root, source_sha, adopted = archives
         case = case_and_proof(root, source_sha, adopted)
@@ -124,7 +125,7 @@ class TestAdoptionProof:
     def test_the_case_reference_must_be_the_adopted_archive_of_its_proof(self, archives):
         root, source_sha, adopted = archives
         case = case_and_proof(root, source_sha, adopted)
-        shutil_copy = root / "scope" / "python-reference.n4a"
+        shutil_copy = root / CASE / "python-reference.n4a"
         with pytest.raises(ValueError, match="not the adopted archive"):
             adopt.verify_adoption(root.resolve(), METHOD, {**case, "reference": shutil_copy.relative_to(root).as_posix()})
 
