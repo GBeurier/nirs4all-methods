@@ -447,6 +447,17 @@ bits. SO-PLS held-out rows and the Moment Stack observations stay outside
 the C++ profile. The held-out reference is an analytical NumPy control, and
 Moment Stack runs several owner fits and a host meta solve.
 
+The `selection.interval` generator scopes (the spectra cases of that method,
+not its variable-selector cases) run through the same generic spectra route
+and need no runner. Their sealed reference is the harness's NumPy slicing and
+concatenation of the generated columns. It is an analytical control, not an
+independent stock implementation, so these rows make no external-implementation
+claim.
+
+Use `--kind diagnostics --cpp-role-runner PATH` for HDBSCAN and the PLS-Cox
+head. The probe has no fixture for them, and without the runner the campaign
+skips them. Run it under the interpreter that sealed the diagnostic archives.
+
 ## Calibration sample exclusion in the Python SDK
 
 Run `benchmarks.cross_binding.run_filter_qualification` with the same

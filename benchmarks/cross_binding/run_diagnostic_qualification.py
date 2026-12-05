@@ -379,12 +379,59 @@ def supports_native_diagnostic(entry: str, params: dict) -> bool:
 
 def native_diagnostic(config: dict, entry: str, arrays: dict, params: dict) -> dict:
     """Run the standalone C ABI probe on the arrays read by the SDK controller."""
+    if config.get("route", "probe") != "probe":
+        raise ValueError(f"{entry}: the C++ probe was given a {config['route']} configuration")
     completed = native_run(Path(config["executable"]), entry, encode(entry, arrays, params), os.environ)
     fields = read_native(completed.stdout, config["revision"])
     shapes = config["shapes"]
     if fields.keys() != shapes.keys():
         raise ValueError(f"{entry}: C++ diagnostic fields differ from the declared result")
     return {key: value.reshape(shapes[key]) for key, value in fields.items()}
+
+
+# Diagnostics the standalone role runner implements through public C calls: HDBSCAN through its dedicated entry point
+# and PLS-Cox through the manifest estimator, whose predict output is the held-out linear risk.
+RUNNER_DIAGNOSTICS = frozenset({supplements.HDBSCAN, supplements.COX})
+HDBSCAN_ARGUMENTS = ("min_cluster_size", "min_samples", "selection_method", "allow_single_cluster")
+
+
+def supports_runner_diagnostic(entry: str) -> bool:
+    """Return whether the standalone role runner implements this diagnostic through public C ABI calls."""
+    return entry in RUNNER_DIAGNOSTICS
+
+
+def runner_diagnostic(config: dict, entry: str, arrays: dict, params: dict) -> dict:
+    """Run the public C calls of the standalone role runner on the arrays read by the SDK controller."""
+    from benchmarks.cross_binding.run_standalone_originals import mat, run_role_request
+
+    if config.get("route") != "role_runner" or not supports_runner_diagnostic(entry):
+        raise ValueError(f"{entry}: no standalone role runner adapter for this diagnostic")
+    runner = {key: config[key] for key in ("executable", "library", "revision", "version")}
+    if entry == supplements.HDBSCAN:
+        if set(params) != set(HDBSCAN_ARGUMENTS):
+            raise ValueError(f"{entry}: archived HDBSCAN parameters differ from the C ABI arguments")
+        result = run_role_request(runner, {
+            "id": entry, "op": "hdbscan", "method_id": entry, "inputs": {"X": mat(arrays["X"])},
+            "params": {name: params[name] for name in HDBSCAN_ARGUMENTS},
+        })
+        fields = {
+            "labels": result["labels"], "membership": result["membership"],
+            "outlier_scores": result["outlier_scores"], "persistence": result["persistence"],
+            **{f"tree_{name}": result[f"tree_{name}"]
+               for name in ("parent", "size", "label", "lambda_birth", "lambda_death", "stability")},
+        }
+    else:
+        result = run_role_request(runner, {
+            "id": entry, "op": "fit", "method_id": entry, "params": params,
+            "inputs": {"X": mat(arrays["X"]), "Y": mat(arrays["Y"])},
+            "eval": {"X": mat(arrays["evaluate_X"])}, "roles": ["predict"],
+        })
+        fields = {"linear_risk": result["predict"]["data"]}
+    shapes = config["shapes"]
+    if fields.keys() != shapes.keys():
+        raise ValueError(f"{entry}: C++ diagnostic fields differ from the declared result")
+    return {key: np.asarray(value, dtype=np.int64 if key in supplements.INTEGER_FIELDS else np.float64).reshape(shapes[key])
+            for key, value in fields.items()}
 
 
 @register_controller
@@ -465,7 +512,9 @@ class DiagnosticController(OperatorController):
                 raise ValueError(
                     f"{entry}/{label}: archived diagnostic parameters or implementation differ"
                 )
-            if is_cpp:
+            if is_cpp and config["native"].get("route") == "role_runner":
+                output = runner_diagnostic(config["native"], entry, arrays, params)
+            elif is_cpp:
                 if not supports_native_diagnostic(entry, params):
                     raise ValueError(f"{entry}/{label}: no standalone C++ diagnostic fixture")
                 output = native_diagnostic(config["native"], entry, arrays, {"n_permutations": 10, "seed": 0, **params})

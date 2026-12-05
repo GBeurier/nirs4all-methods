@@ -1,5 +1,11 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Replay a diagnostic SDK recipe through the standalone C++ probe."""
+"""Replay a diagnostic SDK recipe through the standalone C++ probe or the standalone C++ role runner.
+
+The live diagnostics probe implements the generic campaign. HDBSCAN and PLS-Cox have no probe fixture: the role runner
+(``standalone_role_runner.cpp``) implements them through public C ABI calls (``n4m_cluster_hdbscan``, and the manifest
+estimator ``models.heads.pls_cox`` fitted and predicted). Each diagnostic keeps its own route and identity; a runner
+is required only for the entries it implements and the probe is never given them.
+"""
 
 import copy
 import hashlib
@@ -7,13 +13,48 @@ import os
 from functools import cache
 from pathlib import Path
 
-from benchmarks.cross_binding.diagnostics_live_evidence import profile
-from benchmarks.cross_binding.pipeline_qualification import CPP_DIAGNOSTIC_OPERATOR, CPP_METHOD_BASIS
-from benchmarks.cross_binding.qualify_compute_variants import linked_libraries
-from benchmarks.cross_binding.run_diagnostic_qualification import BINDING, runtime, sdk_run
 from n4m._ffi import library_path
 
+from benchmarks.cross_binding.diagnostics_live_evidence import profile
+from benchmarks.cross_binding.pipeline_qualification import (
+    CPP_DIAGNOSTIC_OPERATOR,
+    CPP_METHOD_BASIS,
+)
+from benchmarks.cross_binding.qualify_compute_variants import linked_libraries
+from benchmarks.cross_binding.run_diagnostic_qualification import (
+    BINDING,
+    runtime,
+    sdk_run,
+    supports_native_diagnostic,
+    supports_runner_diagnostic,
+)
+
 HOST_IDENTITY = ("python", "sdk", "sdk_version", "sdk_revision", "sdk_source_dirty")
+RUNNER_SYMBOLS = {
+    "diagnostics.hdbscan": "n4m_cluster_hdbscan",
+    "models.heads.pls_cox": "n4m_estimator_create + n4m_estimator_fit + n4m_estimator_predict",
+}
+
+
+def _checked_environment(preset: str, revision: str) -> dict:
+    environment = runtime()
+    if environment["methods_revision"] != revision:
+        raise ValueError(f"{preset}: libn4m revision differs from {revision}")
+    expected_optional = preset == "analysis-all"
+    if any(flag != expected_optional for flag in environment["methods_optional_backends"].values()):
+        raise ValueError(f"{preset}: diagnostic backends differ from the build profile")
+    return environment
+
+
+def _identity(environment: dict, preset: str, revision: str, executable: Path, probe: dict) -> dict:
+    return {
+        **environment,
+        "library_revision": revision,
+        "library_version": environment["methods_version"],
+        "build_profile": preset,
+        "native_probe_sha256": hashlib.sha256(executable.read_bytes()).hexdigest(),
+        "probe": probe,
+    }
 
 
 @cache
@@ -24,20 +65,38 @@ def probe_identity(build_root: Path, preset: str, revision: str) -> dict:
     linked, _ = linked_libraries(executable, dict(os.environ))
     if linked.resolve() != expected_library or Path(library_path()).resolve() != expected_library:
         raise ValueError(f"{preset}: diagnostic probe and SDK must load the same libn4m")
-    environment = runtime()
-    if environment["methods_revision"] != revision:
-        raise ValueError(f"{preset}: libn4m revision differs from {revision}")
-    expected_optional = preset == "analysis-all"
-    if any(flag != expected_optional for flag in environment["methods_optional_backends"].values()):
-        raise ValueError(f"{preset}: diagnostic backends differ from the build profile")
-    return {
-        **environment,
-        "library_revision": revision,
-        "library_version": environment["methods_version"],
-        "build_profile": preset,
-        "native_probe_sha256": hashlib.sha256(executable.read_bytes()).hexdigest(),
-        "probe": {"executable": str(executable), "revision": revision},
-    }
+    return _identity(_checked_environment(preset, revision), preset, revision, executable,
+                     {"executable": str(executable), "revision": revision})
+
+
+@cache
+def runner_identity(build_root: Path, preset: str, revision: str, role_runner: Path) -> dict:
+    """Identify a role runner that is linked to exactly the build the SDK loads."""
+    expected_library = (build_root / preset / "cpp/src/libn4m.so").resolve(strict=True)
+    executable = role_runner.resolve(strict=True)
+    linked, _ = linked_libraries(executable, dict(os.environ))
+    if linked.resolve() != expected_library or Path(library_path()).resolve() != expected_library:
+        raise ValueError(f"{preset}: the role runner and the SDK must load the same libn4m")
+    environment = _checked_environment(preset, revision)
+    return _identity(environment, preset, revision, executable, {
+        "route": "role_runner", "executable": str(executable), "library": str(expected_library),
+        "revision": revision, "version": environment["methods_version"],
+    })
+
+
+def implemented(entry: str, params: dict, role_runner: Path | None) -> bool:
+    """Whether a standalone native route implements this diagnostic; HDBSCAN and PLS-Cox only through a supplied runner."""
+    return (role_runner is not None and supports_runner_diagnostic(entry)) or supports_native_diagnostic(entry, params)
+
+
+def identify(build_root: Path, revision: str, entry: str, role_runner: Path | None) -> dict:
+    """The identity of the standalone native route this diagnostic runs through."""
+    preset = profile(entry)
+    if not supports_runner_diagnostic(entry):
+        return probe_identity(build_root, preset, revision)
+    if role_runner is None:
+        raise ValueError(f"{entry}: the C++ diagnostic runs through the standalone role runner; supply it")
+    return runner_identity(build_root, preset, revision, role_runner)
 
 
 def execute(record, recipe, identity):
@@ -46,11 +105,10 @@ def execute(record, recipe, identity):
     return sdk_run(record["dataset"], recipe, native=config)
 
 
-def measure(method, case, primary, build_root, revision):
+def measure(method, case, primary, build_root, revision, role_runner=None):
     recipe = copy.deepcopy(primary["recipe"])
     [step] = recipe["pipeline"]
-    preset = profile(step["entry"])
-    identity = probe_identity(build_root, preset, revision)
+    identity = identify(build_root, revision, step["entry"], role_runner)
     source = primary["run"]["runtime"]
     keys = (*HOST_IDENTITY, "methods_revision", "methods_version", "methods_library_sha256", "methods_build_info")
     if step["implementation"] != BINDING or any(identity[key] != source[key] for key in keys):
@@ -60,6 +118,8 @@ def measure(method, case, primary, build_root, revision):
     if route != source["route"]:
         raise ValueError(f"{case['id']}: SDK used a different diagnostic execution route")
     measured = {key: value for key, value in identity.items() if key != "probe"}
+    if supports_runner_diagnostic(step["entry"]):
+        measured["symbol"] = RUNNER_SYMBOLS[step["entry"]]
     return {
         "id": "n4m-cpp-diagnostic",
         "role": "methods",
@@ -72,9 +132,9 @@ def measure(method, case, primary, build_root, revision):
     }
 
 
-def verify_replay(record, build_root, revision):
+def verify_replay(record, build_root, revision, role_runner=None):
     recipe, run = record["recipe"], record["run"]
-    identity = probe_identity(build_root, profile(recipe["pipeline"][0]["entry"]), revision)
+    identity = identify(build_root, revision, recipe["pipeline"][0]["entry"], role_runner)
     if any(identity[key] != run["runtime"].get(key) for key in
            (*HOST_IDENTITY, "native_probe_sha256", "methods_library_sha256", "build_profile")):
         raise ValueError(f"{run['method']}/{run['scenario']}: the diagnostic runtime differs from the sealed run")

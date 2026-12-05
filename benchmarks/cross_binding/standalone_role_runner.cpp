@@ -5,13 +5,13 @@
 // first stdout line identifies the loaded library. The runner contains no
 // numerical code: it creates, fits and queries manifest estimators, runs
 // manifest procedures, imports N4ME states and calls the dedicated
-// normalize-loss entry point, then prints every output with round-trip
-// precision (%.17g). A non-OK ABI status is reported as a refusal with the
-// status code, the operation and the context message.
+// normalize-loss and HDBSCAN entry points, then prints every output with
+// round-trip precision (%.17g). A non-OK ABI status is reported as a refusal
+// with the status code, the operation and the context message.
 //
 //   n4m_standalone_role_runner [--identity] < requests.jsonl
 //
-// Request:  {"id", "op": "find"|"fit"|"import"|"procedure"|"normalize_loss"|"selection_pipeline",
+// Request:  {"id", "op": "find"|"fit"|"import"|"procedure"|"normalize_loss"|"hdbscan"|"selection_pipeline",
 //            "method_id", "params": {name: value}, "inputs": {X, Y, labels,
 //            sample_weight, groups, feature_groups, blocks, axis, X_target,
 //            fold_ids}, "eval": {"X", "Y"}, "roles": [...], "n4me_hex",
@@ -22,8 +22,12 @@
 // Matrices are {"rows", "cols", "data": [row-major values]}.
 // The selection pipeline takes the selector as method_id and a learner
 // object with its own method_id and params.
+// The hdbscan request takes inputs.X and the four integer params of
+// n4m_cluster_hdbscan; its response lists the per-row arrays and the
+// cluster and condensed-tree arrays cut to the lengths the call reports.
 #include <n4m/component_analysis.h>
 #include <n4m/estimator.h>
+#include <n4m/metrics.h>
 #include <n4m/n4m.h>
 
 #include "cereal/external/rapidjson/document.h"
@@ -526,8 +530,52 @@ std::string selection_pipeline(n4m_context_t* ctx, const json::Value& request,
                                      "n4m_role_pipeline_predict");
 }
 
+// HDBSCAN has no estimator manifest entry: its public C function is called directly, like normalize_loss. The runner
+// only marshals the matrix and the four integer arguments and cuts the caller-owned arrays at the reported lengths.
+std::string hdbscan(n4m_context_t* ctx, const json::Value& request) {
+    const auto* inputs = member(request, "inputs");
+    const auto* params = member(request, "params");
+    const auto* x_json = inputs ? member(*inputs, "X") : nullptr;
+    if (x_json == nullptr || params == nullptr) throw std::runtime_error("hdbscan needs inputs.X and params");
+    const auto integer = [&](const char* name) {
+        const auto* value = member(*params, name);
+        if (value == nullptr) throw std::runtime_error(std::string("hdbscan parameter missing: ") + name);
+        return as_int(*value);
+    };
+    const int64_t min_cluster_size = integer("min_cluster_size");
+    const int64_t min_samples = integer("min_samples");
+    const int64_t selection_method = integer("selection_method");
+    const int64_t allow_single_cluster = integer("allow_single_cluster");
+    auto x = read_matrix(*x_json);
+    auto view = x.view();
+    const auto rows = static_cast<std::size_t>(x.rows);
+    std::vector<int64_t> labels(rows), parent(rows), size(rows), tree_label(rows);
+    std::vector<double> membership(rows), scores(rows), persistence(rows), birth(rows), death(rows), stability(rows);
+    int64_t clusters = 0;
+    int64_t nodes = 0;
+    const auto started = std::chrono::steady_clock::now();
+    check(n4m_cluster_hdbscan(ctx, &view, min_cluster_size, min_samples, static_cast<int32_t>(selection_method),
+                              static_cast<int32_t>(allow_single_cluster), labels.data(), membership.data(),
+                              scores.data(), &clusters, persistence.data(), &nodes, parent.data(), size.data(),
+                              tree_label.data(), birth.data(), death.data(), stability.data()),
+          "n4m_cluster_hdbscan", ctx);
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+    if (clusters < 0 || nodes < 0 || clusters > x.rows || nodes > x.rows) {
+        throw std::runtime_error("n4m_cluster_hdbscan reported lengths outside the caller-owned arrays");
+    }
+    return "\"symbols\":[\"n4m_cluster_hdbscan\"],\"elapsed_ms\":" + number(ms) + ",\"outputs\":{\"labels\":" +
+           array(labels.data(), x.rows) + ",\"membership\":" + array(membership.data(), x.rows) +
+           ",\"outlier_scores\":" + array(scores.data(), x.rows) + ",\"n_clusters\":" + std::to_string(clusters) +
+           ",\"persistence\":" + array(persistence.data(), clusters) + ",\"n_tree_nodes\":" + std::to_string(nodes) +
+           ",\"tree_parent\":" + array(parent.data(), nodes) + ",\"tree_size\":" + array(size.data(), nodes) +
+           ",\"tree_label\":" + array(tree_label.data(), nodes) + ",\"tree_lambda_birth\":" +
+           array(birth.data(), nodes) + ",\"tree_lambda_death\":" + array(death.data(), nodes) +
+           ",\"tree_stability\":" + array(stability.data(), nodes) + "}";
+}
+
 std::string handle(n4m_context_t* ctx, const json::Value& request) {
     const std::string op = member(request, "op")->GetString();
+    if (op == "hdbscan") return hdbscan(ctx, request);
     if (op == "normalize_loss") {
         const auto values = read_doubles(*member(request, "values"));
         const auto baselines = read_doubles(*member(request, "baselines"));

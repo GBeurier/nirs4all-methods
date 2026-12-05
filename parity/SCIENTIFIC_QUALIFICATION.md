@@ -738,6 +738,19 @@ differences and tolerances.
 The mixed-effects reference uses Statsmodels 0.14.6 with SciPy 1.11.4.
 SciPy supplies the optimizer, so both versions are part of the protocol.
 
+HDBSCAN and the PLS-Cox head have no probe fixture, so `--kind diagnostics`
+skips them unless `--cpp-role-runner PATH` names `n4m_standalone_role_runner`.
+With the runner, the controller makes public C calls through it instead of the
+probe: `n4m_cluster_hdbscan` on the archived matrix and its four archived
+arguments, and the manifest estimator `models.heads.pls_cox` fitted on the
+calibration rows and predicted on the held-out rows for the linear risk. The
+runner computes nothing itself. The archived parameters must equal the C ABI
+arguments exactly, and the runner and the SDK must load the same `libn4m`. The
+archive records the runner digest as `native_probe_sha256`, and the cold replay
+refuses another runner. The HDBSCAN comparison keeps its structural checks of
+the partition and the condensed tree, and the Cox linear risk keeps its
+relative RMS tolerance.
+
 Replay the portable diagnostic cohort on the BLAS, OpenMP and combined CPU
 builds with the same SDK and Python interpreter as the source archives:
 

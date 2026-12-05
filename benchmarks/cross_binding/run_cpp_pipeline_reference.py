@@ -395,10 +395,6 @@ def campaign(args):
         methods &= set(args.method)
     if args.kind == "diagnostics":
         from benchmarks.cross_binding import cpp_pipeline_diagnostics
-        from benchmarks.cross_binding.run_diagnostic_qualification import (
-            supports_native_diagnostic,
-        )
-
         build, sdk_runtime = {}, {}
     else:
         build = identify_build(args.build_root, "native_c_abi", "dev-release", args.revision)
@@ -454,8 +450,11 @@ def campaign(args):
                     continue
                 if args.kind == "diagnostics":
                     [step] = archive["recipe"]["pipeline"]
+                    # The probe's fixtures and the role runner's public C calls are separate native routes: HDBSCAN and
+                    # PLS-Cox are measured only when the role runner is supplied, never by the probe.
                     if (cpp_pipeline_diagnostics.profile(step["entry"]) != args.diagnostic_build
-                            or not supports_native_diagnostic(step["entry"], step["parameters"])):
+                            or not cpp_pipeline_diagnostics.implemented(step["entry"], step["parameters"],
+                                                                        args.cpp_role_runner)):
                         outside_profile[method] += 1
                         continue
                 with ZipFile(source / case["native"]) as bundle:
@@ -469,7 +468,8 @@ def campaign(args):
                     elif args.kind == "classification":
                         cpp, receipt, verdict = _classification_case(method, case, archive, reference, build, sdk_runtime)
                     elif args.kind == "diagnostics":
-                        cpp = cpp_pipeline_diagnostics.measure(method, case, archive, args.build_root, args.revision)
+                        cpp = cpp_pipeline_diagnostics.measure(method, case, archive, args.build_root, args.revision,
+                                                               args.cpp_role_runner)
                         cpp, receipt, verdict = _matched_measurement(method, case, archive, reference, cpp)
                     elif args.kind == "prediction" and archive["recipe"]["language"] == "R":
                         cpp, receipt, verdict = _r_prediction_case(args, method, case, archive, reference, build)
@@ -505,7 +505,7 @@ def campaign(args):
                 elif args.kind == "classification":
                     _replay_classification(record, build)
                 elif args.kind == "diagnostics":
-                    cpp_pipeline_diagnostics.verify_replay(record, args.build_root, args.revision)
+                    cpp_pipeline_diagnostics.verify_replay(record, args.build_root, args.revision, args.cpp_role_runner)
                 elif args.kind == "prediction" and record["recipe"]["language"] == "R":
                     _replay_r_prediction(args, record, build, route)
                 elif args.kind == "prediction" and as_reference:
