@@ -811,12 +811,12 @@ fn replays_the_cross_language_fixture() {
         let x = Dense::new(&fx[case["x"].as_str().unwrap()]);
         let labels = case.get("labels").map(ints);
         let params = case.get("params").map(|p| params_for(&ctx, method_id, p));
-        let result = roles::run_procedure(
-            &ctx,
-            method_id,
-            params.as_ref(),
-            &extra.add(FitInputs::new(x.view()), &case["inputs"], labels.as_deref()),
-        )
+        let target = case["y"].as_str().map(|name| Dense::new(&fx[name]));
+        let mut inputs = extra.add(FitInputs::new(x.view()), &case["inputs"], labels.as_deref());
+        if let Some(target) = &target {
+            inputs = inputs.y(target.view());
+        }
+        let result = roles::run_procedure(&ctx, method_id, params.as_ref(), &inputs)
         .unwrap_or_else(|e| panic!("{method_id}: {e}"));
         if let Some(expected) = case.get("folds") {
             let got: Vec<(Vec<i64>, Vec<i64>)> = result

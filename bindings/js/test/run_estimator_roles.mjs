@@ -196,7 +196,7 @@ for (const c of fixture.procedures) checkCase(c, "run", () => {
     const proc = new (n4m.methodClass(c.method_id))(c.params);
     assert.ok(proc instanceof n4m.NativeProcedure, c.method_id);
     const X = c.x === "x_train" ? xTrain : matrix(fixture[c.x]);
-    const y = c.inputs.includes("y") ? yTrain : undefined;
+    const y = c.inputs.includes("y") ? Float64Array.from(fixture[c.y ?? "y_train"]) : undefined;
     if (c.folds) {
         const folds = proc.split(X, y, c.inputs.includes("groups") ? fixture.groups : undefined);
         assert.deepEqual(folds.map((f) => [f.train, f.test]), c.folds, `${c.method_id} folds`);

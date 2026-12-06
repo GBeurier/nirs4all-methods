@@ -290,7 +290,7 @@ def fixture_requests(fixture: dict, targets: set[str]) -> list[tuple[dict, dict]
             continue
         inputs = {"X": mat(data[case["x"]])}
         for name in case["inputs"]:
-            value = data[{"y": "y_train", "X_target": "x_target"}.get(name, name)]
+            value = data[{"y": case.get("y", "y_train"), "X_target": "x_target"}.get(name, name)]
             inputs[{"y": "Y"}.get(name, name)] = mat(value) if name in {"y", "X_target"} else value
         pairs.append((
             {"id": f"fixture/{method}/procedure", "op": "procedure", "method_id": method,

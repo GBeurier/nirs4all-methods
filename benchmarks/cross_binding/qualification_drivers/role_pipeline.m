@@ -103,7 +103,11 @@ function operands = compare_procedure(fixture, item)
     reference = [];
     aux = struct();
     if any(strcmp(item.inputs, 'y'))
-        y = fixture.y_train;
+        if has_value(item, 'y')
+            y = fixture.(item.y);
+        else
+            y = fixture.y_train;
+        end
     end
     if any(strcmp(item.inputs, 'X_target'))
         reference = fixture.x_target;

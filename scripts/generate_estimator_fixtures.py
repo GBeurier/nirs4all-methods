@@ -81,7 +81,10 @@ PROCEDURE_X = {
     "diagnostics.holm_adjust": "x_probabilities",
     "diagnostics.regression_metrics": "x_predictions",
     "diagnostics.regression_scores": "x_predictions",
+    "model_selection.normalize_loss": "x_losses",
+    "model_selection.relative_gain": "x_paired_losses",
 }
+PROCEDURE_Y = {"model_selection.normalize_loss": "y_loss_baselines"}
 
 
 def dataset():
@@ -155,10 +158,15 @@ def procedure_case(cls, data: dict) -> dict:
     names = [name for name in INPUT_DATA if need[name] == "required"]
     x_name = PROCEDURE_X.get(method_id, "x_train")
     X = np.asarray(data[x_name])
-    kw = {n: np.asarray(data[INPUT_DATA[n]]) for n in names}
+    input_data = dict(INPUT_DATA)
+    if method_id in PROCEDURE_Y:
+        input_data["y"] = PROCEDURE_Y[method_id]
+    kw = {name: np.asarray(data[input_data[name]]) for name in names}
     params = qualification_params(cls)
     proc = cls(**params)
     case = {"method_id": method_id, "x": x_name, "inputs": names, "params": params}
+    if method_id in PROCEDURE_Y:
+        case["y"] = PROCEDURE_Y[method_id]
     if need["labels"] == "required":
         labels = data["labels_train"] // 10 - 1
         if cls is roles.FactorAssociationExact:
@@ -193,6 +201,7 @@ def qualification_params(cls) -> dict:
         roles.AomChainScores: {"cv": 3, "ridge_lambdas": [0.125, 1.0]},
         roles.ClusterJaccardMatrix: {"n_clusters_a": 3, "n_clusters_b": N_GROUPS},
         roles.RaggedSummary: {"offsets": [0, 7, 18, 36]},
+        roles.Ranking: {"method": "trueskill_1v1"},
     }
     return {**params, **required.get(cls, {})}
 
@@ -206,6 +215,9 @@ def build_fixture() -> dict:
         # responses give room for predictive and Y-orthogonal components.
         "o2pls_train": np.column_stack((y, 0.5 * y[:, None] + 0.1 * X[:, :3])),
     }
+    losses = np.linspace(0.0, 3.0, y.size)
+    baselines = np.linspace(1.0, 2.0, y.size)
+    variances = np.linspace(0.01, 0.1, y.size)
     data = {
         "x_train": X,
         "y_train": y,
@@ -217,6 +229,9 @@ def build_fixture() -> dict:
         # Regression metrics read a prediction column against y.
         "x_predictions": (y + 0.1 * np.sin(np.arange(y.size))).reshape(-1, 1),
         "x_probabilities": np.linspace(0.01, 0.99, y.size).reshape(-1, 1),
+        "x_losses": losses.reshape(-1, 1),
+        "x_paired_losses": np.column_stack((baselines, losses + 0.125, variances)),
+        "y_loss_baselines": baselines,
     }
     procedures = [
         procedure_case(cls, data)
@@ -283,6 +298,9 @@ def build_fixture() -> dict:
         "fold_ids": data["fold_ids"].tolist(),
         "x_predictions": data["x_predictions"].tolist(),
         "x_probabilities": data["x_probabilities"].tolist(),
+        "x_losses": data["x_losses"].tolist(),
+        "x_paired_losses": data["x_paired_losses"].tolist(),
+        "y_loss_baselines": data["y_loss_baselines"].tolist(),
         "cases": cases,
         "procedures": procedures,
     }
@@ -312,6 +330,8 @@ def main() -> None:
 def r_value(value) -> str:
     if isinstance(value, list):
         return r_vector(value)
+    if isinstance(value, str):
+        return json.dumps(value)
     return f"{value}L" if isinstance(value, int) else repr(float(value))
 
 
@@ -343,6 +363,9 @@ def render_r(doc: dict) -> str:
         f"  fold_ids = {r_int_vector(doc['fold_ids'])},",
         f"  x_predictions = {r_matrix(doc['x_predictions'])},",
         f"  x_probabilities = {r_matrix(doc['x_probabilities'])},",
+        f"  x_losses = {r_matrix(doc['x_losses'])},",
+        f"  x_paired_losses = {r_matrix(doc['x_paired_losses'])},",
+        f"  y_loss_baselines = {r_vector(doc['y_loss_baselines'])},",
         f"  y_test = {r_vector(doc['y_test'])},",
         "  cases = list(",
     ]
@@ -389,6 +412,8 @@ def render_r(doc: dict) -> str:
             f"    inputs = c({inputs})",
             f"    params = list({params})",
         ]
+        if "y" in case:
+            fields.append(f'    y = "{case["y"]}"')
         if "labels" in case:
             fields.append(f"    labels = {r_int_vector(case['labels'])}")
         if "folds" in case:

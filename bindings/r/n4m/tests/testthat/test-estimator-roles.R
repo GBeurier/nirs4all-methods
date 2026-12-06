@@ -320,7 +320,8 @@ for (case in fx$procedures) {
       spec <- do.call(constructors[[case$method_id]], case$params)
       testthat::expect_false(inherits(spec, "n4m_estimator"))
       X <- fx[[case[["x"]]]]
-      y <- if ("y" %in% case$inputs) fx$y_train
+      target <- if (is.null(case$y)) "y_train" else case$y
+      y <- if ("y" %in% case$inputs) fx[[target]]
       groups <- if ("groups" %in% case$inputs) fx$groups
       axis <- if ("axis" %in% case$inputs) fx$axis
       if (!is.null(case$folds)) {
