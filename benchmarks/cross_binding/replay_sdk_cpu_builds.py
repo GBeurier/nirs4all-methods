@@ -232,8 +232,10 @@ def campaign(args):
             for preset in needed:
                 observed = runs[preset]["results"][position]
                 runtime = runs[preset]["runtime"]
-                if any(runtime.get(key) != source.get(key) for key in HOST):
-                    raise ValueError(f"{preset}: worker differs from the archived SDK")
+                differences = [f"{key}={runtime.get(key)!r} (archived {source.get(key)!r})"
+                               for key in HOST if runtime.get(key) != source.get(key)]
+                if differences:
+                    raise ValueError(f"{method}/{case['id']}/{preset}: SDK runtime mismatch: {', '.join(differences)}")
                 try:
                     if "error" in observed or observed["route"] != route:
                         raise ValueError(observed.get("error", "Different SDK execution route"))
