@@ -4932,8 +4932,8 @@ selected <- candidates[[which.min(vapply(candidates, candidate_sse, numeric(1L))
 class _CarsPathPlsReference(_ValidationPlsReference):
     """Compare the deterministic exponentially pruned PLS path."""
 
-    notes = ("The qualification harness applies the Methods coefficient-pruning and validation rules "
-             "around R `pls::simpls.fit`. The stock `pls` package supplies the fit primitive.")
+    notes = ("R pls::simpls.fit with exponential feature counts and coefficient-magnitude "
+             "pruning. The first minimum pooled validation error selects the subset.")
 
     def __init__(self, n_components: int, n_iterations: int, min_features: int):
         super().__init__(n_components)
@@ -5184,11 +5184,8 @@ class _CarsAlgoReference(_MaskReferenceAdapter):
     library_name = "carsAlgo"
     library_version = "0.5.0"
     language = "R"
-    notes = ("Stock `carsAlgo::fit` uses the recorded seed, fold count and component cap with "
-             "50 Monte Carlo runs in the default comparison. It uses its own feature budget and "
-             "coefficient-weighted draws. Set agreement is measured for each scenario. "
-             "The fit uses `pls` 2.8-5. "
-             "[Package reference](https://cran.r-project.org/web/packages/carsAlgo/refman/carsAlgo.html)")
+    notes = ("R carsAlgo::fit with competitive weighted sampling, its own feature budget and internal folds. "
+             "The Methods profile uses a fixed feature floor and a coefficient-ranked elimination path.")
 
     def __init__(self, n_components: int, n_iterations: int, cv: int, seed: int, monte_carlo_runs: int) -> None:
         super().__init__()
@@ -8946,9 +8943,11 @@ METHODS: list[MethodSpec] = [
         # comparison on the same labels.
         rmse_rel_tol=1e-8,
         needs_labels=True,
-        notes=("With its default head, R `spls::splsda` fits an LDA classifier on sparse PLS scores. "
-               "n4m selects the class with the largest fitted dummy-response score. "
-               "[R spls manual](https://cran.r-project.org/web/packages/spls/refman/spls.html#splsda)"),
+        notes=("R `spls::splsda` uses an LDA classifier on PLS scores; "
+               "pls4all and `SparsePlsDaPythonReference` use argmax of "
+               "the regression decision scores. Both emit one-hot "
+               "predictions; differences appear only at the decision "
+               "boundary."),
     ),
     MethodSpec(
         name="group_sparse_pls",

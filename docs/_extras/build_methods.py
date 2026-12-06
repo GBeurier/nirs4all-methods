@@ -81,6 +81,7 @@ MATLAB_DIR = ROOT / "bindings" / "matlab" / "+n4m"
 # ---------------------------------------------------------------------------
 
 from methods_bibliography import BIBLIOGRAPHY
+from scientific_legacy import REGISTRY_NOTES
 from scientific_legacy import SCIENTIFIC_CONTENT as _LEGACY_SCIENCE
 from scientific_augmentation_filter_split import SCIENTIFIC_CONTENT as _AUGMENTATION_SCIENCE
 from scientific_remaining import SCIENTIFIC_CONTENT as _REMAINING_SCIENCE
@@ -982,8 +983,9 @@ def render_method_page(spec: dict, cat: dict | None,
     parts.append("## Description\n")
     parts.append(f"{spec.get('desc') or '_No registry description._'}\n")
 
-    if spec.get("notes"):
-        parts.append("> **Registry note** — " + spec["notes"].replace("\n", " ")
+    registry_note = REGISTRY_NOTES.get(name, spec.get("notes"))
+    if registry_note:
+        parts.append("> **Registry note** — " + registry_note.replace("\n", " ")
                       + "\n")
 
     binding = _current_python_binding(cat, public_api, name)

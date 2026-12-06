@@ -1088,6 +1088,14 @@ def _build_content() -> dict[str, dict[str, str]]:
 
 SCIENTIFIC_CONTENT = _build_content()
 
+REGISTRY_NOTES = {
+    "sparse_pls_da": (
+        "With its default head, R `spls::splsda` fits an LDA classifier on sparse PLS scores. "
+        "n4m selects the class with the largest fitted dummy-response score. "
+        "[R spls manual](https://cran.r-project.org/web/packages/spls/refman/spls.html#splsda)"
+    ),
+}
+
 # Compatibility name for the integration branch while the generator migrates
 # from overlays to uniform seven-field content modules.
 SCIENTIFIC_OVERLAY = SCIENTIFIC_CONTENT
