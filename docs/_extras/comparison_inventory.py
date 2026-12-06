@@ -4,7 +4,7 @@ import csv
 from collections import defaultdict
 from urllib.parse import urlencode
 
-from comparison_bindings import STANDALONE_FIXTURE_BASIS
+from comparison_bindings import STANDALONE_DEDICATED_BASIS, STANDALONE_FIXTURE_BASIS
 
 CATEGORIES = {
     "original": "Original or theory-based method",
@@ -97,7 +97,7 @@ def _matched_cpp_check(case, row):
         if (case.get("canonicalReferenceOperand") == "reference" and case.get("reference")
                 and native.get("referenceCheck") in {"pass", "fail", "informational"}):
             return row["nativeCheck"]
-        if row.get("bindingConformance", {}).get("basis") == STANDALONE_FIXTURE_BASIS:
+        if row.get("bindingConformance", {}).get("basis") in {STANDALONE_FIXTURE_BASIS, STANDALONE_DEDICATED_BASIS}:
             return row["nativeCheck"]
 
 

@@ -9,6 +9,7 @@ DEDICATED = "binding-dedicated-evidence-v1.json"
 SCENARIO = "generic-binding-conformance-v1"
 DEDICATED_SCENARIO = "dedicated-binding-conformance-v1"
 STANDALONE_FIXTURE_BASIS = "standalone n4m C++ on the binding fixture"
+STANDALONE_DEDICATED_BASIS = "standalone n4m C++ on the dedicated API fixture"
 ROUTES = {
     "python": ("Methods Python", "Python"),
     "r": ("Methods R", "R"),
@@ -232,7 +233,10 @@ def add_dedicated_evidence(view, receipt):
     methods = {row["id"]: row for row in view["methods"]}
     groups = defaultdict(list)
     python_status = {}
+    native_comparisons = {}
+    inventory = {item["method_id"]: item for item in receipt["inventory"]}
     for cell in receipt["cells"]:
+        method = cell["method_id"]
         name, language = ROUTES[cell["route"]]
         row = {
             "name": name, "language": language, "implementationType": "binding",
@@ -247,16 +251,32 @@ def add_dedicated_evidence(view, receipt):
                 "value": comparison["max_absolute_difference"],
                 "metric": "Max. absolute difference from analytic fixture",
             }
-        groups[cell["method_id"]].append(row)
+        if (native := cell.get("native_comparison")) and native["reference"] == "native_c_abi_same_build":
+            native_comparisons[method] = native["cases"]
+            row.update(
+                nativeCheck="pass",
+                nativeDelta={"value": native["max_absolute_difference"],
+                             "metric": "Maximum absolute difference", "tolerance": 0.0},
+                bindingConformance={"basis": STANDALONE_DEDICATED_BASIS, "outcome": "pass"},
+            )
+        groups[method].append(row)
         if cell["route"] == "python":
-            python_status[cell["method_id"]] = cell["status"]
+            python_status[method] = cell["status"]
     for method, variants in groups.items():
-        methods[method]["scenarios"].append({
+        scenario = {
             "id": DEDICATED_SCENARIO, "label": "Binding conformance · dedicated APIs", "libraries": [],
             "status": "pass" if all(row["status"] == "pass" for row in variants) else "fail",
             "basisNote": "Each host is checked by the declared dedicated API test.",
             "variants": variants,
-        })
+        }
+        if method in native_comparisons:
+            scenario["native"] = {
+                "name": "n4m", "language": "C++", "executionRoute": "native_c_abi", "status": "measured",
+                "symbol": ", ".join(inventory[method]["native_symbols"]),
+                "note": f"Dedicated C ABI worker · {native_comparisons[method]} shared cases · "
+                        f"build {receipt['native']['revision'][:8]}",
+            }
+        methods[method]["scenarios"].append(scenario)
         view["scenarioCount"] += 1
     scientific_cells = [
         {"method": method, "operation": profile["operation"], "source_kind": profile["kind"],

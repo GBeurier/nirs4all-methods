@@ -1599,6 +1599,30 @@ def test_inventory_export_distinguishes_validation_profiles_from_compute_variant
     assert export["variants"] == "pass"
 
 
+def test_dedicated_binding_requires_a_measured_cpp_comparison_for_the_native_cell():
+    from comparison_bindings import add_dedicated_evidence
+    from comparison_inventory import validation_inventory
+
+    method = _recipe_method("models.specialized.example")
+    method["scenarios"].clear()
+    view = {"methods": [method], "scenarioCount": 0}
+    add_dedicated_evidence(view, {
+        "native": {"revision": "41e567ab"},
+        "inventory": [{"method_id": method["id"], "native_symbols": {"n4m_example": True}}],
+        "cells": [
+            {"method_id": method["id"], "route": "r", "status": "pass", "test": "r_example",
+             "native_comparison": {"reference": "native_c_abi_same_build", "cases": 2, "max_absolute_difference": 0.0}},
+            {"method_id": method["id"], "route": "js_wasm", "status": "pass", "test": "js_example"},
+        ],
+    })
+    from comparison_reference import attach_canonical_reference
+
+    attach_canonical_reference(method)
+    cells = validation_inventory(view)[0]["rows"][0]["cells"]
+    assert cells["r"]["state"] == "pass"
+    assert cells["js_wasm"]["state"] == "pending"
+
+
 def test_inventory_links_the_failing_sdk_scenario_without_changing_the_native_verdict():
     from comparison_inventory import validation_inventory
 
