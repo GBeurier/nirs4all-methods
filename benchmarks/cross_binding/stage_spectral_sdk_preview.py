@@ -111,6 +111,10 @@ from benchmarks.cross_binding.matched_typed_evidence import (
 from benchmarks.cross_binding.matched_typed_evidence import (
     is_generated_control,
 )
+from benchmarks.cross_binding.mdatools_monitoring import FIELD as MDATOOLS_MONITORING
+from benchmarks.cross_binding.mdatools_monitoring import (
+    library_rows as mdatools_monitoring_rows,
+)
 from benchmarks.cross_binding.method_operations import OPERATIONS
 from benchmarks.cross_binding.pipeline_qualification import (
     METHODS_WIRE,
@@ -1421,6 +1425,8 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
                 raise ValueError(f"{method}/{case['id']}: staged procedure-chart hosts disagree with their receipt")
             verified_scenario["variants"] = [*verified_scenario["variants"], *rows]
             verified_case["variantArchives"] = [*verified_case.get("variantArchives", []), *links]
+        if MDATOOLS_MONITORING in case:
+            mdatools_monitoring_rows(stage, case, sdk, node)
         scenario.update(verified_scenario)
         case.update(verified_case)
 

@@ -6,7 +6,7 @@ _Group_: **Diagnostic** · _Registry tolerance_: `1e-08`
 
 PLS process monitoring (T²/Q thresholds + alarms) (§19)
 
-> **Registry note** — R `mdatools::pls` reused for monitoring T². SIMPLS convention differences inflate the divergence; widened tolerance flags external-ref presence.
+> The qualification compares stock R `mdatools::pls` with an adapted profile that uses the Methods control-limit protocol.
 
 ### Parameters
 
@@ -31,7 +31,7 @@ Process or instrument monitoring with paired score-leverage and X-residual alarm
 
 ### Limits and validation
 
-Current control limits are empirical reference quantiles, so alpha is resolution-limited in small reference sets and no F/Jackson--Mudholkar model is fitted.
+The control limits are empirical reference quantiles, so small reference sets limit their resolution. In the archived rank-one cases, the package and n4m agree on Q. On uncentered data, stock mdatools divides squared scores by its PLS score eigenvalue. The Methods protocol uses the centered sample variance. The same scores agree under that variance convention. Stock mdatools also uses data-driven moment limits, so the two pipelines can flag different observations. [Scientific qualification protocol](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md#portable-c-executed-in-an-nirs4all-pipeline)
 
 ### Implementation
 
@@ -61,7 +61,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_mdatools`** (R · r) — `mdatools` 0.15.0 · strict (rmse_rel ≤ 1e-08) — R `mdatools::pls` returning T² for monitoring rows. SIMPLS-convention differences with pls4all inflate divergence; qualitative parity.
+- 📐 **`ref.r_mdatools`** (R · r) — `mdatools` 0.15.0 · R `mdatools::pls` supplies the PLS scores and residuals used in both recorded profiles.
 
 :::
 

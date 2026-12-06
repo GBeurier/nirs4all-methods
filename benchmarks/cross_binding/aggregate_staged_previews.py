@@ -55,6 +55,7 @@ from benchmarks.cross_binding import reference_adoption, wasm_replay_runtimes
 from benchmarks.cross_binding.diagnostic_procedure_routes import (
     RECEIPT as PROCEDURE_HOST_RECEIPT,
 )
+from benchmarks.cross_binding.mdatools_monitoring import FIELD as MDATOOLS_MONITORING
 
 RECEIPT = "comparison-index.json"
 IDENTITY_MEMBERS = ("dataset.json", "recipe.json", "result.json")
@@ -65,7 +66,8 @@ ADDITIVE_CASE_KEYS = frozenset({"variantArchives", "cppNative", "cppReference", 
                                 "classificationBuilds", "classificationHostRuns", "classificationLibraryReceipt",
                                 "diagnosticReferenceRefresh", "stockPredictionReference",
                                 "buildConformance", "diagnosticBuilds", "partitionBuilds", "selectionBuilds",
-                                "hostChecks", "libraryArchives", "referenceIdentity", "directControls"})
+                                "hostChecks", "libraryArchives", "referenceIdentity", "directControls",
+                                MDATOOLS_MONITORING})
 # Scenario fields that a richer later staging of the same case may add to: a list may only grow, every earlier entry kept
 # (``variants`` is checked on its own; ``libraries`` lists the third-party results a re-staging attached to the same archives).
 ADDITIVE_SCENARIO_KEYS = frozenset({"libraries"})

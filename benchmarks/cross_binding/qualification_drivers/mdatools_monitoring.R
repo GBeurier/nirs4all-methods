@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+# Execute the stock and adapted mdatools monitoring profiles in the R SDK.
+
+args <- commandArgs(trailingOnly = TRUE)
+if (length(args) != 1L) stop("Usage: Rscript mdatools_monitoring.R PLAN", call. = FALSE)
+plan <- jsonlite::read_json(args[[1L]], simplifyVector = TRUE)
+
+as_matrix <- function(tensor) {
+  shape <- tensor$shape
+  if (length(shape) == 1L) shape <- c(shape, 1L)
+  stopifnot(length(shape) == 2L, prod(shape) == length(tensor$values))
+  matrix(tensor$values, nrow = shape[[1L]], ncol = shape[[2L]], byrow = TRUE)
+}
+
+make_result <- function(cal_t2, cal_q, t2, q, t2_limit, q_limit, alpha) {
+  alarms_t2 <- t2 > t2_limit
+  alarms_q <- q > q_limit
+  list(
+    t2 = t2, q = q, t2_reference = cal_t2, q_reference = cal_q,
+    t2_alarms = as.integer(alarms_t2), q_alarms = as.integer(alarms_q),
+    any_alarms = as.integer(alarms_t2 | alarms_q),
+    t2_threshold = t2_limit, q_threshold = q_limit, alpha = alpha
+  )
+}
+
+fit_x <- as_matrix(plan$dataset$fit$x)
+fit_ids <- plan$dataset$fit$sample_ids
+rownames(fit_x) <- fit_ids
+fit_y <- as.numeric(as_matrix(plan$dataset$auxiliary$target))
+names(fit_y) <- fit_ids
+query <- as_matrix(plan$dataset$auxiliary$target_domain)
+params <- plan$parameters
+if (params$n_components != 1L || params$center_x != params$center_y ||
+    params$scale_x != params$scale_y || nrow(fit_x) != length(fit_y)) {
+  stop("The shared mdatools profile requires one component and matching X and y preprocessing.", call. = FALSE)
+}
+
+captured <- new.env()
+controller <- nirs4all::nirs4all_controller(
+  fit = function(X, y) {
+    if (!identical(rownames(X), fit_ids) || !identical(unname(X), unname(fit_x)) ||
+        !identical(as.numeric(y), as.numeric(fit_y))) {
+      stop("The R SDK changed the stored calibration operands.", call. = FALSE)
+    }
+    model <- mdatools::pls(X, matrix(y, ncol = 1L), ncomp = params$n_components,
+                           center = params$center_x, scale = params$scale_x,
+                           cv = NULL, method = "simpls", lim.type = "ddmoments", alpha = params$alpha)
+    cal <- model$res$cal$xdecomp
+    evaluated <- stats::predict(model, query)$xdecomp
+    cal_q <- as.numeric(cal$Q[, 1L])
+    q <- as.numeric(evaluated$Q[, 1L])
+    captured$raw <- make_result(
+      as.numeric(cal$T2[, 1L]), cal_q, as.numeric(evaluated$T2[, 1L]), q,
+      as.numeric(model$T2lim["Extremes limits", 1L]), as.numeric(model$Qlim["Extremes limits", 1L]),
+      params$alpha
+    )
+    scores <- as.numeric(cal$scores[, 1L])
+    variance <- stats::var(scores)
+    cal_t2 <- scores^2 / variance
+    t2 <- as.numeric(evaluated$scores[, 1L])^2 / variance
+    threshold <- function(values) as.numeric(stats::quantile(values, 1 - params$alpha, type = 7L))
+    captured$adapted <- make_result(cal_t2, cal_q, t2, q, threshold(cal_t2), threshold(cal_q), params$alpha)
+    captured$geometry <- list(calibration_score_mean = mean(scores), calibration_score_variance = variance,
+                              package_score_denominator = as.numeric(model$xeigenvals[1L]))
+    list()
+  },
+  predict = function(state, X) stop("This terminal comparison has no prediction phase.", call. = FALSE),
+  name = "mdatools_pls_monitoring"
+)
+started <- proc.time()[["elapsed"]]
+invisible(nirs4all::nirs4all_fit(nirs4all::nirs4all_pipeline(learner = controller), fit_x, fit_y))
+elapsed_ms <- (proc.time()[["elapsed"]] - started) * 1000
+stopifnot(is.list(captured$raw), is.list(captured$adapted))
+runtime <- list(
+  sdk = "nirs4all-r", sdk_version = as.character(utils::packageVersion("nirs4all")),
+  entrypoint = "nirs4all::nirs4all_fit", language_version = as.character(getRversion()),
+  library = "mdatools", library_version = as.character(utils::packageVersion("mdatools")),
+  elapsed_ms = elapsed_ms, timing_scope = "R SDK fit and both monitoring profiles"
+)
+cat(jsonlite::toJSON(list(runtime = runtime, raw = captured$raw, adapted = captured$adapted,
+                          geometry = captured$geometry), auto_unbox = TRUE, digits = 17))

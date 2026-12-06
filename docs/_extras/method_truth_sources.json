@@ -899,7 +899,7 @@
         "id": "r_mdatools",
         "language": "R",
         "library": "mdatools",
-        "notes": "R `mdatools::pls` returning T² for monitoring rows. SIMPLS-convention differences with pls4all inflate divergence; qualitative parity.",
+        "notes": "R `mdatools::pls` uses its PLS score eigenvalues for T². The qualification compares this stock definition and a centered-variance, empirical-quantile profile.",
         "quality": "strict",
         "role": "r",
         "tolerance": 1e-08,

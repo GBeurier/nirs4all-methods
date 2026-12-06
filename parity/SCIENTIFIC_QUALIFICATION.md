@@ -788,6 +788,19 @@ differences and tolerances.
 The mixed-effects reference uses Statsmodels 0.14.6 with SciPy 1.11.4.
 SciPy supplies the optimizer, so both versions are part of the protocol.
 
+The PLS monitoring comparison runs `mdatools::pls` with SIMPLS in the R SDK
+on the stored centered and uncentered rank-one datasets. The stock run
+publishes mdatools' T², Q and data-driven moment limits. The adapted run uses
+the same mdatools scores and residuals. It divides squared scores by the
+centered calibration sample variance and computes the declared empirical
+type-7 limits before applying the alarm rules. The two profiles explain why
+Q can agree closely while T² or the alarms differ. The archived runs keep
+the exact R, SDK and mdatools versions and all ten fields.
+[mdatools distance definitions](https://mda.tools/docs/pls--distances-and-outliers.html)
+
+Run `python -m benchmarks.cross_binding.mdatools_monitoring --help` for the
+batch that attaches both R SDK results to the existing C++ comparison scopes.
+
 HDBSCAN and the PLS-Cox head have no probe fixture, so `--kind diagnostics`
 skips them unless `--cpp-role-runner PATH` names `n4m_standalone_role_runner`.
 With the runner, the controller makes public C calls through it instead of the

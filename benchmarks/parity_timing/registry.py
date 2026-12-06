@@ -6541,15 +6541,12 @@ write.table(matrix(press, nrow=1), file='{pred_path}',
 
 
 class _PlsMonitoringReference(_DiagnosticRAdapter):
-    """R `mdatools::pls` + `predict()$xdecomp$T2 + $Q` — Hotelling T² and
-    Q residuals on monitoring rows. Used as a smoke check for pls4all's
-    pls_monitoring (which exposes both stats via a single shim)."""
+    """Run the stock mdatools PLS score and residual distances."""
 
     library_name = "mdatools"
     library_version = "0.15.0"
-    notes = ("R `mdatools::pls` returning T² for monitoring rows. "
-             "SIMPLS-convention differences with pls4all inflate divergence; "
-             "qualitative parity.")
+    notes = ("R `mdatools::pls` uses its PLS score eigenvalues for T². "
+             "The qualification compares this stock definition and a centered-variance, empirical-quantile profile.")
 
     def __init__(self, n_components: int) -> None:
         super().__init__()

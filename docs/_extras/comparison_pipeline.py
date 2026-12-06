@@ -27,6 +27,10 @@ from benchmarks.cross_binding.matched_classification_evidence import (
     expose_discriminant_reference,
     expose_port_control,
 )
+from benchmarks.cross_binding.mdatools_monitoring import FIELD as MDATOOLS_MONITORING
+from benchmarks.cross_binding.mdatools_monitoring import (
+    library_rows as mdatools_monitoring_rows,
+)
 from benchmarks.cross_binding.pipeline_reference_checks import add_reference_checks
 from benchmarks.cross_binding.qualify_mb_pls_r import (
     EQUAL_BLOCK_EXTERNAL_NOTE,
@@ -140,9 +144,13 @@ def configure_pipeline_preview(views, public_revision=None, evidence_revision=No
         for method, entry in cases.items():
             scenarios = {row["id"]: index for index, row in enumerate(entry["scenarios"])}
             for index, case in enumerate(entry["cases"]):
+                position = scenarios[case["id"]]
+                if MDATOOLS_MONITORING in case:
+                    rows, links = mdatools_monitoring_rows(root, case, sdk, "node")
+                    entry["scenarios"][position].setdefault("libraries", []).extend(rows)
+                    case.setdefault("libraryArchives", []).extend(links)
                 if STOCK_PREDICTION not in case:
                     continue
-                position = scenarios[case["id"]]
                 projected, scenario, cli = project_stock_prediction(
                     root, method, case, entry["scenarios"][position], sdk, "node", evidence_revision,
                 )
