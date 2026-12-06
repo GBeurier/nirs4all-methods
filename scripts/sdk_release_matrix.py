@@ -41,6 +41,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     is_cpp_pipeline_method,
     is_cpp_pipeline_reference,
 )
+from benchmarks.cross_binding.r_external_transform_evidence import scope_refusal
 from benchmarks.cross_binding.scope_identity import Side, partition
 from benchmarks.cross_binding.sdk_cpu_build_evidence import typed_row
 
@@ -415,10 +416,14 @@ class Archives:
         record = self.records.get(value)
         if record is None:
             return None
-        members = self._members[value]
-        found = {"datasetSha256": record["dataset_member_sha256"], "sha256": record["sha256"]}
+        return {"datasetSha256": record["dataset_member_sha256"], "sha256": record["sha256"],
+                **self.verified_members(value, "run", "recipe", "result")}
+
+    def verified_members(self, value: str, *names: str) -> dict:
+        """Reopen the requested JSON members of an already checked archive."""
+        members, found = self._members[value], {}
         with ZipFile(self.root / PurePosixPath(value)) as archive:
-            for name in ("run", "recipe", "result"):
+            for name in names:
                 data = archive.read(f"{name}.json")
                 if _sha256(data) != members[f"{name}.json"]:
                     raise ValueError(f"{value}: member {name}.json differs from its manifest digest")
@@ -663,6 +668,34 @@ def _build_conformance(method: str, case: dict, primary: dict | None, dataset: s
     return cells, unmapped
 
 
+def _prospectr_snv_boundary(primary: dict | None, declared: dict, archives: Archives) -> dict | None:
+    """Prove why the stock R callable cannot be measured on this sealed SNV scope."""
+    if (primary is None or primary["role"] != "binding" or primary["execution"] != "sdk_pipeline"
+            or declared["versions"] != ["0.2.8"]):
+        return None
+    path = primary["path"]
+    try:
+        members = archives.verified_members(path, "recipe", "dataset")
+        steps = [step for step in members["recipe"]["pipeline"] if step.get("id") == "transform"]
+        if len(steps) != 1 or steps[0].get("operator") != "n4m.roles.SNV":
+            return None
+        params = steps[0]["params"]
+        if (set(params) != {"with_mean", "with_std", "ddof"}
+                or type(params["with_mean"]) is not bool or type(params["with_std"]) is not bool
+                or type(params["ddof"]) is not int or params["ddof"] < 0):
+            return None
+        refusal = scope_refusal("prospectr.standardNormalVariate", params, members["dataset"])
+    except (BadZipFile, IndexError, KeyError, OSError, TypeError, ValueError) as error:
+        archives.errors.append(f"{path}: unreadable SNV scope ({error})")
+        return None
+    if refusal is None:
+        return None
+    return {"reason": "not_applicable", "kind": refusal["kind"], "comparator": "prospectr::standardNormalVariate",
+            "version": "0.2.8", "detail": refusal["reason"],
+            "proof": {"archive": path, "archive_sha256": primary["sha256"],
+                      "dataset_sha256": primary["dataset_member_sha256"], "params": params}}
+
+
 def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: Archives) -> dict:
     primary = archives.read(case["native"], method)
     reference = archives.read(case["reference"], method)
@@ -875,7 +908,10 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
         else:
             if cell.get("version") and not set(cell["version"]) & set(declared["versions"]):
                 cell = {**cell, "native_versions": declared["versions"], "version_differs": True}
-            if reason := excused(method, key, operation):
+            reason = excused(method, key, operation)
+            if cell["status"] == "missing" and (method, key) == ("preprocessing.scatter.snv", "r:prospectr"):
+                reason = _prospectr_snv_boundary(primary, declared, archives)
+            if reason:
                 # The raw cell is kept. Only an absent one stops being owed; an archive that exists stays visible as it is.
                 cell = {**cell, "applicability": reason,
                         **({"status": "missing_not_applicable"} if cell["status"] == "missing" else {})}

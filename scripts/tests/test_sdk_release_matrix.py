@@ -131,6 +131,46 @@ def edit_index(sdk, change):
     (sdk / "index.json").write_text(json.dumps(index))
 
 
+@pytest.mark.parametrize("ddof, rows, operator, version, boundary", [
+    (0, [[1.0, 2.0]], "n4m.roles.SNV", "0.2.8", "option"),
+    (1, [[1.0, 1.0]], "n4m.roles.SNV", "0.2.8", "domain"),
+    (1, [[1.0, 2.0]], "n4m.roles.SNV", "0.2.8", None),
+    (1, [[1.0, 1.0]], "another.operator", "0.2.8", None),
+    (1, [[1.0, 1.0]], "n4m.roles.SNV", "0.3.0", None),
+])
+def test_snv_prospectr_scope_uses_the_archived_parameters_and_rows(tmp_path, ddof, rows, operator, version, boundary):
+    method = "preprocessing.scatter.snv"
+    runtime = {**SDK, "native_library_sha256": PORTABLE_SHA, "build_profile": "dev-release"}
+    params = {"with_mean": True, "with_std": True, "ddof": ddof}
+    dataset = json.dumps({"fit": {"x": rows}, "evaluate": {"x": [[2.0, 3.0]]}}).encode()
+    native, reference = (f"snv/tall/{name}.n4a" for name in ("python-binding", "python-reference"))
+    write_archive(tmp_path / native, "binding", runtime, dataset, method=method,
+                  pipeline=[{"id": "transform", "operator": operator, "params": params}])
+    write_archive(tmp_path / reference, "reference", SDK, dataset, method=method)
+    reference_row = {"name": "numpy", "language": "Python", "version": "2.4.6", "status": "measured"}
+    case = {"id": "tall", "kind": "spectra", "language": "Python", "native": native,
+            "reference": reference, "comparison": {"status": "pass"}}
+    scenario = {"id": "tall", "reference": reference_row}
+    (tmp_path / "index.json").write_text(json.dumps({method: {"cases": [case], "scenarios": [scenario]}}))
+    composition = {"methods": [{"id": method, "scenarios": [{"id": "native", "reference": reference_row,
+                   "libraries": [{"name": "prospectr", "language": "R", "version": version,
+                                  "status": "measured"}]}]}]}
+    catalog = {method: {"validation": {"category": "reproducible_reference"}, "binding_checks": []}}
+    matrix = build_matrix(tmp_path, composition, None, catalog, "f" * 40)
+    scope, = matrix["methods"][method]["scopes"]
+    cell = scope["third_parties"]["r:prospectr"]
+    if boundary is None:
+        assert cell["status"] == "missing"
+        assert "applicability" not in cell
+        return
+    assert cell["status"] == "missing_not_applicable"
+    assert cell["archive"] is None
+    applicability = cell["applicability"]
+    assert applicability["kind"] == boundary
+    assert applicability["proof"]["dataset_sha256"] == hashlib.sha256(dataset).hexdigest()
+    assert applicability["proof"]["params"] == params
+
+
 @pytest.mark.parametrize("delta, status", [
     ({"value": 0.03}, "documented_external_difference"),
     ({}, "comparison_not_accepted"),

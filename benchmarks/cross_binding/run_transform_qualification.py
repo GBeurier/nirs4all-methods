@@ -1785,11 +1785,17 @@ def collect_canonical_execution_pilot(output: Path, core_sdk: Path, node: str) -
         collect_same_width(profiles, output, core_sdk, node)
 
 
+def spectral_outlier(X):
+    """Keep the input spectra and introduce an isolated high-amplitude feature."""
+    output = X.copy()
+    output[1, 3] += 25
+    return output
+
+
 def scatter_witness(X):
     """Retain a constant row and an isolated spectral outlier in each partition."""
-    output = X.copy()
+    output = spectral_outlier(X)
     output[0, :] = 2
-    output[1, 3] += 25
     return output
 
 
@@ -1839,6 +1845,20 @@ def collect_scatter_signal(output: Path, core_sdk: Path, node: str) -> None:
                 scatter_witness,
             )
         )
+    sample_std = {"with_mean": True, "with_std": True, "ddof": 1}
+    profiles.append(
+        TransformProfile(
+            "preprocessing.scatter.snv",
+            "numpy.mean+numpy.std",
+            sample_std,
+            "n4m.roles.SNV",
+            sample_std,
+            numpy_version,
+            "center-1-scale-1-ddof-1-nonconstant",
+            "finite nonconstant spectra with an isolated outlier",
+            spectral_outlier,
+        )
+    )
     for center, scale in product((False, True), repeat=2):
         params = {"with_center": center, "with_scale": scale, "k": 1.37}
         profiles.append(
