@@ -20,6 +20,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     CPP_CLASSIFICATION_OPERATOR,
     CPP_METHOD_BASIS,
     CPP_REFERENCE_BASIS,
+    classification_delta,
     is_cpp_pipeline_method,
     is_cpp_pipeline_reference,
 )
@@ -98,6 +99,10 @@ def test_classification_pipeline_checks_compare_fields_by_name():
                                     {**archive, "result": _blocks(["fir", "cedar"], [[0.1, 0.8, 0.1], [0.7, 0.2, 0.1]])})
     assert measured["referenceComparison"]["status"] == "pass"
     assert measured["referenceComparison"]["tolerance"] == 1e-8
+    delta = classification_delta(measured["referenceComparison"], "decision_scores")
+    assert delta["metric"] == "Max absolute decision-score difference"
+    assert delta["value"] == pytest.approx(1e-9)
+    assert classification_delta(measured["referenceComparison"], "prediction_labels")["value"] == 0
     assert measured["bindingComparison"]["status"] == "fail"
 
 

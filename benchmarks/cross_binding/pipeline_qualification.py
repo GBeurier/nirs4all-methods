@@ -666,6 +666,19 @@ def describe_classification(check: dict) -> str:
     return ", ".join(parts)
 
 
+def classification_delta(check: dict, observation: str | None = None) -> dict:
+    """Display the declared numeric field when there is one, with labels in the full check."""
+    metrics = {"decision_scores": "Max absolute decision-score difference",
+               "prediction_probabilities": "Max absolute probability difference"}
+    fields = check["fields"]
+    for field in fields:
+        name = field["field"]
+        if name in metrics and observation in (None, name):
+            return {"metric": metrics[name], "value": field["maximum_absolute_difference"], "tolerance": field["atol"]}
+    labels = next(field for field in fields if field["field"] == "prediction_labels")
+    return {"metric": "Different predicted class labels", "value": labels["different_labels"], "tolerance": 0}
+
+
 def archive_members(directory: Path, method: str, case: dict, run: dict, route: str) -> list[dict]:
     directory.mkdir(parents=True)
     records = {

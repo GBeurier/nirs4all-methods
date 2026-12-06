@@ -16,6 +16,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     CPP_RETENTION_OPERATOR,
     MIXED_CALIBRATION,
     classification_check,
+    classification_delta,
     compare_diagnostic_outputs,
     compare_fold_outputs,
     compare_retention,
@@ -453,9 +454,9 @@ def _project_external(method, case, scenario, primary, cpp, reference, revision)
     external, conformance = measured["referenceComparison"], measured["bindingComparison"]
     metric = case["comparison"]["metric"]
     if _classification(case):
-        delta = {"metric": CLASS_LABELS, "value": external["fields"][0]["different_labels"], "tolerance": 0}
-        row["note"] = ("The native role runner fits each SDK fold and the full calibration. Declared field "
-                       f"max |Δ| {external['max_absolute_difference']:.3g} (tolerance {external['tolerance']:g}).")
+        delta = classification_delta(external, primary["recipe"]["pipeline"][-1].get("observation"))
+        row["note"] = ("The native role runner fits each SDK fold and the full calibration. "
+                       f"{describe_classification(external)} (absolute and relative tolerance {external['tolerance']:g}).")
     elif case.get("kind") == "diagnostics":
         delta = {"metric": "Max absolute diagnostic difference", "value": external["max_abs_error"]}
         row["note"] = "Field-specific tolerances apply. The diagnostic archive records the typed outputs."

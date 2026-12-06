@@ -12,7 +12,7 @@ from benchmarks.cross_binding.matched_route_evidence import (
     _require_effective_inputs,
     recompute,
 )
-from benchmarks.cross_binding.pipeline_qualification import classification_check
+from benchmarks.cross_binding.pipeline_qualification import classification_check, classification_delta, describe_classification
 
 DIRECT = "direct_vs_live_reference"
 REFERENCE = "sdk_reference_vs_live_reference"
@@ -49,7 +49,6 @@ def _cpp(run, revision, method, hardware):
     return row, node["params"]
 
 
-CLASS_LABELS = "Different predicted class labels"
 CLASS_KEYS = ("left", "right", "fields", "tolerance", "max_absolute_difference", "status")
 
 
@@ -109,13 +108,11 @@ def _classification_direct(root, method, case, scenario, revision):
         raise ValueError(f"{label}: the direct reference differs from the sealed SDK reference")
     native, parameters = native_row(cpp)
     observed = checked(direct, cpp, live, declared)
-
-    def delta(check):
-        return {"metric": CLASS_LABELS, "value": check["fields"][0]["different_labels"], "tolerance": 0}
-
-    native.update(executionRoute="native_c_abi", referenceCheck=observed["status"], referenceDelta=delta(observed),
-                  note=f"Declared field max |Δ| {observed['max_absolute_difference']:.3g} "
-                       f"(tolerance {observed['tolerance']:g})")
+    node, = live["recipe"]["pipeline"]
+    observation = node.get("observation")
+    native.update(executionRoute="native_c_abi", referenceCheck=observed["status"],
+                  referenceDelta=classification_delta(observed, observation),
+                  note=f"{describe_classification(observed)} (absolute and relative tolerance {observed['tolerance']:g})")
     variants = []
     for (kind, _), edge in sorted(edges.items()):
         if kind != VARIANT:
@@ -127,7 +124,7 @@ def _classification_direct(root, method, case, scenario, revision):
         build = checked(edge, run, cpp, edge["tolerance"])
         compared = classification_check(run, live, declared, run["id"], live["id"])
         variant.update(name=f"n4m ({run['runtime']['build_profile']})", implementationType="build",
-                       referenceCheck=compared["status"], referenceDelta=delta(compared),
+                       referenceCheck=compared["status"], referenceDelta=classification_delta(compared, observation),
                        nativeCheck=build["status"],
                        nativeDelta={"metric": "Maximum per-class output difference vs portable",
                                     "value": build["max_absolute_difference"], "tolerance": build["tolerance"]})
@@ -135,7 +132,6 @@ def _classification_direct(root, method, case, scenario, revision):
     # A declared composite reference carries its explicit composition into the direct scenario unchanged.
     identity = {key: scenario["reference"][key] for key in ("name", "language", "version", "composition", "displaySymbol")
                 if key in scenario["reference"]}
-    node, = live["recipe"]["pipeline"]
     return {
         "id": f"cli/{case['id']}", "label": case["label"], "status": observed["status"],
         "comparisonProtocol": "Direct C++ and reference on matched pipeline inputs",
