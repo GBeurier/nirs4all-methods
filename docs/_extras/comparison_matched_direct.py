@@ -6,7 +6,14 @@ from zipfile import ZipFile
 
 import numpy as np
 
-from benchmarks.cross_binding.hosted_reference import parameters_agree, policy_statement
+from benchmarks.cross_binding.hosted_reference import (
+    DIRECT_SELECTOR_ALTERNATIVE,
+    alternative_identity,
+    alternative_row,
+    parameters_agree,
+    policy_statement,
+    score_check,
+)
 from benchmarks.cross_binding.matched_route_evidence import (
     _check,
     _require_effective_inputs,
@@ -195,6 +202,46 @@ def _direct_receipt(root, method, case):
     return receipt["schema"], source, reference_path
 
 
+def _selection_alternatives(root, method, case, source, dataset_sha, reference):
+    """Recompute the live third-party rows from the matched selector receipt."""
+    libraries = []
+    links = {link["path"]: link["sha256"] for link in case.get("libraryArchives", ())}
+    seen = set()
+    for row in source.get("alternatives", ()):
+        name, relative = row["alternative"], row["archive"]
+        path = (root / relative).resolve()
+        if name in seen or not path.is_relative_to(root) or links.get(relative) != row["sha256"]:
+            raise ValueError(f"{method}/{case['id']}/{name}: unknown or repeated selector alternative")
+        seen.add(name)
+        if hashlib.sha256(path.read_bytes()).hexdigest() != row["sha256"]:
+            raise ValueError(f"{method}/{case['id']}/{name}: selector alternative archive digest differs")
+        with ZipFile(path) as archive:
+            recipe = json.loads(archive.read("recipe.json"))
+            run = json.loads(archive.read("run.json"))
+            output, = json.loads(archive.read("result.json"))["outputs"]
+            archive_dataset = hashlib.sha256(archive.read("dataset.json")).hexdigest()
+        runtime = run["runtime"]
+        identity = alternative_identity(method, recipe, runtime)
+        if (identity is None or run["method"] != method or run["scenario"] != case["id"]
+                or run["role"] != "third_party" or run["mode"] != "in-n4a" or archive_dataset != dataset_sha
+                or runtime.get("alternative") != name or runtime["reference_versions"] != row["versions"]
+                or runtime.get("reference_provenance", {}) != row["provenance"]
+                or output["selected_columns"] != row["selected_columns"]):
+            raise ValueError(f"{method}/{case['id']}/{name}: live selector differs from its SDK archive")
+        direct = f"direct-{name}"
+        edge = row["comparison"]
+        if edge["comparison_kind"] != DIRECT_SELECTOR_ALTERNATIVE:
+            raise ValueError(f"{method}/{case['id']}/{name}: wrong comparison for the selector alternative")
+        comparison = _selection_edge(edge, {direct: row["selected_columns"], SELECTION_RUNS[1]: reference},
+                                     direct, SELECTION_RUNS[1])
+        library = alternative_row(identity, comparison["membership_differences"],
+                                  score_check(identity["scoreReceipt"], row["selected_columns"], reference)
+                                  if "scoreReceipt" in identity else None)
+        library["note"] = "Live standalone fit on the archived calibration rows. " + identity["difference"]
+        libraries.append(library)
+    return libraries
+
+
 def _selection_direct(root, method, case, scenario, revision):
     """Recompute the portable C++ and live R selector edges recorded beside a hosted selection case.
 
@@ -266,7 +313,8 @@ def _selection_direct(root, method, case, scenario, revision):
         "reference": {**named, "status": "measured",
                       "note": f"R {versions['R']} · {named['name']} {versions[named['name']]} called live on the archived "
                               f"calibration rows. {statement}"},
-        "native": native, "libraries": [], "variants": [],
+        "native": native, "libraries": _selection_alternatives(root, method, case, source, dataset_sha, columns[SELECTION_RUNS[1]]),
+        "variants": [],
         "basisNote": ("Both implementations ran directly on the same binary32 calibration matrix, targets and fold "
                       "identities as the sealed SDK pipeline; the selected columns are compared exactly."),
     }

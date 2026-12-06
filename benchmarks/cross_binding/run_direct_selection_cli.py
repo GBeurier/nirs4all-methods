@@ -22,6 +22,8 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 from benchmarks.cross_binding.hosted_reference import (
+    DIRECT_SELECTOR_ALTERNATIVE,
+    alternative_identity,
     parameters_agree,
     reference_identity,
     refusal,
@@ -31,8 +33,11 @@ from benchmarks.cross_binding.qualify_spectral_variants import identify_build
 from benchmarks.cross_binding.run_selector_qualification import (
     PROFILE,
     MeasuredSelector,
+    alternative_versions,
     read_sealed,
+    source_proof,
 )
+from benchmarks.cross_binding.selector_library_evidence import R_ALTERNATIVE_DEPENDENCIES
 from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
 from benchmarks.parity_timing import registry
 
@@ -71,7 +76,50 @@ def _comparison(kind, left, right, left_columns, right_columns):
             "status": "pass" if not different else "fail"}
 
 
-def _measure(method, case, root, build, revision, live_versions):
+def _measure_alternatives(method, case, root, alternatives, reference, train, target, folds, live_columns):
+    """Run requested stock comparators directly and match their sealed SDK outputs."""
+    recorded = []
+    for link in case.get("libraryArchives", ()):
+        path = (root / link["path"]).resolve()
+        if not path.is_relative_to(root):
+            raise ValueError(f"{case['id']}: an alternate archive leaves the preview")
+        archive = read_sealed(path)
+        runtime = archive["run"]["runtime"]
+        name = runtime.get("alternative")
+        if name not in alternatives:
+            continue
+        recipe = archive["recipe"]
+        identity = alternative_identity(method, recipe, runtime)
+        if not identity or archive["dataset"] != reference["dataset"]:
+            raise ValueError(f"{case['id']}/{name}: the archive is not a qualified alternate on this dataset")
+        node = _node(recipe, "third_party")
+        MeasuredSelector.fit_rows = None
+        live = MeasuredSelector(method, node["registry_id"], node["params"], "third_party", folds,
+                                alternative=name).fit(train, target.ravel())
+        package, language = identity["name"], identity["language"]
+        versions = alternative_versions(package, language, live.selector_)
+        dependencies = {key: registry.R_PACKAGE_VERSIONS.get(key.lower())
+                        for key in R_ALTERNATIVE_DEPENDENCIES.get(package, {})}
+        provenance = {}
+        if language == "Python":
+            provenance[package] = source_proof(package)
+        elif dependencies:
+            provenance[package] = {"dependencies": dependencies}
+        columns = live.columns_.tolist()
+        if (versions != runtime["reference_versions"] or dependencies != R_ALTERNATIVE_DEPENDENCIES.get(package, {})
+                or provenance != runtime.get("reference_provenance", {})
+                or columns != _selected(archive["result"]["outputs"][0])
+                or MeasuredSelector.score_receipt != runtime.get("reference_scores")):
+            raise ValueError(f"{case['id']}/{name}: the direct alternate did not reproduce its SDK archive and runtime")
+        recorded.append({"alternative": name, "archive": link["path"], "sha256": archive["sha256"],
+                         "versions": versions, "provenance": provenance, "selected_columns": columns,
+                         "comparison": _comparison(DIRECT_SELECTOR_ALTERNATIVE, f"direct-{name}", LIVE, columns, live_columns)})
+    if {row["alternative"] for row in recorded} != set(alternatives):
+        raise ValueError(f"{case['id']}: requested direct alternatives are missing from the SDK case")
+    return recorded
+
+
+def _measure(method, case, root, build, revision, live_versions, alternatives=()):
     """One case: the receipt case body, or the reason the case cannot be measured directly."""
     reference = read_sealed(root / case["reference"])
     binding = read_sealed(root / case["native"])
@@ -131,12 +179,16 @@ def _measure(method, case, root, build, revision, live_versions):
     link = _comparison(LINK, SEALED, LIVE, sealed, live_columns)
     if link["status"] != "pass":
         return "the live reference does not reproduce the sealed SDK reference selection"
-    return {
+    result = {
         "id": case["id"], "method": method,
         "reference_archive": {"path": case["reference"], "sha256": reference["sha256"], "dataset_sha256": dataset_sha},
         "runs": runs,
         "comparisons": [link, _comparison(DIRECT, CLI, LIVE, cpp_columns, live_columns)],
     }
+    if alternatives:
+        result["alternatives"] = _measure_alternatives(
+            method, case, root, alternatives, reference, train, target, folds, live_columns)
+    return result
 
 
 def _member(archive, name):
@@ -159,7 +211,7 @@ def campaign(args):
     outcomes = []
     for method, case in jobs:
         try:
-            outcomes.append(_measure(method, case, root, build, args.revision, _live_versions))
+            outcomes.append(_measure(method, case, root, build, args.revision, _live_versions, args.alternative))
         except Exception as error:  # noqa: BLE001 - a refusal is reported with its case, never hidden
             outcomes.append(f"{type(error).__name__}: {error}"[:300])
     counts, omissions, methods = Counter(), defaultdict(list), set()
@@ -199,6 +251,7 @@ def main():
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--revision", required=True)
     parser.add_argument("--method", action="append")
+    parser.add_argument("--alternative", action="append", default=[], help="Run this sealed SDK comparator directly")
     args = parser.parse_args()
     args.out, args.preview = args.out.resolve(), args.preview.resolve()
     if args.out.exists() or args.out.is_relative_to(args.preview):

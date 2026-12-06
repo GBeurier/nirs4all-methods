@@ -48,6 +48,7 @@ from benchmarks.cross_binding.selector_library_evidence import (
 )
 
 PROFILE = "python-sdk-supervised-selection-v1"
+DIRECT_SELECTOR_ALTERNATIVE = "direct_alternative_vs_live_reference"
 ROUTE = {"engine": "legacy", "entrypoint": "nirs4all.run", "sdk": "nirs4all"}
 ROUTE_CODE = "nirs4all.explicit_legacy_engine"
 HOSTS = ("R", "Octave", "Python")
