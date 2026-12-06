@@ -2084,6 +2084,13 @@ runner executes the public `n4m_procedure_run` call and returns the named
 fields with the archived shapes. The C++ archive is reopened and rerun before
 the comparison enters the stage.
 
+The same command uses `n4m_spectral_estimator_probe` for correlation tests,
+linear SHAP, exact factor association, PCA reference QC, PERMANOVA, PLS
+diagnostics and monitoring, and variance components. The probe receives the
+archived target or target-domain matrix when the operation uses it. When
+C++ is the selected reference, any alternative-library row is recomputed on
+the corresponding typed fields of the C++ result.
+
 ## DAG results of REFIT-only paired-role diagnostics
 
 Stage the original results-only archives with

@@ -401,7 +401,18 @@ def native_diagnostic(config: dict, entry: str, arrays: dict, params: dict) -> d
 
 
 # Existing C ABI probes, kept separate by the request protocol they implement.
-SPECTRAL_DIAGNOSTICS = frozenset({"model_selection.ranking", "model_selection.relative_gain"})
+SPECTRAL_DIAGNOSTICS = frozenset({
+    "diagnostics.correlation_test",
+    "diagnostics.explain.linear_shap",
+    "diagnostics.factor_association_exact",
+    "diagnostics.pca_reference_qc",
+    "diagnostics.permanova",
+    "diagnostics.pls_diagnostics",
+    "diagnostics.pls_monitoring",
+    "diagnostics.variance_components",
+    "model_selection.ranking",
+    "model_selection.relative_gain",
+})
 RAW_PROCEDURE_DIAGNOSTICS = frozenset({
     supplements.AOM_RIDGE_GRID,
     supplements.QUANTILES,
@@ -420,21 +431,26 @@ def supports_runner_diagnostic(entry: str) -> bool:
 
 
 def spectral_diagnostic(config: dict, profile, arrays: dict, params: dict) -> dict:
-    """Run the complete-block ranking or paired relative-gain comparison."""
+    """Run the public C ABI probe on the exact diagnostic inputs read by the SDK."""
     from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
 
     if profile.method not in SPECTRAL_DIAGNOSTICS or config.get("route") != "spectral_probe":
         raise ValueError(f"{profile.method}: no matching spectral probe operation")
     values, _ = probe_transform(
         Path(config["executable"]), Path(config["library"]), config["revision"], config["version"],
-        profile.method, params, arrays["X"], None, None, None, False,
+        profile.method, params, arrays["X"], arrays["X"], arrays.get("target"), None, False,
+        target_domain=arrays.get("target_domain"),
     )
     return sdk_diagnostic_profiles.unpack(profile, values)
 
 
 def runner_diagnostic(config: dict, entry: str, arrays: dict, params: dict) -> dict:
     """Run the public C calls of the standalone role runner on the arrays read by the SDK controller."""
-    from benchmarks.cross_binding.run_standalone_originals import mat, matrix_of, run_role_request
+    from benchmarks.cross_binding.run_standalone_originals import (
+        mat,
+        matrix_of,
+        run_role_request,
+    )
 
     if config.get("route") != "role_runner" or not supports_runner_diagnostic(entry):
         raise ValueError(f"{entry}: no standalone role runner adapter for this diagnostic")

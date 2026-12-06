@@ -283,6 +283,22 @@ def _rebase_prediction_library(method, case, row, record, cpp):
     row.update(referenceCheck=status, referenceDelta=delta)
 
 
+def _rebase_diagnostic_library(method, case, row, record, cpp):
+    """Compare the archived alternative with the typed fields of the canonical C++ result."""
+    run = record["run"]
+    if (run["method"] != method or run["scenario"] != cpp["run"]["scenario"]
+            or run["role"] not in {"reference", "third_party"} or record["datasetSha256"] != cpp["datasetSha256"]):
+        raise ValueError(f"{method}/{case['id']}: unmatched diagnostic alternative")
+    (alternative,), (canonical,) = (operand["result"]["outputs"] for operand in (record, cpp))
+    checks = compare_diagnostic_outputs(alternative, canonical)
+    passed = all(check["status"] == "pass" for check in checks)
+    warning = bool(row.get("externalWarning")) and not passed
+    status = "pass" if passed else "informational" if warning else "fail"
+    row.update(referenceCheck=status, externalWarning=warning,
+               referenceDelta={"metric": "Largest absolute diagnostic field difference",
+                               "value": max(check["max_absolute_error"] for check in checks)})
+
+
 def _project(method, case, scenario, primary, reference, revision, related=None, libraries=()):
     # The declared field tolerance is read before the staged class outputs are replaced by the C++ comparison.
     third_party_tolerance = _declared_tolerance(case) if _classification(case) and libraries else None
@@ -322,6 +338,8 @@ def _project(method, case, scenario, primary, reference, revision, related=None,
         for row, record in zip(scenario["libraries"], libraries, strict=True):
             if _classification(case):
                 _rebase_third_party(method, case, row, record, reference, third_party_tolerance)
+            elif case.get("kind") == "diagnostics":
+                _rebase_diagnostic_library(method, case, row, record, reference)
             else:
                 _rebase_prediction_library(method, case, row, record, reference)
     if related is not None:
@@ -608,7 +626,7 @@ def apply_cpp_pipeline_runs(root, entries, revision):
             names = [case["native"], receipt["archive"]]
             if "cppNative" in case or (scenario.get("reference") or {}).get("externalWarning"):
                 names.append(case["reference"])
-            if (_classification(case) or _prediction(case)) and "cppReference" in case:
+            if "cppReference" in case and (_classification(case) or _prediction(case) or case.get("kind") == "diagnostics"):
                 names.extend(link["path"] for link in case.get("libraryArchives", ()))
             for name in names:
                 path = (root / name).resolve()
@@ -623,5 +641,5 @@ def apply_cpp_pipeline_runs(root, entries, revision):
             else:
                 related = next(records) if (scenario.get("reference") or {}).get("externalWarning") else None
                 third = ([next(records) for _ in case.get("libraryArchives", ())]
-                         if _classification(case) or _prediction(case) else [])
+                         if _classification(case) or _prediction(case) or case.get("kind") == "diagnostics" else [])
                 _project(method, case, scenario, primary, cpp, revision, related, third)

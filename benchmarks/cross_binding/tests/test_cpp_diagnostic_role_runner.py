@@ -64,8 +64,36 @@ def test_a_runner_is_required_for_exactly_the_diagnostics_it_implements():
         assert not diagnostics.implemented(entry, {}, None)
         assert diagnostics.implemented(entry, {}, runner)
     # A runner never widens what the probe implements.
-    assert not diagnostics.implemented("diagnostics.permanova", {}, runner)
+    assert diagnostics.implemented("diagnostics.permanova", {}, None)
+    assert not diagnostics.implemented("diagnostics.unknown", {}, runner)
     assert diagnostics.implemented(next(iter(qualification.REF_GENERATORS)), {}, None)
+
+
+def test_spectral_probe_receives_the_matched_target_and_background(monkeypatch):
+    from benchmarks.cross_binding import (
+        sdk_diagnostic_profiles,
+        spectral_estimator_probe,
+    )
+
+    profile = next(profile for profile in sdk_diagnostic_profiles.profiles().values()
+                   if profile.method == "diagnostics.explain.linear_shap")
+    arrays = profile.inputs
+    expected = sdk_diagnostic_profiles.evaluate(profile, arrays, False)
+    packed = np.concatenate([np.asarray(field).ravel() for field in expected.values()])
+
+    def probe(*args, **kwargs):
+        assert args[4:6] == (profile.method, profile.parameters)
+        assert args[6] is arrays["X"]
+        assert args[8] is arrays["target"]
+        assert kwargs["target_domain"] is arrays["target_domain"]
+        return packed, 0.0
+
+    monkeypatch.setattr(spectral_estimator_probe, "probe_transform", probe)
+    operation = runner_config({}, route="spectral_probe")
+    actual = qualification.spectral_diagnostic(operation, profile, arrays, profile.parameters)
+    assert actual.keys() == expected.keys()
+    for key in actual:
+        np.testing.assert_array_equal(actual[key], expected[key])
 
 
 def test_hdbscan_calls_the_public_entry_point_with_the_archived_matrix_and_arguments(requests):
