@@ -958,7 +958,11 @@ def verify_prediction_variants(source, directory, portable, case, scenario, sdk,
         if shown:
             rows.append(shown)
             links.append({"label": f"{shown['name']} SDK archive", "path": path.as_posix()})
-    if rows != recorded_rows or links != recorded_links:
+    # Independent campaigns can append CUDA and CPU rows in either order. The
+    # displayed measured row must still agree with its own archive link.
+    if (len(recorded_rows) != len(recorded_links)
+            or sorted(zip(rows, links, strict=True), key=lambda pair: pair[1]["path"])
+            != sorted(zip(recorded_rows, recorded_links, strict=True), key=lambda pair: pair[1]["path"])):
         raise ValueError(f"{directory}: variant rows or archive links disagree with the recorded runs")
     if CONFORMANCE in case and not rows_agree(conformance, case[CONFORMANCE]):
         raise ValueError(f"{directory}: build conformance records disagree with the archived builds")

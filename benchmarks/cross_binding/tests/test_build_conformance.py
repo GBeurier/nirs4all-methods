@@ -191,6 +191,24 @@ def test_observed_dispatch_keeps_its_display_row_beside_the_record(stager):
         verify(portable, case, {"variants": [row]})
 
 
+def test_independent_campaigns_can_append_builds_in_either_order(stager):
+    place, verify = stager
+    portable = record("dev-release", digit="9")
+    builds = {"blas-on": record("blas-on", value=2.5, digit="4"),
+              "omp-on": record("omp-on", value=3.0, digit="3")}
+    place(builds)
+    claims = [claim(build, archive, portable) for build, archive in reversed(builds.items())]
+    rows = [variants.variant_display(builds[item["build"]]["run"]["runtime"], item["comparison"])
+            for item in claims]
+    links = [{"label": f"{row['name']} SDK archive", "path": item["archive"]}
+             for row, item in zip(rows, claims, strict=True)]
+    verify(portable, {"variantArchives": links, FIELD: claims}, {"variants": rows})
+    with pytest.raises(ValueError, match="variant rows or archive links disagree"):
+        verify(portable, {"variantArchives": links[::-1], FIELD: claims}, {"variants": rows})
+    with pytest.raises(ValueError, match="conformance records disagree"):
+        verify(portable, {"variantArchives": links, FIELD: claims[:1] * 2}, {"variants": rows})
+
+
 def test_a_failing_build_is_displayed_and_recorded_as_a_failure(stager):
     place, verify = stager
     portable = record("dev-release", digit="9")

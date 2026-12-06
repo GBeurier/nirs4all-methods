@@ -221,15 +221,17 @@ def well_formed(row) -> bool:
 
 
 def rows_agree(recomputed: list[dict], claimed: list[dict]) -> bool:
-    """Compare claimed records with their replay; floats differ only by rounding.
+    """Compare claims by their archive; floating-point values differ only by rounding.
 
     A typed comparison is recomputed by the same deterministic code from the same
     stored outputs, so it must be equal as stored.
     """
-    if len(recomputed) != len(claimed):
+    if len(recomputed) != len(claimed) or not all(well_formed(claim) for claim in claimed):
         return False
-    for row, claim in zip(recomputed, claimed, strict=True):
-        if not well_formed(claim) or any(row[key] != claim[key] for key in ROW_KEYS - {"comparison"}):
+    by_archive = {claim["archive"]: claim for claim in claimed}
+    for row in recomputed:
+        claim = by_archive.pop(row["archive"], None)
+        if claim is None or any(row[key] != claim[key] for key in ROW_KEYS - {"comparison"}):
             return False
         a, b = row["comparison"], claim["comparison"]
         if typed(claim) or typed(row):
