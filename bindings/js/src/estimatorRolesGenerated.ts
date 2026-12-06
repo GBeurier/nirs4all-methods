@@ -3313,6 +3313,108 @@ export class YOutlierFilter extends NativeEstimator implements SampleFilter {
 }
 NativeMethod.register("filters.y_outlier", YOutlierFilter);
 
+/** Parameters of NormalizeLoss; unset values take the native defaults. */
+export interface NormalizeLossParams {
+}
+
+/** Native `model_selection.normalize_loss` (generic). Required inputs: y. */
+export class NormalizeLoss extends NativeProcedure implements Procedure {
+    readonly methodId = "model_selection.normalize_loss";
+    readonly paramTypes = {
+    } as const;
+
+    constructor(params: NormalizeLossParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("model_selection.normalize_loss", NormalizeLoss);
+
+/** Parameters of Ranking; unset values take the native defaults. */
+export interface RankingParams {
+    /** Default "average_rank". */
+    method?: "average_rank" | "elo" | "bradley_terry" | "trueskill_1v1" | "weng_lin_bradley_terry";
+    /** Default false. */
+    higher_is_better?: boolean;
+    /** Default 0. */
+    tie_tolerance?: number;
+    /** Default 25. */
+    initial_mean?: number;
+    /** Default 32. */
+    k_factor?: number;
+    /** Default 400. */
+    elo_scale?: number;
+    /** Default 8.333333333333334. */
+    prior_sigma?: number;
+    /** Default 4.166666666666667. */
+    beta?: number;
+    /** Default 0. */
+    dynamics?: number;
+    /** Default 0.740466587452148. */
+    draw_margin?: number;
+    /** Default 1. */
+    regularization?: number;
+    /** Default 1e-08. */
+    convergence_tolerance?: number;
+    /** Default 10000. */
+    max_iterations?: number;
+}
+
+/** Native `model_selection.ranking` (generic). */
+export class Ranking extends NativeProcedure implements Procedure {
+    readonly methodId = "model_selection.ranking";
+    readonly paramTypes = {
+        method: "enum",
+        higher_is_better: "bool",
+        tie_tolerance: "double",
+        initial_mean: "double",
+        k_factor: "double",
+        elo_scale: "double",
+        prior_sigma: "double",
+        beta: "double",
+        dynamics: "double",
+        draw_margin: "double",
+        regularization: "double",
+        convergence_tolerance: "double",
+        max_iterations: "int",
+    } as const;
+
+    constructor(params: RankingParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("model_selection.ranking", Ranking);
+
+/** Parameters of RelativeGain; unset values take the native defaults. */
+export interface RelativeGainParams {
+}
+
+/** Native `model_selection.relative_gain` (generic). */
+export class RelativeGain extends NativeProcedure implements Procedure {
+    readonly methodId = "model_selection.relative_gain";
+    readonly paramTypes = {
+    } as const;
+
+    constructor(params: RelativeGainParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("model_selection.relative_gain", RelativeGain);
+
 /** Parameters of PLSLDA; unset values take the native defaults. */
 export interface PLSLDAParams {
     /** Default 2. */

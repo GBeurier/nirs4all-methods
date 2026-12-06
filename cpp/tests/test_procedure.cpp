@@ -25,7 +25,9 @@
 #include <vector>
 
 #include "core/method_result.hpp"
+#include "n4m/component_analysis.h"
 #include "n4m/n4m.h"
+#include "n4m/ranking.h"
 
 #define CHECK(expr)                                                                   \
     do {                                                                              \
@@ -100,7 +102,13 @@ struct Data {
 
 struct Inputs {
     Data data;
-    n4m_matrix_view_t X{}, Y{}, Xt{}, P{}, R{};
+    const std::vector<double> losses{1.0, 3.0, 0.0, 1.5};
+    const std::vector<double> baselines{2.0, 2.0, 1.0, 3.0};
+    const std::vector<double> paired_losses{2, 1, .02, 2, 3, .04, 1, 4, .07, 3, 1.5, .03};
+    const std::vector<int64_t> pair_presence{1, 1, 0, 1};
+    const std::vector<double> rank_presence{1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1,
+                                            1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1};
+    n4m_matrix_view_t X{}, Y{}, Xt{}, P{}, R{}, L{}, B{}, G{}, M{};
 
     Inputs() {
         X = view(data.x.data(), kRows, kCols);
@@ -108,12 +116,20 @@ struct Inputs {
         Xt = view(data.x_target.data(), kTargetRows, kCols);
         P = view(data.predictions.data(), kRows, 1);
         R = view(data.fold_rmse.data(), kComponents, kFolds);
+        L = view(losses.data(), losses.size(), 1);
+        B = view(baselines.data(), baselines.size(), 1);
+        G = view(paired_losses.data(), pair_presence.size(), 3);
+        M = view(rank_presence.data(), kComponents, kFolds);
     }
     // The X a procedure reads: predictions for the regression metrics, the
     // fold RMSE matrix for the one-SE rule, spectra otherwise.
     const n4m_matrix_view_t* x_for(const char* method_id) const {
         if (std::strcmp(method_id, "diagnostics.regression_metrics") == 0) return &P;
-        if (std::strcmp(method_id, "diagnostics.model_selection") == 0) return &R;
+        if (std::strcmp(method_id, "diagnostics.model_selection") == 0 ||
+            std::strcmp(method_id, "model_selection.ranking") == 0)
+            return &R;
+        if (std::strcmp(method_id, "model_selection.relative_gain") == 0) return &G;
+        if (std::strcmp(method_id, "model_selection.normalize_loss") == 0) return &L;
         return &X;
     }
     // Every input the method declares (required or optional).
@@ -122,7 +138,11 @@ struct Inputs {
         in.struct_size = sizeof(in);
         in.X = x_for(info.method_id);
         auto wants = [&](n4m_fit_input_t k) { return info.inputs[k] != N4M_INPUT_NONE; };
-        if (wants(N4M_FIT_INPUT_Y)) in.Y = &Y;
+        if (wants(N4M_FIT_INPUT_Y)) in.Y = in.X == &L ? &B : &Y;
+        if (wants(N4M_FIT_INPUT_LABELS)) {
+            in.labels = pair_presence.data();
+            in.n_labels = static_cast<int64_t>(pair_presence.size());
+        }
         if (wants(N4M_FIT_INPUT_GROUPS)) {
             in.groups = data.groups.data();
             in.n_groups = kRows;
@@ -131,7 +151,7 @@ struct Inputs {
             in.axis = data.axis.data();
             in.n_axis = kCols;
         }
-        if (wants(N4M_FIT_INPUT_TARGET_DOMAIN)) in.X_target = &Xt;
+        if (wants(N4M_FIT_INPUT_TARGET_DOMAIN)) in.X_target = in.X == &R ? &M : &Xt;
         if (wants(N4M_FIT_INPUT_FOLD_IDS)) {
             in.fold_ids = data.fold_ids.data();
             in.n_fold_ids = kRows;
@@ -139,7 +159,7 @@ struct Inputs {
         for (int k = 0; k < N4M_FIT_INPUT_COUNT; ++k) {
             const bool supplied = k == N4M_FIT_INPUT_Y || k == N4M_FIT_INPUT_GROUPS ||
                                   k == N4M_FIT_INPUT_AXIS || k == N4M_FIT_INPUT_TARGET_DOMAIN ||
-                                  k == N4M_FIT_INPUT_FOLD_IDS;
+                                  k == N4M_FIT_INPUT_FOLD_IDS || k == N4M_FIT_INPUT_LABELS;
             if (info.inputs[k] != N4M_INPUT_NONE && !supplied) {
                 throw std::runtime_error("no test input for a declared input @" + current_);
             }
@@ -708,6 +728,51 @@ void outlier_statistic(const n4m_params_t* p, const n4m_fit_inputs_v1_t& in,
 
 const std::map<std::string, Direct>& generic_checks() {
     static const std::map<std::string, Direct> checks = {
+        {"model_selection.ranking",
+         [](n4m_context_t*, const n4m_params_t*, const n4m_fit_inputs_v1_t& in,
+            const n4m_method_result_t* r) {
+             const auto* mask = static_cast<const double*>(in.X_target->data);
+             std::vector<uint8_t> present(mask, mask + in.X->rows * in.X->cols);
+             n4m_ranking_options_v1_t options{};
+             CHECK(n4m_ranking_options_init_v1(&options) == N4M_OK);
+             std::vector<double> candidates(in.X->cols * 10), summary(9);
+             CHECK(n4m_ranking_compute_v1(in.X, present.data(), &options, candidates.data(),
+                                          candidates.size(), summary.data(), summary.size()) == N4M_OK);
+             n4m_method_result_s expected;
+             expected.set_double_matrix("candidates", std::move(candidates), in.X->cols, 10);
+             expected.set_double_matrix("summary", std::move(summary), 1, 9);
+             CHECK(same_result(&expected, r));
+         }},
+        {"model_selection.relative_gain",
+         [](n4m_context_t*, const n4m_params_t*, const n4m_fit_inputs_v1_t& in,
+            const n4m_method_result_t* r) {
+             const auto* values = static_cast<const double*>(in.X->data);
+             std::vector<double> baseline(in.X->rows), candidate(in.X->rows), variance(in.X->rows);
+             for (int64_t row = 0; row < in.X->rows; ++row) {
+                 baseline[row] = values[row * 3];
+                 candidate[row] = values[row * 3 + 1];
+                 variance[row] = values[row * 3 + 2];
+             }
+             std::vector<uint8_t> present(in.labels, in.labels + in.n_labels);
+             double values_out[8]{};
+             CHECK(n4m_ranking_relative_gain_v1(baseline.data(), candidate.data(), present.data(),
+                                                variance.data(), in.X->rows, values_out, 8) == N4M_OK);
+             const char* names[] = {"n", "mean_gain", "sample_sd", "pooled_gain",
+                                    "standard_error", "tau_squared", "q", "i_squared"};
+             CHECK(r->scalars.size() == 8);
+             for (size_t i = 0; i < 8; ++i) CHECK(scalar_is(r, names[i], values_out[i]));
+         }},
+        {"model_selection.normalize_loss",
+         [](n4m_context_t*, const n4m_params_t*, const n4m_fit_inputs_v1_t& in,
+            const n4m_method_result_t* r) {
+             std::vector<double> ratios(in.X->rows);
+             CHECK(n4m_component_normalize_loss_v1(static_cast<const double*>(in.X->data),
+                                                  static_cast<const double*>(in.Y->data),
+                                                  in.X->rows, ratios.data()) == N4M_OK);
+             n4m_method_result_s expected;
+             expected.set_double_matrix("loss_ratios", std::move(ratios), in.X->rows, 1);
+             CHECK(same_result(&expected, r));
+         }},
         {"diagnostics.approximate_press",
          [](n4m_context_t* ctx, const n4m_params_t* p, const n4m_fit_inputs_v1_t& in,
             const n4m_method_result_t* r) {

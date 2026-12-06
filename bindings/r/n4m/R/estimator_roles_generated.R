@@ -95,6 +95,9 @@
   "filters.variance" = c("selector"),
   "filters.x_outlier" = c("sample_filter"),
   "filters.y_outlier" = c("sample_filter"),
+  "model_selection.normalize_loss" = c("generic"),
+  "model_selection.ranking" = c("generic"),
+  "model_selection.relative_gain" = c("generic"),
   "models.classification.pls_lda" = c("classifier"),
   "models.classification.pls_logistic" = c("classifier"),
   "models.classification.pls_qda" = c("classifier"),
@@ -344,6 +347,9 @@
   "filters.variance" = "n4m_variance",
   "filters.x_outlier" = "n4m_x_outlier",
   "filters.y_outlier" = "n4m_y_outlier",
+  "model_selection.normalize_loss" = "n4m_normalize_loss",
+  "model_selection.ranking" = "n4m_ranking",
+  "model_selection.relative_gain" = "n4m_relative_gain",
   "models.classification.pls_lda" = "n4m_pls_lda",
   "models.classification.pls_logistic" = "n4m_pls_logistic",
   "models.classification.pls_qda" = "n4m_pls_qda",
@@ -1050,6 +1056,24 @@ n4m_x_outlier <- function(method = "mahalanobis", threshold = NULL, n_components
 #' @export
 n4m_y_outlier <- function(method = "iqr", threshold = 1.5, lower_percentile = 1.0, upper_percentile = 99.0) {
   .n4m_estimator("filters.y_outlier", c("sample_filter"), list(method = method, threshold = threshold, lower_percentile = lower_percentile, upper_percentile = upper_percentile))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_normalize_loss <- function() {
+  .n4m_estimator("model_selection.normalize_loss", c("generic"), list())
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_ranking <- function(method = "average_rank", higher_is_better = FALSE, tie_tolerance = 0.0, initial_mean = 25.0, k_factor = 32.0, elo_scale = 400.0, prior_sigma = 8.333333333333334, beta = 4.166666666666667, dynamics = 0.0, draw_margin = 0.740466587452148, regularization = 1.0, convergence_tolerance = 1e-08, max_iterations = 10000L) {
+  .n4m_estimator("model_selection.ranking", c("generic"), list(method = method, higher_is_better = higher_is_better, tie_tolerance = tie_tolerance, initial_mean = initial_mean, k_factor = k_factor, elo_scale = elo_scale, prior_sigma = prior_sigma, beta = beta, dynamics = dynamics, draw_margin = draw_margin, regularization = regularization, convergence_tolerance = convergence_tolerance, max_iterations = max_iterations))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_relative_gain <- function() {
+  .n4m_estimator("model_selection.relative_gain", c("generic"), list())
 }
 
 #' @rdname n4m_estimator_role_constructors

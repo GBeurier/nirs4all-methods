@@ -2874,6 +2874,87 @@ class YOutlierFilter(NativeSampleFilter):
         self.upper_percentile = upper_percentile
 
 
+class NormalizeLoss(NativeProcedure):
+    """Native ``model_selection.normalize_loss`` (generic)."""
+
+    _method_id = "model_selection.normalize_loss"
+    _param_types: ClassVar[dict[str, str]] = {}
+
+    def __init__(self) -> None:
+        pass
+
+
+class Ranking(NativeProcedure):
+    """Native ``model_selection.ranking`` (generic)."""
+
+    _method_id = "model_selection.ranking"
+    _param_types: ClassVar[dict[str, str]] = {
+        "method": "enum",
+        "higher_is_better": "bool",
+        "tie_tolerance": "double",
+        "initial_mean": "double",
+        "k_factor": "double",
+        "elo_scale": "double",
+        "prior_sigma": "double",
+        "beta": "double",
+        "dynamics": "double",
+        "draw_margin": "double",
+        "regularization": "double",
+        "convergence_tolerance": "double",
+        "max_iterations": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "method": (
+            "average_rank",
+            "elo",
+            "bradley_terry",
+            "trueskill_1v1",
+            "weng_lin_bradley_terry",
+        ),
+    }
+
+    def __init__(
+        self,
+        *,
+        method="average_rank",
+        higher_is_better=False,
+        tie_tolerance=0,
+        initial_mean=25,
+        k_factor=32,
+        elo_scale=400,
+        prior_sigma=8.333333333333334,
+        beta=4.166666666666667,
+        dynamics=0,
+        draw_margin=0.740466587452148,
+        regularization=1,
+        convergence_tolerance=1e-08,
+        max_iterations=10000,
+    ) -> None:
+        self.method = method
+        self.higher_is_better = higher_is_better
+        self.tie_tolerance = tie_tolerance
+        self.initial_mean = initial_mean
+        self.k_factor = k_factor
+        self.elo_scale = elo_scale
+        self.prior_sigma = prior_sigma
+        self.beta = beta
+        self.dynamics = dynamics
+        self.draw_margin = draw_margin
+        self.regularization = regularization
+        self.convergence_tolerance = convergence_tolerance
+        self.max_iterations = max_iterations
+
+
+class RelativeGain(NativeProcedure):
+    """Native ``model_selection.relative_gain`` (generic)."""
+
+    _method_id = "model_selection.relative_gain"
+    _param_types: ClassVar[dict[str, str]] = {}
+
+    def __init__(self) -> None:
+        pass
+
+
 class PLSLDA(NativeClassifier):
     """Native ``models.classification.pls_lda`` (classifier).
 
@@ -6727,6 +6808,7 @@ __all__ = [
     "MultibranchRegressor",
     "MultiplicativeNoise",
     "Normalize",
+    "NormalizeLoss",
     "NorrisWilliams",
     "OnPLS",
     "PCAMonitor",
@@ -6752,10 +6834,12 @@ __all__ = [
     "RandomXOp",
     "Randomization",
     "RangeDiscretizer",
+    "Ranking",
     "RecursivePLS",
     "ReflectanceFromReferences",
     "RegressionMetrics",
     "RegressionScores",
+    "RelativeGain",
     "ResampleTransformer",
     "Resampler",
     "Ridge",

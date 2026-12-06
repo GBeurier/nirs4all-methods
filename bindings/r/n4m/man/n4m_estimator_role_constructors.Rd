@@ -93,6 +93,9 @@
 \alias{n4m_variance}
 \alias{n4m_x_outlier}
 \alias{n4m_y_outlier}
+\alias{n4m_normalize_loss}
+\alias{n4m_ranking}
+\alias{n4m_relative_gain}
 \alias{n4m_pls_lda}
 \alias{n4m_pls_logistic}
 \alias{n4m_pls_qda}
@@ -341,6 +344,9 @@ n4m_spectral_quality(max_nan_ratio = 0.1, max_zero_ratio = 0.5, min_variance = 1
 n4m_variance(threshold = 0.0, top_k = -1L)
 n4m_x_outlier(method = "mahalanobis", threshold = NULL, n_components = 0L, contamination = 0.1, seed = NULL, n_estimators = 100L, max_samples = 256L)
 n4m_y_outlier(method = "iqr", threshold = 1.5, lower_percentile = 1.0, upper_percentile = 99.0)
+n4m_normalize_loss()
+n4m_ranking(method = "average_rank", higher_is_better = FALSE, tie_tolerance = 0.0, initial_mean = 25.0, k_factor = 32.0, elo_scale = 400.0, prior_sigma = 8.333333333333334, beta = 4.166666666666667, dynamics = 0.0, draw_margin = 0.740466587452148, regularization = 1.0, convergence_tolerance = 1e-08, max_iterations = 10000L)
+n4m_relative_gain()
 n4m_pls_lda(n_components = 2L)
 n4m_pls_logistic(n_components = 2L, max_iter = 500L)
 n4m_pls_qda(n_components = 2L)
@@ -528,6 +534,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{base}{Native parameter (double); defaults come from the n4m manifest.}
 \item{base_intercepts}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{batch_size}{Native parameter (int); defaults come from the n4m manifest.}
+\item{beta}{Native parameter (double); defaults come from the n4m manifest.}
 \item{block_scaling}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{bound_water_shift}{Native parameter (double); defaults come from the n4m manifest.}
 \item{bounds_error}{Native parameter (bool); defaults come from the n4m manifest.}
@@ -557,6 +564,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{confidence_threshold}{Native parameter (double); defaults come from the n4m manifest.}
 \item{constant_value}{Native parameter (double); defaults come from the n4m manifest.}
 \item{contamination}{Native parameter (double); defaults come from the n4m manifest.}
+\item{convergence_tolerance}{Native parameter (double); defaults come from the n4m manifest.}
 \item{correlation}{Native parameter (double); defaults come from the n4m manifest.}
 \item{crop_max}{Native parameter (double); defaults come from the n4m manifest.}
 \item{crop_min}{Native parameter (double); defaults come from the n4m manifest.}
@@ -575,7 +583,9 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{detector_roll_off}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{di_lambda}{Native parameter (double); defaults come from the n4m manifest.}
 \item{diff_order}{Native parameter (int); defaults come from the n4m manifest.}
+\item{draw_margin}{Native parameter (double); defaults come from the n4m manifest.}
 \item{dropout_prob}{Native parameter (double); defaults come from the n4m manifest.}
+\item{dynamics}{Native parameter (double); defaults come from the n4m manifest.}
 \item{edge_curvature}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{edge_enhancement}{Native parameter (double); defaults come from the n4m manifest.}
 \item{edge_focus}{Native parameter (double); defaults come from the n4m manifest.}
@@ -583,6 +593,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{edge_width}{Native parameter (double); defaults come from the n4m manifest.}
 \item{edges}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{effect_strength}{Native parameter (double); defaults come from the n4m manifest.}
+\item{elo_scale}{Native parameter (double); defaults come from the n4m manifest.}
 \item{embedding_dim}{Native parameter (int); defaults come from the n4m manifest.}
 \item{enable_broadening}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{enable_intensity}{Native parameter (bool); defaults come from the n4m manifest.}
@@ -619,17 +630,20 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{head}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{head_hidden}{Native parameter (int); defaults come from the n4m manifest.}
 \item{heads}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{higher_is_better}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{huber_k}{Native parameter (double); defaults come from the n4m manifest.}
 \item{include_baseline_distortion}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{include_path_length}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{include_peak_truncation}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{initial_intervals}{Native parameter (int); defaults come from the n4m manifest.}
+\item{initial_mean}{Native parameter (double); defaults come from the n4m manifest.}
 \item{initial_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{interval_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{interval_step}{Native parameter (int); defaults come from the n4m manifest.}
 \item{interval_width}{Native parameter (int); defaults come from the n4m manifest.}
 \item{is_percent}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{k}{Native parameter (double); defaults come from the n4m manifest.}
+\item{k_factor}{Native parameter (double); defaults come from the n4m manifest.}
 \item{k_neighbors}{Native parameter (int); defaults come from the n4m manifest.}
 \item{keep_identity}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{kernel}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -658,6 +672,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{max_half_window}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_irls_iter}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_iter}{Native parameter (int); defaults come from the n4m manifest.}
+\item{max_iterations}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_level}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_nan_ratio}{Native parameter (double); defaults come from the n4m manifest.}
 \item{max_rounds}{Native parameter (int); defaults come from the n4m manifest.}
@@ -766,6 +781,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{pool_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{population_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{presence}{Native parameter (int_array); defaults come from the n4m manifest.}
+\item{prior_sigma}{Native parameter (double); defaults come from the n4m manifest.}
 \item{probabilities}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{probability}{Native parameter (double); defaults come from the n4m manifest.}
 \item{profile}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -786,6 +802,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{reference_valid_mask}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{reference_water_activity}{Native parameter (double); defaults come from the n4m manifest.}
 \item{region_specific}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{regularization}{Native parameter (double); defaults come from the n4m manifest.}
 \item{regularizer}{Native parameter (double); defaults come from the n4m manifest.}
 \item{remove_count}{Native parameter (int); defaults come from the n4m manifest.}
 \item{return_lineage}{Native parameter (bool); defaults come from the n4m manifest.}
@@ -854,6 +871,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{threshold_mode}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{threshold_multiplier}{Native parameter (double); defaults come from the n4m manifest.}
 \item{thresholds}{Native parameter (double_array); defaults come from the n4m manifest.}
+\item{tie_tolerance}{Native parameter (double); defaults come from the n4m manifest.}
 \item{time_coordinates}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{tol}{Native parameter (double); defaults come from the n4m manifest.}
 \item{top_k}{Native parameter (int); defaults come from the n4m manifest.}
@@ -997,6 +1015,9 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_variance}: \code{filters.variance} (selector)
 \item \code{n4m_x_outlier}: \code{filters.x_outlier} (sample_filter)
 \item \code{n4m_y_outlier}: \code{filters.y_outlier} (sample_filter)
+\item \code{n4m_normalize_loss}: \code{model_selection.normalize_loss} (generic)
+\item \code{n4m_ranking}: \code{model_selection.ranking} (generic)
+\item \code{n4m_relative_gain}: \code{model_selection.relative_gain} (generic)
 \item \code{n4m_pls_lda}: \code{models.classification.pls_lda} (classifier)
 \item \code{n4m_pls_logistic}: \code{models.classification.pls_logistic} (classifier)
 \item \code{n4m_pls_qda}: \code{models.classification.pls_qda} (classifier)

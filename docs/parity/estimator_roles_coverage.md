@@ -8,7 +8,7 @@ A method is covered when it is reachable through the generic role surface
 *Python, R, JS/WASM* means the shared fixture replays its N4ME state in all
 three bindings and each binding's own fit reproduces the Python fit.
 
-**246 of 259 catalog entries covered.**
+**249 of 259 catalog entries covered.**
 
 | Category | Covered | Total |
 |---|---:|---:|
@@ -20,7 +20,7 @@ three bindings and each binding's own fit reproduces the Python fit.
 | preprocessing | 70 | 70 |
 | selection | 27 | 27 |
 | splitters | 9 | 9 |
-| utilities | 14 | 19 |
+| utilities | 17 | 19 |
 
 | Method | Kind | Roles | Validated in |
 |---|---|---|---|
@@ -125,9 +125,9 @@ three bindings and each binding's own fit reproduces the Python fit.
 | `filters.y_outlier` | estimator | sample_filter | Python, R, JS/WASM |
 | `model_selection.fanova` | not yet | - | - |
 | `model_selection.mixed_effects` | not yet | - | - |
-| `model_selection.normalize_loss` | not yet | - | - |
-| `model_selection.ranking` | not yet | - | - |
-| `model_selection.relative_gain` | not yet | - | - |
+| `model_selection.normalize_loss` | procedure | generic | manifest only |
+| `model_selection.ranking` | procedure | generic | manifest only |
+| `model_selection.relative_gain` | procedure | generic | manifest only |
 | `models.classification.pls_lda` | estimator | classifier | Python, R, JS/WASM |
 | `models.classification.pls_logistic` | estimator | classifier | Python, R, JS/WASM |
 | `models.classification.pls_qda` | estimator | classifier | Python, R, JS/WASM |
