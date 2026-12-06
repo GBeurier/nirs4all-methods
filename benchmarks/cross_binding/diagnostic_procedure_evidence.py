@@ -19,6 +19,7 @@ from benchmarks.cross_binding import procedure_chart_attestation as attestation
 from benchmarks.cross_binding.diagnostic_procedure_routes import (
     ENGINE,
     EXECUTION_API,
+    HOST_PROFILE,
     PAIRED_PROFILE,
     PROFILE,
     RECEIPT,
@@ -52,7 +53,7 @@ def host_archive(method, identifier, run, anchored, archive):
         (observed["method"], observed["scenario"], observed["role"]) != (method, identifier, "binding")
         or run["mode"] != "in-n4a" or runtime != run["runtime"] or run["role"] != "binding"
         or recipe["language"] != route.language or recipe["engine"] != ENGINE
-        or recipe["profile"] not in {PROFILE, PAIRED_PROFILE, REFUSAL_PROFILE}
+        or recipe["profile"] not in {PROFILE, PAIRED_PROFILE, REFUSAL_PROFILE, HOST_PROFILE}
         or runtime.get("execution_api") != EXECUTION_API
         or (not paired and (not runtime.get("dag_version") or not runtime.get("checks")
                             or not all(runtime["checks"].values())))
@@ -63,7 +64,7 @@ def host_archive(method, identifier, run, anchored, archive):
     return output
 
 
-def paired_owner(directory, run):
+def owner_archive(directory, run):
     archive = directory / run["archive"]
     return archive.with_name(f"{archive.stem}-owner.n4a")
 
@@ -72,7 +73,7 @@ def paired_measurement(directory, route, run, archive, primary, reference):
     """Verify the qualification projection against its original paired REFIT result."""
     runtime = archive["run"]["runtime"]
     proof = runtime["paired_chart"]
-    original = attestation.read_chart(paired_owner(directory, run), proof["sha256"])
+    original = attestation.read_chart(owner_archive(directory, run), proof["sha256"])
     payload, comparisons = comparison_projection(proof, original, primary, reference, runtime["field_projection"])
     binary_key = "methodsWasmSha256" if route.binding == "js_wasm" else "native_library_sha256"
     if (proof["bindingRoute"] != route.binding or runtime[binary_key] != proof["methodsBinarySha256"]
@@ -169,6 +170,20 @@ def measurement(archive, edges):
     }
 
 
+def wasm_host_measurement(directory, route, run, archive, primary):
+    """Verify the chart archive against the projected result from the specialized WASM controller."""
+    from benchmarks.cross_binding.run_core_wasm_diagnostic_charts import (
+        verified_chart_output,
+    )
+
+    runtime = archive["run"]["runtime"]
+    chart = attestation.read_chart(owner_archive(directory, run), runtime["host_chart_sha256"])
+    if (route.binding != "js_wasm" or not runtime["checks"].get("cold_replay")
+            or archive["recipe"]["dag_recipe"] != chart["recipe"]
+            or archive["result"]["outputs"] != [verified_chart_output(chart, primary, runtime)]):
+        raise ValueError(f"{run['archive']}: the WASM host projection differs from its original result")
+
+
 def procedure_hosts(directory, root, method, case, receipt, sdk, node):
     """Recompute the field checks of each host archive and bind them to the sealed Python SDK operands."""
     identifier = path_key(case["id"])
@@ -216,6 +231,9 @@ def procedure_hosts(directory, root, method, case, receipt, sdk, node):
             row, edges = refusal_measurement(route, run, archive, baseline, reference)
             comparisons.extend(edges)
         else:
+            if archive["recipe"]["profile"] == HOST_PROFILE:
+                wasm_host_measurement(directory, route, run, archive, baseline)
+                link["sourcePath"] = f"{method}/{identifier}/{run['id']}-owner.n4a"
             if route.binding in RUST_LINKAGE:
                 rust_archive(method, identifier, route, runtime, expected, dataset)
             compared = comparison(output, left, f"{route.kind}_vs_python_sdk_binding", run["id"], "python-sdk-binding")
@@ -223,6 +241,12 @@ def procedure_hosts(directory, root, method, case, receipt, sdk, node):
             comparisons += [dict(edge, right_archive_sha256=baseline["sha256"]) for edge in compared]
             comparisons += [dict(edge, right_archive_sha256=reference["sha256"]) for edge in against]
             row = measurement(archive, compared)
+            if archive["recipe"]["profile"] == HOST_PROFILE:
+                row.update(nativeDelta={"metric": "Maximum absolute field difference",
+                                        "value": max(edge["max_absolute_error"] for edge in compared)},
+                           referenceCheck="pass" if all(edge["status"] == "pass" for edge in against) else "fail",
+                           referenceDelta={"metric": "Maximum absolute field difference",
+                                           "value": max(edge["max_absolute_error"] for edge in against)})
         rows.append({**row, "implementationType": "binding", "bindingRoute": route.binding})
         links.append({**link, "label": row["name"]})
     if comparisons != receipt["comparisons"]:
@@ -257,8 +281,8 @@ def stage_procedure_hosts(source, stage, catalog, sdk, node):
                     raise ValueError(f"{method}/{identifier}: conflicting procedure-chart receipts")
             for run in receipt["runs"]:
                 shutil.copyfile(path.parent / run["archive"], stage / method / run["archive"])
-                if "paired_chart" in run.get("runtime", {}):
-                    shutil.copyfile(paired_owner(path.parent, run), paired_owner(stage / method, run))
+                if {"paired_chart", "host_chart_sha256"} & run.get("runtime", {}).keys():
+                    shutil.copyfile(owner_archive(path.parent, run), owner_archive(stage / method, run))
             if previous_path:
                 receipt = {
                     **previous,

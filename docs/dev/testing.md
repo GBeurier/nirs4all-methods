@@ -98,7 +98,10 @@ for the Core WASM Preflight and Tree SHAP runner. It reads the sealed Python
 SDK datasets, runs a results-only DAG pipeline and replays its `.n4a` archive
 in a fresh Node process. Pass the independently verified native diagnostic
 receipt to compare the resulting fields with standalone C++ and the selected
-reference.
+reference. Pass the resulting `comparison-receipts` directory as
+`--diagnostic-procedure-hosts` to the SDK preview stager. The stager checks
+the original DAG archive against the recipe, inputs and detailed results
+before it adds the binding row.
 
 ## Release preflight
 

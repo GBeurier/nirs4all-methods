@@ -6,6 +6,7 @@ from dataclasses import dataclass
 RECEIPT = "dag-procedure-diagnostic-receipt.json"
 PROFILE = "dag-procedure-chart-diagnostics-v1"
 PAIRED_PROFILE = "dag-procedure-chart-paired-diagnostics-v1"
+HOST_PROFILE = "dag-procedure-chart-host-diagnostics-v1"
 ENGINE = "dag-ml-procedure-chart"
 EXECUTION_API = "dag-ml.terminal-procedure-chart"
 

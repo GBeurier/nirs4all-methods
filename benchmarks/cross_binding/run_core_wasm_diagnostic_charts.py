@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -12,20 +13,51 @@ from zipfile import ZipFile
 
 import numpy as np
 
+from benchmarks.cross_binding.diagnostic_procedure_routes import (
+    BY_BINDING,
+    ENGINE,
+    EXECUTION_API,
+    HOST_PROFILE,
+)
 from benchmarks.cross_binding.diagnostics_live_evidence import unbundle
 from benchmarks.cross_binding.pipeline_qualification import (
+    collect,
     compare_diagnostic_outputs,
+    read_archives,
     write_json,
 )
 from benchmarks.cross_binding.procedure_chart_attestation import read_chart
 from benchmarks.cross_binding.replay_evidence import read_output
+from benchmarks.cross_binding.run_r_diagnostic_cohort import comparison
 
 METHODS = ("diagnostics.preflight_qualification", "diagnostics.explain.tree_shap")
 DRIVER = Path(__file__).with_name("qualification_drivers") / "core_wasm_diagnostic_charts.mjs"
+CONTROLLER_ID = "controller:methods.wasm.diagnostic-chart"
+OWNER = "nirs4all-methods"
+RAW_PROFILE = "sha256.raw.v1"
+X_SCHEMA = "nirs4all-methods.pipeline-qualification.f64le"
 
 
 def read_json(path: Path) -> Any:
     return json.loads(path.read_bytes())
+
+
+def chart_input(dataset: dict, step: dict) -> tuple[str, list[str], np.ndarray, dict]:
+    """Select the rows and all auxiliary operands exercised by this diagnostic."""
+    partition = "evaluate" if step["entry"] == "tree_shap" else "fit"
+    selection = dataset[partition]
+    tensor = selection["x"]
+    samples = selection["sample_ids"]
+    values = np.asarray(tensor["values"], dtype="<f8").reshape(tensor["shape"])
+    if values.ndim == 1:
+        values = values[:, None]
+    if values.ndim != 2 or values.shape[0] != len(samples) or values.shape[1] == 0:
+        raise ValueError(f"{step['entry']}: archived data must have one matrix row per sample ID")
+    aux = dataset.get("auxiliary", {})
+    params = {**step["parameters"], "entry": step["entry"], **{key: value["values"] for key, value in aux.items()}}
+    if "reference" in aux:
+        params["reference_cols"] = aux["reference"]["shape"][1]
+    return partition, samples, values, params
 
 
 def workload(preview: Path, out: Path, dag_scripts: Path) -> list[dict]:
@@ -44,10 +76,7 @@ def workload(preview: Path, out: Path, dag_scripts: Path) -> list[dict]:
                 if dataset_identity["fingerprint"] != hashlib.sha256(bundle.read("dataset.json")).hexdigest():
                     raise ValueError(f"{case['id']}: dataset bytes differ from the archive identity")
             step, = recipe["pipeline"]
-            partition = "evaluate" if step["entry"] == "tree_shap" else "fit"
-            samples = dataset[partition]["sample_ids"]
-            X = dataset[partition]["x"]
-            values = np.asarray(X["values"], dtype="<f8").reshape(len(samples), -1)
+            partition, samples, values, params = chart_input(dataset, step)
             raw = values.tobytes()
             binary = f"{case['id']}.f64le"
             (out / binary).write_bytes(raw)
@@ -56,7 +85,7 @@ def workload(preview: Path, out: Path, dag_scripts: Path) -> list[dict]:
                 "schema_version": 1,
                 "schema_fingerprint": canonical({"artifact_schema": dataset_identity["schema"],
                                                   "schema_version": dataset_identity["schema_version"],
-                                                  "field": f"{partition}.x", "dtype": X["dtype"],
+                                                  "field": f"{partition}.x", "dtype": dataset[partition]["x"]["dtype"],
                                                   "width": values.shape[1]}),
                 "plan_fingerprint": canonical({"container_id": manifest["container_id"], "member": "dataset.json",
                                                 "view": f"{partition}.x"}),
@@ -65,12 +94,8 @@ def workload(preview: Path, out: Path, dag_scripts: Path) -> list[dict]:
                 "data_content_fingerprint": dataset_identity["fingerprint"],
                 "target_content_fingerprint": None,
             }
-            aux = dataset.get("auxiliary", {})
-            params = {**step["parameters"], "entry": step["entry"], **{key: value["values"] for key, value in aux.items()}}
-            if "reference" in aux:
-                params["reference_cols"] = aux["reference"]["shape"][1]
             dsl = build_dsl(envelope, method, params)
-            dsl["steps"][0]["metadata"]["controller_id"] = "controller:methods.wasm.diagnostic-chart"
+            dsl["steps"][0]["metadata"]["controller_id"] = CONTROLLER_ID
             jobs.append({"method": method, "id": case["id"], "input": binary, "width": values.shape[1],
                          "sha": hashlib.sha256(raw).hexdigest(), "dataset": dataset_identity, "ids": samples,
                          "dsl": json.dumps(dsl, allow_nan=False), "envelope": json.dumps(envelope)})
@@ -101,6 +126,100 @@ def typed_fields(outputs: list[dict], baseline: dict) -> dict:
             raise ValueError(f"{name}: the chart returned a different number of values")
         fields[name] = {**template, "values": values}
     return {**baseline, "fields": fields}
+
+
+def verified_chart_output(chart: dict, primary: dict, runtime: dict) -> dict:
+    """Recover the measured fields only after checking the DAG recipe, runtime and every operand."""
+    run = primary["run"]
+    operator = f"n4m:{run['method']}"
+    step, = primary["recipe"]["pipeline"]
+    _, ids, X, params = chart_input(primary["dataset"], step)
+    result, = chart["record"]["procedure_results"]
+    controller, = chart["controllers"]
+    chart_step, = chart["recipe"]["dsl"]["steps"]
+    request, = chart_step["terminal_procedures"]
+    version = run["runtime"]["methods_version"]
+    _, abi = version.split("+abi.")
+    signed = (f"n4m-abi-{abi}+methods-{version}+rev.{runtime['methods_revision']}"
+              f"+lib-sha256.{runtime['methodsWasmSha256']}+host-procedures-sha256.{runtime['hostModuleSha256']}")
+    dataset_identity = (chart["artifacts"].get("input.dataset") or {}).get("identity", {})
+    matrix_identity = (chart["artifacts"].get("input.procedure-x") or {}).get("identity", {})
+    digest = primary["datasetSha256"]
+    if (run["method"] not in METHODS or version != runtime["methods_version"]
+            or runtime["methods_revision"] != run["runtime"]["methods_revision"]
+            or signed != controller["controller_version"] or controller["controller_id"] != CONTROLLER_ID
+            or chart_step["metadata"]["controller_id"] != CONTROLLER_ID
+            or chart["training_sample_ids"] != ids or chart["record"]["training_sample_ids"] != ids
+            or result["sample_ids"] != ids or result["phase"] != "REFIT"
+            or request != {"name": "diagnostic", "operator": operator, "input_port": "x", "params": params}
+            or (result["operator"], result["input_port"], result["params"]) != (operator, "x", params)
+            or result["result_fingerprint"] != runtime["result_fingerprint"]
+            or chart["recipe"]["training_envelope"]["data_content_fingerprint"] != digest
+            or [item["data_content_fingerprint"] for item in chart["record"]["input_data_identities"]] != [digest]
+            or dataset_identity.get("fingerprint_profile") != RAW_PROFILE or dataset_identity.get("fingerprint") != digest
+            or matrix_identity != {"owner": OWNER, "schema": X_SCHEMA, "schema_version": 1,
+                                   "fingerprint_profile": RAW_PROFILE, "fingerprint": hashlib.sha256(X.tobytes()).hexdigest()}):
+        raise ValueError(f"{run['scenario']}: the sealed WASM chart differs from its runtime or archived operands")
+    baseline, = primary["result"]["outputs"]
+    return typed_fields(result["outputs"], baseline)
+
+
+def collect_receipts(preview: Path, out: Path, core: Path, dag_chart: Path, node: str, jobs: list[dict]) -> None:
+    """Package the verified comparisons while retaining every original owner archive."""
+    route = BY_BINDING["js_wasm"]
+    sdk = core / "src/index.js"
+    dag_version = read_json(dag_chart.with_name("package.json"))["version"]
+    wasm = core / "node_modules/@nirs4all/methods/dist/n4m.wasm"
+    binary = hashlib.sha256(wasm.read_bytes()).hexdigest()
+    host = hashlib.sha256(DRIVER.read_bytes() + dag_chart.read_bytes()).hexdigest()
+    index = read_json(preview / "index.json")
+    cases = [next(case for case in index[job["method"]]["cases"] if case["id"] == job["id"]) for job in jobs]
+    operands = iter(read_archives([preview / case[key] for case in cases for key in ("native", "reference")], sdk, node))
+    methods = {}
+    owner_archives = []
+    target = out / "comparison-receipts"
+    target.mkdir()
+    for job, case in zip(jobs, cases, strict=True):
+        method, identifier = job["method"], job["id"]
+        primary, reference = next(operands), next(operands)
+        with ZipFile(preview / case["native"]) as bundle:
+            data = bundle.read("dataset.json")
+        if hashlib.sha256(data).hexdigest() != primary["datasetSha256"]:
+            raise ValueError(f"{identifier}: dataset does not match the sealed Python SDK result")
+        primary["dataset"] = json.loads(data)
+        archive = out / "initial-archives" / f"{identifier}.n4a"
+        chart = read_chart(archive)
+        result, = chart["record"]["procedure_results"]
+        source = primary["run"]["runtime"]
+        runtime = {"route_id": route.run_id, "execution_api": EXECUTION_API, "dag_version": dag_version,
+                   "methods_version": source["methods_version"], "methods_revision": source["methods_revision"],
+                   "methodsWasmSha256": binary, "hostModuleSha256": host,
+                   "host_chart_sha256": chart["sha256"], "result_fingerprint": result["result_fingerprint"],
+                   "host_description": "Core WASM with the Methods diagnostic controller",
+                   "checks": {"cold_replay": True},
+                   "matched_python_sdk": {"binding_archive_sha256": primary["sha256"],
+                                          "reference_archive_sha256": reference["sha256"],
+                                          "methods_revision": source["methods_revision"],
+                                          "methods_library_sha256": source["methods_library_sha256"],
+                                          "python_sdk_version": source["sdk_version"]}}
+        output = verified_chart_output(chart, primary, runtime)
+        runtime["field_projection"] = {key: key for key in output["fields"]}
+        edges = [dict(edge, right_archive_sha256=operand["sha256"])
+                 for label, operand in (("binding", primary), ("reference", reference))
+                 for edge in comparison(output, operand["result"]["outputs"][0],
+                                        f"{route.kind}_vs_python_sdk_{label}", route.run_id, f"python-sdk-{label}")]
+        recipe = {"language": route.language, "profile": HOST_PROFILE, "engine": ENGINE, "dag_recipe": chart["recipe"],
+                  "pipeline": [{"id": "diagnostic", "kind": "chart", "operator": result["operator"],
+                                "implementation": route.implementation, "role": "binding", "parameters": result["params"]}]}
+        run = {"id": route.run_id, "mode": "in-n4a", "role": "binding", "runtime": runtime, "outputs": [output],
+               "recipe": recipe}
+        methods.setdefault(method, []).append({"id": identifier, "inputs": primary["dataset"],
+                                               "runs": [run], "comparisons": edges})
+        owner_archives.append((archive, target / method / identifier / f"{route.run_id}-owner.n4a"))
+    for method, measured in methods.items():
+        collect({"method_id": method, "cases": measured}, "diagnostic", target / method, sdk, node)
+    for archive, destination in owner_archives:
+        shutil.copyfile(archive, destination)
 
 
 def independently_compare(preview: Path, cli: Path, out: Path, jobs: list[dict]) -> list[dict]:
@@ -179,6 +298,8 @@ def main() -> int:
     rows = independently_compare(args.preview, args.native_evidence, args.out, jobs)
     write_json(args.out / "initial-independent.json", rows)
     passing = sum(all(field["status"] == "pass" for fields in row["checks"].values() for field in fields) for row in rows)
+    if passing == len(rows):
+        collect_receipts(args.preview, args.out, args.core_root, args.dag_chart, args.node, jobs)
     print(json.dumps({"executed": len(rows), "passing": passing}))
     return int(passing != len(rows))
 

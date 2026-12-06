@@ -102,7 +102,12 @@ for (const job of jobs) {
       fresh = await core.runProcedureCharts({ dsl: job.dsl, trainingEnvelope: job.envelope,
         trainingSampleIds: job.ids, packageId: 'package:n4m.initial.' + job.id }, source, opts);
       assert.equal(JSON.parse(fresh.packageJson).artifacts.length, 0);
-      const sealed = await core.sealProcedureChartResults(fresh, { inputs: [{ id: 'dataset', identity: job.dataset }] }, opts);
+      const sealed = await core.sealProcedureChartResults(fresh, { inputs: [
+        { id: 'dataset', identity: job.dataset },
+        { id: 'procedure-x', identity: { owner: 'nirs4all-methods',
+          schema: 'nirs4all-methods.pipeline-qualification.f64le', schema_version: 1,
+          fingerprint_profile: 'sha256.raw.v1', fingerprint: sha(bytes) } },
+      ] }, opts);
       writeFileSync(archive, sealed.archiveBytes);
     } else {
       ({ fresh } = await core.reproduceProcedureChartResults(readFileSync(archive), source, opts));
