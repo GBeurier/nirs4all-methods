@@ -123,6 +123,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
 )
 from benchmarks.cross_binding.qualification_scenarios import SCENARIOS, generate
 from benchmarks.cross_binding.reference_identity_proof import worker_module
+from benchmarks.cross_binding.reference_identity_worker import calibration_column_norms
 from benchmarks.cross_binding.sdk_execution_attestation import (
     attestation_for,
     attesting,
@@ -465,6 +466,17 @@ class BlockRmsReference(TransformerMixin, BaseEstimator):
 
     def transform(self, X):
         return X / (self.scale_ or 1.0)
+
+
+class CalibrationColumnL2(TransformerMixin, BaseEstimator):
+    """Use the L2 norm of each calibration feature as its held-out scale."""
+
+    def fit(self, X, y=None):
+        self.scale_ = calibration_column_norms(X)
+        return self
+
+    def transform(self, X):
+        return X / self.scale_
 
 
 class LogReference(TransformerMixin, BaseEstimator):
@@ -946,6 +958,7 @@ def transform_estimator(symbol: str, params: dict):
         "sklearn.cross_decomposition.PLSRegression+LinearRegression (OSC)": OSCReference,
         "n4m.roles.OSC": OSC,
         "numpy.linalg.norm (block RMS)": BlockRmsReference,
+        "numpy.linalg.norm": CalibrationColumnL2,
         "numpy.log (fitted offset)": LogReference,
         "scipy.linalg.lstsq (windowed MSC)": WindowedMSCReference,
         "scipy.linalg.lstsq (EMSC)": EMSCReference,
@@ -1639,6 +1652,11 @@ def collect_scaling(output: Path, core_sdk: Path, node: str) -> None:
             native_params,
         ) in methods.items()
     ]
+    profiles.append(TransformProfile(
+        "preprocessing.scaling.normalize", "numpy.linalg.norm", {}, "n4m.roles.Normalize",
+        {"feature_min": -1, "feature_max": 1}, {"numpy": version("numpy")},
+        variant="signed-calibration-l2",
+    ))
     collect_same_width(profiles, output, core_sdk, node)
 
 

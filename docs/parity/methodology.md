@@ -159,6 +159,9 @@ flexible SVD, windowed MSC and trapezoidal area normalization. The stage keeps
 the reference archive and its exact paired data. SVD component signs are set
 from the calibration scores before evaluating held-out rows. The NumPy
 min/max comparison uses the bounds recorded in the MinMaxScaler recipe.
+The signed `[-1, 1]` setting uses the L2 norm of each calibration feature.
+Its SDK profile compares three matrix shapes against the same NumPy
+calibration norm as the direct profile.
 
 Area normalization qualifies signed sums, absolute sums and trapezoidal
 integration separately. The trapezoidal comparators from NumPy and SciPy

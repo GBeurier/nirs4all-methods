@@ -271,6 +271,16 @@ def _constant_rows(fit, evaluate, p):
     return (evaluate == evaluate[:, :1]).all(axis=1)
 
 
+def calibration_column_norms(fit):
+    norms = np.linalg.norm(fit, axis=0)
+    return np.where(norms > 0, norms, 1.0)
+
+
+def _column_l2(fit, evaluate, params):
+    _require(not params, "column L2 scaling takes no reference parameters")
+    return evaluate / calibration_column_norms(fit)
+
+
 def _r(version, labels, call, package="mdatools", **extra):
     return {"language": "R", "version": version, "labels": labels, "dists": ("R", package), "trace": (), "call": call,
             **extra}
@@ -280,6 +290,7 @@ def _r(version, labels, call, package="mdatools", **extra):
 # distributions, as the verified direct scripts publish it.
 CLAIMS = {
     "numpy.diff": _py("{numpy}", ("numpy.diff",), ("numpy",), ("numpy.diff",), _numpy_diff),
+    "numpy.linalg.norm": _py("{numpy}", ("numpy.linalg.norm",), ("numpy",), ("numpy.linalg.norm",), _column_l2),
     "numpy.digitize": _py("{numpy}", ("numpy.digitize",), ("numpy",), ("numpy.digitize",), _numpy_digitize),
     "pywt.dwt": _py("PyWavelets {PyWavelets}; numpy {numpy}", ("pywt.dwt",), ("PyWavelets", "numpy"),
                     ("pywt.dwt",), _pywt_dwt),
