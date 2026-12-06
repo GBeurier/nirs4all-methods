@@ -75,6 +75,19 @@ def test_the_kernel_row_names_the_estimator_it_is_not_and_leaves_the_measured_di
     assert "differently" not in note and "%" not in note
 
 
+def test_kernel_library_identity_comes_from_the_sealed_r_runtime():
+    method = "models.pls.kernel"
+    versions = {"r": "4.3.3", "kernlab": "0.9.33", "pls": "2.8.5"}
+    measured = {**row(), "referenceDelta": {"metric": "RMSE", "value": 4e-15}}
+    evidence = expose_latent_reference(dict(measured), method, recipe(method), {"r_kernel_reference": versions})
+    assert evidence["name"] == "kernlab" and evidence["version"] == "0.9.33"
+    assert evidence["symbol"] == "kernlab::kernelMatrix + pls::plsr"
+    assert "pls 2.8.5" in evidence["note"]
+    assert evidence["referenceDelta"] == measured["referenceDelta"] and evidence["canonicalEligible"] is False
+    absent = expose_latent_reference(dict(measured), method, recipe(method), {"r_kernel_reference": {"kernlab": "0.9.33"}})
+    assert absent["name"] == measured["name"] and absent["version"] == measured["version"]
+
+
 def test_rows_that_are_not_an_audited_r_program_are_left_alone():
     standalone = {"language": "Python", "pipeline": [{"id": "learner", "operator": "n4m_cpp.standalone_fit_predict"}]}
     for method in METHODS:

@@ -39,13 +39,12 @@ decides the other. A genuinely different estimator, as ``bigPLSR`` is for kernel
 observation on the method page; no standalone result is promoted to a row of the SDK table. A numeric tolerance, an output or
 a recipe is never changed here.
 
-A row is marked when its sealed recipe names the declared adapter of the method, nothing else. The mark is a caveat, not
-an identity claim: it names no version and no package that the archive does not already carry, so it needs no execution
-proof, and it is applied to the archives of every vintage (676 of the 968 archived reference archives of these adapters
-predate the route fields of the current receipts). The measurement, the version and the tolerance of the row stay as
-recorded.
+A row is marked when its sealed recipe names the declared adapter of the method. For kernel PLS, a sealed run with all
+three R runtime versions names kernlab as the table's library and records the companion pls call and version. Older
+archives keep the identity they recorded. Measurements and tolerances stay as recorded.
 """
 
+import re
 from dataclasses import dataclass
 
 from benchmarks.cross_binding.selector_library_evidence import (
@@ -156,7 +155,7 @@ def adapter_node(method, recipe):
     return node if node is not None and node.get("operator") == scope.adapter else None
 
 
-def expose_latent_reference(row, method, recipe=None):
+def expose_latent_reference(row, method, recipe=None, runtime=None):
     """Mark the R program behind a latent reference row as an adapted primitive that cannot be the canonical reference.
 
     The row stays a measured comparison: its check, delta and version are untouched and it gets no external warning.
@@ -170,6 +169,15 @@ def expose_latent_reference(row, method, recipe=None):
         return row
     scope = SCOPES[method]
     row.update(implementationScope=ADAPTED_PRIMITIVE, adaptedPolicy=scope.adapter, canonicalEligible=False)
+    versions = (runtime or {}).get("r_kernel_reference")
+    if method == "models.pls.kernel" and isinstance(versions, dict) and all(
+        isinstance(versions.get(package), str) and re.fullmatch(r"\d+(?:[.-]\d+)+", versions[package])
+        for package in ("r", "kernlab", "pls")
+    ):
+        row.update(name="kernlab", symbol="kernlab::kernelMatrix + pls::plsr", version=versions["kernlab"])
+        details = f"R {versions['r']}, kernlab {versions['kernlab']} and pls {versions['pls']}."
+        if details not in (row.get("note") or ""):
+            row["note"] = " ".join(filter(None, (row.get("note"), details)))
     statement = (f"{scope.statement} The canonical reference is {CANONICAL} in both execution modes; this row is a measured "
                  f"comparison with an adapted program and cannot replace it.")
     if statement not in (row.get("note") or ""):

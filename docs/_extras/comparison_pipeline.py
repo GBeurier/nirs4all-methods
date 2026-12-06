@@ -92,7 +92,7 @@ def _annotate_pipeline_references(root, entries, revision=None):
             # The R package behind a Python-hosted selector reference is published only when this archive proves it.
             expose_hosted_reference(reference, recipe, runtime)
             # The R program behind MIR-PLS, fused sparse PLS and kernel PLS is an adapted primitive, never the canonical reference.
-            expose_latent_reference(reference, method, recipe)
+            expose_latent_reference(reference, method, recipe, runtime)
             # A harness port of the Methods algorithm is a control, never the canonical reference.
             expose_port_control(reference, method, recipe)
             expose_discriminant_reference(reference, method, recipe, runtime)
