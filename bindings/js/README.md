@@ -382,6 +382,11 @@ uses complete blocks; the caller must assess independence.
 
 ## Explainability
 
+`explainModelSync(input)` runs the same native explanation session in
+controllers that require an immediate result. Its `predictBatch` callback
+returns a `Float64Array` or `number[]`. Use `await explainModel(input)` for a
+predictor that returns a promise.
+
 `explainModel`, `linearShap`, `treeShap`, `groupsFixedWidth`,
 `groupsFromRanges` and `summarizeAttributions` wrap `n4m/explain.h`. Every
 attribution is computed by libn4m; the binding only marshals buffers and

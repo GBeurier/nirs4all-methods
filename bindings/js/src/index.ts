@@ -121,10 +121,10 @@ export { rank, type RankingMethod, type RankingOptions, type RankingCandidate,
          type RankingResult, pairedRelativeGain, type RelativeGainResult } from "./ranking.js";
 export { mixedEffects, fanova, normalizeLoss, type MixedEffectsOptions, type MixedEffectsResult,
          type FanovaOptions, type FanovaResult, type IntegerOption } from "./componentAnalysis.js";
-export { explainModel, linearShap, treeShap, groupsFixedWidth, groupsFromRanges,
+export { explainModel, explainModelSync, linearShap, treeShap, groupsFixedWidth, groupsFromRanges,
          summarizeAttributions, perturbRows, modelImportance, aggregateProfile, compareProfiles,
          type ProfileAggregation, type ExplainMethod, type ExplainBaseline, type AttributionKind,
          type ExplainOptions, type PredictBatch, type FeatureGrouping, type ExplainModelInput,
-         type AttributionResult, type FlatTreeEnsemble } from "./explain.js";
+         type ExplainModelSyncInput, type AttributionResult, type FlatTreeEnsemble } from "./explain.js";
 
 export { CompositeFilter, type CompositeFilterSpec, type CompositeFilterResult } from "./compositeFilter.js";

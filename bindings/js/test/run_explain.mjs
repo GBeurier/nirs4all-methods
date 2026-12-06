@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-    explainModel, groupsFixedWidth, groupsFromRanges, linearShap, loadModule,
+    explainModel, explainModelSync, groupsFixedWidth, groupsFromRanges, linearShap, loadModule,
     N4mError, summarizeAttributions, treeShap,
 } from "../dist/index.js";
 
@@ -81,6 +81,13 @@ assert.match(perm.engine.abi, /^\d+\.\d+\.\d+$/);
 assert.equal(perm.settings.n_outputs_inferred, true);
 assert.ok(lastProgress !== null && lastProgress[0] === lastProgress[1]);
 assert.equal(perm.evaluations, lastProgress[1] + 1); // + the nOutputs probe row
+const syncInput = { X, background, predictBatch: linearPredict,
+    options: { method: "permutation_shap", nPermutations: 3, seed: 7, maxBatchRows: 50 } };
+assert.throws(() => explainModelSync({ ...syncInput, nOutputs: 1,
+    predictBatch: () => { throw new Error("model stopped"); } }), /model stopped/);
+assert.throws(() => explainModelSync({ ...syncInput, nOutputs: 1,
+    predictBatch: async () => [0] }), /predictBatch must return/);
+assert.deepEqual(explainModelSync(syncInput), perm);
 
 const lin = linearShap({ X, coefficients: matrix(nFeatures, 1, w), intercept: Float64Array.of(bias), reference });
 assert.equal(lin.kind, "linear_shap");

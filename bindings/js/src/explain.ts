@@ -39,8 +39,9 @@ export interface ExplainOptions {
 
 /** rows: row-major nRows x nFeatures in the explained feature space.
  *  Returns nRows x nOutputs row-major predictions. */
-export type PredictBatch = (rows: Float64Array, nRows: number, nFeatures: number) =>
-    Float64Array | number[] | Promise<Float64Array | number[]>;
+type Predictions = Float64Array | number[];
+type PredictionRequest = [rows: Float64Array, nRows: number, nFeatures: number];
+export type PredictBatch = (...request: PredictionRequest) => Predictions | Promise<Predictions>;
 
 /** Feature partition: featureGroup[j] in [0, nGroups) for every feature j. */
 export interface FeatureGrouping {
@@ -65,6 +66,11 @@ export interface ExplainModelInput {
     /** Checked between batches; aborts with DOMException "AbortError". */
     signal?: AbortSignal;
 }
+
+/** A model whose prediction callback can run inside a synchronous DAG controller. */
+export type ExplainModelSyncInput = Omit<ExplainModelInput, "predictBatch"> & {
+    predictBatch: (...request: PredictionRequest) => Predictions;
+};
 
 export interface AttributionResult {
     kind: AttributionKind;
@@ -279,6 +285,38 @@ function sessionExactness(method: ExplainMethod, nCoalitions: number, nGroups: n
 /** Explain any model through a native ask/tell session. The host predicts
  *  the requested perturbed rows with predictBatch (sync or async). */
 export async function explainModel(input: ExplainModelInput): Promise<AttributionResult> {
+    const { predictBatch } = input;
+    const session = explainSession(input);
+    try {
+        let step = session.next();
+        while (!step.done) {
+            step = session.next(await predictBatch(...step.value));
+        }
+        return step.value;
+    } catch (error) {
+        // A callback rejection occurs while the generator owns native memory.
+        session.throw(error);
+        throw error;
+    }
+}
+
+/** Explain a model whose in-process prediction callback returns immediately. */
+export function explainModelSync(input: ExplainModelSyncInput): AttributionResult {
+    const { predictBatch } = input;
+    const session = explainSession(input);
+    try {
+        let step = session.next();
+        while (!step.done) {
+            step = session.next(predictBatch(...step.value));
+        }
+        return step.value;
+    } catch (error) {
+        session.throw(error);
+        throw error;
+    }
+}
+
+function* explainSession(input: ExplainModelInput): Generator<PredictionRequest, AttributionResult, Predictions> {
     const { X, background, grouping, predictBatch, onProgress, signal } = input;
     const options = input.options ?? {};
     for (const key of Object.keys(options)) {
@@ -335,7 +373,7 @@ export async function explainModel(input: ExplainModelInput): Promise<Attributio
     let evaluations = 0;
     let nOutputs = input.nOutputs;
     if (nOutputs === undefined) {
-        const probe = await predictBatch(X.data.slice(0, nFeatures), 1, nFeatures);
+        const probe = yield [X.data.slice(0, nFeatures), 1, nFeatures];
         if (signal?.aborted) throw abortError();
         if (!(probe instanceof Float64Array) && !Array.isArray(probe)) {
             throw new TypeError("predictBatch must return a Float64Array or number[]");
@@ -413,7 +451,7 @@ export async function explainModel(input: ExplainModelInput): Promise<Attributio
             if (written === 0) break;
             // Fresh copy: the heap may grow (detaching views) while predictBatch awaits.
             const rows = readF64(rowsPtr, written * nFeatures);
-            const predicted = toPredictions(await predictBatch(rows, written, nFeatures), written, nOutputs);
+            const predicted = toPredictions(yield [rows, written, nFeatures], written, nOutputs);
             if (signal?.aborted) throw abortError();
             m.HEAPF64.set(predicted, predPtr / 8);
             checkStatus(m.ccall("n4m_explain_session_submit_v1", "number",
