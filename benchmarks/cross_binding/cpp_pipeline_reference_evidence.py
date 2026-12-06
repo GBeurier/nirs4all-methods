@@ -114,7 +114,7 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
     source = primary["run"]["runtime"]
     if prediction:
         source = prediction_runtime_identity(source)
-    selection = not as_reference and case.get("kind") == "selection"
+    selection = case.get("kind") == "selection"
     folds = case.get("kind") == "folds"
     retention = not as_reference and case.get("kind") == "retention"
     diagnostics = case.get("kind") == "diagnostics"
@@ -208,8 +208,11 @@ def native_comparison(case, binding, cpp, *, workflow=None):
         check = recompute({"left": "binding", "right": "cpp", "metric": "max_abs", "tolerance": tolerance},
                           {"binding": binding, "cpp": cpp})
         return check, "Maximum absolute prediction difference", check["value"]
-    if kind in {"folds", "diagnostics"}:
+    if kind in {"selection", "folds", "diagnostics"}:
         check = compare_build_outputs(kind, *outputs)
+        if kind == "selection":
+            check["status"] = "pass" if outputs[0] == outputs[1] else "fail"
+            return check, "Selected columns changed", check["membership_differences"]
         if kind == "folds":
             return check, "Fold assignments changed", check["membership_differences"]
         # Two hosts using the same build must reproduce all typed values exactly.

@@ -378,7 +378,9 @@ def _select(case, scenario, as_reference, kind, *, relabel=False):
             or case.get("cppNative") and (not as_reference or not relabel)):
         return False
     if kind == "selection":
-        return (not as_reference and case.get("kind") == kind and case["language"] in {"Python", "R"}
+        if as_reference:
+            return case.get("kind") == kind and case["language"] == "Python"
+        return (case.get("kind") == kind and case["language"] in {"Python", "R"}
                 and scenario.get("canonicalReferenceOperand") == "reference")
     if kind == "classification":
         return (case.get("kind") == kind and case["language"] == "Python" and not case.get("exploratory")
