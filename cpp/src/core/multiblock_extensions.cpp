@@ -8,11 +8,14 @@
 #include <cstdint>
 #include <limits>
 #include <new>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "core/common/linalg.h"
 #include "core/common/matrix_view.hpp"
 #include "core/common/svd.h"
+#include "core/method_result.hpp"
 #include "core/model.hpp"
 
 namespace n4m::core {
@@ -1486,6 +1489,24 @@ void on_pls_pinv(const std::vector<double>& A,
 }
 
 }  // namespace (OnPLS helpers)
+
+void publish_on_pls_fit_result(n4m_method_result_t& result,
+                               OnPlsResult& fit, std::int64_t n_samples) {
+    for (std::size_t block = 0; block < fit.x_mean_per_block.size(); ++block) {
+        const auto suffix = std::to_string(block);
+        const auto width = static_cast<std::int64_t>(fit.x_mean_per_block[block].size());
+        result.set_double_matrix("joint_loadings_" + suffix,
+                                 fit.joint_loadings_per_block[block], width, fit.n_joint);
+        result.set_double_matrix("unique_loadings_" + suffix,
+                                 fit.unique_loadings_per_block[block], width, fit.n_unique_per_block[block]);
+        result.set_double_matrix("joint_scores_" + suffix,
+                                 std::move(fit.joint_scores_per_block[block]), n_samples, fit.n_joint);
+        result.set_double_matrix("block_reconstruction_" + suffix,
+                                 std::move(fit.block_reconstruction_per_block[block]), n_samples, width);
+    }
+    result.set_scalar("n_blocks", static_cast<double>(fit.n_blocks));
+    result.set_scalar("n_joint", static_cast<double>(fit.n_joint));
+}
 
 n4m_status_t fit_on_pls(Context& ctx,
                         const Config& cfg,

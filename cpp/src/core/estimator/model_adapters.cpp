@@ -465,6 +465,7 @@ class OnPlsTransformer final : public Adapter {
     std::int64_t transform_cols() const noexcept override {
         return static_cast<std::int64_t>(sizes_.size()) * model_.n_joint;
     }
+    const n4m_method_result_t* fit_result() const noexcept override { return result_.get(); }
 
     n4m_status_t fit(n4m_context_t* ctx, const Params& params, const FitInputs& in) override {
         reset();
@@ -481,6 +482,8 @@ class OnPlsTransformer final : public Adapter {
         }
         sizes_ = std::move(sizes);
         n_features_ = in.X->cols;
+        result_ = std::make_unique<n4m_method_result_t>();
+        core::publish_on_pls_fit_result(*result_, model_, in.X->rows);
         return N4M_OK;
     }
 
@@ -571,12 +574,14 @@ class OnPlsTransformer final : public Adapter {
     }
 
     void reset() noexcept {
+        result_.reset();
         model_ = core::OnPlsResult{};
         sizes_.clear();
         n_features_ = 0;
     }
 
     core::OnPlsResult model_;
+    std::unique_ptr<n4m_method_result_t> result_;
     std::vector<std::int64_t> sizes_;
     std::int64_t n_features_ = 0;
 };

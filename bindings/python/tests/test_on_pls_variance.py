@@ -2,6 +2,7 @@
 """Check OnPLS component selection through its public diagnostics."""
 
 import numpy as np
+from n4m.roles import OnPLS
 from pls4all.sklearn import on_pls
 
 
@@ -11,11 +12,22 @@ def test_on_pls_drops_weak_joint_tail_and_preserves_leading_reconstruction():
     blocks = np.column_stack((strong, 0.06 * weak, 2.0 * strong, 0.04 * weak))
 
     fit = on_pls(blocks, n_blocks=2, n_joint=2, n_unique_per_block=[0, 0])
+    model = OnPLS(n_joint=2, n_unique_per_block=[0, 0]).fit(blocks, blocks=[2, 2])
+    fit_result = model.fit_result_
+    assert fit_result is not None
+    transformed = model.transform(blocks)
+    restored = OnPLS.from_n4me(model.to_n4me())
+    assert restored.fit_result_ is None
+    np.testing.assert_array_equal(restored.transform(blocks), transformed)
 
     for block, amplitude in enumerate((1.0, 2.0)):
         scores = fit[f"joint_scores_{block}"]
         assert scores.shape == (strong.size, 2)
         np.testing.assert_array_equal(scores[:, 1], 0.0)
+        np.testing.assert_array_equal(fit_result[f"joint_scores_{block}"], scores)
+        np.testing.assert_array_equal(
+            fit_result[f"block_reconstruction_{block}"], fit[f"block_reconstruction_{block}"]
+        )
         np.testing.assert_allclose(
             fit[f"block_reconstruction_{block}"],
             np.column_stack((amplitude * strong, np.zeros_like(strong))),

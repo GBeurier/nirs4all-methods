@@ -20,5 +20,13 @@ same native implementation. A direct C procedure can also appear in the catalog.
 Use the method's own scientific page for its output convention, observed
 comparison profiles and tolerances. The public header specifies the status,
 ownership and shape contract of each operation.
+
+OnPLS publishes calibration diagnostics through `n4m_estimator_fit_result`.
+The block suffix is zero-based. `block_reconstruction_0` contains the centered
+reconstruction of the first calibration block. `joint_scores_0` contains
+that block's joint calibration scores. The fitted transform returns joint
+scores for supplied rows. The N4ME state retains the fitted projection and
+omits the calibration diagnostics.
+
 [Estimator C header](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h) ·
 [Method index](../methods/index.md) · [Fitted-model wire serialization](../architecture/serialization.md)

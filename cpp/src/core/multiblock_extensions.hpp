@@ -92,6 +92,11 @@ struct OnPlsResult {
     std::vector<std::vector<double>> joint_weights_per_block;         // p_b × n_joint
 };
 
+// Move the calibration-only arrays into the public fit result. Projection
+// weights and loadings stay on the model for transform and serialization.
+void publish_on_pls_fit_result(n4m_method_result_t& result,
+                               OnPlsResult& fit, std::int64_t n_samples);
+
 [[nodiscard]] n4m_status_t fit_on_pls(
     Context& ctx,
     const Config& cfg,

@@ -2368,30 +2368,7 @@ N4M_API n4m_status_t n4m_estimators_on_pls_fit(
         if (status != N4M_OK) return status;
 
         auto handle = std::make_unique<n4m_method_result_s>();
-        for (std::int32_t b = 0; b < res.n_blocks; ++b) {
-            const auto bi = static_cast<std::size_t>(b);
-            const auto pb = static_cast<std::int64_t>(
-                X_blocks[bi].cols);
-            const auto nb_unique = static_cast<std::int64_t>(
-                res.n_unique_per_block[bi]);
-            const auto n = static_cast<std::int64_t>(X_blocks[0].rows);
-            handle->set_double_matrix(
-                "joint_loadings_" + std::to_string(b),
-                res.joint_loadings_per_block[bi], pb, res.n_joint);
-            handle->set_double_matrix(
-                "unique_loadings_" + std::to_string(b),
-                res.unique_loadings_per_block[bi], pb, nb_unique);
-            handle->set_double_matrix(
-                "joint_scores_" + std::to_string(b),
-                res.joint_scores_per_block[bi], n, res.n_joint);
-            handle->set_double_matrix(
-                "block_reconstruction_" + std::to_string(b),
-                res.block_reconstruction_per_block[bi], n, pb);
-        }
-        handle->set_scalar("n_blocks",
-                            static_cast<double>(res.n_blocks));
-        handle->set_scalar("n_joint",
-                            static_cast<double>(res.n_joint));
+        ::n4m::core::publish_on_pls_fit_result(*handle, res, X_blocks[0].rows);
 
         *out_result = handle.release();
         return N4M_OK;
