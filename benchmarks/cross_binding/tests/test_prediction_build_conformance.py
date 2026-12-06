@@ -373,7 +373,7 @@ def test_a_matched_receipt_is_compared_without_the_builds_replayed_from_its_prim
     host = {"label": "Core WASM SDK archive", "path": f"{METHOD}/{SCENARIO}/wasm-core-sdk.n4a"}
     case = {"variantArchives": [host, {"label": "BLAS archive", "path": built_path}], FIELD: [{"archive": built_path}]}
     scenario = {"variants": [{"name": "Core WASM SDK"}, {"name": "BLAS"}]}
-    view, shown = stager._without_attached_builds(case, scenario)
+    view, shown = stager._without_variant_archives(case, scenario, {built_path})
     assert view == {"variantArchives": [host], FIELD: case[FIELD]} and shown == {"variants": [{"name": "Core WASM SDK"}]}
     only = {"variantArchives": [{"label": "BLAS archive", "path": built_path}], FIELD: [{"archive": built_path}]}
-    assert "variantArchives" not in stager._without_attached_builds(only, {"variants": [{"name": "BLAS"}]})[0]
+    assert "variantArchives" not in stager._without_variant_archives(only, {"variants": [{"name": "BLAS"}]}, {built_path})[0]

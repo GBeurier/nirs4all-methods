@@ -38,6 +38,7 @@ import numpy as np
 import yaml
 
 from benchmarks.cross_binding.augmentation_host_evidence import (
+    GENERATED_PARTITION,
     HOSTS,
     MIXTURE_HOSTS,
     WIRES,
@@ -50,6 +51,7 @@ from benchmarks.cross_binding.matched_route_evidence import (
     comparable_outputs,
     edge,
 )
+from benchmarks.cross_binding.matched_typed_evidence import GENERATED_PROTOCOL
 from benchmarks.cross_binding.pipeline_qualification import (
     METHODS_WIRE,
     MIXED_CALIBRATION,
@@ -109,9 +111,10 @@ def collect(preview: Path, runs: list[Path], out: Path, sdk: Path, node: str, *,
         raise ValueError(f"the exact {host.label} build is not named: give --expect for {missing}")
     index = json.loads((preview / "index.json").read_bytes())
     sealed = sealed_archives(host, runs)
+    partition = MIXED_CALIBRATION if host.mixture else GENERATED_PARTITION
     indexed = {(method, case["id"]): case for method, entry in index.items() for case in entry["cases"]
                if case.get("kind") == "spectra" and str(method).startswith("augmentation.")
-               and (not host.mixture or case.get("partition") == MIXED_CALIBRATION)}
+               and case.get("partition") == partition}
     selected = sorted(only) if only is not None else sorted(indexed)
     if only is None and set(sealed) != set(indexed):
         raise ValueError(f"{host.label} runs and indexed scopes differ: only sealed {sorted(set(sealed) - set(indexed))[:3]}, "
@@ -173,7 +176,7 @@ def _collect_scope(preview, out, sdk, node, index, case, method, scenario, sourc
     scenario_row = next(row for row in index[method]["scenarios"] if row["id"] == scenario)
     native_path = preview / case["native"]
     reference_path = preview / case["reference"]
-    cpp = case.get("cppReference")
+    cpp = case.get("cppReference") or case.get("cppNative")
     peers = _peers(preview, case, host)
     paths = [native_path, reference_path, *([preview / cpp["archive"]] if cpp else []), *(path for _, path in peers),
              source]
@@ -197,9 +200,12 @@ def _collect_scope(preview, out, sdk, node, index, case, method, scenario, sourc
         problems.append("Methods build or revision differs from the expected candidate")
     problems += [f"{host.label} runtime {key} differs from the expected value" for key, value in expect.items()
                  if runtime.get(key) != value]
-    partition, protocol = (MIXED_CALIBRATION, MIXTURE_PROTOCOL) if host.mixture else ("generated_calibration", PROTOCOL)
+    partition, protocols = (
+        (MIXED_CALIBRATION, (MIXTURE_PROTOCOL,)) if host.mixture
+        else (GENERATED_PARTITION, (PROTOCOL, GENERATED_PROTOCOL))
+    )
     if (case.get("partition") != partition or case.get("language") != "Python"
-            or case["comparison"]["status"] != "pass" or scenario_row.get("comparisonProtocol") != protocol):
+            or case["comparison"]["status"] != "pass" or scenario_row.get("comparisonProtocol") not in protocols):
         problems.append(f"the indexed scope is not a passing Python {'mixed' if host.mixture else 'generated'}-calibration scope")
     if scenario_row["native"]["referenceDelta"].get("tolerance") != case.get("tolerance"):
         problems.append("the scenario and the case record different tolerances")

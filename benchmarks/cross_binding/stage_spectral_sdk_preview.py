@@ -26,6 +26,7 @@ from benchmarks.cross_binding.adopt_reference_chain import (
     RUN_ID as CHAIN_RUN_ID,
 )
 from benchmarks.cross_binding.augmentation_host_evidence import (
+    GENERATED_PARTITION,
     HOSTS_BY_RUN,
     augmentation_host_row,
     verify_augmentation_host_run,
@@ -1242,16 +1243,22 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
                 raise ValueError(f"{method}/{case['id']}: invalid spectral host receipt path")
             hosts = json.loads((stage / relative).read_bytes())
             wires = host_wires(stage, method, case, hosts)
-            opened = open_archives(spectral_archives(stage, method, case, receipt, hosts), sdk, node, wires)
+            pair = None if case.get("matchedReceipt") else receipt
+            opened = open_archives(spectral_archives(stage, method, case, pair, hosts), sdk, node, wires)
             rows, links = spectral_host_rows(stage, method, case, hosts, sdk, node, opened)
             staged = zip(scenario["variants"], case["variantArchives"], strict=True)
-            if has_observation_builds(case):
+            attached_paths = {link["path"] for link in links}
+            if case.get("matchedReceipt"):
+                staged = (item for item in staged if item[1]["path"] in attached_paths)
+            elif has_observation_builds(case):
                 staged = (item for item in staged if item[0].get("implementationType") != "build")
             if list(staged) != list(zip(rows, links, strict=True)):
                 raise ValueError(f"{method}/{case['id']}: spectral host rows differ from their archives")
             (wasm,) = _wasm_replay_links(stage, rows, links, wires) or [None]
             if wasm != case.get("wasmReplay"):
                 raise ValueError(f"{method}/{case['id']}: mismatched WASM replay archive")
+            if case.get("matchedReceipt"):
+                case, scenario = _without_variant_archives(case, scenario, attached_paths)
         if "matchedReceipt" in case:
             verify_staged_matched(stage, method, case, scenario, sdk, node)
             return
@@ -2092,7 +2099,9 @@ def stage_spectral_hosts(stage, catalog, roots, sdk, node, *, output="spectra"):
     for method, entry in catalog.items():
         scenarios = {row["id"]: row for row in entry["scenarios"]}
         for item in entry["cases"]:
-            if (item.get("kind") or "prediction") != output or item.get("matchedReceipt"):
+            matched_generated = (output == "spectra" and item.get("matchedReceipt")
+                                 and item.get("partition") == GENERATED_PARTITION)
+            if (item.get("kind") or "prediction") != output or (item.get("matchedReceipt") and not matched_generated):
                 continue
             native = stage / item["native"]
             archive_id = _archive_sha(native)
@@ -2101,7 +2110,7 @@ def stage_spectral_hosts(stage, catalog, roots, sdk, node, *, output="spectra"):
                 continue
             scenario = scenarios[item["id"]]
             previous = item.get(field)
-            if output == "spectra" and item.get("variantArchives") and not previous:
+            if output == "spectra" and item.get("variantArchives") and not (previous or matched_generated):
                 raise ValueError(f"{method}/{item['id']}: stage all spectral host replays together from the portable preview")
             folder = native.parent.relative_to(stage)
             receipt_path = (folder / receipt_filename).as_posix()
@@ -2110,9 +2119,13 @@ def stage_spectral_hosts(stage, catalog, roots, sdk, node, *, output="spectra"):
             if previous and output == "prediction":
                 raise ValueError(f"{method}/{item['id']}: an archived {output} host receipt already exists")
             receipts = json.loads((stage / previous).read_bytes()) if previous else []
-            existing_selection_rows = sum(len(host["comparisons"]) for _, host in receipts) if output == "selection" else 0
+            append_hosts = output in {"prediction", "selection"} or matched_generated
+            existing_rows = sum(len(host["comparisons"]) for _, host in receipts) if append_hosts else 0
             for source, host in attached:
                 host = deepcopy(host)
+                if matched_generated and any(edge["comparison_kind"] != GENERATED_ROWS_KIND
+                                            for edge in host["comparisons"]):
+                    raise ValueError(f"{method}/{item['id']}: expected a generated-row SDK host replay")
                 for run in host["runs"]:
                     group, name = Path(run["archive"]).parts
                     host_filename = f"{path_key(run['id'])}.n4a"
@@ -2120,8 +2133,8 @@ def stage_spectral_hosts(stage, catalog, roots, sdk, node, *, output="spectra"):
                         raise ValueError(f"{method}/{item['id']}: invalid build archive name")
                     archive_path = Path(path_key(group)) / host_filename
                     target = stage / folder / archive_path
-                    if output == "selection" and target.exists():
-                        raise ValueError(f"{method}/{item['id']}: an archived selection host already uses {archive_path}")
+                    if append_hosts and target.exists():
+                        raise ValueError(f"{method}/{item['id']}: an archived host already uses {archive_path}")
                     target.parent.mkdir(exist_ok=True)
                     temporary = target.with_suffix(".n4a.tmp")
                     shutil.copyfile(source / archive_path, temporary)
@@ -2135,9 +2148,9 @@ def stage_spectral_hosts(stage, catalog, roots, sdk, node, *, output="spectra"):
             temporary = (stage / receipt_path).with_suffix(".json.tmp")
             write_json(temporary, receipts)
             temporary.replace(stage / receipt_path)
-            if output in {"prediction", "selection"}:
-                rows = rows[existing_selection_rows:]
-                links = links[existing_selection_rows:]
+            if append_hosts:
+                rows = rows[existing_rows:]
+                links = links[existing_rows:]
                 scenario["variants"].extend(rows)
                 item.setdefault("variantArchives", []).extend(links)
             else:
@@ -2617,13 +2630,12 @@ def scientific_fields(row):
     }
 
 
-def _without_attached_builds(case, scenario):
-    """The case and scenario as the matched receipt states them, without the CPU build archives replayed from its primary."""
-    built = {claim["archive"] for claim in case[CONFORMANCE]}
+def _without_variant_archives(case, scenario, excluded):
+    """Keep the original matched variant rows when separate receipts already verified later rows."""
     rows, links = scenario.get("variants", []), case.get("variantArchives", [])
     if len(rows) != len(links):
         return case, scenario  # unpaired: the comparison below refuses them as recorded
-    kept = [(row, link) for row, link in zip(rows, links, strict=True) if link["path"] not in built]
+    kept = [(row, link) for row, link in zip(rows, links, strict=True) if link["path"] not in excluded]
     view = {key: value for key, value in case.items() if key != "variantArchives"}
     if kept:
         view["variantArchives"] = [link for _, link in kept]
@@ -2654,6 +2666,7 @@ def verify_staged_matched(stage, method, case, scenario, sdk, node):
     # The WASM replay runtime a case names is checked against its packaged copy and the archives by
     # verify_wasm_replay_runtime, which also assigns it; a matched re-projection cannot reproduce it.
     supplemental = {"cppNative", "cppReference", "referenceIdentity", "reviewedLimit", "selectionBuilds", "partitionBuilds",
+                    "spectralHostReceipt",
                     wasm_replay_runtimes.FIELD}
     direct = case.get("directControls") or {}
     if "directControls" not in indexed and direct.get("receipt"):
@@ -2666,7 +2679,8 @@ def verify_staged_matched(stage, method, case, scenario, sdk, node):
         primary = Path(case["native"])
         (record,) = open_archives([stage / primary], sdk, node).values()
         verify_prediction_variants(stage, primary.parent, record, case, scenario, sdk, node)
-        case, scenario = _without_attached_builds(case, scenario)
+        paths = {claim["archive"] for claim in case[CONFORMANCE]}
+        case, scenario = _without_variant_archives(case, scenario, paths)
         supplemental = supplemental | {CONFORMANCE}
     case_fields = {key: value for key, value in case.items() if key not in supplemental}
 
