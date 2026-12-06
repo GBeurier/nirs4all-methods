@@ -507,7 +507,9 @@ def retirement(earlier: Choice, later: Choice, reason: str | None) -> dict:
     scenario_changes = {}
     for key in sorted(set(earlier.scenario) | set(later.scenario)):
         before, after = earlier.scenario.get(key), later.scenario.get(key)
-        if key == "variants" or before == after:
+        if key == "variants" or before == after or (
+            key in ADDITIVE_SCENARIO_KEYS and _grows(before or [], after or [])
+        ):
             continue
         allowed = RETIRABLE_SCENARIO_FIELDS.get(key)
         if not (allowed and isinstance(before, dict) and isinstance(after, dict)):

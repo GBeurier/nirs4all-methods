@@ -171,7 +171,7 @@ from benchmarks.parity_timing._comparator import align_outputs, reference_parity
 CPP_SDK_REFERENCE = "cpp-sdk-reference"
 REFERENCE_PACKAGES = {
     "OnPLS": ("OnPLS", "OnPLS"),
-    "multiblock": ("multiblock", "multiblock"),
+    "multiblock": ("R multiblock", "multiblock"),
     "astropy": ("Astropy", "astropy"),
     "numpy": ("NumPy", "numpy"),
     "octave": ("Authors’ BEADS toolbox", "beads_toolbox"),
@@ -287,7 +287,7 @@ def spectral_libraries(directory, method, identifier, case, reference, sdk, node
         package, version_key = REFERENCE_PACKAGES[symbol.split(".", 1)[0]]
         runtime = observed["run"]["runtime"]
         library = {
-            "name": package, "symbol": SO_PLS_R_PREDICT if stock_sopls else symbol,
+            "name": "multiblock" if stock_sopls else package, "symbol": SO_PLS_R_PREDICT if stock_sopls else symbol,
             "version": f"R {runtime['R']}; multiblock {runtime[version_key]}" if stock_sopls else runtime[version_key],
             "language": "R" if stock_sopls else observed["recipe"]["language"], "status": "measured",
             "referenceDelta": {"metric": "Max absolute response difference" if stock_sopls else "Max absolute spectral difference",

@@ -422,7 +422,8 @@ def rerecorded(tmp_path, *, later_reference=None, later_binding=None, later_fiel
 
 
 def test_a_rerecorded_scenario_is_replaced_only_by_an_explicit_documented_retirement(tmp_path):
-    first, second = rerecorded(tmp_path)
+    libraries = [{"name": "multiblock", "externalWarning": True}]
+    first, second = rerecorded(tmp_path, later_scenario={"libraries": libraries})
     with pytest.raises(aggregate.ConflictError):
         run_merge(tmp_path, [("a", first), ("b", second)], supersede={f"{METHOD}/c1": "b"})
     with pytest.raises(aggregate.ConflictError, match="written reason"):
@@ -436,6 +437,8 @@ def test_a_rerecorded_scenario_is_replaced_only_by_an_explicit_documented_retire
     assert overlap["comparison"][0]["value"] == 1.0e-14 and overlap["comparison"][1]["value"] == 1.1e-14
     assert overlap["scenario_changes"] == {"reference.version": ["1.9.1", "1.4.2"], "native.referenceDelta": [1.0e-14, 1.1e-14]}
     assert report["aggregate"]["cases_by_source"] == {"b": 1}
+    out = json.loads((tmp_path / "out" / "index.json").read_bytes())
+    assert out[METHOD]["scenarios"][0]["libraries"] == libraries
 
 
 @pytest.mark.parametrize("change, message", [
