@@ -1182,13 +1182,14 @@ def test_positional_outputs_are_planned_only_when_asked_on_every_spectra_host(po
     assert {job["route"] for job in again["jobs"]} == set(POSITIONAL_ROUTES)
 
 
-def test_positional_option_reaches_every_spectra_runner():
+def test_archived_spectra_runners_enable_named_axes_and_explicit_positional_outputs():
     args = command_args()
     shard = {"family": "x", "method": METHOD, "cases": ["c1"]}
     for positional in (False, True):
         args.positional_outputs = positional
         for name in ("wasm_transforms", "r_spectra", "rust_linked_spectra", "rust_dynamic_spectra"):
             argv, _ = campaign.FAMILIES[name].command(args, Path("/v"), Path("/r"), shard)
+            assert "--named-axis" in argv, name
             assert ("--positional-outputs" in argv) is positional, name
         # The matched cohort collector measures the cohort's own archives and takes no positional option.
         argv, _ = campaign.FAMILIES["rust_linked_matched_spectra"].command(args, Path("/v"), Path("/r"), shard)

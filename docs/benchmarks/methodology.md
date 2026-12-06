@@ -31,6 +31,8 @@ A qualified scenario names its data generation and operation. The synthetic chal
 
 The producer declares the outputs and acceptance rule for each test. A regression comparison may measure disagreement in predictions as well as a separate measured RMSE against observed targets. A spectral transform may compare values and its wavelength axis separately. Scenarios that deliberately exercise a mathematical or input-domain refusal record the refusal explicitly.
 
+For transforms that require a wavelength axis, the archived SDK replay supplies the recorded axis and unit to the fit. It checks the output axis reported by the fitted transform. Some SDK runs store spectral values in binary32 while a binding returns binary64. When the portable C++ run and the reference agree at the recorded storage precision on the same inputs, a matched binding can be compared at that precision. The run notes retain the maximum difference before rounding.
+
 The R SDK feature-selection cases run the same selector and downstream SIMPLS PLS through the portable C++ role pipeline and the R binding. The independent R policy and `pls::plsr` run on the same inputs. Validation checks selected column identities, selection order and held-out predictions. A delta of zero columns can coexist with a different ranking or prediction, so the run details also expose those checks.
 
 ## How to read the tables

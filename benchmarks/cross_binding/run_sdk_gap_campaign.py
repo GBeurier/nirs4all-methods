@@ -197,6 +197,7 @@ def _argv(module: str, *pairs) -> list[str]:
 def _wasm(a, view, result, shard):
     return _argv("run_archived_wasm_transforms", ("--evidence", view), ("--revision", a.revision),
                  ("--core-sdk", a.core_sdk), ("--methods-sdk", a.methods_sdk), ("--node", a.node),
+                 ("--named-axis", True),
                  ("--positional-outputs", _positional(a)), ("--output", result),
                  ("--method", shard["method"])), {}
 
@@ -206,6 +207,7 @@ def _r_spectra(a, view, result, shard):
                  ("--native-library", a.native_library), ("--r-sdk-source", a.r_sdk_source),
                  ("--core-sdk", a.core_sdk), ("--out", result), ("--revision", a.revision),
                  ("--r-sdk-revision", a.r_sdk_revision), ("--rscript", a.rscript), ("--node", a.node),
+                 ("--named-axis", True),
                  ("--positional-outputs", _positional(a)), ("--method", shard["method"])), {}
 
 
@@ -302,6 +304,7 @@ def _rust_spectra(a, view, result, shard, source="--preview"):
                  ("--rust-executable", executable), ("--native-library", a.native_library),
                  ("--revision", a.revision), ("--core-sdk", a.core_sdk), ("--node", a.node),
                  ("--linkage", linkage), ("--positional-outputs", _positional(a) and source == "--preview"),
+                 ("--named-axis", source == "--preview"),
                  ("--output", result), ("--method", shard["method"])), {}
 
 
