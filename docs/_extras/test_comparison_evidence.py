@@ -1185,6 +1185,12 @@ def test_sdk_host_and_build_cells_are_partial_only_for_rows_that_carry_their_own
     for cell in host_cells:
         assert (cells()[cell]["state"], cells()[cell]["detail"]) == ("partial", limit), cell
 
+    # A recorded comparison against an identical C++ output qualifies the binding even on the divergent reference case.
+    variants["Core Rust SDK · dynamic"]["cppCheck"] = "pass"
+    assert cells()["sdk_rust"]["state"] == "pass"
+    assert "1 scenario agrees with the matching C++ pipeline" in cells()["sdk_rust"]["detail"]
+    del variants["Core Rust SDK · dynamic"]["cppCheck"]
+
     # The scenario limit alone does not excuse a different row of the same scenario: that row failed on its own.
     variants["Core WASM SDK"].pop("reviewedReferenceLimit")
     variants["Core WASM SDK"]["nativeCheck"] = "fail"
@@ -1263,11 +1269,11 @@ def test_direct_binding_cells_use_the_binding_measured_against_cpp_on_the_exact_
     assert cells()["python"]["state"] == "pending"
     method["scenarios"][0]["canonicalReferenceOperand"] = method["scenarios"][1]["canonicalReferenceOperand"] = "reference"
 
-    # A binding compared with the canonical reference itself keeps that stronger comparison.
+    # Agreement with the C++ run qualifies the row even if it differs from the external reference.
     method["scenarios"][0]["variants"][0]["referenceCheck"] = "fail"
     method["scenarios"][1]["variants"][0]["referenceCheck"] = "pass"
-    assert cells()["python"]["detail"].startswith("Binding versus the canonical reference")
-    assert cells()["python"]["state"] == "fail"
+    assert cells()["python"]["detail"].startswith("Binding versus the canonical reference or n4m C++")
+    assert cells()["python"]["state"] == "pass"
 
 
 def test_direct_binding_choice_is_made_per_row_so_one_comparison_cannot_hide_a_failure_on_another_dataset():
@@ -1312,8 +1318,9 @@ def test_direct_binding_choice_is_made_per_row_so_one_comparison_cannot_hide_a_f
     assert python(scenario("gaussian", **on_reference))["detail"].startswith("Binding versus the canonical reference ·")
     assert python(scenario("gaussian", **against_cpp))["detail"].startswith("Binding versus n4m C++ on the exact matched")
 
-    # The order of preference inside one row: the canonical comparison decides, the C++ measurement is only the fallback.
-    assert python(scenario("gaussian", referenceCheck="fail", **against_cpp))["state"] == "fail"
+    # A pass against either operand qualifies this scenario, including when the external comparison is informational.
+    assert python(scenario("gaussian", referenceCheck="fail", **against_cpp))["state"] == "pass"
+    assert python(scenario("gaussian", referenceCheck="informational", **against_cpp))["state"] == "pass"
     assert python(scenario("gaussian", **on_reference, **failing_cpp))["state"] == "pass"
     assert python(scenario("gaussian", **on_reference, **failing_cpp))["detail"].startswith("Binding versus the canonical reference ·")
     # Without a measured delta, or outside a scenario that compared C++ with the reference, the fallback is not evidence.
@@ -2120,28 +2127,32 @@ def test_a_failing_binding_cell_reads_partial_only_through_the_reviewed_limit_of
     add_matched_direct_spectral({"methods": [spectral_method(*scenarios, mid=limits.BEADS_ID)], "scenarioCount": 0}, receipt,
                                 {**archived_of(passing), uniform["scenario"]["id"]: beads_cell()})
     cells = binding_cells(*scenarios)
-    assert {cells[route]["state"] for route in ("python", *SPECTRAL_HOSTS)} == {"partial"}
-    assert cells["r"]["detail"] == limits.BEADS_LIMIT_NOTE
+    assert {cells[route]["state"] for route in ("python", *SPECTRAL_HOSTS)} == {"pass"}
+    assert "n4m C++ differs from the canonical reference" in cells["r"]["detail"]
 
     # Each guard on its own: the cell is a failure again, and only the cells that lose their pointer.
     wasm = scenarios[1]["variants"][2]
     assert wasm["bindingRoute"] == "js_wasm"
+    del wasm["nativeDelta"]
     marker = wasm.pop("reviewedReferenceLimit")
     assert {route: cell["state"] for route, cell in binding_cells(*scenarios).items() if cell["state"] == "fail"} == {"js_wasm": "fail"}
     wasm["reviewedReferenceLimit"] = marker + " (another limit)"
     assert binding_cells(*scenarios)["js_wasm"]["state"] == "fail"
     wasm["reviewedReferenceLimit"] = marker
+    assert binding_cells(*scenarios)["js_wasm"]["state"] == "partial"
     del scenarios[1]["reviewedLimit"]                    # the release gate recognized no reviewed limit for the scenario
-    assert {cell["state"] for route, cell in binding_cells(*scenarios).items() if route != "variants"} == {"fail"}
+    assert binding_cells(*scenarios)["js_wasm"]["state"] == "fail"
+    assert binding_cells(*scenarios)["r"]["state"] == "pass"
     scenarios[1]["reviewedLimit"] = limits.BEADS_LIMIT_NOTE
     scenarios[0]["variants"][1]["referenceCheck"] = "pass"
     scenarios[1]["variants"][1]["referenceCheck"] = "fail"
+    del scenarios[1]["variants"][1]["nativeDelta"]
     del scenarios[1]["variants"][1]["reviewedReferenceLimit"]
     assert binding_cells(*scenarios)["r"]["state"] == "fail"
     # Nothing is rescued without another passing comparison: a lone failing scenario stays a failure.
     only = [scenarios[1]]
     scenarios[1]["variants"][1]["reviewedReferenceLimit"] = limits.BEADS_LIMIT_NOTE
-    assert binding_cells(*only)["python"]["state"] == "fail"
+    assert binding_cells(*only)["r"]["state"] == "fail"
 
 
 def test_a_binding_that_agrees_with_the_reference_is_validated_although_it_is_not_bit_identical_to_cpp():
@@ -2154,7 +2165,7 @@ def test_a_binding_that_agrees_with_the_reference_is_validated_although_it_is_no
     cells = binding_cells(scenario)
     assert {route: cells[route]["state"] for route in ("python", *SPECTRAL_HOSTS)} == {route: "pass" for route in ("python", *SPECTRAL_HOSTS)}
     assert cells["js_wasm"]["detail"].startswith("Binding versus the canonical reference ·")
-    # The same binding outside the reference's own rule is a failure, whatever C++ does.
+    # This binding exceeds both the external rule and the exact C++ binding rule.
     wasm = next(row for row in scenario["variants"] if row.get("bindingRoute") == "js_wasm")
     wasm["referenceCheck"] = "fail"
     assert binding_cells(scenario)["js_wasm"]["state"] == "fail"

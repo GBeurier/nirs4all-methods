@@ -544,6 +544,15 @@ def _project_external(method, case, scenario, primary, cpp, reference, revision,
                            f"{external['max_parent_weights_error']:.3g} and target difference "
                            f"{external['max_y_error']:.3g}.")
     row.update(referenceCheck=external["status"], referenceDelta=delta)
+    primary_row = scenario["native"]
+    primary_row["cppCheck"] = conformance["status"]
+    # The published binding checks already compare each host to the primary output.
+    # The same delta applies to C++ only when it produced exactly those stored values.
+    if conformance["status"] == "pass" and primary["result"]["outputs"] == cpp["result"]["outputs"]:
+        for binding in scenario["variants"]:
+            if (binding.get("implementationType") == "binding" and binding.get("nativeDelta") is not None
+                    and binding.get("nativeCheck") in {"pass", "fail"}):
+                binding["cppCheck"] = binding["nativeCheck"]
     if (external["status"] == "fail" and conformance["status"] == "pass"
             and case["comparison"]["status"] == "fail" and case.get("reviewedLimit")
             and case["reviewedLimit"] == scenario.get("reviewedLimit")):

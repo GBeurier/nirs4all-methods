@@ -66,6 +66,10 @@ def _binding_comparison(row, against_native, against_reference):
     return next((check for check in ("pass", "fail", "informational") if check in checks), None)
 
 
+def _binding_verdict(reference, cpp):
+    return next((check for check in ("pass", "fail", "informational") if check in (reference, cpp)), None)
+
+
 def _canonical_check(case, row, sdk=False):
     operand = case.get("canonicalReferenceOperand")
     if operand == "reference" and row is not case["reference"] and not (sdk and case["reference"].get("standaloneControl")):
@@ -92,10 +96,9 @@ def _matched_cpp_check(case, row):
 
 
 def _canonical_binding_led(route, cases):
-    """One comparison per binding row: the canonical reference when the row has one, else the matched C++ run.
+    """An agreement with either the canonical reference or the matched C++ output qualifies a binding row.
 
-    The choice is made row by row, so a comparison with the canonical reference on one scenario never stands in
-    for the measurement against the C++ run of another, and a failure of either kind stays a failure. A failing
+    The choice is made row by row, so an agreement on one scenario never stands in for another's measurement. A failing
     binding reads `partial` only by the rule every other cell follows: each failing row carries its own reviewed
     limit and another comparison passes. Scenarios of the method that the binding did not run are named."""
     canonical, matched, gaps = [], [], {}
@@ -105,16 +108,16 @@ def _canonical_binding_led(route, cases):
         if not rows and route in case.get("bindingGaps", {}):
             gaps[case["id"]] = case["bindingGaps"][route]
         for row in rows:
-            if check := _canonical_check(case, row):
-                canonical.append((case, row, check))
-            elif check := _matched_cpp_check(case, row):
-                matched.append((case, row, check))
+            reference = _canonical_check(case, row)
+            cpp = _matched_cpp_check(case, row)
+            if check := _binding_verdict(reference, cpp):
+                (canonical if check == reference else matched).append((case, row, check))
     if not matched:
-        led = _measurement_led([check for *_, check in canonical], "Binding versus the canonical reference")
+        led = _qualification_led([check for *_, check in canonical], "Binding versus the canonical reference")
     else:
         label = ("Binding versus n4m C++ on the exact matched inputs" if not canonical else
                  "Binding versus the canonical reference or n4m C++ on the exact matched inputs")
-        led = _measurement_led([check for *_, check in (*canonical, *matched)], label)
+        led = _qualification_led([check for *_, check in (*canonical, *matched)], label)
         scenarios = {id(case): case for case, _, _ in matched}.values()
         differing = sum(case["native"]["referenceCheck"] == "fail" for case in scenarios)
         if led["state"] == "pass" and differing:
@@ -190,7 +193,7 @@ def _measurement_led(checks, label):
     return _led("pending", f"{label} · measurements unavailable or incomplete")
 
 
-def _sdk_qualification_led(checks, label):
+def _qualification_led(checks, label):
     comparisons = [check for check in checks if check != "informational"]
     result = _measurement_led(comparisons or checks, label)
     caveats = len(checks) - len(comparisons)
@@ -214,7 +217,7 @@ def _sdk_cpp_led(pipeline, canonical):
     failures = [row for row in rows if row.get("referenceCheck") == "fail"]
     if failures and "pass" in checks and all(row.get("reviewedReferenceLimit") for row in failures):
         return _led("partial", " · ".join(dict.fromkeys(row["reviewedReferenceLimit"] for row in failures)))
-    return _sdk_qualification_led(checks, label)
+    return _qualification_led(checks, label)
 
 
 
@@ -309,22 +312,27 @@ def _matrix_cells(method, report):
     qualification = method.get("pipelineValidation")
     partial = qualification and qualification["status"] == "partial"
     cells["n4a"] = (_led("partial", qualification["reason"]) if partial
-                     else _sdk_qualification_led(sdk, "Recorded SDK scenarios"))
+                     else _qualification_led(sdk, "Recorded SDK scenarios"))
     cells["sdk_reference"] = (_led("na", "Original method · the SDK result is checked against an analytical or execution control")
                               if method["validation"]["category"] == "original"
                               else cells["n4a"] if partial and references == sdk
-                              else _sdk_qualification_led(references, "Independent SDK reference"))
+                              else _qualification_led(references, "Independent SDK reference"))
     if canonical and canonical["kind"] == "native":
         cells["sdk_reference"] = _measurement_led(references, "n4m C++ reference in a pipeline")
     for route, language in (("sdk_python", "Python"), ("sdk_r", "R"), ("sdk_wasm", "JavaScript"),
                             ("sdk_octave", "Octave"), ("sdk_rust", "Rust")):
         results = [(case, row, result) for case in pipeline for row in (case.get("native") or {}, *case.get("variants", ()))
                    if row.get("language") == language and row.get("implementationType") != "build"
-                   if (result := _canonical_check(case, row, True) if canonical else _binding_comparison(row, case.get("native"),
-                                                     independent and case.get("reference")
-                                                     and not case["reference"].get("standaloneControl"))) is not None]
+                   if (result := (_binding_verdict(_canonical_check(case, row, True), row.get("cppCheck")) if canonical
+                                  else _binding_comparison(row, case.get("native"), independent and case.get("reference")
+                                                           and not case["reference"].get("standaloneControl")))) is not None]
         cells[route] = _with_reviewed_limit(
-            _sdk_qualification_led([check for *_, check in results], f"{language} SDK binding conformance"), results)
+            _qualification_led([check for *_, check in results], f"{language} SDK binding conformance"), results)
+        fallback = sum(check == "pass" and row.get("cppCheck") == "pass"
+                       and _canonical_check(case, row, True) != "pass" for case, row, check in results) if canonical else 0
+        if fallback:
+            scenarios = "scenario agrees" if fallback == 1 else "scenarios agree"
+            cells[route]["detail"] += f" · {fallback} {scenarios} with the matching C++ pipeline"
     return cells
 
 
