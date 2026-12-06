@@ -38,6 +38,7 @@ from benchmarks.cross_binding.run_r_diagnostic_cohort import comparison
 from benchmarks.cross_binding.sdk_diagnostic_supplements import (
     AOM_FITTED_FIELDS,
     AOM_SCORES,
+    SWEEP,
     aom_score_fields,
 )
 
@@ -173,6 +174,22 @@ def project_output(expected, result, projection, method):
         fields = {name: field_from_output({"name": name, "kind": "double_matrix", "values": [np.ravel(values).tolist()]},
                                           expected["fields"][name]) for name, values in decoded.items()}
         return {**expected, "fields": fields}, []
+    if method == SWEEP and set(expected["fields"]) == {"ridge_heldout_rmse"}:
+        table = by_name["candidate_scores"]
+        rows = table["values"]
+        if (table["kind"] != "double_matrix" or table["cols"] != 4
+                or any(row[1] != 0.0 for row in rows)
+                or [row[2] for row in rows] != result["params"]["ridge_lambdas"]):
+            raise ValueError("Sweep chart must report each declared ridge penalty in order")
+        score_only = result["params"]["score_only"]
+        if by_name["score_only"]["value"] != float(score_only) or (
+            score_only and any(native_values(by_name[name]) for name in ("coefficients", "oof_predictions", "predictions"))
+        ):
+            raise ValueError("Sweep chart output does not match the declared score-only mode")
+        name = "ridge_heldout_rmse"
+        field = field_from_output({"name": name, "kind": "double_matrix", "values": [[row[3] for row in rows]]},
+                                  expected["fields"][name])
+        return {**expected, "fields": {name: field}}, []
     fields, missing = {}, []
     for name, template in expected["fields"].items():
         mapped = projection[name]
