@@ -424,6 +424,7 @@ def r_recipe(suite: str, node: dict, role: str) -> dict:
                 "label": node["label"],
                 "parameters": node["parameters"],
                 "sdk_y": source,
+                **({"allow_missing": True} if suite == "initial" and entry == "summary" else {}),
             }
         ],
     }

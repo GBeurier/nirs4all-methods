@@ -387,7 +387,7 @@ run_route <- function(route) {
     list(packed = if (reference) reference_packed(node$entry, data, params) else
       binding_packed(node$entry, data, params))
   }
-  controller <- nirs4all_controller(
+  controller_args <- list(
     fit = function(X, y) {
       seen$fit_x <- X
       seen$fit_y <- y
@@ -400,6 +400,8 @@ run_route <- function(route) {
       as.numeric(seen$result$fields$predictions)
     },
     name = "qualification_diagnostic")
+  if (isTRUE(node$allow_missing)) controller_args$allow_missing <- TRUE
+  controller <- do.call(nirs4all_controller, controller_args)
   started <- proc.time()[["elapsed"]]
   refusal <- tryCatch({
     fitted <- nirs4all_fit(nirs4all_pipeline(learner = controller), fit_x, sdk_y)
