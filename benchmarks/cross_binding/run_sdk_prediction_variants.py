@@ -814,12 +814,15 @@ def main() -> int:
             )
     write_json(args.out / "execution-errors.json", failures)
     for method, cases in grouped.items():
+        observers = {case["id"]: "observer" for case in cases
+                     if observation_profile(case["runs"][0]["recipe"]) == "spectra"}
         collect(
             {"method_id": method, "cases": cases},
             "learner",
             args.out / method,
             args.core_sdk,
             args.node,
+            scenario_nodes=observers,
         )
     os.environ["N4M_LIB_PATH"] = str(builds[PORTABLE])
     write_json(args.out / "index.json", project(grouped, args.out))

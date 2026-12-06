@@ -721,6 +721,8 @@ def archive_members(directory: Path, method: str, case: dict, run: dict, route: 
 def collect(
     results: dict, tested_node: str, output: Path, sdk: Path, node: str,
     language_nodes: dict[str, str] | None = None,
+    *,
+    scenario_nodes: dict[str, str] | None = None,
 ) -> None:
     """Verify SDK results and store recipe, inputs and observations with Core."""
     method = path_key(results["method_id"])
@@ -735,7 +737,8 @@ def collect(
         jobs = []
         index = []
         for case in cases:
-            verify_case(case, tested_node, language_nodes, method_id=method)
+            selector = (scenario_nodes or {}).get(case["id"], tested_node)
+            verify_case(case, selector, language_nodes, method_id=method)
             scenario = path_key(case["id"])
             routes = []
             identifiers = set()
