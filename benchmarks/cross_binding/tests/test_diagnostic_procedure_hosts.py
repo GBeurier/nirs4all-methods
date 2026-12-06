@@ -80,6 +80,24 @@ def test_transfer_metrics_requires_an_identity_paired_target_domain():
     assert not paired.role_rows_match(record, result, source, ids)
 
 
+def test_normalization_requires_the_archived_baseline_values_in_order():
+    ids = [f"normalize_loss-exact-ratios-fit-{i}" for i in range(1, 5)]
+    baselines = {"dtype": "float64", "shape": [4], "values": [2.0, 2.0, 4.0, 8.0]}
+    source = {
+        "dataset": {"fit": {"sample_ids": ids}, "auxiliary": {"baselines": baselines}},
+        "datasetSha256": "a" * 64, "run": {"method": "model_selection.normalize_loss"},
+    }
+    result = {"node_id": "chart:diagnostic", "role_inputs": {"y": "x"}, "role_sample_ids": {"y": ids}}
+    record = {"input_data_identities": [{
+        "requirement_key": "chart:diagnostic.x",
+        "data_content_fingerprint": "a" * 64,
+        "target_content_fingerprint": "3c44a96fcc7170384c493be66f740ea29d798f6d020c175517cbf31b7d5fad7b",
+    }]}
+    assert paired.role_rows_match(record, result, source, ids)
+    baselines["values"][-1] = 4.0
+    assert not paired.role_rows_match(record, result, source, ids)
+
+
 # ---- parameters -----------------------------------------------------------------------------------------------
 
 

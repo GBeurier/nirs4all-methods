@@ -11,6 +11,7 @@ import hashlib
 import json
 import math
 import shutil
+import struct
 import subprocess
 from io import BytesIO
 from pathlib import Path
@@ -26,6 +27,7 @@ from benchmarks.cross_binding.diagnostic_procedure_routes import (
     RUST_LINKAGE,
 )
 from benchmarks.cross_binding.pipeline_qualification import (
+    METHODS_WIRE,
     collect,
     path_key,
     read_archives,
@@ -122,6 +124,31 @@ def role_rows_match(record, result, source, ids):
     ports, rows = result["role_inputs"], result["role_sample_ids"]
     if not ports or ports.keys() != rows.keys():
         return False
+    if source["run"]["method"] == "model_selection.normalize_loss":
+        dataset = source["dataset"]
+        baselines = (dataset.get("auxiliary") or {}).get("baselines", {})
+        sample_ids = dataset["fit"]["sample_ids"]
+        if (ports != {"y": "x"} or rows["y"] != ids or baselines.get("dtype") != "float64"
+                or baselines.get("shape") not in ([len(sample_ids)], [len(sample_ids), 1])
+                or len(baselines.get("values", [])) != len(sample_ids)):
+            return False
+        by_sample = dict(zip(sample_ids, baselines["values"], strict=True))
+        target_sha = hashlib.sha256(struct.pack(f"<{len(ids)}d", *(by_sample[sample] for sample in ids))).hexdigest()
+        proof = {
+            "artifact_schema": f"{METHODS_WIRE}.dataset",
+            "field": "auxiliary.baselines",
+            "rule": "auxiliary.baselines row i is the y input of fit.x row i (archived order)",
+            "sample_ids": ids,
+            "shape": [len(ids), 1],
+            "binary64_le_sha256": target_sha,
+        }
+        expected = hashlib.sha256(json.dumps(proof, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        return any(
+            item["requirement_key"] == f"{result['node_id']}.x"
+            and item["data_content_fingerprint"] == source["datasetSha256"]
+            and item["target_content_fingerprint"] == expected
+            for item in record["input_data_identities"]
+        )
     domain_roles = {"target_domain", "paired_target_domain"}
     domain = (source["dataset"].get("auxiliary") or {}).get("target_domain")
     if domain is None:
