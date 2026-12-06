@@ -1408,9 +1408,12 @@ def relative_gain_reference(data):
         input=input_stream.getvalue(),
         text=True,
         capture_output=True,
-        check=True,
+        check=False,
         timeout=60,
     )
+    if completed.returncode:
+        detail = completed.stderr.strip() or f"exit status {completed.returncode}"
+        raise RuntimeError(f"Statsmodels relative-gain reference failed under {interpreter}\n{detail}")
     header, *values = completed.stdout.splitlines()
     versions = json.loads(header)
     if {
