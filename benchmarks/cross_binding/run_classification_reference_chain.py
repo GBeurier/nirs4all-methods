@@ -69,6 +69,18 @@ def declared_tolerance(case: dict) -> float:
     return max((field["atol"] for field in case["classOutputs"] if "atol" in field), default=0.0)
 
 
+def cpp_archive(root: Path, method: str, case: dict) -> Path:
+    """The C++ operand for the independent-chain measurement, confined to its case directory."""
+    folder = root / method / case["id"]
+    if operand := case.get("cppReference") or case.get("cppNative"):
+        path = root / operand["archive"]
+    else:
+        path = folder / "native-cpp" / "cpp-sdk-reference.n4a"
+    if not path.resolve().is_relative_to(folder.resolve()) or path.suffix != ".n4a":
+        raise ValueError(f"{method}/{case['id']}: invalid C++ operand path")
+    return path
+
+
 def run_case(root: Path, method: str, case: dict, core_sdk: Path, node: str) -> dict:
     """Run, compare and describe the reference-chain run of one staged classification case."""
     label = f"{method}/{case['id']}"
@@ -76,7 +88,7 @@ def run_case(root: Path, method: str, case: dict, core_sdk: Path, node: str) -> 
     primary = _members(primary_path)
     read_archive(primary_path, core_sdk, node)  # Core verifies the container before its members are trusted
     previous = _members(root / case["reference"])
-    cpp_path = root / case["cppReference"]["archive"]
+    cpp_path = cpp_archive(root, method, case)
     cpp = _members(cpp_path)
     read_archive(cpp_path, core_sdk, node)
     if cpp["dataset_sha256"] != primary["dataset_sha256"] or previous["dataset_sha256"] != primary["dataset_sha256"]:
@@ -139,7 +151,7 @@ def staged_cases(preview: Path, method: str) -> list[dict]:
     """The staged classification cases of a method that carry a sealed C++ pipeline reference."""
     catalog = json.loads((preview / "index.json").read_bytes())
     return [case for case in catalog[method]["cases"]
-            if case.get("kind") == "classification" and case.get("cppReference")]
+            if case.get("kind") == "classification" and cpp_archive(preview, method, case).is_file()]
 
 
 def main() -> int:

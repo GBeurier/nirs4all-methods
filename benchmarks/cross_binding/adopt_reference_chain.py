@@ -37,12 +37,15 @@ from benchmarks.cross_binding.cpp_pipeline_reference_evidence import _project_ex
 from benchmarks.cross_binding.pipeline_qualification import (
     classification_check,
     graph_shape,
+    is_cpp_pipeline_method,
+    is_cpp_pipeline_reference,
     read_archives,
     write_json,
 )
 from benchmarks.cross_binding.run_classification_reference_chain import (
     PROFILE,
     RUN_ID,
+    cpp_archive,
     declared_tolerance,
     shared_fields,
 )
@@ -213,6 +216,16 @@ def verified_reference_chain(root, case, scenario, chain_path, cpp_path, sdk, no
     primary, chain, previous, cpp, *libraries = read_archives(
         [*paths, *(root / link["path"] for link in case.get("libraryArchives", []))], sdk, node,
     )
+    cpp_run, source = cpp["run"], primary["run"]["runtime"]
+    runtime = cpp_run["runtime"]
+    if (not (is_cpp_pipeline_method(cpp["recipe"], cpp_run) or is_cpp_pipeline_reference(cpp["recipe"], cpp_run))
+            or cpp_run["method"] != LOGISTIC or cpp["datasetSha256"] != primary["datasetSha256"]
+            or runtime.get("source_archive_sha256") != primary["sha256"]
+            or runtime.get("native_library_sha256") != source.get("native_library_sha256")
+            or runtime.get("library_revision") != source.get("library_revision")
+            or graph_shape(cpp["recipe"], "test") != graph_shape(primary["recipe"], "test")
+            or cpp["recipe"]["pipeline"][-1]["params"] != primary["recipe"]["pipeline"][-1]["params"]):
+        raise ValueError(f"{folder}: the C++ operand does not match the archived SDK graph and inputs")
     checks = verify_chain(folder.as_posix(), case, primary, chain, previous, cpp)
     project_reference_chain(case, scenario, chain, previous, libraries, checks)
     if cpp_receipt is not None:
@@ -224,11 +237,9 @@ def verified_reference_chain(root, case, scenario, chain_path, cpp_path, sdk, no
 def convert_case(root: Path, out: Path, method: str, case: dict, scenario: dict, chain_dir: Path, core_sdk: Path,
                  node: str, cli: Path | None) -> dict:
     """Rewrite one staged case in place (``case`` and ``scenario`` belong to the new index)."""
-    chain_path = chain_dir / method / read_scenario(root, case) / f"{RUN_ID}.n4a"
+    chain_path = chain_dir / method / Path(case["native"]).parent.name / f"{RUN_ID}.n4a"
     folder = Path(method) / case["id"]
-    if case["cppReference"]["archive"] != (folder / "cpp-sdk-reference.n4a").as_posix():
-        raise ValueError(f"{folder}: unexpected C++ reference archive")
-    chain, checks = verified_reference_chain(root, case, scenario, chain_path, root / case["cppReference"]["archive"],
+    chain, checks = verified_reference_chain(root, case, scenario, chain_path, cpp_archive(root, method, case),
                                              core_sdk, node)
     target = out / folder / chain_path.name
     shutil.copyfile(chain_path, target)
@@ -236,11 +247,6 @@ def convert_case(root: Path, out: Path, method: str, case: dict, scenario: dict,
     if cli is not None and case.get("matchedReceipt"):
         attach_direct(out, folder, case, cli, chain, node)
     return {"case": case["id"], "chain_sha256": chain["sha256"], "checks": {k: v["status"] for k, v in checks.items()}}
-
-
-def read_scenario(root: Path, case: dict) -> str:
-    """The sealed scenario folder of a case's reference chain: the scenario id of its portable run."""
-    return Path(case["native"]).parent.name
 
 
 def attach_direct(out: Path, folder: Path, case: dict, cli: Path, chain: dict, node: str) -> None:
@@ -276,7 +282,7 @@ def adopt(preview: Path, chain_dir: Path, cli: Path | None, out: Path, core_sdk:
     scenarios = {row["id"]: row for row in entry["scenarios"]}
     converted = []
     for case in entry["cases"]:
-        if case.get("kind") != "classification" or not case.get("cppReference"):
+        if case.get("kind") != "classification" or not cpp_archive(preview, LOGISTIC, case).is_file():
             raise ValueError(f"{LOGISTIC}/{case['id']}: expected a classification case with its C++ pipeline reference")
         converted.append(convert_case(preview, work, LOGISTIC, case, scenarios[case["id"]], chain_dir, core_sdk,
                                       node, cli))

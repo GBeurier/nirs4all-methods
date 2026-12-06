@@ -77,6 +77,17 @@ def test_declared_tolerance_is_the_field_atol_and_labels_stay_exact():
     assert declared_tolerance({"classOutputs": [{"field": "prediction_labels", "different_labels": 0}]}) == 0.0
 
 
+def test_reference_campaign_discovers_cpp_for_original_and_matched_cases(tmp_path):
+    original = {"id": "s", "cppReference": {"archive": f"{LOGISTIC}/s/native-cpp/cpp-sdk-reference.n4a"}}
+    matched = {"id": "s-matched-routes"}
+    assert adopt.cpp_archive(tmp_path, LOGISTIC, original) == tmp_path / original["cppReference"]["archive"]
+    assert adopt.cpp_archive(tmp_path, LOGISTIC, matched) == (
+        tmp_path / LOGISTIC / "s-matched-routes" / "native-cpp" / "cpp-sdk-reference.n4a")
+    original["cppReference"]["archive"] = f"{LOGISTIC}/other/another.n4a"
+    with pytest.raises(ValueError, match=r"invalid C\+\+ operand path"):
+        adopt.cpp_archive(tmp_path, LOGISTIC, original)
+
+
 def test_a_verified_chain_passes_its_three_checks():
     assert {name: check["status"] for name, check in _verify(_chain()).items()} == {
         "pipeline": "pass", "previous": "pass", "cpp": "pass"}
