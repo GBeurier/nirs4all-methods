@@ -367,10 +367,11 @@ def test_control_reference_does_not_hide_a_library_run_of_the_same_package(evide
     assert scope["third_parties"]["python:scikit-learn"]["status"] == "covered"
 
 
-def test_wasm_hosted_scope_needs_a_matched_portable_build(evidence):
+@pytest.mark.parametrize("language", ["JavaScript", "js-wasm"])
+def test_wasm_hosted_scope_needs_a_matched_portable_build(evidence, language):
     sdk, _, _, catalog = evidence
     write_archive(sdk / "m/tall/python-binding.n4a", "binding",
-                  {"sdk": "N4mRolePipeline", "methodsWasmSha256": "d" * 64}, language="JavaScript")
+                  {"sdk": "N4mRolePipeline", "methodsWasmSha256": "d" * 64}, language=language)
     edit_index(sdk, lambda case, scenario: case.update(language="JavaScript"))
     matrix = matrix_for(evidence)
     (scope,) = matrix["methods"][METHOD]["scopes"]

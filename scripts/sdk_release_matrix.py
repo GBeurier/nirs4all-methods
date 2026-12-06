@@ -184,7 +184,8 @@ def _sha256(data: bytes) -> str:
 
 
 def _language(value: str | None) -> str:
-    return (value or "").strip().lower().replace("js/wasm", "javascript").replace("gnu octave", "octave")
+    name = (value or "").strip().lower()
+    return {"js-wasm": "javascript", "js/wasm": "javascript", "gnu octave": "octave"}.get(name, name)
 
 
 def _capability_build(value) -> str | None:
