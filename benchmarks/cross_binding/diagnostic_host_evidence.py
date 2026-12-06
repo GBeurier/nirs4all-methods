@@ -126,7 +126,9 @@ def stage_diagnostic_hosts(source, stage, catalog, sdk, node):
         scenarios = {scenario["id"]: scenario for scenario in entry["scenarios"]}
         for receipt in record["cases"]:
             identifier = path_key(receipt["id"])
-            case = cases[identifier]
+            case, scenario = cases[identifier], scenarios[identifier]
+            if any(row.get("bindingRoute") == "r" for row in scenario["variants"]):
+                raise ValueError(f"{method}/{identifier}: the R binding route already has a matched run")
             for edge in receipt["comparisons"]:
                 edge.pop("right_archive", None)
             rows, links = diagnostic_hosts(path.parent, stage, method, case, receipt, sdk, node)
@@ -134,5 +136,9 @@ def stage_diagnostic_hosts(source, stage, catalog, sdk, node):
                 relative = Path(archive["archive"])
                 shutil.copyfile(path.parent / relative, stage / method / relative)
             write_json(stage / links["diagnosticHostReceipt"], receipt)
-            scenarios[identifier].update(rows)
-            case.update(links)
+            # Re-verification reads the R receipt before the procedure-chart receipt.
+            scenario["variants"] = [*rows["variants"], *scenario["variants"]]
+            scenario["libraries"] = rows["libraries"]
+            case["variantArchives"] = [*links["variantArchives"], *case.get("variantArchives", [])]
+            case["libraryArchives"] = links["libraryArchives"]
+            case["diagnosticHostReceipt"] = links["diagnosticHostReceipt"]

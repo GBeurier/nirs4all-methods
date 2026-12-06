@@ -1,10 +1,12 @@
 """Check the R SDK diagnostic cohort protocol without running SDK hosts."""
 
+import json
 import re
 
 import numpy as np
 import pytest
 
+from benchmarks.cross_binding import diagnostic_host_evidence as evidence
 from benchmarks.cross_binding import sdk_diagnostic_profiles
 from benchmarks.cross_binding import sdk_diagnostic_supplements as supplements
 from benchmarks.cross_binding.run_r_diagnostic_cohort import (
@@ -152,3 +154,34 @@ def test_effective_input_audit_requires_exact_rows_identities_axis_and_target():
         assert not audit["passed"] and audit[check] is False, check
     placeholder = effective_input_audit(inputs(), "row_index", observed(fit_y=[0, 1, 2]))
     assert placeholder["passed"]
+
+
+def test_staging_r_keeps_existing_procedure_chart_runs(tmp_path, monkeypatch):
+    source, stage = tmp_path / "source", tmp_path / "stage"
+    (source / "m" / "s").mkdir(parents=True)
+    (stage / "m" / "s").mkdir(parents=True)
+    r_archive = "s/r-sdk-binding.n4a"
+    receipt = {"id": "s", "runs": [{"archive": r_archive}], "comparisons": []}
+    (source / "m" / "comparison-index.json").write_text(json.dumps({"method_id": "m", "cases": [receipt]}))
+    (source / "m" / r_archive).write_bytes(b"R run")
+    procedure = {"bindingRoute": "octave"}
+    procedure_receipt = "m/s/dag-procedure-diagnostic-receipt.json"
+    procedure_archive = {"path": "m/s/octave-dag-binding.n4a"}
+    scenario = {"id": "s", "variants": [procedure]}
+    case = {"id": "s", "variantArchives": [procedure_archive], "diagnosticProcedureHostReceipt": procedure_receipt}
+    catalog = {"m": {"cases": [case], "scenarios": [scenario]}}
+    r_binding = {"bindingRoute": "r"}
+    r_link = {"path": f"m/{r_archive}"}
+    monkeypatch.setattr(evidence, "diagnostic_hosts", lambda *args: (
+        {"variants": [r_binding], "libraries": []},
+        {"variantArchives": [r_link], "libraryArchives": [], "diagnosticHostReceipt": "m/s/r-diagnostic-receipt.json"},
+    ))
+
+    evidence.stage_diagnostic_hosts(source, stage, catalog, None, "node")
+
+    assert scenario["variants"] == [r_binding, procedure]
+    assert case["variantArchives"] == [r_link, procedure_archive]
+    assert case["diagnosticProcedureHostReceipt"] == procedure_receipt
+    assert (stage / "m" / r_archive).read_bytes() == b"R run"
+    with pytest.raises(ValueError, match="R binding route already has a matched run"):
+        evidence.stage_diagnostic_hosts(source, stage, catalog, None, "node")
