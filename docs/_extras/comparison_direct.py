@@ -7,6 +7,9 @@ from comparison_data import check_outcome, seed_fields
 from comparison_hardware import timing_hardware
 
 from benchmarks.cross_binding.diagnostic_live_cases import diagnostic_reference_identity
+from benchmarks.cross_binding.matched_classification_evidence import (
+    discriminant_reference_identity,
+)
 from benchmarks.cross_binding.validation_limits import library_numerical_limit
 
 SPECTRAL = "live-spectral-v1.json"
@@ -165,6 +168,13 @@ def add_direct_evidence(view, filename, receipt, cells):
             rows[canonical].update(live_diagnostic_identity(
                 cell["method"], operand.get("symbol") or operand.get("library"), operand.get("versions", {}),
             ))
+        if filename == "registry-heldout-evidence-v1.json":
+            operand = cell["operands"][canonical]
+            symbol, versions = operand.get("implementation"), operand.get("versions", {})
+            rows[canonical].update(discriminant_reference_identity(cell["method"], symbol, versions))
+            if (cell["method"] == "models.classification.pls_logistic" and symbol == "SIMPLS + scipy.optimize.root"
+                    and versions.get("scipy")):
+                rows[canonical].update(name="SciPy", version=versions["scipy"])
         for edge in sorted(cell["comparisons"], key=lambda edge: edge.get("output") == "axis"):
             basis = {canonical: "reference", "native_c_abi": "native"}.get(edge["right"])
             if not basis:

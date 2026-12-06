@@ -271,6 +271,31 @@ def test_discriminant_reference_carries_the_two_measured_r_package_versions(name
     }
 
 
+@pytest.mark.parametrize(("name", "implementation", "versions", "label"), [
+    ("lda", "pls::simpls.fit + MASS::lda", {"pls": "2.8-5", "MASS": "7.3-60.0.1", "R": "4.3.3"}, "R pls and MASS"),
+    ("qda", "pls::simpls.fit + MASS::qda", {"pls": "2.8-5", "MASS": "7.3-60.0.1", "R": "4.3.3"}, "R pls and MASS"),
+    ("logistic", "SIMPLS + scipy.optimize.root", {"numpy": "1.26.4", "scipy": "1.11.4"}, "SciPy"),
+])
+def test_direct_classifier_projection_names_the_measured_reference(name, implementation, versions, label):
+    from comparison_direct import add_direct_evidence
+
+    identifier = f"models.classification.pls_{name}"
+    method = {"id": identifier, "scenarios": []}
+    view = {"methods": [method], "scenarioCount": 0}
+    cell = {"method": identifier, "scenario": {"id": "test"}, "canonical_reference": "reference",
+            "status": "pass", "comparisons": [], "operands": {
+                "native_c_abi": {"status": "measured", "language": "C++"},
+                "reference": {"implementation": implementation, "status": "measured", "versions": versions},
+            }}
+    add_direct_evidence(view, "registry-heldout-evidence-v1.json", {}, [cell])
+    reference = method["scenarios"][0]["reference"]
+    assert reference["name"] == label
+    if "R" in versions:
+        assert [component["package"] for component in reference["composition"]["components"]] == ["pls", "MASS"]
+    else:
+        assert reference["version"] == versions["scipy"]
+
+
 @pytest.mark.parametrize("change", [
     {"components": [{"language": "R", "package": "pls", "version": "2.8-5", "callable": "pls::simpls.fit"}]},
     {"components": [{"language": "R", "package": "pls", "version": "2.8-5", "callable": "pls::simpls.fit"},

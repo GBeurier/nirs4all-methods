@@ -81,32 +81,42 @@ DISCRIMINANT_REFERENCES = {
 }
 
 
-def expose_discriminant_reference(row: dict, method: str, recipe: dict, runtime: dict) -> None:
-    """Declare the stock R composition only for a sealed SIMPLS and MASS run."""
+def discriminant_reference_identity(method: str, symbol: str | None, versions: dict) -> dict:
+    """Describe the exact R composition recorded by a verified classifier run."""
     declared = DISCRIMINANT_REFERENCES.get(method)
-    if declared is None or recipe.get("profile") != PROFILE or recipe.get("language", "").casefold() != "python":
-        return
-    head, output = declared
-    step = (recipe.get("pipeline") or [{}])[-1]
-    symbol = f"pls::simpls.fit + {head}"
-    if (step.get("method"), step.get("operator"), step.get("operand"), step.get("observation")) != (
-        method, symbol, "reference", output,
-    ):
-        return
-    versions = runtime.get("reference_versions", {})
-    if not all(isinstance(versions.get(name), str) and versions[name] for name in ("R", "pls", "MASS")):
-        return
-    row.update(
-        name="R pls and MASS", symbol=symbol, language="R",
-        version=f"pls {versions['pls']} / MASS {versions['MASS']}",
-        composition={
+    if declared is None:
+        return {}
+    head, _ = declared
+    if (symbol != f"pls::simpls.fit + {head}"
+            or not all(isinstance(versions.get(name), str) and versions[name] for name in ("R", "pls", "MASS"))):
+        return {}
+    return {
+        "name": "R pls and MASS", "symbol": symbol, "language": "R",
+        "version": f"pls {versions['pls']} / MASS {versions['MASS']}",
+        "composition": {
             "scope": "SIMPLS on centered dummy responses, then moment covariance and empirical class priors",
             "components": [
                 {"language": "R", "package": "pls", "version": versions["pls"], "callable": "pls::simpls.fit"},
                 {"language": "R", "package": "MASS", "version": versions["MASS"], "callable": f"{head}(method='moment')"},
             ],
         },
-    )
+    }
+
+
+def expose_discriminant_reference(row: dict, method: str, recipe: dict, runtime: dict) -> None:
+    """Declare the stock R composition only for a sealed SIMPLS and MASS run."""
+    declared = DISCRIMINANT_REFERENCES.get(method)
+    if declared is None or recipe.get("profile") != PROFILE or recipe.get("language", "").casefold() != "python":
+        return
+    _, output = declared
+    step = (recipe.get("pipeline") or [{}])[-1]
+    if (step.get("method"), step.get("operand"), step.get("observation")) != (method, "reference", output):
+        return
+    versions = runtime.get("reference_versions", {})
+    identity = discriminant_reference_identity(method, step.get("operator"), versions)
+    if not identity:
+        return
+    row.update(identity)
     row.pop("analyticalControl", None)
     runtime_note = f"R {versions['R']}"
     if runtime_note not in (row.get("note") or ""):
