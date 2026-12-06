@@ -1479,6 +1479,20 @@ def test_a_private_port_is_an_analytical_control_not_an_owed_third_party(evidenc
     assert "python:auswahl" in matrix_for((sdk, native, composition, catalog))["methods"][METHOD]["obligations"]["third_parties"]
 
 
+def test_pls_cox_calibration_control_is_distinct_from_a_numpy_package_reference():
+    method = "models.heads.pls_cox"
+    historical = {"name": "numpy", "language": "Python", "version": "1.26.4", "status": "measured",
+                  "note": "Historical NumPy implementation for comparison on tie-free datasets."}
+    external = {**historical, "note": None, "symbol": "numpy.linalg.svd"}
+    composition = {"methods": [{"id": method, "scenarios": [
+        {"id": "calibration", "libraries": [historical]},
+        {"id": "external", "libraries": [external]},
+    ]}]}
+    result = native_obligations(composition, {}, {}, [])[method]
+    assert result["private_ports"]["python:pls_cox_numpy_control"]["native_scopes"] == 1
+    assert result["third_parties"]["python:numpy"]["native_scopes"] == 1
+
+
 def test_every_private_port_is_defined_in_this_repository_and_is_no_installable_package():
     """The set-aside is confirmed from the code, not by name: the class and its algorithm live in the registry module,
     the library version is a literal of that class, and no environment distribution or module carries the name."""

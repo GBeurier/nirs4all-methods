@@ -13,7 +13,12 @@ from benchmarks.cross_binding.spectral_live_evidence import (
     SPECTRAL_QUALITY_OPTIONS,
     SPECTRAL_QUALITY_REFERENCE,
 )
-from benchmarks.parity_timing.reference_identity import is_owner_reference
+from benchmarks.parity_timing.reference_identity import (
+    PLS_COX_NUMPY_CONTROL,
+    SPARSE_PLS_DA_NUMPY_CONTROL,
+    is_owner_reference,
+    pls_cox_numpy_control,
+)
 
 _ANALYTICAL = re.compile(
     r"\b(?:independent|equations?|analytical|closed.form|planted|invariant|"
@@ -282,6 +287,12 @@ def attach_canonical_reference(method):
     known_symbols = {}
     for scenario in scenarios:
         row = scenario.get("reference")
+        for candidate in (row, *scenario.get("libraries", ())):
+            if candidate and pls_cox_numpy_control(method["id"], candidate):
+                candidate.update(symbol=PLS_COX_NUMPY_CONTROL, analyticalControl=True)
+            if (candidate and method["id"] == "models.sparse.sparse_pls_da"
+                    and candidate.get("symbol") == SPARSE_PLS_DA_NUMPY_CONTROL):
+                candidate["analyticalControl"] = True
         if method["id"] == "preprocessing.scatter.snv":
             _declare_snv_reference(row)
         if (method["id"] == "filters.spectral_quality" and row

@@ -822,6 +822,24 @@ refuses another runner. The HDBSCAN comparison keeps its structural checks of
 the partition and the condensed tree, and the Cox linear risk keeps its
 relative RMS tolerance.
 
+For PLS-Cox, the independent reference runs the R `pls` score fit and
+`survival::coxph` with Breslow ties. The in-tree NumPy control remains visible
+for calibration risk only. Its `predict` method reads the fitted calibration
+rows, so it cannot qualify the held-out prediction.
+
+The two-observation PRESS checks leave one calibration row in each fold.
+The predicted value is the training response, so responses `(5, 8)` and
+`(-7, 1.5)` give PRESS 18 and 144.5 respectively. Scikit-learn 1.9.1
+`PLSRegression` rejects a one-row fit. R `pls` 2.8-5 `plsr` rejects a
+positive component count on the same folds. Those stock estimators can
+compare fitted latent components on datasets with estimable folds.
+
+The local-density fixture with five identical rows has zero reachability
+distance. Methods reports undefined density for each row. Scikit-learn
+1.9.1 `LocalOutlierFactor` adds a positive constant to the mean reachability
+distance and returns an outlier factor of 1 for every row. The training and
+novelty comparisons on nondegenerate data use the same scikit-learn class.
+
 The fANOVA reference is the authors' package, `fanova.fANOVA` on a `pyrfr`
 forest (automl/fanova commit 46eb0053, pyrfr 0.9.0, ConfigSpace 0.7.1). The
 package is non-commercial, so it is not vendored. Build it into a private

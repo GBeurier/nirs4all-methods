@@ -3,6 +3,19 @@
 import re
 
 _OWNER_NAME = re.compile(r"(?<![a-z0-9])(?:nirs[-_]?4[-_]?all|(?:lib)?n4m|pls4all|n4a)(?![a-z0-9])", re.IGNORECASE)
+PLS_COX_NUMPY_CONTROL = "NumPy PLS-Cox calibration-only control"
+SPARSE_PLS_DA_NUMPY_CONTROL = "NumPy Chun–Keles sparse SIMPLS and class argmax"
+
+
+def pls_cox_numpy_control(method: str, row: dict) -> bool:
+    """Recognize the in-tree Cox adapter, including before its callable was labelled."""
+    return (
+        method == "models.heads.pls_cox"
+        and (row.get("name") or "").casefold() == "numpy"
+        and (row.get("language") or "").casefold() == "python"
+        and (row.get("symbol") == PLS_COX_NUMPY_CONTROL
+             or "Historical NumPy implementation for comparison on tie-free datasets." in (row.get("note") or ""))
+    )
 
 
 def is_owner_reference(*identifiers: str | None) -> bool:

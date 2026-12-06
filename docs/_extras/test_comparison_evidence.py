@@ -39,6 +39,18 @@ def test_snv_uses_one_measured_numpy_reference_in_both_execution_modes():
     assert direct["reference"]["composition"] == sdk["reference"]["composition"]
 
 
+def test_sparse_pls_da_registry_control_cannot_be_chosen_as_external_reference():
+    from comparison_reference import attach_canonical_reference
+
+    reference = {"name": "numpy", "language": "Python", "version": "1.26.4", "status": "measured",
+                 "symbol": "NumPy Chun–Keles sparse SIMPLS and class argmax"}
+    method = {"id": "models.sparse.sparse_pls_da", "validation": {"category": "reproducible_reference"},
+              "scenarios": [{"reference": reference, "variants": []}]}
+    attach_canonical_reference(method)
+    assert reference["analyticalControl"] is True
+    assert method["canonicalReference"]["kind"] == "native"
+
+
 def test_diagnostic_api_limit_replaces_missing_binding_row_but_keeps_passed_hosts():
     from comparison_bindings import add_missing_bindings
     from comparison_standalone import add_matched_diagnostics, diagnostic_protocols

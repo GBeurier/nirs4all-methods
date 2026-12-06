@@ -46,6 +46,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
 from benchmarks.cross_binding.r_external_transform_evidence import scope_refusal
 from benchmarks.cross_binding.scope_identity import Side, partition
 from benchmarks.cross_binding.sdk_cpu_build_evidence import typed_row
+from benchmarks.parity_timing.reference_identity import pls_cox_numpy_control
 
 SCHEMA = "nirs4all-methods.sdk-release-matrix.v1"
 MATRIX_RECEIPT = "sdk-release-matrix-v1.json"
@@ -95,6 +96,11 @@ PRIVATE_PORTS = {
     "python:stone-brooks-1990-py": "registry NumPy implementation of the Stone and Brooks (1990) equations; "
                                   "R JICO::continuum is the stock library comparison",
 }
+PLS_COX_PORT = "python:pls_cox_numpy_control"
+PLS_COX_PORT_DESCRIPTION = (
+    "Registry NumPy implementation for inspecting calibration risks. It does not predict on held-out rows. "
+    "The independent reference is the stock R pls and survival chain."
+)
 PYTHON_IMPORT_PACKAGES = {"sklearn": "scikit-learn", "pywt": "pywavelets"}
 ROLE_CPU_RECEIPT = "role-cpu-builds-evidence-v1.json"
 NATIVE_BUILD_RECEIPTS = (
@@ -334,12 +340,12 @@ def package_id(name: str, language: str | None) -> str | None:
     return f"{ecosystem}:{name}"
 
 
-def _third_party(row: dict) -> tuple[str, dict] | None:
+def _third_party(row: dict, method: str) -> tuple[str, dict] | None:
     name = (row.get("name") or "").strip()
     if not name or row.get("status") in NATIVE_WITNESS_STATUSES:
         return None
     identity = package_id(name, row.get("language"))
-    if identity in PRIVATE_PORTS:
+    if identity in PRIVATE_PORTS or pls_cox_numpy_control(method, row):
         return None
     return identity or f"unidentified:{_language(row.get('language'))}:{name}", {
         "name": name, "language": row.get("language"), "identified": identity is not None,
@@ -370,11 +376,14 @@ def native_obligations(composition: dict, catalog: dict, measured_builds: dict, 
             scopes[scenario["id"]] = scenario.get("status")
             for row in [scenario.get("reference") or {}, *scenario.get("libraries", ())]:
                 port = package_id((row.get("name") or "").strip(), row.get("language"))
-                if port in PRIVATE_PORTS:
-                    entry = ports.setdefault(port, {"description": PRIVATE_PORTS[port], "native_scopes": 0})
+                description = PRIVATE_PORTS.get(port)
+                if pls_cox_numpy_control(method_id, row):
+                    port, description = PLS_COX_PORT, PLS_COX_PORT_DESCRIPTION
+                if description:
+                    entry = ports.setdefault(port, {"description": description, "native_scopes": 0})
                     entry["native_scopes"] += 1
                     continue
-                found = _third_party(row)
+                found = _third_party(row, method_id)
                 if found is None:
                     continue
                 key, value = found
@@ -874,14 +883,14 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
         scope["compute"][build] = cell
 
     parties: dict[str, dict] = {}
-    found = _third_party(scenario.get("reference") or {}) if reference else None
+    found = _third_party(scenario.get("reference") or {}, method) if reference else None
     if found and (reference["execution"] == "sdk_pipeline" or found[0] in obligation["third_parties"]):
         parties[found[0]] = {**_cell(reference, verdict, reviewed, dataset, version=found[1]["versions"]),
                              **({"status": reference_cell["status"]}
                                 if reference_cell["status"] == "not_an_external_role" else {})}
     if reference_cell.get("cpp_pipeline") and verdict == "pass" and (control := case.get("scientificControl")):
         # The previous comparison used exactly the same outputs as the verified C++ operand.
-        found = _third_party(control.get("measurement", {}))
+        found = _third_party(control.get("measurement", {}), method)
         if found and found[0] in obligation["third_parties"]:
             archive = archives.read(control["archive"], method)
             if archive and archive["role"] == "reference":
@@ -893,7 +902,7 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
         archives.errors.append(f"{method}/{case['id']}: {len(rows)} library rows and {len(links)} library archives")
     for row, link in zip(rows, links):
         archive = archives.read(link["path"], method)
-        found = _third_party(row)
+        found = _third_party(row, method)
         if found is None:
             continue
         cell = _cell(archive, row.get("referenceCheck"), False, dataset, version=found[1]["versions"])
