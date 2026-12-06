@@ -290,7 +290,7 @@ def library_row(
     }
 
 
-def prediction_libraries(source, method, directory, canonical, sdk, node):
+def prediction_libraries(source, method, directory, canonical, sdk, node, *, case=None):
     """Read declared third-party archive slots and derive comparisons and links."""
     rows, links = [], []
     for route, (symbol, *_) in library_profiles(method).items():
@@ -317,6 +317,22 @@ def prediction_libraries(source, method, directory, canonical, sdk, node):
                 "sha256": archive["sha256"],
             }
         )
+    if case is not None and method in {EQUAL_BLOCK_METHOD, STANDARDIZED_BLOCK_METHOD}:
+        from benchmarks.cross_binding.run_r_matched_libraries import (
+            MBPLS_LIBRARIES,
+            slot_library_row,
+        )
+
+        for library in MBPLS_LIBRARIES:
+            relative = directory / f"{library.run_id}.n4a"
+            if not (source / relative).is_file():
+                continue
+            archive = read_archive(source / relative, sdk, node)
+            row = slot_library_row(source, method, case, archive, sdk, node, library)
+            old = next((index for index, previous in enumerate(rows) if previous["name"] == library.package), len(rows))
+            rows[old:old + 1] = [row]
+            links[old:old + 1] = [{"label": f"{library.package} R SDK archive", "path": relative.as_posix(),
+                                   "sha256": archive["sha256"]}]
     return rows, links
 
 

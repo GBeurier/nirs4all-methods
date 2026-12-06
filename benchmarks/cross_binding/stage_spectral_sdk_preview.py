@@ -892,7 +892,7 @@ def verify_prediction_pair(source, method, case, scenario, sdk, node):
         prediction_libraries,
     )
 
-    libraries, links = prediction_libraries(source, method, paths[0].parent, reference, sdk, node)
+    libraries, links = prediction_libraries(source, method, paths[0].parent, reference, sdk, node, case=case)
     if not library_rows_match(libraries, scenario.get("libraries", [])) or links != case.get("libraryArchives", []):
         raise ValueError(f"{label}: third-party prediction rows differ from their archives")
     if libraries and graph_shape(native["recipe"], "learner") != graph_shape(reference["recipe"], "learner"):

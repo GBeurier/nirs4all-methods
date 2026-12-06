@@ -36,6 +36,9 @@ from benchmarks.cross_binding.matched_route_evidence import (
 )
 from benchmarks.cross_binding.pipeline_qualification import (
     collect,
+    is_cpp_pipeline_method,
+    is_cpp_pipeline_reference,
+    prediction_runtime_identity,
     read_archives,
     write_json,
 )
@@ -229,6 +232,15 @@ def plan_case(args, method: str, folder: Path) -> dict:
     if sha(raw) != reference["datasetSha256"] or native["datasetSha256"] != reference["datasetSha256"]:
         raise ValueError("dataset bytes differ from the Core-verified archives")
     data = json.loads(raw)
+    plan = prepare_plan(args.library, method, case["id"], data, native, reference, reference, reference_id)
+    for record in (native, reference):
+        if record["run"]["runtime"].get("effective_input_sha256") != plan["effective"]:
+            raise ValueError(f"{record['run']['role']}: recorded estimator inputs differ from the archived rows")
+    return plan
+
+
+def prepare_plan(library, method, identifier, data, native, oracle, basis, basis_id):
+    """Use the final calibration and recorded evaluation order of a verified SDK case."""
     fit, evaluate = data["fit"], data["evaluate"]
     if (set(fit) - {"x", "y", "sample_ids", "x_dtype"} or set(evaluate) - {"x", "y", "sample_ids", "x_dtype"}
             or len(set(fit["sample_ids"])) != len(fit["sample_ids"])
@@ -241,24 +253,89 @@ def plan_case(args, method: str, folder: Path) -> dict:
     if targets.ndim != 2 or not all(np.isfinite(values).all() for values in arrays.values()):
         raise ValueError("expected finite spectra and a finite calibration response matrix")
     effective = {key: sha(encode_array(values)) for key, values in arrays.items()}
-    for record in (native, reference):
-        if record["run"]["runtime"].get("effective_input_sha256") != effective:
-            raise ValueError(f"{record['run']['role']}: recorded estimator inputs differ from the archived rows")
-    call, params = r_learner(method, reference["recipe"], targets.shape[1], args.library, native["recipe"])
+    call, params = r_learner(method, oracle["recipe"], targets.shape[1], library, native["recipe"])
     recipe = {"language": "R", "preprocessing": "legacy", "pipeline": [
         {"id": "input", "kind": "input", "inputs": []},
         {"id": "learner", "kind": "model", "inputs": ["input"], "call": call,
-         "library": args.library.package, "library_version": args.library.version, "params": params},
+         "library": library.package, "library_version": library.version, "params": params},
     ]}
-    return {"method": method, "case": case["id"], "folder": folder, "data": data, "library": args.library,
+    return {"method": method, "case": identifier, "data": data, "library": library,
             "r_inputs": {**data, "fit": {**fit, "y": targets.tolist()}},
-            "reference": reference, "reference_id": reference_id,
-            "reference_sha256": sha(paths[1].read_bytes()), "arrays": arrays,
+            "reference": basis, "reference_id": basis_id,
+            "reference_sha256": basis["sha256"], "arrays": arrays,
             "effective": effective, "recipe": recipe}
 
 
+def plan_slot(preview, method, item, core_sdk, node, native_sha, library):
+    """Match an MB-PLS third party against the reference of an existing prediction slot."""
+    if not native_sha:
+        raise ValueError("A prediction slot requires the digest of its Methods library")
+    independent = MBPLS_PROFILES[method][2]
+    identifier = item.get("archiveScenario", item["id"])
+    paths = [item["native"], item["reference"]]
+    if not independent:
+        paths.append(item["cppReference"]["archive"])
+    root = preview.resolve()
+    archives = [(root / path).resolve() for path in paths]
+    if any(not archive.is_relative_to(root) for archive in archives):
+        raise ValueError("a prediction operand leaves the preview")
+    native, oracle, *cpp = read_archives(archives, core_sdk, node)
+    basis, basis_id = (oracle, "python-reference") if independent else (cpp[0], "cpp-sdk-method")
+    for record, roles in ((native, {"binding", "methods"}), (oracle, {"reference"}), (basis, {"reference", "methods"})):
+        run = record["run"]
+        runtime = prediction_runtime_identity(run["runtime"])
+        if ((run["method"], run["scenario"], run["mode"]) != (method, identifier, "in-n4a") or run["role"] not in roles
+                or record["datasetSha256"] != native["datasetSha256"]
+                or runtime.get("native_library_sha256") != native_sha):
+            raise ValueError("the slot requires paired SDK operands on the pinned Methods library")
+    data = native["dataset"]
+    if any(part.get("x_dtype") != "float32" or not np.array_equal(
+        np.asarray(part["x"], dtype="<f4").astype("<f8"), part["x"]
+    ) for part in (data["fit"], data["evaluate"])):
+        raise ValueError("the archived SDK spectra must preserve the float32 input contract")
+    plan = prepare_plan(library, method, identifier, data, native, oracle, basis, basis_id)
+    if cpp and (not (is_cpp_pipeline_method(basis["recipe"], basis["run"])
+                     or is_cpp_pipeline_reference(basis["recipe"], basis["run"]))
+                or basis["run"]["runtime"].get("source_archive_sha256") != native["sha256"]
+                or basis["run"]["runtime"].get("effective_input_sha256") != plan["effective"]):
+        raise ValueError("the portable C++ archive does not attest the same calibration and evaluation inputs")
+    return {**plan, "prediction_slot": True}
+
+
+def slot_library_row(preview, method, item, archive, core_sdk, node, library):
+    """Verify a sealed native R SDK slot and recompute its comparison for publication."""
+    from benchmarks.cross_binding.prediction_library_evidence import compare_library
+
+    run = archive["run"]
+    runtime = run["runtime"]
+    plan = plan_slot(preview, method, item, core_sdk, node, runtime.get("native_sha256"), library)
+    expected = {
+        "engine": "nirs4all-r-sdk", "execution_api": EXECUTION_API, "scope": SCOPE,
+        "language_version": R_VERSION, "library": library.package, "library_version": library.version,
+        "input_archive_sha256": plan["reference_sha256"], "dataset_sha256": plan["reference"]["datasetSha256"],
+        "effective_input_sha256": plan["effective"], "response_pipelines": plan["arrays"]["y_train"].shape[1],
+        "effective_input_shapes": {key: list(values.shape) for key, values in plan["arrays"].items()},
+        "effective_input_raw_f64le_sha256": {key: sha(values.tobytes()) for key, values in plan["arrays"].items()},
+    }
+    if ((run["method"], run["scenario"], run["mode"], run["role"]) != (method, plan["case"], "in-n4a", "third_party")
+            or archive["datasetSha256"] != expected["dataset_sha256"] or archive["recipe"] != plan["recipe"]
+            or any(runtime.get(key) != value for key, value in expected.items())
+            or not all(runtime.get(key) for key in ("sdk_version", "sdk_revision", "sdk_source_sha256", "driver_sha256"))):
+        raise ValueError(f"{method}/{plan['case']}: invalid native R SDK measurement")
+    (left,), (right,) = (record["result"]["outputs"] for record in (archive, plan["reference"]))
+    delta, status = compare_library(method, left, right, warned=False)
+    warning = not MBPLS_PROFILES[method][2] and status == "fail"
+    return {"name": library.package, "symbol": plan["recipe"]["pipeline"][-1]["call"],
+            "version": library.version, "language": "R", "status": "measured", "referenceDelta": delta,
+            "referenceCheck": "informational" if warning else status, "externalWarning": warning,
+            "note": f"R {R_VERSION} · nirs4all R SDK {runtime['sdk_version']}. "
+                    + (EQUAL_BLOCK_VARIANTS[library.package] if warning else "Final calibration refit and held-out predictions.")}
+
+
 def measured_case(args, env, plan: dict) -> dict:
-    library, method, label = plan["library"], plan["method"], f"{plan['case']}{plan['library'].suffix}"
+    library, method, label = plan["library"], plan["method"], plan["case"]
+    if not plan.get("prediction_slot"):
+        label += library.suffix
     alternative = [{"id": library.run_id, "role": "third_party", "recipe": plan["recipe"]}]
     runs = run_r(args.rscript, env, plan["r_inputs"], alternative, method, label, with_direct=True)
     (sdk,), (direct,) = ([run for run in runs if run["mode"] == mode] for mode in ("in-n4a", "out-n4a"))
@@ -439,6 +516,8 @@ def main() -> int:
     measuring.add_argument("--method", action="append", required=True)
     measuring.add_argument("--workers", type=int, default=4)
     measuring.add_argument("--case", action="append", help="Restrict to these matched case IDs (repeatable)")
+    measuring.add_argument("--prediction-slots", action="store_true",
+                           help="Fit MB-PLS libraries in the SDK on archived prediction slots")
     replaying = commands.add_parser("replay", help="Refit sealed R library archives cold, from their own members")
     for key in ("archives", "r-sdk-source", "native-library", "core-sdk"):
         replaying.add_argument(f"--{key}", required=True, type=Path)
@@ -461,18 +540,25 @@ def measure(args) -> int:
     args.sdk_hash = source_sha256(source)
     args.driver_sha = sha(DRIVER.read_bytes())
     args.out.mkdir(parents=True)
+    slot_index = json.loads((args.preview / "index.json").read_bytes()) if args.prediction_slots else None
+    if slot_index is not None and (args.library not in MBPLS_LIBRARIES or set(args.method) - MBPLS_PROFILES.keys()):
+        raise ValueError("The MB-PLS slot mode requires a declared R MB-PLS library and method")
     env = r_environment(args.native_library, source, args.r_sdk_revision)
     rejected, failures, variants, replays, summary = [], [], [], [], {}
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         for method in args.method:
             plans = []
-            for folder in sorted(path.parent for path in (args.preview / method).glob(f"*/{RECEIPT}")):
-                if args.case and folder.name not in args.case:
+            items = ([(item["id"], item) for item in slot_index[method]["cases"] if not item.get("matchedReceipt")]
+                     if slot_index is not None else [(folder.name, folder) for folder in
+                     sorted(path.parent for path in (args.preview / method).glob(f"*/{RECEIPT}"))])
+            for identifier, item in items:
+                if args.case and identifier not in args.case:
                     continue
                 try:
-                    plans.append(plan_case(args, method, folder))
+                    plans.append(plan_case(args, method, item) if slot_index is None else plan_slot(
+                        args.preview, method, item, args.core_sdk, args.node, args.native_sha, args.library))
                 except (ValueError, KeyError) as error:
-                    rejected.append({"method": method, "case": folder.name, "reason": str(error)})
+                    rejected.append({"method": method, "case": identifier, "reason": str(error)})
             if not plans:
                 summary[method] = {"cases": 0, "library_pass": 0}
                 continue
@@ -499,7 +585,7 @@ def measure(args) -> int:
     write_json(args.out / "summary.json", result)
     print(json.dumps({key: value for key, value in result.items() if key != "replays"} | {
         "replays_exact": len(replays) - len(inexact), "replays": len(replays)}, indent=2))
-    return 1 if failures or inexact or not summary else 0
+    return 1 if failures or inexact or not replays or (slot_index is not None and rejected) else 0
 
 
 if __name__ == "__main__":

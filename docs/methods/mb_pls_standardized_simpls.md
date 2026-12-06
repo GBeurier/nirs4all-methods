@@ -38,6 +38,11 @@ Preserve the block partition and calibration fit scope. The component count depe
 
 The generic `models.multiblock.mb_pls_standardized_simpls` role uses `n4m_estimators_mb_pls_fit` with predictor scaling and the SIMPLS solver. It stores an affine predictor in the original feature coordinates. The independent R comparison uses `multiblock::mbpls` with `scale=TRUE`, `blockScale='sqrtnvar'` and `method='simpls'`.
 
+The SDK comparisons configure `MBAnalysis::MBPLS` with column and block scaling and
+`ade4::mbpls` with column scaling and uniform block inertia. Each archived recipe records
+the exact call and the block widths for a calibration refit and held-out prediction. The
+comparison table reports their measured differences from `multiblock::mbpls`.
+
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/mb_pls.cpp

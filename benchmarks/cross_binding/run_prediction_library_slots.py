@@ -361,6 +361,7 @@ def _stage_slots(args, output: Path) -> Counter[str]:
                 reference,
                 args.core_sdk,
                 args.node,
+                case=case,
             )
             scenario["libraries"], case["libraryArchives"] = rows, links
             added[method] += len(rows)

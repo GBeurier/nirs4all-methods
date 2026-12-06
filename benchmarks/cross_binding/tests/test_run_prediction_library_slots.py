@@ -124,7 +124,7 @@ def test_stage_never_rewrites_the_shared_index(monkeypatch, tmp_path):
     monkeypatch.setattr(
         slots,
         "prediction_libraries",
-        lambda *_: ([{"name": "ikpls"}], [{"label": "ikpls SDK archive", "path": "p"}]),
+        lambda *_, case=None: ([{"name": "ikpls"}], [{"label": "ikpls SDK archive", "path": "p"}]),
     )
     args = type(
         "Args",
@@ -147,7 +147,7 @@ def test_stage_never_rewrites_the_shared_index(monkeypatch, tmp_path):
         out / METHOD / "case" / "python-third-party-ikpls.n4a"
     ).read_bytes() == b"slot"
 
-    def reject(*_):
+    def reject(*_, case=None):
         raise ValueError("slot evidence differs")
 
     monkeypatch.setattr(slots, "prediction_libraries", reject)

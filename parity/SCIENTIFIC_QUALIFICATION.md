@@ -1431,6 +1431,20 @@ python -m benchmarks.cross_binding.run_r_matched_libraries stage \
   --core-sdk "$CORE_ENTRY" --node "$NODE" --out "$evidence/r-libraries-staged"
 ```
 
+The MB-PLS prediction slot profile uses the same driver with `--prediction-slots`.
+Choose `--library multiblock`, `--library MBAnalysis` or `--library ade4` for
+the equal-block method. Use `MBAnalysis` or `ade4` for the standardized method,
+whose reference is `multiblock::mbpls`. The equal-block profile compares each
+R fit with its paired portable C++ archive. The standardized profile compares
+against the archived external reference. The runner verifies the block sizes,
+effective inputs and result row identities, and repeats each R SDK fit in a
+fresh process. The direct R run is retained as a separate observation.
+
+Stage the resulting per-case R `.n4a` archives and their receipts with
+`run_prediction_library_slots stage`. The catalogue prefers a verified R SDK
+run when the same package previously ran through a Python SDK adapter. The
+archived recipe carries the exact dependency versions and parameter settings.
+
 ### Matched regression through the DAG Octave controller
 
 The GNU Octave controller refits the archived Methods role and parameters on
