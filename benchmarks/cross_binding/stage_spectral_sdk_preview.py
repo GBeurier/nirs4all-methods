@@ -77,6 +77,7 @@ from benchmarks.cross_binding.hosted_reference import (
     score_check,
 )
 from benchmarks.cross_binding.hosted_reference import refusal as hosted_refusal
+from benchmarks.cross_binding.matched_classification_evidence import expose_discriminant_reference, expose_port_control
 from benchmarks.cross_binding.matched_route_evidence import (
     CONTROL_KINDS,
     DIRECT_BASELINE_KINDS,
@@ -1023,6 +1024,9 @@ def classification_pair(directory, method, case, sdk, node):
             "version": release, "language": "R" if role == "reference" and "R" in versions else "Python",
             "status": "measured", "note": f"nirs4all {runtime['sdk_version']} · Python {runtime['python']}",
         }
+        if role == "reference":
+            expose_discriminant_reference(operands[field], method, record["recipe"], runtime)
+            expose_port_control(operands[field], method, record["recipe"])
 
     binding, reference = records["binding"], records["reference"]
     if binding["datasetSha256"] != reference["datasetSha256"]:
