@@ -215,6 +215,10 @@ def typed_params(entry: dict, params: dict) -> list[dict]:
         kind = declared[name]["type"]
         if isinstance(value, bool) != (kind == "bool"):
             raise ValueError(f"{entry['method_id']}: {name}={value!r} does not have the declared type {kind}")
+        if (entry["method_id"], name) == ("preprocessing.feature_selection.spectral_encoding", "kind"):
+            # The dedicated C ABI, used by the direct probe, records the public LVSE and GCU integer codes.
+            if type(value) is int:
+                value = {0: "lvse", 1: "gcu"}.get(value, value)
         if kind == "enum" and value not in declared[name]["choices"]:
             raise ValueError(f"{entry['method_id']}: {name}={value!r} is not a native choice")
         if kind == "int" and (not isinstance(value, int) or isinstance(value, bool)):

@@ -77,6 +77,18 @@ def test_parameters_are_typed_by_the_manifest_and_a_mistyped_value_is_refused():
             cohort.typed_params(ENTRY, bad)
 
 
+def test_spectral_encoding_native_kind_codes_resolve_to_the_same_manifest_choices():
+    entry = {
+        "method_id": "preprocessing.feature_selection.spectral_encoding",
+        "params": [{"name": "kind", "type": "enum", "choices": ["lvse", "gcu"]}],
+    }
+    for code, choice in ((0, "lvse"), (1, "gcu")):
+        assert cohort.typed_params(entry, {"kind": code}) == cohort.typed_params(entry, {"kind": choice})
+    for value in (True, 2):
+        with pytest.raises(ValueError):
+            cohort.typed_params(entry, {"kind": value})
+
+
 def test_agreement_is_bit_identity_not_a_tolerance():
     one = np.array([1.0, 0.0, np.nan])
     assert cohort.bits_equal(one, one.copy())
