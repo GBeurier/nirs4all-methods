@@ -35,11 +35,14 @@ from benchmarks.cross_binding.procedure_chart_attestation import (
 )
 from benchmarks.cross_binding.replay_evidence import read_output
 from benchmarks.cross_binding.run_r_diagnostic_cohort import comparison, same_seed_edges
+from benchmarks.cross_binding.sdk_diagnostic_supplements import COX
 
 LINEAR_SHAP = "diagnostics.explain.linear_shap"
 MODEL_AGNOSTIC = "diagnostics.explain.model_agnostic"
+# The terminal chart returns held-out risk. It must not replace the registered learner.
+PLS_COX_CHART = "qualification.pls_cox_linear_risk"
 DEFAULT_METHODS = ("diagnostics.preflight_qualification", "diagnostics.explain.tree_shap")
-METHODS = (*DEFAULT_METHODS, LINEAR_SHAP, MODEL_AGNOSTIC)
+METHODS = (*DEFAULT_METHODS, LINEAR_SHAP, MODEL_AGNOSTIC, COX)
 CONTROLLER_IDS = {"js_wasm": "controller:methods.wasm.diagnostic-chart",
                   "octave": "controller:methods.octave.diagnostic-chart",
                   "rust_dynamic": "controller:methods.rust.diagnostic-chart",
@@ -53,9 +56,14 @@ def read_json(path: Path) -> Any:
     return json.loads(path.read_bytes())
 
 
+def chart_method(method: str, binding: str) -> str:
+    """Keep Octave on its signed catalog route and use a separate chart ID elsewhere."""
+    return PLS_COX_CHART if method == COX and binding != "octave" else method
+
+
 def chart_input(dataset: dict, step: dict) -> tuple[str, list[str], np.ndarray, dict]:
     """Select the rows and all auxiliary operands exercised by this diagnostic."""
-    partition = "evaluate" if step["entry"] == "tree_shap" else "fit"
+    partition = "evaluate" if step["entry"] in ("tree_shap", COX) else "fit"
     selection = dataset[partition]
     tensor = selection["x"]
     samples = selection["sample_ids"]
@@ -72,6 +80,12 @@ def chart_input(dataset: dict, step: dict) -> tuple[str, list[str], np.ndarray, 
         params["coefficient_cols"] = aux["target"]["shape"][1]
     if step["entry"] == MODEL_AGNOSTIC and params["model"] == "ridge":
         params.update(ridge_alpha=1.0, ridge_center_x=True, ridge_center_y=True, ridge_scale_x=False)
+    if step["entry"] == COX:
+        fit = dataset["fit"]
+        rows = len(fit["sample_ids"])
+        if fit["x"]["shape"] != [rows, values.shape[1]] or fit["y"]["shape"] != [rows, 2]:
+            raise ValueError("PLS-Cox requires the same fit and evaluation feature width and a time/event target")
+        params.update(fit_x=fit["x"]["values"], fit_y=fit["y"]["values"])
     return partition, samples, values, params
 
 
@@ -111,7 +125,7 @@ def workload(preview: Path, out: Path, dag_scripts: Path, binding: str = "js_was
                 "data_content_fingerprint": dataset_identity["fingerprint"],
                 "target_content_fingerprint": None,
             }
-            dsl = build_dsl(envelope, method, params)
+            dsl = build_dsl(envelope, chart_method(method, binding), params)
             dsl["steps"][0]["metadata"]["controller_id"] = CONTROLLER_IDS[binding]
             jobs.append({"method": method, "id": case["id"], "input": binary, "width": values.shape[1],
                          "sha": hashlib.sha256(raw).hexdigest(), "dataset": dataset_identity, "ids": samples,
@@ -167,7 +181,8 @@ def signed_controller_version(binding: str, version: str, runtime: dict) -> str:
 def verified_chart_output(chart: dict, primary: dict, runtime: dict) -> dict:
     """Recover the measured fields only after checking the DAG recipe, runtime and every operand."""
     run = primary["run"]
-    operator = f"n4m:{run['method']}"
+    binding = ROUTES[runtime["route_id"]].binding
+    operator = f"n4m:{chart_method(run['method'], binding)}"
     step, = primary["recipe"]["pipeline"]
     _, ids, X, params = chart_input(primary["dataset"], step)
     result, = chart["record"]["procedure_results"]
@@ -175,7 +190,6 @@ def verified_chart_output(chart: dict, primary: dict, runtime: dict) -> dict:
     chart_step, = chart["recipe"]["dsl"]["steps"]
     request, = chart_step["terminal_procedures"]
     version = run["runtime"]["methods_version"]
-    binding = ROUTES[runtime["route_id"]].binding
     controller_id, signed = CONTROLLER_IDS[binding], signed_controller_version(binding, version, runtime)
     dataset_identity = (chart["artifacts"].get("input.dataset") or {}).get("identity", {})
     observed_matrix = (chart["artifacts"].get("input.procedure-x") or {}).get("identity")
@@ -326,7 +340,7 @@ def independently_compare(preview: Path, cli: Path | None, out: Path, jobs: list
             if evidence != {key: value for key, value in case["cppReference"].items() if key != "archive"}:
                 raise ValueError(f"{identifier}: the staged C++ comparison differs from its archives")
             expected["cpp"], = cpp["result"]["outputs"]
-        elif method == MODEL_AGNOSTIC:
+        elif method in (MODEL_AGNOSTIC, COX):
             if cpp_receipt := case.get("cppNative"):
                 primary, cpp, external = read_archives(
                     [preview / name for name in (case["native"], cpp_receipt["archive"], case["reference"])],

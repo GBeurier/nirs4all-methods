@@ -5,12 +5,22 @@ module = fileread([mfilename('fullpath') '.m']);
 dispatcher = fileread(which('octave_methods_roles_adapter'));
 host = struct('operators', {{'n4m:diagnostics.preflight_qualification', ...
     'n4m:diagnostics.explain.tree_shap', 'n4m:diagnostics.explain.linear_shap', ...
-    'n4m:diagnostics.explain.model_agnostic'}}, ...
+    'n4m:diagnostics.explain.model_agnostic', 'n4m:models.heads.pls_cox'}}, ...
     'run', @measure, 'sha256', hash('sha256', [module dispatcher]));
 octave_methods_roles_adapter(host);
 end
 
 function fields = measure(operator, p, X)
+if strcmp(operator, 'n4m:models.heads.pls_cox')
+    assert(strcmp(p.entry, 'models.heads.pls_cox'), 'Unexpected PLS-Cox operation');
+    params = rmfield(p, {'entry', 'fit_x', 'fit_y'});
+    step = struct('method_id', p.entry, 'params', params);
+    model = n4m.RolePipeline({step}, {}, struct('num_threads', 1));
+    cleanup = onCleanup(@() model.close());
+    model.fit(reshape(p.fit_x, size(X, 2), []).', reshape(p.fit_y, 2, []).');
+    fields = vector('linear_risk', model.predict(X));
+    return;
+end
 if strcmp(operator, 'n4m:diagnostics.explain.linear_shap')
     assert(strcmp(p.entry, 'diagnostics.explain.linear_shap'), 'Unexpected Linear SHAP operation');
     coefficients = reshape(p.target, p.coefficient_cols, []).';

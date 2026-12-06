@@ -16,6 +16,7 @@ from benchmarks.cross_binding.run_r_diagnostic_cohort import (
     SUPPLEMENTS,
     comparison,
     effective_input_audit,
+    r_recipe,
     r_values,
     tensor,
     typed_output,
@@ -44,6 +45,15 @@ def test_every_routed_operation_has_an_r_adapter_and_declared_reference():
     supplemental = {profile.method for profile in supplements.profiles().values()}
     assert supplemental <= set(ROUTED)
     for entry, (_, reference) in ROUTED.items():
+        if entry == supplements.COX:
+            recipe = r_recipe("survival", {"entry": entry, "label": "63x12", "parameters": {"n_components": 2},
+                                           "comparison_tolerance": {"risk_relative_rms": 1e-6}}, "binding")
+            step, = recipe["pipeline"]
+            assert step["operator"] == f"n4m:{entry}"
+            assert step["sdk_y"] == "fit_y" and reference is None
+            assert "nirs4all_fit_role_recipe(recipe, fit_x, fit_y)" in source
+            assert "nirs4all_predict(fitted, evaluate_x)" in source
+            continue
         if entry in supplemental:
             assert entry in driver_branches("supplemental_fields", SUPPLEMENTS), entry
             assert (reference is not None) == (

@@ -355,6 +355,27 @@ output_of <- function(result) {
     list(fields = lapply(result$fields, field))
 }
 
+run_survival <- function(route, fit_x, fit_y, evaluate_x) {
+  node <- route$recipe$pipeline[[1L]]
+  recipe <- list(pipeline = list(list(class = node$operator, params = node$parameters)))
+  started <- proc.time()[["elapsed"]]
+  fitted <- nirs4all_fit_role_recipe(recipe, fit_x, fit_y)
+  prediction <- as.numeric(nirs4all_predict(fitted, evaluate_x))
+  elapsed_ms <- (proc.time()[["elapsed"]] - started) * 1000
+  stopifnot(identical(fitted$fit_sample_ids, rownames(fit_x)))
+  list(
+    id = route$id,
+    fields = list(linear_risk = field(prediction)),
+    observations = list(
+      fit_ids = as.list(fitted$fit_sample_ids), fit_feature_names = as.list(colnames(fit_x)),
+      fit_x = rows(fit_x), fit_y = rows(fit_y), fitted_state_retained = FALSE,
+      predict_ids = as.list(rownames(evaluate_x)), predict_feature_names = as.list(colnames(evaluate_x)),
+      predict_x = rows(evaluate_x)
+    ),
+    runtime = modifyList(runtime, list(elapsed_ms = elapsed_ms, entrypoint = "nirs4all::nirs4all_fit_role_recipe"))
+  )
+}
+
 run_route <- function(route) {
   node <- route$recipe$pipeline[[1L]]
   dataset <- route$dataset
@@ -362,6 +383,9 @@ run_route <- function(route) {
   params <- node$parameters
   axis_names <- function(p) as.character(seq_len(p) - 1L)
   fit_x <- sdk_block(dataset$fit, axis_names)
+  if (identical(node$suite, "survival")) {
+    return(run_survival(route, fit_x, decode(dataset$fit$y), sdk_block(dataset$evaluate, axis_names)))
+  }
   sdk_y <- switch(node$sdk_y,
     target = auxiliary[["target"]],
     fit_y = decode(dataset$fit$y),

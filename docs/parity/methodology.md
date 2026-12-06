@@ -111,6 +111,22 @@ interval for each feature. The generic variance-components procedure accepts
 confidence levels strictly between zero and one. Its default of zero returns
 the REML estimates without computing the interval.
 
+### PLS-Cox held-out linear risk
+
+The two SDK scenarios fit two PLS components on synthetic calibration matrices
+of 63 × 12 and 44 × 28. Each fit uses a two-column target containing survival
+time and event status. Each run then predicts a linear risk score for 17
+separate samples in the recorded order. The reference uses R 4.3.3, `pls`
+2.8-5 and `survival` 3.8-3 with Breslow ties. The protocol declares
+`quadprog` 1.5-8 for checking separated risk sets.
+
+The comparison uses relative RMS error with a tolerance of 1e-6, or absolute
+RMS error with a tolerance of 1e-9 when the reference RMS is at most 1e-9.
+The R SDK runs the generic role recipe. WASM, GNU Octave and both Core Rust
+linkages run the fit and prediction through the terminal procedure chart.
+Each saved run records its inputs, parameters, sample IDs and predictions for
+a fresh-process replay.
+
 ### PLS-LDA and PLS-QDA covariance conventions
 
 The reference uses `pls::simpls.fit` (R 4.3.3, pls 2.8-5) followed by

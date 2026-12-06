@@ -16,7 +16,12 @@ from benchmarks.cross_binding.pipeline_qualification import (
     read_archives,
     write_json,
 )
-from benchmarks.cross_binding.run_r_diagnostic_cohort import PROFILE, comparison
+from benchmarks.cross_binding.run_r_diagnostic_cohort import (
+    PROFILE,
+    ROLE_FIT,
+    comparison,
+)
+from benchmarks.cross_binding.sdk_diagnostic_supplements import COX
 
 RECEIPT = "r-diagnostic-receipt.json"
 RUNS = {"r-sdk-binding": "binding", "r-sdk-reference": "reference"}
@@ -60,13 +65,14 @@ def host_archive(directory, method, identifier, run, anchored, sdk, node):
     observed = archive["run"]
     recipe = archive["recipe"]
     runtime = observed["runtime"]
+    entrypoint = ROLE_FIT if method == COX else "nirs4all::nirs4all_fit"
     if (
         (observed["method"], observed["scenario"], observed["role"]) != (method, identifier, RUNS[run_id])
         or run["mode"] != "in-n4a"
         or runtime != run["runtime"]
         or (recipe["language"], recipe["profile"], recipe["engine"]) != ("R", PROFILE, "nirs4all_fit")
         or runtime["sdk"] != "nirs4all-r"
-        or runtime["entrypoint"] != "nirs4all::nirs4all_fit"
+        or runtime["entrypoint"] != entrypoint
         or not runtime["effective_input_audit"]["passed"]
         or archive["datasetSha256"] != anchored["datasetSha256"]
     ):
@@ -78,12 +84,19 @@ def diagnostic_measurement(archive, edges, gate):
     [operator] = archive["recipe"]["pipeline"]
     runtime = archive["run"]["runtime"]
     failed = sum(edge["status"] != "pass" for edge in edges)
+    if archive["run"]["method"] == COX:
+        edge, = edges
+        delta = {"metric": edge["field"], "value": edge["measured_difference"],
+                 "tolerance": edge["rtol"] or edge["atol"]}
+    else:
+        delta = {"metric": "Diagnostic fields outside their tolerance", "value": failed, "tolerance": 0}
+    route = "role recipe fit and held-out predict" if runtime["entrypoint"] == ROLE_FIT else "registered diagnostic controller"
     return {
         "name": operator["implementation"], "symbol": operator["operator"], "language": "R",
         "version": runtime["n4m_r_version"] if gate == "native" else runtime["stats_version"],
         "status": "measured", f"{gate}Check": "fail" if failed else "pass",
-        f"{gate}Delta": {"metric": "Diagnostic fields outside their tolerance", "value": failed, "tolerance": 0},
-        "note": f"{runtime['sdk']} {runtime['sdk_version']} · R {runtime['R']} · registered diagnostic controller",
+        f"{gate}Delta": delta,
+        "note": f"{runtime['sdk']} {runtime['sdk_version']} · R {runtime['R']} · {route}",
     }
 
 
@@ -116,6 +129,11 @@ def diagnostic_hosts(directory, root, method, case, receipt, sdk, node):
     comparisons = [dict(edge, right_archive_sha256=baseline["sha256"]) for edge in compared]
     comparisons.extend(dict(edge, right_archive_sha256=reference["sha256"]) for edge in reference_checks)
     variant = {**diagnostic_measurement(binding, compared, "native"), "implementationType": "binding", "bindingRoute": "r"}
+    if method == COX:
+        edge, = reference_checks
+        variant.update(referenceCheck="pass" if edge["status"] == "pass" else "fail",
+                       referenceDelta={"metric": edge["field"], "value": edge["measured_difference"],
+                                       "tolerance": edge["rtol"] or edge["atol"]})
     libraries, links = [], []
     if "r-sdk-reference" in seen:
         alternative, alternate_output = seen["r-sdk-reference"]

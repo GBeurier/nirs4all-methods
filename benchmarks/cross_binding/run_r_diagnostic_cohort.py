@@ -16,6 +16,10 @@ dataset through the R SDK:
 * ``r-sdk-reference`` (reference), for operations with a base R oracle: the same
   SDK pipeline with an independent ``stats``/base R implementation.
 
+For PLS-Cox, ``--survival-preview`` reuses the saved calibration and evaluation
+partitions. The R role recipe passes both survival target columns to Methods
+and records one linear-risk prediction per held-out sample.
+
 The runner checks that the controller received exactly the archived rows,
 sample identities, feature axis and SDK target. It types the R values with the
 Python field layout (``sdk_diagnostic_profiles.unpack`` and the same integer
@@ -68,11 +72,15 @@ DRIVER = Path(__file__).with_name("run_r_diagnostic_cohort.R")
 SUPPLEMENTS = Path(__file__).with_name("run_r_diagnostic_supplements.R")
 SUITES = ("initial", "extended", "supplemental")
 BINDING = "Methods R binding (n4m)"
+ROLE_FIT = "nirs4all::nirs4all_fit_role_recipe"
+ROLE_SCOPE = "R SDK role recipe fit and held-out predict"
+CONTROLLER_TIMING = "One nirs4all_fit (and nirs4all_predict) call through the qualification controller"
 
 # Operations routed through the R SDK: SDK target source and the independent
 # base R reference, when one exists. ``target`` sends a per-sample target
 # through the SDK ``y``; ``row_index`` is the SDK's required placeholder target.
 ROUTED: dict[str, tuple[str, str | None]] = {
+    supplements.COX: ("fit_y", None),
     "diagnostics.bh_adjust": ("row_index", 'stats::p.adjust(method = "BH")'),
     "diagnostics.holm_adjust": ("row_index", 'stats::p.adjust(method = "holm")'),
     "diagnostics.regression_scores": (
@@ -212,7 +220,7 @@ def r_values(values: list) -> np.ndarray:
     )
 
 
-def typed_output(suite: str, entry: str, label: str, raw: dict) -> dict:
+def typed_output(suite: str, entry: str, label: str, raw: dict, tolerance: dict | None = None) -> dict:
     """Type the R values with the Python SDK field layout and integer fields."""
     extra = {}
     if suite == "extended":
@@ -229,6 +237,9 @@ def typed_output(suite: str, entry: str, label: str, raw: dict) -> dict:
         if suite == "supplemental":
             integer_fields = supplements.INTEGER_FIELDS
             extra["comparison_tolerance"] = supplements.profiles()[entry, label].tolerance
+        if entry == supplements.COX:
+            extra["comparison_tolerance"] = tolerance
+            extra["field_sample_ids"] = {"linear_risk": raw["observations"]["predict_ids"]}
     fields = {}
     for key, value in unpacked.items():
         array = np.asarray(value, dtype=np.float64)
@@ -407,16 +418,17 @@ def r_settings(args: argparse.Namespace) -> dict:
 def r_recipe(suite: str, node: dict, role: str) -> dict:
     entry = node["entry"]
     source, reference = ROUTED[entry]
+    role_fit = entry == supplements.COX
     return {
         "language": "R",
         "profile": PROFILE,
         "engine": "nirs4all_fit",
-        "scope": SCOPE,
+        "scope": ROLE_SCOPE if role_fit else SCOPE,
         "pipeline": [
             {
                 "id": "diagnostic",
                 "kind": "operator",
-                "operator": "nirs4all::nirs4all_controller(qualification_diagnostic)",
+                "operator": f"n4m:{entry}" if role_fit else "nirs4all::nirs4all_controller(qualification_diagnostic)",
                 "implementation": BINDING if role == "binding" else reference,
                 "role": role,
                 "suite": suite,
@@ -424,6 +436,7 @@ def r_recipe(suite: str, node: dict, role: str) -> dict:
                 "label": node["label"],
                 "parameters": node["parameters"],
                 "sdk_y": source,
+                **({"comparison_tolerance": node["comparison_tolerance"]} if role_fit else {}),
                 **({"allow_missing": True} if suite == "initial" and entry == "summary" else {}),
             }
         ],
@@ -449,6 +462,15 @@ def evidence_cases(evidence: Path):
                     role: index.parent / runs[f"python-{role}"]["archive"]
                     for role in ("binding", "reference")
                 }
+
+
+def survival_preview_cases(preview: Path):
+    """Use the verified binding and reference archives of the same PLS-Cox scenarios."""
+    catalog = json.loads((preview / "index.json").read_bytes())
+    for case in catalog[supplements.COX]["cases"]:
+        yield "survival", supplements.COX, case["id"], {
+            "binding": preview / case["native"], "reference": preview / case["reference"],
+        }
 
 
 def read_verified(path: Path, core: Path, node: str) -> dict:
@@ -478,6 +500,8 @@ def load_case(suite, method, case_id, archives, core: Path, node: str) -> dict:
     if binding["datasetSha256"] != reference["datasetSha256"]:
         raise ValueError(f"{method}/{case_id}: Python runs hold different datasets")
     (python_node,) = binding["recipe"]["pipeline"]
+    if method == supplements.COX:
+        python_node = {**python_node, "comparison_tolerance": binding["result"]["outputs"][0]["comparison_tolerance"]}
     inputs = binding["dataset"]
     if member_sha256(inputs) != binding["datasetSha256"]:
         raise ValueError(f"{method}/{case_id}: the sealed R dataset would differ")
@@ -509,6 +533,7 @@ def load_case(suite, method, case_id, archives, core: Path, node: str) -> dict:
 def r_run_record(route: dict, run: dict, settings: dict, output: dict, audit: dict,
                  item: dict) -> dict:
     binding = item["python"]["binding"]
+    scope = route["recipe"]["scope"]
     return {
         "id": route["id"],
         "mode": "in-n4a",
@@ -532,8 +557,8 @@ def r_run_record(route: dict, run: dict, settings: dict, output: dict, audit: di
                 "methods_library_sha256": binding["runtime"]["methods_library_sha256"],
                 "python_sdk_version": binding["runtime"]["sdk_version"],
             },
-            "timing_scope": "One nirs4all_fit (and nirs4all_predict) call through the "
-            "qualification controller",
+            "scope": scope,
+            "timing_scope": ROLE_SCOPE if scope == ROLE_SCOPE else CONTROLLER_TIMING,
         },
         "metrics": {"elapsed_ms": run["runtime"]["elapsed_ms"]},
     }
@@ -618,7 +643,7 @@ def evaluate_case(item: dict, runs: list[dict], routes: list[dict], settings: di
             raise ValueError(
                 f"{item['method']}/{item['case']}: SDK input audit failed: {failed}"
             )
-        output = typed_output(item["suite"], entry, label, run)
+        output = typed_output(item["suite"], entry, label, run, node.get("comparison_tolerance"))
         outputs[route["id"]] = output
         record = r_run_record(route, run, settings, output, audit, item)
         if run["observations"].get("native_message") is not None:
@@ -690,10 +715,13 @@ def summary_rows(method: str, case: dict, item: dict) -> list[dict]:
 
 def experiment(args: argparse.Namespace) -> int:
     settings = r_settings(args)
+    if args.survival_preview:
+        settings["provenance"]["scope"] = ROLE_SCOPE
     expected_sha = hashlib.sha256(args.native_library.resolve().read_bytes()).hexdigest()
     args.out.mkdir(parents=True, exist_ok=False)
     items, exclusions = [], []
-    for suite, method, case_id, archives in evidence_cases(args.python_evidence):
+    scopes = survival_preview_cases(args.survival_preview) if args.survival_preview else evidence_cases(args.python_evidence)
+    for suite, method, case_id, archives in scopes:
         if args.method and method not in args.method:
             continue
         item = load_case(suite, method, case_id, archives, args.core_sdk, args.node)
@@ -741,7 +769,7 @@ def experiment(args: argparse.Namespace) -> int:
     write_json(args.out / "route-scope.json", {
         "scope": SCOPE,
         "profile": PROFILE,
-        "python_evidence": str(args.python_evidence),
+        "python_evidence": str(args.survival_preview or args.python_evidence),
         "methods_library_sha256": expected_sha,
         "runtime": result["runtime"],
         **settings["provenance"],
@@ -786,7 +814,7 @@ def replay(args: argparse.Namespace) -> int:
         node = route["recipe"]["pipeline"][0]
         audit = effective_input_audit(archived["dataset"], node["sdk_y"],
                                       run["observations"])
-        fresh = typed_output(node["suite"], node["entry"], node["label"], run)
+        fresh = typed_output(node["suite"], node["entry"], node["label"], run, node.get("comparison_tolerance"))
         (saved,) = archived["result"]["outputs"]
         report.append({
             "archive": str(path),
@@ -809,14 +837,15 @@ def main() -> int:
     parser.add_argument("--native-library", required=True, type=Path)
     parser.add_argument("--python-evidence", type=Path,
                         help="Sealed Python SDK diagnostic evidence (one directory per suite)")
+    parser.add_argument("--survival-preview", type=Path, help="Verified preview with the PLS-Cox fit and risk archives")
     parser.add_argument("--method", action="append", default=[])
     parser.add_argument("--out", type=Path)
     parser.add_argument("--replay", type=Path, action="append")
     args = parser.parse_args()
     if args.replay:
         return replay(args)
-    if args.out is None or args.python_evidence is None:
-        parser.error("--out and --python-evidence are required for new experiments")
+    if args.out is None or (args.python_evidence is None) == (args.survival_preview is None):
+        parser.error("new experiments require --out and either --python-evidence or --survival-preview")
     return experiment(args)
 
 

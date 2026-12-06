@@ -32,6 +32,10 @@ pub fn handlers() -> BTreeMap<String, ProcedureChartHandler> {
             run_model_shap as ProcedureChartHandler,
         ),
         (
+            "n4m:qualification.pls_cox_linear_risk".into(),
+            run_cox as ProcedureChartHandler,
+        ),
+        (
             "n4m:qualification.affine_stack_predict".into(),
             run_affine as ProcedureChartHandler,
         ),
@@ -416,6 +420,34 @@ fn run_model_shap(p: &Params, values: &[f64], cols: usize, ids: &[SampleId]) -> 
         ));
     }
     Ok(outputs)
+}
+
+fn run_cox(p: &Params, values: &[f64], cols: usize, ids: &[SampleId]) -> Outputs {
+    const METHOD: &str = "models.heads.pls_cox";
+    let ctx = Context::new().map_err(owner)?;
+    let fit_x: Vec<f64> = get(p, "fit_x")?;
+    let fit_y: Vec<f64> = get(p, "fit_y")?;
+    let rows = fit_x.len() / cols;
+    let train = MatrixRef::row_major(&fit_x, rows, cols).map_err(owner)?;
+    let target = MatrixRef::row_major(&fit_y, rows, 2).map_err(owner)?;
+    let query = MatrixRef::row_major(values, ids.len(), cols).map_err(owner)?;
+    let mut params = MethodParams::new(&ctx, METHOD).map_err(owner)?;
+    for key in ["n_components", "max_iter"] {
+        if p.contains_key(key) {
+            params.set_int(key, get(p, key)?).map_err(owner)?;
+        }
+    }
+    if p.contains_key("tol") {
+        params.set_double("tol", get(p, "tol")?).map_err(owner)?;
+    }
+    let mut model = Estimator::new(&ctx, METHOD, Some(&params)).map_err(owner)?;
+    model
+        .fit(&ctx, &FitInputs::new(train).y(target))
+        .map_err(owner)?;
+    Ok(vec![vec(
+        "linear_risk",
+        model.predict(&ctx, query).map_err(owner)?.data,
+    )])
 }
 
 fn run_affine(p: &Params, values: &[f64], cols: usize, ids: &[SampleId]) -> Outputs {

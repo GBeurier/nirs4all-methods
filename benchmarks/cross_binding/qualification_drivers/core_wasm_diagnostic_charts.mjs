@@ -33,6 +33,15 @@ const field = (name, { data, rows, cols }) => ({
 const vector = (name, values) => field(name, matrix(values, values.length));
 
 const operations = {
+  'models.heads.pls_cox': (p, x) => {
+    const model = new methods.PLSCox({ n_components: p.n_components, max_iter: p.max_iter, tol: p.tol });
+    try {
+      model.fit(matrix(f64(p.fit_x), x.cols), matrix(f64(p.fit_y), 2));
+      return [vector('linear_risk', model.predict(x).data)];
+    } finally {
+      model.dispose();
+    }
+  },
   pca_resolved: (p, x) => {
     const r = methods.preflightPca(x, p.components);
     return [field('scores', r.scores), field('loadings', r.loadings), vector('eigenvalues', r.eigenvalues),
@@ -134,6 +143,7 @@ const hostProcedures = { sha256: digest, run: {
   'n4m:diagnostics.preflight_qualification': run, 'n4m:diagnostics.explain.tree_shap': run,
   'n4m:diagnostics.explain.linear_shap': run,
   'n4m:diagnostics.explain.model_agnostic': run,
+  'n4m:qualification.pls_cox_linear_risk': run,
 } };
 const chartAdapter = { N4mWasmProcedureChartController: class extends chart.N4mWasmProcedureChartController {
   constructor(options) { super({ ...options, hostProcedures }); }
