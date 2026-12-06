@@ -9,8 +9,10 @@ import pytest
 
 from benchmarks.cross_binding.method_operations import (
     COMPARATORS,
+    DIAGNOSTIC_PROTOCOL,
     FEATURE_PROTOCOL,
     OPERATIONS,
+    PREFLIGHT,
     SELECTION_PROTOCOL,
     describe,
     excused,
@@ -35,6 +37,23 @@ def test_the_two_operations_partition_the_catalog_abi_of_the_method():
     assert len(declared) == len(GENERATOR["abi"]) + len(SELECT["abi"])  # disjoint
     assert all(symbol.startswith("n4m_feature_selection_interval_generator_") for symbol in GENERATOR["abi"])
     assert SELECT["abi"] == ("n4m_feature_selection_interval_select",)
+
+
+def test_preflight_svd_applies_only_to_a_proven_pca_scope():
+    primary = {**PRIMARY, "method": PREFLIGHT}
+
+    def evidence(entry):
+        return {"profile": DIAGNOSTIC_PROTOCOL, "pipeline": [OPERATIONS[PREFLIGHT][entry]["step"]]}
+
+    pca = proven_operation(PREFLIGHT, DIAGNOSTIC_PROTOCOL, primary, evidence("pca_resolved"))
+    assert pca["name"] == "pca_resolved" and excused(PREFLIGHT, "python:numpy", pca) is None
+
+    repeatability = proven_operation(PREFLIGHT, DIAGNOSTIC_PROTOCOL, primary, evidence("repeatability"))
+    boundary = excused(PREFLIGHT, "python:numpy", repeatability)
+    assert boundary["comparator"] == "numpy.linalg.svd" and boundary["reason"] == "not_applicable"
+    assert boundary["proof"]["step"]["entry"] == "repeatability"
+    unproven = proven_operation(PREFLIGHT, FEATURE_PROTOCOL, primary, evidence("repeatability"))
+    assert excused(PREFLIGHT, "python:numpy", unproven) is None
 
 
 def test_the_generator_recipe_step_is_the_python_role_the_catalog_method_generates():

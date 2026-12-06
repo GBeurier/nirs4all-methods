@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 from zipfile import ZipFile
 
+from comparison_direct import live_diagnostic_identity
 from comparison_matched_direct import project_matched_direct
 from comparison_reference import attach_canonical_reference
 
@@ -64,6 +65,10 @@ def _annotate_pipeline_references(root, entries, revision=None):
                 runtime = json.loads(archive.read("run.json"))["runtime"]
                 recipe = json.loads(archive.read("recipe.json"))
             language = recipe["language"]
+            if case.get("kind") == "diagnostics":
+                reference.update(live_diagnostic_identity(
+                    method, reference.get("symbol"), runtime.get("reference_versions", {}),
+                ))
             if (method == EQUAL_BLOCK_METHOD and language == "R"
                     and recipe["pipeline"][-1].get("call") == "multiblock::mbpls"
                     and recipe["pipeline"][-1].get("params", {}).get("blockScale") == "none"):

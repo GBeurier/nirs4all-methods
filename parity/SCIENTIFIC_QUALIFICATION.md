@@ -2829,6 +2829,11 @@ keep every obligation they had. The matrix publishes the table as `operation_bou
 `method_operation` and the count per operation under `summary.method_operations`. The selector gate is unchanged: it still
 refuses a transform archive as a selector reference or alternative, and no `mdatools` or `pls` run is made on a transform.
 
+The Preflight qualification card also groups distinct operations. Its centered `numpy.linalg.svd` reference applies to the
+`pca` and `pca_resolved` scopes. Repeatability, summary statistics, neighbourhood contrast, noise, grouped SNV, tolerance
+pairs and factor association have their own comparisons. The matrix reads the operation from the verified diagnostic recipe,
+including its `entry` and `python-sdk-diagnostics-v1` profile, before applying this boundary.
+
 ### Closing matrix gaps in batches
 
 `run_sdk_gap_campaign` turns the gaps of a matrix into whole runner cohorts. It

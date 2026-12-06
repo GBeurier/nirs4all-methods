@@ -10,6 +10,7 @@ from benchmarks.cross_binding.diagnostic_live_cases import diagnostic_reference_
 from benchmarks.cross_binding.validation_limits import library_numerical_limit
 
 SPECTRAL = "live-spectral-v1.json"
+DIAGNOSTICS = "diagnostics-live-evidence-v1.json"
 METRIC_LABELS = {"rmse_rel": "Relative RMSE"}
 SCOPED_PROFILES = {
     SPECTRAL: "Spectral and diagnostic comparisons",
@@ -18,7 +19,7 @@ SCOPED_PROFILES = {
     "registry-splitter-evidence-v1.json": "Ordered split indices",
     "registry-model-observation-evidence-v1.json": "Matched model outputs",
     "hdbscan-reference-evidence-v1.json": "HDBSCAN partition and condensed tree",
-    "diagnostics-live-evidence-v1.json": "Live diagnostic and analysis results",
+    DIAGNOSTICS: "Live diagnostic and analysis results",
     "shap-reference-evidence-v1.json": "Grouped model-agnostic SHAP attributions",
 }
 
@@ -49,6 +50,18 @@ def direct_check(filename, coverage):
     if filename == SPECTRAL:
         return coverage.get("spectral_check", {})
     return coverage.get("registry_checks", {}).get(filename, {})
+
+
+def live_diagnostic_identity(method, symbol, versions):
+    """Use a stock callable name for the same measured diagnostic in both modes."""
+    if method == "diagnostics.preflight_qualification" and symbol == "NumPy centered SVD" and versions.get("numpy"):
+        return {"name": "NumPy", "implementationName": "NumPy", "symbol": "numpy.linalg.svd",
+                "version": versions["numpy"]}
+    if (method == "diagnostics.explain.tree_shap"
+            and symbol == "SHAP TreeExplainer and scikit-learn tree models" and versions.get("shap")):
+        return {"name": "SHAP", "implementationName": "SHAP", "symbol": "shap.TreeExplainer",
+                "version": versions["shap"]}
+    return diagnostic_reference_identity(method, symbol, versions)
 
 
 def _measurement(key, operand, build, hardware):
@@ -143,12 +156,14 @@ def add_direct_evidence(view, filename, receipt, cells):
         method = methods[cell["method"]]
         case = cell["scenario"]
         canonical = cell["canonical_reference"]
-        rows = {key: _measurement(key, value, receipt.get("native_build", {}), hardware)
+        build = (receipt["native_builds"][cell["native_run"]["preset"]] if filename == DIAGNOSTICS
+                 else receipt.get("native_build", {}))
+        rows = {key: _measurement(key, value, build, hardware)
                 for key, value in cell["operands"].items()}
-        if filename == SPECTRAL:
+        if filename in {SPECTRAL, DIAGNOSTICS}:
             operand = cell["operands"][canonical]
-            rows[canonical].update(diagnostic_reference_identity(
-                cell["method"], operand.get("symbol"), operand.get("versions", {}),
+            rows[canonical].update(live_diagnostic_identity(
+                cell["method"], operand.get("symbol") or operand.get("library"), operand.get("versions", {}),
             ))
         for edge in sorted(cell["comparisons"], key=lambda edge: edge.get("output") == "axis"):
             basis = {canonical: "reference", "native_c_abi": "native"}.get(edge["right"])

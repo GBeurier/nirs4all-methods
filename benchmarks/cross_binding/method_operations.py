@@ -36,6 +36,24 @@ from __future__ import annotations
 
 SELECTION_PROTOCOL = "python-sdk-supervised-selection-v1"
 FEATURE_PROTOCOL = "python-sdk-feature-output-v1"
+DIAGNOSTIC_PROTOCOL = "python-sdk-diagnostics-v1"
+PREFLIGHT = "diagnostics.preflight_qualification"
+PREFLIGHT_OPERATIONS = {
+    "pca": ("PCA scores and loadings", ("pca_compute",), "numpy.linalg.svd"),
+    "pca_resolved": ("PCA scores, loadings and resolution", ("pca_compute_resolved",), "numpy.linalg.svd"),
+    "repeatability": ("Pooled within-group repeatability", ("repeatability_compute",), "One-way ANOVA and pooled variance"),
+    "summary": ("Masked finite-value summary", ("summary_compute",), "Masked NumPy moments and linear quantiles"),
+    "neighbors_and_contrast": (
+        "Nearest neighbours and local target contrast", ("nearest_neighbors", "local_contrast"),
+        "SciPy distances and NumPy local contrast",
+    ),
+    "noise_proxy": ("Bandwise noise proxy", ("noise_proxy_compute",), "Savitzky–Golay residuals and masked RMS"),
+    "grouped_snv": ("Group-wise standard normal variate", ("snv_compute",), "Row SNV and group means"),
+    "tolerance_pairs": ("Pairs inside a distance tolerance", ("pairs_within_tolerance",), "Distance tolerance predicate"),
+    "factor_association": (
+        "Factor association and permutation test", ("factor_association",), "ANOVA or contingency test and PCG64 permutations",
+    ),
+}
 
 OPERATIONS = {
     "selection.interval": {
@@ -71,6 +89,20 @@ OPERATIONS = {
             "reference": "pls::simpls.fit",
         },
     },
+    PREFLIGHT: {
+        entry: {
+            "role_method": PREFLIGHT,
+            "abi": tuple(f"n4m_preflight_{symbol}" for symbol in symbols),
+            "summary": summary,
+            "protocol": DIAGNOSTIC_PROTOCOL,
+            "output_kind": "diagnostics",
+            "step": {"id": "diagnostic", "kind": "operator", "operator": "qualification_diagnostic",
+                     "implementation": "Methods Python binding", "entry": entry},
+            "profile": DIAGNOSTIC_PROTOCOL,
+            "reference": reference,
+        }
+        for entry, (summary, symbols, reference) in PREFLIGHT_OPERATIONS.items()
+    },
 }
 
 COMPARATORS = {
@@ -88,6 +120,13 @@ COMPARATORS = {
             "supports": ("Independent SIMPLS fits per window on identical contiguous folds against the response; the "
                          "first minimum of pooled held-out error selects one band. It supports interval_select only: "
                          "it neither slices intervals in order nor runs without a response."),
+        },
+    },
+    PREFLIGHT: {
+        "python:numpy": {
+            "callable": "numpy.linalg.svd",
+            "operations": ("pca", "pca_resolved"),
+            "supports": "The centered-SVD reference of the two Preflight PCA operations.",
         },
     },
 }
