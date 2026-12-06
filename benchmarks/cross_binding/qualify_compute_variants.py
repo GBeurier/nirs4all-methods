@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import importlib.metadata
 import json
+import math
 import os
 import platform
 import re
@@ -42,6 +43,7 @@ from benchmarks.cross_binding.qualify_predict import (
     sklearn_run,
     store_array,
 )
+from benchmarks.cross_binding.replay_evidence import read_output, replay
 
 
 @dataclass(frozen=True)
@@ -290,6 +292,30 @@ def cuda_issues(row: dict, revision: str) -> list[str]:
                 if item["soname"].startswith("libcublas")}):
         errors.append("no cuBLAS call from the linked provider was observed in a distinct build")
     return [f"{row['scenario']['id']}: {error}" for error in errors]
+
+
+def verify_cuda_receipt(path: Path, receipt: dict, portable_sha: str | None = None) -> None:
+    """Recheck the device, builds and measured deltas from the staged native CUDA receipt."""
+    device = receipt.get("cuda_device", {})
+    if (receipt.get("schema_version") != 1 or receipt.get("profile") != "linux-cuda-compute-variants"
+            or receipt.get("source_dirty") is not False or not receipt.get("cells")
+            or not all(device.get(key) for key in ("name", "compute_cap", "driver_version"))):
+        raise ValueError(f"{path.name}: incomplete CUDA build or device evidence")
+    for cell in receipt["cells"]:
+        if issues := cuda_issues(cell, receipt["release_sha"]):
+            raise ValueError(f"{path.name}: {'; '.join(issues)}")
+        if cell.get("status") != "pass" or any(edge["status"] != "pass" for edge in cell["comparisons"]):
+            raise ValueError(f"{path.name}: its CUDA comparisons must all pass")
+        if portable_sha is not None and cell["operands"][BASELINE]["native_library_sha256"] != portable_sha:
+            raise ValueError(f"{path.name}: the portable baseline uses another library build")
+        for descriptor in cell["scenario"]["inputs"].values():
+            read_output(path.parent, descriptor)
+        for edge in cell["comparisons"]:
+            measured = replay(path.parent, cell, edge)
+            if (measured["status"] != edge["status"]
+                    or not all(isinstance(value, (int, float)) for value in (measured.get("value"), edge.get("value")))
+                    or not math.isclose(measured["value"], edge["value"], rel_tol=1e-12)):
+                raise ValueError(f"{path.name}: {edge['left']}/{edge['right']} differs from its stored outputs")
 
 
 def main() -> int:

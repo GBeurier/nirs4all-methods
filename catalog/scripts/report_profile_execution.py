@@ -14,6 +14,10 @@ from typing import Any
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from benchmarks.cross_binding.qualify_compute_variants import (
+    CUDA_ARTIFACT,
+    verify_cuda_receipt,
+)
 from benchmarks.cross_binding.qualify_portable_aom import ARTIFACT as PORTABLE_AOM
 from benchmarks.cross_binding.qualify_portable_aom import compare as compare_workflow
 from benchmarks.cross_binding.qualify_portable_stacks import ARTIFACT as PORTABLE_STACKS
@@ -116,7 +120,8 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
     registry_checked = False
     synthetic_checked = False
     scoped = tuple(name for name in SCOPED_RECEIPTS if (directory / name).is_file())
-    for name in (*RECEIPTS, SYNTHETIC, *scoped):
+    cuda = (CUDA_ARTIFACT,) if (directory / CUDA_ARTIFACT).is_file() else ()
+    for name in (*RECEIPTS, SYNTHETIC, *scoped, *cuda):
         path = directory / name
         if not path.is_file():
             artifacts[name] = {"status": "missing"}
@@ -141,6 +146,8 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
         }
         if not matching or not clean:
             continue
+        if name == CUDA_ARTIFACT:
+            verify_cuda_receipt(path, artifact)
         if gate_match and name == "family-evidence-v1.json":
             check = gate.get("family_reference_check", {})
         elif gate_match and name == SPECTRAL:

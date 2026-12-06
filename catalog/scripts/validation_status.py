@@ -97,14 +97,19 @@ def direct_native_reference(row: dict, revision: str) -> bool:
 
 
 def measured_variants(row: dict) -> list[str]:
-    """Record implemented variants only when the run produced output and timing."""
+    """Record measured variants with timing or a witnessed CUDA dispatch."""
     variants = []
     for key, operand in row.get("operands", {}).items():
         if (
             operand.get("status") != "measured"
             or not operand.get("output")
-            or not operand.get("timing")
         ):
+            continue
+        if key == "native_cuda":
+            if operand.get("kernel_witness", {}).get("status") == "observed":
+                variants.append(key)
+            continue
+        if not operand.get("timing"):
             continue
         if key in {"native_blas", "native_openmp", "native_blas_openmp"}:
             flags = operand.get("build_capabilities", "")

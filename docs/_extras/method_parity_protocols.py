@@ -25,6 +25,11 @@ PROTOCOLS = {
         "Compare accelerated builds with portable Methods on the same inputs.",
         "qualify_compute_variants.py",
     ),
+    "compute-variants-cuda": (
+        "CUDA build comparison",
+        "Compare CUDA and portable predictions on the same held-out rows and record an observed cuBLAS call.",
+        "qualify_compute_variants.py",
+    ),
     "registry": (
         "Registry comparison",
         "Run the native method and the named reference using the recorded fit and output protocol.",

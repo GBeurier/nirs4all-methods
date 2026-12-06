@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 
+import numpy as np
 import pytest
 
 from benchmarks.cross_binding.qualify_compute_variants import (
@@ -12,7 +13,9 @@ from benchmarks.cross_binding.qualify_compute_variants import (
     cuda_issues,
     environment,
     require_build_revision,
+    verify_cuda_receipt,
 )
+from benchmarks.cross_binding.qualify_predict import store_array
 
 REVISION = "a" * 40
 PROVIDER = "5" * 64
@@ -93,3 +96,23 @@ def test_a_build_revision_needs_the_endpoint_report_and_the_library_bytes(tmp_pa
         require_build_revision("b" * 40, "b" * 40, library)
     with pytest.raises(ValueError, match="full commit hash"):
         require_build_revision(REVISION[:8], REVISION[:8], library)
+
+
+def test_cuda_receipt_recomputes_the_recorded_delta(tmp_path):
+    cell = row("aom-ridge-normal-tall-v1")
+    cell["status"] = "pass"
+    output = store_array(tmp_path, np.array([[1.0], [3.0]]))
+    for operand in cell["operands"].values():
+        operand["output"] = output
+    cell["scenario"]["inputs"] = {"x_train": output}
+    cell["comparisons"][0].update(metric="rmse_rel", tolerance=1e-8, value=0.0)
+    receipt = {"schema_version": 1, "profile": "linux-cuda-compute-variants", "source_dirty": False,
+               "release_sha": REVISION, "cells": [cell],
+               "cuda_device": {"name": "Test GPU", "compute_cap": "8.9", "driver_version": "1.0"}}
+    path = tmp_path / "cuda.json"
+    verify_cuda_receipt(path, receipt, "1" * 64)
+    with pytest.raises(ValueError, match="another library build"):
+        verify_cuda_receipt(path, receipt, "3" * 64)
+    cell["comparisons"][0]["value"] = 1e-9
+    with pytest.raises(ValueError, match="differs from its stored outputs"):
+        verify_cuda_receipt(path, receipt)

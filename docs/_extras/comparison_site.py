@@ -68,6 +68,10 @@ from comparison_standalone import (
 )
 from method_parity_protocols import protocol_sections, sdk_protocol_section
 
+from benchmarks.cross_binding.qualify_compute_variants import (
+    CUDA_ARTIFACT,
+    verify_cuda_receipt,
+)
 from benchmarks.cross_binding.qualify_role_cpu_builds import ARTIFACT as ROLE_CPU
 from benchmarks.cross_binding.qualify_role_cpu_builds import (
     summarize as summarize_cpu_builds,
@@ -102,7 +106,7 @@ def _write(path, obj):
     path.write_text(json.dumps(obj, separators=(",", ":"), allow_nan=False) + "\n", encoding="utf-8")
 
 
-def _merge_compute_variants(predictions, builds):
+def _merge_compute_variants(predictions, builds, *, include_timing_baseline=True):
     """Join independently timed runs only when their inputs, configuration and common outputs agree."""
     cells = list(predictions["cells"])
     by_id = {(c["catalog_id"], c["scenario"]["id"]): i for i, c in enumerate(cells)}
@@ -125,9 +129,10 @@ def _merge_compute_variants(predictions, builds):
             if not original_output or original_output != repeated_output:
                 raise ValueError(f"Different {key} output in compute profile for {case['id']}")
         operands = {**variant["operands"], **original["operands"]}
-        baseline = dict(variant["operands"]["native_c_abi"])
-        baseline["library"] = f'{baseline["library"]} (variant timing run)'
-        operands["variant_portable"] = baseline
+        if include_timing_baseline:
+            baseline = dict(variant["operands"]["native_c_abi"])
+            baseline["library"] = f'{baseline["library"]} (variant timing run)'
+            operands["variant_portable"] = baseline
         # Both raw files retain their own baseline timings. Output equality
         # above permits the same numerical operand for the published deltas.
         edges = original["comparisons"] + [edge for edge in variant["comparisons"] if edge["left"] not in shared]
@@ -149,6 +154,16 @@ def presentation(docs, raw, key, companions=None):
             display = _merge_compute_variants(raw, alternate)
         else:
             display = _merge_compute_variants(raw, variants[0]) if variants else raw
+        if cuda := (companions or {}).get(CUDA_ARTIFACT):
+            receipt = cuda[0]
+            device = receipt["cuda_device"]
+            rows = [
+                {**cell, "operands": {**cell["operands"], "native_cuda": {
+                    **cell["operands"]["native_cuda"], "cuda_device": device,
+                }}}
+                for cell in receipt["cells"]
+            ]
+            display = _merge_compute_variants(display, {**receipt, "cells": rows}, include_timing_baseline=False)
         data = build_predict_comparison(docs, display)
         attach_hardware(data, raw)
         data["sources"] = []
@@ -167,6 +182,8 @@ def presentation(docs, raw, key, companions=None):
                 label = "MB-PLS held-out predictions"
             elif source == "compute-variants-evidence-v1.json":
                 label = "CPU build variant receipts"
+            elif source == CUDA_ARTIFACT:
+                label = "CUDA build comparisons"
             elif source == SPECTRAL_CPU:
                 direct = companions.get("live-spectral-v1.json")
                 if direct:
@@ -430,6 +447,7 @@ def load_qualification(path, families=None, registry=None):
         (SPECTRAL_CPU, None),
         (ROLES, None),
         (DEDICATED, path.parent / "dedicated" / DEDICATED if (path.parent / "dedicated" / DEDICATED).is_file() else None),
+        (CUDA_ARTIFACT, None),
         *((name, None) for name in SCOPED_PROFILES),
     )
     for filename, explicit in sources:
@@ -446,13 +464,15 @@ def load_qualification(path, families=None, registry=None):
             "source_dirty" in receipt and evidence["source_dirty"] != receipt["source_dirty"]
         ):
             raise ValueError(f"{filename} and prediction evidence have different source provenance")
+        if filename == CUDA_ARTIFACT:
+            verify_cuda_receipt(source, receipt, candidate_library(companions))
         companions[filename] = (receipt, source)
     catalog = companions.get("catalog-execution-v1.json")
     if catalog:
         recorded = catalog[0]["artifacts"]
         inputs = ("predict-evidence-v1.json", "family-evidence-v1.json", "registry-evidence-v1.json",
                   "compute-variants-evidence-v1.json", "synthetic-registry-evidence-v1.json", ROLES, DEDICATED,
-                  VARIANT_RECEIPT, MB_PLS_RECEIPT, *(name for name in SCOPED_PROFILES if name in companions))
+                  VARIANT_RECEIPT, MB_PLS_RECEIPT, CUDA_ARTIFACT, *(name for name in SCOPED_PROFILES if name in companions))
         stale = [name for name in inputs if hashes.get(name) != recorded.get(name, {}).get("sha256")]
         if stale:
             if os.environ.get("N4M_COMPARISON_PREVIEW") == "1":

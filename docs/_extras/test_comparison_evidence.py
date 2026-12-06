@@ -694,6 +694,11 @@ def test_compute_profiles_join_only_on_identical_science():
     assert row["operands"]["native_c_abi"]["timing"]["value"] == 2
     assert row["operands"]["variant_portable"]["timing"]["value"] == 3
     assert "native_blas" in row["operands"] and "python" in row["operands"]
+    gpu = {"cells": [{**common, "operands": {"native_c_abi": {"library": "libn4m", "output": operand["output"]},
+                                            "native_cuda": {"output": {"sha256": "gpu"}}}}]}
+    row, = _merge_compute_variants(combined, gpu, include_timing_baseline=False)["cells"]
+    assert row["operands"]["variant_portable"]["timing"]["value"] == 3
+    assert "timing" not in row["operands"]["native_cuda"]
     second["cells"][0]["operands"]["native_c_abi"]["output"] = {"sha256": "different"}
     with pytest.raises(ValueError, match="Different native_c_abi output"):
         _merge_compute_variants(first, second)

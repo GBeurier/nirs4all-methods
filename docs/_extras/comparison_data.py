@@ -224,6 +224,8 @@ def build_predict_comparison(docs: Path, evidence: dict) -> dict:
             if op.get("kernel_witness"):
                 witness = op["kernel_witness"]
                 notes.append(f'{witness["symbol"]}: {witness["status"]}')
+            if device := op.get("cuda_device"):
+                notes.append(f'{device["name"]} · compute capability {device["compute_cap"]} · driver {device["driver_version"]}')
             timing = op.get("timing")
             if timing:
                 if timing["unit"] != "ms":

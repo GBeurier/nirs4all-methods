@@ -13,6 +13,10 @@ if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from benchmarks.cross_binding.build_conformance import FIELD as CONFORMANCE
+from benchmarks.cross_binding.qualify_compute_variants import (
+    CUDA_ARTIFACT,
+    verify_cuda_receipt,
+)
 from benchmarks.cross_binding.wasm_replay_runtimes import (
     verify_preview as verify_wasm_replay_runtimes,
 )
@@ -149,6 +153,12 @@ def validate_site(root: Path, revision: str) -> None:
             host.get("measurement_source") == "local" and host.get("cpu_model") and host.get("os")
         ):
             raise ValueError(f"{filename} requires measurements from a recorded local machine")
+    if CUDA_ARTIFACT in catalog["artifacts"] or (static / CUDA_ARTIFACT).is_file():
+        path = static / CUDA_ARTIFACT
+        cuda = receipt(CUDA_ARTIFACT)
+        if sha256(path) != catalog["artifacts"].get(CUDA_ARTIFACT, {}).get("sha256"):
+            raise ValueError("The published CUDA evidence differs from the qualified receipt")
+        verify_cuda_receipt(path, cuda)
     if receipt(SDK_SITE_RECEIPT) != sdk_site_receipt(static / "pipeline-preview", revision, set(methods)):
         raise ValueError("The reviewed site does not match the packaged SDK evidence")
     matrix = site_matrix(static, revision)
