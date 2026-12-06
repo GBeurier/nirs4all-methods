@@ -1,0 +1,251 @@
+// SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+//! Project the results of the public Methods Rust APIs to the diagnostic recipe fields.
+
+use std::collections::BTreeMap;
+
+use dag_ml_core::{ProcedureF64, ProcedureI64, ProcedureOutput, SampleId};
+use n4m::{explain, preflight, Context, Matrix, MatrixRef};
+use nirs4all::{ProcedureChartError, ProcedureChartHandler};
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+
+type Outputs = Result<Vec<ProcedureOutput>, ProcedureChartError>;
+type Params = BTreeMap<String, Value>;
+
+pub fn handlers() -> BTreeMap<String, ProcedureChartHandler> {
+    BTreeMap::from([
+        (
+            "n4m:diagnostics.preflight_qualification".into(),
+            run_preflight as ProcedureChartHandler,
+        ),
+        (
+            "n4m:diagnostics.explain.tree_shap".into(),
+            run_tree as ProcedureChartHandler,
+        ),
+    ])
+}
+
+fn owner(error: n4m::Error) -> ProcedureChartError {
+    ProcedureChartError::Owner(error.to_string())
+}
+
+fn get<T: DeserializeOwned>(params: &Params, name: &str) -> Result<T, ProcedureChartError> {
+    serde_json::from_value(params.get(name).cloned().unwrap_or(Value::Null))
+        .map_err(|error| ProcedureChartError::Input(format!("Invalid `{name}`: {error}")))
+}
+
+fn categorical(params: &Params) -> Result<bool, ProcedureChartError> {
+    match params.get("categorical") {
+        Some(Value::Bool(value)) => Ok(*value),
+        Some(Value::Number(value)) if value.as_u64() == Some(0) => Ok(false),
+        Some(Value::Number(value)) if value.as_u64() == Some(1) => Ok(true),
+        _ => Err(ProcedureChartError::Input(
+            "Expected a Boolean or binary categorical flag".into(),
+        )),
+    }
+}
+
+fn matrix(
+    name: &str,
+    data: impl IntoIterator<Item = f64>,
+    rows: usize,
+    cols: usize,
+) -> ProcedureOutput {
+    let mut values = data.into_iter().map(ProcedureF64);
+    ProcedureOutput::DoubleMatrix {
+        name: name.into(),
+        rows: rows as u64,
+        cols: cols as u64,
+        values: (0..rows)
+            .map(|_| values.by_ref().take(cols).collect())
+            .collect(),
+    }
+}
+
+fn mat(name: &str, value: Matrix) -> ProcedureOutput {
+    matrix(name, value.data, value.rows, value.cols)
+}
+
+fn vec(name: &str, data: impl AsRef<[f64]>) -> ProcedureOutput {
+    let values = data.as_ref();
+    matrix(name, values.iter().copied(), 1, values.len())
+}
+
+fn ints(name: &str, values: impl IntoIterator<Item = impl Into<i64>>) -> ProcedureOutput {
+    ProcedureOutput::Int64Vector {
+        name: name.into(),
+        values: values.into_iter().map(|n| ProcedureI64(n.into())).collect(),
+    }
+}
+
+fn run_preflight(p: &Params, values: &[f64], cols: usize, ids: &[SampleId]) -> Outputs {
+    let ctx = Context::new().map_err(owner)?;
+    let x = MatrixRef::row_major(values, ids.len(), cols).map_err(owner)?;
+    let entry: String = get(p, "entry")?;
+    Ok(match entry.as_str() {
+        "pca_resolved" => {
+            let r = preflight::pca(&ctx, x, get(p, "components")?).map_err(owner)?;
+            vec![
+                mat("scores", r.scores),
+                mat("loadings", r.loadings),
+                vec("eigenvalues", r.eigenvalues),
+                vec("moments", r.full_moments),
+                ProcedureOutput::Scalar {
+                    name: "resolution".into(),
+                    value: ProcedureF64(r.resolution),
+                },
+                ints("unresolved", r.unresolved.into_iter().map(u8::from)),
+            ]
+        }
+        "repeatability" => {
+            let mask: Vec<u8> = get(p, "valid")?;
+            let groups: Vec<i64> = get(p, "groups")?;
+            let r = preflight::repeatability(&ctx, x, &groups, Some(&mask)).map_err(owner)?;
+            vec![
+                vec("sd", r.pooled_sd),
+                vec("icc", r.icc),
+                ints("counts", r.n_complete_groups),
+                ints("band_status", r.band_status),
+            ]
+        }
+        "summary" => {
+            let mask: Vec<u8> = get(p, "valid")?;
+            vec![vec(
+                "summary",
+                preflight::summary(&ctx, values, Some(&mask)).map_err(owner)?,
+            )]
+        }
+        "neighbors_and_contrast" => {
+            let groups: Vec<i64> = get(p, "groups")?;
+            let targets: Vec<f64> = get(p, "targets")?;
+            let k = get(p, "neighbors")?;
+            let r = preflight::nearest_neighbors(&ctx, x, x, k, Some((&groups, &groups)))
+                .map_err(owner)?;
+            let c = preflight::local_contrast(
+                &ctx,
+                &targets,
+                &r.indices,
+                k,
+                Some(&groups),
+                categorical(p)?,
+            )
+            .map_err(owner)?;
+            vec![
+                ints("indices", r.indices),
+                mat("distances", r.distances),
+                vec(
+                    "contrast",
+                    [
+                        c.contrast,
+                        c.fraction_rows_with_neighbors,
+                        c.observed_same_class_fraction,
+                        c.expected_same_class_fraction,
+                    ],
+                ),
+            ]
+        }
+        "noise_proxy" => {
+            let mask: Vec<u8> = get(p, "valid")?;
+            let r =
+                preflight::noise_proxy(&ctx, x, get(p, "width")?, get(p, "degree")?, Some(&mask))
+                    .map_err(owner)?;
+            vec![
+                vec("noise", r.band_noise),
+                ints("counts", r.band_counts),
+                vec("pooled", [r.pooled, r.gain]),
+            ]
+        }
+        "grouped_snv" => {
+            let groups: Vec<i64> = get(p, "groups")?;
+            let r = preflight::snv(&ctx, x, Some((&groups, get(p, "n_groups")?))).map_err(owner)?;
+            vec![mat("normalized", r.matrix), vec("rounding", r.error_bounds)]
+        }
+        "tolerance_pairs" => {
+            let data: Vec<f64> = get(p, "reference")?;
+            let q: Vec<i64> = get(p, "q_groups")?;
+            let r: Vec<i64> = get(p, "r_groups")?;
+            let reference =
+                MatrixRef::row_major(&data, r.len(), get(p, "reference_cols")?).map_err(owner)?;
+            let pair = preflight::PairComparison::Across {
+                reference,
+                groups: Some((&q, &r)),
+            };
+            let capacity = ids
+                .len()
+                .checked_mul(r.len())
+                .ok_or_else(|| ProcedureChartError::Input("Pair capacity overflow".into()))?;
+            let r = preflight::tolerance_pairs(&ctx, x, pair, get(p, "tolerance")?, capacity)
+                .map_err(owner)?;
+            vec![
+                ints("indices", r.pairs.into_iter().flatten()),
+                vec("distances", r.distances),
+                ints("counts", [r.total_pairs, r.candidate_pairs]),
+                ints("query_flags", r.query_flags),
+                ints("reference_flags", r.reference_flags),
+            ]
+        }
+        "factor_association" => {
+            let groups: Vec<i64> = get(p, "groups")?;
+            let r = preflight::factor_association(
+                &ctx,
+                &groups,
+                values,
+                categorical(p)?,
+                get(p, "permutations")?,
+                get(p, "seed")?,
+            )
+            .map_err(owner)?;
+            vec![
+                vec(
+                    "statistics",
+                    [
+                        r.effect_size,
+                        r.statistic,
+                        r.df1,
+                        r.df2,
+                        r.n_levels,
+                        r.n_target_values,
+                        r.log10_distinct_permutations,
+                        r.p_value,
+                    ],
+                ),
+                ints("counts", [r.n_at_least_observed, r.n_permutations_executed]),
+            ]
+        }
+        _ => {
+            return Err(ProcedureChartError::Input(format!(
+                "Unknown Preflight operation `{entry}`"
+            )))
+        }
+    })
+}
+
+fn run_tree(p: &Params, values: &[f64], cols: usize, ids: &[SampleId]) -> Outputs {
+    if get::<String>(p, "entry")? != "tree_shap" {
+        return Err(ProcedureChartError::Input(
+            "Expected the Tree SHAP operation".into(),
+        ));
+    }
+    let ctx = Context::new().map_err(owner)?;
+    let x = MatrixRef::row_major(values, ids.len(), cols).map_err(owner)?;
+    let ensemble = explain::TreeEnsemble {
+        tree_offsets: &get::<Vec<i64>>(p, "offsets")?,
+        feature: &get::<Vec<i64>>(p, "feature")?,
+        left: &get::<Vec<i64>>(p, "left")?,
+        right: &get::<Vec<i64>>(p, "right")?,
+        threshold: &get::<Vec<f64>>(p, "threshold")?,
+        cover: &get::<Vec<f64>>(p, "cover")?,
+        value: &get::<Vec<f64>>(p, "value")?,
+        default_left: None,
+        n_outputs: 1,
+        decision: explain::TreeDecision::LessOrEqual,
+        base_offset: Some(&[get(p, "base")?]),
+        tree_scale: get(p, "scale")?,
+    };
+    let r = explain::tree_shap(&ctx, x, ensemble, None).map_err(owner)?;
+    Ok(vec![
+        matrix("attributions", r.attributions, ids.len(), cols),
+        vec("expected", r.expected.data),
+        vec("predictions", r.predictions.data),
+    ])
+}

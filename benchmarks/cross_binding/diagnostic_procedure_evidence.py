@@ -178,7 +178,8 @@ def host_chart_measurement(directory, route, run, archive, primary):
 
     runtime = archive["run"]["runtime"]
     chart = attestation.read_chart(owner_archive(directory, run), runtime["host_chart_sha256"])
-    if (route.binding not in {"js_wasm", "octave"} or not runtime["checks"].get("cold_replay")
+    if (route.binding not in {"js_wasm", "octave", *RUST_LINKAGE} or not runtime["checks"].get("cold_replay")
+            or runtime.get("methods_binding_linkage") != RUST_LINKAGE.get(route.binding)
             or archive["recipe"]["dag_recipe"] != chart["recipe"]
             or archive["result"]["outputs"] != [verified_chart_output(chart, primary, runtime)]):
         raise ValueError(f"{run['archive']}: the host projection differs from its original result")
@@ -234,7 +235,7 @@ def procedure_hosts(directory, root, method, case, receipt, sdk, node):
             if archive["recipe"]["profile"] == HOST_PROFILE:
                 host_chart_measurement(directory, route, run, archive, baseline)
                 link["sourcePath"] = f"{method}/{identifier}/{run['id']}-owner.n4a"
-            if route.binding in RUST_LINKAGE:
+            elif route.binding in RUST_LINKAGE:
                 rust_archive(method, identifier, route, runtime, expected, dataset)
             compared = comparison(output, left, f"{route.kind}_vs_python_sdk_binding", run["id"], "python-sdk-binding")
             against = comparison(output, right, f"{route.kind}_vs_python_sdk_reference", run["id"], "python-sdk-reference")

@@ -111,6 +111,14 @@ MEX modules built against the same `libn4m`. Supply the DAG-ML checkout that
 provides the signed Octave chart adapter. Use the same receipt staging
 command for both hosts.
 
+For `python -m benchmarks.cross_binding.run_rust_diagnostic_charts --help`,
+build `benchmarks/cross_binding/qualification_drivers/rust_diagnostic_charts`
+with `--no-default-features --features methods-dynamic` or
+`--no-default-features --features methods-linked`. Use the Core and DAG-ML
+revisions of the qualification and the same Methods library as the native
+receipt. The runner checks which linkage the driver actually used and reopens
+the sealed charts in a new Rust process.
+
 ## Release preflight
 
 ```bash

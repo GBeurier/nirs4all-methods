@@ -24,13 +24,18 @@ from benchmarks.cross_binding.pipeline_qualification import (
     compare_diagnostic_outputs,
     read_archives,
 )
-from benchmarks.cross_binding.procedure_chart_attestation import read_chart
+from benchmarks.cross_binding.procedure_chart_attestation import (
+    effective_input_digest,
+    read_chart,
+)
 from benchmarks.cross_binding.replay_evidence import read_output
 from benchmarks.cross_binding.run_r_diagnostic_cohort import comparison
 
 METHODS = ("diagnostics.preflight_qualification", "diagnostics.explain.tree_shap")
 CONTROLLER_IDS = {"js_wasm": "controller:methods.wasm.diagnostic-chart",
-                  "octave": "controller:methods.octave.diagnostic-chart"}
+                  "octave": "controller:methods.octave.diagnostic-chart",
+                  "rust_dynamic": "controller:methods.rust.diagnostic-chart",
+                  "rust_linked": "controller:methods.rust.diagnostic-chart"}
 OWNER = "nirs4all-methods"
 RAW_PROFILE = "sha256.raw.v1"
 X_SCHEMA = "nirs4all-methods.pipeline-qualification.f64le"
@@ -140,6 +145,8 @@ def signed_controller_version(binding: str, version: str, runtime: dict) -> str:
     if binding == "js_wasm":
         signed += f"+rev.{runtime['methods_revision']}+lib-sha256.{runtime['methodsWasmSha256']}"
     else:
+        if binding.startswith("rust_"):
+            signed += f"+rev.{runtime['methods_revision']}"
         signed += f"+lib-sha256.{runtime['native_library_sha256']}"
     return f"{signed}+host-procedures-sha256.{runtime['hostModuleSha256']}"
 
@@ -159,6 +166,10 @@ def verified_chart_output(chart: dict, primary: dict, runtime: dict) -> dict:
     controller_id, signed = CONTROLLER_IDS[binding], signed_controller_version(binding, version, runtime)
     dataset_identity = (chart["artifacts"].get("input.dataset") or {}).get("identity", {})
     observed_matrix = (chart["artifacts"].get("input.procedure-x") or {}).get("identity")
+    if binding.startswith("rust_"):
+        effective = chart["artifacts"].get("effective_input", {}).get("identity", {}).get("fingerprint")
+        if effective != effective_input_digest(ids, X):
+            raise ValueError(f"{run['scenario']}: the Rust chart used different effective input rows")
     digest = primary["datasetSha256"]
     if (run["method"] not in METHODS or version != runtime["methods_version"]
             or runtime["methods_revision"] != run["runtime"]["methods_revision"]

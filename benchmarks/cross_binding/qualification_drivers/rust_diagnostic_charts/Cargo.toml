@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+[package]
+name = "n4m-rust-diagnostic-charts"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+default = ["methods-dynamic"]
+methods-dynamic = ["nirs4all/methods-dynamic", "n4m/dynamic"]
+methods-linked = ["nirs4all/methods-linked", "n4m/linked"]
+
+[dependencies]
+dag-ml-core = ">=0.8, <0.9"
+n4m = { version = ">=0.6, <0.7", default-features = false }
+nirs4all = { version = ">=0.7, <0.8", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[workspace]
