@@ -66,6 +66,25 @@ def diagnostic_reference_identity(method: str, symbol: str, versions: dict) -> d
             ("pls", "pls::oscorespls.fit"),
             ("survival", "survival::coxph"),
         )
+    elif method == "diagnostics.hdbscan":
+        from benchmarks.cross_binding.hdbscan_reference_evidence import REFERENCE
+
+        if symbol not in {REFERENCE, "scikit-learn stable minimum spanning tree and hdbscan condensed tree"}:
+            return {}
+        name, display_symbol = "scikit-learn + hdbscan", "Stable linkage and condensed tree"
+        scope = "Stable Euclidean single linkage, cluster selection and outlier scores on the same tree"
+        sklearn_module = "sklearn.cluster._hdbscan.hdbscan"
+        hdbscan_module = "hdbscan._hdbscan_tree"
+        calls = (
+            ("scikit-learn", f"{sklearn_module}.mst_from_data_matrix"),
+            ("numpy", "numpy.argsort(kind='stable')"),
+            ("scikit-learn", f"{sklearn_module}.make_single_linkage"),
+            ("scikit-learn", f"{sklearn_module}.tree_to_labels"),
+            ("hdbscan", f"{hdbscan_module}.condense_tree"),
+            ("hdbscan", f"{hdbscan_module}.compute_stability"),
+            ("hdbscan", f"{hdbscan_module}.get_clusters"),
+            ("hdbscan", f"{hdbscan_module}.outlier_scores"),
+        )
     elif method in {"model_selection.fanova", "model_selection.mixed_effects"}:
         from benchmarks.cross_binding.diagnostics_live_evidence import ANALYSIS, FANOVA
 

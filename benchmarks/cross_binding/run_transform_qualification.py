@@ -628,22 +628,8 @@ def subtract_rolling_ball(X, *, half_window, smooth_half_window, axis):
 
 
 def wavelet_denoise_reference(X, *, family, mode, level, axis):
-    """Estimate noise from the finest detail and reconstruct on the original grid."""
-    import pywt
-
-    width = X.shape[axis]
-    effective_level = min(level, pywt.dwt_max_level(width, family))
-    if effective_level == 0:
-        return X.copy()
-    coefficients = pywt.wavedec(X, family, mode, level=effective_level, axis=axis)
-    sigma = np.median(np.abs(coefficients[-1]), axis=axis, keepdims=True) / 0.6745
-    threshold = sigma * np.sqrt(2 * np.log(width))
-    filtered = [
-        pywt.threshold(band, threshold, mode="soft") for band in coefficients[1:]
-    ]
-    return pywt.waverec([coefficients[0], *filtered], family, mode, axis=axis)[
-        :, :width
-    ]
+    """Execute the same PyWavelets policy in the SDK and the direct witness."""
+    return worker_module().wavelet_denoise(X, family=family, mode=mode, level=level, axis=axis)
 
 
 def digitize_reference(X, *, edges, axis):

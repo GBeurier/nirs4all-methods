@@ -7,6 +7,7 @@ from comparison_data import check_outcome, seed_fields
 from comparison_hardware import timing_hardware
 
 from benchmarks.cross_binding.diagnostic_live_cases import diagnostic_reference_identity
+from benchmarks.cross_binding.hdbscan_reference_evidence import ARTIFACT as HDBSCAN
 from benchmarks.cross_binding.matched_classification_evidence import (
     discriminant_reference_identity,
 )
@@ -21,7 +22,7 @@ SCOPED_PROFILES = {
     "registry-selector-evidence-v1.json": "Selected feature indices",
     "registry-splitter-evidence-v1.json": "Ordered split indices",
     "registry-model-observation-evidence-v1.json": "Matched model outputs",
-    "hdbscan-reference-evidence-v1.json": "HDBSCAN partition and condensed tree",
+    HDBSCAN: "HDBSCAN partition and condensed tree",
     DIAGNOSTICS: "Live diagnostic and analysis results",
     "shap-reference-evidence-v1.json": "Grouped model-agnostic SHAP attributions",
 }
@@ -168,7 +169,7 @@ def add_direct_evidence(view, filename, receipt, cells):
                  else receipt.get("native_build", {}))
         rows = {key: _measurement(key, value, build, hardware)
                 for key, value in cell["operands"].items()}
-        if filename in {SPECTRAL, DIAGNOSTICS, "shap-reference-evidence-v1.json"}:
+        if filename in {SPECTRAL, DIAGNOSTICS, HDBSCAN, "shap-reference-evidence-v1.json"}:
             operand = cell["operands"][canonical]
             rows[canonical].update(live_diagnostic_identity(
                 cell["method"], operand.get("symbol") or operand.get("library"), operand.get("versions", {}),

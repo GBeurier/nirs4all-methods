@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Execute single-call third-party references in the pinned interpreter. Standalone: run as ``python -I``.
+"""Execute declared third-party calls in the pinned interpreter. Standalone: run as ``python -I``.
 
-Each claim is one named third-party callable applied to the archived input bits, with a parameter mapping that
-reads only the archived recipe options and glue limited to a declared scalar or a tuple concatenation. The worker
+Each claim specifies third-party calls on the archived input bits, a parameter mapping from the archived recipe
+and any preparation or output assembly that the named comparison requires. The worker
 never reads an archive output to produce a value: it returns what the callable computes, the versions and files of
 the packages that computed it and the call counts of the traced callables. The orchestrator compares that with the
 sealed reference output. A claim that does not hold on the data is reported as differing, never adjusted.
@@ -91,6 +91,26 @@ def _pywt_dwt(fit, evaluate, p):
 
     _require(set(p) == {"family", "mode"}, "unexpected wavelet options")
     return numpy.concatenate(pywt.dwt(evaluate, p["family"], p["mode"], axis=1), axis=1)
+
+
+def wavelet_denoise(evaluate, *, family, mode, level, axis):
+    """Apply the reference denoising policy with the pinned PyWavelets callables."""
+    import pywt
+
+    width = evaluate.shape[axis]
+    effective_level = min(level, pywt.dwt_max_level(width, family))
+    if effective_level == 0:
+        return evaluate.copy()
+    coefficients = pywt.wavedec(evaluate, family, mode, level=effective_level, axis=axis)
+    sigma = np.median(np.abs(coefficients[-1]), axis=axis, keepdims=True) / 0.6745
+    threshold = sigma * np.sqrt(2 * np.log(width))
+    filtered = [pywt.threshold(band, threshold, mode="soft") for band in coefficients[1:]]
+    return pywt.waverec([coefficients[0], *filtered], family, mode, axis=axis)[:, :width]
+
+
+def _pywt_denoise(fit, evaluate, p):
+    _require(set(p) == {"family", "mode", "level"}, "unexpected wavelet denoising options")
+    return wavelet_denoise(evaluate, axis=1, **p)
 
 
 def _kbins(fit, evaluate, p):
@@ -263,6 +283,9 @@ CLAIMS = {
     "numpy.digitize": _py("{numpy}", ("numpy.digitize",), ("numpy",), ("numpy.digitize",), _numpy_digitize),
     "pywt.dwt": _py("PyWavelets {PyWavelets}; numpy {numpy}", ("pywt.dwt",), ("PyWavelets", "numpy"),
                     ("pywt.dwt",), _pywt_dwt),
+    "pywt.wavedec/threshold/waverec": _py(
+        "PyWavelets {PyWavelets}; numpy {numpy}", ("pywt.wavedec+pywt.threshold+pywt.waverec",),
+        ("PyWavelets", "numpy"), ("pywt.dwt_max_level", "pywt.wavedec", "pywt.threshold", "pywt.waverec"), _pywt_denoise),
     "sklearn.preprocessing.KBinsDiscretizer": _py(
         "scikit-learn {scikit-learn}; numpy {numpy}", ("sklearn.preprocessing.KBinsDiscretizer",),
         ("scikit-learn", "numpy"),
