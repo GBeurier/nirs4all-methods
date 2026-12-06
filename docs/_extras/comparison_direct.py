@@ -64,6 +64,11 @@ def live_diagnostic_identity(method, symbol, versions):
             and symbol == "SHAP TreeExplainer and scikit-learn tree models" and versions.get("shap")):
         return {"name": "SHAP", "implementationName": "SHAP", "symbol": "shap.TreeExplainer",
                 "version": versions["shap"]}
+    if (method == "diagnostics.explain.model_agnostic"
+            and symbol in {"SHAP ExactExplainer on the empirical background", "shap.ExactExplainer"}
+            and (version := versions.get("shap") or versions.get("reference_library"))):
+        return {"name": "SHAP", "implementationName": "SHAP", "symbol": "shap.ExactExplainer",
+                "version": version}
     return diagnostic_reference_identity(method, symbol, versions)
 
 
@@ -163,7 +168,7 @@ def add_direct_evidence(view, filename, receipt, cells):
                  else receipt.get("native_build", {}))
         rows = {key: _measurement(key, value, build, hardware)
                 for key, value in cell["operands"].items()}
-        if filename in {SPECTRAL, DIAGNOSTICS}:
+        if filename in {SPECTRAL, DIAGNOSTICS, "shap-reference-evidence-v1.json"}:
             operand = cell["operands"][canonical]
             rows[canonical].update(live_diagnostic_identity(
                 cell["method"], operand.get("symbol") or operand.get("library"), operand.get("versions", {}),

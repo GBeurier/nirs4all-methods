@@ -74,6 +74,8 @@ MATRICES = {
     "validation_Y",
     "group_matrix",
     "background",
+    "train_x",
+    "train_y",
 }
 PREFLIGHT = {
     "pca": ("NumPy centered SVD", ("pca_compute",), ("17x7-pca", "9x18-pca")),
@@ -338,7 +340,10 @@ def cases(entries: set[str] | None = None, *, with_mixed_reference: bool = True,
 
 def encode(entry: str, inputs: dict, params: dict) -> str:
     fields = []
-    for name in WIRE[entry]:
+    arguments = WIRE[entry]
+    if entry == "diagnostics.explain.model_agnostic" and params["model"] == "ridge":
+        arguments = (*arguments, "train_x", "train_y")
+    for name in arguments:
         if name in params:
             fields.append(str(params[name]))
             continue

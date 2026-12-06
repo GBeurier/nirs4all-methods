@@ -14,8 +14,15 @@ const chart = await import(pathToFileURL(chartPath));
 const core = await import(pathToFileURL(join(coreRoot, 'src/index.js')));
 const methods = await core.loadMethodsWasm();
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
-const digest = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url)))
-  .update(readFileSync(chartPath)).digest('hex');
+const jobs = JSON.parse(readFileSync(join(cohort, 'initial-workload.json')));
+const attestation = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).update(readFileSync(chartPath));
+const methodsDist = join(coreRoot, 'node_modules/@nirs4all/methods/dist');
+if (jobs.some(job => job.method === 'diagnostics.explain.model_agnostic')) {
+  for (const file of ['explain.js', 'estimatorRoles.js', 'estimatorRolesGenerated.js']) {
+    attestation.update(readFileSync(join(methodsDist, file)));
+  }
+}
+const digest = attestation.digest('hex');
 const f64 = values => Float64Array.from(values, value => value === null ? NaN : Number(value));
 const matrix = (data, cols) => ({ data, rows: data.length / cols, cols });
 const ints = (name, values) => ({ name, kind: 'int64_vector', values: Array.from(values, n => BigInt(n)) });
@@ -86,6 +93,37 @@ const operations = {
     return [field('attributions', matrix(r.attributions, r.nGroups * r.nOutputs)),
       field('expected', matrix(r.expected, r.nOutputs)), field('predictions', matrix(r.predictions, r.nOutputs))];
   },
+  'diagnostics.explain.model_agnostic': (p, x) => {
+    const ridge = p.model === 'ridge' ? new methods.Ridge({
+      alpha: p.ridge_alpha, center_x: p.ridge_center_x, center_y: p.ridge_center_y, scale_x: p.ridge_scale_x,
+    }) : null;
+    const predict = (rows, nRows, cols) => {
+      if (ridge) return ridge.predict({ data: rows, rows: nRows, cols }).data;
+      const prediction = new Float64Array(nRows);
+      for (let row = 0; row < nRows; row++) {
+        const offset = row * cols;
+        const [a, b, c, d, e] = rows.subarray(offset, offset + cols);
+        prediction[row] = a * b + (p.model === 'three-feature' ? 2 * c : Math.sin(c) * d + e * e);
+      }
+      return prediction;
+    };
+    try {
+      assert.ok(ridge || p.model === 'three-feature' || p.model === 'nonlinear');
+      if (ridge) ridge.fit(matrix(f64(p.train_x), x.cols), f64(p.train_y));
+      const r = methods.explainModelSync({ X: x, background: matrix(f64(p.background), x.cols),
+        nOutputs: 1, predictBatch: predict, options: {
+          method: p.method, nPermutations: p.n_permutations, seed: p.seed,
+        } });
+      const outputs = [field('attributions', matrix(r.attributions, x.cols)),
+        vector('expected', r.expected), vector('predictions', r.predictions)];
+      if (p.model === 'nonlinear' && p.method === 'permutation_shap') {
+        outputs.push(field('attribution_standard_error', matrix(r.stdError, x.cols)));
+      }
+      return outputs;
+    } finally {
+      ridge?.dispose();
+    }
+  },
 };
 const run = (params, X) => {
   const operation = Object.hasOwn(operations, params.entry) && operations[params.entry];
@@ -95,13 +133,13 @@ const run = (params, X) => {
 const hostProcedures = { sha256: digest, run: {
   'n4m:diagnostics.preflight_qualification': run, 'n4m:diagnostics.explain.tree_shap': run,
   'n4m:diagnostics.explain.linear_shap': run,
+  'n4m:diagnostics.explain.model_agnostic': run,
 } };
 const chartAdapter = { N4mWasmProcedureChartController: class extends chart.N4mWasmProcedureChartController {
   constructor(options) { super({ ...options, hostProcedures }); }
 } };
-const wasm = join(coreRoot, 'node_modules/@nirs4all/methods/dist/n4m.wasm');
+const wasm = join(methodsDist, 'n4m.wasm');
 const opts = { chartAdapter, methods, methodsWasmSha256: sha(readFileSync(wasm)) };
-const jobs = JSON.parse(readFileSync(join(cohort, 'initial-workload.json')));
 const results = [];
 const archives = join(cohort, 'initial-archives');
 mkdirSync(archives, { recursive: true });

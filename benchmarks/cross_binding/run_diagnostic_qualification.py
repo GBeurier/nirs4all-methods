@@ -385,7 +385,9 @@ def routes(label: str, entry: str, params: dict, reference: str) -> list[dict]:
 
 def supports_native_diagnostic(entry: str, params: dict) -> bool:
     """Return whether the standalone probe implements this diagnostic profile."""
-    return entry in REF_GENERATORS or (entry == supplements.SHAP and params.get("model") == "nonlinear")
+    return entry in REF_GENERATORS or (
+        entry == supplements.SHAP and params.get("model") in {"three-feature", "nonlinear", "ridge"}
+    )
 
 
 def native_diagnostic(config: dict, entry: str, arrays: dict, params: dict) -> dict:
@@ -613,6 +615,9 @@ class DiagnosticController(OperatorController):
                 profile = group.profiles()[entry, label]
             is_cpp = node["operator"] == CPP_DIAGNOSTIC_OPERATOR
             implementations = {"Methods C++"} if is_cpp else {BINDING, profile.implementation}
+            stock_shap = entry == supplements.SHAP and implementation == supplements.EXACT_SHAP_REFERENCE
+            if stock_shap and not is_cpp:
+                implementations.add(supplements.EXACT_SHAP_REFERENCE)
             if params != profile.parameters or implementation not in implementations:
                 raise ValueError(
                     f"{entry}/{label}: archived diagnostic parameters or implementation differ"
@@ -625,6 +630,10 @@ class DiagnosticController(OperatorController):
                 if not supports_native_diagnostic(entry, params):
                     raise ValueError(f"{entry}/{label}: no standalone C++ diagnostic fixture")
                 output = native_diagnostic(config["native"], entry, arrays, {"n_permutations": 10, "seed": 0, **params})
+            elif stock_shap and implementation != profile.implementation:
+                for name, expected in profile.inputs.items():
+                    np.testing.assert_array_equal(arrays[name], expected, err_msg=name)
+                output = supplements.shap_outputs(profile, arrays, True, exact_reference=True)
             else:
                 output = group.evaluate(profile, arrays, implementation != BINDING)
             integer_fields = group.INTEGER_FIELDS

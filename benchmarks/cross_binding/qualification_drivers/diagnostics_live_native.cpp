@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "n4m/fanova.h"
+#include "n4m/estimator.h"
 #include "n4m/explain.h"
 #include "n4m/mixed_effects.h"
 #include "n4m/n4m.h"
@@ -101,13 +102,15 @@ void require(n4m_status_t status, n4m_context_t* ctx = nullptr) {
                                  + (ctx ? std::string(": ") + n4m_context_last_error(ctx) : ""));
 }
 
-void nonlinear_shap(n4m_context_t* ctx) {
+void model_agnostic_shap(n4m_context_t* ctx) {
     auto query = Matrix<double>::read();
     auto background = Matrix<double>::read();
     const auto method = scalar<std::string>();
     const auto model = scalar<std::string>();
-    if (model != "nonlinear" || query.cols != 5 || background.cols != query.cols)
-        throw std::runtime_error("Expected the five-feature nonlinear SHAP fixture");
+    if (background.cols != query.cols
+        || !((model == "nonlinear" && query.cols == 5)
+             || (model == "three-feature" && query.cols == 3) || model == "ridge"))
+        throw std::runtime_error("Unexpected SHAP predictor or feature count");
 
     n4m_explain_options_v1_t options{};
     require(n4m_explain_options_init_v1(&options), ctx);
@@ -122,6 +125,31 @@ void nonlinear_shap(n4m_context_t* ctx) {
     options.n_outputs = 1;
     options.n_permutations = scalar<int64_t>();
     options.seed = scalar<uint64_t>();
+    std::unique_ptr<n4m_estimator_t, decltype(&n4m_estimator_destroy)> predictor(nullptr, n4m_estimator_destroy);
+    if (model == "ridge") {
+        constexpr auto ridge = "models.regularized.ridge";
+        int32_t index = -1;
+        require(n4m_method_find(ridge, &index), ctx);
+        n4m_params_t* raw_params = nullptr;
+        require(n4m_params_create(ctx, index, &raw_params), ctx);
+        const std::unique_ptr<n4m_params_t, decltype(&n4m_params_destroy)> params(raw_params, n4m_params_destroy);
+        require(n4m_params_set_double(params.get(), "alpha", 1.0), ctx);
+        require(n4m_params_set_bool(params.get(), "center_x", 1), ctx);
+        require(n4m_params_set_bool(params.get(), "center_y", 1), ctx);
+        require(n4m_params_set_bool(params.get(), "scale_x", 0), ctx);
+        n4m_estimator_t* fitted = nullptr;
+        require(n4m_estimator_create(ctx, ridge, params.get(), &fitted), ctx);
+        predictor.reset(fitted);
+        auto train = Matrix<double>::read();
+        auto target = Matrix<double>::read();
+        const auto x = train.view();
+        const auto y = target.view();
+        n4m_fit_inputs_v1_t fit{};
+        fit.struct_size = sizeof(fit);
+        fit.X = &x;
+        fit.Y = &y;
+        require(n4m_estimator_fit(ctx, predictor.get(), &fit), ctx);
+    }
 
     const auto q = query.view();
     const auto b = background.view();
@@ -139,9 +167,16 @@ void nonlinear_shap(n4m_context_t* ctx) {
         require(n4m_explain_session_next_batch_v1(ctx, session.get(), rows.data(), options.max_batch_rows, &count), ctx);
         if (count == 0)
             break;
-        for (int64_t index = 0; index < count; ++index) {
-            const auto* x = rows.data() + index * query.cols;
-            predictions.data()[index] = x[0] * x[1] + std::sin(x[2]) * x[3] + x[4] * x[4];
+        if (predictor) {
+            const n4m_matrix_view_t x{rows.data(), count, query.cols, query.cols, 1, N4M_DTYPE_F64, 0};
+            n4m_matrix_view_t y{predictions.data(), count, 1, 1, 1, N4M_DTYPE_F64, 0};
+            require(n4m_estimator_predict(ctx, predictor.get(), &x, &y), ctx);
+        } else {
+            for (int64_t index = 0; index < count; ++index) {
+                const auto* x = rows.data() + index * query.cols;
+                predictions.data()[index] = model == "three-feature" ? x[0] * x[1] + 2.0 * x[2]
+                    : x[0] * x[1] + std::sin(x[2]) * x[3] + x[4] * x[4];
+            }
         }
         require(n4m_explain_session_submit_v1(ctx, session.get(), predictions.data(), count), ctx);
     }
@@ -156,7 +191,7 @@ void nonlinear_shap(n4m_context_t* ctx) {
     emit("attributions", attributions);
     emit("expected", expected);
     emit("predictions", explained);
-    if (!errors.empty())
+    if (!errors.empty() && model == "nonlinear")
         emit("attribution_standard_error", errors);
 }
 
@@ -479,7 +514,7 @@ int main(int argc, char** argv) {
         if (operation == "tree_shap")
             tree_shap(ctx.get());
         else if (operation == "diagnostics.explain.model_agnostic")
-            nonlinear_shap(ctx.get());
+            model_agnostic_shap(ctx.get());
         else if (operation == "fanova")
             fanova();
         else if (operation == "mixed")

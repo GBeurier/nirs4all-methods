@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Reproduce the Preflight and Tree SHAP qualification through the Core WASM SDK."""
+"""Run and reproduce terminal diagnostic pipelines through the Core WASM SDK."""
 
 import argparse
 import hashlib
@@ -10,6 +10,7 @@ from pathlib import Path
 from benchmarks.cross_binding.host_diagnostic_charts import (
     DEFAULT_METHODS,
     METHODS,
+    MODEL_AGNOSTIC,
     collect_receipts,
     independently_compare,
     read_json,
@@ -39,10 +40,16 @@ def main() -> int:
     write_json(args.out / "initial-independent.json", rows)
     passing = sum(all(field["status"] == "pass" for fields in row["checks"].values() for field in fields) for row in rows)
     if passing == len(rows):
-        wasm = args.core_root / "node_modules/@nirs4all/methods/dist/n4m.wasm"
+        methods = args.core_root / "node_modules/@nirs4all/methods/dist"
+        files = [DRIVER, args.dag_chart]
+        if any(job["method"] == MODEL_AGNOSTIC for job in jobs):
+            files.extend(methods / name for name in ("explain.js", "estimatorRoles.js", "estimatorRolesGenerated.js"))
+        digest = hashlib.sha256()
+        for path in files:
+            digest.update(path.read_bytes())
         runtime = {"dag_version": read_json(args.dag_chart.with_name("package.json"))["version"],
-                   "methodsWasmSha256": hashlib.sha256(wasm.read_bytes()).hexdigest(),
-                   "hostModuleSha256": hashlib.sha256(DRIVER.read_bytes() + args.dag_chart.read_bytes()).hexdigest(),
+                   "methodsWasmSha256": hashlib.sha256((methods / "n4m.wasm").read_bytes()).hexdigest(),
+                   "hostModuleSha256": digest.hexdigest(),
                    "host_description": "Core WASM with the Methods diagnostic controller"}
         collect_receipts(args.preview, args.out, args.core_root, args.node, jobs, "js_wasm", runtime)
     print(json.dumps({"executed": len(rows), "passing": passing}))

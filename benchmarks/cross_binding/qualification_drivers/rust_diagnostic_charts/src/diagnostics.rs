@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use dag_ml_core::{ProcedureF64, ProcedureI64, ProcedureOutput, SampleId};
-use n4m::roles::{run_procedure, FitInputs, Params as MethodParams};
+use n4m::roles::{run_procedure, Estimator, FitInputs, Params as MethodParams};
 use n4m::{explain, preflight, Context, Matrix, MatrixRef, Model};
 use nirs4all::{ProcedureChartError, ProcedureChartHandler};
 use serde::de::DeserializeOwned;
@@ -26,6 +26,10 @@ pub fn handlers() -> BTreeMap<String, ProcedureChartHandler> {
         (
             "n4m:diagnostics.explain.linear_shap".into(),
             run_linear as ProcedureChartHandler,
+        ),
+        (
+            "n4m:diagnostics.explain.model_agnostic".into(),
+            run_model_shap as ProcedureChartHandler,
         ),
         (
             "n4m:qualification.affine_stack_predict".into(),
@@ -309,6 +313,109 @@ fn run_linear(p: &Params, values: &[f64], cols: usize, ids: &[SampleId]) -> Outp
         mat("expected", r.expected),
         mat("predictions", r.predictions),
     ])
+}
+
+fn run_model_shap(p: &Params, values: &[f64], cols: usize, ids: &[SampleId]) -> Outputs {
+    let ctx = Context::new().map_err(owner)?;
+    let x = MatrixRef::row_major(values, ids.len(), cols).map_err(owner)?;
+    let background: Vec<f64> = get(p, "background")?;
+    let background =
+        MatrixRef::row_major(&background, background.len() / cols, cols).map_err(owner)?;
+    let model: String = get(p, "model")?;
+    let ridge = match model.as_str() {
+        "three-feature" | "nonlinear" => None,
+        "ridge" => {
+            const RIDGE: &str = "models.regularized.ridge";
+            let train: Vec<f64> = get(p, "train_x")?;
+            let response: Vec<f64> = get(p, "train_y")?;
+            let train = MatrixRef::row_major(&train, response.len(), cols).map_err(owner)?;
+            let target = MatrixRef::row_major(&response, response.len(), 1).map_err(owner)?;
+            let mut params = MethodParams::new(&ctx, RIDGE).map_err(owner)?;
+            params
+                .set_double("alpha", get(p, "ridge_alpha")?)
+                .map_err(owner)?;
+            for key in ["center_x", "center_y", "scale_x"] {
+                params
+                    .set_bool(key, get(p, &format!("ridge_{key}"))?)
+                    .map_err(owner)?;
+            }
+            let mut fitted = Estimator::new(&ctx, RIDGE, Some(&params)).map_err(owner)?;
+            fitted
+                .fit(&ctx, &FitInputs::new(train).y(target))
+                .map_err(owner)?;
+            Some(fitted)
+        }
+        name => {
+            return Err(ProcedureChartError::Input(format!(
+                "Unknown SHAP predictor `{name}`"
+            )))
+        }
+    };
+    let method = match get::<String>(p, "method")?.as_str() {
+        "exact_shap" => explain::ShapMethod::Exact,
+        "permutation_shap" => explain::ShapMethod::Permutation,
+        "kernel_shap" => explain::ShapMethod::Kernel,
+        name => {
+            return Err(ProcedureChartError::Input(format!(
+                "Unknown SHAP method `{name}`"
+            )))
+        }
+    };
+    let mut options = explain::ShapOptions {
+        method,
+        ..Default::default()
+    };
+    if p.contains_key("n_permutations") {
+        options.n_permutations = get(p, "n_permutations")?;
+    }
+    if p.contains_key("seed") {
+        options.seed = get(p, "seed")?;
+    }
+    let result = explain::model_agnostic_shap(&ctx, x, background, None, options, |batch| {
+        if let Some(fitted) = &ridge {
+            return fitted.predict(&ctx, batch.as_ref());
+        }
+        let data = batch
+            .data
+            .chunks_exact(cols)
+            .map(|row| {
+                let interaction = row[0] * row[1];
+                if model == "three-feature" {
+                    interaction + 2.0 * row[2]
+                } else {
+                    interaction + row[2].sin() * row[3] + row[4] * row[4]
+                }
+            })
+            .collect();
+        Ok(Matrix {
+            data,
+            rows: batch.rows,
+            cols: 1,
+        })
+    })
+    .map_err(owner)?;
+    let mut outputs = vec![
+        matrix(
+            "attributions",
+            result.attributions,
+            ids.len(),
+            result.n_groups,
+        ),
+        vec("expected", result.expected.data),
+        vec("predictions", result.predictions.data),
+    ];
+    if model == "nonlinear" && method == explain::ShapMethod::Permutation {
+        let std_error = result.std_error.ok_or_else(|| {
+            ProcedureChartError::Owner("Permutation SHAP omitted its standard errors".into())
+        })?;
+        outputs.push(matrix(
+            "attribution_standard_error",
+            std_error,
+            ids.len(),
+            cols,
+        ));
+    }
+    Ok(outputs)
 }
 
 fn run_affine(p: &Params, values: &[f64], cols: usize, ids: &[SampleId]) -> Outputs {

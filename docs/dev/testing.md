@@ -119,6 +119,20 @@ revisions of the qualification and the same Methods library as the native
 receipt. The runner checks which linkage the driver actually used and reopens
 the sealed charts in a new Rust process.
 
+Use the same chart runners with `--method diagnostics.explain.linear_shap`
+or `--method diagnostics.explain.model_agnostic` for the SHAP cohorts. Linear
+SHAP includes per-feature and grouped, multi-output cases. Model-agnostic
+SHAP includes exact, kernel and seeded permutation runs. Bindings running
+the same seed compare the standard errors as measured fields. Comparisons
+against exact attributions use the recorded Monte Carlo tolerances.
+The WASM controller needs a build with `explainModelSync` and the Octave
+controller needs `n4m_model_agnostic_shap_mex`. Both reuse the public
+Methods prediction callback and no fitted model is saved in the result.
+For the additive case, the native hosts fit n4m Ridge on the stored
+calibration rows. The independent Python pipeline fits scikit-learn Ridge
+on the same rows with the same penalty. This comparison checks the
+attributions and predictions within the archived field tolerances.
+
 Run missing named-role diagnostics as a batch with
 `python -m benchmarks.cross_binding.run_named_diagnostic_hosts --help`.
 Supply the release matrix and its matching preview, with one `--method`

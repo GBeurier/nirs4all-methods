@@ -29,6 +29,7 @@ from benchmarks.cross_binding.qualify_predict import REPO
 HDBSCAN = "diagnostics.hdbscan"
 COX = "models.heads.pls_cox"
 SHAP = "diagnostics.explain.model_agnostic"
+EXACT_SHAP_REFERENCE = "SHAP ExactExplainer on the empirical background"
 NORMALIZE = "model_selection.normalize_loss"
 QUANTILES = "utilities.finite_column_quantiles"
 SIGNAL = "utilities.signal_type_detector"
@@ -435,7 +436,7 @@ def cox_outputs(profile: Profile, data: dict, reference: bool) -> dict:
     return {"linear_risk": np.asarray(risk).reshape(len(data["evaluate_X"]))}
 
 
-def shap_outputs(profile: Profile, data: dict, reference: bool) -> dict:
+def shap_outputs(profile: Profile, data: dict, reference: bool, *, exact_reference: bool = False) -> dict:
     from n4m.explain import explain
 
     kind = profile.parameters["model"]
@@ -477,7 +478,7 @@ def shap_outputs(profile: Profile, data: dict, reference: bool) -> dict:
         if sampled:
             fields["attribution_standard_error"] = actual.std_error[:, :, 0]
         return fields
-    if kind == "three-feature":
+    if kind == "three-feature" and not exact_reference:
         delta = x[:, None, :] - background[None, :, :]
         total = x[:, None, :] + background[None, :, :]
         contributions = np.column_stack(
@@ -492,7 +493,7 @@ def shap_outputs(profile: Profile, data: dict, reference: bool) -> dict:
         import shap
 
         masker = shap.maskers.Independent(background, max_samples=len(background))
-        if kind == "ridge":
+        if kind == "ridge" and not exact_reference:
             result = shap.PermutationExplainer(predictor, masker, seed=0)(
                 x, max_evals=20 * (2 * x.shape[1] + 1)
             )

@@ -14,6 +14,7 @@ import numpy as np
 
 from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
     staged_cpp_reference,
+    verified_external_comparisons,
 )
 from benchmarks.cross_binding.diagnostic_procedure_routes import (
     BY_BINDING,
@@ -33,11 +34,12 @@ from benchmarks.cross_binding.procedure_chart_attestation import (
     read_chart,
 )
 from benchmarks.cross_binding.replay_evidence import read_output
-from benchmarks.cross_binding.run_r_diagnostic_cohort import comparison
+from benchmarks.cross_binding.run_r_diagnostic_cohort import comparison, same_seed_edges
 
 LINEAR_SHAP = "diagnostics.explain.linear_shap"
+MODEL_AGNOSTIC = "diagnostics.explain.model_agnostic"
 DEFAULT_METHODS = ("diagnostics.preflight_qualification", "diagnostics.explain.tree_shap")
-METHODS = (*DEFAULT_METHODS, LINEAR_SHAP)
+METHODS = (*DEFAULT_METHODS, LINEAR_SHAP, MODEL_AGNOSTIC)
 CONTROLLER_IDS = {"js_wasm": "controller:methods.wasm.diagnostic-chart",
                   "octave": "controller:methods.octave.diagnostic-chart",
                   "rust_dynamic": "controller:methods.rust.diagnostic-chart",
@@ -68,6 +70,8 @@ def chart_input(dataset: dict, step: dict) -> tuple[str, list[str], np.ndarray, 
         params["reference_cols"] = aux["reference"]["shape"][1]
     if step["entry"] == LINEAR_SHAP:
         params["coefficient_cols"] = aux["target"]["shape"][1]
+    if step["entry"] == MODEL_AGNOSTIC and params["model"] == "ridge":
+        params.update(ridge_alpha=1.0, ridge_center_x=True, ridge_center_y=True, ridge_scale_x=False)
     return partition, samples, values, params
 
 
@@ -276,7 +280,7 @@ def independently_compare(preview: Path, cli: Path | None, out: Path, jobs: list
                           core_sdk: Path, node: str) -> list[dict]:
     """Check cold replay and recompute the comparisons against the binding, C++ and reference."""
     index = read_json(preview / "index.json")
-    if any(job["method"] != LINEAR_SHAP for job in jobs):
+    if any(job["method"] in DEFAULT_METHODS for job in jobs):
         if cli is None:
             raise ValueError("A verified native diagnostic evidence directory is required for Preflight and Tree SHAP")
         direct_path = cli / "diagnostics-live-evidence-v1.json"
@@ -312,6 +316,7 @@ def independently_compare(preview: Path, cli: Path | None, out: Path, jobs: list
             reference, = json.loads(bundle.read("result.json"))["outputs"]
         baseline, = binding["outputs"]
         actual = typed_fields(run["outputs"], baseline)
+        expected = {"binding": baseline, "reference": reference}
         if method == LINEAR_SHAP:
             primary, cpp = read_archives(
                 [preview / case["native"], preview / case["cppReference"]["archive"]], core_sdk, node,
@@ -320,13 +325,27 @@ def independently_compare(preview: Path, cli: Path | None, out: Path, jobs: list
             _, evidence = staged_cpp_reference(method, case, primary, cpp)
             if evidence != {key: value for key, value in case["cppReference"].items() if key != "archive"}:
                 raise ValueError(f"{identifier}: the staged C++ comparison differs from its archives")
-            cpp_output, = cpp["result"]["outputs"]
+            expected["cpp"], = cpp["result"]["outputs"]
+        elif method == MODEL_AGNOSTIC:
+            if cpp_receipt := case.get("cppNative"):
+                primary, cpp, external = read_archives(
+                    [preview / name for name in (case["native"], cpp_receipt["archive"], case["reference"])],
+                    core_sdk, node,
+                )
+                primary["dataset"] = dataset
+                verified_external_comparisons(
+                    method, case, primary, cpp, external, primary["run"]["runtime"]["methods_revision"],
+                )
+                expected["cpp"], = cpp["result"]["outputs"]
         else:
             step, = recipe["pipeline"]
             scenario = f"{method}/{step['entry']}/{step['label']}"
-            cpp_output = direct_output(cli, direct[scenario], dataset, step, baseline, identifier)
-        comparisons = {name: compare_diagnostic_outputs(actual, expected) for name, expected in
-                       (("binding", baseline), ("cpp", cpp_output), ("reference", reference))}
+            expected["cpp"] = direct_output(cli, direct[scenario], dataset, step, baseline, identifier)
+        comparisons = {
+            name: (same_seed_edges(actual, output) if name != "reference" and "attribution_standard_error" in output["fields"]
+                   else compare_diagnostic_outputs(actual, output))
+            for name, output in expected.items()
+        }
         rows.append({"method": method, "case": identifier, "checks": comparisons, "chart": chart["sha256"],
                      "dataset": job["dataset"]["fingerprint"]})
     return rows

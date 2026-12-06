@@ -404,13 +404,20 @@ def external_comparisons(case, primary, cpp, reference, *, matched_final_refit=F
             raise ValueError(f"{case['id']}: diagnostic reference has different parameters")
         (actual,), (expected,), (binding,) = (results[name]["outputs"] for name in ("cpp", "reference", "binding"))
         checks = compare_diagnostic_outputs(actual, expected)
+        conformance = {"status": "pass" if actual == binding else "fail"}
+        if original["entry"] == "diagnostics.explain.model_agnostic" and original["parameters"]["model"] == "ridge":
+            binding_checks = compare_diagnostic_outputs(actual, binding)
+            conformance = {"status": "pass" if all(edge["status"] == "pass" for edge in binding_checks) else "fail",
+                           "max_abs_error": max(edge["max_absolute_error"] for edge in binding_checks),
+                           "fields": binding_checks,
+                           "basis": "C++ n4m Ridge and Python sklearn Ridge predictors with the same fit inputs and alpha"}
         return {
             "referenceComparison": {
                 "status": "pass" if all(check["status"] == "pass" for check in checks) else "fail",
                 "max_abs_error": max(check["max_absolute_error"] for check in checks),
                 "fields": checks,
             },
-            "bindingComparison": {"status": "pass" if actual == binding else "fail"},
+            "bindingComparison": conformance,
         }
     if r_selection:
         from benchmarks.cross_binding.run_selection_pipeline_qualification import (
@@ -485,10 +492,11 @@ def external_comparisons(case, primary, cpp, reference, *, matched_final_refit=F
     }
 
 
-def _project_external(method, case, scenario, primary, cpp, reference, revision, *, matched_final_refit=False):
+def verified_external_comparisons(method, case, primary, cpp, reference, revision, *, matched_final_refit=False):
+    """Verify the sealed C++ and external computations of the same SDK scenario."""
     receipt = case["cppNative"]
     row = _verify_cpp(method, case, primary, cpp, revision, receipt, False)
-    if scenario["reference"].get("standaloneControl") or reference["sha256"] != receipt["referenceArchiveSha256"]:
+    if reference["sha256"] != receipt["referenceArchiveSha256"]:
         raise ValueError(f"{method}/{case['id']}: C++ run lacks the matched external SDK reference")
     if (_prediction(case) and not primary["run"]["runtime"].get("effective_input_sha256")
             and cpp["run"]["runtime"].get("input_replay", {}).get("referenceArchiveSha256") != reference["sha256"]):
@@ -496,6 +504,15 @@ def _project_external(method, case, scenario, primary, cpp, reference, revision,
     measured = external_comparisons(case, primary, cpp, reference, matched_final_refit=matched_final_refit)
     if any(receipt[key] != value for key, value in measured.items()):
         raise ValueError(f"{method}/{case['id']}: C++ comparisons differ from their archives")
+    return row, measured
+
+
+def _project_external(method, case, scenario, primary, cpp, reference, revision, *, matched_final_refit=False):
+    if scenario["reference"].get("standaloneControl"):
+        raise ValueError(f"{method}/{case['id']}: C++ run lacks the matched external SDK reference")
+    row, measured = verified_external_comparisons(
+        method, case, primary, cpp, reference, revision, matched_final_refit=matched_final_refit,
+    )
     external, conformance = measured["referenceComparison"], measured["bindingComparison"]
     metric = case["comparison"]["metric"]
     if _classification(case):
@@ -505,6 +522,8 @@ def _project_external(method, case, scenario, primary, cpp, reference, revision,
     elif case.get("kind") == "diagnostics":
         delta = {"metric": "Max absolute diagnostic difference", "value": external["max_abs_error"]}
         row["note"] = "Field-specific tolerances apply. The diagnostic archive records the typed outputs."
+        if basis := conformance.get("basis"):
+            row["note"] += f" {basis}."
         if conformance["status"] == "pass":
             scenario["native"]["referenceDelta"] = delta.copy()
     elif case.get("kind") == "folds":
@@ -559,7 +578,7 @@ def _project_external(method, case, scenario, primary, cpp, reference, revision,
             and case["reviewedLimit"] == scenario.get("reviewedLimit")):
         row["reviewedReferenceLimit"] = case["reviewedLimit"]
     scenario["variants"].append(row)
-    case.setdefault("variantArchives", []).append({"path": receipt["archive"], "label": "n4m C++ pipeline archive"})
+    case.setdefault("variantArchives", []).append({"path": case["cppNative"]["archive"], "label": "n4m C++ pipeline archive"})
 
 
 def stage_cpp_pipeline_replays(root, entries, campaigns):

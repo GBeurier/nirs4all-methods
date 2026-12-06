@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Run and reproduce the Preflight and Tree SHAP pipelines through the Octave binding."""
+"""Run and reproduce terminal diagnostic pipelines through the Octave binding."""
 
 import argparse
 import hashlib

@@ -4,7 +4,8 @@ function octave_diagnostic_charts()
 module = fileread([mfilename('fullpath') '.m']);
 dispatcher = fileread(which('octave_methods_roles_adapter'));
 host = struct('operators', {{'n4m:diagnostics.preflight_qualification', ...
-    'n4m:diagnostics.explain.tree_shap', 'n4m:diagnostics.explain.linear_shap'}}, ...
+    'n4m:diagnostics.explain.tree_shap', 'n4m:diagnostics.explain.linear_shap', ...
+    'n4m:diagnostics.explain.model_agnostic'}}, ...
     'run', @measure, 'sha256', hash('sha256', [module dispatcher]));
 octave_methods_roles_adapter(host);
 end
@@ -18,6 +19,10 @@ if strcmp(operator, 'n4m:diagnostics.explain.linear_shap')
     attributions = reshape(permute(r.attributions, [1, 3, 2]), size(X, 1), []);
     fields = [matrix('attributions', attributions), matrix('expected', r.expected), ...
         matrix('predictions', r.predictions)];
+    return;
+end
+if strcmp(operator, 'n4m:diagnostics.explain.model_agnostic')
+    fields = model_agnostic_fields(p, X);
     return;
 end
 if strcmp(operator, 'n4m:diagnostics.explain.tree_shap')
@@ -73,6 +78,37 @@ end
 
 function mask = row_mask(values, X)
 mask = logical(reshape(values, size(X, 2), size(X, 1)).');
+end
+
+function fields = model_agnostic_fields(p, X)
+assert(strcmp(p.entry, 'diagnostics.explain.model_agnostic'), 'Unexpected model-agnostic SHAP operation');
+width = size(X, 2);
+switch p.model
+    case 'three-feature'
+        predict = @(z) z(:, 1) .* z(:, 2) + 2 * z(:, 3);
+    case 'nonlinear'
+        predict = @(z) z(:, 1) .* z(:, 2) + sin(z(:, 3)) .* z(:, 4) + z(:, 5) .^ 2;
+    case 'ridge'
+        params = struct('alpha', p.ridge_alpha, 'center_x', p.ridge_center_x, ...
+            'center_y', p.ridge_center_y, 'scale_x', p.ridge_scale_x);
+        model = n4m.RolePipeline({struct('method_id', 'models.regularized.ridge', 'params', params)}, ...
+            {}, struct('num_threads', 1));
+        cleanup = onCleanup(@() model.close());
+        model.fit(reshape(p.train_x, width, []).', p.train_y(:));
+        predict = @(z) model.predict(z);
+    otherwise
+        error('Unknown model-agnostic SHAP predictor %s', p.model);
+end
+options = struct('method', p.method, 'n_outputs', 1);
+if isfield(p, 'n_permutations'), options.n_permutations = p.n_permutations; end
+if isfield(p, 'seed'), options.seed = p.seed; end
+background = reshape(p.background, width, []).';
+r = n4m.model_agnostic_shap(X, background, predict, options);
+fields = [matrix('attributions', r.attributions), vector('expected', r.expected), ...
+    vector('predictions', r.predictions)];
+if strcmp(p.model, 'nonlinear') && strcmp(p.method, 'permutation_shap')
+    fields(end + 1) = matrix('attribution_standard_error', r.std_error);
+end
 end
 
 function result = vector(name, value)
