@@ -4,7 +4,8 @@
 use std::collections::BTreeMap;
 
 use dag_ml_core::{ProcedureF64, ProcedureI64, ProcedureOutput, SampleId};
-use n4m::{explain, preflight, Context, Matrix, MatrixRef};
+use n4m::roles::{run_procedure, FitInputs, Params as MethodParams};
+use n4m::{explain, preflight, Context, Matrix, MatrixRef, Model};
 use nirs4all::{ProcedureChartError, ProcedureChartHandler};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -21,6 +22,10 @@ pub fn handlers() -> BTreeMap<String, ProcedureChartHandler> {
         (
             "n4m:diagnostics.explain.tree_shap".into(),
             run_tree as ProcedureChartHandler,
+        ),
+        (
+            "n4m:qualification.affine_stack_predict".into(),
+            run_affine as ProcedureChartHandler,
         ),
     ])
 }
@@ -247,5 +252,53 @@ fn run_tree(p: &Params, values: &[f64], cols: usize, ids: &[SampleId]) -> Output
         matrix("attributions", r.attributions, ids.len(), cols),
         vec("expected", r.expected.data),
         vec("predictions", r.predictions.data),
+    ])
+}
+
+fn run_affine(p: &Params, values: &[f64], cols: usize, ids: &[SampleId]) -> Outputs {
+    const METHOD: &str = "aom_pop.linear_stack_compress";
+    let ctx = Context::new().map_err(owner)?;
+    let query = MatrixRef::row_major(values, ids.len(), cols).map_err(owner)?;
+    let base: Vec<Vec<f64>> = get(p, "base_coefficients")?;
+    let width = base.first().map_or(0, Vec::len);
+    if base.iter().any(|row| row.len() != width) {
+        return Err(ProcedureChartError::Input(
+            "Ragged base coefficients".into(),
+        ));
+    }
+    let flat: Vec<_> = base.iter().flatten().copied().collect();
+    let coefficients = MatrixRef::row_major(&flat, base.len(), width).map_err(owner)?;
+    let weights: Vec<f64> = get::<Vec<Vec<f64>>>(p, "meta_weights")?
+        .into_iter()
+        .flatten()
+        .collect();
+    let mut params = MethodParams::new(&ctx, METHOD).map_err(owner)?;
+    params
+        .set_double_array("base_intercepts", &get::<Vec<f64>>(p, "base_intercepts")?)
+        .map_err(owner)?;
+    params
+        .set_double_array("meta_weights", &weights)
+        .map_err(owner)?;
+    params
+        .set_double_array("meta_intercept", &get::<Vec<f64>>(p, "meta_intercept")?)
+        .map_err(owner)?;
+    let result =
+        run_procedure(&ctx, METHOD, Some(&params), &FitInputs::new(coefficients)).map_err(owner)?;
+    let coefficients = result.double_matrix("coefficients").map_err(owner)?;
+    let intercept = result.double_matrix("intercept").map_err(owner)?;
+    let model = Model::import_linear_predictor(
+        &ctx,
+        get(p, "source_training_samples")?,
+        coefficients.rows,
+        coefficients.cols,
+        &coefficients.data,
+        &intercept.data,
+    )
+    .map_err(owner)?;
+    let predicted = model.predict(&ctx, query).map_err(owner)?;
+    Ok(vec![
+        mat("prediction", predicted),
+        mat("coefficients", coefficients),
+        mat("intercept", intercept),
     ])
 }

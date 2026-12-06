@@ -139,6 +139,11 @@ points, each trial also carries exact ordered `parameter_names` and
 to retrieve them. `enqueue(names, values)` accepts a cell array of such names.
 Call `close` or let the handle destructor release native resources.
 
+`n4m.affine_predict(X, coefficients, intercept)` predicts with the native
+affine model API. Pass a features-by-targets coefficient matrix and one
+intercept per target. An optional fourth argument records the training row
+count when known.
+
 ## Native RolePipeline
 
 ```matlab

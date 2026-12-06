@@ -130,13 +130,20 @@ processes. Attach these receipts with `--prediction-host-replays` when
 staging the SDK preview.
 
 For affine stack compression, run
-`python -m benchmarks.cross_binding.run_affine_stack_wasm --help`. Supply
+`python -m benchmarks.cross_binding.run_affine_stack_charts --help`. Supply
 the preview with the C++ prediction archives, the Core WASM SDK and the
 built Methods JS binding from the qualification. The signed DAG-ML adapter
 runs the preset compression and predicts the same held-out rows. The Core
 archive retains the recipe, coefficients, intercepts and predictions for
 inspection. A fresh process replays that archive before the runner emits
 comparison receipts for `--prediction-host-replays`.
+For `--host rust-linked` and `--host rust-dynamic`, use the corresponding
+`rust_diagnostic_charts` build and pass the same native Methods library used
+for the C++ reference. Each Rust chart verifies the actual library linkage
+and hashes its ordered input rows.
+For `--host octave`, build `n4m_affine_predict_mex` alongside the procedure
+and version MEX modules. The signed Octave controller reads the same
+coefficient matrix and predicts through the native affine model API.
 
 Run the same cases in R with
 `python -m benchmarks.cross_binding.run_affine_stack_r --help` and the

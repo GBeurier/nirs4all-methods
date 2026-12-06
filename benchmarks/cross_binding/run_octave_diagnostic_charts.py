@@ -28,7 +28,8 @@ ENTRY = DRIVERS / "octave_diagnostic_charts.m"
 BINDING = "octave"
 
 
-def measure(out: Path, dag: Path, core: Path, node: str, mode: str, library: Path) -> dict:
+def measure(out: Path, dag: Path, core: Path, node: str, mode: str, library: Path, *,
+            entry: Path = ENTRY, operators: tuple[str, ...] = tuple(f"n4m:{method}" for method in METHODS)) -> dict:
     """Run the Octave operator in the DAG scheduler and seal or replay its original record."""
     sys.path.insert(0, str(dag / "scripts"))
     from qualify_procedure_hosts_r_octave import HostWorker, capture
@@ -37,7 +38,7 @@ def measure(out: Path, dag: Path, core: Path, node: str, mode: str, library: Pat
     dispatcher = dag / "examples/adapters/octave_methods_roles_adapter.m"
     jobs = read_json(out / "initial-workload.json")
     runtime = {"dag_version": version("dag-ml"), "native_library_sha256": hashlib.sha256(library.read_bytes()).hexdigest(),
-               "hostModuleSha256": hashlib.sha256(ENTRY.read_bytes() + dispatcher.read_bytes()).hexdigest()}
+               "hostModuleSha256": hashlib.sha256(entry.read_bytes() + dispatcher.read_bytes()).hexdigest()}
     archive_dir = out / "initial-archives"
     archive_dir.mkdir(exist_ok=True)
     pack, results = [], []
@@ -52,7 +53,7 @@ def measure(out: Path, dag: Path, core: Path, node: str, mode: str, library: Pat
         controller_version = signed_controller_version(BINDING, library_version, runtime)
         dsl, envelope = json.loads(job["dsl"]), json.loads(job["envelope"])
         ids = job["ids"]
-        manifests = manifest(dsl, controller_version, [f"n4m:{operator}" for operator in METHODS])
+        manifests = manifest(dsl, controller_version, list(operators))
         manifests[0]["controller_id"] = CONTROLLER_IDS[BINDING]
         package_id = f"package:n4m.initial.{identifier}"
         if mode == "replay":
@@ -66,10 +67,11 @@ def measure(out: Path, dag: Path, core: Path, node: str, mode: str, library: Pat
         config = {"manifest": manifests[0], "trusted_manifest": manifests[0], "audit_path": str(audit_path),
                   "source": {"source_id": "x", "sample_ids": ids, "rows": {"encoding": "binary64-le-row-major",
                              "file": source.name, "sha256": job["sha"], "shape": [len(ids), job["width"]]}}}
-        with HostWorker(BINDING, config, work, octave_entry=ENTRY) as worker:
+        with HostWorker(BINDING, config, work, octave_entry=entry) as worker:
             if (worker.runtime["library_sha256"] != runtime["native_library_sha256"]
                     or worker.runtime["controller_version"] != controller_version):
                 raise ValueError(f"{identifier}: the Octave adapter loaded a different runtime")
+            runtime["octave_version"] = worker.runtime["octave"]
             runtime["host_description"] = f"GNU Octave {worker.runtime['octave']} with the Methods diagnostic controller"
             outcome = capture(worker, dsl, envelope, manifests, ids, package_id)
             audited, = (json.loads(line) for line in audit_path.read_text().splitlines())

@@ -2149,8 +2149,12 @@ def archived_prediction_host_rows(stage, method, item, hosts, sdk, node, opened=
             language = languages.get(recipe["language"])
             refit = runtime.get("python_refit_replay")
             if recipe.get("profile") in {affine.PROFILE, affine.R_PROFILE}:
-                is_wasm = recipe["profile"] == affine.PROFILE
-                identity, label = ("js_wasm", "WASM via nirs4all") if is_wasm else ("r", "R via nirs4all")
+                chart = recipe["profile"] == affine.PROFILE
+                identity, label = ("js_wasm", "WASM via nirs4all") if chart else ("r", "R via nirs4all")
+                if chart and language == "Octave":
+                    identity, label = "octave", "Octave via nirs4all"
+                if chart and (linkage := runtime.get("methods_binding_linkage")):
+                    identity, label = f"rust_{linkage}", f"Rust via nirs4all ({linkage})"
                 if (method != affine.METHOD or comparison["comparison_kind"] != "host_vs_same_build_pipeline"
                         or identity in identities):
                     raise ValueError(f"{method}/{item['id']}: unexpected or duplicate affine prediction host")
@@ -2162,7 +2166,7 @@ def archived_prediction_host_rows(stage, method, item, hosts, sdk, node, opened=
                 dataset = affine.archived_dataset(stage / item["native"], native["datasetSha256"])
                 source = {**native, "dataset": dataset}
                 link = {"label": f"{label} archive", "path": path.as_posix()}
-                if is_wasm:
+                if chart:
                     original = affine.owner_archive(path)
                     if not (stage / original).resolve().is_relative_to(stage.resolve()):
                         raise ValueError(f"{method}/{item['id']}: affine owner archive leaves the stage")
@@ -2174,7 +2178,7 @@ def archived_prediction_host_rows(stage, method, item, hosts, sdk, node, opened=
                 if not 0 <= value <= tolerance:
                     raise ValueError(f"{method}/{item['id']}: {label} predictions differ from C++ by {value:.17g}")
                 identities.add(identity)
-                pipeline = "Core pipeline" if is_wasm else "R SDK pipeline"
+                pipeline = "Core pipeline" if chart else "R SDK pipeline"
                 rows.append({"name": label, "symbol": f"n4m:{method}", "version": runtime["methods_version"],
                              "language": language, "implementationType": "binding", "bindingRoute": identity,
                              "status": "measured", "cppCheck": "pass", "nativeCheck": "pass",

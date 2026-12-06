@@ -47,5 +47,8 @@ assert(any(strcmp(diagnostics.chain_names, native2unicode(uint8([71 97 117 115 1
 [~, row] = min(min(diagnostics.cv_scores, [], 2));
 assert(diagnostics.selected_chain_index == mod(row - 1, numel(diagnostics.chain_names)));
 
+affine = n4m.affine_predict([4, 2; -1, 3], [2, -1; 0.5, 3], [1, -2], 17);
+assert(isequal(affine, [10, 0; 0.5, 8]));
+
 fprintf("n4m namespace smoke OK (%s)\n", v);
 end
