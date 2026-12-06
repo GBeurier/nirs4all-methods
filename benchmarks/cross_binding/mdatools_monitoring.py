@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Run and verify the external mdatools PLS monitoring profiles."""
+"""Run and verify the external mdatools PLS calibration and monitoring profiles."""
 
 import argparse
 import hashlib
@@ -18,6 +18,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
 )
 
 METHOD = "diagnostics.pls_monitoring"
+DIAGNOSTICS = "diagnostics.pls_diagnostics"
 FIELD = "mdatoolsMonitoringRuns"
 DRIVER = Path(__file__).with_name("qualification_drivers") / "mdatools_monitoring.R"
 PROFILES = ("raw", "adapted")
@@ -34,13 +35,15 @@ def run_id(profile):
     return f"r-mdatools-{profile}"
 
 
-def recipe(params, profile):
-    """Record the exact SIMPLS and monitoring settings."""
+def recipe(params, profile, method=METHOD):
+    """Record the exact SIMPLS and diagnostic settings."""
     return {"language": "R", "engine": "nirs4all-r-sdk", "pipeline": [
-        {"id": "diagnostic", "operator": CALL, "method": METHOD, "parameters": params,
+        {"id": "diagnostic", "operator": CALL if method == METHOD else "mdatools::pls",
+         "method": method, "parameters": params,
          "profile": profile, "pls_algorithm": "simpls",
          "t2_scale": "centered_sample_variance" if profile == "adapted" else "package_score_denominator",
-         "limits": "empirical_type_7" if profile == "adapted" else "ddmoments_extremes"},
+         **({"limits": "empirical_type_7" if profile == "adapted" else "ddmoments_extremes"}
+            if method == METHOD else {"dmodx": "calibration_residual_variance_rank_one"})},
     ]}
 
 
@@ -62,7 +65,9 @@ def library_rows(root, case, sdk, node):
         [root / name for name in archives(case)], sdk, node, packaged_yaml=yaml if yaml.is_file() else None,
     )
     cpp_run = cpp["run"]
-    if not is_cpp_pipeline_reference(cpp["recipe"], cpp_run) or (cpp_run["method"], cpp_run["scenario"]) != (METHOD, case["id"]):
+    method = source["run"]["method"]
+    if (method not in {METHOD, DIAGNOSTICS} or not is_cpp_pipeline_reference(cpp["recipe"], cpp_run)
+            or (cpp_run["method"], cpp_run["scenario"]) != (method, case["id"])):
         raise ValueError(f"{case['id']}: mdatools comparison needs the exact C++ SDK reference")
     if cpp["datasetSha256"] != source["datasetSha256"]:
         raise ValueError(f"{case['id']}: C++ monitoring used different inputs")
@@ -72,12 +77,13 @@ def library_rows(root, case, sdk, node):
     for profile, metadata, record in zip(PROFILES, case[FIELD], external, strict=True):
         saved = record["run"]
         runtime = saved["runtime"]
-        relative = f"{METHOD}/{case['id']}/libraries/{run_id(profile)}.n4a"
+        relative = f"{method}/{case['id']}/libraries/{run_id(profile)}.n4a"
+        declared = recipe(params, profile, method)
         checks = (
             metadata == {"archive": relative, "sha256": record["sha256"], "coldReplay": True},
             (saved["method"], saved["scenario"], saved["mode"], saved["role"]) ==
-            (METHOD, case["id"], "in-n4a", "third_party"),
-            record["recipe"] == recipe(params, profile),
+                (method, case["id"], "in-n4a", "third_party"),
+            record["recipe"] == declared,
             record["datasetSha256"] == cpp["datasetSha256"] == runtime["dataset_sha256"],
             runtime["cpp_reference_sha256"] == cpp["sha256"],
             runtime["source_archive_sha256"] == source["sha256"],
@@ -98,8 +104,14 @@ def library_rows(root, case, sdk, node):
                 "Centers the calibration scores when estimating their sample variance and uses type-7 empirical "
                 "control limits for the recorded monitoring protocol." if profile == "adapted" else
                 "Stock mdatools monitoring distances and its data-driven moment limits.")
+        if method == DIAGNOSTICS:
+            scale = ("Stock mdatools T² uses the fitted score eigenvalue. The adapted profile uses the centered "
+                     "sample variance of those scores." if profile == "raw" else
+                     "T² divides squared fitted scores by the centered sample variance.")
+            note = f"{scale} DModX is derived from the stock Q values and the calibration residual variance."
         note = f"{note} R {runtime['language_version']} · nirs4all {runtime['sdk_version']}."
-        rows.append({"name": "mdatools", "symbol": CALL, "version": runtime["library_version"], "language": "R",
+        rows.append({"name": "mdatools", "symbol": declared["pipeline"][0]["operator"],
+                     "version": runtime["library_version"], "language": "R",
                      "status": "measured", "referenceCheck": "informational" if warning else "pass",
                      "referenceDelta": {"metric": "Maximum absolute field difference",
                                         "value": max(row["max_absolute_error"] for row in comparisons)},
@@ -116,9 +128,10 @@ def measure(rscript, request):
 
 
 def qualify(args):
-    index = json.loads((args.preview / "index.json").read_bytes())[METHOD]
+    method = args.method
+    index = json.loads((args.preview / "index.json").read_bytes())[method]
     args.out.mkdir()
-    shutil.copytree(args.preview / METHOD, args.out / METHOD)
+    shutil.copytree(args.preview / method, args.out / method)
     digest = hashlib.sha256(DRIVER.read_bytes()).hexdigest()
     with TemporaryDirectory(prefix="mdatools-monitoring-") as directory:
         work = Path(directory)
@@ -134,11 +147,12 @@ def qualify(args):
                        "cpp_reference_sha256": cpp["sha256"], "source_archive_sha256": source["sha256"],
                        "driver_sha256": digest, "geometry": observed["geometry"], "elapsed_ms": elapsed_ms}
             sealed = work / case["id"]
-            runs = [{"id": run_id(profile), "mode": "in-n4a", "role": "third_party", "recipe": recipe(params, profile),
+            runs = [{"id": run_id(profile), "mode": "in-n4a", "role": "third_party",
+                     "recipe": recipe(params, profile, method),
                      "runtime": runtime, "outputs": [result(observed[profile], baseline)]} for profile in PROFILES]
-            collect({"method_id": METHOD, "cases": [{"id": case["id"], "inputs": source["dataset"], "runs": runs}]},
+            collect({"method_id": method, "cases": [{"id": case["id"], "inputs": source["dataset"], "runs": runs}]},
                     "diagnostic", sealed, args.core_sdk, args.node)
-            target_dir = args.out / METHOD / case["id"] / "libraries"
+            target_dir = args.out / method / case["id"] / "libraries"
             target_dir.mkdir(exist_ok=True)
             paths = [target_dir / f"{run_id(profile)}.n4a" for profile in PROFILES]
             for path in paths:
@@ -150,7 +164,7 @@ def qualify(args):
             case[FIELD] = [{"archive": str(path.relative_to(args.out)),
                             "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "coldReplay": True} for path in paths]
             library_rows(args.out, case, args.core_sdk, args.node)
-    write_json(args.out / "index.json", {METHOD: index})
+    write_json(args.out / "index.json", {method: index})
     print(f"Sealed and cold-replayed {len(index['cases']) * len(PROFILES)} mdatools comparisons")
 
 
@@ -158,6 +172,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ("preview", "core-sdk", "out"):
         parser.add_argument(f"--{option}", type=Path, required=True)
+    parser.add_argument("--method", choices=(METHOD, DIAGNOSTICS), default=METHOD)
     parser.add_argument("--rscript", default="Rscript")
     parser.add_argument("--node", default="node")
     qualify(parser.parse_args())

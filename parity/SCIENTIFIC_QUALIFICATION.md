@@ -808,6 +808,13 @@ the exact R, SDK and mdatools versions and all ten fields.
 
 Run `python -m benchmarks.cross_binding.mdatools_monitoring --help` for the
 batch that attaches both R SDK results to the existing C++ comparison scopes.
+Use `--method diagnostics.pls_diagnostics` for the two calibration-only
+datasets. Those comparisons use the same stock SIMPLS decomposition.
+The R comparison derives DModX from the calibration Q values with the
+rank-one residual degrees of freedom. On the uncentered fixture, the
+stock mdatools T² differs by up to 6.1462. Using the centered sample
+variance of the same fitted scores reproduces the n4m diagnostics to
+within `6.3e-15` across the measured fields.
 
 HDBSCAN and the PLS-Cox head have no probe fixture, so `--kind diagnostics`
 skips them unless `--cpp-role-runner PATH` names `n4m_standalone_role_runner`.
