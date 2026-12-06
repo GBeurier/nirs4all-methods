@@ -33,6 +33,8 @@ from benchmarks.cross_binding.validation_limits import BEADS_INPUT_SHA256
 SPLINE_SMOOTHING = "augmentation.splines.spline_smoothing"
 SPLINE_REFERENCE_PACKAGES = {"numpy": "1.26.4", "scipy": "1.11.4"}
 FITTED_LOG_REFERENCE = "numpy.log (fitted offset)"
+SPECTRAL_QUALITY_REFERENCE = "NumPy nanvar, nanmin, nanmax and boolean reductions"
+SPECTRAL_QUALITY_OPTIONS = {"max_nan_ratio", "max_zero_ratio", "min_variance", "min_value", "max_value"}
 Q_RESIDUALS = "utilities.q_residuals"
 Q_RESIDUALS_LIMIT_ATOL = 1e-6
 
@@ -2999,6 +3001,19 @@ def augmentation_cases(x):
     )
 
 
+def spectral_quality_mask(values: np.ndarray, options: dict) -> np.ndarray:
+    """Apply the independent NumPy acceptance rule to each spectrum."""
+    with np.errstate(invalid="ignore"):
+        return (
+            (np.isnan(values).mean(axis=1) <= options["max_nan_ratio"])
+            & ((values == 0).mean(axis=1) <= options["max_zero_ratio"])
+            & ~np.isinf(values).any(axis=1)
+            & (np.nanvar(values, axis=1) >= options["min_variance"])
+            & (np.nanmin(values, axis=1) >= options["min_value"])
+            & (np.nanmax(values, axis=1) <= options["max_value"])
+        )
+
+
 def filtering_cases(x):
     from scipy.stats import median_abs_deviation
     from sklearn.feature_selection import VarianceThreshold
@@ -3114,19 +3129,6 @@ def filtering_cases(x):
             ),
         )
 
-    def quality(
-        query, *, max_nan_ratio, max_zero_ratio, min_variance, min_value, max_value
-    ):
-        with np.errstate(invalid="ignore"):
-            return (
-                (np.isnan(query).mean(axis=1) <= max_nan_ratio)
-                & ((query == 0).mean(axis=1) <= max_zero_ratio)
-                & ~np.isinf(query).any(axis=1)
-                & (np.nanvar(query, axis=1) >= min_variance)
-                & (np.nanmin(query, axis=1) >= min_value)
-                & (np.nanmax(query, axis=1) <= max_value)
-            )
-
     options = {
         "max_nan_ratio": 0.25,
         "max_zero_ratio": 0.5,
@@ -3150,8 +3152,8 @@ def filtering_cases(x):
             probe[[0]],
             probe,
             options,
-            "NumPy nanvar, nanmin, nanmax and boolean reductions",
-            lambda probe=probe: quality(probe, **options)[:, None],
+            SPECTRAL_QUALITY_REFERENCE,
+            lambda probe=probe: spectral_quality_mask(probe, options)[:, None],
         )
 
     comp_train = rng.normal(size=(40, 4))
@@ -3168,7 +3170,7 @@ def filtering_cases(x):
 
     def composite(mode):
         high = leverage(comp_train, comp_query, True, None, 0.4)
-        checks = quality(comp_query, **comp_quality)
+        checks = spectral_quality_mask(comp_query, comp_quality)
         assert np.any(high & ~checks) and np.any(checks & ~high)
         return (high & checks if mode == "any" else high | checks)[:, None]
 

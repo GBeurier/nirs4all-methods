@@ -37,6 +37,10 @@ from benchmarks.cross_binding.pipeline_qualification import (
 )
 from benchmarks.cross_binding.run_transform_qualification import runtime_versions
 from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
+from benchmarks.cross_binding.spectral_live_evidence import (
+    SPECTRAL_QUALITY_REFERENCE,
+    spectral_quality_mask,
+)
 
 PROFILE = "python-sdk-calibration-exclusion-v1"
 CAPTURE = "qualification_capture_retained_samples"
@@ -55,7 +59,7 @@ REFERENCES = {
     "filters.y_outlier": "NumPy quantile/standard deviation and SciPy median_abs_deviation",
     "filters.x_outlier": "NumPy empirical covariance and SVD",
     "filters.high_leverage": "NumPy SVD leverage",
-    "filters.spectral_quality": "NumPy nanvar/nanmin/nanmax",
+    "filters.spectral_quality": SPECTRAL_QUALITY_REFERENCE,
     "filters.composite": "NumPy SVD leverage, spectral quality and Boolean masks",
 }
 
@@ -69,17 +73,6 @@ def leverage_mask(x: np.ndarray, params: dict) -> np.ndarray:
     scores = (((centered @ vt[:count].T) ** 2) / (squared[:count] + reg)).sum(axis=1)
     cutoff = params["absolute_threshold"]
     return scores <= (2.0 * scores.mean() if cutoff is None else cutoff)
-
-
-def quality_mask(x: np.ndarray, params: dict) -> np.ndarray:
-    return (
-        (np.isnan(x).mean(axis=1) <= params["max_nan_ratio"])
-        & ((x == 0).mean(axis=1) <= params["max_zero_ratio"])
-        & ~np.isinf(x).any(axis=1)
-        & (np.nanvar(x, axis=1) >= params["min_variance"])
-        & (np.nanmin(x, axis=1) >= params["min_value"])
-        & (np.nanmax(x, axis=1) <= params["max_value"])
-    )
 
 
 def reference_mask(
@@ -124,10 +117,10 @@ def reference_mask(
     if method == "filters.high_leverage":
         return leverage_mask(x, params)
     if method == "filters.spectral_quality":
-        return quality_mask(x, params)
+        return spectral_quality_mask(x, params)
     if method == "filters.composite":
         leverage = leverage_mask(x, params["leverage"])
-        quality = quality_mask(x, params["quality"])
+        quality = spectral_quality_mask(x, params["quality"])
         return leverage & quality if params["mode"] == "any" else leverage | quality
     raise ValueError(f"Unknown independent filter {method}")
 

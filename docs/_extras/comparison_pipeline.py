@@ -10,7 +10,10 @@ from zipfile import ZipFile
 
 from comparison_direct import augmentation_reference_identity, live_diagnostic_identity
 from comparison_matched_direct import project_matched_direct
-from comparison_reference import attach_canonical_reference
+from comparison_reference import (
+    attach_canonical_reference,
+    expose_spectral_quality_reference,
+)
 
 from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
     apply_cpp_pipeline_runs,
@@ -69,6 +72,8 @@ def _annotate_pipeline_references(root, entries, revision=None):
                 runtime = json.loads(archive.read("run.json"))["runtime"]
                 recipe = json.loads(archive.read("recipe.json"))
             language = recipe["language"]
+            if method == "filters.spectral_quality":
+                expose_spectral_quality_reference(reference, recipe, runtime)
             if case.get("kind") == "diagnostics":
                 versions = runtime.get("reference_versions", {})
                 implementation = recipe["pipeline"][0].get("implementation")

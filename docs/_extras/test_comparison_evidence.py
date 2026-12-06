@@ -154,6 +154,35 @@ def test_catalog_uses_the_same_implementation_and_version_in_both_modes():
     assert "referenceOtherVersion" not in other["reference"]
 
 
+def test_spectral_quality_sdk_reference_matches_direct_numpy_only_for_the_recorded_filter():
+    from comparison_reference import (
+        attach_canonical_reference,
+        expose_spectral_quality_reference,
+    )
+
+    params = {"max_nan_ratio": 0.25, "max_zero_ratio": 0.5, "min_variance": 0.02, "min_value": -1, "max_value": 3}
+    step = {"method": "filters.spectral_quality", "kind": "exclude", "operand": "reference",
+            "operator": "NumPy nanvar/nanmin/nanmax", "params": params}
+    observer = {"operator": "qualification_capture_retained_samples"}
+    recipe = {"language": "python", "profile": "python-sdk-calibration-exclusion-v1", "pipeline": [step, observer]}
+    runtime = {"sdk": "nirs4all", "engine_receipt": {"operation": "run"}, "numpy": "2.5.5"}
+    sdk_row = {"name": step["operator"], "symbol": step["operator"], "language": "Python", "version": "2.5.5"}
+    other = dict(sdk_row)
+    expose_spectral_quality_reference(other, {**recipe, "pipeline": [{**step, "operand": "binding"}, observer]}, runtime)
+    assert other == sdk_row
+    expose_spectral_quality_reference(sdk_row, recipe, runtime)
+    direct_row = {"name": "NumPy nanvar, nanmin, nanmax and boolean reductions",
+                  "symbol": "NumPy nanvar, nanmin, nanmax and boolean reductions",
+                  "language": "Python", "version": "numpy 2.5.5"}
+    native = {"name": "n4m", "language": "C++", "executionRoute": "native_c_abi", "referenceCheck": "pass"}
+    cli = {"libraries": [], "variants": [], "reference": direct_row, "native": native}
+    sdk = {"libraries": [], "variants": [], "reference": sdk_row,
+           "native": {"name": "n4m", "language": "Python", "referenceCheck": "pass"}}
+    method = {"id": "filters.spectral_quality", "scenarios": [cli], "pipelineScenarios": [sdk]}
+    attach_canonical_reference(method)
+    assert cli["canonicalReferenceOperand"] == sdk["canonicalReferenceOperand"] == "reference"
+
+
 _CHAIN_SCOPE = "PLS-logistic on the two evaluated multiclass hold-out scopes; not a universal R/scikit-learn equivalence"
 
 

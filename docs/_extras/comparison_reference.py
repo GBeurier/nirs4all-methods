@@ -5,7 +5,11 @@ import warnings
 from collections import Counter
 
 from benchmarks.cross_binding import sdk_recipes
-from benchmarks.cross_binding.spectral_live_evidence import SNV_REFERENCE_CALL
+from benchmarks.cross_binding.spectral_live_evidence import (
+    SNV_REFERENCE_CALL,
+    SPECTRAL_QUALITY_OPTIONS,
+    SPECTRAL_QUALITY_REFERENCE,
+)
 from benchmarks.parity_timing.reference_identity import is_owner_reference
 
 _ANALYTICAL = re.compile(
@@ -36,6 +40,24 @@ def _package_version(row, package, language):
 
 
 _COMPONENT_FIELDS = ("language", "package", "version", "callable")
+
+
+def expose_spectral_quality_reference(row, recipe, runtime):
+    """Use the shared NumPy identity for a recorded calibration-exclusion reference."""
+    receipt = runtime.get("engine_receipt") or {}
+    if (recipe.get("profile") != "python-sdk-calibration-exclusion-v1" or recipe.get("language") != "python"
+            or runtime.get("sdk") != "nirs4all" or receipt.get("operation") != "run"):
+        return
+    steps = recipe.get("pipeline", ())
+    if len(steps) != 2 or not (version := runtime.get("numpy")):
+        return
+    step, observer = steps
+    if (step.get("method") == "filters.spectral_quality" and step.get("kind") == "exclude"
+            and step.get("operand") == "reference"
+            and step.get("operator") in {SPECTRAL_QUALITY_REFERENCE, "NumPy nanvar/nanmin/nanmax"}
+            and set(step.get("params", ())) == SPECTRAL_QUALITY_OPTIONS
+            and observer.get("operator") == "qualification_capture_retained_samples"):
+        row.update(name="NumPy", symbol=SPECTRAL_QUALITY_REFERENCE, language="Python", version=version)
 
 
 def _composition(row):
@@ -212,6 +234,10 @@ def attach_canonical_reference(method):
         row = scenario.get("reference")
         if method["id"] == "preprocessing.scatter.snv":
             _declare_snv_reference(row)
+        if (method["id"] == "filters.spectral_quality" and row
+                and row.get("symbol") == SPECTRAL_QUALITY_REFERENCE and row.get("language") == "Python"
+                and row.get("name") == SPECTRAL_QUALITY_REFERENCE):
+            row["name"] = "NumPy"
         if (method["id"] == "models.multiblock.so_pls" and row
                 and row.get("symbol") == "R multiblock::sopls fitted values at the full calibration component slice"):
             row.update(name="multiblock", symbol="multiblock::sopls")
