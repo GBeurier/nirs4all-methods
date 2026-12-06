@@ -1969,12 +1969,23 @@ RUST_LINKAGES = {"linked", "dynamic"}
 
 def _archived_prediction_host_check(language, method, native, record, run, parameters, named, fingerprints, raw):
     """Check the language-specific identity of a host final fit of one archived Python regression."""
+    from benchmarks.cross_binding.named_fit_input_policy import NAMED_PROFILE, WEIGHT_POLICY
+
     recipe, runtime = record["recipe"], record["run"]["runtime"]
     baseline = prediction_runtime_identity(native["run"]["runtime"])
     # The WASM module is its own build of the revision and records no libn4m digest.
     same_build = ((runtime.get("library_revision") or runtime.get("methods_revision")) == baseline.get("library_revision")
                   and (language == "JavaScript"
                        or runtime.get("native_library_sha256") == baseline.get("native_library_sha256")))
+    source_recipe = native.get("recipe", {})
+    if source_recipe.get("fit_influence"):
+        replay = runtime.get("weight_refit_replay")
+        weights = recipe.get("fit_inputs", {}).get("sample_weight")
+        if source_recipe["fit_influence"] != WEIGHT_POLICY or not replay or weights is None:
+            return False
+        # verify_host_receipt already matches this attestation to the source and recomputes the weight digest.
+        named = {**named, "sample_weight": weights}
+        fingerprints = {**fingerprints, "sample_weight": replay["sample_weight_sha256"]}
     if language == "R":
         return (recipe["language"] == "R" and runtime.get("engine") == "nirs4all-r-sdk" and same_build
                 and bool(runtime.get("fitted_state_replay_exact"))
@@ -1982,21 +1993,10 @@ def _archived_prediction_host_check(language, method, native, record, run, param
                 and recipe.get("fit_inputs", {}) == named
                 and runtime.get("fit_input_raw_f64le_sha256", {}) == fingerprints)
     if language == "JavaScript":
-        from benchmarks.cross_binding.named_fit_input_policy import NAMED_PROFILE, WEIGHT_POLICY
-
         if not (recipe["language"] == "JavaScript" and runtime.get("engine") == "core-wasm-sdk" and same_build
                 and recipe["pipeline"] == [{"class": f"n4m:{method}", "params": parameters}]):
             return False
-        source_recipe = native.get("recipe", {})
         policy = source_recipe.get("na_policy")
-        if source_recipe.get("fit_influence"):
-            replay = runtime.get("weight_refit_replay")
-            weights = recipe.get("fit_inputs", {}).get("sample_weight")
-            if source_recipe["fit_influence"] != WEIGHT_POLICY or not replay or weights is None:
-                return False
-            # verify_host_receipt already matches this attestation to the source and recomputes the weight digest.
-            named = {**named, "sample_weight": weights}
-            fingerprints = {**fingerprints, "sample_weight": replay["sample_weight_sha256"]}
         if named or policy:
             return (recipe.get("inputProfile") == NAMED_PROFILE
                     and recipe.get("na_policy") == policy
@@ -2004,13 +2004,12 @@ def _archived_prediction_host_check(language, method, native, record, run, param
                     and runtime.get("fit_input_raw_f64le_sha256") == fingerprints)
         return (not recipe.get("fit_inputs") and recipe.get("inputProfile") in {None, "matched-float32-storage-v1"}
                 and not recipe.get("na_policy") and not runtime.get("fit_input_raw_f64le_sha256"))
-    if named:
-        # These archived Rust and Octave controllers carry only X and y.
-        return False
     if language == "Rust":
         linkage = runtime.get("methods_binding_linkage")
         attestation, mapping = runtime.get("runtime_attestation", {}), runtime.get("loaded_libn4m", {})
         source_path, mapped = attestation.get("source_library_path"), attestation.get("library_path")
+        integer = {key: sha256(np.asarray(named[key], dtype="<i8").tobytes()).hexdigest()
+                   for key in ("blocks", "feature_groups") if key in named}
         return (recipe["language"] == "Rust" and linkage in RUST_LINKAGES and same_build
                 and bool(runtime.get("fitted_state_replay_exact"))
                 and run["id"] == f"rust-core-{linkage}-{runtime.get('build_profile')}"
@@ -2020,12 +2019,19 @@ def _archived_prediction_host_check(language, method, native, record, run, param
                 and mapping.get("before_first_call") == ([source_path] if linkage == "linked" else [])
                 and mapping.get("after_run") == [mapped] and (mapped == source_path) == (linkage == "linked")
                 and [(step["operator"], step["params"]) for step in recipe["pipeline"]] == [(f"n4m:{method}", parameters)]
-                and not recipe.get("fit_inputs") and not runtime.get("fit_input_raw_f64le_sha256"))
+                and recipe.get("fit_inputs", {}) == named and runtime.get("fit_input_raw_i64le_sha256", {}) == integer
+                and runtime.get("fit_input_raw_f64le_sha256", {}) == {
+                    key: digest for key, digest in fingerprints.items() if key not in integer
+                })
     if language == "Octave":
         attested = runtime.get("attested_input_sha256") or {}
         steps = recipe["pipeline"][0].get("steps")
+        octave_named = {("block_sizes" if key == "blocks" else key): value for key, value in named.items()}
+        octave_hashes = {("block_sizes" if key == "blocks" else key): value for key, value in fingerprints.items()}
         return (recipe["language"] == "Octave" and runtime.get("engine") == "dag-ml-octave-role-pipeline" and same_build
                 and steps == [{"methodId": method, "params": parameters}]
+                and recipe.get("fit_inputs", {}) == octave_named
+                and runtime.get("fit_input_raw_f64le_sha256", {}) == octave_hashes
                 and runtime.get("input_transport") == "binary64 little-endian"
                 and all(attested.get(key) == raw[key] for key in ("x_train", "y_train")))
     return False

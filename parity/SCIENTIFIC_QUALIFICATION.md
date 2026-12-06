@@ -1457,6 +1457,17 @@ regression. Each archive contains the pipeline, input data and ordered results. 
 records numerical failures and controller refusals by scenario and stage.
 The `--matched-hosts` argument takes the `receipt/` directory.
 
+For an older paired SDK archive, both the Octave command and
+`benchmarks.cross_binding.rust_pls_qualification.replay_preview` accept
+`--source-run python-binding --unmatched --attest-python-refit`. Run each
+cohort in its recorded Python SDK environment and pass the pinned Methods
+library with `--native-library`. A source without effective-input hashes
+must reproduce its saved predictions and scores before the host result can
+be admitted. For these archives use `--prediction-host-replays` with the
+Octave `receipt/` directory and each Rust output directory. The stager
+recomputes the named input hashes and attaches the results to the same
+source archive used by the R and WASM routes.
+
 ### Full-host batches over a staged SDK prediction cohort
 
 `run_prediction_full_hosts` plans and batches every host over a staged SDK

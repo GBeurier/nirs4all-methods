@@ -683,15 +683,24 @@ fn main() -> Result<(), String> {
         serde_json::from_slice(member("run.json")?).map_err(|e| e.to_string())?;
     let method = source_run["method"].as_str().ok_or("missing method id")?;
     let recorded = &source_run["runtime"];
+    let (library_digest, library_revision) = if recorded["sdk"] == "nirs4all.run" {
+        (
+            &recorded["methods_library_sha256"],
+            &recorded["methods_revision"],
+        )
+    } else {
+        (
+            &recorded["native_library_sha256"],
+            &recorded["library_revision"],
+        )
+    };
     let mut build_source = serde_json::Map::new();
     let build = match recorded["build_profile"].as_str() {
         Some(build) => build,
         // An archived Python SDK spectra preview omits the build profile of its
         // portable run. Admit it only for the exact library bytes and revision
         // that the archive records.
-        None if recorded["native_library_sha256"] == library.sha.as_str()
-            && recorded["library_revision"] == revision.as_str() =>
-        {
+        None if library_digest == library.sha.as_str() && library_revision == revision.as_str() => {
             build_source.insert(
                 "build_profile_source".into(),
                 json!(

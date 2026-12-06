@@ -13,6 +13,7 @@ from benchmarks.cross_binding.archived_prediction_sources import attest_effectiv
 from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     compare_classification,
+    prediction_runtime_identity,
     read_archive,
 )
 from benchmarks.cross_binding.qualify_predict import BINDING_TOLERANCE, encode_array
@@ -55,7 +56,7 @@ def prepare_case(source, source_path, rust, native_library, library_sha, executa
     the comparison and defaults to the matched cohort's ``python-<build>``.
     """
     identity = rust["runtime"]
-    recorded = source["run"]["runtime"]
+    recorded = prediction_runtime_identity(source["run"]["runtime"])
     method = source["run"]["method"]
     scenario = f"{source['run']['scenario']}-rust-core"
     build = recorded.get("build_profile") or identity["build_profile"]

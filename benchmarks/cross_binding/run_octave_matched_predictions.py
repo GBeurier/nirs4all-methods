@@ -30,6 +30,7 @@ from benchmarks.cross_binding.archived_prediction_sources import (
 )
 from benchmarks.cross_binding.pipeline_qualification import (
     collect,
+    prediction_runtime_identity,
     read_archive,
     write_json,
 )
@@ -101,8 +102,8 @@ def plan_case(args, adapter, method, case):
               "y_train": np.asarray(fit["y"], dtype="<f4").astype("<f8"),
               "x_eval": np.asarray(evaluate["x"], dtype="<f8")}
     effective = {key: sha(encode_array(values)) for key, values in arrays.items()}
-    runtime = run["runtime"]
-    if runtime.get("native_library_sha256") != args.native_sha:
+    runtime = prediction_runtime_identity(run["runtime"])
+    if (runtime.get("native_library_sha256"), runtime.get("library_revision")) != (args.native_sha, args.methods_revision):
         raise ValueError(f"{case['id']}: the archive used another Methods library")
     refit = attest_effective_inputs(source, data, args.sdk_runtime, effective)
     weighted = bool(recipe.get("fit_influence"))
@@ -183,7 +184,7 @@ def execute(args, adapter, plan):
         raise ValueError(f"{identifier}: the Octave controller did not attest the archived binary64 inputs")
     runtime.update(
         build_profile="dev-release", engine="dag-ml-octave-role-pipeline",
-        library_revision=source["run"]["runtime"]["library_revision"],
+        library_revision=args.methods_revision,
         methods_revision=args.methods_revision, native_library_sha256=args.native_sha,
         input_archive_sha256=source["sha256"], dataset_sha256=source["datasetSha256"],
         effective_input_sha256=plan["effective"], effective_input_raw_f64le_sha256=raw,
@@ -268,7 +269,7 @@ def main():
     index = json.loads((args.preview / "index.json").read_bytes())
     cohorts, refusals, failures = defaultdict(list), [], []
     for method, case in archived_cases(index, methods=args.method, cases=args.case, source_run=args.source_run,
-                                       matched=not args.unmatched):
+                                       matched=not args.unmatched, kinds=("prediction", None) if args.unmatched else ("prediction",)):
         plan, refused = plan_case(args, adapter, method, case)
         if plan is not None:
             result, refused = execute(args, adapter, plan)

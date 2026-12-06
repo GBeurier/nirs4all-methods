@@ -25,11 +25,11 @@ from benchmarks.cross_binding.rust_pls_qualification.collect_rust import (
 )
 
 
-def sources(preview, methods, retry, source_run=PORTABLE_RUN, matched=True):
+def sources(preview, methods, retry, source_run=PORTABLE_RUN, matched=True, cases=None):
     index = json.loads((preview / "index.json").read_bytes())
     selected = {}
-    for method, case in archived_cases(index, methods=methods, source_run=source_run, matched=matched,
-                                       kinds={"prediction", "classification"}):
+    kinds = {"prediction", "classification"} if matched else {"prediction", "classification", None}
+    for method, case in archived_cases(index, methods=methods, cases=cases, source_run=source_run, matched=matched, kinds=kinds):
         if retry is None or (method, Path(case["native"]).parent.name) in retry:
             selected.setdefault(method, []).append(preview / case["native"])
     yield from selected.items()
@@ -98,7 +98,7 @@ def replay(args):
         retry = {(row["method"], row["scenario"])
                  for row in json.loads(args.retry_from.read_bytes())["failures"]}
     with ThreadPoolExecutor(max_workers=args.workers) as executor:
-        for method, paths in sources(args.preview, args.method, retry, args.source_run, not args.unmatched):
+        for method, paths in sources(args.preview, args.method, retry, args.source_run, not args.unmatched, args.case):
             records = read_archives(paths, args.core_sdk, args.node)
             cases = []
             jobs, ready = [], []
@@ -147,6 +147,7 @@ def main():
     parser.add_argument("--node", default="node")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--method", action="append", help="Restrict the batch to these catalog method IDs")
+    parser.add_argument("--case", action="append", metavar="METHOD/SCENARIO", help="Restrict to these cases")
     parser.add_argument("--retry-from", type=Path, help="Prior batch summary that identifies the cases to repeat")
     parser.add_argument("--source-run", default=PORTABLE_RUN, help="Run name of the archived Python operand (default python-dev-release)")
     parser.add_argument("--unmatched", action="store_true", help="Also replay cases without a matched receipt")

@@ -1,7 +1,9 @@
 """Language-specific identity of a host final fit of an archived Python SDK regression."""
 
 from copy import deepcopy
+from hashlib import sha256
 from pathlib import Path
+from struct import pack
 
 import pytest
 
@@ -84,12 +86,12 @@ def test_another_parameter_set_is_refused(language):
 
 
 @pytest.mark.parametrize("language", ["JavaScript", "Octave"])
-def test_core_wasm_and_dag_octave_refuse_named_fit_inputs(language):
+def test_source_named_fit_inputs_must_appear_in_the_host_recipe(language):
     record, run = host(language)
     assert not check(language, record, run, named={"blocks": [0, 1]})
 
 
-def test_only_r_carries_named_fit_inputs_with_their_raw_fingerprints():
+def test_r_checks_named_fit_inputs_with_their_raw_fingerprints():
     named, fingerprints = {"blocks": [0, 1]}, {"blocks": "d" * 64}
     record, run = host("R")
     record["recipe"]["fit_inputs"] = dict(named)
@@ -112,6 +114,30 @@ def test_core_wasm_named_profile_requires_the_archived_fit_inputs_and_fingerprin
     assert not check("JavaScript", record, run, named=named, fingerprints={"blocks": "e" * 64})
     record["recipe"].pop("inputProfile")
     assert not check("JavaScript", record, run, named=named, fingerprints=fingerprints)
+
+
+def test_rust_checks_named_integer_and_float_operands_separately():
+    record, run = host("Rust")
+    named = {"blocks": [2, 2], "X_target": "target_domain"}
+    fingerprints = {"blocks": sha256(pack("<dd", 2, 2)).hexdigest(), "X_target": "d" * 64}
+    record["recipe"]["fit_inputs"] = named
+    runtime = record["run"]["runtime"]
+    runtime["fit_input_raw_i64le_sha256"] = {"blocks": sha256(pack("<qq", 2, 2)).hexdigest()}
+    runtime["fit_input_raw_f64le_sha256"] = {"X_target": fingerprints["X_target"]}
+    assert check("Rust", record, run, named=named, fingerprints=fingerprints)
+    runtime["fit_input_raw_i64le_sha256"]["blocks"] = fingerprints["blocks"]
+    assert not check("Rust", record, run, named=named, fingerprints=fingerprints)
+
+
+def test_octave_checks_block_sizes_using_its_owner_input_name():
+    record, run = host("Octave")
+    named = {"blocks": [2, 2]}
+    fingerprints = {"blocks": "d" * 64}
+    record["recipe"]["fit_inputs"] = {"block_sizes": [2, 2]}
+    record["run"]["runtime"]["fit_input_raw_f64le_sha256"] = {"block_sizes": fingerprints["blocks"]}
+    assert check("Octave", record, run, named=named, fingerprints=fingerprints)
+    record["recipe"]["fit_inputs"] = {"block_sizes": [1, 3]}
+    assert not check("Octave", record, run, named=named, fingerprints=fingerprints)
 
 
 def test_a_rust_host_that_fitted_named_inputs_the_archive_does_not_have_is_refused():
