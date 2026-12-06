@@ -33,6 +33,8 @@ from benchmarks.cross_binding.classification_third_party import (
     PROFILES_BY_RUN,
     Profile,
     Recorder,
+    cpp_archive,
+    declared_tolerance,
     direct_blocks,
     identity_of,
     match_output_fields,
@@ -73,23 +75,6 @@ def _members(path: Path) -> dict:
 def _git(*arguments) -> str:
     return subprocess.run(["git", "-C", str(Path(__file__).resolve().parent), *arguments],
                           capture_output=True, text=True, check=True).stdout.strip()
-
-
-def declared_tolerance(case: dict) -> float:
-    """Use the declared tolerance for per-class fields and compare labels exactly."""
-    return max((row["atol"] for row in case["classOutputs"] if "atol" in row), default=0.0)
-
-
-def cpp_archive(root: Path, method: str, case: dict) -> Path:
-    """Locate the staged C++ operand inside its own case directory."""
-    folder = root / method / case["id"]
-    if operand := case.get("cppReference") or case.get("cppNative"):
-        path = root / operand["archive"]
-    else:
-        path = folder / "native-cpp" / "cpp-sdk-reference.n4a"
-    if not path.resolve().is_relative_to(folder.resolve()) or path.suffix != ".n4a":
-        raise ValueError(f"{method}/{case['id']}: invalid C++ operand path")
-    return path
 
 
 def case_operands(preview: Path, method: str, case: dict) -> tuple[Path, Path, Path, float]:

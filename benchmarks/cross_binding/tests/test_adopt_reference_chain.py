@@ -11,6 +11,7 @@ from benchmarks.cross_binding import adopt_reference_chain as adopt
 from benchmarks.cross_binding.classification_third_party import (
     LOGISTIC,
     PROBABILITIES,
+    declared_tolerance,
     inverse_link_probabilities,
     match_output_fields,
     outputs_sha256,
@@ -19,7 +20,7 @@ from benchmarks.cross_binding.run_classification_reference_chain import (
     PROFILE,
     RUN_ID,
 )
-from benchmarks.cross_binding.run_classification_third_party import case_operands, declared_tolerance
+from benchmarks.cross_binding.run_classification_third_party import case_operands
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "docs" / "_extras"))
 import comparison_reference

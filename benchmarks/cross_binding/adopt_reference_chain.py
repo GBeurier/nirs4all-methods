@@ -30,6 +30,8 @@ from benchmarks.cross_binding.classification_third_party import (
     KKT_LIMIT,
     LOGISTIC,
     SLOPE_PENALTY,
+    cpp_archive,
+    declared_tolerance,
     match_output_fields,
     outputs_sha256,
 )
@@ -46,10 +48,6 @@ from benchmarks.cross_binding.run_classification_reference_chain import (
     PROFILE,
     RUN_ID,
     shared_fields,
-)
-from benchmarks.cross_binding.run_classification_third_party import (
-    cpp_archive,
-    declared_tolerance,
 )
 
 LABELS = "Different predicted class labels"

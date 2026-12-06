@@ -237,6 +237,23 @@ PROFILES = {
 PROFILES_BY_RUN = {(method, profile.run_id): profile for method, profiles in PROFILES.items() for profile in profiles}
 
 
+def declared_tolerance(case: dict) -> float:
+    """Use the declared tolerance for per-class fields and compare labels exactly."""
+    return max((row["atol"] for row in case["classOutputs"] if "atol" in row), default=0.0)
+
+
+def cpp_archive(root: Path, method: str, case: dict) -> Path:
+    """Locate the staged C++ operand inside its own case directory."""
+    folder = root / method / case["id"]
+    if operand := case.get("cppReference") or case.get("cppNative"):
+        path = root / operand["archive"]
+    else:
+        path = folder / "native-cpp" / "cpp-sdk-reference.n4a"
+    if not path.resolve().is_relative_to(folder.resolve()) or path.suffix != ".n4a":
+        raise ValueError(f"{method}/{case['id']}: invalid C++ operand path")
+    return path
+
+
 def declared_profile(method: str) -> Profile:
     """The declared composition of a method (the first profile), the one whose difference is named."""
     return PROFILES[method][0]

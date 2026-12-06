@@ -27,8 +27,12 @@ canonical reference: it is only confirmed when the scope's canonical comparison 
 
 from __future__ import annotations
 
+import json
 import math
 import re
+import shutil
+from collections import defaultdict
+from pathlib import Path
 
 from benchmarks.cross_binding.classification_third_party import (
     DESIGN_LIMIT,
@@ -36,18 +40,24 @@ from benchmarks.cross_binding.classification_third_party import (
     LINK_LIMIT,
     MGCV_LOGISTIC,
     OBSERVATION_KEYS,
+    PROFILES,
     PROFILES_BY_RUN,
     SIMPLS_CALL_TEXT,
     SPARSE,
     SPLS_ARGMAX,
     RPlsMgcvBaseline,
+    cpp_archive,
+    declared_tolerance,
     outputs_sha256,
     splsda_call,
     third_party_recipe,
 )
 from benchmarks.cross_binding.pipeline_qualification import (
     classification_check,
+    classification_delta,
     describe_classification,
+    read_archives,
+    write_json,
 )
 
 HEX40 = re.compile(r"[0-9a-f]{40}")
@@ -56,6 +66,7 @@ REFERENCE_RUN = "python-reference"
 CPP_RUN = "n4m-cpp-pipeline"
 SCOPE = "full calibration refit and ordered held-out classification"
 RECORD_KEYS = ("left", "right", "fields", "tolerance", "max_absolute_difference", "status")
+RECEIPT = "classification-libraries.json"
 
 
 def _need(where: str, condition, message: str) -> None:
@@ -269,3 +280,87 @@ def third_party_row(record: dict, facts: dict, delta: dict) -> dict:
         "referenceCheck": "pass" if facts["status"] == "pass" else "informational" if warning else "fail",
         "externalWarning": warning, "note": note,
     }
+
+
+def staged_library_rows(stage: Path, method: str, case: dict, controls: list[dict], sdk: Path, node: str):
+    """Recompute classifier library rows from their sealed archives and the staged operands."""
+    label = f"{method}/{case['id']}"
+    by_id = {}
+    for control in controls:
+        run, = control["runs"]
+        run_id = run["id"]
+        expected = f"{label}/{run_id}.n4a"
+        _need(label, (method, run_id) in PROFILES_BY_RUN and run["archive"] == expected and run_id not in by_id,
+              "unexpected or duplicate staged comparator")
+        by_id[run_id] = (control, run)
+    records = read_archives([stage / case["native"], stage / case["reference"], cpp_archive(stage, method, case),
+                             *(stage / run["archive"] for _, run in by_id.values())], sdk, node)
+    portable, reference, cpp, *alternatives = records
+    tolerance = declared_tolerance(case)
+    evidence = {}
+    for (run_id, (control, run)), record in zip(by_id.items(), alternatives, strict=True):
+        _need(label, run["runtime"] == record["run"]["runtime"], "staged comparator runtime differs from its receipt")
+        facts = verify_third_party_run(label, method, control, run, record, portable, reference, tolerance,
+                                      portable["sha256"], reference["sha256"], cpp, cpp["sha256"])
+        evidence[run_id] = (facts, record, run)
+    cpp_matches = classification_check(cpp["result"], portable["result"], 0.0, CPP_RUN, PORTABLE_RUN)["status"] == "pass"
+    confirm_differences([facts for facts, _, _ in evidence.values()], case["comparison"]["status"] == "pass" and cpp_matches)
+    rows, links = [], []
+    for profile in PROFILES[method]:
+        if profile.run_id not in evidence:
+            continue
+        facts, record, run = evidence[profile.run_id]
+        step, reference_step = record["recipe"]["pipeline"][-1], reference["recipe"]["pipeline"][-1]
+        if (step["operator"] == reference_step["operator"] and step["params"] == reference_step["params"]
+                and facts["versions"] == reference["run"]["runtime"].get("reference_versions")):
+            continue  # The same package chain already supplies the reference row.
+        reference_facts = {**facts, "status": facts["reference"]["status"]}
+        rows.append(third_party_row(record, reference_facts, classification_delta(facts["reference"])))
+        links.append({"label": profile.archive_label, "path": run["archive"], "sha256": record["sha256"]})
+    return rows, links
+
+
+def stage_libraries(sources: list[Path], stage: Path, catalog: dict, sdk: Path, node: str) -> None:
+    """Attach fresh classifier comparisons to the existing, unmodified archived scopes."""
+    grouped = defaultdict(list)
+    for source in sources:
+        receipts = sorted(source.glob("*/*/comparison-index.json"))
+        if not receipts:
+            raise ValueError(f"{source}: no measured classifier library receipts")
+        for path in receipts:
+            bundle = json.loads(path.read_bytes())
+            method = bundle["method_id"]
+            for control in bundle["cases"]:
+                run, = control["runs"]
+                profile = PROFILES_BY_RUN[method, run["id"]]
+                case, = (case for case in catalog[method]["cases"] if case.get("kind") == "classification"
+                         and "matchedReceipt" not in case
+                         and profile.case_id(case.get("archiveScenario", case["id"])) == control["id"])
+                expected = f"{control['id']}/{profile.run_id}.n4a"
+                _need(method, run["archive"] == expected, "unexpected measured comparator path")
+                grouped[method, case["id"]].append((control, path.parent / expected))
+    for (method, identifier), measured in grouped.items():
+        entry = catalog[method]
+        case, = (case for case in entry["cases"] if case["id"] == identifier)
+        scenario, = (row for row in entry["scenarios"] if row["id"] == identifier)
+        directory = stage / method / identifier
+        controls = []
+        kept = list(zip(scenario["libraries"], case.get("libraryArchives", []), strict=True))
+        if previous := case.get("classificationLibraryReceipt"):
+            _need(method, previous == f"{method}/{identifier}/{RECEIPT}", "unexpected classifier library receipt path")
+            controls = json.loads((stage / previous).read_bytes())
+            _, previous_links = staged_library_rows(stage, method, case, controls, sdk, node)
+            previous_archives = {link["path"] for link in previous_links}
+            kept = [(row, link) for row, link in kept if link["path"] not in previous_archives]
+        for control, source in measured:
+            target = directory / source.name
+            if target.exists():
+                raise FileExistsError(target)
+            shutil.copyfile(source, target)
+            run, = control["runs"]
+            controls.append({**control, "runs": [{**run, "archive": target.relative_to(stage).as_posix()}]})
+        rows, links = staged_library_rows(stage, method, case, controls, sdk, node)
+        write_json(directory / RECEIPT, controls)
+        case["classificationLibraryReceipt"] = f"{method}/{identifier}/{RECEIPT}"
+        case["libraryArchives"] = [*(link for _, link in kept), *links]
+        scenario["libraries"] = [*(row for row, _ in kept), *rows]

@@ -31,6 +31,8 @@ from benchmarks.cross_binding.classification_third_party import (
     MGCV_LOGISTIC,
     PROFILES_BY_RUN,
     Recorder,
+    cpp_archive,
+    declared_tolerance,
     direct_blocks,
     identity_of,
     match_output_fields,
@@ -52,8 +54,6 @@ from benchmarks.cross_binding.run_classification_third_party import (
     _members,
     _sdk_attr,
     _sdk_provenance,
-    cpp_archive,
-    declared_tolerance,
 )
 
 RUN_ID = "r-reference"

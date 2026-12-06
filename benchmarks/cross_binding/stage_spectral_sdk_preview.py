@@ -45,6 +45,8 @@ from benchmarks.cross_binding.build_conformance import (
     require_same_scope,
     rows_agree,
 )
+from benchmarks.cross_binding.classification_library_evidence import RECEIPT as CLASSIFICATION_LIBRARY_RECEIPT
+from benchmarks.cross_binding.classification_library_evidence import stage_libraries, staged_library_rows
 from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
     stage_cpp_pipeline_replays,
     staged_cpp_reference,
@@ -1345,6 +1347,17 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
         if case["kind"] == "classification":
             verified, verified_case = classification_pair(stage / method, method, receipt, sdk, node)
             reproject_classification_reference(stage, method, case, verified_case, verified, sdk, node)
+            if relative := case.get("classificationLibraryReceipt"):
+                expected = f"{method}/{case['id']}/{CLASSIFICATION_LIBRARY_RECEIPT}"
+                if relative != expected:
+                    raise ValueError(f"{method}/{case['id']}: invalid classifier library receipt path")
+                controls = json.loads((stage / relative).read_bytes())
+                rows, links = staged_library_rows(stage, method, case, controls, sdk, node)
+                verified["libraries"].extend(rows)
+                verified_case["libraryArchives"] = [*verified_case.get("libraryArchives", []), *links]
+                if not library_rows_match(verified["libraries"], scenario["libraries"]):
+                    raise ValueError(f"{method}/{case['id']}: staged classifier library rows differ from their archives")
+                verified["libraries"] = scenario["libraries"]  # locally measured timings may augment library rows
             if (any(case.get(key) != value for key, value in verified_case.items())
                     or scientific_fields(verified) != scientific_fields(scenario)):
                 raise ValueError(f"{method}/{case['id']}: staged classification rows differ from their archives")
@@ -2802,6 +2815,8 @@ def main():
     parser.add_argument("--retention-hosts", action="append", type=Path, default=[],
                         help="Attach cold-replayed calibration retention SDK host receipts to their exact Python cases")
     parser.add_argument("--classification-recorded", action="append", type=Path, default=[])
+    parser.add_argument("--classification-libraries", action="append", type=Path, default=[],
+                        help="attach third-party measurements to staged classifier scopes")
     parser.add_argument("--diagnostic-recorded", action="append", type=Path, default=[])
     parser.add_argument("--diagnostic-hosts", action="append", type=Path, default=[],
                         help="Attach matched R SDK diagnostics to their archived Python peers")
@@ -2965,6 +2980,8 @@ def main():
                 write_json(receipt_path, {"method_id": method, "cases": cases})
         for source in args.diagnostic_hosts:
             stage_diagnostic_hosts(source, stage, catalog, args.core_sdk, args.node)
+        if args.classification_libraries:
+            stage_libraries(args.classification_libraries, stage, catalog, args.core_sdk, args.node)
         for source in args.retention_hosts:
             report["retention_hosts"] = report.get("retention_hosts", 0) + retention_publication.stage_retention_hosts(
                 source, stage, catalog, args.core_sdk, args.node,
