@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 from zipfile import ZipFile
 
-from comparison_direct import live_diagnostic_identity
+from comparison_direct import augmentation_reference_identity, live_diagnostic_identity
 from comparison_matched_direct import project_matched_direct
 from comparison_reference import attach_canonical_reference
 
@@ -74,6 +74,12 @@ def _annotate_pipeline_references(root, entries, revision=None):
                 implementation = recipe["pipeline"][0].get("implementation")
                 reference.update(live_diagnostic_identity(method, implementation, versions)
                                  or live_diagnostic_identity(method, reference.get("symbol"), versions))
+            if case.get("partition") == "generated_calibration":
+                step = next((node for node in recipe["pipeline"] if node["id"] == "augmenter"), {})
+                seed = runtime.get("seed")
+                if (language == "Python" and type(seed) is int and step.get("params", {}).get("seed") == seed
+                        and step.get("shared_profile", [])[:1] == [method]):
+                    reference.update(augmentation_reference_identity(method, step.get("reference_symbol"), runtime))
             if (method == EQUAL_BLOCK_METHOD and language == "R"
                     and recipe["pipeline"][-1].get("call") == "multiblock::mbpls"
                     and recipe["pipeline"][-1].get("params", {}).get("blockScale") == "none"):

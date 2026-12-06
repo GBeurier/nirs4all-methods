@@ -16,6 +16,14 @@ from benchmarks.cross_binding.validation_limits import library_numerical_limit
 SPECTRAL = "live-spectral-v1.json"
 DIAGNOSTICS = "diagnostics-live-evidence-v1.json"
 METRIC_LABELS = {"rmse_rel": "Relative RMSE"}
+AUGMENTATION_REFERENCE_CALLS = {
+    "NumPy PCG64 and scipy.ndimage.gaussian_filter1d (mirror)": ("scipy.ndimage.gaussian_filter1d(mode='mirror')",),
+    "NumPy PCG64 and scipy.ndimage.gaussian_filter1d (reflect)": ("scipy.ndimage.gaussian_filter1d(mode='reflect')",),
+    "NumPy PCG64 and scipy.interpolate.CubicSpline": ("scipy.interpolate.CubicSpline",),
+    "NumPy PCG64 and scipy.interpolate.make_interp_spline and BSpline": (
+        "scipy.interpolate.make_interp_spline", "scipy.interpolate.BSpline",
+    ),
+}
 SCOPED_PROFILES = {
     SPECTRAL: "Spectral and diagnostic comparisons",
     "registry-heldout-evidence-v1.json": "Held-out prediction",
@@ -71,6 +79,26 @@ def live_diagnostic_identity(method, symbol, versions):
         return {"name": "SHAP", "implementationName": "SHAP", "symbol": "shap.ExactExplainer",
                 "version": version}
     return diagnostic_reference_identity(method, symbol, versions)
+
+
+def augmentation_reference_identity(method, symbol, versions):
+    """Publish the seeded SciPy oracle shared by direct and SDK augmentation runs."""
+    if not (method.startswith("augmentation.") and (calls := AUGMENTATION_REFERENCE_CALLS.get(symbol))
+            and versions.get("numpy") and versions.get("scipy")):
+        return {}
+    name = "NumPy + SciPy"
+    components = [("numpy", "numpy.random.PCG64"), *(("scipy", call) for call in calls)]
+    return {
+        "name": name, "implementationName": name, "symbol": symbol.removeprefix("NumPy PCG64 and "),
+        "version": f"numpy {versions['numpy']}, scipy {versions['scipy']}",
+        "composition": {
+            "scope": "The declared PCG64 seed and SciPy operations on one ordered calibration batch",
+            "components": [
+                {"language": "Python", "package": package, "version": versions[package], "callable": call}
+                for package, call in components
+            ],
+        },
+    }
 
 
 def _measurement(key, operand, build, hardware):
@@ -174,6 +202,10 @@ def add_direct_evidence(view, filename, receipt, cells):
             rows[canonical].update(live_diagnostic_identity(
                 cell["method"], operand.get("symbol") or operand.get("library"), operand.get("versions", {}),
             ))
+            if filename == SPECTRAL and type(case.get("seed")) is int:
+                rows[canonical].update(augmentation_reference_identity(
+                    cell["method"], operand.get("symbol"), operand.get("versions", {}),
+                ))
         if filename == "registry-heldout-evidence-v1.json":
             operand = cell["operands"][canonical]
             symbol, versions = operand.get("implementation"), operand.get("versions", {})
