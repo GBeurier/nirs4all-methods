@@ -697,6 +697,26 @@ def selection_pair(directory, method, case, sdk, node):
     return scenario, item
 
 
+def extend_selection_archives(staged, source, previous, incoming):
+    """Append fresh stock alternatives to a selector receipt without replacing its measured routes."""
+    identifier = incoming["id"]
+    runs, comparisons = previous["runs"], previous["comparisons"]
+    added = incoming["runs"][len(runs):]
+    if (previous != {**incoming, "runs": incoming["runs"][:len(runs)],
+                    "comparisons": incoming["comparisons"][:len(comparisons)]}
+            or any(run["role"] != "third_party" for run in added)
+            or len(incoming["comparisons"]) != len(comparisons) + len(added)):
+        raise ValueError(f"{identifier}: the selector extension changes an existing comparison")
+    for run in runs:
+        relative = run["archive"]
+        if sha256((staged / relative).read_bytes()).digest() != sha256((source / relative).read_bytes()).digest():
+            raise ValueError(f"{identifier}: the selector extension changes {relative}")
+    for run in added:
+        relative = run["archive"]
+        with (source / relative).open("rb") as archive, (staged / relative).open("xb") as target:
+            shutil.copyfileobj(archive, target)
+
+
 def retention_pair(directory, method, case, sdk, node):
     """Project verified calibration masks and retained identities into the preview catalog."""
     identifier = path_key(case["id"])
@@ -2832,6 +2852,15 @@ def main():
                     scenario, item = job.result()
                     identifier = item["id"]
                     source_dir, target_dir = path.parent / identifier, directory / identifier
+                    if output_kind == "selection" and identifier in existing:
+                        position, = (i for i, row in enumerate(cases) if row["id"] == identifier)
+                        extend_selection_archives(directory, path.parent, cases[position], case)
+                        cases[position] = case
+                        stored, = (row for row in entry["scenarios"] if row["id"] == identifier)
+                        stored["libraries"] = scenario["libraries"]
+                        if "libraryArchives" in item:
+                            existing[identifier]["libraryArchives"] = item["libraryArchives"]
+                        continue
                     if output_kind == "diagnostics" and identifier in existing:
                         if {"diagnosticHostReceipt", "diagnosticProcedureHostReceipt"} & existing[identifier].keys():
                             raise ValueError(f"{method}/{identifier}: cannot replace a paired diagnostic baseline")

@@ -348,6 +348,25 @@ def test_carsalgo_requires_the_stock_fit_seed_and_its_pls_dependency():
     assert "random_state" in refusal(candidate, measured, "third_party", method)
 
 
+def test_staging_appends_a_selector_alternative_without_replacing_existing_archives(tmp_path):
+    from benchmarks.cross_binding.stage_spectral_sdk_preview import extend_selection_archives
+
+    staged, source = tmp_path / "staged", tmp_path / "source"
+    for folder in (staged, source):
+        (folder / "s").mkdir(parents=True)
+        (folder / "s/python-binding.n4a").write_bytes(b"original sealed archive")
+    previous = {"id": "s", "runs": [{"role": "binding", "archive": "s/python-binding.n4a"}],
+                "comparisons": [{"passed": True}]}
+    row = {"role": "third_party", "archive": "s/python-third-party-carsalgo.n4a"}
+    incoming = {**previous, "runs": [*previous["runs"], row], "comparisons": [*previous["comparisons"], {"different_columns": [1]}]}
+    (source / row["archive"]).write_bytes(b"new sealed archive")
+    extend_selection_archives(staged, source, previous, incoming)
+    assert (staged / row["archive"]).read_bytes() == b"new sealed archive"
+    (source / "s/python-binding.n4a").write_bytes(b"different sealed archive")
+    with pytest.raises(ValueError, match="selector extension changes s/python-binding.n4a"):
+        extend_selection_archives(staged, source, previous, incoming)
+
+
 def test_a_third_party_recipe_of_the_true_shape_replaces_only_the_shape_and_names_the_ambient_defaults():
     runner = pytest.importorskip("benchmarks.cross_binding.run_selector_qualification")
     registry = pytest.importorskip("benchmarks.parity_timing.registry")
