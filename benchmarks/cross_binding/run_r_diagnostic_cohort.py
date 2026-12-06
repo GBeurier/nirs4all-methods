@@ -130,6 +130,8 @@ ROUTED: dict[str, tuple[str, str | None]] = {
     "factor_association": ("row_index", None),
     "pca_resolved": ("row_index", None),
     "tree_shap": ("fit_y", None),
+    "fanova": ("fit_y", None),
+    "mixed": ("fit_y", None),
     # Supplemental suite (sdk_diagnostic_supplements field layout).
     supplements.AOM_SCORES: (
         "fit_y",
@@ -786,12 +788,7 @@ def experiment(args: argparse.Namespace) -> int:
         },
         "refusals": refusals,
         "exclusions": exclusions,
-        "optional_backends": {
-            "status": "unsupported on this library",
-            "python_suite_refusals": "fanova (4 cases) and mixed (4 cases) are refused "
-            "by the Python public entry points in the matched evidence",
-            "r_public_entry_points": backends["optional_backends"],
-        },
+        "optional_backends": backends["optional_backends"],
     })
     return int(any(row["status"] != "pass" for row in summary))
 

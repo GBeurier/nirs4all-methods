@@ -59,6 +59,14 @@ def test_every_routed_operation_has_an_r_adapter_and_declared_reference():
             assert (reference is not None) == (
                 entry in driver_branches("supplemental_reference", SUPPLEMENTS)), entry
             continue
+        if entry in {"fanova", "mixed"}:
+            operation = "fanova" if entry == "fanova" else "mixed_effects"
+            recipe = r_recipe("analysis", {"entry": entry, "label": "example", "parameters": {}}, "binding")
+            step, = recipe["pipeline"]
+            assert step["sdk_y"] == "fit_y" and reference is None
+            assert f"n4m::{operation}(" in source
+            assert "analysis_fields(node$entry, data, params)" in source
+            continue
         assert entry in (preflight if entry in PREFLIGHT else binding), entry
         assert (reference is not None) == (entry in references), entry
     assert not {entry for entry, _ in EXCLUDED} - set(ROUTED) - {

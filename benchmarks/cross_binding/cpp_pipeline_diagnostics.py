@@ -13,7 +13,7 @@ from pathlib import Path
 
 from n4m._ffi import library_path
 
-from benchmarks.cross_binding.diagnostics_live_evidence import profile
+from benchmarks.cross_binding.diagnostics_live_evidence import declaration, profile
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_DIAGNOSTIC_OPERATOR,
     CPP_METHOD_BASIS,
@@ -132,6 +132,8 @@ def measure(method, case, primary, build_root, revision, role_runner=None):
         measured["symbol"] = RUNNER_SYMBOLS[step["entry"]]
     elif step["entry"] in SPECTRAL_DIAGNOSTICS:
         measured["symbol"] = DIAGNOSTIC_SYMBOLS[step["entry"]]
+    elif step["entry"] in {"fanova", "mixed"}:
+        measured["symbol"] = " + ".join(declaration(step["entry"])[4])
     return {
         "id": "n4m-cpp-diagnostic",
         "role": "methods",

@@ -376,6 +376,29 @@ run_survival <- function(route, fit_x, fit_y, evaluate_x) {
   )
 }
 
+analysis_fields <- function(entry, data, params) {
+  if (identical(entry, "fanova")) {
+    result <- n4m::fanova(data$X, data$Y, data$types, data$domain,
+                          data$validation_X, data$validation_Y,
+                          num_trees = 16L, min_samples_leaf = 1L, max_depth = 8L,
+                          seed = params$seed)
+    if (!identical(result$state, "ready")) stop("fANOVA did not fit the qualification design", call. = FALSE)
+    pairs <- combn(seq_len(ncol(data$X)), 2L)
+    diagnostics <- result$diagnostics
+    return(list(main_fractions = result$main_effects[, 1L],
+                pair_fractions = result$pair_effects[cbind(t(pairs), 1L)],
+                informative_trees = scalar(diagnostics$informative_trees),
+                total_variance = scalar(diagnostics$mean_tree_variance),
+                remaining_fraction = scalar(diagnostics$remainder_fraction),
+                validation_rmse = scalar(diagnostics$validation_rmse)))
+  }
+  result <- n4m::mixed_effects(data$X, data$Y, data$group_matrix, reml = flag(params$reml),
+                                max_evaluations = 3000L, tolerance = 1e-10)
+  if (!identical(result$state, "ready")) stop("Mixed effects did not fit the qualification design", call. = FALSE)
+  c(result[c("beta", "variances", "covariance", "standard_errors")],
+    list(log_likelihood = scalar(result$diagnostics$log_likelihood)))
+}
+
 run_route <- function(route) {
   node <- route$recipe$pipeline[[1L]]
   dataset <- route$dataset
@@ -395,7 +418,7 @@ run_route <- function(route) {
   evaluate <- !is.null(dataset$evaluate)
   reference <- identical(node$role, "reference")
   seen <- new.env()
-  compute <- function(X, y) {
+  compute <- function(X, y, validation_x = NULL) {
     data <- c(list(X = unname(X)), auxiliary)
     if (identical(node$sdk_y, "fit_y")) data$Y <- unname(as.numeric(y))
     if (identical(node$suite, "supplemental")) {
@@ -406,6 +429,13 @@ run_route <- function(route) {
     if (identical(node$suite, "initial")) {
       if (identical(node$entry, "tree_shap")) return(list(fields = tree_shap_fields(
         auxiliary, params, unname(X))))
+      if (node$entry %in% c("fanova", "mixed")) {
+        if (identical(node$entry, "fanova")) {
+          data$validation_X <- unname(validation_x)
+          data$validation_Y <- decode(dataset$evaluate$y)
+        }
+        return(list(fields = analysis_fields(node$entry, data, params)))
+      }
       return(list(fields = preflight_fields(node$entry, data, params)))
     }
     list(packed = if (reference) reference_packed(node$entry, data, params) else
@@ -420,6 +450,12 @@ run_route <- function(route) {
     },
     predict = function(state, X) {
       seen$predict_x <- X
+      if (identical(node$entry, "fanova")) {
+        seen$result <- compute(seen$fit_x, seen$fit_y, X)
+        # The controller delivers the validation matrix to a cohort-level diagnostic.
+        # Only the named diagnostic fields are published.
+        return(rep(as.numeric(seen$result$fields$validation_rmse), nrow(X)))
+      }
       seen$result <- compute(X, seen$fit_y)
       as.numeric(seen$result$fields$predictions)
     },

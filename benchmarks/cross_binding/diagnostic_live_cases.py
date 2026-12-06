@@ -41,6 +41,7 @@ REFERENCE_SOURCES = {
 def diagnostic_reference_identity(method: str, symbol: str, versions: dict) -> dict:
     """Name the stock functions used by the measured diagnostic scope."""
     language = "Python"
+    display_symbol = symbol
     if method == RANKING and symbol == RANKING_REFERENCE:
         name, scope = "SciPy", "Average ranks and the Friedman test on complete blocks"
         calls = (
@@ -65,13 +66,37 @@ def diagnostic_reference_identity(method: str, symbol: str, versions: dict) -> d
             ("pls", "pls::oscorespls.fit"),
             ("survival", "survival::coxph"),
         )
+    elif method in {"model_selection.fanova", "model_selection.mixed_effects"}:
+        from benchmarks.cross_binding.diagnostics_live_evidence import ANALYSIS, FANOVA
+
+        if method == FANOVA and symbol == ANALYSIS["fanova"][3]:
+            name, display_symbol = "fanova", "fanova.fANOVA"
+            scope = "Forest fit and variance integration on the declared complete factorial designs"
+            calls = (
+                ("ConfigSpace", "ConfigSpace.ConfigurationSpace"),
+                ("fanova", "fanova.fanova.fANOVA"),
+                ("pyrfr", "pyrfr.regression.fanova_forest.fit"),
+                ("fanova", "fanova.fanova.fANOVA.quantify_importance"),
+                ("pyrfr", "pyrfr.regression.fanova_forest.predict"),
+            )
+        elif method != FANOVA and symbol == ANALYSIS["mixed"][3]:
+            name, display_symbol = "statsmodels", "statsmodels.MixedLM.fit"
+            scope = "Crossed and nested random-intercept likelihood and conditional GLS covariance"
+            calls = (
+                ("statsmodels", "statsmodels.regression.mixed_linear_model.VCSpec"),
+                ("statsmodels", "statsmodels.regression.mixed_linear_model.MixedLM.fit"),
+                ("numpy", "numpy.linalg.solve"),
+                ("numpy", "numpy.linalg.inv"),
+            )
+        else:
+            return {}
     else:
         return {}
     packages = dict.fromkeys(package for package, _ in calls)
     if not all(isinstance(versions.get(package), str) and versions[package] for package in packages):
         return {}
     return {
-        "name": name, "implementationName": name, "symbol": symbol,
+        "name": name, "implementationName": name, "symbol": display_symbol,
         "version": ", ".join(f"{package} {versions[package]}" for package in packages),
         "composition": {
             "scope": scope,
@@ -1539,6 +1564,7 @@ def _sopls_r_run(train, y, widths, components, query=None):
                 ",".join(map(str, components)),
                 *extra,
             ],
+            check=False,
             capture_output=True,
             text=True,
             timeout=60,

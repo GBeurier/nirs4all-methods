@@ -70,9 +70,10 @@ def _annotate_pipeline_references(root, entries, revision=None):
                 recipe = json.loads(archive.read("recipe.json"))
             language = recipe["language"]
             if case.get("kind") == "diagnostics":
-                reference.update(live_diagnostic_identity(
-                    method, reference.get("symbol"), runtime.get("reference_versions", {}),
-                ))
+                versions = runtime.get("reference_versions", {})
+                implementation = recipe["pipeline"][0].get("implementation")
+                reference.update(live_diagnostic_identity(method, implementation, versions)
+                                 or live_diagnostic_identity(method, reference.get("symbol"), versions))
             if (method == EQUAL_BLOCK_METHOD and language == "R"
                     and recipe["pipeline"][-1].get("call") == "multiblock::mbpls"
                     and recipe["pipeline"][-1].get("params", {}).get("blockScale") == "none"):
