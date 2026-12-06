@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+// Run specialized Methods diagnostics through the Core SDK, then reproduce sealed charts in a new process.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const [coreRoot, cohort, mode, chartPath] = process.argv.slice(2);
+if (!coreRoot || !cohort || !chartPath || !['run', 'replay'].includes(mode)) {
+  throw new Error('Usage: node core_wasm_diagnostic_charts.mjs CORE_ROOT EVIDENCE_DIR run|replay DAG_CHART');
+}
+const chart = await import(pathToFileURL(chartPath));
+const core = await import(pathToFileURL(join(coreRoot, 'src/index.js')));
+const methods = await core.loadMethodsWasm();
+const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+const digest = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url)))
+  .update(readFileSync(chartPath)).digest('hex');
+const f64 = values => Float64Array.from(values, value => value === null ? NaN : Number(value));
+const matrix = (data, cols) => ({ data, rows: data.length / cols, cols });
+const ints = (name, values) => ({ name, kind: 'int64_vector', values: Array.from(values, n => BigInt(n)) });
+const field = (name, { data, rows, cols }) => ({
+  name, kind: 'double_matrix', rows, cols,
+  values: Array.from({ length: rows }, (_, row) => Array.from(data.slice(row * cols, (row + 1) * cols))),
+});
+const vector = (name, values) => field(name, matrix(values, values.length));
+
+const operations = {
+  pca_resolved: (p, x) => {
+    const r = methods.preflightPca(x, p.components);
+    return [field('scores', r.scores), field('loadings', r.loadings), vector('eigenvalues', r.eigenvalues),
+      vector('moments', r.fullMoments), { name: 'resolution', kind: 'scalar', value: r.resolution },
+      ints('unresolved', r.unresolved)];
+  },
+  repeatability: (p, x) => {
+    const r = methods.preflightRepeatability(x, p.groups, Uint8Array.from(p.valid));
+    return [vector('sd', r.pooledSd), vector('icc', r.icc), ints('counts', r.nCompleteGroups),
+      ints('band_status', r.bandStatus)];
+  },
+  summary: (p, x) => [vector('summary', methods.preflightSummary(x.data, Uint8Array.from(p.valid)))],
+  neighbors_and_contrast: (p, x) => {
+    const r = methods.preflightNearestNeighbors(x, x, p.neighbors, p.groups, p.groups);
+    const c = methods.preflightLocalContrast(f64(p.targets), r.indices, p.neighbors, Boolean(p.categorical), p.groups);
+    return [ints('indices', r.indices), field('distances', matrix(r.distances, p.neighbors)),
+      vector('contrast', [c.contrast, c.fractionRowsWithNeighbors, c.observedSameClassFraction, c.expectedSameClassFraction])];
+  },
+  noise_proxy: (p, x) => {
+    const r = methods.preflightNoiseProxy(x, p.width, p.degree, Uint8Array.from(p.valid));
+    return [vector('noise', r.bandNoise), ints('counts', r.bandCounts), vector('pooled', [r.pooled, r.gain])];
+  },
+  grouped_snv: (p, x) => {
+    const r = methods.preflightSnv(x, p.groups, p.n_groups);
+    return [field('normalized', r.matrix), vector('rounding', r.errorBounds)];
+  },
+  tolerance_pairs: (p, x) => {
+    const r = methods.preflightPairsWithinTolerance(x, p.tolerance, x.rows * p.r_groups.length,
+      matrix(f64(p.reference), p.reference_cols), p.q_groups, p.r_groups);
+    return [ints('indices', r.pairs), vector('distances', r.distances), ints('counts', [r.totalPairs, r.candidatePairs]),
+      ints('query_flags', r.queryFlags), ints('reference_flags', r.referenceFlags)];
+  },
+  factor_association: (p, x) => {
+    const r = methods.preflightFactorAssociation(p.groups, x.data, Boolean(p.categorical), p.permutations, p.seed);
+    return [vector('statistics', [r.effectSize, r.statistic, r.df1, r.df2, r.nLevels, r.nTargetValues,
+      r.log10DistinctPermutations, r.pValue]), ints('counts', [r.nAtLeastObserved, r.nPermutationsExecuted])];
+  },
+  tree_shap: (p, x) => {
+    const r = methods.treeShap({ X: x, trees: {
+      treeOffsets: p.offsets, feature: p.feature, threshold: f64(p.threshold), left: p.left, right: p.right,
+      cover: f64(p.cover), value: f64(p.value), nOutputs: 1, baseOffset: Float64Array.of(p.base), treeScale: p.scale,
+    } });
+    return [field('attributions', matrix(r.attributions, x.cols)), vector('expected', r.expected),
+      vector('predictions', r.predictions)];
+  },
+};
+const run = (params, X) => {
+  const operation = Object.hasOwn(operations, params.entry) && operations[params.entry];
+  assert.equal(typeof operation, 'function');
+  return operation(params, X);
+};
+const hostProcedures = { sha256: digest, run: {
+  'n4m:diagnostics.preflight_qualification': run, 'n4m:diagnostics.explain.tree_shap': run,
+} };
+const chartAdapter = { N4mWasmProcedureChartController: class extends chart.N4mWasmProcedureChartController {
+  constructor(options) { super({ ...options, hostProcedures }); }
+} };
+const wasm = join(coreRoot, 'node_modules/@nirs4all/methods/dist/n4m.wasm');
+const opts = { chartAdapter, methods, methodsWasmSha256: sha(readFileSync(wasm)) };
+const jobs = JSON.parse(readFileSync(join(cohort, 'initial-workload.json')));
+const results = [];
+const archives = join(cohort, 'initial-archives');
+mkdirSync(archives, { recursive: true });
+for (const job of jobs) {
+  try {
+    const bytes = readFileSync(join(cohort, job.input));
+    assert.equal(sha(bytes), job.sha);
+    const data = new Float64Array(bytes.length / 8);
+    new Uint8Array(data.buffer).set(bytes);
+    const source = { X: data, cols: job.width, sampleIds: job.ids };
+    const archive = join(archives, job.id + '.n4a');
+    let fresh;
+    if (mode === 'run') {
+      fresh = await core.runProcedureCharts({ dsl: job.dsl, trainingEnvelope: job.envelope,
+        trainingSampleIds: job.ids, packageId: 'package:n4m.initial.' + job.id }, source, opts);
+      assert.equal(JSON.parse(fresh.packageJson).artifacts.length, 0);
+      const sealed = await core.sealProcedureChartResults(fresh, { inputs: [{ id: 'dataset', identity: job.dataset }] }, opts);
+      writeFileSync(archive, sealed.archiveBytes);
+    } else {
+      ({ fresh } = await core.reproduceProcedureChartResults(readFileSync(archive), source, opts));
+    }
+    const record = JSON.parse(fresh.recordJson);
+    const [measurement] = record.procedure_results;
+    assert.deepEqual(measurement.sample_ids, job.ids);
+    assert.deepEqual(record.input_data_identities.map(x => x.data_content_fingerprint), [job.dataset.fingerprint]);
+    const params = JSON.parse(job.dsl).steps[0].terminal_procedures[0].params;
+    const direct = chart.n4mProcedureOutputsJson(run(params, matrix(data, job.width)));
+    assert.deepEqual(measurement.outputs, JSON.parse(direct));
+    results.push({ method: job.method, id: job.id, outputs: measurement.outputs, archive_sha256: sha(readFileSync(archive)),
+      controller_version: fresh.runtime.controller_version });
+    console.log(job.id + ': pass');
+  } catch (error) {
+    results.push({ method: job.method, id: job.id, error: String(error?.stack ?? error) });
+    console.error(job.id + ': ' + (error?.message ?? error));
+  }
+}
+writeFileSync(join(cohort, 'initial-' + mode + '.json'), JSON.stringify(results, null, 2));
+process.exitCode = results.some(x => x.error) ? 1 : 0;

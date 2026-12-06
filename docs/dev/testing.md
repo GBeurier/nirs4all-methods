@@ -93,6 +93,13 @@ to stage those results beside the verified standalone and SDK C++ runs.
 The staging command checks the calibration and held-out input digests before
 emitting the catalog evidence.
 
+Run `python -m benchmarks.cross_binding.run_core_wasm_diagnostic_charts --help`
+for the Core WASM Preflight and Tree SHAP runner. It reads the sealed Python
+SDK datasets, runs a results-only DAG pipeline and replays its `.n4a` archive
+in a fresh Node process. Pass the independently verified native diagnostic
+receipt to compare the resulting fields with standalone C++ and the selected
+reference.
+
 ## Release preflight
 
 ```bash
