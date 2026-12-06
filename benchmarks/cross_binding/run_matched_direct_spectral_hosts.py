@@ -65,6 +65,7 @@ from benchmarks.cross_binding.run_matched_diagnostic_hosts import (
 from benchmarks.cross_binding.spectral_live_evidence import (
     AXIS_RESULTS,
     canonical_scores,
+    gram_matrix,
 )
 from benchmarks.cross_binding.spectral_replay_evidence import WASM_TERMINAL
 
@@ -215,10 +216,9 @@ def typed_params(entry: dict, params: dict) -> list[dict]:
         kind = declared[name]["type"]
         if isinstance(value, bool) != (kind == "bool"):
             raise ValueError(f"{entry['method_id']}: {name}={value!r} does not have the declared type {kind}")
-        if (entry["method_id"], name) == ("preprocessing.feature_selection.spectral_encoding", "kind"):
-            # The dedicated C ABI, used by the direct probe, records the public LVSE and GCU integer codes.
-            if type(value) is int:
-                value = {0: "lvse", 1: "gcu"}.get(value, value)
+        # The dedicated C ABI, used by the direct probe, records the public LVSE and GCU integer codes.
+        if type(value) is int and (entry["method_id"], name) == ("preprocessing.feature_selection.spectral_encoding", "kind"):
+            value = {0: "lvse", 1: "gcu"}.get(value, value)
         if kind == "enum" and value not in declared[name]["choices"]:
             raise ValueError(f"{entry['method_id']}: {name}={value!r} is not a native choice")
         if kind == "int" and (not isinstance(value, int) or isinstance(value, bool)):
@@ -381,6 +381,11 @@ def oriented(method: str, values: np.ndarray) -> np.ndarray:
     return canonical_scores(values) if method.endswith(ORIENTED) else values
 
 
+def lvse_gram(cell: dict) -> bool:
+    return (cell["method"] == "preprocessing.feature_selection.spectral_encoding"
+            and cell["scenario"]["id"].endswith("/lvse-heldout-gram"))
+
+
 def carry(out: Path, archive: Path, ref: dict) -> dict:
     """An archived array, byte for byte under its own digest (an integer reference stays an integer array)."""
     read_archived(archive, ref)
@@ -404,9 +409,12 @@ def build_cell(out: Path, archive: Path, cell: dict, native: np.ndarray, outputs
         if "output" in operand:
             operands[key]["output"] = carry(out, archive, operand["output"])
     recorded = cell["operands"]["native_c_abi"]["output"]["sha256"]
-    fresh = oriented(method, native)
+    gram = lvse_gram(cell)
+    fresh = gram_matrix(native) if gram else oriented(method, native)
     operands["native_c_abi"] = {**cell["operands"]["native_c_abi"], "output": store(out, fresh), "status": "measured"}
     operands["native_c_abi"].pop("timing", None)
+    if gram:
+        operands["native_c_abi"]["raw_output"] = store(out, native)
     bit_exact, bit_identity = {}, {}
     for route, family in ROUTES.items():
         key = operand_name(route)
@@ -419,7 +427,10 @@ def build_cell(out: Path, archive: Path, cell: dict, native: np.ndarray, outputs
             continue
         bit_exact[route] = bits_equal(value, native)
         bit_identity[route] = bit_difference(value, native)
-        operands[key] = {**base, "status": "measured", "output": store(out, oriented(method, value))}
+        observed = gram_matrix(value) if gram else oriented(method, value)
+        operands[key] = {**base, "status": "measured", "output": store(out, observed)}
+        if gram:
+            operands[key]["raw_output"] = store(out, value)
         if route == "octave":
             operands[key]["terminal_targets"] = terminal_targets.get("octave")
     comparisons = []
@@ -427,7 +438,8 @@ def build_cell(out: Path, archive: Path, cell: dict, native: np.ndarray, outputs
         comparisons.append({k: v for k, v in edge.items() if k not in {"status", "max_absolute_delta"}})
     for route in ROUTES:
         if operand_name(route) in operands and operands[operand_name(route)]["status"] == "measured":
-            comparisons.append({"left": operand_name(route), "right": "native_c_abi", **EXACT_RULE})
+            comparisons.append({"left": operand_name(route), "right": "native_c_abi", **EXACT_RULE,
+                                "output": "raw_output" if gram else "output"})
     # Each binding output is also compared with the independent reference, by the rule the receipt recorded for the
     # C++ output of the same scenario: nothing is widened for a binding and nothing is inferred from the C++ delta.
     canonical = cell["canonical_reference"]
@@ -507,6 +519,13 @@ def run(args) -> int:
         "rust_linked": args.rust_linked.resolve(), "rust_dynamic": args.rust_dynamic.resolve(),
         "revision": args.revision, "library_sha256": identity["sha256"],
     }
+    if "js_wasm" in wanted:
+        package = settings["wasm_package"]
+        wasm = package / "n4m.wasm"
+        if not (package / "index.js").is_file() or not wasm.is_file():
+            raise SystemExit("--wasm-package must name the built directory containing index.js and n4m.wasm")
+        if args.expect_wasm_sha256 and sha256(wasm) != args.expect_wasm_sha256:
+            raise SystemExit("the WASM package is not the requested build")
     terminal = terminal_step(methods)
     requests, prepared, natives = [], {}, {}
     for cell in chosen:
@@ -594,6 +613,10 @@ def summarize_refused(refused: list[dict]) -> list[dict]:
 
 def write_table(out: Path, payload: dict) -> None:
     """The shared table: the canonical comparison of C++ next to every host's difference from C++."""
+    def delta(edge: dict, missing: str) -> str:
+        value = edge.get("max_absolute_delta")
+        return f"{value:.3g}" if value is not None else edge.get("reason") or edge.get("status", missing)
+
     routes = payload["summary"]["routes"]
     header = ["scenario", "method", "reference", "reference_bound", "cpp_vs_reference", "cpp_vs_reference_status",
               *[f"{route}_delta_vs_cpp" for route in routes], *[f"{route}_vs_reference" for route in ("python", *routes)],
@@ -605,15 +628,15 @@ def write_table(out: Path, payload: dict) -> None:
         bound = f"rtol={ref.get('rtol')} atol={ref.get('atol')}" if ref else ""
         deltas = []
         for route in routes:
-            edge = edges.get((operand_name(route), "native_c_abi"))
-            deltas.append("refused" if edge is None else f"{edge['max_absolute_delta']:.3g}")
+            edge = edges.get((operand_name(route), "native_c_abi"), {})
+            deltas.append(delta(edge, "refused"))
         for route in ("python", *routes):
             edge = edges.get((operand_name(route), cell["canonical_reference"]))
-            deltas.append("unmeasured" if edge is None else f"{edge['max_absolute_delta']:.3g} {edge['status']}")
+            deltas.append("unmeasured" if edge is None else f"{delta(edge, 'unmeasured')} {edge['status']}")
         reference = cell["operands"]["spectral_reference"]
         label = f"{reference.get('symbol')} · {reference.get('language')} {reference.get('version')}"
         lines.append("\t".join([cell["scenario"]["id"], cell["method"], label, bound,
-                                f"{ref.get('max_absolute_delta', float('nan')):.3g}", ref.get("status", "unmeasured"),
+                                delta(ref, "unmeasured"), ref.get("status", "unmeasured"),
                                 *deltas, cell["binding_status"]]))
     (out / "table.tsv").write_text("\n".join(lines) + "\n")
 
@@ -678,6 +701,10 @@ def cell_errors(directory: Path, payload: dict, cell: dict, source: dict) -> lis
     if native["library_sha256"] != payload["native"]["sha256"] or native["library_revision"] != payload["revision"]:
         errors.append("the C++ operand is not the candidate library")
     expected = accepted_rule(archived_rule)
+    raw_gram = lvse_gram(cell)
+    if raw_gram and not bits_equal(gram_matrix(read_output(directory, native["raw_output"])),
+                                   read_output(directory, native["output"])):
+        errors.append("the C++ Gram matrix differs from the recorded raw encoding")
     seen = set()
     for edge in cell["comparisons"]:
         again = replay(directory, cell, {**edge, "status": "unmeasured"})
@@ -686,7 +713,9 @@ def cell_errors(directory: Path, payload: dict, cell: dict, source: dict) -> lis
         if edge["left"] not in own:
             continue
         if edge["right"] == "native_c_abi":
-            if accepted_rule(edge) != EXACT_RULE:
+            output = "raw_output" if raw_gram and edge["left"] != operand_name("python") else "output"
+            rule = {**EXACT_RULE, "output": output}
+            if accepted_rule(edge) != rule:
                 errors.append(f"{edge['left']} vs C++ is not the exact rule")
         elif edge["right"] == canonical:
             if accepted_rule(edge) != expected:
@@ -710,7 +739,10 @@ def cell_errors(directory: Path, payload: dict, cell: dict, source: dict) -> lis
             continue
         if not measured_here:
             continue
-        host, fresh = read_output(directory, operand["output"]), read_output(directory, native["output"])
+        observed = "raw_output" if raw_gram else "output"
+        host, fresh = read_output(directory, operand[observed]), read_output(directory, native[observed])
+        if raw_gram and not bits_equal(gram_matrix(host), read_output(directory, operand["output"])):
+            errors.append(f"{route}: the Gram matrix differs from its raw encoding")
         identity = cell["bit_identity_vs_native"].get(route)
         if bool(identity and identity["identical"]) != bool(exact) or (edge["status"] == "pass") != bool(exact):
             errors.append(f"{route}: the recorded bit identity is not its verdict")

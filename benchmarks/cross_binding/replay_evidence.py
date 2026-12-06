@@ -56,7 +56,8 @@ def replay(root: Path, cell: dict, edge: dict) -> dict:
     b = read_output(root, right)
     if edge["metric"] == "elementwise_allclose":
         if a.shape != b.shape:
-            raise ValueError(f"expected matching axes: {a.shape} vs {b.shape}")
+            return {**result, "status": "invalid_output",
+                    "reason": f"Output shapes differ: {a.shape} vs {b.shape}"}
         a, b = align_outputs(a, b)
         diff = np.abs(a - b)
         limit = edge["atol"] + edge["rtol"] * np.abs(b)

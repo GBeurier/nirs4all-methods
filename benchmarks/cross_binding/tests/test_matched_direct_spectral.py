@@ -224,6 +224,32 @@ def test_the_cell_credits_only_bit_identical_hosts_and_keeps_the_reference_verdi
     assert (edge["rtol"], edge["atol"]) == (0, 1e-6) and 9e-4 < edge["max_absolute_delta"] < 1.1e-3
 
 
+def test_lvse_keeps_exact_embeddings_and_compares_their_gram_with_the_reference(tmp_path):
+    archive, cell, native = synthetic_cell(tmp_path)
+    cell["method"] = "preprocessing.feature_selection.spectral_encoding"
+    cell["scenario"]["id"] = f"live-spectral/{cell['method']}/gaussian/lvse-heldout-gram"
+    for operand in cell["operands"].values():
+        operand["output"] = store(archive, native @ native.T)
+    out, built = build(tmp_path, archive, cell, native, {route: native.copy() for route in cohort.ROUTES})
+    r = built["operands"]["r_roles"]
+    assert r["raw_output"]["shape"] == [3, 4] and r["output"]["shape"] == [3, 3]
+    assert built["fresh_native_equals_recorded"] and built["binding_status"] == "exact"
+    assert edge_of(built, "r_roles", "native_c_abi")["output"] == "raw_output"
+    assert edge_of(built, "r_roles")["status"] == "pass"
+    native_receipt = {"native": {"sha256": LIBRARY_SHA}, "revision": "r1", "summary": {"routes": list(cohort.ROUTES)}}
+    assert cohort.cell_errors(out, native_receipt, built, cell) == []
+
+
+def test_a_malformed_host_output_is_reported_without_discarding_other_comparisons(tmp_path):
+    archive, cell, native = synthetic_cell(tmp_path)
+    outputs = {route: native.copy() for route in cohort.ROUTES}
+    outputs["r"] = native[:, :-1]
+    _, built = build(tmp_path, archive, cell, native, outputs)
+    comparison = edge_of(built, "r_roles", "native_c_abi")
+    assert (comparison["status"], comparison["reason"]) == ("invalid_output", "Output shapes differ: (3, 3) vs (3, 4)")
+    assert edge_of(built, "octave_roles", "native_c_abi")["status"] == "pass"
+
+
 def recorded_run(tmp_path, outputs=None, **shift):
     """A complete receipt directory over a synthetic archive, as ``run`` writes it."""
     archive, cell, native = synthetic_cell(tmp_path, **shift)
