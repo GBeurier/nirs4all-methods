@@ -222,9 +222,38 @@ def test_chain_symbol_without_a_declared_composition_stays_analytical():
     assert cli["canonicalReferenceOperand"] == "native" and "canonicalReferenceOperand" not in n4a
 
 
+def test_verified_stock_reference_is_preferred_over_repeated_adapted_comparisons():
+    from comparison_reference import attach_canonical_reference
+
+    stock = {"name": "lwpls", "symbol": "lwpls::lwpls_fit", "version": "0.3.0", "language": "R",
+             "status": "measured", "verifiedStockReference": True}
+    adapted = {"name": "scikit-learn", "symbol": "PLSRegression", "version": "1.9.1", "language": "Python",
+               "status": "measured"}
+    method, cli, n4a = _chain_method(stock, dict(stock))
+    method["id"] = "models.local.lw_pls"
+    method["scenarios"].extend([{**cli, "reference": dict(adapted)} for _ in range(3)])
+
+    attach_canonical_reference(method)
+
+    assert method["canonicalReference"]["measurement"]["symbol"] == "lwpls::lwpls_fit"
+    assert cli["canonicalReferenceOperand"] == n4a["canonicalReferenceOperand"] == "reference"
+
+
+def test_native_lwpls_control_uses_the_package_that_fitted_pls():
+    from comparison_direct import _measurement
+
+    reference = _measurement("reference", {
+        "implementation": "query-local weighted sklearn PLSRegression", "status": "measured",
+        "versions": {"numpy": "1.26.4", "scipy": "1.11.4", "scikit-learn": "1.4.2", "python": "3.11.14"},
+    }, {}, {})
+    assert (reference["name"], reference["version"]) == ("scikit-learn", "1.4.2")
+
+
 @pytest.mark.parametrize(("name", "output"), [("lda", "decision_scores"), ("qda", "prediction_probabilities")])
 def test_discriminant_reference_carries_the_two_measured_r_package_versions(name, output):
-    from benchmarks.cross_binding.matched_classification_evidence import expose_discriminant_reference
+    from benchmarks.cross_binding.matched_classification_evidence import (
+        expose_discriminant_reference,
+    )
 
     method = f"models.classification.pls_{name}"
     recipe = {"profile": "python-sdk-classification-v1", "language": "python", "pipeline": [

@@ -31,7 +31,9 @@ from benchmarks.cross_binding.cpp_pipeline_spectral import (
     run_spectral_pipeline,
     uses_specialized_spectral_adapter,
 )
-from benchmarks.cross_binding.matched_classification_evidence import expose_discriminant_reference
+from benchmarks.cross_binding.matched_classification_evidence import (
+    expose_discriminant_reference,
+)
 from benchmarks.cross_binding.matched_route_evidence import read_runs
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_CLASSIFICATION_OPERATOR,
@@ -563,7 +565,7 @@ def campaign(args):
                     cpp_pipeline_diagnostics.verify_replay(record, args.build_root, args.revision, args.cpp_role_runner)
                 elif args.kind == "prediction" and record["recipe"]["language"] == "R":
                     _replay_r_prediction(args, record, build, route)
-                elif args.kind == "prediction" and as_reference:
+                elif args.kind == "prediction":
                     replay = replay_prediction(identifier, record["dataset"], record["recipe"], runtime,
                                                sdk_runtime, build["library_path"])
                     if any(replay[key] != record["result"][key] for key in ("outputs", "metrics")):

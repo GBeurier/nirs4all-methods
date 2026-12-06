@@ -77,7 +77,7 @@ def _measurement(key, operand, build, hardware):
         package = package.split("::", 1)[0]
     if not package and not owner:
         short = (symbol or "").split("::", 1)[0].split(".", 1)[0].split(" ", 1)[0].lower()
-        if short == "sklearn":
+        if short == "sklearn" or symbol == "query-local weighted sklearn PLSRegression":
             short = "scikit-learn"
         package = next((name for name in versions if name.lower() == short), None)
         package = package or next((name for name in versions if name not in {"python", "R", "Octave"}), None)

@@ -765,6 +765,7 @@ def run_case(
             },
             "reference": {
                 "kind": "external",
+                **({"library": case.package} if case.package in versions[case.package] else {}),
                 "implementation": case.reference_name,
                 "versions": versions[case.package],
             },

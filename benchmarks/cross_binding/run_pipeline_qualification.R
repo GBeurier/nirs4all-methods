@@ -27,6 +27,7 @@ profile <- switch(args[[3L]],
   "models.pls.pls_regression" = list(algo = "pls_simpls", call = "pls::plsr", method = "simpls"),
   "models.pls.pls_fit_simple" = list(algo = "pls_simpls", call = "pls::plsr", method = "simpls"),
   "models.pls.pcr" = list(algo = "pcr_svd", call = "pls::pcr", method = "svdpc"),
+  "models.local.lw_pls" = list(call = "lwpls::lwpls_fit", library = "lwpls", fit_target_storage = "binary32"),
   "models.specialized.recursive" = list(call = "pls::plsr", method = "simpls", window = TRUE),
   "models.multiblock.mb_pls" = list(
     call = "multiblock::mbpls", native = "n4m_mb_pls", scale = FALSE, block_scale = "none"),
@@ -36,6 +37,7 @@ profile <- switch(args[[3L]],
 )
 if (is.null(profile)) stop("Unsupported R learner profile.", call. = FALSE)
 multiblock <- isTRUE(profile$multiblock) || !is.null(profile$native)
+check_inputs <- multiblock || identical(profile$library, "lwpls")
 
 plan <- jsonlite::read_json(args[[1L]])
 inputs <- jsonlite::read_json(args[[2L]])
@@ -284,6 +286,26 @@ ade4_operations <- function(params, sizes) {
   )
 }
 
+lwpls_operations <- function(params) {
+  if (!setequal(names(params), c("num_comp", "localization", "neighbors", "similarity", "sparsity", "scale", "robust")) ||
+      !is.null(params$neighbors) || !identical(params$similarity, "euclidean") ||
+      !isTRUE(params$sparsity == 0) || !identical(params$scale, FALSE) || !identical(params$robust, FALSE)) {
+    stop("Expected an unscaled, non-robust Euclidean LW-PLS recipe on all calibration rows.", call. = FALSE)
+  }
+  features <- paste0("feature", seq_len(ncol(fit$x)))
+  list(
+    fit = function(x, y) {
+      colnames(x) <- features
+      do.call(lwpls::lwpls_fit, c(list(x = x, y = matrix(y, ncol = 1L, dimnames = list(NULL, "response"))), params))
+    },
+    predict = function(state, x) {
+      colnames(x) <- features
+      as.numeric(as.matrix(stats::predict(state, x)))
+    },
+    name = "lwpls:lwpls_fit"
+  )
+}
+
 rosa_operations <- function(params) {
   sizes <- unlist(params$blocks, use.names = FALSE)
   if (!setequal(names(params), c("ncomp", "blocks", "canonical")) || !identical(params$canonical, TRUE) ||
@@ -369,7 +391,7 @@ measure <- function(alternative) {
   if (!setequal(names(recipe), recipe_fields) || !identical(recipe$fit_target_storage, profile$fit_target_storage) ||
       !identical(recipe$language, "R") || !identical(recipe$preprocessing, "legacy") ||
       !(identical(kinds, c("input", "model")) ||
-        (!multiblock && identical(kinds, c("input", "transform", "model")))) ||
+        (!check_inputs && identical(kinds, c("input", "transform", "model")))) ||
       !setequal(names(nodes[[1L]]), c("id", "kind", "inputs")) ||
       length(nodes[[1L]]$inputs)) {
     stop("Expected an R local-controller input and supported learner recipe.", call. = FALSE)
@@ -398,12 +420,12 @@ measure <- function(alternative) {
     }
     snv <- transform$params
   }
-  native_call <- if (multiblock) profile$native else "nirs4all_pls"
+  native_call <- if (check_inputs) profile$native else "nirs4all_pls"
   native <- cpp || identical(model$call, native_call)
   mixomics <- identical(model$call, mixomics_call) && identical(args[[3L]], "models.pls.pls_regression")
   mb_libraries <- c("MBAnalysis::MBPLS" = "MBAnalysis", "ade4::mbpls" = "ade4")
   library <- if (native) "n4m" else if (mixomics) "mixOmics" else if (identical(model$call, profile$call)) {
-    if (multiblock) "multiblock" else "pls"
+    if (!is.null(profile$library)) profile$library else if (multiblock) "multiblock" else "pls"
   } else if (!is.null(profile$native) && model$call %in% names(mb_libraries)) {
     mb_libraries[[model$call]]
   }
@@ -411,23 +433,22 @@ measure <- function(alternative) {
       !identical(model$library_version, versions(library))) {
     stop("The installed R libraries differ from the saved recipe versions.", call. = FALSE)
   }
-  if (multiblock) {
-    operations <- if (identical(model$call, "multiblock::rosa")) {
-      rosa_operations(model$params)
-    } else {
-      mbpls_operations(model$params, native, cpp, model$call)
-    }
+  if (check_inputs) {
+    operations <- switch(model$call,
+      "lwpls::lwpls_fit" = lwpls_operations(model$params),
+      "multiblock::rosa" = rosa_operations(model$params),
+      mbpls_operations(model$params, native, cpp, model$call))
     learner <- nirs4all::nirs4all_controller(
       function(x, y) {
         if (!identical(rownames(x), fit$ids) || raw_sha256(t(x)) != input_digests$x_train ||
             raw_sha256(y) != input_digests$y_train) {
-          stop("The R SDK changed the multiblock calibration data.", call. = FALSE)
+          stop("The R SDK changed the calibration data.", call. = FALSE)
         }
         operations$fit(x, y)
       },
       function(state, x) {
         if (!identical(rownames(x), evaluate$ids) || raw_sha256(t(x)) != input_digests$x_eval) {
-          stop("The R SDK changed the multiblock held-out data.", call. = FALSE)
+          stop("The R SDK changed the held-out data.", call. = FALSE)
         }
         operations$predict(state, x)
       },
@@ -457,7 +478,7 @@ measure <- function(alternative) {
       operations$name)
   }
   responses <- if (is.matrix(fit$y)) ncol(fit$y) else 0L
-  if (responses > 1L && (native || multiblock || !identical(profile$method, "svdpc"))) {
+  if (responses > 1L && (native || check_inputs || !identical(profile$method, "svdpc"))) {
     # PCR scores depend on X only, so its responses fit independently; PLS2 scores do not.
     stop("Only the PCR reference decomposes a response matrix into SDK pipelines.", call. = FALSE)
   }
@@ -466,7 +487,7 @@ measure <- function(alternative) {
                     platform = R.version$platform, library = library,
                     library_version = versions(library), n4m = n4m::n4m_version(),
                     input_raw_f64le_sha256 = input_digests), provenance)
-  if (multiblock) runtime$effective_input_sha256 <- input_digests
+  if (check_inputs) runtime$effective_input_sha256 <- input_digests
   if (responses) runtime$response_pipelines <- responses
   observation <- function(predictions, mode, runtime) {
     width <- max(responses, 1L)

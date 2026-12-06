@@ -9,6 +9,8 @@ import pytest
 from benchmarks.cross_binding.run_r_matched_libraries import (
     ADE4,
     EQUAL_BLOCK_VARIANTS,
+    LWPLS,
+    LWPLS_METHOD,
     MBANALYSIS,
     MIXOMICS,
     MULTIBLOCK,
@@ -71,6 +73,21 @@ def test_rosa_keeps_component_count_unequal_blocks_and_single_response():
     with pytest.raises(ValueError, match="matching block widths and one response"):
         r_learner(ROSA_METHOD, oracle, 1, MULTIBLOCK, reference(
             "n4m.roles.ROSA", {"n_components": 2, "blocks": [3, 5]}))
+
+
+def test_lwpls_uses_the_archived_bandwidth_without_limiting_calibration_rows():
+    params = {"n_components": 2, "n_neighbors": 13}
+    oracle = reference("sklearn_reference.WeightedLocalPLS", params)
+    native = reference("n4m.roles.LWPLS", params)
+    assert r_learner(LWPLS_METHOD, oracle, 1, LWPLS, native) == (
+        "lwpls::lwpls_fit", {"num_comp": 2, "localization": 6.5, "neighbors": None,
+                            "similarity": "euclidean", "sparsity": 0.0, "scale": False, "robust": False})
+    for responses, fitted in (
+        (2, native),
+        (1, reference("n4m.roles.LWPLS", {**params, "mode": "knn"})),
+    ):
+        with pytest.raises(ValueError, match="matching local PLS parameters and one response"):
+            r_learner(LWPLS_METHOD, oracle, responses, LWPLS, fitted)
 
 
 @pytest.mark.parametrize("method, recipe, responses", [

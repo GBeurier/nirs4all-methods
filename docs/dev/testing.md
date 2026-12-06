@@ -85,6 +85,14 @@ python benchmarks/cross_binding/orchestrator.py \
 Use the [scientific qualification instructions](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md)
 to provision these references and build release evidence.
 
+For a supported R reference such as [weighted LW-PLS](../methods/lw_pls.md),
+`benchmarks.cross_binding.run_r_matched_libraries measure` runs the pinned
+package directly and through the R SDK, then replays the SDK archive in a
+fresh process. Use `python -m benchmarks.cross_binding.stock_prediction_reference --help`
+to stage those results beside the verified standalone and SDK C++ runs.
+The staging command checks the calibration and held-out input digests before
+emitting the catalog evidence.
+
 ## Release preflight
 
 ```bash

@@ -134,7 +134,8 @@ def _external_reference(direct, pipelines):
             executed = native and native.get("referenceCheck") in {"pass", "fail", "informational"}
             key = _identity(row)
             counts[key] += 1
-            rank = (bool(row.get("standaloneControl")), not bool(executed), mode)
+            rank = (not (executed and row.get("verifiedStockReference")), bool(row.get("standaloneControl")),
+                    not bool(executed), mode)
             if key not in candidates or rank < candidates[key][0]:
                 candidates[key] = rank, row
     if not candidates:

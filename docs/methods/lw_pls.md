@@ -39,7 +39,14 @@ A separate weighted model is fitted per query; distance scaling, bandwidth, and 
 
 ### Implementation
 
-`n4m_estimators_lw_pls_fit`. The reference fits scikit-learn PLS on query-local, centered and weighted calibration rows.
+`n4m_estimators_lw_pls_fit` supports Gaussian-weighted regression and a nearest-neighbor regression mode.
+
+The weighted-mode reference is `lwpls::lwpls_fit` 0.3.0 on R 4.3.3. The four single-response scenarios cover
+tall normal and wide Student-t designs with one and two components. The R fit uses every calibration row,
+Euclidean distances, `localization = max(1, n_neighbors / 2)`, and disables global scaling, robust weighting,
+and sparsity. The direct and nirs4all SDK runs use the same calibration and held-out rows. The scikit-learn
+PLSRegression fit with query-local conditioning remains an adapted control. The nearest-neighbor mode
+requires its own qualification. [Package reference](https://cran.r-project.org/web/packages/lwpls/refman/lwpls.html)
 
 ### Sources and provenance
 

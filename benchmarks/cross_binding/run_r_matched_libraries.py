@@ -76,9 +76,11 @@ MIXOMICS = Library("mixOmics", "6.26.0", "r-sdk-mixomics-library", "-r-mixomics-
 MULTIBLOCK = Library("multiblock", "0.8.10", "r-sdk-multiblock-library", "-r-multiblock-library", "r-multiblock-live-call")
 MBANALYSIS = Library("MBAnalysis", "2.1.1", "r-sdk-mbanalysis-library", "-r-mbanalysis-library", "r-mbanalysis-live-call")
 ADE4 = Library("ade4", "1.7.24", "r-sdk-ade4-library", "-r-ade4-library", "r-ade4-live-call")
-LIBRARIES = {library.package: library for library in (PLS, MIXOMICS, MULTIBLOCK, MBANALYSIS, ADE4)}
+LWPLS = Library("lwpls", "0.3.0", "r-sdk-lwpls-library", "-r-lwpls-library", "r-lwpls-live-call")
+LIBRARIES = {library.package: library for library in (PLS, MIXOMICS, MULTIBLOCK, MBANALYSIS, ADE4, LWPLS)}
 MBPLS_LIBRARIES = (MULTIBLOCK, MBANALYSIS, ADE4)
 ROSA_METHOD = "models.multiblock.rosa"
+LWPLS_METHOD = "models.local.lw_pls"
 
 # method -> (archived reference learner, SDK learner carrying the declared block widths, standardized profile)
 MBPLS_PROFILES = {
@@ -169,6 +171,16 @@ def r_learner(method: str, recipe: dict, responses: int, library: Library = PLS,
             or pipeline[0].get("operator") != "sklearn.model_selection.KFold" or pipeline[-1].get("id") != "learner"):
         raise ValueError("expected a fold-selected Python SDK final refit of one reference learner")
     operator, params = pipeline[-1]["operator"], pipeline[-1]["params"]
+    if method == LWPLS_METHOD and library is LWPLS:
+        binding = native["pipeline"][-1] if native else {}
+        if (operator != "sklearn_reference.WeightedLocalPLS" or binding.get("operator") != "n4m.roles.LWPLS"
+                or set(params) != {"n_components", "n_neighbors"} or params != binding.get("params")
+                or not all(type(value) is int and value > 0 for value in params.values()) or responses != 1):
+            raise ValueError("lwpls::lwpls_fit qualification requires matching local PLS parameters and one response")
+        # n4m uses n_neighbors as the bandwidth control; its local model includes all calibration rows.
+        return "lwpls::lwpls_fit", {"num_comp": params["n_components"], "localization": max(1.0, params["n_neighbors"] / 2),
+                                   "neighbors": None, "similarity": "euclidean", "sparsity": 0.0,
+                                   "scale": False, "robust": False}
     if method == ROSA_METHOD and library is MULTIBLOCK:
         binding = native["pipeline"][-1] if native else {}
         binding_params = binding.get("params", {})
@@ -274,7 +286,7 @@ def prepare_plan(library, method, identifier, data, native, oracle, basis, basis
         {"id": "learner", "kind": "model", "inputs": ["input"], "call": call,
          "library": library.package, "library_version": library.version, "params": params},
     ]}
-    if method == ROSA_METHOD:
+    if method in {ROSA_METHOD, LWPLS_METHOD}:
         recipe["fit_target_storage"] = "binary32"
     return {"method": method, "case": identifier, "data": data, "library": library,
             "r_inputs": {**data, "fit": {**fit, "y": targets.tolist()}},
