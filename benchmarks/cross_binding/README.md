@@ -2034,20 +2034,21 @@ the runner's `n4m_method_find` refusal is recorded with the owner API that the
 catalog declares.
 
 ```sh
-B=/path/to/methods/build/dev-release
-c++ -std=c++17 -O2 -I cpp/include -I "$B/generated" -isystem cpp/backends/rfr/include \
-  benchmarks/cross_binding/standalone_role_runner.cpp -o "$OUT/bin/n4m_standalone_role_runner" \
-  -L "$B/cpp/src" -l:libn4m.so.2 -Wl,-rpath,"$B/cpp/src" -ldl
+REVISION=$(git rev-parse HEAD)
+B="$PWD/build/dev-release"
+cmake --preset dev-release -DN4M_BUILD_BENCH=ON -DN4M_BUILD_GIT_REVISION="$REVISION"
+cmake --build --preset dev-release --target n4m_standalone_role_runner
+LIBRARY=$(realpath "$B/cpp/src/libn4m.so")
+LIBRARY_SHA256=$(sha256sum "$LIBRARY" | cut -d ' ' -f 1)
 python -m benchmarks.cross_binding.run_standalone_originals \
-  --handoff standalone-originals.json --library "$B/cpp/src/libn4m.so.2.25.0" \
-  --runner "$OUT/bin/n4m_standalone_role_runner" --revision "$(git -C "$B/../.." rev-parse HEAD)" \
+  --handoff standalone-originals.json --library "$LIBRARY" \
+  --runner "$B/bench/cpp/n4m_standalone_role_runner" --revision "$REVISION" \
   --all-roles --out "$OUT"
 python -m benchmarks.cross_binding.project_standalone_originals "$OUT" \
   --revision "$REVISION" --library-sha256 "$LIBRARY_SHA256"
 ```
 
-In-tree builds can use the opt-in `n4m_standalone_role_runner` target
-(`-DN4M_BUILD_BENCH=ON`). The projector re-hashes every archived array. It
+The projector re-hashes every archived array. It
 recomputes every comparison from the archive and checks the single candidate
 identity. Then it writes `standalone-originals-projection-v1.json` with one
 row per catalog ID.
@@ -2061,6 +2062,15 @@ binding result with C++ when the fixture and case identities match and the
 standalone result exactly reproduces the portable fixture for the required
 operations. The native versus independent-reference comparison retains its
 own outcome and tolerance.
+
+The same runner fills the C++ operand of archived n4a diagnostic recipes.
+Use `run_cpp_pipeline_reference --kind diagnostics --cpp-role-runner
+"$B/bench/cpp/n4m_standalone_role_runner"` with the staged preview and its
+canonical-reference composition. For the raw spectra procedures, the
+pipeline restores the archived feature matrix and method parameters. The
+runner executes the public `n4m_procedure_run` call and returns the named
+fields with the archived shapes. The C++ archive is reopened and rerun before
+the comparison enters the stage.
 
 ## DAG results of REFIT-only paired-role diagnostics
 

@@ -402,7 +402,15 @@ def native_diagnostic(config: dict, entry: str, arrays: dict, params: dict) -> d
 
 # Existing C ABI probes, kept separate by the request protocol they implement.
 SPECTRAL_DIAGNOSTICS = frozenset({"model_selection.ranking", "model_selection.relative_gain"})
-RUNNER_DIAGNOSTICS = frozenset({supplements.HDBSCAN, supplements.COX, supplements.NORMALIZE, supplements.SIGNAL})
+RAW_PROCEDURE_DIAGNOSTICS = frozenset({
+    supplements.AOM_RIDGE_GRID,
+    supplements.QUANTILES,
+    "diagnostics.spectral_events_qc",
+    "diagnostics.spectral_population_events_qc",
+})
+RUNNER_DIAGNOSTICS = RAW_PROCEDURE_DIAGNOSTICS | {
+    supplements.HDBSCAN, supplements.COX, supplements.NORMALIZE, supplements.SIGNAL,
+}
 HDBSCAN_ARGUMENTS = ("min_cluster_size", "min_samples", "selection_method", "allow_single_cluster")
 
 
@@ -426,12 +434,36 @@ def spectral_diagnostic(config: dict, profile, arrays: dict, params: dict) -> di
 
 def runner_diagnostic(config: dict, entry: str, arrays: dict, params: dict) -> dict:
     """Run the public C calls of the standalone role runner on the arrays read by the SDK controller."""
-    from benchmarks.cross_binding.run_standalone_originals import mat, run_role_request
+    from benchmarks.cross_binding.run_standalone_originals import mat, matrix_of, run_role_request
 
     if config.get("route") != "role_runner" or not supports_runner_diagnostic(entry):
         raise ValueError(f"{entry}: no standalone role runner adapter for this diagnostic")
     runner = {key: config[key] for key in ("executable", "library", "revision", "version")}
-    if entry == supplements.HDBSCAN:
+    if entry in RAW_PROCEDURE_DIAGNOSTICS:
+        if arrays.keys() != {"X"}:
+            raise ValueError(f"{entry}: raw procedure expects only the archived spectra")
+        result = run_role_request(runner, {
+            "id": entry, "op": "procedure", "method_id": entry,
+            "inputs": {"X": mat(arrays["X"])}, "params": params,
+        }, allow_non_finite=True)["result"]
+        fields = {}
+        for name, shape in config["shapes"].items():
+            if name not in result:
+                raise ValueError(f"{entry}: native procedure did not emit {name}")
+            field = result[name]
+            if field["kind"] == "double_matrix":
+                values = matrix_of(field["value"])
+                if len(shape) == 1 and 1 in values.shape:
+                    values = values.reshape(-1)
+            elif field["kind"] in {"scalar", "int_vector", "int64_vector"}:
+                values = np.asarray(field["value"])
+            else:
+                raise ValueError(f"{entry}: unsupported native result kind {field['kind']} for {name}")
+            if list(values.shape) != shape:
+                raise ValueError(f"{entry}: native field {name} has shape {list(values.shape)}, expected {shape}")
+            fields[name] = values
+        return fields
+    elif entry == supplements.HDBSCAN:
         if set(params) != set(HDBSCAN_ARGUMENTS):
             raise ValueError(f"{entry}: archived HDBSCAN parameters differ from the C ABI arguments")
         result = run_role_request(runner, {

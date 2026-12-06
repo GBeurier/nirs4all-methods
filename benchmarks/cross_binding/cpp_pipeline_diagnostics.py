@@ -21,6 +21,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
 from benchmarks.cross_binding.qualify_compute_variants import linked_libraries
 from benchmarks.cross_binding.run_diagnostic_qualification import (
     BINDING,
+    RAW_PROCEDURE_DIAGNOSTICS,
     SPECTRAL_DIAGNOSTICS,
     runtime,
     sdk_run,
@@ -125,7 +126,9 @@ def measure(method, case, primary, build_root, revision, role_runner=None):
     if route != source["route"]:
         raise ValueError(f"{case['id']}: SDK used a different diagnostic execution route")
     measured = {key: value for key, value in identity.items() if key != "probe"}
-    if supports_runner_diagnostic(step["entry"]):
+    if step["entry"] in RAW_PROCEDURE_DIAGNOSTICS:
+        measured["symbol"] = f"n4m_procedure_run ({step['entry']})"
+    elif supports_runner_diagnostic(step["entry"]):
         measured["symbol"] = RUNNER_SYMBOLS[step["entry"]]
     elif step["entry"] in SPECTRAL_DIAGNOSTICS:
         measured["symbol"] = DIAGNOSTIC_SYMBOLS[step["entry"]]

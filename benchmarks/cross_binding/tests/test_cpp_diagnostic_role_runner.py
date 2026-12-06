@@ -1,4 +1,4 @@
-"""HDBSCAN and PLS-Cox run through the standalone C++ role runner; the probe never carries them. No native build is run."""
+"""Check the C++ role runner requests and runtime evidence without a native build."""
 
 import hashlib
 from pathlib import Path
@@ -40,7 +40,7 @@ class Requests(list):
 def requests(monkeypatch):
     seen = Requests()
 
-    def run(runner, request):
+    def run(runner, request, **kwargs):
         seen.append((runner, request))
         return seen.result
 
@@ -118,6 +118,27 @@ def test_cox_fits_on_the_calibration_rows_and_predicts_the_held_out_linear_risk(
     assert request["inputs"]["Y"]["data"] == arrays["Y"].ravel().tolist()
     assert request["eval"]["X"]["data"] == arrays["evaluate_X"].ravel().tolist()
     assert output["linear_risk"].shape == (2, 1) and output["linear_risk"].tolist() == [[0.25], [-0.75]]
+
+
+def test_raw_procedure_preserves_named_outputs_and_typed_shapes(requests):
+    request_x = np.array([[1.0, 3.0], [2.0, 4.0]])
+    params = {"probabilities": [0.5]}
+    shapes = {"quantiles": [1, 2], "finite_counts": [2]}
+    requests.result = {"result": {
+        "quantiles": {"kind": "double_matrix", "value": {"rows": 1, "cols": 2, "data": [1.5, 3.5]}},
+        "finite_counts": {"kind": "int64_vector", "value": [2, 2]},
+    }}
+    values = qualification.runner_diagnostic(runner_config(shapes), supplements.QUANTILES, {"X": request_x}, params)
+
+    ((_, request),) = requests
+    assert request["op"] == "procedure" and request["params"] == params
+    assert request["inputs"]["X"] == {"rows": 2, "cols": 2, "data": [1.0, 3.0, 2.0, 4.0]}
+    assert values["quantiles"].tolist() == [[1.5, 3.5]]
+    assert values["finite_counts"].dtype.kind == "i"
+
+    requests.result["result"]["quantiles"]["value"].update(rows=2, cols=1)
+    with pytest.raises(ValueError, match="native field quantiles has shape"):
+        qualification.runner_diagnostic(runner_config(shapes), supplements.QUANTILES, {"X": request_x}, params)
 
 
 def sealed_identity(tmp_path, runner_bytes=b"runner"):
