@@ -43,10 +43,13 @@ from benchmarks.cross_binding.sdk_diagnostic_supplements import COX
 
 LINEAR_SHAP = "diagnostics.explain.linear_shap"
 MODEL_AGNOSTIC = "diagnostics.explain.model_agnostic"
+FANOVA_METHOD = "model_selection.fanova"
+MIXED_EFFECTS_METHOD = "model_selection.mixed_effects"
+OPTIONAL_ANALYSIS_METHODS = (FANOVA_METHOD, MIXED_EFFECTS_METHOD)
 # The terminal chart returns held-out risk. It must not replace the registered learner.
 PLS_COX_CHART = "qualification.pls_cox_linear_risk"
 DEFAULT_METHODS = ("diagnostics.preflight_qualification", "diagnostics.explain.tree_shap")
-METHODS = (*DEFAULT_METHODS, LINEAR_SHAP, MODEL_AGNOSTIC, COX, *MULTIBLOCK_METHODS)
+METHODS = (*DEFAULT_METHODS, LINEAR_SHAP, MODEL_AGNOSTIC, COX, *MULTIBLOCK_METHODS, *OPTIONAL_ANALYSIS_METHODS)
 CONTROLLER_IDS = {"js_wasm": "controller:methods.wasm.diagnostic-chart",
                   "octave": "controller:methods.octave.diagnostic-chart",
                   "rust_dynamic": "controller:methods.rust.diagnostic-chart",
@@ -117,6 +120,14 @@ def chart_input(dataset: dict, step: dict, method: str | None = None) -> tuple[s
         if fit["x"]["shape"] != [rows, values.shape[1]] or fit["y"]["shape"] != [rows, 2]:
             raise ValueError("PLS-Cox requires the same fit and evaluation feature width and a time/event target")
         params.update(fit_x=fit["x"]["values"], fit_y=fit["y"]["values"])
+    elif method in OPTIONAL_ANALYSIS_METHODS:
+        params["fit_y"] = selection["y"]["values"]
+        if method == FANOVA_METHOD:
+            evaluation = dataset["evaluate"]
+            params.update(validation_x=evaluation["x"]["values"], validation_y=evaluation["y"]["values"],
+                          num_trees=16, min_samples_leaf=1, max_depth=8)
+        else:
+            params.update(group_cols=aux["group_matrix"]["shape"][1], max_evaluations=3000, tolerance=1e-10)
     return partition, samples, values, params
 
 
@@ -400,7 +411,7 @@ def independently_compare(preview: Path, cli: Path | None, out: Path, jobs: list
             if evidence != {key: value for key, value in case["cppReference"].items() if key != "archive"}:
                 raise ValueError(f"{identifier}: the staged C++ comparison differs from its archives")
             expected["cpp"], = cpp["result"]["outputs"]
-        elif method in (MODEL_AGNOSTIC, COX):
+        elif method in (MODEL_AGNOSTIC, COX, *OPTIONAL_ANALYSIS_METHODS):
             if cpp_receipt := case.get("cppNative"):
                 primary, cpp, external = read_archives(
                     [preview / name for name in (case["native"], cpp_receipt["archive"], case["reference"])],

@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use dag_ml_core::{ProcedureF64, ProcedureI64, ProcedureOutput, SampleId};
 use n4m::roles::{run_procedure, Estimator, FitInputs, Params as MethodParams};
-use n4m::{explain, preflight, Context, Matrix, MatrixRef, Model};
+use n4m::{component_analysis, explain, preflight, Context, Matrix, MatrixRef, Model};
 use nirs4all::{ProcedureChartError, ProcedureChartHandler};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -46,6 +46,14 @@ pub fn handlers() -> BTreeMap<String, ProcedureChartHandler> {
         (
             "n4m:qualification.affine_stack_predict".into(),
             run_affine as ProcedureChartHandler,
+        ),
+        (
+            "n4m:model_selection.fanova".into(),
+            run_fanova as ProcedureChartHandler,
+        ),
+        (
+            "n4m:model_selection.mixed_effects".into(),
+            run_mixed_effects as ProcedureChartHandler,
         ),
     ])
 }
@@ -103,6 +111,88 @@ fn ints(name: &str, values: impl IntoIterator<Item = impl Into<i64>>) -> Procedu
     }
 }
 
+fn scalar(name: &str, value: f64) -> ProcedureOutput {
+    ProcedureOutput::Scalar {
+        name: name.into(),
+        value: ProcedureF64(value),
+    }
+}
+
+fn run_fanova(p: &Params, values: &[f64], cols: usize, ids: &[SampleId]) -> Outputs {
+    let target: Vec<f64> = get(p, "fit_y")?;
+    let types: Vec<u32> = get(p, "types")?;
+    let domain: Vec<f64> = get(p, "domain")?;
+    let validation_x: Vec<f64> = get(p, "validation_x")?;
+    let validation_y: Vec<f64> = get(p, "validation_y")?;
+    let mut options = component_analysis::FanovaOptions::new().map_err(owner)?;
+    options.num_trees = get(p, "num_trees")?;
+    options.min_samples_leaf = get(p, "min_samples_leaf")?;
+    options.max_depth = get(p, "max_depth")?;
+    options.seed = get(p, "seed")?;
+    let result = component_analysis::fanova(
+        MatrixRef::row_major(values, ids.len(), cols).map_err(owner)?,
+        MatrixRef::row_major(&target, ids.len(), 1).map_err(owner)?,
+        &types,
+        MatrixRef::row_major(&domain, cols, 2).map_err(owner)?,
+        Some((
+            MatrixRef::row_major(&validation_x, validation_y.len(), cols).map_err(owner)?,
+            MatrixRef::row_major(&validation_y, validation_y.len(), 1).map_err(owner)?,
+        )),
+        &options,
+    )
+    .map_err(owner)?;
+    let d = result.diagnostics;
+    if d.fit_state != 0 {
+        return Err(ProcedureChartError::Owner(format!(
+            "fANOVA fit state {}",
+            d.fit_state
+        )));
+    }
+    let main: Vec<_> = result.main_effects.iter().map(|effect| effect[0]).collect();
+    let mut pairs = Vec::new();
+    for (i, row) in result.pair_effects.chunks_exact(cols).enumerate() {
+        pairs.extend(row[i + 1..].iter().map(|effect| effect[0]));
+    }
+    Ok(vec![
+        vec("main_fractions", main),
+        vec("pair_fractions", pairs),
+        ints("informative_trees", [d.informative_trees]),
+        scalar("total_variance", d.mean_tree_variance),
+        scalar("remaining_fraction", d.remainder_fraction),
+        scalar("validation_rmse", d.validation_rmse),
+    ])
+}
+
+fn run_mixed_effects(p: &Params, values: &[f64], cols: usize, ids: &[SampleId]) -> Outputs {
+    let target: Vec<f64> = get(p, "fit_y")?;
+    let groups: Vec<i64> = get(p, "group_matrix")?;
+    let mut options = component_analysis::MixedEffectsOptions::new().map_err(owner)?;
+    options.set_reml(get::<u8>(p, "reml")? == 1);
+    options.max_evaluations = get(p, "max_evaluations")?;
+    options.tolerance = get(p, "tolerance")?;
+    let result = component_analysis::mixed_effects(
+        MatrixRef::row_major(values, ids.len(), cols).map_err(owner)?,
+        MatrixRef::row_major(&target, ids.len(), 1).map_err(owner)?,
+        &groups,
+        get(p, "group_cols")?,
+        &options,
+    )
+    .map_err(owner)?;
+    if result.diagnostics.fit_state > 1 {
+        return Err(ProcedureChartError::Owner(format!(
+            "Mixed-effects fit state {}",
+            result.diagnostics.fit_state
+        )));
+    }
+    Ok(vec![
+        vec("beta", result.beta),
+        vec("variances", result.variances),
+        mat("covariance", result.covariance),
+        vec("standard_errors", result.standard_errors),
+        scalar("log_likelihood", result.diagnostics.log_likelihood),
+    ])
+}
+
 fn run_preflight(p: &Params, values: &[f64], cols: usize, ids: &[SampleId]) -> Outputs {
     let ctx = Context::new().map_err(owner)?;
     let x = MatrixRef::row_major(values, ids.len(), cols).map_err(owner)?;
@@ -115,10 +205,7 @@ fn run_preflight(p: &Params, values: &[f64], cols: usize, ids: &[SampleId]) -> O
                 mat("loadings", r.loadings),
                 vec("eigenvalues", r.eigenvalues),
                 vec("moments", r.full_moments),
-                ProcedureOutput::Scalar {
-                    name: "resolution".into(),
-                    value: ProcedureF64(r.resolution),
-                },
+                scalar("resolution", r.resolution),
                 ints("unresolved", r.unresolved.into_iter().map(u8::from)),
             ]
         }

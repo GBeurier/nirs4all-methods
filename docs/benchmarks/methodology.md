@@ -35,6 +35,8 @@ For transforms that require a wavelength axis, the archived SDK replay supplies 
 
 The R SDK feature-selection cases run the same selector and downstream SIMPLS PLS through the portable C++ role pipeline and the R binding. The independent R policy and `pls::plsr` run on the same inputs. Validation checks selected column identities, selection order and held-out predictions. A delta of zero columns can coexist with a different ranking or prediction, so the run details also expose those checks.
 
+The optional component analyses use the analysis-enabled Methods build. [fANOVA](../FANOVA.md) checks main effects, pair interactions and held-out error against the authors' Python implementation on a complete categorical factorial, with two seeds and both bootstrap and deterministic reference controls. The qualification records the distinct forest random streams. [Gaussian mixed effects](../MIXED_EFFECTS.md) compares crossed and nested random-intercept designs under ML and REML against statsmodels MixedLM. The recorded outputs include fixed coefficients, variance components, conditional covariance and log likelihood. The SDK runs preserve calibration and validation inputs separately and seal the measured fields for replay.
+
 ## How to read the tables
 
 The popup and the method page start with one row per implementation. Select **Scope** to view all runs, one test protocol or a specific dataset and run. The same renderer supplies both pages. **Full details** lists individual runs, thresholds, notes and measured library-to-library pairs.

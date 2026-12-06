@@ -11,6 +11,7 @@ from benchmarks.cross_binding.host_diagnostic_charts import (
     DEFAULT_METHODS,
     METHODS,
     MODEL_AGNOSTIC,
+    OPTIONAL_ANALYSIS_METHODS,
     collect_receipts,
     independently_compare,
     read_json,
@@ -44,6 +45,8 @@ def main() -> int:
         files = [DRIVER, args.dag_chart]
         if any(job["method"] == MODEL_AGNOSTIC for job in jobs):
             files.extend(methods / name for name in ("explain.js", "estimatorRoles.js", "estimatorRolesGenerated.js"))
+        if any(job["method"] in OPTIONAL_ANALYSIS_METHODS for job in jobs):
+            files.append(methods / "componentAnalysis.js")
         digest = hashlib.sha256()
         for path in files:
             digest.update(path.read_bytes())

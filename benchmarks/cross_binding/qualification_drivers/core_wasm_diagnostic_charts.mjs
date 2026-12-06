@@ -22,6 +22,9 @@ if (jobs.some(job => job.method === 'diagnostics.explain.model_agnostic')) {
     attestation.update(readFileSync(join(methodsDist, file)));
   }
 }
+if (jobs.some(job => ['model_selection.fanova', 'model_selection.mixed_effects'].includes(job.method))) {
+  attestation.update(readFileSync(join(methodsDist, 'componentAnalysis.js')));
+}
 const digest = attestation.digest('hex');
 const f64 = values => Float64Array.from(values, value => value === null ? NaN : Number(value));
 const matrix = (data, cols) => ({ data, rows: data.length / cols, cols });
@@ -31,6 +34,7 @@ const field = (name, { data, rows, cols }) => ({
   values: Array.from({ length: rows }, (_, row) => Array.from(data.slice(row * cols, (row + 1) * cols))),
 });
 const vector = (name, values) => field(name, matrix(values, values.length));
+const scalar = (name, value) => ({ name, kind: 'scalar', value });
 
 function multiblock(p, x) {
   const Model = methods.methodClass(p.entry);
@@ -51,6 +55,26 @@ function multiblock(p, x) {
 }
 
 const operations = {
+  fanova: (p, x) => {
+    const r = methods.fanova(x, matrix(f64(p.fit_y), 1), Uint32Array.from(p.types), matrix(f64(p.domain), 2), {
+      seed: p.seed, n_trees: p.num_trees, min_samples_leaf: p.min_samples_leaf, max_depth: p.max_depth,
+      X_valid: matrix(f64(p.validation_x), x.cols), y_valid: matrix(f64(p.validation_y), 1),
+    });
+    assert.equal(r.state, 'ready', r.reason);
+    return [vector('main_fractions', r.feature_importance.map(effect => effect.fraction)),
+      vector('pair_fractions', r.interactions.map(effect => effect.fraction)),
+      ints('informative_trees', [r.diagnostics.informative_trees]), scalar('total_variance', r.diagnostics.total_variance_mean),
+      scalar('remaining_fraction', r.diagnostics.remaining_fraction), scalar('validation_rmse', r.diagnostics.validation_rmse)];
+  },
+  mixed: (p, x) => {
+    const groups = matrix(BigInt64Array.from(p.group_matrix, BigInt), p.group_cols);
+    const r = methods.mixedEffects(x, matrix(f64(p.fit_y), 1), groups, {
+      reml: Boolean(p.reml), max_evaluations: p.max_evaluations, tolerance: p.tolerance,
+    });
+    assert.equal(r.state, 'ready', r.reason);
+    return [vector('beta', r.beta), vector('variances', r.variances), field('covariance', matrix(r.covariance.flat(), x.cols)),
+      vector('standard_errors', r.standard_errors), scalar('log_likelihood', r.diagnostics.log_likelihood)];
+  },
   'models.multiblock.on_pls': multiblock,
   'models.multiblock.so_pls': multiblock,
   'models.heads.pls_cox': (p, x) => {
@@ -166,6 +190,8 @@ const hostProcedures = { sha256: digest, run: {
   'n4m:qualification.pls_cox_linear_risk': run,
   'n4m:qualification.on_pls_observation': run,
   'n4m:qualification.so_pls_observation': run,
+  'n4m:model_selection.fanova': run,
+  'n4m:model_selection.mixed_effects': run,
 } };
 const chartAdapter = { N4mWasmProcedureChartController: class extends chart.N4mWasmProcedureChartController {
   constructor(options) { super({ ...options, hostProcedures }); }

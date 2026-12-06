@@ -64,6 +64,34 @@ def test_multiblock_chart_keeps_holdout_ids_and_calibration_operands():
         chart_input(dataset, dict(step, blocks=[1, 2]), "models.multiblock.so_pls")
 
 
+def test_optional_analysis_chart_keeps_calibration_and_validation_separate():
+    from benchmarks.cross_binding.host_diagnostic_charts import (
+        FANOVA_METHOD,
+        MIXED_EFFECTS_METHOD,
+        chart_input,
+    )
+
+    dataset = {
+        "fit": {"sample_ids": ["fit-2", "fit-1"], "x": {"values": [2.0, 1.0], "shape": [2, 1]},
+                "y": {"values": [-1.0, 0.5], "shape": [2]}},
+        "evaluate": {"sample_ids": ["val-1"], "x": {"values": [0.2], "shape": [1, 1]},
+                     "y": {"values": [0.7], "shape": [1]}},
+        "auxiliary": {"types": {"values": [0], "shape": [1]}, "domain": {"values": [0.0, 2.0], "shape": [1, 2]}},
+    }
+    partition, ids, x, params = chart_input(dataset, {"entry": "fanova", "parameters": {"seed": 31}}, FANOVA_METHOD)
+    assert partition == "fit" and ids == dataset["fit"]["sample_ids"]
+    assert x.tolist() == [[2.0], [1.0]]
+    assert params == {"fit_y": [-1.0, 0.5], "validation_x": [0.2], "validation_y": [0.7], "entry": "fanova",
+                      "seed": 31, "num_trees": 16, "min_samples_leaf": 1, "max_depth": 8,
+                      "types": [0], "domain": [0.0, 2.0]}
+
+    mixed = {"fit": dataset["fit"], "auxiliary": {"group_matrix": {"values": [0, 2, 1, 3], "shape": [2, 2]}}}
+    partition, ids, _, params = chart_input(mixed, {"entry": "mixed", "parameters": {"reml": 0}}, MIXED_EFFECTS_METHOD)
+    assert partition == "fit" and ids == dataset["fit"]["sample_ids"]
+    assert params == {"entry": "mixed", "reml": 0, "fit_y": [-1.0, 0.5], "group_matrix": [0, 2, 1, 3],
+                      "group_cols": 2, "max_evaluations": 3000, "tolerance": 1e-10}
+
+
 def test_paired_chart_reference_rows_use_the_verified_separate_domain():
     ids = ["fit-1", "fit-2"]
     reference_ids = ["case-target_domain-1", "case-target_domain-2"]
