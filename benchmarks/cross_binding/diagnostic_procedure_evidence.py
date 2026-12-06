@@ -25,6 +25,14 @@ from benchmarks.cross_binding.diagnostic_procedure_routes import (
     ROUTES,
     RUST_LINKAGE,
 )
+from benchmarks.cross_binding.diagnostic_refusals import (
+    DOMAIN_ERROR,
+    REFUSAL_PROFILE,
+    refusal_status,
+    status_output,
+    verify_refusal_recipe,
+    verify_refusal_runtime,
+)
 from benchmarks.cross_binding.paired_procedure_results import comparison_projection
 from benchmarks.cross_binding.pipeline_qualification import (
     path_key,
@@ -44,7 +52,7 @@ def host_archive(method, identifier, run, anchored, archive):
         (observed["method"], observed["scenario"], observed["role"]) != (method, identifier, "binding")
         or run["mode"] != "in-n4a" or runtime != run["runtime"] or run["role"] != "binding"
         or recipe["language"] != route.language or recipe["engine"] != ENGINE
-        or recipe["profile"] not in {PROFILE, PAIRED_PROFILE}
+        or recipe["profile"] not in {PROFILE, PAIRED_PROFILE, REFUSAL_PROFILE}
         or runtime.get("execution_api") != EXECUTION_API
         or (not paired and (not runtime.get("dag_version") or not runtime.get("checks")
                             or not all(runtime["checks"].values())))
@@ -85,6 +93,34 @@ def paired_measurement(directory, route, run, archive, primary, reference):
            "nativeDelta": native_delta, "referenceCheck": reference_check, "referenceDelta": reference_delta,
            "note": "REFIT through DAG-ML with sample-aligned procedure operands. See the run for field-level tolerances."}
     return row, comparisons
+
+
+def refusal_measurement(route, run, archive, primary, reference):
+    """Recompute the matched status from the original and cold-replay diagnostics."""
+    runtime = archive["run"]["runtime"]
+    details = runtime["native_refusal"]
+    observed = refusal_status(route.binding, details["observed"])
+    replayed = refusal_status(route.binding, details["replayed"])
+    if observed != replayed:
+        raise ValueError(f"{run['archive']}: the cold replay returned a different native error")
+    recipe = archive["recipe"]
+    verify_refusal_recipe(recipe, primary, primary["dataset"])
+    verify_refusal_runtime(route.binding, recipe, runtime, primary["run"]["runtime"])
+    left, = primary["result"]["outputs"]
+    right, = reference["result"]["outputs"]
+    result = status_output(left, observed)
+    if archive["result"]["outputs"] != [result] or status_output(right, replayed) != result:
+        raise ValueError(f"{run['archive']}: the recorded status differs from the native refusal")
+    edges = [dict(edge, right_archive_sha256=source["sha256"])
+             for label, payload, source in (("binding", left, primary), ("reference", right, reference))
+             for edge in comparison(result, payload, f"{route.kind}_vs_python_sdk_{label}",
+                                    run["id"], f"python-sdk-{label}")]
+    return {
+        "name": route.implementation, "symbol": f"n4m:{primary['run']['method']}",
+        "language": route.language, "version": runtime["methods_version"], "status": "measured",
+        "nativeCheck": "pass", "referenceCheck": "pass", "outcome": "expected_refusal",
+        "note": f"Expected refusal (invalid argument). {DOMAIN_ERROR.capitalize()}. Cold replay verified.",
+    }, edges
 
 
 def primary_dataset(path, sha256):
@@ -176,6 +212,9 @@ def procedure_hosts(directory, root, method, case, receipt, sdk, node):
             row, edges = paired_measurement(directory, route, run, archive, baseline, reference)
             comparisons.extend(edges)
             link["sourcePath"] = f"{method}/{identifier}/{run['id']}-owner.n4a"
+        elif archive["recipe"]["profile"] == REFUSAL_PROFILE:
+            row, edges = refusal_measurement(route, run, archive, baseline, reference)
+            comparisons.extend(edges)
         else:
             if route.binding in RUST_LINKAGE:
                 rust_archive(method, identifier, route, runtime, expected, dataset)

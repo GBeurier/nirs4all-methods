@@ -116,6 +116,20 @@ def test_numpy_normalization_refusal_is_derived_from_data_not_the_scenario_flag(
             np.testing.assert_array_equal(result["loss_ratios"], [0.0, 1.5, 2.0, 0.125])
 
 
+def test_refusal_proof_requires_the_actual_native_domain_error():
+    from benchmarks.cross_binding.diagnostic_refusals import DOMAIN_ERROR, refusal_status
+
+    rust = f"runtime validation failed: libn4m InvalidArgument (1): {DOMAIN_ERROR}"
+    octave = f"RuntimeError: octave adapter refused: n4m_procedure_mex: procedure_run: invalid argument ({DOMAIN_ERROR})"
+    assert refusal_status("rust_dynamic", rust) == 1
+    assert refusal_status("octave", octave) == 1
+    assert refusal_status("r", f"RuntimeError: r adapter refused: n4m_procedure_run: invalid argument ({DOMAIN_ERROR})") == 1
+    with pytest.raises(ValueError, match="native invalid-argument error"):
+        refusal_status("rust_dynamic", rust.replace("(1)", "(2)"))
+    with pytest.raises(ValueError, match="native invalid-argument error"):
+        refusal_status("octave", f"Procedure parameter invalid: {DOMAIN_ERROR}")
+
+
 def test_feature_axis_belongs_to_the_input_columns_not_its_sample_ids():
     ids = ["fit-1", "fit-2"]
     axis = {"dtype": "float64", "shape": [3], "values": [1400.0, 1450.0, 1500.0]}

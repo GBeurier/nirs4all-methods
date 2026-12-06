@@ -1140,8 +1140,12 @@ def diagnostic_pair(directory, method, case, sdk, node):
         raise ValueError(f"{method}/{identifier}: diagnostic checks differ from archive outputs")
     difference = sum(row["status"] != "pass" for row in outcome)
     check = "fail" if difference else "pass"
+    expected_refusal = (method == "model_selection.normalize_loss"
+                        and set(left["fields"]) == set(right["fields"]) == {"status"})
     metric, tolerance = "Diagnostic fields outside their tolerance", 0
-    if method == "models.heads.pls_cox":
+    if expected_refusal:
+        metric = "Refusal status mismatches"
+    elif method == "models.heads.pls_cox":
         (risk,) = outcome
         metric, difference, tolerance = risk["field"], risk["measured_difference"], risk["rtol"]
     elif method == "aom_pop.aom_chain_scores":
@@ -1151,8 +1155,11 @@ def diagnostic_pair(directory, method, case, sdk, node):
         actual, expected = (diagnostic_fields(record)["alphas"] for record in (left, right))
         grid = next(row for row in outcome if row["field"] == "alphas")
         metric, difference, tolerance = "Maximum relative Ridge strength difference", float((abs(actual - expected) / expected).max()), grid["rtol"]
-    operands["native"].update(referenceCheck=check,
-                              referenceDelta={"metric": metric, "value": difference, "tolerance": tolerance})
+    operands["native"]["referenceCheck"] = check
+    if expected_refusal:
+        operands["native"]["outcome"] = "expected_refusal"
+    else:
+        operands["native"]["referenceDelta"] = {"metric": metric, "value": difference, "tolerance": tolerance}
     scenario = {
         "id": identifier, "label": identifier, "comparisonProtocol": DIAGNOSTIC_PROFILE,
         "status": check, **operands, "libraries": [], "variants": [],
@@ -1176,6 +1183,11 @@ def diagnostic_pair(directory, method, case, sdk, node):
         scenario["basisNote"] = (
             "The independent population-variance formula checks the raw training trace, its "
             "positive floor and all fifty Ridge strengths in their declared order."
+        )
+    elif expected_refusal:
+        scenario["basisNote"] = (
+            "This input checks the loss domain. A passing result means the native method and "
+            "the independent NumPy check both reject it as an invalid argument."
         )
     item = {
         "id": identifier, "label": identifier, "kind": "diagnostics", "language": "Python",

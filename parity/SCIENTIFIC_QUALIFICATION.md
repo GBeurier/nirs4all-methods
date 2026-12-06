@@ -2556,6 +2556,22 @@ IDs before verifying the chart. The regression score comparison reconstructs
 R² from its significand and exponent. The diagnostic profile records an undefined
 RPD or RPIQ when its denominator is zero.
 
+For Normalize Loss, the domain controls exercise a negative loss, a zero
+baseline and a finite pair whose quotient overflows binary64. The reference
+checks the operands independently and evaluates the quotient with NumPy.
+The host receipts store the native invalid-argument status after both the
+original chart invocation and a fresh replay. These cases measure the input
+domain, so the results carry an expected-refusal explanation instead of a
+numerical delta or timing.
+
+Collect the Python SDK and NumPy operands with `run_diagnostic_qualification`
+using `--suite supplemental --entry model_selection.normalize_loss`. Pass
+that directory to `benchmarks.cross_binding.run_diagnostic_refusal_hosts` as
+`--primary`, with the live R and Octave chart hosts configured and both Rust
+driver paths and WASM packages specified. Use `--out` to seal the cases
+and `--replay` with that directory to re-execute them. Attach the sealed
+directory to the preview with `--diagnostic-procedure-hosts`.
+
 ```sh
 python -m benchmarks.cross_binding.run_diagnostic_stage plan \
   --runs "$RUNS" --core-sdk "$CORE_SDK" --revision "$METHODS_REVISION" \
