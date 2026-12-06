@@ -521,6 +521,14 @@ vector fingerprint. It then supplies those weights to the direct C++ and
 scikit-learn calls. Declared blocks, feature groups, missing data and
 target-domain inputs use their own qualification protocols.
 
+For `models.multiblock.o2pls`, use the same command with `--method models.multiblock.o2pls`
+and the NumPy version in the sealed full-basis reference. The direct comparison
+uses relative RMSE with a maximum of `1e-10` and checks that the independently
+rerun reference reproduces every sealed prediction exactly. `--measure-timing`
+runs one case at a time and records the median of three single-thread fit and
+prediction measurements after a warm-up. The table shows the measured machine
+and scope for the portable C++ and reference operands.
+
 ### Portable C++ executed in an nirs4all pipeline
 
 The catalogue uses one reference identity in both execution modes. When a

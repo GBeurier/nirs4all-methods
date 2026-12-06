@@ -5,6 +5,7 @@ import json
 from zipfile import ZipFile
 
 import numpy as np
+from comparison_hardware import timing_hardware
 
 from benchmarks.cross_binding.hosted_reference import (
     DIRECT_SELECTOR_ALTERNATIVE,
@@ -43,6 +44,15 @@ def _delta(check):
     }
 
 
+def _measured_timing(runtime, hardware):
+    if not hardware or hardware.get("source") != "local" or not (timing := runtime.get("timing")):
+        return {}
+    if timing["unit"] != "ms":
+        raise ValueError("Unexpected timing unit for a standalone comparison")
+    return {"milliseconds": timing["median"], "statistic": "median", "samples": len(timing["samples"]),
+            "timingScope": timing["scope"]}
+
+
 def _cpp(run, revision, method, hardware):
     if run.get("role") != "direct" or run.get("mode") != "out-n4a" or run["recipe"]["language"] != "C++":
         raise ValueError(f"{method}/{run['id']}: expected a standalone C++ invocation")
@@ -53,12 +63,8 @@ def _cpp(run, revision, method, hardware):
     row = {
         "name": runtime["library"], "language": "C++", "symbol": node["operator"],
         "status": "measured", "version": runtime["library_version"],
+        **_measured_timing(runtime, hardware),
     }
-    if hardware and hardware.get("source") == "local" and (timing := runtime.get("timing")):
-        if timing["unit"] != "ms":
-            raise ValueError(f"{method}/{run['id']}: unexpected timing unit")
-        row.update(milliseconds=timing["median"], statistic="median",
-                   samples=len(timing["samples"]), timingScope=timing["scope"])
     return row, node["params"]
 
 
@@ -532,10 +538,14 @@ def project_matched_direct(root, method, case, scenario, recipe, runtime, revisi
     )
     if reference_node["params"] != node["params"] or any(
         runtime.get(key) != value for key, value in reference["runtime"].items()
-        if key not in {"execution", fingerprints}
+        if key not in {"execution", "timing", "timing_host", fingerprints}
     ):
         raise ValueError(f"{method}/{source['id']}: reference call or package versions differ")
     hardware = receipt.get("hardware")
+    reference_timing = {}
+    if (host := cpp["runtime"].get("timing_host")) and host == reference["runtime"].get("timing_host"):
+        hardware = timing_hardware({"host": host})
+        reference_timing = _measured_timing(reference["runtime"], hardware)
     native, parameters = _cpp(cpp, revision, method, hardware)
     if cpp["runtime"]["build_profile"] != "dev-release":
         raise ValueError(f"{method}/{source['id']}: standalone baseline is not the portable C++ build")
@@ -545,6 +555,10 @@ def project_matched_direct(root, method, case, scenario, recipe, runtime, revisi
     _require_effective_inputs(method, [cpp, reference, sdk_ref])
     observed = recompute(direct, runs)
     _check(f"{method}/{source['id']}", direct, observed)
+    if (method == "models.multiblock.o2pls" and node["operator"] == "numpy_reference.O2PLS"
+            and paired["metric"] == "max_abs" and paired["tolerance"] == 0.0 and paired["status"] == "pass"):
+        scenario["reference"].update(name="NumPy", symbol="NumPy full-basis joint SVD", version=runtime["numpy"])
+        scenario["reference"].pop("analyticalControl", None)
     native.update(referenceCheck=observed["status"], referenceDelta=_delta(observed), executionRoute="native_c_abi")
     variants = []
     for edge in source["comparisons"]:
@@ -567,7 +581,8 @@ def project_matched_direct(root, method, case, scenario, recipe, runtime, revisi
     return {
         "id": f"cli/{case['id']}", "label": case["label"], "status": observed["status"],
         "comparisonProtocol": "Direct C++ and reference on matched pipeline inputs",
-        "reference": {**identity, "symbol": symbol, "status": "measured", "note": f"Direct call: {node['operator']}"},
+        "reference": {**identity, "symbol": symbol, "status": "measured", "note": f"Direct call: {node['operator']}",
+                      **reference_timing},
         "native": native, "libraries": [], "variants": variants,
         **({"hardware": hardware} if hardware else {}),
         "basisNote": "Both implementations ran directly on the same materialized calibration and held-out rows.",

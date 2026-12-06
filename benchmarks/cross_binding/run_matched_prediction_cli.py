@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 """Run C++ and the stock reference outside n4a on matched prediction inputs.
 
-The live reference is the callable the sealed SDK reference archive recorded: scikit-learn, an R package through
-``Rscript``, the GNU Octave libPLS or ``diPLSlib``. It is called in its own process family on the arrays the archived SDK
+The live reference is the callable the sealed SDK reference archive recorded, including the NumPy full-basis O2PLS
+reference, scikit-learn, an R package through ``Rscript``, GNU Octave libPLS or ``diPLSlib``. It runs on the arrays the archived SDK
 refit consumed, and the portable C++ probe is a plain executable over the public C ABI. The case is refused, with its
 reason, whenever the installed reference differs from the archived package versions or the materialized inputs differ from
 the archived refit.
@@ -17,13 +17,17 @@ import shutil
 import threading
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from importlib.metadata import version
 from pathlib import Path
+from statistics import median
 from tempfile import TemporaryDirectory
+from time import perf_counter
 
 import numpy as np
 from threadpoolctl import threadpool_limits
 
+from benchmarks.cross_binding.execution_host import execution_host
 from benchmarks.cross_binding.matched_route_evidence import (
     PRIMARY_KINDS,
     recompute,
@@ -55,6 +59,9 @@ DIRECT = "direct_vs_live_reference"
 LINK = "sdk_reference_vs_live_reference"
 VARIANT = "standalone_variant_vs_portable"
 INPUT_KEYS = {"x_train", "y_train", "x_eval"}
+O2PLS_REFERENCE = "numpy_reference.O2PLS"
+O2PLS_TOLERANCE = 1e-10
+TIMING_SCOPE = "Single-thread estimator fit and ordered held-out prediction"
 # sdk_predictions counts the engine warnings of its own run inside warnings.catch_warnings, which swaps
 # process-wide state. Concurrent SDK replays steal each other's receipts, so one replay runs at a time.
 SDK_REPLAY = threading.Lock()
@@ -74,11 +81,13 @@ _ENVIRONMENTS = {}
 
 
 def _reference_environment(operator):
-    """Installed versions of the stock callable behind a sealed reference operator, or None outside the stock cohort."""
+    """Installed versions of a declared live reference, or None outside the supported cohort."""
     if operator not in _ENVIRONMENTS:
         environment = {"numpy": version("numpy"), "scikit_learn": version("scikit-learn")}
         if operator.startswith(("sklearn.", "sklearn_reference.")):
             found = environment
+        elif operator == O2PLS_REFERENCE:
+            found = {"numpy": environment["numpy"]}
         elif operator in R_LATENT_PACKAGES:
             found = {**environment, "r_latent_reference": r_latent_runtime({R_LATENT_PACKAGES[operator]})}
         elif operator.startswith("octave_reference."):
@@ -112,7 +121,20 @@ def _sample_weight(native, reference):
     return weights, {"weight_refit_replay": proof}
 
 
-def _measure(method, verified, builds, revision):
+def _record(call, host):
+    """Measure three repetitions after a warm-up when local timing was requested."""
+    result, _ = call()
+    if not host:
+        return result, {}
+    samples = []
+    for _ in range(3):
+        result, elapsed = call()
+        samples.append(elapsed)
+    return result, {"timing_host": host, "timing": {"scope": TIMING_SCOPE, "unit": "ms",
+                                                     "median": median(samples), "samples": samples}}
+
+
+def _measure(method, verified, builds, revision, host=None):
     case = verified["case"]
     primary, = (row for row in case["comparisons"] if row["comparison_kind"] in PRIMARY_KINDS)
     native, reference = (verified["records"][primary[key]] for key in ("left", "right"))
@@ -121,7 +143,7 @@ def _measure(method, verified, builds, revision):
     if reference["recipe"].get("language") != "Python":
         return "reference archive is not a Python SDK run"
     if (versions := _reference_environment(ref_learner.get("operator", ""))) is None:
-        return "reference outside the stock-library prediction cohort"
+        return "reference outside the declared live prediction cohort"
     if not learner["operator"].startswith("n4m.roles."):
         return "archive does not use a Methods role"
     if any(reference["run"]["runtime"].get(key) != value for key, value in versions.items()):
@@ -152,13 +174,18 @@ def _measure(method, verified, builds, revision):
             raise ValueError(f"{method}/{case['id']}: target-domain rows share identities with the calibration or held-out rows")
         probe_inputs["target_domain"] = np.asarray(domain["x"], dtype=np.float64)
         fit_args["X_target"] = probe_inputs["target_domain"]
-    expected = sdk_model(ref_learner).fit(train, target, **fit_args).predict(test)
+    def run_reference():
+        start = perf_counter()
+        result = sdk_model(ref_learner).fit(train, target, **fit_args).predict(test)
+        return result, (perf_counter() - start) * 1000
+
+    expected, ref_timing = _record(run_reference, host)
     expected = np.asarray(expected).reshape(len(sample_ids), -1)
     shared = {"dataset_sha256": verified["dataset_sha256"], "effective_input_sha256": inputs}
     if proof:
         shared["effective_input_sha256"] = {**inputs, "sample_weight": proof["weight_refit_replay"]["sample_weight_sha256"]}
     live = _prediction_run("python-reference-direct", "reference", "Python", ref_learner,
-                           expected, {**shared, **versions}, sample_ids)
+                           expected, {**shared, **versions, **ref_timing}, sample_ids)
     if proof:
         live.update(proof)
     runs = [live]
@@ -174,15 +201,14 @@ def _measure(method, verified, builds, revision):
                 or recorded.get("native_library_sha256") != metadata["library_sha256"]
                 or recorded.get("effective_input_sha256") != inputs):
             raise ValueError(f"{method}/{case['id']}/{build}: SDK and CLI source or input identities differ")
-        prediction, _ = probe_transform(
-            info["probe"], info["library_path"], revision, metadata["library_version"],
-            method, probe_params, train, test, target, None, False,
-            env=info["env"], threads=metadata["effective_threads"], role="predict", sample_weights=weights,
-            **probe_inputs,
-        )
+        run_native = partial(probe_transform, info["probe"], info["library_path"], revision, metadata["library_version"],
+                             method, probe_params, train, test, target, None, False,
+                             env=info["env"], threads=metadata["effective_threads"], role="predict", sample_weights=weights,
+                             **probe_inputs)
+        prediction, native_timing = _record(run_native, host if metadata["effective_threads"] == 1 else None)
         cpp_learner = {**learner, "operator": "n4m_estimator_fit + n4m_estimator_predict", "method": method}
         runs.append(_prediction_run(f"cli-cpp-{build}", "direct", "C++", cpp_learner, prediction,
-                                    {**metadata, **shared, "build_profile": build}, sample_ids))
+                                    {**metadata, **shared, **native_timing, "build_profile": build}, sample_ids))
         if proof:
             runs[-1].update(proof)
 
@@ -195,9 +221,10 @@ def _measure(method, verified, builds, revision):
     portable = f"cli-cpp-{PORTABLE}"
     pairing = compare(primary["right"], live["id"], LINK, "max_abs", 0.0)
     if pairing["status"] != "pass":
-        raise ValueError(f"{method}/{case['id']}: direct reference differs from the sealed sklearn refit")
+        raise ValueError(f"{method}/{case['id']}: direct reference differs from the sealed SDK refit")
+    tolerance = min(primary["tolerance"], O2PLS_TOLERANCE) if ref_learner["operator"] == O2PLS_REFERENCE else primary["tolerance"]
     checks = [
-        pairing, compare(portable, live["id"], DIRECT, primary["metric"], primary["tolerance"]),
+        pairing, compare(portable, live["id"], DIRECT, primary["metric"], tolerance),
         *(compare(run["id"], portable, VARIANT, "max_abs", 1e-12) for run in runs[1:] if run["id"] != portable),
     ]
     return runs, checks
@@ -205,6 +232,7 @@ def _measure(method, verified, builds, revision):
 
 def campaign(args):
     index = json.loads((args.preview / "index.json").read_bytes())
+    host = {**execution_host(), "threads_per_cell": 1, "concurrent_cells": 1} if args.measure_timing else None
     builds = {name: identify_build(args.build_root, key, name, args.revision) for key, name in BUILDS.items()}
     jobs = []
     for method, entry in index.items():
@@ -231,7 +259,7 @@ def campaign(args):
         replays = tuple(receipt["replays"])
         try:
             checked = verify_matched_case(directory, method, raw, args.core_sdk, args.node, hosts, replays)
-            measured = _measure(method, checked, builds, args.revision)
+            measured = _measure(method, checked, builds, args.revision, host)
             if isinstance(measured, str):
                 return measured
             runs, edges = measured
@@ -285,10 +313,13 @@ def main():
     parser.add_argument("--node", default="node")
     parser.add_argument("--method", action="append")
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--measure-timing", action="store_true", help="Measure three single-thread runs after warm-up, one case at a time")
     parser.add_argument("--slice", action="store_true",
                         help="write only the methods that gained a direct measurement (their complete case directories "
                              "and index entries) instead of a complete copy of the preview")
     args = parser.parse_args()
+    if args.measure_timing:
+        args.workers = 1
     args.out, args.preview = args.out.resolve(), args.preview.resolve()
     if args.out.exists() or args.out.is_relative_to(args.preview):
         parser.error("--out must be a new directory outside the matched preview")
