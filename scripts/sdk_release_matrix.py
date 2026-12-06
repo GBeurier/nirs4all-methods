@@ -5,7 +5,7 @@
 Each qualifying case in the SDK index is a declared test scope: one method, one
 operation, one dataset. Every scope must hold an archive-backed SDK pipeline
 for each required route: the paired external reference, the method's portable
-baseline build, each binding route, each identified accelerated CPU build and
+baseline build, each binding route, each applicable accelerated CPU build and
 each comparable third-party package. A route is covered only by a sealed `.n4a`
 archive whose run records an SDK engine, on the primary's dataset, with an
 accepted comparison. Unmeasured routes stay missing, and the audit never
@@ -32,6 +32,7 @@ from benchmarks.cross_binding.build_conformance import (
     typed,
     well_formed,
 )
+from benchmarks.cross_binding.diagnostics_live_evidence import FANOVA, MIXED
 from benchmarks.cross_binding.method_operations import (
     OPERATIONS,
     describe,
@@ -133,7 +134,9 @@ POLICY = {
               "A recorded profile that disagrees is an error; an unknown digest is unidentified. "
               "The portable baseline is dev-release unless every unaccelerated native "
               "measurement of the method used one other build, such as analysis-all for "
-              "optional backends. Each identified accelerated CPU build is required. The CUDA "
+              "optional backends. Each identified accelerated CPU build is required for methods it ships. "
+              "The standard accelerated presets omit the fANOVA and mixed-effects backends. "
+              "For those analyses, require an accelerated build when native evidence records it. The CUDA "
               "build is identified by its own untimed native receipt but is required only for a "
               "method and operation whose receipt cell holds an observed cuBLAS or cuSOLVER "
               "call. Any other scope keeps its CUDA conformance as assessed and reports "
@@ -258,13 +261,12 @@ def native_builds(directory: Path | None) -> tuple[dict, dict, list[str], dict]:
         for build, fixture in (data.get("fixtures") or {}).items():
             sha = fixture["library_sha256"]
             capabilities = fixture.get("capabilities")
-            if name == ROLE_CPU_RECEIPT:
-                # The role fixture labels the compute axis. Diagnostics can additionally
-                # identify the same unaccelerated binary as the optional analysis build.
-                if (build == "dev-release" and _capability_build(capabilities) == build
-                        and identities.get(sha, {}).get("build") == "analysis-all"):
-                    role_fixture_builds[build] = "analysis-all"
-                    build = "analysis-all"
+            # The role fixture labels the compute axis. Diagnostics can additionally
+            # identify the same unaccelerated binary as the optional analysis build.
+            if (name == ROLE_CPU_RECEIPT and build == "dev-release" and _capability_build(capabilities) == build
+                    and identities.get(sha, {}).get("build") == "analysis-all"):
+                role_fixture_builds[build] = "analysis-all"
+                build = "analysis-all"
             identify(sha, build, capabilities, name)
         for build, sha in (data.get("builds") or {}).items():
             identify(sha, build, None, name)
@@ -344,7 +346,7 @@ def native_obligations(composition: dict, catalog: dict, measured_builds: dict, 
                        cuda: tuple[bool, dict] = (False, {})) -> dict:
     """Collect the routes declared natively for each catalog method.
 
-    ``compute`` lists the accelerated CPU builds every method owes. ``cuda`` says whether the CUDA
+    ``compute`` lists the accelerated CPU builds of the standard distribution. ``cuda`` says whether the CUDA
     build is identified and which profiles each method's native receipts witnessed.
     """
     cuda_identified, witnessed = cuda
@@ -376,6 +378,10 @@ def native_obligations(composition: dict, catalog: dict, measured_builds: dict, 
                 entry["native_scopes"] += 1
         builds = measured_builds.get(method_id, {})
         baseline = baseline_build(builds)
+        # Standard BLAS and OpenMP presets omit the two optional analysis backends.
+        available_compute = [build for build in compute if build != baseline]
+        if method_id in {FANOVA, MIXED} and baseline == "analysis-all":
+            available_compute = [build for build in available_compute if build in builds]
         obligations[method_id] = {
             "in_catalog": method_id in catalog,
             "in_composition": method_id in by_method,
@@ -386,7 +392,7 @@ def native_obligations(composition: dict, catalog: dict, measured_builds: dict, 
             "native_missing_bindings": report.get("missing_bindings", []),
             "baseline_build": baseline,
             "native_measured_builds": {build: sorted(sources) for build, sources in sorted(builds.items())},
-            "compute_builds": [build for build in compute if build != baseline],
+            "compute_builds": available_compute,
             "cuda_applicability": {
                 "identified": cuda_identified,
                 "status": "established" if witnessed.get(method_id) else "unproven",

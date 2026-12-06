@@ -24,6 +24,7 @@ from scripts.sdk_release_matrix import (
     _cell_state,
     build_matrix,
     gap_message,
+    native_obligations,
     package_id,
 )
 
@@ -735,6 +736,20 @@ def test_analysis_build_is_a_baseline_only_where_native_evidence_requires_it(evi
     matrix = matrix_for(evidence)
     assert matrix["methods"][METHOD]["scopes"][0]["portable"]["status"] == "unidentified_build"
     assert list(matrix["summary"]["unidentified_sdk_libraries"]) == [ANALYSIS_SHA]
+
+
+def test_optional_analyses_only_require_accelerated_builds_that_include_the_backend():
+    forest, mixed = "model_selection.fanova", "model_selection.mixed_effects"
+    compute = ["blas-on", "omp-on", "blas-omp"]
+    obligations = native_obligations({"methods": []}, {forest: {}, mixed: {}, METHOD: {}}, {
+        forest: {"analysis-all": ["native-analysis"]},
+        mixed: {"analysis-all": ["native-analysis"], "blas-on": ["accelerated-analysis"]},
+    }, compute)
+
+    assert obligations[forest]["baseline_build"] == "analysis-all"
+    assert obligations[forest]["compute_builds"] == []
+    assert obligations[mixed]["compute_builds"] == ["blas-on"]
+    assert obligations[METHOD]["compute_builds"] == compute
 
 
 def test_archive_integrity_and_dataset_identity(evidence):
