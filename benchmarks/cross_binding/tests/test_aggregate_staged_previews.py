@@ -103,6 +103,26 @@ def test_a_richer_later_staging_extends_the_earlier_one(tmp_path):
     assert report["aggregate"]["cases_by_source"] == {"b": 1}
 
 
+def test_fold_binding_receipts_can_append_only_paired_runs_and_comparisons(tmp_path):
+    primary = {"id": "python-sdk-methods", "role": "binding"}
+    baseline = {"route": "r-sdk-native-split", "membership_differences": 0}
+    binding = {"id": "rust-core-linked-fold-sdk", "role": "binding"}
+    comparison = {"route": binding["id"], "membership_differences": 0}
+    before, after = tmp_path / "before.json", tmp_path / "after.json"
+    before.write_text(json.dumps({"type": "folds", "case": {"id": "c", "runs": [primary],
+                              "comparisons": [baseline]}, "hosts": []}))
+
+    def updated(runs, comparisons):
+        after.write_text(json.dumps({"type": "folds", "case": {"id": "c", "runs": runs,
+                                    "comparisons": comparisons}, "hosts": []}))
+        return aggregate.receipt_growth(before, after)
+
+    assert updated([primary, binding], [baseline, comparison]) == [binding["id"]]
+    assert updated([primary, binding], [baseline]) is None
+    assert updated([primary, binding], [{**baseline, "membership_differences": 1}, comparison]) is None
+    assert updated([primary, {**binding, "id": primary["id"]}], [baseline, {"route": primary["id"]}]) is None
+
+
 @pytest.mark.parametrize(("kind", "field", "filename"), [
     ("prediction", "predictionHostReceipt", "prediction-hosts.json"),
     ("selection", "selectionHostReceipt", "selection-hosts.json"),

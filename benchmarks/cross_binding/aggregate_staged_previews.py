@@ -248,6 +248,31 @@ def refreshed_library_archives(earlier: Choice, later: Choice) -> tuple[list[dic
     return refreshed, problems
 
 
+def _fold_receipt_routes(earlier: dict, later: dict) -> list[str] | None:
+    """Recognize a fold receipt that appends one comparison per new binding run."""
+    if not isinstance(earlier, dict) or not isinstance(later, dict):
+        return None
+    keys = {"runs", "comparisons"}
+    if {key: value for key, value in earlier.items() if key not in keys} != {
+        key: value for key, value in later.items() if key not in keys
+    }:
+        return None
+    for key in keys:
+        old, new = earlier.get(key), later.get(key)
+        if not isinstance(old, list) or not isinstance(new, list) or new[:len(old)] != old:
+            return None
+    runs = later["runs"][len(earlier["runs"]):]
+    comparisons = later["comparisons"][len(earlier["comparisons"]):]
+    if any(not isinstance(run, dict) or run.get("role") != "binding" or not isinstance(run.get("id"), str)
+           for run in runs) or any(not isinstance(row, dict) for row in comparisons):
+        return None
+    ids = [run["id"] for run in runs]
+    if (len(set(ids)) != len(ids) or set(ids) & {run.get("id") for run in earlier["runs"]}
+            or [row.get("route") for row in comparisons] != ids):
+        return None
+    return ids
+
+
 def receipt_growth(before: Path, after: Path) -> list[str] | None:
     """The ids of the host groups ``after`` adds to the matched receipt ``before``; ``None`` when it is anything but a growth.
 
@@ -255,6 +280,11 @@ def receipt_growth(before: Path, after: Path) -> list[str] | None:
     scenario id labels several groups), and the order of the groups is not evidence, so the groups are matched as a multiset of
     whole groups: each earlier group consumes one equal later group, and the later groups left over are the growth."""
     old, new = json.loads(before.read_bytes()), json.loads(after.read_bytes())
+    fold_routes = []
+    if old.get("type") == new.get("type") == "folds":
+        fold_routes = _fold_receipt_routes(old.pop("case", None), new.pop("case", None))
+        if fold_routes is None:
+            return None
     if not isinstance(old.get("hosts"), list) or not isinstance(new.get("hosts"), list):
         return None
     if {key: value for key, value in old.items() if key != "hosts"} != {key: value for key, value in new.items() if key != "hosts"}:
@@ -266,7 +296,7 @@ def receipt_growth(before: Path, after: Path) -> list[str] | None:
         if match is None:
             return None
         del left[match]
-    return sorted(str(group.get("id")) if isinstance(group, dict) else str(group) for _, group in left)
+    return sorted([*fold_routes, *(str(group.get("id")) if isinstance(group, dict) else str(group) for _, group in left)])
 
 
 def adjudicate(earlier: Choice, later: Choice, winner: str | None) -> dict:
