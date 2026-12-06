@@ -77,10 +77,17 @@ MULTIBLOCK = Library("multiblock", "0.8.10", "r-sdk-multiblock-library", "-r-mul
 MBANALYSIS = Library("MBAnalysis", "2.1.1", "r-sdk-mbanalysis-library", "-r-mbanalysis-library", "r-mbanalysis-live-call")
 ADE4 = Library("ade4", "1.7.24", "r-sdk-ade4-library", "-r-ade4-library", "r-ade4-live-call")
 LWPLS = Library("lwpls", "0.3.0", "r-sdk-lwpls-library", "-r-lwpls-library", "r-lwpls-live-call")
-LIBRARIES = {library.package: library for library in (PLS, MIXOMICS, MULTIBLOCK, MBANALYSIS, ADE4, LWPLS)}
+SGPLS = Library("sgPLS", "1.8.1", "r-sdk-sgpls-library", "-r-sgpls-library", "r-sgpls-live-call")
+LIBRARIES = {library.package: library for library in (PLS, MIXOMICS, MULTIBLOCK, MBANALYSIS, ADE4, LWPLS, SGPLS)}
 MBPLS_LIBRARIES = (MULTIBLOCK, MBANALYSIS, ADE4)
 ROSA_METHOD = "models.multiblock.rosa"
 LWPLS_METHOD = "models.local.lw_pls"
+GROUP_SPARSE_METHOD = "models.sparse.group_sparse_pls"
+SGPLS_VARIANT = (
+    "R sgPLS::gPLS selects groups in each component loading on standardized inputs. "
+    "n4m applies block soft thresholding to the final SIMPLS regression coefficients. "
+    "The configured retained group count and the n4m group penalty do not specify the same estimator."
+)
 
 # method -> (archived reference learner, SDK learner carrying the declared block widths, standardized profile)
 MBPLS_PROFILES = {
@@ -181,6 +188,20 @@ def r_learner(method: str, recipe: dict, responses: int, library: Library = PLS,
         return "lwpls::lwpls_fit", {"num_comp": params["n_components"], "localization": max(1.0, params["n_neighbors"] / 2),
                                    "neighbors": None, "similarity": "euclidean", "sparsity": 0.0,
                                    "scale": False, "robust": False}
+    if method == GROUP_SPARSE_METHOD and library is SGPLS:
+        binding = native["pipeline"][-1] if native else {}
+        groups = params.get("feature_groups")
+        n_components = params.get("n_components")
+        if (operator != "r_reference.GroupSparsePLS" or binding.get("operator") != "n4m.roles.GroupSparsePLS"
+                or set(params) != {"n_components", "group_lambda", "feature_groups"} or params != binding.get("params")
+                or not isinstance(groups, list) or not all(type(group) is int for group in groups)
+                or type(n_components) is not int or n_components < 1 or responses != 1):
+            raise ValueError("sgPLS::gPLS qualification requires matching feature groups and one response")
+        boundaries = [i for i in range(1, len(groups)) if groups[i] != groups[i - 1]]
+        if not boundaries or len(set(groups)) != len(boundaries) + 1:
+            raise ValueError("sgPLS::gPLS requires contiguous, multiple feature groups")
+        return "sgPLS::gPLS", {"ncomp": n_components, "ind.block.x": boundaries,
+                              "keepX": [len(boundaries)] * n_components, "mode": "regression", "scale": True}
     if method == ROSA_METHOD and library is MULTIBLOCK:
         binding = native["pipeline"][-1] if native else {}
         binding_params = binding.get("params", {})
@@ -286,7 +307,7 @@ def prepare_plan(library, method, identifier, data, native, oracle, basis, basis
         {"id": "learner", "kind": "model", "inputs": ["input"], "call": call,
          "library": library.package, "library_version": library.version, "params": params},
     ]}
-    if method in {ROSA_METHOD, LWPLS_METHOD}:
+    if method in {ROSA_METHOD, LWPLS_METHOD, GROUP_SPARSE_METHOD}:
         recipe["fit_target_storage"] = "binary32"
     return {"method": method, "case": identifier, "data": data, "library": library,
             "r_inputs": {**data, "fit": {**fit, "y": targets.tolist()}},
@@ -406,6 +427,8 @@ def measured_case(args, env, plan: dict) -> dict:
     if method in MBPLS_PROFILES and library in MBPLS_LIBRARIES and not MBPLS_PROFILES[method][2] and compared["status"] != "pass":
         # A known external variant of the equal-block-score operation: recorded with its exact delta, not a failure.
         comparisons[0]["external_warning"] = EQUAL_BLOCK_VARIANTS[library.package]
+    if method == GROUP_SPARSE_METHOD and library is SGPLS and compared["status"] != "pass":
+        comparisons[0]["external_warning"] = SGPLS_VARIANT
     return {"id": label, "inputs": plan["data"], "runs": [sdk, direct], "comparisons": comparisons}
 
 

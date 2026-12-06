@@ -14,6 +14,7 @@ from benchmarks.cross_binding.kernel_pls_controls import (
 )
 from benchmarks.cross_binding.latent_reference_scope import (
     CANDIDATES,
+    GROUP_SPARSE,
     SCOPES,
     adapter_node,
     expose_latent_reference,
@@ -21,7 +22,7 @@ from benchmarks.cross_binding.latent_reference_scope import (
 )
 from benchmarks.cross_binding.selector_library_evidence import ADAPTED_PRIMITIVE
 
-METHODS = ("models.multiblock.mir_pls", "models.sparse.fused_sparse_pls", "models.pls.kernel")
+METHODS = ("models.multiblock.mir_pls", "models.sparse.fused_sparse_pls", "models.pls.kernel", GROUP_SPARSE)
 
 
 def recipe(method):
@@ -36,7 +37,7 @@ def row():
             "note": "Recorded recipe operator"}
 
 
-def test_the_three_split_methods_are_declared_with_their_candidates():
+def test_each_adapted_method_declares_its_candidates():
     assert set(SCOPES) == set(CANDIDATES) == set(METHODS)
 
 
@@ -60,7 +61,7 @@ def test_a_reference_row_naming_the_adapter_is_an_adapted_primitive_that_cannot_
     assert marked["canonicalEligible"] is False
     # A warning publishes a measured divergence. These rows measure none, so the passing comparison is not coloured.
     assert "externalWarning" not in marked
-    assert "not a raw R implementation" in marked["note"] or "not the Rosipal" in marked["note"]
+    assert SCOPES[method].statement in marked["note"]
     assert "canonical reference is the portable n4m C++ implementation" in marked["note"]
     assert "cannot replace it" in marked["note"]
     # The measurement itself is untouched: identity, check and observed delta.
@@ -82,6 +83,13 @@ def test_rows_that_are_not_an_audited_r_program_are_left_alone():
     # A method without a declared program, and another method's adapter, mark nothing.
     assert expose_latent_reference(row(), "models.pls.pcr", recipe(METHODS[0])) == row()
     assert expose_latent_reference(row(), METHODS[1], recipe(METHODS[0])) == row()
+
+
+def test_group_sparse_direct_fit_names_the_adapted_primitive():
+    measured = {**row(), "symbol": "pls::simpls.fit and group coefficient shrinkage", "referenceCheck": "pass"}
+    assert expose_latent_reference(measured, GROUP_SPARSE)["canonicalEligible"] is False
+    separate = {**row(), "name": "sgPLS", "symbol": "sgPLS::gPLS"}
+    assert expose_latent_reference(separate, GROUP_SPARSE) == separate
 
 
 @pytest.mark.parametrize("method", METHODS)

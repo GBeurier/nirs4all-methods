@@ -34,7 +34,16 @@ Exploratory group selection with predefined wavelength groups when post-fit coef
 
 ### Limits and validation
 
-The penalty shrinks predictive coefficient groups and affects predictions, but does not refit latent directions or implement sgPLS::gPLS. Its units depend on raw-X and target scaling; select it using held-out data.
+The penalty acts on predictive coefficient groups after the latent fit. Its
+units depend on the input and target scaling. Tune it on validation data.
+
+Portable n4m C++ is the reference in both execution modes. The qualification
+program that calls `pls::simpls.fit` and shrinks its fitted coefficients is an
+adapted control. The separate `sgPLS::gPLS` 1.8.1 comparison uses standardized
+inputs and selects three of four groups per component while fitting the
+latent loadings. Its group count and n4m's post-fit penalty specify different
+estimators. The observed prediction differences are published in the
+external comparison row. [Package reference](https://search.r-project.org/CRAN/refmans/sgPLS/html/sgPLS.html)
 
 ### Implementation
 

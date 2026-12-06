@@ -9,12 +9,14 @@ import pytest
 from benchmarks.cross_binding.run_r_matched_libraries import (
     ADE4,
     EQUAL_BLOCK_VARIANTS,
+    GROUP_SPARSE_METHOD,
     LWPLS,
     LWPLS_METHOD,
     MBANALYSIS,
     MIXOMICS,
     MULTIBLOCK,
     ROSA_METHOD,
+    SGPLS,
     r_learner,
 )
 from benchmarks.cross_binding.run_r_matched_libraries import (
@@ -88,6 +90,18 @@ def test_lwpls_uses_the_archived_bandwidth_without_limiting_calibration_rows():
     ):
         with pytest.raises(ValueError, match="matching local PLS parameters and one response"):
             r_learner(LWPLS_METHOD, oracle, responses, LWPLS, fitted)
+
+
+def test_sgpls_comparison_preserves_contiguous_group_boundaries():
+    params = {"n_components": 2, "group_lambda": 0.1, "feature_groups": [0, 0, 1, 1, 1, 2]}
+    oracle = reference("r_reference.GroupSparsePLS", params)
+    native = reference("n4m.roles.GroupSparsePLS", params)
+    assert r_learner(GROUP_SPARSE_METHOD, oracle, 1, SGPLS, native) == (
+        "sgPLS::gPLS", {"ncomp": 2, "ind.block.x": [2, 5], "keepX": [2, 2], "mode": "regression", "scale": True})
+    disjoint = {**params, "feature_groups": [0, 0, 1, 1, 0, 2]}
+    with pytest.raises(ValueError, match="contiguous"):
+        r_learner(GROUP_SPARSE_METHOD, reference("r_reference.GroupSparsePLS", disjoint), 1,
+                  SGPLS, reference("n4m.roles.GroupSparsePLS", disjoint))
 
 
 @pytest.mark.parametrize("method, recipe, responses", [

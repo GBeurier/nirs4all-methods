@@ -367,6 +367,8 @@ REQUIRED_FLAGS = {  # the required options of each runner's own argument parser
                              "--core-sdk", "--rscript", "--node", "--method", "--out", "--case", "--library"},
     "r_rosa_library": {"--preview", "--r-sdk-source", "--r-sdk-revision", "--r-sdk-version", "--native-library",
                        "--core-sdk", "--rscript", "--node", "--method", "--out", "--case", "--library"},
+    "r_sgpls_library": {"--preview", "--r-sdk-source", "--r-sdk-revision", "--r-sdk-version", "--native-library",
+                        "--core-sdk", "--rscript", "--node", "--method", "--out", "--case", "--library"},
     "rust_linked_predictions": {"--preview", "--native-library", "--rust-executable", "--core-sdk", "--out",
                                 "--revision"},
     "rust_dynamic_predictions": {"--preview", "--native-library", "--rust-executable", "--core-sdk", "--out",
@@ -386,6 +388,7 @@ MODULES = {"wasm_transforms": "run_archived_wasm_transforms", "cpu_transforms": 
            "octave_spectra": "run_octave_dag_transform_cohort",
            "r_libraries": "run_r_matched_libraries", "r_mixomics_libraries": "run_r_matched_libraries",
            "r_rosa_library": "run_r_matched_libraries",
+           "r_sgpls_library": "run_r_matched_libraries",
            "rust_linked_predictions": "rust_pls_qualification.replay_preview",
            "rust_dynamic_predictions": "rust_pls_qualification.replay_preview",
            "rust_linked_spectra": "rust_pls_qualification.collect_rust_transforms",
@@ -412,9 +415,9 @@ def test_family_commands_pass_every_required_runner_option(name):
     assert argv[:2] == ["-m", f"benchmarks.cross_binding.{MODULES[name]}"]
     assert REQUIRED_FLAGS[name] <= set(argv)
     # the typed Octave runner takes its method and cases from the manifest that ``prepare`` writes
-    assert ("measure" in argv) == (name in {"r_libraries", "r_mixomics_libraries", "r_rosa_library"})
+    assert ("measure" in argv) == (name in {"r_libraries", "r_mixomics_libraries", "r_rosa_library", "r_sgpls_library"})
     assert argv.count("--method") == int(name != "octave_spectra")
-    library = {"r_mixomics_libraries": "mixOmics", "r_rosa_library": "multiblock"}.get(name)
+    library = {"r_mixomics_libraries": "mixOmics", "r_rosa_library": "multiblock", "r_sgpls_library": "sgPLS"}.get(name)
     if library:
         assert argv[argv.index("--library") + 1] == library
     else:

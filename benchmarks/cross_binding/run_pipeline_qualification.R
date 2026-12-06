@@ -28,6 +28,7 @@ profile <- switch(args[[3L]],
   "models.pls.pls_fit_simple" = list(algo = "pls_simpls", call = "pls::plsr", method = "simpls"),
   "models.pls.pcr" = list(algo = "pcr_svd", call = "pls::pcr", method = "svdpc"),
   "models.local.lw_pls" = list(call = "lwpls::lwpls_fit", library = "lwpls", fit_target_storage = "binary32"),
+  "models.sparse.group_sparse_pls" = list(call = "sgPLS::gPLS", library = "sgPLS", fit_target_storage = "binary32"),
   "models.specialized.recursive" = list(call = "pls::plsr", method = "simpls", window = TRUE),
   "models.multiblock.mb_pls" = list(
     call = "multiblock::mbpls", native = "n4m_mb_pls", scale = FALSE, block_scale = "none"),
@@ -37,7 +38,7 @@ profile <- switch(args[[3L]],
 )
 if (is.null(profile)) stop("Unsupported R learner profile.", call. = FALSE)
 multiblock <- isTRUE(profile$multiblock) || !is.null(profile$native)
-check_inputs <- multiblock || identical(profile$library, "lwpls")
+check_inputs <- multiblock || !is.null(profile$fit_target_storage)
 
 plan <- jsonlite::read_json(args[[1L]])
 inputs <- jsonlite::read_json(args[[2L]])
@@ -306,6 +307,27 @@ lwpls_operations <- function(params) {
   )
 }
 
+sgpls_operations <- function(params) {
+  if (!setequal(names(params), c("ncomp", "ind.block.x", "keepX", "mode", "scale")) ||
+      !identical(params$mode, "regression") || !identical(params$scale, TRUE)) {
+    stop("Expected the scaled gPLS regression profile and its declared feature groups.", call. = FALSE)
+  }
+  params$ind.block.x <- unlist(params$ind.block.x, use.names = FALSE)
+  params$keepX <- unlist(params$keepX, use.names = FALSE)
+  features <- paste0("feature", seq_len(ncol(fit$x)))
+  list(
+    fit = function(x, y) {
+      colnames(x) <- features
+      do.call(sgPLS::gPLS, c(list(X = x, Y = matrix(y, ncol = 1L)), params))
+    },
+    predict = function(state, x) {
+      colnames(x) <- features
+      as.numeric(stats::predict(state, x)$predict[, 1L, params$ncomp])
+    },
+    name = "sgPLS:gPLS"
+  )
+}
+
 rosa_operations <- function(params) {
   sizes <- unlist(params$blocks, use.names = FALSE)
   if (!setequal(names(params), c("ncomp", "blocks", "canonical")) || !identical(params$canonical, TRUE) ||
@@ -436,6 +458,7 @@ measure <- function(alternative) {
   if (check_inputs) {
     operations <- switch(model$call,
       "lwpls::lwpls_fit" = lwpls_operations(model$params),
+      "sgPLS::gPLS" = sgpls_operations(model$params),
       "multiblock::rosa" = rosa_operations(model$params),
       mbpls_operations(model$params, native, cpp, model$call))
     learner <- nirs4all::nirs4all_controller(

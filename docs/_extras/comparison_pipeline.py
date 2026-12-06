@@ -153,6 +153,9 @@ def configure_pipeline_preview(views, public_revision=None, evidence_revision=No
         extra = 0
         for method in view["methods"]:
             method_id = method["id"]
+            for scenario in method["scenarios"]:
+                if reference := scenario.get("reference"):
+                    expose_latent_reference(reference, method_id)
             method["pipelineReplay"] = "pipeline-replay.html?" + urlencode({"method": method_id})
             if method_id in cases:
                 scenarios = method["pipelineScenarios"] = cases[method_id]["scenarios"]

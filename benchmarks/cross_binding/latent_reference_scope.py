@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Say what the R reference of MIR-PLS, fused sparse PLS and kernel PLS is, and which implementation is canonical.
+"""Identify PLS qualification programs that adapt an independent library primitive.
 
-These three operations are the only matched twin scopes that differ from their base scope in the reference
+The MIR-PLS, fused sparse PLS and kernel PLS twin scopes differ from their base scope in the reference
 (``scripts/sdk_release_matrix.py``, the analysis-scope gate): the base scope's reference is the portable n4m C++
 implementation and the matched scope's reference is an R program written in the harness
 (``benchmarks/parity_timing/registry.py``). The sealed recipe names that program by its adapter class
@@ -21,8 +21,11 @@ What each R program is, read from its source and measured on the archived inputs
   which predicts 14 to 40 % differently on every scope whose Gram matrix is not saturated
   (``benchmarks/cross_binding/kernel_pls_controls.py`` reproduces both estimators).
 
-So each of the three R rows is an *adapted primitive*, never a raw R implementation of the operation. The canonical
-reference of all three stays the portable n4m C++ implementation in both execution modes. A third-party implementation
+Group-sparse PLS calls ``pls::simpls.fit`` and applies block soft thresholding to its regression coefficients in the
+qualification program. The stock ``sgPLS::gPLS`` estimator instead selects groups in each component loading.
+
+These R comparisons use *adapted primitives*. The canonical reference stays the portable n4m C++ implementation in
+both execution modes. A third-party implementation
 replaces it only when it is a whole implementation of the same estimator with the same settings and a controlled random
 stream and both modes qualify it. ``CANDIDATES`` records every implementation considered and why none qualifies.
 
@@ -51,6 +54,7 @@ from benchmarks.cross_binding.selector_library_evidence import (
 )
 
 CANONICAL = "the portable n4m C++ implementation"
+GROUP_SPARSE = "models.sparse.group_sparse_pls"
 
 
 @dataclass(frozen=True)
@@ -79,6 +83,12 @@ class LatentScope:
 
 
 CANDIDATES = {
+    GROUP_SPARSE: (
+        Candidate("pls", "2.8.5", "pls::simpls.fit", "R", ADAPTED_PRIMITIVE, True,
+                  "It supplies the SIMPLS fit. Block soft thresholding of the final coefficients is harness code."),
+        Candidate("sgPLS", "1.8.1", "sgPLS::gPLS", "R", WHOLE_METHOD, False,
+                  "It selects groups in each component loading before computing regression coefficients."),
+    ),
     "models.multiblock.mir_pls": (
         Candidate("pls", "2.8.5", "pls::simpls.fit", "R", ADAPTED_PRIMITIVE, False,
                   "It fits only the reverse SIMPLS map; the regularized inversion is harness code."),
@@ -100,6 +110,10 @@ CANDIDATES = {
 }
 
 SCOPES = {
+    GROUP_SPARSE: LatentScope(
+        GROUP_SPARSE, "r_reference.GroupSparsePLS",
+        "The R package supplies pls::simpls.fit. The qualification program then applies block soft thresholding to its "
+        "regression coefficients. The stock sgPLS::gPLS selects groups in each component loading instead."),
     "models.multiblock.mir_pls": LatentScope(
         "models.multiblock.mir_pls", "r_reference.MIRPLS",
         "pls::simpls.fit is the fit primitive inside the Methods qualification policy r_reference.MIRPLS: it fits X on Y, "
@@ -142,12 +156,17 @@ def adapter_node(method, recipe):
     return node if node is not None and node.get("operator") == scope.adapter else None
 
 
-def expose_latent_reference(row, method, recipe):
+def expose_latent_reference(row, method, recipe=None):
     """Mark the R program behind a latent reference row as an adapted primitive that cannot be the canonical reference.
 
     The row stays a measured comparison: its check, delta and version are untouched and it gets no external warning.
     """
-    if adapter_node(method, recipe) is None:
+    if recipe is None:
+        direct_adapter = (method == GROUP_SPARSE and row.get("name") == "pls" and row.get("language") == "R"
+                          and (row.get("symbol") or "").startswith("pls::simpls.fit"))
+    else:
+        direct_adapter = adapter_node(method, recipe) is not None
+    if not direct_adapter:
         return row
     scope = SCOPES[method]
     row.update(implementationScope=ADAPTED_PRIMITIVE, adaptedPolicy=scope.adapter, canonicalEligible=False)
