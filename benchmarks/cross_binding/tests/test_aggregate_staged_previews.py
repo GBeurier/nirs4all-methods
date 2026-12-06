@@ -310,6 +310,19 @@ def test_a_case_with_a_matched_receipt_needs_no_comparison_receipt_beside_those_
     assert aggregate.verify(tmp_path / "out", REVISION, {"portable": LIBRARY}, [], lineage)["ok"]
 
 
+@pytest.mark.parametrize("kind", [None, "prediction"])
+def test_paired_predictions_merge_beside_typed_observation_receipts(tmp_path, kind):
+    prediction = stage(tmp_path / "predictions", case="c1", kind=kind)
+    observations = with_receipt(stage(tmp_path / "observations", case="c2"), "c2")
+    _, lineage = run_merge(tmp_path, [("prediction", prediction), ("observation", observations)])
+    out = tmp_path / "out"
+    indexed = json.loads((out / "index.json").read_bytes())[METHOD]["cases"]
+    assert [row["id"] for row in indexed] == ["c1", "c2"]
+    receipt = json.loads((out / METHOD / "comparison-index.json").read_bytes())
+    assert receipt["cases"] == [{"id": "c2"}]
+    assert aggregate.verify(out, REVISION, {"portable": LIBRARY}, [], lineage)["ok"]
+
+
 def test_a_case_with_neither_receipt_beside_one_that_has_a_receipt_is_refused_before_anything_is_written(tmp_path):
     first = with_receipt(stage(stage(tmp_path / "a", case="c1"), case="c2"), "c1")
     with pytest.raises(aggregate.ConflictError, match="neither one nor a matched receipt"):
