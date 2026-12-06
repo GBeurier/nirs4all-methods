@@ -83,17 +83,19 @@ GAPS = {
 
 
 def source_cases(args) -> list[tuple[str, dict, Path]]:
-    """List the portable Python SDK regression archives that the staged matched preview indexes."""
+    """List portable Python SDK regressions, including untyped older entries in the opt-in cohort."""
     preview = args.preview.resolve(strict=True)
     index = json.loads((preview / "index.json").read_bytes())
     requested = set(args.case or ())
     cases = []
+    unmatched = getattr(args, "unmatched", False)
     for method, case in archived_cases(
         index,
         methods=args.method,
         cases=args.case,
         source_run=getattr(args, "source_run", SOURCE),
-        matched=not getattr(args, "unmatched", False),
+        matched=not unmatched,
+        kinds=("prediction", None) if unmatched else ("prediction",),
     ):
         archive = (preview / case["native"]).resolve(strict=True)
         if not archive.is_relative_to(preview):
@@ -102,7 +104,7 @@ def source_cases(args) -> list[tuple[str, dict, Path]]:
     unknown = requested - {f"{method}/{case['id']}" for method, case, _ in cases}
     if unknown:
         raise ValueError(
-            f"No matched portable regression archive for {sorted(unknown)}"
+            f"No portable regression archive for {sorted(unknown)}"
         )
     return cases
 
@@ -237,6 +239,10 @@ def plan(
         param["name"] for param in manifest[method]["params"]
     }
     if unknown:
+        from benchmarks.cross_binding.named_fit_input_policy import PARAM_FIT_INPUTS, consumed
+
+        if any(name in unknown and consumed(manifest[method], fit_input) for name, fit_input in PARAM_FIT_INPUTS.items()):
+            return "core_role_limitation", {"reason": "The archived learner passes named Methods fit inputs"}
         raise ValueError(f"Parameters {sorted(unknown)} are not in the manifest")
     arrays, effective, refit = attested_estimator_inputs(source, data, sdk_runtime)
     return None, {"learner": learner, "arrays": arrays, "effective": effective, "refit": refit}
@@ -417,14 +423,17 @@ def execution_error(method: str, case: str, error: Exception) -> dict:
     return {"method": method, "case": case, "error": f"{type(error).__name__}: {error}"}
 
 
-def campaign(args) -> int:
-    args.sdk_runtime = None
-    if args.attest_python_refit:
-        from benchmarks.cross_binding.run_transform_qualification import (
-            runtime_versions,
-        )
+def refit_runtime(args) -> dict | None:
+    """Identify the optional exact Python runtime used to attest unrecorded fit inputs."""
+    if not args.attest_python_refit:
+        return None
+    from benchmarks.cross_binding.run_transform_qualification import runtime_versions
 
-        args.sdk_runtime = runtime_versions(args.native_library.resolve(strict=True))[1]
+    return runtime_versions(args.native_library.resolve(strict=True))[1]
+
+
+def campaign(args) -> int:
+    args.sdk_runtime = refit_runtime(args)
     roles = role_methods(args.revision)
     manifest = methods_manifest(args)
     selected = source_cases(args)
@@ -571,14 +580,7 @@ def main() -> int:
         metavar="METHOD/SCENARIO",
         help="Restrict to these cases",
     )
-    parser.add_argument("--source-run", default=SOURCE, help="Run name of the archived Python operand")
-    parser.add_argument("--unmatched", action="store_true", help="Also replay cases without a matched receipt")
-    parser.add_argument(
-        "--attest-python-refit",
-        action="store_true",
-        help="Replay the Python refit of archives that recorded no effective inputs (pinned SDK runtime)",
-    )
-    parser.add_argument("--native-library", type=Path, help="Methods library of the pinned Python runtime")
+    add_source_options(parser)
     args = parser.parse_args()
     if args.attest_python_refit and args.native_library is None:
         parser.error("--attest-python-refit requires --native-library")
@@ -588,6 +590,18 @@ def main() -> int:
     )
     args.output.mkdir(parents=True)
     return campaign(args)
+
+
+def add_source_options(parser: argparse.ArgumentParser) -> None:
+    """Expose the same portable source and attestation options in both WASM replay commands."""
+    parser.add_argument("--source-run", default=SOURCE, help="Run name of the archived Python operand")
+    parser.add_argument("--unmatched", action="store_true", help="Also replay cases without a matched receipt")
+    parser.add_argument(
+        "--attest-python-refit",
+        action="store_true",
+        help="Replay the Python refit of archives that recorded no effective inputs (pinned SDK runtime)",
+    )
+    parser.add_argument("--native-library", type=Path, help="Methods library of the pinned Python runtime")
 
 
 if __name__ == "__main__":

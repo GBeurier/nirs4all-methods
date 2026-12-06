@@ -102,6 +102,18 @@ def test_only_r_carries_named_fit_inputs_with_their_raw_fingerprints():
     assert not check("Rust", record, run, named=named, fingerprints=fingerprints)
 
 
+def test_core_wasm_named_profile_requires_the_archived_fit_inputs_and_fingerprints():
+    named, fingerprints = {"blocks": [2, 2]}, {"blocks": "d" * 64}
+    record, run = host("JavaScript")
+    record["recipe"].update(inputProfile="archived-python-sdk-named-fit-inputs-v1", fit_inputs=named)
+    record["run"]["runtime"]["fit_input_raw_f64le_sha256"] = fingerprints
+    assert check("JavaScript", record, run, named=named, fingerprints=fingerprints)
+    assert not check("JavaScript", record, run, named={"blocks": [1, 3]}, fingerprints=fingerprints)
+    assert not check("JavaScript", record, run, named=named, fingerprints={"blocks": "e" * 64})
+    record["recipe"].pop("inputProfile")
+    assert not check("JavaScript", record, run, named=named, fingerprints=fingerprints)
+
+
 def test_a_rust_host_that_fitted_named_inputs_the_archive_does_not_have_is_refused():
     record, run = host("Rust")
     record["recipe"]["fit_inputs"] = {"blocks": [0, 1]}

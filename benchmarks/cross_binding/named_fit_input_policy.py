@@ -169,7 +169,8 @@ def fit_input_fingerprints(named: dict, data: dict, columns: int) -> dict[str, s
 
 
 def named_plan(
-    method: str, source: dict, data: dict, manifest: dict, roles: dict, revision: str
+    method: str, source: dict, data: dict, manifest: dict, roles: dict, revision: str,
+    sdk_runtime: dict | None = None,
 ):
     """Return a gap name, or None, with the named-input recipe and operands of one archived case."""
     recipe = source["recipe"]
@@ -187,7 +188,7 @@ def named_plan(
         )
     except Refusal as refusal:
         return GAP, {"reason": str(refusal)}
-    arrays, effective = baseline.estimator_inputs(data, runtime)
+    arrays, effective, refit = baseline.attested_estimator_inputs(source, data, sdk_runtime)
     policy = recipe.get("na_policy")
     check_missing_values(arrays, policy)
     fit_hashes = fit_input_fingerprints(named, data, arrays["x_train"].shape[1])
@@ -204,5 +205,6 @@ def named_plan(
         "effective": effective,
         "fit_hashes": fit_hashes,
         "attestation": attestation,
+        "refit": refit,
         "learner": learner,
     }

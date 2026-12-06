@@ -1975,7 +1975,13 @@ Every operand comes from the archive and none is inferred:
 
 Spectra must be archived binary32 values, targets are binary32 held as
 binary64, and the archived `effective_input_sha256` and the ordered held-out
-IDs must match. Any other param, fit influence, missing-value policy, sidecar or
+IDs must match. For an older paired SDK archive that recorded no effective fit
+fingerprints, both WASM commands can replay the archived Python SDK refit
+using `--source-run python-binding --unmatched --attest-python-refit
+--native-library "$METHODS_SO_2"`. The recorded SDK and numerical dependencies
+must reproduce the original results exactly before WASM runs. Attach these
+receipts with `stage_spectral_sdk_preview --prediction-host-replays`.
+Any other param, fit influence, missing-value policy, sidecar or
 required fit input is reported as `named_input_capability_gap` with its reason,
 and is not run. The route cannot fall back to the plain X and y fit.
 

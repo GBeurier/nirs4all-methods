@@ -142,6 +142,29 @@ def test_feature_groups_move_to_the_fit_inputs():
     }
 
 
+def test_unrecorded_named_input_fit_requires_an_exact_python_refit(monkeypatch):
+    archived = source(params={"blocks": [2, 2]})
+    del archived["run"]["runtime"]["effective_input_sha256"]
+    data = dataset()
+    operands = (METHOD, archived, data, manifest(blocks="required"), {OPERATOR: METHOD}, REVISION)
+    with pytest.raises(ValueError, match="pinned Python SDK runtime"):
+        named_plan(*operands)
+
+    def replay(archive, replay_data, runtime):
+        assert archive is archived and replay_data is data and runtime == {"sdk_git_commit": "sdk"}
+        return {"effective_input_sha256": effective(replay_data)}
+
+    monkeypatch.setattr("benchmarks.cross_binding.cpp_pipeline_prediction.replay_sdk_prediction_source", replay)
+    gap, detail = named_plan(*operands, sdk_runtime={"sdk_git_commit": "sdk"})
+    assert gap is None
+    assert detail["refit"] == {
+        "source_archive_sha256": archived["sha256"],
+        "dataset_sha256": archived["datasetSha256"],
+        "sdk_git_commit": "sdk",
+        "effective_input_sha256": effective(data),
+    }
+
+
 def test_a_required_fit_input_that_the_archive_does_not_hold_is_reported_not_invented():
     gap, detail = plan(source(), entries=manifest(blocks="required"))
     assert (

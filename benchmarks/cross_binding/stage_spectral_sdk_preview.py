@@ -1981,14 +1981,32 @@ def _archived_prediction_host_check(language, method, native, record, run, param
                 and recipe["pipeline"] == [{"id": "learner", "class": f"n4m:{method}", "params": parameters}]
                 and recipe.get("fit_inputs", {}) == named
                 and runtime.get("fit_input_raw_f64le_sha256", {}) == fingerprints)
-    if named:
-        # Only the R SDK route is attached with named fit inputs: the Core WASM and DAG Octave controllers pass
-        # only X and y to the Methods role, and the Rust cohort of the archived AOM roles carries none.
-        return False
     if language == "JavaScript":
-        return (recipe["language"] == "JavaScript" and runtime.get("engine") == "core-wasm-sdk" and same_build
-                and runtime.get("methods_revision") == baseline.get("library_revision")
-                and recipe["pipeline"] == [{"class": f"n4m:{method}", "params": parameters}])
+        from benchmarks.cross_binding.named_fit_input_policy import NAMED_PROFILE, WEIGHT_POLICY
+
+        if not (recipe["language"] == "JavaScript" and runtime.get("engine") == "core-wasm-sdk" and same_build
+                and recipe["pipeline"] == [{"class": f"n4m:{method}", "params": parameters}]):
+            return False
+        source_recipe = native.get("recipe", {})
+        policy = source_recipe.get("na_policy")
+        if source_recipe.get("fit_influence"):
+            replay = runtime.get("weight_refit_replay")
+            weights = recipe.get("fit_inputs", {}).get("sample_weight")
+            if source_recipe["fit_influence"] != WEIGHT_POLICY or not replay or weights is None:
+                return False
+            # verify_host_receipt already matches this attestation to the source and recomputes the weight digest.
+            named = {**named, "sample_weight": weights}
+            fingerprints = {**fingerprints, "sample_weight": replay["sample_weight_sha256"]}
+        if named or policy:
+            return (recipe.get("inputProfile") == NAMED_PROFILE
+                    and recipe.get("na_policy") == policy
+                    and recipe.get("fit_inputs") == named
+                    and runtime.get("fit_input_raw_f64le_sha256") == fingerprints)
+        return (not recipe.get("fit_inputs") and recipe.get("inputProfile") in {None, "matched-float32-storage-v1"}
+                and not recipe.get("na_policy") and not runtime.get("fit_input_raw_f64le_sha256"))
+    if named:
+        # These archived Rust and Octave controllers carry only X and y.
+        return False
     if language == "Rust":
         linkage = runtime.get("methods_binding_linkage")
         attestation, mapping = runtime.get("runtime_attestation", {}), runtime.get("loaded_libn4m", {})
@@ -2035,7 +2053,7 @@ def archived_prediction_host_rows(stage, method, item, hosts, sdk, node, opened=
     if domain := data.get("target_domain"):
         named["X_target"] = "target_domain"
         fingerprints["X_target"] = sha256(np.asarray(domain["x"], dtype="<f8").tobytes()).hexdigest()
-    rows, links = [], []
+    rows, links, identities = [], [], set()
     languages = {"R": "R", "JavaScript": "JavaScript", "Rust": "Rust", "Octave": "Octave"}
     for folder, case in hosts:
         directory = Path(folder)
@@ -2063,6 +2081,9 @@ def archived_prediction_host_rows(stage, method, item, hosts, sdk, node, opened=
             }:
                 raise ValueError(f"{method}/{item['id']}: {recipe['language']} prediction lacks an exact Python refit receipt")
             identity, details = _binding_route(run, record)
+            if identity in identities:
+                raise ValueError(f"{method}/{item['id']}: duplicate prediction host {identity}")
+            identities.add(identity)
             rows.append({**details, "language": language, "implementationType": "binding", "bindingRoute": identity,
                          "status": "measured", "nativeCheck": comparison["status"], "nativeDelta": _delta(comparison)})
             links.append({"label": f"{details['name']} archive", "path": (directory / run["archive"]).as_posix()})
@@ -2140,8 +2161,6 @@ def stage_spectral_hosts(stage, catalog, roots, sdk, node, *, output="spectra"):
             receipt_path = (folder / receipt_filename).as_posix()
             if previous and previous != receipt_path:
                 raise ValueError(f"{method}/{item['id']}: invalid host receipt path")
-            if previous and output == "prediction":
-                raise ValueError(f"{method}/{item['id']}: an archived {output} host receipt already exists")
             receipts = json.loads((stage / previous).read_bytes()) if previous else []
             append_hosts = output in {"prediction", "selection"} or matched_generated
             existing_rows = sum(len(host["comparisons"]) for _, host in receipts) if append_hosts else 0
@@ -2755,7 +2774,7 @@ def main():
     parser.add_argument("--spectral-host-replays", action="append", type=Path, default=[],
                         help="Attach sealed CPU or WASM replays of archived Python preprocessing recipes")
     parser.add_argument("--prediction-host-replays", action="append", type=Path, default=[],
-                        help="Attach sealed R SDK replays of archived Python regressions")
+                        help="Attach sealed host replays of archived Python regressions")
     parser.add_argument("--selection-host-replays", action="append", type=Path, default=[],
                         help="Attach sealed R, Core WASM, Core Rust and Octave replays of archived Python selector scopes")
     parser.add_argument("--refresh-hosts", action="store_true", help="Attach matched hosts to cases already in --preview")

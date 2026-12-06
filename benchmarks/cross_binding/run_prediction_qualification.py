@@ -40,6 +40,7 @@ from sklearn.pipeline import make_pipeline
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_PREDICTION_OPERATOR,
     collect,
+    prediction_runtime_identity,
     read_archive,
     recipe_alternatives,
 )
@@ -1079,18 +1080,26 @@ def archived_refit_sample_weight(source: dict, data: dict) -> tuple[list[float],
     from benchmarks.cross_binding.run_transform_qualification import runtime_versions
 
     case = source["run"]["scenario"]
-    runtime = source["run"]["runtime"]
+    runtime = prediction_runtime_identity(source["run"]["runtime"])
     native, sdk = runtime_versions(Path(library_path()).resolve())
     versions = {**native, **sdk}
     keys = ("library_revision", "native_library_sha256", "sdk_git_commit", "sdk_version",
             "sdk_source_dirty", "python", "numpy")
     current = {key: versions.get(key) for key in keys}
-    if current != {key: runtime.get(key) for key in keys} or not current["sdk_git_commit"] or current["sdk_source_dirty"]:
+    recorded = {key: runtime.get(key) for key in keys}
+    if "sdk_source_dirty" not in runtime and source["run"]["runtime"].get("sdk") == "nirs4all.run":
+        recorded["sdk_source_dirty"] = False
+    if current != recorded or not current["sdk_git_commit"] or current["sdk_source_dirty"] is not False:
         raise ValueError(f"{case}: use the clean Python SDK and binary recorded by the weighted archive")
-    replay = sdk_predictions(case, data, source["recipe"], record_refit_inputs=True)
-    if (replay["effective_input_sha256"] != runtime["effective_input_sha256"]
-            or replay["outputs"] != source["result"]["outputs"]):
-        raise ValueError(f"{case}: the weighted Python SDK replay differs from its sealed archive")
+    if runtime.get("effective_input_sha256") is None:
+        from benchmarks.cross_binding.cpp_pipeline_prediction import replay_sdk_prediction_source
+
+        replay = replay_sdk_prediction_source(source, data, sdk)
+    else:
+        replay = sdk_predictions(case, data, source["recipe"], record_refit_inputs=True)
+        if (replay["effective_input_sha256"] != runtime["effective_input_sha256"]
+                or replay["outputs"] != source["result"]["outputs"]):
+            raise ValueError(f"{case}: the weighted Python SDK replay differs from its sealed archive")
     weights = replay.get("effective_refit_sample_weight")
     if weights is None or len(weights) != len(data["fit"]["sample_ids"]):
         raise ValueError(f"{case}: the archived Python SDK refit did not supply aligned sample weights")

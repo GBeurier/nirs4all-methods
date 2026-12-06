@@ -81,11 +81,12 @@ def plan_case(method, archive, source, reference, manifest, roles, args):
     """
     raw = baseline.source_dataset(method, archive, source, reference)
     data = json.loads(raw)
-    gap, detail = baseline.plan(method, source, data, manifest, roles, args.revision)
+    sdk_runtime = getattr(args, "sdk_runtime", None)
+    gap, detail = baseline.plan(method, source, data, manifest, roles, args.revision, sdk_runtime)
     if gap is None:
         return raw, EXISTING_ROUTE, {}
     if gap == "core_role_limitation":
-        gap, detail = named_plan(method, source, data, manifest, roles, args.revision)
+        gap, detail = named_plan(method, source, data, manifest, roles, args.revision, sdk_runtime)
     return raw, gap, detail
 
 
@@ -134,7 +135,7 @@ def run_case(method, case, archive, source, reference, manifest, roles, work, ar
     )
     run = run_named(scoped, method, work / "dataset.json", detail)
     hosted = baseline.host_case(
-        source, json.loads(raw), run, detail["effective"], args.revision
+        source, json.loads(raw), run, detail["effective"], args.revision, args.source_run, detail["refit"]
     )
     return None, {
         "case": case,
@@ -174,8 +175,8 @@ def named_checks(
         and all(learner_params.get(name) == value for name, value in moved.items()),
         # The sealed recipe is exactly the one that the archive alone yields.
         "recipe": recipe == detail["recipe"],
-        "inputs": runtime["effective_input_sha256"]
-        == source["run"]["runtime"]["effective_input_sha256"]
+        "inputs": runtime["effective_input_sha256"] == detail["effective"]
+        and runtime.get("python_refit_replay") == detail["refit"]
         and runtime["fit_input_raw_f64le_sha256"] == detail["fit_hashes"]
         and output["sample_ids"] == source["result"]["outputs"][0]["sample_ids"],
         "weights": runtime.get("weight_refit_replay") == detail["attestation"],
@@ -225,7 +226,7 @@ def seal_case(directory: Path, method: str, entry: dict, indexed: dict, args) ->
     if row["methods_revision"] != args.revision:
         row["status"] = "fail"
     scenario = source["run"]["scenario"]
-    matched = json.loads((args.preview / case["matchedReceipt"]).read_bytes())
+    matched = json.loads((args.preview / case["matchedReceipt"]).read_bytes()) if case.get("matchedReceipt") else None
     controls = baseline.controls(
         {"outputs": record["result"]["outputs"]},
         case,
@@ -265,6 +266,7 @@ def seal(method: str, entries: list[dict], args) -> dict:
 
 
 def campaign(args) -> int:
+    args.sdk_runtime = baseline.refit_runtime(args)
     roles = role_methods(args.revision)
     manifest = methods_manifest(args)
     selected = baseline.source_cases(args)
@@ -432,7 +434,10 @@ def main() -> int:
         metavar="METHOD/SCENARIO",
         help="Restrict to these cases",
     )
+    baseline.add_source_options(parser)
     args = parser.parse_args()
+    if args.attest_python_refit and args.native_library is None:
+        parser.error("--attest-python-refit requires --native-library")
     args.core_sdk, args.methods_sdk = (
         args.core_sdk.resolve(),
         args.methods_sdk.resolve(),

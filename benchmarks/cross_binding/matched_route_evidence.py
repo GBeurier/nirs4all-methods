@@ -28,6 +28,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     METHODS_WIRE,
     MIXED_CALIBRATION,
     path_key,
+    prediction_runtime_identity,
     read_archives,
 )
 from benchmarks.cross_binding.run_sdk_prediction_variants import (
@@ -357,7 +358,9 @@ def _verify_refit_weights(label: str, host: dict, primary: dict) -> None:
     replay = runtime.get("weight_refit_replay")
     if replay is None:
         return
-    primary_runtime = primary["run"]["runtime"]
+    primary_runtime = prediction_runtime_identity(primary["run"]["runtime"])
+    if "sdk_source_dirty" not in primary_runtime and primary["run"]["runtime"].get("sdk") == "nirs4all.run":
+        primary_runtime["sdk_source_dirty"] = False
     provenance = ("library_revision", "native_library_sha256", "sdk_git_commit", "sdk_version",
                   "sdk_source_dirty", "python", "numpy")
     weights = np.asarray(host["recipe"].get("fit_inputs", {}).get("sample_weight", ()), dtype="<f8")
