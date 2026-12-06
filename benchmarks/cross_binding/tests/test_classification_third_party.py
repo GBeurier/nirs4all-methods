@@ -14,6 +14,7 @@ from benchmarks.cross_binding.classification_library_evidence import (
 from benchmarks.cross_binding.classification_third_party import (
     EVIDENCE_PROFILE,
     HYBRID_LDA,
+    SKLEARN_POPULATION,
     LDA,
     LOGISTIC,
     MGCV_LOGISTIC,
@@ -71,11 +72,14 @@ VERSIONS = {"R": "4.3.3", "spls": "2.3-2", "MASS": "7.3-60", "pls": "2.8-5", "mg
 
 
 def runtime(profile, observation, outputs, **extra):
-    direct = {"direct_outputs_sha256": outputs_sha256(outputs)} if profile.equivalent else {}
+    direct = {"direct_outputs_sha256": outputs_sha256(outputs)} if profile.stages else {}
+    versions = {key: VERSIONS[key] for key in profile.identity}
+    if profile.sklearn_version:
+        versions["scikit-learn"] = profile.sklearn_version
     return {"sdk": "nirs4all", "entrypoint": "nirs4all.run", "engine": "legacy", "engine_receipt": {"engine": "legacy"},
             "sdk_version": "1.4.15", "python": "3.11.14", "sdk_git_commit": "1" * 40, "sdk_source_dirty": False,
             "qualification_git_commit": "2" * 40, "qualification_source_dirty": False,
-            "reference_versions": {key: VERSIONS[key] for key in profile.identity}, "dataset_sha256": DATASET,
+            "reference_versions": versions, "dataset_sha256": DATASET,
             "third_party_observation": observation, **direct, **extra}
 
 
@@ -85,7 +89,7 @@ def default_observation(profile, params, labels):
         codes = [CLASSES.index(value) for value in labels]
         return {"call": splsda_call(params), "active_variables": 3, "lda_labels": codes, "spls_argmax_labels": codes}
     found = {"call": profile.call}
-    if slug in {HYBRID_LDA, MGCV_LOGISTIC}:
+    if slug in {HYBRID_LDA, SKLEARN_POPULATION, MGCV_LOGISTIC}:
         found["simpls_call"] = SIMPLS_CALL_TEXT.format(k=params["n_components"])
     if slug == MGCV_LOGISTIC:
         found.update(iterations=15, design_residual=0, kkt_residual=5.3e-15, link_recompute_residual=4.4e-16)
@@ -174,7 +178,7 @@ def spls_argmax():
 def test_every_method_declares_one_composition_and_one_independent_equivalence_chain():
     assert set(PROFILES) == {LDA, LOGISTIC, QDA, SPARSE}
     for method, profiles in PROFILES.items():
-        declared, chain = profiles
+        declared, chain = profiles[:2]
         assert (declared.equivalent, chain.equivalent) == (False, True)
         assert declared.method == chain.method == method and declared.differences and not chain.differences
         assert declared.run_id == f"python-third-party-{declared.slug}" and chain.run_id != declared.run_id
@@ -182,7 +186,7 @@ def test_every_method_declares_one_composition_and_one_independent_equivalence_c
         assert declared.kinds == ("third_party_vs_pipeline", "third_party_vs_reference")
         assert chain.kinds[-1] == "third_party_vs_cpp_reference" and len(chain.kinds) == 3
         assert declared.case_id("s") == "s-third-party" and chain.case_id("s") == f"s-third-party-{chain.slug}"
-    assert len(PROFILES_BY_RUN) == 8 and {profile.package for profile in PROFILES_BY_RUN.values()} == {
+    assert len(PROFILES_BY_RUN) == 10 and {profile.package for profile in PROFILES_BY_RUN.values()} == {
         "scikit-learn", "spls", "mgcv"}
     assert "PLSRegression" in declared_profile(LDA).call and "LinearDiscriminantAnalysis(solver='svd')" in declared_profile(LDA).call
     assert "QuadraticDiscriminantAnalysis(reg_param=0.0)" in declared_profile(QDA).call
@@ -210,7 +214,7 @@ def test_the_equivalence_chains_label_each_stage_by_language_package_and_call():
 def test_the_archive_links_of_two_rows_of_one_package_stay_distinguishable():
     for method, profiles in PROFILES.items():
         labels = [profile.archive_label for profile in profiles]
-        assert len(set(labels)) == 2, (method, labels)
+        assert len(set(labels)) == len(profiles), (method, labels)
     assert declared_profile(LDA).archive_label == "scikit-learn SDK archive"
     assert declared_profile(SPARSE).archive_label == "spls SDK archive"
 
@@ -508,6 +512,22 @@ def test_an_independent_equivalence_chain_states_its_facts_stages_and_a_passing_
     assert "Unmatched by the mapping" not in row["note"]
 
 
+def test_population_covariance_requires_a_passing_moment_control(hybrid):
+    profile = next(item for item in PROFILES[QDA] if item.slug == SKLEARN_POPULATION)
+    population = sealed(QDA, "holdout-1", observation_field="prediction_probabilities", params={"n_components": 2},
+                        labels=["cedar", "fir", "oak", "cedar"], field="prediction_probabilities",
+                        profile=profile, shift=0.01)
+    facts, moment = verify(population, QDA), verify(hybrid, QDA)
+    assert facts["status"] == "fail"
+    confirm_differences([facts], canonical_ok=True)
+    assert not facts["confirmed"]
+    confirm_differences([facts, moment], canonical_ok=True)
+    assert facts["confirmed"] and "n_k - 1" in facts["confirmation"]["cause"]
+    population[2]["run"]["runtime"]["reference_versions"]["scikit-learn"] = "1.4.2"
+    with pytest.raises(ValueError, match="package versions"):
+        verify(population, QDA)
+
+
 def test_the_mgcv_baseline_chain_is_a_pure_r_row_with_its_own_package_identity(mgcv):
     facts = verify(mgcv, LOGISTIC)
     assert facts["status"] == "pass"
@@ -737,7 +757,8 @@ def test_the_output_digest_is_the_canonical_digest_of_the_blocks():
     assert outputs_sha256(integral) == outputs_sha256(first)
 
 
-def test_the_identity_and_observation_of_a_chain_come_from_its_own_process_receipt():
+def test_the_identity_and_observation_of_a_chain_come_from_its_own_process_receipt(monkeypatch):
+    monkeypatch.setattr(third, "python_identity", lambda: {key: VERSIONS[key] for key in ("scikit-learn", "numpy", "scipy")})
     receipt = {"R": "4.3.3", "pls": "2.8-5", "mgcv": "1.9-3", "simpls_call": SIMPLS_CALL_TEXT.format(k=2),
                "iterations": 15, "design_residual": 0, "kkt_residual": 1e-15, "link_recompute_residual": 1e-16,
                "evaluated_rows": 9}

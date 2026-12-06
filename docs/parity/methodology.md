@@ -98,6 +98,38 @@ built-in `jsondecode` the package needs. MATLAB runtime checks are deferred
 until a license is available, so no matrix cell reports a MATLAB result. See
 `bindings/matlab/COMPAT.md`.
 
+### PLS-LDA and PLS-QDA covariance conventions
+
+The reference uses `pls::simpls.fit` (R 4.3.3, pls 2.8-5) followed by
+`MASS::lda(method = "moment")` or `MASS::qda(method = "moment")` (MASS
+7.3-60.0.1). The test compares held-out class labels exactly. It also compares
+the LDA decision scores or the QDA class probabilities in the recorded class
+order.
+
+A second pipeline feeds the same R SIMPLS scores to scikit-learn's SVD
+discriminant estimator. For LDA, scikit-learn 1.4.2 and MASS divide the pooled
+within-class scatter by `n - K`, where `K` is the number of classes. For QDA,
+they divide each class scatter by `n_k - 1`. Scikit-learn 1.9.1 uses `n` and
+`n_k`, respectively. Those different covariance estimates affect decision
+scores and probabilities even with the same latent scores and empirical class
+priors.
+
+On these two synthetic holdouts, both versions returned the same labels as the
+reference. The table gives the maximum absolute difference from the portable
+C++ results through the same SDK graph.
+
+| Method and scenario | Output | scikit-learn 1.4.2 (Python 3.11.14) | scikit-learn 1.9.1 (Python 3.14.3) |
+| --- | --- | ---: | ---: |
+| PLS-LDA, seed 1735, two components | Decision scores | 6.17e-13 | 0.263 |
+| PLS-LDA, seed 1799, one component | Decision scores | 1.95e-12 | 0.180 |
+| PLS-QDA, seed 1735, two components | Class probabilities | 1.24e-13 | 0.0173 |
+| PLS-QDA, seed 1799, one component | Class probabilities | 2.12e-13 | 0.0106 |
+
+The reference choice and comparison tolerances stay the same for both
+versions. Agreement on labels alone does not establish parity for the
+per-class output. A pipeline using the default scikit-learn `PLSRegression`
+step also changes the latent-space algorithm to NIPALS.
+
 ## Statuses
 
 A comparison cell summarizes runs, and its status depends on the scope you

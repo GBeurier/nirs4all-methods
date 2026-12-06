@@ -109,6 +109,7 @@ class Profile:
     confirmed_by: tuple[str, ...] = ()
     cause: str = ""
     label: str = ""
+    sklearn_version: str = ""
 
     @property
     def run_id(self) -> str:
@@ -116,7 +117,7 @@ class Profile:
 
     def case_id(self, scenario: str) -> str:
         """The id of the sealed case that holds this profile's run (declared comparators keep their original id)."""
-        return f"{scenario}-third-party-{self.slug}" if self.equivalent else f"{scenario}-third-party"
+        return f"{scenario}-third-party-{self.slug}" if self.stages else f"{scenario}-third-party"
 
     @property
     def archive_label(self) -> str:
@@ -195,25 +196,29 @@ SPLSDA_CAUSE = (
 )
 
 HYBRID_LDA = "r-pls-scikit-learn"
-HYBRID_QDA = "r-pls-scikit-learn"
+SKLEARN_POPULATION = "r-pls-scikit-learn-population"
 MGCV_LOGISTIC = "r-pls-mgcv"
 SPLS_ARGMAX = "r-spls-argmax"
 
+
+def discriminant_profiles(method: str, stock_call: str, head: str, population: str, moment: str) -> tuple[Profile, ...]:
+    stages = (SIMPLS_STAGE, Stage("Python", "scikit-learn", head))
+    covariance_difference = (f"scikit-learn 1.9.1 divides the scatter by {population} in the SVD solver. "
+                             f"The tested MASS moment profile and scikit-learn 1.4.2 divide by {moment}.")
+    return (
+        Profile(method, "scikit-learn", "Python", "scikit-learn", stock_call, (NIPALS_DIFFERENCE,), SCIKIT_IDENTITY,
+                confirmed_by=(HYBRID_LDA,), cause=LATENT_CAUSE, sklearn_version="1.4.2"),
+        Profile(method, "scikit-learn", "Python", HYBRID_LDA, f"{SIMPLS_CALL} -> {head}", (), HYBRID_IDENTITY,
+                stages, equivalent=True, label="R pls to scikit-learn", sklearn_version="1.4.2"),
+        Profile(method, "scikit-learn", "Python", SKLEARN_POPULATION, f"{SIMPLS_CALL} -> {head}",
+                (covariance_difference,), HYBRID_IDENTITY, stages, confirmed_by=(HYBRID_LDA,),
+                cause=covariance_difference, label="R pls to scikit-learn (population covariance)", sklearn_version="1.9.1"),
+    )
+
+
 PROFILES = {
-    LDA: (
-        Profile(LDA, "scikit-learn", "Python", "scikit-learn", LDA_CALL, (NIPALS_DIFFERENCE,), SCIKIT_IDENTITY,
-                confirmed_by=(HYBRID_LDA,), cause=LATENT_CAUSE),
-        Profile(LDA, "scikit-learn", "Python", HYBRID_LDA, f"{SIMPLS_CALL} -> {LDA_HEAD}", (), HYBRID_IDENTITY,
-                (SIMPLS_STAGE, Stage("Python", "scikit-learn", LDA_HEAD)), equivalent=True,
-                label="R pls to scikit-learn"),
-    ),
-    QDA: (
-        Profile(QDA, "scikit-learn", "Python", "scikit-learn", QDA_CALL, (NIPALS_DIFFERENCE,), SCIKIT_IDENTITY,
-                confirmed_by=(HYBRID_QDA,), cause=LATENT_CAUSE),
-        Profile(QDA, "scikit-learn", "Python", HYBRID_QDA, f"{SIMPLS_CALL} -> {QDA_HEAD}", (), HYBRID_IDENTITY,
-                (SIMPLS_STAGE, Stage("Python", "scikit-learn", QDA_HEAD)), equivalent=True,
-                label="R pls to scikit-learn"),
-    ),
+    LDA: discriminant_profiles(LDA, LDA_CALL, LDA_HEAD, "n", "n - K"),
+    QDA: discriminant_profiles(QDA, QDA_CALL, QDA_HEAD, "n_k", "n_k - 1"),
     LOGISTIC: (
         Profile(LOGISTIC, "scikit-learn", "Python", "scikit-learn", LOGISTIC_CALL,
                 (NIPALS_DIFFERENCE, PENALTY_DIFFERENCE), SCIKIT_IDENTITY, confirmed_by=(MGCV_LOGISTIC,),
@@ -626,7 +631,7 @@ def build_adapter(profile: Profile, n_classes: int, params: dict):
         return RSplsArgmax(profile.method, k, n_classes, params["sparsity_lambda"])
     if profile.slug == MGCV_LOGISTIC:
         return RPlsMgcvBaseline(profile.method, k, n_classes)
-    if profile.slug == HYBRID_LDA:
+    if profile.slug in (HYBRID_LDA, SKLEARN_POPULATION):
         return RPlsSklearnHead(profile.method, k, n_classes)
     return SklearnPlsHead(profile.method, k, n_classes)
 
@@ -688,6 +693,8 @@ def identity_of(profile: Profile, receipt: dict | None) -> dict:
             found[key] = python[key]
         else:
             found[key] = (receipt or {}).get(key)
+    if profile.sklearn_version and found["scikit-learn"] != profile.sklearn_version:
+        raise ValueError(f"{profile.run_id} requires scikit-learn {profile.sklearn_version}, found {found['scikit-learn']}")
     return found
 
 
@@ -696,6 +703,7 @@ OBSERVATION_KEYS = {
     "scikit-learn": {"call"},
     "spls": {"call", "active_variables", "lda_labels", "spls_argmax_labels"},
     HYBRID_LDA: {"call", "simpls_call"},
+    SKLEARN_POPULATION: {"call", "simpls_call"},
     MGCV_LOGISTIC: {"call", "simpls_call", "iterations", "design_residual", "kkt_residual", "link_recompute_residual"},
     SPLS_ARGMAX: {"call", "K", "eta", "active_variables", "active_set"},
 }

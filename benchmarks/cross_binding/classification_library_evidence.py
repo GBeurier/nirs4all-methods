@@ -149,13 +149,15 @@ def verify_third_party_run(label: str, method: str, control: dict, run: dict, re
           and runtime.get("qualification_source_dirty") is False, "the SDK or qualification checkout is not recorded clean")
     versions = runtime.get("reference_versions")
     _need(where, isinstance(versions, dict) and set(versions) == set(profile.identity)
-          and all(isinstance(value, str) and value for value in versions.values()), "package versions")
+          and all(isinstance(value, str) and value for value in versions.values())
+          and (not profile.sklearn_version or versions.get("scikit-learn") == profile.sklearn_version), "package versions")
     _need(where, runtime.get("dataset_sha256") == portable["datasetSha256"], "runtime declares another dataset")
     attribution = _check_observation(where, profile, runtime.get("third_party_observation"), step["params"], classes, ids,
                                      outputs, portable)
-    if profile.equivalent:
+    if profile.stages:
         _need(where, runtime.get("direct_outputs_sha256") == outputs_sha256(outputs),
               "the freshly executed direct run did not produce the archived bytes")
+    if profile.equivalent:
         _need(where, cpp is not None and cpp_sha is not None and cpp["datasetSha256"] == portable["datasetSha256"]
               and cpp["run"]["method"] == method, "the n4m C++ pipeline reference of the scope is required")
 
@@ -206,6 +208,9 @@ def confirm_differences(rows: list[dict], canonical_ok: bool) -> None:
             proven = bool(cause and cause["argmax_vs_methods"] == 0 and cause["lda_vs_methods"] > 0)
         else:
             proven = len(present) == len(siblings) and bool(present)
+            if profile.hybrid:
+                proven = proven and all(sibling["versions"]["R"] == row["versions"]["R"]
+                                        and sibling["versions"]["pls"] == row["versions"]["pls"] for sibling in present)
         if proven:
             row["confirmed"] = True
             row["confirmation"] = {"cause": profile.cause,

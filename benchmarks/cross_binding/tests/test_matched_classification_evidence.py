@@ -303,7 +303,7 @@ def third_cohort(cohort):
 def chain_cohort(cohort, monkeypatch):
     """The cohort with a declared composition that differs, the independent R pls -> scikit-learn chain and the C++ run."""
     cpp_sha, cpp_out = seal_cpp(cohort, monkeypatch)
-    declared, chain = THIRD_PARTY_PROFILES[METHOD]
+    declared, chain = THIRD_PARTY_PROFILES[METHOD][:2]
     add_third(cohort, declared, shift=0.1)
     add_third(cohort, chain, cpp_sha=cpp_sha, cpp_out=cpp_out)
     cohort["cpp"] = (cpp_sha, cpp_out)
@@ -577,7 +577,7 @@ def test_the_library_rows_follow_the_profile_order_whatever_the_order_of_the_rec
 
 def test_a_failing_independent_chain_confirms_nothing(cohort, monkeypatch):
     cpp_sha, cpp_out = seal_cpp(cohort, monkeypatch)
-    declared, chain = THIRD_PARTY_PROFILES[METHOD]
+    declared, chain = THIRD_PARTY_PROFILES[METHOD][:2]
     add_third(cohort, declared, shift=0.1)
     add_third(cohort, chain, shift=0.1, cpp_sha=cpp_sha, cpp_out=cpp_out)
     rows, _ = library_rows(cohort)
@@ -586,7 +586,7 @@ def test_a_failing_independent_chain_confirms_nothing(cohort, monkeypatch):
 
 def test_a_cpp_run_that_is_not_the_canonical_output_confirms_nothing(cohort, monkeypatch):
     cpp_sha, cpp_out = seal_cpp(cohort, monkeypatch, shift=1e-9)
-    declared, chain = THIRD_PARTY_PROFILES[METHOD]
+    declared, chain = THIRD_PARTY_PROFILES[METHOD][:2]
     add_third(cohort, declared, shift=0.1)
     add_third(cohort, chain, cpp_sha=cpp_sha, cpp_out=cpp_out)
     verified = verify(cohort)
@@ -606,7 +606,7 @@ def test_the_cpp_run_is_exact_only_when_it_reproduces_the_portable_pipeline(coho
 
 
 def test_an_equivalence_chain_without_the_cpp_run_beside_the_routes_is_refused(cohort):
-    _, chain = THIRD_PARTY_PROFILES[METHOD]
+    _, chain = THIRD_PARTY_PROFILES[METHOD][:2]
     add_third(cohort, chain, cpp_sha="9" * 64, cpp_out=outputs(fields=("prediction_probabilities",)))
     with pytest.raises(ValueError, match="C\\+\\+ pipeline run of the scope is missing"):
         verify(cohort)

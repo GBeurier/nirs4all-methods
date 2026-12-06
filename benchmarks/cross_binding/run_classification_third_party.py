@@ -137,6 +137,7 @@ def run_case(profile: Profile, identifier: str, scenario: str, directory: Path, 
             **classification_check(cpp["result"], {"outputs": blocks}, tolerance, CPP_RUN, profile.run_id),
             "comparison_kind": "third_party_vs_cpp_reference", "dataset_sha256": portable["dataset_sha256"],
             "comparison_scope": SCOPE, "cpp_reference_archive_sha256": cpp["sha256"]})
+    if profile.stages:
         # A direct run of the same chain on the archived rows, outside the SDK graph, must give the same bytes.
         direct = direct_blocks(profile, inputs, step["params"], declared)
         if direct != blocks:
@@ -187,13 +188,17 @@ def replay(archives: list[Path], core_sdk: Path, node: str, factories: dict) -> 
     report = []
     for path in archives:
         archived = read_archive(path, core_sdk, node)
-        recipe, method = archived["recipe"], archived["run"]["method"]
-        (profile,) = (item for item in PROFILES[method] if item.call == recipe["pipeline"][1]["operator"])
+        recipe, run = archived["recipe"], archived["run"]
+        scenario = run["scenario"].rsplit("-third-party", 1)[0]
+        (profile,) = (item for item in PROFILES[run["method"]] if item.call == recipe["pipeline"][1]["operator"]
+                      and (run["role"] == "reference" or item.case_id(scenario) == run["scenario"]))
         inputs = archived["dataset"]
         recorder = Recorder(profile, np.array(inputs["fit"]["x"]), np.array(inputs["evaluate"]["x"]))
-        fresh, _, _ = sdk_classify(archived["run"]["scenario"].removesuffix("-third-party"), inputs, recipe,
-                                   third_party=recorder)
-        if archived["run"]["runtime"].get("derived_outputs"):
+        fresh, _, _ = sdk_classify(scenario, inputs, recipe, third_party=recorder)
+        adapter = recorder.final()
+        if identity_of(profile, adapter.receipt if adapter is not None else None) != run["runtime"]["reference_versions"]:
+            raise ValueError(f"{path}: the installed third-party versions differ from the archive")
+        if run["runtime"].get("derived_outputs"):
             fresh = match_output_fields(fresh, [block["name"] for block in archived["result"]["outputs"]])
         report.append({"archive": str(path), "exact_replay": fresh == archived["result"]["outputs"]})
     return report
