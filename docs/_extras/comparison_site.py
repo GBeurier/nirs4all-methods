@@ -59,11 +59,13 @@ from comparison_standalone import (
 )
 from comparison_standalone import (
     MATCHED_DIAGNOSTICS,
+    MATCHED_WITNESSES,
     add_matched_diagnostics,
     add_standalone_evidence,
     diagnostic_protocols,
     exact_role_fixtures,
     load_matched_diagnostics,
+    load_matched_witnesses,
     load_standalone,
     standalone_protocols,
 )
@@ -215,7 +217,7 @@ def presentation(docs, raw, key, companions=None):
             elif source == STANDALONE:
                 add_standalone_evidence(data, receipt)
                 label = "Standalone C++ and exact shared binding fixtures"
-            elif source == MATCHED_DIAGNOSTICS:
+            elif source in {MATCHED_DIAGNOSTICS, MATCHED_WITNESSES}:
                 add_matched_diagnostics(data, receipt)
                 label = "Matched diagnostic binding results"
             elif source == MATCHED_DIRECT_SPECTRAL:
@@ -488,6 +490,8 @@ def load_qualification(path, families=None, registry=None):
         matched = path.parent / "matched-diagnostic-hosts"
         if (matched / MATCHED_DIAGNOSTICS).is_file():
             companions[MATCHED_DIAGNOSTICS] = load_matched_diagnostics(matched, evidence["release_sha"], library)
+        if (matched / MATCHED_WITNESSES).is_file():
+            companions[MATCHED_WITNESSES] = load_matched_witnesses(matched, evidence["release_sha"], library)
     direct_spectral = path.parent / "matched-direct-spectral-hosts"
     if (direct_spectral / MATCHED_DIRECT_SPECTRAL).is_file():
         if not {"coverage-v1.json", "catalog-execution-v1.json"} <= companions.keys():
@@ -522,6 +526,7 @@ def configure_comparison(app, docs):
         recorded = {"predict-evidence-v1.json": evidence}
         for name, (receipt, path) in companions.items():
             formatter = {STANDALONE: standalone_protocols, MATCHED_DIAGNOSTICS: diagnostic_protocols,
+                         MATCHED_WITNESSES: diagnostic_protocols,
                          MATCHED_DIRECT_SPECTRAL: matched_direct_spectral_protocols}.get(name)
             recorded[name] = formatter(receipt) if formatter else receipt
             if name in SCOPED_PROFILES:

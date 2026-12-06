@@ -4,9 +4,11 @@ import json
 from collections import defaultdict
 from math import isfinite
 
-from comparison_bindings import ROUTES
+from comparison_bindings import ROUTES, STANDALONE_DEDICATED_BASIS
 
 from benchmarks.cross_binding.project_standalone_originals import ARTIFACT, project
+from benchmarks.cross_binding.replay_witness_bindings import ARTIFACT as MATCHED_WITNESSES
+from benchmarks.cross_binding.replay_witness_bindings import verification_errors as witness_errors
 from benchmarks.cross_binding.run_matched_diagnostic_hosts import ARTIFACT as MATCHED_DIAGNOSTICS
 from benchmarks.cross_binding.run_matched_diagnostic_hosts import verification_errors
 
@@ -110,6 +112,19 @@ def load_matched_diagnostics(directory, revision, native_sha256):
     return receipt, path
 
 
+def load_matched_witnesses(directory, revision, native_sha256):
+    """Verify direct dedicated operations with their actual portable and analysis builds."""
+    path = directory / MATCHED_WITNESSES
+    receipt = json.loads(path.read_bytes())
+    portable = receipt["builds"]["portable"]
+    if (receipt["candidate"]["revision"] != revision or portable["sha256"] != native_sha256
+            or receipt["bindings"]["dirty"] or receipt["driver_source"]["dirty"]):
+        raise ValueError("Dedicated witness source or library differs from the qualification")
+    if errors := witness_errors(directory, receipt):
+        raise ValueError(f"Invalid dedicated witness evidence: {errors[:5]}")
+    return receipt, path
+
+
 def _diagnostic_delta(comparison):
     difference = comparison.get("max_abs")
     if difference is None or not isfinite(difference):
@@ -125,7 +140,7 @@ def add_matched_diagnostics(view, receipt):
     cells = defaultdict(list)
     for cell in receipt["cells"]:
         cells[cell["scenario_id"]].append(cell)
-    version = receipt["candidate"]["version"]
+    version = receipt["candidate"].get("version") or receipt["builds"]["portable"]["version"]
     for case in receipt["scenarios"]:
         if case["expected_refusal"]:
             continue
@@ -164,6 +179,8 @@ def add_matched_diagnostics(view, receipt):
                     row[f"{prefix}Check"] = result
                     if delta := _diagnostic_delta(check):
                         row[f"{prefix}Delta"] = delta
+                    if prefix == "native" and outcome in {"pass", "fail"}:
+                        row["bindingConformance"] = {"basis": STANDALONE_DEDICATED_BASIS, "outcome": result}
             if note := cell.get("api_limit") or cell.get("runtime_limit") or cell.get("message"):
                 row["note"] = note
             variants.append(row)

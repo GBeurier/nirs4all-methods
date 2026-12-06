@@ -178,10 +178,10 @@ def summarize(receipt: dict) -> dict:
             "errors": errors}
 
 
-def verify(root: Path) -> int:
-    receipt = json.loads((root / ARTIFACT).read_text())
+def verification_errors(root: Path, receipt: dict) -> list[str]:
+    """Recompute the dedicated comparisons and validate the claimed binding coverage."""
     if receipt["schema"] != SCHEMA:
-        raise SystemExit("Unexpected witness replay schema")
+        raise ValueError("Unexpected witness replay schema")
     errors = []
     load = lambda ref: hosts.load(root, ref)
     for command in receipt["commands"]:
@@ -189,6 +189,14 @@ def verify(root: Path) -> int:
             if hosts.sha256(root / command[key]["path"]) != command[key]["sha256"]:
                 errors.append(f"{command['name']}: {key} log digest differs")
     rows = {row["id"]: row for row in receipt["scenarios"]}
+    expected_cells = {(identifier, route) for identifier in rows for route in hosts.ROUTES}
+    actual_cells = {(cell["scenario_id"], cell["route"]) for cell in receipt["cells"]}
+    if len(rows) != len(receipt["scenarios"]) or len(actual_cells) != len(receipt["cells"]) or actual_cells != expected_cells:
+        errors.append("Dedicated witness cases and binding routes are incomplete or duplicated")
+    if any(build["git_revision"] != receipt["candidate"]["revision"] for build in receipt["builds"].values()):
+        errors.append("Dedicated witness build revisions differ")
+    if replays.identity_errors(receipt["witness"], receipt["builds"]) != receipt["witness"]["identity_errors"]:
+        errors.append("Dedicated witness runtime identity checks differ")
     for row in receipt["scenarios"]:
         errors += replays.canonicalization_errors(row["id"], row["native"], load)
     for cell in receipt["cells"]:
@@ -201,6 +209,12 @@ def verify(root: Path) -> int:
             errors.append(f"{label}: outcome differs")
     if summarize(receipt) != receipt["summary"]:
         errors.append("summary recomputation differs")
+    return errors + receipt["summary"]["errors"]
+
+
+def verify(root: Path) -> int:
+    receipt = json.loads((root / ARTIFACT).read_text())
+    errors = verification_errors(root, receipt)
     print(json.dumps({"verified": not errors, "errors": errors[:20], "cells": len(receipt["cells"]),
                       "recorded_errors": receipt["summary"]["errors"]}, indent=1))
     return 0 if not errors else 1
