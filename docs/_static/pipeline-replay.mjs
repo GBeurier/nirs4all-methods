@@ -1258,11 +1258,18 @@ function showRunOverview(entry) {
         : undefined;
       if (active !== request) return;
       const hostRuntime = current.run.runtime;
+      const sourcePath = item.variantArchives?.find(({ path }) => path === run.archive)?.sourcePath;
+      let originalHref;
+      if (sourcePath && hostRuntime.paired_chart?.sha256) {
+        const source = new URL(sourcePath, root);
+        evidence.requireEvidence(source.href.startsWith(root.href), "Invalid original run archive path.");
+        originalHref = source.href;
+      }
       const scope = hostRuntime.comparison_scope ?? hostRuntime.scope;
       const language = hostRuntime.implementation_language && hostRuntime.implementation_language !== current.recipe.language
         ? `${hostRuntime.implementation_language} · ${current.recipe.language} pipeline host` : current.recipe.language;
       const dagVersion = hostRuntime.dag_ml_version ?? hostRuntime.dag_cli_version;
-      details = { archive: run.archive, href: new URL(run.archive, root).href,
+      details = { archive: run.archive, href: new URL(run.archive, root).href, originalHref,
         runtime: [language, hostRuntime.sdk, hostRuntime.sdk_version, hostRuntime.entrypoint,
           dagVersion && `dag-ml-cli ${dagVersion}`, scope, classified && classificationHostSummary(classified)]
           .filter(Boolean).join(" · "),
