@@ -346,11 +346,15 @@ def collect(args):
         raise ValueError(
             "DAG Node entry must use the supplied adjacent wasm-bindgen binary"
         )
-    root = args.out
-    root.mkdir(parents=True, exist_ok=False)
+    runner_source = Path(__file__).resolve().parents[2]
+    runner_revision = git(runner_source)
+    if command_output(["git", "-C", runner_source, "status", "--porcelain"]):
+        raise ValueError("Commit the qualification runner changes before collecting release evidence.")
     dag_revision = git(args.dag_source)
     methods_revision = git(args.methods_source)
     sdk_revision = git(args.sdk_source)
+    root = args.out
+    root.mkdir(parents=True, exist_ok=False)
     native = root / "methods-native"
     native.mkdir()
     library = native / "libn4m.so.2"
@@ -366,6 +370,7 @@ def collect(args):
             },
             "source_revisions": {
                 "methods": methods_revision,
+                "qualification_runner": runner_revision,
                 "dag": dag_revision,
                 "sdk": sdk_revision,
             },
@@ -391,7 +396,7 @@ def collect(args):
                 (
                     args.dag_python,
                     args.methods_source / "bindings/python/src",
-                    args.methods_source,
+                    runner_source,
                     args.sdk_source,
                 ),
             )
@@ -492,7 +497,7 @@ def collect(args):
         {
             "dag_native_code_revision": dag_revision,
             "dag_qualification_source_revision": dag_revision,
-            "methods_sdk_runner_revision": methods_revision,
+            "methods_sdk_runner_revision": runner_revision,
             "sdk_source_revision": sdk_revision,
             "reference_source_revision": dag_revision,
             "reference_source_sha256": sha256(examples / "qualify_staged_aom.py"),
