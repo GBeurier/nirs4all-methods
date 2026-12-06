@@ -163,6 +163,8 @@ POLICY = {
                   "`mdatools::ipls` and `pls::simpls.fit` are cross-validated interval selectors and support "
                   "`interval_select` only. Preflight's centered NumPy SVD supports its two PCA operations. "
                   "Its other procedures each have their own mathematical comparisons. "
+                  "SciPy's trapezoidal integration covers the trapezoidal area mode. The signed and absolute sums "
+                  "have their own NumPy calculations. "
                   "A scope's operation is proven by its primary archive alone: a live SDK "
                   "pipeline run of the Methods binding whose digest-verified recipe holds the operation's exact "
                   "pipeline step, under the operation's own comparison protocol. A declared comparator that does not "

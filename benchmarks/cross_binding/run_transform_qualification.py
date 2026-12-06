@@ -492,9 +492,10 @@ class LogReference(TransformerMixin, BaseEstimator):
 class WindowedMSCReference(TransformerMixin, BaseEstimator):
     """Compute each independent window regression with an SVD least-squares solve."""
 
-    def __init__(self, window_size, localized):
+    def __init__(self, window_size, localized, use_numpy=False):
         self.window_size = window_size
         self.localized = localized
+        self.use_numpy = use_numpy
 
     def fit(self, X, y=None):
         self.reference_ = X.mean(axis=0)
@@ -517,7 +518,10 @@ class WindowedMSCReference(TransformerMixin, BaseEstimator):
         for fit, apply in windows:
             center = self.reference_[fit]
             design = np.column_stack((np.ones(center.size), center))
-            offset, slope = lstsq(design, X[:, fit].T, lapack_driver="gelsd")[0]
+            target = X[:, fit].T
+            solution = (np.linalg.lstsq(design, target, rcond=None) if self.use_numpy
+                        else lstsq(design, target, lapack_driver="gelsd"))
+            offset, slope = solution[0]
             corrected[:, apply] = (X[:, apply] - offset[:, None]) / slope[:, None]
         return corrected
 

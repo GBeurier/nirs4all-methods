@@ -8,12 +8,14 @@ from pathlib import Path
 import pytest
 
 from benchmarks.cross_binding.method_operations import (
+    AREA_NORMALIZATION,
     COMPARATORS,
     DIAGNOSTIC_PROTOCOL,
     FEATURE_PROTOCOL,
     OPERATIONS,
     PREFLIGHT,
     SELECTION_PROTOCOL,
+    SPECTRAL_PROTOCOL,
     describe,
     excused,
     proven_operation,
@@ -54,6 +56,19 @@ def test_preflight_svd_applies_only_to_a_proven_pca_scope():
     assert boundary["proof"]["step"]["entry"] == "repeatability"
     unproven = proven_operation(PREFLIGHT, FEATURE_PROTOCOL, primary, evidence("repeatability"))
     assert excused(PREFLIGHT, "python:numpy", unproven) is None
+
+
+def test_scipy_trapezoid_does_not_count_as_an_alternative_for_either_area_sum():
+    primary = {**PRIMARY, "method": AREA_NORMALIZATION}
+    step = {"id": "transform", "operator": "n4m.roles.AreaNormalization"}
+    for mode in ("sum", "abs_sum", "trapz", "unknown"):
+        recipe = {"pipeline": [{**step, "params": {"method": mode}}]}
+        operation = proven_operation(AREA_NORMALIZATION, SPECTRAL_PROTOCOL, primary, recipe)
+        excuse = excused(AREA_NORMALIZATION, "python:scipy", operation)
+        assert bool(excuse) == (mode in ("sum", "abs_sum"))
+        if excuse:
+            assert excuse["proof"]["step"]["params"] == {"method": mode}
+        assert excused(AREA_NORMALIZATION, "python:numpy", operation) is None
 
 
 def test_the_generator_recipe_step_is_the_python_role_the_catalog_method_generates():

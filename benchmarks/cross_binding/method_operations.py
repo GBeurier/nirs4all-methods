@@ -37,6 +37,13 @@ from __future__ import annotations
 SELECTION_PROTOCOL = "python-sdk-supervised-selection-v1"
 FEATURE_PROTOCOL = "python-sdk-feature-output-v1"
 DIAGNOSTIC_PROTOCOL = "python-sdk-diagnostics-v1"
+SPECTRAL_PROTOCOL = "python-sdk-spectra-v1"
+AREA_NORMALIZATION = "preprocessing.scatter.area_normalization"
+AREA_RULES = {
+    "sum": ("Divide by the signed sum of the spectral channels.", "numpy.sum"),
+    "abs_sum": ("Divide by the sum of absolute channel values.", "numpy.abs + numpy.sum"),
+    "trapz": ("Divide by the unit-spacing trapezoidal integral.", "numpy.trapezoid"),
+}
 PREFLIGHT = "diagnostics.preflight_qualification"
 PREFLIGHT_OPERATIONS = {
     "pca": ("PCA scores and loadings", ("pca_compute",), "numpy.linalg.svd"),
@@ -103,6 +110,19 @@ OPERATIONS = {
         }
         for entry, (summary, symbols, reference) in PREFLIGHT_OPERATIONS.items()
     },
+    AREA_NORMALIZATION: {
+        rule: {
+            "role_method": AREA_NORMALIZATION,
+            "abi": tuple(f"n4m_transform_area_normalization_{call}" for call in ("create", "destroy", "transform")),
+            "summary": summary,
+            "protocol": SPECTRAL_PROTOCOL,
+            "output_kind": "spectra",
+            "step": {"id": "transform", "operator": "n4m.roles.AreaNormalization", "params": {"method": rule}},
+            "profile": None,
+            "reference": reference,
+        }
+        for rule, (summary, reference) in AREA_RULES.items()
+    },
 }
 
 COMPARATORS = {
@@ -127,6 +147,12 @@ COMPARATORS = {
             "callable": "numpy.linalg.svd",
             "operations": ("pca", "pca_resolved"),
             "supports": "The centered-SVD reference of the two Preflight PCA operations.",
+        },
+    },
+    AREA_NORMALIZATION: {
+        "python:scipy": {
+            "callable": "scipy.integrate.trapezoid", "operations": ("trapz",),
+            "supports": "Trapezoidal integration on a regular grid with half weight at each endpoint.",
         },
     },
 }

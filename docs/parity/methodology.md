@@ -151,6 +151,26 @@ python -m benchmarks.cross_binding.run_r_calibration_transfer \
 Run the same command with `--replay` and an archive path in place of `--out`
 to repeat a sealed R SDK run in its recorded environment.
 
+### NumPy and SciPy spectral alternatives
+
+The Python SDK replays matched calibration and held-out rows through the
+NumPy and SciPy alternatives for baseline centering, min/max normalization,
+flexible SVD, windowed MSC and trapezoidal area normalization. The stage keeps
+the reference archive and its exact paired data. SVD component signs are set
+from the calibration scores before evaluating held-out rows. The NumPy
+min/max comparison uses the bounds recorded in the MinMaxScaler recipe.
+
+Area normalization qualifies signed sums, absolute sums and trapezoidal
+integration separately. The trapezoidal comparators from NumPy and SciPy
+use the mean of neighboring channels across unit-width intervals. Signed
+and absolute channel sums use NumPy reductions. A trapezoid result only
+qualifies the trapezoidal setting.
+
+```bash
+python -m benchmarks.cross_binding.run_python_spectral_libraries \
+  --preview /path/to/verified-stage --out /tmp/n4m-python-spectral
+```
+
 ### OnPLS and SO-PLS observations
 
 The OnPLS protocol compares the centered reconstruction of the first

@@ -7,19 +7,17 @@ import argparse
 import hashlib
 import json
 import os
-import shutil
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from zipfile import ZipFile
 
 import numpy as np
 
 from benchmarks.cross_binding.pipeline_qualification import (
-    collect,
     read_archive,
     write_json,
 )
+from benchmarks.cross_binding.spectral_library_intake import stage_libraries
 
 METHODS = ("models.transfer.ds", "models.transfer.pds")
 DRIVER = Path(__file__).with_name("qualification_drivers") / "calibration_transfer.R"
@@ -118,62 +116,6 @@ def replay(archive: Path, core: Path, node: str, rscript: str) -> None:
         raise ValueError(f"{archive}: replay differs from the saved runtime or spectra")
 
 
-def stage(preview: Path, out: Path, core: Path, node: str, rscript: str) -> None:
-    """Produce a thin stage, preserving the original case and host receipts."""
-    from benchmarks.cross_binding.stage_spectral_sdk_preview import spectral_pair
-
-    index = json.loads((preview / "index.json").read_bytes())
-    entries = {method: index[method] for method in METHODS}
-    if out.exists():
-        raise FileExistsError(out)
-    with TemporaryDirectory(dir=out.parent) as work:
-        stage_root = Path(work) / "preview"
-        shutil.copytree(preview / "runtime", stage_root / "runtime")
-        for method, entry in entries.items():
-            source = preview / method
-            destination = stage_root / method
-            shutil.copytree(source, destination)
-            recorded = json.loads((source / "comparison-index.json").read_bytes())
-            runs = []
-            for case in entry["cases"]:
-                reference_path = preview / case["reference"]
-                reference = read_archive(reference_path, core, node)
-                binding = read_archive(preview / case["native"], core, node)
-                # Preserve the original member bytes rather than the Core JSON round-trip.
-                with ZipFile(reference_path) as bundle:
-                    raw = bundle.read("dataset.json")
-                if sha256(raw) != reference["datasetSha256"]:
-                    raise ValueError("The reference dataset changed during measurement")
-                dataset = json.loads(raw)
-                run, comparison = measure(reference, binding, dataset, rscript, case["tolerance"])
-                runs.append({"id": case["id"], "inputs": dataset, "runs": [run], "comparisons": [comparison]})
-            sealed = Path(work) / method
-            collect({"method_id": method, "cases": runs}, "domain-transform", sealed, core, node)
-            receipts = {case["id"]: case for case in json.loads((sealed / "comparison-index.json").read_bytes())["cases"]}
-            for case in entry["cases"]:
-                identifier = case["id"]
-                added = receipts[identifier]
-                existing = next(row for row in recorded["cases"] if row["id"] == identifier)
-                if any(run["id"] == ROUTE for run in existing["runs"]):
-                    raise ValueError(f"{method}/{identifier}: the R alternative is already attached")
-                for file in (sealed / identifier).iterdir():
-                    shutil.copy2(file, destination / identifier / file.name)
-                replay(destination / added["runs"][0]["archive"], core, node, rscript)
-                existing["comparisons"][0].setdefault("left", "python-binding")
-                existing["comparisons"][0].setdefault("right", "python-reference")
-                existing["comparisons"].extend(added["comparisons"])
-                existing["runs"].extend(added["runs"])
-                projected, verified = spectral_pair(destination, method, existing, core, node)
-                if verified["comparison"] != case["comparison"]:
-                    raise ValueError(f"{method}/{identifier}: the original parity result changed")
-                scenario = next(row for row in entry["scenarios"] if row["id"] == identifier)
-                scenario["libraries"] = projected["libraries"]
-                case["libraryArchives"] = verified["libraryArchives"]
-            write_json(destination / "comparison-index.json", recorded)
-        write_json(stage_root / "index.json", entries)
-        stage_root.rename(out)
-
-
 def main() -> None:
     from benchmarks.cross_binding.run_r_external_transforms import packaged_yaml
 
@@ -188,7 +130,11 @@ def main() -> None:
     core = args.preview / "runtime/core/src/index.js"
     with packaged_yaml(args.preview):
         if args.out:
-            stage(args.preview, args.out, core, args.node, args.rscript)
+            stage_libraries(
+                args.preview, args.out, core, args.node, METHODS, "domain-transform",
+                lambda reference, binding, dataset, atol: measure(reference, binding, dataset, args.rscript, atol),
+                lambda path: replay(path, core, args.node, args.rscript),
+            )
         else:
             for path in args.replay:
                 replay(path, core, args.node, args.rscript)

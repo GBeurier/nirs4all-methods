@@ -1682,7 +1682,7 @@ def test_a_method_with_a_single_operation_is_untouched(evidence):
     (scope,) = matrix["methods"][METHOD]["scopes"]
     assert "method_operation" not in scope and matrix["summary"]["method_operations"] == {}
     assert proven_operation(METHOD, "python-sdk-prediction-v1", scope["primary"], {"pipeline": []}) is None
-    assert set(matrix["operation_boundaries"]) == {INTERVAL, PREFLIGHT}
+    assert set(matrix["operation_boundaries"]) == {INTERVAL, PREFLIGHT, "preprocessing.scatter.area_normalization"}
 
 
 def test_the_matrix_publishes_the_two_operations_and_what_each_comparator_supports():

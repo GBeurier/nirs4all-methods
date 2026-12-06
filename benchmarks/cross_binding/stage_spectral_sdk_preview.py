@@ -266,6 +266,12 @@ def spectral_libraries(directory, method, identifier, case, reference, sdk, node
         elif r_sdk:
             # An R SDK run is another language's graph: its structure and identity are checked, not equated to Python's.
             verify_third_party_archive(observed, reference, route=route, binding=binding)
+        elif route == "python-sdk-spectral-library":
+            from benchmarks.cross_binding.run_python_spectral_libraries import (
+                verify_archive,
+            )
+
+            verify_archive(observed, reference, binding)
         (left,), (right,) = (record["result"]["outputs"] for record in (observed, comparison_record))
         if any(left.get(key) != right.get(key) for key in ("name", "axis", "axis_unit", "sample_ids", "shape")):
             raise ValueError(f"{method}/{identifier}: third-party coordinates differ")
