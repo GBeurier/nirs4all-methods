@@ -60,6 +60,17 @@ def test_selection_refuses_an_archive_that_differs_from_its_receipt(tmp_path):
         list(preview_sources(args, []))
 
 
+def test_selection_ignores_other_kinds_in_the_staged_catalogue(tmp_path):
+    args = preview(tmp_path, {"spectra-case": ["spectra"]})
+    path = tmp_path / "index.json"
+    index = json.loads(path.read_bytes())
+    index[METHOD]["cases"].append({"id": "native-control", "kind": "diagnostics", "language": "C++"})
+    path.write_text(json.dumps(index))
+    withheld = []
+    assert [case["id"] for _, case, _ in preview_sources(args, withheld)] == ["spectra-case"]
+    assert withheld == []
+
+
 def test_selection_refuses_comparison_cases_missing_from_the_index(tmp_path):
     args = preview(tmp_path, {"one": ["spectra"], "two": ["spectra"]})
     index = json.loads((tmp_path / "index.json").read_bytes())

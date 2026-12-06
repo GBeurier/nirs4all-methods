@@ -93,10 +93,15 @@ def preview_sources(args, withheld):
         if args.method and method not in args.method:
             continue
         for case in entry["cases"]:
+            archive = listed.pop((method, case["id"]), None)
+            if (case.get("kind"), case["language"]) != ("spectra", "Python"):
+                if archive is not None:
+                    raise ValueError(f"{method}/{case['id']}: not a Python SDK spectra case of this preview")
+                continue
             path = (args.preview / case["native"]).resolve()
-            if (case["kind"], case["language"]) != ("spectra", "Python") or not path.is_relative_to(args.preview):
-                raise ValueError(f"{method}/{case['id']}: not a Python SDK spectra case of this preview")
-            if (archive := listed.pop((method, case["id"]), None)) is None:
+            if not path.is_relative_to(args.preview):
+                raise ValueError(f"{method}/{case['id']}: source archive leaves the preview")
+            if archive is None:
                 with zipfile.ZipFile(path) as package:
                     outputs = [row["name"] for row in json.loads(package.read("result.json"))["outputs"]]
                 withheld.append({"method": method, "case": case["id"], "outputs": outputs,
