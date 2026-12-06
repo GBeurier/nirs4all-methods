@@ -92,7 +92,9 @@ const newProcedures = ["aom_pop.aom_chain_scores", "aom_pop.linear_ridge_grid", 
     "diagnostics.holm_adjust", "diagnostics.linear_sum_assignment",
     "diagnostics.pca_monitor", "diagnostics.permanova",
     "diagnostics.permdisp", "diagnostics.regression_scores",
-    "diagnostics.variance_components"];
+    "diagnostics.variance_components",
+    // The selection procedures have dedicated component analysis and ranking tests.
+    "model_selection.normalize_loss", "model_selection.ranking", "model_selection.relative_gain"];
 const legacyMethods = fixture.cases.map((c) => c.method_id);
 if (!freshFixture) assert.ok(newMethods.every((id) => !legacyMethods.includes(id)));
 assert.deepEqual([...byMethod.keys()].sort(), [...new Set([...legacyMethods, ...newMethods])].sort());
@@ -252,7 +254,7 @@ assert.throws(() => n4m.methodClass("models.pls.missing"), /no n4m role class/);
 const native = n4m.manifest();
 const measuredOrTargeted = new Set([...legacyMethods, ...fixture.procedures.map(c => c.method_id),
     ...newMethods, ...newProcedures]);
-assert.equal(native.methods.length, measuredOrTargeted.size);
+assert.deepEqual(native.methods.map(method => method.method_id).sort(), [...measuredOrTargeted].sort());
 if (failures) process.exitCode = 1;
 for (const m of native.methods) assert.ok(n4m.methodClass(m.method_id), m.method_id);
 
