@@ -17,18 +17,17 @@ import base64
 import hashlib
 import json
 import math
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, replace
 
 import numpy as np
 
 from benchmarks.cross_binding import reference_adoption
 from benchmarks.cross_binding.pipeline_qualification import R_EXTERNAL_TRANSFORM_WIRE
-from benchmarks.cross_binding.spectral_live_evidence import (
-    PROSPECTR_SNV_OPTIONS,
-    prospectr_snv_refusal,
-)
+from benchmarks.cross_binding.spectral_live_evidence import prospectr_snv_refusal
 
 WIRE = R_EXTERNAL_TRANSFORM_WIRE
+SOURCE_INSTALL = "r-sdk-source-install-v1"
 ROUTE = "r-prospectr-sdk"
 KM_ROUTE = "r-mdatools-sdk"
 KM_FAMILY = "kubelka_munk"
@@ -705,15 +704,15 @@ def _step_params(profile: str, methods_params: dict, protocol: str | None = None
     return {"reflectance_unit": km_step_unit(profile, methods_params, protocol or km_protocols(profile)[-1])}
 
 
-def verify_variant_pair(adapted: dict, raw: dict, dataset: dict, profile: str) -> dict:
+def verify_variant_pair(adapted: dict, raw: dict, dataset: dict, profile: str, pins: Pins | None = None) -> dict:
     """The adapted and the raw-default measurement of one scope: the same dataset and options, and stock rows that differ
     at exactly the elements the adapter clips, bit for bit, and nowhere else. Both are verified on their own first."""
     _require(profile == "mdatools.prep.ref2km" and km_protocol(profile, adapted) == PROTOCOL_CLIP
              and km_protocol(profile, raw) == PROTOCOL_RAW, "A variant pair is an adapted and a raw-default forward run")
     _require(adapted["params"] == raw["params"] and adapted["dataset_file_sha256"] == raw["dataset_file_sha256"],
              "The two protocols did not run the same dataset and options")
-    verify_measurement(adapted, dataset, profile)
-    verify_measurement(raw, dataset, profile)
+    verify_measurement(adapted, dataset, profile, pins)
+    verify_measurement(raw, dataset, profile, pins)
     differing = {}
     for part, block in (("calibration", "fit"), ("heldout", "evaluate")):
         left, right = _matrix(adapted, "direct", part), _matrix(raw, "direct", part)
@@ -826,7 +825,8 @@ def scope_comparison(profile: str, run_rows, reference: dict, *, atol: float, la
     }
 
 
-def verify_third_party_archive(observed: dict, reference: dict, pins: Pins | None = None, route: str | None = None) -> None:
+def verify_third_party_archive(observed: dict, reference: dict, pins: Pins | None = None, route: str | None = None,
+                               *, binding: dict | None = None) -> None:
     """Check a Core-verified Methods ``third_party`` record of an R SDK run against the scope's reference record.
 
     The graph is the R-native SDK graph, never the Python one: same node identities and structure, another
@@ -839,6 +839,26 @@ def verify_third_party_archive(observed: dict, reference: dict, pins: Pins | Non
              and run["method"] in BY_METHOD, "The record is not a Methods third-party run of an external-transform method")
     profile = BY_METHOD[run["method"]]
     spec, pins = PROFILES[profile], pins or pins_for(profile)
+    proof = runtime["owner_proof"]
+    if proof.get("kind") == SOURCE_INSTALL:
+        operand = binding and binding["run"]["runtime"]
+        _require(binding and binding["run"]["role"] == "binding"
+                 and all(binding["run"][key] == run[key] for key in ("method", "scenario"))
+                 and binding["datasetSha256"] == observed["datasetSha256"]
+                 and proof["binding_archive_sha256"] == binding["sha256"]
+                 and operand["library_revision"] == runtime["library_revision"]
+                 and operand["native_library_sha256"] == runtime["native_library_sha256"],
+                 "The source-built R SDK run does not use the sealed binding's dataset and Methods library")
+        _require(proof["sdk_git_commit"] == runtime["sdk_git_commit"]
+                 and re.fullmatch(r"[0-9a-f]{40}", runtime["sdk_git_commit"])
+                 and proof["sdk_tarball_sha256"] == runtime["sdk_tarball_sha256"]
+                 and all(re.fullmatch(r"[0-9a-f]{64}", runtime[key])
+                         for key in ("sdk_tarball_sha256", "sdk_rdb_sha256", "sdk_rdx_sha256")),
+                 "The source-built R SDK run has inconsistent installation provenance")
+        pins = replace(pins, sdk_commit=proof["sdk_git_commit"], methods_revision=operand["library_revision"],
+                       library_sha256=operand["native_library_sha256"])
+    else:
+        _require(proof["wire"] == WIRE, "The runtime record is not the pinned one")
     _require(recipe["language"] == "R" and recipe["engine"] == "nirs4all-r-sdk" and recipe["graph_kind"] == GRAPH_KIND
              and runtime["graph_kind"] == GRAPH_KIND and runtime["entrypoint"] == ENTRYPOINT
              and runtime["sdk"] == "nirs4all-r" and runtime["engine"] == "nirs4all-r-sdk",
@@ -859,6 +879,9 @@ def verify_third_party_archive(observed: dict, reference: dict, pins: Pins | Non
     _require(shape == expected, "The R graph does not have the structure of the scope's graph")
     (step,) = (node for node in pipeline if node["id"] == "transform")
     (own,) = (node for node in reference["recipe"]["pipeline"] if node["id"] == "transform")
+    if proof.get("kind") == SOURCE_INSTALL:
+        _require(scope_refusal(profile, own["params"], observed["dataset"]) is None,
+                 "The stock callable cannot represent this scope's options or dataset")
     if km:
         _require(recipe.get("methods_params") == own["params"] and km_option_refusal(profile, own["params"]) is None
                  and runtime["stats"] == pins.r_version,
@@ -878,7 +901,7 @@ def verify_third_party_archive(observed: dict, reference: dict, pins: Pins | Non
              and runtime["native_library_sha256"] == pins.library_sha256 and runtime["R"] == pins.r_version
              and runtime[spec["package"]] == runtime["external_package"]["version"] == pins.package_version
              and runtime["external_package"]["package"] == spec["package"]
-             and runtime["owner_proof"]["wire"] == WIRE and _expected_calls(profile, observed["dataset"], runtime["traced_calls"]),
+             and _expected_calls(profile, observed["dataset"], runtime["traced_calls"]),
              "The runtime record is not the pinned one")
     _require(heldout_disjoint(observed["dataset"])["disjoint"], "The held-out rows are not disjoint from the calibration rows")
 
@@ -933,7 +956,8 @@ def adopted_view(observed: dict) -> dict:
     return {**observed, "run": {**observed["run"], "role": "third_party", "runtime": runtime}}
 
 
-def verify_adopted_reference(observed: dict, control: dict, pins: Pins | None = None) -> dict:
+def verify_adopted_reference(observed: dict, control: dict, pins: Pins | None = None,
+                             *, binding: dict | None = None) -> dict:
     """Check a promoted reference against the scope's analytical control and return its derivation record.
 
     It must be a ``reference`` run of an R SDK execution that passes every check of the third-party run it was
@@ -951,7 +975,7 @@ def verify_adopted_reference(observed: dict, control: dict, pins: Pins | None = 
     view = adopted_view(observed)
     protocol = view["recipe"].get("protocol")
     _require(protocol != PROTOCOL_RAW, "The raw stock default cannot be the scope's reference")
-    verify_third_party_archive(view, control, pins=pins, route=KM_ROUTE)
+    verify_third_party_archive(view, control, pins=pins, route=KM_ROUTE, binding=binding)
     (left,), (right,) = (record["result"]["outputs"] for record in (observed, control))
     _require(all(left.get(key) == right.get(key) for key in ("name", "axis", "axis_unit", "sample_ids", "shape")),
              "The promoted reference and the control differ in coordinates")
@@ -1021,32 +1045,3 @@ def library_row(observed: dict, difference: float, tolerance: float, passed: boo
         "referenceCheck": "pass" if passed else "informational" if note else "fail", "externalWarning": bool(note),
         "note": note or base,
     }
-
-
-def snv_adoption_blockers(scopes: list[dict], *, attested: bool = False) -> list[dict]:
-    """Why stock R SNV may not yet replace the selected SNV reference, as a list of concrete blockers.
-
-    Adoption in both execution modes needs a Methods scope that is centre + scale at ddof 1, has no exactly constant
-    row in either block, and was run by the R SDK entry point on those exact rows; and the same-call identity of the
-    stock callable inside the SDK must be attested. Each ``scopes`` item is ``{"id", "params", "dataset", "measured"}``.
-    An empty list is the only state in which adoption may be proposed.
-    """
-    blockers = []
-    eligible = [scope["id"] for scope in scopes
-                if tuple(scope["params"].get(key) for key in ("with_mean", "with_std", "ddof")) == PROSPECTR_SNV_OPTIONS]
-    matched = [scope["id"] for scope in scopes if scope["id"] in eligible
-               and scope_refusal("prospectr.standardNormalVariate", scope["params"], scope["dataset"]) is None]
-    if not eligible:
-        blockers.append({"code": "no_ddof1_scope", "detail": "no SNV scope is centre + scale at ddof 1"})
-    elif not matched:
-        blockers.append({"code": "constant_rows_in_every_ddof1_scope",
-                         "detail": f"every ddof 1 scope ({len(eligible)}) holds an exactly constant row, where the stock "
-                                   "callable is undefined; no scope has rows it can stand for"})
-    unmeasured = [scope_id for scope_id in matched
-                  if not next(scope["measured"] for scope in scopes if scope["id"] == scope_id)]
-    if unmeasured:
-        blockers.append({"code": "matched_scope_not_run_by_r_sdk", "detail": f"not run by the R SDK: {unmeasured}"})
-    if not attested:
-        blockers.append({"code": "r_sdk_call_not_attested",
-                         "detail": "no attestation records the stock callable's own call inside the R SDK run"})
-    return blockers

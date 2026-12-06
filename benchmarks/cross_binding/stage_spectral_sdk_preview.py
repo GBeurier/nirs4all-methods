@@ -183,7 +183,7 @@ def third_party_archive(method, identifier, run):
     return route, archive
 
 
-def spectral_libraries(directory, method, identifier, case, reference, sdk, node, opened=None):
+def spectral_libraries(directory, method, identifier, case, reference, sdk, node, opened=None, *, binding=None):
     """Verify third-party spectral runs against the same external target."""
     libraries, links = [], []
     for run in case.get("runs", []):
@@ -201,7 +201,7 @@ def spectral_libraries(directory, method, identifier, case, reference, sdk, node
             raise ValueError(f"{method}/{identifier}: unrelated third-party run")
         if r_sdk:
             # An R SDK run is another language's graph: its structure and identity are checked, not equated to Python's.
-            verify_third_party_archive(observed, reference, route=route)
+            verify_third_party_archive(observed, reference, route=route, binding=binding)
         (left,), (right,) = (record["result"]["outputs"] for record in (observed, reference))
         if any(left.get(key) != right.get(key) for key in ("name", "axis", "axis_unit", "sample_ids", "shape")):
             raise ValueError(f"{method}/{identifier}: third-party coordinates differ")
@@ -377,7 +377,7 @@ def spectral_pair(directory, method, case, sdk, node, opened=None):
     control_record = None
     if adopted:
         control_record, _ = records["control"]
-        verify_adopted_reference(right_record, control_record)
+        verify_adopted_reference(right_record, control_record, binding=records["binding"][0])
         operands["reference"] = reference_operand(right_record)
     if "reference" not in operands:
         operands["reference"], cpp_reference = staged_cpp_reference(
@@ -455,7 +455,7 @@ def spectral_pair(directory, method, case, sdk, node, opened=None):
     if exploratory:
         protocol += "-exploratory"
     libraries, library_archives = spectral_libraries(
-        directory, method, identifier, case, control_record or right_record, sdk, node, opened)
+        directory, method, identifier, case, control_record or right_record, sdk, node, opened, binding=records["binding"][0])
     if adopted:
         libraries.insert(0, control_library(operands["control"], records["control"][1], right_values, case, label))
         library_archives.insert(0, {"label": "NumPy control archive", "path": f"{method}/{identifier}/{archives['control'].name}"})

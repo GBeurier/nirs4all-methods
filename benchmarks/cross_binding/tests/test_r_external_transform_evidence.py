@@ -270,30 +270,6 @@ class TestRefusalReceipts:
             ev.refusal_receipt(SNV, "scope", {}, refusal, None, SIGNATURES[SNV])
 
 
-def adoption_scopes(*, constant, measured):
-    data = dataset()
-    if constant:
-        data["fit"]["x"][0] = [1.0] * 5
-    ddof1 = {"with_mean": True, "with_std": True, "ddof": 1}
-    return [{"id": "ddof-1", "params": ddof1, "dataset": data, "measured": measured},
-            {"id": "ddof-0", "params": {**ddof1, "ddof": 0}, "dataset": dataset(), "measured": False}]
-
-
-class TestAdoptionGate:
-    def test_constant_rows_in_the_only_ddof1_scope_block_adoption(self):
-        codes = [b["code"] for b in ev.snv_adoption_blockers(adoption_scopes(constant=True, measured=False))]
-        assert codes == ["constant_rows_in_every_ddof1_scope", "r_sdk_call_not_attested"]
-
-    def test_no_ddof1_scope_blocks_adoption(self):
-        scopes = [scope for scope in adoption_scopes(constant=False, measured=True) if scope["id"] == "ddof-0"]
-        assert ev.snv_adoption_blockers(scopes, attested=True)[0]["code"] == "no_ddof1_scope"
-
-    def test_a_matched_scope_must_have_been_run_by_the_r_sdk_and_attested(self):
-        codes = [b["code"] for b in ev.snv_adoption_blockers(adoption_scopes(constant=False, measured=False))]
-        assert codes == ["matched_scope_not_run_by_r_sdk", "r_sdk_call_not_attested"]
-        assert ev.snv_adoption_blockers(adoption_scopes(constant=False, measured=True), attested=True) == []
-
-
 def owner_record(scenario="pls-normal-tall-v1", profile=MSC):
     rows = np.arange(12.0).reshape(3, 4) / 7
     outputs = [{"name": "transformed_spectra", "partition": part, "dtype": "float64", "shape": list(rows.shape),
@@ -399,6 +375,27 @@ class TestMethodsRun:
         assert output["dtype"] == "float64" and output["raw_f64le_sha256"] == ev.f64_digest(output["values"])
         assert output["sample_ids"] == data["evaluate"]["sample_ids"] and "partition" not in output
         ev.verify_third_party_archive(third, reference)
+
+    def test_source_built_sdk_must_match_the_sealed_binding(self, tmp_path):
+        third, reference, _ = methods_third_party(dataset(), tmp_path)
+        runtime = third["run"]["runtime"]
+        runtime.update(sdk_git_commit="a" * 40, library_revision="b" * 40, native_library_sha256="c" * 64)
+        runtime["owner_proof"] = {"kind": ev.SOURCE_INSTALL, "sdk_git_commit": runtime["sdk_git_commit"],
+                                  "sdk_tarball_sha256": runtime["sdk_tarball_sha256"], "binding_archive_sha256": "d" * 64}
+        binding = {"datasetSha256": third["datasetSha256"], "sha256": "d" * 64,
+                   "run": {"role": "binding", "method": third["run"]["method"], "scenario": third["run"]["scenario"],
+                           "runtime": {key: runtime[key] for key in ("library_revision", "native_library_sha256")}}}
+        ev.verify_third_party_archive(third, reference, binding=binding)
+        with pytest.raises(ValueError, match="sealed binding"):
+            ev.verify_third_party_archive(third, reference)
+        with pytest.raises(ValueError, match="sealed binding"):
+            ev.verify_third_party_archive(third, reference, binding={**binding, "sha256": "e" * 64})
+        with pytest.raises(ValueError, match="sealed binding"):
+            ev.verify_third_party_archive(third, reference, binding=forged(
+                binding, "run", "runtime", "native_library_sha256", value="e" * 64))
+        with pytest.raises(ValueError, match="installation provenance"):
+            ev.verify_third_party_archive(forged(third, "run", "runtime", "sdk_tarball_sha256", value="f" * 64),
+                                          reference, binding=binding)
 
     @pytest.mark.parametrize(("path", "value", "message"), [
         (("recipe", "language"), "Python", "R-native SDK graph"),

@@ -950,6 +950,14 @@ python -m benchmarks.cross_binding.run_r_external_transforms stage \
   --preview "$PREVIEW" --sealed "$OUT/measure/sealed" --attach --out "$OUT/mini-after"
 ```
 
+For a new Methods candidate, use `measure --sdk-source "$R_SDK_CHECKOUT"`
+in place of `--lane` and `--owner-report`. The command builds and installs the
+clean R SDK checkout in the campaign's scratch directory. Pass its dependency
+libraries through `--sdk-libraries`, including the `n4m` R binding for `LIBN4M`.
+The sealed archive records the checkout revision, the package and installed-code
+digests, and the original binding archive's digest. The stager checks that both
+SDK runs used the same archived dataset and exact Methods library.
+
 `owner` checks every archive against the owner's checksum list, reads it through
 Core under its wire, checks the pinned SDK commit, library and package versions,
 the call counts, the digest of every archived output against the direct-process
@@ -975,7 +983,7 @@ The scope's reference stores binary32 rows, so the comparison rounds the R rows 
 that storage and says so (`left_rounded_to_binary32`); the unrounded difference is
 kept beside it. The scope tolerance is used as it is.
 
-Applicability is an evidence rule, not a label:
+The archived parameters and input rows determine applicability.
 
 | callable | scope | outcome |
 | --- | --- | --- |
@@ -984,18 +992,14 @@ Applicability is an evidence rule, not a label:
 | `prospectr::standardNormalVariate` | any other option set | refused: the callable's only formal is `X`; no numeric cell |
 | `prospectr::standardNormalVariate` | a row without spread | refused: the SDK stops before the call, the callable returns NaN (0 / 0) where n4m returns a zero row; no numeric cell |
 
-On the current scopes this gives three measured MSC scopes (the R rows rounded to
-binary32 equal the SciPy reference rows exactly; the n4m role through the same
-SDK stays within 1.1e-14) and twelve SNV refusals: nine option sets and the three
-`ddof=1` scopes, whose row 0 is exactly constant in both blocks. The selected
-references do not change. Replacing the SNV reference by stock R is proposed for
-both execution modes together only when a scope is centre and scale at `ddof=1`
-with no constant row, was run by the R SDK on those rows, and the stock call
-inside the SDK is attested; `snv_adoption_blockers` lists what is missing. No
-scope qualifies today and no attestation of an R SDK call exists. Attaching the
-sealed runs makes the matrix cells `r:prospectr` for the three MSC scopes
-`covered_not_declared`: they become obligations only when the direct preview
-declares the package for the same scopes.
+The scatter suite measures three fitted MSC and three nonconstant SNV scopes.
+At binary32 storage precision they agree exactly with their SciPy and NumPy
+references, respectively. The R SDK's n4m route agrees with `prospectr` within
+`1.1e-14` for MSC and `2.3e-15` for SNV on the held-out rows. The nine other SNV
+option sets and the three scopes with a constant row retain their refusal
+reasons. The NumPy SNV reference covers the full set of options and the
+constant-row convention. The R function remains an independently measured
+third party on the inputs where its definition applies.
 
 ### Stock R Kubelka-Munk through the R SDK
 
