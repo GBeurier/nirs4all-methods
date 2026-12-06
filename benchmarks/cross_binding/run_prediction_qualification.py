@@ -45,10 +45,14 @@ from benchmarks.cross_binding.pipeline_qualification import (
     recipe_alternatives,
 )
 from benchmarks.cross_binding.prediction_library_evidence import (
+    BAGGING_SKLEARN,
+    BOOSTING_MBOOST,
     IKPLS_NUMPY,
     IKPLS_SYMBOL,
     MBPLS_SYMBOL,
     PLS_ALTERNATIVES,
+    SKLEARN_ENSEMBLES,
+    SUBSPACE_SKLEARN,
     compare_library,
     library_implementation,
     library_profile,
@@ -90,6 +94,8 @@ from benchmarks.parity_timing.registry import (
     RosaNumPyReference,
     SparseSimplsRReference,
     WeightedPlsSklearnReference,
+    _BaggingPlsSklearnReference,
+    _BoostingPlsMboostReference,
     _BoostingPlsRReference,
     _CpplsRReference,
     _DiPlsLibReference,
@@ -100,6 +106,7 @@ from benchmarks.parity_timing.registry import (
     _MirPlsRReference,
     _OplsRoplsReference,
     _PlsRglmReference,
+    _RandomSubspacePlsSklearnReference,
     _RobustPlsChemometricsReference,
     mbpls_scikit_learn_compat,
 )
@@ -708,6 +715,9 @@ class LatentReference(RegressorMixin, BaseEstimator):
                 "r_reference.BaggingPLS": MatchedEnsemblePlsRReference,
                 "r_reference.RandomSubspacePLS": MatchedEnsemblePlsRReference,
                 "r_reference.BoostingPLS": _BoostingPlsRReference,
+                BAGGING_SKLEARN: _BaggingPlsSklearnReference,
+                SUBSPACE_SKLEARN: _RandomSubspacePlsSklearnReference,
+                BOOSTING_MBOOST: _BoostingPlsMboostReference,
                 "numpy_reference.EqualBlockMBPLS": MbPlsEqualBlockNumPyReference,
                 "r_reference.StandardizedMBPLS": MbPlsMultiblockRReference,
                 MBPLS_SYMBOL: MbPlsPackageReference,
@@ -1092,7 +1102,9 @@ def archived_refit_sample_weight(source: dict, data: dict) -> tuple[list[float],
     if current != recorded or not current["sdk_git_commit"] or current["sdk_source_dirty"] is not False:
         raise ValueError(f"{case}: use the clean Python SDK and binary recorded by the weighted archive")
     if runtime.get("effective_input_sha256") is None:
-        from benchmarks.cross_binding.cpp_pipeline_prediction import replay_sdk_prediction_source
+        from benchmarks.cross_binding.cpp_pipeline_prediction import (
+            replay_sdk_prediction_source,
+        )
 
         replay = replay_sdk_prediction_source(source, data, sdk)
     else:
@@ -1310,7 +1322,7 @@ def replay_archive(archive: Path, core_sdk: Path, node: str) -> dict:
         )
     if run["role"] == "third_party":
         symbol = evidence["recipe"]["pipeline"][-1]["operator"]
-        _, package, *_ = library_profile(run["method"], symbol)
+        _, package, pinned, *_ = library_profile(run["method"], symbol)
         if symbol == IKPLS_SYMBOL:
             matched = run["runtime"]["ikpls"] == version("ikpls") and run["runtime"][
                 "numpy"
@@ -1319,6 +1331,8 @@ def replay_archive(archive: Path, core_sdk: Path, node: str) -> dict:
             matched = run["runtime"]["mbpls"] == version("mbpls") and run["runtime"][
                 "mbpls_scikit_learn"
             ] == mbpls_scikit_learn_compat()
+        elif symbol in SKLEARN_ENSEMBLES:
+            matched = run["runtime"].get("scikit_learn") == version("scikit-learn") == pinned
         else:
             matched = all(
                 run["runtime"]["r_latent_reference"][key] == value

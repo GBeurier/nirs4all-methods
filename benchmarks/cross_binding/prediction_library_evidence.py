@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 """Project third-party prediction comparisons against the archived canonical control."""
 
+import math
 from pathlib import Path
 
 import numpy as np
@@ -12,6 +13,11 @@ from benchmarks.parity_timing._comparator import (
     reference_parity,
     rms,
 )
+
+BAGGING_SKLEARN = "sklearn_reference.BaggingPLS"
+SUBSPACE_SKLEARN = "sklearn_reference.RandomSubspacePLS"
+BOOSTING_MBOOST = "r_reference.ComponentwiseL2Boost"
+SKLEARN_ENSEMBLES = (BAGGING_SKLEARN, SUBSPACE_SKLEARN)
 
 PROFILES = {
     "models.pls.pls_regression": (
@@ -37,6 +43,19 @@ PROFILES = {
             "R multiblock uses unscaled covariance-based SIMPLS. "
             "The canonical control gives equal weight to normalized block scores."
         ),
+    ),
+    "models.ensembles.bagging_pls": (
+        BAGGING_SKLEARN, "scikit-learn", "1.9.1", "sklearn.ensemble.BaggingRegressor",
+        ("With a matched seed, scikit-learn generates its own bootstrap draws and centers each sampled training set. "
+         "The reference uses recorded n4m draws and one shared calibration center."),
+    ),
+    "models.ensembles.random_subspace_pls": (
+        SUBSPACE_SKLEARN, "scikit-learn", "1.9.1", "sklearn.ensemble.BaggingRegressor",
+        "With a matched seed, scikit-learn generates its own feature subsets. The reference uses recorded n4m subsets.",
+    ),
+    "models.ensembles.boosting_pls": (
+        BOOSTING_MBOOST, "mboost", "2.9.11", "mboost::glmboost (Gaussian)",
+        "mboost fits componentwise univariate linear weak learners. The reference fits multivariate PLS weak learners.",
     ),
 }
 
@@ -106,7 +125,12 @@ PLS_ALTERNATIVES = {
     ),
 }
 IKPLS_SYMBOL = PLS_ALTERNATIVES["python-third-party-ikpls"][0]
-PYTHON_SYMBOLS = (IKPLS_SYMBOL, MBPLS_SYMBOL)  # libraries that run inside the Python SDK, not through R
+PYTHON_SYMBOLS = (IKPLS_SYMBOL, MBPLS_SYMBOL, *SKLEARN_ENSEMBLES)
+ENSEMBLE_REFERENCE_OPTIONS = {
+    BAGGING_SKLEARN: ("r_reference.BaggingPLS", {"n_components", "n_estimators", "seed"}),
+    SUBSPACE_SKLEARN: ("r_reference.RandomSubspacePLS", {"n_components", "n_estimators", "seed", "features_per_subspace"}),
+    BOOSTING_MBOOST: ("r_reference.BoostingPLS", {"n_components", "n_estimators", "learning_rate"}),
+}
 IKPLS_NUMPY = "2.4.6"
 # Superseded IKPLS profile, accepted only to audit archives that record it.
 ARCHIVED_IKPLS_PROFILES = {
@@ -159,6 +183,12 @@ def library_implementation(
 ) -> dict:
     symbol, *_ = library_profile(method, symbol)
     learner = canonical["pipeline"][-1]
+    if symbol in ENSEMBLE_REFERENCE_OPTIONS:
+        expected_operator, options = ENSEMBLE_REFERENCE_OPTIONS[symbol]
+        if learner["id"] != "learner" or learner["operator"] != expected_operator or set(learner["params"]) != options:
+            raise ValueError(f"{method}: unexpected canonical ensemble recipe")
+        shared = options - {"n_components"} if symbol == BOOSTING_MBOOST else options
+        return {"operator": symbol, "params": {name: learner["params"][name] for name in sorted(shared)}}
     expected = {
         "models.pls.pls_regression": "sklearn.cross_decomposition.PLSRegression",
         "models.pls.pcr": "sklearn.pipeline.Pipeline",
@@ -231,6 +261,8 @@ def compare_library(
         else ("Relative RMSE", parity.rmse_rel, REFERENCE_TOLERANCE)
     )
     warning = (library_warning(library_profile(method, symbol), right, widths) if warned is None else warned)
+    if symbol in ENSEMBLE_REFERENCE_OPTIONS and parity.ok:
+        warning = None
     delta = {"metric": metric, "value": value}
     if not warning:
         delta["tolerance"] = tolerance
@@ -268,6 +300,9 @@ def library_row(
     elif symbol == MBPLS_SYMBOL:
         if runtime.get("mbpls") != version:
             raise ValueError(f"{method}: expected {package} {version}")
+    elif symbol in SKLEARN_ENSEMBLES:
+        if runtime.get("scikit_learn") != version:
+            raise ValueError(f"{method}: expected {package} {version}")
     elif runtime.get("r_latent_reference", {}).get(package) != version or (
         runtime.get("r_latent_reference", {}).get("r") != "4.3.3"
     ):
@@ -276,7 +311,7 @@ def library_row(
     widths = block_widths(reference_recipe, canonical.get("dataset"))
     warning = library_warning(profile, right, widths)
     delta, status = compare_library(method, left, right, symbol, widths)
-    return {
+    row = {
         "name": package,
         "symbol": call,
         "version": version,
@@ -284,10 +319,17 @@ def library_row(
         "status": "measured",
         "referenceDelta": delta,
         "referenceCheck": status,
-        "externalWarning": warning is not None,
+        "externalWarning": warning is not None and status == "informational",
         "note": warning
         or f"{symbol} ran through the Python SDK and refit on the same calibration rows.",
     }
+    host = runtime.get("timing_host") or {}
+    duration, scope = runtime.get("elapsed_ms"), runtime.get("timing_scope")
+    if (host.get("measurement_source") == "local" and host.get("cpu") and scope
+            and type(duration) in (float, int) and math.isfinite(duration) and duration > 0):
+        row.update(milliseconds=duration, timingScope=scope, statistic="single run", samples=1, timingComparable=False)
+        row["note"] += f" Timing measured on {host['cpu']} under {host['os']}."
+    return row
 
 
 def prediction_libraries(source, method, directory, canonical, sdk, node, *, case=None):

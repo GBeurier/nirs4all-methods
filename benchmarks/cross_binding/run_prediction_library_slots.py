@@ -29,6 +29,7 @@ from importlib.metadata import version
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from benchmarks.cross_binding.execution_host import execution_host
 from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     read_archive,
@@ -40,6 +41,7 @@ from benchmarks.cross_binding.prediction_library_evidence import (
     IKPLS_SYMBOL,
     MBPLS_SYMBOL,
     PYTHON_SYMBOLS,
+    SKLEARN_ENSEMBLES,
     block_widths,
     compare_library,
     library_implementation,
@@ -168,6 +170,8 @@ def library_pins(symbol: str, r_pins: dict) -> dict:
         from benchmarks.parity_timing.registry import mbpls_scikit_learn_compat
 
         return {"mbpls": version("mbpls"), "mbpls_scikit_learn": mbpls_scikit_learn_compat()}
+    if symbol in SKLEARN_ENSEMBLES:
+        return {"scikit_learn": version("scikit-learn")}
     return {"r_latent_reference": r_pins}
 
 
@@ -319,6 +323,7 @@ def campaign_runtime(core_sdk: Path, stock) -> dict:
             Path(stock.reference_registry.__file__).read_bytes()
         ).hexdigest(),
         "core_archive_module_sha256": hashlib.sha256(core_sdk.read_bytes()).hexdigest(),
+        "timing_host": execution_host(),
     }
 
 
