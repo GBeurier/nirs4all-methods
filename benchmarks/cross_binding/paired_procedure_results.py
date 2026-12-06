@@ -9,6 +9,7 @@ SDK case without substituting a procedure result for that case's scientific comp
 import argparse
 import hashlib
 import json
+import math
 import shutil
 import subprocess
 from io import BytesIO
@@ -103,13 +104,26 @@ def raw_input_identities(path, source):
     return [{"id": name, "identity": artifacts[name]} for name in ("dataset", "recipe")]
 
 
+def procedure_sample_ids(source):
+    ids = source["dataset"]["fit"]["sample_ids"]
+    if source["run"]["method"] != "utilities.moments":
+        return ids
+    positions = source["recipe"]["pipeline"][-1]["parameters"].get("row_indices")
+    if positions is None:
+        return ids
+    if (not positions or any(type(position) is not int or not 0 <= position < len(ids) for position in positions)
+            or len(set(positions)) != len(positions)):
+        raise ValueError("The archived moment row selection must identify distinct calibration rows")
+    return [ids[position] for position in positions]
+
+
 def record_receipt(path, opened, row, route, runtime, source, identities, order):
     """Bind a verified DAG record to one exact primary and the producer's declared route."""
     run = source["run"]
     record = json.loads(opened["recordJson"])
     (result,) = record["procedure_results"]
     (controller,) = json.loads(opened["controllerManifestsJson"])
-    ids = source["dataset"]["fit"]["sample_ids"]
+    ids = procedure_sample_ids(source)
     ids = ids if order == "archived" else list(reversed(ids))
     controller_version = runtime.get("controller_version") or runtime.get("methods", {}).get("controller_version")
     manifest = archive_manifest(path, opened["sha256"])
@@ -190,6 +204,18 @@ def project_output(expected, result, projection, method):
         field = field_from_output({"name": name, "kind": "double_matrix", "values": [[row[3] for row in rows]]},
                                   expected["fields"][name])
         return {**expected, "fields": {name: field}}, []
+    if method == "diagnostics.regression_scores":
+        significand = by_name["r2_significand"]
+        exponent = by_name["r2_exponent"]["value"]
+        if result["phase"] != "REFIT" or int(exponent) != exponent:
+            raise ValueError("Expected a completed regression score and an integral R² exponent")
+        by_name[significand["name"]] = {**significand, "value": math.ldexp(float(significand["value"]), int(exponent))}
+        # A completed typed result attests N4M_OK, the status exposed by the low-level SDK adapter.
+        by_name["status"] = {"kind": "scalar", "name": "status", "value": 0}
+    if method == "diagnostics.regression_metrics":
+        for name, denominator in (("rpd", "sep"), ("rpiq", "rmse")):
+            if by_name[denominator]["value"] == 0.0 and by_name[name]["value"] in {"Infinity", -1.0}:
+                by_name[name] = {**by_name[name], "value": "NaN"}
     fields, missing = {}, []
     for name, template in expected["fields"].items():
         mapped = projection[name]
@@ -225,7 +251,7 @@ def comparison_projection(proof, role, primary, reference, projection):
     controller, = role["controllers"]
     source = primary["run"]["runtime"]
     dataset, recipe = (role["artifacts"][f"input.{name}"]["identity"]["fingerprint"] for name in ("dataset", "recipe"))
-    ids = primary["dataset"]["fit"]["sample_ids"]
+    ids = procedure_sample_ids(primary)
     if not (
         proof["rowOrder"] == "archived" and proof["coldReproducedByProducer"] is True
         and (role["sha256"], reference["sha256"]) == (proof["sha256"], proof["referenceArchiveSha256"])

@@ -164,6 +164,18 @@ def test_native_values_flatten_every_typed_output():
     assert hosts.native_values({"kind": "string_vector", "values": ["a"]}) == ["a"]
 
 
+def test_paired_regression_decodes_r_squared_and_the_success_status_separately():
+    expected = {"fields": fields(r_squared=[-4.0], status=[0.0])}
+    projection = {"r_squared": {"status": "bit_equal", "native_output": "r2_significand"},
+                  "status": {"status": "bit_equal", "native_output": "status"}}
+    chart = {"phase": "REFIT", "outputs": [
+        {"name": "r2_significand", "kind": "scalar", "value": -0.5},
+        {"name": "r2_exponent", "kind": "scalar", "value": 3.0},
+    ]}
+    actual, missing = paired.project_output(expected, chart, projection, "diagnostics.regression_scores")
+    assert actual == expected and not missing
+
+
 def test_paired_results_measure_both_operands_without_imputing_missing_fields():
     def archive(score):
         output = {"name": "statistics", "kind": "diagnostic_fields", "operation": "fit",

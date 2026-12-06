@@ -2546,6 +2546,16 @@ C++ pipeline runner; it runs no SDK, builds no library and computes no number.
 The harness owns the collector. Methods owns every number, and the SDKs, DAG-ML,
 Core and host owners own their controllers and routes.
 
+For archived diagnostics that bind a target, the DAG-ML procedure qualification
+builds the same row-scoped REFIT chart for every host. It checks ordered sample
+identities and target fingerprints in the original and reversed row orders.
+`paired_procedure_results` verifies each results-only archive through Core and
+compares its typed fields with the Python SDK binding and scientific reference.
+For Moments, an archived row selection is resolved to the corresponding sample
+IDs before verifying the chart. The regression score comparison reconstructs
+R² from its significand and exponent. The diagnostic profile records an undefined
+RPD or RPIQ when its denominator is zero.
+
 ```sh
 python -m benchmarks.cross_binding.run_diagnostic_stage plan \
   --runs "$RUNS" --core-sdk "$CORE_SDK" --revision "$METHODS_REVISION" \
