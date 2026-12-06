@@ -6,8 +6,6 @@ _Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-06`
 
 ROSA — Response-Oriented Sequential Alternation (§19)
 
-> **Registry note** — Canonical multiblock ROSA (Liland, Næs & Indahl 2016). Both references implement the canonical formulation; pls4all matches them bit-for-bit (max_abs < 1e-6) for single-target Y. The R reference centers multi-target Y incorrectly (recycles `colMeans(y)` rather than broadcasting), so multi-target parity is intentionally evaluated against the NumPy reference.
-
 ### Parameters
 
 | Name | Type | Default | Notes |
@@ -38,6 +36,15 @@ Response-oriented sequential extraction across blocks when each component should
 
 Greedy block selection and block scaling can change the extraction order and the resulting interpretation.
 
+The R SDK comparison runs `multiblock::rosa(canonical = TRUE)` on the same ordered calibration and held-out rows as
+the other SDK runs. It covers one and two components on tall normal and wide Student-t designs with a single response.
+The R recipe preserves the binary32 calibration targets used by the paired Python SDK fit. The results table reports
+the relative RMSE for each held-out prediction comparison.
+
+For multiple responses, `multiblock` 0.8.10 subtracts `rep(colMeans(y), nrow(y))` from the column-major response
+matrix. This cycles through the means within each column instead of centering each response by its own mean. The
+multi-response protocol uses the NumPy formulation as an independent analytical control for column-wise centering.
+
 ### Implementation
 
 `n4m_estimators_rosa_fit`. Reference: CRAN `multiblock 0.8.10`.
@@ -66,9 +73,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_numpy`** (python · python) — `numpy` 1.26.4 · strict (rmse_rel ≤ 1e-06) — Canonical multiblock ROSA in NumPy (Liland, Næs & Indahl 2016). Reproduces R `multiblock::rosa(canonical=TRUE)` exactly for single-target Y; for q >= 2 it uses proper column-mean centering and diverges from R `multiblock` because that package recycles `colMeans(y)` incorrectly. pls4all matches this NumPy reference for q == 1 at IEEE round-off.
+- 📐 **`ref.python_numpy`** (Python) — NumPy 1.26.4 · relative RMSE ≤ 1e-6. Analytical control for the canonical ROSA equations.
 
-- 📐 **`ref.r_multiblock`** (R · r) — `multiblock` 0.8.10 · strict (rmse_rel ≤ 1e-06) — R `multiblock::rosa 0.8.10` (Liland, Næs & Indahl 2016). ROSA's greedy block-selection-per-component may diverge from pls4all's ordering — tolerance widened.
+- 📐 **`ref.r_multiblock`** (R) — `multiblock::rosa` 0.8.10 · registry relative RMSE ≤ 1e-6. The matched R SDK scenarios use a relative RMSE limit of 1e-8.
 
 :::
 

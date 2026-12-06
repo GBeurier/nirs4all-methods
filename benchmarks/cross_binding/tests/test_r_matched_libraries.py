@@ -12,6 +12,7 @@ from benchmarks.cross_binding.run_r_matched_libraries import (
     MBANALYSIS,
     MIXOMICS,
     MULTIBLOCK,
+    ROSA_METHOD,
     r_learner,
 )
 from benchmarks.cross_binding.run_r_matched_libraries import (
@@ -58,6 +59,18 @@ def test_mixomics_counterpart_keeps_component_count_and_scaling_and_refuses_the_
     ):
         with pytest.raises(ValueError):
             r_learner(method, recipe, responses, MIXOMICS)
+
+
+def test_rosa_keeps_component_count_unequal_blocks_and_single_response():
+    oracle = reference("numpy_reference.ROSA", {"n_components": 2, "n_blocks": 3})
+    native = reference("n4m.roles.ROSA", {"n_components": 2, "blocks": [3, 5, 2]})
+    assert r_learner(ROSA_METHOD, oracle, 1, MULTIBLOCK, native) == (
+        "multiblock::rosa", {"ncomp": 2, "blocks": [3, 5, 2], "canonical": True})
+    with pytest.raises(ValueError, match="matching block widths and one response"):
+        r_learner(ROSA_METHOD, oracle, 2, MULTIBLOCK, native)
+    with pytest.raises(ValueError, match="matching block widths and one response"):
+        r_learner(ROSA_METHOD, oracle, 1, MULTIBLOCK, reference(
+            "n4m.roles.ROSA", {"n_components": 2, "blocks": [3, 5]}))
 
 
 @pytest.mark.parametrize("method, recipe, responses", [

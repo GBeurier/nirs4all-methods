@@ -52,6 +52,7 @@ from benchmarks.cross_binding.run_r_prediction_qualification import (
     run_r,
     source_sha256,
 )
+from benchmarks.cross_binding.sdk_cpu_build_evidence import FIELD as CONFORMANCE
 
 DRIVER = Path(__file__).with_name("run_pipeline_qualification.R")
 RECEIPT = "matched-receipt.json"
@@ -77,6 +78,7 @@ MBANALYSIS = Library("MBAnalysis", "2.1.1", "r-sdk-mbanalysis-library", "-r-mban
 ADE4 = Library("ade4", "1.7.24", "r-sdk-ade4-library", "-r-ade4-library", "r-ade4-live-call")
 LIBRARIES = {library.package: library for library in (PLS, MIXOMICS, MULTIBLOCK, MBANALYSIS, ADE4)}
 MBPLS_LIBRARIES = (MULTIBLOCK, MBANALYSIS, ADE4)
+ROSA_METHOD = "models.multiblock.rosa"
 
 # method -> (archived reference learner, SDK learner carrying the declared block widths, standardized profile)
 MBPLS_PROFILES = {
@@ -166,9 +168,22 @@ def r_learner(method: str, recipe: dict, responses: int, library: Library = PLS,
     if (recipe.get("language") != "Python" or recipe.get("engine") != "legacy" or len(pipeline) != 2
             or pipeline[0].get("operator") != "sklearn.model_selection.KFold" or pipeline[-1].get("id") != "learner"):
         raise ValueError("expected a fold-selected Python SDK final refit of one reference learner")
+    operator, params = pipeline[-1]["operator"], pipeline[-1]["params"]
+    if method == ROSA_METHOD and library is MULTIBLOCK:
+        binding = native["pipeline"][-1] if native else {}
+        binding_params = binding.get("params", {})
+        blocks = binding_params.get("blocks")
+        if (operator != "numpy_reference.ROSA" or binding.get("operator") != "n4m.roles.ROSA"
+                or set(params) != {"n_components", "n_blocks"} or set(binding_params) != {"n_components", "blocks"}
+                or type(params["n_components"]) is not int or params["n_components"] < 1
+                or type(params["n_blocks"]) is not int or responses != 1
+                or binding_params["n_components"] != params["n_components"] or not isinstance(blocks, list)
+                or len(blocks) != params["n_blocks"] or not blocks
+                or not all(type(width) is int and width > 0 for width in blocks)):
+            raise ValueError("multiblock::rosa qualification requires matching block widths and one response")
+        return "multiblock::rosa", {"ncomp": params["n_components"], "blocks": blocks, "canonical": True}
     if library in MBPLS_LIBRARIES:
         return mbpls_learner(method, recipe, native, responses, library)
-    operator, params = pipeline[-1]["operator"], pipeline[-1]["params"]
     if library is MIXOMICS:
         # mixOmics regression mode deflates Y by regression on the X scores, as scikit-learn's PLSRegression does.
         if (method != "models.pls.pls_regression" or operator != "sklearn.cross_decomposition.PLSRegression"
@@ -259,6 +274,8 @@ def prepare_plan(library, method, identifier, data, native, oracle, basis, basis
         {"id": "learner", "kind": "model", "inputs": ["input"], "call": call,
          "library": library.package, "library_version": library.version, "params": params},
     ]}
+    if method == ROSA_METHOD:
+        recipe["fit_target_storage"] = "binary32"
     return {"method": method, "case": identifier, "data": data, "library": library,
             "r_inputs": {**data, "fit": {**fit, "y": targets.tolist()}},
             "reference": basis, "reference_id": basis_id,
@@ -374,7 +391,7 @@ def measured_case(args, env, plan: dict) -> dict:
          "dataset_sha256": plan["reference"]["datasetSha256"], "comparison_scope": SCOPE},
         {**control, "comparison_kind": CONTROL_KIND, "comparison_scope": SCOPE},
     ]
-    if library in MBPLS_LIBRARIES and not MBPLS_PROFILES[method][2] and compared["status"] != "pass":
+    if method in MBPLS_PROFILES and library in MBPLS_LIBRARIES and not MBPLS_PROFILES[method][2] and compared["status"] != "pass":
         # A known external variant of the equal-block-score operation: recorded with its exact delta, not a failure.
         comparisons[0]["external_warning"] = EQUAL_BLOCK_VARIANTS[library.package]
     return {"id": label, "inputs": plan["data"], "runs": [sdk, direct], "comparisons": comparisons}
@@ -448,11 +465,13 @@ def stage_case(args, method: str, results: Path, host: dict, published: tuple[di
     # now describes additional controls already present in the receipt.
     projected["basisNote"] = scenario["basisNote"]
     projected["native"]["note"] = scenario["native"]["note"]
-    library = ("libraryArchives", "hostChecks")
+    # Build conformance is a separately verified extension to the matched
+    # receipt. This library stage leaves it on the existing case.
+    projected_fields = ("libraryArchives", "hostChecks", CONFORMANCE)
     if ({key: value for key, value in projected.items() if key != "libraries"}
             != {key: value for key, value in scenario.items() if key != "libraries"} or scenario["libraries"]
-            or {key: value for key, value in case.items() if key not in library}
-            != {key: value for key, value in item.items() if key not in library}
+            or {key: value for key, value in case.items() if key not in projected_fields}
+            != {key: value for key, value in item.items() if key not in projected_fields}
             or case["hostChecks"][:len(item.get("hostChecks", []))] != item.get("hostChecks", [])
             or "libraryArchives" in item):
         raise ValueError(f"{method}/{item['id']}: projection changes more than the library rows")

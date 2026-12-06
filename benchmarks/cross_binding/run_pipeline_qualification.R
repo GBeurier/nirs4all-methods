@@ -31,10 +31,11 @@ profile <- switch(args[[3L]],
   "models.multiblock.mb_pls" = list(
     call = "multiblock::mbpls", native = "n4m_mb_pls", scale = FALSE, block_scale = "none"),
   "models.multiblock.mb_pls_standardized_simpls" = list(
-    call = "multiblock::mbpls", native = "n4m_mb_pls_standardized_simpls", scale = TRUE, block_scale = "sqrtnvar")
+    call = "multiblock::mbpls", native = "n4m_mb_pls_standardized_simpls", scale = TRUE, block_scale = "sqrtnvar"),
+  "models.multiblock.rosa" = list(call = "multiblock::rosa", multiblock = TRUE, fit_target_storage = "binary32")
 )
 if (is.null(profile)) stop("Unsupported R learner profile.", call. = FALSE)
-multiblock <- !is.null(profile$native)
+multiblock <- isTRUE(profile$multiblock) || !is.null(profile$native)
 
 plan <- jsonlite::read_json(args[[1L]])
 inputs <- jsonlite::read_json(args[[2L]])
@@ -43,7 +44,7 @@ if (!length(run_ids) || anyDuplicated(run_ids)) {
   stop("The plan must contain distinct alternatives.", call. = FALSE)
 }
 
-dataset_partition <- function(partition) {
+dataset_partition <- function(partition, target_storage = NULL) {
   ids <- vapply(partition$sample_ids, identity, character(1))
   rows <- partition$x
   if (!length(ids) || anyDuplicated(ids) || length(rows) != length(ids) ||
@@ -61,6 +62,11 @@ dataset_partition <- function(partition) {
       length(targets) != length(ids) * width) {
     stop("Expected finite numeric data and one target row per sample.", call. = FALSE)
   }
+  if (identical(target_storage, "binary32")) {
+    stored <- writeBin(as.double(targets), raw(), size = 4L, endian = "little")
+    targets <- readBin(stored, "double", n = length(targets), size = 4L, endian = "little")
+    if (!all(is.finite(targets))) stop("A calibration target is outside the binary32 range.", call. = FALSE)
+  }
   if (rows_y) {
     targets <- matrix(targets, nrow = length(ids), byrow = TRUE, dimnames = list(ids, NULL))
   }
@@ -72,7 +78,7 @@ dataset_partition <- function(partition) {
                             dimnames = list(ids, features)), y = targets)
 }
 
-fit <- dataset_partition(inputs$fit)
+fit <- dataset_partition(inputs$fit, profile$fit_target_storage)
 evaluate <- dataset_partition(inputs$evaluate)
 if (length(intersect(fit$ids, evaluate$ids)) || ncol(fit$x) != ncol(evaluate$x) ||
     !identical(colnames(fit$x), colnames(evaluate$x))) {
@@ -264,6 +270,28 @@ ade4_operations <- function(params, sizes) {
   )
 }
 
+rosa_operations <- function(params) {
+  sizes <- unlist(params$blocks, use.names = FALSE)
+  if (!setequal(names(params), c("ncomp", "blocks", "canonical")) || !identical(params$canonical, TRUE) ||
+      !length(sizes) || !is.numeric(sizes) || any(!is.finite(sizes)) ||
+      any(sizes <= 0L | sizes != trunc(sizes)) || sum(sizes) != ncol(fit$x)) {
+    stop("Expected a canonical multiblock ROSA recipe with explicit block widths.", call. = FALSE)
+  }
+  columns <- split(seq_len(sum(sizes)), rep(seq_along(sizes), sizes))
+  names(columns) <- paste0("block", seq_along(sizes))
+  formula <- stats::reformulate(names(columns), response = "response")
+  list(
+    fit = function(x, y) {
+      data <- data.frame(row.names = seq_len(nrow(x)))
+      data$response <- I(matrix(y, ncol = 1L))
+      for (block in names(columns)) data[[block]] <- I(x[, columns[[block]], drop = FALSE])
+      multiblock::rosa(formula, ncomp = params$ncomp, data = data, validation = "none", canonical = TRUE)
+    },
+    predict = function(state, x) as.numeric(stats::predict(state, newdata = x, ncomp = params$ncomp)),
+    name = "multiblock:rosa"
+  )
+}
+
 mbpls_operations <- function(params, native, cpp = FALSE, call = NULL) {
   sizes <- unlist(params$blocks, use.names = FALSE)
   if (!length(sizes) || !is.numeric(sizes) || any(!is.finite(sizes)) ||
@@ -322,7 +350,9 @@ measure <- function(alternative) {
   recipe <- alternative$recipe
   nodes <- recipe$pipeline
   kinds <- vapply(nodes, `[[`, character(1), "kind")
-  if (!setequal(names(recipe), c("language", "pipeline", "preprocessing")) ||
+  recipe_fields <- c("language", "pipeline", "preprocessing",
+                     if (!is.null(profile$fit_target_storage)) "fit_target_storage")
+  if (!setequal(names(recipe), recipe_fields) || !identical(recipe$fit_target_storage, profile$fit_target_storage) ||
       !identical(recipe$language, "R") || !identical(recipe$preprocessing, "legacy") ||
       !(identical(kinds, c("input", "model")) ||
         (!multiblock && identical(kinds, c("input", "transform", "model")))) ||
@@ -332,7 +362,7 @@ measure <- function(alternative) {
   }
   ids <- vapply(nodes, `[[`, character(1), "id")
   model <- nodes[[length(nodes)]]
-  cpp <- multiblock && identical(model$call, "n4m_cpp.standalone_fit_predict")
+  cpp <- !is.null(profile$native) && identical(model$call, "n4m_cpp.standalone_fit_predict")
   if (cpp && !identical(model$method, args[[3L]])) {
     stop("The R C++ learner must identify the qualified MB-PLS method.", call. = FALSE)
   }
@@ -360,7 +390,7 @@ measure <- function(alternative) {
   mb_libraries <- c("MBAnalysis::MBPLS" = "MBAnalysis", "ade4::mbpls" = "ade4")
   library <- if (native) "n4m" else if (mixomics) "mixOmics" else if (identical(model$call, profile$call)) {
     if (multiblock) "multiblock" else "pls"
-  } else if (multiblock && model$call %in% names(mb_libraries)) {
+  } else if (!is.null(profile$native) && model$call %in% names(mb_libraries)) {
     mb_libraries[[model$call]]
   }
   if (is.null(library) || !identical(library, model$library) ||
@@ -368,18 +398,22 @@ measure <- function(alternative) {
     stop("The installed R libraries differ from the saved recipe versions.", call. = FALSE)
   }
   if (multiblock) {
-    operations <- mbpls_operations(model$params, native, cpp, model$call)
+    operations <- if (identical(model$call, "multiblock::rosa")) {
+      rosa_operations(model$params)
+    } else {
+      mbpls_operations(model$params, native, cpp, model$call)
+    }
     learner <- nirs4all::nirs4all_controller(
       function(x, y) {
         if (!identical(rownames(x), fit$ids) || raw_sha256(t(x)) != input_digests$x_train ||
             raw_sha256(y) != input_digests$y_train) {
-          stop("The R SDK changed the MB-PLS calibration data.", call. = FALSE)
+          stop("The R SDK changed the multiblock calibration data.", call. = FALSE)
         }
         operations$fit(x, y)
       },
       function(state, x) {
         if (!identical(rownames(x), evaluate$ids) || raw_sha256(t(x)) != input_digests$x_eval) {
-          stop("The R SDK changed the MB-PLS held-out data.", call. = FALSE)
+          stop("The R SDK changed the multiblock held-out data.", call. = FALSE)
         }
         operations$predict(state, x)
       },

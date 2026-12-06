@@ -173,10 +173,16 @@ def _rust_matched_spectral(method: str, case: dict, scope: dict) -> str | None:
 
 def _matched_receipt(method: str, case: dict, scope: dict) -> str | None:
     if case.get("kind") != "prediction":
-        return "the R pls runner needs an archived regression prediction"
+        return "the R library runner needs an archived regression prediction"
     if not case.get("matchedReceipt"):
         return "case has no matched receipt for the runner's peer and recipe discovery"
     return None
+
+
+def _matched_rosa(method: str, case: dict, scope: dict) -> str | None:
+    if method != "models.multiblock.rosa":
+        return "this multiblock runner measures canonical ROSA"
+    return _matched_receipt(method, case, scope)
 
 
 def _positional(args) -> bool:
@@ -320,8 +326,9 @@ def _r_libraries(a, view, result, shard):
              "--method", shard["method"], "--out", str(result)]
     for folder in shard["cases"]:
         argv += ["--case", folder]
-    if shard["family"] == "r_mixomics_libraries":
-        argv += ["--library", "mixOmics"]
+    library = {"r_mixomics_libraries": "mixOmics", "r_rosa_library": "multiblock"}.get(shard["family"])
+    if library:
+        argv += ["--library", library]
     return argv, {}
 
 
@@ -401,6 +408,10 @@ FAMILIES = {family.name: family for family in (
            ("core_sdk", "native_library", "r_sdk_source", "r_sdk_revision", "r_sdk_version"),
            _matched_receipt, _r_libraries, "--matched-hosts",
            "mixOmics::pls learner in the nirs4all R SDK on matched regressions"),
+    Family("r_rosa_library", (("third_party", "r:multiblock"),),
+           ("core_sdk", "native_library", "r_sdk_source", "r_sdk_revision", "r_sdk_version"),
+           _matched_rosa, _r_libraries, "--matched-hosts",
+           "multiblock::rosa learner in the nirs4all R SDK on matched regressions"),
 )}
 # Route -> the families that measure it, in registry order.
 ANSWERS = {route: tuple(family for family in FAMILIES.values() if route in family.routes)
@@ -671,7 +682,7 @@ def runtime_digests(args, family: str) -> dict:
     if family == "cpu_transforms":
         paths.update({preset: args.build_root / preset / "cpp/src/libn4m.so"
                       for preset in ("dev-release", *CPU_BUILDS)})
-    if family in {"r_predictions", "r_libraries", "r_mixomics_libraries", "r_spectra"}:
+    if family in {"r_predictions", "r_libraries", "r_mixomics_libraries", "r_rosa_library", "r_spectra"}:
         paths.update({str(path.relative_to(args.r_sdk_source)): path
                       for path in (args.r_sdk_source / "R").glob("*.R")})
         paths.update({name: args.r_sdk_source / name for name in ("DESCRIPTION", "NAMESPACE")})
