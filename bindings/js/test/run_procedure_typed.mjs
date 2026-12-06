@@ -137,6 +137,15 @@ assert.deepEqual(names.value, aom.fitResult().operator_names);
 assert.ok(names.value.includes("identity"));
 aom.dispose();
 
+const folds = Array.from({ length: 40 }, (_, i) => i % 3);
+const scorer = new n4m.AomChainScores({ chain_offsets: [0, 1], op_kinds: [0], param_offsets: [0, 0],
+    ridge_lambdas: [1], cv: 3, scale_x: false, scale_y: false });
+const scoringInput = spectra(40, 8, 6);
+const numericScores = scorer.runTyped(scoringInput, y, { foldIds: folds });
+const exactScores = scorer.runTyped(scoringInput, y, { foldIds: BigInt64Array.from(folds, id => BigInt(id)) });
+assert.deepEqual(exactScores, numericScores);
+assert.deepEqual(Array.from(exactScores.find(entry => entry.name === "fold_ids").value), folds);
+
 // Refusals are those of run().
 const invalid = (error) => error.status === n4m.Status.ERR_INVALID_ARGUMENT;
 assert.throws(() => new n4m.FiniteColumnQuantiles().runTyped(X), invalid);

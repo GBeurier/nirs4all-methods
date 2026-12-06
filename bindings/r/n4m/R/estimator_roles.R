@@ -129,7 +129,7 @@
   rows <- "one per row of X"
   for (name in intersect(c("labels", "groups", "fold_ids"), names(inputs))) {
     value <- .n4m_vector(inputs[[name]], name, n, rows)
-    inputs[[name]] <- if (is.character(value) && name != "fold_ids") value else .n4m_integers(value, name)
+    inputs[[name]] <- if (is.character(value)) value else .n4m_integers(value, name)
   }
   if (!is.null(inputs$sample_weight)) {
     inputs$sample_weight <- as.double(.n4m_vector(inputs$sample_weight, "sample_weight", n, rows))

@@ -81,7 +81,8 @@ export interface FitInputs {
     blocks?: number[];
     axis?: Float64Array | number[];
     XTarget?: Matrix;
-    foldIds?: number[];
+    /** One signed fold identifier per row. Use BigInt64Array for exact int64 transport. */
+    foldIds?: number[] | BigInt64Array;
     /** ABI 2.28: the measured external parameter of each row (EPO's d), finite. */
     externalParameter?: Float64Array | number[];
 }
