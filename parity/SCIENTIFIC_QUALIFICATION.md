@@ -1508,6 +1508,21 @@ Octave `receipt/` directory and each Rust output directory. The stager
 recomputes the named input hashes and attaches the results to the same
 source archive used by the R and WASM routes.
 
+### Alternative prediction protocols
+
+The prediction library runner reuses the saved calibration and evaluation
+rows and changes only the learner node. Each result records its own
+package versions, held-out prediction difference and local pipeline time.
+
+| Method | External library | Operation measured |
+| --- | --- | --- |
+| Missing-aware NIPALS | `softImpute::softImpute` 1.4.3 and `pls::plsr` 2.8.5 | Fill the calibration matrix with rank-two SVD completion with no shrinkage, then fit unscaled SIMPLS. Both recipes fill missing evaluation values with calibration column means. |
+| Continuum regression | `JICO::continuum` 0.1 and `MASS::ginv` 7.3.60.0.1 | Pass the case's tau as JICO's gamma and fit the response on the returned scores. JICO uses a different parameterization of the continuum. |
+| Tensor PLS | `tensorly.decomposition.parafac` 0.9.0 | Fit unsupervised CP factors using seed zero. Recover sample scores by least-squares projection onto fixed spectral factors and predict with the fitted linear regression. N-PLS uses the response when choosing directions. |
+
+When these procedures differ numerically, the table preserves their measured
+delta and records the external protocol difference.
+
 ### Full-host batches over a staged SDK prediction cohort
 
 `run_prediction_full_hosts` plans and batches every host over a staged SDK

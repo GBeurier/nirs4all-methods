@@ -43,6 +43,13 @@ FINGERPRINTS = ("effective_input_sha256", "effective_input_raw_f64le_sha256")
 # What each recorded comparison kind establishes. A new runner must name its
 # kinds here before its receipts can be projected.
 PRIMARY_KINDS = {"pipeline_vs_reference", "sdk_binding_vs_sdk_reference"}
+NUMPY_PREDICTION_REFERENCES = {
+    "numpy_reference.O2PLS": ("models.multiblock.o2pls", "NumPy full-basis joint SVD"),
+    "numpy_reference.ContinuumRegression": (
+        "models.regularized.continuum_regression", "Stone and Brooks continuum regression (NumPy SVD)",
+    ),
+    "numpy_reference.NPLS": ("models.specialized.tensor_pls", "NumPy supervised rank-one SVD and residual deflation"),
+}
 # Generated rows of two SDKs: each SDK names the rows it generates, so the rows are matched by lineage.
 GENERATED_ROWS_KIND = "sdk_generated_rows_vs_portable"
 PORTABLE_KINDS = {"pipeline_variant_vs_portable", "sdk_variant_vs_portable", "pipeline_binding_vs_portable",

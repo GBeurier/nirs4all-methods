@@ -18,6 +18,13 @@ BAGGING_SKLEARN = "sklearn_reference.BaggingPLS"
 SUBSPACE_SKLEARN = "sklearn_reference.RandomSubspacePLS"
 BOOSTING_MBOOST = "r_reference.ComponentwiseL2Boost"
 O2PLS_OMICS = "r_reference.OmicsPLS"
+SOFTIMPUTE_SIMPLS = "r_reference.SoftImputeSIMPLS"
+CONTINUUM_JICO = "r_reference.JICOContinuum"
+TENSORLY_HOLDOUT = "tensorly_reference.PARAFAC"
+R_SLOT_DEPENDENCIES = {
+    SOFTIMPUTE_SIMPLS: {"pls": "2.8.5"},
+    CONTINUUM_JICO: {"MASS": "7.3.60.0.1"},
+}
 SKLEARN_ENSEMBLES = (BAGGING_SKLEARN, SUBSPACE_SKLEARN)
 
 PROFILES = {
@@ -62,6 +69,22 @@ PROFILES = {
         O2PLS_OMICS, "OmicsPLS", "2.1.0", "OmicsPLS::o2m",
         ("OmicsPLS forms the residual block by explicit subtraction. The full-basis reference retains orthogonal "
          "complement coordinates for blocks close to their predictive subspace."),
+    ),
+    "models.specialized.missing_aware_nipals": (
+        SOFTIMPUTE_SIMPLS, "softImpute", "1.4.3", "softImpute::softImpute + pls::plsr",
+        ("softImpute completes the training matrix with a rank-two SVD before the same unscaled SIMPLS fit. "
+         "The canonical control fills training values with column means. Both use the training column means "
+         "for missing held-out values."),
+    ),
+    "models.regularized.continuum_regression": (
+        CONTINUUM_JICO, "JICO", "0.1", "JICO::continuum",
+        ("JICO's gamma parameterizes a different continuum. The nominal tau is passed as gamma and the "
+         "response is regressed on JICO's latent scores, so this measures a published alternative profile."),
+    ),
+    "models.specialized.tensor_pls": (
+        TENSORLY_HOLDOUT, "tensorly", "0.9.0", "tensorly.decomposition.parafac",
+        ("PARAFAC fits an unsupervised tensor decomposition. Its fixed calibration factors project the "
+         "held-out samples by least squares, while supervised N-PLS chooses directions using the response."),
     ),
 }
 
@@ -131,12 +154,15 @@ PLS_ALTERNATIVES = {
     ),
 }
 IKPLS_SYMBOL = PLS_ALTERNATIVES["python-third-party-ikpls"][0]
-PYTHON_SYMBOLS = (IKPLS_SYMBOL, MBPLS_SYMBOL, *SKLEARN_ENSEMBLES)
+PYTHON_SYMBOLS = (IKPLS_SYMBOL, MBPLS_SYMBOL, TENSORLY_HOLDOUT, *SKLEARN_ENSEMBLES)
 MATCHED_LIBRARY_OPTIONS = {
     BAGGING_SKLEARN: ("r_reference.BaggingPLS", {"n_components", "n_estimators", "seed"}),
     SUBSPACE_SKLEARN: ("r_reference.RandomSubspacePLS", {"n_components", "n_estimators", "seed", "features_per_subspace"}),
     BOOSTING_MBOOST: ("r_reference.BoostingPLS", {"n_components", "n_estimators", "learning_rate"}),
     O2PLS_OMICS: ("numpy_reference.O2PLS", {"n_predictive", "n_x_orthogonal", "n_y_orthogonal"}),
+    SOFTIMPUTE_SIMPLS: ("r_reference.MeanFilledSIMPLS", {"n_components"}),
+    CONTINUUM_JICO: ("numpy_reference.ContinuumRegression", {"n_components", "tau"}),
+    TENSORLY_HOLDOUT: ("numpy_reference.NPLS", {"n_components", "mode_j", "mode_k"}),
 }
 IKPLS_NUMPY = "2.4.6"
 # Superseded IKPLS profile, accepted only to audit archives that record it.
@@ -310,10 +336,16 @@ def library_row(
     elif symbol in SKLEARN_ENSEMBLES:
         if runtime.get("scikit_learn") != version:
             raise ValueError(f"{method}: expected {package} {version}")
+    elif symbol == TENSORLY_HOLDOUT:
+        if runtime.get("tensorly") != version or not runtime.get("scikit_learn"):
+            raise ValueError(f"{method}: expected {package} {version} and a recorded scikit-learn version")
     elif runtime.get("r_latent_reference", {}).get(package) != version or (
         runtime.get("r_latent_reference", {}).get("r") != "4.3.3"
     ):
         raise ValueError(f"{method}: expected R 4.3.3 and {package} {version}")
+    for dependency, pinned in R_SLOT_DEPENDENCIES.get(symbol, {}).items():
+        if runtime["r_latent_reference"].get(dependency) != pinned:
+            raise ValueError(f"{method}: expected {dependency} {pinned} with {package}")
     (left,), (right,) = (record["result"]["outputs"] for record in (archive, canonical))
     widths = block_widths(reference_recipe, canonical.get("dataset"))
     warning = library_warning(profile, right, widths)

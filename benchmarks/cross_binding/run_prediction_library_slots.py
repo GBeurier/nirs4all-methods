@@ -41,7 +41,9 @@ from benchmarks.cross_binding.prediction_library_evidence import (
     IKPLS_SYMBOL,
     MBPLS_SYMBOL,
     PYTHON_SYMBOLS,
+    R_SLOT_DEPENDENCIES,
     SKLEARN_ENSEMBLES,
+    TENSORLY_HOLDOUT,
     block_widths,
     compare_library,
     library_implementation,
@@ -172,6 +174,8 @@ def library_pins(symbol: str, r_pins: dict) -> dict:
         return {"mbpls": version("mbpls"), "mbpls_scikit_learn": mbpls_scikit_learn_compat()}
     if symbol in SKLEARN_ENSEMBLES:
         return {"scikit_learn": version("scikit-learn")}
+    if symbol == TENSORLY_HOLDOUT:
+        return {"tensorly": version("tensorly"), "scikit_learn": version("scikit-learn")}
     return {"r_latent_reference": r_pins}
 
 
@@ -195,6 +199,7 @@ def measure(args) -> int:
         for symbol in chosen.values()
         if symbol not in PYTHON_SYMBOLS
     }
+    packages.update(dependency for symbol in symbols for dependency in R_SLOT_DEPENDENCIES.get(symbol, {}))
     r_pins = stock.r_latent_runtime(packages) if packages else {}
     args.out.mkdir(parents=True)
     rejected, plans, cases = [], {}, {}

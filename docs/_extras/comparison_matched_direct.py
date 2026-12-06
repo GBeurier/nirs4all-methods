@@ -16,6 +16,7 @@ from benchmarks.cross_binding.hosted_reference import (
     score_check,
 )
 from benchmarks.cross_binding.matched_route_evidence import (
+    NUMPY_PREDICTION_REFERENCES,
     _check,
     _require_effective_inputs,
     recompute,
@@ -569,9 +570,10 @@ def project_matched_direct(root, method, case, scenario, recipe, runtime, revisi
     _require_effective_inputs(method, [cpp, reference, sdk_ref])
     observed = recompute(direct, runs)
     _check(f"{method}/{source['id']}", direct, observed)
-    if (method == "models.multiblock.o2pls" and node["operator"] == "numpy_reference.O2PLS"
+    numpy_method, numpy_symbol = NUMPY_PREDICTION_REFERENCES.get(node["operator"], (None, None))
+    if (method == numpy_method
             and paired["metric"] == "max_abs" and paired["tolerance"] == 0.0 and paired["status"] == "pass"):
-        scenario["reference"].update(name="NumPy", symbol="NumPy full-basis joint SVD", version=runtime["numpy"])
+        scenario["reference"].update(name="NumPy", symbol=numpy_symbol, version=runtime["numpy"])
         scenario["reference"].pop("analyticalControl", None)
     native.update(referenceCheck=observed["status"], referenceDelta=_delta(observed), executionRoute="native_c_abi")
     variants = []

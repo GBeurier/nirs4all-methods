@@ -29,6 +29,7 @@ from threadpoolctl import threadpool_limits
 
 from benchmarks.cross_binding.execution_host import execution_host
 from benchmarks.cross_binding.matched_route_evidence import (
+    NUMPY_PREDICTION_REFERENCES,
     PRIMARY_KINDS,
     recompute,
     verify_matched_case,
@@ -86,7 +87,7 @@ def _reference_environment(operator):
         environment = {"numpy": version("numpy"), "scikit_learn": version("scikit-learn")}
         if operator.startswith(("sklearn.", "sklearn_reference.")):
             found = environment
-        elif operator == O2PLS_REFERENCE:
+        elif operator in NUMPY_PREDICTION_REFERENCES:
             found = {"numpy": environment["numpy"]}
         elif operator in R_LATENT_PACKAGES:
             found = {**environment, "r_latent_reference": r_latent_runtime({R_LATENT_PACKAGES[operator]})}

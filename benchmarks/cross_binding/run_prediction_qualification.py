@@ -47,13 +47,17 @@ from benchmarks.cross_binding.pipeline_qualification import (
 from benchmarks.cross_binding.prediction_library_evidence import (
     BAGGING_SKLEARN,
     BOOSTING_MBOOST,
+    CONTINUUM_JICO,
     IKPLS_NUMPY,
     IKPLS_SYMBOL,
     MBPLS_SYMBOL,
     O2PLS_OMICS,
     PLS_ALTERNATIVES,
+    R_SLOT_DEPENDENCIES,
     SKLEARN_ENSEMBLES,
+    SOFTIMPUTE_SIMPLS,
     SUBSPACE_SKLEARN,
+    TENSORLY_HOLDOUT,
     compare_library,
     library_implementation,
     library_profile,
@@ -67,6 +71,9 @@ from benchmarks.cross_binding.qualification_scenarios import (
     SCENARIOS,
     Scenario,
     generate,
+)
+from benchmarks.cross_binding.qualify_model_observations import (
+    SoftImputePrediction,
 )
 from benchmarks.cross_binding.qualify_model_observations import (
     cases as model_observation_cases,
@@ -99,9 +106,11 @@ from benchmarks.parity_timing.registry import (
     _BaggingPlsSklearnReference,
     _BoostingPlsMboostReference,
     _BoostingPlsRReference,
+    _ContinuumJicoReference,
     _CpplsRReference,
     _DiPlsLibReference,
     _EcrLibPlsReference,
+    _NplsTensorlyReference,
     _FusedPlsRReference,
     _GroupShrinkPlsRReference,
     _KernelPlsKernlabReference,
@@ -705,6 +714,7 @@ class LatentReference(RegressorMixin, BaseEstimator):
         else:
             factory = {
                 "numpy_reference.ContinuumRegression": ContinuumPyReference,
+                CONTINUUM_JICO: _ContinuumJicoReference,
                 "kernlab_pls_reference.KernelPLS": _KernelPlsKernlabReference,
                 "r_reference.CPPLS": _CpplsRReference,
                 "r_reference.PairedPLS": PlsRReference,
@@ -728,10 +738,12 @@ class LatentReference(RegressorMixin, BaseEstimator):
                 "numpy_reference.O2PLS": O2PlsNumPyReference,
                 O2PLS_OMICS: O2PlsRReference,
                 "numpy_reference.NPLS": NPlsNumPyReference,
+                TENSORLY_HOLDOUT: _NplsTensorlyReference,
                 "octave_reference.ECR": _EcrLibPlsReference,
                 "r_reference.PLSGLM": _PlsRglmReference,
                 "r_reference.RobustPLS": _RobustPlsChemometricsReference,
                 "r_reference.MeanFilledSIMPLS": PlsRReference,
+                SOFTIMPUTE_SIMPLS: SoftImputePrediction,
                 "diplslib.DIPLS": _DiPlsLibReference,
                 "sklearn_reference.WeightedPLS": WeightedPlsSklearnReference,
                 "r_reference.FusedSparsePLS": _FusedPlsRReference,
@@ -759,9 +771,12 @@ class LatentReference(RegressorMixin, BaseEstimator):
                 fit_inputs["sample_weights"] = sample_weight
             if self.symbol == "r_reference.GroupSparsePLS":
                 fit_inputs["group_assignment"] = parameters.pop("feature_groups")
-            if self.symbol == "r_reference.MeanFilledSIMPLS":
+            if self.symbol in {"r_reference.MeanFilledSIMPLS", SOFTIMPUTE_SIMPLS}:
                 self.imputer_ = SimpleImputer(strategy="mean").fit(X)
-                X = self.imputer_.transform(X)
+                if self.symbol == SOFTIMPUTE_SIMPLS:
+                    parameters["components"] = parameters.pop("n_components")
+                else:
+                    X = self.imputer_.transform(X)
             if self.symbol == "diplslib.DIPLS":
                 fit_inputs["X_target"] = X_target
             self.estimator_ = factory(**parameters)
@@ -769,7 +784,9 @@ class LatentReference(RegressorMixin, BaseEstimator):
         return self
 
     def predict(self, X):
-        if self.symbol == "r_reference.MeanFilledSIMPLS":
+        if self.symbol == TENSORLY_HOLDOUT:
+            return self.estimator_.predict_heldout(X)
+        if self.symbol in {"r_reference.MeanFilledSIMPLS", SOFTIMPUTE_SIMPLS}:
             X = self.imputer_.transform(X)
         return self.estimator_.predict(X)
 
@@ -784,6 +801,7 @@ def sdk_model(step: dict):
             "ikpls_reference.",
             "mbpls_reference.",
             "r_reference.",
+            "tensorly_reference.",
             "octave_reference.",
             "diplslib.",
         )
@@ -1336,10 +1354,13 @@ def replay_archive(archive: Path, core_sdk: Path, node: str) -> dict:
             ] == mbpls_scikit_learn_compat()
         elif symbol in SKLEARN_ENSEMBLES:
             matched = run["runtime"].get("scikit_learn") == version("scikit-learn") == pinned
+        elif symbol == TENSORLY_HOLDOUT:
+            matched = (run["runtime"].get("tensorly") == version("tensorly") == pinned
+                       and run["runtime"].get("scikit_learn") == version("scikit-learn"))
         else:
             matched = all(
                 run["runtime"]["r_latent_reference"][key] == value
-                for key, value in r_latent_runtime({package}).items()
+                for key, value in r_latent_runtime({package, *R_SLOT_DEPENDENCIES.get(symbol, {})}).items()
             )
         if not matched:
             raise ValueError(

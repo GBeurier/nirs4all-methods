@@ -7757,6 +7757,7 @@ class _NplsTensorlyReference(ReferenceAdapter):
         # mode-1 loadings (length n) approximate the sample scores.
         scores = np.asarray(factors[0], dtype=np.float64)
         self._lr = LinearRegression().fit(scores, Y)
+        self._spectral_factors = np.einsum("jr,kr,r->jkr", factors[1], factors[2], weights).reshape(p, rank)
         # Cache for prediction
         self._scores = scores
         self._y_shape = (n, 1)
@@ -7764,6 +7765,11 @@ class _NplsTensorlyReference(ReferenceAdapter):
     def predict(self, X):
         # In-sample only (parity gate uses train==test for these specs).
         return self._lr.predict(self._scores).reshape(self._y_shape)
+
+    def predict_heldout(self, X):
+        """Project new samples on fixed spectral factors from calibration."""
+        scores, *_ = np.linalg.lstsq(self._spectral_factors, np.asarray(X, dtype=np.float64).T, rcond=None)
+        return self._lr.predict(scores.T).reshape(-1, 1)
 
 
 class _AffineRPlsReference(RAdapter):
