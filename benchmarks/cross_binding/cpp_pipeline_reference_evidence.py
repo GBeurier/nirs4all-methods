@@ -330,8 +330,9 @@ def _project(method, case, scenario, primary, reference, revision, related=None,
     scenario["status"] = native["referenceCheck"] = comparison["status"]
     native["referenceDelta"] = delta
     for row in [*scenario["variants"], *scenario["libraries"]]:
-        row.pop("referenceCheck", None)
-        row.pop("referenceDelta", None)
+        if row.get("referenceArchiveSha256") != reference["sha256"]:
+            row.pop("referenceCheck", None)
+            row.pop("referenceDelta", None)
     if libraries:
         if len(libraries) != len(scenario["libraries"]):
             raise ValueError(

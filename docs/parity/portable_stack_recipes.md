@@ -72,10 +72,18 @@ The two fixed-role scopes run on the
 [fixed-role fixture](../../parity/fixtures/moment_stack_fixed_roles_v1.json), which the archives identify by its SHA-256
 digest. The standalone Methods estimator is a conformance control, not an independent reference.
 
-The rest of the matrix is unchanged. Every route that no archive measures (the R, JS/WASM, Octave and Rust routes and
-the accelerated CPU builds) stays a missing cell, and the absence of an archive never marks a route unsupported. The
-profiles above name the routes each scope can use: the six public host routes of the fixed profile, and the portable
-stack hosts of the `single` and `joint` profiles. They credit no cell.
+The R, WASM, GNU Octave and both Rust routes run the same archived calibration and evaluation inputs through DAG-ML.
+The fixed scopes preserve the explicit fold IDs. Each default scope repeats the SDK's outer KFold validation and
+full-calibration refit. Inside each fit, the stack builds the base OOF columns from its own calibration folds. The PLS
+component selection uses ordered inner folds and the meta Ridge fits on the assembled OOF columns.
+
+The host run archives include the executed fold schedules, sample and response identities, and predicted
+values. Each host repeats the execution from the sealed archive. The matrix computes the numerical differences from
+both stored operands, using the tolerance of the original scenario. A missing measurement remains a pending cell.
+
+The same qualification runner handles the tall and wide identity-view Linear Ridge Stack scenarios. It preserves the
+archived Ridge candidate grid and places each outer validation block outside its corresponding training rows during
+base selection. The portable C++ workflow supplies its reference.
 
 Running the 20 owner fits of the two fixed-role scopes directly in C++ is recorded as constituent evidence. Each scope
 makes 4 out-of-fold and 1 final Ridge fit, and the same number of PLS sweep runs. Their published entries equal the SDK

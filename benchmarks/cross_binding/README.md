@@ -1537,6 +1537,31 @@ calibration features or targets, and all-absent query rows. The benchmark
 checks the native statuses for prediction before fit, missing or mismatched
 calibration targets, and incompatible prediction width.
 
+## Archived stack qualification
+
+The stack runner takes the existing SDK preview and runs every archived
+Linear Ridge Stack and MomentStack scope through DAG-ML on the selected
+host. Install the Methods role binding for that host and use the exact
+Methods and DAG-ML builds recorded in the archive and qualification
+environment. For GNU Octave, set `OCTAVE_PATH` to the built Methods package.
+For Rust, pass the matching linked or dynamic role worker with `--worker`.
+
+```bash
+python -m benchmarks.cross_binding.run_archived_stack_dag \
+  --preview "$PREVIEW" --core-sdk "$CORE_SDK" --dag "$DAG_SOURCE" \
+  --dag-cli "$DAG_CLI" --native "$METHODS_LIBRARY" --host r --out "$R_RUNS"
+
+python -m benchmarks.cross_binding.run_archived_stack_wasm \
+  --preview "$PREVIEW" --core-sdk "$CORE_SDK" --dag-wasm "$DAG_WASM" \
+  --methods-wasm "$METHODS_WASM" --plans "$R_RUNS" --out "$WASM_RUNS"
+```
+
+The runners seal the schedule and predictions, reopen the archive through
+Core, and repeat execution. Use `--stack-hosts` on
+`stage_spectral_sdk_preview` to attach each completed host directory. The
+stager checks the dataset, sample and response identities, runtime and
+numeric deltas before adding the rows.
+
 ## Calibration, discretization and alignment in the Python SDK
 
 The `calibration-transforms` profile covers block RMS, fitted log transforms,

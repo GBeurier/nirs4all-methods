@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+/** Execute an archived Methods stack schedule through the DAG-ML WASM SDK. */
+
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const [dagPackage, methodsPackage, workload] = process.argv.slice(2);
+const require = createRequire(import.meta.url);
+const moduleAt = (folder, name) => pathToFileURL(join(folder, name)).href;
+const methods = await import(moduleAt(methodsPackage, "index.js"));
+await methods.loadModule();
+const dag = require(join(dagPackage, "dag_ml_wasm.js"));
+const { N4mWasmRegressionController, refitMethodsNestedStack } =
+  await import(moduleAt(dagPackage, "n4m_controller.mjs"));
+
+const { dataset, campaigns } = JSON.parse(await readFile(workload, "utf8"));
+const features = new Map();
+for (const part of [dataset.fit, dataset.evaluate]) {
+  for (const [index, id] of part.sample_ids.entries()) features.set(id, part.x[index]);
+}
+const targets = new Map(dataset.fit.sample_ids.map((id, index) => {
+  const y = dataset.fit.y[index];
+  return [id, Array.isArray(y) ? y : [y]];
+}));
+
+function dense(rows) {
+  assert.ok(rows.length && rows.every(row => row?.length === rows[0]?.length));
+  return { data: Float64Array.from(rows.flat()), rows: rows.length, cols: rows[0].length };
+}
+
+function resolveRows(source, sampleIds) {
+  return { sampleIds, matrix: dense(sampleIds.map(id => source.get(id))) };
+}
+
+function rows(matrix) {
+  return Array.from({ length: matrix.rows }, (_, index) =>
+    Array.from(matrix.data.subarray(index * matrix.cols, (index + 1) * matrix.cols)));
+}
+
+function execute(plan) {
+  const request = structuredClone(plan.request);
+  const names = plan.response_names;
+  const operators = {};
+  for (const spec of request.branches) {
+    const node = spec.graph.nodes[0];
+    assert.equal(node.params.stack_data_sha256, plan.dataset_sha256);
+    delete node.params.stack_data_sha256;
+    delete node.params.method_id;
+    operators[node.id] = node.operator;
+  }
+  const controller = new N4mWasmRegressionController({
+    methods,
+    operators,
+    targetNames: names,
+    resolveFeatures: ({ view }) => resolveRows(features, view.sample_ids),
+    resolveTargets: ({ sampleIds }) => resolveRows(targets, sampleIds),
+  });
+  try {
+    const runtime = [JSON.stringify([controller.manifest(dag)]), JSON.stringify(plan.envelope),
+      controller.callback, undefined];
+    const selection = JSON.parse(names.length === 1
+      ? dag.execute_nested_stack_selection_json(JSON.stringify(request), ...runtime)
+      : dag.execute_nested_response_stack_selection_json(JSON.stringify(request), JSON.stringify(names), ...runtime));
+    const calibration = selection.calibration.features;
+    assert.deepEqual(calibration.sample_ids, request.outer_folds.sample_ids);
+    const fitted = refitMethodsNestedStack({
+      methods,
+      request,
+      selection,
+      responseNames: names,
+      resolveTrainingFeatures: ({ sampleIds }) => resolveRows(features, sampleIds),
+      metaSteps: plan.meta_steps.map(step => ({ class: `n4m:${step.method_id}`, params: step.params })),
+    });
+    try {
+      return {
+        sample_ids: plan.prediction_sample_ids,
+        values: rows(fitted.predict(plan.prediction_sample_ids, ({ sampleIds }) => resolveRows(features, sampleIds))),
+        calibration: calibration.values,
+      };
+    } finally { fitted.close(); }
+  } finally { controller.close(); }
+}
+
+process.stdout.write(JSON.stringify({
+  revision: methods.gitRevision(),
+  methods_version: methods.version(),
+  sdk_version: dag.dag_ml_version(),
+  observations: campaigns.map(execute),
+}));

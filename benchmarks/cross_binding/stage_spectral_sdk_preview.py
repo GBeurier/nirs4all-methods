@@ -17,7 +17,7 @@ from zipfile import ZipFile
 
 import numpy as np
 
-from benchmarks.cross_binding import stock_prediction_reference, wasm_replay_runtimes
+from benchmarks.cross_binding import stack_host_evidence, stock_prediction_reference, wasm_replay_runtimes
 from benchmarks.cross_binding.adopt_reference_chain import (
     LOGISTIC,
     verified_reference_chain,
@@ -1308,6 +1308,7 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
         if kind in {None, "prediction"}:
             return False
         return (kind in {"classification", "diagnostics", "stack"} or bool(case.get("libraryArchives"))
+                or stack_host_evidence.FIELD in case
                 or "diagnosticProcedureHostReceipt" in case
                 or (kind == "spectra" and case.get("language") == "JavaScript"))
 
@@ -1334,6 +1335,14 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
             path = Path(case["native"])
             primary = open_archives([stage / path], sdk, node)[(stage / path).resolve()]
             verify_prediction_variants(stage, path.parent, primary, case, scenario, sdk, node)
+        if stack_host_evidence.FIELD in case:
+            rows, links = stack_host_evidence.stack_host_rows(stage, method, case, sdk, node)
+            paths = {link["path"] for link in links}
+            attached = [(row, link) for row, link in zip(scenario["variants"], case["variantArchives"], strict=True)
+                        if link["path"] in paths]
+            if attached != list(zip(rows, links, strict=True)):
+                raise ValueError(f"{method}/{case['id']}: stack host rows differ from their archives")
+            case, scenario = _without_variant_archives(case, scenario, paths)
         if case.get("kind") == "spectra" and (relative := case.get("diagnosticProcedureHostReceipt")):
             expected = f"{method}/{case['id']}/{PROCEDURE_HOST_RECEIPT}"
             if relative != expected:
@@ -2966,6 +2975,8 @@ def main():
     parser.add_argument("--diagnostic-procedure-hosts", action="append", type=Path, default=[],
                         help="Attach sealed Octave, R and Core WASM DAG-ML procedure-chart runs to their Python SDK diagnostics")
     parser.add_argument("--stack-recorded", action="append", type=Path, default=[])
+    parser.add_argument("--stack-hosts", action="append", type=Path, default=[],
+                        help="Attach independently replayed DAG-ML stack routes")
     parser.add_argument("--predictions", action="append", type=Path, default=[])
     parser.add_argument("--cpp-pipeline-replays", action="append", type=Path, default=[],
                         help="Attach separately measured C++ operands to their original SDK archive pair")
@@ -3131,6 +3142,9 @@ def main():
             )
         for source in args.diagnostic_procedure_hosts:
             stage_procedure_hosts(source, stage, catalog, args.core_sdk, args.node)
+        if args.stack_hosts:
+            report["stack_hosts"] = stack_host_evidence.stage_stack_hosts(stage, catalog, args.stack_hosts,
+                                                                          args.core_sdk, args.node)
         if args.cpp_pipeline_replays:
             report["cpp_pipeline_replays"] = stage_cpp_pipeline_replays(stage, catalog, args.cpp_pipeline_replays)
         if args.typed_cpu_replays:
