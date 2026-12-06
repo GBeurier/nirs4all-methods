@@ -674,6 +674,26 @@ def test_cpp_pipeline_reference_respects_the_verified_wasm_output_precision(tmp_
     assert (unlinked["referenceCheck"], unlinked["referenceDelta"]["value"]) == ("fail", 2.0**-30)
 
 
+def test_cpp_pipeline_projection_preserves_the_public_revision_pin(tmp_path, monkeypatch):
+    from benchmarks.cross_binding import cpp_pipeline_reference_evidence as evidence
+
+    archives = {"native.n4a": {}, "reference.n4a": {},
+                "cpp.n4a": {"run": {"runtime": {"library_revision": "measured"}}}}
+    observed = []
+    monkeypatch.setattr(evidence, "read_archives", lambda paths, *_, **__: [archives[path.name] for path in paths])
+    monkeypatch.setattr(evidence, "_project_external", lambda *args: observed.append(args[-1]))
+    entries = {"method": {
+        "cases": [{"id": "case", "native": "native.n4a", "reference": "reference.n4a",
+                   "cppNative": {"archive": "cpp.n4a"}}],
+        "scenarios": [{"id": "case"}],
+    }}
+
+    evidence.apply_cpp_pipeline_runs(tmp_path, entries, revision=None)
+    evidence.apply_cpp_pipeline_runs(tmp_path, entries, revision="release")
+
+    assert observed == ["measured", "release"]
+
+
 def test_registry_operands_render_the_measured_octave_runtime():
     from comparison_registry import _operand
 

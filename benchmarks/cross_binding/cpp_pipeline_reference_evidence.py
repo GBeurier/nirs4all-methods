@@ -128,7 +128,7 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
     parameters = "steps" if r_selection else "parameters" if diagnostics else "params"
     source_revision = "methods_revision" if diagnostics else "library_revision"
     if (
-        not recognized(recipe, run) or run["method"] != method or primary["run"]["method"] != method
+        not revision or not recognized(recipe, run) or run["method"] != method or primary["run"]["method"] != method
         or run["scenario"] != (primary["run"]["scenario"] if as_reference else case["id"])
         or (not r_host and source.get(source_revision) != revision)
         or runtime.get("library_revision") != revision
@@ -635,7 +635,7 @@ def stage_cpp_pipeline_replays(root, entries, campaigns):
 
 
 def apply_cpp_pipeline_runs(root, entries, revision):
-    """Install verified C++ operands alongside their matched SDK runs."""
+    """Install matched C++ operands, using each verified pair's revision for a local preview."""
     jobs = []
     sdk = root / "runtime/core/src/index.js"
     yaml = root / "runtime/yaml/index.js"
@@ -666,10 +666,11 @@ def apply_cpp_pipeline_runs(root, entries, revision):
         records = iter(read_archives(paths, sdk, "node", packaged_yaml=yaml))
         for method, case, scenario in batch:
             primary, cpp = next(records), next(records)
+            expected_revision = revision or cpp["run"]["runtime"]["library_revision"]
             if "cppNative" in case:
-                _project_external(method, case, scenario, primary, cpp, next(records), revision)
+                _project_external(method, case, scenario, primary, cpp, next(records), expected_revision)
             else:
                 related = next(records) if (scenario.get("reference") or {}).get("externalWarning") else None
                 third = ([next(records) for _ in case.get("libraryArchives", ())]
                          if _classification(case) or _prediction(case) or case.get("kind") == "diagnostics" else [])
-                _project(method, case, scenario, primary, cpp, revision, related, third)
+                _project(method, case, scenario, primary, cpp, expected_revision, related, third)

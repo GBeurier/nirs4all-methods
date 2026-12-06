@@ -138,9 +138,9 @@ def configure_pipeline_preview(views, public_revision=None, evidence_revision=No
         project_refreshed_diagnostics(root, cases)
     direct = _annotate_pipeline_references(root, cases, evidence_revision) if root else {}
     if root and evidence_revision:
-        apply_cpp_pipeline_runs(root, cases, evidence_revision)
+        apply_cpp_pipeline_runs(root, cases, public_revision)
         project_classification_hosts(root, cases)
-        apply_sdk_cpu_builds(root, cases, evidence_revision)
+        apply_sdk_cpu_builds(root, cases, public_revision)
         sdk = root / "runtime/core/src/index.js"
         for method, entry in cases.items():
             scenarios = {row["id"]: index for index, row in enumerate(entry["scenarios"])}
