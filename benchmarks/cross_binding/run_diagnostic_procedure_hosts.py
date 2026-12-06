@@ -205,13 +205,17 @@ def method_params(method: str, params: dict) -> tuple[dict, dict]:
     if not all(name.startswith("expected_") for name in extra):
         raise Refused(f"parameters {sorted(set(extra))} are not Methods constructor parameters of {method}")
     arguments = {name: value for name, value in params.items() if name in accepted}
-    if method == "diagnostics.hdbscan" and type(arguments.get("selection_method")) is int:
-        # The archived C++ diagnostic node records the selection enum as its C ABI ordinal.
-        choice = arguments["selection_method"]
-        choices = constructor._enum_choices["selection_method"]
-        if not 0 <= choice < len(choices):
-            raise Refused(f"{method}: invalid archived selection_method {choice}")
-        arguments["selection_method"] = choices[choice]
+    if method == "diagnostics.hdbscan":
+        # The archived C++ diagnostic node used C ABI ordinals and integer flags.
+        if type(choice := arguments.get("selection_method")) is int:
+            choices = constructor._enum_choices["selection_method"]
+            if not 0 <= choice < len(choices):
+                raise Refused(f"{method}: invalid archived selection_method {choice}")
+            arguments["selection_method"] = choices[choice]
+        if type(flag := arguments.get("allow_single_cluster")) is int:
+            if flag not in (0, 1):
+                raise Refused(f"{method}: invalid archived allow_single_cluster {flag}")
+            arguments["allow_single_cluster"] = bool(flag)
     return arguments, extra
 
 

@@ -53,12 +53,16 @@ def test_unknown_parameter_is_refused_not_dropped(monkeypatch):
         hosts.method_params("m", {"window": 5, "beta": 1, "expected_x": 0})
 
 
-def test_archived_hdbscan_ordinals_use_the_owner_enum_labels():
+def test_archived_hdbscan_ordinals_and_flags_use_the_owner_parameter_types():
     method = "diagnostics.hdbscan"
     assert hosts.method_params(method, {"selection_method": 0}) == ({"selection_method": "eom"}, {})
     assert hosts.method_params(method, {"selection_method": 1}) == ({"selection_method": "leaf"}, {})
+    assert hosts.method_params(method, {"allow_single_cluster": 0}) == ({"allow_single_cluster": False}, {})
+    assert hosts.method_params(method, {"allow_single_cluster": 1}) == ({"allow_single_cluster": True}, {})
     with pytest.raises(hosts.Refused, match="invalid archived selection_method"):
         hosts.method_params(method, {"selection_method": -1})
+    with pytest.raises(hosts.Refused, match="invalid archived allow_single_cluster"):
+        hosts.method_params(method, {"allow_single_cluster": 2})
 
 
 def test_keyword_constructor_takes_every_parameter(monkeypatch):
