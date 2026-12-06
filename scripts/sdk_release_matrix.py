@@ -89,13 +89,14 @@ PRIVATE_PORTS = {
                                 "(Chun and Keles 2010); R spls stays the independent counterpart",
 }
 PYTHON_IMPORT_PACKAGES = {"sklearn": "scikit-learn", "pywt": "pywavelets"}
+ROLE_CPU_RECEIPT = "role-cpu-builds-evidence-v1.json"
 NATIVE_BUILD_RECEIPTS = (
     "spectral-cpu-variants-evidence-v1.json",
     "native-variant-registry-diagnostics-v1.json",
     "compute-variants-evidence-v1.json",
     "compute-variants-cuda-evidence-v1.json",
-    "role-cpu-builds-evidence-v1.json",
     "diagnostics-live-evidence-v1.json",
+    ROLE_CPU_RECEIPT,
 )
 CUDA = "cuda-on"
 ACCELERATED = {"blas-on", "omp-on", "blas-omp", CUDA}
@@ -247,9 +248,19 @@ def native_builds(directory: Path | None) -> tuple[dict, dict, list[str], dict]:
                            or versions.get("native_library_sha256"))
                     yield cell, key, operand, sha, operand.get("build_capabilities") or versions.get("build")
 
+    role_fixture_builds = {}
     for name, data in receipts.items():
         for build, fixture in (data.get("fixtures") or {}).items():
-            identify(fixture["library_sha256"], build, fixture.get("capabilities"), name)
+            sha = fixture["library_sha256"]
+            capabilities = fixture.get("capabilities")
+            if name == ROLE_CPU_RECEIPT:
+                # The role fixture labels the compute axis. Diagnostics can additionally
+                # identify the same unaccelerated binary as the optional analysis build.
+                if (build == "dev-release" and _capability_build(capabilities) == build
+                        and identities.get(sha, {}).get("build") == "analysis-all"):
+                    role_fixture_builds[build] = "analysis-all"
+                    build = "analysis-all"
+            identify(sha, build, capabilities, name)
         for build, sha in (data.get("builds") or {}).items():
             identify(sha, build, None, name)
         for build, row in (data.get("native_builds") or {}).items():
@@ -266,7 +277,8 @@ def native_builds(directory: Path | None) -> tuple[dict, dict, list[str], dict]:
         for method, builds in (data.get("methods") or {}).items():
             for build, row in builds.items():
                 if row.get("status") == "pass":
-                    measured[method][build].add(name)
+                    measured_build = role_fixture_builds.get(build, build) if name == ROLE_CPU_RECEIPT else build
+                    measured[method][measured_build].add(name)
         for cell, _, operand, sha, _ in operands(data):
             if sha in identities:
                 build = identities[sha]["build"]

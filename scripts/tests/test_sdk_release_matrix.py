@@ -662,14 +662,22 @@ def test_analysis_build_is_a_baseline_only_where_native_evidence_requires_it(evi
     assert matrix["errors"] == []
     assert scope["primary"]["build"]["computed"] == "analysis-all"
     assert scope["portable"]["status"] == "build_analysis-all"
+    roles = native / "role-cpu-builds-evidence-v1.json"
+    roles.write_text(json.dumps({
+        "fixtures": {"dev-release": {"library_sha256": ANALYSIS_SHA,
+                                     "capabilities": "n4m-build-capabilities-v1;blas=0;openmp=0;cuda=0"}},
+        "methods": {METHOD: {"dev-release": {"status": "pass"}}},
+    }))
     registry = native / "native-variant-registry-diagnostics-v1.json"
     receipt = json.loads(registry.read_bytes())
     receipt["cells"][0]["operands"].pop("dev-release@1")
     registry.write_text(json.dumps(receipt))
     matrix = matrix_for(evidence)
+    assert matrix["errors"] == []
     (scope,) = matrix["methods"][METHOD]["scopes"]
     assert matrix["summary"]["non_portable_baselines"] == {METHOD: "analysis-all"}
     assert scope["portable"]["status"] == "covered"
+    roles.unlink()
     diagnostics.unlink()
     matrix = matrix_for(evidence)
     assert matrix["methods"][METHOD]["scopes"][0]["portable"]["status"] == "unidentified_build"
