@@ -137,6 +137,10 @@ def test_float_fields_accept_the_dag_infinity_spelling_with_the_same_sign():
 def test_field_cast_is_exact_or_refused():
     native = {"name": "n", "kind": "int64_vector", "values": [3, 4]}
     assert hosts.field_from_output(native, {"dtype": "int64", "shape": [2]})["values"] == [3, 4]
+    raw = {"name": "labels", "kind": "int64_vector", "values": ["-9223372036854775808", "9223372036854775807"]}
+    assert hosts.field_from_output(raw, {"dtype": "int64", "shape": [2]})["values"] == [-(2**63), 2**63 - 1]
+    with pytest.raises(hosts.Refused, match="out-of-range"):
+        hosts.field_from_output({**raw, "values": ["9223372036854775808"]}, {"dtype": "int64", "shape": [1]})
     with pytest.raises(hosts.Refused, match="non-integer"):
         hosts.field_from_output({"name": "n", "kind": "double_matrix", "values": [[1.5]]}, {"dtype": "int64", "shape": [1]})
     with pytest.raises(hosts.Refused, match="cannot fill"):
@@ -164,7 +168,7 @@ def test_paired_results_measure_both_operands_without_imputing_missing_fields():
     def archive(score):
         output = {"name": "statistics", "kind": "diagnostic_fields", "operation": "fit",
                   "fields": fields(score=[score], interval=[0.0])}
-        return {"datasetSha256": "dataset", "result": {"outputs": [output]}}
+        return {"run": {"method": "diagnostics.m"}, "datasetSha256": "dataset", "result": {"outputs": [output]}}
 
     primary, reference = archive(2.0), archive(3.0)
     projection = {"score": {"status": "bit_equal", "native_output": "estimate"},

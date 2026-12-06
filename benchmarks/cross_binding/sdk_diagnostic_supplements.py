@@ -43,6 +43,7 @@ SWEEP_COUNTERS = {
 }
 AOM_SCORES = "aom_pop.aom_chain_scores"
 AOM_RIDGE_GRID = "aom_pop.linear_ridge_grid"
+AOM_FITTED_FIELDS = ("input_coefficients", "predictions", "oof_predictions")
 INTEGER_FIELDS = {
     "candidate_indices",
     "fitted_elements",
@@ -606,21 +607,25 @@ def hdbscan_checks(left: dict, right: dict) -> list[dict]:
     ]
 
 
+def aom_score_fields(score_rows, score_only, fitted_elements) -> dict:
+    """The comparable fields of the native AOM candidate score table."""
+    return {
+        "candidate_indices": score_rows[:, :3],
+        "ridge_lambdas": score_rows[:, 3],
+        "cv_rmse": score_rows[:, 4],
+        "score_only": score_only,
+        "fitted_elements": fitted_elements,
+    }
+
+
 def score_aom_candidates(data: dict, params: dict, reference: bool) -> dict:
     from n4m.roles import AomChainScores
 
     x, y, folds = (data[key] for key in ("X", "Y", "fold_ids"))
-    fit_fields = ("input_coefficients", "predictions", "oof_predictions")
     if not reference:
         result = AomChainScores(**params).run(x, y, fold_ids=folds)
-        score_rows = result["candidate_scores"]
-        return {
-            "candidate_indices": score_rows[:, :3],
-            "ridge_lambdas": score_rows[:, 3],
-            "cv_rmse": score_rows[:, 4],
-            "score_only": result["score_only"],
-            "fitted_elements": sum(result[key].size for key in fit_fields),
-        }
+        return aom_score_fields(result["candidate_scores"], result["score_only"],
+                                sum(result[key].size for key in AOM_FITTED_FIELDS))
     lambdas = params["ridge_lambdas"]
     padded = np.pad(x, ((0, 0), (1, 1)))
     views = (x, (padded[:, 2:] - padded[:, :-2]) / 2.0)

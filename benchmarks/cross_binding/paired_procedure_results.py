@@ -30,8 +30,16 @@ from benchmarks.cross_binding.pipeline_qualification import (
     read_archives,
     write_json,
 )
-from benchmarks.cross_binding.run_diagnostic_procedure_hosts import field_from_output
+from benchmarks.cross_binding.run_diagnostic_procedure_hosts import (
+    field_from_output,
+    native_values,
+)
 from benchmarks.cross_binding.run_r_diagnostic_cohort import comparison
+from benchmarks.cross_binding.sdk_diagnostic_supplements import (
+    AOM_FITTED_FIELDS,
+    AOM_SCORES,
+    aom_score_fields,
+)
 
 CONTROLLERS = {
     "octave": "controller:methods.octave.diagnostic-chart",
@@ -147,11 +155,24 @@ def record_receipt(path, opened, row, route, runtime, source, identities, order)
     }
 
 
-def project_output(expected, result, projection):
+def project_output(expected, result, projection, method):
     """Align typed procedure outputs with the field names and coordinates of the binding archive."""
     if set(expected["fields"]) != set(projection):
         raise ValueError("The field map must account for every archived diagnostic field")
     by_name = {item["name"]: item for item in result["outputs"]}
+    if method == AOM_SCORES:
+        import numpy as np
+
+        fitted = sum(len(native_values(by_name[name])) for name in AOM_FITTED_FIELDS)
+        table, score_only = by_name["candidate_scores"], by_name["score_only"]
+        if fitted or score_only["value"] != 1.0 or table["kind"] != "double_matrix" or table["cols"] < 5:
+            raise ValueError("The AOM score-only chart must return candidate scores and empty fitted outputs")
+        decoded = aom_score_fields(np.asarray(table["values"]), score_only["value"], fitted)
+        if decoded.keys() != expected["fields"].keys():
+            raise ValueError("The AOM score chart differs from the archived field contract")
+        fields = {name: field_from_output({"name": name, "kind": "double_matrix", "values": [np.ravel(values).tolist()]},
+                                          expected["fields"][name]) for name, values in decoded.items()}
+        return {**expected, "fields": fields}, []
     fields, missing = {}, []
     for name, template in expected["fields"].items():
         mapped = projection[name]
@@ -170,7 +191,7 @@ def field_comparisons(primary, reference, result, projection, route):
     comparator, = reference["result"]["outputs"]
     if primary["datasetSha256"] != reference["datasetSha256"] or set(expected["fields"]) != set(comparator["fields"]):
         raise ValueError("The paired diagnostic binding and reference must describe the same input and fields")
-    actual, missing = project_output(expected, result, projection)
+    actual, missing = project_output(expected, result, projection, primary["run"]["method"])
     fields = actual["fields"]
     edges = {}
     for key, operand in (("binding", expected), ("reference", comparator)):
@@ -212,7 +233,7 @@ def comparison_projection(proof, role, primary, reference, projection):
     if not measured["complete"] or measured != proof["fieldComparisons"]:
         raise ValueError(f"{route.binding}: the paired chart field checks are incomplete or differ from the receipt")
     (expected,) = primary["result"]["outputs"]
-    output, _ = project_output(expected, result, projection)
+    output, _ = project_output(expected, result, projection, primary["run"]["method"])
     comparisons = [dict(edge, right_archive_sha256=operand["sha256"])
                    for label, operand in (("binding", primary), ("reference", reference)) for edge in measured[label]]
     return output, comparisons

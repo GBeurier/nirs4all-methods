@@ -253,9 +253,19 @@ def field_from_output(output: dict, template: dict) -> dict:
     if len(native) != math.prod(shape):
         raise Refused(f"{output['name']}: {len(native)} values cannot fill the archived shape {shape}")
     if dtype.startswith(("int", "uint")):
-        values = [int(wire_float(value)) for value in native]
-        if any(wire_float(a) != b for a, b in zip(native, values, strict=True)):
-            raise Refused(f"{output['name']}: a non-integer value cannot be an {dtype} field")
+        import numpy as np
+
+        limits = np.iinfo(dtype)
+        values = []
+        for value in native:
+            try:
+                # The procedure wire can store exact int64 values as decimal text.
+                number = int(value) if isinstance(value, (int, str)) else wire_float(value)
+            except ValueError:
+                number = wire_float(value)
+            if (isinstance(number, float) and not number.is_integer()) or not limits.min <= number <= limits.max:
+                raise Refused(f"{output['name']}: a non-integer or out-of-range value cannot be an {dtype} field")
+            values.append(int(number))
     else:
         numbers = [wire_float(value) for value in native]
         values = [None if math.isnan(v) else str(v) if math.isinf(v) else v for v in numbers]
