@@ -166,15 +166,18 @@ def source_cases(args, index):
     for method, entry in sorted(matrix["methods"].items()):
         if args.method and method not in args.method:
             continue
-        by_id = {case["id"]: case for case in index[method]["cases"]}
+        by_id = {case["id"]: case for case in index.get(method, {}).get("cases", ())}
         for scope in entry["scopes"]:
             if scope["operation"] != "prediction" or scope["host"] != "Python" or (
                 scope["bindings"]["r"]["status"] != "missing"
             ):
                 continue
-            case = by_id[scope["id"]]
-            if requested and f"{method}/{case['id']}" not in requested:
+            scope_id = scope["id"]
+            if requested and f"{method}/{scope_id}" not in requested:
                 continue
+            case = by_id.get(scope_id)
+            if case is None:
+                raise ValueError(f"{method}/{scope_id}: no matching case in the SDK preview")
             if case["native"] != scope["primary"]["path"]:
                 raise ValueError(f"{method}/{case['id']}: different source archive from the matrix")
             yield method, case, scope["primary"]["sha256"]

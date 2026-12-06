@@ -1,5 +1,8 @@
 """Select archived Python SDK regressions for a host replay and attest their estimator inputs."""
 
+import json
+from argparse import Namespace
+
 import pytest
 
 from benchmarks.cross_binding import archived_prediction_sources as sources
@@ -50,6 +53,24 @@ def test_selection_filters_by_method_and_case_and_never_takes_another_kind():
     assert selected(cases=["other.method/sdk"], **options) == [("other.method", "sdk")]
     assert selected(kinds=("classification",), **options) == [(METHOD, "class")]
     assert ("aom_pop.aom_pls", "build") not in selected(source_run="python-dev-release-builds-e1168a37", matched=False)
+
+
+def test_r_matrix_selection_skips_absent_catalog_entries_without_requested_scopes(tmp_path):
+    from benchmarks.cross_binding.run_r_matched_predictions import source_cases
+
+    scope = {"id": "sdk", "operation": "prediction", "host": "Python",
+             "bindings": {"r": {"status": "missing"}},
+             "primary": {"path": "python-binding.n4a", "sha256": "a" * 64}}
+    matrix = {"errors": [], "release_sha": "candidate", "methods": {
+        "model_selection.fanova": {"scopes": []},
+        METHOD: {"scopes": [scope]},
+    }}
+    path = tmp_path / "matrix.json"
+    path.write_text(json.dumps(matrix))
+    args = Namespace(case=[f"{METHOD}/sdk"], method=None, matrix=path, revision="candidate")
+    assert list(source_cases(args, index())) == [(METHOD, case("sdk", "python-binding.n4a"), "a" * 64)]
+    with pytest.raises(ValueError, match="no matching case in the SDK preview"):
+        list(source_cases(args, {}))
 
 
 def source(recorded=None):
