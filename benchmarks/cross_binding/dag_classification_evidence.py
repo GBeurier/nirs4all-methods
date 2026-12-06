@@ -35,12 +35,15 @@ from benchmarks.cross_binding.pipeline_qualification import (
     classification_check,
     classification_delta,
     describe_classification,
+    is_cpp_pipeline_method,
+    is_cpp_pipeline_reference,
     read_archives,
 )
 
 BINDING_TOLERANCE = 1e-12
 HOSTS = ("r", "octave")
 RUN_IDS = {f"{host}-dag-binding": host for host in HOSTS}
+RUST_RUNS = {f"rust-core-{linkage}-dev-release": linkage for linkage in ("linked", "dynamic")}
 LANGUAGES = {"r": "R", "octave": "GNU Octave"}
 DISPLAY_LANGUAGES = {"r": "R", "octave": "Octave"}
 FIELD_PORTS = {"prediction_labels": "oof", "decision_scores": "decision_scores",
@@ -237,6 +240,48 @@ def project_classification_hosts(root, methods):
                 _project_hosts(root, method, case, scenarios[case["id"]], hosts, core, yaml, packaged)
 
 
+def verify_rust_classifier(record, portable, native, match):
+    """Verify a Rust classifier archive against the C++ pipeline and the recorded fresh replay."""
+    run_id = match["id"]
+    linkage = RUST_RUNS[run_id]
+    saved = record["run"]
+    runtime = saved["runtime"]
+    cpp_run = native["run"]
+    cpp = cpp_run["runtime"]
+    method = saved["method"]
+    step = portable["recipe"]["pipeline"][-1]
+    rust = record["recipe"]
+    attestation = runtime["runtime_attestation"]
+    mapping = runtime["loaded_libn4m"]
+    image = attestation["library_path"]
+    requested = attestation["source_library_path"]
+    checks = {
+        "C++ SDK scenario": (is_cpp_pipeline_method(native["recipe"], cpp_run)
+                             or is_cpp_pipeline_reference(native["recipe"], cpp_run))
+        and (cpp_run["method"], cpp_run["scenario"]) == (method, saved["scenario"]),
+        "Python SDK archive": cpp["source_archive_sha256"] == portable["sha256"] == runtime["input_archive_sha256"],
+        "dataset identity": cpp["dataset_sha256"] == native["datasetSha256"] == portable["datasetSha256"]
+        == record["datasetSha256"] == runtime["dataset_sha256"],
+        "Rust pipeline": rust["language"] == "Rust" and rust["engine"] == "nirs4all-core-role-pipeline"
+        and rust["pipeline"] == [{"id": "learner", "operator": f"n4m:{method}", "params": step["params"]}],
+        "Methods build": runtime["build_profile"] == cpp["build_profile"] == "dev-release"
+        and runtime["library_revision"] == cpp["library_revision"]
+        and runtime["native_library_sha256"] == cpp["native_library_sha256"] == attestation["library_sha256"],
+        "effective input matrices": runtime["effective_input_raw_f64le_sha256"] == cpp["effective_input_raw_f64le_sha256"],
+        "library linkage": runtime["core_feature"] == f"methods-{linkage}"
+        and runtime["methods_binding_linkage"] == attestation["linkage"] == linkage
+        and mapping["source"] == "/proc/self/maps" and mapping["after_run"] == [image]
+        and mapping["before_first_call"] == ([requested] if linkage == "linked" else [])
+        and (image == requested) == (linkage == "linked"),
+        "Rust executable": HEX40.fullmatch(runtime["core_revision"]) and HEX64.fullmatch(runtime["rust_executable_sha256"]),
+        "replay": runtime["fitted_state_replay_exact"] is True
+        and match["replay"] == {"archiveSha256": record["sha256"], "exactReplay": True},
+    }
+    if failures := [check for check, ok in checks.items() if not ok]:
+        raise ValueError(f"{method}/{saved['scenario']}/{run_id}: invalid Rust classifier evidence: {', '.join(failures)}")
+    return f"rust_{linkage}"
+
+
 def _project_hosts(root, method, case, scenario, hosts, core, yaml, packaged):
     cpp = case.get("cppNative") or case.get("cppReference")
     if case["kind"] != "classification" or not cpp:
@@ -244,7 +289,7 @@ def _project_hosts(root, method, case, scenario, hosts, core, yaml, packaged):
     variants = scenario["variants"]
     routes = {row.get("bindingRoute") for row in variants}
     names = [host["id"] for host in hosts]
-    if len(set(names)) != len(names) or not set(names) <= {*RUN_IDS, "wasm-core-sdk"}:
+    if len(set(names)) != len(names) or not set(names) <= {*RUN_IDS, *RUST_RUNS, "wasm-core-sdk"}:
         raise ValueError(f"{method}/{case['id']}: invalid classifier host identifiers")
     names = [case["native"], cpp["archive"], case["reference"], *(host["archive"] for host in hosts)]
     paths = [(root / name).resolve() for name in names]
@@ -277,6 +322,11 @@ def _project_hosts(root, method, case, scenario, hosts, core, yaml, packaged):
                 supplemental_ports=True,
             )
             route, row = dag_host_row(record, facts, version, classification_delta(against_cpp))
+        elif run_id in RUST_RUNS:
+            route = verify_rust_classifier(record, portable, native, match)
+            row = {"name": f"Core Rust SDK ({RUST_RUNS[run_id]})", "symbol": f"n4m:{method}", "version": version,
+                   "language": "Rust", "implementationType": "binding", "bindingRoute": route, "status": "measured",
+                   "note": "The stored calibration fit and ordered held-out class outputs reproduced in a fresh Rust process."}
         else:
             step = portable["recipe"]["pipeline"][-1]
             expected_inputs = native["run"]["runtime"]["effective_input_raw_f64le_sha256"]

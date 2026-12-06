@@ -59,6 +59,16 @@ fitted envelope must give identical outputs. The collector checks the Python
 worker's binary64 input fingerprints and compares each field with the same
 field of the operand at `1e-12`, with labels exact.
 
+For already staged classifier cases, run
+`python -m benchmarks.cross_binding.run_rust_classifier_archives` with the
+preview, the exact libn4m, both qualification executables and the catalog method
+IDs. Build both executables with the recorded Core revision. This batch checks
+the effective input hashes against the sealed C++ SDK run on the same dataset
+and replays the calibration fit and ordered held-out predictions in a fresh
+process before it attaches each archive. The scientific reference is the one
+selected by the case. Class labels and each available observation are compared
+separately.
+
 ## Matched spectral transforms
 
 The same executable runs the transforms of the
