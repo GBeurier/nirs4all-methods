@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 """Match Methods training-only augmentation across SDK hosts on one cohort.
 
-The cohort reuses every seeded witness of ``run_augmentation_qualification``
-for the 22 augmentations that ``n4m_augmentation_run`` dispatches. These are
-the only augmentations the nirs4all R SDK accepts. Each case runs:
+The cohort reuses the seeded positional witnesses of
+``run_augmentation_qualification`` for the operators this R SDK driver
+dispatches. Each case runs:
 
 * ``python-sdk-methods`` (binding, owner): the nirs4all Python SDK runs
   ``sample_augmentation`` with the ``n4m.roles`` augmenter and records the
@@ -27,8 +27,8 @@ the only augmentations the nirs4all R SDK accepts. Each case runs:
 Core seals the matched runs and the DAG fold-scope runs as two collections
 per method. ``--replay`` reruns each archived route in a fresh process and
 requires its recorded outputs exactly. The host availability record lists
-the R SDK refusal for every other augmentation, the Core Python refusal and
-the R SDK exports for sample filters.
+the results of the R driver's capability probes. Other SDK hosts have their
+own replay receipts.
 """
 
 from __future__ import annotations
@@ -38,7 +38,6 @@ import hashlib
 import json
 import os
 import subprocess
-from importlib.metadata import version
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -390,7 +389,7 @@ def run_case(witness, settings: dict, native: dict, sdk: dict) -> tuple[dict, di
 
 
 def host_availability(settings: dict) -> dict:
-    """Live refusals of the routes this cohort cannot execute."""
+    """Record the live capability responses of the R SDK driver."""
     covered = set(POSITIONAL)
     others = sorted(
         path.stem
@@ -411,33 +410,6 @@ def host_availability(settings: dict) -> dict:
     # The driver loads a dataset for every plan; this probe does not use it.
     unused = {"sample_ids": ["unused"], "x": [[0.0]], "y": [0.0], "axis": [1.0]}
     (run,) = run_r(settings["r"], {"fit": unused, "evaluate": unused}, [route])["runs"]
-    from nirs4all_core import run_portable_pipeline
-
-    definition = {
-        "name": "augmentation-cohort-core-probe",
-        "pipeline": [
-            {
-                "train_augmentation": {
-                    "class": "n4m.NativeXAugmentation",
-                    "params": {"kind": "gaussian_noise", "values": [0.19], "seed": 107},
-                }
-            },
-            {
-                "model": {
-                    "class": "sklearn.cross_decomposition.PLSRegression",
-                    "params": {"n_components": 1},
-                }
-            },
-        ],
-    }
-    rng = np.random.default_rng(107)
-    try:
-        run_portable_pipeline(
-            definition, {"X": rng.normal(size=(12, 5)), "y": rng.normal(size=12)}
-        )
-        core = {"refused": False, "message": None}
-    except ValueError as error:
-        core = {"refused": True, "message": str(error)}
     return {
         "r_sdk": {
             "unsupported_methods": dict(
@@ -448,15 +420,6 @@ def host_availability(settings: dict) -> dict:
             **run["runtime"],
             **settings["r"]["provenance"],
         },
-        "core_python_portable": {
-            "nirs4all_core_version": version("nirs4all-core"),
-            "train_augmentation": core,
-        },
-        "core_js_wasm": (
-            "Core JS 0.5.0 loadPipelineDefinition only validates and normalizes "
-            "train_augmentation; it exposes no portable pipeline executor, so no "
-            "WASM SDK route runs it. Methods WASM augmentNative is a standalone binding."
-        ),
     }
 
 
@@ -503,8 +466,8 @@ def experiment(args: argparse.Namespace) -> int:
                             "status": comparison["status"],
                         }
                     )
-    write_json(args.out / "host-availability.json", host_availability(settings))
     write_json(args.out / "augmentation-cohort.json", summary)
+    write_json(args.out / "host-availability.json", host_availability(settings))
     return int(any(row["status"] != "pass" for row in summary))
 
 

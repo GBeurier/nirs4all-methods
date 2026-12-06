@@ -2264,11 +2264,10 @@ the same parameters as positional n4m values, with enums as choice indices.
 Core seals the matched runs and the fold-scope runs as two collections for
 each method. `--replay` reruns an archived route in a new process and
 requires the recorded outputs exactly. `host-availability.json` records the
-live R SDK refusal for the other 17 augmentation methods, including Mixup and
-LocalMixup, whose targets change. It also records the Core Python portable
-refusal of `n4m.NativeXAugmentation` and the R SDK exports that match a
-sample filter. The Core JS SDK validates `train_augmentation` definitions but
-has no executor for them.
+capability responses for the installed R SDK route. The generated calibration
+rows and fold-scope receipts cover the positional augmentation interface.
+The host-specific augmentation and supervised mixture campaigns qualify the
+other SDK routes with their own executable receipts.
 
 ```sh
 python -m benchmarks.cross_binding.run_augmentation_cohort \
