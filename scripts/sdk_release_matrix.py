@@ -20,6 +20,7 @@ import json
 import math
 import re
 from collections import Counter, defaultdict
+from io import BytesIO
 from pathlib import Path, PurePosixPath
 from zipfile import BadZipFile, ZipFile
 
@@ -458,7 +459,7 @@ class Archives:
             return None
         payload = resolved.read_bytes()
         try:
-            with ZipFile(resolved) as archive:
+            with ZipFile(BytesIO(payload)) as archive:
                 manifest = json.loads(archive.read("manifest.json"))
                 members = {item["path"]: item["sha256"] for item in manifest["members"]}
                 for member, digest in members.items():
