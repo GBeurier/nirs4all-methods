@@ -40,6 +40,8 @@ from benchmarks.cross_binding.pipeline_qualification import (
 from benchmarks.cross_binding.qualify_registry_selectors import Case, cases
 from benchmarks.cross_binding.run_transform_qualification import runtime_versions
 from benchmarks.cross_binding.selector_library_evidence import (
+    COLUMN_FILTER_PROFILE,
+    COLUMN_REFERENCES,
     PYTHON_DEPENDENCIES,
     PYTHON_SOURCES,
     R_ALTERNATIVE_DEPENDENCIES,
@@ -53,14 +55,9 @@ from benchmarks.parity_timing import registry
 UNIT = "cm-1"
 CAPTURE = "qualification_capture_selection"
 PROFILE = "python-sdk-supervised-selection-v1"
-COLUMN_FILTER_PROFILE = "python-sdk-column-filter-v1"
 INTERVAL_METHOD = "selection.interval"
 INTERVAL_SELECTOR_METHOD = "selection.interval_select"
 INTERVAL_OPERATOR = "n4m.feature_selection.Selector(interval_select)"
-COLUMN_REFERENCES = {
-    "filters.correlation": ("scipy.stats.pearsonr", "scipy"),
-    "filters.variance": ("sklearn.feature_selection.VarianceThreshold", "scikit-learn"),
-}
 
 
 def alternative_versions(package: str, language: str, adapter) -> dict:

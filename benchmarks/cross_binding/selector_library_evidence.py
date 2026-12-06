@@ -14,6 +14,11 @@ its external warning with the declared message and reports ``algorithmEquivalenc
 
 WHOLE_METHOD = "whole-method"
 ADAPTED_PRIMITIVE = "adapted-primitive"
+COLUMN_FILTER_PROFILE = "python-sdk-column-filter-v1"
+COLUMN_REFERENCES = {
+    "filters.correlation": ("scipy.stats.pearsonr", "scipy"),
+    "filters.variance": ("sklearn.feature_selection.VarianceThreshold", "scikit-learn"),
+}
 
 ALTERNATIVES = {
     "selection.cars": {

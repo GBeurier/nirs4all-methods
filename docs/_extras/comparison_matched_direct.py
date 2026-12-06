@@ -26,6 +26,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     describe_classification,
 )
 from benchmarks.cross_binding.retention import direct_evidence as retention
+from benchmarks.cross_binding.selector_library_evidence import COLUMN_FILTER_PROFILE, COLUMN_REFERENCES
 from benchmarks.cross_binding.spectral_estimator_probe import transform_symbol
 
 DIRECT = "direct_vs_live_reference"
@@ -268,9 +269,9 @@ def _selection_alternatives(root, method, case, source, dataset_sha, reference):
 
 
 def _selection_direct(root, method, case, scenario, revision):
-    """Recompute the portable C++ and live R selector edges recorded beside a hosted selection case.
+    """Recompute the portable C++ and live reference edges of a selection case.
 
-    The receipt is written by ``run_direct_selection_cli``. The live reference must be the sealed SDK reference's R policy
+    The receipt is written by ``run_direct_selection_cli``. The live reference must be the sealed SDK reference's callable
     at its archived package versions and reproduce its selection exactly. C++ is then compared with the live reference on
     the selected columns, both fitted on the archived calibration arrays.
     """
@@ -283,38 +284,44 @@ def _selection_direct(root, method, case, scenario, revision):
         dataset_bytes = archive.read("dataset.json")
         sealed = json.loads(archive.read("result.json"))["outputs"][0]["selected_columns"]
         sealed_runtime = json.loads(archive.read("run.json"))["runtime"]
-        sealed_node, = (node for node in json.loads(archive.read("recipe.json"))["pipeline"] if node.get("id") == "test")
+        sealed_recipe = json.loads(archive.read("recipe.json"))
+        sealed_node, = (node for node in sealed_recipe["pipeline"] if node.get("id") == "test")
+    column_filter = sealed_recipe.get("profile") == COLUMN_FILTER_PROFILE
+    sealed_id, live_id, cpp_id = SELECTION_RUNS
+    if column_filter:
+        live_id = "python-reference-direct"
     dataset_sha = hashlib.sha256(dataset_bytes).hexdigest()
     if (schema != SELECTION_SCHEMA or (source["id"], source["method"]) != (case["id"], method)
             or source["reference_archive"] != {"path": case["reference"], "sha256": hashlib.sha256(reference_bytes).hexdigest(),
                                                "dataset_sha256": dataset_sha}):
         raise ValueError(f"{label}: direct selection receipt names another case or reference archive")
     runs = {run["id"]: run for run in source["runs"]}
-    live, cpp = runs[SELECTION_RUNS[1]], runs[SELECTION_RUNS[2]]
+    live, cpp = runs[live_id], runs[cpp_id]
     cpp_node, = cpp["recipe"]["pipeline"]
     live_node, = live["recipe"]["pipeline"]
     archived = json.loads(dataset_bytes)
     inputs = _selection_inputs(archived)
     features = len(archived["fit"]["x"][0])
-    if (live["role"], live["mode"], live["recipe"]["language"]) != ("reference", "out-n4a", "R") or (
+    language = "Python" if column_filter else "R"
+    if (live["role"], live["mode"], live["recipe"]["language"]) != ("reference", "out-n4a", language) or (
             cpp["role"], cpp["mode"], cpp["recipe"]["language"], cpp["runtime"]["build_profile"]) != (
             "direct", "out-n4a", "C++", "dev-release") or cpp["runtime"].get("library_revision") != revision:
-        raise ValueError(f"{label}: expected a live R reference and the portable C++ role at the evidence revision")
+        raise ValueError(f"{label}: expected a live {language} reference and the portable C++ role at the evidence revision")
     if cpp_node["method"] != method or live_node != sealed_node or not parameters_agree(sealed_node["params"], cpp_node["params"]):
         raise ValueError(f"{label}: direct runs use another method or parameters than the sealed reference")
     if live["runtime"].get("reference_versions") != sealed_runtime["reference_versions"] or any(
             run["runtime"].get("dataset_sha256") != dataset_sha or run["runtime"].get("effective_input_sha256") != inputs
             for run in (live, cpp)):
         raise ValueError(f"{label}: direct runs use other package versions or inputs than the sealed reference")
-    columns = {SELECTION_RUNS[0]: sealed, SELECTION_RUNS[1]: live["selected_columns"], SELECTION_RUNS[2]: cpp["selected_columns"]}
+    columns = {sealed_id: sealed, live_id: live["selected_columns"], cpp_id: cpp["selected_columns"]}
     if any(not value or value != sorted(set(value)) for value in columns.values()):
         raise ValueError(f"{label}: selected columns are empty, unsorted or repeated")
     edges = {row["comparison_kind"]: row for row in source["comparisons"]}
     if set(edges) != {DIRECT, REFERENCE} or len(edges) != len(source["comparisons"]):
         raise ValueError(f"{label}: direct selection receipt holds other comparisons")
     try:
-        pairing = _selection_edge(edges[REFERENCE], columns, SELECTION_RUNS[0], SELECTION_RUNS[1])
-        observed = _selection_edge(edges[DIRECT], columns, SELECTION_RUNS[2], SELECTION_RUNS[1])
+        pairing = _selection_edge(edges[REFERENCE], columns, sealed_id, live_id)
+        observed = _selection_edge(edges[DIRECT], columns, cpp_id, live_id)
     except ValueError as error:
         raise ValueError(f"{label}: {error}") from None
     if pairing["status"] != "pass":
@@ -324,21 +331,28 @@ def _selection_direct(root, method, case, scenario, revision):
               "version": runtime["library_version"], "executionRoute": "native_c_abi",
               "referenceCheck": observed["status"],
               "referenceDelta": {"metric": SELECTION_LABEL, "value": observed["membership_differences"], "tolerance": 0},
-              "note": f"{len(columns[SELECTION_RUNS[2]])} of {features} columns selected, compared exactly on the archived rows"}
+              "note": f"{len(columns[cpp_id])} of {features} columns selected, compared exactly on the archived rows"}
     sdk = scenario["reference"]
     named = {key: sdk[key] for key in ("name", "language", "version", "symbol", "displaySymbol",
                                        "implementationScope", "adaptedPolicy") if key in sdk}
-    if not {"displaySymbol", "adaptedPolicy"} <= named.keys():
-        raise ValueError(f"{label}: the sealed reference exposes no proven hosted R implementation")
-    statement = policy_statement(named["adaptedPolicy"], named["displaySymbol"], method)
     versions = live["runtime"]["reference_versions"]
+    if column_filter:
+        operator, package = COLUMN_REFERENCES.get(method, (None, None))
+        if (operator is None or named.get("symbol") != operator or live_node["operator"] != operator
+                or set(versions) != {package} or named.get("version") != versions[package] or source.get("alternatives")):
+            raise ValueError(f"{label}: the sealed column filter exposes no proven stock reference")
+        named["verifiedStockReference"] = True
+        note = f"{named['name']} {versions[package]} called live on the archived calibration rows."
+    else:
+        if not {"displaySymbol", "adaptedPolicy"} <= named.keys():
+            raise ValueError(f"{label}: the sealed reference exposes no proven hosted R implementation")
+        statement = policy_statement(named["adaptedPolicy"], named["displaySymbol"], method)
+        note = f"R {versions['R']} · {named['name']} {versions[named['name']]} called live on the archived calibration rows. {statement}"
     return {
         "id": f"cli/{case['id']}", "label": case["label"], "status": observed["status"],
         "comparisonProtocol": "Direct C++ and reference on matched pipeline inputs",
-        "reference": {**named, "status": "measured",
-                      "note": f"R {versions['R']} · {named['name']} {versions[named['name']]} called live on the archived "
-                              f"calibration rows. {statement}"},
-        "native": native, "libraries": _selection_alternatives(root, method, case, source, dataset_sha, columns[SELECTION_RUNS[1]]),
+        "reference": {**named, "status": "measured", "note": note},
+        "native": native, "libraries": _selection_alternatives(root, method, case, source, dataset_sha, columns[live_id]),
         "variants": [],
         "basisNote": ("Both implementations ran directly on the same binary32 calibration matrix, targets and fold "
                       "identities as the sealed SDK pipeline; the selected columns are compared exactly."),

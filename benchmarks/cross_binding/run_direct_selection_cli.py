@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Run the portable C++ selector and its canonical R reference outside n4a on archived selector inputs.
+"""Run the portable C++ selector and its canonical reference outside n4a on archived selector inputs.
 
 The sealed Python SDK reference archive of a selection case names the R ``pls`` selection policy it ran and the package
 versions it recorded. This runner calls that same policy again, live, through the registry adapter, on the exact fit
-matrix and targets of the archive, and calls the portable C++ role runner (a plain executable over the public C ABI) on the
-same arrays and fold identities. A case is refused, with its reason, unless the live reference reproduces the sealed SDK
-selection exactly and the installed R and package versions equal the archived ones. The receipt has the layout of the
+matrix and targets of the archive. The column-filter profile instead calls its declared stock Python reference. The
+portable C++ role runner uses the same arrays and fold identities. Every live reference must reproduce the sealed SDK
+selection exactly with the same package versions. The receipt has the layout of the
 classification direct receipt, so the staged-preview aggregator keeps and checks it the same way.
 """
 
@@ -16,6 +16,7 @@ import os
 import shutil
 import zipfile
 from collections import Counter, defaultdict
+from importlib.metadata import version
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -37,7 +38,11 @@ from benchmarks.cross_binding.run_selector_qualification import (
     read_sealed,
     source_proof,
 )
-from benchmarks.cross_binding.selector_library_evidence import R_ALTERNATIVE_DEPENDENCIES
+from benchmarks.cross_binding.selector_library_evidence import (
+    COLUMN_FILTER_PROFILE,
+    COLUMN_REFERENCES,
+    R_ALTERNATIVE_DEPENDENCIES,
+)
 from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
 from benchmarks.parity_timing import registry
 
@@ -124,15 +129,19 @@ def _measure(method, case, root, build, revision, live_versions, alternatives=()
     reference = read_sealed(root / case["reference"])
     binding = read_sealed(root / case["native"])
     recipe, run = reference["recipe"], reference["run"]
-    if recipe.get("profile") != PROFILE:
-        return "not a Python SDK supervised selection archive"
-    if (identity := reference_identity(recipe, run["runtime"])) is None:
-        return f"the sealed reference does not prove an R implementation: {refusal(recipe, run['runtime'])}"
-    package = identity["name"]
     archived = run["runtime"]["reference_versions"]
-    if live_versions(package) != archived:
-        return "installed R or package versions differ from the archived reference versions"
     node, native = _node(recipe, "reference"), _node(binding["recipe"], "binding")
+    if recipe.get("profile") == COLUMN_FILTER_PROFILE and method in COLUMN_REFERENCES:
+        operator, package = COLUMN_REFERENCES[method]
+        if node["operator"] != operator or alternatives:
+            return "the archived column filter does not use the declared stock reference"
+        language, live_id, installed = "Python", "python-reference-direct", {package: version(package)}
+    elif recipe.get("profile") == PROFILE and (identity := reference_identity(recipe, run["runtime"])):
+        language, live_id, installed = "R", LIVE, live_versions(identity["name"])
+    else:
+        return f"the sealed reference does not prove a supported selector: {refusal(recipe, run['runtime'])}"
+    if installed != archived:
+        return "installed package versions differ from the archived reference versions"
     # The role also takes parameters its R policy has no use for (the fold count of the supervised C++ selectors).
     if (native["method"], native["registry_id"]) != (method, node["registry_id"]) or not parameters_agree(
             node["params"], native["params"]):
@@ -169,21 +178,21 @@ def _measure(method, case, root, build, revision, live_versions, alternatives=()
         fingerprints["fold_ids"] = hashlib.sha256(np.asarray(folds, dtype="<i8").tobytes()).hexdigest()
     shared = {"dataset_sha256": dataset_sha, "effective_input_sha256": fingerprints}
     runs = [
-        {"id": LIVE, "mode": "out-n4a", "role": "reference", "recipe": {"language": "R", "pipeline": [node]},
+        {"id": live_id, "mode": "out-n4a", "role": "reference", "recipe": {"language": language, "pipeline": [node]},
          "runtime": {**shared, "reference_versions": archived}, "selected_columns": live_columns},
         {"id": CLI, "mode": "out-n4a", "role": "direct", "recipe": {"language": "C++", "pipeline": [
             {**native, "operator": SYMBOL, "operand": "direct"}]},
          "runtime": {**build["metadata"], "symbol": SYMBOL, **shared, "build_profile": PORTABLE, "elapsed_ms": elapsed},
          "selected_columns": cpp_columns},
     ]
-    link = _comparison(LINK, SEALED, LIVE, sealed, live_columns)
+    link = _comparison(LINK, SEALED, live_id, sealed, live_columns)
     if link["status"] != "pass":
         return "the live reference does not reproduce the sealed SDK reference selection"
     result = {
         "id": case["id"], "method": method,
         "reference_archive": {"path": case["reference"], "sha256": reference["sha256"], "dataset_sha256": dataset_sha},
         "runs": runs,
-        "comparisons": [link, _comparison(DIRECT, CLI, LIVE, cpp_columns, live_columns)],
+        "comparisons": [link, _comparison(DIRECT, CLI, live_id, cpp_columns, live_columns)],
     }
     if alternatives:
         result["alternatives"] = _measure_alternatives(
