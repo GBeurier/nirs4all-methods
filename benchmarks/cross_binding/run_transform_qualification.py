@@ -139,10 +139,13 @@ from benchmarks.cross_binding.spectral_estimator_probe import (
 from benchmarks.cross_binding.spectral_live_evidence import (
     BEADS_PARAMS,
     BEADS_TOOLBOX_VERSION,
+    FITTED_LOG_REFERENCE,
     alignment_cases,
     exhaustive_cow,
     exhaustive_dtw,
+    fitted_log_offset,
     intervals_reference,
+    log_with_offset,
     octave_beads,
     standard_normal_variate,
     verify_declared_unit,
@@ -489,16 +492,11 @@ class LogReference(TransformerMixin, BaseEstimator):
         self.min_value = min_value
 
     def fit(self, X, y=None):
-        minimum = (X + self.offset).min()
-        self.offset_ = self.offset
-        if self.auto_offset and minimum <= 0:
-            self.offset_ += self.min_value - minimum
+        self.offset_ = fitted_log_offset(X, self.offset, self.auto_offset, self.min_value)
         return self
 
     def transform(self, X):
-        shifted = X + self.offset_
-        values = np.log(np.where(shifted > 0, shifted, self.min_value))
-        return values / np.log(self.base) if self.base else values
+        return log_with_offset(X, self.offset_, self.base, self.min_value)
 
 
 class WindowedMSCReference(TransformerMixin, BaseEstimator):
@@ -959,7 +957,7 @@ def transform_estimator(symbol: str, params: dict):
         "n4m.roles.OSC": OSC,
         "numpy.linalg.norm (block RMS)": BlockRmsReference,
         "numpy.linalg.norm": CalibrationColumnL2,
-        "numpy.log (fitted offset)": LogReference,
+        FITTED_LOG_REFERENCE: LogReference,
         "scipy.linalg.lstsq (windowed MSC)": WindowedMSCReference,
         "scipy.linalg.lstsq (EMSC)": EMSCReference,
         "numpy.corrcoef+numpy.average (VSN)": VSNReference,
@@ -2269,7 +2267,7 @@ def collect_calibration_transforms(output: Path, core_sdk: Path, node: str) -> N
         profiles.append(
             TransformProfile(
                 "preprocessing.scaling.log_transform",
-                "numpy.log (fitted offset)",
+                FITTED_LOG_REFERENCE,
                 params,
                 "n4m.roles.LogTransform",
                 params,

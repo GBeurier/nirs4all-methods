@@ -32,6 +32,7 @@ from benchmarks.cross_binding.validation_limits import BEADS_INPUT_SHA256
 
 SPLINE_SMOOTHING = "augmentation.splines.spline_smoothing"
 SPLINE_REFERENCE_PACKAGES = {"numpy": "1.26.4", "scipy": "1.11.4"}
+FITTED_LOG_REFERENCE = "numpy.log (fitted offset)"
 Q_RESIDUALS = "utilities.q_residuals"
 Q_RESIDUALS_LIMIT_ATOL = 1e-6
 
@@ -1550,6 +1551,21 @@ def derivative_cases(x):
         )
 
 
+def fitted_log_offset(training, offset, auto_offset, min_value):
+    """Derive the offset from the calibration data under the log-domain policy."""
+    if not auto_offset:
+        return offset
+    minimum = (training + offset).min()
+    return offset + (min_value - minimum) if minimum <= 0 else offset
+
+
+def log_with_offset(values, offset, base, min_value):
+    """Apply a calibrated log offset, substituting the floor outside the domain."""
+    shifted = values + offset
+    result = np.log(np.where(shifted > 0, shifted, min_value))
+    return result / np.log(base) if base else result
+
+
 def scaling_cases(x, rng):
     from itertools import product
 
@@ -1651,11 +1667,8 @@ def scaling_cases(x, rng):
         )
 
     def fitted_log(training, query, base, auto_offset, offset, min_value):
-        minimum = training.min()
-        shift = min_value - minimum if auto_offset and minimum + offset <= 0 else offset
-        values = query + shift
-        result = np.log(np.where(values > 0, values, min_value))
-        return result / np.log(base) if base else result
+        shift = fitted_log_offset(training, offset, auto_offset, min_value)
+        return log_with_offset(query, shift, base, min_value)
 
     training = x - x.mean()
     query = evaluation - x.mean()
@@ -1665,7 +1678,7 @@ def scaling_cases(x, rng):
         yield case(
             "log_transform",
             f"base-{base}-auto-{auto}",
-            "numpy.log + numpy.where",
+            FITTED_LOG_REFERENCE,
             ("numpy",),
             lambda params=params: fitted_log(training, query, **params),
             params,
