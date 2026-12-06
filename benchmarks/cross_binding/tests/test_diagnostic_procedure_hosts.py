@@ -98,6 +98,28 @@ def test_normalization_requires_the_archived_baseline_values_in_order():
     assert not paired.role_rows_match(record, result, source, ids)
 
 
+def test_feature_axis_belongs_to_the_input_columns_not_its_sample_ids():
+    ids = ["fit-1", "fit-2"]
+    axis = {"dtype": "float64", "shape": [3], "values": [1400.0, 1450.0, 1500.0]}
+    source = {
+        "dataset": {"fit": {"x": {"shape": [2, 3]}}, "auxiliary": {"axis": axis}},
+        "datasetSha256": "a" * 64, "run": {"method": "utilities.signal_type_detector"},
+    }
+    record = {"input_data_identities": [{
+        "requirement_key": "chart:diagnostic.x",
+        "data_content_fingerprint": "a" * 64,
+    }]}
+    result = {"node_id": "chart:diagnostic", "input_port": "x", "role_inputs": {"axis": "x"},
+              "role_sample_ids": {}}
+    assert paired.role_rows_match(record, result, source, ids)
+    original = paired.axis_fingerprint(source)
+    axis["values"][1] = 1460.0
+    assert paired.axis_fingerprint(source) != original
+    assert not paired.role_rows_match(record, {**result, "role_sample_ids": {"axis": ids}}, source, ids)
+    axis["values"].pop()
+    assert not paired.role_rows_match(record, result, source, ids)
+
+
 # ---- parameters -----------------------------------------------------------------------------------------------
 
 

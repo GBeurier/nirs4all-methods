@@ -119,9 +119,33 @@ def procedure_sample_ids(source):
     return [ids[position] for position in positions]
 
 
+def axis_fingerprint(source):
+    """Hash the archived binary64 coordinates in their feature order."""
+    dataset = source["dataset"]
+    axis = (dataset.get("auxiliary") or {}).get("axis", {})
+    shape = dataset["fit"]["x"]["shape"]
+    values = axis.get("values", [])
+    if (len(shape) != 2 or axis.get("dtype") != "float64"
+            or axis.get("shape") != [shape[1]] or len(values) != shape[1]
+            or not all(type(value) in (float, int) and math.isfinite(value) for value in values)):
+        return None
+    return hashlib.sha256(struct.pack(f"<{len(values)}d", *values)).hexdigest()
+
+
 def role_rows_match(record, result, source, ids):
     """Attest aligned rows or a separate domain against the verified raw input."""
-    ports, rows = result["role_inputs"], result["role_sample_ids"]
+    ports, rows = result["role_inputs"], result.get("role_sample_ids", {})
+    if "axis" in ports:
+        if (ports["axis"] != result["input_port"] or axis_fingerprint(source) is None
+                or not any(
+                    item["requirement_key"] == f"{result['node_id']}.{result['input_port']}"
+                    and item["data_content_fingerprint"] == source["datasetSha256"]
+                    for item in record["input_data_identities"]
+                )):
+            return False
+        ports = {name: port for name, port in ports.items() if name != "axis"}
+        if not ports:
+            return not rows
     if not ports or ports.keys() != rows.keys():
         return False
     if source["run"]["method"] == "model_selection.normalize_loss":
@@ -197,6 +221,7 @@ def record_receipt(path, opened, row, route, runtime, source, identities, order)
     roots = {item["id"]: item["storage"]["root_sha256"] for item in manifest["artifacts"]
              if item["id"] in links and item["storage"]["kind"] == "reference"}
     expected_roots = {f"input.{item['id']}": item["identity"]["fingerprint"] for item in identities}
+    axis_sha = axis_fingerprint(source) if "axis" in result["role_inputs"] else None
     if (
         opened["sha256"] != row["archive_sha256"]
         or row.get("source_archive_sha256", source["sha256"]) != source["sha256"]
@@ -209,6 +234,7 @@ def record_receipt(path, opened, row, route, runtime, source, identities, order)
         or result["sample_ids"] != ids or record["training_sample_ids"] != ids
         or json.loads(opened["trainingSampleIdsJson"]) != ids
         or not role_rows_match(record, result, source, ids)
+        or row.get("axis_binary64_le_sha256") != axis_sha
         or row["record_fingerprint"] != record["record_fingerprint"]
         or row["result_fingerprint"] != result["result_fingerprint"]
         or row.get("cold_reproduced") is not True
@@ -230,6 +256,7 @@ def record_receipt(path, opened, row, route, runtime, source, identities, order)
         "controllerId": controller["controller_id"], "controllerVersion": controller_version,
         "methodsVersion": version, "methodsBinarySha256": binary_sha,
         "coldReproducedByProducer": True,
+        **({"axisBinary64LeSha256": axis_sha} if axis_sha is not None else {}),
         **({"methodsBindingLinkage": runtime["linkage"], "linkageSource": "producer_receipt"} if route in RUST_LINKAGE else {}),
     }
 
@@ -316,6 +343,7 @@ def comparison_projection(proof, role, primary, reference, projection):
     source = primary["run"]["runtime"]
     dataset, recipe = (role["artifacts"][f"input.{name}"]["identity"]["fingerprint"] for name in ("dataset", "recipe"))
     ids = procedure_sample_ids(primary)
+    axis_sha = axis_fingerprint(primary) if "axis" in result["role_inputs"] else None
     if not (
         proof["rowOrder"] == "archived" and proof["coldReproducedByProducer"] is True
         and (role["sha256"], reference["sha256"]) == (proof["sha256"], proof["referenceArchiveSha256"])
@@ -329,6 +357,7 @@ def comparison_projection(proof, role, primary, reference, projection):
              else source["methods_library_sha256"] == proof["methodsBinarySha256"])
         and (route.binding not in RUST_LINKAGE or proof["methodsBindingLinkage"] == RUST_LINKAGE[route.binding])
         and (dataset, recipe) == (primary["datasetSha256"], primary["memberSha256"]["recipe"])
+        and proof.get("axisBinary64LeSha256") == axis_sha
         and set(role["recipe"]) == {"dsl", "training_envelope"}
         and result["operator"] == f"n4m:{primary['run']['method']}" and result["phase"] == "REFIT"
         and result["sample_ids"] == role["training_sample_ids"] == ids
