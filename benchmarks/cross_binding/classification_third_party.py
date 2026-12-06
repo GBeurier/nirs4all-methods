@@ -783,7 +783,9 @@ def match_output_fields(blocks: list[dict], wanted: list[str]) -> list[dict]:
     raise ValueError(f"the chain returns {names}, the compared archive {wanted}")
 
 
-def direct_blocks(profile: Profile, inputs: dict, params: dict, declared: str) -> list[dict]:
+def direct_blocks(
+    profile: Profile, inputs: dict, params: dict, declared: str, *, expected_versions: dict | None = None
+) -> list[dict]:
     """Run a profile's chain once on the archived calibration and held-out rows, outside the SDK graph.
 
     The blocks are built as the SDK graph builds them: labels are the class of the largest output (first on ties) and
@@ -795,6 +797,10 @@ def direct_blocks(profile: Profile, inputs: dict, params: dict, declared: str) -
     adapter = build_adapter(profile, n_classes, params)
     adapter.fit(np.asarray(inputs["fit"]["x"], dtype=np.float64), _one_hot(labels, n_classes), y_labels=labels)
     values = np.asarray(adapter.predict(np.asarray(inputs["evaluate"]["x"], dtype=np.float64)), dtype=np.float64)
+    if expected_versions is not None:
+        versions = identity_of(profile, getattr(adapter, "receipt", None))
+        if versions != expected_versions:
+            raise ValueError(f"{profile.run_id} used {versions}. The selected reference used {expected_versions}.")
     if hasattr(adapter, "assert_converged"):
         adapter.assert_converged()
     ids = inputs["evaluate"]["sample_ids"]

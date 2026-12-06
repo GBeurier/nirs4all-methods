@@ -125,11 +125,13 @@ def run_reference(method: str, case, inputs: dict, matrices: dict, declared: str
                         inputs["classes"], inputs["evaluate"]["sample_ids"], fields)
 
 
-def run_chain(inputs: dict, params: dict, declared: str, wanted: list[str]) -> list[dict]:
+def run_chain(inputs: dict, params: dict, declared: str, reference: dict) -> list[dict]:
     """The output of the independent reference chain, run directly outside the SDK graph, with the fields of its archive."""
     from benchmarks.cross_binding.run_classification_reference_chain import PROFILE
 
-    return match_output_fields(direct_blocks(PROFILE, inputs, params, declared), wanted)
+    versions = reference["run"]["runtime"]["reference_versions"]
+    wanted = [block["name"] for block in reference["result"]["outputs"]]
+    return match_output_fields(direct_blocks(PROFILE, inputs, params, declared, expected_versions=versions), wanted)
 
 
 def run_pipeline(scenario: str, inputs: dict, recipe: dict, fields, runner: dict) -> tuple[list[dict], dict, dict]:
@@ -152,13 +154,23 @@ def measure_case(args, case_dir: Path, runners: dict) -> dict:
     builds = [build for build in routes["builds"] if build in runners]
     paths = [evidence / f"python-{build}.n4a" for build in builds]
     chain = args.reference_chain
+    reference_archive = routes.get("reference_archive")
     if chain:
         from benchmarks.cross_binding.run_classification_reference_chain import RUN_ID
 
-        # The reference of the scope is the sealed independent chain of the matched case, not the cohort's live reference.
-        paths.append(chain / method / f"{scenario}-matched-routes" / f"{RUN_ID}.n4a")
+        if reference_archive:
+            relative = Path(reference_archive)
+            if relative != Path(method) / scenario / f"{RUN_ID}.n4a":
+                raise ValueError(f"{method}/{scenario}: the matched cohort selected another reference")
+            paths.append(chain / relative)
+            reference_scenario = scenario
+        else:
+            reference_scenario = f"{scenario}-matched-routes"
+            paths.append(chain / method / reference_scenario / f"{RUN_ID}.n4a")
         reference_id = "r-reference"
     else:
+        if reference_archive and Path(reference_archive).name != "python-reference.n4a":
+            raise ValueError(f"{method}/{scenario}: provide the selected reference through --reference-chain")
         paths.append(case_dir / "reference-evidence" / f"{scenario}-reference" / "python-reference.n4a")
         reference_id = "python-reference"
     *sdk_records, reference = read_archives(paths, args.core_sdk, args.node)
@@ -176,8 +188,12 @@ def measure_case(args, case_dir: Path, runners: dict) -> dict:
             or portable["recipe"] != recipe or list(fields) != [f for f in CLASS_FIELDS if f in fields]
             or tolerance != case.tolerance
             or (reference["run"]["runtime"]["reference_versions"] != reference_versions(case) and not chain)
-            or (chain and (reference["run"]["role"] != "reference" or reference["run"]["scenario"]
-                           != f"{scenario}-matched-routes"))):
+            or (chain and (
+                reference["run"]["role"] != "reference"
+                or reference["run"]["method"] != method
+                or reference["run"]["scenario"] != reference_scenario
+                or (reference_archive and reference["sha256"] != routes["reference_archive_sha256"])
+            ))):
         raise ValueError(f"{method}/{scenario}: archives, recipe, fields or tolerance differ from the case")
     matrices = {"x_train": np.asarray(inputs["fit"]["x"], dtype=np.float64),
                 "y_train": np.asarray(inputs["fit"]["y"], dtype=np.float64),
@@ -204,7 +220,7 @@ def measure_case(args, case_dir: Path, runners: dict) -> dict:
         })
     direct = {run["runtime"]["build_profile"]: run for run in runs}
     if chain:
-        live = run_chain(inputs, case.params, declared, [block["name"] for block in reference["result"]["outputs"]])
+        live = run_chain(inputs, case.params, declared, reference)
         # The chain is an R chain driven from Python: its own process receipt names the languages and packages.
         live_run = {"id": "r-reference-direct", "language": "R",
                     "runtime": {**shared, "reference_versions": reference["run"]["runtime"]["reference_versions"],
@@ -339,7 +355,7 @@ def main() -> int:
     parser.add_argument("--case", action="append", help="Case directory name (default: every case)")
     parser.add_argument("--build", nargs=2, action="append", metavar=("PROFILE", "LIBRARY"))
     parser.add_argument("--reference-chain", type=Path,
-                        help="--out of run_classification_reference_chain: use its sealed R chain as the reference")
+                        help="Preview or reference-chain output containing the selected R reference")
     parser.add_argument("--attach-preview", type=Path, help="Staged preview to copy with the direct receipts")
     parser.add_argument("--measured", type=Path, help="--out of an earlier measurement, for --attach-preview")
     args = parser.parse_args()

@@ -4,14 +4,15 @@
 The source is a Python SDK classification archive written by
 ``run_classification_qualification``. The runner regenerates the registry
 case and requires the archived dataset and both recipes to equal it. It then
-runs the same SDK recipe on each frozen CPU build, re-runs the live
-independent reference, and fits the owner classifier through the Core WASM
+runs the same SDK recipe on each frozen CPU build, uses the reference selected
+by the preview, and fits the owner classifier through the Core WASM
 role pipeline on the same class codes. Every route returns the held-out
 labels in the archived class order and each per-class output that the
 method's native manifest exposes (``decision_function`` as decision scores,
 ``predict_proba`` as probabilities). Fields are compared only with the field
-of the same name. The live reference is compared on the archived recipe's
-declared field. The Rust Core route consumes the sealed build operands with
+of the same name. The Python reference is refit on the archived case. An
+independent chain already sealed by the SDK is compared using that exact
+archive. The Rust Core route consumes the sealed build operands with
 ``rust_pls_qualification``. The standalone C++ endpoint has no classifier;
 with ``--standalone-cpp`` its refusal is probed and recorded.
 """
@@ -191,7 +192,12 @@ def run_case(args: argparse.Namespace) -> bool:
     case = find_case(method, args.scenario)
     source_dir = args.preview / method / args.scenario
     binding_archive = source_dir / "python-binding.n4a"
-    reference_archive = source_dir / "python-reference.n4a"
+    preview = json.loads((args.preview / "index.json").read_bytes())
+    (scope,) = (scope for scope in preview[method]["cases"] if scope["id"] == args.scenario)
+    reference_archive = args.preview / scope["reference"]
+    if reference_archive.parent != source_dir:
+        raise ValueError("The selected reference archive is outside the classifier case")
+    reference_id = reference_archive.stem
     source = read_archive(binding_archive, args.core_sdk, args.node)
     reference_source = read_archive(reference_archive, args.core_sdk, args.node)
     # Use the member bytes that Core verified, not Node's JSON round trip.
@@ -206,10 +212,20 @@ def run_case(args: argparse.Namespace) -> bool:
     engine = default_engine(method)
     recipe = case_recipe(method, case, "binding", engine)
     reference_recipe = case_recipe(method, case, "reference", engine)
+    if reference_id != "python-reference":
+        from benchmarks.cross_binding.classification_third_party import LOGISTIC, third_party_recipe
+        from benchmarks.cross_binding.run_classification_reference_chain import PROFILE, RUN_ID
+
+        if (method, reference_id) != (LOGISTIC, RUN_ID):
+            raise ValueError(f"{method}: no runner for classifier reference {reference_id}")
+        reference_recipe = third_party_recipe(recipe, PROFILE)
     if (
         inputs != json.loads(json.dumps(case_inputs(case)))
         or source["recipe"] != recipe
         or reference_source["recipe"] != reference_recipe
+        or reference_source["run"]["method"] != method
+        or reference_source["run"]["scenario"] != args.scenario
+        or reference_source["run"]["role"] != "reference"
     ):
         raise ValueError(
             "Archived inputs or recipes differ from the regenerated registry case"
@@ -288,27 +304,32 @@ def run_case(args: argparse.Namespace) -> bool:
                 "pipeline_variant_vs_portable",
                 build_profile=build,
             )
-    reference_job = args.out / "reference-job.json"
-    write_json(
-        reference_job,
-        {"case": args.scenario, "inputs": inputs, "recipe": reference_recipe},
-    )
-    portable_library = Path(dict(args.build)[PORTABLE]).resolve()
-    reference = run_build(
-        reference_job, PORTABLE, portable_library, None, "", worker_module=module
-    )
     archived_versions = reference_source["run"]["runtime"]["reference_versions"]
-    if reference["runtime"]["reference_versions"] != archived_versions:
-        raise ValueError("The live reference version differs from the archived reference")
-    reference["runtime"].update(dataset_sha256=fingerprint)
-    reference.update(
-        id="python-reference", role="reference", mode="in-n4a", recipe=reference_recipe
-    )
+    evidence_sets = {"evidence": (runs, "matched-routes")}
+    reference = reference_source["result"]
+    if reference_id == "python-reference":
+        reference_job = args.out / "reference-job.json"
+        write_json(
+            reference_job,
+            {"case": args.scenario, "inputs": inputs, "recipe": reference_recipe},
+        )
+        portable_library = Path(dict(args.build)[PORTABLE]).resolve()
+        reference = run_build(
+            reference_job, PORTABLE, portable_library, None, "", worker_module=module
+        )
+        if reference["runtime"]["reference_versions"] != archived_versions:
+            raise ValueError("The live reference version differs from the archived reference")
+        reference["runtime"].update(dataset_sha256=fingerprint)
+        reference.update(
+            id=reference_id, role="reference", mode="in-n4a", recipe=reference_recipe
+        )
+        evidence_sets["reference-evidence"] = ([reference], "reference")
     record(
         classification_check(
-            portable, reference, case.tolerance, portable["id"], reference["id"]
+            portable, reference, case.tolerance, portable["id"], reference_id
         ),
         "pipeline_vs_reference",
+        reference_archive_sha256=reference_source["sha256"],
     )
     excluded = {}
     if args.methods_sdk:
@@ -332,18 +353,15 @@ def run_case(args: argparse.Namespace) -> bool:
             "n4m_qualify_predict has no classifier request or label/score output "
             f"(probe exit {probe['exit_code']}: {probe['stderr']})"
         )
-    for name, value in (
-        ("evidence", {"runs": runs, "suffix": "matched-routes"}),
-        ("reference-evidence", {"runs": [reference], "suffix": "reference"}),
-    ):
+    for name, (operands, suffix) in evidence_sets.items():
         collect(
             {
                 "method_id": method,
                 "cases": [
                     {
-                        "id": f"{args.scenario}-{value['suffix']}",
+                        "id": f"{args.scenario}-{suffix}",
                         "inputs": inputs,
-                        "runs": value["runs"],
+                        "runs": operands,
                         "comparisons": checks if name == "evidence" else [],
                     }
                 ],
@@ -355,7 +373,7 @@ def run_case(args: argparse.Namespace) -> bool:
             language_nodes={"JavaScript": "0"},
         )
     # Reopen every sealed run through Core and require the measured receipt.
-    for name, suffix in (("evidence", "matched-routes"), ("reference-evidence", "reference")):
+    for name, (_, suffix) in evidence_sets.items():
         index = json.loads((args.out / name / "comparison-index.json").read_bytes())
         for run in index["cases"][0]["runs"]:
             checked = read_archive(args.out / name / run["archive"], args.core_sdk, args.node)
@@ -373,6 +391,8 @@ def run_case(args: argparse.Namespace) -> bool:
             "binding_fields": ["prediction_labels", *fields],
             "builds": [build for build, _ in args.build],
             "reference_versions": archived_versions,
+            "reference_archive": scope["reference"],
+            "reference_archive_sha256": reference_source["sha256"],
             "comparisons": {
                 kind: sum(check["comparison_kind"] == kind for check in checks)
                 for kind in sorted({check["comparison_kind"] for check in checks})

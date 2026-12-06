@@ -740,6 +740,23 @@ def test_the_direct_run_builds_the_blocks_the_sdk_graph_builds(monkeypatch):
     assert direct_blocks(chain, DATA, {"n_components": 2}, "prediction_labels") == blocks(["cedar", "fir", "oak", "cedar"])
 
 
+def test_direct_r_reference_admits_the_package_versions_observed_at_prediction(monkeypatch):
+    versions = {"R": "4.3.3", "pls": "2.8-5", "mgcv": "1.9-3"}
+
+    class RemoteReference(FakeAdapter):
+        def predict(self, X):
+            self.receipt = versions
+            return super().predict(X)
+
+    profile = equivalent_profile(LOGISTIC)
+    monkeypatch.setattr(third, "build_adapter", lambda *_: RemoteReference(np.eye(3)[[0, 1, 2, 0]]))
+    result = direct_blocks(profile, DATA, {"n_components": 2}, "prediction_labels", expected_versions=versions)
+    assert result == blocks(["cedar", "fir", "oak", "cedar"])
+    with pytest.raises(ValueError, match="The selected reference used"):
+        direct_blocks(profile, DATA, {"n_components": 2}, "prediction_labels",
+                      expected_versions={**versions, "mgcv": "1.9-2"})
+
+
 def test_the_output_digest_is_the_canonical_digest_of_the_blocks():
     first = blocks(["cedar", "fir", "oak", "cedar"], "decision_scores")
     reordered = [{key: block[key] for key in sorted(block, reverse=True)} for block in first]
