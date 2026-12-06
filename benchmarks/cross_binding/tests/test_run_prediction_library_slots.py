@@ -146,3 +146,12 @@ def test_stage_never_rewrites_the_shared_index(monkeypatch, tmp_path):
     assert (
         out / METHOD / "case" / "python-third-party-ikpls.n4a"
     ).read_bytes() == b"slot"
+
+    def reject(*_):
+        raise ValueError("slot evidence differs")
+
+    monkeypatch.setattr(slots, "prediction_libraries", reject)
+    args.out = tmp_path / "rejected"
+    with pytest.raises(ValueError, match="slot evidence differs"):
+        slots.stage(args)
+    assert not args.out.exists()

@@ -27,6 +27,7 @@ from collections import Counter
 from hashlib import sha256
 from importlib.metadata import version
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from benchmarks.cross_binding.pipeline_qualification import (
     collect,
@@ -46,6 +47,7 @@ from benchmarks.cross_binding.prediction_library_evidence import (
     library_profiles,
     library_row,
     prediction_libraries,
+    project_matched_prediction_slots,
 )
 
 TIMING_SCOPE = "One nirs4all.run call including CV, calibration refit and prediction"
@@ -320,11 +322,12 @@ def campaign_runtime(core_sdk: Path, stock) -> dict:
     }
 
 
-def stage(args) -> int:
-    """Copy a preview and add the measured slots with the library rows the verifier re-derives."""
+def _stage_slots(args, output: Path) -> Counter[str]:
+    """Copy a preview and derive the library rows from its measured slot archives."""
     results = {path.name: path for path in args.results.iterdir() if path.is_dir()}
-    shutil.copytree(args.preview, args.out, copy_function=os.link)
-    catalog = json.loads((args.out / "index.json").read_bytes())
+    copy = os.link if args.preview.stat().st_dev == output.parent.stat().st_dev else shutil.copy2
+    shutil.copytree(args.preview, output, copy_function=copy)
+    catalog = json.loads((output / "index.json").read_bytes())
     added = Counter()
     for method, directory in sorted(results.items()):
         entry = catalog[method]
@@ -332,22 +335,27 @@ def stage(args) -> int:
         cases = {row["id"]: row for row in entry["cases"]}
         for source in sorted(path for path in directory.iterdir() if path.is_dir()):
             case, scenario = cases[source.name], scenarios[source.name]
-            if "matchedReceipt" in case or case.get("kind") not in {None, "prediction"}:
+            if case.get("kind") not in {None, "prediction"}:
                 raise ValueError(
-                    f"{method}/{source.name}: library slots belong to plain prediction scopes"
+                    f"{method}/{source.name}: library slots belong to prediction scopes"
                 )
-            target = args.out / method / source.name
+            target = output / method / source.name
             for member in sorted(source.iterdir()):
                 if (target / member.name).exists():
                     raise ValueError(
                         f"{method}/{source.name}/{member.name}: slot already staged"
                     )
                 shutil.copyfile(member, target / member.name)
+            if "matchedReceipt" in case:
+                added[method] += project_matched_prediction_slots(
+                    output, method, case, scenario, args.core_sdk, args.node
+                )
+                continue
             reference = read_archive(
                 target / "python-reference.n4a", args.core_sdk, args.node
             )
             rows, links = prediction_libraries(
-                args.out,
+                output,
                 method,
                 Path(method) / source.name,
                 reference,
@@ -356,10 +364,19 @@ def stage(args) -> int:
             )
             scenario["libraries"], case["libraryArchives"] = rows, links
             added[method] += len(rows)
-    (
-        args.out / "index.json"
-    ).unlink()  # the copy is hard-linked: never rewrite the shared inode
-    write_json(args.out / "index.json", catalog)
+    (output / "index.json").unlink()  # Do not rewrite the source inode when hard-linked.
+    write_json(output / "index.json", catalog)
+    return added
+
+
+def stage(args) -> int:
+    """Publish the new preview only after every requested slot has verified."""
+    if args.out.exists():
+        raise FileExistsError(args.out)
+    with TemporaryDirectory(dir=args.out.parent) as temporary:
+        output = Path(temporary) / "preview"
+        added = _stage_slots(args, output)
+        output.rename(args.out)
     print(json.dumps(dict(added)))
     return 0
 

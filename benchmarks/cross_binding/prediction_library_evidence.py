@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 """Project third-party prediction comparisons against the archived canonical control."""
 
+from pathlib import Path
+
 import numpy as np
 
 from benchmarks.cross_binding.pipeline_qualification import graph_shape, read_archive
@@ -316,3 +318,22 @@ def prediction_libraries(source, method, directory, canonical, sdk, node):
             }
         )
     return rows, links
+
+
+def project_matched_prediction_slots(source, method, case, scenario, sdk, node):
+    """Add separately sealed slots against a matched case's existing reference operand."""
+    reference = Path(case["reference"])
+    directory = reference.parent
+    if not any((source / directory / f"{route}.n4a").is_file()
+               for route in library_profiles(method)):
+        return 0
+    canonical = read_archive(source / reference, sdk, node)
+    rows, links = prediction_libraries(source, method, directory, canonical, sdk, node)
+    existing = {link["path"] for link in case.get("libraryArchives", ())}
+    added = 0
+    for row, link in zip(rows, links, strict=True):
+        if link["path"] not in existing:
+            case.setdefault("libraryArchives", []).append(link)
+            scenario.setdefault("libraries", []).append(row)
+            added += 1
+    return added

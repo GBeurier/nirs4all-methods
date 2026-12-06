@@ -2661,6 +2661,10 @@ def verify_staged_matched(stage, method, case, scenario, sdk, node):
     projected, indexed = project_matched(verified, method, case["id"], stored["hardware"])
     if case.get("kind") == "classification":
         reproject_classification_reference(stage, method, case, indexed, projected, sdk, node)
+    elif indexed.get("kind") == "prediction":
+        from benchmarks.cross_binding.prediction_library_evidence import project_matched_prediction_slots
+
+        project_matched_prediction_slots(stage, method, indexed, projected, sdk, node)
     # C++ receipts, checked limits and local timing receipts are verified by
     # their own producers. Compare the matched receipt's scientific fields.
     # The WASM replay runtime a case names is checked against its packaged copy and the archives by

@@ -4,6 +4,7 @@ from copy import deepcopy
 
 import pytest
 
+from benchmarks.cross_binding import prediction_library_evidence as libraries
 from benchmarks.cross_binding.prediction_library_evidence import (
     IKPLS_SYMBOL,
     MBPLS_SYMBOL,
@@ -14,6 +15,36 @@ from benchmarks.cross_binding.prediction_library_evidence import (
     library_profiles,
     library_row,
 )
+
+
+def test_matched_slots_project_against_the_current_reference(monkeypatch, tmp_path):
+    method = "models.pls.pls_regression"
+    directory = tmp_path / method / "matched"
+    directory.mkdir(parents=True)
+    (directory / "python-third-party-ikpls.n4a").touch()
+    reference = directory / "python-reference.n4a"
+    original = {"name": "R pls"}
+    original_link = {"path": f"{method}/matched/r-pls.n4a"}
+    slot = {"name": "ikpls"}
+    slot_link = {"path": f"{method}/matched/python-third-party-ikpls.n4a"}
+    canonical = object()
+
+    def open_reference(path, sdk, node):
+        assert path == reference
+        return canonical
+
+    def project(source, method_id, relative, operand, sdk, node):
+        assert (source, method_id, source / relative, operand) == (tmp_path, method, directory, canonical)
+        return [slot], [slot_link]
+
+    monkeypatch.setattr(libraries, "read_archive", open_reference)
+    monkeypatch.setattr(libraries, "prediction_libraries", project)
+    case = {"reference": reference.relative_to(tmp_path).as_posix(), "libraryArchives": [original_link]}
+    scenario = {"libraries": [original]}
+    assert libraries.project_matched_prediction_slots(tmp_path, method, case, scenario, None, "node") == 1
+    assert libraries.project_matched_prediction_slots(tmp_path, method, case, scenario, None, "node") == 0
+    assert case["libraryArchives"] == [original_link, slot_link]
+    assert scenario["libraries"] == [original, slot]
 
 
 def test_r_pls_projection_checks_the_pair_and_declared_recipe():
