@@ -33,7 +33,6 @@ EXPLAIN
 FANOVA
 MIXED_EFFECTS
 RANKING
-RANKING_EXTERNAL_DEPENDENCIES
 SHARED_SCORING_CONTRACT
 COMPONENT_ANALYSIS_VALIDATION
 intro/overview
@@ -72,7 +71,6 @@ parity/airpls_stopping
 parity/missing_aware_nipals_imputation
 parity/portable_stack_recipes
 parity/preflight_pca_weak_scores
-ranking_external_probes/README
 dev/index
 ```
 

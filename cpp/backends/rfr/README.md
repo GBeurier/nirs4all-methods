@@ -4,7 +4,7 @@ This directory contains only the header dependency closure required by the
 native fANOVA adapter, copied from
 [`automl/random_forest_run`](https://github.com/automl/random_forest_run) commit
 `1ba17650e734edd3ea536efc91d32815c4874e72`. The reviewed source manifest is
-`docs/ranking_external_probes/rfr-header-manifest.txt`; redundant `../` paths in
+[`UPSTREAM_HEADERS.txt`](UPSTREAM_HEADERS.txt). Redundant `../` paths in
 that manifest are normalized to one physical copy. No binaries or Python
 `fanova` implementation are vendored.
 
@@ -96,9 +96,8 @@ contraction is disabled project-wide. `sqrt` is the only libm call left in the
 adapter translation unit.
 
 All other headers are unmodified. `SOURCES.sha256` records the shipped header
-bytes, including all six patches. The historical probe
-`docs/ranking_external_probes/rfr_probe.cpp` used unpatched upstream headers
-and a standard engine.
+bytes, including all six patches. The initial feasibility probe used
+unpatched upstream headers and a standard engine.
 
 The JSON archive pulled in by `rfr/forests/regression_forest.hpp` is never used by
 n4m. Its RapidJSON derives member iterators from the C++17-deprecated
