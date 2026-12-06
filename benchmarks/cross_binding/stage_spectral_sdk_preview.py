@@ -1267,6 +1267,7 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
         if kind in {None, "prediction"}:
             return False
         return (kind in {"classification", "diagnostics", "stack"} or bool(case.get("libraryArchives"))
+                or "diagnosticProcedureHostReceipt" in case
                 or (kind == "spectra" and case.get("language") == "JavaScript"))
 
     def claims():
@@ -1292,6 +1293,15 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
             path = Path(case["native"])
             primary = open_archives([stage / path], sdk, node)[(stage / path).resolve()]
             verify_prediction_variants(stage, path.parent, primary, case, scenario, sdk, node)
+        if case.get("kind") == "spectra" and (relative := case.get("diagnosticProcedureHostReceipt")):
+            expected = f"{method}/{case['id']}/{PROCEDURE_HOST_RECEIPT}"
+            if relative != expected:
+                raise ValueError(f"{method}/{case['id']}: invalid observation receipt path")
+            receipt_hosts = json.loads((stage / relative).read_bytes())
+            rows, links = procedure_hosts(stage / method, stage, method, case, receipt_hosts, sdk, node)
+            if (scenario["variants"][-len(rows):] != rows
+                    or case["variantArchives"][-len(links):] != links):
+                raise ValueError(f"{method}/{case['id']}: observation rows differ from their archives")
         if relative := case.get("predictionHostReceipt"):
             expected = (Path(case["native"]).parent / "prediction-hosts.json").as_posix()
             if relative != expected:

@@ -462,6 +462,55 @@ run_route <- function(route) {
          runtime = c(runtime, list(elapsed_ms = elapsed_ms))), output)
 }
 
+run_multiblock <- function(job) {
+  partition <- function(block) {
+    X <- do.call(rbind, lapply(block$x, unlist, use.names = FALSE))
+    rownames(X) <- unlist(block$sample_ids, use.names = FALSE)
+    X
+  }
+  digest_rows <- function(X) {
+    digest::digest(writeBin(as.double(t(X)), raw(), size = 8L, endian = "little"),
+                   algo = "sha256", serialize = FALSE)
+  }
+  recipe <- job$recipe$pipeline[[1L]]
+  X <- partition(job$dataset$fit)
+  Y <- if (!is.null(job$dataset$fit$y)) as.double(unlist(job$dataset$fit$y)) else NULL
+  blocks <- as.integer(unlist(recipe$blocks))
+  operation <- recipe$operation
+  started <- proc.time()[["elapsed"]]
+  if (identical(operation, "heldout_predict")) {
+    model <- nirs4all_fit_role_recipe(list(pipeline = list(list(class = recipe$operator, params = recipe$params))),
+                                     X, Y, fit_inputs = list(blocks = blocks))
+    stopifnot(identical(model$fit_sample_ids, rownames(X)))
+    query <- partition(job$dataset$evaluate)
+    values <- nirs4all_predict(model, query)
+    entrypoint <- "nirs4all::nirs4all_fit_role_recipe"
+  } else {
+    diagnostic <- switch(operation, block_reconstruction_0 = "block_reconstruction_0",
+                         calibration_fitted = "predictions", stop("Unknown multiblock observation", call. = FALSE))
+    constructor <- n4m::n4m_constructor(sub("^n4m:", "", recipe$operator))
+    target <- if (is.null(Y)) seq_len(nrow(X)) else Y
+    controller <- nirs4all_controller(
+      name = "multiblock-calibration-observation",
+      fit = function(x, y) {
+        stopifnot(identical(x, X), identical(y, as.double(target)))
+        fitted <- n4m::n4m_estimator_fit(do.call(constructor, recipe$params), x,
+                                        if (is.null(Y)) NULL else y, blocks = blocks)
+        n4m::n4m_fit_result(fitted)[[diagnostic]]
+      },
+      predict = function(state, x) stop("Only a calibration observation was requested", call. = FALSE))
+    values <- nirs4all_fit(nirs4all_pipeline(learner = controller), X, target)$state
+    query <- X
+    entrypoint <- "nirs4all::nirs4all_fit"
+  }
+  elapsed_ms <- (proc.time()[["elapsed"]] - started) * 1000
+  list(id = job$id, result = field(as.matrix(values)),
+       fit_ids = as.list(rownames(X)), output_ids = as.list(rownames(query)),
+       fit_x_sha256 = digest_rows(X), output_x_sha256 = digest_rows(query),
+       fit_y_sha256 = if (is.null(Y)) NULL else digest_rows(Y),
+       entrypoint = entrypoint, elapsed_ms = elapsed_ms)
+}
+
 # Public optional-backend entry points: report their state on this library.
 optional_backends <- function() {
   set.seed(NULL)
@@ -479,7 +528,7 @@ if (identical(plan$kind, "optional_backends")) {
   cat(jsonlite::toJSON(list(runtime = runtime, optional_backends = optional_backends()),
                        auto_unbox = TRUE, null = "null"))
 } else {
-  runs <- lapply(plan$routes, run_route)
+  runs <- lapply(plan$routes, if (identical(plan$kind, "multiblock")) run_multiblock else run_route)
   # Seventeen significant digits round-trip every double exactly.
   cat(jsonlite::toJSON(list(runtime = runtime, runs = runs), auto_unbox = TRUE,
                        digits = I(17), null = "null"))

@@ -5,12 +5,35 @@ module = fileread([mfilename('fullpath') '.m']);
 dispatcher = fileread(which('octave_methods_roles_adapter'));
 host = struct('operators', {{'n4m:diagnostics.preflight_qualification', ...
     'n4m:diagnostics.explain.tree_shap', 'n4m:diagnostics.explain.linear_shap', ...
-    'n4m:diagnostics.explain.model_agnostic', 'n4m:models.heads.pls_cox'}}, ...
+    'n4m:diagnostics.explain.model_agnostic', 'n4m:models.heads.pls_cox', ...
+    'n4m:models.multiblock.on_pls', 'n4m:models.multiblock.so_pls'}}, ...
     'run', @measure, 'sha256', hash('sha256', [module dispatcher]));
 octave_methods_roles_adapter(host);
 end
 
 function fields = measure(operator, p, X)
+if strcmp(operator, 'n4m:models.multiblock.on_pls') || strcmp(operator, 'n4m:models.multiblock.so_pls')
+    assert(strcmp(operator, ['n4m:' p.entry]), 'Unexpected multiblock observation');
+    aux = struct('block_sizes', int64(p.blocks));
+    if strcmp(p.operation, 'block_reconstruction_0')
+        params = struct('n_joint', p.n_joint, 'n_unique_per_block', p.n_unique_per_block);
+        result = n4m.fit_diagnostics(p.entry, X, [], params, aux);
+        fields = matrix('block_reconstruction', result.block_reconstruction_0);
+    else
+        params = struct('n_components_per_block', p.n_components_per_block);
+        targets = reshape(p.fit_y, p.target_cols, []).';
+        if strcmp(p.operation, 'heldout_predict')
+            calibration = reshape(p.fit_x, size(X, 2), []).';
+            [~, values] = n4m.fit_diagnostics(p.entry, calibration, targets, params, aux, X);
+            fields = matrix('heldout_response_values', values);
+        else
+            assert(strcmp(p.operation, 'calibration_fitted'), 'Unexpected SO-PLS observation');
+            result = n4m.fit_diagnostics(p.entry, X, targets, params, aux);
+            fields = matrix('calibration_fitted_values', result.predictions);
+        end
+    end
+    return;
+end
 if strcmp(operator, 'n4m:models.heads.pls_cox')
     assert(strcmp(p.entry, 'models.heads.pls_cox'), 'Unexpected PLS-Cox operation');
     params = rmfield(p, {'entry', 'fit_x', 'fit_y'});

@@ -32,7 +32,27 @@ const field = (name, { data, rows, cols }) => ({
 });
 const vector = (name, values) => field(name, matrix(values, values.length));
 
+function multiblock(p, x) {
+  const Model = methods.methodClass(p.entry);
+  const { entry, operation, blocks, fit_x, fit_y, target_cols, ...parameters } = p;
+  const model = new Model(parameters);
+  try {
+    model.fit(fit_x ? matrix(f64(fit_x), x.cols) : x,
+      fit_y ? matrix(f64(fit_y), target_cols) : undefined, { blocks });
+    switch (operation) {
+      case 'block_reconstruction_0': return [field('block_reconstruction', model.fitResult().block_reconstruction_0)];
+      case 'calibration_fitted': return [field('calibration_fitted_values', model.fitResult().predictions)];
+      case 'heldout_predict': return [field('heldout_response_values', model.predict(x))];
+      default: throw new Error(`Unknown multiblock observation ${operation}`);
+    }
+  } finally {
+    model.dispose();
+  }
+}
+
 const operations = {
+  'models.multiblock.on_pls': multiblock,
+  'models.multiblock.so_pls': multiblock,
   'models.heads.pls_cox': (p, x) => {
     const model = new methods.PLSCox({ n_components: p.n_components, max_iter: p.max_iter, tol: p.tol });
     try {
@@ -144,6 +164,8 @@ const hostProcedures = { sha256: digest, run: {
   'n4m:diagnostics.explain.linear_shap': run,
   'n4m:diagnostics.explain.model_agnostic': run,
   'n4m:qualification.pls_cox_linear_risk': run,
+  'n4m:qualification.on_pls_observation': run,
+  'n4m:qualification.so_pls_observation': run,
 } };
 const chartAdapter = { N4mWasmProcedureChartController: class extends chart.N4mWasmProcedureChartController {
   constructor(options) { super({ ...options, hostProcedures }); }

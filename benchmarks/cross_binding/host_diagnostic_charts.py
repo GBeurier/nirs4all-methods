@@ -21,9 +21,13 @@ from benchmarks.cross_binding.diagnostic_procedure_routes import (
     ENGINE,
     EXECUTION_API,
     HOST_PROFILE,
+    MULTIBLOCK_METHODS,
+    ON_PLS,
     ROUTES,
+    matched_baseline,
 )
 from benchmarks.cross_binding.diagnostics_live_evidence import unbundle
+from benchmarks.cross_binding.matched_route_evidence import edge
 from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     compare_diagnostic_outputs,
@@ -42,7 +46,7 @@ MODEL_AGNOSTIC = "diagnostics.explain.model_agnostic"
 # The terminal chart returns held-out risk. It must not replace the registered learner.
 PLS_COX_CHART = "qualification.pls_cox_linear_risk"
 DEFAULT_METHODS = ("diagnostics.preflight_qualification", "diagnostics.explain.tree_shap")
-METHODS = (*DEFAULT_METHODS, LINEAR_SHAP, MODEL_AGNOSTIC, COX)
+METHODS = (*DEFAULT_METHODS, LINEAR_SHAP, MODEL_AGNOSTIC, COX, *MULTIBLOCK_METHODS)
 CONTROLLER_IDS = {"js_wasm": "controller:methods.wasm.diagnostic-chart",
                   "octave": "controller:methods.octave.diagnostic-chart",
                   "rust_dynamic": "controller:methods.rust.diagnostic-chart",
@@ -58,11 +62,38 @@ def read_json(path: Path) -> Any:
 
 def chart_method(method: str, binding: str) -> str:
     """Keep Octave on its signed catalog route and use a separate chart ID elsewhere."""
+    if method in MULTIBLOCK_METHODS and binding != "octave":
+        return f"qualification.{method.rsplit('.', 1)[-1]}_observation"
     return PLS_COX_CHART if method == COX and binding != "octave" else method
 
 
-def chart_input(dataset: dict, step: dict) -> tuple[str, list[str], np.ndarray, dict]:
+def multiblock_input(dataset: dict, step: dict, method: str) -> tuple[str, list[str], np.ndarray, dict]:
+    """Keep calibration operands separate from the requested observation rows."""
+    operation = step["operation"]
+    allowed = ("block_reconstruction_0",) if method == ON_PLS else ("calibration_fitted", "heldout_predict")
+    if operation not in allowed:
+        raise ValueError(f"{method}: unsupported observation {operation!r}")
+    partition = "evaluate" if operation == "heldout_predict" else "fit"
+    fit, query = dataset["fit"], dataset[partition]
+    samples = query["sample_ids"]
+    values = np.asarray(query["x"], dtype="<f8")
+    train = np.asarray(fit["x"], dtype="<f8")
+    if (values.ndim != 2 or train.ndim != 2 or values.shape != (len(samples), train.shape[1])
+            or train.shape[0] != len(fit["sample_ids"]) or sum(step["blocks"]) != train.shape[1]):
+        raise ValueError(f"{method}: block widths and sample IDs must align with the archived matrices")
+    params = {**step["params"], "entry": method, "operation": operation, "blocks": step["blocks"]}
+    if method != ON_PLS:
+        target = np.asarray(fit["y"], dtype="<f8").reshape(len(train), -1)
+        params.update(fit_y=target.ravel().tolist(), target_cols=target.shape[1])
+    if partition == "evaluate":
+        params["fit_x"] = train.ravel().tolist()
+    return partition, samples, values, params
+
+
+def chart_input(dataset: dict, step: dict, method: str | None = None) -> tuple[str, list[str], np.ndarray, dict]:
     """Select the rows and all auxiliary operands exercised by this diagnostic."""
+    if method in MULTIBLOCK_METHODS:
+        return multiblock_input(dataset, step, method)
     partition = "evaluate" if step["entry"] in ("tree_shap", COX) else "fit"
     selection = dataset[partition]
     tensor = selection["x"]
@@ -107,7 +138,7 @@ def workload(preview: Path, out: Path, dag_scripts: Path, binding: str = "js_was
                 if dataset_identity["fingerprint"] != hashlib.sha256(bundle.read("dataset.json")).hexdigest():
                     raise ValueError(f"{case['id']}: dataset bytes differ from the archive identity")
             step, = recipe["pipeline"]
-            partition, samples, values, params = chart_input(dataset, step)
+            partition, samples, values, params = chart_input(dataset, step, method)
             raw = values.tobytes()
             binary = f"{case['id']}.f64le"
             (out / binary).write_bytes(raw)
@@ -116,7 +147,8 @@ def workload(preview: Path, out: Path, dag_scripts: Path, binding: str = "js_was
                 "schema_version": 1,
                 "schema_fingerprint": canonical({"artifact_schema": dataset_identity["schema"],
                                                   "schema_version": dataset_identity["schema_version"],
-                                                  "field": f"{partition}.x", "dtype": dataset[partition]["x"]["dtype"],
+                                                  "field": f"{partition}.x",
+                                                  "dtype": dataset[partition].get("x_dtype") or dataset[partition]["x"]["dtype"],
                                                   "width": values.shape[1]}),
                 "plan_fingerprint": canonical({"container_id": manifest["container_id"], "member": "dataset.json",
                                                 "view": f"{partition}.x"}),
@@ -160,6 +192,38 @@ def typed_fields(outputs: list[dict], baseline: dict) -> dict:
     return {**baseline, "fields": fields}
 
 
+def chart_output(outputs: list[dict], baseline: dict, ids: list[str]) -> dict:
+    """Project a typed chart result onto the archived observation and its row identities."""
+    if "fields" in baseline:
+        return typed_fields(outputs, baseline)
+    field, = outputs
+    expected_shape = baseline["shape"]
+    values = field["values"]
+    if (ids != baseline["sample_ids"] or field["name"] != baseline["name"] or field["kind"] != "double_matrix"
+            or [field["rows"], field["cols"]] != expected_shape
+            or np.asarray(values, dtype=np.float64).shape != tuple(expected_shape)
+            or not np.isfinite(np.asarray(values, dtype=np.float64)).all()):
+        raise ValueError("The chart observation differs from the archived output contract")
+    return {**baseline, "values": values}
+
+
+def host_comparisons(output: dict, primary: dict, reference: dict, route, case: dict) -> list[dict]:
+    """Compare a host result with the archived binding and the scientific reference."""
+    result = []
+    for label, operand in (("binding", primary), ("reference", reference)):
+        other, = operand["result"]["outputs"]
+        right_id = f"python-sdk-{label}"
+        kind = f"{route.kind}_vs_python_sdk_{label}"
+        if case["kind"] == "spectra":
+            runs = {route.run_id: {"outputs": [output]}, right_id: operand["result"]}
+            checks = [edge(runs, route.run_id, right_id, kind,
+                           {"atol": 0.0 if label == "binding" else case["tolerance"], "rtol": 0.0})]
+        else:
+            checks = comparison(output, other, kind, route.run_id, right_id)
+        result.extend(dict(check, right_archive_sha256=operand["sha256"]) for check in checks)
+    return result
+
+
 def matrix_identity(digest: str) -> dict:
     """Owner identity of the actual row-major binary64 matrix routed to the binding."""
     return {"owner": OWNER, "schema": X_SCHEMA, "schema_version": 1,
@@ -184,12 +248,13 @@ def verified_chart_output(chart: dict, primary: dict, runtime: dict) -> dict:
     binding = ROUTES[runtime["route_id"]].binding
     operator = f"n4m:{chart_method(run['method'], binding)}"
     step, = primary["recipe"]["pipeline"]
-    _, ids, X, params = chart_input(primary["dataset"], step)
+    _, ids, X, params = chart_input(primary["dataset"], step, run["method"])
     result, = chart["record"]["procedure_results"]
     controller, = chart["controllers"]
     chart_step, = chart["recipe"]["dsl"]["steps"]
     request, = chart_step["terminal_procedures"]
     version = run["runtime"]["methods_version"]
+    revision = run["runtime"].get("methods_revision") or run["runtime"]["library_revision"]
     controller_id, signed = CONTROLLER_IDS[binding], signed_controller_version(binding, version, runtime)
     dataset_identity = (chart["artifacts"].get("input.dataset") or {}).get("identity", {})
     observed_matrix = (chart["artifacts"].get("input.procedure-x") or {}).get("identity")
@@ -199,7 +264,7 @@ def verified_chart_output(chart: dict, primary: dict, runtime: dict) -> dict:
             raise ValueError(f"{run['scenario']}: the Rust chart used different effective input rows")
     digest = primary["datasetSha256"]
     if (run["method"] not in METHODS or version != runtime["methods_version"]
-            or runtime["methods_revision"] != run["runtime"]["methods_revision"]
+            or runtime["methods_revision"] != revision
             or signed != controller["controller_version"] or controller["controller_id"] != controller_id
             or chart_step["metadata"]["controller_id"] != controller_id
             or chart["training_sample_ids"] != ids or chart["record"]["training_sample_ids"] != ids
@@ -213,7 +278,7 @@ def verified_chart_output(chart: dict, primary: dict, runtime: dict) -> dict:
             or observed_matrix != matrix_identity(hashlib.sha256(X.tobytes()).hexdigest())):
         raise ValueError(f"{run['scenario']}: the sealed {binding} chart differs from its runtime or archived operands")
     baseline, = primary["result"]["outputs"]
-    return typed_fields(result["outputs"], baseline)
+    return chart_output(result["outputs"], baseline, ids)
 
 
 def collect_receipts(preview: Path, out: Path, core: Path, node: str, jobs: list[dict], binding: str,
@@ -240,21 +305,16 @@ def collect_receipts(preview: Path, out: Path, core: Path, node: str, jobs: list
         chart = read_chart(archive)
         result, = chart["record"]["procedure_results"]
         source = primary["run"]["runtime"]
+        matched = matched_baseline(primary, reference)
         runtime = {**host_runtime, "route_id": route.run_id, "execution_api": EXECUTION_API,
-                   "methods_version": source["methods_version"], "methods_revision": source["methods_revision"],
+                   "methods_version": source["methods_version"], "methods_revision": matched["methods_revision"],
                    "host_chart_sha256": chart["sha256"], "result_fingerprint": result["result_fingerprint"],
                    "checks": {"cold_replay": True},
-                   "matched_python_sdk": {"binding_archive_sha256": primary["sha256"],
-                                          "reference_archive_sha256": reference["sha256"],
-                                          "methods_revision": source["methods_revision"],
-                                          "methods_library_sha256": source["methods_library_sha256"],
-                                          "python_sdk_version": source["sdk_version"]}}
+                   "matched_python_sdk": matched}
         output = verified_chart_output(chart, primary, runtime)
-        runtime["field_projection"] = {key: key for key in output["fields"]}
-        edges = [dict(edge, right_archive_sha256=operand["sha256"])
-                 for label, operand in (("binding", primary), ("reference", reference))
-                 for edge in comparison(output, operand["result"]["outputs"][0],
-                                        f"{route.kind}_vs_python_sdk_{label}", route.run_id, f"python-sdk-{label}")]
+        fields = output["fields"] if "fields" in output else (output["name"],)
+        runtime["field_projection"] = {key: key for key in fields}
+        edges = host_comparisons(output, primary, reference, route, case)
         recipe = {"language": route.language, "profile": HOST_PROFILE, "engine": ENGINE, "dag_recipe": chart["recipe"],
                   "pipeline": [{"id": "diagnostic", "kind": "chart", "operator": result["operator"],
                                 "implementation": route.implementation, "role": "binding", "parameters": result["params"]}]}
@@ -329,7 +389,7 @@ def independently_compare(preview: Path, cli: Path | None, out: Path, jobs: list
         with ZipFile(preview / case["reference"]) as bundle:
             reference, = json.loads(bundle.read("result.json"))["outputs"]
         baseline, = binding["outputs"]
-        actual = typed_fields(run["outputs"], baseline)
+        actual = chart_output(run["outputs"], baseline, job["ids"])
         expected = {"binding": baseline, "reference": reference}
         if method == LINEAR_SHAP:
             primary, cpp = read_archives(
@@ -351,15 +411,23 @@ def independently_compare(preview: Path, cli: Path | None, out: Path, jobs: list
                     method, case, primary, cpp, external, primary["run"]["runtime"]["methods_revision"],
                 )
                 expected["cpp"], = cpp["result"]["outputs"]
-        else:
+        elif method not in MULTIBLOCK_METHODS:
             step, = recipe["pipeline"]
             scenario = f"{method}/{step['entry']}/{step['label']}"
             expected["cpp"] = direct_output(cli, direct[scenario], dataset, step, baseline, identifier)
-        comparisons = {
-            name: (same_seed_edges(actual, output) if name != "reference" and "attribution_standard_error" in output["fields"]
-                   else compare_diagnostic_outputs(actual, output))
-            for name, output in expected.items()
-        }
+        if method in MULTIBLOCK_METHODS:
+            comparisons = {
+                name: [edge({"host": {"outputs": [actual]}, name: {"outputs": [output]}},
+                            "host", name, "multiblock_observation",
+                            {"atol": case["tolerance"] if name == "reference" else 0.0, "rtol": 0.0})]
+                for name, output in expected.items()
+            }
+        else:
+            comparisons = {
+                name: (same_seed_edges(actual, output) if name != "reference" and "attribution_standard_error" in output["fields"]
+                       else compare_diagnostic_outputs(actual, output))
+                for name, output in expected.items()
+            }
         rows.append({"method": method, "case": identifier, "checks": comparisons, "chart": chart["sha256"],
                      "dataset": job["dataset"]["fingerprint"]})
     return rows

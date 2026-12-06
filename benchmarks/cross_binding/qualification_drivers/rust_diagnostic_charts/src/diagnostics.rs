@@ -36,6 +36,14 @@ pub fn handlers() -> BTreeMap<String, ProcedureChartHandler> {
             run_cox as ProcedureChartHandler,
         ),
         (
+            "n4m:qualification.on_pls_observation".into(),
+            run_multiblock as ProcedureChartHandler,
+        ),
+        (
+            "n4m:qualification.so_pls_observation".into(),
+            run_multiblock as ProcedureChartHandler,
+        ),
+        (
             "n4m:qualification.affine_stack_predict".into(),
             run_affine as ProcedureChartHandler,
         ),
@@ -448,6 +456,68 @@ fn run_cox(p: &Params, values: &[f64], cols: usize, ids: &[SampleId]) -> Outputs
         "linear_risk",
         model.predict(&ctx, query).map_err(owner)?.data,
     )])
+}
+
+fn run_multiblock(p: &Params, values: &[f64], cols: usize, ids: &[SampleId]) -> Outputs {
+    let method: String = get(p, "entry")?;
+    let operation: String = get(p, "operation")?;
+    let blocks: Vec<i64> = get(p, "blocks")?;
+    let ctx = Context::new().map_err(owner)?;
+    let query = MatrixRef::row_major(values, ids.len(), cols).map_err(owner)?;
+    let mut params = MethodParams::new(&ctx, &method).map_err(owner)?;
+    if method == "models.multiblock.on_pls" {
+        params
+            .set_int("n_joint", get(p, "n_joint")?)
+            .map_err(owner)?;
+        params
+            .set_int_array(
+                "n_unique_per_block",
+                &get::<Vec<i64>>(p, "n_unique_per_block")?,
+            )
+            .map_err(owner)?;
+    } else {
+        params
+            .set_int_array(
+                "n_components_per_block",
+                &get::<Vec<i64>>(p, "n_components_per_block")?,
+            )
+            .map_err(owner)?;
+    }
+    let training: Vec<f64>;
+    let x = if operation == "heldout_predict" {
+        training = get(p, "fit_x")?;
+        MatrixRef::row_major(&training, training.len() / cols, cols).map_err(owner)?
+    } else {
+        query
+    };
+    let target: Vec<f64>;
+    let mut inputs = FitInputs::new(x).blocks(&blocks);
+    if p.contains_key("fit_y") {
+        target = get(p, "fit_y")?;
+        inputs = inputs
+            .y(MatrixRef::row_major(&target, x.rows(), get(p, "target_cols")?).map_err(owner)?);
+    }
+    let mut model = Estimator::new(&ctx, &method, Some(&params)).map_err(owner)?;
+    model.fit(&ctx, &inputs).map_err(owner)?;
+    if operation == "heldout_predict" {
+        return Ok(vec![mat(
+            "heldout_response_values",
+            model.predict(&ctx, query).map_err(owner)?,
+        )]);
+    }
+    let (name, field) = match operation.as_str() {
+        "block_reconstruction_0" => ("block_reconstruction", "block_reconstruction_0"),
+        "calibration_fitted" => ("calibration_fitted_values", "predictions"),
+        _ => {
+            return Err(ProcedureChartError::Input(format!(
+                "Unknown multiblock observation {operation}"
+            )))
+        }
+    };
+    let result = model.fit_result().map_err(owner)?.ok_or_else(|| {
+        ProcedureChartError::Owner("The fitted model omitted its calibration result".into())
+    })?;
+    Ok(vec![mat(name, result.double_matrix(field).map_err(owner)?)])
 }
 
 fn run_affine(p: &Params, values: &[f64], cols: usize, ids: &[SampleId]) -> Outputs {

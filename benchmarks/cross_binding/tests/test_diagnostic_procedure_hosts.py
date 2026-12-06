@@ -39,6 +39,31 @@ def install_method(monkeypatch, init):
     monkeypatch.setitem(sys.modules, "n4m.roles", roles)
 
 
+def test_multiblock_chart_keeps_holdout_ids_and_calibration_operands():
+    from benchmarks.cross_binding.host_diagnostic_charts import (
+        chart_input,
+        chart_output,
+    )
+
+    dataset = {
+        "fit": {"x": [[1.0, 2.0], [3.0, 4.0]], "y": [-1.0, 1.0], "sample_ids": ["fit-a", "fit-b"]},
+        "evaluate": {"x": [[5.0, 6.0], [7.0, 8.0]], "sample_ids": ["query-b", "query-a"]},
+    }
+    step = {"operation": "heldout_predict", "blocks": [1, 1], "params": {"n_components_per_block": [1, 1]}}
+    partition, ids, query, parameters = chart_input(dataset, step, "models.multiblock.so_pls")
+    assert partition == "evaluate" and ids == ["query-b", "query-a"]
+    assert query.tolist() == dataset["evaluate"]["x"]
+    assert parameters["fit_x"] == [1.0, 2.0, 3.0, 4.0]
+    assert parameters["fit_y"] == [-1.0, 1.0]
+    baseline = {"name": "heldout_response_values", "sample_ids": ids, "shape": [2, 1], "values": [[0.0], [0.0]]}
+    field = {"name": baseline["name"], "kind": "double_matrix", "rows": 2, "cols": 1, "values": [[1.0], [2.0]]}
+    assert chart_output([field], baseline, ids)["values"] == [[1.0], [2.0]]
+    with pytest.raises(ValueError, match="archived output"):
+        chart_output([field], baseline, ids[::-1])
+    with pytest.raises(ValueError, match="block widths"):
+        chart_input(dataset, dict(step, blocks=[1, 2]), "models.multiblock.so_pls")
+
+
 def test_paired_chart_reference_rows_use_the_verified_separate_domain():
     ids = ["fit-1", "fit-2"]
     reference_ids = ["case-target_domain-1", "case-target_domain-2"]
@@ -117,7 +142,10 @@ def test_numpy_normalization_refusal_is_derived_from_data_not_the_scenario_flag(
 
 
 def test_refusal_proof_requires_the_actual_native_domain_error():
-    from benchmarks.cross_binding.diagnostic_refusals import DOMAIN_ERROR, refusal_status
+    from benchmarks.cross_binding.diagnostic_refusals import (
+        DOMAIN_ERROR,
+        refusal_status,
+    )
 
     rust = f"runtime validation failed: libn4m InvalidArgument (1): {DOMAIN_ERROR}"
     octave = f"RuntimeError: octave adapter refused: n4m_procedure_mex: procedure_run: invalid argument ({DOMAIN_ERROR})"

@@ -9,6 +9,11 @@ PAIRED_PROFILE = "dag-procedure-chart-paired-diagnostics-v1"
 HOST_PROFILE = "dag-procedure-chart-host-diagnostics-v1"
 ENGINE = "dag-ml-procedure-chart"
 EXECUTION_API = "dag-ml.terminal-procedure-chart"
+ON_PLS = "models.multiblock.on_pls"
+SO_PLS = "models.multiblock.so_pls"
+MULTIBLOCK_METHODS = (ON_PLS, SO_PLS)
+R_MULTIBLOCK_PROFILE = "r-sdk-multiblock-observations-v1"
+R_MULTIBLOCK_ENGINE = "nirs4all-r-sdk"
 
 
 @dataclass(frozen=True)
@@ -34,6 +39,19 @@ ROUTES = {
               "core_rust_dynamic_dag_chart"),
     )
 }
+R_MULTIBLOCK_ROUTE = Route("r", "r-sdk-multiblock-binding", "R", "Methods R binding (n4m)", "r_sdk_multiblock")
 BY_BINDING = {route.binding: route for route in ROUTES.values()}
 # The Methods library linkage a Core Rust route runs (`methods_binding_linkage` of the counted run, as the strict matrix reads it).
 RUST_LINKAGE = {"rust_linked": "linked", "rust_dynamic": "dynamic"}
+
+
+def matched_baseline(primary: dict, reference: dict) -> dict:
+    """Resolve the Methods build recorded by the sealed Python run."""
+    runtime = primary["run"]["runtime"]
+    return {
+        "binding_archive_sha256": primary["sha256"],
+        "reference_archive_sha256": reference["sha256"],
+        "methods_revision": runtime.get("methods_revision") or runtime["library_revision"],
+        "methods_library_sha256": runtime.get("methods_library_sha256") or runtime["native_library_sha256"],
+        "python_sdk_version": runtime["sdk_version"],
+    }

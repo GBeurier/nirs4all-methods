@@ -111,6 +111,20 @@ interval for each feature. The generic variance-components procedure accepts
 confidence levels strictly between zero and one. Its default of zero returns
 the REML estimates without computing the interval.
 
+### OnPLS and SO-PLS observations
+
+The OnPLS protocol compares the centered reconstruction of the first
+calibration block for two three-block datasets. The SO-PLS protocol compares
+calibration response values and held-out predictions for two- and three-block
+datasets. The recipes record the contiguous block widths, component counts
+and each sample ID. The held-out recipe fits only on the calibration partition.
+
+The R SDK records a calibration observation from the fitted Methods estimator
+or runs its role recipe to predict on the held-out rows. The Core WASM, GNU
+Octave and Core Rust charts preserve each observation as a sample-aligned
+matrix. Fresh-process replay checks each archive before the matrix displays
+its numeric comparison. The archives record inputs, recipes and observations.
+
 ### PLS-Cox held-out linear risk
 
 The two SDK scenarios fit two PLS components on synthetic calibration matrices

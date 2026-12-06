@@ -20,11 +20,16 @@ from benchmarks.cross_binding.diagnostic_procedure_routes import (
     ENGINE,
     EXECUTION_API,
     HOST_PROFILE,
+    MULTIBLOCK_METHODS,
     PAIRED_PROFILE,
     PROFILE,
+    R_MULTIBLOCK_ENGINE,
+    R_MULTIBLOCK_PROFILE,
+    R_MULTIBLOCK_ROUTE,
     RECEIPT,
     ROUTES,
     RUST_LINKAGE,
+    matched_baseline,
 )
 from benchmarks.cross_binding.diagnostic_refusals import (
     DOMAIN_ERROR,
@@ -42,22 +47,26 @@ from benchmarks.cross_binding.pipeline_qualification import (
 )
 from benchmarks.cross_binding.run_r_diagnostic_cohort import comparison
 
+ARCHIVE_ROUTES = {**ROUTES, R_MULTIBLOCK_ROUTE.run_id: R_MULTIBLOCK_ROUTE}
+
 
 def host_archive(method, identifier, run, anchored, archive):
     """Check that the sealed archive is the DAG-ML chart run of this scope and dataset."""
-    route = ROUTES[run["id"]]
+    route = ARCHIVE_ROUTES[run["id"]]
     (output,) = archive["result"]["outputs"]
     observed, recipe, runtime = archive["run"], archive["recipe"], archive["run"]["runtime"]
     paired = recipe["profile"] == PAIRED_PROFILE
+    r_multiblock = recipe["profile"] == R_MULTIBLOCK_PROFILE
+    fields = output["fields"].keys() if "fields" in output else {output["name"]}
     if (
         (observed["method"], observed["scenario"], observed["role"]) != (method, identifier, "binding")
         or run["mode"] != "in-n4a" or runtime != run["runtime"] or run["role"] != "binding"
-        or recipe["language"] != route.language or recipe["engine"] != ENGINE
-        or recipe["profile"] not in {PROFILE, PAIRED_PROFILE, REFUSAL_PROFILE, HOST_PROFILE}
-        or runtime.get("execution_api") != EXECUTION_API
-        or (not paired and (not runtime.get("dag_version") or not runtime.get("checks")
-                            or not all(runtime["checks"].values())))
-        or runtime.get("field_projection", {}).keys() != output["fields"].keys()
+        or recipe["language"] != route.language or recipe["engine"] != (R_MULTIBLOCK_ENGINE if r_multiblock else ENGINE)
+        or recipe["profile"] not in {PROFILE, PAIRED_PROFILE, REFUSAL_PROFILE, HOST_PROFILE, R_MULTIBLOCK_PROFILE}
+        or runtime.get("execution_api") != (R_MULTIBLOCK_PROFILE if r_multiblock else EXECUTION_API)
+        or (not paired and (not (r_multiblock or runtime.get("dag_version"))
+                            or not runtime.get("checks") or not all(runtime["checks"].values())))
+        or runtime.get("field_projection", {}).keys() != fields
         or archive["datasetSha256"] != anchored["datasetSha256"]
     ):
         raise ValueError(f"{method}/{identifier}: {route.binding} archive disagrees with the matched diagnostic case")
@@ -187,15 +196,22 @@ def host_chart_measurement(directory, route, run, archive, primary):
 
 def procedure_hosts(directory, root, method, case, receipt, sdk, node):
     """Recompute the field checks of each host archive and bind them to the sealed Python SDK operands."""
+    from benchmarks.cross_binding.host_diagnostic_charts import host_comparisons
+    from benchmarks.cross_binding.run_r_multiblock_observations import (
+        expected_inputs,
+        r_recipe,
+    )
+
     identifier = path_key(case["id"])
-    if case["kind"] != "diagnostics" or receipt["id"] != identifier:
+    observation = case["kind"] == "spectra" and method in MULTIBLOCK_METHODS
+    if (case["kind"] != "diagnostics" and not observation) or receipt["id"] != identifier:
         raise ValueError(f"{method}/{identifier}: expected a matched diagnostic case")
     run_paths = {}
     for run in receipt["runs"]:
         run_id = run["id"]
         if run_id in run_paths:
             raise ValueError(f"{method}/{identifier}: duplicate procedure-chart route {run_id}")
-        if run_id not in ROUTES or run["archive"] != f"{identifier}/{run_id}.n4a":
+        if run_id not in ARCHIVE_ROUTES or run["archive"] != f"{identifier}/{run_id}.n4a":
             raise ValueError(f"{method}/{identifier}: invalid procedure-chart route {run_id}")
         run_paths[run_id] = directory / run["archive"]
     baseline, reference, *archives = read_archives(
@@ -205,16 +221,11 @@ def procedure_hosts(directory, root, method, case, receipt, sdk, node):
     (right,) = reference["result"]["outputs"]
     dataset = primary_dataset(root / case["native"], baseline["datasetSha256"])
     baseline["dataset"] = dataset
-    expected = {
-        "binding_archive_sha256": baseline["sha256"], "reference_archive_sha256": reference["sha256"],
-        "methods_revision": baseline["run"]["runtime"]["methods_revision"],
-        "methods_library_sha256": baseline["run"]["runtime"]["methods_library_sha256"],
-        "python_sdk_version": baseline["run"]["runtime"]["sdk_version"],
-    }
+    expected = matched_baseline(baseline, reference)
     rows, links, comparisons = [], [], []
     for run, archive in zip(receipt["runs"], archives, strict=True):
         output = host_archive(method, identifier, run, baseline, archive)
-        route = ROUTES[run["id"]]
+        route = ARCHIVE_ROUTES[run["id"]]
         runtime = archive["run"]["runtime"]
         if runtime["route_id"] != run["id"] or runtime["matched_python_sdk"] != expected:
             raise ValueError(f"{method}/{identifier}: {route.binding} uses a different Python receipt")
@@ -224,7 +235,34 @@ def procedure_hosts(directory, root, method, case, receipt, sdk, node):
                 runtime.get("native_library_sha256") != expected["methods_library_sha256"]):
             raise ValueError(f"{method}/{identifier}: {route.binding} ran another Methods library")
         link = {"path": f"{method}/{identifier}/{run['id']}.n4a"}
-        if archive["recipe"]["profile"] == PAIRED_PROFILE:
+        if observation:
+            profile = archive["recipe"]["profile"]
+            if profile == HOST_PROFILE:
+                host_chart_measurement(directory, route, run, archive, baseline)
+                link["sourcePath"] = f"{method}/{identifier}/{run['id']}-owner.n4a"
+                note = f"DAG-ML {runtime['dag_version']} terminal procedure chart · {runtime['host_description']}"
+            elif profile == R_MULTIBLOCK_PROFILE and route.binding == "r":
+                recipe = r_recipe(baseline)
+                audit = expected_inputs(dataset, recipe)
+                if (archive["recipe"] != recipe or runtime["effective_inputs"] != audit
+                        or runtime["entrypoint"] != audit["entrypoint"] or runtime["native_sha256"] != expected["methods_library_sha256"]):
+                    raise ValueError(f"{method}/{identifier}: the R SDK did not run the archived observation")
+                note = f"nirs4all R SDK {runtime['sdk_version']} · R {runtime['R']} · {runtime['entrypoint']}"
+            else:
+                raise ValueError(f"{method}/{identifier}: expected a sealed host observation")
+            measured = host_comparisons(output, baseline, reference, route, case)
+            comparisons.extend(measured)
+            native, external = measured
+            row = {"name": archive["recipe"]["pipeline"][0].get("implementation", route.implementation),
+                   "symbol": archive["recipe"]["pipeline"][0]["operator"],
+                   "language": route.language, "version": runtime["methods_version"],
+                   "status": "measured", "nativeCheck": native["status"], "note": note,
+                   "nativeDelta": {"metric": "Maximum absolute observation difference",
+                                   "value": native["max_abs_error"], "tolerance": native["atol"]},
+                   "referenceCheck": external["status"],
+                   "referenceDelta": {"metric": "Maximum absolute observation difference",
+                                      "value": external["max_abs_error"], "tolerance": external["atol"]}}
+        elif archive["recipe"]["profile"] == PAIRED_PROFILE:
             row, edges = paired_measurement(directory, route, run, archive, baseline, reference)
             comparisons.extend(edges)
             link["sourcePath"] = f"{method}/{identifier}/{run['id']}-owner.n4a"
