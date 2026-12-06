@@ -86,7 +86,7 @@ SHAPE_PARAMS = ("n_samples", "n_features")
 TIMING_MARKERS = ("elapsed", "timing")
 # Files a later staging may legitimately rewrite when it adds host rows (they list archives, they are not evidence themselves).
 REWRITABLE_FILES = frozenset({"spectral-hosts.json", "prediction-hosts.json"})
-# Files that may grow when a later staging adds host groups to them: the matched receipt (see ``receipt_growth``).
+# Files that may grow when a later staging adds measured routes to them (see ``receipt_growth``).
 GROWING_FILES = frozenset({"matched-receipt.json", PROCEDURE_HOST_RECEIPT})
 # What an adoption may re-state: the reference and the comparison made with it; the rows computed from the archives of the case.
 ADOPTED_ROWS = frozenset({"reference", "comparison"})
@@ -253,8 +253,8 @@ def refreshed_library_archives(earlier: Choice, later: Choice) -> tuple[list[dic
     return refreshed, problems
 
 
-def _fold_receipt_routes(earlier: dict, later: dict) -> list[str] | None:
-    """Recognize a fold receipt that appends one comparison per new binding run."""
+def _appended_receipt_rows(earlier: dict, later: dict) -> tuple[list, list] | None:
+    """Return appended runs and comparisons when the entire earlier case is preserved."""
     if not isinstance(earlier, dict) or not isinstance(later, dict):
         return None
     keys = {"runs", "comparisons"}
@@ -266,8 +266,14 @@ def _fold_receipt_routes(earlier: dict, later: dict) -> list[str] | None:
         old, new = earlier.get(key), later.get(key)
         if not isinstance(old, list) or not isinstance(new, list) or new[:len(old)] != old:
             return None
-    runs = later["runs"][len(earlier["runs"]):]
-    comparisons = later["comparisons"][len(earlier["comparisons"]):]
+    return later["runs"][len(earlier["runs"]):], later["comparisons"][len(earlier["comparisons"]):]
+
+
+def _fold_receipt_routes(earlier: dict, later: dict) -> list[str] | None:
+    """Recognize a fold receipt that appends one comparison per new binding run."""
+    if (added := _appended_receipt_rows(earlier, later)) is None:
+        return None
+    runs, comparisons = added
     if any(not isinstance(run, dict) or run.get("role") != "binding" or not isinstance(run.get("id"), str)
            for run in runs) or any(not isinstance(row, dict) for row in comparisons):
         return None
@@ -278,12 +284,36 @@ def _fold_receipt_routes(earlier: dict, later: dict) -> list[str] | None:
     return ids
 
 
-def receipt_growth(before: Path, after: Path) -> list[str] | None:
-    """The ids of the host groups ``after`` adds to the matched receipt ``before``; ``None`` when it is anything but a growth.
+def _direct_prediction_routes(earlier: dict, later: dict) -> list[str] | None:
+    """Recognize new standalone operands without changing the paired SDK measurements."""
+    if (added := _appended_receipt_rows(earlier, later)) is None:
+        return None
+    runs, comparisons = added
+    if (not runs or any(not isinstance(run, dict) or not isinstance(run.get("id"), str)
+                        or run.get("mode") != "out-n4a" or run.get("role") not in {"reference", "direct"}
+                        for run in runs)):
+        return None
+    ids = {run["id"] for run in runs}
+    old_ids = {run["id"] for run in earlier["runs"]}
+    if len(ids) != len(runs) or ids & old_ids:
+        return None
+    operands = ids | old_ids
+    covered = set()
+    for row in comparisons:
+        if not isinstance(row, dict) or any(not isinstance(row.get(side), str) for side in ("left", "right")):
+            return None
+        pair = {row["left"], row["right"]}
+        if not pair <= operands or not pair & ids:
+            return None
+        covered.update(pair & ids)
+    return sorted(ids) if covered == ids else None
 
-    Every earlier group must be present and equal and every other field of the receipt equal. Group ids are not unique (one
-    scenario id labels several groups), and the order of the groups is not evidence, so the groups are matched as a multiset of
-    whole groups: each earlier group consumes one equal later group, and the later groups left over are the growth."""
+
+def receipt_growth(before: Path, after: Path) -> list[str] | None:
+    """Return added measurement groups or routes, or ``None`` if earlier evidence changed.
+
+    Match host groups as a multiset because one scenario ID labels several groups. Preserve all earlier runs and
+    comparisons in order when adding routes to a case."""
     old, new = json.loads(before.read_bytes()), json.loads(after.read_bytes())
     if before.name == PROCEDURE_HOST_RECEIPT:
         if (set(old) != set(new) or set(old) != {"id", "runs", "comparisons"} or old["id"] != new["id"]
@@ -294,11 +324,14 @@ def receipt_growth(before: Path, after: Path) -> list[str] | None:
         if not ids or len(ids) != len(set(ids)) or set(ids) & {run["id"] for run in old["runs"]}:
             return None
         return ids
-    fold_routes = []
+    added_routes = []
     if old.get("type") == new.get("type") == "folds":
-        fold_routes = _fold_receipt_routes(old.pop("case", None), new.pop("case", None))
-        if fold_routes is None:
-            return None
+        added_routes = _fold_receipt_routes(old.pop("case", None), new.pop("case", None))
+    elif ("type" not in old and "type" not in new and old.get("case") != new.get("case")
+          and old.get("schema") == new.get("schema") == "nirs4all-methods.matched-route-case.v1"):
+        added_routes = _direct_prediction_routes(old.pop("case", None), new.pop("case", None))
+    if added_routes is None:
+        return None
     if not isinstance(old.get("hosts"), list) or not isinstance(new.get("hosts"), list):
         return None
     if {key: value for key, value in old.items() if key != "hosts"} != {key: value for key, value in new.items() if key != "hosts"}:
@@ -310,7 +343,7 @@ def receipt_growth(before: Path, after: Path) -> list[str] | None:
         if match is None:
             return None
         del left[match]
-    return sorted([*fold_routes, *(str(group.get("id")) if isinstance(group, dict) else str(group) for _, group in left)])
+    return sorted([*added_routes, *(str(group.get("id")) if isinstance(group, dict) else str(group) for _, group in left)])
 
 
 def adjudicate(earlier: Choice, later: Choice, winner: str | None) -> dict:

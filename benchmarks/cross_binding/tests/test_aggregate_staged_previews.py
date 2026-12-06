@@ -140,6 +140,29 @@ def test_fold_binding_receipts_can_append_only_paired_runs_and_comparisons(tmp_p
     assert updated([primary, {**binding, "id": primary["id"]}], [baseline, {"route": primary["id"]}]) is None
 
 
+def test_matched_prediction_receipt_can_add_standalone_runs(tmp_path):
+    before, after = tmp_path / "before.json", tmp_path / "after.json"
+    sdk = {"id": "sdk", "role": "binding", "mode": "in-n4a"}
+    reference = {"id": "reference", "role": "reference", "mode": "in-n4a"}
+    original = {"left": "sdk", "right": "reference", "status": "pass"}
+    runs = [sdk, reference]
+    live = {"id": "live", "role": "reference", "mode": "out-n4a"}
+    cpp = {"id": "cpp", "role": "direct", "mode": "out-n4a"}
+    link = {"left": "reference", "right": "live"}
+    direct = {"left": "cpp", "right": "live"}
+    body = {"schema": "nirs4all-methods.matched-route-case.v1", "hosts": []}
+    before.write_text(json.dumps({**body, "case": {"runs": runs, "comparisons": [original]}}))
+
+    def updated(extra_runs, comparisons):
+        after.write_text(json.dumps({**body, "case": {"runs": [*runs, *extra_runs], "comparisons": comparisons}}))
+        return aggregate.receipt_growth(before, after)
+
+    assert updated([live, cpp], [original, link, direct]) == ["cpp", "live"]
+    assert updated([live, cpp], [original, link]) is None
+    assert updated([live, cpp], [{**original, "status": "fail"}, link, direct]) is None
+    assert updated([live, {**cpp, "id": "sdk"}], [original, link, direct]) is None
+
+
 @pytest.mark.parametrize(("kind", "field", "filename"), [
     ("prediction", "predictionHostReceipt", "prediction-hosts.json"),
     ("selection", "selectionHostReceipt", "selection-hosts.json"),
