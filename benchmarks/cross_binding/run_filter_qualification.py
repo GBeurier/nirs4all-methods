@@ -175,26 +175,33 @@ class CompositeSampleFilter(SampleFilter):
         return mask
 
 
-class CppCompositeSampleFilter(SampleFilter):
-    """Run the standalone C ABI composite on the SDK calibration partition."""
+class CppSampleFilter(SampleFilter):
+    """Run the standalone C ABI filter on the SDK calibration partition."""
 
-    def __init__(self, params: dict, runner: dict, input_sha256: str):
+    def __init__(self, method: str, params: dict, runner: dict, input_sha256: str, target_sha256: str | None = None):
         super().__init__()
+        self.method = method
         self.params = params
         self.runner = runner
         self.input_sha256 = input_sha256
+        self.target_sha256 = target_sha256
 
     def fit(self, X, y=None):
-        if calibration_sha256(X) != self.input_sha256:
-            raise ValueError("The SDK supplied a different composite calibration matrix")
+        self.check_calibration(X, y)
         self.calibration_ = X
+        self.targets_ = y if self.target_sha256 is not None else None
         return self
 
-    def get_mask(self, X, y=None) -> np.ndarray:
+    def check_calibration(self, X, y):
         if calibration_sha256(X) != self.input_sha256:
-            raise ValueError("The SDK applied calibration exclusion to a different partition")
-        probe = self.runner
-        parameters = self.params
+            raise ValueError("The SDK supplied a different filter calibration matrix")
+        if self.target_sha256 is not None and (y is None or calibration_sha256(y) != self.target_sha256):
+            raise ValueError("The SDK supplied a different filter calibration target")
+
+    @staticmethod
+    def probe_params(method: str, parameters: dict) -> dict:
+        if method != "filters.composite":
+            return {key: value for key, value in parameters.items() if value is not None}
         mode, leverage, quality = (parameters[key] for key in ("mode", "leverage", "quality"))
         quality_keys = ("max_nan_ratio", "max_zero_ratio", "min_variance", "min_value", "max_value")
         threshold = leverage.get("absolute_threshold")
@@ -203,14 +210,18 @@ class CppCompositeSampleFilter(SampleFilter):
                                 "absolute_threshold": threshold}
                 or set(quality) != set(quality_keys)):
             raise ValueError("The C++ probe requires the qualified two-filter composite configuration")
+        return {"mode": mode, "absolute_threshold": threshold, **quality}
+
+    def get_mask(self, X, y=None) -> np.ndarray:
+        self.check_calibration(X, y)
+        probe = self.runner
         mask, _ = probe_transform(
             Path(probe["executable"]), Path(probe["library"]), probe["revision"], probe["version"],
-            "filters.composite", {"mode": mode, "absolute_threshold": threshold,
-                                  **{key: quality[key] for key in quality_keys}},
-            self.calibration_, X, None, None, False, threads=1,
+            self.method, self.probe_params(self.method, self.params), self.calibration_, X, self.targets_, None, False,
+            evaluation_target=y if self.target_sha256 is not None else None, threads=1,
         )
         if mask.shape != (len(X), 1) or not np.isin(mask, [0, 1]).all():
-            raise ValueError("The C++ probe returned an invalid composite keep mask")
+            raise ValueError("The C++ probe returned an invalid filter keep mask")
         return mask[:, 0].astype(bool)
 
 
@@ -250,9 +261,13 @@ def sdk_filter(
     step, observer = recipe["pipeline"]
     method, params = step["method"], step["params"]
     if native_runner:
-        if method != "filters.composite" or step["operand"] != "binding":
-            raise ValueError(f"{scenario}: the C++ probe requires a composite Methods route")
-        operator = CppCompositeSampleFilter(params, native_runner, calibration_sha256(inputs["fit"]["x"]))
+        if method not in OPERATORS or step["operand"] != "binding":
+            raise ValueError(f"{scenario}: the C++ probe requires a calibrated Methods filter route")
+        fit = inputs["fit"]
+        operator = CppSampleFilter(
+            method, params, native_runner, calibration_sha256(fit["x"]),
+            calibration_sha256(fit["y"]) if method == "filters.y_outlier" else None,
+        )
     elif step["operand"] == "reference":
         operator = IndependentSampleFilter(method, params)
     elif method == "filters.composite":
