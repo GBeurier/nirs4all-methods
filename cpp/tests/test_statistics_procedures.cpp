@@ -1054,6 +1054,21 @@ void test_variance_components(n4m_context_t* ctx) {
     CHECK(n4m_stats_variance_components_reml(ctx, &X, groups.data(), bytes.data(), masked.data(),
                                              masked_band.data()) == N4M_OK);
     compare(run_role(ctx, id, &params, in), masked, masked_band);
+    CHECK(n4m_params_set_double(params.p, "within_sd_confidence", 0.95) == N4M_OK);
+    std::vector<double> intervals(static_cast<size_t>(k) * 8);
+    std::vector<int64_t> replicates(static_cast<size_t>(k));
+    CHECK(n4m_stats_variance_components_intervals(ctx, &X, groups.data(), nullptr, bytes.data(), 0.95, 0, 0,
+                                                  intervals.data(), replicates.data()) == N4M_OK);
+    const Outcome with_intervals = run_role(ctx, id, &params, in);
+    CHECK(with_intervals.status == N4M_OK);
+    for (int c = 0; c < 2; ++c) {
+        std::vector<double> column;
+        for (int64_t j = 0; j < k; ++j) column.push_back(intervals[static_cast<size_t>(j * 8 + c)]);
+        CHECK(doubles_are(*with_intervals.result, c == 0 ? "within_sd_lower" : "within_sd_upper", k, 1, column));
+    }
+    CHECK(n4m_params_set_double(params.p, "within_sd_confidence", 1.0) == N4M_OK);
+    const Outcome invalid_confidence = run_role(ctx, id, &params, in);
+    CHECK(invalid_confidence.status == N4M_ERR_INVALID_ARGUMENT && invalid_confidence.result == nullptr);
     // A mask of the wrong size is refused.
     const std::vector<int64_t> short_mask(static_cast<size_t>(n * k - 1), 1);
     ParamsHandle wrong;

@@ -54,6 +54,12 @@ estimator:
       default: []
       min: 0
       max: 1
+    - name: "within_sd_confidence"
+      type: "double"
+      default: 0.0
+      min: 0.0
+      max: 1.0
+      optional: true
 fq_name: "n4m.stats.variance_components.one_way_reml"
 leaf: "one_way_reml"
 legacy_ids:

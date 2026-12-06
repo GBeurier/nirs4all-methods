@@ -2616,14 +2616,17 @@ class VarianceComponents(NativeProcedure):
     _method_id = "diagnostics.variance_components"
     _param_types: ClassVar[dict[str, str]] = {
         "valid_mask": "int_array",
+        "within_sd_confidence": "double",
     }
 
     def __init__(
         self,
         *,
         valid_mask=(),
+        within_sd_confidence=None,
     ) -> None:
         self.valid_mask = valid_mask
+        self.within_sd_confidence = within_sd_confidence
 
 
 class Composite(NativeSampleFilter):

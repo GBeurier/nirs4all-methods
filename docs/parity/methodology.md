@@ -105,6 +105,12 @@ comparison archive aligns those outputs with the recorded scientific fields.
 The receipts retain each field's delta and tolerance. A missing output field
 leaves the comparison pending until that output can be measured.
 
+The variance-components SDK profile requests `within_sd_confidence=0.95`
+and checks both bounds of the analytic within-group standard deviation
+interval for each feature. The generic variance-components procedure accepts
+confidence levels strictly between zero and one. Its default of zero returns
+the REML estimates without computing the interval.
+
 ### PLS-LDA and PLS-QDA covariance conventions
 
 The reference uses `pls::simpls.fit` (R 4.3.3, pls 2.8-5) followed by

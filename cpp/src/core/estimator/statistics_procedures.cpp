@@ -504,7 +504,8 @@ n4m_status_t run_group_means(n4m_context_t* ctx, const Params&, const FitInputs&
 // One-way REML variance components of every column of X, grouped by `groups`;
 // each entry is one value per column and `status` is the kernel's band status
 // (0 interior optimum ... 5 not converged). valid_mask (n x k, row-major, 0 =
-// excluded) is optional.
+// excluded) is optional. A positive within_sd_confidence adds the exact
+// within-group standard deviation interval at the requested confidence level.
 n4m_status_t run_variance_components(n4m_context_t* ctx, const Params& params,
                                      const FitInputs& in, n4m_method_result_t** out) {
     const std::int64_t rows = in.X->rows, cols = in.X->cols;
@@ -537,6 +538,23 @@ n4m_status_t run_variance_components(n4m_context_t* ctx, const Params& params,
         result->set_double_matrix(kNames[c], std::move(column), cols, 1);
     }
     result->set_int_vector("status", std::move(band_status));
+    const double confidence = params.get_double("within_sd_confidence");
+    if (confidence != 0.0) {
+        std::vector<double> intervals(static_cast<std::size_t>(cols) * 8);
+        std::vector<std::int64_t> valid_replicates(static_cast<std::size_t>(cols));
+        const n4m_status_t interval_status = n4m_stats_variance_components_intervals(
+            ctx, &X, in.groups, nullptr, mask.empty() ? nullptr : mask.data(), confidence, 0, 0,
+            intervals.data(), valid_replicates.data());
+        if (interval_status != N4M_OK) return interval_status;
+        std::vector<double> lower(static_cast<std::size_t>(cols));
+        std::vector<double> upper(static_cast<std::size_t>(cols));
+        for (std::size_t j = 0; j < lower.size(); ++j) {
+            lower[j] = intervals[j * 8];
+            upper[j] = intervals[j * 8 + 1];
+        }
+        result->set_double_matrix("within_sd_lower", std::move(lower), cols, 1);
+        result->set_double_matrix("within_sd_upper", std::move(upper), cols, 1);
+    }
     return finish(std::move(result), out);
 }
 
