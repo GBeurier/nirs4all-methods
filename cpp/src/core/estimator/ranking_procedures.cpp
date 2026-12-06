@@ -85,6 +85,7 @@ n4m_status_t run_relative_gain(n4m_context_t* ctx, const Params&, const FitInput
     }
 
     const auto rows = static_cast<std::size_t>(paired.rows);
+    const auto columns = static_cast<std::size_t>(paired.cols);
     std::vector<uint8_t> present(rows, 1);
     if (inputs.labels) {
         for (std::size_t i = 0; i < rows; ++i) {
@@ -99,11 +100,11 @@ n4m_status_t run_relative_gain(n4m_context_t* ctx, const Params&, const FitInput
     std::vector<double> storage;
     const auto view = contiguous_view(paired, storage);
     const auto* values = static_cast<const double*>(view.data);
-    std::vector<double> baseline(rows), candidate(rows), variances(paired.cols == 3 ? rows : 0);
+    std::vector<double> baseline(rows), candidate(rows), variances(columns == 3 ? rows : 0);
     for (std::size_t i = 0; i < rows; ++i) {
-        baseline[i] = values[i * paired.cols];
-        candidate[i] = values[i * paired.cols + 1];
-        if (!variances.empty()) variances[i] = values[i * paired.cols + 2];
+        baseline[i] = values[i * columns];
+        candidate[i] = values[i * columns + 1];
+        if (!variances.empty()) variances[i] = values[i * columns + 2];
     }
     std::array<double, 8> values_out{};
     const auto status = n4m_ranking_relative_gain_v1(
