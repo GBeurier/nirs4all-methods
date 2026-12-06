@@ -2109,6 +2109,11 @@ def _archived_prediction_host_check(language, method, native, record, run, param
 def archived_prediction_host_rows(stage, method, item, hosts, sdk, node, opened=None):
     """Verify later host final fits (R SDK, Core WASM, Core Rust, DAG Octave) on the exact archived Python operand."""
     from benchmarks.cross_binding.qualify_predict import encode_array
+    from benchmarks.cross_binding.staged_aom_host_evidence import (
+        BINDING_ROUTES,
+        PROFILE,
+        verify_campaign_host,
+    )
 
     native = _read_primary(stage / item["native"], sdk, node, opened)
     baseline = prediction_runtime_identity(native["run"]["runtime"])
@@ -2129,6 +2134,7 @@ def archived_prediction_host_rows(stage, method, item, hosts, sdk, node, opened=
         named["X_target"] = "target_domain"
         fingerprints["X_target"] = sha256(np.asarray(domain["x"], dtype="<f8").tobytes()).hexdigest()
     rows, links, identities = [], [], set()
+    cpp_campaign = None
     languages = {"R": "R", "JavaScript": "JavaScript", "Rust": "Rust", "Octave": "Octave"}
     for folder, case in hosts:
         directory = Path(folder)
@@ -2141,6 +2147,33 @@ def archived_prediction_host_rows(stage, method, item, hosts, sdk, node, opened=
             recipe, runtime = record["recipe"], record["run"]["runtime"]
             language = languages.get(recipe["language"])
             refit = runtime.get("python_refit_replay")
+            if recipe.get("profile") == PROFILE:
+                if comparison["comparison_kind"] != "host_vs_same_build_pipeline" or run["role"] != "binding":
+                    raise ValueError(f"{method}/{item['id']}: unexpected AOM comparison role")
+                if cpp_campaign is None:
+                    native_path = stage / item["cppReference"]["archive"]
+                    if not native_path.resolve().is_relative_to(stage.resolve()):
+                        raise ValueError(f"{method}/{item['id']}: C++ archive leaves the stage")
+                    cpp_campaign = read_archive(native_path, sdk, node)
+                deltas = verify_campaign_host(method, item, native, cpp_campaign, record)
+                identity = BINDING_ROUTES[runtime["staged_aom_route"]]
+                if identity in identities:
+                    raise ValueError(f"{method}/{item['id']}: duplicate AOM prediction host {identity}")
+                identities.add(identity)
+                label = f"{language} via DAG-ML"
+                if linkage := runtime.get("methods_binding_linkage"):
+                    label = f"{label} ({linkage})"
+                delta = {"metric": "Maximum absolute prediction difference", "value": deltas["heldout_prediction_max_abs"],
+                         "tolerance": item["tolerance"]}
+                note = ("Same archived folds, stages and winner as C++. Maximum loss differences "
+                        f"{deltas['screen_loss_max_abs']:.3g} at screening and {deltas['exact_loss_max_abs']:.3g} at exact scoring.")
+                rows.append({"name": label, "symbol": f"n4m:{method}", "version": runtime["methods_version"],
+                             "language": language, "implementationType": "binding", "bindingRoute": identity,
+                             "status": "measured", "cppCheck": "pass", "referenceCheck": "pass", "referenceDelta": delta,
+                             "nativeCheck": comparison["status"], "nativeDelta": _delta(comparison), "note": note,
+                             "browserReplay": False})
+                links.append({"label": f"{label} archive", "path": (directory / run["archive"]).as_posix()})
+                continue
             if (comparison["comparison_kind"] != "host_vs_same_build_pipeline" or run["role"] != "binding"
                     or language is None
                     or runtime.get("effective_input_sha256") != effective

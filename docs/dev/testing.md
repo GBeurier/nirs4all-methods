@@ -119,6 +119,16 @@ revisions of the qualification and the same Methods library as the native
 receipt. The runner checks which linkage the driver actually used and reopens
 the sealed charts in a new Rust process.
 
+For AOM Screen/Refit and Staged Chain Campaign, use
+`python -m benchmarks.cross_binding.run_staged_aom_hosts --help` with a
+verified `collect_portable_aom` host build and a preview containing the
+portable C++ campaign archives. The runner uses each archived DAG recipe,
+including its calibration rows, folds, ordered stages and configuration.
+It compares the retained candidates, screening and exact losses, winner and
+held-out predictions, then reruns from the sealed recipes in fresh host
+processes. Attach these receipts with `--prediction-host-replays` when
+staging the SDK preview.
+
 ## Release preflight
 
 ```bash

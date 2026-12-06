@@ -1,0 +1,173 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+"""Run the archived AOM selection pipelines in all five non-Python binding routes."""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from benchmarks.cross_binding.collect_portable_aom import observed_linkage
+from benchmarks.cross_binding.matched_route_evidence import recompute
+from benchmarks.cross_binding.pipeline_qualification import (
+    collect,
+    read_archives,
+    write_json,
+)
+from benchmarks.cross_binding.qualify_portable_aom import (
+    read_json,
+    sha256,
+    verify_provenance,
+    verify_rust,
+)
+from benchmarks.cross_binding.staged_aom_host_evidence import (
+    BINDINGS,
+    METHODS,
+    PROFILE,
+    campaign_fixture,
+    effective_inputs,
+    observation,
+    verify_campaign_host,
+)
+
+
+def run_hosts(fixtures, hosts, dag, library, out, node):
+    """Use the already qualified DAG/Methods adapters on exact new inputs."""
+    manifest = read_json(hosts / "collection-inputs.json")["arguments"]
+    provenance = read_json(hosts / "runtime-provenance.json")
+    examples = dag / "examples"
+    out.mkdir()
+    paths = {route: out / f"fixture-{route}.json" for route in fixtures}
+    for route, path in paths.items():
+        write_json(path, fixtures[route])
+    process_driver = [sys.executable, str(examples / "qualify_staged_aom_process.py"), "--fixture"]
+    commands = {
+        "r": [*process_driver, str(paths["r"]), "--cli", manifest["dag_cli"], "--adapter", str(hosts / "r-adapter"),
+              "--output", str(out / "r")],
+        "octave": [*process_driver, str(paths["octave"]), "--native", str(hosts / "octave-adapter"), "--output", str(out / "octave")],
+        "wasm": [node, str(examples / "qualify_staged_aom.mjs"), manifest["dag_wasm"], manifest["methods_sdk"], str(paths["wasm"])],
+        **{route: [str(hosts / route), str(paths[route])] for route in ("rust-linked", "rust-dynamic")},
+    }
+
+    def run(route):
+        environment = dict(os.environ)
+        environment.pop("LD_PRELOAD", None)
+        if route != "wasm":
+            environment["LD_DEBUG"] = "libs"
+        if route in {"r", "octave"}:
+            environment["LD_PRELOAD"] = str(library)
+        if route == "r":
+            environment["R_LIBS"] = manifest["r_library"]
+        path, log = out / f"{route}.json", out / f"{route}.log"
+        with path.open("w") as stream, log.open("w") as stderr:
+            subprocess.run(commands[route], env=environment, stdout=stream, stderr=stderr, check=True)
+        if route != "wasm":
+            dependencies = {"libn4m.so.2": library}
+            if route == "octave":
+                dependencies["libdag_ml_capi.so"] = Path(provenance["dag"]["c_library"]["path"])
+            observed_linkage(log, dependencies)
+        results = read_json(path)
+        if len(results) != len(fixtures[route]):
+            raise ValueError(f"{route}: the host did not measure every requested scenario")
+        return route, results
+
+    with ThreadPoolExecutor(max_workers=len(commands)) as executor:
+        return dict(executor.map(run, commands))
+
+
+def qualify(preview, hosts, dag, library, core, node, out):
+    """Seal the matched runs and reproduce every result in new host processes."""
+    catalog = read_json(preview / "index.json")
+    cases = [(method, case) for method in METHODS for case in catalog[method]["cases"]]
+    paths = [preview / path for _, case in cases for path in (case["native"], case["cppReference"]["archive"])]
+    records = iter(read_archives(paths, core, node))
+    sources = [(method, case, next(records), next(records)) for method, case in cases]
+    revision = sources[0][2]["run"]["runtime"]["library_revision"]
+    dag_revision = subprocess.check_output(["git", "-C", str(dag), "rev-parse", "HEAD"], text=True).strip()
+    provenance = verify_provenance(hosts, library, revision, dag_revision)
+    _, rust = verify_rust(hosts, provenance)
+    native_version = provenance["methods_shared"]["version"]
+    fixtures = [campaign_fixture(method, primary, cpp) for method, _, primary, cpp in sources]
+    with TemporaryDirectory(prefix="staged-aom-", dir=out.parent) as temp:
+        work = Path(temp)
+        measured = run_hosts(dict.fromkeys(BINDINGS, fixtures), hosts, dag, library, work / "initial", node)
+        stage = work / "sealed"
+        stage.mkdir()
+        receipts = defaultdict(list)
+        sealed_cases = {route: [] for route in BINDINGS}
+        for index, (method, item, primary, cpp) in enumerate(sources):
+            case, dataset = item["id"], primary["dataset"]
+            _, effective, raw = effective_inputs(dataset)
+            runs, edges = [], []
+            for route, (language, linkage) in BINDINGS.items():
+                campaign, predictions = observation(measured[route][index])
+                outputs = [{"name": "prediction", "sample_ids": dataset["evaluate"]["sample_ids"],
+                            "values": [[value] for value in predictions]}]
+                identifier = f"aom-dag-{route}"
+                runtime = {"engine": "dag-ml-staged-selection", "entrypoint": "execute_staged_selection",
+                           "dag_revision": dag_revision, "build_profile": "dev-release",
+                           "methods_revision": revision, "methods_version": native_version, "methods_binding_linkage": linkage,
+                           "staged_aom_route": route, "cold_replay": True, "input_archive_sha256": primary["sha256"],
+                           "cpp_archive_sha256": cpp["sha256"], "dataset_sha256": primary["datasetSha256"],
+                           "effective_input_sha256": effective, "effective_input_raw_f64le_sha256": raw}
+                if route == "wasm":
+                    runtime["methodsWasmSha256"] = provenance["methods_wasm"]["sha256"]
+                    runtime["dagWasmSha256"] = provenance["dag"]["wasm"]["sha256"]
+                else:
+                    runtime["native_library_sha256"] = provenance["methods_shared"]["sha256"]
+                    if linkage:
+                        runtime["hostExecutableSha256"] = rust["rust"][linkage]["executable"]["sha256"]
+                step = {**primary["recipe"]["pipeline"][-1], "operator": f"n4m:{method}",
+                        "qualification_route": "dag-ml-host", "dag_recipe": fixtures[index]["request"]}
+                recipe = {**primary["recipe"], "language": language, "profile": PROFILE,
+                          "engine": "dag-ml-staged-selection", "pipeline": [*primary["recipe"]["pipeline"][:-1], step]}
+                runs.append({"id": identifier, "mode": "in-n4a", "role": "binding", "recipe": recipe,
+                             "runtime": runtime, "outputs": outputs, "metrics": {"campaign": campaign}})
+                left = Path(item["native"]).stem
+                rule = {"left": left, "right": identifier, "metric": "max_abs", "tolerance": item["tolerance"]}
+                edge = recompute(rule, {left: primary["result"], identifier: {"outputs": outputs}})
+                edges.append({**edge, "comparison_kind": "host_vs_same_build_pipeline", "left_archive_sha256": primary["sha256"]})
+                sealed_cases[route].append(stage / method / case / f"{identifier}.n4a")
+            receipts[method].append({"id": case, "inputs": dataset, "runs": runs, "comparisons": edges})
+        for method, jobs in receipts.items():
+            collect({"method_id": method, "cases": jobs}, "learner", stage / method, core, node)
+        replay_inputs = defaultdict(list)
+        sealed = {route: read_archives(paths, core, node) for route, paths in sealed_cases.items()}
+        for index, (method, item, primary, cpp) in enumerate(sources):
+            for route in BINDINGS:
+                record = sealed[route][index]
+                verify_campaign_host(method, item, primary, cpp, record)
+                replay = campaign_fixture(method, {**primary, "dataset": record["dataset"]}, cpp)
+                replay["request"] = record["recipe"]["pipeline"][-1]["dag_recipe"]
+                replay_inputs[route].append(replay)
+        replayed = run_hosts(replay_inputs, hosts, dag, library, work / "replay", node)
+        for route, records in sealed.items():
+            for record, fresh in zip(records, replayed[route], strict=True):
+                campaign, values = observation(fresh)
+                if (campaign != record["result"]["metrics"]["campaign"]
+                        or [[value] for value in values] != record["result"]["outputs"][0]["values"]):
+                    raise ValueError(f"{record['run']['scenario']}: the {route} run did not reproduce from its archive")
+        write_json(stage / "replay-results.json", {"runs": sum(map(len, sealed.values())),
+                   "archives": {route: [sha256(path) for path in paths] for route, paths in sealed_cases.items()}})
+        stage.rename(out)
+    print(json.dumps({"scenarios": len(cases), "passing_and_replayed_runs": len(cases) * len(BINDINGS)}))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for arg in ("preview", "hosts", "dag-source", "methods-library", "core-sdk", "out"):
+        parser.add_argument(f"--{arg}", required=True, type=Path)
+    parser.add_argument("--node", default="node")
+    args = parser.parse_args()
+    if args.out.exists():
+        raise FileExistsError(args.out)
+    qualify(args.preview.resolve(), args.hosts.resolve(), args.dag_source.resolve(), args.methods_library.resolve(),
+            args.core_sdk.resolve(), args.node, args.out.resolve())
+
+
+if __name__ == "__main__":
+    main()
