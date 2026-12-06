@@ -196,6 +196,9 @@ ALTERNATIVES = {
     },
 }
 
+# The older receipts use selection.interval for the supervised operation. New
+# selector receipts use its dedicated role, selection.interval_select.
+ALTERNATIVES["selection.interval_select"] = ALTERNATIVES["selection.interval"]
 ALTERNATIVES["selection.vip_spa"] = {
     "auswahl": (
         "auswahl",
