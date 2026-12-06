@@ -443,7 +443,8 @@ def _octave_build_proof(c: Context) -> None:
     missing = [key for key in OCTAVE_BUILD_HASHES if not HEX64.fullmatch(str(runtime.get(key)))]
     c.need(not missing, f"not identified by a sha256: {', '.join(missing)}")
     executable = str(runtime.get("octave_executable"))
-    c.need(executable.endswith(f"/octave-cli-{runtime['capture']['octave']}"),
+    version = runtime["capture"]["octave"]
+    c.need(executable.endswith((f"/octave-cli-{version}", f"/octave-{version}")),
            "the Octave executable is not the recorded Octave version")
 
 

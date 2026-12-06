@@ -981,11 +981,14 @@ def octave_verify(native=None, archived=None, compared=None):
                                         compared or octave_comparison(native, archived), ROUTE)
 
 
-def test_a_matching_octave_run_is_verified_and_displayed_as_an_octave_host_route():
-    facts = octave_verify()
+@pytest.mark.parametrize("launcher", ["octave-cli", "octave"])
+def test_a_matching_octave_run_is_verified_and_displayed_as_an_octave_host_route(launcher):
+    archived = octave_record()
+    archived["run"]["runtime"]["octave_executable"] = f"/opt/conda/bin/{launcher}-10.3.0"
+    facts = octave_verify(archived=archived)
     assert facts == {"seed": SEED, "axis": None, "rows": 3, "heldout_rows": 2, "folds": 3,
                      "refit_order_equals_dataset_order": False}
-    identity, row = augmentation_host_row(octave_record(), facts, octave_comparison(),
+    identity, row = augmentation_host_row(archived, facts, octave_comparison(archived=archived),
                                           {"metric": "m", "value": 0.0, "tolerance": 0.0})
     assert identity == row["bindingRoute"] == "octave" and row["language"] == "Octave"
     assert row["implementationType"] == "binding" and row["nativeCheck"] == "pass" and row["version"] == METHODS_VERSION
