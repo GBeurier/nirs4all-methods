@@ -13,6 +13,8 @@ state where each fit ran. Those counters are then witnesses (`sweep-backend-coun
 every other field keeps its strict comparison.
 """
 
+import json
+import shutil
 from itertools import islice
 
 import numpy as np
@@ -283,7 +285,7 @@ def build_display(build, host, runtime, kind, comparison, calls):
     }
 
 
-def apply_sdk_cpu_builds(root, entries, revision):
+def apply_sdk_cpu_builds(root, entries, revision, *, sdk=None, node="node"):
     """Record each replayed CPU build as build conformance, recomputed from the sealed paired runs.
 
     The raw replay receipts stay on the case. A build becomes a variant row only when its run witnessed a
@@ -297,15 +299,15 @@ def apply_sdk_cpu_builds(root, entries, revision):
             if receipts := case.get(RECEIPT_KEYS.get(case.get("kind"), "")):
                 jobs.append((method, case, scenarios[case["id"]], receipts))
     pending = iter(jobs)
-    sdk = root / "runtime/core/src/index.js"
-    yaml = root / "runtime/yaml/index.js"
+    yaml = root / "runtime/yaml/index.js" if sdk is None else None
+    sdk = sdk or root / "runtime/core/src/index.js"
     while batch := list(islice(pending, 12)):
         names = {path for _, case, _, receipts in batch
                  for path in (case["native"], *(row["archive"] for row in receipts))}
         paths = {name: (root / name).resolve() for name in sorted(names)}
         if any(not path.is_relative_to(root) or path.suffix != ".n4a" for path in paths.values()):
             raise ValueError("Invalid SDK CPU build archive path")
-        records = dict(zip(paths, read_archives(list(paths.values()), sdk, "node", packaged_yaml=yaml), strict=True))
+        records = dict(zip(paths, read_archives(list(paths.values()), sdk, node, packaged_yaml=yaml), strict=True))
         for method, case, scenario, receipts in batch:
             primary = records[case["native"]]
             host = primary["recipe"]["language"].casefold()
@@ -335,3 +337,41 @@ def apply_sdk_cpu_builds(root, entries, revision):
                         "path": receipt["archive"], "label": LABELS[build] + " SDK archive",
                     })
             case[FIELD] = claims
+
+
+def stage_sdk_cpu_builds(root, entries, sources, sdk, node):
+    """Attach grouped SDK CPU replays to the same primary archive in a new preview."""
+    indexed = {(method, case["id"]): case for method, entry in entries.items() for case in entry["cases"]}
+    affected = set()
+    attached = 0
+    for source in sources:
+        source = source.resolve()
+        donor = json.loads((source / "index.json").read_bytes())
+        for method, entry in donor.items():
+            for case in entry["cases"]:
+                field = RECEIPT_KEYS.get(case.get("kind"))
+                if not field or not (receipts := case.get(field)):
+                    continue
+                key = method, case["id"]
+                target = indexed.get(key)
+                if target is None or target.get("kind") != case["kind"]:
+                    raise ValueError(f"{method}/{case['id']}: no matching SDK CPU scope")
+                for receipt in receipts:
+                    name = receipt["archive"]
+                    origin, destination = (source / name).resolve(), (root / name).resolve()
+                    if not origin.is_relative_to(source) or not destination.is_relative_to(root):
+                        raise ValueError(f"{name}: invalid SDK CPU archive path")
+                    if destination.exists():
+                        raise ValueError(f"{name}: SDK CPU archive already staged")
+                    destination.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(origin, destination)
+                target.setdefault(field, []).extend(receipts)
+                affected.add(key)
+                attached += len(receipts)
+    checks = {}
+    for method, case_id in sorted(affected):
+        check = checks.setdefault(method, {"cases": [], "scenarios": []})
+        check["cases"].append({**indexed[method, case_id], "variantArchives": []})
+        check["scenarios"].append({"id": case_id, "variants": []})
+    apply_sdk_cpu_builds(root, checks, None, sdk=sdk, node=node)
+    return attached

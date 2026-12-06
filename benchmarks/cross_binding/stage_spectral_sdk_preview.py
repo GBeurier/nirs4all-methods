@@ -135,6 +135,7 @@ from benchmarks.cross_binding.run_sdk_prediction_variants import (
 from benchmarks.cross_binding.run_sdk_prediction_variants import (
     compare as compare_build_outputs,
 )
+from benchmarks.cross_binding.sdk_cpu_build_evidence import stage_sdk_cpu_builds
 from benchmarks.cross_binding.spectral_replay_evidence import POSITIONAL_PROFILE
 from benchmarks.cross_binding.stack_sdk_evidence import (
     METHOD_NAMES as STACK_METHOD_NAMES,
@@ -2691,6 +2692,8 @@ def main():
     parser.add_argument("--predictions", action="append", type=Path, default=[])
     parser.add_argument("--cpp-pipeline-replays", action="append", type=Path, default=[],
                         help="Attach separately measured C++ operands to their original SDK archive pair")
+    parser.add_argument("--typed-cpu-replays", action="append", type=Path, default=[],
+                        help="Attach sealed fold, selection, retention and diagnostic SDK CPU build replays")
     parser.add_argument("--preview", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--core-sdk", type=Path, required=True)
@@ -2830,6 +2833,9 @@ def main():
             stage_procedure_hosts(source, stage, catalog, args.core_sdk, args.node)
         if args.cpp_pipeline_replays:
             report["cpp_pipeline_replays"] = stage_cpp_pipeline_replays(stage, catalog, args.cpp_pipeline_replays)
+        if args.typed_cpu_replays:
+            report["typed_cpu_replays"] = stage_sdk_cpu_builds(
+                stage, catalog, args.typed_cpu_replays, args.core_sdk, args.node)
         verify_sdk_numerical_limits(stage, catalog, args.core_sdk, args.node)
         report_runtimes = verify_wasm_replay_runtime(stage, catalog, args.core_sdk, args.node, executor, assign=True)
         if set(report_runtimes) - {wasm_replay_runtimes.DEFAULT_ROOT}:
