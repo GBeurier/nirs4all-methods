@@ -458,6 +458,15 @@ to the model for one coalition (baseline preview; `background` yields
 `meanSignedStdError` (`sqrt(sum_r se_rg^2) / nRows`, `null` without
 `stdError`).
 
+### Import an affine predictor
+
+`NativeModel.fromLinearPredictor(context, coefficients, intercept, trainingRows)`
+imports a fitted affine map into a predict-only model. Pass a row-major
+features-by-targets matrix and one finite intercept per target. The optional
+training row count defaults to zero when unavailable. The native runtime copies
+the inputs and rejects non-finite coefficients or intercepts. Call `predict(X)`
+on the result, and call `destroy()` before releasing its context.
+
 ### Model-intrinsic importances (ABI 2.24)
 
 ```js

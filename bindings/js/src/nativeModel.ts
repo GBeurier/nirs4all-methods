@@ -4,7 +4,7 @@
 import { checkStatus, getModule, makeMatrixView, readArrayView } from "./ffi.js";
 import type { Context } from "./context.js";
 import type { MethodResult } from "./methodResult.js";
-import { ModelArray, type Matrix } from "./types.js";
+import { ModelArray, N4mError, Status, type Matrix } from "./types.js";
 
 /** Component resolution of a PLS regression or PCR model (ABI 2.20). */
 export interface ComponentResolution {
@@ -43,6 +43,47 @@ export class NativeModel {
             return new NativeModel(ctx, m.getValue(out, "i32"));
         } finally {
             m._free(out);
+        }
+    }
+
+    /** Import row-major features-by-targets coefficients as a predict-only model. */
+    static fromLinearPredictor(
+        ctx: Context, coefficients: Matrix, intercept: Float64Array, sourceTrainingSamples = 0,
+    ): NativeModel {
+        if (!Number.isSafeInteger(sourceTrainingSamples) || sourceTrainingSamples < 0) {
+            throw new RangeError("source training sample count must be a non-negative safe integer");
+        }
+        const { rows, cols } = coefficients;
+        if (![rows, cols].every(size => Number.isInteger(size) && size > 0 && size <= 0x7fffffff)) {
+            throw new RangeError("coefficient dimensions must be positive 32-bit integers");
+        }
+        const m = getModule();
+        const weights = makeMatrixView(coefficients.data, rows, cols);
+        try {
+            const bias = makeMatrixView(intercept, 1, cols);
+            try {
+                // WASM32 n4m_linear_predictor_spec_t (24 bytes), then the model out pointer.
+                const ptr = m._malloc(28);
+                if (!ptr) throw new N4mError(Status.ERR_OUT_OF_MEMORY, "affine predictor allocation failed");
+                try {
+                    const spec = new DataView(m.HEAPU8.buffer, ptr, 24);
+                    spec.setBigInt64(0, BigInt(sourceTrainingSamples), true);
+                    spec.setInt32(8, rows, true);
+                    spec.setInt32(12, cols, true);
+                    spec.setUint32(16, weights.dataPtr, true);
+                    spec.setUint32(20, bias.dataPtr, true);
+                    const out = ptr + 24;
+                    checkStatus(m.ccall<number>("n4m_model_import_linear_predictor", "number",
+                        ["number", "number", "number"], [ctx.handle, ptr, out]), ctx.handle);
+                    return new NativeModel(ctx, m.getValue(out, "i32"));
+                } finally {
+                    m._free(ptr);
+                }
+            } finally {
+                bias.free();
+            }
+        } finally {
+            weights.free();
         }
     }
 

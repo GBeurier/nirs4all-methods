@@ -94,3 +94,22 @@ try {
     config.destroy();
     context.destroy();
 }
+
+const affineContext = Context.create();
+const weights = { data: Float64Array.of(2, -1, 0.5, 3), rows: 2, cols: 2 };
+const intercept = Float64Array.of(1, -2);
+const trainingRows = 4_294_967_301;
+let imported;
+try {
+    imported = NativeModel.fromLinearPredictor(affineContext, weights, intercept, trainingRows);
+    weights.data.fill(0);
+    intercept.fill(0);
+    const prediction = imported.predict({ data: Float64Array.of(4, 2, -1, 3), rows: 2, cols: 2 });
+    assert.deepEqual(prediction, { data: Float64Array.of(10, 0, 0.5, 8), rows: 2, cols: 2 });
+    assert.equal(inspectN4mm(imported.toN4mm()).trainingSamples, BigInt(trainingRows));
+    assert.throws(() => NativeModel.fromLinearPredictor(affineContext, weights, Float64Array.of(0)), /length/);
+    assert.throws(() => NativeModel.fromLinearPredictor(affineContext, weights, Float64Array.of(NaN, 0)), /finite/);
+} finally {
+    imported?.destroy();
+    affineContext.destroy();
+}
