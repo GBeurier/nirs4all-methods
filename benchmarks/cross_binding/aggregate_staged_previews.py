@@ -60,7 +60,8 @@ RECEIPT = "comparison-index.json"
 IDENTITY_MEMBERS = ("dataset.json", "recipe.json", "result.json")
 # Case fields that a richer later staging of the same case may add to (a list may only grow, a scalar may only appear).
 ADDITIVE_CASE_KEYS = frozenset({"variantArchives", "cppNative", "cppReference", "wasmReplay", "spectralHostReceipt",
-                                "predictionHostReceipt", "selectionHostReceipt", "diagnosticProcedureHostReceipt",
+                                "predictionHostReceipt", "selectionHostReceipt", "diagnosticHostReceipt",
+                                "diagnosticProcedureHostReceipt",
                                 "classificationBuilds", "classificationHostRuns", "classificationLibraryReceipt",
                                 "diagnosticReferenceRefresh", "stockPredictionReference",
                                 "buildConformance", "diagnosticBuilds", "partitionBuilds", "selectionBuilds",

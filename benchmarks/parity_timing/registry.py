@@ -7901,7 +7901,7 @@ class _GroupSparseNumpyReference(ReferenceAdapter):
     parity gate is bit-exact (``max_abs < 1e-6``).
     """
 
-    library_name = "numpy"
+    library_name = "sgpls_numpy_port"
     library_version = "in-tree"
     language = "python"
     notes = ("In-tree NumPy port of Liquet et al. 2016 group sparse PLS "

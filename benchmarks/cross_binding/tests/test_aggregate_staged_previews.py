@@ -166,6 +166,7 @@ def test_matched_prediction_receipt_can_add_standalone_runs(tmp_path):
 @pytest.mark.parametrize(("kind", "field", "filename"), [
     ("prediction", "predictionHostReceipt", "prediction-hosts.json"),
     ("selection", "selectionHostReceipt", "selection-hosts.json"),
+    ("diagnostics", "diagnosticHostReceipt", "r-diagnostic-receipt.json"),
     ("diagnostics", "diagnosticProcedureHostReceipt", "dag-procedure-diagnostic-receipt.json"),
 ])
 def test_an_independent_host_receipt_can_extend_the_same_case(tmp_path, kind, field, filename):

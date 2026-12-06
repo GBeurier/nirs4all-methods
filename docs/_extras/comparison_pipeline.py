@@ -178,12 +178,8 @@ def configure_pipeline_preview(views, public_revision=None, evidence_revision=No
     return root, cases
 
 
-def stage_pipeline_preview(root, entries, repository, out, methods):
-    if root is None:
-        return
-    destination = out / "pipeline-preview"
-    shutil.copytree(root, destination, dirs_exist_ok=True)
-    index = destination / "index.json"
+def pipeline_index_bytes(entries, methods):
+    """Serialize the projected index for both the release audit and the site."""
     for method, entry in entries.items():
         metadata = methods.get(method, {})
         if metadata.get("documentation"):
@@ -194,6 +190,14 @@ def stage_pipeline_preview(root, entries, repository, out, methods):
             entry["canonicalReference"] = metadata["canonicalReference"]
         if metadata.get("sdkRecipe"):
             entry["sdkRecipe"] = metadata["sdkRecipe"]
-    index.write_text(json.dumps(entries, separators=(",", ":"), allow_nan=False) + "\n", encoding="utf-8")
+    return (json.dumps(entries, separators=(",", ":"), allow_nan=False) + "\n").encode()
+
+
+def stage_pipeline_preview(root, entries, repository, out, methods):
+    if root is None:
+        return
+    destination = out / "pipeline-preview"
+    shutil.copytree(root, destination, dirs_exist_ok=True)
+    (destination / "index.json").write_bytes(pipeline_index_bytes(entries, methods))
     for name in ("sdk_pipeline_prediction.mjs", "pipeline_archive_evidence.mjs", "named_fit_inputs.mjs"):
         shutil.copyfile(repository / "benchmarks/cross_binding" / name, destination / name)

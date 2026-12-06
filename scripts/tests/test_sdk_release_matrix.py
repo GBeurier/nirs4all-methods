@@ -248,6 +248,18 @@ def test_complete_scope_is_ready_and_keeps_both_binding_axes(evidence):
     assert row["native_scopes"]["linked_by_identifier"] == ["tall"]
 
 
+def test_projected_index_matches_the_report_from_the_written_site_index(evidence):
+    sdk, native, composition, catalog = evidence
+    expected = matrix_for(evidence)
+    index = sdk / "index.json"
+    projected = index.read_bytes()
+    index.unlink()
+
+    actual = build_matrix(sdk, composition, native, catalog, expected["release_sha"], projected_index=projected)
+
+    assert actual == expected
+
+
 def test_canonical_pipeline_requires_a_separate_cpp_run(evidence):
     sdk, _, composition, catalog = evidence
     method = composition["methods"][0]
@@ -1432,6 +1444,7 @@ def test_a_private_port_is_an_analytical_control_not_an_owed_third_party(evidenc
         {"name": "iriv_numpy_port", "language": "Python", "version": "1.0.0", "status": "measured"},
         {"name": "scars_numpy_port", "language": "Python", "version": "1.0.0", "status": "measured"},
         {"name": "chun_keles_splsda", "language": "Python", "version": "1.0", "status": "measured"},
+        {"name": "sgpls_numpy_port", "language": "Python", "version": "in-tree", "status": "measured"},
     ]
     matrix = matrix_for((sdk, native, composition, catalog))
     obligations = matrix["methods"][METHOD]["obligations"]
@@ -1466,17 +1479,23 @@ def test_every_private_port_is_defined_in_this_repository_and_is_no_installable_
     # The sparse PLS-DA reference class of the registry (n_components, sparsity_lambda, n_classes).
     sparse = registry.SparsePlsDaPythonReference(2, 0.25, 3)
     found[f"python:{sparse.library_name}"] = sparse
+    group_sparse = registry._GroupSparseNumpyReference(2)
+    found[f"python:{group_sparse.library_name}"] = group_sparse
     assert set(found) == set(PRIVATE_PORTS)
     for port, adapter in found.items():
         name = port.partition(":")[2]
         assert type(adapter).__module__ == registry.__name__, port
-        algorithm = (registry.SparseSimplsPythonReference if adapter is sparse
-                     else getattr(registry, f"_{name.removesuffix('_numpy_port')}_indices_numpy"))
+        algorithm, version = {
+            "chun_keles_splsda": (registry.SparseSimplsPythonReference, "1.0"),
+            "iriv_numpy_port": (registry._iriv_indices_numpy, "1.0.0"),
+            "scars_numpy_port": (registry._scars_indices_numpy, "1.0.0"),
+            "sgpls_numpy_port": (registry._group_sparse_pls_python, "in-tree"),
+        }[name]
         assert algorithm.__module__ == registry.__name__, port
         assert importlib.util.find_spec(name) is None, port
         with pytest.raises(importlib.metadata.PackageNotFoundError):
             importlib.metadata.version(name)
-        assert (adapter.library_version, adapter.language) == ("1.0" if adapter is sparse else "1.0.0", "python")
+        assert (adapter.library_version, adapter.language) == (version, "python")
 
 
 # --- one Method id, two C ABI operations: selection.interval ---------------------------------------------------------------

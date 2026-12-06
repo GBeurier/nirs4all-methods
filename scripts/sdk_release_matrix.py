@@ -88,6 +88,7 @@ PRIVATE_PORTS = {
     "python:scars_numpy_port": "registry NumPy port of Stability CARS (Zheng 2014); no independent implementation is declared",
     "python:chun_keles_splsda": "registry NumPy port of sparse SIMPLS on dummy-coded labels with class argmax "
                                 "(Chun and Keles 2010); R spls stays the independent counterpart",
+    "python:sgpls_numpy_port": "registry NumPy port of sgPLS::gPLS (Liquet 2016); the R package is measured separately",
 }
 PYTHON_IMPORT_PACKAGES = {"sklearn": "scikit-learn", "pywt": "pywavelets"}
 ROLE_CPU_RECEIPT = "role-cpu-builds-evidence-v1.json"
@@ -1109,9 +1110,10 @@ def gap_message(matrix: dict) -> str:
 
 
 def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
-                 catalog: dict, revision: str, source_dirty: bool = False) -> dict:
+                 catalog: dict, revision: str, source_dirty: bool = False, *, projected_index: bytes | None = None) -> dict:
     """Return the per-scope SDK release matrix and the gaps that block a release."""
-    index = json.loads((sdk_root / "index.json").read_bytes())
+    index_bytes = (sdk_root / "index.json").read_bytes() if projected_index is None else projected_index
+    index = json.loads(index_bytes)
     identities, measured, errors, witnessed = native_builds(native_dir)
     built = {identity["build"] for identity in identities.values()}
     compute = sorted(built & (ACCELERATED - {CUDA}))
@@ -1293,7 +1295,7 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
         "schema": SCHEMA,
         "release_sha": revision,
         "source_dirty": bool(source_dirty),
-        "sdk_index_sha256": _sha256((sdk_root / "index.json").read_bytes()),
+        "sdk_index_sha256": _sha256(index_bytes),
         "policy": POLICY,
         "operation_boundaries": describe(),
         "release_ready": not errors and not gap_counts,

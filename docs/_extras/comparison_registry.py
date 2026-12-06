@@ -4,9 +4,15 @@ import re
 
 from comparison_data import check_outcome, seed_fields
 
-from benchmarks.cross_binding.qualify_mb_pls_r import EQUAL_BLOCK_EXTERNAL_NOTE, EQUAL_BLOCK_METHOD
+from benchmarks.cross_binding.qualify_mb_pls_r import (
+    EQUAL_BLOCK_EXTERNAL_NOTE,
+    EQUAL_BLOCK_METHOD,
+)
 from benchmarks.cross_binding.replay_evidence import read_output
-from benchmarks.parity_timing._comparator import NEAR_ZERO_REFERENCE_RMSE, reference_parity
+from benchmarks.parity_timing._comparator import (
+    NEAR_ZERO_REFERENCE_RMSE,
+    reference_parity,
+)
 from benchmarks.parity_timing.reference_identity import is_owner_reference
 
 VARIANT_RECEIPT = "native-variant-registry-diagnostics-v1.json"
@@ -103,6 +109,10 @@ def _annotate_recorded_references(measurements, diagnostics):
         if not operand or operand["status"] != "measured" or not note:
             continue
         operand["note"] = " · ".join(filter(None, (operand.get("note"), note)))
+        if diagnostic["backend"] == "ref_python_numpy" and note.startswith(
+            "In-tree NumPy port of Liquet et al. 2016 group sparse PLS "
+        ):
+            operand.update(name="sgpls_numpy_port", symbol="Group-sparse NumPy control", analyticalControl=True)
         package = diagnostic["library"]
         if package == "scikit-learn":
             package = "sklearn"
