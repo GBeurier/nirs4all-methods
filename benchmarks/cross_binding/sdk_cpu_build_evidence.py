@@ -13,6 +13,7 @@ state where each fit ran. Those counters are then witnesses (`sweep-backend-coun
 every other field keeps its strict comparison.
 """
 
+import filecmp
 import json
 import shutil
 from itertools import islice
@@ -356,18 +357,24 @@ def stage_sdk_cpu_builds(root, entries, sources, sdk, node):
                 target = indexed.get(key)
                 if target is None or target.get("kind") != case["kind"]:
                     raise ValueError(f"{method}/{case['id']}: no matching SDK CPU scope")
+                existing = {receipt["archive"]: receipt for receipt in target.get(field, ())}
                 for receipt in receipts:
                     name = receipt["archive"]
                     origin, destination = (source / name).resolve(), (root / name).resolve()
                     if not origin.is_relative_to(source) or not destination.is_relative_to(root):
                         raise ValueError(f"{name}: invalid SDK CPU archive path")
-                    if destination.exists():
-                        raise ValueError(f"{name}: SDK CPU archive already staged")
+                    if name in existing or destination.exists():
+                        if existing.get(name) == receipt and destination.is_file() and filecmp.cmp(
+                            origin, destination, shallow=False
+                        ):
+                            continue
+                        raise ValueError(f"{name}: conflicting staged SDK CPU archive")
                     destination.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(origin, destination)
-                target.setdefault(field, []).extend(receipts)
-                affected.add(key)
-                attached += len(receipts)
+                    target.setdefault(field, []).append(receipt)
+                    existing[name] = receipt
+                    affected.add(key)
+                    attached += 1
     checks = {}
     for method, case_id in sorted(affected):
         check = checks.setdefault(method, {"cases": [], "scenarios": []})

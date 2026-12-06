@@ -19,6 +19,37 @@ IDS = ["a", "b", "c", "d"]
 SCOPE = {"id": CASE, "kind": "folds"}
 
 
+@pytest.mark.parametrize("conflict", [None, "archive", "receipt"])
+def test_staging_reuses_inherited_cpu_archives_only_when_identical(tmp_path, monkeypatch, conflict):
+    preview, donor = tmp_path / "preview", tmp_path / "donor"
+    preview.mkdir()
+    donor.mkdir()
+    original = {"archive": "blas.n4a", "sourceArchiveSha256": PRIMARY_SHA}
+    added = {"archive": "openmp.n4a", "sourceArchiveSha256": PRIMARY_SHA}
+    existing = {**SCOPE, "partitionBuilds": [original]}
+    entries = {METHOD: {"cases": [existing]}}
+    inherited = {**original, "sourceArchiveSha256": "2" * 64} if conflict == "receipt" else original
+    (donor / "index.json").write_text(json.dumps({METHOD: {"cases": [
+        {**SCOPE, "partitionBuilds": [inherited, added]},
+    ]}}))
+    (preview / "blas.n4a").write_bytes(b"identical BLAS archive")
+    (donor / "blas.n4a").write_bytes(b"other BLAS archive" if conflict == "archive" else b"identical BLAS archive")
+    (donor / "openmp.n4a").write_bytes(b"new OpenMP archive")
+    checked = []
+    monkeypatch.setattr(evidence, "apply_sdk_cpu_builds", lambda root, records, *args, **kwargs: checked.extend(records))
+
+    if conflict:
+        with pytest.raises(ValueError, match="conflicting staged SDK CPU archive"):
+            evidence.stage_sdk_cpu_builds(preview, entries, [donor], None, None)
+        assert existing["partitionBuilds"] == [original]
+        assert not checked
+    else:
+        assert evidence.stage_sdk_cpu_builds(preview, entries, [donor], None, None) == 1
+        assert existing["partitionBuilds"] == [original, added]
+        assert (preview / "openmp.n4a").read_bytes() == b"new OpenMP archive"
+        assert checked == [METHOD]
+
+
 def fold(name, values):
     return {"name": name, "input_partition": "fit", "sample_ids": IDS, "values": values}
 
