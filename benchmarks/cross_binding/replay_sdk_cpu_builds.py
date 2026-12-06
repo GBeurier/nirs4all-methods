@@ -57,7 +57,11 @@ def worker(kind, plan, result):
 
         native, sdk = runtime_versions(Path(library_path()).resolve())
         identity = {**native, **sdk}
-        if kind == "folds":
+        if kind == "classification":
+            from benchmarks.cross_binding.run_classification_qualification import (
+                sdk_classify as sdk_run,
+            )
+        elif kind == "folds":
             from benchmarks.cross_binding.run_splitter_qualification import (
                 sdk_split as sdk_run,
             )
@@ -76,9 +80,11 @@ def worker(kind, plan, result):
                 inputs, recipe = design["inputs"], design["recipe"]
                 if kind == "diagnostics":
                     output, route, _ = sdk_run(inputs, recipe)
+                elif kind == "classification":
+                    output, route, _ = sdk_run(design["id"], inputs, recipe, tuple(design["fields"]))
                 else:
                     output, route, _ = sdk_run(design["id"], inputs, recipe)
-                outputs.append({"outputs": output if kind == "folds" else [output], "route": route})
+                outputs.append({"outputs": output if kind in {"classification", "folds"} else [output], "route": route})
             except (ArithmeticError, KeyError, RuntimeError, TypeError, ValueError) as error:
                 outputs.append({"error": str(error)})
     write_json(result, {"runtime": identity, "results": outputs})
@@ -191,8 +197,13 @@ def campaign(args):
     with TemporaryDirectory(prefix="sdk-cpu-builds-", dir=args.out.parent) as temp:
         directory = Path(temp)
         plan = directory / "recipes.json"
-        write_json(plan, [{"id": case["id"], "inputs": record["dataset"], "recipe": record["recipe"]}
-                          for _, case, record, _, _ in batch])
+        recipes = []
+        for _, case, record, _, _ in batch:
+            recipe = {"id": case["id"], "inputs": record["dataset"], "recipe": record["recipe"]}
+            if kind == "classification":
+                recipe["fields"] = [row["name"] for row in record["result"]["outputs"] if row["name"] != "prediction_labels"]
+            recipes.append(recipe)
+        write_json(plan, recipes)
         runs = {}
         for preset, build in builds.items():
             if host == "r":

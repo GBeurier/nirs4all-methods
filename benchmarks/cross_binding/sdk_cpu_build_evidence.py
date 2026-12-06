@@ -22,9 +22,12 @@ import numpy as np
 
 from benchmarks.cross_binding.build_conformance import FIELD, TYPED_KINDS, conformance_row
 from benchmarks.cross_binding.pipeline_qualification import (
+    classification_check,
+    classification_delta,
     compare_fold_outputs,
     compare_retention,
     compare_selection,
+    describe_classification,
     diagnostic_fields,
     read_archives,
 )
@@ -35,9 +38,11 @@ PORTABLE = "dev-release"
 LABELS = {**BUILDS, PORTABLE: "Portable"}
 HOST = ("python", "numpy", "sdk", "sdk_revision", "sdk_git_commit", "sdk_version", "sdk_source_dirty",
         "language_version", "platform", "sdk_source_sha256", "entrypoint", "n4m", "pls", "mdatools")
-RECEIPT_KEYS = {"diagnostics": "diagnosticBuilds", "folds": "partitionBuilds", "retention": "partitionBuilds",
+RECEIPT_KEYS = {"classification": "classificationBuilds", "diagnostics": "diagnosticBuilds",
+                "folds": "partitionBuilds", "retention": "partitionBuilds",
                 "selection": "selectionBuilds"}
-TESTED_NODES = {"diagnostics": "diagnostic", "folds": "test", "retention": "test", "selection": "test"}
+TESTED_NODES = {"classification": "test", "diagnostics": "diagnostic", "folds": "test",
+                "retention": "test", "selection": "test"}
 ATOL = RTOL = 1e-12
 PREDICTION_ATOL = 1e-8
 SWEEP = "utilities.sweep"
@@ -162,6 +167,10 @@ def compare_selector_outputs(actual, expected, *, prediction_atol=PREDICTION_ATO
 
 
 def compare_build_outputs(kind, actual, expected, devices=None):
+    if kind == "classification":
+        if [row["name"] for row in actual] != [row["name"] for row in expected]:
+            raise ValueError("Classifiers exposed different fields across builds")
+        return classification_check({"outputs": actual}, {"outputs": expected}, ATOL, "build", "portable")
     if kind == "folds":
         comparison = compare_fold_outputs(actual, expected)
         passed = comparison["passed"] and comparison["order_differences"] == 0
@@ -189,6 +198,8 @@ def execution_route(runtime):
 
 
 def measurement(kind, comparison):
+    if kind == "classification":
+        return classification_delta(comparison), describe_classification(comparison)
     if kind == "folds":
         return (
             {"metric": "Fold assignments changed", "value": comparison["membership_differences"], "tolerance": 0},

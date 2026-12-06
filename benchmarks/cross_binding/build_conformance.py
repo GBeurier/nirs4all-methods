@@ -22,8 +22,8 @@ archive by its SHA-256 (``input_archive_sha256``), the owner and SDK identity of
 both archives must agree, and the tolerance is the profile constant, not a value
 either archive declares.
 
-A *typed* record covers the SDK checks that have no prediction values: fold sets,
-selected columns, kept calibration rows and diagnostic fields. Its comparison is
+A *typed* record covers fold sets, selected columns, kept calibration rows,
+diagnostic fields and classifier outputs. Its comparison is
 the owner's typed comparison of the two archives' outputs, and names that check in
 ``kind``. Everything else is the same record: the archives are named by SHA-256,
 the matrix recomputes the comparison from them and the record makes no dispatch
@@ -56,7 +56,7 @@ REPLAY_PINNED_RUNTIME = (
 )
 COMPARISON_KEYS = ("metric", "value", "tolerance", "max_absolute_difference", "status")
 # The SDK checks whose record carries a typed comparison instead of a relative RMSE.
-TYPED_KINDS = ("diagnostics", "folds", "retention", "selection")
+TYPED_KINDS = ("classification", "diagnostics", "folds", "retention", "selection")
 ROW_KEYS = {"build", "archive", "archiveSha256", "sourceArchiveSha256", "comparison"}
 SHA256 = re.compile(r"[a-f0-9]{64}")
 

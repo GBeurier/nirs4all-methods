@@ -88,6 +88,19 @@ def row(build="blas-on", outputs=FOLDS, **kwargs):
                               build_record(build, outputs), primary_record(), SCOPE, **kwargs)
 
 
+def test_classifier_build_requires_exact_labels_and_matches_score_fields():
+    scope = {"sample_ids": ["test-0"], "classes": ["a", "b"]}
+    expected = [{**scope, "name": "prediction_labels", "values": ["a"]},
+                {**scope, "name": "decision_scores", "values": [[1.0, -1.0]]}]
+    candidate = copy.deepcopy(expected)
+    candidate[1]["values"][0][0] += 5e-13
+    assert evidence.compare_build_outputs("classification", candidate, expected)["status"] == "pass"
+    candidate[0]["values"][0] = "b"
+    assert evidence.compare_build_outputs("classification", candidate, expected)["status"] == "fail"
+    with pytest.raises(ValueError, match="different fields"):
+        evidence.compare_build_outputs("classification", candidate[:1], expected)
+
+
 def test_every_typed_receipt_kind_has_a_conformance_kind():
     assert set(evidence.RECEIPT_KEYS) == set(TYPED_KINDS)
 
