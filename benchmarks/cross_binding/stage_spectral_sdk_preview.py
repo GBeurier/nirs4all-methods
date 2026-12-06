@@ -17,7 +17,7 @@ from zipfile import ZipFile
 
 import numpy as np
 
-from benchmarks.cross_binding import wasm_replay_runtimes
+from benchmarks.cross_binding import stock_prediction_reference, wasm_replay_runtimes
 from benchmarks.cross_binding.adopt_reference_chain import (
     LOGISTIC,
     verified_reference_chain,
@@ -2790,6 +2790,9 @@ def verify_staged_matched(stage, method, case, scenario, sdk, node):
     supplemental = {"cppNative", "cppReference", "referenceIdentity", "reviewedLimit", "selectionBuilds", "partitionBuilds",
                     "spectralHostReceipt",
                     wasm_replay_runtimes.FIELD}
+    if stock_prediction_reference.FIELD in case:
+        stock_prediction_reference.project_stock_prediction(stage, method, case, scenario, sdk, node)
+        supplemental.add(stock_prediction_reference.FIELD)
     direct = case.get("directControls") or {}
     if "directControls" not in indexed and direct.get("receipt"):
         # The standalone C++ receipt that run_matched_classification_cpp attaches afterwards is verified by that

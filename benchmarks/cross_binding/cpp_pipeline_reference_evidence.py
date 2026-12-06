@@ -343,7 +343,7 @@ def _project(method, case, scenario, primary, reference, revision, related=None,
     }.get(workflow, "The SDK pipeline executed the n4m C++ probe on the same inputs as the binding.")
 
 
-def external_comparisons(case, primary, cpp, reference):
+def external_comparisons(case, primary, cpp, reference, *, matched_final_refit=False):
     """Measure portable C++ against both its binding and the scientific reference."""
     prediction = _prediction(case)
     selection = case.get("kind") == "selection"
@@ -364,7 +364,8 @@ def external_comparisons(case, primary, cpp, reference):
         or reference["run"]["method"] != primary["run"]["method"]
         or reference["run"]["scenario"] != reference_scenario
         or reference["datasetSha256"] != primary["datasetSha256"]
-        or (not adopted and graph_shape(primary["recipe"], node) != graph_shape(reference["recipe"], node))
+        or (not adopted and not matched_final_refit
+            and graph_shape(primary["recipe"], node) != graph_shape(reference["recipe"], node))
         or (node == "observer" and any(primary["recipe"]["pipeline"][0][key] != reference["recipe"]["pipeline"][0][key]
                                        for key in ("operation", "blocks")))
         or (prediction and primary["run"]["runtime"].get("effective_input_sha256")
@@ -465,7 +466,7 @@ def external_comparisons(case, primary, cpp, reference):
     }
 
 
-def _project_external(method, case, scenario, primary, cpp, reference, revision):
+def _project_external(method, case, scenario, primary, cpp, reference, revision, *, matched_final_refit=False):
     receipt = case["cppNative"]
     row = _verify_cpp(method, case, primary, cpp, revision, receipt, False)
     if scenario["reference"].get("standaloneControl") or reference["sha256"] != receipt["referenceArchiveSha256"]:
@@ -473,7 +474,7 @@ def _project_external(method, case, scenario, primary, cpp, reference, revision)
     if (_prediction(case) and not primary["run"]["runtime"].get("effective_input_sha256")
             and cpp["run"]["runtime"].get("input_replay", {}).get("referenceArchiveSha256") != reference["sha256"]):
         raise ValueError(f"{method}/{case['id']}: reference input replay does not match the archive")
-    measured = external_comparisons(case, primary, cpp, reference)
+    measured = external_comparisons(case, primary, cpp, reference, matched_final_refit=matched_final_refit)
     if any(receipt[key] != value for key, value in measured.items()):
         raise ValueError(f"{method}/{case['id']}: C++ comparisons differ from their archives")
     external, conformance = measured["referenceComparison"], measured["bindingComparison"]

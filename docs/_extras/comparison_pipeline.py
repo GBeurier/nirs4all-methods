@@ -36,6 +36,12 @@ from benchmarks.cross_binding.retime_matched_predictions import (
     verify_projected_timings,
 )
 from benchmarks.cross_binding.sdk_cpu_build_evidence import apply_sdk_cpu_builds
+from benchmarks.cross_binding.stock_prediction_reference import (
+    FIELD as STOCK_PREDICTION,
+)
+from benchmarks.cross_binding.stock_prediction_reference import (
+    project_stock_prediction,
+)
 from benchmarks.cross_binding.wrapped_reference import (
     expose_proven_reference,
     expose_wrapped_reference,
@@ -125,6 +131,19 @@ def configure_pipeline_preview(views, public_revision=None, evidence_revision=No
         apply_cpp_pipeline_runs(root, cases, evidence_revision)
         project_classification_hosts(root, cases)
         apply_sdk_cpu_builds(root, cases, evidence_revision)
+        sdk = root / "runtime/core/src/index.js"
+        for method, entry in cases.items():
+            scenarios = {row["id"]: index for index, row in enumerate(entry["scenarios"])}
+            for index, case in enumerate(entry["cases"]):
+                if STOCK_PREDICTION not in case:
+                    continue
+                position = scenarios[case["id"]]
+                projected, scenario, cli = project_stock_prediction(
+                    root, method, case, entry["scenarios"][position], sdk, "node", evidence_revision,
+                )
+                entry["cases"][index] = projected
+                entry["scenarios"][position] = scenario
+                direct.setdefault(method, []).append(cli)
     for view in views.values():
         extra = 0
         for method in view["methods"]:

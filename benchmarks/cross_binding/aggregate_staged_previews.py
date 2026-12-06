@@ -62,7 +62,7 @@ IDENTITY_MEMBERS = ("dataset.json", "recipe.json", "result.json")
 ADDITIVE_CASE_KEYS = frozenset({"variantArchives", "cppNative", "cppReference", "wasmReplay", "spectralHostReceipt",
                                 "predictionHostReceipt", "selectionHostReceipt", "diagnosticProcedureHostReceipt",
                                 "classificationBuilds", "classificationHostRuns", "classificationLibraryReceipt",
-                                "diagnosticReferenceRefresh",
+                                "diagnosticReferenceRefresh", "stockPredictionReference",
                                 "buildConformance", "diagnosticBuilds", "partitionBuilds", "selectionBuilds",
                                 "hostChecks", "libraryArchives", "referenceIdentity", "directControls"})
 # Scenario fields that a richer later staging of the same case may add to: a list may only grow, every earlier entry kept
