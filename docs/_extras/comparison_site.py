@@ -35,6 +35,7 @@ from comparison_hardware import add_thread_scaling, attach_hardware, timing_hard
 from comparison_inventory import (
     SDK_VALIDATION_ROUTES,
     VALIDATION_ROUTES,
+    native_binding_gaps,
     validation_inventory,
     write_validation_csv,
 )
@@ -578,10 +579,13 @@ def configure_comparison(app, docs):
     app.config.html_context["comparison_primary_file"] = next(iter(views.values()))["source"]
     reports = companions.get("catalog-execution-v1.json", ({}, None))[0].get("methods", {})
     inventory = validation_inventory(views.get("predict", {"methods": []}), reports)
+    direct_binding_gaps = {row["id"]: missing for group in inventory for row in group["rows"]
+                           if (missing := native_binding_gaps(row))}
     if any(group["rows"] for group in inventory):
         app.config.html_context["validation_inventory"] = inventory
         app.config.html_context["validation_routes"] = VALIDATION_ROUTES
         app.config.html_context["sdk_validation_routes"] = SDK_VALIDATION_ROUTES
+        app.config.html_context["native_binding_pending_methods"] = len(direct_binding_gaps)
     package = Path(os.environ.get("N4M_UI_PACKAGE_DIR") or docs / "_build/ui/node_modules/nirs4all-ui")
     renderer = package / "dist/methodComparison/comparisonSummaryTable.js"
     # Recorded evidence, source injection and the table layout affect output.
@@ -619,6 +623,11 @@ def configure_comparison(app, docs):
                 reports, evidence["release_sha"], evidence["source_dirty"])
             if public_revision and not matrix["release_ready"]:
                 raise ValueError(release_matrix.gap_message(matrix))
+            if public_revision and direct_binding_gaps:
+                count = sum(map(len, direct_binding_gaps.values()))
+                examples = ", ".join(sorted(direct_binding_gaps)[:5])
+                raise ValueError(f"{count} standalone binding checks remain on {len(direct_binding_gaps)} methods. "
+                                 f"Examples include {examples}.")
             _write(out / release_matrix.MATRIX_RECEIPT, matrix)
         if role_cpu is not None:
             _write(out / ROLE_CPU, role_cpu)

@@ -11,7 +11,7 @@
 {% set nav_active = 'validation' %}{% include 'comparison_nav.html' %}
 </div></header>
 <main class="shell n4-validation">
-<div class="intro"><div><h1>Validation matrix</h1><p>Open a method to inspect the comparisons in either mode. The CSV includes the native verdict, open pipeline checks and coverage across both modes.</p></div>
+<div class="intro"><div><h1>Validation matrix</h1><p>Open a method to inspect the comparisons in either mode. The CSV reports open standalone binding checks and open pipeline checks separately.</p></div>
 {% if validation_inventory %}<a class="n4-validation-download" href="{{ pathto('_static/method-validation.csv', 1) }}" download>Download CSV ↓</a>{% endif %}</div>
 {% if validation_inventory %}
 {% set rows = validation_inventory | map(attribute="rows") | sum(start=[]) %}
@@ -26,6 +26,7 @@
   <span>{{ indicator("partial", "Partially validated") }} <strong>{{ partial | length }}</strong> partially validated</span>
   <span>{{ indicator("pending", "Pending") }} <strong>{{ pending | length }}</strong> pending</span>
   <span>{{ indicator("fail", "Failed") }} <strong>{{ failed | length }}</strong> failed</span>
+  {% if native_binding_pending_methods %}<span>{{ indicator("pending", "Open standalone binding checks") }} <strong>{{ native_binding_pending_methods }}</strong> methods with open standalone binding checks</span>{% endif %}
   <a href="{{ pathto('benchmarks/methodology') }}#native-and-n4a">Native and n4a evidence ↗</a>
 </div>
 {% if partial %}<details class="n4-validation-failures" data-evidence-mode="native" open><summary>Partially validated ({{ partial | length }})</summary>

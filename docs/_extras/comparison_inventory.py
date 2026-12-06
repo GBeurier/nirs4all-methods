@@ -256,7 +256,8 @@ def _matrix_cells(method, report):
     direct_cases = {id(case) for case, _ in outputs}
     cells = {"reference": _reference_led(method, direct)}
     for route, _, _ in BINDING_VALIDATION_ROUTES:
-        cells[route] = _binding_led(route, report, native, direct_cases, independent, canonical)
+        cells[route] = (_led("na", SDK_RECIPE_NO_NATIVE) if method.get("sdkRecipe")
+                        else _binding_led(route, report, native, direct_cases, independent, canonical))
     measured = [row for _, row in outputs]
     if any(row.get("status") in FAILED_CASES and row not in measured for _, row in direct):
         cells["native_c_abi"] = _led("fail", "Direct execution did not produce the required output")
@@ -396,11 +397,17 @@ def validation_inventory(view, reports=None):
     return [{"name": name, "rows": groups[category]} for category, name in CATEGORIES.items()]
 
 
+def native_binding_gaps(row):
+    """Direct binding routes without measured agreement in the Native matrix."""
+    return [route for route, _, _ in BINDING_VALIDATION_ROUTES
+            if row["cells"].get(route, {}).get("state") not in {"pass", "na"}]
+
+
 def write_validation_csv(path, groups, sdk_matrix=None):
     fields = ("name", "id", "family", "category", "reference_language", "reference_library", "reference_callable", "reference_version",
               "status", "reason", "validation_profiles", "failed_scenarios", "first_failure", "documentation",
               "n4a", "sdk_failed_scenarios", "sdk_first_failure", "sdk_coverage_complete", "sdk_open_checks",
-              "both_modes_covered",
+              "native_binding_open_checks", "both_modes_covered",
               *(route for route, _, _ in (*VALIDATION_ROUTES, *SDK_VALIDATION_ROUTES)))
     sdk_methods = sdk_matrix["methods"] if sdk_matrix else {}
     with path.open("w", encoding="utf-8", newline="") as stream:
@@ -408,10 +415,12 @@ def write_validation_csv(path, groups, sdk_matrix=None):
         writer.writeheader()
         for group in groups:
             for row in group["rows"]:
+                missing = native_binding_gaps(row)
                 record = {**row, "validation_profiles": row["variants"],
+                          "native_binding_open_checks": len(missing),
                           **{route: cell["state"] for route, cell in row["cells"].items()}}
                 if sdk_matrix and (sdk := sdk_methods.get(row["id"])):
                     complete = sdk["complete"] and not sdk_matrix["errors"]
                     record.update(sdk_coverage_complete=complete, sdk_open_checks=len(sdk["gaps"]),
-                                  both_modes_covered=complete and row["status_id"] in {"validated", "partial"})
+                                  both_modes_covered=complete and not missing and row["status_id"] in {"validated", "partial"})
                 writer.writerow(record)

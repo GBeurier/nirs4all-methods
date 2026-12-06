@@ -2684,8 +2684,10 @@ def test_the_recipe_needs_the_declared_category(category):
 
 def test_the_documentation_matrix_shows_a_recipe_as_not_applicable_and_credits_no_cpp_cell():
     from comparison_inventory import (
+        BINDING_VALIDATION_ROUTES,
         SDK_RECIPE_NO_NATIVE,
         SDK_RECIPE_NO_REFERENCE,
+        native_binding_gaps,
         validation_inventory,
     )
     from comparison_reference import attach_canonical_reference
@@ -2698,11 +2700,14 @@ def test_the_documentation_matrix_shows_a_recipe_as_not_applicable_and_credits_n
     assert row["cells"]["reference"] == {"state": "na", "detail": SDK_RECIPE_NO_REFERENCE}
     for cell in ("native_c_abi", "sdk_native_c_abi"):
         assert row["cells"][cell] == {"state": "na", "detail": SDK_RECIPE_NO_NATIVE}
+    assert not native_binding_gaps(row)
     # A native original method still reports its own C++ cells.
     other = _recipe_method("models.regularized.ridge")
     attach_canonical_reference(other)
-    cells = validation_inventory({"methods": [other]})[0]["rows"][0]["cells"]
+    row = validation_inventory({"methods": [other]})[0]["rows"][0]
+    cells = row["cells"]
     assert cells["native_c_abi"]["detail"] != SDK_RECIPE_NO_NATIVE and cells["sdk_native_c_abi"]["detail"] != SDK_RECIPE_NO_NATIVE
+    assert native_binding_gaps(row) == [route for route, _, _ in BINDING_VALIDATION_ROUTES]
 
 
 def test_the_staged_sdk_index_carries_the_published_recipe(tmp_path):
