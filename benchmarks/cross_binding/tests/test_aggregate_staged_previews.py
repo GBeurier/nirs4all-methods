@@ -76,6 +76,23 @@ def run_merge(tmp_path, sources, **kwargs):
                            kwargs.pop("wasm_runtimes", None), kwargs.pop("link", False), kwargs.pop("adopt", None))
 
 
+def test_procedure_receipt_can_only_append_routes_and_comparisons(tmp_path):
+    before = tmp_path / "old" / aggregate.PROCEDURE_HOST_RECEIPT
+    after = tmp_path / "new" / aggregate.PROCEDURE_HOST_RECEIPT
+    before.parent.mkdir()
+    after.parent.mkdir()
+    old = {"id": "case", "runs": [{"id": "r-dag-binding"}], "comparisons": [{"status": "pass"}]}
+    updated = {**old, "runs": [*old["runs"], {"id": "octave-dag-binding"}],
+               "comparisons": [*old["comparisons"], {"status": "pass"}]}
+    before.write_text(json.dumps(old))
+    after.write_text(json.dumps(updated))
+    assert aggregate.receipt_growth(before, after) == ["octave-dag-binding"]
+
+    updated["comparisons"][0] = {"status": "fail"}
+    after.write_text(json.dumps(updated))
+    assert aggregate.receipt_growth(before, after) is None
+
+
 def test_disjoint_sources_are_unioned_byte_for_byte(tmp_path):
     first = stage(tmp_path / "a", case="c1")
     second = stage(tmp_path / "b", method="other.method", case="c2")

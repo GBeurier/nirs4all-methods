@@ -52,6 +52,9 @@ from hashlib import sha256
 from pathlib import Path
 
 from benchmarks.cross_binding import reference_adoption, wasm_replay_runtimes
+from benchmarks.cross_binding.diagnostic_procedure_routes import (
+    RECEIPT as PROCEDURE_HOST_RECEIPT,
+)
 
 RECEIPT = "comparison-index.json"
 IDENTITY_MEMBERS = ("dataset.json", "recipe.json", "result.json")
@@ -82,7 +85,7 @@ TIMING_MARKERS = ("elapsed", "timing")
 # Files a later staging may legitimately rewrite when it adds host rows (they list archives, they are not evidence themselves).
 REWRITABLE_FILES = frozenset({"spectral-hosts.json", "prediction-hosts.json"})
 # Files that may grow when a later staging adds host groups to them: the matched receipt (see ``receipt_growth``).
-GROWING_FILES = frozenset({"matched-receipt.json"})
+GROWING_FILES = frozenset({"matched-receipt.json", PROCEDURE_HOST_RECEIPT})
 # What an adoption may re-state: the reference and the comparison made with it; the rows computed from the archives of the case.
 ADOPTED_ROWS = frozenset({"reference", "comparison"})
 RESTATED_CASE_KEYS = frozenset({"classOutputs", "diagnosticFields", "archiveSha256", "referenceScenario", "scientificControl"})
@@ -280,6 +283,15 @@ def receipt_growth(before: Path, after: Path) -> list[str] | None:
     scenario id labels several groups), and the order of the groups is not evidence, so the groups are matched as a multiset of
     whole groups: each earlier group consumes one equal later group, and the later groups left over are the growth."""
     old, new = json.loads(before.read_bytes()), json.loads(after.read_bytes())
+    if before.name == PROCEDURE_HOST_RECEIPT:
+        if (set(old) != set(new) or set(old) != {"id", "runs", "comparisons"} or old["id"] != new["id"]
+                or any(old[key] != new[key][:len(old[key])] for key in ("runs", "comparisons"))):
+            return None
+        added = new["runs"][len(old["runs"]):]
+        ids = [run["id"] for run in added]
+        if not ids or len(ids) != len(set(ids)) or set(ids) & {run["id"] for run in old["runs"]}:
+            return None
+        return ids
     fold_routes = []
     if old.get("type") == new.get("type") == "folds":
         fold_routes = _fold_receipt_routes(old.pop("case", None), new.pop("case", None))

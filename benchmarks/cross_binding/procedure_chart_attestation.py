@@ -12,6 +12,7 @@ Nothing here computes a scientific number.
 import hashlib
 import json
 import zipfile
+from io import BytesIO
 from pathlib import Path
 
 import numpy as np
@@ -62,7 +63,7 @@ def read_chart(path: Path, sha256: str | None = None) -> dict:
     data = path.read_bytes()
     if sha256 is not None and hashlib.sha256(data).hexdigest() != sha256:
         raise ValueError(f"{path} is not the sealed chart of the evidence")
-    with zipfile.ZipFile(path) as archive:
+    with zipfile.ZipFile(BytesIO(data)) as archive:
         manifest = json.loads(archive.read("manifest.json"))
         if manifest.get("schema") != CONTAINER_SCHEMA:
             raise ValueError(f"{path}: not a {CONTAINER_SCHEMA} container")
@@ -74,7 +75,9 @@ def read_chart(path: Path, sha256: str | None = None) -> dict:
     artifacts = {artifact["id"]: artifact for artifact in manifest["artifacts"]}
     return {"sha256": hashlib.sha256(data).hexdigest(), "manifest": manifest, "artifacts": artifacts,
             "record": json.loads(members[RECORD]), "controllers": json.loads(members[MANIFESTS]),
-            "training_sample_ids": json.loads(members[SAMPLE_IDS])}
+            "training_sample_ids": json.loads(members[SAMPLE_IDS]),
+            "recipe": {name: json.loads(members[f"recipe/{name}.json"])
+                       for name in ("dsl", "training_envelope") if f"recipe/{name}.json" in members}}
 
 
 def attest(chart: dict, *, controller_version: str, controller_id: str, effective_input: str, dataset_sha256: str,

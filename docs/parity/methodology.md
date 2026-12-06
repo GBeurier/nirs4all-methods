@@ -98,6 +98,13 @@ built-in `jsondecode` the package needs. MATLAB runtime checks are deferred
 until a license is available, so no matrix cell reports a MATLAB result. See
 `bindings/matlab/COMPAT.md`.
 
+For diagnostics with sample-aligned operands such as group labels, the n4a
+run page links to the original DAG-ML REFIT archive and the comparison archive.
+The original records the recipe, sample identities and typed outputs. The
+comparison archive aligns those outputs with the recorded scientific fields.
+The receipts retain each field's delta and tolerance. A missing output field
+leaves the comparison pending until that output can be measured.
+
 ### PLS-LDA and PLS-QDA covariance conventions
 
 The reference uses `pls::simpls.fit` (R 4.3.3, pls 2.8-5) followed by

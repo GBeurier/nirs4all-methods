@@ -16,11 +16,16 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
+from benchmarks.cross_binding import procedure_chart_attestation as attestation
 from benchmarks.cross_binding.diagnostic_procedure_routes import (
     BY_BINDING,
+    ENGINE,
+    EXECUTION_API,
+    PAIRED_PROFILE,
     RUST_LINKAGE,
 )
 from benchmarks.cross_binding.pipeline_qualification import (
+    collect,
     path_key,
     read_archives,
     write_json,
@@ -142,12 +147,8 @@ def record_receipt(path, opened, row, route, runtime, source, identities, order)
     }
 
 
-def field_comparisons(primary, reference, result, projection, route):
-    """Compare only typed outputs the owner's field map identifies in the archived diagnostic."""
-    expected, = primary["result"]["outputs"]
-    comparator, = reference["result"]["outputs"]
-    if primary["datasetSha256"] != reference["datasetSha256"] or set(expected["fields"]) != set(comparator["fields"]):
-        raise ValueError("The paired diagnostic binding and reference must describe the same input and fields")
+def project_output(expected, result, projection):
+    """Align typed procedure outputs with the field names and coordinates of the binding archive."""
     if set(expected["fields"]) != set(projection):
         raise ValueError("The field map must account for every archived diagnostic field")
     by_name = {item["name"]: item for item in result["outputs"]}
@@ -160,13 +161,125 @@ def field_comparisons(primary, reference, result, projection, route):
         if mapped["status"] != "bit_equal" or mapped["native_output"] not in by_name:
             raise ValueError(f"{name}: the owner did not identify a matching native field")
         fields[name] = field_from_output(by_name[mapped["native_output"]], template)
-    actual = {**expected, "fields": fields}
+    return {**expected, "fields": fields}, missing
+
+
+def field_comparisons(primary, reference, result, projection, route):
+    """Compare only typed outputs the owner's field map identifies in the archived diagnostic."""
+    expected, = primary["result"]["outputs"]
+    comparator, = reference["result"]["outputs"]
+    if primary["datasetSha256"] != reference["datasetSha256"] or set(expected["fields"]) != set(comparator["fields"]):
+        raise ValueError("The paired diagnostic binding and reference must describe the same input and fields")
+    actual, missing = project_output(expected, result, projection)
+    fields = actual["fields"]
     edges = {}
     for key, operand in (("binding", expected), ("reference", comparator)):
         edges[key] = comparison(actual, {**operand, "fields": {name: operand["fields"][name] for name in fields}},
                                 f"paired_procedure_vs_python_sdk_{key}", route, f"python-sdk-{key}") if fields else []
     return {"binding": edges["binding"], "reference": edges["reference"], "missingFields": missing,
             "complete": bool(fields) and not missing and all(edge["status"] == "pass" for edge in edges["binding"])}
+
+
+def comparison_projection(proof, role, primary, reference, projection):
+    """Recompute the complete field projection from the original owner archive and matched operands."""
+    route = BY_BINDING[proof["bindingRoute"]]
+    result, = role["record"]["procedure_results"]
+    controller, = role["controllers"]
+    source = primary["run"]["runtime"]
+    dataset, recipe = (role["artifacts"][f"input.{name}"]["identity"]["fingerprint"] for name in ("dataset", "recipe"))
+    ids = primary["dataset"]["fit"]["sample_ids"]
+    if not (
+        proof["rowOrder"] == "archived" and proof["coldReproducedByProducer"] is True
+        and (role["sha256"], reference["sha256"]) == (proof["sha256"], proof["referenceArchiveSha256"])
+        and (role["record"]["record_fingerprint"], result["result_fingerprint"])
+        == (proof["recordFingerprint"], proof["resultFingerprint"])
+        and controller["controller_id"] == proof["controllerId"] == CONTROLLERS[route.binding]
+        and controller["controller_version"] == proof["controllerVersion"]
+        and controller["controller_version"].endswith(f"+lib-sha256.{proof['methodsBinarySha256']}")
+        and source["methods_version"] == proof["methodsVersion"]
+        and (f"+rev.{source['methods_revision']}+" in controller["controller_version"] if route.binding == "js_wasm"
+             else source["methods_library_sha256"] == proof["methodsBinarySha256"])
+        and (route.binding not in RUST_LINKAGE or proof["methodsBindingLinkage"] == RUST_LINKAGE[route.binding])
+        and (dataset, recipe) == (primary["datasetSha256"], primary["memberSha256"]["recipe"])
+        and set(role["recipe"]) == {"dsl", "training_envelope"}
+        and result["operator"] == f"n4m:{primary['run']['method']}" and result["phase"] == "REFIT"
+        and result["sample_ids"] == role["training_sample_ids"] == ids
+        and result["role_inputs"] and set(result["role_inputs"]) == set(result["role_sample_ids"])
+        and all(rows == ids for rows in result["role_sample_ids"].values())
+    ):
+        raise ValueError(f"{route.binding}: paired chart disagrees with the matched source or its route receipt")
+    measured = field_comparisons(primary, reference, result, projection, route.binding)
+    if not measured["complete"] or measured != proof["fieldComparisons"]:
+        raise ValueError(f"{route.binding}: the paired chart field checks are incomplete or differ from the receipt")
+    (expected,) = primary["result"]["outputs"]
+    output, _ = project_output(expected, result, projection)
+    comparisons = [dict(edge, right_archive_sha256=operand["sha256"])
+                   for label, operand in (("binding", primary), ("reference", reference)) for edge in measured[label]]
+    return output, comparisons
+
+
+def seal_comparisons(preview, receipts, output, sdk, node, projections):
+    """Attach complete, newly measured host comparisons without changing the original results archives."""
+    catalog = json.loads((preview / "index.json").read_bytes())
+    selected = json.loads((receipts / "procedure-results.json").read_bytes())["cases"]
+    output.mkdir()
+    selected_cases = [(key.split("/"), receipt) for key, receipt in selected.items()]
+    paths = [preview / method / identifier / f"python-{role}.n4a"
+             for (method, identifier), _ in selected_cases for role in ("binding", "reference")]
+    operands = iter(read_archives(paths, sdk, node))
+    methods = {}
+    originals = []
+    for (method, identifier), receipt in selected_cases:
+        primary, reference = next(operands), next(operands)
+        if primary["sha256"] != receipt["sourceArchiveSha256"]:
+            raise ValueError(f"{method}/{identifier}: the staged source differs from the measured input archive")
+        with ZipFile(preview / method / identifier / "python-binding.n4a") as archive:
+            data = archive.read("dataset.json")
+        if hashlib.sha256(data).hexdigest() != primary["datasetSha256"]:
+            raise ValueError(f"{method}/{identifier}: the dataset bytes differ from the measured input archive")
+        primary["dataset"] = json.loads(data)
+        scenario = next(row for row in catalog[method]["scenarios"] if row["id"] == identifier)
+        existing = {row.get("bindingRoute") for row in scenario["variants"]}
+        runs, comparisons = [], []
+        for proof in receipt["runs"]:
+            if not proof.get("fieldComparisons", {}).get("complete") or proof["bindingRoute"] in existing:
+                continue
+            route = BY_BINDING[proof["bindingRoute"]]
+            owner = receipts / method / identifier / f"{route.run_id}-archived.n4a"
+            chart = attestation.read_chart(owner, proof["sha256"])
+            payload, edges = comparison_projection(proof, chart, primary, reference, projections[identifier])
+            source = primary["run"]["runtime"]
+            runtime = {
+                "route_id": route.run_id, "execution_api": EXECUTION_API,
+                "methods_version": source["methods_version"], "methods_revision": source["methods_revision"],
+                "field_projection": projections[identifier], "paired_chart": proof,
+                "matched_python_sdk": {
+                    "binding_archive_sha256": primary["sha256"], "reference_archive_sha256": reference["sha256"],
+                    "methods_revision": source["methods_revision"], "methods_library_sha256": source["methods_library_sha256"],
+                    "python_sdk_version": source["sdk_version"],
+                },
+            }
+            if route.binding == "js_wasm":
+                runtime["methodsWasmSha256"] = proof["methodsBinarySha256"]
+            else:
+                runtime["native_library_sha256"] = proof["methodsBinarySha256"]
+            if route.binding in RUST_LINKAGE:
+                runtime["methods_binding_linkage"] = proof["methodsBindingLinkage"]
+            runs.append({"id": route.run_id, "mode": "in-n4a", "role": "binding", "runtime": runtime,
+                         "outputs": [payload], "recipe": {"language": route.language, "profile": PAIRED_PROFILE,
+                         "engine": ENGINE, "dag_recipe": chart["recipe"], "pipeline": [{"id": "diagnostic", "kind": "chart",
+                         "operator": f"n4m:{method}", "implementation": route.implementation, "role": "binding",
+                         "parameters": chart["record"]["procedure_results"][0]["params"]}]}})
+            originals.append((owner, output / method / identifier / f"{route.run_id}-owner.n4a"))
+            comparisons.extend(edges)
+        if runs:
+            methods.setdefault(method, []).append({"id": identifier, "inputs": primary["dataset"],
+                                                   "runs": runs, "comparisons": comparisons})
+    for method, cases in methods.items():
+        collect({"method_id": method, "cases": cases}, "diagnostic", output / method, sdk, node)
+    for source, target in originals:
+        shutil.copyfile(source, target)
+    return len(originals)
 
 
 def procedure_results(primary_root, batches, core_sdk, node, dag_sdk, reference_root=None, projection=None):
@@ -270,9 +383,12 @@ def main():
     parser.add_argument("--host", action="append", required=True, metavar="BINDING=RECEIPT")
     parser.add_argument("--references", type=Path, help="staged preview holding the paired scientific reference archives")
     parser.add_argument("--field-projection", type=Path, help="field coverage report of the owner Python chart")
+    parser.add_argument("--seal-to", type=Path, help="export complete comparisons for the release-matrix stager")
     args = parser.parse_args()
     if bool(args.references) != bool(args.field_projection):
         parser.error("--references and --field-projection must be supplied together")
+    if args.seal_to and not args.references:
+        parser.error("--seal-to requires --references and --field-projection")
     batches = []
     for item in args.host:
         route, sep, receipt = item.partition("=")
@@ -281,6 +397,8 @@ def main():
         batches.append((route, Path(receipt)))
     projection = json.loads(args.field_projection.read_bytes())["python"] if args.field_projection else None
     print(stage(args.primary, args.out, batches, args.core_sdk, args.node, args.dag_sdk, args.references, projection))
+    if args.seal_to:
+        print(seal_comparisons(args.references, args.out, args.seal_to, args.core_sdk, args.node, projection))
 
 
 if __name__ == "__main__":

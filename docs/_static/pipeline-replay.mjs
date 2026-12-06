@@ -944,10 +944,18 @@ async function startDiagnosticTable(entry) {
         }));
         riskDetails.hidden = false;
       }
-      links.replaceChildren(...routes.map((role, i) => {
+      const archiveLinks = [
+        { label: "Methods Python SDK archive", path: current.native },
+        { label: `${recordedComparatorLabel(entry, current)} archive`, path: current.reference },
+        ...(current.variantArchives ?? []).flatMap(({ label, path, sourcePath }) => [
+          { label: `${label} comparison`, path },
+          ...(sourcePath ? [{ label: `${label} original run`, path: sourcePath }] : []),
+        ]),
+      ];
+      links.replaceChildren(...archiveLinks.map(({ label, path }) => {
         const link = document.createElement("a");
-        link.textContent = ["Methods Python SDK archive", `${recordedComparatorLabel(entry, current)} archive`][i];
-        link.href = new URL(current[role], root).href;
+        link.textContent = label;
+        link.href = new URL(path, root).href;
         return link;
       }));
       const difference = current.diagnosticFields.filter(field => field.status !== "pass").length;

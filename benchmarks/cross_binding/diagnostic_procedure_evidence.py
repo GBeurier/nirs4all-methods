@@ -19,11 +19,13 @@ from benchmarks.cross_binding import procedure_chart_attestation as attestation
 from benchmarks.cross_binding.diagnostic_procedure_routes import (
     ENGINE,
     EXECUTION_API,
+    PAIRED_PROFILE,
     PROFILE,
     RECEIPT,
     ROUTES,
     RUST_LINKAGE,
 )
+from benchmarks.cross_binding.paired_procedure_results import comparison_projection
 from benchmarks.cross_binding.pipeline_qualification import (
     path_key,
     read_archives,
@@ -37,18 +39,52 @@ def host_archive(method, identifier, run, anchored, archive):
     route = ROUTES[run["id"]]
     (output,) = archive["result"]["outputs"]
     observed, recipe, runtime = archive["run"], archive["recipe"], archive["run"]["runtime"]
+    paired = recipe["profile"] == PAIRED_PROFILE
     if (
         (observed["method"], observed["scenario"], observed["role"]) != (method, identifier, "binding")
         or run["mode"] != "in-n4a" or runtime != run["runtime"] or run["role"] != "binding"
-        or (recipe["language"], recipe["profile"], recipe["engine"]) != (route.language, PROFILE, ENGINE)
+        or recipe["language"] != route.language or recipe["engine"] != ENGINE
+        or recipe["profile"] not in {PROFILE, PAIRED_PROFILE}
         or runtime.get("execution_api") != EXECUTION_API
-        or not runtime.get("dag_version")
-        or not all(runtime.get("checks", {}).values()) or not runtime.get("checks")
+        or (not paired and (not runtime.get("dag_version") or not runtime.get("checks")
+                            or not all(runtime["checks"].values())))
         or runtime.get("field_projection", {}).keys() != output["fields"].keys()
         or archive["datasetSha256"] != anchored["datasetSha256"]
     ):
         raise ValueError(f"{method}/{identifier}: {route.binding} archive disagrees with the matched diagnostic case")
     return output
+
+
+def paired_owner(directory, run):
+    archive = directory / run["archive"]
+    return archive.with_name(f"{archive.stem}-owner.n4a")
+
+
+def paired_measurement(directory, route, run, archive, primary, reference):
+    """Verify the qualification projection against its original paired REFIT result."""
+    runtime = archive["run"]["runtime"]
+    proof = runtime["paired_chart"]
+    original = attestation.read_chart(paired_owner(directory, run), proof["sha256"])
+    payload, comparisons = comparison_projection(proof, original, primary, reference, runtime["field_projection"])
+    binary_key = "methodsWasmSha256" if route.binding == "js_wasm" else "native_library_sha256"
+    if (proof["bindingRoute"] != route.binding or runtime[binary_key] != proof["methodsBinarySha256"]
+            or runtime.get("methods_binding_linkage") != RUST_LINKAGE.get(route.binding)
+            or archive["recipe"]["dag_recipe"] != original["recipe"]
+            or archive["result"]["outputs"] != [payload]):
+        raise ValueError(f"{run['archive']}: the paired chart projection differs from its original result")
+
+    def delta(operand):
+        edges = proof["fieldComparisons"][operand]
+        return ("pass" if all(edge["status"] == "pass" for edge in edges) else "fail",
+                {"metric": "Maximum absolute field difference", "value": max(edge["max_absolute_error"] for edge in edges)})
+
+    native_check, native_delta = delta("binding")
+    reference_check, reference_delta = delta("reference")
+    row = {"name": route.implementation, "symbol": f"n4m:{primary['run']['method']}", "language": route.language,
+           "version": proof["methodsVersion"], "status": "measured", "nativeCheck": native_check,
+           "nativeDelta": native_delta, "referenceCheck": reference_check, "referenceDelta": reference_delta,
+           "note": "REFIT through DAG-ML with sample-aligned procedure operands. See the run for field-level tolerances."}
+    return row, comparisons
 
 
 def primary_dataset(path, sha256):
@@ -116,6 +152,7 @@ def procedure_hosts(directory, root, method, case, receipt, sdk, node):
     (left,) = baseline["result"]["outputs"]
     (right,) = reference["result"]["outputs"]
     dataset = primary_dataset(root / case["native"], baseline["datasetSha256"])
+    baseline["dataset"] = dataset
     expected = {
         "binding_archive_sha256": baseline["sha256"], "reference_archive_sha256": reference["sha256"],
         "methods_revision": baseline["run"]["runtime"]["methods_revision"],
@@ -134,14 +171,21 @@ def procedure_hosts(directory, root, method, case, receipt, sdk, node):
         if route.binding in {"octave", "r", *RUST_LINKAGE} and (
                 runtime.get("native_library_sha256") != expected["methods_library_sha256"]):
             raise ValueError(f"{method}/{identifier}: {route.binding} ran another Methods library")
-        if route.binding in RUST_LINKAGE:
-            rust_archive(method, identifier, route, runtime, expected, dataset)
-        compared = comparison(output, left, f"{route.kind}_vs_python_sdk_binding", run["id"], "python-sdk-binding")
-        against = comparison(output, right, f"{route.kind}_vs_python_sdk_reference", run["id"], "python-sdk-reference")
-        comparisons += [dict(edge, right_archive_sha256=baseline["sha256"]) for edge in compared]
-        comparisons += [dict(edge, right_archive_sha256=reference["sha256"]) for edge in against]
-        rows.append({**measurement(archive, compared), "implementationType": "binding", "bindingRoute": route.binding})
-        links.append({"label": rows[-1]["name"], "path": f"{method}/{identifier}/{run['id']}.n4a"})
+        link = {"path": f"{method}/{identifier}/{run['id']}.n4a"}
+        if archive["recipe"]["profile"] == PAIRED_PROFILE:
+            row, edges = paired_measurement(directory, route, run, archive, baseline, reference)
+            comparisons.extend(edges)
+            link["sourcePath"] = f"{method}/{identifier}/{run['id']}-owner.n4a"
+        else:
+            if route.binding in RUST_LINKAGE:
+                rust_archive(method, identifier, route, runtime, expected, dataset)
+            compared = comparison(output, left, f"{route.kind}_vs_python_sdk_binding", run["id"], "python-sdk-binding")
+            against = comparison(output, right, f"{route.kind}_vs_python_sdk_reference", run["id"], "python-sdk-reference")
+            comparisons += [dict(edge, right_archive_sha256=baseline["sha256"]) for edge in compared]
+            comparisons += [dict(edge, right_archive_sha256=reference["sha256"]) for edge in against]
+            row = measurement(archive, compared)
+        rows.append({**row, "implementationType": "binding", "bindingRoute": route.binding})
+        links.append({**link, "label": row["name"]})
     if comparisons != receipt["comparisons"]:
         raise ValueError(f"{method}/{identifier}: procedure-chart field comparisons differ from their archives")
     return rows, links
@@ -174,6 +218,8 @@ def stage_procedure_hosts(source, stage, catalog, sdk, node):
                     raise ValueError(f"{method}/{identifier}: conflicting procedure-chart receipts")
             for run in receipt["runs"]:
                 shutil.copyfile(path.parent / run["archive"], stage / method / run["archive"])
+                if "paired_chart" in run.get("runtime", {}):
+                    shutil.copyfile(paired_owner(path.parent, run), paired_owner(stage / method, run))
             if previous_path:
                 receipt = {
                     **previous,
