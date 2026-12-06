@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from benchmarks.cross_binding import diagnostic_procedure_evidence as evidence
+from benchmarks.cross_binding import paired_procedure_results as paired
 from benchmarks.cross_binding import procedure_chart_attestation as attestation
 from benchmarks.cross_binding import run_diagnostic_procedure_hosts as hosts
 from benchmarks.cross_binding.diagnostic_procedure_routes import (
@@ -157,6 +158,27 @@ def test_native_values_flatten_every_typed_output():
     assert hosts.native_values({"kind": "scalar", "value": 1.0}) == [1.0]
     assert hosts.native_values({"kind": "double_matrix", "values": [[1.0, 2.0], [3.0, 4.0]]}) == [1.0, 2.0, 3.0, 4.0]
     assert hosts.native_values({"kind": "string_vector", "values": ["a"]}) == ["a"]
+
+
+def test_paired_results_measure_both_operands_without_imputing_missing_fields():
+    def archive(score):
+        output = {"name": "statistics", "kind": "diagnostic_fields", "operation": "fit",
+                  "fields": fields(score=[score], interval=[0.0])}
+        return {"datasetSha256": "dataset", "result": {"outputs": [output]}}
+
+    primary, reference = archive(2.0), archive(3.0)
+    projection = {"score": {"status": "bit_equal", "native_output": "estimate"},
+                  "interval": {"status": "unmapped"}}
+
+    measured = paired.field_comparisons(primary, reference, {"outputs": outputs(estimate=[2.0])}, projection, "r")
+
+    assert measured["binding"][0]["max_absolute_error"] == 0.0
+    assert measured["reference"][0]["max_absolute_error"] == 1.0
+    assert measured["missingFields"] == ["interval"]
+    assert not measured["complete"]
+    assert len(measured["binding"]) == len(measured["reference"]) == 1
+    with pytest.raises(ValueError, match="same input and fields"):
+        paired.field_comparisons(primary, {**reference, "datasetSha256": "other"}, {}, projection, "r")
 
 
 # ---- planning -------------------------------------------------------------------------------------------------

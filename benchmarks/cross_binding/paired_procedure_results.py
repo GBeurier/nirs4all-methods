@@ -25,8 +25,11 @@ from benchmarks.cross_binding.pipeline_qualification import (
     read_archives,
     write_json,
 )
+from benchmarks.cross_binding.run_diagnostic_procedure_hosts import field_from_output
+from benchmarks.cross_binding.run_r_diagnostic_cohort import comparison
 
 CONTROLLERS = {
+    "octave": "controller:methods.octave.diagnostic-chart",
     "r": "controller:methods.r.diagnostic-chart",
     "js_wasm": "controller:methods.wasm.diagnostic-chart",
     **dict.fromkeys(RUST_LINKAGE, "controller:methods.rust.diagnostic-chart"),
@@ -139,7 +142,34 @@ def record_receipt(path, opened, row, route, runtime, source, identities, order)
     }
 
 
-def procedure_results(primary_root, batches, core_sdk, node, dag_sdk):
+def field_comparisons(primary, reference, result, projection, route):
+    """Compare only typed outputs the owner's field map identifies in the archived diagnostic."""
+    expected, = primary["result"]["outputs"]
+    comparator, = reference["result"]["outputs"]
+    if primary["datasetSha256"] != reference["datasetSha256"] or set(expected["fields"]) != set(comparator["fields"]):
+        raise ValueError("The paired diagnostic binding and reference must describe the same input and fields")
+    if set(expected["fields"]) != set(projection):
+        raise ValueError("The field map must account for every archived diagnostic field")
+    by_name = {item["name"]: item for item in result["outputs"]}
+    fields, missing = {}, []
+    for name, template in expected["fields"].items():
+        mapped = projection[name]
+        if mapped["status"] == "unmapped":
+            missing.append(name)
+            continue
+        if mapped["status"] != "bit_equal" or mapped["native_output"] not in by_name:
+            raise ValueError(f"{name}: the owner did not identify a matching native field")
+        fields[name] = field_from_output(by_name[mapped["native_output"]], template)
+    actual = {**expected, "fields": fields}
+    edges = {}
+    for key, operand in (("binding", expected), ("reference", comparator)):
+        edges[key] = comparison(actual, {**operand, "fields": {name: operand["fields"][name] for name in fields}},
+                                f"paired_procedure_vs_python_sdk_{key}", route, f"python-sdk-{key}") if fields else []
+    return {"binding": edges["binding"], "reference": edges["reference"], "missingFields": missing,
+            "complete": bool(fields) and not missing and all(edge["status"] == "pass" for edge in edges["binding"])}
+
+
+def procedure_results(primary_root, batches, core_sdk, node, dag_sdk, reference_root=None, projection=None):
     """Verify a producer's original archives against a directory of Methods comparison indexes."""
     paths = sorted(primary_root.glob("*/comparison-index.json"))
     primaries = {}
@@ -152,6 +182,9 @@ def procedure_results(primary_root, batches, core_sdk, node, dag_sdk):
                 key = (method, scenario)
                 primaries[key] = primary_root / method / scenario / "python-binding.n4a"
     records = read_archives(list(primaries.values()), core_sdk, node)
+    references = (dict(zip(primaries, read_archives([
+        reference_root / method / scenario / "python-reference.n4a" for method, scenario in primaries
+    ], core_sdk, node), strict=True)) if reference_root else {})
     by_inputs = {}
     for (key, path), record in zip(primaries.items(), records, strict=True):
         if (record["run"]["method"], record["run"]["scenario"], record["run"]["role"]) != (*key, "binding"):
@@ -190,15 +223,22 @@ def procedure_results(primary_root, batches, core_sdk, node, dag_sdk):
                 raise ValueError(f"{path}: mismatched or duplicate procedure case")
             seen.add((*key, route, order))
             receipt_row = record_receipt(path, chart, row, route, runtime, source, inputs, order)
+            if order == "archived" and projection is not None:
+                reference = references[key]
+                if (reference["run"]["method"], reference["run"]["scenario"], reference["run"]["role"]) != (*key, "reference"):
+                    raise ValueError(f"{key}: mismatched diagnostic reference archive")
+                (result,) = json.loads(chart["recordJson"])["procedure_results"]
+                receipt_row["fieldComparisons"] = field_comparisons(source, reference, result, projection[key[1]], route)
+                receipt_row["referenceArchiveSha256"] = reference["sha256"]
             attached.append((key, path, {**receipt_row, "producerReceiptSha256": receipt_sha}, source["sha256"]))
     return attached
 
 
-def stage(primary_root, destination, batches, core_sdk, node, dag_sdk):
+def stage(primary_root, destination, batches, core_sdk, node, dag_sdk, reference_root=None, projection=None):
     """Copy the measured results without re-encoding them and produce a publication receipt."""
     if destination.exists():
         raise FileExistsError(destination)
-    rows = procedure_results(primary_root, batches, core_sdk, node, dag_sdk)
+    rows = procedure_results(primary_root, batches, core_sdk, node, dag_sdk, reference_root, projection)
     if not rows:
         raise ValueError("No DAG procedure results selected")
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -228,14 +268,19 @@ def main():
     parser.add_argument("--dag-sdk", type=Path, required=True, help="Local dag-ml-wasm package with procedure results")
     parser.add_argument("--node", default="node")
     parser.add_argument("--host", action="append", required=True, metavar="BINDING=RECEIPT")
+    parser.add_argument("--references", type=Path, help="staged preview holding the paired scientific reference archives")
+    parser.add_argument("--field-projection", type=Path, help="field coverage report of the owner Python chart")
     args = parser.parse_args()
+    if bool(args.references) != bool(args.field_projection):
+        parser.error("--references and --field-projection must be supplied together")
     batches = []
     for item in args.host:
         route, sep, receipt = item.partition("=")
         if not sep or not receipt or route not in CONTROLLERS:
             parser.error(f"--host expects BINDING=RECEIPT for {sorted(CONTROLLERS)}")
         batches.append((route, Path(receipt)))
-    print(stage(args.primary, args.out, batches, args.core_sdk, args.node, args.dag_sdk))
+    projection = json.loads(args.field_projection.read_bytes())["python"] if args.field_projection else None
+    print(stage(args.primary, args.out, batches, args.core_sdk, args.node, args.dag_sdk, args.references, projection))
 
 
 if __name__ == "__main__":
