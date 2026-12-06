@@ -226,15 +226,10 @@ def _source_case(preview, method, case, canonical, claims):
     """The sealed reference facts and either a job for the worker or the reason there is none."""
     sealed = read_sealed(preview / case["reference"])
     node = reference_node(sealed["recipe"])
-    output = sealed["result"]["outputs"][0]
     entry = {"referenceArchiveSha256": sealed["sha256"], "datasetSha256": sealed["dataset_sha256"],
              "node": node and node["id"], "label": node and node.get("operator"), "params": node and node.get("params"),
-             "dtype": output["dtype"], "shape": output["shape"],
-             "expectedSha256": rounded_digest(output["values"], output["dtype"]),
              "sdkRuntime": {key: sealed["run"]["runtime"].get(key) for key in (
                  "python", "numpy", "scipy", "sdk", "sdk_version", "sdk_git_commit", "sdk_source_dirty")}}
-    entry["inputSha256"] = {"fit": matrix_digest(sealed["dataset"]["fit"]["x"]),
-                            "evaluate": matrix_digest(sealed["dataset"]["evaluate"]["x"])}
     if node is not None and node["id"] == AUGMENTER:
         # The harness records the callable it stands for; the recorded seed is the run's own.
         entry.update(referenceSymbol=node.get("reference_symbol"), seed=sealed["run"]["runtime"].get("seed"))
@@ -253,6 +248,17 @@ def _source_case(preview, method, case, canonical, claims):
     if node["operator"] not in claim["labels"]:
         return entry, None, "label_not_claimed", (
             f"{canon['symbol']} does not attest the sealed reference labelled {node['operator']}")
+    outputs = sealed["result"]["outputs"]
+    if (len(outputs) != 1 or outputs[0].get("dtype") not in {"float32", "float64"}
+            or not {"shape", "values"} <= outputs[0].keys()):
+        return entry, None, "unsupported_output", "this proof requires one shaped floating-point output"
+    (output,) = outputs
+    dataset = sealed["dataset"]
+    if any("x" not in dataset.get(partition, {}) for partition in ("fit", "evaluate")):
+        return entry, None, "unsupported_input", "this proof requires archived fit and evaluation matrices"
+    entry.update(dtype=output["dtype"], shape=output["shape"],
+                 expectedSha256=rounded_digest(output["values"], output["dtype"]),
+                 inputSha256={part: matrix_digest(dataset[part]["x"]) for part in ("fit", "evaluate")})
     if node["id"] == AUGMENTER:
         if node.get("reference_symbol") != canon["symbol"]:
             return entry, None, "label_not_claimed", (

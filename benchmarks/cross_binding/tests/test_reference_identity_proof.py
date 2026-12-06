@@ -57,7 +57,7 @@ def attested_runtime(*, callables=None, packages=None, schema=ATTESTATION_SCHEMA
 
 
 def _seal(path, *, label="numpy.diff", params=PARAMS, values=None, evaluate=EVALUATE, fit=FIT, method=METHOD,
-          runtime=None):
+          runtime=None, output=None):
     """A minimal sealed archive with the members a reference archive carries."""
     if values is None:
         values = (np.diff(evaluate, n=params["order"], axis=1) / params["delta"] ** params["order"]).astype(np.float32)
@@ -66,8 +66,9 @@ def _seal(path, *, label="numpy.diff", params=PARAMS, values=None, evaluate=EVAL
         "recipe.json": {"language": "Python", "engine": "legacy", "pipeline": [
             {"operator": label, "params": params, "id": "transform"},
             {"id": "observer", "operator": "qualification_capture_spectra", "params": None}]},
-        "result.json": {"outputs": [{"name": "spectra", "dtype": "float32", "shape": list(values.shape),
-                                     "values": np.asarray(values, dtype=np.float32).astype(np.float64).tolist()}]},
+        "result.json": {"outputs": [output if output is not None else {
+            "name": "spectra", "dtype": "float32", "shape": list(values.shape),
+            "values": np.asarray(values, dtype=np.float32).astype(np.float64).tolist()}]},
         "run.json": {"method": method, "role": "reference", "mode": "in-n4a", "runtime": runtime or RUNTIME},
     }
     blobs = {name: json.dumps(value, sort_keys=True).encode() for name, value in members.items()}
@@ -191,6 +192,14 @@ def test_options_outside_the_claim_are_refused_not_adapted(tmp_path):
     _, summary, entries = _prove(tmp_path, root)
     (entry,) = entries.values()
     assert summary == {METHOD: {"parameter_mapping_refused": 1}} and not entry["eligible"]
+
+
+def test_typed_outputs_do_not_abort_the_spectral_reference_campaign(tmp_path):
+    root = _preview(tmp_path, output={"name": "folds", "folds": [[[0], [1]]]})
+    _, summary, entries = _prove(tmp_path, root)
+    (entry,) = entries.values()
+    assert summary == {METHOD: {"unsupported_output": 1}}
+    assert entry["referenceArchiveSha256"] and not entry["eligible"]
 
 
 @pytest.mark.parametrize(("canonical", "label", "status"), [
