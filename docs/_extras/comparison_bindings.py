@@ -8,6 +8,7 @@ ROLES = "binding-role-evidence-v1.json"
 DEDICATED = "binding-dedicated-evidence-v1.json"
 SCENARIO = "generic-binding-conformance-v1"
 DEDICATED_SCENARIO = "dedicated-binding-conformance-v1"
+STANDALONE_FIXTURE_BASIS = "standalone n4m C++ on the binding fixture"
 ROUTES = {
     "python": ("Methods Python", "Python"),
     "r": ("Methods R", "R"),
@@ -75,8 +76,11 @@ def add_binding_evidence(view, receipt, standalone=None):
                                       "tolerance": worst["tolerance"], "acceptance": "maximum"}
                 notes.append(f"{sum(value['samples'] for value in operands)} numeric values compared")
             row["note"] = " · ".join(filter(None, notes))
-            if direct and (cell["reference_case_sha256"] != baseline["reference_case_sha256"] or not all(
-                    operation in standalone_runs for operation in STANDALONE_FIXTURE_OPERATIONS[cell["operation"]])):
+            paired = direct and cell["reference_case_sha256"] == baseline["reference_case_sha256"] and all(
+                operation in standalone_runs for operation in STANDALONE_FIXTURE_OPERATIONS[cell["operation"]])
+            if paired and "nativeDelta" in row:
+                row["bindingConformance"]["basis"] = STANDALONE_FIXTURE_BASIS
+            elif direct and not paired:
                 # This row still describes its executed binding check. Keep its portable fixture
                 # result separate from the direct C++ comparison until all its roles are paired.
                 row["nativeCheck"] = "unavailable"
@@ -92,6 +96,7 @@ def add_binding_evidence(view, receipt, standalone=None):
             native = {"name": "n4m", "language": "C++", "version": run["version"],
                       "status": "measured", "executionRoute": "native_c_abi", "symbol": " + ".join(run["symbols"])}
             variants.insert(0, {**python, "status": "measured", "implementationType": "binding", "nativeCheck": "pass",
+                                "bindingConformance": {"basis": STANDALONE_FIXTURE_BASIS, "outcome": "pass"},
                                 "nativeDelta": {"value": 0, "metric": "Maximum absolute difference"}})
             basis = ("The standalone C++ runner reproduced the Python fixture outputs bit for bit. "
                      "The other bindings were evaluated against those same fixture outputs.")

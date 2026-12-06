@@ -488,7 +488,7 @@ std::string selection_pipeline(n4m_context_t* ctx, const json::Value& request,
     const auto& features_json = *member(request, "features");
     std::vector<const char*> features;
     for (const auto& feature : features_json.GetArray()) features.push_back(feature.GetString());
-    check(n4m_role_pipeline_set_feature_names(ctx, pipeline.get(), features.data(), features.size()),
+    check(n4m_role_pipeline_set_feature_names(ctx, pipeline.get(), features.data(), static_cast<int64_t>(features.size())),
           "n4m_role_pipeline_set_feature_names", ctx);
     check(n4m_role_pipeline_fit(ctx, pipeline.get(), &fit.inputs), "n4m_role_pipeline_fit", ctx);
 

@@ -4,6 +4,8 @@ import csv
 from collections import defaultdict
 from urllib.parse import urlencode
 
+from comparison_bindings import STANDALONE_FIXTURE_BASIS
+
 CATEGORIES = {
     "original": "Original or theory-based method",
     "reproducible_reference": "Reproducible reference",
@@ -85,14 +87,18 @@ def _matched_cpp_check(case, row):
 
     Only an exactly matched profile counts: the scenario compared that C++ run with the canonical reference on the
     inputs and parameters the binding also ran, and the binding row records the measured difference from the C++ run.
-    A shared fixture has no reference operand, so its bindings never qualify as a run on the method's own data."""
+    A generic fixture supplies direct binding conformance when independently executed with the same portable C++ library
+    and matched numerical operands.
+    """
     native = case.get("native") or {}
     if (row is not native and row.get("implementationType") == "binding"
-            and case.get("canonicalReferenceOperand") == "reference" and case.get("reference")
             and native.get("executionRoute") == "native_c_abi" and native.get("language") == "C++"
-            and native.get("referenceCheck") in {"pass", "fail", "informational"}
             and row.get("nativeCheck") in {"pass", "fail"} and row.get("nativeDelta") is not None):
-        return row["nativeCheck"]
+        if (case.get("canonicalReferenceOperand") == "reference" and case.get("reference")
+                and native.get("referenceCheck") in {"pass", "fail", "informational"}):
+            return row["nativeCheck"]
+        if row.get("bindingConformance", {}).get("basis") == STANDALONE_FIXTURE_BASIS:
+            return row["nativeCheck"]
 
 
 def _canonical_binding_led(route, cases):
@@ -119,7 +125,7 @@ def _canonical_binding_led(route, cases):
                  "Binding versus the canonical reference or n4m C++ on the exact matched inputs")
         led = _qualification_led([check for *_, check in (*canonical, *matched)], label)
         scenarios = {id(case): case for case, _, _ in matched}.values()
-        differing = sum(case["native"]["referenceCheck"] == "fail" for case in scenarios)
+        differing = sum(case["native"].get("referenceCheck") == "fail" for case in scenarios)
         if led["state"] == "pass" and differing:
             led["detail"] += (f" · n4m C++ differs from the canonical reference in {differing} of {len(scenarios)} "
                               "matched scenarios, see the reference column")

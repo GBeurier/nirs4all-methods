@@ -1385,6 +1385,7 @@ def test_sdk_host_and_build_cells_are_partial_only_for_rows_that_carry_their_own
 
 
 def test_direct_binding_cells_use_the_binding_measured_against_cpp_on_the_exact_matched_scenario():
+    from comparison_bindings import STANDALONE_FIXTURE_BASIS
     from comparison_inventory import BINDING_VALIDATION_ROUTES, validation_inventory
 
     reference = {"name": "BEADS toolbox", "language": "Octave", "version": "2014-10-29"}
@@ -1415,6 +1416,10 @@ def test_direct_binding_cells_use_the_binding_measured_against_cpp_on_the_exact_
     assert python["state"] == "pass" and python["detail"].startswith("Binding versus n4m C++ on the exact matched inputs")
     assert "differs from the canonical reference in 1 of 2 matched scenarios" in python["detail"]
     assert {cells()[route]["state"] for route in routes if route != "python"} == {"pending"}   # the fixture does not count
+    r_fixture = next(row for row in fixture["variants"] if row["bindingRoute"] == "r")
+    r_fixture["bindingConformance"] = {"basis": STANDALONE_FIXTURE_BASIS, "outcome": "pass"}
+    assert cells()["r"]["state"] == "pass"
+    r_fixture.pop("bindingConformance")
 
     method["scenarios"][0]["variants"][0]["nativeCheck"] = "fail"          # a measured difference from C++ stays a failure
     assert cells()["python"]["state"] == "fail"

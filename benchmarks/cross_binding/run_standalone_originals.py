@@ -472,8 +472,9 @@ def owner_refusals(response_by_id: dict, ids: list[str]) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--handoff", type=Path, required=True,
-                        help="Catalog execution report or a selected map of original methods")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--handoff", type=Path, help="Catalog execution report or a selected map of original methods")
+    source.add_argument("--binding-fixtures-only", action="store_true", help="Run the fresh generic binding fixture through C++")
     parser.add_argument("--library", type=Path, required=True, help="candidate libn4m.so")
     parser.add_argument("--runner", type=Path, required=True, help="compiled n4m_standalone_role_runner")
     parser.add_argument("--revision", required=True, help="full Git SHA the library must report")
@@ -485,7 +486,7 @@ def main() -> int:
     out = args.out.resolve()
     (out / "logs").mkdir(parents=True, exist_ok=True)
     store = Store(out)
-    handoff = json.loads(args.handoff.read_text())
+    handoff = json.loads(args.handoff.read_text()) if args.handoff else {}
     if "methods" in handoff:
         handoff = {method: entry for method, entry in handoff["methods"].items()
                    if entry["validation"]["category"] == "original"}
@@ -510,10 +511,12 @@ def main() -> int:
     capture = out / "capture.jsonl"
     capture_env = {**env, "N4M_STANDALONE_CAPTURE": str(capture),
                    "N4M_STANDALONE_METHODS": ",".join(sorted(targets))}
-    commands.append(run_logged(out, "owning-tests-capture",
-                               [sys.executable, "-m", "pytest", "-q", "-p", CAPTURE_PLUGIN,
-                                "-p", "no:cacheprovider", *tests], env=capture_env))
-    events = [json.loads(line) for line in capture.read_text().splitlines()]
+    events = []
+    if not args.binding_fixtures_only:
+        commands.append(run_logged(out, "owning-tests-capture",
+                                   [sys.executable, "-m", "pytest", "-q", "-p", CAPTURE_PLUGIN,
+                                    "-p", "no:cacheprovider", *tests], env=capture_env))
+        events = [json.loads(line) for line in capture.read_text().splitlines()]
 
     # Fresh cross-language role fixture through the Python binding.
     fixture_path = out / "role-fixture.json"
@@ -528,11 +531,12 @@ def main() -> int:
 
     manifest_ids = {case["method_id"] for case in fixture["cases"]} | {
         case["method_id"] for case in fixture["procedures"]}
-    if args.all_roles:
+    if args.all_roles or args.binding_fixtures_only:
         targets.update(manifest_ids)
     absent = sorted(targets - manifest_ids)
-    pairs = (capture_requests(events) + fixture_requests(fixture, targets)
-             + invariant_requests(fixture, targets))
+    pairs = capture_requests(events) + fixture_requests(fixture, targets)
+    if not args.binding_fixtures_only:
+        pairs += invariant_requests(fixture, targets)
     requests = [request for request, _ in pairs] + [
         {"id": f"find/{method}", "op": "find", "method_id": method} for method in absent]
     request_path = out / "runner-requests.jsonl"

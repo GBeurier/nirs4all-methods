@@ -23,6 +23,9 @@ def load_standalone(directory, revision, native_sha256):
 
 def exact_role_fixtures(data, bindings):
     """Join each binding case to bitwise identical standalone outputs of the same role."""
+    candidate, native = data["candidate"], bindings["native"]
+    if (candidate["library_revision"], candidate["library_sha256"]) != (native["revision"], native["sha256"]):
+        return {}
     fixture_sha = bindings["reference"]["fixture"]["sha256"]
     cases = defaultdict(dict)
     for cell in data["cells"]:

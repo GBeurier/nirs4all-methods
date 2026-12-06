@@ -3246,6 +3246,20 @@ qualification receipts. Verification reads the stored artifacts and compares
 scientific transcripts. Published documentation projects the outcomes and
 recorded differences into the method table.
 
+Run the standalone C++ role runner on the binding fixture to qualify its
+Native matrix cells. Both receipts must name the same portable library revision
+and digest. A binding operation also needs an exact match of its fixture inputs
+and a numerical comparison. This can establish binding conformance on its
+own scope even when the method's independent reference is exercised on other
+synthetic datasets.
+
+```sh
+python -m benchmarks.cross_binding.run_standalone_originals \
+  --binding-fixtures-only --library "$N4M_LIB_PATH" \
+  --revision "$(git rev-parse HEAD)" --runner "$standalone_role_runner" \
+  --out /tmp/qualification-evidence/standalone-native
+```
+
 Use the artifact and companion `arrays/` directory to reproduce a result
 without the libraries or original timing environment. For example, inspect
 the comparison of the standalone native PLS model with sklearn:
