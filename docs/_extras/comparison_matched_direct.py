@@ -19,7 +19,13 @@ from benchmarks.cross_binding.matched_route_evidence import (
     _require_effective_inputs,
     recompute,
 )
-from benchmarks.cross_binding.pipeline_qualification import classification_check, classification_delta, describe_classification
+from benchmarks.cross_binding.pipeline_qualification import (
+    classification_check,
+    classification_delta,
+    describe_classification,
+)
+from benchmarks.cross_binding.retention import direct_evidence as retention
+from benchmarks.cross_binding.spectral_estimator_probe import transform_symbol
 
 DIRECT = "direct_vs_live_reference"
 REFERENCE = "sdk_reference_vs_live_reference"
@@ -415,6 +421,62 @@ def _folds_direct(root, method, case, scenario, revision):
     }
 
 
+def _retention_direct(root, method, case, scenario, recipe, runtime, revision):
+    """Recompute the standalone calibration-mask comparisons from the recorded results."""
+    if (loaded := _direct_receipt(root, method, case)) is None:
+        return None
+    schema, source, reference_path = loaded
+    label = f"{method}/{case['id']}"
+    with ZipFile(reference_path) as archive:
+        dataset_bytes = archive.read("dataset.json")
+        sealed, = json.loads(archive.read("result.json"))["outputs"]
+    dataset_sha = hashlib.sha256(dataset_bytes).hexdigest()
+    fit = json.loads(dataset_bytes)["fit"]
+    expected_archive = {"path": case["reference"], "sha256": hashlib.sha256(reference_path.read_bytes()).hexdigest(),
+                        "dataset_sha256": dataset_sha}
+    if (schema, source["id"], source["method"], source["reference_archive"]) != (
+            retention.SCHEMA, case["id"], method, expected_archive):
+        raise ValueError(f"{label}: direct filter receipt names another scenario or reference")
+    live, cpp = source["runs"]
+    live_node, = live["recipe"]["pipeline"]
+    cpp_node, = cpp["recipe"]["pipeline"]
+    build = cpp["runtime"]
+    symbol = transform_symbol(method, {})
+    if ((live["id"], live["role"], live["mode"], live["recipe"]["language"]) != (
+            retention.LIVE, "reference", "out-n4a", "Python")
+            or (cpp["id"], cpp["role"], cpp["mode"], cpp["recipe"]["language"]) != (
+                retention.CLI, "direct", "out-n4a", "C++")
+            or (build["library_revision"], build["build_profile"]) != (revision, retention.PORTABLE)
+            or live_node != recipe["pipeline"][0]
+            or (cpp_node["method"], cpp_node["params"], cpp_node["operator"]) != (method, live_node["params"], symbol)
+            or any(live["runtime"][key] != runtime[key] for key in ("python", "reference_versions"))):
+        raise ValueError(f"{label}: filter identity, parameters, package versions or C++ build differ")
+    fingerprints = retention.input_digests(fit)
+    if any(run["runtime"]["dataset_sha256"] != dataset_sha
+           or run["runtime"]["effective_input_sha256"] != fingerprints for run in (live, cpp)):
+        raise ValueError(f"{label}: a direct run used different calibration inputs")
+    masks = {retention.SEALED: sealed, retention.LIVE: live["observation"], retention.CLI: cpp["observation"]}
+    if any(mask != retention.observation(fit["sample_ids"], mask["values"]) for mask in masks.values()):
+        raise ValueError(f"{label}: a retention observation differs from its ordered calibration mask")
+    link = retention.comparison(retention.LINK, retention.SEALED, retention.LIVE, masks)
+    result = retention.comparison(retention.DIRECT, retention.CLI, retention.LIVE, masks)
+    if source["comparisons"] != [link, result] or link["status"] != "pass":
+        raise ValueError(f"{label}: direct comparisons differ from the recorded filter outputs")
+    sdk = scenario["reference"]
+    named = {key: sdk[key] for key in ("name", "language", "version", "symbol", "composition") if key in sdk}
+    return {
+        "id": f"cli/{case['id']}", "label": case["label"], "status": result["status"],
+        "comparisonProtocol": "Direct C++ and reference on matched pipeline inputs",
+        "reference": {**named, "status": "measured", "note": "Direct call on the archived calibration rows"},
+        "native": {"name": build["library"], "language": "C++", "symbol": symbol, "status": "measured",
+                   "version": build["library_version"], "executionRoute": "native_c_abi", "referenceCheck": result["status"],
+                   "referenceDelta": {"metric": "Different retained sample assignments", "tolerance": 0,
+                                      "value": result["membership_differences"]}},
+        "libraries": [], "variants": [],
+        "basisNote": "Both implementations ran directly on the same binary32 calibration rows as the sealed SDK pipeline.",
+    }
+
+
 def project_matched_direct(root, method, case, scenario, recipe, runtime, revision):
     """Recompute the portable and variant CLI edges from their own recorded arrays."""
     if case.get("kind") == "classification":
@@ -423,6 +485,8 @@ def project_matched_direct(root, method, case, scenario, recipe, runtime, revisi
         return _selection_direct(root, method, case, scenario, revision)
     if case.get("kind") == "folds":
         return _folds_direct(root, method, case, scenario, revision)
+    if case.get("kind") == "retention":
+        return _retention_direct(root, method, case, scenario, recipe, runtime, revision)
     relative = case.get("matchedReceipt")
     controls = case.get("directControls", {}).get("comparisons", ())
     if not relative or not any(row.get("comparison_kind") == DIRECT for row in controls):

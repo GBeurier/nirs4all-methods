@@ -521,6 +521,18 @@ Python SDK. Pass the receipt root to
 `stage_spectral_sdk_preview --retention-recorded` to inspect both masks,
 keyed by stable calibration sample IDs.
 
+Run the staged filter cases directly with the same NumPy and SciPy versions
+as their archived references. `BUILD` contains the `dev-release` build with
+`n4m_spectral_estimator_probe` enabled. The runner checks the archived
+calibration rows, model parameters and library identity before running both
+implementations. The comparison page repeats the exact mask comparison from
+the recorded outputs and the sealed reference.
+
+```bash
+python -m benchmarks.cross_binding.retention.run_direct_retention \
+  --preview STAGED --build-root BUILD --revision REV --out WITH_DIRECT
+```
+
 ### The same retention through the other SDK pipelines
 
 `benchmarks.cross_binding.retention.run_retention_hosts` replays the archived
