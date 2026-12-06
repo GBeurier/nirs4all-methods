@@ -49,7 +49,6 @@ from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
     stage_cpp_pipeline_replays,
     staged_cpp_reference,
 )
-from benchmarks.cross_binding.diagnostic_live_cases import diagnostic_reference_identity
 from benchmarks.cross_binding.diagnostic_host_evidence import (
     RECEIPT as DIAGNOSTIC_HOST_RECEIPT,
 )
@@ -61,6 +60,7 @@ from benchmarks.cross_binding.diagnostic_host_evidence import (
 from benchmarks.cross_binding.diagnostic_live_cases import (
     SO_PLS_HOLDOUT_CONTROL,
     SO_PLS_R_CALIBRATION,
+    diagnostic_reference_identity,
 )
 from benchmarks.cross_binding.diagnostic_procedure_evidence import (
     RECEIPT as PROCEDURE_HOST_RECEIPT,
@@ -77,7 +77,10 @@ from benchmarks.cross_binding.hosted_reference import (
     score_check,
 )
 from benchmarks.cross_binding.hosted_reference import refusal as hosted_refusal
-from benchmarks.cross_binding.matched_classification_evidence import expose_discriminant_reference, expose_port_control
+from benchmarks.cross_binding.matched_classification_evidence import (
+    expose_discriminant_reference,
+    expose_port_control,
+)
 from benchmarks.cross_binding.matched_route_evidence import (
     CONTROL_KINDS,
     DIRECT_BASELINE_KINDS,
@@ -128,7 +131,6 @@ from benchmarks.cross_binding.r_external_transform_evidence import (
 )
 from benchmarks.cross_binding.retention import publication as retention_publication
 from benchmarks.cross_binding.row_inputs import run_row_input_hosts as row_input_hosts
-from benchmarks.cross_binding.sdk_recipes import RECIPES
 from benchmarks.cross_binding.run_sdk_prediction_variants import (
     BUILDS,
     PORTABLE,
@@ -139,6 +141,7 @@ from benchmarks.cross_binding.run_sdk_prediction_variants import (
     compare as compare_build_outputs,
 )
 from benchmarks.cross_binding.sdk_cpu_build_evidence import stage_sdk_cpu_builds
+from benchmarks.cross_binding.sdk_recipes import RECIPES
 from benchmarks.cross_binding.spectral_replay_evidence import POSITIONAL_PROFILE
 from benchmarks.cross_binding.stack_sdk_evidence import (
     METHOD_NAMES as STACK_METHOD_NAMES,
@@ -488,6 +491,30 @@ def spectral_pair(directory, method, case, sdk, node, opened=None):
     if cpp_reference:
         item["cppReference"] = {**cpp_reference, "archive": item["reference"]}
     return scenario, item
+
+
+def _spectral_run_without_elapsed(run):
+    return {**run, "runtime": {key: value for key, value in run["runtime"].items() if key != "elapsed_ms"}}
+
+
+def _require_same_spectral_recording(method, identifier, previous, current, previous_dir, current_dir, sdk, node):
+    """Keep one baseline when two profiles executed the same scientific case."""
+    def receipt(case):
+        return {**case, "runs": [_spectral_run_without_elapsed(run) for run in case["runs"]]}
+
+    def archive_names(directory):
+        return sorted(path.name for path in directory.glob("*.n4a"))
+
+    label = f"{method}/{identifier}"
+    names = archive_names(previous_dir)
+    if not names or names != archive_names(current_dir) or receipt(previous) != receipt(current):
+        raise ValueError(f"{label}: different recordings share a spectral case ID")
+    paths = [directory / name for directory in (previous_dir, current_dir) for name in names]
+    records = read_archives(paths, sdk, node)
+    for left, right in zip(records[:len(names)], records[len(names):], strict=True):
+        if (any(left[key] != right[key] for key in ("datasetSha256", "recipe", "result"))
+                or _spectral_run_without_elapsed(left["run"]) != _spectral_run_without_elapsed(right["run"])):
+            raise ValueError(f"{label}: shared spectral case ID has different archived evidence")
 
 
 FOLD_METHOD_NAMES = {
@@ -1990,7 +2017,10 @@ RUST_LINKAGES = {"linked", "dynamic"}
 
 def _archived_prediction_host_check(language, method, native, record, run, parameters, named, fingerprints, raw):
     """Check the language-specific identity of a host final fit of one archived Python regression."""
-    from benchmarks.cross_binding.named_fit_input_policy import NAMED_PROFILE, WEIGHT_POLICY
+    from benchmarks.cross_binding.named_fit_input_policy import (
+        NAMED_PROFILE,
+        WEIGHT_POLICY,
+    )
 
     recipe, runtime = record["recipe"], record["run"]["runtime"]
     baseline = prediction_runtime_identity(native["run"]["runtime"])
@@ -2732,7 +2762,9 @@ def verify_staged_matched(stage, method, case, scenario, sdk, node):
     if case.get("kind") == "classification":
         reproject_classification_reference(stage, method, case, indexed, projected, sdk, node)
     elif indexed.get("kind") == "prediction":
-        from benchmarks.cross_binding.prediction_library_evidence import project_matched_prediction_slots
+        from benchmarks.cross_binding.prediction_library_evidence import (
+            project_matched_prediction_slots,
+        )
 
         project_matched_prediction_slots(stage, method, indexed, projected, sdk, node)
     # C++ receipts, checked limits and local timing receipts are verified by
@@ -2887,7 +2919,12 @@ def main():
                 declared_kinds.update(scope["kind"] for scope in RECIPES.get(method, {}).get("scopes", {}).values())
                 if output_kind != "stack" and len(kinds) > 1 and not kinds <= declared_kinds:
                     raise ValueError(f"Preview already contains a different output type for {method}")
-                jobs = [executor.submit(pair, path.parent, method, case, args.core_sdk, args.node)
+                extra_args = ()
+                if pair is spectral_pair:
+                    archives = [archive for case in receipt["cases"]
+                                for archive in pair_archives(path.parent, case)[1].values()]
+                    extra_args = (open_archives(archives, args.core_sdk, args.node),)
+                jobs = [executor.submit(pair, path.parent, method, case, args.core_sdk, args.node, *extra_args)
                         for case in receipt["cases"]]
                 directory = stage / method
                 directory.mkdir(exist_ok=True)
@@ -2898,6 +2935,13 @@ def main():
                     scenario, item = job.result()
                     identifier = item["id"]
                     source_dir, target_dir = path.parent / identifier, directory / identifier
+                    if output_kind == "spectra" and identifier in existing:
+                        previous = next((row for row in cases if row["id"] == identifier), None)
+                        if previous is None:
+                            raise ValueError(f"{method}/{identifier}: a different qualification receipt owns this spectral case")
+                        _require_same_spectral_recording(method, identifier, previous, case,
+                                                         target_dir, source_dir, args.core_sdk, args.node)
+                        continue
                     if output_kind == "selection" and identifier in existing:
                         position, = (i for i, row in enumerate(cases) if row["id"] == identifier)
                         extend_selection_archives(directory, path.parent, cases[position], case)
