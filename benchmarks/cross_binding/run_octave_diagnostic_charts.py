@@ -12,6 +12,7 @@ from shutil import copyfile
 
 from benchmarks.cross_binding.host_diagnostic_charts import (
     CONTROLLER_IDS,
+    DEFAULT_METHODS,
     METHODS,
     collect_receipts,
     independently_compare,
@@ -106,9 +107,11 @@ def measure(out: Path, dag: Path, core: Path, node: str, mode: str, library: Pat
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    for arg in ("preview", "native-evidence", "dag-source", "core-root", "methods-library", "out"):
+    for arg in ("preview", "dag-source", "core-root", "methods-library", "out"):
         parser.add_argument(f"--{arg}", type=Path, required=True)
     parser.add_argument("--node", default="node")
+    parser.add_argument("--method", choices=METHODS, action="append", help="Diagnostic method ID, repeatable")
+    parser.add_argument("--native-evidence", type=Path, help="Verified standalone Preflight and Tree SHAP results")
     parser.add_argument("--cold-replay", action="store_true", help=argparse.SUPPRESS)
     argv = sys.argv[1:] if argv is None else argv
     args = parser.parse_args(argv)
@@ -117,13 +120,13 @@ def main(argv: list[str] | None = None) -> int:
         measure(out, dag, core, args.node, "replay", library)
         return 0
     out.mkdir(parents=True)
-    jobs = workload(args.preview, out, dag / "scripts", BINDING)
+    jobs = workload(args.preview, out, dag / "scripts", BINDING, tuple(args.method or DEFAULT_METHODS))
     write_json(out / "initial-workload.json", jobs)
     runtime = measure(out, dag, core, args.node, "run", library)
     with (out / "initial-replay.log").open("w") as log:
         subprocess.run([sys.executable, "-m", __spec__.name, *argv, "--cold-replay"], check=True,
                        stdout=log, stderr=subprocess.STDOUT)
-    rows = independently_compare(args.preview, args.native_evidence, out, jobs)
+    rows = independently_compare(args.preview, args.native_evidence, out, jobs, core / "src/index.js", args.node)
     write_json(out / "initial-independent.json", rows)
     passing = sum(all(field["status"] == "pass" for fields in row["checks"].values() for field in fields) for row in rows)
     if passing == len(rows):

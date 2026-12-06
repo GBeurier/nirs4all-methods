@@ -71,6 +71,21 @@ const operations = {
     return [field('attributions', matrix(r.attributions, x.cols)), vector('expected', r.expected),
       vector('predictions', r.predictions)];
   },
+  'diagnostics.explain.linear_shap': (p, x) => {
+    const coefficients = matrix(f64(p.target), p.coefficient_cols);
+    const background = matrix(f64(p.target_domain), x.cols);
+    const reference = new Float64Array(x.cols);
+    for (let row = 0; row < background.rows; row++) {
+      for (let col = 0; col < x.cols; col++) reference[col] += background.data[row * x.cols + col];
+    }
+    for (let col = 0; col < x.cols; col++) reference[col] /= background.rows;
+    const grouping = p.feature_group.length
+      ? { featureGroup: Int32Array.from(p.feature_group), nGroups: p.n_groups }
+      : undefined;
+    const r = methods.linearShap({ X: x, coefficients, reference, intercept: f64(p.intercept), grouping });
+    return [field('attributions', matrix(r.attributions, r.nGroups * r.nOutputs)),
+      field('expected', matrix(r.expected, r.nOutputs)), field('predictions', matrix(r.predictions, r.nOutputs))];
+  },
 };
 const run = (params, X) => {
   const operation = Object.hasOwn(operations, params.entry) && operations[params.entry];
@@ -79,6 +94,7 @@ const run = (params, X) => {
 };
 const hostProcedures = { sha256: digest, run: {
   'n4m:diagnostics.preflight_qualification': run, 'n4m:diagnostics.explain.tree_shap': run,
+  'n4m:diagnostics.explain.linear_shap': run,
 } };
 const chartAdapter = { N4mWasmProcedureChartController: class extends chart.N4mWasmProcedureChartController {
   constructor(options) { super({ ...options, hostProcedures }); }

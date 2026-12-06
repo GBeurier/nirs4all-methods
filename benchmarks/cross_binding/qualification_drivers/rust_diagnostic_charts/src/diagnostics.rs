@@ -24,6 +24,10 @@ pub fn handlers() -> BTreeMap<String, ProcedureChartHandler> {
             run_tree as ProcedureChartHandler,
         ),
         (
+            "n4m:diagnostics.explain.linear_shap".into(),
+            run_linear as ProcedureChartHandler,
+        ),
+        (
             "n4m:qualification.affine_stack_predict".into(),
             run_affine as ProcedureChartHandler,
         ),
@@ -252,6 +256,58 @@ fn run_tree(p: &Params, values: &[f64], cols: usize, ids: &[SampleId]) -> Output
         matrix("attributions", r.attributions, ids.len(), cols),
         vec("expected", r.expected.data),
         vec("predictions", r.predictions.data),
+    ])
+}
+
+fn run_linear(p: &Params, values: &[f64], cols: usize, ids: &[SampleId]) -> Outputs {
+    if get::<String>(p, "entry")? != "diagnostics.explain.linear_shap" {
+        return Err(ProcedureChartError::Input(
+            "Expected the Linear SHAP operation".into(),
+        ));
+    }
+    let ctx = Context::new().map_err(owner)?;
+    let x = MatrixRef::row_major(values, ids.len(), cols).map_err(owner)?;
+    let coefficient_cols: usize = get(p, "coefficient_cols")?;
+    let target: Vec<f64> = get(p, "target")?;
+    let coefficients = MatrixRef::row_major(&target, cols, coefficient_cols).map_err(owner)?;
+    let domain: Vec<f64> = get(p, "target_domain")?;
+    if cols == 0 || domain.is_empty() || domain.len() % cols != 0 {
+        return Err(ProcedureChartError::Input(
+            "Expected nonempty SHAP background rows".into(),
+        ));
+    }
+    let mut reference = vec![0.0; cols];
+    for row in domain.chunks_exact(cols) {
+        for (total, sample) in reference.iter_mut().zip(row) {
+            *total += sample;
+        }
+    }
+    let rows = domain.len() / cols;
+    for total in &mut reference {
+        *total /= rows as f64;
+    }
+    let codes: Vec<i64> = get(p, "feature_group")?;
+    let groups: usize = get(p, "n_groups")?;
+    let grouping = (!codes.is_empty()).then_some((codes.as_slice(), groups));
+    let intercept: Vec<f64> = get(p, "intercept")?;
+    let r = explain::linear_shap(
+        &ctx,
+        x,
+        coefficients,
+        &reference,
+        Some(&intercept),
+        grouping,
+    )
+    .map_err(owner)?;
+    Ok(vec![
+        matrix(
+            "attributions",
+            r.attributions,
+            ids.len(),
+            groups * coefficient_cols,
+        ),
+        mat("expected", r.expected),
+        mat("predictions", r.predictions),
     ])
 }
 

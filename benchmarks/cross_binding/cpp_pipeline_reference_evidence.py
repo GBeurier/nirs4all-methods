@@ -223,7 +223,8 @@ def native_comparison(case, binding, cpp, *, workflow=None):
 def staged_cpp_reference(method, case, primary, cpp):
     """The operand and receipt of a C++ SDK reference sealed beside its binding run and staged with it."""
     receipt = {"sourceArchiveSha256": primary["sha256"]}
-    operand = _verify_cpp(method, case, primary, cpp, primary["run"]["runtime"]["library_revision"], receipt, True)
+    revision_key = "methods_revision" if case.get("kind") == "diagnostics" else "library_revision"
+    operand = _verify_cpp(method, case, primary, cpp, primary["run"]["runtime"][revision_key], receipt, True)
     comparison, _, _ = native_comparison(case, primary["result"], cpp["result"],
                                           workflow=cpp["run"]["runtime"].get("original_workflow"))
     return operand, {**receipt, "comparison": comparison}

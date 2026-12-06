@@ -5,12 +5,16 @@ import hashlib
 import json
 import shutil
 import sys
+from math import prod
 from pathlib import Path
 from typing import Any
 from zipfile import ZipFile
 
 import numpy as np
 
+from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
+    staged_cpp_reference,
+)
 from benchmarks.cross_binding.diagnostic_procedure_routes import (
     BY_BINDING,
     ENGINE,
@@ -31,7 +35,9 @@ from benchmarks.cross_binding.procedure_chart_attestation import (
 from benchmarks.cross_binding.replay_evidence import read_output
 from benchmarks.cross_binding.run_r_diagnostic_cohort import comparison
 
-METHODS = ("diagnostics.preflight_qualification", "diagnostics.explain.tree_shap")
+LINEAR_SHAP = "diagnostics.explain.linear_shap"
+DEFAULT_METHODS = ("diagnostics.preflight_qualification", "diagnostics.explain.tree_shap")
+METHODS = (*DEFAULT_METHODS, LINEAR_SHAP)
 CONTROLLER_IDS = {"js_wasm": "controller:methods.wasm.diagnostic-chart",
                   "octave": "controller:methods.octave.diagnostic-chart",
                   "rust_dynamic": "controller:methods.rust.diagnostic-chart",
@@ -60,17 +66,20 @@ def chart_input(dataset: dict, step: dict) -> tuple[str, list[str], np.ndarray, 
     params = {**step["parameters"], "entry": step["entry"], **{key: value["values"] for key, value in aux.items()}}
     if "reference" in aux:
         params["reference_cols"] = aux["reference"]["shape"][1]
+    if step["entry"] == LINEAR_SHAP:
+        params["coefficient_cols"] = aux["target"]["shape"][1]
     return partition, samples, values, params
 
 
-def workload(preview: Path, out: Path, dag_scripts: Path, binding: str = "js_wasm") -> list[dict]:
+def workload(preview: Path, out: Path, dag_scripts: Path, binding: str = "js_wasm",
+             methods: tuple[str, ...] = DEFAULT_METHODS) -> list[dict]:
     """Bind the host recipe and the binary64 inputs to an existing qualification dataset."""
     sys.path.insert(0, str(dag_scripts))
     from qualify_raw_procedures_python import build_dsl, canonical, dag_ml, relations
 
     index = read_json(preview / "index.json")
     jobs = []
-    for method in METHODS:
+    for method in dict.fromkeys(methods):
         for case in index[method]["cases"]:
             with ZipFile(preview / case["native"]) as bundle:
                 manifest = json.loads(bundle.read("manifest.json"))
@@ -117,7 +126,7 @@ def typed_fields(outputs: list[dict], baseline: dict) -> dict:
         template = baseline["fields"][name]
         shape = template["shape"]
         if kind == "double_matrix" and template["dtype"] == "float64":
-            dimensions = shape if len(shape) == 2 else [1, *shape]
+            dimensions = [shape[0], prod(shape[1:])] if len(shape) >= 2 else [1, *shape]
             if [field["rows"], field["cols"]] != dimensions:
                 raise ValueError(f"{name}: the chart returned a different matrix shape")
             values = [None if value == "NaN" else value for row in field["values"] for value in row]
@@ -242,22 +251,49 @@ def collect_receipts(preview: Path, out: Path, core: Path, node: str, jobs: list
         shutil.copyfile(archive, destination)
 
 
-def independently_compare(preview: Path, cli: Path, out: Path, jobs: list[dict]) -> list[dict]:
+def direct_output(cli, receipt, dataset, step, baseline, identifier):
+    """Verify every distinct native input before reading the standalone outputs."""
+    if receipt["scenario"]["parameters"] != step["parameters"]:
+        raise ValueError(f"{identifier}: the standalone protocol does not apply")
+    operands = {"X": dataset["fit"]["x"]}
+    if step["entry"] == "tree_shap":
+        operands = {"X": dataset["evaluate"]["x"], "train_X": dataset["fit"]["x"], "train_Y": dataset["fit"]["y"]}
+    operands.update(dataset.get("auxiliary", {}))
+    for key, tensor in operands.items():
+        saved = read_output(cli, receipt["scenario"]["inputs"][key])
+        expected = np.asarray(tensor["values"], dtype=tensor["dtype"]).reshape(tensor["shape"])
+        if saved.shape != expected.shape or not np.array_equal(saved, expected, equal_nan=True):
+            raise ValueError(f"{identifier}: the standalone run used different {key} values")
+    unpacked = unbundle(cli, receipt["operands"]["native_c_abi"])
+    fields = {}
+    for name, template in baseline["fields"].items():
+        values = unpacked[name].astype(template["dtype"]).reshape(template["shape"]).ravel().tolist()
+        fields[name] = {**template, "values": [None if np.isnan(value) else value for value in values]}
+    return {**baseline, "fields": fields}
+
+
+def independently_compare(preview: Path, cli: Path | None, out: Path, jobs: list[dict],
+                          core_sdk: Path, node: str) -> list[dict]:
     """Check cold replay and recompute the comparisons against the binding, C++ and reference."""
     index = read_json(preview / "index.json")
-    direct_path = cli / "diagnostics-live-evidence-v1.json"
-    checked = read_json(cli / "verified.json")
-    if checked["status"] != "checked" or checked["sha256"] != hashlib.sha256(direct_path.read_bytes()).hexdigest():
-        raise ValueError("The native diagnostic receipt must pass its independent verifier")
-    direct = {cell["scenario"]["id"]: cell for cell in read_json(direct_path)["cells"]}
+    if any(job["method"] != LINEAR_SHAP for job in jobs):
+        if cli is None:
+            raise ValueError("A verified native diagnostic evidence directory is required for Preflight and Tree SHAP")
+        direct_path = cli / "diagnostics-live-evidence-v1.json"
+        checked = read_json(cli / "verified.json")
+        if checked["status"] != "checked" or checked["sha256"] != hashlib.sha256(direct_path.read_bytes()).hexdigest():
+            raise ValueError("The native diagnostic receipt must pass its independent verifier")
+        admitted = set(checked["direct_reference_scenario_ids"])
+        direct = {cell["scenario"]["id"]: cell for cell in read_json(direct_path)["cells"]
+                  if cell["scenario"]["id"] in admitted}
     measurements, replays = (read_json(out / f"initial-{mode}.json") for mode in ("run", "replay"))
     if measurements != replays:
-        raise ValueError("The cold WASM chart replay differs from the original output")
+        raise ValueError("The cold diagnostic chart replay differs from the original output")
     rows = []
     for job, run in zip(jobs, measurements, strict=True):
         method, identifier = job["method"], job["id"]
         if (run["method"], run["id"]) != (method, identifier):
-            raise ValueError("The WASM driver returned another scenario")
+            raise ValueError("The diagnostic chart driver returned another scenario")
         case, = (value for value in index[method]["cases"] if value["id"] == identifier)
         chart = read_chart(out / "initial-archives" / f"{identifier}.n4a", run["archive_sha256"])
         record, = chart["record"]["procedure_results"]
@@ -276,27 +312,21 @@ def independently_compare(preview: Path, cli: Path, out: Path, jobs: list[dict])
             reference, = json.loads(bundle.read("result.json"))["outputs"]
         baseline, = binding["outputs"]
         actual = typed_fields(run["outputs"], baseline)
-        step, = recipe["pipeline"]
-        scenario = f"{method}/{step['entry']}/{step['label']}"
-        native = direct[scenario]
-        if native["scenario"]["parameters"] != step["parameters"] or scenario not in checked["direct_reference_scenario_ids"]:
-            raise ValueError(f"{identifier}: the standalone protocol does not apply")
-        operands = {"X": dataset["fit"]["x"]}
-        if step["entry"] == "tree_shap":
-            operands = {"X": dataset["evaluate"]["x"], "train_X": dataset["fit"]["x"], "train_Y": dataset["fit"]["y"]}
-        operands.update(dataset.get("auxiliary", {}))
-        for key, tensor in operands.items():
-            saved = read_output(cli, native["scenario"]["inputs"][key])
-            expected = np.asarray(tensor["values"], dtype=tensor["dtype"]).reshape(tensor["shape"])
-            if saved.shape != expected.shape or not np.array_equal(saved, expected, equal_nan=True):
-                raise ValueError(f"{identifier}: the standalone run used different {key} values")
-        cpp = {}
-        unpacked = unbundle(cli, native["operands"]["native_c_abi"])
-        for name, template in baseline["fields"].items():
-            values = unpacked[name].astype(template["dtype"]).reshape(template["shape"]).ravel().tolist()
-            cpp[name] = {**template, "values": [None if np.isnan(value) else value for value in values]}
+        if method == LINEAR_SHAP:
+            primary, cpp = read_archives(
+                [preview / case["native"], preview / case["cppReference"]["archive"]], core_sdk, node,
+            )
+            primary["dataset"] = dataset
+            _, evidence = staged_cpp_reference(method, case, primary, cpp)
+            if evidence != {key: value for key, value in case["cppReference"].items() if key != "archive"}:
+                raise ValueError(f"{identifier}: the staged C++ comparison differs from its archives")
+            cpp_output, = cpp["result"]["outputs"]
+        else:
+            step, = recipe["pipeline"]
+            scenario = f"{method}/{step['entry']}/{step['label']}"
+            cpp_output = direct_output(cli, direct[scenario], dataset, step, baseline, identifier)
         comparisons = {name: compare_diagnostic_outputs(actual, expected) for name, expected in
-                       (("binding", baseline), ("cpp", {**baseline, "fields": cpp}), ("reference", reference))}
+                       (("binding", baseline), ("cpp", cpp_output), ("reference", reference))}
         rows.append({"method": method, "case": identifier, "checks": comparisons, "chart": chart["sha256"],
                      "dataset": job["dataset"]["fingerprint"]})
     return rows

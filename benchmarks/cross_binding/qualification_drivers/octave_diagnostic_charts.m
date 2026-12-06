@@ -3,12 +3,23 @@ function octave_diagnostic_charts()
 % Route the diagnostic recipes to the public Octave binding.
 module = fileread([mfilename('fullpath') '.m']);
 dispatcher = fileread(which('octave_methods_roles_adapter'));
-host = struct('operators', {{'n4m:diagnostics.preflight_qualification', 'n4m:diagnostics.explain.tree_shap'}}, ...
+host = struct('operators', {{'n4m:diagnostics.preflight_qualification', ...
+    'n4m:diagnostics.explain.tree_shap', 'n4m:diagnostics.explain.linear_shap'}}, ...
     'run', @measure, 'sha256', hash('sha256', [module dispatcher]));
 octave_methods_roles_adapter(host);
 end
 
 function fields = measure(operator, p, X)
+if strcmp(operator, 'n4m:diagnostics.explain.linear_shap')
+    assert(strcmp(p.entry, 'diagnostics.explain.linear_shap'), 'Unexpected Linear SHAP operation');
+    coefficients = reshape(p.target, p.coefficient_cols, []).';
+    background = reshape(p.target_domain, size(X, 2), []).';
+    r = n4m.linear_shap(X, coefficients, mean(background, 1), p.intercept, p.feature_group, p.n_groups);
+    attributions = reshape(permute(r.attributions, [1, 3, 2]), size(X, 1), []);
+    fields = [matrix('attributions', attributions), matrix('expected', r.expected), ...
+        matrix('predictions', r.predictions)];
+    return;
+end
 if strcmp(operator, 'n4m:diagnostics.explain.tree_shap')
     assert(strcmp(p.entry, 'tree_shap'), 'Unexpected Tree SHAP operation');
     tree = struct('tree_offsets', p.offsets, 'feature', p.feature, 'threshold', p.threshold, ...

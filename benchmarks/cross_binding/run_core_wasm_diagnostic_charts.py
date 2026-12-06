@@ -8,6 +8,8 @@ import subprocess
 from pathlib import Path
 
 from benchmarks.cross_binding.host_diagnostic_charts import (
+    DEFAULT_METHODS,
+    METHODS,
     collect_receipts,
     independently_compare,
     read_json,
@@ -20,18 +22,20 @@ DRIVER = Path(__file__).with_name("qualification_drivers") / "core_wasm_diagnost
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    for flag in ("preview", "native-evidence", "dag-source", "dag-chart", "core-root", "out"):
+    for flag in ("preview", "dag-source", "dag-chart", "core-root", "out"):
         parser.add_argument(f"--{flag}", type=Path, required=True)
     parser.add_argument("--node", default="node")
+    parser.add_argument("--method", choices=METHODS, action="append", help="Diagnostic method ID, repeatable")
+    parser.add_argument("--native-evidence", type=Path, help="Verified standalone Preflight and Tree SHAP results")
     args = parser.parse_args()
     args.out.mkdir(parents=True)
-    jobs = workload(args.preview, args.out, args.dag_source / "scripts")
+    jobs = workload(args.preview, args.out, args.dag_source / "scripts", "js_wasm", tuple(args.method or DEFAULT_METHODS))
     write_json(args.out / "initial-workload.json", jobs)
     for mode in ("run", "replay"):
         with (args.out / f"initial-{mode}.log").open("w") as log:
             subprocess.run([args.node, str(DRIVER), str(args.core_root.resolve()), str(args.out.resolve()), mode,
                             str(args.dag_chart.resolve())], stdout=log, stderr=subprocess.STDOUT, check=True)
-    rows = independently_compare(args.preview, args.native_evidence, args.out, jobs)
+    rows = independently_compare(args.preview, args.native_evidence, args.out, jobs, args.core_root / "src/index.js", args.node)
     write_json(args.out / "initial-independent.json", rows)
     passing = sum(all(field["status"] == "pass" for fields in row["checks"].values() for field in fields) for row in rows)
     if passing == len(rows):
