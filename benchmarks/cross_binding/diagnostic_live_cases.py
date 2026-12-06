@@ -38,6 +38,7 @@ REFERENCE_SOURCES = {
 
 def diagnostic_reference_identity(method: str, symbol: str, versions: dict) -> dict:
     """Name the stock functions used by the measured diagnostic scope."""
+    language = "Python"
     if method == RANKING and symbol == RANKING_REFERENCE:
         name, scope = "SciPy", "Average ranks and the Friedman test on complete blocks"
         calls = (
@@ -54,6 +55,14 @@ def diagnostic_reference_identity(method: str, symbol: str, versions: dict) -> d
             ("numpy", "numpy.std"),
             ("statsmodels", "statsmodels.stats.meta_analysis.combine_effects(method_re='dl')"),
         )
+    elif method == "models.heads.pls_cox" and symbol == "R survival::coxph Breslow on orthogonal PLS scores":
+        language = "R"
+        name, scope = "pls + survival", "Held-out linear risk from two PLS components and Breslow risk sets"
+        calls = (
+            ("survival", "survival::coxph"),
+            ("pls", "pls::oscorespls.fit"),
+            ("survival", "survival::coxph"),
+        )
     else:
         return {}
     packages = dict.fromkeys(package for package, _ in calls)
@@ -65,7 +74,7 @@ def diagnostic_reference_identity(method: str, symbol: str, versions: dict) -> d
         "composition": {
             "scope": scope,
             "components": [
-                {"language": "Python", "package": package, "version": versions[package], "callable": call}
+                {"language": language, "package": package, "version": versions[package], "callable": call}
                 for package, call in calls
             ],
         },

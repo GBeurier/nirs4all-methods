@@ -296,6 +296,38 @@ def test_direct_classifier_projection_names_the_measured_reference(name, impleme
         assert reference["version"] == versions["scipy"]
 
 
+def test_pls_cox_heldout_and_sdk_use_one_versioned_reference():
+    from comparison_direct import add_direct_evidence
+    from comparison_reference import attach_canonical_reference
+
+    from benchmarks.cross_binding.diagnostic_host_evidence import (
+        diagnostic_reference_measurement,
+    )
+
+    identifier = "models.heads.pls_cox"
+    call = "R survival::coxph Breslow on orthogonal PLS scores"
+    versions = {"R": "4.3.3", "pls": "2.8-5", "survival": "3.8-3", "quadprog": "1.5-8"}
+    sdk_ref = diagnostic_reference_measurement({
+        "recipe": {"pipeline": [{"implementation": call}]},
+        "run": {"method": identifier, "runtime": {"sdk_version": "1.4.15", "reference_language": "R",
+                                                  "reference_versions": versions}},
+    })
+    sdk = {"reference": sdk_ref, "variants": [], "libraries": []}
+    method = {"id": identifier, "scenarios": [], "pipelineScenarios": [sdk],
+              "validation": {"category": "reproducible_reference"}}
+    cell = {"method": identifier, "scenario": {"id": "test"}, "canonical_reference": "reference",
+            "status": "pass", "comparisons": [], "operands": {
+                "native_c_abi": {"status": "measured", "language": "C++"},
+                "reference": {"implementation": call, "status": "measured", "versions": versions},
+            }}
+    add_direct_evidence({"methods": [method], "scenarioCount": 0}, "registry-heldout-evidence-v1.json", {}, [cell])
+    attach_canonical_reference(method)
+    direct, = method["scenarios"]
+    assert direct["canonicalReferenceOperand"] == sdk["canonicalReferenceOperand"] == "reference"
+    assert direct["reference"]["composition"] == sdk_ref["composition"]
+    assert method["canonicalReference"]["measurement"]["version"] == "survival 3.8-3, pls 2.8-5"
+
+
 @pytest.mark.parametrize("change", [
     {"components": [{"language": "R", "package": "pls", "version": "2.8-5", "callable": "pls::simpls.fit"}]},
     {"components": [{"language": "R", "package": "pls", "version": "2.8-5", "callable": "pls::simpls.fit"},

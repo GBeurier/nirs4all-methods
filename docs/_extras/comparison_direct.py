@@ -177,6 +177,7 @@ def add_direct_evidence(view, filename, receipt, cells):
             operand = cell["operands"][canonical]
             symbol, versions = operand.get("implementation"), operand.get("versions", {})
             rows[canonical].update(discriminant_reference_identity(cell["method"], symbol, versions))
+            rows[canonical].update(diagnostic_reference_identity(cell["method"], symbol, versions))
             if (cell["method"] == "models.classification.pls_logistic" and symbol == "SIMPLS + scipy.optimize.root"
                     and versions.get("scipy")):
                 rows[canonical].update(name="SciPy", version=versions["scipy"])
