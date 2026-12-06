@@ -23,10 +23,10 @@ CALLABLE = "scipy.interpolate.interp1d"
 # Audited by reading the module at each commit: ``Resampler.transform`` builds
 # ``scipy.interpolate.interp1d(original_wavelengths_, X, axis=-1, kind=method, bounds_error=..., ...)``.
 AUDITED_COMMITS = {
-    WRAPPER: {
-        "3af160054dbd337ba397271e214d58ecd51e9c83":
-            "nirs4all/operators/transforms/resampler.py sha256 e9c3c4c8217cbfa77f5ad6be41a10c702bc7d71a2a8afd27e2881fe53bcb5b98",
-    },
+    WRAPPER: dict.fromkeys(
+        ("3af160054dbd337ba397271e214d58ecd51e9c83", "9af205cb5e722ad1b4a3ea4be29313f6bef41319"),
+        "nirs4all/operators/transforms/resampler.py sha256 e9c3c4c8217cbfa77f5ad6be41a10c702bc7d71a2a8afd27e2881fe53bcb5b98",
+    ),
 }
 # The wrapper forwards ``method`` as ``kind``; these are the values its signature accepts.
 KINDS = {"linear", "nearest", "cubic", "quadratic", "slinear", "zero"}

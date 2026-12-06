@@ -140,6 +140,7 @@ from benchmarks.cross_binding.spectral_live_evidence import (
     BEADS_PARAMS,
     BEADS_TOOLBOX_VERSION,
     FITTED_LOG_REFERENCE,
+    POSITIONAL_CROP_REFERENCE,
     alignment_cases,
     exhaustive_cow,
     exhaustive_dtw,
@@ -147,6 +148,7 @@ from benchmarks.cross_binding.spectral_live_evidence import (
     intervals_reference,
     log_with_offset,
     octave_beads,
+    positional_crop,
     standard_normal_variate,
     verify_declared_unit,
 )
@@ -698,7 +700,7 @@ def finite_difference_reference(X, *, order, delta, axis):
 
 
 def positional_crop_reference(X, *, start, end, axis):
-    return X[:, start:end]
+    return positional_crop(X, start, end)
 
 
 def positional_resample_reference(X, *, num_samples, axis):
@@ -837,6 +839,7 @@ REFERENCE_FUNCTIONS = {
     "numpy.concatenate (ordered interval slices)": intervals_reference,
     "numpy.diff": finite_difference_reference,
     "numpy slicing (NumPy)": positional_crop_reference,
+    POSITIONAL_CROP_REFERENCE: positional_crop_reference,
     "scipy.interpolate.interp1d (normalized position)": positional_resample_reference,
     "scipy.ndimage.convolve1d (fractional filter bank)": fractional_bank_reference,
     "pywt.dwt": wavelet_coefficients,
@@ -2761,7 +2764,7 @@ def collect_positional_features(output: Path, core_sdk: Path, node: str) -> None
         profiles.append(
             TransformProfile(
                 "preprocessing.resampling.crop",
-                "numpy slicing (NumPy)",
+                POSITIONAL_CROP_REFERENCE,
                 params,
                 "n4m.roles.CropTransformer",
                 params,

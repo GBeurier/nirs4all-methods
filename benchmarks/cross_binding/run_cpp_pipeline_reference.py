@@ -39,6 +39,7 @@ from benchmarks.cross_binding.matched_route_evidence import read_runs
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_CLASSIFICATION_OPERATOR,
     CPP_DOMAIN_CONTROLLERS,
+    CPP_EXTERNAL_PARAMETER_CONTROLLER,
     CPP_FOLDS_OPERATOR,
     CPP_METHOD_BASIS,
     CPP_MULTIBLOCK_OBSERVATIONS,
@@ -108,6 +109,9 @@ def _eligible(case, archive, revision):
         return False
     step = pipeline[0]
     operator = step.get("operator", "")
+    if step.get("controller") == CPP_EXTERNAL_PARAMETER_CONTROLLER:
+        return (step.get("id") == "domain-transform" and archive["run"]["method"] == "preprocessing.orthogonalization.epo"
+                and operator == "n4m.domain_adaptation.orthogonalization.EPO")
     if step.get("controller") in CPP_DOMAIN_CONTROLLERS:
         return step.get("id") == "domain-transform" and operator.startswith("n4m.roles.")
     # A splice archive that leaves native options implicit cannot attest what the

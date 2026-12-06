@@ -183,6 +183,47 @@ def test_spectral_quality_sdk_reference_matches_direct_numpy_only_for_the_record
     assert cli["canonicalReferenceOperand"] == sdk["canonicalReferenceOperand"] == "reference"
 
 
+def test_external_parameter_reference_uses_the_captured_protocol_and_sklearn_version():
+    from comparison_reference import expose_domain_reference
+
+    method = "preprocessing.orthogonalization.epo"
+    controller = "qualification_external_parameter"
+    operator = "sklearn.linear_model (external-parameter regression)"
+    step = {"method": method, "controller": controller, "operator": operator, "params": {"scale": False}}
+    observer = {"operator": "qualification_capture_spectra"}
+    runtime = {"sdk": "nirs4all", "route": {"operation": "run"}, "scikit_learn": "1.9.1"}
+    recipe = {"language": "Python", "pipeline": [step, observer]}
+    row = {"name": operator}
+    wrong = {**recipe, "pipeline": [{**step, "params": {"scale": 0}}, observer]}
+    expose_domain_reference(row, method, wrong, runtime)
+    assert row == {"name": operator}
+    expose_domain_reference(row, method, recipe, runtime)
+    assert row == {"name": "scikit-learn", "language": "Python", "version": "1.9.1",
+                   "symbol": "sklearn.linear_model.LinearRegression"}
+
+
+def test_crop_reference_keeps_open_ended_slices_out_of_the_old_profile():
+    import numpy as np
+    from comparison_reference import expose_crop_reference
+
+    from benchmarks.cross_binding.spectral_live_evidence import (
+        POSITIONAL_CROP_REFERENCE,
+        positional_crop,
+    )
+
+    runtime = {"sdk": "nirs4all", "route": {"operation": "run"}, "numpy": "2.5.5"}
+    step = {"operator": "numpy slicing (NumPy)", "params": {"start": 1, "end": -1}}
+    observer = {"operator": "qualification_capture_spectra", "params": {"output": "positional_features"}}
+    recipe = {"language": "Python", "compute_dtype": "float64", "pipeline": [step, observer]}
+    row = {"name": step["operator"]}
+    expose_crop_reference(row, recipe, runtime)
+    assert row == {"name": "numpy slicing (NumPy)"}
+    step["operator"] = POSITIONAL_CROP_REFERENCE
+    expose_crop_reference(row, recipe, runtime)
+    assert row["symbol"] == POSITIONAL_CROP_REFERENCE and row["version"] == "2.5.5"
+    np.testing.assert_array_equal(positional_crop(np.array([[1, 2, 3]]), 1, -1), [[2, 3]])
+
+
 _CHAIN_SCOPE = "PLS-logistic on the two evaluated multiclass hold-out scopes; not a universal R/scikit-learn equivalence"
 
 

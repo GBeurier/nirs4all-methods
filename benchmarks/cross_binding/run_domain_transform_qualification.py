@@ -42,6 +42,8 @@ from benchmarks.cross_binding.run_transform_qualification import (
     sdk_run_runtime,
 )
 from benchmarks.cross_binding.spectral_live_evidence import (
+    fit_external_parameter,
+    paired_calibration_offset,
     spectral_encoding_cases,
     transfer_cases,
 )
@@ -137,7 +139,7 @@ class CenteringReference:
     """Compute the trained column offsets from paired calibration spectra."""
 
     def fit(self, X, *, X_target):
-        self.offset_ = (X_target - X).mean(axis=0)
+        self.offset_ = paired_calibration_offset(X, X_target)
         return self
 
     def transform(self, X):
@@ -151,10 +153,7 @@ class ExternalParameterReference:
         self.scale = scale
 
     def fit(self, X, d):
-        self.coefficients_ = (
-            LinearRegression(fit_intercept=self.scale).fit(d[:, None], X).coef_[:, 0]
-        )
-        self.center_ = d.mean() if self.scale else 0
+        self.coefficients_, self.center_ = fit_external_parameter(X, d, self.scale)
         return self
 
     def transform_with_d(self, X, d):
@@ -310,7 +309,7 @@ class QualificationDomainController(OperatorController):
         step = config["step"]
         operator = step["operator"]
         if operator == CPP_REFERENCE_OPERATOR:
-            if step_info.keyword not in {PAIRED, AXIS_CONVERSION}:
+            if step_info.keyword not in {PAIRED, AXIS_CONVERSION, EXTERNAL}:
                 raise ValueError(f"Unsupported C++ domain controller {step_info.keyword}")
             from benchmarks.cross_binding.cpp_pipeline_spectral import (
                 CppProbeTransformer,
@@ -318,7 +317,8 @@ class QualificationDomainController(OperatorController):
 
             estimator = CppProbeTransformer(
                 step["method"], step["params"], **config["native_probe"],
-                output_axis=step_info.keyword == AXIS_CONVERSION, record_inputs=True,
+                output_axis=step_info.keyword == AXIS_CONVERSION,
+                with_target=step_info.keyword == EXTERNAL, record_inputs=True,
             )
         elif step_info.keyword == ENCODING:
             factory = (

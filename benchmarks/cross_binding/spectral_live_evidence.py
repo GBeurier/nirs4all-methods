@@ -33,6 +33,9 @@ from benchmarks.cross_binding.validation_limits import BEADS_INPUT_SHA256
 SPLINE_SMOOTHING = "augmentation.splines.spline_smoothing"
 SPLINE_REFERENCE_PACKAGES = {"numpy": "1.26.4", "scipy": "1.11.4"}
 FITTED_LOG_REFERENCE = "numpy.log (fitted offset)"
+LOCAL_CENTERING_REFERENCE = "numpy.mean of paired calibration differences"
+EXTERNAL_PARAMETER_REFERENCE = "sklearn.linear_model.LinearRegression"
+POSITIONAL_CROP_REFERENCE = "numpy.ndarray.__getitem__"
 SPECTRAL_QUALITY_REFERENCE = "NumPy nanvar, nanmin, nanmax and boolean reductions"
 SPECTRAL_QUALITY_OPTIONS = {"max_nan_ratio", "max_zero_ratio", "min_variance", "min_value", "max_value"}
 Q_RESIDUALS = "utilities.q_residuals"
@@ -347,6 +350,14 @@ def wavelet_cases(x, rng, family, mode):
         )
 
 
+def fit_external_parameter(spectra: np.ndarray, parameter: np.ndarray, centered: bool) -> tuple[np.ndarray, float]:
+    """Fit the declared scikit-learn correction with or without an intercept."""
+    from sklearn.linear_model import LinearRegression
+
+    fitted = LinearRegression(fit_intercept=centered).fit(parameter[:, None], spectra)
+    return fitted.coef_.ravel(), float(parameter.mean()) if centered else 0.0
+
+
 def fitted_preprocessing_cases(x):
     from scipy.linalg import svd
     from sklearn.cross_decomposition import PLSRegression
@@ -402,19 +413,14 @@ def fitted_preprocessing_cases(x):
     for centered in (False, True):
 
         def epo(centered=centered):
-            fitted = LinearRegression(fit_intercept=centered).fit(
-                condition[:, None], shifted
-            )
-            center = condition.mean() if centered else 0
-            return eval_shifted - np.outer(
-                eval_condition - center, fitted.coef_.ravel()
-            )
+            coefficients, center = fit_external_parameter(shifted, condition, centered)
+            return eval_shifted - np.outer(eval_condition - center, coefficients)
 
         yield Case(
             "preprocessing.orthogonalization.epo",
             f"external-parameter-centered-{centered}",
             shifted,
-            "sklearn.linear_model.LinearRegression",
+            EXTERNAL_PARAMETER_REFERENCE,
             ("scikit-learn",),
             epo,
             {"scale": centered},
@@ -1689,6 +1695,11 @@ def scaling_cases(x, rng):
         )
 
 
+def positional_crop(values: np.ndarray, start: int, end: int) -> np.ndarray:
+    """Slice the requested columns, with -1 meaning through the end."""
+    return values[:, start : None if end == -1 else end]
+
+
 def discrete_resampling_cases(x):
     from scipy.interpolate import interp1d
     from sklearn.preprocessing import KBinsDiscretizer
@@ -1709,9 +1720,9 @@ def discrete_resampling_cases(x):
         yield case(
             "crop",
             f"cols-{start}-{end}",
-            "NumPy column slicing",
+            POSITIONAL_CROP_REFERENCE,
             ("numpy",),
-            lambda start=start, end=end: x[:, start : None if end == -1 else end],
+            lambda start=start, end=end: positional_crop(x, start, end),
             {"start": start, "end": end},
         )
 
@@ -2229,6 +2240,11 @@ def alignment_cases(x):
         )
 
 
+def paired_calibration_offset(source: np.ndarray, target: np.ndarray) -> np.ndarray:
+    """Average the spectral differences of the paired calibration rows."""
+    return (target - source).mean(axis=0)
+
+
 def transfer_cases(x):
     seed = 20261203 + x.shape[1]
     rng = np.random.default_rng(seed)
@@ -2292,10 +2308,10 @@ def transfer_cases(x):
     yield case(
         "scatter.local_centering",
         "heldout-column-mean-offset",
-        lambda: evaluation + (shifted - train).mean(axis=0),
+        lambda: evaluation + paired_calibration_offset(train, shifted),
         {},
         shifted,
-        symbol="numpy.mean of paired calibration differences",
+        symbol=LOCAL_CENTERING_REFERENCE,
     )
 
     source = train[:, :1].copy()

@@ -14,6 +14,7 @@ from sklearn.base import BaseEstimator, TransformerMixin
 from benchmarks.cross_binding.cpp_pipeline_reference_evidence import spectral_node
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_AUGMENTATION_OPERATOR,
+    CPP_EXTERNAL_PARAMETER_CONTROLLER,
     CPP_METHOD_BASIS,
     CPP_MULTIBLOCK_OPERATOR,
     CPP_REFERENCE_BASIS,
@@ -30,7 +31,10 @@ from benchmarks.cross_binding.run_transform_qualification import (
     sdk_run_runtime,
     sdk_transform,
 )
-from benchmarks.cross_binding.spectral_estimator_probe import DIAGNOSTIC_SYMBOLS, probe_transform
+from benchmarks.cross_binding.spectral_estimator_probe import (
+    DIAGNOSTIC_SYMBOLS,
+    probe_transform,
+)
 
 # Every option of the native resampler the qualification invokes. Archives record
 # all of them, so the C++ run never depends on a native default.
@@ -81,18 +85,23 @@ class CppProbeTransformer(TransformerMixin, BaseEstimator):
             Float64Transformer._record("fit-target", self.target_)
         return self
 
-    def transform(self, X):
+    def transform(self, X, *, evaluation_target=None):
         if self.record_inputs:
             Float64Transformer._record("transform", X)
+            if evaluation_target is not None:
+                Float64Transformer._record("transform-condition", evaluation_target)
         values, _ = probe_transform(
             Path(self.probe), Path(self.library), self.revision, self.version, self.method,
             self.params, self.calibration_, X, self.target_, self.axis_, self.output_axis,
-            target_domain=self.domain_, threads=1,
+            evaluation_target=evaluation_target, target_domain=self.domain_, threads=1,
         )
         if self.output_axis:
             values, axis = values
             self.fit_result_ = {"axis": axis}
         return values
+
+    def transform_with_d(self, X, d):
+        return self.transform(X, evaluation_target=_target_matrix(d))
 
 
 class CppProbeSplice(SpectraTransformerMixin):
@@ -269,16 +278,26 @@ def run_spectral_pipeline(method, archive, inputs, build, sdk_runtime, *, as_ref
     fit = _fingerprint(inputs["fit"]["x"])
     if [item for item in recorded_calls if item["call"] == "fit"] != [{"call": "fit", **fit}]:
         raise ValueError(f"{method}/{archive['run']['scenario']}: SDK passed unexpected calibration rows")
-    if domain == "qualification_paired_calibration":
+    if domain in {"qualification_paired_calibration", CPP_EXTERNAL_PARAMETER_CONTROLLER}:
         from benchmarks.cross_binding.run_domain_transform_qualification import (
             aligned_values,
         )
 
+    if domain == "qualification_paired_calibration":
         paired = aligned_values(inputs["fit"]["sample_ids"], inputs["target_domain"], "x")
         if [item for item in recorded_calls if item["call"] == "target-domain"] != [
             {"call": "target-domain", **_fingerprint(paired)}
         ]:
             raise ValueError(f"{method}/{label}: SDK passed unexpected target calibration pairs")
+    if domain == CPP_EXTERNAL_PARAMETER_CONTROLLER:
+        fit_ids = inputs["fit"]["sample_ids"]
+        apply_ids = fit_ids + inputs["evaluate"]["sample_ids"]
+        fitted = _target_matrix(aligned_values(fit_ids, inputs["calibration_d"], "values"))
+        applied = _target_matrix(aligned_values(apply_ids, inputs["all_d"], "values"))
+        if [item for item in recorded_calls if item["call"] in {"fit-target", "transform-condition"}] != [
+            {"call": "fit-target", **_fingerprint(fitted)}, {"call": "transform-condition", **_fingerprint(applied)}
+        ]:
+            raise ValueError(f"{method}/{label}: SDK passed unexpected external parameter values")
     if (splice or resampler or domain == "qualification_axis_conversion") and [
         item for item in recorded_calls if item["call"] == "fit-axis"
     ] != [{"call": "fit-axis", **_fingerprint(inputs["fit"]["axis"])}]:

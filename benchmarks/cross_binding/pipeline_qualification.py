@@ -18,7 +18,8 @@ OWNER = "nirs4all-methods"
 MODES = {"in-n4a", "out-n4a"}
 NODE_STRUCTURE = ("id", "kind", "inputs")
 CPP_REFERENCE_OPERATOR = "n4m_cpp.standalone_fit_transform"
-CPP_DOMAIN_CONTROLLERS = {"qualification_paired_calibration", "qualification_axis_conversion"}
+CPP_EXTERNAL_PARAMETER_CONTROLLER = "qualification_external_parameter"
+CPP_DOMAIN_CONTROLLERS = {"qualification_paired_calibration", "qualification_axis_conversion", CPP_EXTERNAL_PARAMETER_CONTROLLER}
 CPP_AUGMENTATION_OPERATOR = "n4m_cpp.standalone_augment"
 CPP_MULTIBLOCK_OPERATOR = "n4m_cpp.standalone_observe_multiblock"
 # (method, sealed SDK operator, operation) of the multiblock observations a C++ run reproduces through one generic owner

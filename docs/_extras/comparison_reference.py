@@ -6,6 +6,9 @@ from collections import Counter
 
 from benchmarks.cross_binding import sdk_recipes
 from benchmarks.cross_binding.spectral_live_evidence import (
+    EXTERNAL_PARAMETER_REFERENCE,
+    LOCAL_CENTERING_REFERENCE,
+    POSITIONAL_CROP_REFERENCE,
     SNV_REFERENCE_CALL,
     SPECTRAL_QUALITY_OPTIONS,
     SPECTRAL_QUALITY_REFERENCE,
@@ -40,6 +43,16 @@ def _package_version(row, package, language):
 
 
 _COMPONENT_FIELDS = ("language", "package", "version", "callable")
+_DOMAIN_REFERENCES = {
+    "preprocessing.scatter.local_centering": (
+        "qualification_paired_calibration", "numpy.mean (paired local centering)",
+        {}, "numpy", "NumPy", LOCAL_CENTERING_REFERENCE,
+    ),
+    "preprocessing.orthogonalization.epo": (
+        "qualification_external_parameter", "sklearn.linear_model (external-parameter regression)",
+        {"scale": bool}, "scikit_learn", "scikit-learn", EXTERNAL_PARAMETER_REFERENCE,
+    ),
+}
 
 
 def expose_spectral_quality_reference(row, recipe, runtime):
@@ -58,6 +71,43 @@ def expose_spectral_quality_reference(row, recipe, runtime):
             and set(step.get("params", ())) == SPECTRAL_QUALITY_OPTIONS
             and observer.get("operator") == "qualification_capture_retained_samples"):
         row.update(name="NumPy", symbol=SPECTRAL_QUALITY_REFERENCE, language="Python", version=version)
+
+
+def expose_domain_reference(row, method, recipe, runtime):
+    """Publish the independent callable of a recorded SDK calibration profile."""
+    declared = _DOMAIN_REFERENCES.get(method)
+    if not declared or recipe.get("language") != "Python" or runtime.get("sdk") != "nirs4all":
+        return
+    steps = recipe.get("pipeline", ())
+    controller, operator, parameter_types, runtime_key, package, symbol = declared
+    if (len(steps) != 2 or (runtime.get("route") or {}).get("operation") != "run"
+            or not (version := runtime.get(runtime_key))):
+        return
+    step, observer = steps
+    params = step.get("params", {})
+    if (step.get("method") == method and step.get("controller") == controller and step.get("operator") == operator
+            and params.keys() == parameter_types.keys() and all(type(params[k]) is v for k, v in parameter_types.items())
+            and observer.get("operator") == "qualification_capture_spectra"):
+        row.update(name=package, symbol=symbol, language="Python", version=version)
+
+
+def expose_crop_reference(row, recipe, runtime):
+    """Use the ndarray slice callable for recorded positional crop recipes."""
+    steps = recipe.get("pipeline", ())
+    if (len(steps) != 2 or recipe.get("language") != "Python" or recipe.get("compute_dtype") != "float64"
+            or runtime.get("sdk") != "nirs4all" or (runtime.get("route") or {}).get("operation") != "run"
+            or not (version := runtime.get("numpy"))):
+        return
+    step, observer = steps
+    params = step.get("params", {})
+    if (step.get("operator") not in {POSITIONAL_CROP_REFERENCE, "numpy slicing (NumPy)"}
+            or set(params) != {"start", "end"} or any(type(value) is not int for value in params.values())
+            or observer.get("operator") != "qualification_capture_spectra"
+            or observer.get("params", {}).get("output") != "positional_features"):
+        return
+    if step["operator"] == "numpy slicing (NumPy)" and params["end"] == -1:
+        return
+    row.update(name="NumPy", symbol=POSITIONAL_CROP_REFERENCE, language="Python", version=version)
 
 
 def _composition(row):
@@ -238,6 +288,9 @@ def attach_canonical_reference(method):
                 and row.get("symbol") == SPECTRAL_QUALITY_REFERENCE and row.get("language") == "Python"
                 and row.get("name") == SPECTRAL_QUALITY_REFERENCE):
             row["name"] = "NumPy"
+        if (method["id"] == "preprocessing.resampling.crop" and row and row.get("language") == "Python"
+                and row.get("symbol") == "NumPy column slicing" and row.get("name") == "NumPy column slicing"):
+            row.update(name="NumPy", symbol=POSITIONAL_CROP_REFERENCE)
         if (method["id"] == "models.multiblock.so_pls" and row
                 and row.get("symbol") == "R multiblock::sopls fitted values at the full calibration component slice"):
             row.update(name="multiblock", symbol="multiblock::sopls")

@@ -12,6 +12,8 @@ from comparison_direct import augmentation_reference_identity, live_diagnostic_i
 from comparison_matched_direct import project_matched_direct
 from comparison_reference import (
     attach_canonical_reference,
+    expose_crop_reference,
+    expose_domain_reference,
     expose_spectral_quality_reference,
 )
 
@@ -72,6 +74,9 @@ def _annotate_pipeline_references(root, entries, revision=None):
                 runtime = json.loads(archive.read("run.json"))["runtime"]
                 recipe = json.loads(archive.read("recipe.json"))
             language = recipe["language"]
+            expose_domain_reference(reference, method, recipe, runtime)
+            if method == "preprocessing.resampling.crop":
+                expose_crop_reference(reference, recipe, runtime)
             if method == "filters.spectral_quality":
                 expose_spectral_quality_reference(reference, recipe, runtime)
             if case.get("kind") == "diagnostics":
