@@ -55,7 +55,11 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+notes: >-
+  Estimates absorbance, fractional or percent reflectance, and fractional or
+  percent transmittance from the supplied spectra. Ignores NaN observations.
+  An optional wavelength axis in nanometres adds water-band cues. Confidence
+  below the configured threshold returns an unknown signal type.
 c_surface:
   - "n4m_transform_signal_type_detector"
 estimator:
