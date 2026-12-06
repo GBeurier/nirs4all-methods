@@ -75,6 +75,42 @@ RECORD_KEYS = ("left", "right", "fields", "tolerance", "max_absolute_difference"
 PORT_CONTROLS = {"models.sparse.sparse_pls_da": "NumPy Chun–Keles sparse SIMPLS and class argmax"}
 PORT_NOTE = ("Same-lineage NumPy port of the Methods algorithm, used as a control. It is not R spls and cannot be "
              "the canonical reference.")
+DISCRIMINANT_REFERENCES = {
+    "models.classification.pls_lda": ("MASS::lda", "decision_scores"),
+    "models.classification.pls_qda": ("MASS::qda", "prediction_probabilities"),
+}
+
+
+def expose_discriminant_reference(row: dict, method: str, recipe: dict, runtime: dict) -> None:
+    """Declare the stock R composition only for a sealed SIMPLS and MASS run."""
+    declared = DISCRIMINANT_REFERENCES.get(method)
+    if declared is None or recipe.get("profile") != PROFILE or recipe.get("language", "").casefold() != "python":
+        return
+    head, output = declared
+    step = (recipe.get("pipeline") or [{}])[-1]
+    symbol = f"pls::simpls.fit + {head}"
+    if (step.get("method"), step.get("operator"), step.get("operand"), step.get("observation")) != (
+        method, symbol, "reference", output,
+    ):
+        return
+    versions = runtime.get("reference_versions", {})
+    if not all(isinstance(versions.get(name), str) and versions[name] for name in ("R", "pls", "MASS")):
+        return
+    row.update(
+        name="R pls and MASS", symbol=symbol, language="R",
+        version=f"pls {versions['pls']} / MASS {versions['MASS']}",
+        composition={
+            "scope": "SIMPLS on centered dummy responses, then moment covariance and empirical class priors",
+            "components": [
+                {"language": "R", "package": "pls", "version": versions["pls"], "callable": "pls::simpls.fit"},
+                {"language": "R", "package": "MASS", "version": versions["MASS"], "callable": f"{head}(method='moment')"},
+            ],
+        },
+    )
+    row.pop("analyticalControl", None)
+    runtime_note = f"R {versions['R']}"
+    if runtime_note not in (row.get("note") or ""):
+        row["note"] = " · ".join(filter(None, (row.get("note"), runtime_note)))
 
 
 def expose_port_control(row: dict, method: str, recipe: dict) -> dict:

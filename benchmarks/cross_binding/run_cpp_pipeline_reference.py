@@ -30,6 +30,7 @@ from benchmarks.cross_binding.cpp_pipeline_spectral import (
     run_spectral_pipeline,
     uses_specialized_spectral_adapter,
 )
+from benchmarks.cross_binding.matched_classification_evidence import expose_discriminant_reference
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_CLASSIFICATION_OPERATOR,
     CPP_DOMAIN_CONTROLLERS,
@@ -358,11 +359,12 @@ def _with_proven_operand(scenario, identity):
 def _select(case, scenario, as_reference, kind, *, relabel=False):
     """Whether the case still lacks the C++ operand its canonical reference needs.
 
-    ``relabel`` also takes a case that holds a ``cppNative`` operand while its method's canonical reference is the
-    C++ SDK itself: the operand is measured again as ``cppReference`` and replaces the old one.
+    ``relabel`` also takes a case that holds an operand in the opposite role. The new
+    C++ run is measured again against the selected comparison.
     """
     if (case.get("partition") and not (kind == "spectra" and case["partition"] in {"generated_calibration", MIXED_CALIBRATION})
-            or case.get("cppReference") or (case.get("cppNative") and not (relabel and as_reference))):
+            or case.get("cppReference") and (as_reference or not relabel)
+            or case.get("cppNative") and (not as_reference or not relabel)):
         return False
     if kind == "selection":
         return (not as_reference and case.get("kind") == kind and case["language"] in {"Python", "R"}
@@ -427,6 +429,20 @@ def campaign(args):
             as_reference = metadata["canonicalReference"]["kind"] == "native"
             measurements, published = [], []
             by_id = {scenario["id"]: scenario for scenario in metadata.get("pipelineScenarios", [])}
+            canonical = metadata["canonicalReference"].get("measurement", {})
+            if args.kind == "classification" and args.relabel_native and not as_reference and canonical.get("composition"):
+                # The older owner-reference row hid the sealed R reference. Re-check
+                # the actual archived callable and versions before changing the C++ role.
+                prior = [case for case in entry["cases"] if case.get("cppReference")
+                         and (not args.case or case["id"] in args.case)]
+                refs = read_archives([source / case["reference"] for case in prior], args.core_sdk, args.node)
+                for case, ref in zip(prior, refs, strict=True):
+                    observed = {}
+                    expose_discriminant_reference(observed, method, ref["recipe"], ref["run"]["runtime"])
+                    if (ref["run"]["role"] == "reference" and all(
+                        observed.get(key) == canonical[key] for key in ("composition", "version", "language")
+                    )):
+                        by_id[case["id"]] = {**by_id.get(case["id"], {}), "canonicalReferenceOperand": "reference"}
             # A sealed reference is the canonical operand although its archived label differs only when its own SDK run
             # attests the canonical callable and package versions that a fresh proof also reproduced exactly. A proof
             # without that attestation is a standalone witness: the case keeps its control and is reported, not closed.
@@ -527,10 +543,10 @@ def campaign(args):
                 relative = Path(method) / identifier / "native-cpp" / path.name
                 target = stage / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
-                with path.open("rb") as source_archive, target.open("xb") as target_archive:
-                    shutil.copyfileobj(source_archive, target_archive)
-                if as_reference and (stale := case.pop("cppNative", None)):
-                    # The method operand is superseded by the canonical reference operand measured now.
+                temporary = target.with_suffix(".n4a.tmp")
+                shutil.copyfile(path, temporary)
+                temporary.replace(target)
+                if stale := case.pop("cppNative" if as_reference else "cppReference", None):
                     (stage / stale["archive"]).unlink()
                 case["cppReference" if as_reference else "cppNative"] = {**receipt, "archive": relative.as_posix()}
                 if case["id"] in proven:
@@ -560,7 +576,7 @@ def main():
     parser.add_argument("--method", action="append")
     parser.add_argument("--case", action="append", help="Restrict to these scope IDs (repeatable)")
     parser.add_argument("--relabel-native", action="store_true",
-                        help="Replace a cppNative operand by the cppReference one when the method's canonical reference is native")
+                        help="Remeasure an existing C++ operand when the canonical reference changes its role")
     parser.add_argument("--kind", choices=("spectra", "prediction", "selection", "folds", "retention", "diagnostics",
                                            "classification"), default="spectra")
     parser.add_argument("--diagnostic-build", choices=("dev-release", "analysis-all"), default="dev-release")

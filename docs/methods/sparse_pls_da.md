@@ -6,7 +6,7 @@ _Group_: **Sparse** · _Registry tolerance_: `1e-08`
 
 Sparse PLS-DA (§7)
 
-> **Registry note** — R `spls::splsda` uses an LDA classifier on PLS scores; pls4all and `SparsePlsDaPythonReference` use argmax of the regression decision scores. Both emit one-hot predictions; differences appear only at the decision boundary.
+> **Registry note** — With its default head, R `spls::splsda` fits an LDA classifier on sparse PLS scores. n4m selects the class with the largest fitted dummy-response score. [R spls manual](https://cran.r-project.org/web/packages/spls/refman/spls.html#splsda)
 
 ### Parameters
 
@@ -32,7 +32,16 @@ Sparse multiclass discrimination with one-hot responses and an interpretable wav
 
 ### Limits and validation
 
-The prediction surface emits an argmax class and one-hot output, not calibrated softmax probabilities.
+The predicted class comes from the largest fitted dummy-response score. The
+decision scores are uncalibrated.
+
+An additional direct comparison used R 4.3.3 and `spls` 2.3-2 with SIMPLS,
+two components, `eta = 0.25`, and the same argmax rule. The R run was repeated
+on the archived calibration and held-out rows. On the 44 × 28 and 63 × 12
+designs, every predicted class matched the portable C++. The maximum absolute
+decision-score differences were `6.62e-3` and `3.44e-3`, respectively, above
+the `1e-8` tolerance. The R row is a comparison of the declared class labels.
+The native C++ implementation remains the basis for numeric score conformance.
 
 ### Implementation
 

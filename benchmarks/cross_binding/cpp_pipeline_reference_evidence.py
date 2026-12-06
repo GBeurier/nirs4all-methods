@@ -330,6 +330,8 @@ def external_comparisons(case, primary, cpp, reference):
     r_selection = selection and primary["recipe"]["language"] == "R"
     node = ("model" if r_selection else "test" if selection or folds or retention or _classification(case)
             else "learner" if prediction else "diagnostic" if diagnostics else spectral_node(primary["recipe"]))
+    source_scenario = primary["run"]["scenario"]
+    reference_scenario = case.get("referenceScenario", source_scenario) if _classification(case) else source_scenario
     # A stock R SDK run adopted as the reference is an R-native graph: its structure was verified against the scope's graph when
     # it was staged, so only a graph of the same language is compared by shape. Its binary64 rows are compared at the
     # binary32 storage of the C++ operand, as the staged comparison of the Methods operand declares.
@@ -337,7 +339,7 @@ def external_comparisons(case, primary, cpp, reference):
     if (
         reference["run"]["role"] != "reference" or reference["run"]["mode"] != "in-n4a"
         or reference["run"]["method"] != primary["run"]["method"]
-        or reference["run"]["scenario"] != primary["run"]["scenario"]
+        or reference["run"]["scenario"] != reference_scenario
         or reference["datasetSha256"] != primary["datasetSha256"]
         or (not adopted and graph_shape(primary["recipe"], node) != graph_shape(reference["recipe"], node))
         or (node == "observer" and any(primary["recipe"]["pipeline"][0][key] != reference["recipe"]["pipeline"][0][key]

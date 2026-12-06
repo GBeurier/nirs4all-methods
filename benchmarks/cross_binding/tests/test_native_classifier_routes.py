@@ -106,6 +106,18 @@ def test_classification_pipeline_checks_compare_fields_by_name():
     assert measured["bindingComparison"]["status"] == "fail"
 
 
+def test_classification_resolves_a_separately_sealed_reference_by_its_declared_scenario():
+    case = {"id": "test-matched-routes", "kind": "classification", "referenceScenario": "test-reference",
+            "classOutputs": [{"field": "prediction_labels"}]}
+    primary = {"run": {"role": "binding", "mode": "in-n4a", "method": METHOD, "scenario": case["id"]},
+               "datasetSha256": "d", "recipe": {"pipeline": [{"id": "test"}]}, "result": _blocks(["fir", "cedar"], None)}
+    reference = {**primary, "run": {**primary["run"], "role": "reference", "scenario": "test-reference"}}
+    assert external_comparisons(case, primary, primary, reference)["referenceComparison"]["status"] == "pass"
+    reference["run"]["scenario"] = "elsewhere-reference"
+    with pytest.raises(ValueError, match="different operation, method or input"):
+        external_comparisons(case, primary, primary, reference)
+
+
 def test_classification_projection_keeps_the_old_scenario_with_its_archive(monkeypatch):
     labels = _blocks(["fir", "cedar"], None)
     primary = {"result": labels}

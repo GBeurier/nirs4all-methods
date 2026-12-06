@@ -205,6 +205,26 @@ def test_chain_symbol_without_a_declared_composition_stays_analytical():
     assert cli["canonicalReferenceOperand"] == "native" and "canonicalReferenceOperand" not in n4a
 
 
+@pytest.mark.parametrize(("name", "output"), [("lda", "decision_scores"), ("qda", "prediction_probabilities")])
+def test_discriminant_reference_carries_the_two_measured_r_package_versions(name, output):
+    from benchmarks.cross_binding.matched_classification_evidence import expose_discriminant_reference
+
+    method = f"models.classification.pls_{name}"
+    recipe = {"profile": "python-sdk-classification-v1", "language": "python", "pipeline": [
+        {"method": method, "operator": f"pls::simpls.fit + MASS::{name}", "operand": "reference", "observation": output},
+    ]}
+    row = {"analyticalControl": True}
+    expose_discriminant_reference(row, method, recipe, {"reference_versions": {"R": "4.3.3", "pls": "2.8-5"}})
+    assert row == {"analyticalControl": True}
+    expose_discriminant_reference(row, method, recipe, {
+        "reference_versions": {"R": "4.3.3", "pls": "2.8-5", "MASS": "7.3-60.0.1"},
+    })
+    assert row["language"] == "R" and "analyticalControl" not in row
+    assert row["composition"]["components"][-1] == {
+        "language": "R", "package": "MASS", "version": "7.3-60.0.1", "callable": f"MASS::{name}(method='moment')",
+    }
+
+
 @pytest.mark.parametrize("change", [
     {"components": [{"language": "R", "package": "pls", "version": "2.8-5", "callable": "pls::simpls.fit"}]},
     {"components": [{"language": "R", "package": "pls", "version": "2.8-5", "callable": "pls::simpls.fit"},

@@ -21,3 +21,11 @@ def test_a_case_that_already_holds_the_reference_operand_is_never_measured_again
     done = {**CASE, "cppReference": {"archive": "m/scope/native-cpp/cpp-sdk-reference.n4a"}}
     assert not _select(done, {}, True, "prediction", relabel=True)
     assert _select(CASE, {}, True, "prediction")
+
+
+def test_an_external_reference_switch_requires_the_verified_reference_operand():
+    held = {**CASE, "kind": "classification", "cppReference": {"archive": "m/scope/native-cpp/ref.n4a"}}
+    external = {"canonicalReferenceOperand": "reference"}
+    assert not _select(held, external, False, "classification")
+    assert not _select(held, {}, False, "classification", relabel=True)
+    assert _select(held, external, False, "classification", relabel=True)
