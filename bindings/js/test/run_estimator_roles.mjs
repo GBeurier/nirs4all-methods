@@ -106,7 +106,7 @@ checkFiniteColumnQuantiles();
 
 const yTest = Float64Array.from(fixture.y_test);
 const checkMask = (est, c, label) => {
-    if (c.mask) assert.deepEqual(est.getMask(xTest, yTest), c.mask.map((v) => v === 1), `${label} mask`);
+    if (c.mask) close(est.getMask(xTest, yTest).map(Number), c.mask, 0, `${label} mask`);
 };
 
 let failures = 0;
@@ -201,7 +201,11 @@ for (const c of fixture.procedures) checkCase(c, "run", () => {
     const y = c.inputs.includes("y") ? Float64Array.from(fixture[c.y ?? "y_train"]) : undefined;
     if (c.folds) {
         const folds = proc.split(X, y, c.inputs.includes("groups") ? fixture.groups : undefined);
-        assert.deepEqual(folds.map((f) => [f.train, f.test]), c.folds, `${c.method_id} folds`);
+        assert.equal(folds.length, c.folds.length, `${c.method_id} fold count`);
+        for (const [i, fold] of folds.entries()) {
+            close(fold.train, c.folds[i][0], 0, `${c.method_id} fold ${i} train`);
+            close(fold.test, c.folds[i][1], 0, `${c.method_id} fold ${i} test`);
+        }
     }
     if (c.X) {
         const axis = c.inputs.includes("axis") ? fixture.axis : undefined;

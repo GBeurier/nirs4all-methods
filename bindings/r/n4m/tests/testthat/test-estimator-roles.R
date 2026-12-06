@@ -218,7 +218,8 @@ for (case in fx$cases) {
       }
       if (!is.null(case$classes)) check_classifier(est, case, replay_tol, "replay")
       if (!is.null(case$mask)) {
-        testthat::expect_identical(n4m_sample_mask(est, fx$x_test, fx$y_test), case$mask == 1)
+        check_numeric(as.numeric(n4m_sample_mask(est, fx$x_test, fx$y_test)), case$mask, 0,
+                      case$method_id, "replay", "mask")
       }
       # Training rows leave only with the explicit opt-in.
       if (n4m_contains_training_rows(est)) {
@@ -243,7 +244,8 @@ for (case in fx$cases) {
           if (is.null(case$classes)) fx$y_train else fx$labels_train
       fitted <- do.call(n4m_estimator_fit, c(list(spec, train, target), fit_inputs(case$fit_inputs)))
       if (!is.null(case$mask)) {
-        testthat::expect_identical(n4m_sample_mask(fitted, fx$x_test, fx$y_test), case$mask == 1)
+        check_numeric(as.numeric(n4m_sample_mask(fitted, fx$x_test, fx$y_test)), case$mask, 0,
+                      case$method_id, "fit", "mask")
       }
       if (is.null(case$n4me)) return(invisible())
       path <- tempfile(fileext = ".rds")
@@ -328,8 +330,10 @@ for (case in fx$procedures) {
         folds <- n4m_split(spec, X, y, groups)
         testthat::expect_length(folds, length(case$folds))
         for (i in seq_along(folds)) {
-          testthat::expect_equal(folds[[i]]$train, case$folds[[i]][[1L]] + 1)
-          testthat::expect_equal(folds[[i]]$test, case$folds[[i]][[2L]] + 1)
+          check_numeric(folds[[i]]$train - 1, case$folds[[i]][[1L]], 0,
+                        case$method_id, "run", paste("fold", i, "train"))
+          check_numeric(folds[[i]]$test - 1, case$folds[[i]][[2L]], 0,
+                        case$method_id, "run", paste("fold", i, "test"))
         }
       }
       if (!is.null(case[["Y"]])) {

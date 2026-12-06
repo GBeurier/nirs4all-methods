@@ -132,8 +132,10 @@ function operands = compare_procedure(fixture, item)
         for fold = 1:numel(expected)
             train = int64(expected{fold}{1}(:));
             test = int64(expected{fold}{2}(:));
-            assert(isequal(actual.folds(fold).train(:), train), 'Training fold indices differ');
-            assert(isequal(actual.folds(fold).test(:), test), 'Testing fold indices differ');
+            operands{end + 1} = assert_close(double(actual.folds(fold).train(:)), double(train), ...
+                                            sprintf('fold %d train', fold), 0);
+            operands{end + 1} = assert_close(double(actual.folds(fold).test(:)), double(test), ...
+                                            sprintf('fold %d test', fold), 0);
         end
     elseif has_value(item, 'X')
         operands{end + 1} = assert_close(actual.X, item.X, 'augmented X');
@@ -178,18 +180,21 @@ function operands = assert_outputs(pipeline, x, item, operation, stage)
     end
 end
 
-function operand = assert_close(actual, expected, label)
+function operand = assert_close(actual, expected, label, tolerance)
+    if nargin < 4
+        tolerance = 1e-9;
+    end
     assert(isequal(size(actual), size(expected)), 'Output shapes differ');
     assert(all(isfinite(actual(:))) && all(isfinite(expected(:))), 'Output is nonfinite');
     % Record the same row-major values as the shared fixture and other bindings.
     error_by_element = abs(actual - expected) ./ (1 + abs(expected));
     maximum = max([0; error_by_element(:)]);
-    assert(maximum <= 1e-9, 'Maximum scaled absolute error %.17g exceeds 1e-9', maximum);
+    assert(maximum <= tolerance, 'Maximum scaled absolute error %.17g exceeds %.17g', maximum, tolerance);
     % The runtime JSON encoder may round adjacent binary64 values together.
     % Encode their decimal representations explicitly for the report verifier.
     decimal = @(v) sprintf('%.17g', v);
     operand = struct('label', label, 'samples', numel(actual), 'max_scaled_error', decimal(maximum), ...
-                     'tolerance', decimal(1e-9), ...
+                     'tolerance', decimal(tolerance), ...
                      'actual', {arrayfun(decimal, reshape(actual.', [], 1), 'UniformOutput', false)}, ...
                      'reference', {arrayfun(decimal, reshape(expected.', [], 1), 'UniformOutput', false)});
 end

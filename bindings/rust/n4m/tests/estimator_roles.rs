@@ -694,12 +694,13 @@ fn replays_the_cross_language_fixture() {
             assert_eq!(est.selected_indices().unwrap(), ints(expected), "{label}");
         }
         if let Some(expected) = case.get("mask") {
-            let mask: Vec<bool> = ints(expected).into_iter().map(|v| v == 1).collect();
-            assert_eq!(
-                est.apply_mask(&ctx, evaluate, Some(y_test.view())).unwrap(),
-                mask,
-                "{label} mask"
-            );
+            let mask: Vec<f64> = est
+                .apply_mask(&ctx, evaluate, Some(y_test.view()))
+                .unwrap()
+                .into_iter()
+                .map(|keep| f64::from(u8::from(keep)))
+                .collect();
+            close(&mask, &floats(expected), 0.0, &format!("{label} mask"));
         }
         if let Some(expected) = case.get("classes") {
             assert_eq!(est.classes().unwrap(), ints(expected), "{label}");
@@ -817,7 +818,7 @@ fn replays_the_cross_language_fixture() {
             inputs = inputs.y(target.view());
         }
         let result = roles::run_procedure(&ctx, method_id, params.as_ref(), &inputs)
-        .unwrap_or_else(|e| panic!("{method_id}: {e}"));
+            .unwrap_or_else(|e| panic!("{method_id}: {e}"));
         if let Some(expected) = case.get("folds") {
             let got: Vec<(Vec<i64>, Vec<i64>)> = result
                 .folds()
@@ -831,7 +832,29 @@ fn replays_the_cross_language_fixture() {
                 .iter()
                 .map(|f| (ints(&f[0]), ints(&f[1])))
                 .collect();
-            assert_eq!(got, want, "{method_id} folds");
+            assert_eq!(got.len(), want.len(), "{method_id} fold count");
+            for (i, ((train, test), (expected_train, expected_test))) in
+                got.iter().zip(&want).enumerate()
+            {
+                for (phase, actual, expected) in [
+                    ("train", train, expected_train),
+                    ("test", test, expected_test),
+                ] {
+                    // This fixture contains at most 48 rows, so all indices are exact in binary64.
+                    let numeric = |indices: &[i64]| {
+                        indices
+                            .iter()
+                            .map(|&index| index as f64)
+                            .collect::<Vec<_>>()
+                    };
+                    close(
+                        &numeric(actual),
+                        &numeric(expected),
+                        0.0,
+                        &format!("{method_id} fold {i} {phase}"),
+                    );
+                }
+            }
             folds += 1;
         }
         if let Some(expected) = case.get("X") {
