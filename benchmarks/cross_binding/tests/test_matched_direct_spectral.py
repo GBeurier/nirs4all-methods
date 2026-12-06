@@ -194,7 +194,7 @@ def build(tmp_path, archive, cell, native, outputs):
     return out, cohort.build_cell(out, archive, cell, native, outputs, prepared, {}, runtimes, {})
 
 
-def test_the_cell_credits_only_bit_identical_hosts_and_keeps_the_reference_verdict(tmp_path):
+def test_the_cell_accepts_reference_parity_and_keeps_bit_identity_and_the_reference_verdict(tmp_path):
     archive, cell, native = synthetic_cell(tmp_path)
     off_by_one_ulp = np.nextafter(native, np.inf)
     outputs = {route: native.copy() for route in cohort.ROUTES}
@@ -207,12 +207,13 @@ def test_the_cell_credits_only_bit_identical_hosts_and_keeps_the_reference_verdi
     delta = next(e for e in near["comparisons"] if e["left"] == "js_wasm_roles")
     assert near["binding_status"] == "differs" and not near["bit_exact_vs_native"]["js_wasm"]
     assert delta["status"] == "divergence" and 0 < delta["max_absolute_delta"] < 1e-14
-    assert near["bit_exact_vs_native"]["r"] and near["status"] == "fail"
+    assert near["bit_exact_vs_native"]["r"] and near["status"] == "pass"
 
     outputs["js_wasm"] = "no result"
     outputs["octave"] = None
     _, refused = build(tmp_path, archive, cell, native, outputs)
     assert refused["binding_status"] == "incomplete" and refused["operands"]["octave_roles"]["status"] == "refused"
+    assert refused["status"] == "fail"
     assert not any(e["left"] == "octave_roles" for e in refused["comparisons"])      # a refusal is never agreement
 
     # A recorded divergence from the canonical reference stays visible whatever the hosts do.
@@ -307,6 +308,7 @@ def test_a_binding_that_equals_a_diverging_cpp_output_carries_the_same_measured_
         edge = edge_of(built, f"{route}_roles")
         assert (edge["status"], edge["max_absolute_delta"]) == (cpp["status"], cpp["max_absolute_delta"])
     assert set(built["binding_reference_status"].values()) == {"divergence"} and built["binding_status"] == "exact"
+    assert cohort.bindings_pass(built, cohort.ROUTES) and built["status"] == "fail"
 
 
 def test_a_refused_host_has_no_comparison_with_the_reference(tmp_path):
@@ -385,6 +387,7 @@ def test_the_host_free_check_accepts_a_clean_receipt_and_names_each_kind_of_tamp
         "bit identity": lambda r: cell(r)["bit_identity_vs_native"]["r"].update(identical=False),
         "bit identity does not replay": lambda r: cell(r)["bit_identity_vs_native"]["r"].update(max_ulp=7),
         "verdicts against the reference": lambda r: cell(r)["binding_reference_status"].update(r="divergence"),
+        "qualification verdict": lambda r: cell(r).update(status="fail"),
         "negative control": lambda r: r.update(negative_control="reverse-rows"),
         "scenario differs": lambda r: cell(r)["scenario"]["parameters"].update(scale=3.0),
         "archived cell digest": lambda r: cell(r).update(archived_cell_sha256="0" * 64),

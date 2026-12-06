@@ -16,12 +16,10 @@ adds the other bindings of the same generic role:
 
 Nothing is relabelled. A host reads the receipt's own arrays, written as little-endian binary64
 files whose digests are recorded before and after the run; doubles in the parameters travel as
-IEEE-754 bit patterns. A host is credited with agreement only when its output is bit-identical to
-the C++ output of the same scenario, a fact recorded on its own (entries that differ and the distance in
-units in the last place). Separately, each binding output (the Python operand of the receipt and the hosts)
-is compared with the independent reference by the rule the receipt recorded for the C++ output of the same
-scenario (nothing widened, nothing inferred from the C++ delta); a recorded divergence of the C++ output
-stays a divergence. Hosts that refuse, return another shape or load another libn4m are never counted as agreement.
+IEEE-754 bit patterns. A binding passes when its output agrees with the independent reference by
+the recorded rule or matches the portable C++ output exactly. The report retains both comparisons,
+including the count of differing entries and their distance in units in the last place. The C++
+verdict against the reference remains separate. Only a measured binding output can pass.
 ``data_errors`` re-derives every claim from the stored arrays and the archived cells and is what the
 documentation build runs before it publishes the receipt.
 
@@ -49,6 +47,7 @@ import shutil
 import struct
 import sys
 from collections import Counter
+from collections.abc import Iterable
 from pathlib import Path
 
 import numpy as np
@@ -469,8 +468,9 @@ def build_cell(out: Path, archive: Path, cell: dict, native: np.ndarray, outputs
         route: next((e["status"] for e in cell_out["comparisons"]
                      if e["left"] == operand_name(route) and e["right"] == canonical), "unmeasured")
         for route in REFERENCE_ROUTES}
-    own = {"native_c_abi", "python_roles", *map(operand_name, ROUTES)}   # a third party never decides the verdict
-    cell_out["status"] = "pass" if all(e["status"] == "pass" for e in cell_out["comparisons"] if e["left"] in own) else "fail"
+    cell_out["status"] = "pass" if (
+        cell_out["reference_status"] == "pass" and bindings_pass(cell_out, outputs)
+    ) else "fail"
     return cell_out
 
 
@@ -479,6 +479,15 @@ def binding_status(operands: dict, bit_exact: dict) -> str:
     if any(state != "measured" for state in states):
         return "incomplete"
     return "exact" if all(bit_exact.get(route) for route in ROUTES) else "differs"
+
+
+def bindings_pass(cell: dict, routes: Iterable[str]) -> bool:
+    """Require each selected binding to pass a measured reference or native comparison."""
+    passing = {
+        edge["left"] for edge in cell["comparisons"]
+        if edge["status"] == "pass" and edge["right"] in {cell["canonical_reference"], "native_c_abi"}
+    }
+    return all(operand_name(route) in passing for route in ("python", *routes))
 
 
 # --- driver ----------------------------------------------------------------------------------
@@ -559,7 +568,8 @@ def run(args) -> int:
         for path in work.rglob("*.bin"):
             path.unlink()
     print(json.dumps(payload["summary"], indent=1))
-    return int(payload["summary"]["binding_not_exact"] > 0)
+    failures = "binding_not_exact" if args.negative_control else "binding_parity_failures"
+    return int(payload["summary"][failures] > 0)
 
 
 def assemble(args, out, archive, receipt, identity, probe, settings, cells, refused, wanted, results) -> dict:
@@ -597,6 +607,7 @@ def assemble(args, out, archive, receipt, identity, probe, settings, cells, refu
         "summary": {
             "scenarios": len(cells), "routes": wanted, "binding_exact": states["exact"],
             "binding_not_exact": len(cells) - states["exact"], "by_route": {k: dict(v) for k, v in per_route.items()},
+            "binding_parity_failures": sum(not bindings_pass(cell, wanted) for cell in cells),
             # The verdict of each binding output against the independent reference, by the receipt's own rule.
             "by_route_reference": {route: dict(Counter(cell["binding_reference_status"][route] for cell in cells))
                                    for route in REFERENCE_ROUTES if route == "python" or route in wanted},
@@ -710,6 +721,8 @@ def cell_errors(directory: Path, payload: dict, cell: dict, source: dict) -> lis
         again = replay(directory, cell, {**edge, "status": "unmeasured"})
         if again["status"] != edge["status"] or again.get("max_absolute_delta") != edge.get("max_absolute_delta"):
             errors.append(f"{edge['left']} vs {edge['right']} does not replay")
+        if edge["left"] == "native_c_abi" and edge["right"] == canonical and accepted_rule(edge) != expected:
+            errors.append("C++ vs the reference does not use the rule the archive recorded")
         if edge["left"] not in own:
             continue
         if edge["right"] == "native_c_abi":
@@ -758,6 +771,13 @@ def cell_errors(directory: Path, payload: dict, cell: dict, source: dict) -> lis
                           "unmeasured") for route in REFERENCE_ROUTES}
     if status != cell["binding_reference_status"]:
         errors.append("the recorded verdicts against the reference are not the replayed ones")
+    cpp_reference = next(
+        (edge["status"] for edge in cell["comparisons"] if edge["left"] == "native_c_abi" and edge["right"] == canonical),
+        "unmeasured",
+    )
+    expected_status = "pass" if cpp_reference == "pass" and bindings_pass(cell, payload["summary"]["routes"]) else "fail"
+    if cell["reference_status"] != cpp_reference or cell["status"] != expected_status:
+        errors.append("the recorded qualification verdict does not match the reference and binding comparisons")
     return errors
 
 

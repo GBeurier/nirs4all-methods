@@ -223,13 +223,13 @@ def matched_direct_spectral_protocols(receipt):
             elif not cell["bit_identity_vs_native"][route]["identical"]:
                 limits.append(f"{label}: {_identity(cell['bit_identity_vs_native'][route])}; against the reference "
                               f"{cell['binding_reference_status'][route]}")
-        failed = [route for route, status in cell["binding_reference_status"].items() if status not in {"pass", "unmeasured"}]
         cells.append({
             "catalog_id": cell["method"], "source_kind": cell["source_kind"],
-            "status": "fail" if failed or cell["reference_status"] != "pass" else "pass",
+            "status": cell["status"],
             "scenario": cell["scenario"], "operation": cell["operation"],
             "witness": "Each binding output is compared with the C++ output bit for bit and with the independent reference by the recorded rule.",
-            "expected_output": "Agreement with the independent reference within the recorded tolerance; bit identity with C++ is recorded separately.",
+            "expected_output": "Each binding agrees with the independent reference within its recorded tolerance "
+                               "or matches the C++ output bit for bit.",
             "operands": {key: cell["operands"][key] for key in ("native_c_abi", canonical)},
             "comparisons": [edge for edge in cell["comparisons"] if edge["right"] == canonical and edge["left"] == "native_c_abi"],
             "route_limits": limits,

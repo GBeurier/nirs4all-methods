@@ -1884,7 +1884,7 @@ def spectral_cell(scenario="live-spectral/test.method/a/b", method="test.method"
                         {"left": "python_roles", "right": "spectral_reference", **REFERENCE_RULE, "status": cpp_status,
                          "max_absolute_delta": cpp_delta}],
         "bit_exact_vs_native": {}, "bit_identity_vs_native": {}, "binding_reference_status": {"python": cpp_status},
-        "reference_status": cpp_status, "status": "pass", "fresh_native_equals_recorded": True,
+        "reference_status": cpp_status, "fresh_native_equals_recorded": True,
     }
     for route in SPECTRAL_HOSTS:
         host = {"identical": True, "ulp": 0, "native_delta": 0.0, "reference": reference, **hosts.get(route, {})}
@@ -1899,6 +1899,10 @@ def spectral_cell(scenario="live-spectral/test.method/a/b", method="test.method"
              "status": "pass" if host["identical"] else "divergence", "max_absolute_delta": host["native_delta"]},
             {"left": f"{route}_roles", "right": "spectral_reference", **REFERENCE_RULE, "status": status,
              "max_absolute_delta": delta}]
+    cell["status"] = "pass" if cpp_status == "pass" and all(
+        cell["bit_exact_vs_native"][route] or cell["binding_reference_status"][route] == "pass"
+        for route in SPECTRAL_HOSTS
+    ) else "fail"
     return cell
 
 
