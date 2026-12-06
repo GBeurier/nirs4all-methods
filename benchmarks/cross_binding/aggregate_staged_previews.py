@@ -633,6 +633,44 @@ def adopted_files_problems(earlier: Choice, before: dict[str, str], after: dict[
     return [f"archives or files of the earlier case were rewritten: {rewritten[:5]}"] if rewritten else []
 
 
+def reference_role_exchange(earlier: Choice, later: Choice) -> tuple[dict, dict] | None:
+    """Find a library promoted to reference while the former reference is retained as a live library run."""
+    if earlier.case.get("kind") != "spectra" or later.case.get("kind") != "spectra":
+        return None
+    before = earlier.case.get("libraryArchives", [])
+    after = later.case.get("libraryArchives", [])
+    old_rows = earlier.scenario.get("libraries") or []
+    new_rows = later.scenario.get("libraries") or []
+    if len(before) != len(old_rows) or len(after) != len(new_rows):
+        return None
+    dropped = [(link, row) for link, row in zip(before, old_rows) if link not in after]
+    if len(dropped) != 1:
+        return None
+    promoted, old_row = dropped[0]
+    successors = [(link, row) for link, row in zip(after, new_rows) if link not in before]
+
+    def replayed(old_path: str, new_path: str, old_measurement: dict, new_measurement: dict, role: str) -> bool:
+        for field in ("language", "name", "symbol", "version"):
+            if not old_measurement.get(field) or old_measurement[field] != new_measurement.get(field):
+                return False
+        old = earlier.source.root / old_path
+        new = later.source.root / new_path
+        with zipfile.ZipFile(new) as archive:
+            run = json.loads(archive.read("run.json"))
+        return (run.get("role") == role and run.get("mode") == "in-n4a"
+                and run.get("runtime", {}).get("source_reference_archive_sha256") == digest(old)
+                and _members(old) == _members(new))
+
+    try:
+        if (replayed(promoted["path"], later.case["reference"], old_row, later.scenario["reference"], "reference")
+                and any(replayed(earlier.case["reference"], link["path"], earlier.scenario["reference"], row, "third_party")
+                        for link, row in successors)):
+            return promoted, old_row
+    except PROOF_ERRORS:
+        return None
+    return None
+
+
 def adoption(earlier: Choice, later: Choice, reason: str | None) -> dict:
     """Replace the reference of an earlier staging by an independently verified one, or raise ConflictError.
 
@@ -642,7 +680,8 @@ def adoption(earlier: Choice, later: Choice, reason: str | None) -> dict:
     may expose more outputs). Every file of the earlier case stays; the host, variant, library and identity rows stay, only growing;
     rows measured against the reference (comparison, C++ pipeline, direct controls) are re-derived and must not disappear. The
     scenario may change its ``reference`` row, grow its ``libraries``, variants and basis note, and re-state the reference check of
-    its ``native`` row; nothing else moves. A primary archive that was re-recorded cannot carry host rows bound to its digest."""
+    its ``native`` row. A spectral library may exchange roles with the previous reference when the new archives retain the earlier
+    data, recipe and results and name the runs they replayed. A re-recorded primary archive cannot carry host rows bound to its digest."""
     label = f"{earlier.method}/{earlier.case['id']}"
     if not reason:
         raise ConflictError(f"{label}: an adoption needs a written reason")
@@ -650,6 +689,7 @@ def adoption(earlier: Choice, later: Choice, reason: str | None) -> dict:
     proof, proof_problems = adoption_proof(earlier, later)
     if proof_problems:  # a refused proof is final: the generic rules below would read archives the proof already found unreadable
         raise ConflictError(f"{label}: not an adoption of an independent reference: {', '.join(proof_problems)}")
+    exchange = None if proof else reference_role_exchange(earlier, later)
     for key in sorted(SCIENTIFIC_CASE_KEYS - ADOPTED_ROWS):
         if earlier.case.get(key) != later.case.get(key):
             problems.append(f"case field {key} differs")
@@ -662,8 +702,10 @@ def adoption(earlier: Choice, later: Choice, reason: str | None) -> dict:
     for key in sorted((HOST_BOUND_CASE_KEYS - ({"referenceIdentity"} if proof else frozenset())) & set(earlier.case)):
         if not _grows(earlier.case[key], later.case.get(key)):
             problems.append(f"case field {key} is not preserved")
-    if "libraryArchives" in earlier.case and not _grows(earlier.case["libraryArchives"], later.case.get("libraryArchives")):
-        problems.append("case field libraryArchives is not preserved")
+    if "libraryArchives" in earlier.case:
+        preserved = [link for link in earlier.case["libraryArchives"] if exchange is None or link != exchange[0]]
+        if not _grows(preserved, later.case.get("libraryArchives")):
+            problems.append("case field libraryArchives is not preserved")
     for key in sorted(REMEASURED_CASE_KEYS & set(earlier.case) - C_PLUS_PLUS_OPERANDS):
         if not later.case.get(key):
             problems.append(f"case field {key} is lost")
@@ -679,6 +721,8 @@ def adoption(earlier: Choice, later: Choice, reason: str | None) -> dict:
         if key == "reference":
             scenario_changes[key] = [before, after]
         elif key in ("libraries", "variants"):
+            if key == "libraries" and exchange:
+                before = [row for row in before if row != exchange[1]]
             if not _grows(before or [], after or []):
                 problems.append(f"scenario {key} are not preserved")
         elif key == "basisNote":
@@ -718,6 +762,13 @@ def adoption(earlier: Choice, later: Choice, reason: str | None) -> dict:
     if proof:
         problems += adopted_files_problems(earlier, before, after)
         tolerance = proof["record"]["tolerance"]
+    elif exchange:
+        try:
+            tolerance = reference_adoption.typed_tolerance(later.case)
+            if tolerance != reference_adoption.typed_tolerance(earlier.case):
+                problems.append("the absolute spectral tolerance differs")
+        except ValueError as error:
+            problems.append(str(error))
     else:
         tolerance = declared_tolerance(later.case)
         if tolerance is None:
@@ -728,7 +779,9 @@ def adoption(earlier: Choice, later: Choice, reason: str | None) -> dict:
         difference = {**proof["record"]["earlier_reference_rows"]}
     else:
         difference = result_difference(earlier, later, "reference", superset=True)
-        if not difference["relative_to_scale"] <= tolerance:
+        if exchange and not difference["max_abs_difference"] <= tolerance:
+            raise ConflictError(f"{label}: the adopted reference is outside the absolute spectral tolerance")
+        if not exchange and not difference["relative_to_scale"] <= tolerance:
             raise ConflictError(f"{label}: the adopted reference moves the earlier reference result by "
                                 f"{difference['relative_to_scale']:.3e} of its scale, outside the declared tolerance {tolerance}")
     record = {"method": earlier.method, "case": earlier.case["id"], "earlier": earlier.source.name, "later": later.source.name,
@@ -744,6 +797,8 @@ def adoption(earlier: Choice, later: Choice, reason: str | None) -> dict:
         record["matched_receipt_added_hosts"] = grown
     if proof:
         record["reference_adoption"] = proof["summary"]
+    if exchange:
+        record["promoted_library_archive"] = exchange[0]["path"]
     return record
 
 

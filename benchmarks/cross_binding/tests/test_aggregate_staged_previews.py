@@ -834,6 +834,39 @@ def test_an_independent_reference_is_adopted_only_by_an_explicit_checked_decisio
     assert aggregate.verify(tmp_path / "out", REVISION, {"portable": LIBRARY}, [], lineage)["ok"]
 
 
+@pytest.mark.parametrize("error", [None, "source digest", "spectral tolerance"])
+def test_spectral_reference_and_library_exchange_roles_only_with_live_matching_replays(tmp_path, error):
+    primary = {"name": "Principal", "symbol": "principal.transform", "version": "1.0", "language": "Python"}
+    alternative = {"name": "Alternative", "symbol": "alternate.transform", "version": "2.0", "language": "Python"}
+    scope = f"{METHOD}/c1"
+    reference = f"{scope}/python-reference.n4a"
+    promoted = f"{scope}/alternative.n4a"
+    demoted = f"{scope}/principal.n4a"
+    primary_result = result(1.0, 2.0)
+    alternative_result = result(1.0, 3.0) if error == "spectral tolerance" else primary_result
+    protocol = {"tolerance": 1e-8, "comparison": {"metric": "Max absolute spectral difference", "status": "pass", "value": 0.0}}
+    old = stage(tmp_path / "a", reference={"recipe": "principal", "result": primary_result},
+                scenario_fields={"reference": primary, "libraries": [alternative]},
+                libraryArchives=[{"path": promoted, "label": "Alternative"}], **protocol)
+    archive(old / promoted, recipe="alternate", result=alternative_result, run={"role": "third_party"})
+    alternative_digest = aggregate.digest(old / promoted)
+    new = stage(tmp_path / "b", runtime_dir=False,
+                reference={"recipe": "alternate", "result": alternative_result, "run": {"role": "reference", "runtime": {
+                    "source_reference_archive_sha256": "0" * 64 if error == "source digest" else alternative_digest}}},
+                scenario_fields={"reference": alternative, "libraries": [primary]},
+                libraryArchives=[{"path": demoted, "label": "Principal"}], **protocol)
+    (new / promoted).write_bytes((old / promoted).read_bytes())
+    archive(new / demoted, recipe="principal", result=primary_result, run={
+        "role": "third_party", "runtime": {"source_reference_archive_sha256": aggregate.digest(old / reference)}})
+    if error:
+        message = "libraryArchives is not preserved" if error == "source digest" else "outside the absolute spectral tolerance"
+        with pytest.raises(aggregate.ConflictError, match=message):
+            adopt(tmp_path, old, new)
+    else:
+        report, _ = adopt(tmp_path, old, new)
+        assert report["overlaps"][0]["promoted_library_archive"] == promoted
+
+
 @pytest.mark.parametrize("variation,message", [
     ({"later_reference": {"result": result(1.0, 2.5)}}, "outside the declared tolerance"),
     ({"later_reference": {"dataset": "another"}}, "different datasets"),
