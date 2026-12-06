@@ -28,9 +28,14 @@ from __future__ import annotations
 import math
 import re
 
+from benchmarks.cross_binding import wasm_replay_runtimes
 from benchmarks.cross_binding.pipeline_qualification import (
     DAG_CLASSIFICATION_WIRE,
+    METHODS_WIRE,
     classification_check,
+    classification_delta,
+    describe_classification,
+    read_archives,
 )
 
 BINDING_TOLERANCE = 1e-12
@@ -64,7 +69,8 @@ def _r_version(runtime: dict) -> str | None:
 
 
 def verify_dag_classification_run(label: str, method: str, host: dict, run: dict, record: dict, portable: dict,
-                                  comparison: dict, operand_sha: str, replay: dict | None) -> dict:
+                                  comparison: dict, operand_sha: str, replay: dict | None,
+                                  *, supplemental_ports: bool = False) -> dict:
     """Check one sealed DAG-ML host classification run against the portable Python SDK archive of its case.
 
     ``record`` and ``portable`` are Core-verified records, ``host`` the host receipt case, ``run`` its run,
@@ -126,6 +132,11 @@ def verify_dag_classification_run(label: str, method: str, host: dict, run: dict
 
     # The recipe: the portable case's method and parameters, its class order, and the DAG-ML ports of each field.
     fields = [output["name"] for output in portable["result"]["outputs"]]
+    if supplemental_ports:
+        outputs = [output["name"] for output in result["outputs"]]
+        need(outputs == [name for name in FIELD_PORTS if name in outputs]
+             and set(fields).issubset(outputs), "unsupported or missing supplemental ports")
+        fields = outputs
     need(recipe.get("compute_dtype") == "float64" and recipe.get("task") == "classification"
          and recipe.get("method") == method and recipe.get("params") == step["params"]
          and recipe.get("operator") == {"type": "N4mRolePipeline",
@@ -211,3 +222,88 @@ def dag_host_row(record: dict, facts: dict, methods_version: str, delta: dict) -
         "language": DISPLAY_LANGUAGES[name], "implementationType": "binding", "bindingRoute": name,
         "status": "measured", "nativeCheck": facts["status"], "nativeDelta": delta,
     }
+
+
+def project_classification_hosts(root, methods):
+    """Verify recorded hosts on the original classifier inputs and selected SDK reference."""
+    core, yaml = root / "runtime/core/src/index.js", root / "runtime/yaml/index.js"
+    packaged = None
+    for method, entry in methods.items():
+        scenarios = {row["id"]: row for row in entry["scenarios"]}
+        for case in entry["cases"]:
+            if hosts := case.get("classificationHostRuns"):
+                if packaged is None:
+                    packaged = wasm_replay_runtimes.load(root, True)
+                _project_hosts(root, method, case, scenarios[case["id"]], hosts, core, yaml, packaged)
+
+
+def _project_hosts(root, method, case, scenario, hosts, core, yaml, packaged):
+    cpp = case.get("cppNative") or case.get("cppReference")
+    if case["kind"] != "classification" or not cpp:
+        raise ValueError(f"{method}/{case['id']}: exported classifier hosts need the C++ pipeline")
+    variants = scenario["variants"]
+    routes = {row.get("bindingRoute") for row in variants}
+    names = [host["id"] for host in hosts]
+    if len(set(names)) != len(names) or not set(names) <= {*RUN_IDS, "wasm-core-sdk"}:
+        raise ValueError(f"{method}/{case['id']}: invalid classifier host identifiers")
+    names = [case["native"], cpp["archive"], case["reference"], *(host["archive"] for host in hosts)]
+    paths = [(root / name).resolve() for name in names]
+    if any(not path.is_relative_to(root) for path in paths):
+        raise ValueError("Classifier archive path leaves the evidence directory")
+    wires = [METHODS_WIRE] * 3 + [DAG_CLASSIFICATION_WIRE if host["id"] in RUN_IDS else METHODS_WIRE for host in hosts]
+    portable, native, reference, *records = read_archives(paths, core, "node", packaged_yaml=yaml, wires=wires)
+    for match, record in zip(hosts, records, strict=True):
+        run_id = match["id"]
+        label = f"{method}/{case['id']}/{run_id}"
+        if (match["archive"] != f"{method}/{case['id']}/hosts/{run_id}.n4a" or record["sha256"] != match["sha256"]
+                or record["datasetSha256"] != native["datasetSha256"]
+                or reference["datasetSha256"] != native["datasetSha256"]
+                or (record["run"]["method"], record["run"]["scenario"], record["run"]["mode"], record["run"]["role"])
+                != (method, case["id"], "in-n4a", "binding")):
+            raise ValueError(f"{label}: classifier host archive differs from its declared scope")
+        tolerance = max((field["atol"] for field in case["classOutputs"] if "atol" in field), default=0.0)
+        binding = classification_check(record["result"], portable["result"], BINDING_TOLERANCE, run_id, "portable")
+        oracle = classification_check(record["result"], reference["result"], tolerance, run_id, "reference")
+        against_cpp = classification_check(record["result"], native["result"], BINDING_TOLERANCE, run_id, "native-cpp")
+        runtime = record["run"]["runtime"]
+        version = portable["run"]["runtime"]["methods_version"]
+        if run_id in RUN_IDS:
+            if record["recipe"]["source_case"]["cpp_reference_archive_sha256"] != native["sha256"]:
+                raise ValueError(f"{label}: DAG-ML recipe names another native pipeline")
+            comparison = {**binding, "right_archive_sha256": portable["sha256"], "dataset_sha256": portable["datasetSha256"]}
+            facts = verify_dag_classification_run(
+                label, method, case, {"id": run_id, "role": "binding", "mode": "in-n4a", "wire": DAG_CLASSIFICATION_WIRE,
+                                      "runtime": runtime}, record, portable, comparison, portable["sha256"], match["replay"],
+                supplemental_ports=True,
+            )
+            route, row = dag_host_row(record, facts, version, classification_delta(against_cpp))
+        else:
+            step = portable["recipe"]["pipeline"][-1]
+            expected_inputs = native["run"]["runtime"]["effective_input_raw_f64le_sha256"]
+            if (match["replay"] != {"archiveSha256": record["sha256"], "exactReplay": True}
+                    or record["recipe"]["pipeline"] != [{"class": f"n4m:{method}", "params": step["params"]}]
+                    or record["recipe"]["language"] != "JavaScript" or runtime["sdk"] != "N4mRolePipeline"
+                    or runtime["methods_revision"] != portable["run"]["runtime"]["library_revision"]
+                    or not HEX64.fullmatch(str(runtime.get("methodsWasmSha256")))
+                    or runtime["effective_input_raw_f64le_sha256"] != expected_inputs
+                    or runtime["source_archive_sha256"] != portable["sha256"]
+                    or runtime["native_archive_sha256"] != native["sha256"]
+                    or runtime["reference_archive_sha256"] != reference["sha256"]):
+                raise ValueError(f"{label}: WASM replay does not identify the measured classifier and inputs")
+            route = "js_wasm"
+            runtime_ids = packaged.candidates(runtime)
+            if not runtime_ids:
+                raise ValueError(f"{label}: no packaged runtime reproduces the measured WASM build")
+            if None not in runtime_ids:
+                case["wasmRuntime"] = runtime_ids[0]
+            row = {"name": "Core WASM SDK", "symbol": f"n4m:{method}", "version": version,
+                   "language": "JavaScript", "implementationType": "binding", "bindingRoute": route,
+                   "status": "measured", "note": "Core WASM reproduced the archived classifier outputs on cold replay."}
+            case["wasmReplay"] = match["archive"]
+        if route in routes or any(check["status"] != "pass" for check in (binding, oracle, against_cpp)):
+            raise ValueError(f"{label}: duplicate binding or failed comparison ({describe_classification(oracle)})")
+        routes.add(route)
+        row.update(nativeCheck=against_cpp["status"], nativeDelta=classification_delta(against_cpp),
+                   referenceCheck=oracle["status"], referenceDelta=classification_delta(oracle))
+        variants.append(row)
+        case.setdefault("variantArchives", []).append({"label": row["name"], "path": match["archive"]})
