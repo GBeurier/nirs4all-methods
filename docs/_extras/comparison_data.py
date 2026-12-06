@@ -5,6 +5,7 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
+from benchmarks.cross_binding import sdk_recipes
 from benchmarks.parity_timing.reference_identity import is_owner_reference
 
 BUILD_NAMES = {
@@ -170,6 +171,11 @@ def _catalog_methods(docs: Path) -> dict:
 def build_catalog_comparison(docs: Path) -> dict:
     """Present the full method index with no claims about execution."""
     methods = _catalog_methods(docs)
+    for method_id in methods.keys() & sdk_recipes.RECIPES.keys():
+        methods[method_id]["validation"] = {
+            "category": sdk_recipes.catalog_surface(method_id)["category"],
+            "status": "pending",
+        }
     return {
         "schema": 1, "date": None, "catalogCount": len(methods), "scenarioCount": 0,
         "methods": sorted(methods.values(), key=lambda method: (method["name"], method["id"])),
