@@ -1459,7 +1459,9 @@ def test_a_private_port_is_an_analytical_control_not_an_owed_third_party(evidenc
         {"name": "iriv_numpy_port", "language": "Python", "version": "1.0.0", "status": "measured"},
         {"name": "scars_numpy_port", "language": "Python", "version": "1.0.0", "status": "measured"},
         {"name": "chun_keles_splsda", "language": "Python", "version": "1.0", "status": "measured"},
+        {"name": "chun_keles_spls", "language": "Python", "version": "1.0", "status": "measured"},
         {"name": "sgpls_numpy_port", "language": "Python", "version": "in-tree", "status": "measured"},
+        {"name": "stone-brooks-1990-py", "language": "Python", "version": "1.0", "status": "measured"},
     ]
     matrix = matrix_for((sdk, native, composition, catalog))
     obligations = matrix["methods"][METHOD]["obligations"]
@@ -1496,15 +1498,19 @@ def test_every_private_port_is_defined_in_this_repository_and_is_no_installable_
     found[f"python:{sparse.library_name}"] = sparse
     group_sparse = registry._GroupSparseNumpyReference(2)
     found[f"python:{group_sparse.library_name}"] = group_sparse
+    for adapter in (registry.SparseSimplsPythonReference(2, 0.25), registry.ContinuumPyReference(2, 0.35)):
+        found[f"python:{adapter.library_name}"] = adapter
     assert set(found) == set(PRIVATE_PORTS)
     for port, adapter in found.items():
         name = port.partition(":")[2]
         assert type(adapter).__module__ == registry.__name__, port
         algorithm, version = {
             "chun_keles_splsda": (registry.SparseSimplsPythonReference, "1.0"),
+            "chun_keles_spls": (registry.SparseSimplsPythonReference, "1.0"),
             "iriv_numpy_port": (registry._iriv_indices_numpy, "1.0.0"),
             "scars_numpy_port": (registry._scars_indices_numpy, "1.0.0"),
             "sgpls_numpy_port": (registry._group_sparse_pls_python, "in-tree"),
+            "stone-brooks-1990-py": (registry.ContinuumPyReference, "1.0"),
         }[name]
         assert algorithm.__module__ == registry.__name__, port
         assert importlib.util.find_spec(name) is None, port

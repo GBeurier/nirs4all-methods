@@ -152,6 +152,21 @@ def _measurement(key, operand, build, hardware):
     return row
 
 
+def heldout_prediction_reference_identity(method, symbol, versions):
+    """Resolve the actual package of older, verified held-out receipts."""
+    sklearn_profiles = {
+        "models.regularized.ridge_pls": "ridge-augmented sklearn PLSRegression",
+        "models.regularized.weighted_pls": "square-root weighted sklearn PLSRegression",
+    }
+    if sklearn_profiles.get(method) == symbol and symbol and versions.get("scikit-learn"):
+        return {"name": "scikit-learn", "version": versions["scikit-learn"]}
+    if (method == "models.specialized.ecr" and symbol == "Octave libPLS ecr(center)"
+            and versions.get("libPLS") and versions.get("Octave") and versions.get("ecr_sha256")):
+        return {"name": "libPLS", "language": "Octave", "symbol": "ecr",
+                "version": f"{versions['libPLS']} / Octave {versions['Octave']}"}
+    return {}
+
+
 def _comparison(edge, cell):
     metric = edge["metric"]
     if metric != "elementwise_allclose":
@@ -212,6 +227,7 @@ def add_direct_evidence(view, filename, receipt, cells):
             symbol, versions = operand.get("implementation"), operand.get("versions", {})
             rows[canonical].update(discriminant_reference_identity(cell["method"], symbol, versions))
             rows[canonical].update(diagnostic_reference_identity(cell["method"], symbol, versions))
+            rows[canonical].update(heldout_prediction_reference_identity(cell["method"], symbol, versions))
             if (cell["method"] == "models.classification.pls_logistic" and symbol == "SIMPLS + scipy.optimize.root"
                     and versions.get("scipy")):
                 rows[canonical].update(name="SciPy", version=versions["scipy"])

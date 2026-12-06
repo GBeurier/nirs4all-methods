@@ -90,7 +90,10 @@ PRIVATE_PORTS = {
     "python:scars_numpy_port": "registry NumPy port of Stability CARS (Zheng 2014); no independent implementation is declared",
     "python:chun_keles_splsda": "registry NumPy port of sparse SIMPLS on dummy-coded labels with class argmax "
                                 "(Chun and Keles 2010); R spls stays the independent counterpart",
+    "python:chun_keles_spls": "registry NumPy port of R spls::spls with SIMPLS; the stock R package is measured separately",
     "python:sgpls_numpy_port": "registry NumPy port of sgPLS::gPLS (Liquet 2016); the R package is measured separately",
+    "python:stone-brooks-1990-py": "registry NumPy implementation of the Stone and Brooks (1990) equations; "
+                                  "R JICO::continuum is the stock library comparison",
 }
 PYTHON_IMPORT_PACKAGES = {"sklearn": "scikit-learn", "pywt": "pywavelets"}
 ROLE_CPU_RECEIPT = "role-cpu-builds-evidence-v1.json"
