@@ -106,6 +106,7 @@ def stage_results(out, core, node, jobs, cases):
         chart = read_chart(archive, report["archiveSha256"])
         result, = chart["record"]["procedure_results"]
         runtime = {"engine": "core-wasm-procedure-chart", "entrypoint": "runProcedureCharts",
+                   "execution_api": "runProcedureCharts/reproduceProcedureChartResults",
                    "build_profile": "dev-release", "methods_revision": job["revision"], "methods_version": job["version"],
                    "hostModuleSha256": report["hostModuleSha256"], "methodsWasmSha256": report["methodsWasmSha256"],
                    "host_chart_sha256": chart["sha256"], "result_fingerprint": result["result_fingerprint"],

@@ -14,6 +14,7 @@ METHOD = "aom_pop.linear_stack_compress"
 OPERATOR = "n4m:qualification.affine_stack_predict"
 CONTROLLER = "controller:methods.wasm.affine-stack"
 PROFILE = "core-affine-stack-prediction-v1"
+R_PROFILE = "r-sdk-affine-stack-prediction-v1"
 
 
 def archived_dataset(archive, digest):
@@ -42,6 +43,24 @@ def archived_parameters(primary, cpp):
 
 def owner_archive(archive):
     return archive.with_name(f"{archive.stem}-owner.n4a")
+
+
+def input_fingerprints(dataset):
+    """Fingerprint the row-major binary64 operands and ordered sample IDs."""
+    fit, evaluate = dataset["fit"], dataset["evaluate"]
+    operands = {"fit_x": fit["x"], "fit_y": fit["y"], "evaluate_x": evaluate["x"]}
+    return {"raw_f64le_sha256": {name: hashlib.sha256(np.asarray(value, dtype="<f8").tobytes()).hexdigest()
+                                  for name, value in operands.items()},
+            "fit_ids": fit["sample_ids"], "evaluate_ids": evaluate["sample_ids"]}
+
+
+def prediction_delta(prediction, expected, sample_ids):
+    actual, oracle = (np.asarray(value["values"], dtype=np.float64) for value in (prediction, expected))
+    if (prediction["name"] != "prediction" or prediction["sample_ids"] != sample_ids or expected["sample_ids"] != sample_ids
+            or actual.ndim != 2 or actual.shape != oracle.shape or actual.shape[0] != len(sample_ids)
+            or not np.isfinite(actual).all() or not np.isfinite(oracle).all()):
+        raise ValueError("Affine predictions must be finite and aligned with the archived held-out rows")
+    return float(np.max(np.abs(actual - oracle)))
 
 
 def chart_prediction(primary, cpp, chart, runtime):
@@ -81,13 +100,12 @@ def chart_prediction(primary, cpp, chart, runtime):
         raise ValueError(f"{primary['run']['scenario']}: the WASM affine chart does not attest the archived recipe and rows")
     fields = {item["name"]: item for item in result["outputs"]}
     prediction = fields["prediction"]
-    actual, oracle = (np.asarray(value["values"], dtype=np.float64) for value in (prediction, expected))
     if (len(fields) != len(result["outputs"]) or fields.keys() != {"coefficients", "intercept", "prediction"}
-            or prediction["kind"] != "double_matrix" or actual.shape != oracle.shape
-            or actual.shape != (prediction["rows"], prediction["cols"]) or not np.isfinite(actual).all()):
+            or prediction["kind"] != "double_matrix"
+            or np.asarray(prediction["values"]).shape != (prediction["rows"], prediction["cols"])):
         raise ValueError(f"{primary['run']['scenario']}: the WASM affine chart returned malformed predictions")
     output = {"name": "prediction", "sample_ids": ids, "values": prediction["values"]}
-    return output, float(np.max(np.abs(actual - oracle)))
+    return output, prediction_delta(output, expected, ids)
 
 
 def verify_affine_host(primary, cpp, record, chart_path):
@@ -104,3 +122,33 @@ def verify_affine_host(primary, cpp, record, chart_path):
             or recipe["pipeline"][-1]["params"] != primary["recipe"]["pipeline"][-1]["params"]):
         raise ValueError(f"{run['scenario']}: the affine comparison omits its exact Core execution")
     return delta
+
+
+def verify_r_affine_host(primary, cpp, record):
+    """Match the R SDK execution and the data seen by its controller to the archived C++ recipe."""
+    parameters = archived_parameters(primary, cpp)
+    cpp_runtime = cpp["run"]["runtime"]
+    run, recipe = record["run"], record["recipe"]
+    runtime = run["runtime"]
+    candidate, = record["result"]["outputs"]
+    baseline, = cpp["result"]["outputs"]
+    stage = recipe["pipeline"][-1]
+    if (run["role"] != "binding" or recipe["language"] != "R" or recipe["profile"] != R_PROFILE
+            or run["mode"] != "in-n4a" or runtime["cold_replay"] is not True
+            or runtime["sdk"] != "nirs4all" or runtime["engine"] != "nirs4all-r-sdk"
+            or runtime["entrypoint"] != "nirs4all_fit+nirs4all_predict"
+            or primary["datasetSha256"] != record["datasetSha256"] or runtime["dataset_sha256"] != primary["datasetSha256"]
+            or recipe["pipeline"][:-1] != primary["recipe"]["pipeline"][:-1]
+            or stage["operator"] != f"n4m:{METHOD}" or stage["params"] != primary["recipe"]["pipeline"][-1]["params"]
+            or recipe["sdk_calls"] != ["nirs4all::nirs4all_fit", "nirs4all::nirs4all_predict"]
+            or runtime["methods_version"] != cpp_runtime["methods_version"]
+            or runtime["methods_revision"] != cpp_runtime["methods_revision"]
+            or runtime["native_library_sha256"] != cpp_runtime["methods_library_sha256"]
+            or runtime["input_archive_sha256"] != primary["sha256"] or runtime["cpp_archive_sha256"] != cpp["sha256"]
+            or runtime["inputs"] != input_fingerprints(primary["dataset"])
+            or runtime["source_training_samples"] != parameters["source_training_samples"]
+            or not all(runtime.get(key) for key in ("r_version", "n4m_version", "sdk_version"))
+            or not all(re.fullmatch(r"[0-9a-f]{64}", runtime[key]) for key in (
+                "hostModuleSha256", "sdkPackageSha256", "bindingSharedSha256"))):
+        raise ValueError(f"{run['scenario']}: the R SDK record does not attest the archived affine pipeline")
+    return prediction_delta(candidate, baseline, primary["dataset"]["evaluate"]["sample_ids"])

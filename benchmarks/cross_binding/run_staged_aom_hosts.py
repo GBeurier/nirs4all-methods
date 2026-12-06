@@ -11,6 +11,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import tomllib
+
 from benchmarks.cross_binding.collect_portable_aom import observed_linkage
 from benchmarks.cross_binding.matched_route_evidence import recompute
 from benchmarks.cross_binding.pipeline_qualification import (
@@ -88,6 +90,7 @@ def qualify(preview, hosts, dag, library, core, node, out):
     sources = [(method, case, next(records), next(records)) for method, case in cases]
     revision = sources[0][2]["run"]["runtime"]["library_revision"]
     dag_revision = subprocess.check_output(["git", "-C", str(dag), "rev-parse", "HEAD"], text=True).strip()
+    dag_version = tomllib.loads((dag / "Cargo.toml").read_text())["workspace"]["package"]["version"]
     provenance = verify_provenance(hosts, library, revision, dag_revision)
     _, rust = verify_rust(hosts, provenance)
     native_version = provenance["methods_shared"]["version"]
@@ -109,7 +112,7 @@ def qualify(preview, hosts, dag, library, core, node, out):
                             "values": [[value] for value in predictions]}]
                 identifier = f"aom-dag-{route}"
                 runtime = {"engine": "dag-ml-staged-selection", "entrypoint": "execute_staged_selection",
-                           "dag_revision": dag_revision, "build_profile": "dev-release",
+                           "dag_version": dag_version, "dag_git_commit": dag_revision, "build_profile": "dev-release",
                            "methods_revision": revision, "methods_version": native_version, "methods_binding_linkage": linkage,
                            "staged_aom_route": route, "cold_replay": True, "input_archive_sha256": primary["sha256"],
                            "cpp_archive_sha256": cpp["sha256"], "dataset_sha256": primary["datasetSha256"],

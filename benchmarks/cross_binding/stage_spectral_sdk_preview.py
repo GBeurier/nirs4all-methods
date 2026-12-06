@@ -2148,31 +2148,40 @@ def archived_prediction_host_rows(stage, method, item, hosts, sdk, node, opened=
             recipe, runtime = record["recipe"], record["run"]["runtime"]
             language = languages.get(recipe["language"])
             refit = runtime.get("python_refit_replay")
-            if recipe.get("profile") == affine.PROFILE:
+            if recipe.get("profile") in {affine.PROFILE, affine.R_PROFILE}:
+                is_wasm = recipe["profile"] == affine.PROFILE
+                identity, label = ("js_wasm", "WASM via nirs4all") if is_wasm else ("r", "R via nirs4all")
                 if (method != affine.METHOD or comparison["comparison_kind"] != "host_vs_same_build_pipeline"
-                        or "js_wasm" in identities):
+                        or identity in identities):
                     raise ValueError(f"{method}/{item['id']}: unexpected or duplicate affine prediction host")
                 cpp_path = stage / item["cppReference"]["archive"]
                 if not cpp_path.resolve().is_relative_to(stage.resolve()):
                     raise ValueError(f"{method}/{item['id']}: C++ archive leaves the stage")
                 cpp = _read_primary(cpp_path, sdk, node, opened)
                 path = directory / run["archive"]
-                original = affine.owner_archive(path)
-                if not (stage / original).resolve().is_relative_to(stage.resolve()):
-                    raise ValueError(f"{method}/{item['id']}: affine owner archive leaves the stage")
                 dataset = affine.archived_dataset(stage / item["native"], native["datasetSha256"])
-                value = affine.verify_affine_host({**native, "dataset": dataset}, cpp, record, stage / original)
+                source = {**native, "dataset": dataset}
+                link = {"label": f"{label} archive", "path": path.as_posix()}
+                if is_wasm:
+                    original = affine.owner_archive(path)
+                    if not (stage / original).resolve().is_relative_to(stage.resolve()):
+                        raise ValueError(f"{method}/{item['id']}: affine owner archive leaves the stage")
+                    value = affine.verify_affine_host(source, cpp, record, stage / original)
+                    link["sourcePath"] = original.as_posix()
+                else:
+                    value = affine.verify_r_affine_host(source, cpp, record)
                 tolerance = item["tolerance"]
                 if not 0 <= value <= tolerance:
-                    raise ValueError(f"{method}/{item['id']}: affine WASM predictions differ from C++ by {value:.17g}")
-                identities.add("js_wasm")
-                rows.append({"name": "WASM via nirs4all", "symbol": f"n4m:{method}", "version": runtime["methods_version"],
-                             "language": "JavaScript", "implementationType": "binding", "bindingRoute": "js_wasm",
+                    raise ValueError(f"{method}/{item['id']}: {label} predictions differ from C++ by {value:.17g}")
+                identities.add(identity)
+                pipeline = "Core pipeline" if is_wasm else "R SDK pipeline"
+                rows.append({"name": label, "symbol": f"n4m:{method}", "version": runtime["methods_version"],
+                             "language": language, "implementationType": "binding", "bindingRoute": identity,
                              "status": "measured", "cppCheck": "pass", "nativeCheck": "pass",
                              "nativeDelta": {"metric": "Maximum absolute prediction difference", "value": value,
                                              "tolerance": tolerance}, "browserReplay": False,
-                             "note": "The Core pipeline compressed the archived stack and predicted the same held-out rows as C++."})
-                links.append({"label": "WASM via nirs4all archive", "path": path.as_posix(), "sourcePath": original.as_posix()})
+                             "note": f"The {pipeline} compressed the archived stack and predicted the same held-out rows as C++."})
+                links.append(link)
                 continue
             if recipe.get("profile") == PROFILE:
                 if comparison["comparison_kind"] != "host_vs_same_build_pipeline" or run["role"] != "binding":
