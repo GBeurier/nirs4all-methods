@@ -1141,10 +1141,11 @@ def diagnostic_pair(directory, method, case, sdk, node):
         digests[field] = record["sha256"]
         runtime = record["run"]["runtime"]
         [operator] = record["recipe"]["pipeline"]
+        implementation = operator["implementation"]
         operands[field] = {
-            "name": operator["implementation"],
-            "symbol": operator["operator"],
-            "version": runtime["methods_version"] if role == "binding" else ", ".join(
+            "name": implementation,
+            "symbol": operator["operator"] if role == "binding" else implementation,
+            "version": runtime["methods_version"] if role == "binding" else "; ".join(
                 f"{package} {version}" for package, version in runtime["reference_versions"].items()
             ),
             "language": runtime.get("reference_language", "Python") if role == "reference" else "Python",
@@ -1153,7 +1154,7 @@ def diagnostic_pair(directory, method, case, sdk, node):
         }
         if role == "reference":
             operands[field].update(diagnostic_reference_identity(
-                method, operator["implementation"], runtime["reference_versions"],
+                method, implementation, runtime["reference_versions"],
             ))
     binding, reference = records["binding"], records["reference"]
     if binding["datasetSha256"] != reference["datasetSha256"]:
