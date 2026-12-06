@@ -31,6 +31,7 @@ from benchmarks.cross_binding.cpp_pipeline_spectral import (
     run_spectral_pipeline,
     uses_specialized_spectral_adapter,
 )
+from benchmarks.cross_binding.diagnostic_live_cases import SO_PLS_HOLDOUT_CONTROL
 from benchmarks.cross_binding.matched_classification_evidence import (
     expose_discriminant_reference,
 )
@@ -392,7 +393,11 @@ def _select(case, scenario, as_reference, kind, *, relabel=False):
         return False
     if as_reference:
         return not scenario.get("libraries")
-    return (scenario.get("canonicalReferenceOperand") == "reference" and "tolerance" in case
+    holdout_control = (
+        case.get("outputKind") == "heldout_response_values"
+        and (scenario.get("reference") or {}).get("symbol") == SO_PLS_HOLDOUT_CONTROL
+    )
+    return ((scenario.get("canonicalReferenceOperand") == "reference" or holdout_control) and "tolerance" in case
             and case["comparison"]["metric"] in {"Max absolute spectral difference", "Max absolute feature difference"})
 
 

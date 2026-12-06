@@ -9,7 +9,7 @@ pytest.importorskip("pls4all")
 
 from benchmarks.cross_binding import run_multiblock_observation_sdk as observation
 from benchmarks.cross_binding.pipeline_qualification import CPP_MULTIBLOCK_OPERATOR
-from benchmarks.cross_binding.run_cpp_pipeline_reference import _eligible
+from benchmarks.cross_binding.run_cpp_pipeline_reference import _eligible, _select
 
 REVISION = "e" * 40
 SO_PLS = "models.multiblock.so_pls"
@@ -31,8 +31,7 @@ def test_only_single_owner_call_observations_are_eligible():
     assert _eligible(case, archive("models.multiblock.on_pls", "pls4all.on_pls_fit", "block_reconstruction_0"), REVISION)
     assert _eligible(case, archive(SO_PLS, "pls4all.so_pls_fit", "calibration_fitted"), REVISION)
     assert not _eligible(case, archive(SO_PLS, "pls4all.so_pls_fit", "calibration_fitted", "f" * 40), REVISION)
-    # Held-out SO-PLS rows have only the analytical NumPy control; the R reference covers calibration only.
-    assert not _eligible(case, archive(SO_PLS, "n4m.roles.SOPLS", "heldout_predict"), REVISION)
+    assert _eligible(case, archive(SO_PLS, "n4m.roles.SOPLS", "heldout_predict"), REVISION)
     # MomentStack orchestrates several owner fits and a host meta solve; it has no single C ABI role.
     for operation in ("base_oof", "heldout_predict"):
         assert not _eligible(case, archive("models.ensembles.moment_stack", "n4m.ensemble.MomentStack", operation),
@@ -70,10 +69,39 @@ def test_the_cpp_observer_refuses_routes_without_a_single_owner_call(monkeypatch
 
     monkeypatch.setattr(run_standalone_originals, "run_role_request", lambda *_: pytest.fail("no native call"))
     x, y = np.arange(12.0).reshape(4, 3), np.ones((4, 1))
-    for method, operation in ((SO_PLS, "heldout_predict"), ("models.ensembles.moment_stack", "base_oof"),
+    for method, operation in ((SO_PLS, "base_oof"), ("models.ensembles.moment_stack", "base_oof"),
                               ("models.ensembles.moment_stack", "heldout_predict")):
-        with pytest.raises(ValueError, match="supports the ON-PLS block reconstruction and the SO-PLS calibration"):
+        with pytest.raises(ValueError, match="does not support observation"):
             observation.observe(x, y, x[:1], {**config(method, operation), "blocks": None})
+
+
+def test_cpp_so_pls_holdout_uses_the_archived_query_and_calibration_targets(monkeypatch):
+    seen = []
+
+    def fake(*args, **kwargs):
+        seen.append((args, kwargs))
+        return np.array([[42.0]]), 0.1
+
+    monkeypatch.setattr(observation, "probe_transform", fake)
+    x, y = np.arange(12.0).reshape(4, 3), np.ones((4, 1))
+    query = np.array([[2.0, 3.0, 4.0]])
+    values, _ = observation.observe(x, y, query, {
+        **config(SO_PLS, "heldout_predict"),
+        "native_probe": {"probe": "probe", "library": "libn4m.so", "revision": REVISION, "version": "1.6.0"},
+    })
+    (args, kwargs), = seen
+    assert args[4] == SO_PLS
+    assert args[6] is x and args[7] is query and args[8] is y
+    assert kwargs == {"role": "predict", "threads": 1, "block_sizes": [2, 1]}
+    assert values.tolist() == [[42.0]]
+
+
+def test_cpp_so_pls_holdout_schedules_its_independent_control():
+    case = {"language": "Python", "kind": "spectra", "outputKind": "heldout_response_values",
+            "tolerance": 1e-10, "comparison": {"metric": "Max absolute feature difference"}}
+    witness = {"reference": {"symbol": observation.diagnostic_live_cases.SO_PLS_HOLDOUT_CONTROL}}
+    assert _select(case, witness, False, "spectra")
+    assert not _select(case, {"reference": {"symbol": "unrelated"}}, False, "spectra")
 
 
 def test_sealed_so_pls_references_carry_the_identity_of_the_live_function_they_ran():

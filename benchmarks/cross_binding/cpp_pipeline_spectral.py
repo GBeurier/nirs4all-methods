@@ -30,7 +30,7 @@ from benchmarks.cross_binding.run_transform_qualification import (
     sdk_run_runtime,
     sdk_transform,
 )
-from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
+from benchmarks.cross_binding.spectral_estimator_probe import DIAGNOSTIC_SYMBOLS, probe_transform
 
 # Every option of the native resampler the qualification invokes. Archives record
 # all of them, so the C++ run never depends on a native default.
@@ -216,10 +216,15 @@ def run_spectral_pipeline(method, archive, inputs, build, sdk_runtime, *, as_ref
             runner = build["role_runner"]
             metadata = {**metadata, "native_probe_sha256": build["role_runner_sha256"],
                         "symbol": FIT_RESULT_OBSERVATIONS[method, step["operation"]]}
+        if step["operation"] == "heldout_predict":
+            metadata = {**metadata, "symbol": DIAGNOSTIC_SYMBOLS[method]}
         step.update(operator=CPP_MULTIBLOCK_OPERATOR, method=method, library_version=metadata["library_version"])
         output, route, elapsed, _ = sdk_observe(archive["run"]["scenario"], inputs, recipe, native_probe=probe,
                                                 native_runner=runner)
         calls = [{"call": "fit-observe", **_fingerprint(inputs["fit"]["x"])}]
+        if step["operation"] == "heldout_predict":
+            calls.extend([{"call": "fit-target", **_fingerprint(_target_matrix(inputs["fit"]["y"]))},
+                          {"call": "predict", **_fingerprint(inputs["evaluate"]["x"])}])
         return _spectral_observation(archive, recipe, output, route, elapsed, metadata, sdk_runtime,
                                      calls, as_reference=as_reference)
     tested, _ = recipe["pipeline"]

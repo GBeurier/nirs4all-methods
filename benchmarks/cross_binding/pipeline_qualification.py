@@ -22,11 +22,11 @@ CPP_DOMAIN_CONTROLLERS = {"qualification_paired_calibration", "qualification_axi
 CPP_AUGMENTATION_OPERATOR = "n4m_cpp.standalone_augment"
 CPP_MULTIBLOCK_OPERATOR = "n4m_cpp.standalone_observe_multiblock"
 # (method, sealed SDK operator, operation) of the multiblock observations a C++ run reproduces through one generic owner
-# call: the ON-PLS reconstruction, and the SO-PLS calibration predictions the estimator publishes in its fit result
-# (n4m_estimator_fit_result). SO-PLS held-out rows have only an analytical NumPy control, no external reference.
+# observer: OnPLS reconstruction, SO-PLS calibration fit results, and SO-PLS held-out prediction.
 CPP_MULTIBLOCK_OBSERVATIONS = frozenset({
     ("models.multiblock.on_pls", "pls4all.on_pls_fit", "block_reconstruction_0"),
     ("models.multiblock.so_pls", "pls4all.so_pls_fit", "calibration_fitted"),
+    ("models.multiblock.so_pls", "n4m.roles.SOPLS", "heldout_predict"),
 })
 CPP_PREDICTION_OPERATOR = "n4m_cpp.standalone_fit_predict"
 CPP_CLASSIFICATION_OPERATOR = "n4m_cpp.standalone_fit_classify"

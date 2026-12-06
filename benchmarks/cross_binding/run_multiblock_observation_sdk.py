@@ -25,6 +25,7 @@ from pls4all import Config, Context, Solver, on_pls_fit, so_pls_fit
 
 from benchmarks.cross_binding import diagnostic_live_cases
 from benchmarks.cross_binding.pipeline_qualification import (
+    CPP_MULTIBLOCK_OBSERVATIONS,
     CPP_MULTIBLOCK_OPERATOR,
     collect,
     read_archive,
@@ -130,12 +131,9 @@ def observe(
         return moment_stack_control(x, y, query, params, config["operation"]), {}
     observation = config.get("method"), config["operation"]
     if operator == CPP_MULTIBLOCK_OPERATOR and observation not in {
-        *FIT_RESULT_OBSERVATIONS, (ONPLS, "block_reconstruction_0")
+        (method, operation) for method, _, operation in CPP_MULTIBLOCK_OBSERVATIONS
     }:
-        raise ValueError(
-            "The C++ observation runner supports the ON-PLS block reconstruction and the SO-PLS calibration "
-            "predictions only"
-        )
+        raise ValueError(f"The C++ runner does not support observation {observation!r}")
 
     widths = config["blocks"]
     if (
@@ -148,10 +146,11 @@ def observe(
         if observation in FIT_RESULT_OBSERVATIONS:
             return _fit_result_observation(x, y, widths, params, config), {}
         probe = config["native_probe"]
+        prediction = observation == (SO_PLS, "heldout_predict")
         values, _ = probe_transform(
             Path(probe["probe"]), Path(probe["library"]), probe["revision"], probe["version"],
-            ONPLS, params, x, query, None, None, False, threads=1,
-            role="on_pls_reconstruction", block_sizes=widths,
+            observation[0], params, x, query, y if prediction else None, None, False, threads=1,
+            role="predict" if prediction else "on_pls_reconstruction", block_sizes=widths,
         )
         return values, {}
     blocks = np.split(x, np.cumsum(widths)[:-1], axis=1)
