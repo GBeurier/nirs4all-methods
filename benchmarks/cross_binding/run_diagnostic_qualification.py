@@ -420,7 +420,7 @@ RAW_PROCEDURE_DIAGNOSTICS = frozenset({
     "diagnostics.spectral_population_events_qc",
 })
 RUNNER_DIAGNOSTICS = RAW_PROCEDURE_DIAGNOSTICS | {
-    supplements.HDBSCAN, supplements.COX, supplements.NORMALIZE, supplements.SIGNAL,
+    supplements.AOM_SCORES, supplements.HDBSCAN, supplements.COX, supplements.NORMALIZE, supplements.SIGNAL,
 }
 HDBSCAN_ARGUMENTS = ("min_cluster_size", "min_samples", "selection_method", "allow_single_cluster")
 
@@ -479,6 +479,18 @@ def runner_diagnostic(config: dict, entry: str, arrays: dict, params: dict) -> d
                 raise ValueError(f"{entry}: native field {name} has shape {list(values.shape)}, expected {shape}")
             fields[name] = values
         return fields
+    elif entry == supplements.AOM_SCORES:
+        if set(arrays) != {"X", "Y", "fold_ids"}:
+            raise ValueError(f"{entry}: candidate scoring needs spectra, targets and explicit fold IDs")
+        result = run_role_request(runner, {
+            "id": entry, "op": "procedure", "method_id": entry, "params": params,
+            "inputs": {"X": mat(arrays["X"]), "Y": mat(arrays["Y"]), "fold_ids": arrays["fold_ids"].tolist()},
+        })["result"]
+        fields = supplements.aom_score_fields(
+            matrix_of(result["candidate_scores"]["value"]),
+            result["score_only"]["value"],
+            sum(matrix_of(result[name]["value"]).size for name in supplements.AOM_FITTED_FIELDS),
+        )
     elif entry == supplements.HDBSCAN:
         if set(params) != set(HDBSCAN_ARGUMENTS):
             raise ValueError(f"{entry}: archived HDBSCAN parameters differ from the C ABI arguments")

@@ -169,6 +169,29 @@ def test_raw_procedure_preserves_named_outputs_and_typed_shapes(requests):
         qualification.runner_diagnostic(runner_config(shapes), supplements.QUANTILES, {"X": request_x}, params)
 
 
+def test_aom_scores_uses_the_archived_fold_assignment_and_counts_fitted_elements(requests):
+    arrays = {"X": np.ones((3, 2)), "Y": np.arange(3.0), "fold_ids": np.array([2, 0, 1])}
+    params = {"cv": 3, "ridge_lambdas": [0.125]}
+    shapes = {"candidate_indices": [1, 3], "ridge_lambdas": [1], "cv_rmse": [1],
+              "score_only": [], "fitted_elements": []}
+    empty = {"kind": "double_matrix", "value": {"rows": 0, "cols": 0, "data": []}}
+    requests.result = {"result": {
+        "candidate_scores": {"kind": "double_matrix", "value": {
+            "rows": 1, "cols": 5, "data": [0, 1, 0, 0.125, 0.3],
+        }},
+        "score_only": {"kind": "scalar", "value": 1},
+        **dict.fromkeys(supplements.AOM_FITTED_FIELDS, empty),
+    }}
+    result = qualification.runner_diagnostic(runner_config(shapes), supplements.AOM_SCORES, arrays, params)
+    ((_, request),) = requests
+    assert request["inputs"]["fold_ids"] == [2, 0, 1]
+    assert request["params"] == params and request["op"] == "procedure"
+    assert result["candidate_indices"].tolist() == [[0, 1, 0]]
+    assert result["score_only"].item() == 1 and result["fitted_elements"].item() == 0
+    with pytest.raises(ValueError, match="explicit fold IDs"):
+        qualification.runner_diagnostic(runner_config(shapes), supplements.AOM_SCORES, {"X": arrays["X"]}, params)
+
+
 def sealed_identity(tmp_path, runner_bytes=b"runner"):
     build = tmp_path / "build"
     library = build / "dev-release/cpp/src/libn4m.so"

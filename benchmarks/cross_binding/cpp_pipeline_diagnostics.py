@@ -28,11 +28,11 @@ from benchmarks.cross_binding.run_diagnostic_qualification import (
     supports_native_diagnostic,
     supports_runner_diagnostic,
 )
-
 from benchmarks.cross_binding.spectral_estimator_probe import DIAGNOSTIC_SYMBOLS
 
 HOST_IDENTITY = ("python", "sdk", "sdk_version", "sdk_revision", "sdk_source_dirty")
 RUNNER_SYMBOLS = {
+    "aom_pop.aom_chain_scores": "n4m_procedure_run (aom_chain_scores)",
     "diagnostics.hdbscan": "n4m_cluster_hdbscan",
     "model_selection.normalize_loss": "n4m_component_normalize_loss_v1",
     "utilities.signal_type_detector": "n4m_procedure_run (signal_type_detector)",
