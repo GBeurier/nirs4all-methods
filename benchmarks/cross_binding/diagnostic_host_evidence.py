@@ -5,9 +5,13 @@ import json
 import shutil
 from pathlib import Path
 
+from benchmarks.cross_binding.cpp_pipeline_reference_evidence import external_comparisons
+from benchmarks.cross_binding.diagnostic_live_cases import diagnostic_reference_identity
 from benchmarks.cross_binding.pipeline_qualification import (
+    compare_diagnostic_outputs,
     path_key,
     read_archive,
+    read_archives,
     write_json,
 )
 from benchmarks.cross_binding.run_r_diagnostic_cohort import PROFILE, comparison
@@ -114,6 +118,72 @@ def diagnostic_hosts(directory, root, method, case, receipt, sdk, node):
         "libraryArchives": links,
         "diagnosticHostReceipt": f"{method}/{identifier}/{RECEIPT}",
     }
+
+
+def project_refreshed_diagnostics(root, methods):
+    """Use the newly executed reference and recompute every displayed diagnostic edge."""
+    core = root / "runtime/core/src/index.js"
+    yaml = root / "runtime/yaml/index.js"
+    for method, entry in methods.items():
+        scenarios = {row["id"]: row for row in entry["scenarios"]}
+        for case in entry["cases"]:
+            if refresh := case.get("diagnosticReferenceRefresh"):
+                scenario = scenarios[case["id"]]
+                _project_refreshed_diagnostic(root, core, yaml, method, case, scenario, refresh)
+
+
+def _project_refreshed_diagnostic(root, core, yaml, method, case, scenario, refresh):
+    prefix = f"{method}/{path_key(case['id'])}"
+    reference_path = f"{prefix}/canonical-diagnostic-reference.n4a"
+    cpp_path = f"{prefix}/native-cpp/n4m-cpp-diagnostic.n4a"
+    if (case["kind"] != "diagnostics" or refresh["reference"] != reference_path
+            or refresh["cpp"] != cpp_path or "cppReference" in case or "cppNative" in case):
+        raise ValueError(f"{prefix}: invalid diagnostic reference refresh")
+    variants, libraries = case.get("variantArchives", []), case.get("libraryArchives", [])
+    sources = [case["native"], reference_path, cpp_path, *(link["path"] for link in variants + libraries)]
+    paths = [(root / name).resolve() for name in sources]
+    if any(not path.is_relative_to(root) for path in paths):
+        raise ValueError(f"{prefix}: diagnostic archive outside the evidence directory")
+    binding, reference, native, *alternatives = read_archives(paths, core, "node", packaged_yaml=yaml)
+    if (reference["sha256"] != refresh["referenceSha256"] or native["sha256"] != refresh["cppSha256"]
+            or binding["sha256"] != case["archiveSha256"]["native"]):
+        raise ValueError(f"{prefix}: unexpected diagnostic operands")
+    measured = external_comparisons(case, binding, native, reference)
+    if any(edge["status"] != "pass" for edge in measured.values()):
+        raise ValueError(f"{prefix}: C++ fails the refreshed diagnostic scope")
+    [binding_output], [reference_output] = binding["result"]["outputs"], reference["result"]["outputs"]
+    fields = compare_diagnostic_outputs(binding_output, reference_output)
+    [operator] = reference["recipe"]["pipeline"]
+    runtime = reference["run"]["runtime"]
+    implementation, versions = operator["implementation"], runtime["reference_versions"]
+    scenario["reference"] = {
+        "name": implementation, "symbol": implementation,
+        "version": "; ".join(f"{package} {version}" for package, version in versions.items()),
+        "language": runtime.get("reference_language", "Python"), "status": "measured",
+        "note": f"nirs4all {runtime['sdk_version']} · registered diagnostic controller",
+        **diagnostic_reference_identity(method, implementation, versions),
+    }
+    scenario["status"] = "pass"
+    scenario["native"]["referenceCheck"] = "pass"
+    case.update(reference=reference_path, diagnosticFields=fields,
+                archiveSha256={**case["archiveSha256"], "reference": reference["sha256"]},
+                cppNative={"archive": cpp_path, "sourceArchiveSha256": binding["sha256"],
+                           "referenceArchiveSha256": reference["sha256"], **measured})
+    for row, archive in zip(scenario["variants"] + scenario["libraries"], alternatives, strict=True):
+        if (archive["datasetSha256"] != reference["datasetSha256"] or archive["run"]["method"] != method
+                or archive["run"]["scenario"] != case["id"]):
+            raise ValueError(f"{prefix}: alternate diagnostic used a different scope")
+        (output,) = archive["result"]["outputs"]
+        edges = compare_diagnostic_outputs(output, reference_output)
+        passed = all(edge["status"] == "pass" for edge in edges)
+        external = row.get("implementationType") != "binding"
+        row["referenceCheck"] = "pass" if passed else "informational" if external else "fail"
+        row["referenceDelta"] = {"metric": "Max absolute diagnostic difference",
+                                 "value": max(edge["max_absolute_error"] for edge in edges)}
+        if external and not passed:
+            row["externalWarning"] = True
+        else:
+            row.pop("externalWarning", None)
 
 
 def stage_diagnostic_hosts(source, stage, catalog, sdk, node):

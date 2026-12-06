@@ -14,6 +14,7 @@ from comparison_reference import attach_canonical_reference
 from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
     apply_cpp_pipeline_runs,
 )
+from benchmarks.cross_binding.diagnostic_host_evidence import project_refreshed_diagnostics
 from benchmarks.cross_binding.hosted_reference import expose_hosted_reference
 from benchmarks.cross_binding.latent_reference_scope import expose_latent_reference
 from benchmarks.cross_binding.matched_classification_evidence import (
@@ -112,6 +113,8 @@ def configure_pipeline_preview(views, public_revision=None, evidence_revision=No
     cases = json.loads((root / "index.json").read_bytes()) if root else {}
     if root and verify_projected_timings(root, cases) and "predict" in views:
         views["predict"]["sources"].append({"name": "Local SDK prediction timings", "path": f"pipeline-preview/{RECEIPT}"})
+    if root and evidence_revision:
+        project_refreshed_diagnostics(root, cases)
     direct = _annotate_pipeline_references(root, cases, evidence_revision) if root else {}
     if root and evidence_revision:
         apply_cpp_pipeline_runs(root, cases, evidence_revision)
