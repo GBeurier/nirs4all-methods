@@ -90,6 +90,20 @@ timing_repeats <- as.integer(Sys.getenv("N4M_QUALIFICATION_R_TIMING_REPEATS", "0
 if (is.na(timing_repeats) || timing_repeats < 0L) stop("Invalid timing repeat count.")
 if (timing_repeats) clock <- microbenchmark::get_nanotime
 
+record_timing <- function(runtime, fit_predict, predictions) {
+  if (!timing_repeats) return(runtime)
+  samples <- vapply(seq_len(timing_repeats), function(index) {
+    started <- clock()
+    replay <- fit_predict()
+    elapsed <- (clock() - started) / 1e6
+    if (!identical(replay, predictions)) stop("R timing replay changed the predictions.")
+    elapsed
+  }, numeric(1))
+  runtime$timing_samples_ms <- as.list(samples)
+  runtime$timing_clock <- paste("microbenchmark", versions("microbenchmark"), "get_nanotime")
+  runtime$r_binding_sha256 <- digest::digest(file = getLoadedDLLs()[["n4m"]][["path"]], algo = "sha256")
+  runtime
+}
 
 versions <- function(package) as.character(utils::packageVersion(package))
 raw_sha256 <- function(values) {
@@ -480,33 +494,22 @@ measure <- function(alternative) {
   }
   predictions <- fit_predict()
   if (cpp) runtime <- c(runtime, operations$provenance())
-  if (timing_repeats) {
-    samples <- vapply(seq_len(timing_repeats), function(index) {
-      started <- clock()
-      replay <- fit_predict()
-      elapsed <- (clock() - started) / 1e6
-      if (!identical(replay, predictions)) stop("R timing replay changed the predictions.")
-      elapsed
-    }, numeric(1))
-    runtime$timing_samples_ms <- as.list(samples)
-    runtime$timing_clock <- paste("microbenchmark", versions("microbenchmark"), "get_nanotime")
-    runtime$r_binding_sha256 <- digest::digest(file = getLoadedDLLs()[["n4m"]][["path"]], algo = "sha256")
-  }
-  runs <- list(observation(predictions, "in-n4a", runtime))
+  runs <- list(observation(predictions, "in-n4a", record_timing(runtime, fit_predict, predictions)))
   if (length(args) == 5L) {
-    x_fit <- if (is.null(snv)) fit$x else do.call(n4m::snv_transform, c(list(X = fit$x), snv))
-    x_evaluate <- if (is.null(snv)) evaluate$x else do.call(
-      n4m::snv_transform, c(list(X = evaluate$x), snv))
-    if (native && !multiblock) {
-      direct_state <- do.call(n4m::n4m_fit, c(list(X = x_fit, Y = fit$y), model$params))
-      direct <- n4m::n4m_predict(direct_state, x_evaluate)
-    } else {
-      direct_state <- operations$fit(x_fit, fit$y)
-      direct <- operations$predict(direct_state, x_evaluate)
+    direct_predict <- function() {
+      x_fit <- if (is.null(snv)) fit$x else do.call(n4m::snv_transform, c(list(X = fit$x), snv))
+      x_evaluate <- if (is.null(snv)) evaluate$x else do.call(
+        n4m::snv_transform, c(list(X = evaluate$x), snv))
+      if (native && !multiblock) {
+        state <- do.call(n4m::n4m_fit, c(list(X = x_fit, Y = fit$y), model$params))
+        return(n4m::n4m_predict(state, x_evaluate))
+      }
+      operations$predict(operations$fit(x_fit, fit$y), x_evaluate)
     }
+    direct <- direct_predict()
     runtime$sdk <- "direct R packages"
     runtime$sdk_version <- NULL
-    runs[[2L]] <- observation(direct, "out-n4a", runtime)
+    runs[[2L]] <- observation(direct, "out-n4a", record_timing(runtime, direct_predict, direct))
   }
   runs
 }
