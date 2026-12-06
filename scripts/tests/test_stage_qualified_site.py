@@ -82,6 +82,13 @@ def test_release_site_accepts_a_binding_compared_to_the_independent_reference(tm
     index.write_text(json.dumps(entries))
     assert sdk_site_receipt(tmp_path, "a" * 40, {"method"})["scenario_counts"]["pass"] == 1
 
+    case["variantArchives"][0]["sourcePath"] = "binding-owner.n4a"
+    index.write_text(json.dumps(entries))
+    with pytest.raises(ValueError, match="missing or invalid SDK archive binding-owner.n4a"):
+        sdk_site_receipt(tmp_path, "a" * 40, {"method"})
+    (tmp_path / "binding-owner.n4a").touch()
+    assert sdk_site_receipt(tmp_path, "a" * 40, {"method"})["scenario_counts"]["pass"] == 1
+
     case["standaloneControl"] = scenario["reference"]["standaloneControl"] = True
     index.write_text(json.dumps(entries))
     with pytest.raises(ValueError, match="outside tolerance or unchecked"):

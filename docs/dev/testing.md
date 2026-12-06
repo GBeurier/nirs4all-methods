@@ -129,6 +129,15 @@ held-out predictions, then reruns from the sealed recipes in fresh host
 processes. Attach these receipts with `--prediction-host-replays` when
 staging the SDK preview.
 
+For affine stack compression, run
+`python -m benchmarks.cross_binding.run_affine_stack_wasm --help`. Supply
+the preview with the C++ prediction archives, the Core WASM SDK and the
+built Methods JS binding from the qualification. The signed DAG-ML adapter
+runs the preset compression and predicts the same held-out rows. The Core
+archive retains the recipe, coefficients, intercepts and predictions for
+inspection. A fresh process replays that archive before the runner emits
+comparison receipts for `--prediction-host-replays`.
+
 ## Release preflight
 
 ```bash

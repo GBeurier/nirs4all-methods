@@ -2108,6 +2108,7 @@ def _archived_prediction_host_check(language, method, native, record, run, param
 
 def archived_prediction_host_rows(stage, method, item, hosts, sdk, node, opened=None):
     """Verify later host final fits (R SDK, Core WASM, Core Rust, DAG Octave) on the exact archived Python operand."""
+    from benchmarks.cross_binding import affine_stack_host_evidence as affine
     from benchmarks.cross_binding.qualify_predict import encode_array
     from benchmarks.cross_binding.staged_aom_host_evidence import (
         BINDING_ROUTES,
@@ -2147,6 +2148,32 @@ def archived_prediction_host_rows(stage, method, item, hosts, sdk, node, opened=
             recipe, runtime = record["recipe"], record["run"]["runtime"]
             language = languages.get(recipe["language"])
             refit = runtime.get("python_refit_replay")
+            if recipe.get("profile") == affine.PROFILE:
+                if (method != affine.METHOD or comparison["comparison_kind"] != "host_vs_same_build_pipeline"
+                        or "js_wasm" in identities):
+                    raise ValueError(f"{method}/{item['id']}: unexpected or duplicate affine prediction host")
+                cpp_path = stage / item["cppReference"]["archive"]
+                if not cpp_path.resolve().is_relative_to(stage.resolve()):
+                    raise ValueError(f"{method}/{item['id']}: C++ archive leaves the stage")
+                cpp = _read_primary(cpp_path, sdk, node, opened)
+                path = directory / run["archive"]
+                original = affine.owner_archive(path)
+                if not (stage / original).resolve().is_relative_to(stage.resolve()):
+                    raise ValueError(f"{method}/{item['id']}: affine owner archive leaves the stage")
+                dataset = affine.archived_dataset(stage / item["native"], native["datasetSha256"])
+                value = affine.verify_affine_host({**native, "dataset": dataset}, cpp, record, stage / original)
+                tolerance = item["tolerance"]
+                if not 0 <= value <= tolerance:
+                    raise ValueError(f"{method}/{item['id']}: affine WASM predictions differ from C++ by {value:.17g}")
+                identities.add("js_wasm")
+                rows.append({"name": "WASM via nirs4all", "symbol": f"n4m:{method}", "version": runtime["methods_version"],
+                             "language": "JavaScript", "implementationType": "binding", "bindingRoute": "js_wasm",
+                             "status": "measured", "cppCheck": "pass", "nativeCheck": "pass",
+                             "nativeDelta": {"metric": "Maximum absolute prediction difference", "value": value,
+                                             "tolerance": tolerance}, "browserReplay": False,
+                             "note": "The Core pipeline compressed the archived stack and predicted the same held-out rows as C++."})
+                links.append({"label": "WASM via nirs4all archive", "path": path.as_posix(), "sourcePath": original.as_posix()})
+                continue
             if recipe.get("profile") == PROFILE:
                 if comparison["comparison_kind"] != "host_vs_same_build_pipeline" or run["role"] != "binding":
                     raise ValueError(f"{method}/{item['id']}: unexpected AOM comparison role")
@@ -2241,6 +2268,8 @@ def selection_host_rows(stage, method, item, hosts, sdk, node, opened=None):
 
 def stage_spectral_hosts(stage, catalog, roots, sdk, node, *, output="spectra"):
     """Attach independently sealed host replays to their indexed archive."""
+    from benchmarks.cross_binding.affine_stack_host_evidence import owner_archive
+
     _, hosts, _ = matched_sources([], [], roots)
     remaining = set(hosts)
     count = 0
@@ -2290,6 +2319,8 @@ def stage_spectral_hosts(stage, catalog, roots, sdk, node, *, output="spectra"):
                     temporary = target.with_suffix(".n4a.tmp")
                     shutil.copyfile(source / archive_path, temporary)
                     temporary.replace(target)
+                    if output == "prediction" and run["runtime"].get("host_chart_sha256"):
+                        shutil.copyfile(owner_archive(source / archive_path), owner_archive(target))
                     run["archive"] = archive_path.as_posix()
                 receipts.append([folder.as_posix(), host])
             # Read the primary and all attached receipts in the same bounded batch.

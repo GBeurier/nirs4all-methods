@@ -83,7 +83,8 @@ def sdk_site_receipt(root: Path, revision: str, methods: set[str]) -> dict:
                 raise ValueError(f"{where}: an SDK binding or variant is outside tolerance or unchecked")
             counts[status] += 1
             paths = [case["native"], case["reference"]]
-            paths.extend(item["path"] for group in ("variantArchives", "libraryArchives") for item in case.get(group, ()))
+            links = [item for group in ("variantArchives", "libraryArchives") for item in case.get(group, ())]
+            paths.extend(item["path"] for item in links)
             if case.get("wasmReplay") is not None and case["wasmReplay"] not in paths:
                 raise ValueError(f"{where}: WASM replay must identify one of the recorded archives")
             if len(set(paths)) != len(paths):
@@ -96,7 +97,8 @@ def sdk_site_receipt(root: Path, revision: str, methods: set[str]) -> dict:
                 raise ValueError(f"{where}: build conformance archive paths must be distinct")
             if any((row.get("comparison") or {}).get("status") != "pass" for row in records):
                 raise ValueError(f"{where}: a build conformance check is outside tolerance or unchecked")
-            for value in [*paths, *(row["archive"] for row in records)]:
+            owner_archives = [item["sourcePath"] for item in links if item.get("sourcePath")]
+            for value in [*paths, *owner_archives, *(row["archive"] for row in records)]:
                 path = PurePosixPath(value)
                 if (not re.fullmatch(r"[a-zA-Z0-9_./-]+", value)
                         or path.is_absolute() or ".." in path.parts or path.suffix != ".n4a"
