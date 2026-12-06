@@ -125,6 +125,31 @@ Octave and Core Rust charts preserve each observation as a sample-aligned
 matrix. Fresh-process replay checks each archive before the matrix displays
 its numeric comparison. The archives record inputs, recipes and observations.
 
+#### SO-PLS fitted values and held-out predictions
+
+The two SO-PLS designs keep 38 calibration rows and 11 evaluation rows. The
+feature blocks have widths `[4, 3]` and `[3, 5, 2]`, with one component per
+block. Calibration uses `multiblock::sopls` fitted values with exactly those
+components. Held-out parity uses the independent NumPy sequential projection
+fit on the same calibration rows. Both comparisons use an absolute tolerance
+of 1e-10.
+
+The held-out results also include the stock R 4.3.3 and `multiblock` 0.8.10
+`predict.sopls` call, dispatched from the Python SDK observer. On the two-
+and three-block designs, its held-out predictions differ from n4m by up to
+0.2951 and 0.5096 respectively. Even on the original calibration rows, the
+same stock fit and component slice give differences of 0.2603 and 0.4723
+between `predict(fit, newdata = calibration)` and `fit$fitted`. The held-out
+response placeholder required by the formula can be changed from zero to
+1000 without changing the predictions. The comparison shows a difference
+between the two stock result paths on these designs.
+
+The third-party run on each held-out scenario includes both sets of stock
+calibration values and the ordered calibration sample IDs in
+`result.json`. Its replay checks those values as well as the held-out
+predictions. See the [versioned multiblock result functions](
+https://www.rdocumentation.org/packages/multiblock/versions/0.8.10/topics/sopls_results).
+
 ### PLS-Cox held-out linear risk
 
 The two SDK scenarios fit two PLS components on synthetic calibration matrices

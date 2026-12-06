@@ -66,8 +66,11 @@ from benchmarks.cross_binding.diagnostic_host_evidence import (
     stage_diagnostic_hosts,
 )
 from benchmarks.cross_binding.diagnostic_live_cases import (
+    SO_PLS,
     SO_PLS_HOLDOUT_CONTROL,
     SO_PLS_R_CALIBRATION,
+    SO_PLS_R_PREDICT,
+    SO_PLS_R_PREDICT_OPERATOR,
 )
 from benchmarks.cross_binding.diagnostic_procedure_evidence import (
     RECEIPT as PROCEDURE_HOST_RECEIPT,
@@ -168,7 +171,7 @@ from benchmarks.parity_timing._comparator import align_outputs, reference_parity
 CPP_SDK_REFERENCE = "cpp-sdk-reference"
 REFERENCE_PACKAGES = {
     "OnPLS": ("OnPLS", "OnPLS"),
-    "multiblock": ("R multiblock", "multiblock"),
+    "multiblock": ("multiblock", "multiblock"),
     "astropy": ("Astropy", "astropy"),
     "numpy": ("NumPy", "numpy"),
     "octave": ("Authors’ BEADS toolbox", "beads_toolbox"),
@@ -202,6 +205,33 @@ def third_party_archive(method, identifier, run):
     return route, archive
 
 
+def sopls_stock_warning(observed, binding, comparison):
+    """Recompute the discrepancy between the stock fitted and predicted calibration values."""
+    step, = observed["recipe"]["pipeline"]
+    binding_step, = binding["recipe"]["pipeline"]
+    output, = observed["result"]["outputs"]
+    fit_ids = observed["dataset"]["fit"]["sample_ids"]
+    source = output["stock_calibration"]
+    predicted, fitted = (np.asarray(source[key], dtype=np.float64) for key in ("predicted", "fitted"))
+    shape = (len(fit_ids), output["shape"][1])
+    if (step["operation"] != "heldout_predict" or binding_step["operation"] != "heldout_predict"
+            or any(step[key] != binding_step[key] for key in ("blocks", "params"))
+            or output["name"] != "heldout_response_values" or output["input_partition"] != "evaluate"
+            or source["sample_ids"] != fit_ids or predicted.shape != shape or fitted.shape != shape
+            or not np.isfinite(predicted).all() or not np.isfinite(fitted).all()):
+        raise ValueError("Invalid stock SO-PLS calibration observations")
+    delta = float(np.max(np.abs(predicted - fitted)))
+    if delta != comparison["stock_calibration_delta"]:
+        raise ValueError("Stock SO-PLS calibration delta disagrees with archive outputs")
+    if delta <= comparison["atol"]:
+        return None
+    return (
+        "Compared with the portable n4m fit and prediction on the same held-out rows. "
+        f"On its own calibration rows, predict.sopls differs from fit$fitted by up to {delta:.4g} "
+        "for the same fit and component slice. See OnPLS and SO-PLS observations in the methodology."
+    )
+
+
 def spectral_libraries(directory, method, identifier, case, reference, sdk, node, opened=None, *, binding=None):
     """Verify third-party spectral runs against the same external target."""
     libraries, links = [], []
@@ -210,24 +240,31 @@ def spectral_libraries(directory, method, identifier, case, reference, sdk, node
             continue
         route, archive = third_party_archive(method, identifier, run)
         observed = _read_primary(directory / archive, sdk, node, opened)
+        node_spec = observed["recipe"]["pipeline"][0]
+        symbol = node_spec["operator"]
+        stock_sopls = method == SO_PLS and symbol == SO_PLS_R_PREDICT_OPERATOR
+        comparison_record = binding if stock_sopls else reference
+        tested_node = "observer" if stock_sopls else "transform"
         r_sdk = observed["recipe"]["language"] == "R"
         if (
             (observed["run"]["method"], observed["run"]["scenario"], observed["run"]["role"])
             != (method, identifier, "third_party")
             or observed["datasetSha256"] != reference["datasetSha256"]
-            or (not r_sdk and graph_shape(observed["recipe"], "transform") != graph_shape(reference["recipe"], "transform"))
+            or (stock_sopls and (r_sdk or binding is None))
+            or (not r_sdk and graph_shape(observed["recipe"], tested_node)
+                != graph_shape(comparison_record["recipe"], tested_node))
         ):
             raise ValueError(f"{method}/{identifier}: unrelated third-party run")
         if r_sdk:
             # An R SDK run is another language's graph: its structure and identity are checked, not equated to Python's.
             verify_third_party_archive(observed, reference, route=route, binding=binding)
-        (left,), (right,) = (record["result"]["outputs"] for record in (observed, reference))
+        (left,), (right,) = (record["result"]["outputs"] for record in (observed, comparison_record))
         if any(left.get(key) != right.get(key) for key in ("name", "axis", "axis_unit", "sample_ids", "shape")):
             raise ValueError(f"{method}/{identifier}: third-party coordinates differ")
         left_values, right_values = align_outputs(left["values"], right["values"])
         (comparison,) = (
             row for row in case["comparisons"]
-            if (row.get("left"), row.get("right")) == (route, "python-reference")
+            if (row.get("left"), row.get("right")) == (route, "python-binding" if stock_sopls else "python-reference")
         )
         if r_sdk:
             # The reference stores binary32 rows: the binary64 R rows are rounded to that storage, as the record declares.
@@ -241,23 +278,27 @@ def spectral_libraries(directory, method, identifier, case, reference, sdk, node
                 or not math.isfinite(tolerance) or tolerance < 0
                 or comparison["status"] != ("pass" if passed else "fail")):
             raise ValueError(f"{method}/{identifier}: third-party verdict disagrees with archive outputs")
-        node_spec = observed["recipe"]["pipeline"][0]
-        symbol = node_spec["operator"]
-        warning = comparison.get("external_note") if not passed else None
+        warning = sopls_stock_warning(observed, binding, comparison) if stock_sopls else comparison.get("external_note")
+        warning = None if passed else warning
         if r_sdk:
             libraries.append(library_row(observed, difference, tolerance, passed, warning))
             links.append({"label": f"{libraries[-1]['name']} R SDK archive", "path": f"{method}/{archive}"})
             continue
         package, version_key = REFERENCE_PACKAGES[symbol.split(".", 1)[0]]
         runtime = observed["run"]["runtime"]
-        libraries.append({
-            "name": package, "symbol": symbol, "version": runtime[version_key],
-            "language": observed["recipe"]["language"], "status": "measured",
-            "referenceDelta": {"metric": "Max absolute spectral difference", "value": difference, "tolerance": tolerance},
+        library = {
+            "name": package, "symbol": SO_PLS_R_PREDICT if stock_sopls else symbol,
+            "version": f"R {runtime['R']}; multiblock {runtime[version_key]}" if stock_sopls else runtime[version_key],
+            "language": "R" if stock_sopls else observed["recipe"]["language"], "status": "measured",
+            "referenceDelta": {"metric": "Max absolute response difference" if stock_sopls else "Max absolute spectral difference",
+                               "value": difference, "tolerance": tolerance},
             "referenceCheck": "pass" if passed else "informational" if warning else "fail",
             "externalWarning": bool(warning),
             "note": warning or f"Compared against the external reference using {node_spec['params']}.",
-        })
+        }
+        if stock_sopls:
+            library["executionHost"] = observed["recipe"]["language"]
+        libraries.append(library)
         links.append({"label": f"{package} SDK archive", "path": f"{method}/{archive}"})
     return libraries, links
 

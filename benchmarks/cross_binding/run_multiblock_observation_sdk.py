@@ -89,7 +89,18 @@ class MultiblockObservation(OperatorController):
         y = np.asarray(dataset.y(fit), dtype=np.float64).reshape(len(x), -1)
         evaluate = np.asarray(dataset.x(query), dtype=np.float64)
         ids = dataset.metadata(query, columns=["sample_id"])["sample_id"].to_list()
-        observed, reference_runtime = observe(x, y, evaluate, config)
+        calibration = {}
+        if config["operator"].replace("/", ".") == diagnostic_live_cases.SO_PLS_R_PREDICT_OPERATOR:
+            observed, predicted, fitted, reference_runtime = diagnostic_live_cases.sopls_r_predict(
+                x, y, config["blocks"], evaluate, config["params"]["n_components_per_block"]
+            )
+            calibration = {
+                "sample_ids": fit_ids,
+                "predicted": predicted.tolist(),
+                "fitted": fitted.tolist(),
+            }
+        else:
+            observed, reference_runtime = observe(x, y, evaluate, config)
         record = spectra(
             ids,
             np.arange(observed.shape[1]),
@@ -97,6 +108,8 @@ class MultiblockObservation(OperatorController):
             "Declared columns of the observed result",
         )
         record.update(name=name, axis_unit=unit, input_partition=source)
+        if calibration:
+            record["stock_calibration"] = calibration
         type(self).captured = record, reference_runtime
         return context, None
 
@@ -410,12 +423,15 @@ def collect_observations(
             "engine": "legacy",
             "pipeline": [{"id": "observer"}],
         }
+        alternatives = [("reference", ref), ("binding", binding)]
+        if method == SO_PLS and operation == "heldout_predict":
+            alternatives.append(("third_party", diagnostic_live_cases.SO_PLS_R_PREDICT_OPERATOR))
         runs = recipe_alternatives(
             template,
             "observer",
             [
                 {
-                    "id": f"python-{role}",
+                    "id": f"python-{role.replace('_', '-')}",
                     "role": role,
                     "implementation": {
                         "operator": operator,
@@ -424,7 +440,7 @@ def collect_observations(
                         "params": parameters,
                     },
                 }
-                for role, operator in (("reference", ref), ("binding", binding))
+                for role, operator in alternatives
             ],
         )
         for run in runs:
@@ -442,7 +458,7 @@ def collect_observations(
                     "qualification_controller": CONTROLLER,
                 },
             )
-        reference, result = (run["outputs"][0] for run in runs)
+        reference, result = (run["outputs"][0] for run in runs[:2])
         comparison = compare(
             result, reference, operation, tolerance, record_failure=True
         )
@@ -456,9 +472,19 @@ def collect_observations(
             comparison["basis_note"] = (
                 "Compare held-out predictions after fitting the Ridge meta-head on the fixed OOF base columns."
             )
-        grouped[method].append(
-            {"id": name, "inputs": inputs, "runs": runs, "comparisons": [comparison]}
-        )
+        comparisons = [{"left": "python-binding", "right": "python-reference", **comparison}]
+        if len(runs) == 3:
+            stock = runs[2]["outputs"][0]
+            calibration = stock["stock_calibration"]
+            comparisons.append({
+                "left": runs[2]["id"],
+                "right": "python-binding",
+                **compare(stock, result, diagnostic_live_cases.SO_PLS_R_PREDICT, tolerance, record_failure=True),
+                "stock_calibration_delta": float(np.max(np.abs(
+                    np.asarray(calibration["predicted"]) - calibration["fitted"]
+                ))),
+            })
+        grouped[method].append({"id": name, "inputs": inputs, "runs": runs, "comparisons": comparisons})
         print(f"{method}/{name}: {comparison['status']}")
     for method, cases in grouped.items():
         collect(
@@ -484,6 +510,8 @@ def main() -> None:
                 run["scenario"], contents["dataset"], contents["recipe"]
             )
             (saved,) = contents["result"]["outputs"]
+            if output.get("stock_calibration") != saved.get("stock_calibration"):
+                raise ValueError(f"{archive}: the stock SO-PLS calibration outputs changed")
             report.append(
                 {
                     "method": run["method"],

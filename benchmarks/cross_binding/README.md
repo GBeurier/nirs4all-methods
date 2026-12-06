@@ -1524,8 +1524,10 @@ when that environment differs from `N4M_SCIPY_FITPACK_PYTHON`.
 The SO-PLS calibration cases use `multiblock::sopls` 0.8.10 fitted values
 under R 4.3.3. The held-out cases use an independent NumPy implementation
 of sequential rank-one block projections and reuse calibration scores
-and projections for the held-out rows. The R comparator is scoped to
-calibration because its prediction method uses a different algorithm.
+and projections for the held-out rows. The SDK observer also records stock
+`predict.sopls` outputs for the same held-out rows and the fit's calibration
+rows. See the [SO-PLS observations](../../docs/parity/methodology.md#so-pls-fitted-values-and-held-out-predictions)
+for the measured differences.
 
 The Missing-aware NIPALS profile uses one component and compares native
 fit outputs and held-out predictions with an independent mean-imputation

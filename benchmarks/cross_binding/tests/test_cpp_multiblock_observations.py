@@ -89,7 +89,7 @@ def test_sealed_so_pls_references_carry_the_identity_of_the_live_function_they_r
     )
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "docs" / "_extras"))
-    from comparison_reference import _named_implementation, _same_reference
+    from comparison_reference import _named_implementation, _same_reference, attach_canonical_reference
 
     runtime = {"R": "4.3.3", "multiblock": "0.8.10", "numpy": "2.4.6"}
     canonical = {"name": SO_PLS_R_CALIBRATION, "implementationName": "r multiblock", "language": "R",
@@ -107,3 +107,30 @@ def test_sealed_so_pls_references_carry_the_identity_of_the_live_function_they_r
     assert not _same_reference(holdout, canonical, {})
     # The R prediction route (predict.sopls) is not a recorded SDK reference operator.
     assert {operator for operator, _ in OBSERVATION_REFERENCES} == {"multiblock.sopls", "numpy.sopls_holdout"}
+    standalone = {"reference": {"name": SO_PLS_R_CALIBRATION, "language": "R", "symbol": SO_PLS_R_CALIBRATION,
+                               "version": calibration["version"]}, "variants": []}
+    pipeline = {"reference": {**calibration, "name": "multiblock"}, "variants": []}
+    method = {"id": SO_PLS, "scenarios": [standalone], "pipelineScenarios": [pipeline],
+              "validation": {"category": "reproducible_reference"}}
+    attach_canonical_reference(method)
+    assert method["canonicalReference"]["measurement"]["symbol"] == "multiblock::sopls"
+    assert all(scenario["canonicalReferenceOperand"] == "reference" for scenario in (standalone, pipeline))
+
+
+def test_stock_so_pls_warning_checks_same_fit_calibration_rows():
+    from benchmarks.cross_binding.stage_spectral_sdk_preview import sopls_stock_warning
+
+    step = {"operation": "heldout_predict", "blocks": [2, 1], "params": {"n_components_per_block": [1, 1]}}
+    output = {"name": "heldout_response_values", "input_partition": "evaluate", "shape": [1, 1],
+              "stock_calibration": {"sample_ids": ["one", "two"], "predicted": [[1.0], [1.5]],
+                                    "fitted": [[0.75], [1.5]]}}
+    run = {"recipe": {"pipeline": [step]}, "dataset": {"fit": {"sample_ids": ["one", "two"]}},
+           "result": {"outputs": [output]}}
+    binding = {"recipe": {"pipeline": [dict(step)]}}
+    comparison = {"atol": 1e-10, "stock_calibration_delta": 0.25}
+    assert "0.25" in sopls_stock_warning(run, binding, comparison)
+    with pytest.raises(ValueError, match="disagrees with archive outputs"):
+        sopls_stock_warning(run, binding, {**comparison, "stock_calibration_delta": 0.3})
+    output["stock_calibration"]["sample_ids"].reverse()
+    with pytest.raises(ValueError, match="Invalid stock SO-PLS calibration observations"):
+        sopls_stock_warning(run, binding, comparison)

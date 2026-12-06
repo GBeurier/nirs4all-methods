@@ -24,6 +24,8 @@ SO_PLS = "models.multiblock.so_pls"
 # Labels of the two SO-PLS reference functions below. The SDK observation driver runs the same functions, so its
 # sealed reference rows carry these identities (stage_spectral_sdk_preview.OBSERVATION_REFERENCES).
 SO_PLS_R_CALIBRATION = "R multiblock::sopls fitted values at the full calibration component slice"
+SO_PLS_R_PREDICT = "multiblock::predict.sopls"
+SO_PLS_R_PREDICT_OPERATOR = "multiblock.predict.sopls"
 SO_PLS_HOLDOUT_CONTROL = (
     "Independent rank-one sequential block score projection through training-only orthogonalization"
 )
@@ -1470,58 +1472,100 @@ def relative_gain_reference(data):
     return np.loadtxt(values, delimiter=",", ndmin=2), versions
 
 
-_R_SOPLS_CALIBRATION = """
+_R_SOPLS_FIT = r"""
 suppressPackageStartupMessages(library(multiblock))
 args <- commandArgs(trailingOnly = TRUE)
 x <- as.matrix(read.csv(args[[1]], header = FALSE))
 y <- as.matrix(read.csv(args[[2]], header = FALSE))
 widths <- as.integer(strsplit(args[[3]], ",", fixed = TRUE)[[1]])
+components <- as.integer(strsplit(args[[4]], ",", fixed = TRUE)[[1]])
 names <- paste0("block", seq_along(widths))
 limits <- c(0, cumsum(widths))
-dataset <- data.frame(row.names = seq_len(nrow(x)))
-dataset$Y <- I(y)
-for (i in seq_along(widths)) {
-    dataset[[names[[i]]]] <- I(x[, (limits[[i]] + 1):limits[[i + 1]], drop = FALSE])
+block_frame <- function(matrix, response) {
+    frame <- data.frame(row.names = seq_len(nrow(matrix)))
+    frame$Y <- I(response)
+    for (i in seq_along(widths)) {
+        frame[[names[[i]]]] <- I(matrix[, (limits[[i]] + 1):limits[[i + 1]], drop = FALSE])
+    }
+    frame
 }
 formula <- reformulate(names, response = "Y")
-components <- rep(1, length(widths))
+dataset <- block_frame(x, y)
 fit <- sopls(formula, ncomp = components, data = dataset, validation = "none")
-slice <- which(dimnames(fit$fitted)[[3]] == paste(components, collapse = ","))
-stopifnot(length(slice) == 1)
+component_slice <- function(values) {
+    slice <- which(dimnames(values)[[3]] == paste(components, collapse = ","))
+    stopifnot(length(slice) == 1)
+    matrix(values[, , slice], nrow = dim(values)[[1]], ncol = dim(values)[[2]])
+}
+emit <- function(values) {
+    write.table(values, row.names = FALSE, col.names = FALSE, sep = ",")
+}
 cat(as.character(getRversion()), as.character(packageVersion("multiblock")), "\n")
-write.table(as.matrix(fit$fitted[, , slice]), row.names = FALSE, col.names = FALSE, sep = ",")
+"""
+
+_R_SOPLS_PREDICT = r"""
+query <- as.matrix(read.csv(args[[5]], header = FALSE))
+response <- matrix(0, nrow(query), ncol(y))
+heldout <- component_slice(predict(fit, newdata = block_frame(query, response), ncomp = components))
+changed <- component_slice(predict(fit, newdata = block_frame(query, response + 1000), ncomp = components))
+stopifnot(identical(heldout, changed))
+emit(heldout)
+emit(component_slice(predict(fit, newdata = dataset, ncomp = components)))
+emit(component_slice(fit$fitted))
 """
 
 
-def sopls_r_calibration(train, y, widths):
+def _sopls_r_run(train, y, widths, components, query=None):
     with tempfile.TemporaryDirectory() as work:
         x_path = Path(work) / "x.csv"
         y_path = Path(work) / "y.csv"
         np.savetxt(x_path, train, delimiter=",")
         np.savetxt(y_path, y, delimiter=",")
+        tail = "emit(component_slice(fit$fitted))"
+        extra = []
+        if query is not None:
+            query_path = Path(work) / "query.csv"
+            np.savetxt(query_path, query, delimiter=",")
+            tail, extra = _R_SOPLS_PREDICT, [str(query_path)]
         completed = subprocess.run(
             [
                 "Rscript",
                 "--vanilla",
                 "-e",
-                _R_SOPLS_CALIBRATION,
+                _R_SOPLS_FIT + tail,
                 str(x_path),
                 str(y_path),
                 ",".join(map(str, widths)),
+                ",".join(map(str, components)),
+                *extra,
             ],
-            check=True,
             capture_output=True,
             text=True,
             timeout=60,
         )
+    if completed.returncode:
+        raise RuntimeError(f"R multiblock SO-PLS failed\n{completed.stderr.strip()}")
     header, *values = completed.stdout.splitlines()
     runtime, package = header.split()
     if (runtime, package) != ("4.3.3", "0.8.10"):
-        raise ValueError(f"Unexpected SO-PLS calibration environment: {header}")
+        raise ValueError(f"Unexpected R SO-PLS environment: {header}")
     return np.loadtxt(values, delimiter=",", ndmin=2), {
         "R": runtime,
         "multiblock": package,
     }
+
+
+def sopls_r_calibration(train, y, widths):
+    return _sopls_r_run(train, y, widths, [1] * len(widths))
+
+
+def sopls_r_predict(train, y, widths, query, components):
+    """Return held-out and same-fit calibration predictions from the stock S3 method."""
+    values, versions = _sopls_r_run(train, y, widths, components, query)
+    if values.shape != (len(query) + 2 * len(train), y.shape[1]):
+        raise ValueError("R SO-PLS returned unexpected held-out or calibration dimensions")
+    heldout, predict_train, fitted_train = np.split(values, [len(query), len(query) + len(train)])
+    return heldout, predict_train, fitted_train, versions
 
 
 def pack_moments(result):

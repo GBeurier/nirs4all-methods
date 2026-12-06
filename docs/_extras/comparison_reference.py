@@ -212,6 +212,10 @@ def attach_canonical_reference(method):
         row = scenario.get("reference")
         if method["id"] == "preprocessing.scatter.snv":
             _declare_snv_reference(row)
+        if (method["id"] == "models.multiblock.so_pls" and row
+                and row.get("symbol") == "R multiblock::sopls fitted values at the full calibration component slice"):
+            row.update(name="multiblock", symbol="multiblock::sopls")
+            row.setdefault("note", "Fitted responses at the full calibration component slice.")
         if _named_implementation(row):
             *package, leaf = _identity(row)
             if leaf:
