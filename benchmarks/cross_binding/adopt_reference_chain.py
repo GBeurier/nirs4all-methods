@@ -45,9 +45,11 @@ from benchmarks.cross_binding.pipeline_qualification import (
 from benchmarks.cross_binding.run_classification_reference_chain import (
     PROFILE,
     RUN_ID,
+    shared_fields,
+)
+from benchmarks.cross_binding.run_classification_third_party import (
     cpp_archive,
     declared_tolerance,
-    shared_fields,
 )
 
 LABELS = "Different predicted class labels"

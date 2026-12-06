@@ -18,8 +18,8 @@ from benchmarks.cross_binding.classification_third_party import (
 from benchmarks.cross_binding.run_classification_reference_chain import (
     PROFILE,
     RUN_ID,
-    declared_tolerance,
 )
+from benchmarks.cross_binding.run_classification_third_party import case_operands, declared_tolerance
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "docs" / "_extras"))
 import comparison_reference
@@ -75,6 +75,19 @@ def _verify(chain: dict, cpp_shift: float = 0.0) -> dict:
 def test_declared_tolerance_is_the_field_atol_and_labels_stay_exact():
     assert declared_tolerance(CASE) == 1e-8
     assert declared_tolerance({"classOutputs": [{"field": "prediction_labels", "different_labels": 0}]}) == 0.0
+
+
+def test_third_party_case_uses_the_adopted_reference_and_native_cpp_archive(tmp_path):
+    relative = f"{LOGISTIC}/s"
+    case = {
+        **CASE,
+        "native": f"{relative}/python-binding.n4a",
+        "reference": f"{relative}/r-reference.n4a",
+        "cppNative": {"archive": f"{relative}/native-cpp/cpp-sdk-method.n4a"},
+    }
+    assert case_operands(tmp_path, LOGISTIC, case) == (
+        tmp_path / case["native"], tmp_path / case["reference"], tmp_path / case["cppNative"]["archive"], 1e-8,
+    )
 
 
 def test_reference_campaign_discovers_cpp_for_original_and_matched_cases(tmp_path):

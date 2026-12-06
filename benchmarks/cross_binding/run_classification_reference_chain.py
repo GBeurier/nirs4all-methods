@@ -52,6 +52,8 @@ from benchmarks.cross_binding.run_classification_third_party import (
     _members,
     _sdk_attr,
     _sdk_provenance,
+    cpp_archive,
+    declared_tolerance,
 )
 
 RUN_ID = "r-reference"
@@ -62,23 +64,6 @@ def shared_fields(result: dict, other: dict) -> dict:
     """The output blocks of ``result`` whose field the ``other`` result also carries (all of them, in their own order)."""
     names = {block["name"] for block in other["outputs"]}
     return {"outputs": [block for block in result["outputs"] if block["name"] in names]}
-
-
-def declared_tolerance(case: dict) -> float:
-    """The campaign tolerance of the declared per-class field of a staged case; labels are always exact."""
-    return max((field["atol"] for field in case["classOutputs"] if "atol" in field), default=0.0)
-
-
-def cpp_archive(root: Path, method: str, case: dict) -> Path:
-    """The C++ operand for the independent-chain measurement, confined to its case directory."""
-    folder = root / method / case["id"]
-    if operand := case.get("cppReference") or case.get("cppNative"):
-        path = root / operand["archive"]
-    else:
-        path = folder / "native-cpp" / "cpp-sdk-reference.n4a"
-    if not path.resolve().is_relative_to(folder.resolve()) or path.suffix != ".n4a":
-        raise ValueError(f"{method}/{case['id']}: invalid C++ operand path")
-    return path
 
 
 def run_case(root: Path, method: str, case: dict, core_sdk: Path, node: str) -> dict:

@@ -75,23 +75,52 @@ def _git(*arguments) -> str:
                           capture_output=True, text=True, check=True).stdout.strip()
 
 
-def run_case(profile: Profile, identifier: str, scenario: str, directory: Path, core_sdk: Path, node: str) -> dict:
-    """Run, compare and describe the third-party run of one staged matched case."""
-    receipt = json.loads((directory / identifier / "matched-receipt.json").read_bytes())
-    if PORTABLE_RUN not in {run["id"] for run in receipt["case"]["runs"]}:
-        raise ValueError(f"{identifier}: the matched receipt has no {PORTABLE_RUN} run")
-    portable_path = directory / identifier / f"{PORTABLE_RUN}.n4a"
+def declared_tolerance(case: dict) -> float:
+    """Use the declared tolerance for per-class fields and compare labels exactly."""
+    return max((row["atol"] for row in case["classOutputs"] if "atol" in row), default=0.0)
+
+
+def cpp_archive(root: Path, method: str, case: dict) -> Path:
+    """Locate the staged C++ operand inside its own case directory."""
+    folder = root / method / case["id"]
+    if operand := case.get("cppReference") or case.get("cppNative"):
+        path = root / operand["archive"]
+    else:
+        path = folder / "native-cpp" / "cpp-sdk-reference.n4a"
+    if not path.resolve().is_relative_to(folder.resolve()) or path.suffix != ".n4a":
+        raise ValueError(f"{method}/{case['id']}: invalid C++ operand path")
+    return path
+
+
+def case_operands(preview: Path, method: str, case: dict) -> tuple[Path, Path, Path, float]:
+    """Locate the staged operands and use the case's declared field tolerance."""
+    directory = preview / method / case["id"]
+    if relative := case.get("matchedReceipt"):
+        receipt = json.loads((preview / relative).read_bytes())
+        if PORTABLE_RUN not in {run["id"] for run in receipt["case"]["runs"]}:
+            raise ValueError(f"{case['id']}: the matched receipt has no {PORTABLE_RUN} run")
+        reference_run, = (run for host in receipt["hosts"] for run in host["runs"] if run["role"] == "reference")
+        comparison, = (row for row in receipt["case"]["comparisons"]
+                       if row["comparison_kind"] == "pipeline_vs_reference")
+        return (directory / f"{PORTABLE_RUN}.n4a", directory / f"{reference_run['id']}.n4a",
+                cpp_archive(preview, method, case), comparison["tolerance"])
+    return preview / case["native"], preview / case["reference"], cpp_archive(preview, method, case), declared_tolerance(case)
+
+
+def run_case(profile: Profile, case: dict, preview: Path, core_sdk: Path, node: str) -> dict:
+    """Run and seal one third-party profile against the staged reference."""
+    identifier = case["id"]
+    scenario = case.get("archiveScenario", identifier.removesuffix("-matched-routes"))
+    portable_path, reference_path, cpp_path, tolerance = case_operands(preview, profile.method, case)
     portable = _members(portable_path)
     read_archive(portable_path, core_sdk, node)  # Core verifies the container before its members are trusted
-    reference_path = next(directory / identifier / f"{host_run['id']}.n4a" for host in receipt["hosts"]
-                          for host_run in host["runs"] if host_run["role"] == "reference")
     reference = _members(reference_path)
+    read_archive(reference_path, core_sdk, node)
+    if portable["dataset_sha256"] != reference["dataset_sha256"]:
+        raise ValueError(f"{identifier}: the reference archive holds another dataset")
     recipe = third_party_recipe(portable["recipe"], profile)
     step = recipe["pipeline"][1]
     declared = step["observation"]
-    comparison = next(row for row in receipt["case"]["comparisons"]
-                      if row["comparison_kind"] == "pipeline_vs_reference")
-    tolerance = comparison["tolerance"]
     inputs = portable["dataset"]
     ids = inputs["evaluate"]["sample_ids"]
     recorder = Recorder(profile, np.array(inputs["fit"]["x"]), np.array(inputs["evaluate"]["x"]))
@@ -128,7 +157,8 @@ def run_case(profile: Profile, identifier: str, scenario: str, directory: Path, 
          "comparison_scope": SCOPE, "reference_archive_sha256": reference["sha256"]},
     ]
     if profile.equivalent:
-        cpp_path = directory / identifier / "native-cpp" / "cpp-sdk-reference.n4a"
+        if not cpp_path.is_file():
+            raise ValueError(f"{identifier}: the equivalence profile requires the C++ pipeline archive")
         cpp = _members(cpp_path)
         read_archive(cpp_path, core_sdk, node)
         if cpp["dataset_sha256"] != portable["dataset_sha256"]:
@@ -172,15 +202,13 @@ def _sdk_provenance() -> dict:
     }
 
 
-def staged_cases(preview: Path, methods) -> list[tuple[str, str, str]]:
-    """The matched classification cases of a staged preview as ``(method, identifier, scenario)``."""
+def staged_cases(preview: Path, method: str) -> list[dict]:
+    """Read the classifier scopes already staged for this method."""
     catalog = json.loads((preview / "index.json").read_bytes())
-    found = []
-    for method in methods:
-        for case in catalog[method]["cases"]:
-            if case.get("kind") == "classification" and case.get("matchedReceipt"):
-                found.append((method, case["id"], case["id"].removesuffix("-matched-routes")))
-    return found
+    cases = [case for case in catalog[method]["cases"] if case.get("kind") == "classification"]
+    if not cases:
+        raise ValueError(f"{method}: the preview has no staged classifier scopes")
+    return cases
 
 
 def replay(archives: list[Path], core_sdk: Path, node: str, factories: dict) -> list[dict]:
@@ -230,8 +258,8 @@ def main() -> int:
         profiles = [profile for profile in PROFILES[method]
                     if (profile.run_id in args.profile if args.profile else profile.equivalent)]
         for profile in profiles:
-            cases = [run_case(profile, identifier, scenario, args.preview / method, args.core_sdk, args.node)
-                     for found, identifier, scenario in staged_cases(args.preview, [method]) if found == method]
+            cases = [run_case(profile, case, args.preview, args.core_sdk, args.node)
+                     for case in staged_cases(args.preview, method)]
             for case in cases:
                 case.pop("_ids")
             (args.out / method).mkdir(parents=True, exist_ok=True)
