@@ -45,8 +45,13 @@ from benchmarks.cross_binding.build_conformance import (
     require_same_scope,
     rows_agree,
 )
-from benchmarks.cross_binding.classification_library_evidence import RECEIPT as CLASSIFICATION_LIBRARY_RECEIPT
-from benchmarks.cross_binding.classification_library_evidence import stage_libraries, staged_library_rows
+from benchmarks.cross_binding.classification_library_evidence import (
+    RECEIPT as CLASSIFICATION_LIBRARY_RECEIPT,
+)
+from benchmarks.cross_binding.classification_library_evidence import (
+    stage_libraries,
+    staged_library_rows,
+)
 from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
     stage_cpp_pipeline_replays,
     staged_cpp_reference,
@@ -56,13 +61,13 @@ from benchmarks.cross_binding.diagnostic_host_evidence import (
 )
 from benchmarks.cross_binding.diagnostic_host_evidence import (
     diagnostic_hosts,
+    diagnostic_reference_measurement,
     require_same_diagnostic_experiment,
     stage_diagnostic_hosts,
 )
 from benchmarks.cross_binding.diagnostic_live_cases import (
     SO_PLS_HOLDOUT_CONTROL,
     SO_PLS_R_CALIBRATION,
-    diagnostic_reference_identity,
 )
 from benchmarks.cross_binding.diagnostic_procedure_evidence import (
     RECEIPT as PROCEDURE_HOST_RECEIPT,
@@ -124,7 +129,9 @@ from benchmarks.cross_binding.pipeline_qualification import (
     validate_mixed_calibration,
     write_json,
 )
-from benchmarks.cross_binding.prediction_library_evidence import project_matched_prediction_slots
+from benchmarks.cross_binding.prediction_library_evidence import (
+    project_matched_prediction_slots,
+)
 from benchmarks.cross_binding.r_external_transform_evidence import (
     ADOPTED_ROUTE,
     library_row,
@@ -1139,23 +1146,19 @@ def diagnostic_pair(directory, method, case, sdk, node):
         records[role] = record
         paths[field] = f"{method}/{identifier}/{filename}"
         digests[field] = record["sha256"]
+        if role == "reference":
+            operands[field] = diagnostic_reference_measurement(record)
+            continue
         runtime = record["run"]["runtime"]
         [operator] = record["recipe"]["pipeline"]
-        implementation = operator["implementation"]
         operands[field] = {
-            "name": implementation,
-            "symbol": operator["operator"] if role == "binding" else implementation,
-            "version": runtime["methods_version"] if role == "binding" else "; ".join(
-                f"{package} {version}" for package, version in runtime["reference_versions"].items()
-            ),
-            "language": runtime.get("reference_language", "Python") if role == "reference" else "Python",
+            "name": operator["implementation"],
+            "symbol": operator["operator"],
+            "version": runtime["methods_version"],
+            "language": "Python",
             "status": "measured",
             "note": f"nirs4all {runtime['sdk_version']} · registered diagnostic controller",
         }
-        if role == "reference":
-            operands[field].update(diagnostic_reference_identity(
-                method, implementation, runtime["reference_versions"],
-            ))
     binding, reference = records["binding"], records["reference"]
     if binding["datasetSha256"] != reference["datasetSha256"]:
         raise ValueError(f"{method}/{identifier}: diagnostic test inputs differ")

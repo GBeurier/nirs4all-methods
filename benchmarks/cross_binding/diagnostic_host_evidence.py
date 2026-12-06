@@ -5,7 +5,9 @@ import json
 import shutil
 from pathlib import Path
 
-from benchmarks.cross_binding.cpp_pipeline_reference_evidence import external_comparisons
+from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
+    external_comparisons,
+)
 from benchmarks.cross_binding.diagnostic_live_cases import diagnostic_reference_identity
 from benchmarks.cross_binding.pipeline_qualification import (
     compare_diagnostic_outputs,
@@ -24,6 +26,19 @@ def archived_operand(root, name, sdk, node):
     archive = read_archive(root / name, sdk, node)
     (output,) = archive["result"]["outputs"]
     return archive, output
+
+
+def diagnostic_reference_measurement(archive):
+    [operator] = archive["recipe"]["pipeline"]
+    runtime = archive["run"]["runtime"]
+    implementation, versions = operator["implementation"], runtime["reference_versions"]
+    return {
+        "name": implementation, "symbol": implementation,
+        "version": "; ".join(f"{package} {version}" for package, version in versions.items()),
+        "language": runtime.get("reference_language", "Python"), "status": "measured",
+        "note": f"nirs4all {runtime['sdk_version']} · registered diagnostic controller",
+        **diagnostic_reference_identity(archive["run"]["method"], implementation, versions),
+    }
 
 
 def require_same_diagnostic_experiment(previous, replacement, sdk, node):
@@ -153,16 +168,7 @@ def _project_refreshed_diagnostic(root, core, yaml, method, case, scenario, refr
         raise ValueError(f"{prefix}: C++ fails the refreshed diagnostic scope")
     [binding_output], [reference_output] = binding["result"]["outputs"], reference["result"]["outputs"]
     fields = compare_diagnostic_outputs(binding_output, reference_output)
-    [operator] = reference["recipe"]["pipeline"]
-    runtime = reference["run"]["runtime"]
-    implementation, versions = operator["implementation"], runtime["reference_versions"]
-    scenario["reference"] = {
-        "name": implementation, "symbol": implementation,
-        "version": "; ".join(f"{package} {version}" for package, version in versions.items()),
-        "language": runtime.get("reference_language", "Python"), "status": "measured",
-        "note": f"nirs4all {runtime['sdk_version']} · registered diagnostic controller",
-        **diagnostic_reference_identity(method, implementation, versions),
-    }
+    scenario["reference"] = diagnostic_reference_measurement(reference)
     scenario["status"] = "pass"
     scenario["native"]["referenceCheck"] = "pass"
     case.update(reference=reference_path, diagnosticFields=fields,
