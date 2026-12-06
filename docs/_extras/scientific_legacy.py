@@ -646,7 +646,13 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                               'checks the equations. The R comparison uses the unscaled SIMPLS '
                               'profile of `multiblock::mbpls`. Its covariance-based block scores '
                               'can differ from equal block scores. '
-                              '[Standardized MB-PLS](mb_pls_standardized_simpls.md)'},
+                              '[Standardized MB-PLS](mb_pls_standardized_simpls.md)\n\n'
+                              'The SDK comparisons use the portable C++ prediction as their common basis. '
+                              'The R SDK runs unscaled `multiblock::mbpls`, `MBAnalysis::MBPLS` and '
+                              '`ade4::mbpls` on the same recorded calibration rows and held-out samples. '
+                              'Each archive contains the library call, version, block widths and component '
+                              'count. The differences measure alternative block weighting rules. The '
+                              'independent NumPy reconstruction remains a separate scientific check.'},
  'mir_pls': {'implementation': 'The pseudoinverse regularizer is fixed at $10^{-6}$. Treat this as '
                                'a compact library-specific variant and validate it directly rather '
                                'than attributing properties of unrelated MIR or OSC algorithms.',
@@ -894,7 +900,14 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
  'sparse_pls_da': {'implementation': 'The C result wrapper performs argmax over class scores and '
                                      'emits zero/one entries. Probability calibration, softmax '
                                      'conversion, and rejection thresholds are not part of this '
-                                     'method.',
+                                     'method.\n\n'
+                                     'The direct comparison uses R 4.3.3 and `spls` 2.3-2 with SIMPLS, two '
+                                     'components, `eta = 0.25`, and the same argmax rule. On the 44 × 28 '
+                                     'and 63 × 12 designs, every held-out class matched portable C++. '
+                                     'The maximum absolute decision-score differences were `6.62e-3` '
+                                     'and `3.44e-3`, above the `1e-8` tolerance. The R comparison '
+                                     'qualifies the class labels. Portable C++ supplies the basis for '
+                                     'numeric score conformance.',
                    'paper': 'Lê Cao, K.-A., Rossouw, D., Robert-Granié, C. & Besse, P. (2008). *A '
                             'sparse PLS for variable selection when integrating omics data*. '
                             'Statistical Applications in Genetics and Molecular Biology 7(1). '

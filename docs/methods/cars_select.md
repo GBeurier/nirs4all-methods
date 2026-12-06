@@ -75,11 +75,11 @@ The source signature has additional required inputs, so no example call is fabri
 
 - 📐 **`ref.matlab_libpls`** (matlab · libpls) — `libPLS` 1.95 · diagnostic comparison — Octave-bridged libPLS 1.95 `carspls(X, y, A, fold, method, num)`, simplified mode with five folds and MT19937 seed 0. Methods uses different elimination, validation and random draws.
 
-- 📐 **`ref.r_carsalgo`** (R · carsAlgo) — `carsAlgo` 0.5.0 and `pls` 2.8-5 · external comparison — Runs stock CARS with 50 Monte Carlo runs per iteration, the case's fold count and component cap, and its recorded seed. The package uses its own feature budget and coefficient-weighted draws. Set agreement is measured independently for each scenario. [Package reference](https://cran.r-project.org/web/packages/carsAlgo/refman/carsAlgo.html)
+- 📐 **`ref.r_carsalgo`** (R · carsalgo) — `carsAlgo` 0.5.0 · diagnostic comparison — Stock `carsAlgo::fit` uses the recorded seed, fold count and component cap with 50 Monte Carlo runs in the default comparison. It uses its own feature budget and coefficient-weighted draws. Set agreement is measured for each scenario. The fit uses `pls` 2.8-5. [Package reference](https://cran.r-project.org/web/packages/carsAlgo/refman/carsAlgo.html)
 
-- 📐 **`ref.r_enpls`** (R · enpls) — `enpls` 6.1.1 · diagnostic comparison — R `enpls::enpls.fs(method='mc')` ranks ensemble variable importance. It uses a different selection rule from CARS.
+- 📐 **`ref.r_enpls`** (R · enpls) — `enpls` 6.1.1 · diagnostic comparison — R enpls::enpls.fs(method='mc') supplies Monte Carlo ensemble importance. It ranks variables without the CARS elimination path.
 
-- 📐 **`ref.r_pls`** (R · pls) — `pls` 2.8-5 · adapted control — The qualification harness applies the Methods coefficient-pruning and validation rules around `pls::simpls.fit`. This tests the declared policy on matched inputs. The stock `pls` package supplies the fit primitive.
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — The qualification harness applies the Methods coefficient-pruning and validation rules around R `pls::simpls.fit`. The stock `pls` package supplies the fit primitive.
 
 :::
 

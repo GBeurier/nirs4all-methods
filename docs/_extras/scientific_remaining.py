@@ -47,7 +47,11 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "implementation": "The generic `models.multiblock.mb_pls_standardized_simpls` role uses "
         "`n4m_estimators_mb_pls_fit` with predictor scaling and the SIMPLS solver. It stores an "
         "affine predictor in the original feature coordinates. The independent R comparison uses "
-        "`multiblock::mbpls` with `scale=TRUE`, `blockScale='sqrtnvar'` and `method='simpls'`.",
+        "`multiblock::mbpls` with `scale=TRUE`, `blockScale='sqrtnvar'` and `method='simpls'`.\n\n"
+        "The SDK comparisons configure `MBAnalysis::MBPLS` with column and block scaling and "
+        "`ade4::mbpls` with column scaling and uniform block inertia. Each archived recipe records "
+        "the exact call and the block widths for a calibration refit and held-out prediction. The "
+        "comparison table reports their measured differences from `multiblock::mbpls`.",
         "provenance": _REPO + "cpp/src/core/mb_pls.cpp",
     },
     "preprocessing_scaling_block_rms": _entry(
@@ -1429,7 +1433,12 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "it as a third party for the single option set it has: centre and scale with the "
         "sample standard deviation (`ddof=1`). It has no `ddof=0`, centre-only or scale-only "
         "form, so those option sets never carry a prospectr claim, and on an exactly "
-        "constant row it is NaN (0 / 0) where n4m returns an exact zero row.",
+        "constant row it is NaN (0 / 0) where n4m returns an exact zero row.\n\n"
+        "The SDK suite separates the constant-row test from the nonconstant spectra used to compare "
+        "`prospectr`. Both use tall, wide, and square matrices with an isolated outlier. The release "
+        "matrix derives the applicability of `prospectr` from the archived parameters and input rows. "
+        "When a scenario uses options the R function cannot express, the matrix records the reason "
+        "and the archive identity.",
         "`n4m.transform.scatter.SNV` wraps `n4m_transform_snv_*`; row mean/variance and flags "
         "are in `preprocessing/scatter/snv.c`.",
         "https://doi.org/10.1366/0003702894202201; "

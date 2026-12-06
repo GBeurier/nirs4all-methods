@@ -48,5 +48,9 @@ Reflectance and transmittance ranges overlap, so classification is inherently am
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/utilities/signal_type_detector.c
 
+## Catalog note
+
+Estimates absorbance, fractional or percent reflectance, and fractional or percent transmittance from the supplied spectra. Ignores NaN observations. An optional wavelength axis in nanometres adds water-band cues. Confidence below the configured threshold returns an unknown signal type.
+
 
 _See also_: [methods index](index.md).

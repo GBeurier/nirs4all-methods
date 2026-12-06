@@ -141,12 +141,23 @@
         "tolerance": 0.0,
         "version": "1.95"
       },
+      "ref.r_carsalgo": {
+        "comparison": "diagnostic",
+        "id": "r_carsalgo",
+        "language": "R",
+        "library": "carsAlgo",
+        "notes": "Stock `carsAlgo::fit` uses the recorded seed, fold count and component cap with 50 Monte Carlo runs in the default comparison. It uses its own feature budget and coefficient-weighted draws. Set agreement is measured for each scenario. The fit uses `pls` 2.8-5. [Package reference](https://cran.r-project.org/web/packages/carsAlgo/refman/carsAlgo.html)",
+        "quality": "strict",
+        "role": "carsalgo",
+        "tolerance": 0.0,
+        "version": "0.5.0"
+      },
       "ref.r_enpls": {
         "comparison": "diagnostic",
         "id": "r_enpls",
         "language": "R",
         "library": "enpls",
-        "notes": "R `enpls::enpls.fs(method='mc')` is the closest installable approximation of CARS — Monte-Carlo subsampling + importance ranking. The algorithm differs from the competitive-adaptive-reweighted-sampling original (Li et al. 2009), so set overlap is qualitative.",
+        "notes": "R enpls::enpls.fs(method='mc') supplies Monte Carlo ensemble importance. It ranks variables without the CARS elimination path.",
         "quality": "strict",
         "role": "enpls",
         "tolerance": 0.0,
@@ -157,7 +168,7 @@
         "id": "r_pls",
         "language": "R",
         "library": "pls",
-        "notes": "R pls::simpls.fit with exponential feature counts and coefficient-magnitude pruning. The first minimum pooled validation error selects the subset.",
+        "notes": "The qualification harness applies the Methods coefficient-pruning and validation rules around R `pls::simpls.fit`. The stock `pls` package supplies the fit primitive.",
         "quality": "strict",
         "role": "r",
         "tolerance": 0.0,
@@ -1551,6 +1562,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "3ba5561dd73fca413ad837972f4ebfa945b12a1aba70671f9914fc208dc9f689"
+    "sha256": "f230e02d98c26e510ea53d75bb4909925840c5a8179499bd11cd35b59fbb81b0"
   }
 }

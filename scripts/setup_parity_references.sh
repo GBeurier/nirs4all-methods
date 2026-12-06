@@ -53,7 +53,7 @@ if [ "$DO_R" -eq 1 ]; then
   if command -v "$R_BIN" >/dev/null 2>&1 || [ -x "$R_BIN" ]; then
     # mbpls intentionally excluded (unused; broken vs sklearn 1.8).
     "$R_BIN" --vanilla -e '
-      pkgs <- c("plsVarSel","enpls","multiblock","plsRglm","plsRcox","chemometrics",
+      pkgs <- c("plsVarSel","enpls","carsAlgo","multiblock","plsRglm","plsRcox","chemometrics",
                 "JICO","ropls","mixOmics","sgPLS","mdatools","mboost","softImpute",
                 "survival","survAUC","rms","permute","prospectr","pls","spls",
                 "OmicsPLS","kernlab","corpcor","genalg","baseline","EMSC","wavelets",

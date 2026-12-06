@@ -10,8 +10,7 @@ Reference notes for the benchmark registry are kept in
 Regenerate the method pages from the repository root:
 
 ```bash
-python docs/_extras/build_methods.py --strict --no-bench
-python docs/_extras/generate_scientific_reference_index.py
+make docs-refresh
 python -m pytest docs/_extras/test_methods_doc_lint.py docs/_extras/test_method_navigation.py docs/_extras/test_method_scientific_coverage.py -q
 make docs-html
 ```

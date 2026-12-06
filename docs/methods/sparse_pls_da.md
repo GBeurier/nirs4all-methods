@@ -32,20 +32,13 @@ Sparse multiclass discrimination with one-hot responses and an interpretable wav
 
 ### Limits and validation
 
-The predicted class comes from the largest fitted dummy-response score. The
-decision scores are uncalibrated.
-
-An additional direct comparison used R 4.3.3 and `spls` 2.3-2 with SIMPLS,
-two components, `eta = 0.25`, and the same argmax rule. The R run was repeated
-on the archived calibration and held-out rows. On the 44 × 28 and 63 × 12
-designs, every predicted class matched the portable C++. The maximum absolute
-decision-score differences were `6.62e-3` and `3.44e-3`, respectively, above
-the `1e-8` tolerance. The R row is a comparison of the declared class labels.
-The native C++ implementation remains the basis for numeric score conformance.
+The prediction surface emits an argmax class and one-hot output, not calibrated softmax probabilities.
 
 ### Implementation
 
 The C result wrapper performs argmax over class scores and emits zero/one entries. Probability calibration, softmax conversion, and rejection thresholds are not part of this method.
+
+The direct comparison uses R 4.3.3 and `spls` 2.3-2 with SIMPLS, two components, `eta = 0.25`, and the same argmax rule. On the 44 × 28 and 63 × 12 designs, every held-out class matched portable C++. The maximum absolute decision-score differences were `6.62e-3` and `3.44e-3`, above the `1e-8` tolerance. The R comparison qualifies the class labels. Portable C++ supplies the basis for numeric score conformance.
 
 ### Sources and provenance
 

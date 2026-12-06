@@ -81,6 +81,7 @@
       "has_python_reference": false,
       "has_r_reference": true,
       "extra_reference_roles": [
+        "carsalgo",
         "enpls",
         "libpls"
       ],

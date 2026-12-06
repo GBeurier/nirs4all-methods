@@ -38,11 +38,7 @@ Block scaling determines influence; concatenation-compatible outputs should not 
 
 The generic `models.multiblock.mb_pls` role uses the equal-block-score profile of `n4m_estimators_mb_pls_fit`. Supply ordered block widths that sum to the feature count. The fitted affine predictor keeps the calibration intercept. An independent NumPy reconstruction checks the equations. The R comparison uses the unscaled SIMPLS profile of `multiblock::mbpls`. Its covariance-based block scores can differ from equal block scores. [Standardized MB-PLS](mb_pls_standardized_simpls.md)
 
-The SDK comparisons use the portable C++ prediction as their common basis. The R SDK runs
-unscaled `multiblock::mbpls`, `MBAnalysis::MBPLS` and `ade4::mbpls` on the same recorded
-calibration rows and held-out samples. Each archive contains the library call, version,
-block widths and component count. The differences measure alternative block weighting
-rules. The independent NumPy reconstruction remains a separate scientific check.
+The SDK comparisons use the portable C++ prediction as their common basis. The R SDK runs unscaled `multiblock::mbpls`, `MBAnalysis::MBPLS` and `ade4::mbpls` on the same recorded calibration rows and held-out samples. Each archive contains the library call, version, block widths and component count. The differences measure alternative block weighting rules. The independent NumPy reconstruction remains a separate scientific check.
 
 ### Sources and provenance
 
@@ -59,7 +55,7 @@ Current implementation: [cpp/src/core/mb_pls.cpp](https://github.com/GBeurier/ni
 from n4m.roles import MBPLS
 ```
 
-Source signature: `MBPLS(*, n_components = 2)` ([`n4m/roles/_generated.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3085)).
+Source signature: `MBPLS(*, n_components = 2)` ([`n4m/roles/_generated.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3169)).
 
 **R (source-verified):** [`mb_pls(formula, data, ncomp = 2L, block_sizes, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_methods.R).
 

@@ -53,7 +53,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_compo
 
 ## Catalog note
 
-Finite nonnegative loss divided by a finite strictly-positive matched baseline. Native calculation, atomic output, no inferred matching or uncertainty.
+Finite nonnegative loss divided by a finite strictly-positive matched baseline. Native calculation, atomic output, no inferred matching or uncertainty. The generic procedure accepts one loss column in X and one baseline column in y. It returns loss_ratios in sample order. An invalid loss, baseline or quotient returns an explicit refusal.
 
 
 _See also_: [methods index](index.md).

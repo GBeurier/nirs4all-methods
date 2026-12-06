@@ -3,7 +3,7 @@ stopifnot(getRversion() == "4.3.3")
 versions <- c(survival = "3.8-3", softImpute = "1.4-3",
               pls = "2.8-5", OmicsPLS = "2.1.0", mdatools = "0.15.0",
               plsVarSel = "0.10.0", mboost = "2.9-11", chemometrics = "1.4.4",
-              spls = "2.3-2", enpls = "6.1.1", plsRglm = "1.7.0",
+              spls = "2.3-2", enpls = "6.1.1", carsAlgo = "0.5.0", plsRglm = "1.7.0",
               multiblock = "0.8.10", ade4 = "1.7-24", MBAnalysis = "2.1.1",
               prospectr = "0.2.8", quadprog = "1.5-8",
               twinning = "1.1", JICO = "0.1", kernlab = "0.9-33",

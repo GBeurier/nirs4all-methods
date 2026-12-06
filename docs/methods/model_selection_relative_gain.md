@@ -55,7 +55,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/ranking/rank
 
 ## Catalog note
 
-Paired strictly-positive loss relative gains and optional DerSimonian-Laird random effects, only with caller-supplied sampling variances of the relative effects. No fold-derived uncertainty.
+Paired strictly-positive loss relative gains and optional DerSimonian-Laird random effects, only with caller-supplied sampling variances of the relative effects. No fold-derived uncertainty. The generic procedure reads baseline loss and candidate loss from the first two X columns. An optional third column holds the caller-supplied sampling variance of the relative effect. The optional labels operand is a zero-or-one presence mask aligned to sample IDs.
 
 
 _See also_: [methods index](index.md).

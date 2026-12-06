@@ -53,7 +53,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/ranking/rank
 
 ## Catalog note
 
-Comparable-block rankings: Elo, L2 batch Bradley-Terry, pairwise TrueSkill1, pairwise Weng-Lin Bradley-Terry, mean ranks and tie-corrected complete-block Friedman chi-square approximation. Explicit missingness, connectivity, convergence and posterior approximation warnings.
+Comparable-block rankings: Elo, L2 batch Bradley-Terry, pairwise TrueSkill1, pairwise Weng-Lin Bradley-Terry, mean ranks and tie-corrected complete-block Friedman chi-square approximation. Explicit missingness, connectivity, convergence and posterior approximation warnings. Comparison blocks are rows and candidates are columns. The generic procedure accepts an optional zero-or-one presence matrix in X_target with the same shape. Without it every score must be present. It returns the native candidates and summary matrices in the order documented in ranking.h. Friedman inference uses only complete blocks.
 
 
 _See also_: [methods index](index.md).
