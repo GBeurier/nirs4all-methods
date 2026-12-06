@@ -50,6 +50,8 @@ PAIRED = "qualification_paired_calibration"
 EXTERNAL = "qualification_external_parameter"
 AXIS_CONVERSION = "qualification_axis_conversion"
 ENCODING = "qualification_in_memory_encoding"
+PAIRED_TRANSFER_REFERENCE = "sklearn.linear_model (paired transfer)"
+PAIRED_FIXTURE_FEATURES = 8
 
 
 class TransferReference:
@@ -437,7 +439,7 @@ ENCODERS = {"LVSE": LVSE, "GCU": GCU}
 REFERENCE_FACTORIES = {
     "numpy.linalg.svd (LVSE)": LocalVarianceReference,
     "sklearn.decomposition.NMF (GCU)": NonnegativeCodeReference,
-    "sklearn.linear_model (paired transfer)": TransferReference,
+    PAIRED_TRANSFER_REFERENCE: TransferReference,
     "numpy.mean (paired local centering)": CenteringReference,
     "astropy.units.spectral (physical axis conversion)": AstropyAxisReference,
     "sklearn.linear_model (external-parameter regression)": ExternalParameterReference,
@@ -542,7 +544,7 @@ def observations(name, fit, evaluate):
 
 def paired_cases():
     for width in (4, 9):
-        x = np.empty((2 * width, 8))
+        x = np.empty((2 * width, PAIRED_FIXTURE_FEATURES))
         for case in transfer_cases(x):
             if case.target_domain is None:
                 continue
@@ -603,7 +605,7 @@ def paired_cases():
                 donor = (
                     "numpy.mean (paired local centering)"
                     if factory is roles.LocalCentering
-                    else "sklearn.linear_model (paired transfer)"
+                    else PAIRED_TRANSFER_REFERENCE
                 )
                 yield (
                     method_id,

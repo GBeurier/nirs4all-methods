@@ -188,8 +188,9 @@ def _comparison(edge, cell):
 
 def add_direct_evidence(view, filename, receipt, cells):
     methods = {method["id"]: method for method in view["methods"]}
-    hardware = timing_hardware(receipt)
+    receipt_hardware = timing_hardware(receipt)
     for cell in cells:
+        hardware = timing_hardware(cell) if "host" in cell else receipt_hardware
         method = methods[cell["method"]]
         case = cell["scenario"]
         canonical = cell["canonical_reference"]
@@ -252,6 +253,7 @@ def add_direct_evidence(view, filename, receipt, cells):
             "variants": [rows["python_roles"]] if "python_roles" in rows else [],
             "libraries": [value for key, value in rows.items()
                           if key not in {canonical, "native_c_abi", "python_roles"}],
+            **({"basisNote": case["description"]} if case.get("description") else {}),
             **seed_fields(method, case.get("parameters"), case.get("seed")),
         })
         view["scenarioCount"] += 1

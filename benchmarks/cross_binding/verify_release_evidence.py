@@ -342,11 +342,12 @@ def _reviewed_native_replays(rows: list[dict], crosswalk: dict) -> set[str]:
 
 def _live_spectral_receipts(
     directory: Path, rows: list[dict], revision: str, portable_digest: str | None,
+    *, require_beads: bool = True,
 ) -> tuple[list[str], list[str]]:
     """Replay only measured spectral outputs from the bound native build."""
     cells = [row for row in rows if row.get("canonical_reference") == "spectral_reference"]
     if not cells:
-        return [], ["Missing live spectral evidence for the authors’ BEADS reference"]
+        return [], ["Missing live spectral evidence"]
     receipt_path = directory / "live-spectral-v1.json"
     try:
         receipt = json.loads(receipt_path.read_bytes())
@@ -388,7 +389,8 @@ def _live_spectral_receipts(
     beads_digests = {
         f"live-spectral/{BEADS}/{name}/beads": sha for name, sha in BEADS_INPUT_SHA256.items()
     }
-    issues.extend(f"{case}: missing required BEADS comparison" for case in sorted(beads_shapes.keys() - found.keys()))
+    if require_beads:
+        issues.extend(f"{case}: missing required BEADS comparison" for case in sorted(beads_shapes.keys() - found.keys()))
     for row in cells:
         case = row["scenario"]["id"]
         try:

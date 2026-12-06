@@ -111,6 +111,31 @@ interval for each feature. The generic variance-components procedure accepts
 confidence levels strictly between zero and one. Its default of zero returns
 the REML estimates without computing the interval.
 
+### Calibration transfer
+
+The paired-domain designs fit on 32 calibration pairs and evaluate five
+held-out spectra with 4 or 9 features. Target-domain rows are shuffled and
+joined by sample ID before fitting. The cases include a coupled affine map,
+featurewise scaling, and contamination of four calibration pairs. The
+slope/bias profile fits one univariate scikit-learn regression per feature
+and uses tall, wide and square calibration matrices.
+
+Both modes use the scikit-learn fits defined by the SDK qualification
+controllers. The direct command uses the same binary32 fixture values,
+promoted to binary64 for fitting and evaluation. It records the reference
+parameters, the maximum absolute difference, and the host for the one-thread
+fit and transform times. The direct tolerance is 1e-12 absolute.
+
+With the Python SDK installed in the qualification environment and the native
+spectral probe built in the `dev-release` preset, run the group from the
+repository root.
+
+```bash
+N4M_LIB_PATH="$PWD/build/dev-release/cpp/src/libn4m.so" \
+  python -m benchmarks.cross_binding.spectral_live_evidence \
+  --calibration-transfer-only --out /tmp/n4m-calibration-transfer
+```
+
 ### OnPLS and SO-PLS observations
 
 The OnPLS protocol compares the centered reconstruction of the first

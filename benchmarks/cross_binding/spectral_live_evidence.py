@@ -25,6 +25,7 @@ import numpy as np
 
 from benchmarks.cross_binding import diagnostic_live_cases
 from benchmarks.cross_binding import spectral_estimator_probe as native_probe
+from benchmarks.cross_binding.execution_host import execution_host
 from benchmarks.cross_binding.qualify_predict import REPO, digest, store_array, timing
 from benchmarks.cross_binding.replay_evidence import replay
 from benchmarks.cross_binding.validation_limits import BEADS_INPUT_SHA256
@@ -1056,7 +1057,7 @@ def verify_declared_unit(fitted, axis_unit) -> None:
         )
 
 
-def measure(out, name, case, native_metadata, probe, library):
+def measure(out, name, case, native_metadata, probe, library, *, threads=None):
     from n4m import roles
 
     parameters = case.params
@@ -1192,6 +1193,7 @@ def measure(out, name, case, native_metadata, probe, library):
             case.method in AXIS_RESULTS,
             case.evaluation_target,
             target_domain=case.target_domain,
+            threads=threads,
         )
         if case.method.endswith(("_pca", "_svd")):
             values = canonical_scores(values)
@@ -2298,6 +2300,57 @@ def transfer_cases(x):
     )
 
 
+def calibration_transfer_cases():
+    """Use the same stock references and input precision as the SDK profiles."""
+    from benchmarks.cross_binding.qualification_scenarios import SCENARIOS, generate
+    from benchmarks.cross_binding.run_domain_transform_qualification import (
+        PAIRED_FIXTURE_FEATURES,
+        PAIRED_TRANSFER_REFERENCE,
+        TransferReference,
+        aligned_values,
+        paired_cases,
+    )
+    from benchmarks.cross_binding.run_transform_qualification import SlopeBiasReference
+
+    def paired_reference(train, target, query, parameters):
+        return TransferReference(**parameters).fit(train, X_target=target).transform(query)
+
+    for method, scenario, _, inputs, donor, reference_params, _, params in paired_cases():
+        if donor != PAIRED_TRANSFER_REFERENCE:
+            continue
+        train = np.asarray(inputs["fit"]["x"], dtype=np.float64)
+        query = np.asarray(inputs["evaluate"]["x"], dtype=np.float64)
+        target = aligned_values(inputs["fit"]["sample_ids"], inputs["target_domain"], "x")
+        yield Case(
+            method, scenario, train, donor, ("scikit-learn",),
+            partial(paired_reference, train, target, query, reference_params),
+            params, evaluation=query, target_domain=target,
+            seed=20261203 + PAIRED_FIXTURE_FEATURES, rtol=0.0, atol=1e-12,
+            description="Fit on identity-aligned paired calibration rows and transform held-out spectra.",
+            evidence={"reference_parameters": reference_params},
+        )
+
+    def slope_bias_reference(train, target, query):
+        return SlopeBiasReference().fit(train, target).transform(query)
+
+    for scenario in SCENARIOS[:3]:
+        design = generate(scenario)
+        # The SDK stores spectra and target values in binary32 before fitting in binary64.
+        train, target, query = (
+            design[key].astype(np.float32).astype(np.float64)
+            for key in ("x_train", "y_train", "x_eval")
+        )
+        target = target[:, :1]
+        yield Case(
+            "preprocessing.transfer.slope_bias", scenario.id, train,
+            "sklearn.linear_model.LinearRegression (per channel)", ("scikit-learn",),
+            partial(slope_bias_reference, train, target[:, 0], query),
+            evaluation=query, target=target, seed=scenario.seed, rtol=0.0, atol=1e-12,
+            description="Fit a slope and intercept per feature against one calibration response.",
+            evidence={"reference_parameters": {"fit_intercept": True}},
+        )
+
+
 def spectral_encoding_cases(x):
     from sklearn.decomposition import NMF
 
@@ -3182,6 +3235,7 @@ def live_spectral_results(
     augmentation_only: bool = False,
     filters_only: bool = False,
     diagnostics_only: bool = False,
+    calibration_transfer_only: bool = False,
 ) -> list[dict]:
     from n4m import version as n4m_version
     from n4m._ffi import lib, library_path
@@ -3206,6 +3260,17 @@ def live_spectral_results(
         strict=True,
     )
     probe = native_probe.find_probe(library)
+    if calibration_transfer_only:
+        from threadpoolctl import threadpool_limits
+
+        host = {**execution_host(), "threads_per_cell": 1, "concurrent_cells": 1}
+        with threadpool_limits(limits=1):
+            rows.extend(
+                {**measure(out, "calibration", case, native_metadata, probe, library, threads=1),
+                 "host": host}
+                for case in calibration_transfer_cases() if wanted(case)
+            )
+        return rows
     if diagnostics_only or not (
         scoped_preprocessing_only or augmentation_only or filters_only
     ):
@@ -3259,23 +3324,28 @@ def main():
         action="append",
         help="Run only the cases for this catalog ID; repeat it to run several IDs in one grouped run",
     )
-    parser.add_argument(
+    profiles = parser.add_mutually_exclusive_group()
+    profiles.add_argument(
         "--scoped-preprocessing-only",
         action="store_true",
         help="Measure only the added preprocessing cases",
     )
-    parser.add_argument(
+    profiles.add_argument(
         "--augmentation-only",
         action="store_true",
         help="Measure the augmentation cases only",
     )
-    parser.add_argument(
+    profiles.add_argument(
         "--filters-only", action="store_true", help="Measure the filter cases only"
     )
-    parser.add_argument(
+    profiles.add_argument(
         "--diagnostics-only",
         action="store_true",
         help="Measure the diagnostic cases only",
+    )
+    profiles.add_argument(
+        "--calibration-transfer-only", action="store_true",
+        help="Measure calibration transfer against the same stock references as the SDK profiles",
     )
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
@@ -3288,6 +3358,7 @@ def main():
         augmentation_only=args.augmentation_only,
         filters_only=args.filters_only,
         diagnostics_only=args.diagnostics_only,
+        calibration_transfer_only=args.calibration_transfer_only,
     )
     if not results:
         parser.error(f"No live spectral cases for {args.method!r}")

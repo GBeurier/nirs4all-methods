@@ -1050,6 +1050,20 @@ def _project_direct(cell):
     return scenario
 
 
+def test_direct_cell_uses_its_own_measured_hardware():
+    cell = _documented_beads_cell()
+    timing = {"unit": "ms", "scope": "fit and transform", "statistic": "median", "sample_count": 3}
+    cell["host"] = {"cpu_model": "Calibration host", "measurement_source": "local", "threads_per_cell": 1}
+    cell["operands"]["native_c_abi"]["timing"] = {**timing, "value": 0.02}
+    cell["operands"]["spectral_reference"]["timing"] = {**timing, "value": 0.3}
+    scenario = _project_direct(cell)
+    assert scenario["hardware"]["threadsPerCell"] == 1
+    assert scenario["hardware"]["cpu"] == "Calibration host"
+    assert scenario["native"]["milliseconds"] == 0.02
+    assert scenario["reference"]["milliseconds"] == 0.3
+    assert "milliseconds" not in scenario["variants"][0]
+
+
 def test_direct_projection_points_pybaselines_at_the_documented_limit_without_touching_the_measurement():
     from benchmarks.cross_binding.validation_limits import (
         BEADS_LIMIT_NOTE,
