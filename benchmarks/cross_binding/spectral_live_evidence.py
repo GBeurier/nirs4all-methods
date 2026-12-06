@@ -809,6 +809,7 @@ def r_prospectr(mode, fit, evaluation):
 
 
 PROSPECTR_SNV_OPTIONS = (True, True, 1)
+SNV_REFERENCE_CALL = "numpy.mean + numpy.std"
 PROSPECTR_SNV_DESCRIPTION = (
     "prospectr::standardNormalVariate is a third-party comparator, not the reference: it centres each row on its mean "
     "and divides by the sample standard deviation (ddof 1), has no ddof 0, centre-only or scale-only form, and returns "
@@ -820,6 +821,15 @@ PROSPECTR_MSC_DESCRIPTION = (
     "the slope. With a reference whose mean is far above its spread (offset +500: kappa about 1.4e6) it loses precision "
     "against a centred two-pass least-squares solve and QR (6.1e-8 against 2.3e-13 for n4m), so it is not the reference."
 )
+
+
+def standard_normal_variate(X, *, with_mean, with_std, ddof, axis):
+    """Rowwise NumPy mean and standard deviation with an identity scale for constant rows."""
+    output = X - X.mean(axis=axis, keepdims=True) if with_mean else X
+    if not with_std:
+        return output
+    scale = X.std(axis=axis, ddof=ddof, keepdims=True)
+    return output / np.where(scale == 0, 1, scale)
 
 
 def prospectr_snv_refusal(params, rows):
@@ -1803,18 +1813,6 @@ def scatter_cases(x, rng):
             description=description,
         )
 
-    def snv(center_row, scale_row, ddof):
-        result = (
-            evaluation - evaluation.mean(axis=1, keepdims=True)
-            if center_row
-            else evaluation
-        )
-        return (
-            result / evaluation.std(axis=1, ddof=ddof, keepdims=True)
-            if scale_row
-            else result
-        )
-
     for center_row, scale_row, ddof in (
         (True, True, 0),
         (True, True, 1),
@@ -1829,10 +1827,8 @@ def scatter_cases(x, rng):
         yield case(
             "snv",
             variant,
-            "numpy.mean + numpy.std",
-            lambda center_row=center_row, scale_row=scale_row, ddof=ddof: snv(
-                center_row, scale_row, ddof
-            ),
+            SNV_REFERENCE_CALL,
+            lambda params=params: standard_normal_variate(evaluation, **params, axis=1),
             params,
             third_party=comparator,
             description=PROSPECTR_SNV_DESCRIPTION if comparator else None,

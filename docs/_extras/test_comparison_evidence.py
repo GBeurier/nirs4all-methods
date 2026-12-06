@@ -22,6 +22,23 @@ def test_diagnostic_parity_preserves_signed_infinities_and_accepts_either_compar
     assert outcome(dict(binding, exact_row_match=False), {"status": "ok"}, False) == "fail"
 
 
+def test_snv_uses_one_measured_numpy_reference_in_both_execution_modes():
+    from comparison_reference import attach_canonical_reference
+
+    reference = {"name": "NumPy", "version": "2.5.5", "language": "Python", "status": "measured"}
+    direct = {"reference": dict(reference, symbol="numpy.mean + numpy.std", analyticalControl=True),
+              "native": {"name": "n4m", "language": "C++", "executionRoute": "native_c_abi", "referenceCheck": "pass"},
+              "variants": [], "libraries": []}
+    sdk = {"reference": dict(reference, symbol="numpy.mean+numpy.std"), "variants": [], "libraries": []}
+    method = {"id": "preprocessing.scatter.snv", "validation": {"category": "reproducible_reference"},
+              "scenarios": [direct], "pipelineScenarios": [sdk]}
+    attach_canonical_reference(method)
+    assert method["canonicalReference"]["kind"] == "external"
+    assert method["canonicalReference"]["measurement"]["symbol"] == "numpy.mean + numpy.std"
+    assert direct["canonicalReferenceOperand"] == sdk["canonicalReferenceOperand"] == "reference"
+    assert direct["reference"]["composition"] == sdk["reference"]["composition"]
+
+
 def test_diagnostic_api_limit_replaces_missing_binding_row_but_keeps_passed_hosts():
     from comparison_bindings import add_missing_bindings
     from comparison_standalone import add_matched_diagnostics, diagnostic_protocols

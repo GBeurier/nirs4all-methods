@@ -5,6 +5,7 @@ import warnings
 from collections import Counter
 
 from benchmarks.cross_binding import sdk_recipes
+from benchmarks.cross_binding.spectral_live_evidence import SNV_REFERENCE_CALL
 from benchmarks.parity_timing.reference_identity import is_owner_reference
 
 _ANALYTICAL = re.compile(
@@ -187,6 +188,19 @@ def _attach_sdk_recipe(method, scenarios, category):
     return True
 
 
+def _declare_snv_reference(row):
+    """The two measured NumPy calls form one adapted reference over SNV's option space."""
+    if (not row or row.get("status") != "measured" or row.get("language") != "Python" or not row.get("version")
+            or (row.get("symbol") or "").replace(" ", "") != SNV_REFERENCE_CALL.replace(" ", "")):
+        return
+    row.update(name="NumPy", implementationName="NumPy", symbol=SNV_REFERENCE_CALL, composition={
+        "scope": "row centering and scaling with the declared ddof and unit scale for zero spread",
+        "components": [{"language": "Python", "package": "NumPy", "version": row["version"], "callable": call}
+                       for call in SNV_REFERENCE_CALL.split(" + ")],
+    })
+    row.pop("analyticalControl", None)
+
+
 def attach_canonical_reference(method):
     """Describe the canonical identity and mark its actual operands in every run."""
     direct = method["scenarios"]
@@ -195,6 +209,8 @@ def attach_canonical_reference(method):
     known_symbols = {}
     for scenario in scenarios:
         row = scenario.get("reference")
+        if method["id"] == "preprocessing.scatter.snv":
+            _declare_snv_reference(row)
         if _named_implementation(row):
             *package, leaf = _identity(row)
             if leaf:

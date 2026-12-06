@@ -143,6 +143,7 @@ from benchmarks.cross_binding.spectral_live_evidence import (
     exhaustive_dtw,
     intervals_reference,
     octave_beads,
+    standard_normal_variate,
     verify_declared_unit,
 )
 from benchmarks.cross_binding.spectral_live_evidence import (
@@ -378,15 +379,6 @@ def norris_williams(X, *, segment, gap, derivative_order, delta, axis):
         X = uniform_filter1d(X, size=segment, axis=axis, mode="nearest")
         X = convolve1d(X, stencil, axis=axis, mode="nearest")
     return X
-
-
-def standard_normal_variate(X, *, with_mean, with_std, ddof, axis):
-    """Rowwise mean and standard deviation with an identity scale for constant rows."""
-    output = X - X.mean(axis=axis, keepdims=True) if with_mean else X
-    if not with_std:
-        return output
-    scale = X.std(axis=axis, ddof=ddof, keepdims=True)
-    return output / np.where(scale == 0, 1, scale)
 
 
 def robust_normal_variate(X, *, with_center, with_scale, k, axis):
