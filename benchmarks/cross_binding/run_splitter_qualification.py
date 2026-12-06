@@ -18,6 +18,7 @@ from time import perf_counter
 
 import nirs4all
 import numpy as np
+import polars as pl
 from n4m.roles import (
     SPXY,
     BinnedStratifiedGroupKFold,
@@ -341,12 +342,10 @@ def sdk_split(
         y = np.asarray(block["y"], dtype=np.float32)
         dataset.add_samples(x, indexes={"partition": partition})
         dataset.add_targets(y)
-        columns = ["sample_id"]
-        metadata = [block["sample_ids"]]
+        metadata = {"sample_id": block["sample_ids"]}
         if "groups" in block:
-            columns.append("cv_group")
-            metadata.append(block["groups"])
-        dataset.add_metadata(np.array(metadata).T, columns)
+            metadata["cv_group"] = block["groups"]
+        dataset.add_metadata(pl.DataFrame(metadata))
         selector = {"partition": partition}
         for saved, original in ((dataset.x(selector), x), (dataset.y(selector), y)):
             if saved.dtype != original.dtype or not np.array_equal(saved, original):
