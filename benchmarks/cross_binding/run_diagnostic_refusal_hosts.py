@@ -7,8 +7,17 @@ import subprocess
 import sys
 from pathlib import Path
 
-from benchmarks.cross_binding.diagnostic_procedure_evidence import host_archive, primary_dataset, refusal_measurement
-from benchmarks.cross_binding.diagnostic_procedure_routes import BY_BINDING, ENGINE, EXECUTION_API, RUST_LINKAGE
+from benchmarks.cross_binding.diagnostic_procedure_evidence import (
+    host_archive,
+    primary_dataset,
+    refusal_measurement,
+)
+from benchmarks.cross_binding.diagnostic_procedure_routes import (
+    BY_BINDING,
+    ENGINE,
+    EXECUTION_API,
+    RUST_LINKAGE,
+)
 from benchmarks.cross_binding.diagnostic_refusals import (
     REFUSAL_PROFILE,
     refusal_status,
@@ -17,8 +26,15 @@ from benchmarks.cross_binding.diagnostic_refusals import (
     verify_refusal_runtime,
 )
 from benchmarks.cross_binding.paired_procedure_results import CONTROLLERS
-from benchmarks.cross_binding.pipeline_qualification import collect, read_archives, write_json
-from benchmarks.cross_binding.run_diagnostic_procedure_hosts import sha256_file, wire_equal
+from benchmarks.cross_binding.pipeline_qualification import (
+    collect,
+    read_archives,
+    write_json,
+)
+from benchmarks.cross_binding.run_diagnostic_procedure_hosts import (
+    sha256_file,
+    wire_equal,
+)
 from benchmarks.cross_binding.run_r_diagnostic_cohort import comparison, member_sha256
 from benchmarks.cross_binding.sdk_diagnostic_supplements import NORMALIZE
 
@@ -61,7 +77,8 @@ def process_charts(owner, scopes, route, work, python_runtime):
     return runtime, observed
 
 
-def external_charts(args, owner, scopes, route, work):
+def external_reports(args, owner, scopes, route, work, stored=None):
+    """Send the same typed DAG request to the Core Rust or WASM procedure host."""
     work.mkdir(parents=True, exist_ok=True)
     browser = route == "js_wasm"
     if browser:
@@ -86,21 +103,36 @@ def external_charts(args, owner, scopes, route, work):
         case = scope.case
         recipe = chart_recipe(owner, scope, CONTROLLERS[route])
         recipes[case] = recipe
-        cases.append({
+        request = {
             "id": case, "dsl_text": json.dumps(recipe["dsl"]),
             "envelope_text": json.dumps(recipe["training_envelope"]),
             "training_sample_ids": scope.ids,
-            "package_id": f"package:normalize-loss.{route}.{owner.case_token(case)}",
-            "procedure_references_text": "{}", "paired": {},
-            "x": {"sample_ids": scope.ids, "cols": 1, **sidecar(case, "loss", scope.x)},
-            "targets": {"sample_ids": scope.ids, "cols": 1, **sidecar(case, "baseline", scope.target)},
-        })
+            "package_id": f"package:diagnostic.{route}.{owner.case_token(case)}",
+            "procedure_references_text": json.dumps(scope.references() or {}), "paired": {},
+            "x": {"sample_ids": scope.ids, "cols": scope.x.shape[1], **sidecar(case, "x", scope.x)},
+        }
+        if scope.target is not None:
+            request["targets"] = {"sample_ids": scope.ids, "cols": scope.target.shape[1], **sidecar(case, "y", scope.target)}
+        if scope.axis is not None:
+            request["axis"] = sidecar(case, "axis", scope.axis)
+        if scope.reference is not None:
+            request["references"] = {owner.PORT: {"sample_ids": scope.reference_ids, "cols": scope.reference.shape[1],
+                                                 **sidecar(case, "reference", scope.reference)}}
+            request["reference_procedures"] = [f"n4m:{scope.method}"]
+        if stored is not None:
+            request["reproduce"] = stored[case]
+        cases.append(request)
     request, response = work / "request.json", work / "response.json"
     write_json(request, {"schema": schema, "runtime": runtime, "cases": cases})
     subprocess.run([*command, "--request", request, "--out", response], check=True)
     report = json.loads(response.read_bytes())
     if report["cases"].keys() != recipes.keys():
         raise ValueError(f"{route}: the driver did not answer exactly the submitted scenarios")
+    return report, recipes
+
+
+def external_charts(args, owner, scopes, route, work):
+    report, recipes = external_reports(args, owner, scopes, route, work)
     control, = [scope for scope in scopes if not scope.expected_refusal]
     output = report["cases"][control.case]
     record = json.loads(output["record_json"])
@@ -131,7 +163,7 @@ def run_routes(args, owner, scopes, phases):
         return external_charts(args, owner, scopes, route, work)
 
     with ThreadPoolExecutor(max_workers=5) as executor:
-        jobs = {route: [executor.submit(execute, route, phase) for phase in phases] for route in BY_BINDING}
+        jobs = {route: [executor.submit(execute, route, phase) for phase in phases] for route in args.routes}
         return {route: [job.result() for job in group] for route, group in jobs.items()}
 
 
@@ -202,7 +234,7 @@ def replay_archives(args, controls, sources, runs):
         primary, reference = next(sources), next(sources)
         receipt = receipts[scope.case]
         indexed = receipt["runs"]
-        if {run["id"] for run in indexed} != {route.run_id for route in BY_BINDING.values()}:
+        if {run["id"] for run in indexed} != {BY_BINDING[route].run_id for route in args.routes}:
             raise ValueError(f"{scope.case}: the archive is missing a refusal route")
         route_by_id = {route.run_id: route for route in BY_BINDING.values()}
         paths = []
@@ -240,12 +272,15 @@ def main() -> None:
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--out", type=Path)
     mode.add_argument("--replay", type=Path, help="Re-execute the saved refusals with their exact paired SDK source archives")
-    parser.add_argument("--rust-driver", nargs=2, action="append", required=True, metavar=("ROUTE", "PATH"))
+    parser.add_argument("--route", choices=tuple(BY_BINDING), action="append", dest="routes",
+                        help="Run only this binding. Repeat to qualify several routes (default: all bindings).")
+    parser.add_argument("--rust-driver", nargs=2, action="append", default=[], metavar=("ROUTE", "PATH"))
     parser.add_argument("--node", default="node")
     args = parser.parse_args()
+    args.routes = tuple(dict.fromkeys(args.routes or BY_BINDING))
     args.rust_driver = dict(args.rust_driver)
-    if args.rust_driver.keys() != RUST_LINKAGE.keys():
-        parser.error("--rust-driver must specify both Rust linkage routes")
+    if args.rust_driver.keys() != (set(args.routes) & RUST_LINKAGE.keys()):
+        parser.error("--rust-driver must specify each requested Rust linkage")
     sys.path.insert(0, str(args.dag_root.resolve() / "scripts"))
     import qualify_procedure_roles_hosts as owner
 

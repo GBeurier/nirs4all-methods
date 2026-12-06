@@ -119,6 +119,16 @@ revisions of the qualification and the same Methods library as the native
 receipt. The runner checks which linkage the driver actually used and reopens
 the sealed charts in a new Rust process.
 
+Run missing named-role diagnostics as a batch with
+`python -m benchmarks.cross_binding.run_named_diagnostic_hosts --help`.
+Supply the release matrix and its matching preview, with one `--method`
+and `--route` per selected method and binding. The runner preserves target,
+feature-axis and reference-domain operands from the archived scenarios.
+Use `run_diagnostic_refusal_hosts` for the expected invalid-argument
+scenarios of loss normalization. Repeated `--route` flags restrict that
+run to the required bindings. Attach both sets of receipts with
+`--diagnostic-procedure-hosts`.
+
 For AOM Screen/Refit and Staged Chain Campaign, use
 `python -m benchmarks.cross_binding.run_staged_aom_hosts --help` with a
 verified `collect_portable_aom` host build and a preview containing the
