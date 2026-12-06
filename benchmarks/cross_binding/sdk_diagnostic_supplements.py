@@ -713,11 +713,15 @@ def evaluate(profile: Profile, data: dict, reference: bool) -> dict:
         return {"quantiles": quantiles, "finite_counts": np.isfinite(x).sum(axis=0)}
     if profile.method == NORMALIZE:
         if reference:
-            return (
-                {"status": 1}
-                if params["invalid"]
-                else {"loss_ratios": x / data["baselines"]}
-            )
+            baselines = data["baselines"]
+            in_domain = (np.isfinite(x).all() and np.isfinite(baselines).all()
+                         and (x >= 0.0).all() and (baselines > 0.0).all())
+            if in_domain:
+                with np.errstate(over="ignore", invalid="ignore"):
+                    ratios = np.divide(x, baselines)
+                if np.isfinite(ratios).all():
+                    return {"loss_ratios": ratios}
+            return {"status": 1}
         try:
             return {"loss_ratios": normalize_loss(x, data["baselines"])}
         except N4MError as error:

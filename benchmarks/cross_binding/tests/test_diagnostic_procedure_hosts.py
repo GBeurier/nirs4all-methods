@@ -98,6 +98,24 @@ def test_normalization_requires_the_archived_baseline_values_in_order():
     assert not paired.role_rows_match(record, result, source, ids)
 
 
+def test_numpy_normalization_refusal_is_derived_from_data_not_the_scenario_flag():
+    from dataclasses import replace
+
+    import numpy as np
+
+    from benchmarks.cross_binding import sdk_diagnostic_supplements as profiles
+
+    cases = [case for (method, _), case in profiles.profiles().items() if method == profiles.NORMALIZE]
+    assert len(cases) == 4
+    for case in cases:
+        expected = case.parameters["invalid"]
+        result = profiles.evaluate(replace(case, parameters={"invalid": not expected}), case.inputs, reference=True)
+        if expected:
+            assert result == {"status": 1}
+        else:
+            np.testing.assert_array_equal(result["loss_ratios"], [0.0, 1.5, 2.0, 0.125])
+
+
 def test_feature_axis_belongs_to_the_input_columns_not_its_sample_ids():
     ids = ["fit-1", "fit-2"]
     axis = {"dtype": "float64", "shape": [3], "values": [1400.0, 1450.0, 1500.0]}
