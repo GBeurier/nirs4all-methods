@@ -645,6 +645,21 @@ def test_original_prediction_cpp_reference_measures_the_actual_error():
     assert delta == pytest.approx(0.125)
 
 
+def test_original_workflow_tolerance_is_scoped_to_native_scheduling_paths():
+    from benchmarks.cross_binding.cpp_pipeline_reference_evidence import native_comparison
+
+    case = {"kind": "prediction", "comparison": {"metric": "max_abs"}}
+    prediction = {"name": "prediction", "sample_ids": ["holdout"], "values": [1.0]}
+    binding = {"outputs": [prediction]}
+    rounded = {"outputs": [{**prediction, "values": [1.0 + 1e-14]}]}
+    assert native_comparison(case, binding, rounded)[0]["status"] == "fail"
+    assert native_comparison(case, binding, rounded, workflow="native-affine-compression")[0]["status"] == "fail"
+    check, _, delta = native_comparison(case, binding, rounded, workflow="dag-ml-staged-selection")
+    assert check["status"] == "pass" and 0 < delta <= 1e-12
+    divergent = {"outputs": [{**prediction, "values": [1.0 + 1e-8]}]}
+    assert native_comparison(case, binding, divergent, workflow="dag-ml-staged-selection")[0]["status"] == "fail"
+
+
 def test_original_prediction_variant_keeps_its_verified_backend_tolerance():
     from benchmarks.cross_binding.pipeline_reference_checks import (
         _prediction_variant_rule,

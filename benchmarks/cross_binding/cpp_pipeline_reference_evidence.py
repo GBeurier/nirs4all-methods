@@ -35,6 +35,13 @@ from benchmarks.cross_binding.sdk_cpu_build_evidence import compare_build_output
 
 PYTHON_SDK_IDENTITY = ("sdk", "sdk_version", "sdk_git_commit", "python", "numpy")
 CLASS_LABELS = "Different predicted class labels"
+ORIGINAL_WORKFLOWS = {
+    "aom_pop.aom_chain_screen_refit": "dag-ml-staged-selection",
+    "aom_pop.aom_staged_chain_campaign": "dag-ml-staged-selection",
+    "aom_pop.linear_ridge_stack": "native-ridge-fits-and-affine-compression",
+    "aom_pop.linear_stack_compress": "native-affine-compression",
+}
+ORIGINAL_WORKFLOW_TOLERANCE = 1e-12
 
 
 def _classification(case):
@@ -175,11 +182,19 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
         matched = inputs == expected if expected else replay.get("sourceArchiveSha256") == primary["sha256"]
         if not matched or not inputs or set(inputs) != {"x_train", "y_train", "x_eval"}:
             raise ValueError(f"{method}/{case['id']}: C++ prediction used different effective inputs")
+        if workflow := runtime.get("original_workflow"):
+            if not as_reference or workflow != ORIGINAL_WORKFLOWS.get(method):
+                raise ValueError(f"{method}/{case['id']}: unexpected original C++ workflow {workflow}")
+            if workflow == "dag-ml-staged-selection" and not (
+                recipe["pipeline"][-1].get("dag_recipe", {}).get("method_id") == method
+                and runtime.get("dag_result", {}).get("winner")
+            ):
+                raise ValueError(f"{method}/{case['id']}: missing named DAG execution evidence")
     return {"name": "n4m", "language": "C++", "executionHost": recipe["language"], "symbol": method,
             "version": runtime["library_version"], "status": "measured", "executionRoute": "native_c_abi"}
 
 
-def native_comparison(case, binding, cpp):
+def native_comparison(case, binding, cpp, *, workflow=None):
     """Compare the archived binding to a C++ reference executed on the same recipe."""
     outputs = binding["outputs"], cpp["outputs"]
     kind = case.get("kind")
@@ -188,7 +203,9 @@ def native_comparison(case, binding, cpp):
         check = classification_check(cpp, binding, 0.0, "cpp", "binding")
         return check, CLASS_LABELS, check["fields"][0]["different_labels"]
     if _prediction(case):
-        check = recompute({"left": "binding", "right": "cpp", "metric": "max_abs", "tolerance": 0.0},
+        tolerance = (ORIGINAL_WORKFLOW_TOLERANCE
+                     if workflow in {"dag-ml-staged-selection", "native-ridge-fits-and-affine-compression"} else 0.0)
+        check = recompute({"left": "binding", "right": "cpp", "metric": "max_abs", "tolerance": tolerance},
                           {"binding": binding, "cpp": cpp})
         return check, "Maximum absolute prediction difference", check["value"]
     if kind in {"folds", "diagnostics"}:
@@ -207,7 +224,8 @@ def staged_cpp_reference(method, case, primary, cpp):
     """The operand and receipt of a C++ SDK reference sealed beside its binding run and staged with it."""
     receipt = {"sourceArchiveSha256": primary["sha256"]}
     operand = _verify_cpp(method, case, primary, cpp, primary["run"]["runtime"]["library_revision"], receipt, True)
-    comparison, _, _ = native_comparison(case, primary["result"], cpp["result"])
+    comparison, _, _ = native_comparison(case, primary["result"], cpp["result"],
+                                          workflow=cpp["run"]["runtime"].get("original_workflow"))
     return operand, {**receipt, "comparison": comparison}
 
 
@@ -269,7 +287,8 @@ def _project(method, case, scenario, primary, reference, revision, related=None,
     # The declared field tolerance is read before the staged class outputs are replaced by the C++ comparison.
     third_party_tolerance = _declared_tolerance(case) if _classification(case) and libraries else None
     scenario_reference = _verify_cpp(method, case, primary, reference, revision, case["cppReference"], True)
-    comparison, metric, value = native_comparison(case, primary["result"], reference["result"])
+    workflow = reference["run"]["runtime"].get("original_workflow")
+    comparison, metric, value = native_comparison(case, primary["result"], reference["result"], workflow=workflow)
     if comparison != case["cppReference"]["comparison"]:
         raise ValueError(f"{method}/{case['id']}: C++ reference comparison differs from its archives")
     native = scenario["native"]
@@ -283,9 +302,9 @@ def _project(method, case, scenario, primary, reference, revision, related=None,
     # The verified C++ operand uses the primary run's scenario.
     case["reference"] = case["cppReference"]["archive"]
     case.pop("standaloneControl", None)
-    case["tolerance"] = 0.0
+    case["tolerance"] = comparison["tolerance"] if workflow else 0.0
     case.pop("relativeTolerance", None)
-    delta = {"metric": metric, "value": value, "tolerance": 0.0}
+    delta = {"metric": metric, "value": value, "tolerance": case["tolerance"]}
     case["comparison"] = {"metric": "max_abs" if _prediction(case) else metric,
                           "value": value, "status": comparison["status"]}
     if _classification(case):
@@ -317,7 +336,11 @@ def _project(method, case, scenario, primary, reference, revision, related=None,
                            referenceDelta={"metric": "Relative RMSE", "value": difference["value"]})
         scenario["libraries"].append(measurement)
         case.setdefault("libraryArchives", []).append({"path": previous_reference, "label": "multiblock archive"})
-    scenario["basisNote"] = "The SDK pipeline executed the n4m C++ probe on the same inputs as the binding."
+    scenario["basisNote"] = {
+        "dag-ml-staged-selection": "DAG-ML scheduled the archived stages and the n4m C++ controller executed the fits.",
+        "native-ridge-fits-and-affine-compression": "The SDK ran the archived stack schedule with n4m C++ Ridge fits and affine compression.",
+        "native-affine-compression": "The SDK ran the n4m C++ affine compression procedure.",
+    }.get(workflow, "The SDK pipeline executed the n4m C++ probe on the same inputs as the binding.")
 
 
 def external_comparisons(case, primary, cpp, reference):

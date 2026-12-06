@@ -121,7 +121,7 @@ def test_classification_resolves_a_separately_sealed_reference_by_its_declared_s
 def test_classification_projection_keeps_the_old_scenario_with_its_archive(monkeypatch):
     labels = _blocks(["fir", "cedar"], None)
     primary = {"result": labels}
-    cpp = {"result": labels}
+    cpp = {"result": labels, "run": {"runtime": {}}}
     case = {
         "id": "held-out",
         "kind": "classification",
