@@ -6,6 +6,7 @@ import json
 from comparison_data import check_outcome, seed_fields
 from comparison_hardware import timing_hardware
 
+from benchmarks.cross_binding.diagnostic_live_cases import diagnostic_reference_identity
 from benchmarks.cross_binding.validation_limits import library_numerical_limit
 
 SPECTRAL = "live-spectral-v1.json"
@@ -144,6 +145,11 @@ def add_direct_evidence(view, filename, receipt, cells):
         canonical = cell["canonical_reference"]
         rows = {key: _measurement(key, value, receipt.get("native_build", {}), hardware)
                 for key, value in cell["operands"].items()}
+        if filename == SPECTRAL:
+            operand = cell["operands"][canonical]
+            rows[canonical].update(diagnostic_reference_identity(
+                cell["method"], operand.get("symbol"), operand.get("versions", {}),
+            ))
         for edge in sorted(cell["comparisons"], key=lambda edge: edge.get("output") == "axis"):
             basis = {canonical: "reference", "native_c_abi": "native"}.get(edge["right"])
             if not basis:

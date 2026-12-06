@@ -49,6 +49,7 @@ from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
     stage_cpp_pipeline_replays,
     staged_cpp_reference,
 )
+from benchmarks.cross_binding.diagnostic_live_cases import diagnostic_reference_identity
 from benchmarks.cross_binding.diagnostic_host_evidence import (
     RECEIPT as DIAGNOSTIC_HOST_RECEIPT,
 )
@@ -1116,6 +1117,10 @@ def diagnostic_pair(directory, method, case, sdk, node):
             "status": "measured",
             "note": f"nirs4all {runtime['sdk_version']} · registered diagnostic controller",
         }
+        if role == "reference":
+            operands[field].update(diagnostic_reference_identity(
+                method, operator["implementation"], runtime["reference_versions"],
+            ))
     binding, reference = records["binding"], records["reference"]
     if binding["datasetSha256"] != reference["datasetSha256"]:
         raise ValueError(f"{method}/{identifier}: diagnostic test inputs differ")

@@ -18,6 +18,8 @@ RELATIVE_GAIN = "model_selection.relative_gain"
 RANKING = "model_selection.ranking"
 VARIANCE = "diagnostics.variance_components"
 RELATIVE_GAIN_REFERENCE_PACKAGES = {"numpy": "1.26.4", "statsmodels": "0.14.6"}
+RANKING_REFERENCE = "scipy.stats.rankdata + scipy.stats.friedmanchisquare"
+RELATIVE_GAIN_REFERENCE = "statsmodels.stats.meta_analysis.combine_effects(method_re='dl') and NumPy paired gains"
 SO_PLS = "models.multiblock.so_pls"
 # Labels of the two SO-PLS reference functions below. The SDK observation driver runs the same functions, so its
 # sealed reference rows carry these identities (stage_spectral_sdk_preview.OBSERVATION_REFERENCES).
@@ -32,6 +34,42 @@ REFERENCE_SOURCES = {
     "diagnostics.permanova": "parity/generators/permanova_v1.py",
     "diagnostics.permdisp": "parity/generators/permanova_v1.py",
 }
+
+
+def diagnostic_reference_identity(method: str, symbol: str, versions: dict) -> dict:
+    """Name the stock functions used by the measured diagnostic scope."""
+    if method == RANKING and symbol == RANKING_REFERENCE:
+        name, scope = "SciPy", "Average ranks and the Friedman test on complete blocks"
+        calls = (
+            ("scipy", "scipy.stats.rankdata"),
+            ("numpy", "numpy.mean"),
+            ("scipy", "scipy.stats.friedmanchisquare"),
+        )
+    elif method == RELATIVE_GAIN and symbol == RELATIVE_GAIN_REFERENCE:
+        name, scope = "Statsmodels", "Paired relative loss gains and DerSimonian–Laird pooling"
+        calls = (
+            ("numpy", "numpy.subtract"),
+            ("numpy", "numpy.divide"),
+            ("numpy", "numpy.mean"),
+            ("numpy", "numpy.std"),
+            ("statsmodels", "statsmodels.stats.meta_analysis.combine_effects(method_re='dl')"),
+        )
+    else:
+        return {}
+    packages = dict.fromkeys(package for package, _ in calls)
+    if not all(isinstance(versions.get(package), str) and versions[package] for package in packages):
+        return {}
+    return {
+        "name": name, "implementationName": name, "symbol": symbol,
+        "version": ", ".join(f"{package} {versions[package]}" for package in packages),
+        "composition": {
+            "scope": scope,
+            "components": [
+                {"language": "Python", "package": package, "version": versions[package], "callable": call}
+                for package, call in calls
+            ],
+        },
+    }
 
 
 def reference_source_digests(repo, methods):
@@ -101,7 +139,7 @@ def cases(make_case):
 
         yield make_case(
             RANKING, f"complete-{blocks}x{candidates}", scores,
-            "scipy.stats.rankdata + scipy.stats.friedmanchisquare", ("scipy", "numpy"),
+            RANKING_REFERENCE, ("scipy", "numpy"),
             rank_reference, {}, seed=seed, rtol=0, atol=1e-12,
         )
 
@@ -1219,7 +1257,7 @@ def cases(make_case):
             RELATIVE_GAIN,
             f"{distribution}-{count}-pairs",
             data,
-            "statsmodels.stats.meta_analysis.combine_effects(method_re='dl') and NumPy paired gains",
+            RELATIVE_GAIN_REFERENCE,
             (),
             lambda data=data: relative_gain_reference(data),
             {},

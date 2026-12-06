@@ -189,14 +189,17 @@ def mat(values) -> dict:
     return {"rows": int(data.shape[0]), "cols": int(data.shape[1]), "data": data.ravel().tolist()}
 
 
-def run_role_request(runner: dict, request: dict) -> dict:
-    """Run a single request and verify the loaded library and response identity.
+def run_role_request(
+    runner: dict, request: dict, *, allow_non_finite: bool = False, expected_refusal: int | None = None,
+) -> dict:
+    """Run one request with the exact native binary and verify its response.
 
-    ``runner["env"]``, when present, is the complete child environment, for example a
-    ``LD_LIBRARY_PATH`` that selects another build of the same ABI.
+    The native wire accepts nonfinite numbers for profiles that declare them.
+    An expected refusal must return the exact status code on the same request.
+    A supplied ``runner["env"]`` is the complete child environment.
     """
     data = subprocess.check_output(
-        [runner["executable"]], input=json.dumps(request, allow_nan=False) + "\n",
+        [runner["executable"]], input=json.dumps(request, allow_nan=allow_non_finite) + "\n",
         text=True, timeout=60, env=runner.get("env"),
     )
     identity, result = map(json.loads, data.splitlines())
@@ -205,7 +208,13 @@ def run_role_request(runner: dict, request: dict) -> dict:
     if (Path(runtime["library_path"]).resolve() != Path(runner["library"])
             or runtime["git_revision"] != runner["revision"] or runtime["version"] != runner["version"]):
         raise ValueError(f"{method}: the C++ runner loaded a different library")
-    if result.get("id") != request["id"] or result.get("status") != "ok":
+    if result.get("id") != request["id"]:
+        raise ValueError(f"{method}: C++ role request returned another request ID")
+    if expected_refusal is not None:
+        if result.get("status") != "refused" or result.get("abi_status") != expected_refusal:
+            raise ValueError(f"{method}: expected ABI refusal {expected_refusal}, received {result}")
+        return {"status": result["abi_status"]}
+    if result.get("status") != "ok":
         raise ValueError(f"{method}: C++ role request failed: {result.get('message', 'unexpected response')}")
     return result["outputs"]
 

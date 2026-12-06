@@ -400,15 +400,28 @@ def native_diagnostic(config: dict, entry: str, arrays: dict, params: dict) -> d
     return {key: value.reshape(shapes[key]) for key, value in fields.items()}
 
 
-# Diagnostics the standalone role runner implements through public C calls: HDBSCAN through its dedicated entry point
-# and PLS-Cox through the manifest estimator, whose predict output is the held-out linear risk.
-RUNNER_DIAGNOSTICS = frozenset({supplements.HDBSCAN, supplements.COX})
+# Existing C ABI probes, kept separate by the request protocol they implement.
+SPECTRAL_DIAGNOSTICS = frozenset({"model_selection.ranking", "model_selection.relative_gain"})
+RUNNER_DIAGNOSTICS = frozenset({supplements.HDBSCAN, supplements.COX, supplements.NORMALIZE, supplements.SIGNAL})
 HDBSCAN_ARGUMENTS = ("min_cluster_size", "min_samples", "selection_method", "allow_single_cluster")
 
 
 def supports_runner_diagnostic(entry: str) -> bool:
     """Return whether the standalone role runner implements this diagnostic through public C ABI calls."""
     return entry in RUNNER_DIAGNOSTICS
+
+
+def spectral_diagnostic(config: dict, profile, arrays: dict, params: dict) -> dict:
+    """Run the complete-block ranking or paired relative-gain comparison."""
+    from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
+
+    if profile.method not in SPECTRAL_DIAGNOSTICS or config.get("route") != "spectral_probe":
+        raise ValueError(f"{profile.method}: no matching spectral probe operation")
+    values, _ = probe_transform(
+        Path(config["executable"]), Path(config["library"]), config["revision"], config["version"],
+        profile.method, params, arrays["X"], None, None, None, False,
+    )
+    return sdk_diagnostic_profiles.unpack(profile, values)
 
 
 def runner_diagnostic(config: dict, entry: str, arrays: dict, params: dict) -> dict:
@@ -431,6 +444,24 @@ def runner_diagnostic(config: dict, entry: str, arrays: dict, params: dict) -> d
             **{f"tree_{name}": result[f"tree_{name}"]
                for name in ("parent", "size", "label", "lambda_birth", "lambda_death", "stability")},
         }
+    elif entry == supplements.NORMALIZE:
+        from n4m._types import Status
+
+        expected = Status.ERR_INVALID_ARGUMENT if params["invalid"] else None
+        result = run_role_request(runner, {
+            "id": entry, "op": "normalize_loss", "method_id": entry,
+            "values": arrays["X"].tolist(), "baselines": arrays["baselines"].tolist(),
+        }, expected_refusal=expected)
+        fields = result if expected is not None else {"loss_ratios": result["normalized"]}
+    elif entry == supplements.SIGNAL:
+        inputs = {"X": mat(arrays["X"])}
+        if "axis" in arrays:
+            inputs["axis"] = arrays["axis"].tolist()
+        result = run_role_request(runner, {
+            "id": entry, "op": "procedure", "method_id": entry, "inputs": inputs,
+            "params": {"confidence_threshold": params["confidence_threshold"]},
+        }, allow_non_finite=True)
+        fields = {name: result["result"][name]["value"] for name in ("signal_type", "confidence")}
     else:
         result = run_role_request(runner, {
             "id": entry, "op": "fit", "method_id": entry, "params": params,
@@ -528,6 +559,8 @@ class DiagnosticController(OperatorController):
                 )
             if is_cpp and config["native"].get("route") == "role_runner":
                 output = runner_diagnostic(config["native"], entry, arrays, params)
+            elif is_cpp and config["native"].get("route") == "spectral_probe":
+                output = spectral_diagnostic(config["native"], profile, arrays, params)
             elif is_cpp:
                 if not supports_native_diagnostic(entry, params):
                     raise ValueError(f"{entry}/{label}: no standalone C++ diagnostic fixture")

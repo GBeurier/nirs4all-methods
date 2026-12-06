@@ -1,10 +1,8 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 """Replay a diagnostic SDK recipe through the standalone C++ probe or the standalone C++ role runner.
 
-The live diagnostics probe implements the generic campaign. HDBSCAN and PLS-Cox have no probe fixture: the role runner
-(``standalone_role_runner.cpp``) implements them through public C ABI calls (``n4m_cluster_hdbscan``, and the manifest
-estimator ``models.heads.pls_cox`` fitted and predicted). Each diagnostic keeps its own route and identity; a runner
-is required only for the entries it implements and the probe is never given them.
+The diagnostics and spectral probes and the role runner execute their own public C ABI profiles.
+Each archived run identifies the executable and library that actually produced its fields.
 """
 
 import copy
@@ -23,15 +21,20 @@ from benchmarks.cross_binding.pipeline_qualification import (
 from benchmarks.cross_binding.qualify_compute_variants import linked_libraries
 from benchmarks.cross_binding.run_diagnostic_qualification import (
     BINDING,
+    SPECTRAL_DIAGNOSTICS,
     runtime,
     sdk_run,
     supports_native_diagnostic,
     supports_runner_diagnostic,
 )
 
+from benchmarks.cross_binding.spectral_estimator_probe import DIAGNOSTIC_SYMBOLS
+
 HOST_IDENTITY = ("python", "sdk", "sdk_version", "sdk_revision", "sdk_source_dirty")
 RUNNER_SYMBOLS = {
     "diagnostics.hdbscan": "n4m_cluster_hdbscan",
+    "model_selection.normalize_loss": "n4m_component_normalize_loss_v1",
+    "utilities.signal_type_detector": "n4m_procedure_run (signal_type_detector)",
     "models.heads.pls_cox": "n4m_estimator_create + n4m_estimator_fit + n4m_estimator_predict",
 }
 
@@ -58,15 +61,18 @@ def _identity(environment: dict, preset: str, revision: str, executable: Path, p
 
 
 @cache
-def probe_identity(build_root: Path, preset: str, revision: str) -> dict:
+def probe_identity(build_root: Path, preset: str, revision: str, *, spectral: bool = False) -> dict:
     directory = build_root / preset
     expected_library = (directory / "cpp/src/libn4m.so").resolve(strict=True)
-    executable = (directory / "bench/cpp/n4m_diagnostics_live_native").resolve(strict=True)
+    name = "n4m_spectral_estimator_probe" if spectral else "n4m_diagnostics_live_native"
+    executable = (directory / "bench/cpp" / name).resolve(strict=True)
     linked, _ = linked_libraries(executable, dict(os.environ))
     if linked.resolve() != expected_library or Path(library_path()).resolve() != expected_library:
         raise ValueError(f"{preset}: diagnostic probe and SDK must load the same libn4m")
-    return _identity(_checked_environment(preset, revision), preset, revision, executable,
-                     {"executable": str(executable), "revision": revision})
+    environment = _checked_environment(preset, revision)
+    return _identity(environment, preset, revision, executable,
+                     {"executable": str(executable), "revision": revision, "library": str(expected_library),
+                      "version": environment["methods_version"], "route": "spectral_probe" if spectral else "probe"})
 
 
 @cache
@@ -85,15 +91,16 @@ def runner_identity(build_root: Path, preset: str, revision: str, role_runner: P
 
 
 def implemented(entry: str, params: dict, role_runner: Path | None) -> bool:
-    """Whether a standalone native route implements this diagnostic; HDBSCAN and PLS-Cox only through a supplied runner."""
-    return (role_runner is not None and supports_runner_diagnostic(entry)) or supports_native_diagnostic(entry, params)
+    """Whether one of the C ABI probes implements this diagnostic profile."""
+    return (entry in SPECTRAL_DIAGNOSTICS or supports_native_diagnostic(entry, params)
+            or (role_runner is not None and supports_runner_diagnostic(entry)))
 
 
 def identify(build_root: Path, revision: str, entry: str, role_runner: Path | None) -> dict:
     """The identity of the standalone native route this diagnostic runs through."""
     preset = profile(entry)
     if not supports_runner_diagnostic(entry):
-        return probe_identity(build_root, preset, revision)
+        return probe_identity(build_root, preset, revision, spectral=entry in SPECTRAL_DIAGNOSTICS)
     if role_runner is None:
         raise ValueError(f"{entry}: the C++ diagnostic runs through the standalone role runner; supply it")
     return runner_identity(build_root, preset, revision, role_runner)
@@ -120,6 +127,8 @@ def measure(method, case, primary, build_root, revision, role_runner=None):
     measured = {key: value for key, value in identity.items() if key != "probe"}
     if supports_runner_diagnostic(step["entry"]):
         measured["symbol"] = RUNNER_SYMBOLS[step["entry"]]
+    elif step["entry"] in SPECTRAL_DIAGNOSTICS:
+        measured["symbol"] = DIAGNOSTIC_SYMBOLS[step["entry"]]
     return {
         "id": "n4m-cpp-diagnostic",
         "role": "methods",
