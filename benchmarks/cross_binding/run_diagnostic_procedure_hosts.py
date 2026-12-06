@@ -219,6 +219,26 @@ def method_params(method: str, params: dict) -> tuple[dict, dict]:
     return arguments, extra
 
 
+RANKING_COLUMNS = {
+    "average_ranks": ("candidates", 2, 10),
+    "friedman_statistic": ("summary", 4, 9),
+    "friedman_p_value": ("summary", 8, 9),
+}
+
+
+def ranking_field(name: str, outputs: dict) -> tuple[dict, dict]:
+    """Read the documented ranking.h column from the measured result."""
+    native_name, column, width = RANKING_COLUMNS[name]
+    source = outputs.get(native_name)
+    if source is None or source["kind"] != "double_matrix":
+        raise Refused(f"ranking result has no {native_name} matrix")
+    rows = source["values"]
+    if not rows or any(len(row) != width for row in rows) or (native_name == "summary" and len(rows) != 1):
+        raise Refused(f"ranking {native_name} matrix does not match the C ABI shape")
+    field = {"name": name, "kind": "double_matrix", "values": [[row[column]] for row in rows]}
+    return field, {"native": native_name, "column": column, "basis": "declared ranking column"}
+
+
 def project_fields(outputs: list[dict], archived: dict, method: str = "") -> dict:
     """Name, per archived SDK field, the one native output it is bit-equal to; refuse an unnamed or ambiguous one."""
     by_name = {output["name"]: output for output in outputs}
@@ -231,6 +251,12 @@ def project_fields(outputs: list[dict], archived: dict, method: str = "") -> dic
             # The Python SDK diagnostic field and the DAG procedure use different infinity spellings.
             infinity = {"inf": "Infinity", "-inf": "-Infinity"}
             values = [infinity.get(value, value) for value in values]
+        if method == "model_selection.ranking" and name in RANKING_COLUMNS:
+            column, mapping[name] = ranking_field(name, by_name)
+            native = native_values(column)
+            if len(native) != len(values) or not all(map(same_value, native, values)):
+                raise Refused(f"archived ranking field {name} differs from its declared C ABI column")
+            continue
         native_name = aliases.get(name, name)
         if name in aliases or native_name in by_name:
             native = native_values(by_name[native_name]) if native_name in by_name else None
@@ -277,7 +303,13 @@ def project_output(template_output: dict, projection: dict, outputs: list[dict])
     by_name = {output["name"]: output for output in outputs}
     fields = {}
     for name, template in template_output["fields"].items():
-        fields[name] = field_from_output(by_name[projection[name]["native"]], template)
+        if template_output.get("operation") == "model_selection.ranking" and name in RANKING_COLUMNS:
+            output, expected_mapping = ranking_field(name, by_name)
+            if projection[name] != expected_mapping:
+                raise Refused(f"ranking field {name} does not declare its C ABI column")
+        else:
+            output = by_name[projection[name]["native"]]
+        fields[name] = field_from_output(output, template)
         if not all(map(same_value, fields[name]["values"], template["values"])) or fields[name]["dtype"] != template["dtype"]:
             raise Refused(f"projected field {name} differs from the archived Python SDK field")
     return {**template_output, "fields": fields}

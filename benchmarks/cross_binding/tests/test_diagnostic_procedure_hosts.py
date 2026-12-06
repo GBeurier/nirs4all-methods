@@ -161,6 +161,23 @@ def test_assignment_uses_declared_axis_names_even_when_both_axes_match():
         hosts.project_fields(outputs(row_ind=[1, 0], col_ind=[0, 1]), archived, method)
 
 
+def test_ranking_projects_the_declared_c_abi_columns_on_capture_and_replay():
+    method = "model_selection.ranking"
+    native = [
+        {"name": "candidates", "kind": "double_matrix",
+         "values": [[10, 0, 2.5, 3, 5, 0, 2, 1, 2, 2], [12, 0, 1.5, 3, 5, 0, 2, 1, 2, 1]]},
+        {"name": "summary", "kind": "double_matrix", "values": [[3, 2, 5, 1, 0.5, 1, 1, 0, 0.48]]},
+    ]
+    archived = fields(average_ranks=[2.5, 1.5], friedman_statistic=[0.5], friedman_p_value=[0.48])
+    mapping = hosts.project_fields(native, archived, method)
+    template = {"operation": method, "fields": archived}
+    assert hosts.project_output(template, mapping, native)["fields"] == archived
+    with pytest.raises(hosts.Refused, match="differs from its declared C ABI column"):
+        hosts.project_fields(native, {**archived, **fields(average_ranks=[2.0, 1.0])}, method)
+    with pytest.raises(hosts.Refused, match="does not declare its C ABI column"):
+        hosts.project_output(template, {**mapping, "friedman_p_value": {**mapping["friedman_p_value"], "column": 4}}, native)
+
+
 def test_projection_treats_nan_and_signed_zero_exactly():
     native = outputs(a=[math.nan, 0.0])
     assert hosts.project_fields(native, fields(a=[None, 0.0]))["a"]["basis"] == "same name"
