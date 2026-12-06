@@ -54,11 +54,10 @@ N4M_API n4m_status_t n4m_ranking_compute_v1(const n4m_matrix_view_t* scores,
         return N4M_ERR_STRIDE_INVALID;
     // Explicit resource limits: O(blocks*k^2) paired comparisons; batch BT
     // additionally uses O(k^2) storage. Fail before overflow or allocation.
-    constexpr int64_t max_cells = 100000000;
-    constexpr int64_t max_candidates = 10000;
-    if (scores->cols > max_candidates || scores->rows > max_cells / scores->cols)
+    if (scores->cols > n4m::ranking::kMaxCandidates ||
+        scores->rows > n4m::ranking::kMaxScoreCells / scores->cols)
         return N4M_ERR_UNSUPPORTED;
-    if (options->method == N4M_RANKING_BRADLEY_TERRY && scores->cols > 2000)
+    if (options->method == N4M_RANKING_BRADLEY_TERRY && scores->cols > n4m::ranking::kMaxBradleyTerryCandidates)
         return N4M_ERR_UNSUPPORTED;
     if (candidates_size != scores->cols * 10 || summary_size != 9)
         return N4M_ERR_SHAPE_MISMATCH;
@@ -87,7 +86,7 @@ N4M_API n4m_status_t n4m_ranking_relative_gain_v1(const double* baseline,
         return N4M_ERR_NULL_POINTER;
     if (n <= 0)
         return N4M_ERR_INVALID_ARGUMENT;
-    if (n > 100000000)
+    if (n > n4m::ranking::kMaxRelativeGainPairs)
         return N4M_ERR_UNSUPPORTED;
     if (output_size != 8)
         return N4M_ERR_SHAPE_MISMATCH;

@@ -1100,6 +1100,35 @@ const ParamSpec kParams_filters_y_outlier[] = {
     {"lower_percentile", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_filters_y_outlier_lower_percentile, 1, 0.0, 100.0, nullptr, 0, false, false},
     {"upper_percentile", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_filters_y_outlier_upper_percentile, 1, 0.0, 100.0, nullptr, 0, false, false},
 };
+const std::int64_t kDefault_model_selection_ranking_method[] = {0};
+const char* const kChoices_model_selection_ranking_method[] = {"average_rank", "elo", "bradley_terry", "trueskill_1v1", "weng_lin_bradley_terry"};
+const std::int64_t kDefault_model_selection_ranking_higher_is_better[] = {0};
+const double kDefault_model_selection_ranking_tie_tolerance[] = {0.0};
+const double kDefault_model_selection_ranking_initial_mean[] = {25.0};
+const double kDefault_model_selection_ranking_k_factor[] = {32.0};
+const double kDefault_model_selection_ranking_elo_scale[] = {400.0};
+const double kDefault_model_selection_ranking_prior_sigma[] = {8.333333333333334};
+const double kDefault_model_selection_ranking_beta[] = {4.166666666666667};
+const double kDefault_model_selection_ranking_dynamics[] = {0.0};
+const double kDefault_model_selection_ranking_draw_margin[] = {0.740466587452148};
+const double kDefault_model_selection_ranking_regularization[] = {1.0};
+const double kDefault_model_selection_ranking_convergence_tolerance[] = {1e-08};
+const std::int64_t kDefault_model_selection_ranking_max_iterations[] = {10000};
+const ParamSpec kParams_model_selection_ranking[] = {
+    {"method", N4M_METHOD_PARAM_ENUM, true, kDefault_model_selection_ranking_method, nullptr, 1, kNaN, kNaN, kChoices_model_selection_ranking_method, 5, false, false},
+    {"higher_is_better", N4M_METHOD_PARAM_BOOL, true, kDefault_model_selection_ranking_higher_is_better, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"tie_tolerance", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_model_selection_ranking_tie_tolerance, 1, 0.0, kNaN, nullptr, 0, false, false},
+    {"initial_mean", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_model_selection_ranking_initial_mean, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"k_factor", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_model_selection_ranking_k_factor, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"elo_scale", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_model_selection_ranking_elo_scale, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"prior_sigma", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_model_selection_ranking_prior_sigma, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"beta", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_model_selection_ranking_beta, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"dynamics", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_model_selection_ranking_dynamics, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"draw_margin", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_model_selection_ranking_draw_margin, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"regularization", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_model_selection_ranking_regularization, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"convergence_tolerance", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_model_selection_ranking_convergence_tolerance, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"max_iterations", N4M_METHOD_PARAM_INT, true, kDefault_model_selection_ranking_max_iterations, nullptr, 1, 1.0, 1000000.0, nullptr, 0, false, false},
+};
 const std::int64_t kDefault_models_classification_pls_lda_n_components[] = {2};
 const ParamSpec kParams_models_classification_pls_lda[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_classification_pls_lda_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, true},
@@ -2434,6 +2463,9 @@ const MethodSpec kMethods[] = {
     {"filters.variance", "n4m.feature_selection.filter.variance", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_filters_variance, 2, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "selection", &make_select_variance, nullptr},
     {"filters.x_outlier", "n4m.outlier_detection.x_outlier", N4M_METHOD_ESTIMATOR, N4M_ROLE_SAMPLE_FILTER, kParams_filters_x_outlier, 7, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "not_serializable", &make_filter_x_outlier, nullptr},
     {"filters.y_outlier", "n4m.outlier_detection.y_outlier", N4M_METHOD_ESTIMATOR, N4M_ROLE_SAMPLE_FILTER, kParams_filters_y_outlier, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "target_bounds", &make_filter_y_outlier, nullptr},
+    {"model_selection.normalize_loss", "n4m.component_analysis.normalize_loss", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, nullptr, 0, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_normalize_loss},
+    {"model_selection.ranking", "n4m.ranking.rank", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_model_selection_ranking, 13, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_ranking},
+    {"model_selection.relative_gain", "n4m.ranking.paired_relative_gain", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, nullptr, 0, {N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_relative_gain},
     {"models.classification.pls_lda", "n4m.estimators.classification.pls_lda", N4M_METHOD_ESTIMATOR, N4M_ROLE_CLASSIFIER, kParams_models_classification_pls_lda, 1, {N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "classifier", &make_cls_pls_lda, nullptr},
     {"models.classification.pls_logistic", "n4m.estimators.classification.pls_logistic", N4M_METHOD_ESTIMATOR, N4M_ROLE_CLASSIFIER, kParams_models_classification_pls_logistic, 2, {N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "classifier", &make_cls_pls_logistic, nullptr},
     {"models.classification.pls_qda", "n4m.estimators.classification.pls_qda", N4M_METHOD_ESTIMATOR, N4M_ROLE_CLASSIFIER, kParams_models_classification_pls_qda, 1, {N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "classifier", &make_cls_pls_qda, nullptr},

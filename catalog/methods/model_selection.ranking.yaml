@@ -8,6 +8,7 @@ abi_symbols:
   - "n4m_ranking_options_init_v1"
   - "n4m_ranking_compute_v1"
 tu:
+  - "cpp/src/core/estimator/ranking_procedures.cpp"
   - "cpp/src/core/ranking/ranking.cpp"
   - "cpp/src/c_api/c_api_ranking.cpp"
 headers:
@@ -83,7 +84,7 @@ bindings:
 publications:
   - "https://www.jmlr.org/papers/v12/weng11a.html"
   - "https://www.microsoft.com/en-us/research/project/trueskill-ranking-system/"
-notes: "Comparable-block rankings: Elo, L2 batch Bradley-Terry, pairwise TrueSkill1, pairwise Weng-Lin Bradley-Terry, mean ranks and tie-corrected complete-block Friedman chi-square approximation. Explicit missingness, connectivity, convergence and posterior approximation warnings."
+notes: "Comparable-block rankings: Elo, L2 batch Bradley-Terry, pairwise TrueSkill1, pairwise Weng-Lin Bradley-Terry, mean ranks and tie-corrected complete-block Friedman chi-square approximation. Explicit missingness, connectivity, convergence and posterior approximation warnings. Comparison blocks are rows and candidates are columns. The generic procedure accepts an optional zero-or-one presence matrix in X_target with the same shape. Without it every score must be present. It returns the native candidates and summary matrices in the order documented in ranking.h. Friedman inference uses only complete blocks."
 c_surface:
   - "n4m_ranking_options_init_v1"
   - "n4m_ranking_compute_v1"
@@ -92,3 +93,53 @@ leaf: "rank"
 legacy_ids:
   - "model_selection.ranking"
 namespace: "ranking"
+estimator:
+  kind: "procedure"
+  adapter: "ranking"
+  roles: "[generic]"
+  inputs:
+    target_domain: "optional"
+  params:
+    - name: "method"
+      type: "enum"
+      default: "average_rank"
+      choices: "[average_rank, elo, bradley_terry, trueskill_1v1, weng_lin_bradley_terry]"
+    - name: "higher_is_better"
+      type: "bool"
+      default: false
+    - name: "tie_tolerance"
+      type: "double"
+      default: 0.0
+      min: 0.0
+    - name: "initial_mean"
+      type: "double"
+      default: 25.0
+    - name: "k_factor"
+      type: "double"
+      default: 32.0
+    - name: "elo_scale"
+      type: "double"
+      default: 400.0
+    - name: "prior_sigma"
+      type: "double"
+      default: 8.333333333333334
+    - name: "beta"
+      type: "double"
+      default: 4.166666666666667
+    - name: "dynamics"
+      type: "double"
+      default: 0.0
+    - name: "draw_margin"
+      type: "double"
+      default: 0.740466587452148
+    - name: "regularization"
+      type: "double"
+      default: 1.0
+    - name: "convergence_tolerance"
+      type: "double"
+      default: 1.0e-8
+    - name: "max_iterations"
+      type: "int"
+      default: 10000
+      min: 1
+      max: 1000000

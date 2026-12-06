@@ -7,6 +7,7 @@ since_abi: "2.22.0"
 abi_symbols:
   - "n4m_component_normalize_loss_v1"
 tu:
+  - "cpp/src/core/estimator/ranking_procedures.cpp"
   - "cpp/src/c_api/c_api_component_analysis.cpp"
 headers:
   - "cpp/include/n4m/component_analysis.h"
@@ -42,7 +43,7 @@ bindings:
     function: "normalizeLoss"
     legacy_aliases: []
 publications: []
-notes: "Finite nonnegative loss divided by a finite strictly-positive matched baseline. Native calculation, atomic output, no inferred matching or uncertainty."
+notes: "Finite nonnegative loss divided by a finite strictly-positive matched baseline. Native calculation, atomic output, no inferred matching or uncertainty. The generic procedure accepts one loss column in X and one baseline column in y. It returns loss_ratios in sample order. An invalid loss, baseline or quotient returns an explicit refusal."
 c_surface:
   - "n4m_component_normalize_loss_v1"
 fq_name: "n4m.component_analysis.normalize_loss"
@@ -50,3 +51,9 @@ leaf: "normalize_loss"
 legacy_ids:
   - "model_selection.normalize_loss"
 namespace: "component_analysis"
+estimator:
+  kind: "procedure"
+  adapter: "normalize_loss"
+  roles: "[generic]"
+  inputs:
+    y: "required"

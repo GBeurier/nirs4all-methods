@@ -5,6 +5,11 @@
 
 #include "n4m/ranking.h"
 namespace n4m::ranking {
+inline constexpr int64_t kMaxScoreCells = 100000000;
+inline constexpr int64_t kMaxCandidates = 10000;
+inline constexpr int64_t kMaxBradleyTerryCandidates = 2000;
+inline constexpr int64_t kMaxRelativeGainPairs = 100000000;
+
 struct Result {
     std::vector<double> candidates;
     std::array<double, 9> summary;

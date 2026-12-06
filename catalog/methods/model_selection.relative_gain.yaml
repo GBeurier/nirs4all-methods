@@ -7,6 +7,7 @@ since_abi: "2.21.0"
 abi_symbols:
   - "n4m_ranking_relative_gain_v1"
 tu:
+  - "cpp/src/core/estimator/ranking_procedures.cpp"
   - "cpp/src/core/ranking/ranking.cpp"
   - "cpp/src/c_api/c_api_ranking.cpp"
 headers:
@@ -49,7 +50,7 @@ bindings:
     legacy_aliases: []
 publications:
   - "https://www.cochrane.org/authors/handbooks-and-manuals/handbook/current/chapter-10"
-notes: "Paired strictly-positive loss relative gains and optional DerSimonian-Laird random effects, only with caller-supplied sampling variances of the relative effects. No fold-derived uncertainty."
+notes: "Paired strictly-positive loss relative gains and optional DerSimonian-Laird random effects, only with caller-supplied sampling variances of the relative effects. No fold-derived uncertainty. The generic procedure reads baseline loss and candidate loss from the first two X columns. An optional third column holds the caller-supplied sampling variance of the relative effect. The optional labels operand is a zero-or-one presence mask aligned to sample IDs."
 c_surface:
   - "n4m_ranking_relative_gain_v1"
 fq_name: "n4m.ranking.paired_relative_gain"
@@ -57,3 +58,9 @@ leaf: "paired_relative_gain"
 legacy_ids:
   - "model_selection.relative_gain"
 namespace: "ranking"
+estimator:
+  kind: "procedure"
+  adapter: "relative_gain"
+  roles: "[generic]"
+  inputs:
+    labels: "optional"
