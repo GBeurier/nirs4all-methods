@@ -12,8 +12,13 @@ from benchmarks.cross_binding.matched_route_evidence import edge, recompute
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_CLASSIFICATION_OPERATOR,
     CPP_DOMAIN_CONTROLLERS,
+    CPP_ENCODER_CONTROLLER,
     CPP_FOLDS_OPERATOR,
     CPP_RETENTION_OPERATOR,
+    ENCODER_KINDS,
+    ENCODER_METHOD,
+    GCU_REFERENCE,
+    LVSE_REFERENCE,
     MIXED_CALIBRATION,
     classification_check,
     classification_delta,
@@ -140,6 +145,11 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
         or primary["recipe"]["pipeline"][position][parameters] != recipe["pipeline"][position][parameters]
         or (node == "domain-transform" and
             primary["recipe"]["pipeline"][0]["controller"] != recipe["pipeline"][0]["controller"])
+        or (method == ENCODER_METHOD and (
+            recipe["pipeline"][0].get("controller") != CPP_ENCODER_CONTROLLER
+            or type(recipe["pipeline"][0].get("encoding_kind")) is not int
+            or recipe["pipeline"][0]["encoding_kind"] != ENCODER_KINDS.get(primary["recipe"]["pipeline"][0]["operator"])
+        ))
         or (node == "observer" and any(primary["recipe"]["pipeline"][0][key] != recipe["pipeline"][0][key]
                                        for key in ("operation", "blocks")))
     ):
@@ -395,6 +405,12 @@ def external_comparisons(case, primary, cpp, reference, *, matched_final_refit=F
             != reference["run"]["runtime"].get("effective_input_sha256"))
     ):
         raise ValueError(f"{case['id']}: external archive has a different operation, method or input")
+    if primary["run"]["method"] == ENCODER_METHOD:
+        original, comparator = (record["recipe"]["pipeline"][0] for record in (primary, reference))
+        kind = ENCODER_KINDS.get(original["operator"])
+        if (kind not in {0, 1} or comparator["operator"] != (LVSE_REFERENCE if kind == 0 else GCU_REFERENCE)
+                or comparator.get("controller") != CPP_ENCODER_CONTROLLER or original["params"] != comparator["params"]):
+            raise ValueError(f"{case['id']}: the reference ran different spectral encoding settings")
     results = {"cpp": cpp["result"], "reference": reference["result"], "binding": primary["result"]}
     if _classification(case):
         return {

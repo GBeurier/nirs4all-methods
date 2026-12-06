@@ -39,6 +39,7 @@ from benchmarks.cross_binding.matched_route_evidence import read_runs
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_CLASSIFICATION_OPERATOR,
     CPP_DOMAIN_CONTROLLERS,
+    CPP_ENCODER_CONTROLLER,
     CPP_EXTERNAL_PARAMETER_CONTROLLER,
     CPP_FOLDS_OPERATOR,
     CPP_METHOD_BASIS,
@@ -48,6 +49,9 @@ from benchmarks.cross_binding.pipeline_qualification import (
     CPP_RETENTION_OPERATOR,
     CPP_SELECTION_ENTRYPOINT,
     CPP_SELECTION_OPERATOR,
+    ENCODER_KINDS,
+    ENCODER_METHOD,
+    LVSE_REFERENCE,
     MIXED_CALIBRATION,
     classification_check,
     collect,
@@ -112,6 +116,9 @@ def _eligible(case, archive, revision):
     if step.get("controller") == CPP_EXTERNAL_PARAMETER_CONTROLLER:
         return (step.get("id") == "domain-transform" and archive["run"]["method"] == "preprocessing.orthogonalization.epo"
                 and operator == "n4m.domain_adaptation.orthogonalization.EPO")
+    if step.get("controller") == CPP_ENCODER_CONTROLLER:
+        return (step.get("id") == "domain-transform" and archive["run"]["method"] == ENCODER_METHOD
+                and operator in ENCODER_KINDS and pipeline[1].get("output") == "component_scores")
     if step.get("controller") in CPP_DOMAIN_CONTROLLERS:
         return step.get("id") == "domain-transform" and operator.startswith("n4m.roles.")
     # A splice archive that leaves native options implicit cannot attest what the
@@ -403,7 +410,10 @@ def _select(case, scenario, as_reference, kind, *, relabel=False):
         case.get("outputKind") == "heldout_response_values"
         and (scenario.get("reference") or {}).get("symbol") == SO_PLS_HOLDOUT_CONTROL
     )
-    return ((scenario.get("canonicalReferenceOperand") == "reference" or holdout_control) and "tolerance" in case
+    lvse_control = (case.get("outputKind") == "component_scores"
+                    and (scenario.get("reference") or {}).get("symbol") == LVSE_REFERENCE)
+    return ((scenario.get("canonicalReferenceOperand") == "reference" or holdout_control or lvse_control)
+            and "tolerance" in case
             and case["comparison"]["metric"] in {"Max absolute spectral difference", "Max absolute feature difference"})
 
 

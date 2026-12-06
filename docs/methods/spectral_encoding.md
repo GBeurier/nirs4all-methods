@@ -91,6 +91,26 @@ by these local-training operators.
   matrices are stride-aware; caller-owned output buffers stay caller-owned.
 
 Standalone encoder handles are process-local, not serialized model files.
+
+## Qualification
+
+LVSE compares held-out projections with NumPy SVD in standardized
+nonoverlapping windows. The component-score comparison orients each
+component by its largest calibration score. The standalone Gram comparison
+is independent of component signs.
+
+GCU compares held-out components with scikit-learn NMF using NNDSVDa and
+coordinate descent. Both profiles fit the basis on the saved calibration
+rows and use that basis to encode the held-out rows. The second profile
+changes the other held-out spectra so it also checks that one row's
+encoding is independent of the other queries.
+
+The n4a comparisons replay the same datasets and options through the Python
+SDK and the C++ encoder. The result tables identify the library versions
+and report each operation's measured difference. The named binding hosts
+store binary64 scores. The reference and portable C++ SDK captures store
+binary32 scores. The comparison verifies the binary32 result and retains
+the largest difference before rounding in the run details.
 Python rejects copying or pickling fitted encoder handles; use sklearn
 `clone` to obtain an unfitted estimator. MATLAB handle IDs are transient
 (saved/loaded objects require fitting again).

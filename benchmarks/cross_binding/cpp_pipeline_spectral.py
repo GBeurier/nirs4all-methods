@@ -14,11 +14,13 @@ from sklearn.base import BaseEstimator, TransformerMixin
 from benchmarks.cross_binding.cpp_pipeline_reference_evidence import spectral_node
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_AUGMENTATION_OPERATOR,
+    CPP_ENCODER_CONTROLLER,
     CPP_EXTERNAL_PARAMETER_CONTROLLER,
     CPP_METHOD_BASIS,
     CPP_MULTIBLOCK_OPERATOR,
     CPP_REFERENCE_BASIS,
     CPP_REFERENCE_OPERATOR,
+    ENCODER_KINDS,
     SDK_MIXTURE_CAPTURE,
 )
 from benchmarks.cross_binding.run_transform_qualification import (
@@ -33,6 +35,7 @@ from benchmarks.cross_binding.run_transform_qualification import (
 )
 from benchmarks.cross_binding.spectral_estimator_probe import (
     DIAGNOSTIC_SYMBOLS,
+    ENCODER_SYMBOL,
     probe_transform,
 )
 
@@ -238,6 +241,9 @@ def run_spectral_pipeline(method, archive, inputs, build, sdk_runtime, *, as_ref
                                      calls, as_reference=as_reference)
     tested, _ = recipe["pipeline"]
     domain = tested.get("controller")
+    if domain == CPP_ENCODER_CONTROLLER:
+        tested["encoding_kind"] = ENCODER_KINDS[tested["operator"]]
+        metadata = {**metadata, "symbol": ENCODER_SYMBOL}
     splice = tested["operator"] == "MethodsSdkSplice"
     if splice and (missing := missing_splice_options(tested["params"])):
         raise ValueError(f"{method}/{archive['run']['scenario']}: the archived splice recipe omits {missing}; "

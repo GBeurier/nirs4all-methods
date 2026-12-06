@@ -37,7 +37,9 @@ def output(values, **fields):
 
 
 def record(role, out, recipe=None, **runtime):
-    return {"run": {"method": METHOD, "role": role, "runtime": runtime}, "recipe": recipe or {"language": "Python"},
+    return {"run": {"method": METHOD, "role": role, "runtime": runtime},
+            "recipe": {"pipeline": [{"id": "test", "operator": f"n4m:{METHOD}", "params": {}}],
+                       **(recipe or {"language": "Python"})},
             "datasetSha256": "matched", "result": {"outputs": [out]}}
 
 
@@ -134,7 +136,10 @@ def test_only_the_archived_spectra_wasm_profiles_are_compared_at_the_stored_prec
         monkeypatch, tmp_path, profile, compared_at_storage_precision):
     """The paired profile fits the same binary32 inputs plus the target-domain rows; no other profile is admitted here."""
     record_ = HOSTS["JavaScript"](EXACT)
-    record_["recipe"] = {"language": "JavaScript", **({"inputProfile": profile} if profile else {})}
+    if profile:
+        record_["recipe"]["inputProfile"] = profile
+    else:
+        record_["recipe"].pop("inputProfile")
     (row,) = run(monkeypatch, tmp_path, [(record_, {})])
     assert (row["referenceCheck"], row["referenceDelta"]["value"]) == (
         ("pass", 0.0) if compared_at_storage_precision else ("fail", RAW))

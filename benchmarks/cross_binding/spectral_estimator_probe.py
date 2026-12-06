@@ -9,13 +9,14 @@ from pathlib import Path
 
 import numpy as np
 
+from benchmarks.cross_binding.pipeline_qualification import ENCODER_METHOD as ENCODER_METHOD
+
 SOURCE = Path(__file__).with_suffix(".cpp")
 SYMBOL = "n4m_estimator_fit + n4m_estimator_transform"
 EPO_METHOD = "preprocessing.orthogonalization.epo"
 EPO_SYMBOL = (
     "n4m_domain_adaptation_epo_fit + n4m_domain_adaptation_epo_transform_with_d"
 )
-ENCODER_METHOD = "preprocessing.feature_selection.spectral_encoding"
 ENCODER_SYMBOL = "n4m_decomposition_spectral_fit + n4m_decomposition_spectral_transform"
 INTRINSIC_PROCEDURES = frozenset(
     {

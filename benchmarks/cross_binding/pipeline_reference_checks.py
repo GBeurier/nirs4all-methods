@@ -9,7 +9,8 @@ import numpy as np
 
 from benchmarks.cross_binding.matched_route_evidence import recompute
 from benchmarks.cross_binding.pipeline_qualification import (
-    METHODS_WIRE, compare_diagnostic_outputs, compare_fold_outputs, compare_retention, compare_selection, read_archives,
+    ENCODER_METHOD, METHODS_WIRE, compare_diagnostic_outputs, compare_fold_outputs, compare_retention, compare_selection,
+    read_archives,
 )
 from benchmarks.cross_binding.r_external_transform_evidence import is_adopted_reference
 from benchmarks.cross_binding.sdk_cpu_build_evidence import compare_selector_outputs, measurement
@@ -81,11 +82,19 @@ def _at_archived_output_precision(case, path, candidate, row, reference, output,
         return False
     run = candidate["run"]
     runtime = run["runtime"]
-    if run["role"] != "binding" or runtime.get("source_archive_sha256") != cpp["sourceArchiveSha256"]:
-        return False
-    if reference_output.get("dtype") != "float32":
+    if run["role"] != "binding" or reference_output.get("dtype") != "float32":
         return False
     recipe = candidate["recipe"]
+    if run.get("method") == ENCODER_METHOD and case.get("outputKind") == "component_scores":
+        # The named-row encoder hosts record their input pin as input_archive_sha256.
+        # Their stager has already verified the graph, component identities and binary32 result.
+        return (runtime.get("input_archive_sha256") == cpp["sourceArchiveSha256"]
+                and candidate["datasetSha256"] == reference["datasetSha256"]
+                and output.get("name") == reference_output.get("name") == "component_scores"
+                and output.get("axis_unit") == reference_output.get("axis_unit") == "component index"
+                and row.get("nativeDelta", {}).get("value") == 0)
+    if runtime.get("source_archive_sha256") != cpp["sourceArchiveSha256"]:
+        return False
     profile, _ = _named_axis_recipe(recipe)
     if profile == POSITIONAL_PROFILE:
         # The stager verified this route's exact dataset, owner-reported width and output positions.

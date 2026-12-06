@@ -19,7 +19,13 @@ MODES = {"in-n4a", "out-n4a"}
 NODE_STRUCTURE = ("id", "kind", "inputs")
 CPP_REFERENCE_OPERATOR = "n4m_cpp.standalone_fit_transform"
 CPP_EXTERNAL_PARAMETER_CONTROLLER = "qualification_external_parameter"
-CPP_DOMAIN_CONTROLLERS = {"qualification_paired_calibration", "qualification_axis_conversion", CPP_EXTERNAL_PARAMETER_CONTROLLER}
+CPP_ENCODER_CONTROLLER = "qualification_in_memory_encoding"
+ENCODER_METHOD = "preprocessing.feature_selection.spectral_encoding"
+ENCODER_KINDS = {"n4m.decomposition.LVSE": 0, "n4m.decomposition.GCU": 1}
+LVSE_REFERENCE = "numpy.linalg.svd (LVSE)"
+GCU_REFERENCE = "sklearn.decomposition.NMF (GCU)"
+CPP_DOMAIN_CONTROLLERS = {"qualification_paired_calibration", "qualification_axis_conversion",
+                          CPP_EXTERNAL_PARAMETER_CONTROLLER, CPP_ENCODER_CONTROLLER}
 CPP_AUGMENTATION_OPERATOR = "n4m_cpp.standalone_augment"
 CPP_MULTIBLOCK_OPERATOR = "n4m_cpp.standalone_observe_multiblock"
 # (method, sealed SDK operator, operation) of the multiblock observations a C++ run reproduces through one generic owner

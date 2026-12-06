@@ -689,3 +689,26 @@ def test_r_spectral_rounding_requires_the_same_binary32_capture():
     assert not _at_archived_output_precision(case, "r.n4a", candidate, row, reference, output, {"dtype": "float64"})
     runtime["input_archive_sha256"] = "other"
     assert not _at_archived_output_precision(case, "r.n4a", candidate, row, reference, output, {"dtype": "float32"})
+
+
+def test_encoder_host_reference_uses_the_verified_component_storage_precision():
+    from benchmarks.cross_binding.pipeline_qualification import ENCODER_METHOD
+    from benchmarks.cross_binding.pipeline_reference_checks import _at_archived_output_precision
+
+    check = {"status": "pass", "right_rounded_to_binary32": False}
+    case = {"cppNative": {"sourceArchiveSha256": "source", "referenceComparison": check, "bindingComparison": check},
+            "spectralHostReceipt": "hosts.json", "outputKind": "component_scores"}
+    runtime = {"input_archive_sha256": "source"}
+    reference = {"datasetSha256": "data"}
+    candidate = {**reference, "recipe": {"language": "R"},
+                 "run": {"method": ENCODER_METHOD, "role": "binding", "runtime": runtime}}
+    row = {"nativeCheck": "pass", "nativeDelta": {"value": 0.0}}
+    output = {"name": "component_scores", "axis_unit": "component index"}
+    expected = {**output, "dtype": "float32"}
+    assert _at_archived_output_precision(case, "r.n4a", candidate, row, reference, output, expected)
+    assert not _at_archived_output_precision(case, "r.n4a", candidate, row, reference, output,
+                                             {**expected, "dtype": "float64"})
+    assert not _at_archived_output_precision(case, "r.n4a", candidate,
+                                             {**row, "nativeDelta": {"value": 1e-8}}, reference, output, expected)
+    runtime["input_archive_sha256"] = "other"
+    assert not _at_archived_output_precision(case, "r.n4a", candidate, row, reference, output, expected)

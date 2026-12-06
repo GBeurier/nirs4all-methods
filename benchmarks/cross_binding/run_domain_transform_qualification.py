@@ -28,7 +28,10 @@ from sklearn.decomposition import NMF, PCA
 from sklearn.linear_model import LinearRegression, Ridge
 
 from benchmarks.cross_binding.pipeline_qualification import (
+    CPP_ENCODER_CONTROLLER,
     CPP_REFERENCE_OPERATOR,
+    GCU_REFERENCE,
+    LVSE_REFERENCE,
     collect,
     read_archive,
     recipe_alternatives,
@@ -51,7 +54,7 @@ from benchmarks.cross_binding.spectral_live_evidence import (
 PAIRED = "qualification_paired_calibration"
 EXTERNAL = "qualification_external_parameter"
 AXIS_CONVERSION = "qualification_axis_conversion"
-ENCODING = "qualification_in_memory_encoding"
+ENCODING = CPP_ENCODER_CONTROLLER
 PAIRED_TRANSFER_REFERENCE = "sklearn.linear_model (paired transfer)"
 PAIRED_FIXTURE_FEATURES = 8
 
@@ -309,14 +312,25 @@ class QualificationDomainController(OperatorController):
         step = config["step"]
         operator = step["operator"]
         if operator == CPP_REFERENCE_OPERATOR:
-            if step_info.keyword not in {PAIRED, AXIS_CONVERSION, EXTERNAL}:
-                raise ValueError(f"Unsupported C++ domain controller {step_info.keyword}")
             from benchmarks.cross_binding.cpp_pipeline_spectral import (
                 CppProbeTransformer,
             )
 
+            params = step["params"]
+            if step_info.keyword == ENCODING:
+                # The probe takes the complete C ABI configuration. Expand
+                # only the exact profiles that the Python SDK recipe runs.
+                kind = step["encoding_kind"]
+                if kind == 0 and params.keys() == {"width", "rank"}:
+                    params = {"kind": 0, "width": params["width"], "rank": params["rank"],
+                              "max_iter": 60, "tol": 1e-3}
+                elif kind == 1 and params.keys() == {"rank", "max_iter", "tol"}:
+                    params = {"kind": 1, "width": 64, "rank": params["rank"],
+                              "max_iter": params["max_iter"], "tol": params["tol"]}
+                else:
+                    raise ValueError("Unsupported C++ spectral encoding profile")
             estimator = CppProbeTransformer(
-                step["method"], step["params"], **config["native_probe"],
+                step["method"], params, **config["native_probe"],
                 output_axis=step_info.keyword == AXIS_CONVERSION,
                 with_target=step_info.keyword == EXTERNAL, record_inputs=True,
             )
@@ -382,7 +396,7 @@ class QualificationDomainController(OperatorController):
             try:
                 estimator.fit(fit)
                 corrected = estimator.transform(source)
-                if factory in {LVSE, LocalVarianceReference}:
+                if isinstance(estimator, (LVSE, LocalVarianceReference)) or step.get("encoding_kind") == 0:
                     calibration = estimator.transform(fit)
                     peak = calibration[
                         np.argmax(np.abs(calibration), axis=0),
@@ -390,7 +404,7 @@ class QualificationDomainController(OperatorController):
                     ]
                     corrected *= np.copysign(1, peak)
             finally:
-                if factory in {LVSE, GCU}:
+                if isinstance(estimator, (LVSE, GCU)):
                     estimator.close()
         else:
             d_fit = aligned_values(fit_ids, config["calibration_d"], "values")
@@ -437,8 +451,8 @@ PAIRED_METHODS = {
 }
 ENCODERS = {"LVSE": LVSE, "GCU": GCU}
 REFERENCE_FACTORIES = {
-    "numpy.linalg.svd (LVSE)": LocalVarianceReference,
-    "sklearn.decomposition.NMF (GCU)": NonnegativeCodeReference,
+    LVSE_REFERENCE: LocalVarianceReference,
+    GCU_REFERENCE: NonnegativeCodeReference,
     PAIRED_TRANSFER_REFERENCE: TransferReference,
     "numpy.mean (paired local centering)": CenteringReference,
     "astropy.units.spectral (physical axis conversion)": AstropyAxisReference,
@@ -689,11 +703,11 @@ def axis_conversion_cases():
 def spectral_encoding_witnesses():
     for case in spectral_encoding_cases(np.empty((8, 48))):
         if case.params["kind"] == 0:
-            operator, binding = "numpy.linalg.svd (LVSE)", "n4m.decomposition.LVSE"
+            operator, binding = LVSE_REFERENCE, "n4m.decomposition.LVSE"
             keys = ("width", "rank")
         else:
             operator, binding = (
-                "sklearn.decomposition.NMF (GCU)",
+                GCU_REFERENCE,
                 "n4m.decomposition.GCU",
             )
             keys = ("rank", "max_iter", "tol")

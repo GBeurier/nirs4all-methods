@@ -5,6 +5,7 @@ import warnings
 from collections import Counter
 
 from benchmarks.cross_binding import sdk_recipes
+from benchmarks.cross_binding.pipeline_qualification import CPP_ENCODER_CONTROLLER, ENCODER_METHOD, GCU_REFERENCE
 from benchmarks.cross_binding.spectral_live_evidence import (
     EXTERNAL_PARAMETER_REFERENCE,
     LOCAL_CENTERING_REFERENCE,
@@ -81,9 +82,20 @@ def expose_spectral_quality_reference(row, recipe, runtime):
 def expose_domain_reference(row, method, recipe, runtime):
     """Publish the independent callable of a recorded SDK calibration profile."""
     declared = _DOMAIN_REFERENCES.get(method)
-    if not declared or recipe.get("language") != "Python" or runtime.get("sdk") != "nirs4all":
+    if recipe.get("language") != "Python" or runtime.get("sdk") != "nirs4all":
         return
     steps = recipe.get("pipeline", ())
+    if method == ENCODER_METHOD:
+        if (len(steps) == 2 and steps[0].get("controller") == CPP_ENCODER_CONTROLLER
+                and steps[0].get("method") == method and steps[0].get("operator") == GCU_REFERENCE
+                and steps[1].get("output") == "component_scores"
+                and (runtime.get("route") or {}).get("operation") == "run"
+                and runtime.get("numpy") and runtime.get("scikit_learn")):
+            row.update(name="scikit-learn", symbol="sklearn.decomposition.NMF (NNDSVDa, coordinate descent)",
+                       version=f'numpy {runtime["numpy"]}; scikit-learn {runtime["scikit_learn"]}')
+        return
+    if not declared:
+        return
     controller, operator, parameter_types, runtime_key, package, symbol = declared
     if (len(steps) != 2 or (runtime.get("route") or {}).get("operation") != "run"
             or not (version := runtime.get(runtime_key))):
