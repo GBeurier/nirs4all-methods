@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Replay matched SDK predictions and observations on same-revision native builds."""
+"""Project SDK prediction variants and execute shared prediction and observation workers."""
 
 from __future__ import annotations
 
@@ -778,6 +778,9 @@ def main() -> int:
         get_case(index, text, args.preview, args.core_sdk, args.node)
         for text in args.case
     ]
+    for method, case, native, _, _ in selected:
+        if observation_profile(native["recipe"]) == "spectra":
+            parser.error(f"{method}/{case}: use prediction_build_conformance replay for a multiblock observation")
     if args.pls_svd:
         selected = [select_pls_svd(case) for case in selected]
     args.out.mkdir(parents=True, exist_ok=False)
@@ -814,15 +817,12 @@ def main() -> int:
             )
     write_json(args.out / "execution-errors.json", failures)
     for method, cases in grouped.items():
-        observers = {case["id"]: "observer" for case in cases
-                     if observation_profile(case["runs"][0]["recipe"]) == "spectra"}
         collect(
             {"method_id": method, "cases": cases},
             "learner",
             args.out / method,
             args.core_sdk,
             args.node,
-            scenario_nodes=observers,
         )
     os.environ["N4M_LIB_PATH"] = str(builds[PORTABLE])
     write_json(args.out / "index.json", project(grouped, args.out))

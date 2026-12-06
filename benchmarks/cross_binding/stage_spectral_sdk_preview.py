@@ -1299,8 +1299,10 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
                 raise ValueError(f"{method}/{case['id']}: invalid observation receipt path")
             receipt_hosts = json.loads((stage / relative).read_bytes())
             rows, links = procedure_hosts(stage / method, stage, method, case, receipt_hosts, sdk, node)
-            if (scenario["variants"][-len(rows):] != rows
-                    or case["variantArchives"][-len(links):] != links):
+            paths = {link["path"] for link in links}
+            attached = [(row, link) for row, link in zip(scenario["variants"], case["variantArchives"], strict=True)
+                        if link["path"] in paths]
+            if attached != list(zip(rows, links, strict=True)):
                 raise ValueError(f"{method}/{case['id']}: observation rows differ from their archives")
         if relative := case.get("predictionHostReceipt"):
             expected = (Path(case["native"]).parent / "prediction-hosts.json").as_posix()
