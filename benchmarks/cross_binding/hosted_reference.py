@@ -42,6 +42,7 @@ from benchmarks.cross_binding.selector_library_evidence import (
     EXPECTED_VERSIONS,
     PYTHON_DEPENDENCIES,
     PYTHON_SOURCES,
+    R_ALTERNATIVE_DEPENDENCIES,
     alternatives,
     scope_of,
 )
@@ -195,6 +196,14 @@ def refusal(recipe, runtime, operand="reference", method=None):
         return f"the receipt {sorted(versions)} and operator {node.get('operator')!r} are not the declared {language} {symbol}"
     if versions != EXPECTED_VERSIONS[runtime["alternative"]]:
         return f"the receipt {versions} differs from the pinned runtime {EXPECTED_VERSIONS[runtime['alternative']]}"
+    if dependencies := R_ALTERNATIVE_DEPENDENCIES.get(package):
+        proof = (runtime.get("reference_provenance") or {}).get(package) or {}
+        if proof.get("dependencies") != dependencies:
+            return f"the receipt's R dependencies differ from the qualified {dependencies}"
+    if package == "carsAlgo":
+        params = node.get("params", {})
+        if type(params.get("seed")) is not int or params.get("monte_carlo_runs") != 50:
+            return "the carsAlgo recipe does not record its random_state and Monte Carlo count"
     if language == "Python":
         if versions["Python"] != runtime.get("python"):
             return f"the receipt's Python {versions['Python']} is not the interpreter that ran the SDK ({runtime.get('python')})"
@@ -245,6 +254,8 @@ def alternative_identity(method, recipe, runtime):
     header = f"nirs4all {runtime['sdk_version']} · {language} {versions[language]}"
     if language == "Python":
         header += _source_note(package, runtime)
+    elif dependencies := R_ALTERNATIVE_DEPENDENCIES.get(package):
+        header += " · " + ", ".join(f"{name} {version}" for name, version in dependencies.items())
     if scope == ADAPTED_PRIMITIVE:
         supplied, harness = ADAPTED_PARTS[method]
         difference += (f" Only the {supplied} is {package} code, {harness} are harness code, "

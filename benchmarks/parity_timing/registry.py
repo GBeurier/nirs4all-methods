@@ -88,7 +88,7 @@ def _r_package_versions() -> dict[str, str]:
 
 
 _R_PACKAGES = (
-    'plsVarSel', 'enpls', 'multiblock', 'plsRglm', 'plsRcox',
+    'plsVarSel', 'enpls', 'carsAlgo', 'multiblock', 'plsRglm', 'plsRcox',
     'chemometrics', 'JICO', 'ropls', 'mixOmics', 'sgPLS',
     'mdatools', 'mbpls', 'wavelets', 'baseline', 'plsdepot',
     'mvdalab', 'HDANOVA', 'EMSC',
@@ -5178,19 +5178,60 @@ class _SpaPlsReference(_PlsVarSelRReference):
         )
 
 
+class _CarsAlgoReference(_MaskReferenceAdapter):
+    """Run the stock CRAN CARS selector with a recorded seed and fit parameters."""
+
+    library_name = "carsAlgo"
+    library_version = "0.5.0"
+    language = "R"
+    notes = ("R carsAlgo::fit with competitive weighted sampling, its own feature budget and internal folds. "
+             "The Methods profile uses a fixed feature floor and a coefficient-ranked elimination path.")
+
+    def __init__(self, n_components: int, n_iterations: int, cv: int, seed: int, monte_carlo_runs: int) -> None:
+        super().__init__()
+        self._components = int(n_components)
+        self._iterations = int(n_iterations)
+        self._cv = int(cv)
+        self._seed = int(seed)
+        self._monte_carlo_runs = int(monte_carlo_runs)
+
+    def _compute_indices(self, X, Y, **kwargs):
+        rows, columns = X.shape
+        if Y.shape not in {(rows,), (rows, 1)}:
+            raise ValueError("carsAlgo accepts one response")
+        with tempfile.TemporaryDirectory(prefix="n4m_carsalgo_") as work:
+            directory = Path(work)
+            np.asarray(X, dtype="<f8", order="C").tofile(directory / "x.bin")
+            np.asarray(Y, dtype="<f8", order="C").tofile(directory / "y.bin")
+            script = directory / "fit.R"
+            script.write_text(f"""
+grDevices::pdf(NULL)
+RNGkind('Mersenne-Twister', 'Inversion', 'Rejection')
+X <- matrix(readBin('x.bin', 'double', n={rows * columns}, endian='little'), nrow={rows}, byrow=TRUE)
+y <- readBin('y.bin', 'double', n={rows}, endian='little')
+config <- carsAlgo::CARSAlgorithm(max_iter={self._iterations}, N={self._monte_carlo_runs}, cv_folds={self._cv}, random_state={self._seed})
+# carsAlgo 0.5.0 references an uninitialized plot object with plot=FALSE.
+result <- carsAlgo::fit(config, X, y, max_components={self._components}, plot=TRUE, plot_path='rmsecv.jpg')
+writeLines(as.character(result$best_features), 'selected.txt')
+""", encoding="utf-8")
+            process = subprocess.run([RSCRIPT, "--vanilla", str(script)], cwd=directory,
+                                     capture_output=True, text=True, env=R_ENV, timeout=900)
+            if process.returncode:
+                raise RuntimeError(f"carsAlgo::fit failed (exit {process.returncode}): {process.stderr.strip()[-500:]}")
+            selected = [int(value) - 1 for value in (directory / "selected.txt").read_text().split()]
+        if not selected or len(set(selected)) != len(selected) or not all(0 <= index < columns for index in selected):
+            raise ValueError("carsAlgo returned an invalid feature subset")
+        return np.asarray(selected, dtype=np.int64)
+
+
 class _CarsEnplsReference(_MaskReferenceAdapter):
-    """`enpls::enpls.fs` is the closest installable analog for CARS:
-    it does Monte-Carlo subsampling + stability ranking. We rank
-    variables by `enpls.fs` importance and take the top-k."""
+    """Use `enpls::enpls.fs` as a Monte Carlo ensemble importance comparator."""
 
     library_name = "enpls"
     library_version = "6.1.1"
     language = "R"
-    notes = ("R `enpls::enpls.fs(method='mc')` is the closest installable "
-             "approximation of CARS — Monte-Carlo subsampling + "
-             "importance ranking. The algorithm differs from the "
-             "competitive-adaptive-reweighted-sampling original "
-             "(Li et al. 2009), so set overlap is qualitative.")
+    notes = ("R enpls::enpls.fs(method='mc') supplies Monte Carlo ensemble importance. "
+             "It ranks variables without the CARS elimination path.")
 
     def __init__(self, n_components: int, top_k: int) -> None:
         super().__init__()
@@ -9245,6 +9286,9 @@ METHODS: list[MethodSpec] = [
                 if _R_HAS.get("enpls", False) else None),
             ("libpls", lambda **kw: _CarsLibPlsReference(
                 n_components=kw["n_components"], n_iterations=kw["n_iterations"])),
+            ("carsalgo", lambda **kw: _CarsAlgoReference(
+                kw["n_components"], kw["n_iterations"], kw.get("cv", 3), kw.get("seed", 42), kw.get("monte_carlo_runs", 50))
+                if _R_HAS.get("carsAlgo", False) else None),
         ),
         prediction_key="mask",
         rmse_rel_tol=0.0,

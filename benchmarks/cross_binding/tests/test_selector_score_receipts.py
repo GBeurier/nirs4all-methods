@@ -335,6 +335,19 @@ def test_staging_refuses_a_receipt_that_contradicts_an_archived_selection(monkey
 
 # --- the earlier third-party archives asserted the registry cell's shape ------------------------------------------------
 
+def test_carsalgo_requires_the_stock_fit_seed_and_its_pls_dependency():
+    method = "selection.cars"
+    symbol = "carsAlgo::fit"
+    candidate = recipe(symbol, "third_party", method, "cars_select", alternative="carsalgo",
+                       params={"seed": 1089, "monte_carlo_runs": 50})
+    measured = runtime(EXPECTED_VERSIONS["carsalgo"], alternative="carsalgo")
+    assert "R dependencies" in refusal(candidate, measured, "third_party", method)
+    measured["reference_provenance"] = {"carsAlgo": {"dependencies": {"pls": "2.8-5"}}}
+    assert refusal(candidate, measured, "third_party", method) is None
+    candidate["pipeline"][0]["params"].pop("seed")
+    assert "random_state" in refusal(candidate, measured, "third_party", method)
+
+
 def test_a_third_party_recipe_of_the_true_shape_replaces_only_the_shape_and_names_the_ambient_defaults():
     runner = pytest.importorskip("benchmarks.cross_binding.run_selector_qualification")
     registry = pytest.importorskip("benchmarks.parity_timing.registry")

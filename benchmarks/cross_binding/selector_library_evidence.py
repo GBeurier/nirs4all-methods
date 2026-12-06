@@ -29,6 +29,14 @@ ALTERNATIVES = {
             "R",
             "Monte Carlo ensemble PLS ranks variables by importance and returns the top k without the canonical CARS elimination path.",
         ),
+        "carsalgo": (
+            "carsAlgo",
+            "carsAlgo::fit",
+            "R",
+            "Stock carsAlgo uses weighted Monte Carlo sampling, a different exponential feature budget and its own "
+            "kernel-PLS cross-validation folds. Methods uses a coefficient-ranked elimination path with a minimum "
+            "feature count. Seeded runs of the two procedures can consequently select different columns.",
+        ),
     },
     "selection.iriv": {
         "libpls": (
@@ -261,12 +269,14 @@ def declared_methods() -> list[str]:
 EXPECTED_VERSIONS = {
     "libpls": {"Octave": "10.3.0", "libPLS": "1.95"},
     "enpls": {"R": "4.3.3", "enpls": "6.1.1"},
+    "carsalgo": {"R": "4.3.3", "carsAlgo": "0.5.0"},
     "plsvarsel": {"R": "4.3.3", "plsVarSel": "0.10.0"},
     "mdatools": {"R": "4.3.3", "mdatools": "0.15.0"},
     # A Python library runs in the SDK's own interpreter, so the receipt's host key is that interpreter.
     "auswahl": {"Python": "3.11.14", "auswahl": "0.9.0"},
     "pyswarms": {"Python": "3.11.14", "pyswarms": "1.3.0"},
 }
+R_ALTERNATIVE_DEPENDENCIES = {"carsAlgo": {"pls": "2.8-5"}}
 
 # Source identity of the Python alternatives, checked against the receipt's ``reference_provenance``.
 # auswahl was withdrawn upstream (PyPI and GitHub): its only identity is the git checkout the all-donors audit pinned.

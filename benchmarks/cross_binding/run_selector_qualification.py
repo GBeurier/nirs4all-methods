@@ -42,6 +42,7 @@ from benchmarks.cross_binding.run_transform_qualification import runtime_version
 from benchmarks.cross_binding.selector_library_evidence import (
     PYTHON_DEPENDENCIES,
     PYTHON_SOURCES,
+    R_ALTERNATIVE_DEPENDENCIES,
     alternatives,
     declared_methods,
     third_party_params,
@@ -461,6 +462,10 @@ def true_shape_recipe(recipe: dict, spec, case, shape: tuple[int, int]) -> tuple
     set is named under ``ambient_parameters`` (see ``third_party_params``).
     """
     params, ambient = third_party_params(spec, case, shape)
+    if recipe["pipeline"][0].get("alternative") == "carsalgo":
+        # Use the scenario seed as the stock selector's explicit random_state.
+        params["seed"] = case.seed
+        params["monte_carlo_runs"] = 50
     step = {**recipe["pipeline"][0], "params": params}
     if ambient:
         step["ambient_parameters"] = ambient
@@ -616,6 +621,9 @@ def experiment(
                     "reference_versions": alternative_versions(package, language, adapter),
                     **({"reference_provenance": {package: source_proof(package)}} if language == "Python" else {}),
                 }
+                if dependencies := R_ALTERNATIVE_DEPENDENCIES.get(package):
+                    runtime["reference_provenance"] = {package: {"dependencies": {
+                        name: registry.R_PACKAGE_VERSIONS[name.lower()] for name in dependencies}}}
             try:
                 output, receipt, elapsed_ms = sdk_select(identifier, inputs, recipe)
             except Exception as error:
