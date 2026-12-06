@@ -205,7 +205,8 @@ canonical n4m C++ SDK operand of the equal profile is produced with
 for library in multiblock MBAnalysis ade4; do
   python -m benchmarks.cross_binding.run_r_matched_libraries measure \
     --preview "$PREVIEW" --r-sdk-source "$R_SDK_SOURCE" \
-    --r-sdk-revision "$R_SDK_BASE_REVISION" --native-library "$METHODS_SO_2" \
+    --r-sdk-revision "$R_SDK_BASE_REVISION" --r-sdk-version "$R_SDK_VERSION" \
+    --native-library "$METHODS_SO_2" \
     --core-sdk "$NIRS4ALL_SDK_MODULE" --rscript "$RSCRIPT" --node "$NODE" \
     --method models.multiblock.mb_pls \
     --method models.multiblock.mb_pls_standardized_simpls \
@@ -1646,11 +1647,38 @@ requires every comparison and exact WASM replay to pass.
 beside the original case. The stager reopens and recomputes every route, then
 attaches three kinds of control: the live reference, sealed separately as
 `<scenario>-reference` with only its declared field; the preview's sealed SDK
-binding; and one Rust result per build. The portable SDK pipeline is the
-native row. The other builds, Core WASM and Rust dev-release are variant rows.
+binding; and one Rust result per build. The portable Python SDK pipeline is a
+binding. The portable C++ pipeline supplies the native row where executed.
+Accelerated builds appear as variants and Core WASM and Rust as bindings.
 The Rust results for the other builds are listed as host checks. The browser
 compares only the reference's declared field and selects the field with the
 same name from the binding outputs.
+
+For classifier scopes already staged in an SDK preview,
+`run_classification_third_party` reuses the archived rows, fold plan and
+observed fields. Choose the declared profile and its pinned package versions.
+For example, the PLS-QDA profile below runs the stock scikit-learn 1.4.2
+composition and the independent R `pls::simpls.fit` chain with the same
+scikit-learn classifier head.
+
+```sh
+python -m benchmarks.cross_binding.run_classification_third_party \
+  --preview "$PIPELINE_PREVIEW" --core-sdk "$CORE_ENTRY" --node "$NODE" \
+  --method models.classification.pls_qda \
+  --profile python-third-party-scikit-learn \
+  --profile python-third-party-r-pls-scikit-learn \
+  --out "$evidence/classifier-libraries"
+python -m benchmarks.cross_binding.stage_spectral_sdk_preview \
+  --preview "$PIPELINE_PREVIEW" --core-sdk "$CORE_ENTRY" --node "$NODE" \
+  --classification-libraries "$evidence/classifier-libraries" \
+  --out "$evidence/classifiers-with-libraries"
+```
+
+Use `--replay` with the sealed `.n4a` path in the same pinned environment
+to reproduce a result. The preview compares each library to the selected
+reference and retains its numeric delta. A difference earns an external
+warning only when the matching independent chain and C++ controls establish
+the reason. An unresolved comparison stays failed.
 
 ### Matched spectral transforms across C++, Python and Core WASM
 
