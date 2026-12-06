@@ -117,6 +117,32 @@ def procedure_sample_ids(source):
     return [ids[position] for position in positions]
 
 
+def role_rows_match(record, result, source, ids):
+    """Match row-paired roles and attest a separate domain against the raw input."""
+    ports, rows = result["role_inputs"], result["role_sample_ids"]
+    if not ports or ports.keys() != rows.keys():
+        return False
+    domain = (source["dataset"].get("auxiliary") or {}).get("target_domain")
+    if domain is None:
+        return "target_domain" not in ports and all(values == ids for values in rows.values())
+
+    fit = source["dataset"]["fit"]["x"]
+    shape = domain["shape"]
+    if len(shape) != 2 or shape[0] <= 0 or shape[1] != fit["shape"][1] or domain["dtype"] != "float64":
+        return False
+    scenario = source["run"]["scenario"]
+    reference_ids = [f"{scenario}-target_domain-{row}" for row in range(1, shape[0] + 1)]
+    port = ports.get("target_domain")
+    if (port != "x_reference" or rows["target_domain"] != reference_ids or set(ids).intersection(reference_ids)
+            or any(values != ids for role, values in rows.items() if role != "target_domain")):
+        return False
+    key = f"{result['node_id']}.{port}"
+    identity, = [item for item in record["input_data_identities"] if item["requirement_key"] == key]
+    reference, = [item for item in record["procedure_references"] if item["requirement_key"] == key]
+    return (reference["sample_ids"] == reference_ids
+            and identity["data_content_fingerprint"] == source["datasetSha256"])
+
+
 def record_receipt(path, opened, row, route, runtime, source, identities, order):
     """Bind a verified DAG record to one exact primary and the producer's declared route."""
     run = source["run"]
@@ -143,8 +169,7 @@ def record_receipt(path, opened, row, route, runtime, source, identities, order)
         or result["operator"] != f"n4m:{run['method']}" or result["phase"] != "REFIT"
         or result["sample_ids"] != ids or record["training_sample_ids"] != ids
         or json.loads(opened["trainingSampleIdsJson"]) != ids
-        or not result["role_inputs"] or set(result["role_inputs"]) != set(result["role_sample_ids"])
-        or any(values != ids for values in result["role_sample_ids"].values())
+        or not role_rows_match(record, result, source, ids)
         or row["record_fingerprint"] != record["record_fingerprint"]
         or row["result_fingerprint"] != result["result_fingerprint"]
         or row.get("cold_reproduced") is not True
@@ -268,8 +293,7 @@ def comparison_projection(proof, role, primary, reference, projection):
         and set(role["recipe"]) == {"dsl", "training_envelope"}
         and result["operator"] == f"n4m:{primary['run']['method']}" and result["phase"] == "REFIT"
         and result["sample_ids"] == role["training_sample_ids"] == ids
-        and result["role_inputs"] and set(result["role_inputs"]) == set(result["role_sample_ids"])
-        and all(rows == ids for rows in result["role_sample_ids"].values())
+        and role_rows_match(role["record"], result, primary, ids)
     ):
         raise ValueError(f"{route.binding}: paired chart disagrees with the matched source or its route receipt")
     measured = field_comparisons(primary, reference, result, projection, route.binding)
