@@ -9011,9 +9011,9 @@ METHODS: list[MethodSpec] = [
         ),
         rmse_rel_tol=1e-8,
         profile_label="Equal block scores",
-        notes=("The catalog compares centered, equal-block-score MB-PLS with R multiblock::mbpls "
-               "0.8.10 in unscaled SIMPLS mode. The different block weights make this a limited "
-               "comparison. An independent NumPy reconstruction checks the equal-block-score equations."),
+        notes=("The portable C++ implementation is the common baseline for the equal-block-score profile. "
+               "An independent NumPy reconstruction checks its equations. R multiblock::mbpls 0.8.10 "
+               "in unscaled SIMPLS mode uses different block weights and is reported as an external comparison."),
     ),
     MethodSpec(
         name="mb_pls_standardized_simpls",

@@ -6,7 +6,7 @@ _Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-08`
 
 MB-PLS with equal block scores
 
-> **Registry note** — The catalog compares centered, equal-block-score MB-PLS with R multiblock::mbpls 0.8.10 in unscaled SIMPLS mode. The different block weights make this a limited comparison. An independent NumPy reconstruction checks the equal-block-score equations.
+> **Registry note** — The portable C++ implementation is the common baseline for the equal-block-score profile. An independent NumPy reconstruction checks its equations. R multiblock::mbpls 0.8.10 in unscaled SIMPLS mode uses different block weights and is reported as an external comparison.
 
 ### Parameters
 
