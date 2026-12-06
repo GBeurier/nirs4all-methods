@@ -17,7 +17,12 @@ from zipfile import ZipFile
 
 import numpy as np
 
-from benchmarks.cross_binding import stack_host_evidence, stock_prediction_reference, wasm_replay_runtimes
+from benchmarks.cross_binding import run_r_calibration_transfer as r_calibration
+from benchmarks.cross_binding import (
+    stack_host_evidence,
+    stock_prediction_reference,
+    wasm_replay_runtimes,
+)
 from benchmarks.cross_binding.adopt_reference_chain import (
     LOGISTIC,
     verified_reference_chain,
@@ -255,7 +260,10 @@ def spectral_libraries(directory, method, identifier, case, reference, sdk, node
                 != graph_shape(comparison_record["recipe"], tested_node))
         ):
             raise ValueError(f"{method}/{identifier}: unrelated third-party run")
-        if r_sdk:
+        calibration_r = r_sdk and route == r_calibration.ROUTE
+        if calibration_r:
+            r_calibration.verify_archive(observed, reference, binding, route)
+        elif r_sdk:
             # An R SDK run is another language's graph: its structure and identity are checked, not equated to Python's.
             verify_third_party_archive(observed, reference, route=route, binding=binding)
         (left,), (right,) = (record["result"]["outputs"] for record in (observed, comparison_record))
@@ -281,7 +289,17 @@ def spectral_libraries(directory, method, identifier, case, reference, sdk, node
         warning = sopls_stock_warning(observed, binding, comparison) if stock_sopls else comparison.get("external_note")
         warning = None if passed else warning
         if r_sdk:
-            libraries.append(library_row(observed, difference, tolerance, passed, warning))
+            if calibration_r:
+                libraries.append({
+                    "name": "base", "symbol": symbol, "version": observed["run"]["runtime"]["R"],
+                    "language": "R", "status": "measured", "referenceCheck": "pass" if passed else "fail",
+                    "referenceDelta": {"metric": "Max absolute spectral difference", "value": difference,
+                                       "tolerance": tolerance},
+                    "note": "Base R augmented QR on the same paired calibration rows. "
+                            "Compared at the reference archive’s binary32 precision.",
+                })
+            else:
+                libraries.append(library_row(observed, difference, tolerance, passed, warning))
             links.append({"label": f"{libraries[-1]['name']} R SDK archive", "path": f"{method}/{archive}"})
             continue
         package, version_key = REFERENCE_PACKAGES[symbol.split(".", 1)[0]]

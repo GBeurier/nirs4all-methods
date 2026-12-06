@@ -7,6 +7,7 @@ binding entry points share native ownership and do not provide external parity.
 
 from __future__ import annotations
 
+import json
 import math
 import os
 import shutil
@@ -8147,36 +8148,15 @@ class _PdsBaseReference(RAdapter):
     def _r_script(self, x_path, y_path, pred_path, x_predict_path, n, p, q):
         x_target_path = Path(x_path).parent / "X_target.csv"
         np.savetxt(x_target_path, self._X_target, delimiter=",")
-        if self._w is None:
-            output = """
-mean_s <- colMeans(Xs)
-mean_t <- colMeans(Xt)
-Xcentered <- sweep(Xs, 2, mean_s, "-")
-Ycentered <- sweep(Xt, 2, mean_t, "-")
-coef <- regularized_fit(Xcentered, Ycentered)
-out <- sweep(sweep(Xn, 2, mean_s, "-") %*% coef, 2, mean_t, "+")
-"""
-        else:
-            output = f"""
-p <- ncol(Xs)
-out <- matrix(0, nrow=nrow(Xn), ncol=ncol(Xt))
-for (j in seq_len(ncol(Xt))) {{
-  span <- max(1, j - {self._w}):min(p, j + {self._w})
-  coef <- regularized_fit(Xs[, span, drop=FALSE], Xt[, j, drop=FALSE])
-  out[, j] <- Xn[, span, drop=FALSE] %*% coef
-}}
-"""
+        driver = REPO_ROOT / "benchmarks/cross_binding/qualification_drivers/calibration_transfer.R"
+        width = "NULL" if self._w is None else str(self._w)
         return f"""
+source({json.dumps(driver.as_posix())})
 Xs <- as.matrix(read.csv('{x_path}', header=FALSE))
 Xt <- as.matrix(read.csv('{x_target_path}', header=FALSE))
 Xn <- as.matrix(read.csv('{x_predict_path}', header=FALSE))
-regularized_fit <- function(x, y) {{
-  p <- ncol(x)
-  design <- rbind(x, sqrt(1e-6) * diag(p))
-  target <- rbind(y, matrix(0, p, ncol(y)))
-  qr.coef(qr(design, tol=1e-12), target)
-}}
-{output}
+fitted <- fit_calibration_transfer(Xs, Xt, {width}, 1e-6)
+out <- predict_calibration_transfer(fitted, Xn)
 write.table(out, file='{pred_path}', sep=',', row.names=FALSE, col.names=FALSE)
 """
 

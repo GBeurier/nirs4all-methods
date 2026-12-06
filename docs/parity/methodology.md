@@ -136,6 +136,21 @@ N4M_LIB_PATH="$PWD/build/dev-release/cpp/src/libn4m.so" \
   --calibration-transfer-only --out /tmp/n4m-calibration-transfer
 ```
 
+The DS and PDS third-party comparisons use `base::qr` and `base::qr.coef`
+on the augmented ridge system in R. DS preserves the calibration intercept.
+PDS uses the recorded local window and fits through the origin. The R SDK
+archives keep the binary64 observations and record the comparison at the
+canonical archive’s binary32 precision. The direct R run and the R SDK run
+must also agree byte for byte in binary64.
+
+```bash
+python -m benchmarks.cross_binding.run_r_calibration_transfer \
+  --preview /path/to/verified-stage --out /tmp/n4m-r-calibration
+```
+
+Run the same command with `--replay` and an archive path in place of `--out`
+to repeat a sealed R SDK run in its recorded environment.
+
 ### OnPLS and SO-PLS observations
 
 The OnPLS protocol compares the centered reconstruction of the first
