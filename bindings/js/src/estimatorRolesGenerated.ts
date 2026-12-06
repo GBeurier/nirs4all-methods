@@ -8070,6 +8070,8 @@ export interface SweepParams {
     pls_components?: number[];
     /** Default "ridge". */
     heads?: "ridge" | "pls" | "ridge_pls";
+    /** Default false. */
+    score_only?: boolean;
     /** Default true. */
     center_x?: boolean;
     /** Default true. */
@@ -8088,6 +8090,7 @@ export class Sweep extends NativeProcedure implements Procedure {
         ridge_lambdas: "double_array",
         pls_components: "int_array",
         heads: "enum",
+        score_only: "bool",
         center_x: "bool",
         scale_x: "bool",
         center_y: "bool",

@@ -1966,8 +1966,8 @@ n4m_signal_type_detector <- function(confidence_threshold = 0.7) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_sweep <- function(cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(1L, 2L, 3L, 4L, 5L), heads = "ridge", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE) {
-  .n4m_estimator("utilities.sweep", c("generic"), list(cv = cv, ridge_lambdas = ridge_lambdas, pls_components = pls_components, heads = heads, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y))
+n4m_sweep <- function(cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(1L, 2L, 3L, 4L, 5L), heads = "ridge", score_only = FALSE, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE) {
+  .n4m_estimator("utilities.sweep", c("generic"), list(cv = cv, ridge_lambdas = ridge_lambdas, pls_components = pls_components, heads = heads, score_only = score_only, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y))
 }
 
 #' @rdname n4m_estimator_role_constructors

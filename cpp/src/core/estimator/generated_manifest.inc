@@ -2316,6 +2316,7 @@ const double kDefault_utilities_sweep_ridge_lambdas[] = {0.01, 0.1, 1.0, 10.0};
 const std::int64_t kDefault_utilities_sweep_pls_components[] = {1, 2, 3, 4, 5};
 const std::int64_t kDefault_utilities_sweep_heads[] = {0};
 const char* const kChoices_utilities_sweep_heads[] = {"ridge", "pls", "ridge_pls"};
+const std::int64_t kDefault_utilities_sweep_score_only[] = {0};
 const std::int64_t kDefault_utilities_sweep_center_x[] = {1};
 const std::int64_t kDefault_utilities_sweep_scale_x[] = {1};
 const std::int64_t kDefault_utilities_sweep_center_y[] = {1};
@@ -2325,6 +2326,7 @@ const ParamSpec kParams_utilities_sweep[] = {
     {"ridge_lambdas", N4M_METHOD_PARAM_DOUBLE_ARRAY, true, nullptr, kDefault_utilities_sweep_ridge_lambdas, 4, 0.0, kNaN, nullptr, 0, false, false},
     {"pls_components", N4M_METHOD_PARAM_INT_ARRAY, true, kDefault_utilities_sweep_pls_components, nullptr, 5, 1.0, kNaN, nullptr, 0, false, false},
     {"heads", N4M_METHOD_PARAM_ENUM, true, kDefault_utilities_sweep_heads, nullptr, 1, kNaN, kNaN, kChoices_utilities_sweep_heads, 3, false, false},
+    {"score_only", N4M_METHOD_PARAM_BOOL, true, kDefault_utilities_sweep_score_only, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
     {"center_x", N4M_METHOD_PARAM_BOOL, true, kDefault_utilities_sweep_center_x, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
     {"scale_x", N4M_METHOD_PARAM_BOOL, true, kDefault_utilities_sweep_scale_x, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
     {"center_y", N4M_METHOD_PARAM_BOOL, true, kDefault_utilities_sweep_center_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
@@ -2584,6 +2586,6 @@ const MethodSpec kMethods[] = {
     {"utilities.q_residuals", "n4m.outlier_detection.q_residuals", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_utilities_q_residuals, 2, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_q_residuals},
     {"utilities.ragged_summary", "n4m.utilities.ragged_summary", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_utilities_ragged_summary, 4, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_ragged_summary},
     {"utilities.signal_type_detector", "n4m.transform.signal_conversion.signal_type_detector", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_utilities_signal_type_detector, 1, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_signal_type},
-    {"utilities.sweep", "n4m.model_selection.sweep.sweep", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_utilities_sweep, 8, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE}, "", nullptr, &run_sweep},
+    {"utilities.sweep", "n4m.model_selection.sweep.sweep", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_utilities_sweep, 9, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE}, "", nullptr, &run_sweep},
     {"utilities.transfer_metrics", "n4m.domain_adaptation.metrics.transfer_metrics", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_utilities_transfer_metrics, 3, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_transfer_metrics},
 };

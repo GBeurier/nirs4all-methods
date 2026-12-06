@@ -963,7 +963,9 @@ n4m_status_t run_signal_type(n4m_context_t* ctx, const Params& params, const Fit
 n4m_status_t run_sweep(n4m_context_t* ctx, const Params& params, const FitInputs& in,
                        n4m_method_result_t** out) {
     ConfigPtr cfg;
-    const n4m_status_t st = make_config(params, cfg);
+    n4m_status_t st = make_config(params, cfg);
+    if (st != N4M_OK) return st;
+    st = n4m_config_set_aom_score_only(cfg.get(), params.get_bool("score_only"));
     if (st != N4M_OK) return st;
     const std::vector<double> lambdas = params.get_doubles("ridge_lambdas");
     std::vector<std::int32_t> components;

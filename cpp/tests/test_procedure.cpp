@@ -965,6 +965,9 @@ const std::map<std::string, Direct>& generic_checks() {
          [](n4m_context_t* ctx, const n4m_params_t* p, const n4m_fit_inputs_v1_t& in,
             const n4m_method_result_t* r) {
              n4m_config_t* cfg = pls_config(p);
+             const int32_t score_only = pi32(p, "score_only");
+             CHECK(n4m_config_set_aom_score_only(cfg, score_only) == N4M_OK);
+             CHECK(scalar_is(r, "score_only", static_cast<double>(score_only)));
              const auto lambdas = doubles(p, "ridge_lambdas");
              std::vector<int32_t> components, folds;
              for (int64_t k : ints(p, "pls_components")) components.push_back(static_cast<int32_t>(k));
@@ -1269,6 +1272,18 @@ void conformance(n4m_context_t* ctx, const Inputs& inputs, int32_t index, int32_
         ResultPtr r;
         CHECK(run(ctx, index, params, without, r) == N4M_OK);
         check_role(without, r.p);
+    }
+    if (current_ == "utilities.sweep") {
+        CHECK(n4m_params_set_bool(params, "score_only", 1) == N4M_OK);
+        ResultPtr scores;
+        CHECK(run(ctx, index, params, in, scores) == N4M_OK);
+        check_role(in, scores.p);
+        const double* values = nullptr;
+        int64_t rows = -1, cols = -1;
+        for (const char* field : {"coefficients", "oof_predictions", "predictions"}) {
+            CHECK(n4m_method_result_get_double_matrix(scores.p, field, &values, &rows, &cols) == N4M_OK);
+            CHECK(rows == 0 && cols == 0);
+        }
     }
     ++(role == N4M_ROLE_SPLITTER    ? counts.splitters
        : role == N4M_ROLE_AUGMENTER ? counts.augmenters

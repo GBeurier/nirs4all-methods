@@ -493,7 +493,7 @@ n4m_moments()
 n4m_q_residuals(n_components = 5L, alpha = 0.05)
 n4m_ragged_summary(offsets = NULL, presence = c(), time_coordinates = c(), missing_policy = "reject")
 n4m_signal_type_detector(confidence_threshold = 0.7)
-n4m_sweep(cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(1L, 2L, 3L, 4L, 5L), heads = "ridge", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)
+n4m_sweep(cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(1L, 2L, 3L, 4L, 5L), heads = "ridge", score_only = FALSE, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)
 n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 }
 \arguments{
@@ -798,6 +798,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{scale_x}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{scale_y}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{scheme}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{score_only}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{score_threshold}{Native parameter (double); defaults come from the n4m manifest.}
 \item{score_weight}{Native parameter (double); defaults come from the n4m manifest.}
 \item{seed}{Native parameter (int); defaults come from the n4m manifest.}

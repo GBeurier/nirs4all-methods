@@ -72,6 +72,9 @@ estimator:
       type: "enum"
       default: "ridge"
       choices: "[ridge, pls, ridge_pls]"
+    - name: "score_only"
+      type: "bool"
+      default: false
     - name: "center_x"
       type: "bool"
       default: true

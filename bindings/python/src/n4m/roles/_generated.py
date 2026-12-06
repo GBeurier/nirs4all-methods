@@ -6509,6 +6509,7 @@ class Sweep(NativeProcedure):
         "ridge_lambdas": "double_array",
         "pls_components": "int_array",
         "heads": "enum",
+        "score_only": "bool",
         "center_x": "bool",
         "scale_x": "bool",
         "center_y": "bool",
@@ -6529,6 +6530,7 @@ class Sweep(NativeProcedure):
         ridge_lambdas=(0.01, 0.1, 1, 10),
         pls_components=(1, 2, 3, 4, 5),
         heads="ridge",
+        score_only=False,
         center_x=True,
         scale_x=True,
         center_y=True,
@@ -6538,6 +6540,7 @@ class Sweep(NativeProcedure):
         self.ridge_lambdas = ridge_lambdas
         self.pls_components = pls_components
         self.heads = heads
+        self.score_only = score_only
         self.center_x = center_x
         self.scale_x = scale_x
         self.center_y = center_y
