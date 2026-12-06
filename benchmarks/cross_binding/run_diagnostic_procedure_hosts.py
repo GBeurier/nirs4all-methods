@@ -223,6 +223,10 @@ def project_fields(outputs: list[dict], archived: dict, method: str = "") -> dic
     mapping = {}
     for name, field in archived.items():
         values = field["values"]
+        if field["dtype"].startswith("float"):
+            # The Python SDK diagnostic field and the DAG procedure use different infinity spellings.
+            infinity = {"inf": "Infinity", "-inf": "-Infinity"}
+            values = [infinity.get(value, value) for value in values]
         native_name = aliases.get(name, name)
         if name in aliases or native_name in by_name:
             native = native_values(by_name[native_name]) if native_name in by_name else None

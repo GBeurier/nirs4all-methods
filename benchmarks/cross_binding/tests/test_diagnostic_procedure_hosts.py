@@ -122,6 +122,13 @@ def test_projection_treats_nan_and_signed_zero_exactly():
         hosts.project_fields(native, fields(a=[None, -0.0]))
 
 
+def test_float_fields_accept_the_dag_infinity_spelling_with_the_same_sign():
+    native = outputs(lambda_death=[1.0, "Infinity"])
+    assert hosts.project_fields(native, fields(lambda_death=[1.0, "inf"]))["lambda_death"]["native"] == "lambda_death"
+    with pytest.raises(hosts.Refused, match="differs from native output lambda_death"):
+        hosts.project_fields(native, fields(lambda_death=[1.0, "-inf"]))
+
+
 def test_field_cast_is_exact_or_refused():
     native = {"name": "n", "kind": "int64_vector", "values": [3, 4]}
     assert hosts.field_from_output(native, {"dtype": "int64", "shape": [2]})["values"] == [3, 4]
