@@ -196,28 +196,41 @@ def method_params(method: str, params: dict) -> tuple[dict, dict]:
 
     from n4m.roles import method_class
 
-    signature = inspect.signature(method_class(method).__init__).parameters
+    constructor = method_class(method)
+    signature = inspect.signature(constructor.__init__).parameters
     if any(p.kind is inspect.Parameter.VAR_KEYWORD for p in signature.values()):
         return dict(params), {}
     accepted = {name for name in signature if name != "self"}
     extra = {name: value for name, value in params.items() if name not in accepted}
     if not all(name.startswith("expected_") for name in extra):
         raise Refused(f"parameters {sorted(set(extra))} are not Methods constructor parameters of {method}")
-    return {name: value for name, value in params.items() if name in accepted}, extra
+    arguments = {name: value for name, value in params.items() if name in accepted}
+    if method == "diagnostics.hdbscan" and type(arguments.get("selection_method")) is int:
+        # The archived C++ diagnostic node records the selection enum as its C ABI ordinal.
+        choice = arguments["selection_method"]
+        choices = constructor._enum_choices["selection_method"]
+        if not 0 <= choice < len(choices):
+            raise Refused(f"{method}: invalid archived selection_method {choice}")
+        arguments["selection_method"] = choices[choice]
+    return arguments, extra
 
 
-def project_fields(outputs: list[dict], archived: dict) -> dict:
+def project_fields(outputs: list[dict], archived: dict, method: str = "") -> dict:
     """Name, per archived SDK field, the one native output it is bit-equal to; refuse an unnamed or ambiguous one."""
     by_name = {output["name"]: output for output in outputs}
+    aliases = ({"assignment_rows": "row_ind", "assignment_columns": "col_ind"}
+               if method == "diagnostics.linear_sum_assignment" else {})
     mapping = {}
     for name, field in archived.items():
         values = field["values"]
-        if name in by_name:
-            native = native_values(by_name[name])
-            if len(native) == len(values) and all(map(same_value, native, values)):
-                mapping[name] = {"native": name, "basis": "same name"}
-                continue
-            raise Refused(f"archived field {name} differs from the native output of the same name")
+        native_name = aliases.get(name, name)
+        if name in aliases or native_name in by_name:
+            native = native_values(by_name[native_name]) if native_name in by_name else None
+            basis = "declared assignment field" if name in aliases else "same name"
+            if native is None or len(native) != len(values) or not all(map(same_value, native, values)):
+                raise Refused(f"archived field {name} differs from native output {native_name} ({basis})")
+            mapping[name] = {"native": native_name, "basis": basis}
+            continue
         candidates = [output["name"] for output in outputs
                       if len(native_values(output)) == len(values) and all(map(same_value, native_values(output), values))]
         if len(candidates) != 1:
@@ -309,7 +322,7 @@ def reference(args: argparse.Namespace) -> int:
                 "result_fingerprint": result["result_fingerprint"], "record_fingerprint": record["record_fingerprint"],
                 "package_fingerprint": package["package_fingerprint"],
                 "input_data_identity_fingerprints": [i["identity_fingerprint"] for i in record["input_data_identities"]],
-                "outputs": result["outputs"], "projection": project_fields(result["outputs"], scope.archived),
+                "outputs": result["outputs"], "projection": project_fields(result["outputs"], scope.archived, row["method"]),
                 "dsl": dsl, "manifests": manifests, "envelope": envelope, "params": params,
                 "expectation_params": expectations, "sample_ids": scope.ids,
                 "dataset_sha256": scope.dataset_identity["fingerprint"], "dataset_identity": scope.dataset_identity,

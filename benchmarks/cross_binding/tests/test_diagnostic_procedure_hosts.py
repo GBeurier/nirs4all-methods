@@ -53,6 +53,14 @@ def test_unknown_parameter_is_refused_not_dropped(monkeypatch):
         hosts.method_params("m", {"window": 5, "beta": 1, "expected_x": 0})
 
 
+def test_archived_hdbscan_ordinals_use_the_owner_enum_labels():
+    method = "diagnostics.hdbscan"
+    assert hosts.method_params(method, {"selection_method": 0}) == ({"selection_method": "eom"}, {})
+    assert hosts.method_params(method, {"selection_method": 1}) == ({"selection_method": "leaf"}, {})
+    with pytest.raises(hosts.Refused, match="invalid archived selection_method"):
+        hosts.method_params(method, {"selection_method": -1})
+
+
 def test_keyword_constructor_takes_every_parameter(monkeypatch):
     install_method(monkeypatch, lambda self, **options: None)
     assert hosts.method_params("m", {"expected_x": 1, "a": 2}) == ({"expected_x": 1, "a": 2}, {})
@@ -92,8 +100,19 @@ def test_projection_refuses_ambiguous_unmapped_and_diverging_fields():
         hosts.project_fields(twins, fields(renamed=[1.0, 2.0]))
     with pytest.raises(hosts.Refused, match="0 native outputs"):
         hosts.project_fields(twins, fields(renamed=[9.0, 9.0]))
-    with pytest.raises(hosts.Refused, match="differs from the native output of the same name"):
+    with pytest.raises(hosts.Refused, match="differs from native output a"):
         hosts.project_fields(twins, fields(a=[1.0, 2.5]))
+
+
+def test_assignment_uses_declared_axis_names_even_when_both_axes_match():
+    method = "diagnostics.linear_sum_assignment"
+    archived = fields(assignment_rows=[0, 1], assignment_columns=[0, 1])
+    native = outputs(row_ind=[0, 1], col_ind=[0, 1])
+    mapping = hosts.project_fields(native, archived, method)
+    assert {field: value["native"] for field, value in mapping.items()} == {
+        "assignment_rows": "row_ind", "assignment_columns": "col_ind"}
+    with pytest.raises(hosts.Refused, match="differs from native output row_ind"):
+        hosts.project_fields(outputs(row_ind=[1, 0], col_ind=[0, 1]), archived, method)
 
 
 def test_projection_treats_nan_and_signed_zero_exactly():
