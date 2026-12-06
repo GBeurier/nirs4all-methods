@@ -83,9 +83,16 @@ def _classification_direct(root, method, case, scenario, revision):
     if hashlib.sha256(data).hexdigest() != controls.get("sha256"):
         raise ValueError(f"{method}/{case['id']}: direct classifier receipt digest differs")
     (source,) = json.loads(data)["cases"]
+    reference_digest = controls.get("referenceArchiveSha256")
+    if reference_digest and hashlib.sha256(reference_path.read_bytes()).hexdigest() != reference_digest:
+        raise ValueError(f"{method}/{case['id']}: selected classifier reference archive changed")
     with ZipFile(reference_path) as archive:
-        dataset = hashlib.sha256(archive.read("dataset.json")).hexdigest()
+        dataset_bytes = archive.read("dataset.json")
+        dataset = hashlib.sha256(dataset_bytes).hexdigest()
+        inputs = json.loads(dataset_bytes)
         sealed = json.loads(archive.read("result.json"))
+        reference_run = json.loads(archive.read("run.json"))
+        sealed_node = json.loads(archive.read("recipe.json"))["pipeline"][-1]
     runs = {run["id"]: run for run in source["runs"]}
     edges = {(row["comparison_kind"], row["left"]): row for row in source["comparisons"]}
     direct = edges[(DIRECT, "cli-cpp-dev-release")]
@@ -94,6 +101,10 @@ def _classification_direct(root, method, case, scenario, revision):
     pairing = edges[(REFERENCE, live["id"])]
     declared = max((field["atol"] for field in case["classOutputs"] if "atol" in field), default=0.0)
     label = f"{method}/{case['id']}"
+    effective_inputs = {
+        name: hashlib.sha256(np.asarray(inputs[split][key], dtype="<f8").tobytes()).hexdigest()
+        for name, split, key in (("x_train", "fit", "x"), ("y_train", "fit", "y"), ("x_eval", "evaluate", "x"))
+    }
 
     def checked(row, left, right, tolerance):
         observed = classification_check(left, right, tolerance, row["left"], row["right"])
@@ -107,14 +118,16 @@ def _classification_direct(root, method, case, scenario, revision):
         if (run.get("role") != "direct" or run.get("mode") != "out-n4a" or run["recipe"]["language"] != "C++"
                 or node.get("method") != method or runtime.get("library_revision") != revision
                 or runtime["dataset_sha256"] != dataset
-                or runtime["effective_input_raw_f64le_sha256"] != cpp["runtime"]["effective_input_raw_f64le_sha256"]):
+                or runtime["effective_input_raw_f64le_sha256"] != effective_inputs):
             raise ValueError(f"{label}/{run['id']}: expected a standalone C++ classifier on the matched inputs")
         return {"name": "n4m", "language": "C++", "symbol": node["operator"], "status": "measured",
                 "version": runtime["library_version"]}, node["params"]
 
     if (live["role"] != "reference" or live["mode"] != "out-n4a" or direct["tolerance"] != declared
             or cpp["runtime"]["build_profile"] != "dev-release"
-            or live["runtime"]["effective_input_raw_f64le_sha256"] != cpp["runtime"]["effective_input_raw_f64le_sha256"]):
+            or live["runtime"]["effective_input_raw_f64le_sha256"] != effective_inputs
+            or live["runtime"]["reference_versions"] != reference_run["runtime"]["reference_versions"]
+            or live["recipe"]["pipeline"] != [sealed_node]):
         raise ValueError(f"{label}: direct reference, baseline build or tolerance differs")
     checked(pairing, live, sealed, 0.0)
     if pairing["status"] != "pass":

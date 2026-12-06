@@ -312,7 +312,7 @@ def measure_case(args, case_dir: Path, runners: dict) -> dict:
 
 
 def attach(preview: Path, measured: Path, out: Path) -> int:
-    """Copy a staged preview and record each measured case's direct C++ receipt beside its matched case."""
+    """Copy a staged preview and record each direct C++ receipt beside its qualification case."""
     index = json.loads((preview / "index.json").read_bytes())
     work = out.with_name(out.name + ".tmp")
     copy = os.link if preview.stat().st_dev == out.parent.stat().st_dev else shutil.copy2
@@ -320,18 +320,21 @@ def attach(preview: Path, measured: Path, out: Path) -> int:
     attached = 0
     for summary_path in sorted(measured.glob("*/native-cpp.json")):
         summary = json.loads(summary_path.read_bytes())
-        method, identifier = summary["method_id"], f"{summary['scenario']}-matched-routes"
-        (case,) = (case for case in index[method]["cases"] if case["id"] == identifier)
+        method, scenario = summary["method_id"], summary["scenario"]
+        cases = {case["id"]: case for case in index[method]["cases"]}
+        case = cases.get(f"{scenario}-matched-routes") or cases[scenario]
+        identifier = case["id"]
         receipt = summary_path.parent / "evidence" / "comparison-index.json"
         (source,) = json.loads(receipt.read_bytes())["cases"]
-        if case.get("kind") != "classification" or not case.get("matchedReceipt") or "directControls" in case:
-            raise ValueError(f"{method}/{identifier}: not an unattached matched classification case")
+        if case.get("kind") != "classification" or "directControls" in case:
+            raise ValueError(f"{method}/{identifier}: expected a classification case without direct evidence")
         relative = Path(method) / identifier / "native-cpp" / "direct-receipt.json"
         (work / relative).parent.mkdir(parents=True, exist_ok=True)
         with receipt.open("rb") as source_file, (work / relative).open("xb") as target:
             shutil.copyfileobj(source_file, target)
         case["directControls"] = {
             "receipt": relative.as_posix(), "sha256": sha(work / relative),
+            "referenceArchiveSha256": sha(preview / case["reference"]),
             "comparisons": [{key: row[key] for key in ("comparison_kind", "left", "right", "status")}
                             for row in source["comparisons"] if row["left"].startswith("cli-cpp-")],
         }
