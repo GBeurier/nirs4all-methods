@@ -14,6 +14,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from zipfile import ZipFile
 
+from benchmarks.cross_binding.classification_library_evidence import RECORD_KEYS
 from benchmarks.cross_binding.cpp_pipeline_prediction import (
     replay_prediction,
     run_prediction,
@@ -31,6 +32,7 @@ from benchmarks.cross_binding.cpp_pipeline_spectral import (
     uses_specialized_spectral_adapter,
 )
 from benchmarks.cross_binding.matched_classification_evidence import expose_discriminant_reference
+from benchmarks.cross_binding.matched_route_evidence import read_runs
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_CLASSIFICATION_OPERATOR,
     CPP_DOMAIN_CONTROLLERS,
@@ -43,9 +45,11 @@ from benchmarks.cross_binding.pipeline_qualification import (
     CPP_SELECTION_ENTRYPOINT,
     CPP_SELECTION_OPERATOR,
     MIXED_CALIBRATION,
+    classification_check,
     collect,
     path_key,
     prediction_runtime_identity,
+    read_archive,
     read_archives,
     write_json,
 )
@@ -391,6 +395,36 @@ def _select(case, scenario, as_reference, kind, *, relabel=False):
 
 
 
+def _refresh_classification_reference(args, stage, method, case, target, fresh, record):
+    """Keep the matched third-party comparison bound to the exact C++ archive it compares."""
+    if "matchedReceipt" not in case:
+        return
+    path = stage / case["matchedReceipt"]
+    receipt = json.loads(path.read_bytes())
+    comparisons = [(host, row) for host in receipt["hosts"] for row in host["comparisons"]
+                   if row.get("comparison_kind") == "third_party_vs_cpp_reference"]
+    if not comparisons:
+        return
+    old_sha = hashlib.sha256(target.read_bytes()).hexdigest()
+    previous = read_archive(target, args.core_sdk, args.node)
+    if any(previous[key] != record[key] for key in ("datasetSha256", "recipe", "result")):
+        raise ValueError(f"{method}/{case['id']}: refreshed C++ reference changes the matched operand")
+    new_sha = hashlib.sha256(fresh.read_bytes()).hexdigest()
+    for host, row in comparisons:
+        _, records = read_runs(stage / method, method, host, args.core_sdk, args.node)
+        third_party = records[row["right"]]
+        check = classification_check(record["result"], third_party["result"], row["tolerance"],
+                                     row["left"], row["right"])
+        if (row["cpp_reference_archive_sha256"] != old_sha
+                or third_party["datasetSha256"] != record["datasetSha256"]
+                or {key: row[key] for key in RECORD_KEYS} != check):
+            raise ValueError(f"{method}/{case['id']}: stored comparison differs from the verified archives")
+        row["cpp_reference_archive_sha256"] = new_sha
+    temporary = path.with_suffix(".json.tmp")
+    write_json(temporary, receipt)
+    temporary.replace(path)
+
+
 def campaign(args):
     source = args.preview.resolve()
     index = json.loads((source / "index.json").read_bytes())
@@ -543,6 +577,8 @@ def campaign(args):
                 relative = Path(method) / identifier / "native-cpp" / path.name
                 target = stage / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
+                if args.kind == "classification" and as_reference:
+                    _refresh_classification_reference(args, stage, method, case, target, path, record)
                 temporary = target.with_suffix(".n4a.tmp")
                 shutil.copyfile(path, temporary)
                 temporary.replace(target)
