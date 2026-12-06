@@ -152,7 +152,7 @@ def test_staging_cpp_operands_requires_the_measured_archive_pair(tmp_path, refer
         assert "cppNative" not in target and not (raw / cpp).exists()
 
 
-def test_refresh_host_keeps_the_native_receipt_and_timing(tmp_path, monkeypatch):
+def test_refresh_host_keeps_native_receipt_timing_and_independent_library(tmp_path, monkeypatch):
     preview, staging, host_root = (tmp_path / name for name in ("preview", "staging", "host"))
     source = preview / METHOD / CASE
     source.mkdir(parents=True)
@@ -169,7 +169,8 @@ def test_refresh_host_keeps_the_native_receipt_and_timing(tmp_path, monkeypatch)
     receipt = source / stage_spectral_sdk_preview.MATCHED_RECEIPT
     receipt.write_text(json.dumps(old))
     shutil.copytree(preview, staging, copy_function=os.link)
-    primary = {"native": f"{METHOD}/{CASE}/{baseline.name}", "reference": "reference", "comparison": {"value": 0.0}}
+    primary = {"kind": "prediction", "native": f"{METHOD}/{CASE}/{baseline.name}",
+               "reference": "reference", "comparison": {"value": 0.0}}
     cuda_link = {"path": f"{METHOD}/{CASE}/python-cuda-on.n4a"}
     cuda_variant = {"name": "CUDA", "implementationType": "build"}
     item = {**primary, "id": CASE, "matchedReceipt": f"{METHOD}/{CASE}/{receipt.name}",
@@ -182,10 +183,23 @@ def test_refresh_host_keeps_the_native_receipt_and_timing(tmp_path, monkeypatch)
     hosts = {companion["comparisons"][0]["right_archive_sha256"]: [(host_root, METHOD, companion)]}
     new_link = {"path": f"{METHOD}/{CASE}/{new_host.name}"}
     library = {"name": "pls", "referenceCheck": "pass"}
+    independent = {"name": "ikpls", "referenceCheck": "pass"}
+    independent_link = {"path": f"{METHOD}/{CASE}/ikpls.n4a"}
+    (staging / independent_link["path"]).write_bytes(b"independent library")
+    item["libraryArchives"] = [independent_link]
+    scenario["libraries"] = [independent]
     monkeypatch.setattr(stage_spectral_sdk_preview, "verify_matched_case", lambda *args: {})
     monkeypatch.setattr(stage_spectral_sdk_preview, "project_matched",
                         lambda *args: ({"variants": [{"name": "Rust"}], "libraries": [library]},
                                        {**primary, "variantArchives": [new_link], "libraryArchives": [new_link]}))
+
+    def restore_library(stage, method, case, scenario, sdk, node):
+        assert stage == staging and method == METHOD
+        assert (stage / independent_link["path"]).read_bytes() == b"independent library"
+        case["libraryArchives"].append(independent_link)
+        scenario["libraries"].append(independent)
+
+    monkeypatch.setattr(stage_spectral_sdk_preview, "project_matched_prediction_slots", restore_library)
     with ThreadPoolExecutor() as executor:
         assert stage_spectral_sdk_preview.refresh_matched_hosts(
             preview, staging, methods, hosts, tmp_path, "node", executor,
@@ -195,8 +209,8 @@ def test_refresh_host_keeps_the_native_receipt_and_timing(tmp_path, monkeypatch)
     assert scenario["variants"] == [{"name": "Rust"}, cuda_variant]
     assert item["variantArchives"] == [new_link, cuda_link]
     # A refreshed host that is a third-party library run also fills the library rows and their archive links.
-    assert scenario["libraries"] == [library]
-    assert item["libraryArchives"] == [new_link]
+    assert scenario["libraries"] == [library, independent]
+    assert item["libraryArchives"] == [new_link, independent_link]
     assert (staging / item["cppNative"]["archive"]).read_bytes() == b"native"
     assert (staging / new_link["path"]).read_bytes() == b"new host"
 

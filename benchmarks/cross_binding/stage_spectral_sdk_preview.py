@@ -122,6 +122,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     validate_mixed_calibration,
     write_json,
 )
+from benchmarks.cross_binding.prediction_library_evidence import project_matched_prediction_slots
 from benchmarks.cross_binding.r_external_transform_evidence import (
     ADOPTED_ROUTE,
     library_row,
@@ -2592,6 +2593,8 @@ def refresh_matched_hosts(preview, stage, catalog, hosts, sdk, node, executor):
         temporary = target / f"{MATCHED_RECEIPT}.tmp"
         write_json(temporary, {**old, "hosts": refreshed_hosts})
         temporary.replace(target / MATCHED_RECEIPT)
+        if projection.get("kind") == "prediction":
+            project_matched_prediction_slots(stage, method, projection, scenario, sdk, node)
         (existing,) = (row for row in catalog[method]["scenarios"] if row["id"] == identifier)
         build_archives = {claim["archive"] for claim in item.get(CONFORMANCE, [])}
         for row, link in zip(existing["variants"], item.get("variantArchives", []), strict=True):
@@ -2762,10 +2765,6 @@ def verify_staged_matched(stage, method, case, scenario, sdk, node):
     if case.get("kind") == "classification":
         reproject_classification_reference(stage, method, case, indexed, projected, sdk, node)
     elif indexed.get("kind") == "prediction":
-        from benchmarks.cross_binding.prediction_library_evidence import (
-            project_matched_prediction_slots,
-        )
-
         project_matched_prediction_slots(stage, method, indexed, projected, sdk, node)
     # C++ receipts, checked limits and local timing receipts are verified by
     # their own producers. Compare the matched receipt's scientific fields.
