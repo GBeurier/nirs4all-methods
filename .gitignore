@@ -268,22 +268,7 @@ docs/reviews/phase-0/0003-pr2-cmake-skeleton-review.md
 docs/reviews/phase-0/0004-pr3-p4a-header-review.md
 docs/reviews/phase-0/0005-pr4-status-version-context-config-review.md
 parity/PARITY_FIXES_SUMMARY.md
-proposals/dashboard_v2/README.md
-proposals/namespace/MIGRATION_ROADMAP.md
-proposals/namespace/NAMESPACE_PROPOSALS.md
-proposals/namespace/TARGET_NAMESPACE_ML.md
-proposals/namespace/_method_inventory.md
-proposals/namespace/_ml_table.md
-proposals/namespace/_stats_table.md
-proposals/namespace/codex_bindings_reconfirm.md
-proposals/namespace/codex_bindings_review.md
-proposals/namespace/codex_final.md
-proposals/namespace/codex_final_go.md
-proposals/namespace/codex_phase2_phase3.md
-proposals/namespace/codex_phase4_phase5.md
-proposals/namespace/codex_phaseR_phase2.md
-proposals/namespace/codex_review_ml_table.md
-proposals/namespace/codex_review_roadmap.md
+/proposals/
 /roadmap/
 
 # coverage artefact

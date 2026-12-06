@@ -6,7 +6,7 @@ ever name ABI-2 symbols. This test fails if either of the following survives in
 any generated method page:
 
   * an exact ABI-1 function symbol — any column-1 (`old_symbol`) entry of
-    `proposals/namespace/_rename_map.tsv`, matched on a word boundary;
+    `cpp/abi/abi1_to_abi2_symbols.tsv`, matched on a word boundary;
   * an ABI-1 family / method *prefix* and its `<prefix>_*` wildcard form — the
     per-method prefix obtained by stripping the trailing operation verb from
     each old symbol, plus the coarse legacy families (`n4m_pp_`, `n4m_aug_`,

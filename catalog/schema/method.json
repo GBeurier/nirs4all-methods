@@ -294,7 +294,7 @@
     "namespace": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*(\\.[a-z_][a-z0-9_]*)*$",
-      "description": "Target ML/DL namespace (no n4m. prefix, no leaf), e.g. estimators.regression.regularized. Source of truth: proposals/namespace/_target_ml_table.tsv."
+      "description": "Public role namespace declared by this method entry, without the n4m. prefix or the leaf name."
     },
     "leaf": {
       "type": "string",

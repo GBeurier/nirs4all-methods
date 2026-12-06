@@ -7,7 +7,7 @@ Reads:
     `leaf` / `fq_name` per method; drives the catalogue index total + grouping.
   * `benchmarks/parity_timing/registry.py` (AST-parsed) — the 73 PLS/selection
     methods with descriptions, notes, parity-reference flags, parity tolerance.
-  * `proposals/namespace/_rename_map.tsv` — old→new (ABI-1→ABI-2) C symbol
+  * `cpp/abi/abi1_to_abi2_symbols.tsv` — old→new (ABI-1→ABI-2) C symbol
     map. It is the source of truth for every C symbol rendered on the pages:
     each method's symbol is resolved through it, a final substitution pass
     rewrites any symbol that leaked through a curated free-text string, and the
@@ -54,7 +54,7 @@ ROOT = Path(__file__).resolve().parents[2]
 REGISTRY_PY = ROOT / "benchmarks" / "parity_timing" / "registry.py"
 # Per-method registry declarations supply current IDs, roles and C symbols.
 METHODS_CATALOG_DIR = ROOT / "catalog" / "methods"
-RENAME_MAP_TSV = ROOT / "proposals" / "namespace" / "_rename_map.tsv"
+RENAME_MAP_TSV = ROOT / "cpp" / "abi" / "abi1_to_abi2_symbols.tsv"
 METHODS_DIR = ROOT / "docs" / "methods"
 # Rich benchmark-reference labels must be reproducible from a clean docs
 # environment.  The live registry resolves optional R/Python adapters, so its
@@ -1142,7 +1142,7 @@ def _load_symbol_rename_map(path: Path) -> dict[str, list[str]]:
 
 
 def load_symbol_old_to_new(path: Path) -> dict[str, str]:
-    """`old_symbol -> new_symbol` from `_rename_map.tsv`.
+    """`old_symbol -> new_symbol` from `abi1_to_abi2_symbols.tsv`.
 
     This is the authoritative ABI-1 -> ABI-2 C symbol map produced by the
     namespace migration. It is the single source of truth used to render
@@ -1190,7 +1190,7 @@ def load_prefix_old_to_new(
     symbols, so the exact-symbol rename map is not enough. We derive the prefix
     map from two ABI-2 sources of truth and require them to agree:
 
-      * `proposals/namespace/_rename_map.tsv` — strip the longest operation
+      * `cpp/abi/abi1_to_abi2_symbols.tsv` — strip the longest operation
         verb from each `old_symbol` / `new_symbol` pair to get the family
         prefix pair (this is the primary source, it pairs old↔new directly).
       * `catalog/methods/` `c_surface` / `abi_symbols` — the common prefix
@@ -2048,7 +2048,7 @@ def build_old_prefix_set(old_to_new: dict[str, str]) -> set[str]:
     """ABI-1 family/method prefixes to forbid in generated pages.
 
     Built from two sources:
-      * every column-1 (`old_symbol`) entry of `_rename_map.tsv` with its
+      * every column-1 (`old_symbol`) entry of `abi1_to_abi2_symbols.tsv` with its
         trailing operation verb stripped — the per-method family prefix
         (e.g. `n4m_split_kennard_stone_split` → `n4m_split_kennard_stone`);
       * the coarse legacy family prefixes (`n4m_pp_`, `n4m_aug_`,
@@ -2104,7 +2104,7 @@ def lint_generated_pages(out_dir: Path,
 
     Flags two classes of leak (returns `{page_name -> sorted findings}`):
 
-      * exact ABI-1 function symbols — any column-1 entry of `_rename_map.tsv`,
+      * exact ABI-1 function symbols — any column-1 entry of `abi1_to_abi2_symbols.tsv`,
         matched on word boundaries so ABI-2 names embedding an old leaf are not
         false hits;
       * ABI-1 family / method *prefixes* and their `<prefix>_*` wildcard form

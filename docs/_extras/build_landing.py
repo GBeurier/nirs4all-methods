@@ -1037,7 +1037,7 @@ def _resolve_doc_page(algo: str, pages: set[str]) -> str | None:
 # `filter_`, `*_select`). The dashboard shows the NEW namespace identity instead:
 # the catalog leaf as the label and the `fq_name` (`n4m.<role>...<leaf>`) as the
 # handle. The bridge is the C symbol — algo -> legacy symbol token ->
-# `_rename_map.tsv` -> ABI-2 symbol -> catalog method (`c_surface`) ->
+# `abi1_to_abi2_symbols.tsv` -> ABI-2 symbol -> catalog method (`c_surface`) ->
 # (leaf, fq_name) — because the registry IDs do not string-match catalog leaves
 # (e.g. `pp_savgol` -> `savitzky_golay`).
 _CATALOG_NS_OPS = sorted(
@@ -1057,15 +1057,15 @@ _CATALOG_NS_INDEX: tuple[dict, dict] | None = None
 
 def _catalog_ns_index() -> tuple[dict, dict]:
     """({legacy-symbol-token -> (leaf, fq_name)}, {leaf -> fq_name}) built from
-    catalog/methods/ and proposals/namespace/_rename_map.tsv."""
+    catalog/methods/ and cpp/abi/abi1_to_abi2_symbols.tsv."""
     global _CATALOG_NS_INDEX
     if _CATALOG_NS_INDEX is not None:
         return _CATALOG_NS_INDEX
     tok: dict[str, tuple[str, str]] = {}
     leaf2fq: dict[str, str] = {}
     root = Path(__file__).resolve().parents[2]
-    rename = (root / "proposals" / "namespace"
-              / "_rename_map.tsv").read_text(encoding="utf-8")
+    rename = (root / "cpp" / "abi"
+              / "abi1_to_abi2_symbols.tsv").read_text(encoding="utf-8")
     new2info: dict[str, tuple[str, str]] = {}
     for m in parse_methods_catalog(METHODS_CATALOG_DIR):
         if not isinstance(m, dict) or not m.get("namespace"):

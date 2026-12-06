@@ -9,7 +9,7 @@ Authoritative sources:
 
 - The installed header tree under `cpp/include/n4m/` and the
   [per-method catalog](https://github.com/GBeurier/nirs4all-methods/tree/main/catalog/methods) describe the current surface.
-- `proposals/namespace/_rename_map.tsv` — the deterministic
+- `cpp/abi/abi1_to_abi2_symbols.tsv` — the deterministic
   `old_symbol → new_symbol` table (566 method symbols, 0 collisions), generated
   from `catalog/methods.yaml`.
 - [ABI reference](abi/reference.md) · [ABI changes log](abi/changes_log.md).
@@ -56,7 +56,7 @@ ABI-1 operation suffix preserved byte-for-byte (`_fit`, `_predict`, `_create`,
 | `n4m_metric_rmse` | `n4m_metrics_regression_metrics_rmse` |
 | `n4m_moments_subset_compute` | `n4m_lowlevel_moments_subset_compute` |
 
-For the complete table, read `proposals/namespace/_rename_map.tsv`. To migrate
+For the complete table, read `cpp/abi/abi1_to_abi2_symbols.tsv`. To migrate
 a binding mechanically, look each old symbol up in the `old_symbol` column and
 substitute the `new_symbol` value.
 

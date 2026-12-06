@@ -10,7 +10,7 @@ The generator parses every ``N4M_API`` function prototype declared in
 The emitted symbol names are validated **exactly** against
 ``cpp/abi/expected_symbols_linux.txt`` (minus the leading ``N4M_2`` version-script
 node): the header surface and the exported-symbol surface must be identical. The
-old→new rename map (``proposals/namespace/_rename_map.tsv``) is used only as a
+old→new rename map (``cpp/abi/abi1_to_abi2_symbols.tsv``) is used only as a
 migration backstop — every old symbol referenced by the binding must resolve to a
 header symbol — never to derive signatures (those come from the headers, never the
 built ``.so``).
@@ -32,7 +32,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 INCLUDE_DIR = REPO_ROOT / "cpp" / "include" / "n4m"
 ABI_SNAPSHOT = REPO_ROOT / "cpp" / "abi" / "expected_symbols_linux.txt"
-RENAME_MAP = REPO_ROOT / "proposals" / "namespace" / "_rename_map.tsv"
+RENAME_MAP = REPO_ROOT / "cpp" / "abi" / "abi1_to_abi2_symbols.tsv"
 OUTPUT = REPO_ROOT / "bindings" / "python" / "src" / "n4m" / "_ffi_decls.py"
 
 # Concrete ctypes value structs that cross the ABI by pointer. Everything else
