@@ -103,6 +103,14 @@ reference. Pass the resulting `comparison-receipts` directory as
 the original DAG archive against the recipe, inputs and detailed results
 before it adds the binding row.
 
+Run `python -m benchmarks.cross_binding.run_octave_diagnostic_charts --help`
+for the same Preflight and Tree SHAP scopes in GNU Octave. Set
+`DAG_ML_OCTAVE` to the Octave executable and `DAG_ML_OCTAVE_METHODS_PATH` to
+the Methods binding with the procedure, version and diagnostic statistics
+MEX modules built against the same `libn4m`. Supply the DAG-ML checkout that
+provides the signed Octave chart adapter. Use the same receipt staging
+command for both hosts.
+
 ## Release preflight
 
 ```bash

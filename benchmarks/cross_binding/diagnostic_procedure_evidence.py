@@ -170,18 +170,18 @@ def measurement(archive, edges):
     }
 
 
-def wasm_host_measurement(directory, route, run, archive, primary):
-    """Verify the chart archive against the projected result from the specialized WASM controller."""
-    from benchmarks.cross_binding.run_core_wasm_diagnostic_charts import (
+def host_chart_measurement(directory, route, run, archive, primary):
+    """Verify the chart archive against the projected result from its host controller."""
+    from benchmarks.cross_binding.host_diagnostic_charts import (
         verified_chart_output,
     )
 
     runtime = archive["run"]["runtime"]
     chart = attestation.read_chart(owner_archive(directory, run), runtime["host_chart_sha256"])
-    if (route.binding != "js_wasm" or not runtime["checks"].get("cold_replay")
+    if (route.binding not in {"js_wasm", "octave"} or not runtime["checks"].get("cold_replay")
             or archive["recipe"]["dag_recipe"] != chart["recipe"]
             or archive["result"]["outputs"] != [verified_chart_output(chart, primary, runtime)]):
-        raise ValueError(f"{run['archive']}: the WASM host projection differs from its original result")
+        raise ValueError(f"{run['archive']}: the host projection differs from its original result")
 
 
 def procedure_hosts(directory, root, method, case, receipt, sdk, node):
@@ -232,7 +232,7 @@ def procedure_hosts(directory, root, method, case, receipt, sdk, node):
             comparisons.extend(edges)
         else:
             if archive["recipe"]["profile"] == HOST_PROFILE:
-                wasm_host_measurement(directory, route, run, archive, baseline)
+                host_chart_measurement(directory, route, run, archive, baseline)
                 link["sourcePath"] = f"{method}/{identifier}/{run['id']}-owner.n4a"
             if route.binding in RUST_LINKAGE:
                 rust_archive(method, identifier, route, runtime, expected, dataset)

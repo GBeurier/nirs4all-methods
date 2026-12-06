@@ -1,0 +1,291 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+"""Manage the shared operands, records and comparisons of the diagnostic qualification."""
+
+import hashlib
+import json
+import shutil
+import sys
+from pathlib import Path
+from typing import Any
+from zipfile import ZipFile
+
+import numpy as np
+
+from benchmarks.cross_binding.diagnostic_procedure_routes import (
+    BY_BINDING,
+    ENGINE,
+    EXECUTION_API,
+    HOST_PROFILE,
+    ROUTES,
+)
+from benchmarks.cross_binding.diagnostics_live_evidence import unbundle
+from benchmarks.cross_binding.pipeline_qualification import (
+    collect,
+    compare_diagnostic_outputs,
+    read_archives,
+)
+from benchmarks.cross_binding.procedure_chart_attestation import read_chart
+from benchmarks.cross_binding.replay_evidence import read_output
+from benchmarks.cross_binding.run_r_diagnostic_cohort import comparison
+
+METHODS = ("diagnostics.preflight_qualification", "diagnostics.explain.tree_shap")
+CONTROLLER_IDS = {"js_wasm": "controller:methods.wasm.diagnostic-chart",
+                  "octave": "controller:methods.octave.diagnostic-chart"}
+OWNER = "nirs4all-methods"
+RAW_PROFILE = "sha256.raw.v1"
+X_SCHEMA = "nirs4all-methods.pipeline-qualification.f64le"
+
+
+def read_json(path: Path) -> Any:
+    return json.loads(path.read_bytes())
+
+
+def chart_input(dataset: dict, step: dict) -> tuple[str, list[str], np.ndarray, dict]:
+    """Select the rows and all auxiliary operands exercised by this diagnostic."""
+    partition = "evaluate" if step["entry"] == "tree_shap" else "fit"
+    selection = dataset[partition]
+    tensor = selection["x"]
+    samples = selection["sample_ids"]
+    values = np.asarray(tensor["values"], dtype="<f8").reshape(tensor["shape"])
+    if values.ndim == 1:
+        values = values[:, None]
+    if values.ndim != 2 or values.shape[0] != len(samples) or values.shape[1] == 0:
+        raise ValueError(f"{step['entry']}: archived data must have one matrix row per sample ID")
+    aux = dataset.get("auxiliary", {})
+    params = {**step["parameters"], "entry": step["entry"], **{key: value["values"] for key, value in aux.items()}}
+    if "reference" in aux:
+        params["reference_cols"] = aux["reference"]["shape"][1]
+    return partition, samples, values, params
+
+
+def workload(preview: Path, out: Path, dag_scripts: Path, binding: str = "js_wasm") -> list[dict]:
+    """Bind the host recipe and the binary64 inputs to an existing qualification dataset."""
+    sys.path.insert(0, str(dag_scripts))
+    from qualify_raw_procedures_python import build_dsl, canonical, dag_ml, relations
+
+    index = read_json(preview / "index.json")
+    jobs = []
+    for method in METHODS:
+        for case in index[method]["cases"]:
+            with ZipFile(preview / case["native"]) as bundle:
+                manifest = json.loads(bundle.read("manifest.json"))
+                dataset, recipe = (json.loads(bundle.read(f"{name}.json")) for name in ("dataset", "recipe"))
+                runtime = json.loads(bundle.read("run.json"))["runtime"]
+                dataset_identity = next(row["identity"] for row in manifest["artifacts"] if row["id"] == "dataset")
+                if dataset_identity["fingerprint"] != hashlib.sha256(bundle.read("dataset.json")).hexdigest():
+                    raise ValueError(f"{case['id']}: dataset bytes differ from the archive identity")
+            step, = recipe["pipeline"]
+            partition, samples, values, params = chart_input(dataset, step)
+            raw = values.tobytes()
+            binary = f"{case['id']}.f64le"
+            (out / binary).write_bytes(raw)
+            training = relations(samples)
+            envelope = {
+                "schema_version": 1,
+                "schema_fingerprint": canonical({"artifact_schema": dataset_identity["schema"],
+                                                  "schema_version": dataset_identity["schema_version"],
+                                                  "field": f"{partition}.x", "dtype": dataset[partition]["x"]["dtype"],
+                                                  "width": values.shape[1]}),
+                "plan_fingerprint": canonical({"container_id": manifest["container_id"], "member": "dataset.json",
+                                                "view": f"{partition}.x"}),
+                "relation_fingerprint": dag_ml.sample_relation_set_fingerprint_json(json.dumps(training)),
+                "coordinator_relations": training,
+                "data_content_fingerprint": dataset_identity["fingerprint"],
+                "target_content_fingerprint": None,
+            }
+            dsl = build_dsl(envelope, method, params)
+            dsl["steps"][0]["metadata"]["controller_id"] = CONTROLLER_IDS[binding]
+            jobs.append({"method": method, "id": case["id"], "input": binary, "width": values.shape[1],
+                         "sha": hashlib.sha256(raw).hexdigest(), "dataset": dataset_identity, "ids": samples,
+                         "methods_version": runtime["methods_version"],
+                         "dsl": json.dumps(dsl, allow_nan=False), "envelope": json.dumps(envelope)})
+    return jobs
+
+
+def typed_fields(outputs: list[dict], baseline: dict) -> dict:
+    """Recover the declared scalar, vector and matrix fields from the DAG record."""
+    if {field["name"] for field in outputs} != baseline["fields"].keys():
+        raise ValueError("The chart's output fields differ from the archived diagnostic")
+    fields = {}
+    for field in outputs:
+        name, kind = field["name"], field["kind"]
+        template = baseline["fields"][name]
+        shape = template["shape"]
+        if kind == "double_matrix" and template["dtype"] == "float64":
+            dimensions = shape if len(shape) == 2 else [1, *shape]
+            if [field["rows"], field["cols"]] != dimensions:
+                raise ValueError(f"{name}: the chart returned a different matrix shape")
+            values = [None if value == "NaN" else value for row in field["values"] for value in row]
+        elif kind == "int64_vector" and template["dtype"] == "int64":
+            values = [int(value) for value in field["values"]]
+        elif kind == "scalar" and not shape and template["dtype"] == "float64":
+            values = [field["value"]]
+        else:
+            raise ValueError(f"{name}: the chart returned a different result kind")
+        if len(values) != len(template["values"]):
+            raise ValueError(f"{name}: the chart returned a different number of values")
+        fields[name] = {**template, "values": values}
+    return {**baseline, "fields": fields}
+
+
+def matrix_identity(digest: str) -> dict:
+    """Owner identity of the actual row-major binary64 matrix routed to the binding."""
+    return {"owner": OWNER, "schema": X_SCHEMA, "schema_version": 1,
+            "fingerprint_profile": RAW_PROFILE, "fingerprint": digest}
+
+
+def signed_controller_version(binding: str, version: str, runtime: dict) -> str:
+    _, abi = version.split("+abi.")
+    signed = f"n4m-abi-{abi}+methods-{version}"
+    if binding == "js_wasm":
+        signed += f"+rev.{runtime['methods_revision']}+lib-sha256.{runtime['methodsWasmSha256']}"
+    else:
+        signed += f"+lib-sha256.{runtime['native_library_sha256']}"
+    return f"{signed}+host-procedures-sha256.{runtime['hostModuleSha256']}"
+
+
+def verified_chart_output(chart: dict, primary: dict, runtime: dict) -> dict:
+    """Recover the measured fields only after checking the DAG recipe, runtime and every operand."""
+    run = primary["run"]
+    operator = f"n4m:{run['method']}"
+    step, = primary["recipe"]["pipeline"]
+    _, ids, X, params = chart_input(primary["dataset"], step)
+    result, = chart["record"]["procedure_results"]
+    controller, = chart["controllers"]
+    chart_step, = chart["recipe"]["dsl"]["steps"]
+    request, = chart_step["terminal_procedures"]
+    version = run["runtime"]["methods_version"]
+    binding = ROUTES[runtime["route_id"]].binding
+    controller_id, signed = CONTROLLER_IDS[binding], signed_controller_version(binding, version, runtime)
+    dataset_identity = (chart["artifacts"].get("input.dataset") or {}).get("identity", {})
+    observed_matrix = (chart["artifacts"].get("input.procedure-x") or {}).get("identity")
+    digest = primary["datasetSha256"]
+    if (run["method"] not in METHODS or version != runtime["methods_version"]
+            or runtime["methods_revision"] != run["runtime"]["methods_revision"]
+            or signed != controller["controller_version"] or controller["controller_id"] != controller_id
+            or chart_step["metadata"]["controller_id"] != controller_id
+            or chart["training_sample_ids"] != ids or chart["record"]["training_sample_ids"] != ids
+            or result["sample_ids"] != ids or result["phase"] != "REFIT"
+            or request != {"name": "diagnostic", "operator": operator, "input_port": "x", "params": params}
+            or (result["operator"], result["input_port"], result["params"]) != (operator, "x", params)
+            or result["result_fingerprint"] != runtime["result_fingerprint"]
+            or chart["recipe"]["training_envelope"]["data_content_fingerprint"] != digest
+            or [item["data_content_fingerprint"] for item in chart["record"]["input_data_identities"]] != [digest]
+            or dataset_identity.get("fingerprint_profile") != RAW_PROFILE or dataset_identity.get("fingerprint") != digest
+            or observed_matrix != matrix_identity(hashlib.sha256(X.tobytes()).hexdigest())):
+        raise ValueError(f"{run['scenario']}: the sealed {binding} chart differs from its runtime or archived operands")
+    baseline, = primary["result"]["outputs"]
+    return typed_fields(result["outputs"], baseline)
+
+
+def collect_receipts(preview: Path, out: Path, core: Path, node: str, jobs: list[dict], binding: str,
+                     host_runtime: dict) -> None:
+    """Package the verified comparisons while retaining every original owner archive."""
+    route = BY_BINDING[binding]
+    sdk = core / "src/index.js"
+    index = read_json(preview / "index.json")
+    cases = [next(case for case in index[job["method"]]["cases"] if case["id"] == job["id"]) for job in jobs]
+    operands = iter(read_archives([preview / case[key] for case in cases for key in ("native", "reference")], sdk, node))
+    methods = {}
+    owner_archives = []
+    target = out / "comparison-receipts"
+    target.mkdir()
+    for job, case in zip(jobs, cases, strict=True):
+        method, identifier = job["method"], job["id"]
+        primary, reference = next(operands), next(operands)
+        with ZipFile(preview / case["native"]) as bundle:
+            data = bundle.read("dataset.json")
+        if hashlib.sha256(data).hexdigest() != primary["datasetSha256"]:
+            raise ValueError(f"{identifier}: dataset does not match the sealed Python SDK result")
+        primary["dataset"] = json.loads(data)
+        archive = out / "initial-archives" / f"{identifier}.n4a"
+        chart = read_chart(archive)
+        result, = chart["record"]["procedure_results"]
+        source = primary["run"]["runtime"]
+        runtime = {**host_runtime, "route_id": route.run_id, "execution_api": EXECUTION_API,
+                   "methods_version": source["methods_version"], "methods_revision": source["methods_revision"],
+                   "host_chart_sha256": chart["sha256"], "result_fingerprint": result["result_fingerprint"],
+                   "checks": {"cold_replay": True},
+                   "matched_python_sdk": {"binding_archive_sha256": primary["sha256"],
+                                          "reference_archive_sha256": reference["sha256"],
+                                          "methods_revision": source["methods_revision"],
+                                          "methods_library_sha256": source["methods_library_sha256"],
+                                          "python_sdk_version": source["sdk_version"]}}
+        output = verified_chart_output(chart, primary, runtime)
+        runtime["field_projection"] = {key: key for key in output["fields"]}
+        edges = [dict(edge, right_archive_sha256=operand["sha256"])
+                 for label, operand in (("binding", primary), ("reference", reference))
+                 for edge in comparison(output, operand["result"]["outputs"][0],
+                                        f"{route.kind}_vs_python_sdk_{label}", route.run_id, f"python-sdk-{label}")]
+        recipe = {"language": route.language, "profile": HOST_PROFILE, "engine": ENGINE, "dag_recipe": chart["recipe"],
+                  "pipeline": [{"id": "diagnostic", "kind": "chart", "operator": result["operator"],
+                                "implementation": route.implementation, "role": "binding", "parameters": result["params"]}]}
+        run = {"id": route.run_id, "mode": "in-n4a", "role": "binding", "runtime": runtime, "outputs": [output],
+               "recipe": recipe}
+        methods.setdefault(method, []).append({"id": identifier, "inputs": primary["dataset"],
+                                               "runs": [run], "comparisons": edges})
+        owner_archives.append((archive, target / method / identifier / f"{route.run_id}-owner.n4a"))
+    for method, measured in methods.items():
+        collect({"method_id": method, "cases": measured}, "diagnostic", target / method, sdk, node)
+    for archive, destination in owner_archives:
+        shutil.copyfile(archive, destination)
+
+
+def independently_compare(preview: Path, cli: Path, out: Path, jobs: list[dict]) -> list[dict]:
+    """Check cold replay and recompute the comparisons against the binding, C++ and reference."""
+    index = read_json(preview / "index.json")
+    direct_path = cli / "diagnostics-live-evidence-v1.json"
+    checked = read_json(cli / "verified.json")
+    if checked["status"] != "checked" or checked["sha256"] != hashlib.sha256(direct_path.read_bytes()).hexdigest():
+        raise ValueError("The native diagnostic receipt must pass its independent verifier")
+    direct = {cell["scenario"]["id"]: cell for cell in read_json(direct_path)["cells"]}
+    measurements, replays = (read_json(out / f"initial-{mode}.json") for mode in ("run", "replay"))
+    if measurements != replays:
+        raise ValueError("The cold WASM chart replay differs from the original output")
+    rows = []
+    for job, run in zip(jobs, measurements, strict=True):
+        method, identifier = job["method"], job["id"]
+        if (run["method"], run["id"]) != (method, identifier):
+            raise ValueError("The WASM driver returned another scenario")
+        case, = (value for value in index[method]["cases"] if value["id"] == identifier)
+        chart = read_chart(out / "initial-archives" / f"{identifier}.n4a", run["archive_sha256"])
+        record, = chart["record"]["procedure_results"]
+        if (chart["training_sample_ids"] != job["ids"]
+                or record["sample_ids"] != job["ids"]
+                or chart["recipe"] != {"dsl": json.loads(job["dsl"]), "training_envelope": json.loads(job["envelope"])}
+                or chart["artifacts"]["input.dataset"]["identity"] != job["dataset"]
+                or not chart["controllers"]
+                or any(c["controller_version"] != run["controller_version"] for c in chart["controllers"])
+                or record["outputs"] != run["outputs"]):
+            raise ValueError(f"{identifier}: the sealed chart differs from the run or its input")
+        with ZipFile(preview / case["native"]) as bundle:
+            dataset, recipe, binding = (json.loads(bundle.read(f"{name}.json"))
+                                        for name in ("dataset", "recipe", "result"))
+        with ZipFile(preview / case["reference"]) as bundle:
+            reference, = json.loads(bundle.read("result.json"))["outputs"]
+        baseline, = binding["outputs"]
+        actual = typed_fields(run["outputs"], baseline)
+        step, = recipe["pipeline"]
+        scenario = f"{method}/{step['entry']}/{step['label']}"
+        native = direct[scenario]
+        if native["scenario"]["parameters"] != step["parameters"] or scenario not in checked["direct_reference_scenario_ids"]:
+            raise ValueError(f"{identifier}: the standalone protocol does not apply")
+        operands = {"X": dataset["fit"]["x"]}
+        if step["entry"] == "tree_shap":
+            operands = {"X": dataset["evaluate"]["x"], "train_X": dataset["fit"]["x"], "train_Y": dataset["fit"]["y"]}
+        operands.update(dataset.get("auxiliary", {}))
+        for key, tensor in operands.items():
+            saved = read_output(cli, native["scenario"]["inputs"][key])
+            expected = np.asarray(tensor["values"], dtype=tensor["dtype"]).reshape(tensor["shape"])
+            if saved.shape != expected.shape or not np.array_equal(saved, expected, equal_nan=True):
+                raise ValueError(f"{identifier}: the standalone run used different {key} values")
+        cpp = {}
+        unpacked = unbundle(cli, native["operands"]["native_c_abi"])
+        for name, template in baseline["fields"].items():
+            values = unpacked[name].astype(template["dtype"]).reshape(template["shape"]).ravel().tolist()
+            cpp[name] = {**template, "values": [None if np.isnan(value) else value for value in values]}
+        comparisons = {name: compare_diagnostic_outputs(actual, expected) for name, expected in
+                       (("binding", baseline), ("cpp", {**baseline, "fields": cpp}), ("reference", reference))}
+        rows.append({"method": method, "case": identifier, "checks": comparisons, "chart": chart["sha256"],
+                     "dataset": job["dataset"]["fingerprint"]})
+    return rows
