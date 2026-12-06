@@ -7,8 +7,9 @@ compiles each standalone C++ witness against the frozen portable and
 analysis-all libraries. It runs the Python route from ``--python-src`` and the
 npm route from TypeScript compiled out of ``--js-source``, staged with each
 build's frozen WASM. The R, Octave and Rust routes reuse a verified
-matched-hosts run's prebuilt artifacts (``--baseline-run``) and the candidate
-tree's drivers. Every row is compared exactly with the C++ row of its build,
+matched-hosts run's prebuilt artifacts (``--baseline-run``) or build the Rust
+drivers against the candidate with a supplied ``--octave-package``.
+Every row is compared exactly with the C++ row of its build,
 in the same canonical form and with the same outcome rules as the matched-hosts
 receipt.
 
@@ -67,22 +68,30 @@ def run(args) -> int:
     source = args.methods_source.resolve()
     if hosts.git(source, "rev-parse", "HEAD") != args.revision or hosts.git(source, "status", "--porcelain"):
         raise SystemExit("--methods-source must be the clean candidate revision")
-    baseline = args.baseline_run.resolve()
-    baseline_receipt = json.loads((baseline / hosts.ARTIFACT).read_text())
-    if hosts.verification_errors(baseline, baseline_receipt):
-        raise SystemExit(f"{baseline} does not verify")
-    rust = {}
-    for route, ref in baseline_receipt["witness"]["rust_tests"].items():
-        if hosts.sha256(Path(ref["path"])) != ref["sha256"]:
-            raise SystemExit(f"Baseline {route} witness binary changed")
-        rust[route] = Path(ref["path"])
-    octave_package = baseline / "octave-package"
+    if args.baseline_run:
+        baseline = args.baseline_run.resolve()
+        baseline_receipt = json.loads((baseline / hosts.ARTIFACT).read_text())
+        if hosts.verification_errors(baseline, baseline_receipt):
+            raise SystemExit(f"{baseline} does not verify")
+        rust = {}
+        for route, ref in baseline_receipt["witness"]["rust_tests"].items():
+            if hosts.sha256(Path(ref["path"])) != ref["sha256"]:
+                raise SystemExit(f"Baseline {route} witness binary changed")
+            rust[route] = Path(ref["path"])
+        octave_package = baseline / "octave-package"
+        host_setup = {"path": str(baseline), "artifact_sha256": hosts.sha256(baseline / hosts.ARTIFACT),
+                      "reused": ["octave-package", "rust witness test binaries"]}
+    else:
+        octave_package = args.octave_package.resolve(strict=True)
+        host_setup = {"octave_package": str(octave_package), "rust": "built from candidate source"}
     library, analysis = args.library.resolve(), args.analysis_library.resolve()
     reference_r = args.reference_r.resolve()
     python_src = args.python_src.resolve()
     env = {
         **os.environ,
         "N4M_LIB_PATH": str(library), "N4M_LIBRARY_PATH": str(library), "N4M_LIB_DIR": str(library.parent),
+        "N4M_INCLUDE_DIR": str(source / "cpp/include"),
+        "N4M_GENERATED_DIR": str(library.parents[2] / "generated"),
         "LD_LIBRARY_PATH": f"{library.parent}:{reference_r / 'lib'}", "R_LIBS": str(args.r_library.resolve()),
         "OCTAVE_HOME": str(reference_r), "OCTAVE_PATH": str(octave_package), "CC": "/usr/bin/gcc",
         "CXX": "/usr/bin/g++", "PYTHONPATH": str(python_src),
@@ -90,6 +99,8 @@ def run(args) -> int:
         "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1",
     }
     commands: list[dict] = []
+    if not args.baseline_run:
+        rust = replays.build_rust_witnesses(out, source, args.cargo, env, commands, hosts.run_logged)
     compiled = stage_js(out, args, env, commands)
     builds = {}
     for name, lib, preset, expected in (("portable", library, args.wasm_preset, args.library_sha256),
@@ -131,8 +142,7 @@ def run(args) -> int:
                               Path(__file__), replays.DRIVERS / "replay_witness.py",
                               replays.DRIVERS / "replay_witness.mjs",
                               hosts.REPO / "benchmarks/cross_binding/matched_witness_replays.py")}},
-        "baseline_run": {"path": str(baseline), "artifact_sha256": hosts.sha256(baseline / hosts.ARTIFACT),
-                         "reused": ["octave-package", "rust witness test binaries"]},
+        **({"baseline_run": host_setup} if args.baseline_run else {"host_setup": host_setup}),
         "builds": {name: {k: (str(v) if isinstance(v, Path) else v) for k, v in b.items()}
                    for name, b in builds.items()},
         "tools": {"python": sys.version.split()[0],
@@ -208,18 +218,23 @@ def main() -> int:
     parser.add_argument("--analysis-library-sha256")
     parser.add_argument("--wasm-preset", default="emscripten")
     parser.add_argument("--analysis-wasm-preset", default="emscripten-analysis")
-    parser.add_argument("--baseline-run", type=Path, help="verified matched-hosts run with Octave/Rust artifacts")
+    host = parser.add_mutually_exclusive_group()
+    host.add_argument("--baseline-run", type=Path, help="verified matched-hosts run with Octave/Rust artifacts")
+    host.add_argument("--octave-package", type=Path, help="compiled Octave package; build the Rust witnesses for this run")
     parser.add_argument("--r-library", type=Path)
     parser.add_argument("--reference-r", type=Path, help="conda prefix providing R and octave-cli")
     parser.add_argument("--python", default=sys.executable)
     parser.add_argument("--python-src", type=Path, default=hosts.REPO / "bindings/python/src")
     parser.add_argument("--js-source", type=Path, default=hosts.REPO / "bindings/js")
     parser.add_argument("--node", default="node")
+    parser.add_argument("--cargo", default="cargo")
     parser.add_argument("--tsc", type=Path, help="TypeScript compiler entry (typescript/bin/tsc)")
     parser.add_argument("--method", action="append", choices=sorted(replays.WITNESSES))
     args = parser.parse_args()
     if args.verify:
         return verify(args.verify.resolve())
+    if not (args.baseline_run or args.octave_package):
+        parser.error("Provide --baseline-run or --octave-package when running witnesses")
     args.method = args.method or list(DEFAULT_METHODS)
     return run(args)
 

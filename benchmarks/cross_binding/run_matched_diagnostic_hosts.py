@@ -176,7 +176,7 @@ def compare(left: np.ndarray, right: np.ndarray, rtol: float, atol: float) -> di
 # ---------------------------------------------------------------------------
 # Scenarios
 # ---------------------------------------------------------------------------
-def live_scenarios() -> list[dict]:
+def live_scenarios(methods=None) -> list[dict]:
     """Regenerate the selected live-spectral scenarios.
 
     The case generator rebinds local names after each ``yield``, so each
@@ -186,25 +186,29 @@ def live_scenarios() -> list[dict]:
     from benchmarks.cross_binding import diagnostic_live_cases
     from benchmarks.cross_binding.spectral_live_evidence import Case
 
+    methods = set(methods or (*METHODS, *SPECTRAL_METHODS))
+    diagnostic_methods = methods.intersection(METHODS)
     scenarios = [scenario_from_live(case, "diagnostic") for case in diagnostic_live_cases.cases(Case)
-                 if case.method in METHODS]
-    return scenarios + spectral_scenarios()
+                 if case.method in diagnostic_methods]
+    return scenarios + spectral_scenarios(methods.intersection(SPECTRAL_METHODS))
 
 
-def spectral_scenarios() -> list[dict]:
+def spectral_scenarios(methods=SPECTRAL_METHODS) -> list[dict]:
     """Regenerate the composite-filter and spectral-encoder scenarios of every spectral profile.
 
     The live-spectral collector draws these per profile (gaussian, laplace,
     uniform); their inputs depend only on the profile shape, and the archive
     digest check below confirms that they are the published inputs.
     """
+    if not methods:
+        return []
     from benchmarks.cross_binding import spectral_live_evidence as live
 
     scenarios = []
     for name, x, _ in live.spectra():
         for cases in (live.spectral_encoding_cases(x), live.filtering_cases(x)):
             for case in cases:
-                if case.method in SPECTRAL_METHODS:
+                if case.method in methods:
                     scenarios.append(scenario_from_live(case, name))
     return scenarios
 
@@ -542,25 +546,28 @@ def run(args) -> int:
     env["OCTAVE_PATH"] = str(octave_package)
     # Builds for the dedicated native witnesses: the portable candidate and, for the optional
     # fANOVA / mixed-effects backends, the analysis-all build of the same revision.
-    analysis = args.analysis_library.resolve()
     builds = {
         "portable": {**build_identity(library, env), "generated": env["N4M_GENERATED_DIR"],
                      "wasm_preset": args.wasm_preset, "wasm_dist": js_dist},
-        "analysis": {**build_identity(analysis, env), "generated": str(analysis.parents[2] / "generated"),
-                     "wasm_preset": args.analysis_wasm_preset,
-                     "wasm_dist": stage_wasm(out, args, args.analysis_wasm_preset, "js-dist-analysis")},
     }
     if builds["portable"]["sha256"] != identity["sha256"]:
         raise SystemExit("Portable build identity differs from the candidate")
-    if builds["analysis"]["git_revision"] != identity["git_revision"] or (
-            args.analysis_library_sha256 and builds["analysis"]["sha256"] != args.analysis_library_sha256):
-        raise SystemExit(f"{analysis} is not the expected analysis-all build of the candidate revision")
+    witness_rust = {}
+    if not args.method:
+        analysis = args.analysis_library.resolve()
+        builds["analysis"] = {**build_identity(analysis, env), "generated": str(analysis.parents[2] / "generated"),
+                              "wasm_preset": args.analysis_wasm_preset,
+                              "wasm_dist": stage_wasm(out, args, args.analysis_wasm_preset, "js-dist-analysis")}
+        if builds["analysis"]["git_revision"] != identity["git_revision"] or (
+                args.analysis_library_sha256 and builds["analysis"]["sha256"] != args.analysis_library_sha256):
+            raise SystemExit(f"{analysis} is not the expected analysis-all build of the candidate revision")
+        witness_rust = replays.build_rust_witnesses(out, args.methods_source, args.cargo, env, commands, run_logged)
     for build in builds.values():
         build["wasm_sha256"] = sha256(build["wasm_dist"] / "n4m.wasm")
-    witness_rust = replays.build_rust_witnesses(out, args.methods_source, args.cargo, env, commands, run_logged)
 
     header, archived = archive_index(args.archive)
-    scenarios = live_scenarios() + supplementary_cases()
+    scenarios = live_scenarios(args.method)
+    scenarios.extend(s for s in supplementary_cases() if not args.method or s["method"] in args.method)
 
     # Standalone C++ normalize-loss requests go through the role runner in one process.
     requests = [{"id": s["id"], "op": "normalize_loss", "values": s["values"].tolist(),
@@ -675,8 +682,9 @@ def run(args) -> int:
             cell["outcome"] = outcome(cell, native, expected_refusal)
             cells.append(cell)
 
-    replay = replays.run_witnesses(out, args, env, commands, run_logged, store, compare, sha256, builds,
-                                   octave_package, witness_rust)
+    replay = (replays.run_witnesses(out, args, env, commands, run_logged, store, compare, sha256, builds,
+                                    octave_package, witness_rust) if witness_rust else
+              {"scenarios": [], "cells": [], "sources": {}, "identities": []})
     scenario_rows += replay["scenarios"]
     cells += replay["cells"]
     for cell in replay["cells"]:
@@ -919,9 +927,13 @@ def main() -> int:
     parser.add_argument("--python", default=sys.executable, help="interpreter for the Python witness route")
     parser.add_argument("--node", default="node")
     parser.add_argument("--cargo", default="cargo")
+    parser.add_argument("--method", action="append", choices=(*METHODS, *SPECTRAL_METHODS),
+                        help="Measure the selected generic diagnostic methods without the dedicated witness group")
     args = parser.parse_args()
     if args.verify:
         return verify(args.verify.resolve())
+    if not args.method and args.analysis_library is None:
+        parser.error("--analysis-library is needed for the full diagnostic and witness group")
     return run(args)
 
 
