@@ -118,23 +118,35 @@ def procedure_sample_ids(source):
 
 
 def role_rows_match(record, result, source, ids):
-    """Match row-paired roles and attest a separate domain against the raw input."""
+    """Attest aligned rows or a separate domain against the verified raw input."""
     ports, rows = result["role_inputs"], result["role_sample_ids"]
     if not ports or ports.keys() != rows.keys():
         return False
+    domain_roles = {"target_domain", "paired_target_domain"}
     domain = (source["dataset"].get("auxiliary") or {}).get("target_domain")
     if domain is None:
-        return "target_domain" not in ports and all(values == ids for values in rows.values())
+        return not domain_roles.intersection(ports) and all(values == ids for values in rows.values())
 
     fit = source["dataset"]["fit"]["x"]
     shape = domain["shape"]
     if len(shape) != 2 or shape[0] <= 0 or shape[1] != fit["shape"][1] or domain["dtype"] != "float64":
         return False
-    scenario = source["run"]["scenario"]
-    reference_ids = [f"{scenario}-target_domain-{row}" for row in range(1, shape[0] + 1)]
-    port = ports.get("target_domain")
-    if (port != "x_reference" or rows["target_domain"] != reference_ids or set(ids).intersection(reference_ids)
-            or any(values != ids for role, values in rows.items() if role != "target_domain")):
+    paired = source["run"]["method"] == "utilities.transfer_metrics"
+    role = "paired_target_domain" if paired else "target_domain"
+    if domain_roles.intersection(ports) != {role}:
+        return False
+    if paired:
+        if shape[0] != len(ids):
+            return False
+        reference_ids = ids
+    else:
+        scenario = source["run"]["scenario"]
+        reference_ids = [f"{scenario}-target_domain-{row}" for row in range(1, shape[0] + 1)]
+        if set(ids).intersection(reference_ids):
+            return False
+    port = ports[role]
+    if (port != "x_reference" or rows[role] != reference_ids
+            or any(values != ids for other, values in rows.items() if other != role)):
         return False
     key = f"{result['node_id']}.{port}"
     identity, = [item for item in record["input_data_identities"] if item["requirement_key"] == key]

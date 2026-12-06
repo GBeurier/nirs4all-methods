@@ -45,7 +45,7 @@ def test_paired_chart_reference_rows_use_the_verified_separate_domain():
     source = {
         "dataset": {"fit": {"x": {"shape": [2, 3]}},
                     "auxiliary": {"target_domain": {"dtype": "float64", "shape": [2, 3]}}},
-        "datasetSha256": "a" * 64, "run": {"scenario": "case"},
+        "datasetSha256": "a" * 64, "run": {"scenario": "case", "method": "diagnostics.local_density"},
     }
     result = {"node_id": "chart:diagnostic", "role_inputs": {"y": "x", "target_domain": "x_reference"},
               "role_sample_ids": {"y": ids, "target_domain": reference_ids}}
@@ -58,6 +58,25 @@ def test_paired_chart_reference_rows_use_the_verified_separate_domain():
     assert not paired.role_rows_match(record, result, source, ids)
     record["procedure_references"][0]["sample_ids"] = reference_ids
     record["input_data_identities"][0]["data_content_fingerprint"] = "b" * 64
+    assert not paired.role_rows_match(record, result, source, ids)
+
+
+def test_transfer_metrics_requires_an_identity_paired_target_domain():
+    ids = ["fit-1", "fit-2"]
+    source = {
+        "dataset": {"fit": {"x": {"shape": [2, 3]}},
+                    "auxiliary": {"target_domain": {"dtype": "float64", "shape": [2, 3]}}},
+        "datasetSha256": "a" * 64, "run": {"scenario": "case", "method": "utilities.transfer_metrics"},
+    }
+    result = {"node_id": "chart:diagnostic", "role_inputs": {"paired_target_domain": "x_reference"},
+              "role_sample_ids": {"paired_target_domain": ids}}
+    key = "chart:diagnostic.x_reference"
+    record = {"input_data_identities": [{"requirement_key": key, "data_content_fingerprint": "a" * 64}],
+              "procedure_references": [{"requirement_key": key, "sample_ids": ids}]}
+    assert paired.role_rows_match(record, result, source, ids)
+    assert not paired.role_rows_match(record, result, source, ids[::-1])
+    result["role_inputs"] = {"target_domain": "x_reference"}
+    result["role_sample_ids"] = {"target_domain": ids}
     assert not paired.role_rows_match(record, result, source, ids)
 
 
