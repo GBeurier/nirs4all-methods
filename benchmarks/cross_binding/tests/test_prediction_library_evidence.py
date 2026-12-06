@@ -102,7 +102,7 @@ def test_stock_ensemble_uses_the_archived_seed_and_reports_the_measured_delta():
     values = {"n_components": 2, "n_estimators": 9, "features_per_subspace": 6, "seed": 813}
     reference = {"pipeline": [{"id": "learner", "operator": "r_reference.RandomSubspacePLS", "params": values}]}
     assert library_implementation(method, reference) == {"operator": libraries.SUBSPACE_SKLEARN, "params": values}
-    with pytest.raises(ValueError, match="unexpected canonical ensemble recipe"):
+    with pytest.raises(ValueError, match="unexpected canonical recipe"):
         library_implementation(method, {"pipeline": [{**reference["pipeline"][0], "params": {"seed": 813}}]})
     expected = {"name": "prediction", "sample_ids": ["one"], "values": [[1.0]]}
     near, status = compare_library(method, {**expected, "values": [[1.0 + 1e-14]]}, expected, libraries.SUBSPACE_SKLEARN)

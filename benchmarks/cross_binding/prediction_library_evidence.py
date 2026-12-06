@@ -17,6 +17,7 @@ from benchmarks.parity_timing._comparator import (
 BAGGING_SKLEARN = "sklearn_reference.BaggingPLS"
 SUBSPACE_SKLEARN = "sklearn_reference.RandomSubspacePLS"
 BOOSTING_MBOOST = "r_reference.ComponentwiseL2Boost"
+O2PLS_OMICS = "r_reference.OmicsPLS"
 SKLEARN_ENSEMBLES = (BAGGING_SKLEARN, SUBSPACE_SKLEARN)
 
 PROFILES = {
@@ -56,6 +57,11 @@ PROFILES = {
     "models.ensembles.boosting_pls": (
         BOOSTING_MBOOST, "mboost", "2.9.11", "mboost::glmboost (Gaussian)",
         "mboost fits componentwise univariate linear weak learners. The reference fits multivariate PLS weak learners.",
+    ),
+    "models.multiblock.o2pls": (
+        O2PLS_OMICS, "OmicsPLS", "2.1.0", "OmicsPLS::o2m",
+        ("OmicsPLS forms the residual block by explicit subtraction. The full-basis reference retains orthogonal "
+         "complement coordinates for blocks close to their predictive subspace."),
     ),
 }
 
@@ -126,10 +132,11 @@ PLS_ALTERNATIVES = {
 }
 IKPLS_SYMBOL = PLS_ALTERNATIVES["python-third-party-ikpls"][0]
 PYTHON_SYMBOLS = (IKPLS_SYMBOL, MBPLS_SYMBOL, *SKLEARN_ENSEMBLES)
-ENSEMBLE_REFERENCE_OPTIONS = {
+MATCHED_LIBRARY_OPTIONS = {
     BAGGING_SKLEARN: ("r_reference.BaggingPLS", {"n_components", "n_estimators", "seed"}),
     SUBSPACE_SKLEARN: ("r_reference.RandomSubspacePLS", {"n_components", "n_estimators", "seed", "features_per_subspace"}),
     BOOSTING_MBOOST: ("r_reference.BoostingPLS", {"n_components", "n_estimators", "learning_rate"}),
+    O2PLS_OMICS: ("numpy_reference.O2PLS", {"n_predictive", "n_x_orthogonal", "n_y_orthogonal"}),
 }
 IKPLS_NUMPY = "2.4.6"
 # Superseded IKPLS profile, accepted only to audit archives that record it.
@@ -183,10 +190,10 @@ def library_implementation(
 ) -> dict:
     symbol, *_ = library_profile(method, symbol)
     learner = canonical["pipeline"][-1]
-    if symbol in ENSEMBLE_REFERENCE_OPTIONS:
-        expected_operator, options = ENSEMBLE_REFERENCE_OPTIONS[symbol]
+    if symbol in MATCHED_LIBRARY_OPTIONS:
+        expected_operator, options = MATCHED_LIBRARY_OPTIONS[symbol]
         if learner["id"] != "learner" or learner["operator"] != expected_operator or set(learner["params"]) != options:
-            raise ValueError(f"{method}: unexpected canonical ensemble recipe")
+            raise ValueError(f"{method}: unexpected canonical recipe for {symbol}")
         shared = options - {"n_components"} if symbol == BOOSTING_MBOOST else options
         return {"operator": symbol, "params": {name: learner["params"][name] for name in sorted(shared)}}
     expected = {
@@ -261,7 +268,7 @@ def compare_library(
         else ("Relative RMSE", parity.rmse_rel, REFERENCE_TOLERANCE)
     )
     warning = (library_warning(library_profile(method, symbol), right, widths) if warned is None else warned)
-    if symbol in ENSEMBLE_REFERENCE_OPTIONS and parity.ok:
+    if symbol in MATCHED_LIBRARY_OPTIONS and parity.ok:
         warning = None
     delta = {"metric": metric, "value": value}
     if not warning:
