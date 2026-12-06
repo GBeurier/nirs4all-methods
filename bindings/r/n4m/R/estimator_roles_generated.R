@@ -1006,8 +1006,8 @@ n4m_spectral_reference_qc <- function(valid_mask = c(), reference_mode = "datase
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_variance_components <- function(valid_mask = c()) {
-  .n4m_estimator("diagnostics.variance_components", c("generic"), list(valid_mask = valid_mask))
+n4m_variance_components <- function(valid_mask = c(), within_sd_confidence = NULL) {
+  .n4m_estimator("diagnostics.variance_components", c("generic"), list(valid_mask = valid_mask, within_sd_confidence = within_sd_confidence))
 }
 
 #' @rdname n4m_estimator_role_constructors

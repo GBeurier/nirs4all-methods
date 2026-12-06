@@ -333,7 +333,7 @@ n4m_spectral_events_qc(valid_mask = c(), axis_basis = "index", axis_values = c()
 n4m_spectral_noise_proxy(valid_mask = c())
 n4m_spectral_population_events_qc(valid_mask = c(), axis_basis = "index", axis_values = c(), outlier_threshold = 8.0, min_spectra = 5L)
 n4m_spectral_reference_qc(valid_mask = c(), reference_mode = "dataset_mean", reference_valid_mask = c())
-n4m_variance_components(valid_mask = c())
+n4m_variance_components(valid_mask = c(), within_sd_confidence = NULL)
 n4m_composite(mode = "any", with_leverage = TRUE, leverage_method = "hat", leverage_threshold_multiplier = 2.0, leverage_absolute_threshold = NULL, leverage_n_components = 0L, leverage_center = TRUE, with_quality = TRUE, quality_max_nan_ratio = 0.1, quality_max_zero_ratio = 0.5, quality_min_variance = 1e-08, quality_max_value = NULL, quality_min_value = NULL, quality_check_inf = TRUE)
 n4m_correlation(threshold = 0.0, top_k = -1L)
 n4m_high_leverage(method = "hat", threshold_multiplier = 2.0, absolute_threshold = NULL, n_components = 0L, center = TRUE)
@@ -895,6 +895,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{with_quality}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{with_scale}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{with_std}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{within_sd_confidence}{Native parameter (double); defaults come from the n4m manifest.}
 \item{y_factor}{Native parameter (double); defaults come from the n4m manifest.}
 \item{y_metric}{Native parameter (enum); defaults come from the n4m manifest.}
 }

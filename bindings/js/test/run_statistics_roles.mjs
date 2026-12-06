@@ -171,5 +171,12 @@ mask[7] = 0;
 const maskedRole = new n4m.VarianceComponents({valid_mask: Array.from(mask)}).run(design, undefined, {groups: levels});
 const maskedDedicated = n4m.statsVarianceComponentsReml(design, [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3], mask);
 same(matrixOf(maskedRole.between), maskedDedicated.sigma2Between, "variance_components.masked");
+const withIntervals = new n4m.VarianceComponents({valid_mask: Array.from(mask), within_sd_confidence: 0.95})
+    .run(design, undefined, {groups: levels});
+const bounds = n4m.statsVarianceComponentsIntervals(design, levels,
+    {confidence: 0.95, nBootstrap: 0, seed: 0, validMask: mask}).sdChiSquare;
+const boundsByColumn = Array.from(bounds);
+assert.deepEqual(matrixOf(withIntervals.within_sd_lower), boundsByColumn.filter((_, i) => i % 2 === 0));
+assert.deepEqual(matrixOf(withIntervals.within_sd_upper), boundsByColumn.filter((_, i) => i % 2 === 1));
 refuses(() => new n4m.VarianceComponents({valid_mask: new Array(35).fill(1)}).run(design, undefined, {groups: levels}), /valid_mask/);
 console.log("N4M_STATISTICS_ROLES_PASS 15 roles");

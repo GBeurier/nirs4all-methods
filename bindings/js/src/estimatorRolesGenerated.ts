@@ -3015,6 +3015,8 @@ NativeMethod.register("diagnostics.spectral_reference_qc", SpectralReferenceQc);
 export interface VarianceComponentsParams {
     /** Default []. */
     valid_mask?: number[];
+    /** Optional: unset by default. */
+    within_sd_confidence?: number;
 }
 
 /** Native `diagnostics.variance_components` (generic). Required inputs: groups. */
@@ -3022,6 +3024,7 @@ export class VarianceComponents extends NativeProcedure implements Procedure {
     readonly methodId = "diagnostics.variance_components";
     readonly paramTypes = {
         valid_mask: "int_array",
+        within_sd_confidence: "double",
     } as const;
 
     constructor(params: VarianceComponentsParams = {}) {
