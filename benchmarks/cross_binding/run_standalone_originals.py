@@ -247,11 +247,6 @@ def capture_requests(events: list[dict]) -> list[tuple[dict, dict]]:
 
 def fixture_requests(fixture: dict, targets: set[str]) -> list[tuple[dict, dict]]:
     pairs = []
-    data = {
-        "x_train": fixture["x_train"], "y_train": fixture["y_train"],
-        "groups": fixture["groups"], "fold_ids": fixture["fold_ids"], "axis": fixture["axis"],
-        "x_target": fixture["x_target"], "x_predictions": fixture["x_predictions"],
-    }
     for case in fixture["cases"]:
         method = case["method_id"]
         if method not in targets:
@@ -288,9 +283,12 @@ def fixture_requests(fixture: dict, targets: set[str]) -> list[tuple[dict, dict]
         method = case["method_id"]
         if method not in targets:
             continue
-        inputs = {"X": mat(data[case["x"]])}
+        inputs = {"X": mat(fixture[case["x"]])}
         for name in case["inputs"]:
-            value = data[{"y": case.get("y", "y_train"), "X_target": "x_target"}.get(name, name)]
+            if name == "labels":
+                inputs[name] = case[name]
+                continue
+            value = fixture[{"y": case.get("y", "y_train"), "X_target": "x_target"}.get(name, name)]
             inputs[{"y": "Y"}.get(name, name)] = mat(value) if name in {"y", "X_target"} else value
         pairs.append((
             {"id": f"fixture/{method}/procedure", "op": "procedure", "method_id": method,

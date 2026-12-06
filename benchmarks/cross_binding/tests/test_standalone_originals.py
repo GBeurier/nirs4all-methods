@@ -55,6 +55,33 @@ def test_captured_calls_replay_their_exact_operation():
     assert requests[2]["op"] == "normalize_loss" and requests[2]["baselines"] == [2.0]
 
 
+def test_procedure_fixture_requests_use_selected_loss_vectors_and_case_labels():
+    normalize = "model_selection.normalize_loss"
+    association = "diagnostics.factor_association_exact"
+    fixture = {
+        "cases": [],
+        "procedures": [
+            {"method_id": normalize, "x": "x_losses", "y": "y_loss_baselines", "inputs": ["y"], "params": {}},
+            {"method_id": association, "x": "x_train", "inputs": ["labels"], "labels": [1, 0], "params": {}},
+        ],
+        "x_losses": [[0.25], [0.5]],
+        "y_loss_baselines": [1.0, 2.0],
+        "x_train": [[0.0, 1.0], [1.0, 0.0]],
+        "labels_train": [10, 20],
+    }
+
+    requests = [request for request, _ in run.fixture_requests(fixture, {normalize, association})]
+
+    assert requests[0]["inputs"] == {
+        "X": {"rows": 2, "cols": 1, "data": [0.25, 0.5]},
+        "Y": {"rows": 2, "cols": 1, "data": [1.0, 2.0]},
+    }
+    assert requests[1]["inputs"] == {
+        "X": {"rows": 2, "cols": 2, "data": [0.0, 1.0, 1.0, 0.0]},
+        "labels": [1, 0],
+    }
+
+
 def _receipt(tmp_path):
     store = run.Store(tmp_path)
     native_out = store.outputs({"predict": {"rows": 2, "cols": 1, "data": [0.5, 1.5]}})
