@@ -100,6 +100,7 @@ def run_prediction(method, archive, reference, inputs, build, sdk_runtime):
     result = _sdk_predictions(method, scenario, inputs, recipe, build)
     inputs_observed = result["effective_input_sha256"]
     source_inputs = runtime.get("effective_input_sha256")
+    source_replay = None
     proof = {}
     if source_inputs is None:
         source_replay = replay_sdk_prediction_source(archive, inputs, sdk_runtime)
@@ -109,16 +110,26 @@ def run_prediction(method, archive, reference, inputs, build, sdk_runtime):
             reference_replay = replay_sdk_prediction_source(reference, inputs, sdk_runtime)
             if reference_replay["effective_input_sha256"] != source_inputs:
                 raise ValueError(f"{method}/{scenario}: the source replays used different effective inputs")
+            if (
+                reference_replay.get("effective_refit_sample_weight")
+                != source_replay.get("effective_refit_sample_weight")
+            ):
+                raise ValueError(f"{method}/{scenario}: the source replays used different calibration weights")
             replay["referenceArchiveSha256"] = reference["sha256"]
         proof["input_replay"] = replay
     if inputs_observed != source_inputs:
         raise ValueError(f"{method}/{scenario}: C++ prediction used different effective inputs")
     weights = {}
     if recipe.get("fit_influence"):
-        expected_weights, weight_proof = archived_refit_sample_weight(archive, inputs)
-        if expected_weights != result.get("effective_refit_sample_weight"):
+        expected_weights = (
+            archived_refit_sample_weight(archive, inputs)[0]
+            if source_replay is None else source_replay.get("effective_refit_sample_weight")
+        )
+        if (expected_weights is None or len(expected_weights) != len(inputs["fit"]["sample_ids"])
+                or expected_weights != result.get("effective_refit_sample_weight")):
             raise ValueError(f"{method}/{scenario}: C++ received different calibration weights")
-        weights["sample_weight_sha256"] = weight_proof["sample_weight_sha256"]
+        weight_bytes = np.asarray(expected_weights, dtype="<f8").tobytes()
+        weights["sample_weight_sha256"] = hashlib.sha256(weight_bytes).hexdigest()
 
     learner = recipe["pipeline"][-1]
     learner.update(operator=CPP_PREDICTION_OPERATOR, method=method, library_version=metadata["library_version"])

@@ -84,8 +84,7 @@ def _eligible(case, archive, revision):
                 and pipeline[-1].get("qualification_route") in {None, "sdk"}
                 and not pipeline[-1].get("sdk_adapter")
                 and archive["recipe"].get("compute_dtype") == "float64"
-                and (bool(source.get("effective_input_sha256")) or (
-                    bool(source.get("sdk_git_commit")) and "fit_influence" not in archive["recipe"])))
+                and bool(source.get("effective_input_sha256") or source.get("sdk_git_commit")))
     if case.get("partition") in {"generated_calibration", MIXED_CALIBRATION}:
         observer = ("qualification_capture_mixed_calibration" if case["partition"] == MIXED_CALIBRATION
                     else "qualification_capture_augmented_calibration")
