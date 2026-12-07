@@ -1,10 +1,13 @@
 """Public comparison table checks against owner evidence and built pages."""
 import functools
+import gzip
 import http.server
 import json
 import os
+import re
 import threading
 from pathlib import Path
+from urllib.parse import urljoin
 from urllib.request import urlopen
 
 import pytest
@@ -255,5 +258,40 @@ def test_mb_pls_distinguishes_the_two_block_weighting_profiles(published):
             expect(standardized.get_by_role("group", name="Scientific reference")).to_contain_text("mbpls")
             standardized.get_by_role("tab", name="n4a", exact=True).click()
             expect(standardized.locator(".n4mc-reference-delta")).to_be_visible()
+        finally:
+            browser.close()
+
+
+def test_packed_pipeline_download_and_wasm_replay(published):
+    """The Pages transport preserves the original download and the saved replay."""
+    from playwright.sync_api import expect, sync_playwright
+
+    replay = f"{published}/pipeline-replay.html?method=models.pls.pls_regression&scenario=pls-normal-tall-v1"
+    with urlopen(replay) as response:
+        if b'data-archive-encoding="gzip"' not in response.read():
+            pytest.skip("This build has unpacked replay archives")
+
+    with sync_playwright() as runtime:
+        browser = runtime.chromium.launch(executable_path=os.getenv("N4M_TEST_CHROMIUM"))
+        try:
+            page = browser.new_page(accept_downloads=True)
+            page.goto(replay)
+            playground = page.get_by_role("region", name="Pipeline replay playground", exact=True)
+            expect(playground.get_by_role("status")).to_have_text("Ready to replay the saved WASM pipeline.")
+            link = playground.get_by_role("link", name="Python SDK archive")
+            archive = urljoin(replay, link.get_attribute("href"))
+            assert archive.endswith(".n4a.gz")
+            with urlopen(archive) as response:
+                original = gzip.decompress(response.read())
+            with page.expect_download() as downloaded:
+                link.click()
+            assert downloaded.value.suggested_filename == Path(archive).name.removesuffix(".gz")
+            assert downloaded.value.path().read_bytes() == original
+
+            playground.get_by_role("button", name="Run in WebAssembly").click()
+            expect(playground.get_by_role("status")).to_have_text(re.compile(r"\d+ held-out predictions · n4m"))
+            metrics = playground.locator(".n4-replay-metrics")
+            expect(metrics.get_by_text("Max |Δ| vs Saved WASM run", exact=True)).to_be_visible()
+            expect(metrics.locator(".is-pass")).to_have_count(2)
         finally:
             browser.close()
