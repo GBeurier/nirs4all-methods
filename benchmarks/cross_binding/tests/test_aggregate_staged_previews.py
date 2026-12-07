@@ -168,6 +168,7 @@ def test_matched_prediction_receipt_can_add_standalone_runs(tmp_path):
     ("selection", "selectionHostReceipt", "selection-hosts.json"),
     ("diagnostics", "diagnosticHostReceipt", "r-diagnostic-receipt.json"),
     ("diagnostics", "diagnosticProcedureHostReceipt", "dag-procedure-diagnostic-receipt.json"),
+    ("retention", "retentionHostReceipt", "retention-hosts.json"),
 ])
 def test_an_independent_host_receipt_can_extend_the_same_case(tmp_path, kind, field, filename):
     receipt = f"{METHOD}/c1/{filename}"
