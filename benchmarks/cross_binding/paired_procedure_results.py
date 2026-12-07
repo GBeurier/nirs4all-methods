@@ -36,6 +36,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
 from benchmarks.cross_binding.run_diagnostic_procedure_hosts import (
     field_from_output,
     native_values,
+    wire_equal,
 )
 from benchmarks.cross_binding.run_r_diagnostic_cohort import comparison
 from benchmarks.cross_binding.sdk_diagnostic_supplements import (
@@ -51,6 +52,23 @@ CONTROLLERS = {
     "js_wasm": "controller:methods.wasm.diagnostic-chart",
     **dict.fromkeys(RUST_LINKAGE, "controller:methods.rust.diagnostic-chart"),
 }
+REGRESSION_METRIC_NAMES = {
+    "residual_sd": "sep",
+    "r_squared": "r2",
+    "relative_rmse": "nrmse",
+}
+
+
+def regression_metric_projection(fields, outputs):
+    """Verify the archived SDK field names against the declared Methods metric outputs."""
+    projection = {name: {"status": "bit_equal", "native_output": REGRESSION_METRIC_NAMES.get(name, name)}
+                  for name in fields}
+    expected = {"fields": fields}
+    actual, _ = project_output(expected, {"outputs": outputs}, projection, "diagnostics.regression_metrics")
+    if not wire_equal(actual, expected):
+        mismatches = [name for name, value in actual["fields"].items() if not wire_equal(value, fields[name])]
+        raise ValueError(f"Regression metric fields differ from the binding archive: {', '.join(mismatches)}")
+    return projection
 
 
 def open_results(paths, core_sdk, node, dag_sdk):

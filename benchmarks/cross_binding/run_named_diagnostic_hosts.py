@@ -13,6 +13,7 @@ from benchmarks.cross_binding.paired_procedure_results import (
     CONTROLLERS,
     axis_fingerprint,
     raw_input_identities,
+    regression_metric_projection,
     seal_comparisons,
     stage,
 )
@@ -163,7 +164,10 @@ def qualify(args, owner):
         record["dataset"] = json.loads(raw["dataset_bytes"])
         sources[identifier] = record
         direct = scope.direct(scope.ids)
-        projection[identifier] = owner.compare_archived(direct, scope.archived)
+        if scope.method == "diagnostics.regression_metrics":
+            projection[identifier] = regression_metric_projection(scope.archived, direct)
+        else:
+            projection[identifier] = owner.compare_archived(direct, scope.archived)
         if any(field["status"] != "bit_equal" for field in projection[identifier].values()):
             raise ValueError(f"{identifier}: unmatched native fields {projection[identifier]}")
         target = primary / scope.method / identifier / "python-binding.n4a"

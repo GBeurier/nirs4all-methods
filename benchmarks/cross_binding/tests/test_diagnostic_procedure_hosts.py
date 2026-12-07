@@ -362,6 +362,20 @@ def test_paired_regression_decodes_r_squared_and_the_success_status_separately()
     assert actual == expected and not missing
 
 
+def test_paired_regression_metrics_use_named_outputs_and_preserve_undefined_ratios():
+    archived = fields(residual_sd=[0.0], r_squared=[1.0], relative_rmse=[0.0], rpd=[None], rpiq=[None])
+    native = [{"name": name, "kind": "scalar", "value": value} for name, value in {
+        "bias": 0.0, "sep": 0.0, "r2": 1.0, "nrmse": 0.0, "rmse": 0.0, "rpd": "Infinity", "rpiq": "Infinity",
+    }.items()]
+
+    projection = paired.regression_metric_projection(archived, native)
+
+    assert [value["native_output"] for value in projection.values()] == ["sep", "r2", "nrmse", "rpd", "rpiq"]
+    wrong = [{**output, "value": 0.25} if output["name"] == "sep" else output for output in native]
+    with pytest.raises(ValueError, match="residual_sd, rpd"):
+        paired.regression_metric_projection(archived, wrong)
+
+
 def test_paired_results_measure_both_operands_without_imputing_missing_fields():
     def archive(score):
         output = {"name": "statistics", "kind": "diagnostic_fields", "operation": "fit",
