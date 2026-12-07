@@ -55,6 +55,8 @@ def test_current_matrix_resolves_a_stale_pending_status_and_preserves_a_reviewed
     import comparison_inventory as inventory
 
     cells = {route: {"state": "pass"} for route, _, _ in inventory.BINDING_VALIDATION_ROUTES}
+    for route in ("sdk_python", "sdk_r", "sdk_wasm", "sdk_octave", "sdk_rust", "rust_linked", "rust_dynamic"):
+        cells[route] = {"state": "pass", "detail": "Recorded comparison passed."}
     monkeypatch.setattr(inventory, "_matrix_cells",
                         lambda method, _: {**cells, "native_c_abi": {"state": "fail" if method["id"] == "limit" else "pass"}})
     methods = [{"id": key, "validation": {"status": "pending"}, "scenarios": []}
@@ -65,6 +67,8 @@ def test_current_matrix_resolves_a_stale_pending_status_and_preserves_a_reviewed
     inventory.apply_audited_validation({"methods": methods}, matrix, {})
     assert [m["validation"]["status"] for m in methods] == ["validated", "partial", "pending"]
     assert methods[1]["validation"]["reason"] == "Documented numerical difference."
+    assert methods[0]["bindingValidation"]["n4a"]["js_wasm"]["state"] == "pass"
+    assert "bindingValidation" not in methods[2]
     assert receipt_rows == [{"status": "pending"}] * 3
 
 

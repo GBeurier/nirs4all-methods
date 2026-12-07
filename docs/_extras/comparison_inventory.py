@@ -366,6 +366,17 @@ def _first_failure_url(method, failures):
     })
 
 
+def _binding_validation(cells):
+    keys = ("python", "r", "js_wasm", "octave")
+    sdk_keys = ("sdk_python", "sdk_r", "sdk_wasm", "sdk_octave")
+    native = {key: cells[key] for key in keys}
+    rust, dynamic = cells["rust_linked"], cells["rust_dynamic"]
+    if rust["state"] == dynamic["state"]:
+        native["rust"] = _led(rust["state"], f"Linked Rust · {rust['detail']}. Dynamic Rust · {dynamic['detail']}.")
+    return {"native": native, "n4a": {**{key: cells[sdk] for key, sdk in zip(keys, sdk_keys, strict=True)},
+                                       "rust": cells["sdk_rust"]}}
+
+
 def apply_audited_validation(view, matrix, reports):
     """Resolve pending catalog statuses from the current Native and SDK evidence."""
     if matrix["errors"]:
@@ -395,6 +406,7 @@ def apply_audited_validation(view, matrix, reports):
                     status, reason = "pending", "Required standalone C++ or binding comparisons remain open."
                 method["validation"] = {**validation, "status": status, "reason": reason}
             continue
+        method["bindingValidation"] = _binding_validation(cells)
         limits = [scenario["reviewedLimit"] for scenario in failures]
         current = method.get("pipelineValidation") or {}
         if current.get("status") == "partial":
