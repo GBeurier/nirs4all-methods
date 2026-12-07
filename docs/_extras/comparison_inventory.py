@@ -360,17 +360,29 @@ def apply_audited_validation(view, matrix, reports):
     if matrix["errors"]:
         return
     for method in view["methods"]:
+        validation = method.get("validation")
+        if not validation:
+            continue
         audit = matrix["methods"].get(method["id"])
-        if not audit or not audit["complete"] or not method.get("validation"):
+        if not audit or not audit["complete"]:
+            if validation["status"] == "validated":
+                method["validation"] = {**validation, "status": "pending",
+                                        "reason": "Required n4a comparisons remain open."}
             continue
         failures = _failed_scenarios(method)
         if any(not scenario.get("reviewedLimit") for scenario in failures):
             continue
         cells = _matrix_cells(method, reports.get(method["id"], {}))
         native = cells["native_c_abi"]["state"]
-        if native_binding_gaps({"cells": cells}) or (
-            native not in {"pass", "partial", "na"} and not (native == "fail" and failures)
-        ):
+        missing = native_binding_gaps({"cells": cells})
+        native_failed = native == "fail" and not failures
+        if missing or native_failed or native == "pending":
+            if validation["status"] == "validated":
+                if native_failed or any(cells[route]["state"] == "fail" for route in missing):
+                    status, reason = "failed", "A required standalone comparison is outside tolerance."
+                else:
+                    status, reason = "pending", "Required standalone C++ or binding comparisons remain open."
+                method["validation"] = {**validation, "status": status, "reason": reason}
             continue
         limits = [scenario["reviewedLimit"] for scenario in failures]
         current = method.get("pipelineValidation") or {}
@@ -379,7 +391,7 @@ def apply_audited_validation(view, matrix, reports):
         # Keep the original validation object intact when it belongs to a verified receipt.
         status = "partial" if limits else "validated"
         reason = " · ".join(dict.fromkeys(limits)) if limits else "The required checks passed for the tested configurations."
-        method["validation"] = {**method["validation"], "status": status, "reason": reason}
+        method["validation"] = {**validation, "status": status, "reason": reason}
 
 
 def validation_inventory(view, reports=None):

@@ -68,6 +68,24 @@ def test_current_matrix_resolves_a_stale_pending_status_and_preserves_a_reviewed
     assert receipt_rows == [{"status": "pending"}] * 3
 
 
+@pytest.mark.parametrize("state, status", [("pending", "pending"), ("fail", "failed")])
+def test_current_matrix_cannot_keep_a_stale_pass_with_an_open_native_binding(monkeypatch, state, status):
+    import comparison_inventory as inventory
+
+    cells = {route: {"state": "pass"} for route, _, _ in inventory.BINDING_VALIDATION_ROUTES}
+    cells["native_c_abi"] = {"state": "pass"}
+    cells["js_wasm"] = {"state": state}
+    monkeypatch.setattr(inventory, "_matrix_cells", lambda *_: cells)
+    recorded = {"status": "validated", "reason": "The catalog report passed."}
+    method = {"id": "example", "validation": recorded, "scenarios": []}
+    matrix = {"errors": [], "methods": {"example": {"complete": True}}}
+
+    inventory.apply_audited_validation({"methods": [method]}, matrix, {})
+
+    assert method["validation"]["status"] == status
+    assert recorded["status"] == "validated"
+
+
 def test_diagnostic_api_limit_replaces_missing_binding_row_but_keeps_passed_hosts():
     from comparison_bindings import add_missing_bindings
     from comparison_standalone import add_matched_diagnostics, diagnostic_protocols
