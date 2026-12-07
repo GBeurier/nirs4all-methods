@@ -86,8 +86,10 @@ Each method has one scientific reference, the same in both modes. It is an
 independent implementation when one exists, selected in
 `benchmarks/parity_timing/registry.py`, and portable n4m C++ otherwise. Other
 libraries, such as scikit-learn, R `pls` or libPLS, are compared with that
-reference, and a divergence stays visible in their row. Bindings and builds are
-compared with the reference, or with portable C++ when C++ is the reference.
+reference, and a divergence stays visible in their row. Bindings and builds can
+qualify by matching the reference or by reproducing the portable C++ result on
+the same inputs. When an independent reference exists, the C++ result has its
+own comparison against that reference.
 External libraries are not bindings. See the
 [reference rule](../benchmarks/methodology.md#one-reference-per-method) and
 [CLI and n4a](../benchmarks/methodology.md#cli-and-n4a).

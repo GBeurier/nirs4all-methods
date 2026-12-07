@@ -53,6 +53,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     ENCODER_METHOD,
     LVSE_REFERENCE,
     MIXED_CALIBRATION,
+    SDK_MIXTURE_CAPTURE,
     classification_check,
     collect,
     path_key,
@@ -99,12 +100,12 @@ def _eligible(case, archive, revision):
                 and archive["recipe"].get("compute_dtype") == "float64"
                 and bool(source.get("effective_input_sha256") or source.get("sdk_git_commit")))
     if case.get("partition") in {"generated_calibration", MIXED_CALIBRATION}:
-        observer = ("qualification_capture_mixed_calibration" if case["partition"] == MIXED_CALIBRATION
-                    else "qualification_capture_augmented_calibration")
+        observers = ({"qualification_capture_mixed_calibration", SDK_MIXTURE_CAPTURE}
+                     if case["partition"] == MIXED_CALIBRATION else {"qualification_capture_augmented_calibration"})
         return (spectral_node(archive["recipe"]) == "augmenter"
                 and pipeline[1].get("id") == "augmenter"
                 and pipeline[1].get("operator", "").startswith("n4m.roles.")
-                and pipeline[2].get("operator") == observer
+                and pipeline[2].get("operator") in observers
                 and (case["partition"] == MIXED_CALIBRATION or archive["recipe"].get("compute_dtype") == "float64"))
     if spectral_node(archive["recipe"]) == "observer":
         return (archive["run"]["method"], pipeline[0].get("operator"),

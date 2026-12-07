@@ -21,6 +21,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     GCU_REFERENCE,
     LVSE_REFERENCE,
     MIXED_CALIBRATION,
+    SDK_MIXTURE_CAPTURE,
     classification_check,
     classification_delta,
     compare_diagnostic_outputs,
@@ -86,13 +87,24 @@ def spectral_node(recipe):
 
 
 def spectral_comparison(results, left, right, kind, tolerance, *, axis_rtol=0.0, binary32_right=False):
-    check = edge(results, left, right, kind, tolerance, binary32_right=binary32_right)
     a_output, b_output = (results[name]["outputs"][0] for name in (left, right))
     mixed = a_output.get("partition") == MIXED_CALIBRATION
     fields = ("partition", "input_partition", "origin_ids", "origin_sample_indices", "parent_ids")
     for key in fields if mixed else (*fields, "y"):
         if a_output.get(key) != b_output.get(key):
             raise ValueError(f"{left} vs {right}: different {key}")
+    compared = results
+    aliased = mixed and a_output["sample_ids"] != b_output["sample_ids"]
+    if aliased:
+        # Generated row labels are assigned by the host. The full ordered
+        # parent pairs above identify the rows across the two executions.
+        for output in (a_output, b_output):
+            if not len(set(output["sample_ids"])) == len(output["sample_ids"]) == len(output["parent_ids"]):
+                raise ValueError(f"{left} vs {right}: ambiguous generated mixture rows")
+        compared = {**results, right: {"outputs": [{**b_output, "sample_ids": a_output["sample_ids"]}]}}
+    check = edge(compared, left, right, kind, tolerance, binary32_right=binary32_right)
+    if aliased:
+        check["comparison_scope"] = "generated mixed calibration spectra, parent IDs, weights and targets"
     if mixed:
         for field in ("y", "parent_weights"):
             a = np.asarray(a_output[field], dtype=np.float64)
@@ -405,6 +417,29 @@ def _project(method, case, scenario, primary, reference, revision, related=None,
     }.get(workflow, "The SDK pipeline executed the n4m C++ probe on the same inputs as the binding.")
 
 
+def _matched_local_mixup(primary, reference):
+    """Match one complete SDK augmentation batch to the independent LocalMixup controller."""
+    if primary["run"]["method"] != "augmentation.mixup.local_mixup":
+        return False
+    native, independent = primary["recipe"], reference["recipe"]
+    if any(recipe["language"] != "Python" or recipe["engine"] != "legacy" or len(recipe["pipeline"]) != 3
+           for recipe in (native, independent)) or native.get("compute_dtype") != "float64":
+        return False
+    control, method, observer = native["pipeline"]
+    external_control, oracle, external_observer = independent["pipeline"]
+    return (
+        control == {"id": "sample-control", "operator": "sample_augmentation",
+                    "params": {"count": 1, "selection": "all", "variation_scope": "batch"}}
+        and external_control == {"id": "sample-control", "operator": "qualification_mix_calibration"}
+        and observer == {"id": "observer", "operator": SDK_MIXTURE_CAPTURE}
+        and external_observer == {"id": "observer", "operator": "qualification_capture_mixed_calibration"}
+        and method["id"] == oracle["id"] == "augmenter"
+        and method["method"] == oracle["method"] == primary["run"]["method"]
+        and method["operator"] == "n4m.roles.LocalMixup" and oracle["operator"] == "scipy_reference.PCG64Mixup"
+        and method["params"] == oracle["params"] and type(method["params"].get("seed")) is int
+    )
+
+
 def external_comparisons(case, primary, cpp, reference, *, matched_final_refit=False):
     """Measure portable C++ against both its binding and the scientific reference."""
     prediction = _prediction(case)
@@ -427,7 +462,8 @@ def external_comparisons(case, primary, cpp, reference, *, matched_final_refit=F
         or reference["run"]["scenario"] != reference_scenario
         or reference["datasetSha256"] != primary["datasetSha256"]
         or (not adopted and not matched_final_refit
-            and graph_shape(primary["recipe"], node) != graph_shape(reference["recipe"], node))
+            and graph_shape(primary["recipe"], node) != graph_shape(reference["recipe"], node)
+            and not (case.get("partition") == MIXED_CALIBRATION and _matched_local_mixup(primary, reference)))
         or (node == "observer" and any(primary["recipe"]["pipeline"][0][key] != reference["recipe"]["pipeline"][0][key]
                                        for key in ("operation", "blocks")))
         or (prediction and primary["run"]["runtime"].get("effective_input_sha256")

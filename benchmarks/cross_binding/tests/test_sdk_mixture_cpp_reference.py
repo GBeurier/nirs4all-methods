@@ -113,6 +113,28 @@ def test_the_case_is_staged_against_the_cpp_run_of_the_same_sdk_recipe(tmp_path)
     assert receipt["comparison"]["status"] == "pass" and receipt["comparison"]["max_abs_error"] == 0.0
 
 
+def test_current_sdk_mixture_matches_the_independent_call_by_ordered_parents():
+    from copy import deepcopy
+
+    from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
+        external_comparisons,
+    )
+
+    binding, cpp = records()
+    reference = deepcopy(cpp)
+    reference["recipe"] = recipe("scipy_reference.PCG64Mixup")
+    reference["recipe"]["pipeline"][0] = {"id": "sample-control", "operator": "qualification_mix_calibration"}
+    reference["recipe"]["pipeline"][-1]["operator"] = "qualification_capture_mixed_calibration"
+    [output] = reference["result"]["outputs"]
+    output["sample_ids"] = ["mixture-1", "mixture-2", "mixture-3"]
+    case = {"id": SCENARIO, "kind": "spectra", "partition": MIXED_CALIBRATION, "tolerance": 5e-7}
+    comparison = external_comparisons(case, binding, cpp, reference)["referenceComparison"]
+    assert comparison["status"] == "pass" and comparison["max_abs_error"] == 0
+    output["parent_ids"].reverse()
+    with pytest.raises(ValueError, match="different parent_ids"):
+        external_comparisons(case, binding, cpp, reference)
+
+
 def _other_source(cpp):
     cpp["run"]["runtime"]["source_archive_sha256"] = "another-archive"
 

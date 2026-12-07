@@ -61,6 +61,12 @@ from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
     stage_cpp_pipeline_replays,
     staged_cpp_reference,
 )
+from benchmarks.cross_binding.diagnostic_external_boundaries import (
+    FIELD as DIAGNOSTIC_BOUNDARIES,
+)
+from benchmarks.cross_binding.diagnostic_external_boundaries import (
+    library_rows as diagnostic_boundary_rows,
+)
 from benchmarks.cross_binding.diagnostic_host_evidence import (
     RECEIPT as DIAGNOSTIC_HOST_RECEIPT,
 )
@@ -119,8 +125,6 @@ from benchmarks.cross_binding.matched_typed_evidence import (
 from benchmarks.cross_binding.matched_typed_evidence import (
     is_generated_control,
 )
-from benchmarks.cross_binding.diagnostic_external_boundaries import FIELD as DIAGNOSTIC_BOUNDARIES
-from benchmarks.cross_binding.diagnostic_external_boundaries import library_rows as diagnostic_boundary_rows
 from benchmarks.cross_binding.mdatools_monitoring import FIELD as MDATOOLS_MONITORING
 from benchmarks.cross_binding.mdatools_monitoring import (
     library_rows as mdatools_monitoring_rows,
@@ -475,8 +479,9 @@ def spectral_pair(directory, method, case, sdk, node, opened=None):
         operands["reference"], cpp_reference = staged_cpp_reference(
             method, {"id": identifier, "kind": "spectra"}, left_record, right_record)
     if (left_record["datasetSha256"] != right_record["datasetSha256"] or
+            (left.get("partition") != MIXED_CALIBRATION and left["sample_ids"] != right["sample_ids"]) or
             any(left.get(key) != right.get(key) for key in (
-                "name", "axis", "axis_unit", "sample_ids", "shape", "partition",
+                "name", "axis", "axis_unit", "shape", "partition",
                 "origin_ids", "origin_sample_indices", "parent_ids", "input_partition",
             ))):
         raise ValueError(f"{method}/{identifier}: incompatible archived spectra")
