@@ -59,11 +59,13 @@ def test_current_matrix_resolves_a_stale_pending_status_and_preserves_a_reviewed
                         lambda method, _: {**cells, "native_c_abi": {"state": "fail" if method["id"] == "limit" else "pass"}})
     methods = [{"id": key, "validation": {"status": "pending"}, "scenarios": []}
                for key in ("qualified", "limit", "missing")]
+    receipt_rows = [method["validation"] for method in methods]
     methods[1]["scenarios"] = [{"status": "fail", "reviewedLimit": "Documented numerical difference."}]
     matrix = {"errors": [], "methods": {m["id"]: {"complete": m["id"] != "missing"} for m in methods}}
     inventory.apply_audited_validation({"methods": methods}, matrix, {})
     assert [m["validation"]["status"] for m in methods] == ["validated", "partial", "pending"]
     assert methods[1]["validation"]["reason"] == "Documented numerical difference."
+    assert receipt_rows == [{"status": "pending"}] * 3
 
 
 def test_diagnostic_api_limit_replaces_missing_binding_row_but_keeps_passed_hosts():

@@ -376,10 +376,10 @@ def apply_audited_validation(view, matrix, reports):
         current = method.get("pipelineValidation") or {}
         if current.get("status") == "partial":
             limits.append(current["reason"])
-        if limits:
-            method["validation"].update(status="partial", reason=" · ".join(dict.fromkeys(limits)))
-        else:
-            method["validation"].update(status="validated", reason="The required checks passed for the tested configurations.")
+        # Keep the original validation object intact when it belongs to a verified receipt.
+        status = "partial" if limits else "validated"
+        reason = " · ".join(dict.fromkeys(limits)) if limits else "The required checks passed for the tested configurations."
+        method["validation"] = {**method["validation"], "status": status, "reason": reason}
 
 
 def validation_inventory(view, reports=None):
