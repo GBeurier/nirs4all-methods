@@ -828,6 +828,18 @@ def test_live_scientific_comparison_keeps_axis_separate():
     assert "native" not in case
 
 
+def test_family_receipt_omits_only_the_same_admitted_scoped_case():
+    from comparison_families import add_family_evidence
+
+    view = {"methods": [{"id": "test", "scenarios": []}], "scenarioCount": 0}
+    cell = {"method": "test", "scenario": {"id": "case", "inputs": {}}, "status": "pass", "operands": {}}
+    evidence = {"schema_version": 1, "cells": [cell]}
+    add_family_evidence(view, evidence, scoped_cases=[cell])
+    assert view["scenarioCount"] == 0
+    add_family_evidence(view, evidence, scoped_cases=[{**cell, "status": "fail"}])
+    assert view["scenarioCount"] == 1
+
+
 @pytest.mark.parametrize("implementation", ["nirs4all 0.9.1", "NumPy"])
 def test_archived_external_outputs_do_not_appear_in_catalog(implementation):
     from comparison_families import add_family_evidence

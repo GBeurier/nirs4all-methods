@@ -232,10 +232,11 @@ def _witness_scenarios(cell, method):
             "variants": [row], "libraries": [],
         }
 
-def add_family_evidence(view, evidence):
+def add_family_evidence(view, evidence, *, scoped_cases=()):
     if evidence["schema_version"] != 1:
         raise ValueError("Unsupported family evidence schema")
     methods = {m["id"]: m for m in view["methods"]}
+    replacements = {(cell["method"], cell["scenario"]["id"]): cell for cell in scoped_cases}
     count = 0
     for cell in evidence["cells"]:
         if "method" not in cell:
@@ -243,6 +244,8 @@ def add_family_evidence(view, evidence):
                 continue
             raise ValueError(f"Unattributed family evidence: {cell['status']}")
         if archived_reference(cell):
+            continue
+        if (case := cell.get("scenario")) and cell == replacements.get((cell["method"], case["id"])):
             continue
         method = methods[cell["method"]]
         if cell.get("measurements"):

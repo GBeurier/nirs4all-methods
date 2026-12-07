@@ -198,11 +198,13 @@ def configure_pipeline_preview(views, public_revision=None, evidence_revision=No
                         "reason": " ".join(dict.fromkeys(scenario["reviewedLimit"] for scenario in failures)),
                     }
             if rows := direct.get(method_id):
-                method["scenarios"].extend(rows)
-                extra += len(rows)
+                refreshed = {row["id"]: row for row in rows}
+                previous = method["scenarios"]
+                method["scenarios"] = [row for row in previous if row["id"] not in refreshed] + list(refreshed.values())
+                view["scenarioCount"] += len(method["scenarios"]) - len(previous)
+                extra += len(refreshed.keys() - {row["id"] for row in previous})
             attach_canonical_reference(method)
         if extra:
-            view["scenarioCount"] += extra
             view["caption"] += f" · {extra} matched CLI runs"
     if root:
         add_reference_checks(root, cases)

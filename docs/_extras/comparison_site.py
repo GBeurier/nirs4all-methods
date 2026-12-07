@@ -171,9 +171,14 @@ def presentation(docs, raw, key, companions=None):
         data = build_predict_comparison(docs, display)
         attach_hardware(data, raw)
         data["sources"] = []
+        spectral = (companions or {}).get("live-spectral-v1.json")
+        spectral_cells = []
+        if spectral:
+            receipt, path = spectral
+            spectral_cells = verified_cases(path.name, receipt, path, companions["coverage-v1.json"][0])
         for source, (receipt, path) in (companions or {}).items():
             if source == "family-evidence-v1.json":
-                add_family_evidence(data, receipt)
+                add_family_evidence(data, receipt, scoped_cases=spectral_cells)
                 label = "Family receipts"
             elif source == "registry-evidence-v1.json":
                 add_registry_evidence(data, receipt, path.parent)
@@ -189,14 +194,6 @@ def presentation(docs, raw, key, companions=None):
             elif source == CUDA_ARTIFACT:
                 label = "CUDA build comparisons"
             elif source == SPECTRAL_CPU:
-                direct = companions.get("live-spectral-v1.json")
-                if direct:
-                    native, native_path = direct
-                    cells = verified_cases(native_path.name, native, native_path, companions["coverage-v1.json"][0])
-                    families = {**native, "cells": cells}
-                else:
-                    families = companions["family-evidence-v1.json"][0]
-                add_spectral_cpu_evidence(data, receipt, path, families)
                 label = "Spectral C++ CPU build receipts"
             elif source == VARIANT_RECEIPT:
                 add_registry_variants(data, receipt)
@@ -213,7 +210,10 @@ def presentation(docs, raw, key, companions=None):
                 continue
             elif source in SCOPED_PROFILES:
                 coverage = companions["coverage-v1.json"][0]
-                add_direct_evidence(data, source, receipt, verified_cases(source, receipt, path, coverage))
+                cells = spectral_cells if source == "live-spectral-v1.json" else verified_cases(
+                    source, receipt, path, coverage,
+                )
+                add_direct_evidence(data, source, receipt, cells)
                 label = SCOPED_PROFILES[source]
             elif source == STANDALONE:
                 add_standalone_evidence(data, receipt)
@@ -229,6 +229,10 @@ def presentation(docs, raw, key, companions=None):
             if source in {"family-evidence-v1.json", "registry-evidence-v1.json", "synthetic-registry-evidence-v1.json", VARIANT_RECEIPT, MB_PLS_RECEIPT}:
                 attach_hardware(data, receipt)
             data["sources"].append({"name": label, "path": source})
+        if cpu := (companions or {}).get(SPECTRAL_CPU):
+            receipt, path = cpu
+            families = ({**spectral[0], "cells": spectral_cells} if spectral else companions["family-evidence-v1.json"][0])
+            add_spectral_cpu_evidence(data, receipt, path, families)
         catalog_report = (companions or {}).get("catalog-execution-v1.json")
         if catalog_report:
             entries = catalog_report[0]["methods"]
