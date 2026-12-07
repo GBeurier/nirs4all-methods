@@ -398,13 +398,13 @@ def prediction_libraries(source, method, directory, canonical, sdk, node, *, cas
                 "sha256": archive["sha256"],
             }
         )
-    if case is not None and method in {EQUAL_BLOCK_METHOD, STANDARDIZED_BLOCK_METHOD}:
+    if case is not None:
         from benchmarks.cross_binding.run_r_matched_libraries import (
-            MBPLS_LIBRARIES,
+            slot_libraries,
             slot_library_row,
         )
 
-        for library in MBPLS_LIBRARIES:
+        for library in slot_libraries(method):
             relative = directory / f"{library.run_id}.n4a"
             if not (source / relative).is_file():
                 continue

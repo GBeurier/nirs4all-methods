@@ -317,10 +317,12 @@ def prepare_plan(library, method, identifier, data, native, oracle, basis, basis
 
 
 def plan_slot(preview, method, item, core_sdk, node, native_sha, library):
-    """Match an MB-PLS third party against the reference of an existing prediction slot."""
+    """Match a native R third party against the reference of an existing prediction slot."""
     if not native_sha:
         raise ValueError("A prediction slot requires the digest of its Methods library")
-    independent = MBPLS_PROFILES[method][2]
+    if library not in slot_libraries(method):
+        raise ValueError(f"{method}: no prediction slot for {library.package}")
+    independent = method in MBPLS_PROFILES and MBPLS_PROFILES[method][2]
     identifier = item.get("archiveScenario", item["id"])
     paths = [item["native"], item["reference"]]
     if not independent:
@@ -352,6 +354,21 @@ def plan_slot(preview, method, item, core_sdk, node, native_sha, library):
     return {**plan, "prediction_slot": True}
 
 
+def slot_libraries(method):
+    """Return stock R learners with a declared standalone prediction scope."""
+    if method in MBPLS_PROFILES:
+        return MBPLS_LIBRARIES
+    return (SGPLS,) if method == GROUP_SPARSE_METHOD else ()
+
+
+def variant_note(method, library):
+    if method in MBPLS_PROFILES and library in MBPLS_LIBRARIES and not MBPLS_PROFILES[method][2]:
+        return EQUAL_BLOCK_VARIANTS[library.package]
+    if method == GROUP_SPARSE_METHOD and library is SGPLS:
+        return SGPLS_VARIANT
+    return None
+
+
 def slot_library_row(preview, method, item, archive, core_sdk, node, library):
     """Verify a sealed native R SDK slot and recompute its comparison for publication."""
     from benchmarks.cross_binding.prediction_library_evidence import compare_library
@@ -374,12 +391,12 @@ def slot_library_row(preview, method, item, archive, core_sdk, node, library):
         raise ValueError(f"{method}/{plan['case']}: invalid native R SDK measurement")
     (left,), (right,) = (record["result"]["outputs"] for record in (archive, plan["reference"]))
     delta, status = compare_library(method, left, right, warned=False)
-    warning = not MBPLS_PROFILES[method][2] and status == "fail"
+    difference = variant_note(method, library) if status == "fail" else None
     return {"name": library.package, "symbol": plan["recipe"]["pipeline"][-1]["call"],
             "version": library.version, "language": "R", "status": "measured", "referenceDelta": delta,
-            "referenceCheck": "informational" if warning else status, "externalWarning": warning,
+            "referenceCheck": "informational" if difference else status, "externalWarning": bool(difference),
             "note": f"R {R_VERSION} · nirs4all R SDK {runtime['sdk_version']}. "
-                    + (EQUAL_BLOCK_VARIANTS[library.package] if warning else "Final calibration refit and held-out predictions.")}
+                    + (difference or "Final calibration refit and held-out predictions.")}
 
 
 def measured_case(args, env, plan: dict) -> dict:
@@ -424,11 +441,8 @@ def measured_case(args, env, plan: dict) -> dict:
          "dataset_sha256": plan["reference"]["datasetSha256"], "comparison_scope": SCOPE},
         {**control, "comparison_kind": CONTROL_KIND, "comparison_scope": SCOPE},
     ]
-    if method in MBPLS_PROFILES and library in MBPLS_LIBRARIES and not MBPLS_PROFILES[method][2] and compared["status"] != "pass":
-        # A known external variant of the equal-block-score operation: recorded with its exact delta, not a failure.
-        comparisons[0]["external_warning"] = EQUAL_BLOCK_VARIANTS[library.package]
-    if method == GROUP_SPARSE_METHOD and library is SGPLS and compared["status"] != "pass":
-        comparisons[0]["external_warning"] = SGPLS_VARIANT
+    if compared["status"] != "pass" and (difference := variant_note(method, library)):
+        comparisons[0]["external_warning"] = difference
     return {"id": label, "inputs": plan["data"], "runs": [sdk, direct], "comparisons": comparisons}
 
 
@@ -571,7 +585,7 @@ def main() -> int:
     measuring.add_argument("--workers", type=int, default=4)
     measuring.add_argument("--case", action="append", help="Restrict to these matched case IDs (repeatable)")
     measuring.add_argument("--prediction-slots", action="store_true",
-                           help="Fit MB-PLS libraries in the SDK on archived prediction slots")
+                           help="Fit declared R libraries in the SDK on archived prediction slots")
     replaying = commands.add_parser("replay", help="Refit sealed R library archives cold, from their own members")
     for key in ("archives", "r-sdk-source", "native-library", "core-sdk"):
         replaying.add_argument(f"--{key}", required=True, type=Path)
@@ -595,8 +609,8 @@ def measure(args) -> int:
     args.driver_sha = sha(DRIVER.read_bytes())
     args.out.mkdir(parents=True)
     slot_index = json.loads((args.preview / "index.json").read_bytes()) if args.prediction_slots else None
-    if slot_index is not None and (args.library not in MBPLS_LIBRARIES or set(args.method) - MBPLS_PROFILES.keys()):
-        raise ValueError("The MB-PLS slot mode requires a declared R MB-PLS library and method")
+    if slot_index is not None and any(args.library not in slot_libraries(method) for method in args.method):
+        raise ValueError("Prediction slot mode requires a declared R library for each method")
     env = r_environment(args.native_library, source, args.r_sdk_revision)
     rejected, failures, variants, replays, summary = [], [], [], [], {}
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
