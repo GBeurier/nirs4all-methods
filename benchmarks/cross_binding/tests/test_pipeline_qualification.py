@@ -712,3 +712,14 @@ def test_encoder_host_reference_uses_the_verified_component_storage_precision():
                                              {**row, "nativeDelta": {"value": 1e-8}}, reference, output, expected)
     runtime["input_archive_sha256"] = "other"
     assert not _at_archived_output_precision(case, "r.n4a", candidate, row, reference, output, expected)
+
+
+def test_press_boundary_requires_both_stock_fold_refusals():
+    from benchmarks.cross_binding.diagnostic_external_boundaries import R_PRESS, difference
+
+    message = "Invalid number of components, ncomp"
+    output = {"fields": {"refused_calls": {"values": [1, 1]}}, "external_refusals": [message, message]}
+    metric, value, _ = difference(R_PRESS, output, {})
+    assert (metric, value) == ("External calls refused", 2)
+    with pytest.raises(ValueError, match="declared input refusal"):
+        difference(R_PRESS, {**output, "external_refusals": [message, "package unavailable"]}, {})

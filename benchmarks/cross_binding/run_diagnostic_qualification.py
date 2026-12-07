@@ -31,6 +31,7 @@ from benchmarks.cross_binding import (
     sdk_diagnostic_profiles,
     stock_fanova,
 )
+from benchmarks.cross_binding import diagnostic_external_boundaries as boundaries
 from benchmarks.cross_binding import sdk_diagnostic_supplements as supplements
 from benchmarks.cross_binding.diagnostics_live_evidence import (
     INTEGER_FIELDS,
@@ -582,7 +583,15 @@ class DiagnosticController(OperatorController):
         implementation = node["implementation"]
         extra = {}
         integer_fields = INTEGER_FIELDS
-        if entry in REF_GENERATORS:
+        if implementation in boundaries.CALLS and implementation in boundaries.PROFILES.get(entry, {}).get(label, ()):
+            profile = sdk_diagnostic_profiles.profiles()[entry, label]
+            if params != profile.parameters:
+                raise ValueError(f"{entry}/{label}: archived stock comparison parameters differ")
+            for name, expected in profile.inputs.items():
+                np.testing.assert_array_equal(arrays[name], expected, err_msg=name)
+            output, extra = boundaries.python_call(implementation, arrays, params)
+            integer_fields = boundaries.INT_FIELDS
+        elif entry in REF_GENERATORS:
             if node["operator"] == CPP_DIAGNOSTIC_OPERATOR:
                 output = native_diagnostic(config["native"], entry, arrays, params)
             elif implementation == BINDING:
@@ -716,6 +725,8 @@ def sdk_run(inputs: dict, recipe: dict, *, native: dict | None = None) -> tuple[
     if stock:
         stock_fanova.load()      # the recorder resolves the declared callables before the SDK imports them
     declared = {NODE: stock_fanova.CALLABLES} if stock else {}
+    if call := boundaries.CALLS.get(node["implementation"]):
+        declared[NODE] = (call,)
     with (
         attesting(declared),
         observe_sdk_run(recipe) as observed,

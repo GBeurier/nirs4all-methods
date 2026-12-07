@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+# Execute the stock R calls through a nirs4all learner and record their exact refusals.
+
+args <- commandArgs(trailingOnly = TRUE)
+stopifnot(length(args) == 1L)
+plan <- jsonlite::read_json(args[[1L]], simplifyVector = TRUE)
+fit <- plan$dataset$fit
+X <- matrix(fit$x$values, nrow = fit$x$shape[[1L]], ncol = fit$x$shape[[2L]], byrow = TRUE)
+rownames(X) <- fit$sample_ids
+step <- plan$step
+press <- identical(step$implementation, "pls::plsr")
+y <- if (press) plan$dataset$auxiliary$target$values else seq_len(nrow(X))
+names(y) <- fit$sample_ids
+
+refusal <- function(expr, expected) {
+  result <- tryCatch(force(expr), error = identity)
+  if (!inherits(result, "error")) stop("The stock diagnostic accepted the boundary input.")
+  message <- conditionMessage(result)
+  if (!grepl(expected, message, fixed = TRUE)) stop(message, call. = FALSE)
+  message
+}
+
+captured <- new.env()
+controller <- nirs4all::nirs4all_controller(
+  fit = function(x, target) {
+    stopifnot(identical(x, X), identical(as.numeric(target), as.numeric(y)))
+    if (press) {
+      stopifnot(nrow(x) == 2L, ncol(x) == 1L, step$parameters$max_components == 1L)
+      captured$messages <- vapply(seq_len(nrow(x)), function(row) {
+        data <- data.frame(x = x[row, 1L], y = target[[row]])
+        refusal(pls::plsr(y ~ x, data = data, ncomp = step$parameters$max_components, validation = "none"),
+                "Invalid number of components, ncomp")
+      }, character(1L))
+    } else {
+      stopifnot(identical(step$implementation, "pls::selectNcomp"), length(step$parameters) == 0L)
+      captured$messages <- refusal(pls::selectNcomp(x, method = "onesigma"),
+                                   "$ operator is invalid for atomic vectors")
+    }
+    list()
+  },
+  predict = function(state, X) stop("This terminal comparison has no prediction phase.", call. = FALSE),
+  name = "stock_diagnostic_boundary"
+)
+started <- proc.time()[["elapsed"]]
+invisible(nirs4all::nirs4all_fit(nirs4all::nirs4all_pipeline(learner = controller), X, y))
+elapsed_ms <- (proc.time()[["elapsed"]] - started) * 1000
+stopifnot(is.character(captured$messages))
+runtime <- list(
+  sdk = "nirs4all-r", sdk_version = as.character(utils::packageVersion("nirs4all")),
+  entrypoint = "nirs4all::nirs4all_fit", language_version = as.character(getRversion()),
+  library = "pls", library_version = as.character(utils::packageVersion("pls")),
+  elapsed_ms = elapsed_ms, timing_scope = "R SDK fit and stock diagnostic call"
+)
+cat(jsonlite::toJSON(list(runtime = runtime, messages = unname(as.list(captured$messages))),
+                     auto_unbox = TRUE, digits = 17))

@@ -847,6 +847,20 @@ distance. Methods reports undefined density for each row. Scikit-learn
 distance and returns an outlier factor of 1 for every row. The training and
 novelty comparisons on nondegenerate data use the same scikit-learn class.
 
+The model-selection diagnostic takes a matrix of fold RMSE values and
+selects the first component count within one standard error of the first
+minimum. R `pls::selectNcomp(method = "onesigma")` expects a fitted model
+with observation-level cross-validation predictions. It uses residual
+standard errors for the individual candidates. Its stock call refuses
+the fold summary input, so the two boundary scopes report the actual
+refusals alongside the n4m selections.
+
+Run `python -m benchmarks.cross_binding.diagnostic_external_boundaries
+--help` to reproduce the stock calls. The archives retain the same
+inputs, the stock callable and runtime, and the measured availability
+counts or rejection messages. Each stock result is also replayed in a
+fresh process.
+
 The fANOVA reference is the authors' package, `fanova.fANOVA` on a `pyrfr`
 forest (automl/fanova commit 46eb0053, pyrfr 0.9.0, ConfigSpace 0.7.1). The
 package is non-commercial, so it is not vendored. Build it into a private

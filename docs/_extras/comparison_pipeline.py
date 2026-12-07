@@ -32,6 +32,8 @@ from benchmarks.cross_binding.matched_classification_evidence import (
     expose_discriminant_reference,
     expose_port_control,
 )
+from benchmarks.cross_binding.diagnostic_external_boundaries import FIELD as DIAGNOSTIC_BOUNDARIES
+from benchmarks.cross_binding.diagnostic_external_boundaries import library_rows as diagnostic_boundary_rows
 from benchmarks.cross_binding.mdatools_monitoring import FIELD as MDATOOLS_MONITORING
 from benchmarks.cross_binding.mdatools_monitoring import (
     library_rows as mdatools_monitoring_rows,
@@ -164,6 +166,10 @@ def configure_pipeline_preview(views, public_revision=None, evidence_revision=No
                 position = scenarios[case["id"]]
                 if MDATOOLS_MONITORING in case:
                     rows, links = mdatools_monitoring_rows(root, case, sdk, "node")
+                    entry["scenarios"][position].setdefault("libraries", []).extend(rows)
+                    case.setdefault("libraryArchives", []).extend(links)
+                if DIAGNOSTIC_BOUNDARIES in case:
+                    rows, links = diagnostic_boundary_rows(root, method, case, sdk, "node")
                     entry["scenarios"][position].setdefault("libraries", []).extend(rows)
                     case.setdefault("libraryArchives", []).extend(links)
                 if STOCK_PREDICTION not in case:

@@ -119,6 +119,8 @@ from benchmarks.cross_binding.matched_typed_evidence import (
 from benchmarks.cross_binding.matched_typed_evidence import (
     is_generated_control,
 )
+from benchmarks.cross_binding.diagnostic_external_boundaries import FIELD as DIAGNOSTIC_BOUNDARIES
+from benchmarks.cross_binding.diagnostic_external_boundaries import library_rows as diagnostic_boundary_rows
 from benchmarks.cross_binding.mdatools_monitoring import FIELD as MDATOOLS_MONITORING
 from benchmarks.cross_binding.mdatools_monitoring import (
     library_rows as mdatools_monitoring_rows,
@@ -1513,6 +1515,8 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
             verified_case["variantArchives"] = [*verified_case.get("variantArchives", []), *links]
         if MDATOOLS_MONITORING in case:
             mdatools_monitoring_rows(stage, case, sdk, node)
+        if DIAGNOSTIC_BOUNDARIES in case:
+            diagnostic_boundary_rows(stage, method, case, sdk, node)
         scenario.update(verified_scenario)
         case.update(verified_case)
 
