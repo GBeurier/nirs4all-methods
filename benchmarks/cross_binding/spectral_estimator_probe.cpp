@@ -1337,7 +1337,8 @@ void run(const char* method_id, int threads, const std::string& role) {
     method.struct_size = sizeof(method);
     check(n4m_method_info_v1(method_index, &method), "n4m_method_info_v1");
     const bool interval_scan =
-        role == "selected_indices" && std::string(method_id) == "selection.interval";
+        role == "selected_indices" &&
+        (method_name == "selection.interval_select" || method_name == "selection.interval");
     const bool augmenter = role == "transform" && (method.roles & N4M_ROLE_AUGMENTER) != 0;
     const bool sample_filter = role == "transform" &&
                                (method.capabilities & N4M_CAP_APPLY_MASK) != 0;

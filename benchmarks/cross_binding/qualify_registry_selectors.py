@@ -21,6 +21,7 @@ from benchmarks.parity_timing import registry
 ARTIFACT = "registry-selector-evidence-v1.json"
 PROFILE = "direct-c-abi-registry-selection-v1"
 PLS_PIN = "2.8-5"
+INTERVAL_SELECTOR_METHOD = "selection.interval_select"
 SYMBOLS = ["n4m_estimator_fit", "n4m_estimator_selected_indices"]
 INTERVAL_SYMBOLS = [
     "n4m_feature_selection_interval_select",
@@ -159,6 +160,7 @@ def cases():
         fold_ids = np.minimum(np.arange(rows, dtype=np.int64) // (rows // 3), 2)
         for name, options in PROFILES.items():
             short = "variable_select" if name in RANKS else name.removesuffix("_select")
+            method = INTERVAL_SELECTOR_METHOD if name == "interval_select" else f"selection.{short}"
             ref = {"n_components": 2, **options}
             params = {key: value for key, value in ref.items() if key != "fold"}
             if name in RANKS:
@@ -168,14 +170,14 @@ def cases():
                 params["min_features"] = 0
             inputs = {"X": x, "Y": y}
             if short not in NO_FOLDS:
-                if short != "interval":
+                if method != INTERVAL_SELECTOR_METHOD:
                     params["cv"] = 3
                 inputs["fold_ids"] = fold_ids
-            yield Case(f"selection.{short}", name, seed, inputs, params, ref)
+            yield Case(method, name, seed, inputs, params, ref)
 
 
 def native_symbols(case: Case) -> list[str]:
-    return INTERVAL_SYMBOLS if case.method == "selection.interval" else SYMBOLS
+    return INTERVAL_SYMBOLS if case.method == INTERVAL_SELECTOR_METHOD else SYMBOLS
 
 
 def source_hashes() -> dict:
@@ -255,7 +257,7 @@ def run_case(
             output=store_array(out, actual),
             fit_and_role_ms=elapsed,
         )
-        if case.method != "selection.interval":
+        if case.method != INTERVAL_SELECTOR_METHOD:
             native["short_index_buffer_status"] = "N4M_ERR_INVALID_ARGUMENT"
     except (RuntimeError, ValueError, subprocess.SubprocessError) as error:
         return {

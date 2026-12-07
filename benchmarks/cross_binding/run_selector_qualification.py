@@ -37,7 +37,11 @@ from benchmarks.cross_binding.pipeline_qualification import (
     compare_selection,
     read_archive,
 )
-from benchmarks.cross_binding.qualify_registry_selectors import Case, cases
+from benchmarks.cross_binding.qualify_registry_selectors import (
+    INTERVAL_SELECTOR_METHOD,
+    Case,
+    cases,
+)
 from benchmarks.cross_binding.run_transform_qualification import runtime_versions
 from benchmarks.cross_binding.selector_library_evidence import (
     COLUMN_FILTER_PROFILE,
@@ -56,7 +60,6 @@ UNIT = "cm-1"
 CAPTURE = "qualification_capture_selection"
 PROFILE = "python-sdk-supervised-selection-v1"
 INTERVAL_METHOD = "selection.interval"
-INTERVAL_SELECTOR_METHOD = "selection.interval_select"
 INTERVAL_OPERATOR = "n4m.feature_selection.Selector(interval_select)"
 
 
@@ -490,7 +493,7 @@ def experiment(
     versions = registry.R_PACKAGE_VERSIONS
     rows = []
     shape_report = []
-    fixture_method = INTERVAL_METHOD if method == INTERVAL_SELECTOR_METHOD else method
+    fixture_method = INTERVAL_SELECTOR_METHOD if method == INTERVAL_METHOD else method
     for case in column_filter_cases() if method in COLUMN_REFERENCES else cases():
         if case.method != fixture_method:
             continue

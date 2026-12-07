@@ -13,6 +13,7 @@ import numpy as np
 from benchmarks.cross_binding.qualify_registry_selectors import (
     ARTIFACT,
     EDGE,
+    INTERVAL_SELECTOR_METHOD,
     PLS_PIN,
     PROFILE,
     Case,
@@ -74,7 +75,7 @@ def replay_case(
     ):
         raise ValueError("invalid native or independent-reference operand")
     if (
-        case.method != "selection.interval"
+        case.method != INTERVAL_SELECTOR_METHOD
         and native.get("short_index_buffer_status") != "N4M_ERR_INVALID_ARGUMENT"
     ):
         raise ValueError("missing short index buffer refusal")

@@ -547,11 +547,12 @@ INTERVAL_SCOPES = Path(os.environ.get(
     "/mnt/d/workspace/n4m-candidate-e1168a37.IRcSCz/aggregate-current-preview/preview-merged/selection.interval"))
 
 
-def test_the_runner_produces_only_the_two_selector_scopes_of_selection_interval():
+def test_the_runner_attributes_both_fixed_window_cases_to_the_selector_role():
     qualify = pytest.importorskip("benchmarks.cross_binding.qualify_registry_selectors")
     scopes = {f"{c.registry_method}-{c.inputs['X'].shape[0]}x{c.inputs['X'].shape[1]}-{c.seed}"
-              for c in qualify.cases() if c.method == "selection.interval"}
+              for c in qualify.cases() if c.method == "selection.interval_select"}
     assert scopes == {"interval_select-48x16-1089", "interval_select-58x20-1193"}
+    assert all(c.method != "selection.interval" for c in qualify.cases())
 
 
 def test_the_hosted_gate_refuses_an_interval_generator_transform_as_a_selector_alternative():
