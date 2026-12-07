@@ -221,6 +221,8 @@ def process_independent(result):
 def run_rust(args, jobs, work, linkage):
     """Core Rust: one fresh process per archived primary (the harness reads the primary archive itself)."""
     binary = args.rust_executable[linkage]
+    with Path(binary).open("rb") as stream:
+        executable_sha = hashlib.file_digest(stream, "sha256").hexdigest()
     environment = {key: value for key, value in os.environ.items()
                    if key not in {"N4M_LIBRARY_PATH", "LD_PRELOAD", "LD_LIBRARY_PATH"}}
     environment.update(OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1")
@@ -236,7 +238,7 @@ def run_rust(args, jobs, work, linkage):
         if raw["runtime"].get("core_feature") != f"methods-{linkage}":
             raise ValueError(f"{name}: expected the exclusive Rust {linkage} runtime")
         (observed,) = raw["outputs"]
-        runtime = {**raw["runtime"], "rust_executable_sha256": sha(Path(binary).read_bytes())}
+        runtime = {**raw["runtime"], "rust_executable_sha256": executable_sha}
         results.append({
             "id": name, "recipe": raw["recipe"], "runtime": runtime, **observed,
             "effective_input_raw_f64le_sha256": runtime["effective_input_raw_f64le_sha256"],
@@ -245,6 +247,9 @@ def run_rust(args, jobs, work, linkage):
             "fitted_envelope_sha256": runtime["fitted_envelope_sha256"],
             "values": [value for row in observed["values"] for value in row],
         })
+    with Path(binary).open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != executable_sha:
+            raise ValueError(f"{binary}: Rust executable changed during selector replay")
     return runtime or {}, results
 
 
