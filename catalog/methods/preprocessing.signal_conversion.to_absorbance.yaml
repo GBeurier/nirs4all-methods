@@ -23,7 +23,7 @@ parity:
   references: []
   tolerances: []
   profiles:
-    - id: "live_spectral_v1/preprocessing.signal_conversion.to_absorbance"
+    - id: "astropy_dex_transmittance_v1"
       operation: "fit_transform"
       kind: "independent_reference"
       reference: "Astropy 8.0.3 dimensionless transmittance to dex, with the sign reversed for absorbance."

@@ -54,6 +54,15 @@ BEADS_PROTOCOL = (
     "adjustment precedes 30 iterations with filter order 1, cutoff 0.005 and asymmetry 6."
 )
 BEADS_TIMING_SCOPE = "Endpoint adjustment, 30 BEADS iterations and baseline subtraction"
+_DECLARED_SPECTRAL_PROFILES = {
+    BEADS: BEADS_PROFILE,
+    "preprocessing.signal_conversion.to_absorbance": "astropy_dex_transmittance_v1",
+}
+
+
+def spectral_profile_id(method: str) -> str:
+    """Use the declared profile ID where the catalog defines a named comparison."""
+    return _DECLARED_SPECTRAL_PROFILES.get(method, f"live_spectral_v1/{method}")
 
 
 @dataclass(frozen=True)
@@ -1105,9 +1114,7 @@ def measure(out, name, case, native_metadata, probe, library, *, threads=None):
         "operation": operation,
         "source_kind": "independent_reference",
         "canonical_reference": "spectral_reference",
-        "profile_id": BEADS_PROFILE
-        if case.method == BEADS
-        else f"live_spectral_v1/{case.method}",
+        "profile_id": spectral_profile_id(case.method),
         "scenario": {
             "id": f"live-spectral/{case.method}/{name}/{case.variant}",
             "parameters": parameters,

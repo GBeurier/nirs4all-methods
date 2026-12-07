@@ -7,6 +7,7 @@ from hashlib import sha256
 
 import numpy as np
 import pytest
+import yaml
 
 from benchmarks.cross_binding import cox_separation
 from benchmarks.cross_binding import registry_variant_evidence as variants
@@ -33,6 +34,7 @@ from benchmarks.cross_binding.spectral_live_evidence import (
     BEADS_TOOLBOX_SHA256,
     BEADS_TOOLBOX_VERSION,
     beads_input,
+    spectral_profile_id,
 )
 from benchmarks.cross_binding.synthetic_registry_campaign import (
     CASES,
@@ -173,6 +175,17 @@ def test_beads_release_distinguishes_native_failure_from_third_party_divergence(
     measured, issues = verified()
     assert len(measured) == 2
     assert "scenario ID does not match the declared method" in issues[0]
+
+
+def test_absorbance_receipt_names_the_declared_catalog_profile():
+    method = "preprocessing.signal_conversion.to_absorbance"
+    declaration = yaml.safe_load(
+        (gate.REPO / "catalog" / "methods" / f"{method}.yaml").read_text()
+    )
+    assert (spectral_profile_id(method), "fit_transform") in {
+        (profile["id"], profile["operation"])
+        for profile in declaration["parity"]["profiles"]
+    }
 
 
 def test_kubelka_munk_release_replays_the_raw_default_observation(tmp_path):

@@ -134,7 +134,6 @@ from benchmarks.cross_binding.spectral_estimator_probe import (
 from benchmarks.cross_binding.spectral_live_evidence import (
     BEADS,
     BEADS_PARAMS,
-    BEADS_PROFILE,
     BEADS_TOLERANCE,
     BEADS_TOOLBOX_SHA256,
     BEADS_TOOLBOX_VERSION,
@@ -143,6 +142,7 @@ from benchmarks.cross_binding.spectral_live_evidence import (
     SPLINE_REFERENCE_PACKAGES,
     SPLINE_SMOOTHING,
     prospectr_snv_refusal,
+    spectral_profile_id,
 )
 from benchmarks.cross_binding.synthetic_registry_campaign import (
     REPORT as SYNTHETIC_ARTIFACT,
@@ -396,7 +396,7 @@ def _live_spectral_receipts(
         try:
             if (case in beads_shapes) != (row["method"] == BEADS):
                 raise ValueError("BEADS scenario ID does not match the declared method")
-            expected_profile = BEADS_PROFILE if row["method"] == BEADS else f"live_spectral_v1/{row['method']}"
+            expected_profile = spectral_profile_id(row["method"])
             if found[case] != 1 or row["profile_id"] != expected_profile:
                 raise ValueError("Invalid live spectral scenario identity")
             operands = row["operands"]
