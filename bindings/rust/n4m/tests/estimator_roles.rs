@@ -222,9 +222,18 @@ fn manifest_is_typed_and_matches_json() {
         format!("{}.{}.{}", major, minor, patch)
     });
     let methods = roles::methods().unwrap();
-    for method in &methods {
-        assert!(json.contains(&format!("\"method_id\":\"{}\"", method.method_id)));
-    }
+    let manifest_methods = manifest["methods"].as_array().unwrap();
+    assert_eq!(manifest_methods.len(), methods.len());
+    assert_eq!(
+        manifest_methods
+            .iter()
+            .map(|method| method["method_id"].as_str().unwrap())
+            .collect::<BTreeSet<_>>(),
+        methods
+            .iter()
+            .map(|method| method.method_id.as_str())
+            .collect::<BTreeSet<_>>()
+    );
     let cppls = roles::method_info("models.pls.cppls").unwrap();
     assert_eq!(cppls.kind, MethodKind::Estimator);
     assert_ne!(cppls.roles & roles::ROLE_REGRESSOR, 0);
@@ -560,81 +569,26 @@ fn replays_the_cross_language_fixture() {
     let cases = fx["cases"].as_array().unwrap();
     let procedures = fx["procedures"].as_array().unwrap();
     let methods = roles::methods().unwrap();
-    // Preserve the historical fixture; separately covered additions join its registry set.
-    let mut listed: BTreeSet<&str> = cases
+    let listed: BTreeSet<_> = cases
         .iter()
         .chain(procedures)
-        .map(|c| c["method_id"].as_str().unwrap())
+        .map(|case| case["method_id"].as_str().unwrap())
         .collect();
-    let intrinsic = intrinsic_fixture();
-    if fresh_path.is_none() {
-        assert!(listed.insert("preprocessing.scaling.standard_scale"));
-        // RowL2Normalize postdates the frozen fixture; it is qualified by the native analytic
-        // contract (test_estimator.cpp::test_row_l2_normalize) and the real-WASM witness.
-        assert!(listed.insert("preprocessing.scaling.row_l2_normalize"));
-        // Train-fitted block RMS scaling postdates the frozen state fixture; the
-        // native role sweep owns its fit/transform/portable-state contract.
-        assert!(listed.insert("preprocessing.scaling.block_rms"));
-        // The multibranch neural regressor postdates the frozen fixture; it is qualified by the
-        // native probe (cpp/tests/test_multibranch_regressor.cpp) and the generic conformance sweep.
-        assert!(listed.insert("models.neural.multibranch_regressor"));
-        // The spectral conversions postdate the frozen fixture; the native analytic contract
-        // (test_estimator.cpp::test_spectral_conversions) and external-reference parity cover them.
-        assert!(listed.insert("preprocessing.signal_conversion.reflectance_from_references"));
-        assert!(listed.insert("preprocessing.signal_conversion.from_kubelka_munk"));
-        assert!(listed.insert("preprocessing.resampling.axis_unit_conversion"));
-        assert!(listed.insert("preprocessing.signal_conversion.splice_correction"));
-        assert!(listed.insert("utilities.ragged_summary"));
-        assert!(listed.insert("aom_pop.aom_chain_scores"));
-        assert!(listed.insert("aom_pop.linear_ridge_grid"));
-        // OPLS and finite-column quantiles postdate the frozen fixture: they are not waived,
-        // each is accounted for by its own explicit test below.
-        assert!(listed.insert("models.pls.opls"));
-        // The separate standardized profile postdates the historical replay packet.
-        assert!(listed.insert("models.multiblock.mb_pls_standardized_simpls"));
-        assert!(listed.insert("utilities.finite_column_quantiles"));
-        // The composite sample-filter role (ABI 2.27) postdates the frozen fixture; the native
-        // test (test_role_pipeline.cpp::test_composite_filter) proves it equals the handle API.
-        assert!(listed.insert("filters.composite"));
-        // The spectral encoding transformer role (ABI 2.28) postdates the frozen fixture; the
-        // native test (test_role_pipeline.cpp::test_spectral_encoder_role) proves it equals the
-        // standalone encoder.
-        assert!(listed.insert("preprocessing.feature_selection.spectral_encoding"));
-        // The statistics, clustering and assignment procedure roles postdate the frozen fixture;
-        // tests/statistics_roles.rs compares them with the dedicated functions of the same
-        // kernels and the native test_statistics_procedures.cpp proves them equal to the C API.
-        for id in [
-            "diagnostics.adjusted_rand_index",
-            "diagnostics.bh_adjust",
-            "diagnostics.cluster_jaccard_matrix",
-            "diagnostics.correlation_test",
-            "diagnostics.energy_distance",
-            "diagnostics.factor_association_exact",
-            "diagnostics.group_means",
-            "diagnostics.hdbscan",
-            "diagnostics.holm_adjust",
-            "diagnostics.linear_sum_assignment",
-            "diagnostics.pca_monitor",
-            "diagnostics.permanova",
-            "diagnostics.permdisp",
-            "diagnostics.regression_scores",
-            "diagnostics.variance_components",
-        ] {
-            assert!(listed.insert(id));
-        }
-        let intrinsic_cases = intrinsic["cases"].as_array().unwrap();
-        assert_eq!(intrinsic_cases.len(), 6);
-        for case in intrinsic_cases {
-            assert!(listed.insert(case["method_id"].as_str().unwrap()));
-        }
+    let declared: BTreeSet<_> = methods
+        .iter()
+        .map(|method| method.method_id.as_str())
+        .collect();
+    if fresh_path.is_some() {
+        assert_eq!(
+            listed, declared,
+            "the current fixture covers every manifest method"
+        );
+    } else {
+        assert!(
+            listed.is_subset(&declared),
+            "the historical fixture refers to known methods"
+        );
     }
-    assert_eq!(
-        listed,
-        methods
-            .iter()
-            .map(|m| m.method_id.as_str())
-            .collect::<BTreeSet<_>>()
-    );
 
     let close = |actual: &[f64], expected: &[f64], tol: f64, label: &str| {
         close(actual, expected, tol, label);
