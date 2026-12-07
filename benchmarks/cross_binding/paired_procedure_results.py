@@ -57,6 +57,18 @@ REGRESSION_METRIC_NAMES = {
     "r_squared": "r2",
     "relative_rmse": "nrmse",
 }
+PAIRED_PARAMETER_FIELDS = {
+    "diagnostics.adjusted_rand_index": {"labels": "labels_a", "groups": "labels_b"},
+    "diagnostics.cluster_jaccard_matrix": {"labels": "labels_a", "groups": "labels_b"},
+    "diagnostics.energy_distance": {"groups": "codes"},
+    "diagnostics.factor_association_exact": {"labels": "groups"},
+    "diagnostics.group_means": {"groups": "codes"},
+    "diagnostics.permanova": {"labels": "codes", "groups": "strata"},
+    "diagnostics.permdisp": {"groups": "codes"},
+    "diagnostics.variance_components": {"groups": "groups"},
+    "utilities.sweep": {"fold_ids": "fold_ids"},
+}
+PAIRED_INTEGER_ROLES = {"groups", "labels", "fold_ids"}
 
 
 def regression_metric_projection(fields, outputs):
@@ -117,11 +129,81 @@ def archive_manifest(path, expected_sha):
         return json.loads(archive.read("manifest.json"))
 
 
-def raw_input_identities(path, source):
+def raw_input_identities(path, source, record=None):
     """Reuse the two raw owner identities in a Core-verified Methods primary."""
     manifest = archive_manifest(path, source["sha256"])
     artifacts = {artifact["id"]: artifact["identity"] for artifact in manifest["artifacts"]}
-    return [{"id": name, "identity": artifacts[name]} for name in ("dataset", "recipe")]
+    identities = [{"id": name, "identity": artifacts[name]} for name in ("dataset", "recipe")]
+    if record is not None:
+        result, = record["procedure_results"]
+        identities.extend(paired_input_identities(record, result, source, record["training_sample_ids"]))
+    return sorted(identities, key=lambda input_: input_["id"])
+
+
+def archive_inputs(path, source):
+    """Read the exact source member bytes so JSON readers cannot round signed int64 operands."""
+    expected = {"dataset": source["datasetSha256"], "recipe": source["memberSha256"]["recipe"]}
+    inputs = {}
+    with ZipFile(path) as archive:
+        for name, digest in expected.items():
+            member = archive.read(f"{name}.json")
+            if hashlib.sha256(member).hexdigest() != digest:
+                raise ValueError(f"{path}: {name} differs from its verified bytes")
+            inputs[name] = json.loads(member)
+    return inputs
+
+
+def signed_int64(value):
+    if isinstance(value, dict) and set(value) == {"integer_decimal"}:
+        token = value["integer_decimal"]
+        if not isinstance(token, str):
+            raise ValueError(f"Invalid paired integer token {token!r}")
+        value = int(token)
+        if str(value) != token:
+            raise ValueError(f"Non-canonical paired integer token {token!r}")
+    if type(value) is not int or not -(1 << 63) <= value < (1 << 63):
+        raise ValueError(f"Invalid paired int64 operand {value!r}")
+    return value
+
+
+def paired_input_identities(record, result, source, ids):
+    """Rebuild DAG's ordered signed-integer operand identities from the verified Methods source."""
+    ports = result["role_inputs"]
+    paired = sorted(PAIRED_INTEGER_ROLES & ports.keys())
+    if not paired:
+        return []
+    method = source["run"]["method"]
+    fit_ids = source["dataset"]["fit"]["sample_ids"]
+    params = source["recipe"]["pipeline"][0]["parameters"]
+    aux = source["dataset"].get("auxiliary") or {}
+    identities = []
+    for role in paired:
+        field = PAIRED_PARAMETER_FIELDS.get(method, {}).get(role)
+        if role == "fold_ids" and role in aux:
+            if field in params or aux[role]["dtype"] != "int64" or aux[role]["shape"] != [len(fit_ids)]:
+                raise ValueError(f"{method}: ambiguous or invalid archived fold IDs")
+            values, field = aux[role]["values"], f"auxiliary.{role}"
+            member = {"dataset_sha256": source["datasetSha256"]}
+        else:
+            values = params.get(field)
+            member = {"recipe_sha256": source["memberSha256"]["recipe"]}
+        if not isinstance(values, list) or len(values) != len(fit_ids):
+            raise ValueError(f"{method}: {role} must come from one archived integer per fit sample")
+        by_sample = dict(zip(fit_ids, map(signed_int64, values), strict=True))
+        if len(by_sample) != len(fit_ids) or (not set(ids) <= by_sample.keys()):
+            raise ValueError(f"{method}: invalid sample identities for {role}")
+        ordered = struct.pack(f"<{len(ids)}q", *(by_sample[sample] for sample in ids))
+        descriptor = {**member, "field": field, "sample_ids": ids,
+                      "int64_le_sha256": hashlib.sha256(ordered).hexdigest()}
+        encoded = json.dumps(descriptor, sort_keys=True, separators=(",", ":")).encode()
+        digest = hashlib.sha256(encoded).hexdigest()
+        key = f"{result['node_id']}.{ports[role]}"
+        matches = [row for row in record["input_data_identities"] if row["requirement_key"] == key]
+        if len(matches) != 1 or matches[0]["data_content_fingerprint"] != digest:
+            raise ValueError(f"{method}: {role} does not bind the exact archived integers in sample order")
+        identities.append({"id": role, "identity": {"owner": "nirs4all-methods", "schema": f"{METHODS_WIRE}.paired-input",
+                            "schema_version": 1, "fingerprint_profile": "sha256.raw.v1", "fingerprint": digest}})
+    return identities
 
 
 def procedure_sample_ids(source):
@@ -239,6 +321,7 @@ def record_receipt(path, opened, row, route, runtime, source, identities, order)
     (controller,) = json.loads(opened["controllerManifestsJson"])
     ids = procedure_sample_ids(source)
     ids = ids if order == "archived" else list(reversed(ids))
+    identities = sorted([*identities, *paired_input_identities(record, result, source, ids)], key=lambda input_: input_["id"])
     controller_version = runtime.get("controller_version") or runtime.get("methods", {}).get("controller_version")
     manifest = archive_manifest(path, opened["sha256"])
     links = {item["source_artifact"] for item in manifest["links"]
@@ -252,7 +335,7 @@ def record_receipt(path, opened, row, route, runtime, source, identities, order)
         or row.get("source_archive_sha256", source["sha256"]) != source["sha256"]
         or sorted(opened["inputs"], key=lambda item: item["id"]) != identities
         or links != expected_roots.keys() or roots != expected_roots
-        or len(manifest["artifacts"]) != 7 or len(manifest["members"]) != 5
+        or len(manifest["artifacts"]) != 5 + len(identities) or len(manifest["members"]) != 5
         or controller["controller_id"] != CONTROLLERS[route]
         or not controller_version or controller["controller_version"] != controller_version
         or result["operator"] != f"n4m:{run['method']}" or result["phase"] != "REFIT"
@@ -368,6 +451,8 @@ def comparison_projection(proof, role, primary, reference, projection):
     source = primary["run"]["runtime"]
     dataset, recipe = (role["artifacts"][f"input.{name}"]["identity"]["fingerprint"] for name in ("dataset", "recipe"))
     ids = procedure_sample_ids(primary)
+    paired = paired_input_identities(role["record"], result, primary, ids)
+    expected_inputs = {"input.dataset", "input.recipe", *(f"input.{item['id']}" for item in paired)}
     axis_sha = axis_fingerprint(primary) if "axis" in result["role_inputs"] else None
     if not (
         proof["rowOrder"] == "archived" and proof["coldReproducedByProducer"] is True
@@ -382,6 +467,8 @@ def comparison_projection(proof, role, primary, reference, projection):
              else source["methods_library_sha256"] == proof["methodsBinarySha256"])
         and (route.binding not in RUST_LINKAGE or proof["methodsBindingLinkage"] == RUST_LINKAGE[route.binding])
         and (dataset, recipe) == (primary["datasetSha256"], primary["memberSha256"]["recipe"])
+        and {key for key in role["artifacts"] if key.startswith("input.")} == expected_inputs
+        and all(role["artifacts"][f"input.{item['id']}"]["identity"] == item["identity"] for item in paired)
         and proof.get("axisBinary64LeSha256") == axis_sha
         and set(role["recipe"]) == {"dsl", "training_envelope"}
         and result["operator"] == f"n4m:{primary['run']['method']}" and result["phase"] == "REFIT"
@@ -414,11 +501,7 @@ def seal_comparisons(preview, receipts, output, sdk, node, projections):
         primary, reference = next(operands), next(operands)
         if primary["sha256"] != receipt["sourceArchiveSha256"]:
             raise ValueError(f"{method}/{identifier}: the staged source differs from the measured input archive")
-        with ZipFile(preview / method / identifier / "python-binding.n4a") as archive:
-            data = archive.read("dataset.json")
-        if hashlib.sha256(data).hexdigest() != primary["datasetSha256"]:
-            raise ValueError(f"{method}/{identifier}: the dataset bytes differ from the measured input archive")
-        primary["dataset"] = json.loads(data)
+        primary.update(archive_inputs(preview / method / identifier / "python-binding.n4a", primary))
         scenario = next(row for row in catalog[method]["scenarios"] if row["id"] == identifier)
         existing = {row.get("bindingRoute") for row in scenario["variants"]}
         runs, comparisons = [], []
@@ -483,6 +566,7 @@ def procedure_results(primary_root, batches, core_sdk, node, dag_sdk, reference_
     for (key, path), record in zip(primaries.items(), records, strict=True):
         if (record["run"]["method"], record["run"]["scenario"], record["run"]["role"]) != (*key, "binding"):
             raise ValueError(f"{path}: inconsistent Python SDK primary")
+        record.update(archive_inputs(path, record))
         inputs = raw_input_identities(path, record)
         fingerprints = tuple(item["identity"]["fingerprint"] for item in inputs)
         if fingerprints in by_inputs:
@@ -508,8 +592,8 @@ def procedure_results(primary_root, batches, core_sdk, node, dag_sdk, reference_
             candidates.append((scenario, order, path, row))
         opened = open_results([path for _, _, path, _ in candidates], core_sdk, node, dag_sdk)
         for (scenario, order, path, row), chart in zip(candidates, opened, strict=True):
-            fingerprints = tuple(item["identity"]["fingerprint"]
-                                 for item in sorted(chart["inputs"], key=lambda item: item["id"]))
+            by_name = {item["id"]: item["identity"]["fingerprint"] for item in chart["inputs"]}
+            fingerprints = tuple(by_name.get(name) for name in ("dataset", "recipe"))
             if fingerprints not in by_inputs:
                 raise ValueError(f"{path}: archive has no exact dataset and recipe source")
             key, source, inputs = by_inputs[fingerprints]

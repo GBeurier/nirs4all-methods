@@ -1,7 +1,9 @@
 """Check the raw-X diagnostic procedure-host harness on synthetic values: no host, no Methods build, no Core."""
 
+import hashlib
 import json
 import math
+import struct
 import sys
 import types
 from pathlib import Path
@@ -206,6 +208,35 @@ def test_feature_axis_belongs_to_the_input_columns_not_its_sample_ids():
     assert not paired.role_rows_match(record, {**result, "role_sample_ids": {"axis": ids}}, source, ids)
     axis["values"].pop()
     assert not paired.role_rows_match(record, result, source, ids)
+
+
+def test_paired_int64_identity_binds_source_bytes_and_row_order():
+    ids = ["fit-1", "fit-2"]
+    integers = [9007199254740993, -9223372036854775808]
+    source = {
+        "dataset": {"fit": {"sample_ids": ids}},
+        "recipe": {"pipeline": [{"parameters": {"labels_a": [
+            {"integer_decimal": str(integers[0])}, integers[1],
+        ]}}]},
+        "memberSha256": {"recipe": "a" * 64},
+        "run": {"method": "diagnostics.adjusted_rand_index"},
+    }
+    descriptor = {
+        "recipe_sha256": "a" * 64, "field": "labels_a", "sample_ids": ids,
+        "int64_le_sha256": hashlib.sha256(struct.pack("<2q", *integers)).hexdigest(),
+    }
+    fingerprint = hashlib.sha256(json.dumps(descriptor, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    record = {"input_data_identities": [{
+        "requirement_key": "chart:diagnostic.x_labels", "data_content_fingerprint": fingerprint,
+    }]}
+    result = {"node_id": "chart:diagnostic", "role_inputs": {"labels": "x_labels"}}
+    [identity] = paired.paired_input_identities(record, result, source, ids)
+    assert identity["id"] == "labels" and identity["identity"]["fingerprint"] == fingerprint
+    with pytest.raises(ValueError, match="exact archived integers"):
+        paired.paired_input_identities(record, result, source, ids[::-1])
+    source["recipe"]["pipeline"][0]["parameters"]["labels_a"][0] = integers[0] - 1
+    with pytest.raises(ValueError, match="exact archived integers"):
+        paired.paired_input_identities(record, result, source, ids)
 
 
 # ---- parameters -----------------------------------------------------------------------------------------------

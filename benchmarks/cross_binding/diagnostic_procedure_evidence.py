@@ -39,7 +39,10 @@ from benchmarks.cross_binding.diagnostic_refusals import (
     verify_refusal_recipe,
     verify_refusal_runtime,
 )
-from benchmarks.cross_binding.paired_procedure_results import comparison_projection
+from benchmarks.cross_binding.paired_procedure_results import (
+    archive_inputs,
+    comparison_projection,
+)
 from benchmarks.cross_binding.pipeline_qualification import (
     path_key,
     read_archives,
@@ -219,8 +222,11 @@ def procedure_hosts(directory, root, method, case, receipt, sdk, node):
     )
     (left,) = baseline["result"]["outputs"]
     (right,) = reference["result"]["outputs"]
-    dataset = primary_dataset(root / case["native"], baseline["datasetSha256"])
-    baseline["dataset"] = dataset
+    if any(archive["recipe"]["profile"] == PAIRED_PROFILE for archive in archives):
+        baseline.update(archive_inputs(root / case["native"], baseline))
+    else:
+        baseline["dataset"] = primary_dataset(root / case["native"], baseline["datasetSha256"])
+    dataset = baseline["dataset"]
     expected = matched_baseline(baseline, reference)
     rows, links, comparisons = [], [], []
     for run, archive in zip(receipt["runs"], archives, strict=True):
@@ -328,7 +334,10 @@ def stage_procedure_hosts(source, stage, catalog, sdk, node):
                     "runs": [*previous["runs"], *receipt["runs"]],
                     "comparisons": [*previous["comparisons"], *receipt["comparisons"]],
                 }
-            write_json(stage / receipt_path, receipt)
+            target = stage / receipt_path
+            temporary = target.with_suffix(".json.tmp")
+            write_json(temporary, receipt)
+            temporary.replace(target)
             scenario["variants"] = [*scenario["variants"], *rows]
             case["variantArchives"] = [*case.get("variantArchives", []), *links]
             case["diagnosticProcedureHostReceipt"] = receipt_path
