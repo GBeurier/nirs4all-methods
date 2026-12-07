@@ -20,7 +20,6 @@ from benchmarks.cross_binding.pipeline_qualification import (
     read_archives,
     write_json,
 )
-from benchmarks.cross_binding.sdk_recipes import METHOD as MOMENT
 from benchmarks.cross_binding.stack_host_evidence import HOSTS, LINEAR, METHODS
 from benchmarks.cross_binding.stack_sdk_evidence import TOLERANCE
 
@@ -344,9 +343,14 @@ def evaluate(cli, dag, adapter, branch, folder, archive, tolerance):
     fit, query = dataset["fit"], dataset["evaluate"]
     ids, names = fit["sample_ids"], dataset.get("response_names", ["y"])
     matrices, plans = {}, []
-    if method == MOMENT and len(recipe["pipeline"]) == 2:
+    if any(
+        output["name"] == "oof_prediction" for output in archive["result"]["outputs"]
+    ):
         folds = recipe["pipeline"][0]
-        if folds["operator"] != "sklearn.model_selection.KFold":
+        if (
+            len(recipe["pipeline"]) != 2
+            or folds["operator"] != "sklearn.model_selection.KFold"
+        ):
             raise ValueError(
                 "The SDK stack requires its recorded KFold validation partition"
             )
@@ -435,14 +439,16 @@ def seal_stack_rows(rows, ready, core_sdk, node):
     for method, row in rows:
         (run,) = row["runs"]
         tested_node = run["recipe"]["pipeline"][-1]["id"]
+        method_cases = ready / method / row["id"]
+        method_cases.parent.mkdir(exist_ok=True)
         collect(
             {"method_id": method, "cases": [row]},
             tested_node,
-            ready / row["id"],
+            method_cases,
             core_sdk,
             node,
         )
-        recordings.append(ready / row["id"] / row["id"] / f"{run['id']}.n4a")
+        recordings.append(method_cases / row["id"] / f"{run['id']}.n4a")
     return read_archives(recordings, core_sdk, node)
 
 

@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 """Verify and project archived nested stack executions."""
 
+import json
 import shutil
+from collections import defaultdict
 from pathlib import Path
+from zipfile import ZipFile
 
 import numpy as np
 
@@ -223,25 +226,36 @@ def stack_host_rows(stage, method, case, sdk, node):
     return rows, links
 
 
+def stack_recordings(roots):
+    """Index the host archives by the method and case in their run records."""
+    recordings = defaultdict(list)
+    for path in sorted(
+        {path for root in roots for path in root.rglob("dag-stack-*.n4a")}
+    ):
+        with ZipFile(path) as archive:
+            run = json.loads(archive.read("run.json"))
+        recordings[run["method"], run["scenario"]].append(path)
+    return recordings
+
+
 def stage_stack_hosts(stage, catalog, roots, sdk, node):
     """Attach the verified routes to their existing stack cases."""
     used = set()
-    discovered = sorted(
-        {path for root in roots for path in root.glob("*/*/dag-stack-*.n4a")}
-    )
+    discovered = stack_recordings(roots)
     count = 0
     for method in set(catalog) & set(METHODS):
         entry = catalog[method]
         scenarios = {row["id"]: row for row in entry["scenarios"]}
         for case in entry["cases"]:
-            sources = [path for path in discovered if path.parent.name == case["id"]]
+            key = method, case["id"]
+            sources = discovered.get(key)
             if not sources:
                 continue
             if case.get(FIELD) or len({path.name for path in sources}) != len(sources):
                 raise ValueError(
                     f"{method}/{case['id']}: a stack host was already recorded"
                 )
-            used.update(sources)
+            used.add(key)
             folder = Path(case["native"]).parent
             case[FIELD] = [
                 (folder / path.name).as_posix()

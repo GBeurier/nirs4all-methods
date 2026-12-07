@@ -14,20 +14,17 @@ from benchmarks.cross_binding.run_archived_stack_dag import (
     process_json,
     seal_stack_rows,
 )
+from benchmarks.cross_binding.stack_host_evidence import stack_recordings
 from benchmarks.cross_binding.stack_sdk_evidence import TOLERANCE
 
 DRIVER = Path(__file__).with_name("qualification_drivers") / "archived_stack_wasm.mjs"
 
 
-def plan_for(roots, case_id):
-    paths = [
-        path
-        for root in roots
-        for path in (root / case_id / case_id).glob("dag-stack-*.n4a")
-    ]
+def plan_for(recordings, method, case_id):
+    paths = recordings.get((method, case_id), ())
     if len(paths) != 1:
         raise ValueError(
-            f"{case_id}: expected one sealed host stack schedule, found {len(paths)}"
+            f"{method}/{case_id}: expected one sealed host stack schedule, found {len(paths)}"
         )
     return paths[0]
 
@@ -113,8 +110,9 @@ def main():
     primary = read_archives(
         [args.preview / case["native"] for _, case in cases], args.core_sdk, args.node
     )
+    recordings = stack_recordings(args.plans)
     plans = read_archives(
-        [plan_for(args.plans, case["id"]) for _, case in cases],
+        [plan_for(recordings, method, case["id"]) for method, case in cases],
         args.core_sdk,
         args.node,
     )
