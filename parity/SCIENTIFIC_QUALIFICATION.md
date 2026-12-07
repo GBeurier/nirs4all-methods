@@ -3164,6 +3164,25 @@ python -m benchmarks.cross_binding.family_evidence \
   --live-spectral-python .venv-spectral/bin/python --out /tmp/qualification-evidence
 ```
 
+For the release catalog, also measure the direct calibration-transfer
+references on the matched inputs. Use the Python environment that runs the
+paired SDK scenarios and point it at the same native build. Add that receipt
+to the family report so the catalog includes its measured standalone deltas.
+
+```sh
+"$SDK_PYTHON" -m benchmarks.cross_binding.spectral_live_evidence \
+  --calibration-transfer-only --out /tmp/qualification-transfer
+python -m benchmarks.cross_binding.family_evidence \
+  --live-spectral-python .venv-spectral/bin/python \
+  --live-spectral-supplement /tmp/qualification-transfer \
+  --out /tmp/qualification-evidence
+```
+
+For an existing base receipt, omit `--live-spectral-python` to reuse its
+measurements. The supplement must name the same source revision, producer and native
+library. The evidence verifier reopens its inputs and outputs with the rest
+of the family receipt.
+
 Inspect the [measured scopes and known BEADS divergence](REFERENCES.md#live-spectral-preprocessing).
 For a numerical replay of the exact BEADS comparison, use the stored arrays.
 

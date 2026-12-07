@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import re
+import shutil
 import subprocess
 import time
 from collections import Counter
@@ -387,6 +388,45 @@ def declared_python_results(junit_path: Path | None = None) -> list[dict]:
     return rows
 
 
+def append_live_spectral_supplements(receipt: Path, supplements: list[Path]) -> None:
+    """Combine measured scenario cells from the same native build and producer."""
+    base = json.loads(receipt.read_bytes())
+    excluded = {"cells", "diagnostic_reference_sources"}
+    metadata = {key: value for key, value in base.items() if key not in excluded}
+    ids = {row["scenario"]["id"] for row in base["cells"]}
+    reference_sources = base["diagnostic_reference_sources"]
+    for directory in supplements:
+        component = directory / receipt.name
+        added = json.loads(component.read_bytes())
+        if {key: value for key, value in added.items() if key not in excluded} != metadata:
+            raise ValueError(f"{component}: the spectral producer or native build differs")
+        for source, digest in added["diagnostic_reference_sources"].items():
+            if reference_sources.setdefault(source, digest) != digest:
+                raise ValueError(f"{component}: the diagnostic reference source differs: {source}")
+        for row in added["cells"]:
+            scenario_id = row["scenario"]["id"]
+            if scenario_id in ids:
+                raise ValueError(f"{component}: repeated scenario {scenario_id}")
+            ids.add(scenario_id)
+            base["cells"].append(row)
+
+    for directory in supplements:
+        arrays = directory / "arrays"
+        for source in arrays.rglob("*"):
+            if not source.is_file():
+                continue
+            destination = receipt.parent / "arrays" / source.relative_to(arrays)
+            if destination.exists():
+                if destination.read_bytes() != source.read_bytes():
+                    raise ValueError(f"{source}: the array differs from the previously measured array")
+                continue
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, destination)
+    temporary = receipt.with_suffix(".tmp")
+    temporary.write_text(json.dumps(base, indent=2, allow_nan=False) + "\n")
+    temporary.replace(receipt)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
@@ -394,8 +434,13 @@ def main() -> int:
     parser.add_argument("--crosswalk", type=Path)
     parser.add_argument("--live-spectral-python", type=Path,
                         help="Interpreter from the separate live spectral reference environment")
+    parser.add_argument("--live-spectral-supplement", type=Path, action="append", default=[],
+                        help="Directory holding a separately measured live-spectral-v1.json and its arrays; repeat as needed")
     parser.add_argument("--python-junit", type=Path, help="Keep the declared Python witness test report")
     args = parser.parse_args()
+    spectral = args.out / "live-spectral-v1.json"
+    if args.live_spectral_supplement and args.live_spectral_python is None and not spectral.is_file():
+        parser.error("--live-spectral-supplement requires a live-spectral-v1.json in --out or --live-spectral-python")
     args.out.mkdir(parents=True, exist_ok=True)
     if args.crosswalk is None:
         import sys
@@ -413,7 +458,6 @@ def main() -> int:
     rows = [*spectral_results(args.out), *adjustment_results(args.out), *native_results(args.preset, crosswalk),
             *selector_results(), *declared_python_results(args.python_junit)]
     if args.live_spectral_python is not None:
-        spectral = args.out / "live-spectral-v1.json"
         previous = spectral.stat().st_mtime_ns if spectral.is_file() else None
         measured = subprocess.run(
             [str(args.live_spectral_python.absolute()), "-m",
@@ -423,6 +467,9 @@ def main() -> int:
         if (measured.returncode not in (0, 1) or not spectral.is_file()
                 or spectral.stat().st_mtime_ns == previous):
             raise RuntimeError(f"Live spectral evidence did not run (exit {measured.returncode})")
+    if args.live_spectral_supplement:
+        append_live_spectral_supplements(spectral, args.live_spectral_supplement)
+    if args.live_spectral_python is not None or args.live_spectral_supplement:
         rows.extend(json.loads(spectral.read_bytes())["cells"])
     release_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
     dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=REPO, text=True))
