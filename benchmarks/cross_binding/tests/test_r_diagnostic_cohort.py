@@ -11,7 +11,6 @@ from benchmarks.cross_binding import sdk_diagnostic_profiles
 from benchmarks.cross_binding import sdk_diagnostic_supplements as supplements
 from benchmarks.cross_binding.run_r_diagnostic_cohort import (
     DRIVER,
-    EXCLUDED,
     ROUTED,
     SUPPLEMENTS,
     comparison,
@@ -69,12 +68,6 @@ def test_every_routed_operation_has_an_r_adapter_and_declared_reference():
             continue
         assert entry in (preflight if entry in PREFLIGHT else binding), entry
         assert (reference is not None) == (entry in references), entry
-    assert not {entry for entry, _ in EXCLUDED} - set(ROUTED) - {
-        "diagnostics.adjusted_rand_index", "diagnostics.cluster_jaccard_matrix",
-        "diagnostics.factor_association_exact",
-    }
-
-
 def test_r_values_keep_missing_and_infinite_values_distinct():
     decoded = r_values([1.5, None, "inf", "-inf", 0, "-0.0"])
     assert decoded[0] == 1.5 and np.isnan(decoded[1])
@@ -172,6 +165,19 @@ def test_effective_input_audit_requires_exact_rows_identities_axis_and_target():
         assert not audit["passed"] and audit[check] is False, check
     placeholder = effective_input_audit(inputs(), "row_index", observed(fit_y=[0, 1, 2]))
     assert placeholder["passed"]
+
+
+def test_effective_input_audit_checks_exact_recipe_labels():
+    maximum = "9223372036854775807"
+    node = {"entry": "diagnostics.adjusted_rand_index",
+            "parameters": {"labels_a": [{"integer_decimal": maximum}, 9], "labels_b": [0, -1]}}
+    operands = {"labels_a": [maximum, "9"], "labels_b": ["0", "-1"]}
+    observation = observed(fit_y=[0, 1, 2], effective_operands=operands)
+    assert effective_input_audit(inputs(), "row_index", observation, node)["passed"]
+
+    operands["labels_a"][0] = "9223372036854775808"
+    audit = effective_input_audit(inputs(), "row_index", observation, node)
+    assert not audit["passed"] and not audit["recipe_operands_exact"]
 
 
 def test_staging_r_keeps_existing_procedure_chart_runs(tmp_path, monkeypatch):

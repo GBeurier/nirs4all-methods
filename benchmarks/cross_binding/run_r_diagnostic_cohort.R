@@ -91,6 +91,19 @@ field <- function(value) {
 rows <- function(X) unname(lapply(seq_len(nrow(X)), function(i) encode(X[i, ])))
 vec <- function(value) as.numeric(unlist(value))
 flag <- function(value) isTRUE(as.logical(value))
+exact_labels <- function(values) {
+  vapply(values, function(value) {
+    if (is.list(value)) return(value$integer_decimal)
+    if (!is.numeric(value) || !is.finite(value) || abs(value) > 2^53 || trunc(value) != value)
+      stop("Expected an exact integer label or a signed decimal label record", call. = FALSE)
+    sprintf("%.0f", value)
+  }, character(1))
+}
+
+with_operands <- function(values, operands) {
+  attr(values, "effective_operands") <- lapply(operands, as.list)
+  values
+}
 
 # ---- Methods R binding adapters ---------------------------------------------
 
@@ -149,6 +162,28 @@ binding_packed <- function(method, d, params) {
   switch(method,
     "diagnostics.bh_adjust" = n4m::bh_adjust(X[, 1L]),
     "diagnostics.holm_adjust" = n4m::holm_adjust(X[, 1L]),
+    "diagnostics.adjusted_rand_index" = {
+      a <- exact_labels(params$labels_a)
+      b <- exact_labels(params$labels_b)
+      result <- n4m::n4m_run(n4m::n4m_adjusted_rand_index(), X, labels = a, groups = b)
+      with_operands(result$ari, list(labels_a = a, labels_b = b))
+    },
+    "diagnostics.cluster_jaccard_matrix" = {
+      a <- exact_labels(params$labels_a)
+      b <- exact_labels(params$labels_b)
+      object <- n4m::n4m_cluster_jaccard_matrix(params$clusters_a, params$clusters_b)
+      result <- n4m::n4m_run(object, X, labels = a, groups = b)
+      values <- c(row_major(result$jaccard), row_major(result$intersections),
+                  result$sizes_a, result$sizes_b)
+      with_operands(values, list(labels_a = a, labels_b = b))
+    },
+    "diagnostics.factor_association_exact" = {
+      groups <- exact_labels(params$groups)
+      object <- n4m::n4m_factor_association_exact(flag(params$categorical), params$max_arrangements)
+      result <- n4m::n4m_run(object, X, d[["target"]], labels = groups)
+      values <- c(result$arrangements, result$p_value, result$min_p_value, result$max_statistic)
+      with_operands(values, list(groups = groups))
+    },
     "diagnostics.regression_scores" = unname(n4m::regression_scores(X[, 1L], d[["target"]])),
     "diagnostics.regression_metrics" = {
       # The native procedure takes predictions as X and reference values as y.
@@ -239,6 +274,13 @@ binding_packed <- function(method, d, params) {
         center_x = FALSE, scale_x = FALSE, center_y = FALSE, scale_y = FALSE)
       result <- n4m::n4m_run(object, X, d[["target"]], fold_ids = vec(params[["fold_ids"]]))
       result$candidate_scores[, 4L]
+    },
+    "utilities.moments" = {
+      target <- d[["target"]]
+      if (is.null(params$row_indices)) return(procedure(method, X, target, NULL, params))
+      rows <- as.integer(unlist(params$row_indices)) + 1L
+      values <- procedure(method, X[rows, , drop = FALSE], target[rows, , drop = FALSE], NULL, list())
+      with_operands(values, list(row_indices = rows - 1L))
     },
     procedure(method, X, d[["target"]], d[["target_domain"]], params))
 }
@@ -499,6 +541,8 @@ run_route <- function(route) {
     fit_ids = as.list(rownames(seen$fit_x)), fit_feature_names = as.list(colnames(seen$fit_x)),
     fit_x = rows(seen$fit_x), fit_y = encode(seen$fit_y),
     fitted_state_retained = FALSE, native_message = seen$result$native_message)
+  operands <- attr(seen$result$packed, "effective_operands")
+  if (!is.null(operands)) observations$effective_operands <- operands
   if (evaluate) observations <- c(observations, list(
     predict_ids = as.list(rownames(seen$predict_x)),
     predict_feature_names = as.list(colnames(seen$predict_x)),

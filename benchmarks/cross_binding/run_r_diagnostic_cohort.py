@@ -28,9 +28,9 @@ compiled library, other host), the sealed Python SDK independent reference and,
 when present, the R reference. Core seals the R runs; ``--replay`` reruns each
 R archive in a fresh R process and requires identical typed outputs.
 
-Operations whose operands the R SDK cannot carry, or that have no typed R
-API, are listed with their category in ``route-scope.json``. Live SDK refusals
-(for example non-finite matrices) are recorded rather than archived, with a
+Signed 64-bit recipe labels travel as decimal strings to the Methods role,
+and indexed moments use the recipe's ordered calibration row positions.
+Live SDK refusals are recorded rather than archived, with a
 direct binding probe (outside the SDK) on the same rows. The
 optional fANOVA and mixed-effects backends are probed through their public R
 entry points on the same library.
@@ -83,6 +83,9 @@ ROUTED: dict[str, tuple[str, str | None]] = {
     supplements.COX: ("fit_y", None),
     "diagnostics.bh_adjust": ("row_index", 'stats::p.adjust(method = "BH")'),
     "diagnostics.holm_adjust": ("row_index", 'stats::p.adjust(method = "holm")'),
+    "diagnostics.adjusted_rand_index": ("row_index", None),
+    "diagnostics.cluster_jaccard_matrix": ("row_index", None),
+    "diagnostics.factor_association_exact": ("target", None),
     "diagnostics.regression_scores": (
         "target",
         "base R RMSE, MAE and unmodified R^2",
@@ -166,30 +169,6 @@ ROUTED: dict[str, tuple[str, str | None]] = {
     ),
     supplements.SIGNAL: ("row_index", None),
 }
-PARAMETER_ONLY = (
-    "parameter_only_operands",
-    (
-        "The operands are recipe parameters and the SDK data block is a row-position "
-        "placeholder, so an R controller would not receive them through the SDK."
-    ),
-)
-# Archived cases not routed, by category.
-EXCLUDED: dict[tuple[str, str | None], tuple[str, str]] = {
-    ("diagnostics.adjusted_rand_index", None): (
-        "host_value_range",
-        "Labels are signed 64-bit parameters (-2^63 and 2^63-1); n4m R takes double "
-        "label vectors, which cannot hold 2^63-1 exactly. "
-        + PARAMETER_ONLY[1],
-    ),
-    ("diagnostics.cluster_jaccard_matrix", None): PARAMETER_ONLY,
-    ("diagnostics.factor_association_exact", None): PARAMETER_ONLY,
-    ("utilities.moments", "noncontiguous"): (
-        "unavailable_owner_action",
-        "The n4m R utilities.moments procedure takes no row_indices parameter.",
-    ),
-}
-
-
 # ---- typed values ------------------------------------------------------------
 
 
@@ -287,7 +266,7 @@ def same_bits(observed: list, expected: np.ndarray) -> bool:
     ).tobytes()
 
 
-def effective_input_audit(inputs: dict, source: str, observations: dict) -> dict:
+def effective_input_audit(inputs: dict, source: str, observations: dict, node: dict | None = None) -> dict:
     """The controller received the archived rows, identities, axis and target exactly."""
     checks, digests = {}, {}
     for role, prefix in (("fit", "fit"), ("evaluate", "predict")):
@@ -308,6 +287,19 @@ def effective_input_audit(inputs: dict, source: str, observations: dict) -> dict
     checks["sdk_target_bitwise_equal"] = same_bits(observations["fit_y"], target)
     checks["no_fitted_state_retained"] = observations["fitted_state_retained"] is False
     digests["sdk_y"] = fingerprint(target)
+    if node is not None:
+        params = node["parameters"]
+        keys = {
+            "diagnostics.adjusted_rand_index": ("labels_a", "labels_b"),
+            "diagnostics.cluster_jaccard_matrix": ("labels_a", "labels_b"),
+            "diagnostics.factor_association_exact": ("groups",),
+        }.get(node["entry"], ())
+        operands = {key: [str(value["integer_decimal"] if isinstance(value, dict) else value)
+                          for value in params[key]] for key in keys}
+        if node["entry"] == "utilities.moments" and "row_indices" in params:
+            operands["row_indices"] = params["row_indices"]
+        if operands:
+            checks["recipe_operands_exact"] = observations.get("effective_operands") == operands
     return {
         **checks,
         "sdk_target_source": source,
@@ -456,10 +448,6 @@ def r_recipe(suite: str, node: dict, role: str) -> dict:
 
 
 # ---- Python evidence ----------------------------------------------------------
-
-
-def excluded(entry: str, label: str) -> tuple[str, str] | None:
-    return EXCLUDED.get((entry, label)) or EXCLUDED.get((entry, None))
 
 
 def evidence_cases(evidence: Path):
@@ -649,7 +637,7 @@ def evaluate_case(item: dict, runs: list[dict], routes: list[dict], settings: di
         if run.get("refused") is not None:
             return None, refusal_record(item, route, run)
         source = route["recipe"]["pipeline"][0]["sdk_y"]
-        audit = effective_input_audit(item["inputs"], source, run["observations"])
+        audit = effective_input_audit(item["inputs"], source, run["observations"], node)
         if not audit["passed"]:
             failed = [key for key, value in audit.items() if value is False]
             raise ValueError(
@@ -731,18 +719,13 @@ def experiment(args: argparse.Namespace) -> int:
         settings["provenance"]["scope"] = ROLE_SCOPE
     expected_sha = hashlib.sha256(args.native_library.resolve().read_bytes()).hexdigest()
     args.out.mkdir(parents=True, exist_ok=False)
-    items, exclusions = [], []
+    items = []
     scopes = survival_preview_cases(args.survival_preview) if args.survival_preview else evidence_cases(args.python_evidence)
     for suite, method, case_id, archives in scopes:
         if args.method and method not in args.method:
             continue
         item = load_case(suite, method, case_id, archives, args.core_sdk, args.node)
-        entry, label = item["node"]["entry"], item["node"]["label"]
-        reason = excluded(entry, label)
-        if reason is not None:
-            exclusions.append({"method": method, "operation": entry, "case": case_id,
-                               "category": reason[0], "reason": reason[1]})
-            continue
+        entry = item["node"]["entry"]
         if entry not in ROUTED:
             raise ValueError(f"{method}/{case_id}: unclassified operation {entry!r}")
         if item["python"]["binding"]["runtime"]["methods_library_sha256"] != expected_sha:
@@ -786,7 +769,7 @@ def experiment(args: argparse.Namespace) -> int:
         "runtime": result["runtime"],
         **settings["provenance"],
         "counts": {
-            "python_cases": len(items) + len(exclusions),
+            "python_cases": len(items),
             "routed_cases": len(items),
             "sealed_cases": sum(map(len, grouped.values())),
             "sealed_methods": len(grouped),
@@ -794,10 +777,10 @@ def experiment(args: argparse.Namespace) -> int:
                               for case in cases),
             "comparisons": Counter(row["comparison_kind"] for row in summary),
             "refused_cases": len(refusals),
-            "excluded_cases": len(exclusions),
+            "excluded_cases": 0,
         },
         "refusals": refusals,
-        "exclusions": exclusions,
+        "exclusions": [],
         "optional_backends": backends["optional_backends"],
     })
     return int(any(row["status"] != "pass" for row in summary))
@@ -820,7 +803,7 @@ def replay(args: argparse.Namespace) -> int:
                                           strict=True):
         node = route["recipe"]["pipeline"][0]
         audit = effective_input_audit(archived["dataset"], node["sdk_y"],
-                                      run["observations"])
+                                      run["observations"], node)
         fresh = typed_output(node["suite"], node["entry"], node["label"], run, node.get("comparison_tolerance"))
         (saved,) = archived["result"]["outputs"]
         report.append({
