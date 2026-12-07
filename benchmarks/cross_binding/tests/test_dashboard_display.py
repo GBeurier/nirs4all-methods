@@ -249,7 +249,6 @@ def test_mb_pls_distinguishes_the_two_block_weighting_profiles(published):
             expect(row).to_have_count(1)
             expect(row).to_contain_text("n4m")
             expect(summary.locator('tr[data-implementation="multiblock"]').filter(has_text="External warning")).to_have_count(1)
-            replay.get_by_text("Chart data and run details", exact=True).click()
             expect(replay.get_by_role("table", name="Archived run measurements")).to_be_visible()
             page.get_by_role("button", name="Close replay").click()
             standardized = page.locator(f'[data-algo="{method_id}_standardized_simpls"]')
