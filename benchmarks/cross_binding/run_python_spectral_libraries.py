@@ -100,9 +100,12 @@ def alternative_recipe(reference: dict, binding: dict) -> dict | None:
     operator, params = tested["operator"], tested["params"]
     if method == BASELINE and operator == "sklearn.preprocessing.StandardScaler" and params == {"with_std": False}:
         symbol, options = "numpy.mean", {}
-    elif method == NORMALIZE and operator == "sklearn.preprocessing.MinMaxScaler":
+    elif method == NORMALIZE:
         bounds = [native["feature_min"], native["feature_max"]]
-        if bounds == [-1, 1] or params != {"feature_range": bounds}:
+        if bounds == [-1, 1] and operator == "numpy.linalg.norm" and not params:
+            # The signed L2 case already uses the NumPy reference.
+            return None
+        if operator != "sklearn.preprocessing.MinMaxScaler" or bounds == [-1, 1] or params != {"feature_range": bounds}:
             raise ValueError("Min/max normalization requires the same fit and output range")
         symbol, options = "numpy.min + numpy.ptp", params
     elif method == SVD and operator == "sklearn.decomposition.TruncatedSVD":
