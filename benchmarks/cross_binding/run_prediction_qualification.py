@@ -53,6 +53,7 @@ from benchmarks.cross_binding.prediction_library_evidence import (
     MBPLS_SYMBOL,
     O2PLS_OMICS,
     PLS_ALTERNATIVES,
+    PYTHON_SYMBOLS,
     R_SLOT_DEPENDENCIES,
     SKLEARN_ENSEMBLES,
     SOFTIMPUTE_SIMPLS,
@@ -1753,7 +1754,7 @@ def main() -> int:
                         *PREDICTION_LIBRARIES.values(),
                         *PLS_ALTERNATIVES.values(),
                     )
-                    if spec[0] != IKPLS_SYMBOL
+                    if spec[0] not in PYTHON_SYMBOLS
                 }
                 if args.third_party
                 else set()
