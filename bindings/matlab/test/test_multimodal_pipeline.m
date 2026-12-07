@@ -89,7 +89,9 @@ for index = 1:numel(names)
     if strcmp(name, 'metadata')
         result.(name) = raw.(name);
         if iscell(result.(name)) && isvector(result.(name)) && iscell(result.(name){1})
-            result.(name) = vertcat(result.(name){:});
+            % Octave decodes each JSON row as a column cell vector.
+            rows = cellfun(@(row) reshape(row, 1, []), result.(name), 'UniformOutput', false);
+            result.(name) = vertcat(rows{:});
         end
     else
         shape = double(raw.(name).shape(:)');
