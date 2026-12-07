@@ -4,7 +4,9 @@ import json
 
 import numpy as np
 import pytest
+from sklearn.model_selection import StratifiedShuffleSplit
 
+from benchmarks.cross_binding.qualify_registry_splitters import sklearn_kbins
 from benchmarks.cross_binding.run_splitter_cohort import (
     METHODS,
     R_CODES,
@@ -13,6 +15,18 @@ from benchmarks.cross_binding.run_splitter_cohort import (
     leakage_audit,
     plan_routes,
 )
+
+
+def test_kbins_reference_preserves_linear_quantile_strata():
+    x = np.arange(34).reshape(-1, 2)
+    y = np.exp(np.arange(len(x)) / 5).reshape(-1, 1)
+    boundaries = np.quantile(y[:, 0], [1 / 3, 2 / 3], method="linear")
+    strata = np.searchsorted(boundaries, y[:, 0], side="right")
+    splitter = StratifiedShuffleSplit(n_splits=1, test_size=0.25, random_state=73)
+    expected = next(splitter.split(x, strata))
+    actual = sklearn_kbins(x, y, "quantile", 73, quantile_method="linear")
+    for partition, reference in zip(actual, expected, strict=True):
+        np.testing.assert_array_equal(partition, reference)
 
 
 def test_refused_fold_host_leaves_the_staged_case_unchanged(tmp_path, monkeypatch):

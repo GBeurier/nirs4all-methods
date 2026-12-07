@@ -182,10 +182,15 @@ def sklearn_kmeans(
 def sklearn_kbins(
     x: np.ndarray, y: np.ndarray, strategy: str, seed: int, *, quantile_method: str | None = None
 ):
-    options = {} if quantile_method is None else {"quantile_method": quantile_method}
     bins = KBinsDiscretizer(
-        n_bins=3, encode="ordinal", strategy=strategy, subsample=None, **options
+        n_bins=3, encode="ordinal", strategy=strategy, subsample=None
     )
+    if quantile_method is not None:
+        # scikit-learn 1.4.2 uses linear percentiles without a quantile_method parameter.
+        if "quantile_method" in bins.get_params(deep=False):
+            bins.set_params(quantile_method=quantile_method)
+        elif quantile_method != "linear":
+            raise ValueError("This scikit-learn version supports only linear quantiles for binning")
     strata = bins.fit_transform(y).ravel()
     return next(
         StratifiedShuffleSplit(n_splits=1, test_size=0.25, random_state=seed).split(
