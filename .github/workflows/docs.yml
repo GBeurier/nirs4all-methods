@@ -101,6 +101,10 @@ jobs:
           python scripts/stage_qualified_site.py "$RUNNER_TEMP/$asset" docs/_build/html \
             --revision "$GITHUB_SHA" --sha256 "$APPROVED_SITE_SHA256"
 
+      - name: Pack replay archives for GitHub Pages
+        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+        run: python scripts/pack_methods_pages.py docs/_build/html
+
       - name: Check published cells and keyboard navigation in Chromium
         run: |
           python -m pip install 'playwright>=1.58,<2'

@@ -1,3 +1,5 @@
+import { archiveTransport } from "./archive-transport.mjs";
+
 const host = document.querySelector("#pipeline-replay");
 const root = new URL(host.dataset.root, document.baseURI);
 const target = document.querySelector("#pipeline-controls");
@@ -6,13 +8,8 @@ const query = new URLSearchParams(location.search);
 const method = query.get("method");
 const initialScenario = query.get("scenario");
 
-async function fetchFile(path) {
-  const url = new URL(path, root);
-  if (!url.href.startsWith(root.href)) throw new Error("Invalid qualification asset path.");
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Qualification asset returned HTTP ${response.status}.`);
-  return response;
-}
+const { archiveHref, fetchFile, enableDownloads } = archiveTransport(root, host.dataset.archiveEncoding);
+enableDownloads(host, message => { feedback.textContent = message; });
 
 // A case replays on the runtime that measured its WASM archive: the packaged default (runtime/) unless it names
 // a registered one (wasmRuntime, packaged at runtimes/<id>/ and listed in runtimes/index.json).
@@ -367,7 +364,7 @@ async function start(entry) {
       archives: [[bindingLabel, scenario.native], [`${recordedComparatorLabel(entry, scenario)} archive`, scenario.reference],
         ...(scenario.variantArchives ?? []).map(({ label, path }) => [label, path]),
         ...(scenario.libraryArchives ?? []).map(({ label, path }) => [label, path]),
-      ].map(([label, path]) => ({ label, href: new URL(path, root).href })),
+      ].map(([label, path]) => ({ label, href: archiveHref(path) })),
       onSelect: load, onRun: run, onDataset: setDataset, onDownloadDataset: downloadDataset };
     if (ui) ui.update(props);
     else ui = window.Nirs4allUIBrowser.mountPipelineReplay(target, props);
@@ -718,7 +715,7 @@ async function startSpectra(entry) {
       links.replaceChildren(...archiveLinks.map(({ path, label }) => {
         const link = document.createElement("a");
         link.textContent = label;
-        link.href = new URL(path, root).href;
+        link.href = archiveHref(path);
         return link;
       }));
       const originLabel = index => mixture ? left.parent_ids[index].join(" + ") : left.origin_ids[index];
@@ -955,7 +952,7 @@ async function startDiagnosticTable(entry) {
       links.replaceChildren(...archiveLinks.map(({ label, path }) => {
         const link = document.createElement("a");
         link.textContent = label;
-        link.href = new URL(path, root).href;
+        link.href = archiveHref(path);
         return link;
       }));
       const difference = current.diagnosticFields.filter(field => field.status !== "pass").length;
@@ -1174,7 +1171,7 @@ async function startResultTable(entry, kind) {
       links.replaceChildren(...archiveLinks.map(({ path, label }) => {
         const link = document.createElement("a");
         link.textContent = label;
-        link.href = new URL(path, root).href;
+        link.href = archiveHref(path);
         return link;
       }));
       if (matched) {
@@ -1263,13 +1260,13 @@ function showRunOverview(entry) {
       if (sourcePath && hostRuntime.paired_chart?.sha256) {
         const source = new URL(sourcePath, root);
         evidence.requireEvidence(source.href.startsWith(root.href), "Invalid original run archive path.");
-        originalHref = source.href;
+        originalHref = archiveHref(sourcePath);
       }
       const scope = hostRuntime.comparison_scope ?? hostRuntime.scope;
       const language = hostRuntime.implementation_language && hostRuntime.implementation_language !== current.recipe.language
         ? `${hostRuntime.implementation_language} · ${current.recipe.language} pipeline host` : current.recipe.language;
       const dagVersion = hostRuntime.dag_ml_version ?? hostRuntime.dag_cli_version;
-      details = { archive: run.archive, href: new URL(run.archive, root).href, originalHref,
+      details = { archive: run.archive, href: archiveHref(run.archive), originalHref,
         runtime: [language, hostRuntime.sdk, hostRuntime.sdk_version, hostRuntime.entrypoint,
           dagVersion && `dag-ml-cli ${dagVersion}`, scope, classified && classificationHostSummary(classified)]
           .filter(Boolean).join(" · "),
