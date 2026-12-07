@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from scripts.stage_qualified_site import sdk_site_receipt
+from scripts.stage_qualified_site import qualified_variant, sdk_site_receipt
 
 
 @pytest.fixture
@@ -95,6 +95,22 @@ def test_release_site_accepts_a_binding_compared_to_the_independent_reference(tm
         sdk_site_receipt(tmp_path, "a" * 40, {"method"})
 
 
+def test_release_site_checks_the_portable_cpp_operand_against_its_receipt():
+    link = {"path": "cpp.n4a"}
+    row = {"executionRoute": "native_c_abi", "referenceCheck": "pass"}
+    operand = {"archive": link["path"], "bindingComparison": {"status": "pass"},
+               "referenceComparison": {"status": "pass"}}
+    case = {"cppNative": operand}
+    assert qualified_variant(row, link, case, {})
+    assert not qualified_variant(row, {"path": "wrong.n4a"}, case, {})
+    row["referenceCheck"] = operand["referenceComparison"]["status"] = "fail"
+    assert not qualified_variant(row, link, case, {})
+    row["reviewedReferenceLimit"] = case["reviewedLimit"] = "Reviewed numerical limit."
+    assert qualified_variant(row, link, case, {})
+    operand["bindingComparison"]["status"] = "fail"
+    assert not qualified_variant(row, link, case, {})
+
+
 def test_release_site_packages_every_build_conformance_archive_and_refuses_failures(tmp_path, replay_assets):
     from benchmarks.cross_binding.build_conformance import FIELD
 
@@ -158,7 +174,8 @@ def test_release_site_packages_measured_runtimes_next_to_the_default_and_routes_
         cases.append({"id": name, "native": f"method/{name}-native.n4a", "reference": f"method/{name}-reference.n4a",
                       "variantArchives": [{"path": f"method/{name}-wasm.n4a"}], "wasmReplay": f"method/{name}-wasm.n4a",
                       "comparison": {"status": "pass"}})
-        scenarios.append({"id": name, "native": {"referenceCheck": "pass"}, "status": "pass"})
+        scenarios.append({"id": name, "native": {"referenceCheck": "pass"}, "status": "pass",
+                          "variants": [{"implementationType": "binding", "nativeCheck": "pass"}]})
     cases[1][FIELD] = "core-0.5"
     (tmp_path / "index.json").write_text(json.dumps({"method": {"cases": cases, "scenarios": scenarios}}))
 

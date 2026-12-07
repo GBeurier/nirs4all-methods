@@ -597,8 +597,19 @@ def _project_external(method, case, scenario, primary, cpp, reference, revision,
             and case["comparison"]["status"] == "fail" and case.get("reviewedLimit")
             and case["reviewedLimit"] == scenario.get("reviewedLimit")):
         row["reviewedReferenceLimit"] = case["reviewedLimit"]
-    scenario["variants"].append(row)
-    case.setdefault("variantArchives", []).append({"path": case["cppNative"]["archive"], "label": "n4m C++ pipeline archive"})
+    variants = scenario["variants"]
+    links = case.setdefault("variantArchives", [])
+    link = {"path": case["cppNative"]["archive"], "label": "n4m C++ pipeline archive"}
+    # Stock-reference adoption reuses the C++ run and replaces the comparison.
+    for index, (previous, archive) in enumerate(zip(variants, links, strict=True)):
+        if archive["path"] == link["path"]:
+            if previous.get("executionRoute") != "native_c_abi":
+                raise ValueError(f"{method}/{case['id']}: conflicting use of the C++ archive")
+            variants[index] = row
+            links[index] = link
+            return
+    variants.append(row)
+    links.append(link)
 
 
 def stage_cpp_pipeline_replays(root, entries, campaigns):

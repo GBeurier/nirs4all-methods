@@ -39,6 +39,24 @@ def sha256(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def qualified_variant(row, link, case, scenario):
+    """Verify the displayed path to each SDK binding, compute variant or portable C++ operand."""
+    if row.get("executionRoute") == "native_c_abi":
+        operand = case.get("cppNative") or {}
+        verdict = row.get("referenceCheck")
+        limit = case.get("reviewedLimit")
+        return (
+            operand.get("archive") == link["path"]
+            and (operand.get("bindingComparison") or {}).get("status") == "pass"
+            and (operand.get("referenceComparison") or {}).get("status") == verdict
+            and (verdict == "pass" or (verdict == "fail" and limit and row.get("reviewedReferenceLimit") == limit))
+        )
+    return row.get("nativeCheck") == "pass" or (
+        row.get("implementationType") == "binding" and scenario.get("reference")
+        and not case.get("standaloneControl") and row.get("referenceCheck") == "pass"
+    )
+
+
 def sdk_site_receipt(root: Path, revision: str, methods: set[str]) -> dict:
     """Check that the published SDK index covers the qualified catalog and its archives."""
     index = root / "index.json"
@@ -77,9 +95,10 @@ def sdk_site_receipt(root: Path, revision: str, methods: set[str]) -> dict:
                 raise ValueError(f"{where}: an SDK result exceeds tolerance without a reviewed limit")
             if status == "informational" and not scenario.get("basisNote"):
                 raise ValueError(f"{where}: missing explanation for a limited SDK comparison")
-            if any(row.get("nativeCheck") != "pass" and not (
-                    row.get("implementationType") == "binding" and not control and scenario.get("reference")
-                    and row.get("referenceCheck") == "pass") for row in scenario.get("variants", ())):
+            variants, links = scenario.get("variants", ()), case.get("variantArchives", ())
+            if len(variants) != len(links) or not all(
+                qualified_variant(row, link, case, scenario) for row, link in zip(variants, links, strict=True)
+            ):
                 raise ValueError(f"{where}: an SDK binding or variant is outside tolerance or unchecked")
             counts[status] += 1
             paths = [case["native"], case["reference"]]

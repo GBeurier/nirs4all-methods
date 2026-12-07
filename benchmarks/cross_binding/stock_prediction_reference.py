@@ -68,7 +68,7 @@ def _direct_row(method, case, direct, plan, primary, stock, named, cpp_runtime):
     if check != direct["comparison"] or check["status"] != "pass":
         raise ValueError(f"{method}/{case['id']}: invalid direct C++/stock comparison")
     return {
-        "id": f"cli/{case['id']}", "label": case["label"], "status": check["status"],
+        "id": f"cli/stock/{case['id']}", "label": case["label"], "status": check["status"],
         "comparisonProtocol": "Direct C++ and reference on matched pipeline inputs",
         "reference": {**named, "note": f"R {R_VERSION} · Direct package call on the archived hold-out scope."},
         "native": {"name": "n4m", "language": "C++", "symbol": method, "status": "measured",
