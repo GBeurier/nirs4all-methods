@@ -416,7 +416,7 @@ def _live_spectral_receipts(
                 if versions != reference_dependencies:
                     raise ValueError("Invalid relative gain reference environment")
             elif row["method"] == diagnostic_live_cases.RANKING:
-                reference_dependencies = {package: REFERENCE_VERSIONS[package] for package in ("numpy", "scipy")}
+                reference_dependencies = diagnostic_live_cases.RANKING_REFERENCE_PACKAGES
                 if versions != reference_dependencies:
                     raise ValueError("Invalid complete-block ranking reference environment")
             inputs = row["scenario"]["inputs"]

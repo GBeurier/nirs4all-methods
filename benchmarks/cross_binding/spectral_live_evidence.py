@@ -1302,7 +1302,7 @@ def measure(out, name, case, native_metadata, probe, library, *, threads=None):
         if in_process_clock:
             metadata["source_sha256"] = BEADS_TOOLBOX_SHA256
         try:
-            if packages:
+            if packages and not external_process:
                 metadata["versions"] = {
                     package: version(package) for package in packages
                 }

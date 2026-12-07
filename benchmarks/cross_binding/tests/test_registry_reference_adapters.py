@@ -7,6 +7,8 @@ from benchmarks.parity_timing.registry import (
     PlsIkplsReference,
     PlsSklearnReference,
     SparsePlsDaRReference,
+    get_method,
+    truth_source_metadata_for,
 )
 
 
@@ -48,3 +50,12 @@ def test_r_spls_preserves_zero_based_class_labels_on_holdout():
     reference = SparsePlsDaRReference(2, 0.05, 3)
     reference.fit(calibration, labels, y_labels=labels)
     np.testing.assert_array_equal(reference.predict(prediction), np.eye(3)[expected])
+
+
+def test_group_sparse_pls_numpy_control_uses_the_installed_package_identity():
+    references = truth_source_metadata_for(get_method("group_sparse_pls"))
+    control = references["ref.python_numpy"]
+    assert control["role"] == "sgpls_numpy"
+    assert control["library"] == "numpy"
+    assert control["version"] == np.__version__
+    assert control["comparison"] == "diagnostic"

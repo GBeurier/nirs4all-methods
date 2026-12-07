@@ -29,6 +29,7 @@ class Profile:
     target: np.ndarray | None = None
     target_domain: np.ndarray | None = None
     seed: int = 0
+    external_reference: bool = False
 
     @property
     def tolerance(self) -> dict:
@@ -57,8 +58,6 @@ def make_profile(
 ):
     if method.startswith("models."):
         return None
-    if options.pop("external_reference", False):
-        packages = tuple(live.RELATIVE_GAIN_REFERENCE_PACKAGES)
     return Profile(
         method, label, x, implementation, packages, reference, params, **options
     )
@@ -459,7 +458,7 @@ def evaluate(profile: Profile, data: dict, reference: bool) -> dict:
             ):
                 values = item.reference()
                 break
-        if profile.method == live.RELATIVE_GAIN:
+        if profile.external_reference:
             values, _ = values
     else:
         values = live.binding(

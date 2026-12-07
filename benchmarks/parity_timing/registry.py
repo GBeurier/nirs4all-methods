@@ -7899,20 +7899,16 @@ for (member in seq_len({self._members})) {{
 
 
 class _GroupSparseNumpyReference(ReferenceAdapter):
-    """Deterministic NumPy port of R ``sgPLS::gPLS`` (Liquet et al. 2016).
+    """Diagnostic NumPy port of R ``sgPLS::gPLS`` (Liquet et al. 2016)."""
 
-    Shares ``_group_sparse_pls_python`` with the pls4all wrapper, so the
-    parity gate is bit-exact (``max_abs < 1e-6``).
-    """
-
-    library_name = "sgpls_numpy_port"
-    library_version = "in-tree"
+    library_name = "numpy"
+    library_version = np.__version__
     language = "python"
     notes = ("In-tree NumPy port of Liquet et al. 2016 group sparse PLS "
-             "(R `sgPLS::gPLS`, regression mode, scale=TRUE). The archived "
-             "default Python reference uses that port. The opt-in native "
-             "route uses post-SIMPLS coefficient shrinkage and is not "
-             "numerically equivalent to sgPLS::gPLS.")
+             "(R `sgPLS::gPLS`, regression mode, scale=TRUE). "
+             "This diagnostic control measures the effect of using a "
+             "different formulation from the Methods post-SIMPLS "
+             "coefficient shrinkage.")
 
     def __init__(self, n_components: int) -> None:
         self._k = int(n_components)

@@ -81,7 +81,7 @@ def test_mb_pls_timing_summary_must_match_raw_samples():
 
 def test_beads_release_distinguishes_native_failure_from_third_party_divergence(tmp_path):
     assert gate._live_spectral_receipts(tmp_path, [], REVISION, BINARY) == (
-        [], ["Missing live spectral evidence for the authors’ BEADS reference"],
+        [], ["Missing live spectral evidence"],
     )
     rtol, atol = BEADS_TOLERANCE
     rows = []

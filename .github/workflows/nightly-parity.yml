@@ -145,6 +145,20 @@ jobs:
           npm --prefix bindings/js run build
           npm --prefix bindings/js run stage:wasm
 
+      - name: Build the locked stock fANOVA reference
+        env:
+          CC: /usr/bin/gcc-12
+          CXX: /usr/bin/g++-12
+        run: |
+          tools="$RUNNER_TEMP/n4m-fanova-build"
+          target="$RUNNER_TEMP/n4m-fanova-reference"
+          python -m venv "$tools"
+          "$tools/bin/python" -m pip install 'setuptools==69.5.1' 'wheel==0.45.1' 'swig==3.0.12'
+          PATH="$tools/bin:/usr/bin:/bin" "$tools/bin/python" -m pip install \
+            --no-build-isolation --no-deps --require-hashes --target "$target" \
+            -r parity/environments/fanova-references.lock
+          echo "N4M_FANOVA_REFERENCE_DIR=$target" >> "$GITHUB_ENV"
+
       - name: Build linked and dynamic Rust binding drivers
         run: |
           cargo build --locked -p n4m --example qualify_predict --example qualify_stack_role_fit \
@@ -399,7 +413,8 @@ jobs:
         run: |
           python -m venv "$RUNNER_TEMP/n4m-dedicated-python"
           "$RUNNER_TEMP/n4m-dedicated-python/bin/python" -m pip install \
-            'numpy==1.26.4' 'scipy==1.11.4' 'scikit-learn==1.7.2' pytest pyyaml \
+            'numpy==1.26.4' 'scipy==1.11.4' 'scikit-learn==1.7.2' \
+            'pandas==2.2.3' 'pyparsing==3.3.3' pytest pyyaml \
             -r parity/environments/ranking-references.lock
           N4M_QUALIFICATION_PYTHON="$RUNNER_TEMP/n4m-dedicated-python/bin/python" \
             bash scripts/qualify_analysis_bindings.sh /tmp/qualification-evidence/dedicated

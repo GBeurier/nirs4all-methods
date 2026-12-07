@@ -18,6 +18,11 @@ python -m pip install --no-deps -r parity/environments/env-py-registry-v1/source
 
 For live SHAP scientific witnesses, also install `parity/environments/shap-references.lock` alongside either Python base lock used by the cross-binding or nightly qualification workflow.
 For live ranking comparisons, install `parity/environments/ranking-references.lock` alongside the same base lock.
+The Friedman test and average-rank reference use NumPy 1.26.4 and SciPy 1.11.4.
+When the main spectral runner uses other versions, set
+`N4M_SCIPY_FITPACK_PYTHON` to the Python executable from the locked registry
+environment. The receipt records the actual reference versions and includes
+interpreter startup in the timing scope for subprocess calls.
 
 The live HDBSCAN witness runs in a separate subprocess because it needs a
 different NumPy and scikit-learn series. Install its reference lock in a

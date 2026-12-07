@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 from hashlib import sha256
+from importlib.metadata import version
 from io import StringIO
 from itertools import combinations, pairwise, product
 from math import factorial, prod
@@ -18,6 +19,7 @@ RELATIVE_GAIN = "model_selection.relative_gain"
 RANKING = "model_selection.ranking"
 VARIANCE = "diagnostics.variance_components"
 RELATIVE_GAIN_REFERENCE_PACKAGES = {"numpy": "1.26.4", "statsmodels": "0.14.6"}
+RANKING_REFERENCE_PACKAGES = {"numpy": "1.26.4", "scipy": "1.11.4"}
 RANKING_REFERENCE = "scipy.stats.rankdata + scipy.stats.friedmanchisquare"
 RELATIVE_GAIN_REFERENCE = "statsmodels.stats.meta_analysis.combine_effects(method_re='dl') and NumPy paired gains"
 SO_PLS = "models.multiblock.so_pls"
@@ -141,10 +143,8 @@ def cases(make_case):
     from scipy.stats import (
         chi2,
         f,
-        friedmanchisquare,
         norm,
         pearsonr,
-        rankdata,
         spearmanr,
     )
     from sklearn.metrics import (
@@ -182,20 +182,19 @@ def cases(make_case):
             atol=atol,
         )
 
+    local_ranking = all(version(name) == pin for name, pin in RANKING_REFERENCE_PACKAGES.items())
+    ranking = complete_block_ranking if local_ranking else external_ranking_reference
     for seed, blocks, candidates, tied in ((537, 11, 3, False), (549, 27, 5, True), (557, 43, 7, True)):
         rng = np.random.default_rng(seed)
         scores = rng.standard_t(5, (blocks, candidates)) + np.linspace(-1, 1, candidates)
         if tied:
             scores = np.rint(scores)
 
-        def rank_reference(scores=scores):
-            test = friedmanchisquare(*scores.T)
-            return np.r_[rankdata(scores, axis=1).mean(axis=0), test.statistic, test.pvalue][None, :]
-
         yield make_case(
             RANKING, f"complete-{blocks}x{candidates}", scores,
-            RANKING_REFERENCE, ("scipy", "numpy"),
-            rank_reference, {}, seed=seed, rtol=0, atol=1e-12,
+            RANKING_REFERENCE, tuple(RANKING_REFERENCE_PACKAGES),
+            lambda scores=scores: ranking(scores), {}, seed=seed, rtol=0, atol=1e-12,
+            external_reference=not local_ranking,
         )
 
     for seed, groups, repeats, bands in ((811, 6, 4, 3), (821, 8, 7, 9), (829, 13, 3, 5)):
@@ -1313,7 +1312,7 @@ def cases(make_case):
             f"{distribution}-{count}-pairs",
             data,
             RELATIVE_GAIN_REFERENCE,
-            (),
+            tuple(RELATIVE_GAIN_REFERENCE_PACKAGES),
             lambda data=data: relative_gain_reference(data),
             {},
             seed=763,
@@ -1462,6 +1461,54 @@ def sopls_holdout(train, y, query, widths):
         train_scores.append(score)
         query_scores.append(projected)
     return predicted[:, None]
+
+
+def complete_block_ranking(scores: np.ndarray) -> np.ndarray:
+    """Return average ranks and the Friedman statistic and p-value."""
+    from scipy.stats import friedmanchisquare, rankdata
+
+    test = friedmanchisquare(*scores.T)
+    return np.r_[rankdata(scores, axis=1).mean(axis=0), test.statistic, test.pvalue][None, :]
+
+
+_RANKING_REFERENCE_SCRIPT = """
+from importlib.metadata import version
+import json
+import platform
+import sys
+
+import numpy as np
+from benchmarks.cross_binding.diagnostic_live_cases import complete_block_ranking, RANKING_REFERENCE_PACKAGES
+
+print(json.dumps({"Python": platform.python_version(), **{name: version(name) for name in RANKING_REFERENCE_PACKAGES}}))
+np.savetxt(sys.stdout, complete_block_ranking(np.loadtxt(sys.stdin, delimiter=",", ndmin=2)), delimiter=",")
+"""
+
+
+def external_ranking_reference(scores: np.ndarray) -> tuple[np.ndarray, dict[str, str]]:
+    """Use the locked SciPy environment when the host uses a different version."""
+    interpreter = os.environ.get("N4M_SCIPY_FITPACK_PYTHON")
+    if not interpreter:
+        raise RuntimeError(
+            "Set N4M_SCIPY_FITPACK_PYTHON to the NumPy 1.26.4 and SciPy 1.11.4 reference environment"
+        )
+    stream = StringIO()
+    np.savetxt(stream, scores, delimiter=",")
+    completed = subprocess.run(
+        [interpreter, "-c", _RANKING_REFERENCE_SCRIPT],
+        cwd=Path(__file__).resolve().parents[2],
+        env={name: value for name, value in os.environ.items() if name != "PYTHONPATH"},
+        input=stream.getvalue(),
+        text=True,
+        capture_output=True,
+        check=True,
+        timeout=60,
+    )
+    header, *values = completed.stdout.splitlines()
+    versions = json.loads(header)
+    if {name: versions[name] for name in RANKING_REFERENCE_PACKAGES} != RANKING_REFERENCE_PACKAGES:
+        raise ValueError(f"Unexpected ranking reference environment: {versions}")
+    return np.loadtxt(values, delimiter=",", ndmin=2), versions
 
 
 _RELATIVE_GAIN_SCRIPT = """

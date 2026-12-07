@@ -272,7 +272,10 @@ def scenario_from_live(case, name: str) -> dict:
     external = None
     if case.external_reference:  # evaluated in a separate interpreter, which reports its versions
         reference, versions = reference
-        external = {"interpreter": os.environ.get("N4M_STATSMODELS_PYTHON"), "versions": versions}
+        interpreter = os.environ.get("N4M_SCIPY_FITPACK_PYTHON")
+        if case.method == diagnostic_live_cases.RELATIVE_GAIN:
+            interpreter = os.environ.get("N4M_STATSMODELS_PYTHON") or interpreter or sys.executable
+        external = {"interpreter": interpreter, "versions": versions}
     expected = np.atleast_2d(np.asarray(reference, float))
     scenario = {
         "id": f"live-spectral/{case.method}/{name}/{case.variant}", "method": case.method,
