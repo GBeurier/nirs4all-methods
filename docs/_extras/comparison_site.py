@@ -35,6 +35,7 @@ from comparison_hardware import add_thread_scaling, attach_hardware, timing_hard
 from comparison_inventory import (
     SDK_VALIDATION_ROUTES,
     VALIDATION_ROUTES,
+    apply_audited_validation,
     native_binding_gaps,
     validation_inventory,
     write_validation_csv,
@@ -46,7 +47,7 @@ from comparison_matched_spectral import (
     load_matched_direct_spectral,
     matched_direct_spectral_protocols,
 )
-from comparison_pipeline import configure_pipeline_preview, stage_pipeline_preview
+from comparison_pipeline import configure_pipeline_preview, pipeline_index_bytes, stage_pipeline_preview
 from comparison_registry import (
     MB_PLS_RECEIPT,
     VARIANT_RECEIPT,
@@ -583,9 +584,27 @@ def configure_comparison(app, docs):
     app.config.html_context["comparison_sets"] = [(key, labels[key]) for key in views]
     app.config.html_context["comparison_primary_file"] = next(iter(views.values()))["source"]
     reports = companions.get("catalog-execution-v1.json", ({}, None))[0].get("methods", {})
+    from scripts import sdk_release_matrix as release_matrix
+
+    methods = {method["id"]: method for view in views.values() for method in view["methods"]}
+    matrix = None
+    if pipeline_preview is not None and predict_path:
+        index_bytes = pipeline_index_bytes(pipeline_entries, methods)
+        matrix = release_matrix.build_matrix(
+            pipeline_preview, views["predict"], Path(predict_path).parent,
+            reports, evidence["release_sha"], evidence["source_dirty"], projected_index=index_bytes,
+        )
+        if public_revision and not matrix["release_ready"]:
+            raise ValueError(release_matrix.gap_message(matrix))
+        apply_audited_validation(views["predict"], matrix, reports)
     inventory = validation_inventory(views.get("predict", {"methods": []}), reports)
     direct_binding_gaps = {row["id"]: missing for group in inventory for row in group["rows"]
                            if (missing := native_binding_gaps(row))}
+    if public_revision and direct_binding_gaps:
+        count = sum(map(len, direct_binding_gaps.values()))
+        examples = ", ".join(sorted(direct_binding_gaps)[:5])
+        raise ValueError(f"{count} standalone binding checks remain on {len(direct_binding_gaps)} methods. "
+                         f"Examples include {examples}.")
     if any(group["rows"] for group in inventory):
         app.config.html_context["validation_inventory"] = inventory
         app.config.html_context["validation_routes"] = VALIDATION_ROUTES
@@ -610,29 +629,17 @@ def configure_comparison(app, docs):
         out = Path(app.outdir) / "_static"
         out.mkdir(exist_ok=True)
         _stage_ui(package, out)
-        methods = {method["id"]: method for view in views.values() for method in view["methods"]}
         stage_pipeline_preview(pipeline_preview, pipeline_entries, docs.parent, out, methods)
         if public_revision:
             from scripts.stage_qualified_site import SDK_SITE_RECEIPT, sdk_site_receipt
 
             sdk_receipt = sdk_site_receipt(out / "pipeline-preview", public_revision, set(reports))
             _write(out / SDK_SITE_RECEIPT, sdk_receipt)
-        from scripts import sdk_release_matrix as release_matrix
-
         (out / release_matrix.MATRIX_RECEIPT).unlink(missing_ok=True)
-        matrix = None
-        if pipeline_preview is not None and predict_path:
-            # Development previews publish the incomplete matrix; a release site must be complete.
-            matrix = release_matrix.build_matrix(
-                out / "pipeline-preview", views["predict"], Path(predict_path).parent,
-                reports, evidence["release_sha"], evidence["source_dirty"])
-            if public_revision and not matrix["release_ready"]:
-                raise ValueError(release_matrix.gap_message(matrix))
-            if public_revision and direct_binding_gaps:
-                count = sum(map(len, direct_binding_gaps.values()))
-                examples = ", ".join(sorted(direct_binding_gaps)[:5])
-                raise ValueError(f"{count} standalone binding checks remain on {len(direct_binding_gaps)} methods. "
-                                 f"Examples include {examples}.")
+        if matrix is not None:
+            published = (out / "pipeline-preview" / "index.json").read_bytes()
+            if hashlib.sha256(published).hexdigest() != matrix["sdk_index_sha256"]:
+                raise ValueError("The published pipeline index differs from the audited index")
             _write(out / release_matrix.MATRIX_RECEIPT, matrix)
         if role_cpu is not None:
             _write(out / ROLE_CPU, role_cpu)

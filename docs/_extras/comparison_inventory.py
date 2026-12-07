@@ -355,6 +355,32 @@ def _first_failure_url(method, failures):
     })
 
 
+def apply_audited_validation(view, matrix, reports):
+    """Resolve pending catalog statuses from the current Native and SDK evidence."""
+    if matrix["errors"]:
+        return
+    for method in view["methods"]:
+        audit = matrix["methods"].get(method["id"])
+        if not audit or not audit["complete"] or not method.get("validation"):
+            continue
+        failures = _failed_scenarios(method)
+        if any(not scenario.get("reviewedLimit") for scenario in failures):
+            continue
+        cells = _matrix_cells(method, reports.get(method["id"], {}))
+        native = cells["native_c_abi"]["state"]
+        if native_binding_gaps({"cells": cells}) or (
+            native not in {"pass", "partial", "na"} and not (native == "fail" and failures)
+        ):
+            continue
+        limits = [scenario["reviewedLimit"] for scenario in failures]
+        current = method.get("pipelineValidation") or {}
+        if current.get("status") == "partial":
+            limits.append(current["reason"])
+        if limits:
+            method["validation"].update(status="partial", reason=" · ".join(dict.fromkeys(limits)))
+        else:
+            method["validation"].update(status="validated", reason="The required checks passed for the tested configurations.")
+
 
 def validation_inventory(view, reports=None):
     """List each catalog method once, preserving its documented category and outcome."""

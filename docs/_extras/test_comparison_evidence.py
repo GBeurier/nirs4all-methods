@@ -51,6 +51,21 @@ def test_sparse_pls_da_registry_control_cannot_be_chosen_as_external_reference()
     assert method["canonicalReference"]["kind"] == "native"
 
 
+def test_current_matrix_resolves_a_stale_pending_status_and_preserves_a_reviewed_limit(monkeypatch):
+    import comparison_inventory as inventory
+
+    cells = {route: {"state": "pass"} for route, _, _ in inventory.BINDING_VALIDATION_ROUTES}
+    monkeypatch.setattr(inventory, "_matrix_cells",
+                        lambda method, _: {**cells, "native_c_abi": {"state": "fail" if method["id"] == "limit" else "pass"}})
+    methods = [{"id": key, "validation": {"status": "pending"}, "scenarios": []}
+               for key in ("qualified", "limit", "missing")]
+    methods[1]["scenarios"] = [{"status": "fail", "reviewedLimit": "Documented numerical difference."}]
+    matrix = {"errors": [], "methods": {m["id"]: {"complete": m["id"] != "missing"} for m in methods}}
+    inventory.apply_audited_validation({"methods": methods}, matrix, {})
+    assert [m["validation"]["status"] for m in methods] == ["validated", "partial", "pending"]
+    assert methods[1]["validation"]["reason"] == "Documented numerical difference."
+
+
 def test_diagnostic_api_limit_replaces_missing_binding_row_but_keeps_passed_hosts():
     from comparison_bindings import add_missing_bindings
     from comparison_standalone import add_matched_diagnostics, diagnostic_protocols
