@@ -52,7 +52,12 @@ from hashlib import sha256
 from pathlib import Path
 
 from benchmarks.cross_binding import reference_adoption, wasm_replay_runtimes
-from benchmarks.cross_binding.diagnostic_external_boundaries import FIELD as DIAGNOSTIC_BOUNDARIES
+from benchmarks.cross_binding.diagnostic_direct_evidence import (
+    FIELD as DIAGNOSTIC_DIRECT,
+)
+from benchmarks.cross_binding.diagnostic_external_boundaries import (
+    FIELD as DIAGNOSTIC_BOUNDARIES,
+)
 from benchmarks.cross_binding.diagnostic_procedure_routes import (
     RECEIPT as PROCEDURE_HOST_RECEIPT,
 )
@@ -70,7 +75,7 @@ ADDITIVE_CASE_KEYS = frozenset({"variantArchives", "cppNative", "cppReference", 
                                 "diagnosticReferenceRefresh", "stockPredictionReference",
                                 "buildConformance", "diagnosticBuilds", "partitionBuilds", "selectionBuilds",
                                 "hostChecks", "libraryArchives", "referenceIdentity", "directControls",
-                                DIAGNOSTIC_BOUNDARIES, MDATOOLS_MONITORING, RETENTION_HOSTS, STACK_HOSTS})
+                                DIAGNOSTIC_DIRECT, DIAGNOSTIC_BOUNDARIES, MDATOOLS_MONITORING, RETENTION_HOSTS, STACK_HOSTS})
 # Scenario fields that a richer later staging of the same case may add to: a list may only grow, every earlier entry kept
 # (``variants`` is checked on its own; ``libraries`` lists the third-party results a re-staging attached to the same archives).
 ADDITIVE_SCENARIO_KEYS = frozenset({"libraries"})
@@ -1169,7 +1174,9 @@ def stager_verify(preview: Path, core_sdk: Path, node: str, lineage: dict | None
     from concurrent.futures import ThreadPoolExecutor
 
     from benchmarks.cross_binding import stage_spectral_sdk_preview as stager
-    from benchmarks.cross_binding.cpp_pipeline_reference_evidence import apply_cpp_pipeline_runs
+    from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
+        apply_cpp_pipeline_runs,
+    )
 
     catalog = json.loads((preview / "index.json").read_bytes())
     source_of = {}
