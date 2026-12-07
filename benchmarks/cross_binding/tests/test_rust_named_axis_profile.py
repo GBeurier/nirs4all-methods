@@ -133,7 +133,10 @@ def test_the_collector_checks_a_real_rust_named_axis_run(linkage):
     detail = {"recipe": {"language": "JavaScript", "inputProfile": NAMED_AXIS_PROFILE,
                          "pipeline": [{"class": f"n4m:{method}", "params": params}, WASM_TERMINAL]}}
     library_sha = hashlib.sha256(LIBRARY.resolve().read_bytes()).hexdigest()
-    (comparison,) = rust.archived_rust_case(source, deepcopy(raw), detail, {}, case, args, library_sha)["comparisons"]
+    executable_sha = rust.file_sha(args.rust_executable)
+    record = rust.archived_rust_case(source, deepcopy(raw), detail, {}, case, args, library_sha, executable_sha)
+    (comparison,) = record["comparisons"]
+    assert record["runs"][0]["runtime"]["rust_executable_sha256"] == executable_sha
     assert comparison["status"] == "pass" and comparison["axis_basis"] == "archived_axis"
     for path, value in ((("recipe", "fit_inputs"), {}), (("recipe", "input_profile"), None),
                         (("runtime", "axis_steps"), []), (("runtime", "calibration_target"), "archived_binary32"),
@@ -141,11 +144,11 @@ def test_the_collector_checks_a_real_rust_named_axis_run(linkage):
         altered = deepcopy(raw)
         altered[path[0]][path[1]] = value
         with pytest.raises(ValueError):
-            rust.archived_rust_case(source, altered, detail, {}, case, args, library_sha)
+            rust.archived_rust_case(source, altered, detail, {}, case, args, library_sha, executable_sha)
     relabelled = deepcopy(raw)
     relabelled["outputs"][0]["axis_unit"] = "nm"
     with pytest.raises(ValueError):
-        rust.archived_rust_case(source, relabelled, detail, {}, case, args, library_sha)
+        rust.archived_rust_case(source, relabelled, detail, {}, case, args, library_sha, executable_sha)
 
 
 @REAL

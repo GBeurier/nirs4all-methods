@@ -121,6 +121,17 @@ def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def file_sha(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def verify_executables(executable_digests: dict[Path, str]) -> None:
+    for path, digest_before in executable_digests.items():
+        if file_sha(path) != digest_before:
+            raise ValueError(f"{path}: Rust executable changed during qualification")
+
+
 def archived_dataset(archive: Path, verified: dict) -> dict:
     """Parse the exact dataset bytes that Core verified, preserving their JSON numbers."""
     with zipfile.ZipFile(archive) as package:
@@ -132,7 +143,8 @@ def archived_dataset(archive: Path, verified: dict) -> dict:
     return json.loads(data)
 
 
-def rust_case(source: dict, raw: dict, indexed: dict, args, library_sha: str) -> dict:
+def rust_case(source: dict, raw: dict, indexed: dict, args, library_sha: str,
+              executable_sha: str) -> dict:
     """Verify one Rust output against its source identities and compare its spectra."""
     identity, recorded = raw["runtime"], source["run"]["runtime"]
     if (
@@ -198,7 +210,7 @@ def rust_case(source: dict, raw: dict, indexed: dict, args, library_sha: str) ->
         raise ValueError(
             "Rust Core did not reproduce its spectra from its fitted state"
         )
-    identity["rust_executable_sha256"] = sha(args.rust_executable.read_bytes())
+    identity["rust_executable_sha256"] = executable_sha
     runs = {
         raw["id"]: raw,
         DIRECT: direct,
@@ -264,7 +276,7 @@ def axis_basis(method: str, params: dict, entry: dict, paired: bool) -> str:
 
 
 def archived_rust_case(source: dict, raw: dict, detail: dict, manifest: dict, case_id: str,
-                       args, library_sha: str) -> dict:
+                       args, library_sha: str, executable_sha: str) -> dict:
     """Verify one Rust run of an archived Python SDK spectra case and compare its spectra."""
     method = source["run"]["method"]
     identity, recorded = raw["runtime"], source["run"]["runtime"]
@@ -356,7 +368,7 @@ def archived_rust_case(source: dict, raw: dict, detail: dict, manifest: dict, ca
     ):
         raise ValueError(f"{case_id}: Rust did not fit and transform the archived inputs")
     identity.update(
-        rust_executable_sha256=sha(args.rust_executable.read_bytes()),
+        rust_executable_sha256=executable_sha,
         source_archive_sha256=source["sha256"],
         source_dataset_sha256=source["datasetSha256"],
     )
@@ -375,7 +387,10 @@ def archived_rust_case(source: dict, raw: dict, detail: dict, manifest: dict, ca
 
 
 def archived_campaign(args) -> int:
-    library_sha = sha(args.native_library.resolve().read_bytes())
+    library_sha = file_sha(args.native_library.resolve())
+    executables = dict.fromkeys([args.rust_executable, *(path for _, path in args.cold_executable)])
+    executable_digests = {path: file_sha(path) for path in executables}
+    executable_sha = executable_digests[args.rust_executable]
     roles = role_methods(args.revision)
     if args.named_axis:
         roles = {**roles, **SDK_WRAPPERS}
@@ -406,7 +421,7 @@ def archived_campaign(args) -> int:
                     continue
                 try:
                     matched = archived_rust_case(source, json.loads(response.stdout), detail, manifest,
-                                                 case["id"], args, library_sha)
+                                                 case["id"], args, library_sha, executable_sha)
                 except ValueError as error:
                     execution_errors.append({"method": method, "case": case["id"], "error": str(error)})
                     continue
@@ -449,7 +464,8 @@ def archived_campaign(args) -> int:
             if sealed["recipe"].get("input_profile") == POSITIONAL_PROFILE:
                 verify_positional_run(method, source, sealed, case["comparisons"][0], WASM_TERMINAL)
             if sealed["recipe"].get("input_profile") in {NAMED_AXIS_PROFILE, POSITIONAL_PROFILE}:
-                cold.extend(cold_verify(args, sealed_path, sealed, library_sha))
+                cold.extend(cold_verify(args, sealed_path, sealed, library_sha, executable_digests))
+    verify_executables(executable_digests)
     summary = {
         "schema_version": 1,
         "profile": ARCHIVED_PROFILE,
@@ -462,7 +478,7 @@ def archived_campaign(args) -> int:
             "python": sys.version.split()[0],
             "native_library": str(args.native_library.resolve()),
             "native_library_sha256": library_sha,
-            "rust_executable_sha256": sha(args.rust_executable.read_bytes()),
+            "rust_executable_sha256": executable_sha,
             "core_version": manifest_runtime["core_version"],
             "core_revision": manifest_runtime["core_revision"],
             "methods_crate_version": manifest_runtime["methods_crate_version"],
@@ -500,7 +516,8 @@ def archived_campaign(args) -> int:
     return 1 if execution_errors or summary["failures"] or failed_cold else 0
 
 
-def cold_verify(args, sealed_path: Path, sealed: dict, library_sha: str) -> list[dict]:
+def cold_verify(args, sealed_path: Path, sealed: dict, library_sha: str,
+                executable_digests: dict[Path, str]) -> list[dict]:
     """Refit each sealed named-axis receipt from its stored recipe and dataset in fresh processes.
 
     The archive holds the pipeline and its results only. Every given executable (this linkage, and
@@ -513,7 +530,7 @@ def cold_verify(args, sealed_path: Path, sealed: dict, library_sha: str) -> list
         response = run_rust(args, "--replay", sealed_path, args.native_library, args.revision,
                             executable=executable)
         row = {"archive": str(sealed_path.relative_to(args.output)), "archive_sha256": sealed["sha256"],
-               "replay_linkage": linkage, "executable_sha256": sha(executable.read_bytes()),
+               "replay_linkage": linkage, "executable_sha256": executable_digests[executable],
                "exit": response.returncode}
         try:
             report = json.loads(response.stdout)
@@ -546,7 +563,8 @@ def cold_verify(args, sealed_path: Path, sealed: dict, library_sha: str) -> list
 
 def matched_campaign(args) -> int:
     summary = json.loads((args.evidence / "summary.json").read_bytes())
-    library_sha = sha(args.native_library.resolve().read_bytes())
+    library_sha = file_sha(args.native_library.resolve())
+    executable_sha = file_sha(args.rust_executable)
     if (
         summary["revision"] != args.revision
         or summary["environment"]["builds"][PORTABLE]["library_sha256"] != library_sha
@@ -576,7 +594,7 @@ def matched_campaign(args) -> int:
                     f"{method}/{indexed['id']}: {response.stderr.decode()}"
                 )
             case = rust_case(
-                source, json.loads(response.stdout), indexed, args, library_sha
+                source, json.loads(response.stdout), indexed, args, library_sha, executable_sha
             )
             cases.append((case, source))
             checks.extend(case["comparisons"])
@@ -607,6 +625,7 @@ def matched_campaign(args) -> int:
                     "dataset_sha256": replayed["datasetSha256"],
                 }
             )
+    verify_executables({args.rust_executable: executable_sha})
     kinds = sorted({check["comparison_kind"] for check in checks})
     result = {
         "schema_version": 1,
@@ -616,7 +635,7 @@ def matched_campaign(args) -> int:
         "source_summary_sha256": sha((args.evidence / "summary.json").read_bytes()),
         "native_library": str(args.native_library.resolve()),
         "native_library_sha256": library_sha,
-        "rust_executable_sha256": sha(args.rust_executable.read_bytes()),
+        "rust_executable_sha256": executable_sha,
         "counts": {
             "methods": len(
                 {path.parent.name for path in (args.output / "raw").glob("*/*.json")}

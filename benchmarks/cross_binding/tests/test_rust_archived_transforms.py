@@ -15,7 +15,9 @@ from benchmarks.cross_binding.rust_pls_qualification.collect_rust_transforms imp
     archived_inputs,
     archived_rust_case,
     axis_basis,
+    file_sha,
     refusal,
+    verify_executables,
 )
 
 SNV = "preprocessing.scatter.snv"
@@ -93,7 +95,19 @@ def rust_run(args, library_sha, source, inputs, values, *, basis, target, fit_in
 
 def measure(args, library_sha, source, raw):
     detail = plan(source["run"]["method"], source, MANIFEST, ROLES)[1]
-    return archived_rust_case(source, raw, detail, MANIFEST, "case", args, library_sha)
+    return archived_rust_case(
+        source, raw, detail, MANIFEST, "case", args, library_sha, file_sha(args.rust_executable)
+    )
+
+
+def test_pinned_executable_digest_refuses_a_replacement(tmp_path):
+    executable = tmp_path / "host"
+    executable.write_bytes(b"rust")
+    pinned = {executable: file_sha(executable)}
+    verify_executables(pinned)
+    executable.write_bytes(b"another build")
+    with pytest.raises(ValueError, match="Rust executable changed during qualification"):
+        verify_executables(pinned)
 
 
 def test_archived_inputs_use_row_ordinal_or_binary32_targets_and_pair_by_fit_order():
