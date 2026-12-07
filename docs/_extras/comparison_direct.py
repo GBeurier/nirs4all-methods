@@ -83,6 +83,20 @@ def live_diagnostic_identity(method, symbol, versions):
 
 def augmentation_reference_identity(method, symbol, versions):
     """Publish the seeded SciPy oracle shared by direct and SDK augmentation runs."""
+    if (method == "augmentation.mixup.local_mixup"
+            and symbol in {"scipy_reference.PCG64Mixup", "NumPy PCG64 beta and permutation; SciPy squared Euclidean neighbors"}
+            and all(versions.get(package) for package in ("numpy", "scipy"))):
+        calls = (("numpy", "numpy.random.PCG64"), ("scipy", "scipy.spatial.distance.cdist"),
+                 ("numpy", "numpy.argsort"), ("numpy", "numpy.random.Generator.choice"),
+                 ("numpy", "numpy.random.Generator.beta"))
+        return {"name": "NumPy + SciPy", "implementationName": "NumPy + SciPy", "language": "Python",
+                "symbol": "scipy.spatial.distance.cdist + seeded convex mixing",
+                "version": f"numpy {versions['numpy']}, scipy {versions['scipy']}",
+                "composition": {"scope": "Squared Euclidean neighbours excluding the calibration row itself, "
+                                         "followed by seeded partner selection and beta-weighted mixing",
+                                "components": [{"language": "Python", "package": package,
+                                                "version": versions[package], "callable": call}
+                                               for package, call in calls]}}
     if not (method.startswith("augmentation.") and (calls := AUGMENTATION_REFERENCE_CALLS.get(symbol))
             and versions.get("numpy") and versions.get("scipy")):
         return {}

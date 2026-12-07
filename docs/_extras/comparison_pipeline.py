@@ -46,6 +46,7 @@ from benchmarks.cross_binding.mdatools_monitoring import FIELD as MDATOOLS_MONIT
 from benchmarks.cross_binding.mdatools_monitoring import (
     library_rows as mdatools_monitoring_rows,
 )
+from benchmarks.cross_binding.pipeline_qualification import MIXED_CALIBRATION
 from benchmarks.cross_binding.pipeline_reference_checks import add_reference_checks
 from benchmarks.cross_binding.qualify_mb_pls_r import (
     EQUAL_BLOCK_EXTERNAL_NOTE,
@@ -108,6 +109,10 @@ def _annotate_pipeline_references(root, entries, revision=None):
                 if (language == "Python" and type(seed) is int and step.get("params", {}).get("seed") == seed
                         and step.get("shared_profile", [])[:1] == [method]):
                     reference.update(augmentation_reference_identity(method, step.get("reference_symbol"), runtime))
+            if method == "augmentation.mixup.local_mixup" and case.get("partition") == MIXED_CALIBRATION:
+                step = next((node for node in recipe["pipeline"] if node["id"] == "augmenter"), {})
+                if language == "Python" and type(step.get("params", {}).get("seed")) is int:
+                    reference.update(augmentation_reference_identity(method, step.get("operator"), runtime))
             if (method == EQUAL_BLOCK_METHOD and language == "R"
                     and recipe["pipeline"][-1].get("call") == "multiblock::mbpls"
                     and recipe["pipeline"][-1].get("params", {}).get("blockScale") == "none"):

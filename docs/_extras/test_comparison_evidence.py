@@ -215,6 +215,32 @@ def test_wavelet_reference_requires_the_attested_threshold_sequence():
     assert direct["composition"]["components"][1]["callable"] == "numpy.median"
 
 
+def test_family_receipts_keep_the_shared_reference_identity():
+    from comparison_direct import (
+        augmentation_reference_identity,
+        wavelet_reference_identity,
+    )
+    from comparison_families import add_family_evidence
+
+    cases = (
+        ("preprocessing.wavelets.wavelet_denoise", "pywt.wavedec/threshold/waverec",
+         {"PyWavelets": "1.10.0", "numpy": "2.5.5"}, wavelet_reference_identity, "pywt.wavedec+pywt.threshold+pywt.waverec"),
+        ("augmentation.mixup.local_mixup", "NumPy PCG64 beta and permutation; SciPy squared Euclidean neighbors",
+         {"numpy": "2.5.5", "scipy": "1.18.1"}, augmentation_reference_identity, "scipy_reference.PCG64Mixup"),
+    )
+    for method, direct, versions, identity, sdk in cases:
+        view = {"methods": [{"id": method, "scenarios": []}], "scenarioCount": 0}
+        cell = {"method": method, "source_kind": "independent_reference", "status": "pass",
+                "scenario": {"id": "case", "seed": 7, "inputs": {"X": {"shape": [2, 2]}}},
+                "canonical_reference": "ref", "operands": {"ref": {"symbol": direct, "versions": versions,
+                                                                      "status": "measured"}}, "comparisons": []}
+        add_family_evidence(view, {"schema_version": 1, "cells": [cell]})
+        observed = view["methods"][0]["scenarios"][0]["reference"]
+        expected = identity(method, sdk, versions)
+        assert expected
+        assert {key: observed[key] for key in expected} == expected
+
+
 def test_spectral_quality_sdk_reference_matches_direct_numpy_only_for_the_recorded_filter():
     from comparison_reference import (
         attach_canonical_reference,

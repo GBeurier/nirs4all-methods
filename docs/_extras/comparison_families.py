@@ -2,6 +2,10 @@
 from pathlib import PurePosixPath
 
 from comparison_data import check_outcome, seed_fields
+from comparison_direct import (
+    augmentation_reference_identity,
+    wavelet_reference_identity,
+)
 
 from benchmarks.parity_timing.reference_identity import (
     independent_implementation,
@@ -63,6 +67,10 @@ def _replay(cell):
         "status": reference["status"],
         "note": " · ".join(filter(None, (case.get("description"), reference.get("reason")))),
     }
+    method = cell.get("method", "")
+    reference_row.update(wavelet_reference_identity(method, reference["symbol"], versions))
+    if type(case.get("seed")) is int:
+        reference_row.update(augmentation_reference_identity(method, reference["symbol"], versions))
     if reference.get("source_sha256") and reference.get("version"):
         reference_row["symbol"] = reference["symbol"]
         reference_row["note"] += f" · GNU Octave {reference['version']}"
