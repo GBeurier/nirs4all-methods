@@ -122,15 +122,17 @@ def run_case(case: Case, args: argparse.Namespace) -> list[dict]:
         "--out-csv",
         str(csv_path),
     ]
-    with (run_dir / "execution.log").open("w") as log:
-        subprocess.run(
+    log_path = run_dir / "execution.log"
+    with log_path.open("w") as log:
+        result = subprocess.run(
             command,
             cwd=REPO,
-            check=True,
             stdout=log,
             stderr=subprocess.STDOUT,
             env={**os.environ, "N4M_BENCH_DATA_DIR": str(data_dir)},
         )
+    if result.returncode:
+        raise RuntimeError(f"{case.name}: registry execution exited with code {result.returncode}. See {log_path}")
     recorded = load_existing_records(csv_path)
     rows = export(
         recorded,
@@ -221,7 +223,7 @@ def main() -> int:
         cells.extend(run_case(case, args))
         write_report(args, cells, "incomplete")
     write_report(args, cells, "complete")
-    return int(any(cell["status"] == "missing_native" for cell in cells))
+    return int(any(cell["status"] in {"missing_native", "native_error"} for cell in cells))
 
 
 if __name__ == "__main__":

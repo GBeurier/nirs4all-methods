@@ -3365,6 +3365,9 @@ controls vary the analytical input scale and offset. Separate held-out
 scenarios cover predictor parameters. The dedicated binding and family
 receipts record method-specific randomness, analytical checks and refusals.
 
+For builds outside the checkout's `build` directory, set `N4M_BENCH_BUILD_ROOT`
+to the directory containing the CMake preset build directories.
+
 ```sh
 evidence=/tmp/qualification-evidence
 revision=$(git rev-parse HEAD)

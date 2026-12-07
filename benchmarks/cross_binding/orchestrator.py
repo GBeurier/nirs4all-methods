@@ -131,14 +131,10 @@ def registry_reference_backends_for(algo: str) -> list[tuple[str, str, str, str,
                     display_lang, ref["library"], "external"))
     return out
 
-# libn4m build → libpath. Used for the cpp variant sweep: each build
-# corresponds to a distinct OpenMP / BLAS / CUDA tier of the C kernel.
+BUILD_ROOT = Path(os.environ.get("N4M_BENCH_BUILD_ROOT", REPO / "build")).resolve()
 LIBP4A_BUILDS = {
-    "dev-release": str(REPO / "build/dev-release/cpp/src"),  # native scalar, no BLAS, no OMP
-    "blas-on":     str(REPO / "build/blas-on/cpp/src"),       # BLAS only
-    "omp-on":      str(REPO / "build/omp-on/cpp/src"),        # OMP only
-    "blas-omp":    str(REPO / "build/blas-omp/cpp/src"),      # BLAS + OMP
-    "cuda-on":     str(REPO / "build/cuda-on/cpp/src"),       # BLAS + CUDA
+    preset: str(BUILD_ROOT / preset / "cpp/src")
+    for preset in ("dev-release", "blas-on", "omp-on", "blas-omp", "cuda-on")
 }
 
 # An optional alternate runtime prefix. With no override, drivers use PATH.
@@ -426,16 +422,8 @@ def run_backend(name: str, script: str, language: str, tier: str,
     # Externals don't care about libn4m build; pls4all backends do.
     lib_dir = LIBP4A_BUILDS[libp4a_build]
     env["PLS4ALL_LIB_DIR"] = lib_dir
-    # PLS4ALL_LIB_PATH is the env var actually honoured by
-    # `pls4all._ffi._load_library` to override library discovery. Without
-    # it the per-build sweep silently runs against whichever libn4m the
-    # importer finds first (auditwheel sibling / pip-installed wheel /
-    # build/dev-release), making the build column degenerate.
-    # Post-merge rename: libn4m.so -> libn4m.so. Prefer the new name and
-    # fall back to the legacy one for build trees that still produce libn4m.
-    _libn4m = os.path.join(lib_dir, "libn4m.so")
-    _libp4a = os.path.join(lib_dir, "libn4m.so")
-    env["PLS4ALL_LIB_PATH"] = _libn4m if os.path.exists(_libn4m) else _libp4a
+    # Pin the loader to the library selected for this cell.
+    env["PLS4ALL_LIB_PATH"] = str(Path(lib_dir) / "libn4m.so")
     env["BENCH_LIBP4A_BUILD"] = libp4a_build
     paths = [lib_dir]
     if PLS4ALL_R_ENV:
@@ -1316,6 +1304,11 @@ def main():
         pending_cells.append(cell)
 
     # ---- Phase 4: run pending cells in a ThreadPoolExecutor ----
+    for build in sorted({cell["build"] for cell in pending_cells if cell["kind"] != "external"}):
+        library = Path(LIBP4A_BUILDS[build]) / "libn4m.so"
+        if not library.is_file():
+            parser.error(f"Build {build} before running parity. Missing {library}. "
+                         "For a separate build directory, set N4M_BENCH_BUILD_ROOT.")
     workers = max(1, int(args.workers))
     if pending_cells:
         print(f"# Running {len(pending_cells)} cells with {workers} parallel "
