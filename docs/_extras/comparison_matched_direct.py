@@ -516,6 +516,30 @@ def _retention_direct(root, method, case, scenario, recipe, runtime, revision):
 
 def project_matched_direct(root, method, case, scenario, recipe, runtime, revision):
     """Recompute the portable and variant CLI edges from their own recorded arrays."""
+    if case.get("kind") == "spectra":
+        from benchmarks.cross_binding import spectral_direct_evidence as direct
+
+        if direct.FIELD in case:
+            path = (root / case[direct.FIELD]).resolve()
+            if path != root / method / case["id"] / "spectral-direct.json":
+                raise ValueError(f"{method}/{case['id']}: invalid standalone spectral receipt path")
+            cpp, reference, identity = direct.operands(root, method, case, revision)
+            receipt = json.loads(path.read_bytes())
+            observed = direct.check(case, cpp, reference, identity, receipt)
+            measured = cpp["run"]["runtime"]
+            timing = receipt["timing"]
+            hardware = timing_hardware(timing)
+            saved = scenario["reference"]
+            named = {key: saved[key] for key in ("name", "language", "symbol", "version", "composition") if key in saved}
+            return {"id": f"cli/{case['id']}", "label": case["label"], "status": observed["status"],
+                    "comparisonProtocol": "Direct C++ and reference on matched pipeline inputs",
+                    "reference": {**named, "status": "measured", "milliseconds": timing["reference"],
+                                  "note": "Direct fit and transform of the archived calibration and held-out rows."},
+                    "native": {"name": "n4m", "language": "C++", "symbol": measured["symbol"],
+                               "version": measured["library_version"], "status": "measured",
+                               "executionRoute": "native_c_abi", "milliseconds": timing["cpp"],
+                               "referenceCheck": observed["status"], "referenceDelta": _delta(observed)},
+                    "variants": [], "libraries": [], "hardware": hardware}
     if case.get("kind") == "diagnostics":
         from benchmarks.cross_binding import diagnostic_direct_evidence
 

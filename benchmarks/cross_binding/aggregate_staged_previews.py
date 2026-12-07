@@ -63,6 +63,7 @@ from benchmarks.cross_binding.diagnostic_procedure_routes import (
 )
 from benchmarks.cross_binding.mdatools_monitoring import FIELD as MDATOOLS_MONITORING
 from benchmarks.cross_binding.retention.publication import FIELD as RETENTION_HOSTS
+from benchmarks.cross_binding.spectral_direct_evidence import FIELD as SPECTRAL_DIRECT
 from benchmarks.cross_binding.stack_host_evidence import FIELD as STACK_HOSTS
 
 RECEIPT = "comparison-index.json"
@@ -75,7 +76,8 @@ ADDITIVE_CASE_KEYS = frozenset({"variantArchives", "cppNative", "cppReference", 
                                 "diagnosticReferenceRefresh", "stockPredictionReference",
                                 "buildConformance", "diagnosticBuilds", "partitionBuilds", "selectionBuilds",
                                 "hostChecks", "libraryArchives", "referenceIdentity", "directControls",
-                                DIAGNOSTIC_DIRECT, DIAGNOSTIC_BOUNDARIES, MDATOOLS_MONITORING, RETENTION_HOSTS, STACK_HOSTS})
+                                DIAGNOSTIC_DIRECT, DIAGNOSTIC_BOUNDARIES, MDATOOLS_MONITORING, RETENTION_HOSTS,
+                                SPECTRAL_DIRECT, STACK_HOSTS})
 # Scenario fields that a richer later staging of the same case may add to: a list may only grow, every earlier entry kept
 # (``variants`` is checked on its own; ``libraries`` lists the third-party results a re-staging attached to the same archives).
 ADDITIVE_SCENARIO_KEYS = frozenset({"libraries"})
