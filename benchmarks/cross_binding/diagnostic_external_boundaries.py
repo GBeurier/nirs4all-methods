@@ -14,7 +14,16 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from benchmarks.cross_binding.pipeline_qualification import collect, read_archives, write_json
+from benchmarks.cross_binding.pipeline_qualification import (
+    collect,
+    compare_diagnostic_outputs,
+    read_archives,
+    write_json,
+)
+from benchmarks.cross_binding.sdk_diagnostic_supplements import (
+    EXACT_SHAP_REFERENCE,
+    SHAP,
+)
 
 FIELD = "diagnosticExternalBoundaryRuns"
 DENSITY = "diagnostics.local_density"
@@ -28,10 +37,15 @@ PROFILES = {
     DENSITY: {"identical-unavailable": (LOF,)},
     PRESS: {name: (SKLEARN_PRESS, R_PRESS) for name in ("two-observations-5.0", "two-observations--7.0")},
     ONE_SE: {name: (R_ONE_SE,) for name in ("earlier-within-one-se", "best-means-tied")},
+    SHAP: {name: (EXACT_SHAP_REFERENCE,) for name in ("three-feature-exact_shap", "three-feature-kernel_shap",
+                                                      "additive-permutation")},
 }
-CALLS = {LOF: f"{LOF}.fit", SKLEARN_PRESS: f"{SKLEARN_PRESS}.fit"}
-PACKAGES = {LOF: "scikit-learn", SKLEARN_PRESS: "scikit-learn", R_PRESS: "pls", R_ONE_SE: "pls"}
-IDS = {LOF: "sklearn-lof", SKLEARN_PRESS: "sklearn-pls", R_PRESS: "r-plsr", R_ONE_SE: "r-select-ncomp"}
+BOUNDARY_CALLS = {LOF: f"{LOF}.fit", SKLEARN_PRESS: f"{SKLEARN_PRESS}.fit"}
+CALLS = {**BOUNDARY_CALLS, EXACT_SHAP_REFERENCE: "shap.ExactExplainer.__call__"}
+PACKAGES = {LOF: "scikit-learn", SKLEARN_PRESS: "scikit-learn", R_PRESS: "pls", R_ONE_SE: "pls",
+            EXACT_SHAP_REFERENCE: "shap"}
+IDS = {LOF: "sklearn-lof", SKLEARN_PRESS: "sklearn-pls", R_PRESS: "r-plsr", R_ONE_SE: "r-select-ncomp",
+       EXACT_SHAP_REFERENCE: "shap-exact-explainer"}
 DRIVER = Path(__file__).with_name("qualification_drivers") / "diagnostic_external_boundaries.R"
 INT_FIELDS = {"local_density_status", "refused_calls"}
 
@@ -82,7 +96,10 @@ def measure(source, recipe, rscript, work):
     step = recipe["pipeline"][0]
     implementation = step["implementation"]
     if recipe["language"] == "Python":
-        from benchmarks.cross_binding.run_diagnostic_qualification import runtime, sdk_run
+        from benchmarks.cross_binding.run_diagnostic_qualification import (
+            runtime,
+            sdk_run,
+        )
         from benchmarks.cross_binding.sdk_execution_attestation import attestation_for
 
         output, route, elapsed = sdk_run(source["dataset"], recipe)
@@ -92,7 +109,7 @@ def measure(source, recipe, rscript, work):
                         "elapsed_ms": elapsed, "timing_scope": "One nirs4all.run call through the diagnostic controller"}
     request = work / "boundary.json"
     write_json(request, {"dataset": source["dataset"], "step": step})
-    process = subprocess.run([rscript, "--vanilla", DRIVER, request], capture_output=True, timeout=120)
+    process = subprocess.run([rscript, "--vanilla", DRIVER, request], check=False, capture_output=True, timeout=120)
     if process.returncode:
         raise ValueError(process.stderr.decode().strip())
     observed = json.loads(process.stdout)
@@ -112,8 +129,8 @@ def difference(implementation, output, primary):
         if scores["values"] != [1] * len(statuses) or actual != [0] * len(statuses) or statuses != [4] * len(statuses):
             raise ValueError("The measured local-density boundary has changed")
         return ("Rows with different LOF availability", len(statuses),
-                "The stock estimator regularizes zero reachability distances and returns 1 for every row. "
-                "The exact ratio is undefined on this dataset, so n4m reports the undefined-density status.")
+                ("The stock estimator regularizes zero reachability distances and returns 1 for every row. "
+                 "The exact ratio is undefined on this dataset, so n4m reports the undefined-density status."))
     messages = output["external_refusals"]
     refused = output["fields"]["refused_calls"]["values"]
     expected, reason = {
@@ -134,13 +151,17 @@ def library_rows(root, method, case, sdk, node):
     """Open the paired inputs and actual stock runs, then reconstruct their matrix rows."""
     evidence = case[FIELD]
     yaml = root / "runtime/yaml/index.js"
+    operands = [case["native"], case["reference"]] if method == SHAP else [case["native"]]
     source, *records = read_archives(
-        [root / path for path in [case["native"], *(row["archive"] for row in evidence)]], sdk, node,
+        [root / path for path in [*operands, *(row["archive"] for row in evidence)]], sdk, node,
         packaged_yaml=yaml if yaml.is_file() else None,
     )
     label = source["recipe"]["pipeline"][0]["label"]
     profiles = PROFILES[method][label]
-    baseline, = source["result"]["outputs"]
+    reference = records.pop(0) if method == SHAP else source
+    if reference["datasetSha256"] != source["datasetSha256"]:
+        raise ValueError(f"{case['id']}: different diagnostic inputs")
+    baseline, = reference["result"]["outputs"]
     rows, links = [], []
     for implementation, saved, record in zip(profiles, evidence, records, strict=True):
         run = record["run"]
@@ -157,19 +178,29 @@ def library_rows(root, method, case, sdk, node):
             raise ValueError(f"{case['id']}/{implementation}: the stock SDK run has different provenance")
         if implementation in CALLS:
             attestation = runtime["execution_attestation"]
-            package = attestation["packages"]["scikit-learn"]
+            package = attestation["packages"][PACKAGES[implementation]]
             if (runtime["entrypoint"] != "nirs4all.run" or runtime["route"]["operation"] != "run"
                     or not package["record_verified"]
                     or package["version"] != runtime["library_version"]
-                    or attestation["callables"] != {CALLS[implementation]: 1 if implementation == LOF else 2}):
+                    or attestation["callables"] != {CALLS[implementation]: 2 if implementation == SKLEARN_PRESS else 1}):
                 raise ValueError(f"{case['id']}: the Python SDK did not call the pinned stock function")
         elif runtime["entrypoint"] != "nirs4all::nirs4all_fit" or not runtime.get("driver_sha256"):
             raise ValueError(f"{case['id']}: the R SDK did not execute the stock comparison")
         output, = record["result"]["outputs"]
-        metric, value, note = difference(implementation, output, baseline)
-        rows.append({"name": runtime["library"], "symbol": implementation, "version": runtime["library_version"],
-                     "language": record["recipe"]["language"], "status": "measured", "referenceCheck": "informational",
-                     "externalWarning": True, "referenceDelta": {"metric": metric, "value": value}, "note": note})
+        measured = {"name": runtime["library"], "symbol": implementation, "version": runtime["library_version"],
+                    "language": record["recipe"]["language"], "status": "measured"}
+        if implementation == EXACT_SHAP_REFERENCE:
+            fields = compare_diagnostic_outputs(output, baseline)
+            measured.update(symbol="shap.ExactExplainer", referenceCheck="pass" if all(
+                field["status"] == "pass" for field in fields) else "fail",
+                referenceDelta={"metric": "Maximum absolute diagnostic difference",
+                                "value": max(field["max_absolute_error"] for field in fields)},
+                note="Exact SHAP with the archived predictor, empirical background and query rows.")
+        else:
+            metric, value, note = difference(implementation, output, baseline)
+            measured.update(referenceCheck="informational", externalWarning=True,
+                            referenceDelta={"metric": metric, "value": value}, note=note)
+        rows.append(measured)
         links.append({"label": f"{implementation} SDK archive", "path": relative, "sha256": record["sha256"]})
     return rows, links
 
@@ -198,16 +229,18 @@ def qualify(args):
     methods = {}
     with TemporaryDirectory(prefix="diagnostic-boundaries-") as directory:
         work = Path(directory)
-        for method in PROFILES:
+        for method, profiles in PROFILES.items():
+            if args.method and method not in args.method:
+                continue
             entry = methods[method] = catalog[method]
             shutil.copytree(args.preview / method, args.out / method)
             for case in entry["cases"]:
                 source = read_verified(args.preview / case["native"], args.core_sdk, args.node)
                 label = source["recipe"]["pipeline"][0]["label"]
-                if label not in PROFILES[method]:
+                if label not in profiles:
                     continue
                 runs = []
-                for implementation in PROFILES[method][label]:
+                for implementation in profiles[label]:
                     recipe = alternative(source, implementation)
                     output, runtime = measure(source, recipe, args.rscript, work)
                     runs.append({"id": IDS[implementation], "mode": "in-n4a", "role": "third_party", "recipe": recipe,
@@ -242,6 +275,7 @@ def main():
     parser.add_argument("--core-sdk", type=Path, required=True)
     parser.add_argument("--rscript", default="Rscript")
     parser.add_argument("--node", default="node")
+    parser.add_argument("--method", choices=sorted(PROFILES), action="append")
     args = parser.parse_args()
     if args.replay:
         replay(args)

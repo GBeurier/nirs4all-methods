@@ -577,7 +577,7 @@ class DiagnosticController(OperatorController):
         implementation = node["implementation"]
         extra = {}
         integer_fields = INTEGER_FIELDS
-        if implementation in boundaries.CALLS and implementation in boundaries.PROFILES.get(entry, {}).get(label, ()):
+        if implementation in boundaries.BOUNDARY_CALLS and implementation in boundaries.PROFILES.get(entry, {}).get(label, ()):
             profile = sdk_diagnostic_profiles.profiles()[entry, label]
             if params != profile.parameters:
                 raise ValueError(f"{entry}/{label}: archived stock comparison parameters differ")
