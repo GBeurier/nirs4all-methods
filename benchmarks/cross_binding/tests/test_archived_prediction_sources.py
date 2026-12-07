@@ -88,6 +88,23 @@ def test_recorded_inputs_are_checked_without_a_replay(monkeypatch):
         attest_effective_inputs(source(DIGESTS), {}, None, {**DIGESTS, "x_eval": "0" * 64})
 
 
+def test_cpp_prediction_rejects_a_different_sdk_even_with_recorded_estimator_inputs(monkeypatch):
+    from benchmarks.cross_binding import cpp_pipeline_prediction as cpp
+
+    archive = {**source(DIGESTS), "recipe": {}}
+    archive["run"]["runtime"].update(python="3.11.15", numpy="2.4.6")
+    active_sdk = {
+        **SDK, "sdk": "nirs4all", "python": "3.11.14", "numpy": "1.26.4", "sdk_source_dirty": False,
+    }
+
+    def unexpected_fit(*_):
+        pytest.fail("the C++ learner must not run in a different SDK environment")
+
+    monkeypatch.setattr(cpp, "_sdk_predictions", unexpected_fit)
+    with pytest.raises(ValueError, match="requires the recorded SDK"):
+        cpp.run_prediction(METHOD, archive, None, {}, {"metadata": {}}, active_sdk)
+
+
 def test_an_archive_without_recorded_inputs_needs_the_pinned_runtime():
     with pytest.raises(ValueError, match="provide the pinned Python SDK runtime"):
         attest_effective_inputs(source(), {}, None, DIGESTS)

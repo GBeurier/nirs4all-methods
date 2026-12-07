@@ -68,9 +68,7 @@ def _sdk_predictions(method, scenario, inputs, recipe, build):
     return sdk_predictions(scenario, inputs, recipe, model_factory=model_factory, record_refit_inputs=True)
 
 
-def replay_sdk_prediction_source(archive, inputs, sdk_runtime):
-    """Reproduce the exact archived SDK result and capture the inputs to its final fit."""
-    run = archive["run"]
+def _require_archived_sdk(run, sdk_runtime):
     fields = ("sdk", "sdk_version", "sdk_git_commit", "python", "numpy")
     recorded = prediction_runtime_identity(run["runtime"])
     if (any(recorded.get(key) != sdk_runtime.get(key) for key in fields)
@@ -79,6 +77,12 @@ def replay_sdk_prediction_source(archive, inputs, sdk_runtime):
     for key, package in (("scikit_learn", "scikit-learn"), ("scipy", "scipy")):
         if key in recorded and recorded[key] != version(package):
             raise ValueError(f"{run['scenario']}: source replay requires {package} {recorded[key]}")
+
+
+def replay_sdk_prediction_source(archive, inputs, sdk_runtime):
+    """Reproduce the exact archived SDK result and capture the inputs to its final fit."""
+    run = archive["run"]
+    _require_archived_sdk(run, sdk_runtime)
     if archive["recipe"]["pipeline"][-1].get("qualification_route") == "sdk":
         from benchmarks.cross_binding.run_aom_sdk_qualification import model_factory as original_model
     else:
@@ -97,9 +101,11 @@ def run_prediction(method, archive, reference, inputs, build, sdk_runtime):
     runtime = archive["run"]["runtime"]
     scenario = archive["run"]["scenario"]
     metadata = build["metadata"]
+    source_inputs = runtime.get("effective_input_sha256")
+    if source_inputs is not None:
+        _require_archived_sdk(archive["run"], sdk_runtime)
     result = _sdk_predictions(method, scenario, inputs, recipe, build)
     inputs_observed = result["effective_input_sha256"]
-    source_inputs = runtime.get("effective_input_sha256")
     source_replay = None
     proof = {}
     if source_inputs is None:
