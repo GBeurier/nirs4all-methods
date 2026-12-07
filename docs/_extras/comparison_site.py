@@ -412,7 +412,9 @@ def _stage_arrays(evidence, raw_dir, out):
                 visit(child)
 
     visit(evidence["cells"])
-    if evidence.get("schema") == "nirs4all-methods.matched-diagnostic-hosts.v1":
+    if evidence.get("schema") in {
+        "nirs4all-methods.matched-diagnostic-hosts.v1", "nirs4all-methods.witness-binding-replay.v1",
+    }:
         visit(evidence["scenarios"])
     (out / "arrays").mkdir(exist_ok=True)
     for sha, path in descriptors.items():

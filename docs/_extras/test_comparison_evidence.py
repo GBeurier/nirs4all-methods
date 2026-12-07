@@ -114,14 +114,19 @@ def test_diagnostic_api_limit_replaces_missing_binding_row_but_keeps_passed_host
     assert protocol["route_limits"] == [f"Methods Python: {limited['note']}"]
 
 
-def test_referenced_array_digest_and_path(tmp_path: Path):
+@pytest.mark.parametrize("schema", [None, "nirs4all-methods.witness-binding-replay.v1"])
+def test_referenced_array_digest_and_path(tmp_path: Path, schema):
     run, site = tmp_path / "run", tmp_path / "site"
     (run / "arrays").mkdir(parents=True)
     site.mkdir()
     raw = b"frozen input"
     sha = hashlib.sha256(raw).hexdigest()
     item = {"sha256": sha, "shape": [1], "path": f"arrays/{sha}.npy"}
-    evidence = {"cells": [{"scenario": {"inputs": {"train": item}}, "operands": {}}]}
+    evidence = {"schema": schema, "cells": []}
+    if schema:
+        evidence["scenarios"] = [{"native": {"output": item}}]
+    else:
+        evidence["cells"] = [{"scenario": {"inputs": {"train": item}}, "operands": {}}]
     src = run / item["path"]
     src.write_bytes(raw)
     _stage_arrays(evidence, run, site)

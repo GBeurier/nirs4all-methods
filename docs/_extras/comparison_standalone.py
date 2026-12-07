@@ -205,6 +205,7 @@ def diagnostic_protocols(receipt):
         "cells": [{"catalog_id": case["method"], "status": "expected_refusal" if case["expected_refusal"] else "pass",
                    "scenario": {"id": case["id"], "parameters": case.get("parameters"), "inputs": case["inputs"]},
                    "operation": case["native"]["symbol"], "witness": case["description"],
+                   "test": {"source": case["inputs_embedded_in"]["native"]} if case.get("inputs_embedded_in") else {},
                    "expected_output": "Every supported binding is compared on the recorded data and parameter values.",
                    "route_limits": limits.get(case["id"], [])}
                   for case in receipt["scenarios"]],
