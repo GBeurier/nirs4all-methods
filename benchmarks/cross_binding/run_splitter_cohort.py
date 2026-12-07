@@ -45,6 +45,7 @@ import os
 import shutil
 import subprocess
 from collections import Counter
+from contextlib import ExitStack
 from dataclasses import replace
 from importlib.metadata import version
 from pathlib import Path
@@ -595,17 +596,23 @@ def attach_fold_rows(stage: Path, identifier: str, case: dict, scenario: dict,
         if row["archive"] != f"{case_id}/{row['id']}.n4a":
             raise ValueError(f"{identifier}/{case_id}: {row['id']} must be sealed as <case>/<route>.n4a")
         attached.add(row["id"])
-    for row, check, archive in additions:
-        shutil.copyfile(archive, receipt_path.parent / f"{row['id']}.n4a")
-        original["runs"].append(row)
-        original["comparisons"].append(check)
-    verified = verify_fold_case(stage / identifier, identifier, original, sdk, node)
-    projected_scenario, projected = project_fold_case(verified, identifier, case_id)
+    with ExitStack() as rollback:
+        for row, check, archive in additions:
+            target = receipt_path.parent / f"{row['id']}.n4a"
+            with archive.open("rb") as source, target.open("xb") as destination:
+                rollback.callback(target.unlink, missing_ok=True)
+                shutil.copyfileobj(source, destination)
+            original["runs"].append(row)
+            original["comparisons"].append(check)
+        verified = verify_fold_case(stage / identifier, identifier, original, sdk, node)
+        projected_scenario, projected = project_fold_case(verified, identifier, case_id)
+        temporary = receipt_path.with_suffix(".tmp")
+        rollback.callback(temporary.unlink, missing_ok=True)
+        write_json(temporary, receipt)
+        temporary.replace(receipt_path)
+        rollback.pop_all()
     scenario["variants"] = projected_scenario["variants"]
     case["variantArchives"] = projected["variantArchives"]
-    temporary = receipt_path.with_suffix(".tmp")
-    write_json(temporary, receipt)
-    temporary.replace(receipt_path)
 
 
 def extend_multiresponse(args):

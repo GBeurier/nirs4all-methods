@@ -1,15 +1,45 @@
 """Check the matched splitter cohort protocol without running SDK hosts."""
 
+import json
+
 import numpy as np
 import pytest
 
 from benchmarks.cross_binding.run_splitter_cohort import (
     METHODS,
     R_CODES,
+    attach_fold_rows,
     cohort_cases,
     leakage_audit,
     plan_routes,
 )
+
+
+def test_refused_fold_host_leaves_the_staged_case_unchanged(tmp_path, monkeypatch):
+    method = "splitters.kennard_stone"
+    receipt = tmp_path / method / "case" / "matched-receipt.json"
+    original = {"type": "folds", "case": {"id": "case", "runs": [], "comparisons": []}}
+    receipt.parent.mkdir(parents=True)
+    receipt.write_text(json.dumps(original))
+    archive = tmp_path / "host.n4a"
+    archive.write_bytes(b"staged host archive")
+    case = {"id": "case", "matchedReceipt": str(receipt.relative_to(tmp_path))}
+    scenario = {"variants": []}
+
+    def refuse(*_args):
+        assert (receipt.parent / "host.n4a").is_file()
+        raise ValueError("the DAG-ML source is not an exact clean commit")
+
+    monkeypatch.setattr("benchmarks.cross_binding.run_splitter_cohort.verify_fold_case", refuse)
+    with pytest.raises(ValueError, match="the DAG-ML source is not an exact clean commit"):
+        attach_fold_rows(
+            tmp_path, method, case, scenario,
+            [({"id": "host", "archive": "case/host.n4a"}, {}, archive)], tmp_path, "node",
+        )
+    assert list(receipt.parent.iterdir()) == [receipt]
+    assert json.loads(receipt.read_text()) == original
+    assert "variantArchives" not in case
+    assert scenario == {"variants": []}
 
 
 def test_kennard_stone_test_fraction_keeps_the_fixture_training_count():
