@@ -1494,10 +1494,11 @@ def test_pls_cox_calibration_control_is_distinct_from_a_numpy_package_reference(
 
 
 def test_every_private_port_is_defined_in_this_repository_and_is_no_installable_package():
-    """The set-aside is confirmed from the code, not by name: the class and its algorithm live in the registry module,
-    the library version is a literal of that class, and no environment distribution or module carries the name."""
+    """Check each analytical control's implementation and non-installable publication ID."""
     import importlib.metadata
     import importlib.util
+
+    from docs._extras.comparison_registry import _annotate_recorded_references
 
     registry = pytest.importorskip("benchmarks.parity_timing.registry")
     found = {}
@@ -1511,7 +1512,14 @@ def test_every_private_port_is_defined_in_this_repository_and_is_no_installable_
     sparse = registry.SparsePlsDaPythonReference(2, 0.25, 3)
     found[f"python:{sparse.library_name}"] = sparse
     group_sparse = registry._GroupSparseNumpyReference(2)
-    found[f"python:{group_sparse.library_name}"] = group_sparse
+    assert group_sparse.library_name == "numpy"
+    group_sparse_operand = {"name": group_sparse.library_name, "status": "measured"}
+    _annotate_recorded_references(
+        {"ref_python_numpy": group_sparse_operand},
+        [{"backend": "ref_python_numpy", "library": group_sparse.library_name, "note": group_sparse.notes}],
+    )
+    assert group_sparse_operand["analyticalControl"] is True
+    found[f"python:{group_sparse_operand['name']}"] = group_sparse
     for adapter in (registry.SparseSimplsPythonReference(2, 0.25), registry.ContinuumPyReference(2, 0.35)):
         found[f"python:{adapter.library_name}"] = adapter
     assert set(found) == set(PRIVATE_PORTS)
@@ -1523,7 +1531,7 @@ def test_every_private_port_is_defined_in_this_repository_and_is_no_installable_
             "chun_keles_spls": (registry.SparseSimplsPythonReference, "1.0"),
             "iriv_numpy_port": (registry._iriv_indices_numpy, "1.0.0"),
             "scars_numpy_port": (registry._scars_indices_numpy, "1.0.0"),
-            "sgpls_numpy_port": (registry._group_sparse_pls_python, "in-tree"),
+            "sgpls_numpy_port": (registry._group_sparse_pls_python, registry.np.__version__),
             "stone-brooks-1990-py": (registry.ContinuumPyReference, "1.0"),
         }[name]
         assert algorithm.__module__ == registry.__name__, port
