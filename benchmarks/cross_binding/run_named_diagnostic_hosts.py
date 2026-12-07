@@ -176,15 +176,38 @@ def qualify(args, owner):
         case_indexes[scope.method].append({"id": identifier, "runs": [{"id": "python-binding"}]})
     for method, cases in case_indexes.items():
         write_json(primary / method / "comparison-index.json", {"method_id": method, "cases": cases})
+    batches, failures = [], {}
     with ThreadPoolExecutor(max_workers=len(by_host)) as pool:
-        tasks = [pool.submit(measure_host, args, owner, scopes, route, sources) for route, scopes in by_host.items()]
-        batches = [task.result() for task in tasks]
-    receipts = args.out / "verified-results"
-    stage(primary, receipts, batches, args.core_sdk, args.node, args.dag_wasm, args.preview, projection)
-    count = seal_comparisons(args.preview, receipts, args.out / "comparison-receipts", args.core_sdk, args.node, projection)
-    if count != sum(map(len, by_host.values())):
-        raise ValueError(f"Sealed {count} comparisons for {sum(map(len, by_host.values()))} requested cells")
+        tasks = {}
+        for route, scopes in by_host.items():
+            saved = args.reuse_hosts / route / "evidence.json" if args.reuse_hosts else None
+            if saved is not None and saved.is_file():
+                actual = set(json.loads(saved.read_bytes())["archives"])
+                expected = {f"{scope.case}--archived" for scope in scopes}
+                if actual != expected:
+                    raise ValueError(f"{route}: saved host receipt does not cover the requested scenarios")
+                batches.append((route, saved))
+            else:
+                tasks[route] = pool.submit(measure_host, args, owner, scopes, route, sources)
+        for route, task in tasks.items():
+            try:
+                batches.append(task.result())
+            except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
+                failures[route] = str(error)
+    count = 0
+    if batches:
+        receipts = args.out / "verified-results"
+        stage(primary, receipts, batches, args.core_sdk, args.node, args.dag_wasm, args.preview, projection)
+        count = seal_comparisons(args.preview, receipts, args.out / "comparison-receipts", args.core_sdk, args.node, projection)
+    expected_count = sum(len(by_host[route]) for route, _ in batches)
+    if count != expected_count:
+        raise ValueError(f"Sealed {count} comparisons for {expected_count} completed cells")
+    write_json(args.out / "summary.json", {"requested": sum(map(len, by_host.values())),
+                                           "verified": count, "host_errors": failures})
+    for route, message in failures.items():
+        print(f"{route}: {message}", file=sys.stderr)
     print(f"Replayed and verified {count} named-role diagnostic comparisons")
+    return int(bool(failures))
 
 
 def main():
@@ -194,14 +217,17 @@ def main():
     parser.add_argument("--method", action="append", required=True)
     parser.add_argument("--route", action="append", choices=tuple(CONTROLLERS), required=True)
     parser.add_argument("--rust-driver", nargs=2, action="append", default=[])
+    parser.add_argument("--reuse-hosts", type=Path, help="Verify and reuse cold-replayed host receipts from a prior attempt")
     parser.add_argument("--node", default="node")
     args = parser.parse_args()
+    if args.reuse_hosts is not None and not args.reuse_hosts.is_dir():
+        parser.error("--reuse-hosts must name an existing campaign output directory")
     args.rust_driver = dict(args.rust_driver)
     sys.path.insert(0, str(args.dag_root.resolve() / "scripts"))
     import qualify_procedure_roles_hosts as owner
 
-    qualify(args, owner)
+    return qualify(args, owner)
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

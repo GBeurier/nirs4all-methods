@@ -138,6 +138,9 @@ Run missing named-role diagnostics as a batch with
 Supply the release matrix and its matching preview, with one `--method`
 and `--route` per selected method and binding. The runner preserves target,
 feature-axis and reference-domain operands from the archived scenarios.
+A failed host leaves the other hosts' verified comparisons available and
+sets a nonzero exit status. Re-run with a new `--out` and
+`--reuse-hosts <previous-output>` to verify and reuse completed host receipts.
 Use `run_diagnostic_refusal_hosts` for the expected invalid-argument
 scenarios of loss normalization. Repeated `--route` flags restrict that
 run to the required bindings. Attach both sets of receipts with
