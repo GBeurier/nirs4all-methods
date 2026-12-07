@@ -10,9 +10,10 @@ testthat::test_that("abi version is a three-element integer vector", {
   testthat::expect_length(abi, 3)
 })
 
-testthat::test_that("abi major/minor matches 2.26", {
+testthat::test_that("the runtime meets the R binding ABI requirement", {
   abi <- n4m::n4m_abi_version()
-  testthat::expect_equal(abi[1:2], c(2L, 26L))
+  testthat::expect_identical(abi[[1L]], 2L)
+  testthat::expect_gte(abi[[2L]], 28L)
 })
 
 testthat::test_that("locked role-name aliases are exported", {

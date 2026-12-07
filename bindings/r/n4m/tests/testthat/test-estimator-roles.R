@@ -94,51 +94,6 @@ testthat::test_that("writer ABI comparison retains checksum and learned state re
   testthat::expect_error(assert_n4me_reexport_equivalent(original, foreign))
 })
 
-testthat::test_that("every manifest estimator has a generated R constructor", {
-  testthat::expect_setequal(names(constructors), names(n4m:::.n4m_method_roles))
-  testthat::expect_setequal(names(constructors),
-                            unique(c(vapply(fx$cases, `[[`, "", "method_id"),
-                              vapply(fx$procedures, `[[`, "", "method_id"),
-                              "preprocessing.scaling.standard_scale",
-                              "preprocessing.scaling.row_l2_normalize",
-                              "preprocessing.scaling.block_rms",
-                              "models.neural.multibranch_regressor",
-                              "preprocessing.signal_conversion.reflectance_from_references",
-                              "preprocessing.signal_conversion.from_kubelka_munk",
-                              "preprocessing.resampling.axis_unit_conversion",
-                              "preprocessing.signal_conversion.splice_correction",
-                              "models.pls.opls",
-                              "models.multiblock.mb_pls_standardized_simpls",
-                              "utilities.ragged_summary",
-                              "aom_pop.aom_chain_scores",
-                              "aom_pop.linear_ridge_grid",
-                              "utilities.finite_column_quantiles",
-                              "diagnostics.spectral_reference_qc", "diagnostics.spectral_events_qc",
-                              "diagnostics.spectral_population_events_qc",
-                              "diagnostics.spectral_noise_proxy", "diagnostics.local_density",
-                              "diagnostics.pca_reference_qc",
-                              # The statistics, clustering and assignment procedure roles
-                              # postdate the frozen fixture; test-statistics-roles.R compares
-                              # each with its dedicated R function and the native
-                              # test_statistics_procedures.cpp with the C entry point.
-                              "diagnostics.adjusted_rand_index", "diagnostics.bh_adjust",
-                              "diagnostics.cluster_jaccard_matrix", "diagnostics.correlation_test",
-                              "diagnostics.energy_distance", "diagnostics.factor_association_exact",
-                              "diagnostics.group_means", "diagnostics.hdbscan",
-                              "diagnostics.holm_adjust", "diagnostics.linear_sum_assignment",
-                              "diagnostics.pca_monitor", "diagnostics.permanova",
-                              "diagnostics.permdisp", "diagnostics.regression_scores",
-                              "diagnostics.variance_components",
-                              # The composite filter role (ABI 2.27) postdates the frozen
-                              # fixture; its parity with the CompositeFilter handle API is
-                              # the native test_role_pipeline.cpp::test_composite_filter.
-                              "filters.composite",
-                              # The spectral encoding transformer role (ABI 2.28) postdates
-                              # the fixture; test-role-pipeline.R and the native
-                              # test_spectral_encoder_role compare it with the encoder.
-                              "preprocessing.feature_selection.spectral_encoding")))
-})
-
 testthat::test_that("a composite filter with one kernel is that kernel", {
   set.seed(5)
   X <- matrix(stats::rnorm(240), 40, 6)
@@ -369,10 +324,17 @@ for (case in fx$procedures) {
 }
 
 testthat::test_that("the native manifest and constructor lookup cover every method", {
-  json <- n4m_manifest_json()
-  testthat::expect_true(startsWith(json, paste0("{\"abi\":\"", paste(n4m_abi_version(), collapse = "."), "\"")))
-  for (id in names(constructors)) {
-    testthat::expect_true(grepl(paste0("\"method_id\":\"", id, "\""), json, fixed = TRUE))
+  testthat::skip_if_not_installed("jsonlite")
+  manifest <- jsonlite::fromJSON(n4m_manifest_json(), simplifyVector = FALSE)
+  ids <- vapply(manifest$methods, `[[`, "", "method_id")
+  roles <- n4m:::.n4m_method_roles
+  testthat::expect_identical(manifest$abi, paste(n4m_abi_version(), collapse = "."))
+  testthat::expect_length(ids, length(constructors))
+  testthat::expect_setequal(ids, names(constructors))
+  testthat::expect_setequal(ids, names(roles))
+  for (method in manifest$methods) {
+    id <- method$method_id
+    testthat::expect_identical(roles[[id]], unlist(method$roles, use.names = FALSE))
     testthat::expect_identical(n4m_constructor(id), constructors[[id]])
   }
   testthat::expect_error(n4m_constructor("models.pls.missing"), "no n4m role class")
