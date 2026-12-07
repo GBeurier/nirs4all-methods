@@ -111,7 +111,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--output",
-        default="benchmarks/cross_binding/aom_pls_superblock_timing.csv",
+        default="build/benchmarks/aom_pls_superblock_timing.csv",
         help="CSV output path",
     )
     parser.add_argument("--repeats", type=int, default=3)

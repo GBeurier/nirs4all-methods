@@ -227,7 +227,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--output",
-        default="benchmarks/cross_binding/direct_moment_heads_timing.csv",
+        default="build/benchmarks/direct_moment_heads_timing.csv",
         help="CSV output path",
     )
     parser.add_argument("--repeats", type=int, default=3)

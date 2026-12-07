@@ -32,22 +32,15 @@ The 10+-language binding-scaling infra is **reduced and deferred** by the
 
 ## GPU — fused cartesian sweep path (cuBLAS + bounded PLS CV routes shipped; full grinder deferred)
 
-The cuBLAS backend (`cuda-on` preset, `cpp/src/core/cuda_dispatch.cpp`) **ships
-and is verified** (builds + bit-identical to the CPU reference on GPU). What is
-**deferred** is the *fully fused cartesian sweep* execution path, which is where
-PLS on a GPU should pay off for very large preprocessing screens. There are
-three distinct acceleration axes:
+The `cuda-on` preset exposes cuBLAS routes. The qualification records the
+operations and inputs exercised on local devices. The fully fused Cartesian
+sweep remains deferred. There are three acceleration paths.
 
-1. **Single-fit GEMM offload (shipped).** `linalg::gemv/gemm/ger` route to cuBLAS
-   when `N4M_USE_CUDA` is compiled. This is a *latency* play whose benefit is
-   gated by problem size: at routine NIRS sizes the matrices are too small for
-   the host↔device copy + kernel-launch overhead to amortise. Measured on
-   RTX 4090/5090: `gpr_pls` 4000×800 = **1.01×**, `mb_pls` 3000×1500 = **0.99×**
-   (parity). The per-method diagnostic
-   ([`docs/benchmarks/cuda_diagnostic.md`](docs/benchmarks/cuda_diagnostic.md))
-   buckets **168 / 177** methods as "CUDA would be slower" at dashboard sizes —
-   only large-`n×p` Gram/kernel/multi-block variants (IKPLS, GPR-PLS, MB-PLS,
-   PCR/SVD, AOM-selection) are candidates, and only well above NIRS-typical sizes.
+1. **Single-fit GEMM offload (shipped).** `linalg::gemv/gemm/ger` routes to
+   cuBLAS when `N4M_USE_CUDA` is compiled. Launch and host-to-device transfer
+   overhead affect the measured benefit at small sizes. Read the local hardware
+   and measured comparisons in the validation matrix.
+   [Timing methodology](docs/benchmarks/methodology.md)
 
 2. **Bounded exact PLS CV scheduling (shipped for the moment path).**
    Compatible single-target PLS1 moment sweeps now expose

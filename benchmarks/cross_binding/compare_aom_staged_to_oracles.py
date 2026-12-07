@@ -382,11 +382,11 @@ def main() -> int:
     )
     parser.add_argument(
         "--output",
-        default="benchmarks/cross_binding/aom_staged_oracle_comparison.csv",
+        default="build/benchmarks/aom_staged_oracle_comparison.csv",
     )
     parser.add_argument(
         "--summary-output",
-        default="benchmarks/cross_binding/aom_staged_oracle_comparison.md",
+        default="build/benchmarks/aom_staged_oracle_comparison.md",
     )
     args = parser.parse_args()
 

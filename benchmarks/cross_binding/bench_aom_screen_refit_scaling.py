@@ -188,7 +188,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--output",
-        default="benchmarks/cross_binding/aom_screen_refit_scaling.csv",
+        default="build/benchmarks/aom_screen_refit_scaling.csv",
         help="CSV output path",
     )
     parser.add_argument("--repeats", type=int, default=3)

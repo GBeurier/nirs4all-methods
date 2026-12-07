@@ -99,7 +99,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--output",
-        default="benchmarks/cross_binding/aom_chain_ridge_pls_timing.csv",
+        default="build/benchmarks/aom_chain_ridge_pls_timing.csv",
     )
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--cv", type=int, default=4)

@@ -14,7 +14,7 @@ Python, R, MATLAB / Octave, JavaScript / WebAssembly and Rust.
 - **Bindings** — [Python](bindings/python.md) · [R](bindings/r.md) · [MATLAB / Octave](bindings/matlab.md) · [JavaScript / WebAssembly](bindings/js.md) · [Rust crate](https://github.com/GBeurier/nirs4all-methods/tree/main/bindings/rust/n4m)
 - **Parity** — [methodology](parity/methodology.md) · {doc}`tolerances <parity/tolerances>`
 - **About** — [global bibliography](bibliography.md)
-- **Benchmarks** — [index](benchmarks/index.md) · [overview](benchmarks/overview.md) · [cross-binding parity + timing](benchmarks/cross_binding.md) · [methodology](benchmarks/methodology.md)
+- **Benchmarks** — [index](benchmarks/index.md) · [overview](benchmarks/overview.md) · [methodology](benchmarks/methodology.md)
 - **Development** — [Coding agent instructions](https://github.com/GBeurier/nirs4all-methods/blob/main/AGENT_OPERATIONS.md) · [documentation](dev/documentation.md) · [workflow](dev/workflow.md) · [build](dev/build.md) · [testing](dev/testing.md) · [style](dev/style.md) · [release process](dev/release_process.md)
 
 ```{toctree}
@@ -48,11 +48,8 @@ architecture/ordered_search_space
 native-default-r2
 benchmarks/index
 benchmarks/overview
-benchmarks/cross_binding
-benchmarks/cross_binding_threads
 benchmarks/methodology
 benchmarks/representative_nirs_pca
-benchmarks/cuda_diagnostic
 landing/dashboard
 dashboard_contract
 integration_boundaries

@@ -811,6 +811,11 @@ The catalog declares the analytic and held-out validation profiles for original
 AOM and POP procedures. Binding comparisons use the portable Methods build as
 baseline. See the [scientific qualification protocol](../../parity/SCIENTIFIC_QUALIFICATION.md).
 
+Run the commands below from the repository root with the development Python
+environment active. Generated measurements and diagnostic summaries go under
+`build/benchmarks/`. The method catalog and validation matrix show the
+measurements used for release qualification.
+
 ## AOM/Moment CUDA Facade Smoke
 
 `aom_moment_cuda_facade_smoke.py` runs in a child Python process with
@@ -824,9 +829,9 @@ wrappers:
 CUDA_VISIBLE_DEVICES=0 \
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/aom_moment_cuda_facade_smoke.py \
+  python benchmarks/cross_binding/aom_moment_cuda_facade_smoke.py \
   --cuda-lib build/cuda-on/cpp/src/libn4m.so \
-  --output benchmarks/cross_binding/aom_moment_cuda_facade_smoke.json \
+  --output build/benchmarks/aom_moment_cuda_facade_smoke.json \
   --cuda-visible-devices 0 --n-samples 80 --n-features 1024 --cv 4
 ```
 
@@ -854,15 +859,15 @@ and without `CUDA_VISIBLE_DEVICES` / CUDA-only flags to refresh a CPU pair.
 CUDA_VISIBLE_DEVICES=0 \
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/bench_aom_ridge_blender_timing.py \
-  --output benchmarks/cross_binding/aom_ridge_blender_timing_cuda_smoke.csv \
+  python benchmarks/cross_binding/bench_aom_ridge_blender_timing.py \
+  --output build/benchmarks/aom_ridge_blender_timing_cuda_smoke.csv \
   --repeats 1 --profile compact --cv 5 --mode both
 
 CUDA_VISIBLE_DEVICES=0 \
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/bench_aom_operator_pls_stack_timing.py \
-  --output benchmarks/cross_binding/aom_operator_pls_stack_timing_cuda_smoke.csv \
+  python benchmarks/cross_binding/bench_aom_operator_pls_stack_timing.py \
+  --output build/benchmarks/aom_operator_pls_stack_timing_cuda_smoke.csv \
   --repeats 1 --profile compact --cv 4 --mode both
 ```
 
@@ -887,8 +892,8 @@ Ridge fit goes through the native `n4m.ridge` binding:
 CUDA_VISIBLE_DEVICES=0 \
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/bench_aom_ridge_superblock_timing.py \
-  --output benchmarks/cross_binding/aom_ridge_superblock_timing_cuda_smoke.csv \
+  python benchmarks/cross_binding/bench_aom_ridge_superblock_timing.py \
+  --output build/benchmarks/aom_ridge_superblock_timing_cuda_smoke.csv \
   --repeats 1 --cv 4 --mode both
 ```
 
@@ -905,8 +910,8 @@ function and sklearn wrapper over the same replayable final model:
 CUDA_VISIBLE_DEVICES=0 \
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/bench_aom_ridge_active_superblock_timing.py \
-  --output benchmarks/cross_binding/aom_ridge_active_superblock_timing_cuda_smoke.csv \
+  python benchmarks/cross_binding/bench_aom_ridge_active_superblock_timing.py \
+  --output build/benchmarks/aom_ridge_active_superblock_timing_cuda_smoke.csv \
   --repeats 1 --cv 4 --mode both
 ```
 
@@ -923,8 +928,8 @@ rows, and records replay from folded input-space coefficients:
 CUDA_VISIBLE_DEVICES=0 \
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/bench_aom_ridge_mkl_superblock_timing.py \
-  --output benchmarks/cross_binding/aom_ridge_mkl_superblock_timing_cuda_smoke.csv \
+  python benchmarks/cross_binding/bench_aom_ridge_mkl_superblock_timing.py \
+  --output build/benchmarks/aom_ridge_mkl_superblock_timing_cuda_smoke.csv \
   --repeats 1 --cv 4 --mode both
 ```
 
@@ -942,8 +947,8 @@ route counters from the final fit:
 CUDA_VISIBLE_DEVICES=0 \
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/bench_aom_pls_superblock_timing.py \
-  --output benchmarks/cross_binding/aom_pls_superblock_timing_cuda_smoke.csv \
+  python benchmarks/cross_binding/bench_aom_pls_superblock_timing.py \
+  --output build/benchmarks/aom_pls_superblock_timing_cuda_smoke.csv \
   --repeats 1 --cv 4 --mode both --cuda-pls-min-device-features 1
 ```
 
@@ -960,8 +965,8 @@ records replay from folded input-space coefficients:
 CUDA_VISIBLE_DEVICES=0 \
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/bench_aom_ridge_pls_superblock_timing.py \
-  --output benchmarks/cross_binding/aom_ridge_pls_superblock_timing_cuda_smoke.csv \
+  python benchmarks/cross_binding/bench_aom_ridge_pls_superblock_timing.py \
+  --output build/benchmarks/aom_ridge_pls_superblock_timing_cuda_smoke.csv \
   --repeats 1 --cv 4 --mode both
 ```
 
@@ -979,8 +984,8 @@ replay from the folded raw input-space coefficients:
 CUDA_VISIBLE_DEVICES=0 \
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/bench_aom_chain_ridge_pls_timing.py \
-  --output benchmarks/cross_binding/aom_chain_ridge_pls_timing_cuda_smoke.csv \
+  python benchmarks/cross_binding/bench_aom_chain_ridge_pls_timing.py \
+  --output build/benchmarks/aom_chain_ridge_pls_timing_cuda_smoke.csv \
   --repeats 1 --cv 4 --mode both
 ```
 
@@ -997,8 +1002,8 @@ replayed from folded input coefficients:
 CUDA_VISIBLE_DEVICES=0 \
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/bench_aom_ridge_global_timing.py \
-  --output benchmarks/cross_binding/aom_ridge_global_timing_cuda_smoke.csv \
+  python benchmarks/cross_binding/bench_aom_ridge_global_timing.py \
+  --output build/benchmarks/aom_ridge_global_timing_cuda_smoke.csv \
   --repeats 1 --cv 4 --mode both
 ```
 
@@ -1019,8 +1024,8 @@ shapes (6 rows total):
 CUDA_VISIBLE_DEVICES=0 \
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/bench_aom_robust_hpo_timing.py \
-  --output benchmarks/cross_binding/aom_robust_hpo_timing_cuda_smoke.csv \
+  python benchmarks/cross_binding/bench_aom_robust_hpo_timing.py \
+  --output build/benchmarks/aom_robust_hpo_timing_cuda_smoke.csv \
   --repeats 1
 ```
 
@@ -1041,8 +1046,8 @@ smoke proves the stack can route its PLS base through the CUDA moment path:
 CUDA_VISIBLE_DEVICES=0 \
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/bench_moment_stack_timing.py \
-  --output benchmarks/cross_binding/moment_stack_timing_cuda_smoke.csv \
+  python benchmarks/cross_binding/bench_moment_stack_timing.py \
+  --output build/benchmarks/moment_stack_timing_cuda_smoke.csv \
   --repeats 1 --shapes 80x1024 --base-models pls --cv 4 --inner-cv 4 \
   --n-components 1 --cuda-pls-min-device-features 1 \
   --cuda-pls-parallel-folds
@@ -1063,8 +1068,8 @@ candidate-score and prediction deltas against that sweep reference.
 ```bash
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/dev-release/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/bench_pls_cross_validate_timing.py \
-  --output benchmarks/cross_binding/pls_cross_validate_timing.csv \
+  python benchmarks/cross_binding/bench_pls_cross_validate_timing.py \
+  --output build/benchmarks/pls_cross_validate_timing.csv \
   --repeats 1
 ```
 
@@ -1075,8 +1080,8 @@ parallel-fold scheduling:
 CUDA_VISIBLE_DEVICES=0 \
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/bench_pls_cross_validate_timing.py \
-  --output benchmarks/cross_binding/pls_cross_validate_timing_cuda_smoke.csv \
+  python benchmarks/cross_binding/bench_pls_cross_validate_timing.py \
+  --output build/benchmarks/pls_cross_validate_timing_cuda_smoke.csv \
   --repeats 1 --cuda-pls-min-device-features 1 --cuda-pls-parallel-folds
 ```
 
@@ -1102,8 +1107,8 @@ PLS, continuum regression and ECR.
 CUDA_VISIBLE_DEVICES=0 \
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/bench_direct_moment_heads_timing.py \
-  --output benchmarks/cross_binding/direct_moment_heads_timing_cuda_smoke.csv \
+  python benchmarks/cross_binding/bench_direct_moment_heads_timing.py \
+  --output build/benchmarks/direct_moment_heads_timing_cuda_smoke.csv \
   --repeats 1 --cuda-pls-min-device-features 1 --cuda-pls-parallel-folds
 ```
 
@@ -1118,8 +1123,8 @@ uses the same schema and is regenerated with:
 ```bash
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/dev-release/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/bench_direct_moment_heads_timing.py \
-  --output benchmarks/cross_binding/direct_moment_heads_timing.csv \
+  python benchmarks/cross_binding/bench_direct_moment_heads_timing.py \
+  --output build/benchmarks/direct_moment_heads_timing.csv \
   --repeats 1
 ```
 
@@ -1130,41 +1135,39 @@ experimental many-batched route was requested or stayed at zero.
 
 ## Sweep And Selector CUDA Smokes
 
-The committed sweep and selector CUDA smoke CSVs should be regenerated against
-the current `build/cuda-on` shared library, not an older ABI symlink. These
-smokes pin the reusable moment sweep, global AOM sweep, and AOM/POP selector
-surfaces:
+Build the current CUDA library before running these smokes for the reusable
+moment sweep, global AOM sweep and AOM/POP selectors.
 
 ```bash
 CUDA_VISIBLE_DEVICES=0 \
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/bench_moment_sweep_timing.py \
-  --output benchmarks/cross_binding/moment_sweep_timing_cuda_smoke.csv \
+  python benchmarks/cross_binding/bench_moment_sweep_timing.py \
+  --output build/benchmarks/moment_sweep_timing_cuda_smoke.csv \
   --repeats 1 --native-only \
   --cuda-pls-min-device-features 1 --cuda-pls-parallel-folds
 
 CUDA_VISIBLE_DEVICES=0 \
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/bench_moment_sweep_timing.py \
-  --output benchmarks/cross_binding/moment_sweep_timing_cuda_many_batched_smoke.csv \
+  python benchmarks/cross_binding/bench_moment_sweep_timing.py \
+  --output build/benchmarks/moment_sweep_timing_cuda_many_batched_smoke.csv \
   --repeats 1 --native-only --cv 5 \
   --cuda-pls-min-device-features 1 --cuda-pls-many-batched
 
 CUDA_VISIBLE_DEVICES=0 \
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/bench_aom_sweep_timing.py \
-  --output benchmarks/cross_binding/aom_sweep_timing_cuda_smoke.csv \
+  python benchmarks/cross_binding/bench_aom_sweep_timing.py \
+  --output build/benchmarks/aom_sweep_timing_cuda_smoke.csv \
   --repeats 1 --cv 4 --profile compact \
   --cuda-pls-min-device-features 1 --cuda-pls-parallel-folds
 
 CUDA_VISIBLE_DEVICES=0 \
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/bench_aom_selector_timing.py \
-  --output benchmarks/cross_binding/aom_selector_timing_cuda_smoke.csv \
+  python benchmarks/cross_binding/bench_aom_selector_timing.py \
+  --output build/benchmarks/aom_selector_timing_cuda_smoke.csv \
   --repeats 1
 ```
 
@@ -1178,9 +1181,8 @@ parallel-fold batches/jobs. The moment
 sweep smoke also includes a tall Ridge cell (`96x48`) so at least one Ridge
 row reports nonzero `n_ridge_moment_cv_fits`; this keeps the multi-lambda
 Ridge moment scorer covered separately from the wide dual/materialized Ridge
-route. The artifact guard also compares the tall Ridge full-sweep row against
-the tall Ridge `score_only` row, so the general sweep and score-only scorer
-must agree on the selected lambda and CV RMSE. The tall Ridge rows should also
+route. Compare the tall Ridge full-sweep and `score_only` rows for agreement
+on the selected lambda and CV RMSE. The tall Ridge rows should also
 report `n_ridge_moment_eigen_path_preparations=5`,
 `n_ridge_moment_eigen_path_cv_fits=25` and
 `n_ridge_moment_direct_cv_fits=0`, proving that the multi-lambda moment route
@@ -1208,8 +1210,8 @@ staged campaign helpers.
 CUDA_VISIBLE_DEVICES=0 \
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/bench_aom_preprocess_timing.py \
-  --output benchmarks/cross_binding/aom_preprocess_timing_cuda_smoke.csv \
+  python benchmarks/cross_binding/bench_aom_preprocess_timing.py \
+  --output build/benchmarks/aom_preprocess_timing_cuda_smoke.csv \
   --repeats 1
 ```
 
@@ -1225,7 +1227,7 @@ staged AOM/moment workflow on the local train/test NIRS splits:
 
 ```bash
 PYTHONPATH=bindings/python/src N4M_LIB_PATH=build/dev-release/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/run_aom_staged_real_cohort.py \
+  python benchmarks/cross_binding/run_aom_staged_real_cohort.py \
   --output /tmp/aom_staged_real_cohort_results.csv \
   --limit 10 --plan compact --max-chains 12 --top-k 12 --refit-top-k 6
 ```
@@ -1238,7 +1240,7 @@ so the run can be audited without reading logs:
 CUDA_VISIBLE_DEVICES=0 \
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/run_aom_staged_real_cohort.py \
+  python benchmarks/cross_binding/run_aom_staged_real_cohort.py \
   --output /tmp/n4m_aom_staged_real_cohort_10_cuda.csv \
   --limit 10 --plan compact --cv 4 --max-chains 12 \
   --chain-chunk-size 6 --top-k 12 --refit-top-k 6 \
@@ -1260,16 +1262,6 @@ Use `--pls-score-mode cv` (the default) for exact-CV PLS screens, or
 retained-candidate refit remains exact-CV either way and the CSV/diagnostics
 record the requested mode.
 
-The checked 10-row CUDA audit artifact
-`aom_staged_real_cohort_compact10_split_head_auto_20260606.csv` validates that
-this default is score-preserving on the compact mixed profile: against the
-compact mixed diagnostic baseline it has 8 paired ties, median ratio `1`, no
-test-set selection, and clean one-GPU PLS routing (`screen=960/0`,
-`refit=220/0` device/host CV fits). Because the artifact uses
-`--scale-x-grid false,true`, split-head counters are summed across both model
-configs: the 8 OK rows report 32 split chunks and 64 score calls. The matching
-diagnostics directory is `aom_staged_compact10_split_head_auto_20260606/`.
-
 To compare global model preprocessing choices without using the test split for
 selection, use `--scale-x-grid`. The staged campaign runs each listed value,
 selects the model config by train exact-CV refit, and records
@@ -1280,7 +1272,7 @@ selects the model config by train exact-CV refit, and records
 CUDA_VISIBLE_DEVICES=0 \
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/run_aom_staged_real_cohort.py \
+  python benchmarks/cross_binding/run_aom_staged_real_cohort.py \
   --output /tmp/n4m_aom_staged_real_cohort_10_cuda_scalex_grid.csv \
   --limit 10 --plan compact --cv 5 --max-chains 12 \
   --chain-chunk-size 6 --top-k 12 --refit-top-k 6 \
@@ -1298,7 +1290,7 @@ row with exact-CV scoring and the opt-in many-batched PLS route:
 CUDA_VISIBLE_DEVICES=0 \
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/run_aom_staged_real_cohort.py \
+  python benchmarks/cross_binding/run_aom_staged_real_cohort.py \
   --output /tmp/n4m_aom_staged_real_cohort_diesel_pls_many_batched_cuda_smoke.csv \
   --datasets DIESEL/DIESEL_bp50_246_b-a --limit 1 --cv 3 \
   --heads pls --components 1,2 --max-chains 4 --chain-chunk-size 2 \
@@ -1307,31 +1299,6 @@ N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
   --cuda-pls-min-device-features 1 --cuda-pls-many-batched \
   --backend-min-cuda-product 1 --scale-x
 ```
-
-The committed artifact
-`aom_staged_real_cohort_diesel_pls_many_batched_cuda_smoke.csv` is ABI
-`1.22.0` and records `selection_uses_test_set=False`. It is intended as route
-and benchmark-pipeline evidence: screen/refit exact-CV PLS rows run on CUDA
-many-batched with host and parallel-fold counters at zero. The matching
-`*_oracle_compare.csv`/`.md` files are offline joins against the real AOM and
-TabPFN oracle artifacts; the four-chain smoke is not a competitive score claim.
-
-On the local diverse-10 cohort, this compact scale-grid run selected
-`scale_x=True` for 8/10 rows and kept PLS exact-CV routing on one GPU
-(`screen_cuda=1200`, host `0`; `refit_cuda=280`, host `0`). The oracle summary
-was: AOM-PLS paired median ratio `1.03079` with 1 target win, AOM-Ridge paired
-median ratio `1.05918` with 0 target wins, and TabPFN paired median ratio
-`1.05956` with 4 target wins. The large remaining AOM-Ridge gap is concentrated
-where the oracle uses SNV/MSC/EMSC/ASLS-family variants outside the strict
-moment/linear scope.
-
-A bounded `compact_wide` follow-up with `--max-features 1200`, `--max-chains
-24`, `--top-k 16`, `--refit-top-k 8` produced 8 OK rows and 2 property-skipped
-rows. Against the compact scale-grid baseline on the 8 paired rows it had 2
-wins, 1 loss and 5 ties, median paired ratio `1.0`, mean paired ratio
-`0.994179`, while increasing screen work to `2880` CUDA PLS CV fits. Treat that
-as evidence to target specific preprocessing families/options before expanding
-the full cartesian again.
 
 Use the focused plans when the question is family recall rather than raw
 cartesian width. Start with `savgol_focus`: it screens compact plus SavGol
@@ -1349,7 +1316,7 @@ coverage but defaults to a tiny retained refit budget and no `scale_x` grid.
 CUDA_VISIBLE_DEVICES=0 \
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/run_aom_staged_real_cohort.py \
+  python benchmarks/cross_binding/run_aom_staged_real_cohort.py \
   --output /tmp/n4m_aom_staged_real_cohort_10_cuda_family_focus.csv \
   --limit 10 --plan strict_family_focus --cv 4 --max-chains 8 \
   --chain-chunk-size 4 --top-k 12 --refit-top-k 8 \
@@ -1360,15 +1327,6 @@ N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
   --backend-min-cuda-product 1 --max-features 1200
 ```
 
-On the local diverse-10 cohort with `--max-features 1200`,
-`savgol_focus --max-chains 6 --scale-x-grid false,true` produced 8 OK rows and
-2 property-skipped rows. Against the compact scale-grid baseline on the 8
-paired rows it had 5 wins, 2 losses and 1 tie, median paired ratio `0.995259`,
-with median fit time `16.06s`; all PLS screen/refit CV fits stayed on CUDA
-(host `0`). A broader `strict_family_focus --max-chains 4` partial run showed
-family-stage wins but stalled during a MANURE refit after all checkpoints were
-written, so treat it as a targeted audit profile rather than the fast default.
-
 For incremental campaigns, prefer property filters over hand-picking dataset
 names. The runner can skip rows by measured training size, feature count or
 `n_train * n_features` while still writing auditable `skipped` rows:
@@ -1377,7 +1335,7 @@ names. The runner can skip rows by measured training size, feature count or
 CUDA_VISIBLE_DEVICES=0 \
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/run_aom_staged_real_cohort.py \
+  python benchmarks/cross_binding/run_aom_staged_real_cohort.py \
   --output /tmp/n4m_aom_staged_real_cohort_10_cuda_compact_wide_p1200.csv \
   --limit 10 --plan compact_wide --cv 4 --max-chains 24 \
   --chain-chunk-size 8 --top-k 16 --refit-top-k 8 \
@@ -1396,7 +1354,7 @@ output row as `stages_json`:
 CUDA_VISIBLE_DEVICES=0 \
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/run_aom_staged_real_cohort.py \
+  python benchmarks/cross_binding/run_aom_staged_real_cohort.py \
   --output /tmp/n4m_aom_staged_real_cohort_3_cuda_custom_stages.csv \
   --limit 3 --plan compact \
   --stages-json '[{"name":"compact","profile":"compact","max_chains":8,"top_k":8},{"name":"sg_lab","profile":"lab","families":{"identity":[["identity",[]]],"savgol_smooth":[["savgol_smooth",[5,2]],["savgol_smooth",[9,2]],["savgol_smooth",[15,3]]],"savgol_derivative":[["savgol_derivative",[7,2,1]],["savgol_derivative",[15,3,1]]],"finite_difference":[["finite_difference",[1]]]},"templates":[["identity"],["savgol_smooth"],["savgol_derivative"],["savgol_smooth","finite_difference"]],"max_chains":8,"top_k":8}]' \
@@ -1432,9 +1390,8 @@ The summary ranks impact groups by `dataset_wins`, rank-1 occurrences and
 average train-CV rank. Dataset keys remain audit labels only; no production
 model selection or routing is performed by the summarizer.
 
-The synthetic staged timing smoke can also be run against the CUDA build on one
-GPU. The release-readiness smoke output is
-`aom_staged_chain_campaign_timing_cuda_smoke.csv`; it should show
+Run the synthetic staged timing smoke against the CUDA build on one GPU.
+Its output should show
 `selection_uses_test_set=False`, nonzero `n_pls_moment_cuda_device_cv_fits`,
 and zero `n_pls_moment_host_cv_fits`.
 
@@ -1442,8 +1399,8 @@ and zero `n_pls_moment_host_cv_fits`.
 CUDA_VISIBLE_DEVICES=0 \
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/bench_aom_staged_chain_campaign_timing.py \
-  --output benchmarks/cross_binding/aom_staged_chain_campaign_timing_cuda_smoke.csv \
+  python benchmarks/cross_binding/bench_aom_staged_chain_campaign_timing.py \
+  --output build/benchmarks/aom_staged_chain_campaign_timing_cuda_smoke.csv \
   --repeats 1 --plans compact --n-samples 96 --n-features 128 --cv 3 \
   --heads pls --components 1 --ridge-lambdas 0.1 --max-chains 4 \
   --chain-chunk-size 2 --top-k 4 --refit-top-k 3 \
@@ -1460,15 +1417,16 @@ and it chooses the best score per dataset inside each oracle source.
 python benchmarks/cross_binding/compare_aom_staged_to_oracles.py \
   --target /path/to/staged_results.csv \
   --target-score-column rmsep \
+  --aom-pls-oracle /path/to/aom-pls.csv \
+  --aom-ridge-oracle /path/to/aom-ridge.csv \
+  --tabpfn-oracle /path/to/tabpfn.csv \
   --output /tmp/aom_staged_oracle_comparison.csv \
   --summary-output /tmp/aom_staged_oracle_comparison.md
 ```
 
-By default it compares against the local AOM-PLS oracle, AOM-Ridge oracle and
-TabPFN master results found under `/home/delete/nirs4all/nirs4all-aom` and
-`/home/delete/nirs4all/nirs4all-lab`. Plain PLS/Ridge baselines are filtered
-out of the AOM-family oracles, and the TabPFN oracle uses the best available
-Raw/Opt reference per dataset.
+Supply exported results for the external comparisons you want to examine.
+The AOM-family comparisons filter out plain PLS and Ridge baselines.
+The TabPFN comparison takes the best available Raw or Opt result per dataset.
 
 Use `compare_aom_staged_variants.py` to compare multiple staged campaign CSVs
 against each other before going back to the external oracles. It groups rows by

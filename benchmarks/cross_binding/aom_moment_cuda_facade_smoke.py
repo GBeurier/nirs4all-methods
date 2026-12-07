@@ -22,7 +22,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_CUDA_LIB = REPO / "build" / "cuda-on" / "cpp" / "src" / "libn4m.so"
 DEFAULT_PYTHONPATH = REPO / "bindings" / "python" / "src"
-DEFAULT_OUT = REPO / "benchmarks" / "cross_binding" / "aom_moment_cuda_facade_smoke.json"
+DEFAULT_OUT = REPO / "build" / "benchmarks" / "aom_moment_cuda_facade_smoke.json"
 
 
 CHILD_CODE = r"""

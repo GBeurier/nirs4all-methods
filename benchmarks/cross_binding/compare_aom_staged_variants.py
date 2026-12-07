@@ -480,7 +480,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--output",
-        default="benchmarks/cross_binding/aom_staged_variant_summary.csv",
+        default="build/benchmarks/aom_staged_variant_summary.csv",
     )
     parser.add_argument(
         "--summary-output",

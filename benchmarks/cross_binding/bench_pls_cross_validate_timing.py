@@ -210,7 +210,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--output",
-        default="benchmarks/cross_binding/pls_cross_validate_timing.csv",
+        default="build/benchmarks/pls_cross_validate_timing.csv",
         help="CSV output path",
     )
     parser.add_argument("--repeats", type=int, default=3)

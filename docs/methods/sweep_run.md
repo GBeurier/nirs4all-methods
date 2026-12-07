@@ -271,10 +271,10 @@ The timing smoke is:
 python3 benchmarks/cross_binding/bench_moment_sweep_timing.py
 ```
 
-Current ABI 1.20.0 smoke output is stored in:
-
-- `benchmarks/cross_binding/moment_sweep_timing.csv`
-- `benchmarks/cross_binding/moment_sweep_timing_cuda_smoke.csv`
+The run writes its measured timings to `build/benchmarks/moment_sweep_timing.csv`
+by default. Use `--output` to retain CPU and CUDA runs separately. The
+[qualification methodology](../benchmarks/methodology.md) explains how
+release timings identify the hardware and comparisons.
 
 The CSVs include `n_pls_moment_cv_fits`,
 `n_pls_moment_cuda_parallel_fold_batches`,
@@ -285,23 +285,3 @@ rerun with `--cuda-pls-parallel-folds` to compare bounded stream-parallel
 exact PLS1 moment scheduling against the default reusable workspace path. Use
 `--cuda-pls-min-device-features 256` or another positive threshold to test
 whether medium-width PLS moment screens should enter the CUDA device route.
-
-CPU medians for Ridge sweep were 1.64 ms at 64 x 64, 11.28 ms at 128 x 128,
-and 45.70 ms at 192 x 256. The corresponding `score_only=True` rows were
-1.42 ms, 10.31 ms, and 38.07 ms. The materialized CV Ridge baseline took
-3.41 ms, 18.41 ms, and 57.32 ms. PLS component-grid smoke medians using the
-moment route were 0.43 ms, 1.96 ms, and 9.83 ms; `score_only=True` reduced
-those to 0.29 ms, 1.91 ms, and 9.93 ms, with `n_pls_moment_candidates=3` and
-`n_pls_moment_cv_fits=5` in all three PLS rows.
-
-The CUDA-build native smoke produced the same selected parameters and scores.
-Ridge medians were 5.26 ms, 14.34 ms, and 35.88 ms; Ridge score-only medians
-were 4.91 ms, 12.82 ms, and 31.32 ms. PLS medians were 2.04 ms, 3.03 ms, and
-8.10 ms; PLS score-only medians were 2.17 ms, 2.94 ms, and 7.62 ms. These
-are smoke timings for the CUDA-enabled library rather than a fused GPU screen;
-the larger wide-dual Ridge row benefits from the GEMM/cuBLAS route, while PLS1
-moment stays host-side to avoid many tiny host/device transfers.
-
-This is not yet the full 200k-chain fused CUDA grinder. It is the exact
-screening ABI that the batched IKPLS and fused operator-moment layers can build
-on.

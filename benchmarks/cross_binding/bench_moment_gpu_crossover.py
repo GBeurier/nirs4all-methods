@@ -30,7 +30,7 @@ REPO = Path(__file__).resolve().parents[2]
 DEFAULT_CPU_LIB = REPO / "build" / "dev-release" / "cpp" / "src" / "libn4m.so"
 DEFAULT_CUDA_LIB = REPO / "build" / "cuda-on" / "cpp" / "src" / "libn4m.so"
 DEFAULT_PYTHONPATH = REPO / "bindings" / "python" / "src"
-DEFAULT_OUT = REPO / "benchmarks" / "cross_binding" / "moment_gpu_crossover.csv"
+DEFAULT_OUT = REPO / "build" / "benchmarks" / "moment_gpu_crossover.csv"
 DEFAULT_SUMMARY_OUT = (
     REPO / "benchmarks" / "cross_binding" / "moment_gpu_crossover.md"
 )

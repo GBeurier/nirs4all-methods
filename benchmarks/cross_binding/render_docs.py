@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Render the cross-binding timing+parity CSV into a sphinx-compatible
-Markdown page (docs/source/benchmarks/cross_binding.md).
+Markdown page (build/benchmarks/cross_binding.md).
 
 Layout: one section per (algo, threads) with a pivot table whose rows
 are dataset sizes and columns are backends. Each cell shows
@@ -684,7 +684,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--csv", required=True, help="full_matrix.csv path")
     ap.add_argument("--out", required=True,
-                     help="Output markdown path (e.g. docs/source/benchmarks/cross_binding.md)")
+                     help="Output markdown path (e.g. build/benchmarks/cross_binding.md)")
     args = ap.parse_args()
     render(Path(args.csv), Path(args.out))
 

@@ -92,8 +92,8 @@ CUDA smoke used for release readiness:
 CUDA_VISIBLE_DEVICES=0 \
 PYTHONPATH=bindings/python/src \
 N4M_LIB_PATH=build/cuda-on/cpp/src/libn4m.so \
-  /home/delete/.venv/bin/python benchmarks/cross_binding/bench_moment_stack_timing.py \
-  --output benchmarks/cross_binding/moment_stack_timing_cuda_smoke.csv \
+  python benchmarks/cross_binding/bench_moment_stack_timing.py \
+  --output build/benchmarks/moment_stack_timing_cuda_smoke.csv \
   --repeats 1 --shapes 80x1024 --base-models pls --cv 4 --inner-cv 4 \
   --n-components 1 --cuda-pls-min-device-features 1 \
   --cuda-pls-parallel-folds

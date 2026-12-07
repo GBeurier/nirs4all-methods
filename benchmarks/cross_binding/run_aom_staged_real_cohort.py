@@ -32,7 +32,7 @@ DEFAULT_COHORT = (
     / "nirs4all-aom/benchmarks/runs/ridge/diverse11_cohort.csv"
 )
 DEFAULT_DATA_ROOT = Path("/home/delete/nirs4all/nirs4all-data/regression")
-DEFAULT_OUTPUT = Path("benchmarks/cross_binding/aom_staged_real_cohort_results.csv")
+DEFAULT_OUTPUT = Path("build/benchmarks/aom_staged_real_cohort_results.csv")
 
 RESULT_FIELDS = (
     "schema_version",
