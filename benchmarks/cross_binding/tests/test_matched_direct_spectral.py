@@ -130,6 +130,9 @@ def test_the_hosts_receive_the_receipts_own_bytes_and_a_negative_control_alters_
 
 
 def test_a_crashed_host_batch_is_split_until_the_failing_case_is_alone(monkeypatch, tmp_path):
+
+    from benchmarks.cross_binding import splitter_host_routes
+
     calls = []
 
     def run_family(family, settings, folder, cases, **kwargs):
@@ -141,7 +144,7 @@ def test_a_crashed_host_batch_is_split_until_the_failing_case_is_alone(monkeypat
         return {"runtime": {"family": family}, "cases": [{"id": c["id"], "status": "ok"} for c in cases],
                 "process": {"returncode": 0}}
 
-    monkeypatch.setattr(cohort.hosts, "run_family", run_family)
+    monkeypatch.setattr(splitter_host_routes, "run_family", run_family)
     requests = [{"id": name, "output": str(tmp_path / f"{name}.bin")} for name in ("a", "b", "bad", "c")]
     result = cohort.run_hosts({}, tmp_path, requests, ["rust-linked"], {})["rust-linked"]
     assert sorted(row["id"] for row in result["cases"]) == ["a", "b", "c"]       # "bad" has no result of its own

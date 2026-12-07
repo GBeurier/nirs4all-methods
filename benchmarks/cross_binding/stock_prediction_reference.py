@@ -9,7 +9,6 @@ from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from benchmarks.cross_binding.cpp_pipeline_prediction import replay_prediction
 from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
     _project_external,
     external_comparisons,
@@ -32,7 +31,6 @@ from benchmarks.cross_binding.run_r_matched_libraries import (
     prepare_plan,
     sha,
 )
-from benchmarks.cross_binding.run_transform_qualification import runtime_versions
 from benchmarks.cross_binding.selector_library_evidence import ADAPTED_PRIMITIVE
 
 FIELD = "stockPredictionReference"
@@ -173,6 +171,10 @@ def project_stock_prediction(root, method, case, scenario, sdk, node, revision=N
 
 def stage_stock_reference(preview, method, measured_r, native_library, out, sdk, node):
     """Seal the declared stock reference beside the verified C++ prediction and its standalone control."""
+
+    from benchmarks.cross_binding.cpp_pipeline_prediction import replay_prediction
+    from benchmarks.cross_binding.run_transform_qualification import runtime_versions
+
     native_library = native_library.resolve(strict=True)
     library = REFERENCES[method]
     entry = json.loads((preview / "index.json").read_bytes())[method]

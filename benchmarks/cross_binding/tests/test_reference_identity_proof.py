@@ -29,10 +29,6 @@ from benchmarks.cross_binding.reference_identity_proof import (
     rounded_digest,
     verify_receipt,
 )
-from benchmarks.cross_binding.run_cpp_pipeline_reference import (
-    _select,
-    _with_proven_operand,
-)
 from benchmarks.cross_binding.wrapped_reference import expose_proven_reference
 
 METHOD = "preprocessing.derivatives.derivate"
@@ -352,6 +348,12 @@ def test_an_r_witness_bound_to_a_python_sdk_archive_is_never_the_archives_execut
 
 
 def test_only_a_verified_identity_makes_the_sealed_reference_the_canonical_cpp_operand():
+
+    from benchmarks.cross_binding.run_cpp_pipeline_reference import (
+        _select,
+        _with_proven_operand,
+    )
+
     case = {"id": "c", "kind": "spectra", "language": "Python", "tolerance": 1e-6,
             "comparison": {"metric": "Max absolute spectral difference", "status": "pass"}}
     scenario = {"id": "c", "reference": {}}
@@ -580,6 +582,12 @@ def test_a_generated_batch_receipt_is_refused_when_the_archive_or_its_bindings_c
 
 
 def test_a_proven_generated_batch_becomes_the_canonical_cpp_operand_and_an_unproven_one_does_not():
+
+    from benchmarks.cross_binding.run_cpp_pipeline_reference import (
+        _select,
+        _with_proven_operand,
+    )
+
     case = {"id": "c", "kind": "spectra", "language": "Python", "partition": "generated_calibration", "tolerance": 5e-7,
             "comparison": {"metric": "Max absolute spectral difference", "status": "pass"}}
     scenario = {"id": "c", "reference": {}}

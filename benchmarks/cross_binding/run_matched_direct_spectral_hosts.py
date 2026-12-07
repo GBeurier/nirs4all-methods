@@ -53,7 +53,6 @@ from pathlib import Path
 import numpy as np
 
 from benchmarks.cross_binding import spectral_estimator_probe as probe_module
-from benchmarks.cross_binding import splitter_host_routes as hosts
 from benchmarks.cross_binding.replay_evidence import read_output, replay
 from benchmarks.cross_binding.run_matched_diagnostic_hosts import (
     git,
@@ -337,6 +336,8 @@ def output_path(request: dict, family: str) -> Path:
 
 def run_hosts(settings: dict, work: Path, requests: list[dict], families: list[str], terminal: dict) -> dict:
     """One resilient host process per family: a crashed batch is split until the failing case is alone."""
+
+    from benchmarks.cross_binding import splitter_host_routes as hosts
 
     def attempt(family: str, cases: list[dict], depth: int = 0) -> dict:
         folder = work / f"batch-{family}-{depth}-{cases[0]['id'][-24:].replace('/', '_')}-{len(cases)}"
