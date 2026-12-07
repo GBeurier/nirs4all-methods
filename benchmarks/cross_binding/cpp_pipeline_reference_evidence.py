@@ -379,6 +379,8 @@ def _project(method, case, scenario, primary, reference, revision, related=None,
     if case.get("kind") == "stack":
         case["stackOutputs"] = comparison["fields"]
     scenario["reference"] = scenario_reference
+    if comparison["status"] == "pass" and primary["result"]["outputs"] == reference["result"]["outputs"]:
+        scenario["portableMatchesCpp"] = True
     scenario["status"] = native["referenceCheck"] = comparison["status"]
     native["referenceDelta"] = delta
     for row in [*scenario["variants"], *scenario["libraries"]]:
@@ -653,6 +655,7 @@ def _project_external(method, case, scenario, primary, cpp, reference, revision,
     # The published binding checks already compare each host to the primary output.
     # The same delta applies to C++ only when it produced exactly those stored values.
     if conformance["status"] == "pass" and primary["result"]["outputs"] == cpp["result"]["outputs"]:
+        scenario["portableMatchesCpp"] = True
         for binding in scenario["variants"]:
             if (binding.get("implementationType") == "binding" and binding.get("nativeDelta") is not None
                     and binding.get("nativeCheck") in {"pass", "fail"}):

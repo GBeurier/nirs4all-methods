@@ -21,11 +21,12 @@ The independent control agrees at 50 and 80 decimal digits. The SDK table
 retains the measured divergence against pybaselines. The control applies to the
 worst archived spectrum under these parameters. The candidate with Methods ABI
 2.28, Python 3.14.3, NumPy 2.5.5 and SciPy 1.18.1 reproduces the same observed
-delta and the same high-precision result. On the same held-out dataset,
-the BLAS, OpenMP and BLAS + OpenMP pipeline outputs each differ from pybaselines by
-`9.34e-2` at a tolerance of `5e-7`. The Core WASM SDK shows the same divergence
-to three significant figures. These routes agree with the portable n4m pipeline
-within their respective conformance bounds. To reproduce the high-precision check, download both
+delta and the same high-precision result. On the same held-out dataset, the
+stored spectra, sample order and axis of all three compute builds (BLAS,
+OpenMP and BLAS + OpenMP) exactly match the C++ pipeline. The CLI comparison
+also records zero differences from portable C++ across its Gaussian, Laplace
+and uniform datasets. The partial rating concerns the C++ comparison with
+pybaselines on the tall SDK dataset. To reproduce the high-precision check, download both
 archives for `pls-normal-tall-v1` from the SDK replay page, install `mpmath` in
 the qualification environment and run the [diagnostic](https://github.com/GBeurier/nirs4all-methods/blob/main/benchmarks/cross_binding/diagnose_airpls_stopping.py).
 

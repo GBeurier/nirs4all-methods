@@ -308,9 +308,9 @@ def _matrix_cells(method, report):
                     failures.append(row)
             for row in case.get("variants", ()):
                 if row.get("implementationType") == "build":
-                    check = _canonical_check(case, row, bool(prefix)) if canonical else row.get("nativeCheck")
+                    check = row.get("nativeCheck")
                     if check not in {None, "unavailable"}:
-                        variants.append((case, row, check))
+                        variants.append(check)
         cells[f"{prefix}third_party"] = _measurement_led(tiers, f"{scope} third-party comparisons")
         if failures and "pass" in tiers and all(row.get("reviewedReferenceLimit") for row in failures):
             # The failures stay measured failures; each one points at the reviewed limit it matched.
@@ -321,7 +321,7 @@ def _matrix_cells(method, report):
         ):
             cells[f"{prefix}third_party"] = _led("caveat", f"{scope} external warning · different protocols")
         cells[f"{prefix}variants"] = (
-            _with_reviewed_limit(_measurement_led([check for *_, check in variants], f"{scope} compute variants"), variants)
+            _measurement_led(variants, f"{scope} compute builds compared with portable n4m")
             if variants else _led("pending", f"{scope} · no compute variant result recorded"))
     sdk = [_canonical_check(case, case.get("native") or {}, True) if canonical else
            (case.get("native") or {}).get("referenceCheck") for case in pipeline if case.get("reference")]

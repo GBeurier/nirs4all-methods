@@ -1457,7 +1457,7 @@ def test_validation_matrix_distinguishes_cpp_from_sdk_bindings():
     assert row()["sdk_failed_scenarios"] == 1
 
 
-def test_sdk_host_and_build_cells_are_partial_only_for_rows_that_carry_their_own_reviewed_limit():
+def test_sdk_host_reference_limits_do_not_change_compute_build_verdicts():
     from comparison_inventory import validation_inventory
 
     reference = {"name": "BEADS toolbox", "language": "Octave", "version": "2014-10-29"}
@@ -1483,7 +1483,7 @@ def test_sdk_host_and_build_cells_are_partial_only_for_rows_that_carry_their_own
               "canonicalReference": {"kind": "external", "measurement": reference},
               "validation": {"category": "reproducible_reference", "status": "partial", "reason": limit},
               "pipelineScenarios": [case("gaussian", "pass"), case("uniform", "fail", limit)]}
-    host_cells = ("sdk_r", "sdk_rust", "sdk_wasm", "sdk_python", "sdk_variants")
+    host_cells = ("sdk_r", "sdk_rust", "sdk_wasm", "sdk_python")
     uniform, gaussian = method["pipelineScenarios"][1], method["pipelineScenarios"][0]
     variants = {row["name"]: row for row in uniform["variants"]}
 
@@ -1492,6 +1492,7 @@ def test_sdk_host_and_build_cells_are_partial_only_for_rows_that_carry_their_own
 
     for cell in host_cells:
         assert (cells()[cell]["state"], cells()[cell]["detail"]) == ("partial", limit), cell
+    assert cells()["sdk_variants"]["state"] == "pass"
 
     # A recorded comparison against an identical C++ output qualifies the binding even on the divergent reference case.
     variants["Core Rust SDK · dynamic"]["cppCheck"] = "pass"
@@ -1503,18 +1504,19 @@ def test_sdk_host_and_build_cells_are_partial_only_for_rows_that_carry_their_own
     variants["Core WASM SDK"].pop("reviewedReferenceLimit")
     variants["Core WASM SDK"]["nativeCheck"] = "fail"
     assert cells()["sdk_wasm"]["state"] == "fail"
-    assert {cells()[cell]["state"] for cell in ("sdk_r", "sdk_rust", "sdk_python", "sdk_variants")} == {"partial"}
+    assert {cells()[cell]["state"] for cell in ("sdk_r", "sdk_rust", "sdk_python")} == {"partial"}
     variants["Core WASM SDK"]["reviewedReferenceLimit"] = "Another limit that the scenario does not carry."
     assert cells()["sdk_wasm"]["state"] == "fail"             # a marker must equal the scenario's own limit
     variants["Core WASM SDK"]["reviewedReferenceLimit"] = limit
     assert cells()["sdk_wasm"]["state"] == "partial"
 
-    variants["BLAS build"].pop("reviewedReferenceLimit")      # an unmarked failing build stays red, the hosts do not
+    variants["BLAS build"]["nativeCheck"] = "fail"
+    variants["BLAS build"]["referenceCheck"] = "pass"
     assert cells()["sdk_variants"]["state"] == "fail" and cells()["sdk_r"]["state"] == "partial"
-    variants["BLAS build"]["reviewedReferenceLimit"] = limit
+    variants["BLAS build"]["nativeCheck"] = "pass"
 
     variants["Python binding"].pop("reviewedReferenceLimit")  # the primary does not excuse another Python row
-    assert cells()["sdk_python"]["state"] == "fail" and cells()["sdk_variants"]["state"] == "partial"
+    assert cells()["sdk_python"]["state"] == "fail" and cells()["sdk_variants"]["state"] == "pass"
     variants["Python binding"]["reviewedReferenceLimit"] = limit
 
     uniform.pop("reviewedLimit")                              # markers without the scenario's limit excuse nothing

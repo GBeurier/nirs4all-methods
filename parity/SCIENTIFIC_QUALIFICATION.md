@@ -2790,7 +2790,10 @@ the audit requires an archive-backed SDK pipeline for every route below:
   displayed variant row covers a build that dispatched its backend. A build
   without observed dispatch is covered by the case's `buildConformance` record
   (see `build_conformance.py`), which names the build archive and the scope's
-  portable archive by SHA-256. The audit recomputes its comparison from both
+  portable archive by SHA-256. In both CLI and n4a, compute variant verdicts use
+  the comparison with the portable n4m result. When a pipeline's portable
+  result exactly matches its C++ archive, the site labels that baseline C++.
+  The audit recomputes the comparison from both
   archives' digest-verified predictions and requires the same inputs, recipe and
   owner revision. The record makes no dispatch claim. A fold, selection,
   retention or diagnostic scope records the typed comparison of its outputs
