@@ -78,7 +78,13 @@ def execute(args, folder, archive, campaigns, tolerance):
     runtime = {
         key: result[key] for key in ("revision", "methods_version", "sdk_version")
     }
-    return outputs, runtime, error
+    replayed = [
+        {**plan, "meta_alpha": observed["meta_alpha"]}
+        if "meta_search" in plan
+        else plan
+        for plan, observed in zip(campaigns, observations, strict=True)
+    ]
+    return outputs, runtime, error, replayed
 
 
 def main():
@@ -119,6 +125,7 @@ def main():
     wasm_identity = {
         "methodsWasmSha256": digest(args.methods_wasm / "n4m.wasm"),
         "dagWasmSha256": digest(args.dag_wasm / "dag_ml_wasm_bg.wasm"),
+        "dagControllerSha256": digest(args.dag_wasm / "n4m_controller.mjs"),
     }
     rows = []
     for (method, case), archive, host in zip(cases, primary, plans, strict=True):
@@ -138,7 +145,7 @@ def main():
         tolerance = case.get("tolerance", TOLERANCE)
         campaigns = host["recipe"]["dag_campaigns"]
         with TemporaryDirectory(prefix="stack-wasm-") as work:
-            outputs, runtime, delta = execute(
+            outputs, runtime, delta, campaigns = execute(
                 args, Path(work), archive, campaigns, tolerance
             )
         if (runtime["revision"], runtime["methods_version"]) != (
@@ -199,12 +206,16 @@ def main():
         ready = Path(work) / "ready"
         for sealed in seal_stack_rows(rows, ready, args.core_sdk, args.node):
             with TemporaryDirectory(prefix="stack-wasm-cold-") as replay:
-                outputs, runtime, _ = execute(
+                outputs, runtime, _, campaigns = execute(
                     args, Path(replay), sealed, sealed["recipe"]["dag_campaigns"], 0
                 )
-            if outputs != sealed["result"]["outputs"] or any(
-                sealed["run"]["runtime"][field] != value
-                for field, value in runtime.items()
+            if (
+                outputs != sealed["result"]["outputs"]
+                or campaigns != sealed["recipe"]["dag_campaigns"]
+                or any(
+                    sealed["run"]["runtime"][field] != value
+                    for field, value in runtime.items()
+                )
             ):
                 raise ValueError(
                     f"{sealed['run']['scenario']}: the WASM stack did not reproduce its sealed results"

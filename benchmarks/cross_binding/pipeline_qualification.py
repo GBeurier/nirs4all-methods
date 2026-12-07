@@ -42,6 +42,7 @@ CPP_SELECTION_OPERATOR = "n4m_cpp.standalone_fit_selection"
 CPP_FOLDS_OPERATOR = "n4m_cpp.standalone_split"
 CPP_RETENTION_OPERATOR = "n4m_cpp.standalone_filter"
 CPP_DIAGNOSTIC_OPERATOR = "n4m_cpp.standalone_diagnostic"
+CPP_RIDGE_STACK_OPERATOR = "n4m_cpp.dag_linear_ridge_stack"
 CPP_REFERENCE_BASIS = "native-cpp-pipeline-reference"
 
 
@@ -72,6 +73,7 @@ def is_cpp_pipeline_reference(recipe, run):
         or _is_cpp_pipeline_run(recipe, run, "reference", CPP_REFERENCE_BASIS, 0, "observer",
                                 CPP_MULTIBLOCK_OPERATOR, n_steps=1)
         or _is_cpp_pipeline_run(recipe, run, "reference", CPP_REFERENCE_BASIS, 1, "learner", CPP_PREDICTION_OPERATOR)
+        or _is_cpp_pipeline_run(recipe, run, "reference", CPP_REFERENCE_BASIS, 1, "learner", CPP_RIDGE_STACK_OPERATOR)
         or _is_cpp_pipeline_run(recipe, run, "reference", CPP_REFERENCE_BASIS, 1, "test", CPP_CLASSIFICATION_OPERATOR)
         or _is_cpp_pipeline_run(recipe, run, "reference", CPP_REFERENCE_BASIS, 0, "test", CPP_SELECTION_OPERATOR)
         or _is_cpp_pipeline_run(recipe, run, "reference", CPP_REFERENCE_BASIS, 0, "test", CPP_FOLDS_OPERATOR)

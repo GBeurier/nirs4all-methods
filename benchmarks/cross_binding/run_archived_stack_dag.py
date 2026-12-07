@@ -8,6 +8,7 @@ import json
 import os
 import subprocess
 import sys
+from copy import deepcopy
 from hashlib import file_digest, sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -16,19 +17,28 @@ import numpy as np
 from sklearn.model_selection import KFold
 
 from benchmarks.cross_binding.pipeline_qualification import (
+    CPP_REFERENCE_BASIS,
+    CPP_RIDGE_STACK_OPERATOR,
     collect,
     read_archives,
     write_json,
 )
-from benchmarks.cross_binding.stack_host_evidence import HOSTS, LINEAR, METHODS
+from benchmarks.cross_binding.stack_host_evidence import (
+    HOSTS,
+    LINEAR,
+    METHODS,
+    default_ridge_options,
+)
 from benchmarks.cross_binding.stack_sdk_evidence import TOLERANCE
 
 PROCESS_HOSTS = {
     host: language for host, (_, language, _) in HOSTS.items() if host != "wasm"
 }
+PROCESS_HOSTS["cpp"] = "C++"
 ENTRYPOINT = "run-process-nested-stack-selection"
 RIDGE = "models.regularized.ridge"
 PLS = "models.pls.pls_regression"
+AOM_FIXED_RIDGE = "aom_pop.aom_chain_fixed_fit"
 
 
 def digest(path: Path) -> str:
@@ -76,13 +86,13 @@ def moment_heads(options: dict):
     return [(name, *definitions[name]) for name in options["base_models"]]
 
 
-def process_json(argv, *, env=None):
+def process_json(argv, *, env=None, timeout=600):
     completed = subprocess.run(
         [str(value) for value in argv],
         env=env,
         text=True,
         capture_output=True,
-        timeout=600,
+        timeout=timeout,
         check=False,
     )
     if completed.returncode:
@@ -131,6 +141,7 @@ def execute_stack(
     options,
 ):
     """Fit the declared stack on one calibration cohort, returning OOF columns and held-out predictions."""
+    default_ridge = default_ridge_options(method_id, options)
     raw = json.dumps(
         {
             sid: {"x": row, "y": target}
@@ -194,30 +205,48 @@ def execute_stack(
     ):
         write_json(paths[key], value)
     inner_splits = options.get("inner_cv", 3)
-    inner = process_json(
-        [
-            cli,
-            "contiguous-stack-training-scopes",
-            "--outer-folds",
-            paths["outer"],
-            "--inner-splits",
-            inner_splits,
-        ]
-    )
-    full = process_json(
-        [
-            cli,
-            "contiguous-stack-folds",
-            "--sample-ids",
-            paths["ids"],
-            "--splits",
-            inner_splits,
-        ]
+    inner = (
+        {}
+        if default_ridge
+        else process_json(
+            [
+                cli,
+                "contiguous-stack-training-scopes",
+                "--outer-folds",
+                paths["outer"],
+                "--inner-splits",
+                inner_splits,
+            ]
+        )
     )
     branches = []
     full_folds = {}
-    if method_id == LINEAR:
-        if options["operators"] != ["identity"] or len(options["meta_alphas"]) != 1:
+    if default_ridge:
+        from n4m._impl.native import _AOM_STRICT_OPERATOR_KINDS
+        from n4m.model_selection.aom_calibration import BANK
+
+        heads = [
+            (
+                name,
+                AOM_FIXED_RIDGE,
+                {
+                    "head": "ridge",
+                    "op_kinds": [_AOM_STRICT_OPERATOR_KINDS[operator]],
+                    "param_offsets": [0, len(params)],
+                    "chain_params": list(params),
+                    "center_x": True,
+                    "center_y": True,
+                    "scale_x": False,
+                    "scale_y": False,
+                },
+            )
+            for name, (operator, params) in BANK
+        ]
+    elif method_id == LINEAR:
+        if (
+            options["operators"] != ["identity"]
+            or len(options.get("meta_alphas") or []) != 1
+        ):
             raise ValueError(
                 "Archived Linear Ridge Stack requires the identity view and one declared meta alpha"
             )
@@ -240,8 +269,17 @@ def execute_stack(
                 }
                 for count in grid
             ]
-            full_folds[node] = full
-        if method_id == LINEAR:
+            full_folds[node] = process_json(
+                [
+                    cli,
+                    "contiguous-stack-folds",
+                    "--sample-ids",
+                    paths["ids"],
+                    "--splits",
+                    inner_splits,
+                ]
+            )
+        if method_id == LINEAR and not default_ridge:
             candidates = [
                 {"candidate_id": f"alpha:{index:03}", "params": {"alpha": alpha}}
                 for index, alpha in enumerate(options["alphas"])
@@ -266,6 +304,16 @@ def execute_stack(
         },
         "full_fit_folds": full_folds,
     }
+    if default_ridge:
+        from dag_ml.nested_stack import prepare_linear_ridge_stack_request
+
+        by_sample = dict(zip(ids, x, strict=True))
+        request = prepare_linear_ridge_stack_request(
+            request,
+            lambda samples: (samples, [by_sample[sample] for sample in samples]),
+            dag_cli=cli,
+            inner_splits=inner_splits,
+        )
     write_json(paths["request"], request)
     command = [
         cli,
@@ -284,14 +332,14 @@ def execute_stack(
     ]
     if len(target_names) > 1:
         command.extend(("--responses", paths["responses"]))
-    selection = process_json(
-        command,
-        env={
-            **os.environ,
-            "DAGML_STACK_DATA": str(data),
-            "DAGML_STACK_TARGET_NAMES": json.dumps(target_names),
-        },
-    )
+    environment = {
+        **os.environ,
+        "DAGML_STACK_DATA": str(data),
+        "DAGML_STACK_TARGET_NAMES": json.dumps(target_names),
+    }
+    # The strict10 search makes many sequential fits through Octave's process adapter.
+    timeout = 3600 if default_ridge and environment.get("DAGML_STACK_BACKEND") == "octave" else 600
+    selection = process_json(command, env=environment, timeout=timeout)
     calibration = selection["calibration"]
     features = calibration["features"]
     if (
@@ -302,7 +350,7 @@ def execute_stack(
             "The stack coordinator changed calibration row or response identities"
         )
     base = []
-    for spec in branches:
+    for spec in request["branches"]:
         node = spec["target_node"]
         picked = selection["branches"][node]["full_fit"]["decision"][
             "selected_candidate_id"
@@ -321,6 +369,35 @@ def execute_stack(
             adapter.fit_query([{"method_id": method, "params": params}], x, y, query)
         )
     columns = np.column_stack(base).tolist()
+    meta_search = None
+    if default_ridge:
+        from dag_ml.nested_stack import prepare_linear_ridge_candidates
+
+        meta_search = branch(request["meta_node"], RIDGE, [], outer, envelope)
+        meta_search["outer"]["n_splits"] = len(outer["folds"])
+        concrete = deepcopy(meta_search)
+        concrete["candidates"] = prepare_linear_ridge_candidates(features["values"])
+        meta_data = json.dumps(
+            {
+                sid: {"x": row, "y": target}
+                for sid, row, target in zip(ids, features["values"], y, strict=True)
+            },
+            allow_nan=False,
+        ).encode()
+        data.write_bytes(meta_data)
+        concrete["graph"]["nodes"][0]["params"]["stack_data_sha256"] = sha256(
+            meta_data
+        ).hexdigest()
+        write_json(paths["request"], concrete)
+        meta_selection = process_json(
+            [*command, "--fit-only-folds", paths["outer"]], env=environment
+        )
+        selected = meta_selection["decision"]["selected_candidate_id"]
+        meta_alpha = next(
+            item["params"]["alpha"]
+            for item in concrete["candidates"]
+            if item["candidate_id"] == selected
+        )
     meta = [{"method_id": RIDGE, "params": {"alpha": meta_alpha, "scale_x": False}}]
     prediction = adapter.fit_query(meta, features["values"], y, columns)
     plan = {
@@ -330,6 +407,10 @@ def execute_stack(
         "response_names": target_names,
         "meta_steps": meta,
     }
+    if meta_search is not None:
+        plan["meta_search"] = meta_search
+        plan["meta_alpha"] = meta_alpha
+        del plan["meta_steps"][0]["params"]["alpha"]
     return features["values"], prediction, plan
 
 
@@ -461,7 +542,7 @@ def main() -> None:
     parser.add_argument("--case", action="append")
     parser.add_argument("--node", default="node")
     parser.add_argument(
-        "--worker", type=Path, help="Methods host worker for a Rust linkage"
+        "--worker", type=Path, help="Methods host worker for C++ or a Rust linkage"
     )
     args = parser.parse_args()
     dag = args.dag.resolve(strict=True)
@@ -475,10 +556,12 @@ def main() -> None:
         DAGML_STACK_PERSIST_HOST="1",
         N4M_LIB_PATH=str(native),
     )
-    if args.host.startswith("rust_"):
+    cpp_reference = args.host == "cpp"
+    if cpp_reference or args.host.startswith("rust_"):
         if args.worker is None:
-            parser.error("--worker is required for a Rust host")
-        os.environ["DAGML_STACK_RUST_FIT"] = str(args.worker.resolve(strict=True))
+            parser.error("--worker is required for the selected host")
+        worker_env = "DAGML_STACK_CPP_FIT" if cpp_reference else "DAGML_STACK_RUST_FIT"
+        os.environ[worker_env] = str(args.worker.resolve(strict=True))
     preview = args.preview.resolve(strict=True)
     index = json.loads((preview / "index.json").read_bytes())
     cases = [
@@ -504,7 +587,7 @@ def main() -> None:
         "native_library_sha256": library_sha,
         "dag_cli_sha256": digest(cli),
     }
-    if args.worker is not None:
+    if args.host.startswith("rust_"):
         runtime.update(
             worker_sha256=digest(args.worker),
             methods_binding_linkage=args.host.removeprefix("rust_"),
@@ -515,6 +598,9 @@ def main() -> None:
     worker = None
     for (method, case), archive in zip(cases, archives, strict=True):
         source = archive["run"]
+        source_runtime = source["runtime"]
+        if cpp_reference and not default_ridge_options(method, archive["recipe"]["pipeline"][-1]["params"]):
+            raise ValueError(f"{method}/{case['id']}: the C++ reference uses the default Ridge stack recipe")
         if (source["method"], source["scenario"], source["role"], source["mode"]) != (
             method,
             case["id"],
@@ -539,12 +625,8 @@ def main() -> None:
             worker = worker_identity(
                 methods_stack_process_controller, args.host, library_sha
             )
-        recipe = {
-            **archive["recipe"],
-            "language": PROCESS_HOSTS[args.host],
-            "engine": "dag-ml",
-            "dag_campaigns": campaigns,
-        }
+        recipe = deepcopy(archive["recipe"])
+        recipe.update(engine="dag-ml", dag_campaigns=campaigns)
         run = {
             "id": f"dag-stack-{args.host.replace('_', '-')}",
             "role": "binding",
@@ -555,10 +637,25 @@ def main() -> None:
                 **runtime,
                 **worker,
                 "input_archive_sha256": archive["sha256"],
-                "library_revision": source["runtime"]["library_revision"],
+                "library_revision": source_runtime["library_revision"],
                 "cold_replay": True,
             },
         }
+        if cpp_reference:
+            recipe["pipeline"][-1]["operator"] = CPP_RIDGE_STACK_OPERATOR
+            run.update(id="n4m-cpp-reference", role="reference")
+            run["runtime"].update(
+                evidence_basis=CPP_REFERENCE_BASIS,
+                implementation_language="C++",
+                build_profile="dev-release",
+                native_probe_sha256=worker["role_worker_sha256"],
+                library_version=source_runtime["methods_version"].split("+")[0],
+                source_archive_sha256=archive["sha256"],
+                dataset_sha256=archive["datasetSha256"],
+                original_workflow="dag-ml-nested-ridge-stack",
+            )
+        else:
+            recipe["language"] = PROCESS_HOSTS[args.host]
         rows.append(
             (
                 method,

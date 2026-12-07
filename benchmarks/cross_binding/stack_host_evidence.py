@@ -2,6 +2,7 @@
 """Verify and project archived nested stack executions."""
 
 import json
+import math
 import shutil
 from collections import defaultdict
 from pathlib import Path
@@ -26,11 +27,17 @@ HOSTS = {
 FILES = {f"dag-stack-{host.replace('_', '-')}.n4a": host for host in HOSTS}
 
 
-def stack_delta(left, right):
+def default_ridge_options(method, params):
+    return method == LINEAR and all(
+        params.get(key) is None for key in ("operators", "alphas", "meta_alphas")
+    )
+
+
+def stack_deltas(left, right):
     """Compare every archived output in the same row, target and axis order."""
     outputs = left["result"]["outputs"]
     expected = right["result"]["outputs"]
-    maximum = 0.0
+    deltas = {}
     for one, two in zip(outputs, expected, strict=True):
         if any(
             one.get(field) != two.get(field)
@@ -57,10 +64,16 @@ def stack_delta(left, right):
             raise ValueError(
                 f"{one['name']}: stack output has differing or invalid numeric dimensions"
             )
-        maximum = max(maximum, float(np.max(np.abs(x - y))))
-    if not outputs:
+        if one["name"] in deltas:
+            raise ValueError(f"{one['name']}: duplicate stack output")
+        deltas[one["name"]] = float(np.max(np.abs(x - y)))
+    if not deltas:
         raise ValueError("Stack archives contain no predictions")
-    return maximum
+    return deltas
+
+
+def stack_delta(left, right):
+    return max(stack_deltas(left, right).values())
 
 
 def check_campaigns(record):
@@ -70,6 +83,10 @@ def check_campaigns(record):
     if not plans or plans[-1]["prediction_sample_ids"] != query:
         raise ValueError("Stack refit has a different evaluation cohort")
     outputs = {output["name"] for output in record["result"]["outputs"]}
+    pipeline = record["recipe"].get("pipeline")
+    default_ridge = pipeline and default_ridge_options(
+        record["run"]["method"], pipeline[-1]["params"]
+    )
     if ("oof_prediction" in outputs) != (len(plans) > 1):
         raise ValueError(
             "Stack schedule does not match the recorded validation outputs"
@@ -89,6 +106,23 @@ def check_campaigns(record):
             "Stack validation does not cover the calibration cohort exactly once"
         )
     for index, plan in enumerate(plans):
+        meta_search = plan.get("meta_search")
+        if default_ridge:
+            nodes = meta_search["graph"]["nodes"] if meta_search else []
+            if (
+                len(nodes) != 1
+                or nodes[0]["operator"]["type"] != "n4m:models.regularized.ridge"
+                or meta_search["target_node"] != nodes[0]["id"]
+                or meta_search["candidates"]
+                or type(alpha := plan.get("meta_alpha")) not in (int, float)
+                or not math.isfinite(alpha)
+                or alpha < 0
+            ):
+                raise ValueError(
+                    "The default Ridge stack needs a live meta-Ridge selection on its calibration folds"
+                )
+        elif meta_search or "meta_alpha" in plan:
+            raise ValueError("Unexpected meta-Ridge search in a fixed stack schedule")
         outer = plan["request"]["outer_folds"]
         excludes = (
             set(plan["prediction_sample_ids"]) if index < len(plans) - 1 else set()
@@ -140,7 +174,7 @@ def stack_host_rows(stage, method, case, sdk, node):
     tolerance = case.get("tolerance", TOLERANCE)
     if primary["datasetSha256"] != reference["datasetSha256"]:
         raise ValueError(f"{method}/{case['id']}: stack control used another dataset")
-    plans = records[0]["recipe"]["dag_campaigns"]
+    plans = None
     runtime = primary["run"]["runtime"]
     rows = []
     links = []
@@ -150,6 +184,12 @@ def stack_host_rows(stage, method, case, sdk, node):
         run = record["run"]
         measured = run["runtime"]
         recipe = record["recipe"]
+        replay_schedule = [
+            {key: value for key, value in item.items() if key != "meta_alpha"}
+            for item in recipe["dag_campaigns"]
+        ]
+        if plans is None:
+            plans = replay_schedule
         if (
             (run["method"], run["scenario"], run["mode"], run["role"])
             != (method, case["id"], "in-n4a", "binding")
@@ -163,7 +203,7 @@ def stack_host_rows(stage, method, case, sdk, node):
             or measured["input_archive_sha256"] != primary["sha256"]
             or measured["library_revision"] != runtime["library_revision"]
             or recipe["pipeline"] != primary["recipe"]["pipeline"]
-            or recipe["dag_campaigns"] != plans
+            or replay_schedule != plans
         ):
             raise ValueError(
                 f"{path}: stack host archive does not match the recorded pipeline"
@@ -177,6 +217,8 @@ def stack_host_rows(stage, method, case, sdk, node):
             if (
                 measured["plan_archive_sha256"] not in sources
                 or not measured.get("dagWasmSha256")
+                or any("meta_search" in plan for plan in replay_schedule)
+                and not measured.get("dagControllerSha256")
                 or not measured.get("methodsWasmSha256")
                 or measured["methods_version"] != runtime["methods_version"]
             ):

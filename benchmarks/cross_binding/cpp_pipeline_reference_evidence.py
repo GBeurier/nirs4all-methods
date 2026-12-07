@@ -15,6 +15,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     CPP_ENCODER_CONTROLLER,
     CPP_FOLDS_OPERATOR,
     CPP_RETENTION_OPERATOR,
+    CPP_RIDGE_STACK_OPERATOR,
     ENCODER_KINDS,
     ENCODER_METHOD,
     GCU_REFERENCE,
@@ -37,6 +38,11 @@ from benchmarks.cross_binding.pipeline_qualification import (
 from benchmarks.cross_binding.r_external_transform_evidence import is_adopted_reference
 from benchmarks.cross_binding.reference_identity_proof import verify_receipt
 from benchmarks.cross_binding.sdk_cpu_build_evidence import compare_build_outputs
+from benchmarks.cross_binding.stack_host_evidence import (
+    LINEAR,
+    check_campaigns,
+    stack_deltas,
+)
 
 PYTHON_SDK_IDENTITY = ("sdk", "sdk_version", "sdk_git_commit", "python", "numpy")
 CLASS_LABELS = "Different predicted class labels"
@@ -116,6 +122,7 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
     runtime = run["runtime"]
     recognized = is_cpp_pipeline_reference if as_reference else is_cpp_pipeline_method
     prediction = _prediction(case)
+    stack = case.get("kind") == "stack"
     source = primary["run"]["runtime"]
     if prediction:
         source = prediction_runtime_identity(source)
@@ -126,7 +133,7 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
     classification = _classification(case)
     r_selection = selection and recipe["language"] == "R"
     node = ("model" if r_selection else "test" if selection or folds or retention or classification
-            else "learner" if prediction else "diagnostic" if diagnostics else spectral_node(recipe))
+            else "learner" if prediction or stack else "diagnostic" if diagnostics else spectral_node(recipe))
     position = 1 if node in {"model", "learner", "augmenter"} or classification else 0
     r_host = recipe["language"] == "R"
     library = "native_sha256" if r_host else "methods_library_sha256" if diagnostics else "native_library_sha256"
@@ -141,7 +148,8 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
         or primary["sha256"] != runtime["source_archive_sha256"]
         or runtime["source_archive_sha256"] != receipt["sourceArchiveSha256"]
         or cpp["datasetSha256"] != primary["datasetSha256"] or runtime["dataset_sha256"] != primary["datasetSha256"]
-        or graph_shape(primary["recipe"], node) != graph_shape(recipe, node)
+        or graph_shape(primary["recipe"], node) != graph_shape(
+            {key: value for key, value in recipe.items() if key != "dag_campaigns"} if stack else recipe, node)
         or primary["recipe"]["pipeline"][position][parameters] != recipe["pipeline"][position][parameters]
         or (node == "domain-transform" and
             primary["recipe"]["pipeline"][0]["controller"] != recipe["pipeline"][0]["controller"])
@@ -183,8 +191,16 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
                    if r_host else PYTHON_SDK_IDENTITY)
     if diagnostics:
         environment = ("python", "sdk", "sdk_version", "sdk_revision", "sdk_source_dirty")
-    if any(runtime.get(key) != source.get(key) for key in environment):
+    if not stack and any(runtime.get(key) != source.get(key) for key in environment):
         raise ValueError(f"{method}/{case['id']}: C++ run used a different SDK environment")
+    if stack:
+        if (not as_reference or method != LINEAR or recipe["pipeline"][1]["operator"] != CPP_RIDGE_STACK_OPERATOR
+                or runtime.get("original_workflow") != "dag-ml-nested-ridge-stack"
+                or runtime.get("host") != "cpp" or runtime.get("sdk") != "dag-ml" or not runtime.get("sdk_version")
+                or runtime.get("cold_replay") is not True or not runtime.get("dag_cli_sha256")
+                or runtime.get("role_worker_sha256") != runtime["native_probe_sha256"]):
+            raise ValueError(f"{method}/{case['id']}: missing the cold-replayed C++ stack schedule")
+        check_campaigns(cpp)
     if prediction:
         inputs = runtime.get("effective_input_sha256")
         expected = source.get("effective_input_sha256")
@@ -200,7 +216,7 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
                 and runtime.get("dag_result", {}).get("winner")
             ):
                 raise ValueError(f"{method}/{case['id']}: missing named DAG execution evidence")
-    return {"name": "n4m", "language": "C++", "executionHost": recipe["language"], "symbol": method,
+    return {"name": "n4m", "language": "C++", "executionHost": "C++" if stack else recipe["language"], "symbol": method,
             "version": runtime["library_version"], "status": "measured", "executionRoute": "native_c_abi"}
 
 
@@ -212,6 +228,16 @@ def native_comparison(case, binding, cpp, *, workflow=None):
         # Every binding field, labels included, must be reproduced exactly.
         check = classification_check(cpp, binding, 0.0, "cpp", "binding")
         return check, CLASS_LABELS, check["fields"][0]["different_labels"]
+    if kind == "stack":
+        tolerance = case["tolerance"]
+        fields = [
+            {"output": name, "metric": "max_abs", "value": value, "tolerance": tolerance,
+             "status": "pass" if value <= tolerance else "fail"}
+            for name, value in stack_deltas({"result": binding}, {"result": cpp}).items()
+        ]
+        maximum = max(field["value"] for field in fields)
+        check = {"status": "pass" if maximum <= tolerance else "fail", "tolerance": tolerance, "fields": fields}
+        return check, "Maximum absolute prediction difference", maximum
     if _prediction(case):
         tolerance = (ORIGINAL_WORKFLOW_TOLERANCE
                      if workflow in {"dag-ml-staged-selection", "native-ridge-fits-and-affine-compression"} else 0.0)
@@ -339,6 +365,8 @@ def _project(method, case, scenario, primary, reference, revision, related=None,
                           "value": value, "status": comparison["status"]}
     if _classification(case):
         case["classOutputs"] = comparison["fields"]
+    if case.get("kind") == "stack":
+        case["stackOutputs"] = comparison["fields"]
     scenario["reference"] = scenario_reference
     scenario["status"] = native["referenceCheck"] = comparison["status"]
     native["referenceDelta"] = delta
@@ -373,6 +401,7 @@ def _project(method, case, scenario, primary, reference, revision, related=None,
         "dag-ml-staged-selection": "DAG-ML scheduled the archived stages and the n4m C++ controller executed the fits.",
         "native-ridge-fits-and-affine-compression": "The SDK ran the archived stack schedule with n4m C++ Ridge fits and affine compression.",
         "native-affine-compression": "The SDK ran the n4m C++ affine compression procedure.",
+        "dag-ml-nested-ridge-stack": "DAG-ML scheduled the calibration and held-out predictions with native C++ fits.",
     }.get(workflow, "The SDK pipeline executed the n4m C++ probe on the same inputs as the binding.")
 
 

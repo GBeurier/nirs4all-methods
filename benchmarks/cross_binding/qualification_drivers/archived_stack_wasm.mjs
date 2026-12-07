@@ -2,6 +2,7 @@
 /** Execute an archived Methods stack schedule through the DAG-ML WASM SDK. */
 
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -13,8 +14,9 @@ const moduleAt = (folder, name) => pathToFileURL(join(folder, name)).href;
 const methods = await import(moduleAt(methodsPackage, "index.js"));
 await methods.loadModule();
 const dag = require(join(dagPackage, "dag_ml_wasm.js"));
-const { N4mWasmRegressionController, refitMethodsNestedStack } =
+const { N4mWasmRegressionController, prepareLinearRidgeCandidates, refitMethodsNestedStack } =
   await import(moduleAt(dagPackage, "n4m_controller.mjs"));
+const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 
 const { dataset, campaigns } = JSON.parse(await readFile(workload, "utf8"));
 const features = new Map();
@@ -40,6 +42,32 @@ function rows(matrix) {
     Array.from(matrix.data.subarray(index * matrix.cols, (index + 1) * matrix.cols)));
 }
 
+function selectMetaSteps(plan, calibration, outerFolds) {
+  const steps = plan.meta_steps.map(step => ({ class: `n4m:${step.method_id}`, params: { ...step.params } }));
+  if (!plan.meta_search) return steps;
+  const request = structuredClone(plan.meta_search);
+  const [node] = request.graph.nodes;
+  delete node.params.method_id;
+  request.candidates = prepareLinearRidgeCandidates(methods, dense(calibration.values));
+  const calibrationRows = new Map(calibration.sample_ids.map((id, index) => [id, calibration.values[index]]));
+  const controller = new N4mWasmRegressionController({
+    methods,
+    digest,
+    operators: { [node.id]: node.operator },
+    targetNames: plan.response_names,
+    resolveFeatures: ({ view }) => resolveRows(calibrationRows, view.sample_ids),
+    resolveTargets: ({ sampleIds }) => resolveRows(targets, sampleIds),
+  });
+  try {
+    const selection = JSON.parse(dag.select_parameters_for_full_fit_json(JSON.stringify(request),
+      JSON.stringify(outerFolds), JSON.stringify([controller.manifest(dag)]), JSON.stringify(plan.envelope),
+      controller.callback, undefined));
+    const { params } = request.candidates.find(candidate => candidate.candidate_id === selection.decision.selected_candidate_id);
+    steps[0].params = { ...steps[0].params, ...params };
+    return steps;
+  } finally { controller.close(); }
+}
+
 function execute(plan) {
   const request = structuredClone(plan.request);
   const names = plan.response_names;
@@ -53,6 +81,7 @@ function execute(plan) {
   }
   const controller = new N4mWasmRegressionController({
     methods,
+    digest,
     operators,
     targetNames: names,
     resolveFeatures: ({ view }) => resolveRows(features, view.sample_ids),
@@ -66,19 +95,21 @@ function execute(plan) {
       : dag.execute_nested_response_stack_selection_json(JSON.stringify(request), JSON.stringify(names), ...runtime));
     const calibration = selection.calibration.features;
     assert.deepEqual(calibration.sample_ids, request.outer_folds.sample_ids);
+    const metaSteps = selectMetaSteps(plan, calibration, request.outer_folds);
     const fitted = refitMethodsNestedStack({
       methods,
       request,
       selection,
       responseNames: names,
       resolveTrainingFeatures: ({ sampleIds }) => resolveRows(features, sampleIds),
-      metaSteps: plan.meta_steps.map(step => ({ class: `n4m:${step.method_id}`, params: step.params })),
+      metaSteps,
     });
     try {
       return {
         sample_ids: plan.prediction_sample_ids,
         values: rows(fitted.predict(plan.prediction_sample_ids, ({ sampleIds }) => resolveRows(features, sampleIds))),
         calibration: calibration.values,
+        ...(plan.meta_search ? { meta_alpha: metaSteps[0].params.alpha } : {}),
       };
     } finally { fitted.close(); }
   } finally { controller.close(); }
