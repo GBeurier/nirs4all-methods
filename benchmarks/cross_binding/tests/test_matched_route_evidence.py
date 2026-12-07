@@ -111,6 +111,20 @@ def test_matched_prediction_rows_come_from_the_receipt(archives, tmp_path):
     assert "3 fit + 2 held-out × 2 · 1 response" in scenario["label"]
 
 
+def test_two_wasm_archives_cannot_claim_a_cases_default_replay(archives, tmp_path):
+    case, records = prediction_case()
+    extra = "wasm-second-sdk"
+    records[extra] = {**records["wasm-core-sdk"], "sha256": f"{extra}-sha"}
+    original = next(row for row in case["runs"] if row["id"] == "wasm-core-sdk")
+    case["runs"].append({**original, "id": extra, "archive": f"{CASE}/{extra}.n4a"})
+    replay = next(row for row in case["comparisons"] if row["left"] == "wasm-core-sdk")
+    case["comparisons"].append({**replay, "left": extra})
+    archives.update(records)
+    verified = verify_matched_case(tmp_path, METHOD, case, tmp_path, "node")
+    with pytest.raises(ValueError, match=r"multiple archives claim the default Core WASM replay: .*wasm-second-sdk"):
+        matched_pair(verified, METHOD, CASE)
+
+
 def test_tampered_receipt_value_is_rejected(archives, tmp_path):
     case, records = prediction_case()
     archives.update(records)

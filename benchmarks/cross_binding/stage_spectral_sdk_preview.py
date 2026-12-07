@@ -2642,6 +2642,8 @@ def matched_pair(verified, method, identifier, hardware=None):
             "left", "right", "metric", "value", "tolerance", "max_absolute_difference", "status") if key in primary}
         item["tolerance"] = primary["tolerance"]
     wasm = [link["path"] for row, link in zip(variants, links, strict=True) if row.get("bindingRoute") == "js_wasm"]
+    if len(wasm) > 1:
+        raise ValueError(f"{method}/{identifier}: multiple archives claim the default Core WASM replay: {', '.join(wasm)}")
     if wasm:
         (item["wasmReplay"],) = wasm
     if identifier != case["id"]:
