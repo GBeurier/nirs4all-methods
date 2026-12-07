@@ -291,12 +291,24 @@ def _project_hosts(root, method, case, scenario, hosts, core, yaml, packaged):
     names = [host["id"] for host in hosts]
     if len(set(names)) != len(names) or not set(names) <= {*RUN_IDS, *RUST_RUNS, "wasm-core-sdk"}:
         raise ValueError(f"{method}/{case['id']}: invalid classifier host identifiers")
-    names = [case["native"], cpp["archive"], case["reference"], *(host["archive"] for host in hosts)]
+    # A cold replay attests its original operands even when the publication
+    # replaces an analytical control with the canonical C++ result.
+    replay_reference = case.get("scientificControl", {}).get("archive", case["reference"])
+    operands = [case["native"], cpp["archive"], case["reference"]]
+    if replay_reference != case["reference"]:
+        operands.append(replay_reference)
+    names = [*operands, *(host["archive"] for host in hosts)]
     paths = [(root / name).resolve() for name in names]
     if any(not path.is_relative_to(root) for path in paths):
         raise ValueError("Classifier archive path leaves the evidence directory")
-    wires = [METHODS_WIRE] * 3 + [DAG_CLASSIFICATION_WIRE if host["id"] in RUN_IDS else METHODS_WIRE for host in hosts]
+    wires = [METHODS_WIRE] * len(operands)
+    wires.extend(DAG_CLASSIFICATION_WIRE if host["id"] in RUN_IDS else METHODS_WIRE for host in hosts)
     portable, native, reference, *records = read_archives(paths, core, "node", packaged_yaml=yaml, wires=wires)
+    original_reference = records.pop(0) if len(operands) == 4 else reference
+    if original_reference["datasetSha256"] != native["datasetSha256"]:
+        raise ValueError(f"{method}/{case['id']}: cold replay used a different reference dataset")
+    tolerance = (BINDING_TOLERANCE if reference["sha256"] == native["sha256"]
+                 else max((field["atol"] for field in case["classOutputs"] if "atol" in field), default=0.0))
     for match, record in zip(hosts, records, strict=True):
         run_id = match["id"]
         label = f"{method}/{case['id']}/{run_id}"
@@ -306,7 +318,6 @@ def _project_hosts(root, method, case, scenario, hosts, core, yaml, packaged):
                 or (record["run"]["method"], record["run"]["scenario"], record["run"]["mode"], record["run"]["role"])
                 != (method, case["id"], "in-n4a", "binding")):
             raise ValueError(f"{label}: classifier host archive differs from its declared scope")
-        tolerance = max((field["atol"] for field in case["classOutputs"] if "atol" in field), default=0.0)
         binding = classification_check(record["result"], portable["result"], BINDING_TOLERANCE, run_id, "portable")
         oracle = classification_check(record["result"], reference["result"], tolerance, run_id, "reference")
         against_cpp = classification_check(record["result"], native["result"], BINDING_TOLERANCE, run_id, "native-cpp")
@@ -338,7 +349,7 @@ def _project_hosts(root, method, case, scenario, hosts, core, yaml, packaged):
                     or runtime["effective_input_raw_f64le_sha256"] != expected_inputs
                     or runtime["source_archive_sha256"] != portable["sha256"]
                     or runtime["native_archive_sha256"] != native["sha256"]
-                    or runtime["reference_archive_sha256"] != reference["sha256"]):
+                    or runtime["reference_archive_sha256"] != original_reference["sha256"]):
                 raise ValueError(f"{label}: WASM replay does not identify the measured classifier and inputs")
             route = "js_wasm"
             runtime_ids = packaged.candidates(runtime)
