@@ -15,10 +15,30 @@ from benchmarks.cross_binding.pipeline_qualification import (
     verify_case,
 )
 from benchmarks.cross_binding.stage_spectral_sdk_preview import (
+    library_rows_match,
     verify_prediction_pair,
     verify_prediction_variants,
     verify_preview_results,
 )
+
+
+def test_library_rows_verify_archive_timings_and_allow_later_measurements():
+    archived = {"name": "TensorLy", "referenceCheck": "informational"}
+    timed = {
+        **archived,
+        "milliseconds": 2.5,
+        "samples": 1,
+        "statistic": "single run",
+        "timingScope": "SDK refit and prediction",
+        "timingComparable": False,
+    }
+
+    assert library_rows_match([timed], [timed])
+    assert library_rows_match([archived], [timed])
+    assert not library_rows_match([timed], [{**timed, "milliseconds": 3.5}])
+    assert not library_rows_match([timed], [archived])
+    assert not library_rows_match([archived], [{**timed, "referenceCheck": "pass"}])
+    assert not library_rows_match([archived], [archived, timed])
 
 
 def recipe():

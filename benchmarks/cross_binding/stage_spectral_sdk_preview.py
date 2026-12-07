@@ -199,8 +199,14 @@ OBSERVATION_REFERENCES = {
 
 
 def library_rows_match(expected, published):
-    observed = [{key: value for key, value in row.items() if key not in TIMING_FIELDS} for row in published]
-    return expected == observed
+    """Verify archive-derived fields and allow later timings on previously untimed rows."""
+    if len(expected) != len(published):
+        return False
+    for archived, displayed in zip(expected, published, strict=True):
+        extra_timing = TIMING_FIELDS - archived.keys()
+        if archived != {key: value for key, value in displayed.items() if key not in extra_timing}:
+            return False
+    return True
 
 
 def third_party_archive(method, identifier, run):
