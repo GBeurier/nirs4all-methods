@@ -5,7 +5,11 @@ import warnings
 from collections import Counter
 
 from benchmarks.cross_binding import sdk_recipes
-from benchmarks.cross_binding.pipeline_qualification import CPP_ENCODER_CONTROLLER, ENCODER_METHOD, GCU_REFERENCE
+from benchmarks.cross_binding.pipeline_qualification import (
+    CPP_ENCODER_CONTROLLER,
+    ENCODER_METHOD,
+    GCU_REFERENCE,
+)
 from benchmarks.cross_binding.spectral_live_evidence import (
     EXTERNAL_PARAMETER_REFERENCE,
     LOCAL_CENTERING_REFERENCE,
@@ -39,9 +43,10 @@ def _callable(row):
 
 def _package_version(row, package, language):
     version = row.get("version") or ""
-    prefix = f"{package} "
-    if version.casefold().startswith(prefix) and re.fullmatch(r"[0-9][0-9.\-]*", version[len(prefix):]):
-        version = version[len(prefix):]
+    pinned = re.findall(rf"(?:^|[,;]\s*){re.escape(package)}\s+([0-9][0-9.\-]*)(?=\s*(?:[,;]|$))",
+                        version, re.IGNORECASE)
+    if len(set(pinned)) == 1:
+        version = pinned[0]
     # R package_version() treats dots and hyphens as numeric separators.
     if language == "r" and re.fullmatch(r"[0-9]+(?:[.-][0-9]+)+", version):
         return ".".join(str(int(part)) for part in re.split(r"[.-]", version))
@@ -172,6 +177,8 @@ def _identity(row):
         name = "BEADS toolbox"
     elif symbol.startswith("sklearn.") or name.casefold() == "sklearn":
         name = "scikit-learn"
+    elif symbol.startswith("pywt.") or name.casefold() == "pywt":
+        name = "PyWavelets"
     elif "::" in name:
         name = name.split("::", 1)[0]
     elif "." in name and name == symbol:
@@ -212,6 +219,7 @@ def _named_implementation(row):
 def _external_reference(direct, pipelines):
     counts = Counter()
     candidates = {}
+    qualified_modes = {}
     for mode, scenarios in enumerate((direct, pipelines)):
         for scenario in scenarios:
             row = scenario.get("reference")
@@ -223,15 +231,24 @@ def _external_reference(direct, pipelines):
             executed = native and native.get("referenceCheck") in {"pass", "fail", "informational"}
             key = _identity(row)
             counts[key] += 1
+            if executed and not row.get("standaloneControl") and (
+                native["referenceCheck"] == "pass" or scenario.get("reviewedLimit")
+            ):
+                qualified_modes.setdefault(key, []).append((mode, row))
             rank = (not (executed and row.get("verifiedStockReference")), bool(row.get("standaloneControl")),
                     not bool(executed), mode)
             if key not in candidates or rank < candidates[key][0]:
                 candidates[key] = rank, row
     if not candidates:
         return None
-    # Prefer evidence against the native C++ implementation. Keep the chosen
-    # callable and package version across modes, including when a run is missing.
-    key = min(candidates, key=lambda key: (*candidates[key][0], -counts[key], key))
+    # Prefer a verified stock reference, then an exact identity qualified on
+    # both native C++ routes. Preserve the chosen identity in incomplete modes.
+    def priority(key):
+        (stock, standalone, missing, mode), candidate = candidates[key]
+        measured_modes = {source for source, row in qualified_modes.get(key, ()) if _same_reference(row, candidate, {})}
+        return stock, standalone, len(measured_modes) != 2, missing, mode, -counts[key], key
+
+    key = min(candidates, key=priority)
     return candidates[key][1]
 
 

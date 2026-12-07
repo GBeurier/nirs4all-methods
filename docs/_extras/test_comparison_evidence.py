@@ -183,6 +183,38 @@ def test_catalog_uses_the_same_implementation_and_version_in_both_modes():
     assert "referenceOtherVersion" not in other["reference"]
 
 
+def test_catalog_prefers_the_measured_version_shared_by_both_modes():
+    from comparison_reference import attach_canonical_reference
+
+    row = {"name": "PyWavelets", "symbol": "pywt.dwt", "language": "Python", "version": "1.10.0"}
+    native = {"name": "n4m", "language": "C++", "executionRoute": "native_c_abi", "referenceCheck": "pass"}
+    direct = {"libraries": [], "variants": [], "native": native,
+              "reference": {**row, "name": "pywt", "version": "PyWavelets 1.10.0; numpy 2.5.5"}}
+    extra = {**direct, "reference": {**row, "version": "1.9.0"}}
+    sdk = {**direct, "reference": row}
+    method = {"id": "preprocessing.wavelets.wavelet", "scenarios": [extra, extra.copy(), direct],
+              "pipelineScenarios": [sdk]}
+
+    attach_canonical_reference(method)
+
+    assert direct["canonicalReferenceOperand"] == sdk["canonicalReferenceOperand"] == "reference"
+    assert extra["reference"]["referenceOtherVersion"]
+    assert "canonicalReferenceOperand" not in extra
+
+
+def test_wavelet_reference_requires_the_attested_threshold_sequence():
+    from comparison_direct import wavelet_reference_identity
+
+    method = "preprocessing.wavelets.wavelet_denoise"
+    versions = {"PyWavelets": "1.10.0", "numpy": "2.5.5"}
+    direct = wavelet_reference_identity(method, "pywt.wavedec/threshold/waverec", versions)
+    operator = "pywt.wavedec+pywt.threshold+pywt.waverec"
+    calls = {"pywt.wavedec": 1, "pywt.threshold": 2, "pywt.waverec": 1}
+    assert wavelet_reference_identity(method, operator, versions, attested_calls=calls) == direct
+    assert wavelet_reference_identity(method, operator, versions, attested_calls={"pywt.wavedec": 1}) == {}
+    assert direct["composition"]["components"][1]["callable"] == "numpy.median"
+
+
 def test_spectral_quality_sdk_reference_matches_direct_numpy_only_for_the_recorded_filter():
     from comparison_reference import (
         attach_canonical_reference,

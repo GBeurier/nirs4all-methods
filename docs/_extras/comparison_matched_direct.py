@@ -27,7 +27,10 @@ from benchmarks.cross_binding.pipeline_qualification import (
     describe_classification,
 )
 from benchmarks.cross_binding.retention import direct_evidence as retention
-from benchmarks.cross_binding.selector_library_evidence import COLUMN_FILTER_PROFILE, COLUMN_REFERENCES
+from benchmarks.cross_binding.selector_library_evidence import (
+    COLUMN_FILTER_PROFILE,
+    COLUMN_REFERENCES,
+)
 from benchmarks.cross_binding.spectral_estimator_probe import transform_symbol
 
 DIRECT = "direct_vs_live_reference"
@@ -513,6 +516,12 @@ def _retention_direct(root, method, case, scenario, recipe, runtime, revision):
 
 def project_matched_direct(root, method, case, scenario, recipe, runtime, revision):
     """Recompute the portable and variant CLI edges from their own recorded arrays."""
+    if case.get("kind") == "diagnostics":
+        from benchmarks.cross_binding import diagnostic_direct_evidence
+
+        if diagnostic_direct_evidence.FIELD in case:
+            return diagnostic_direct_evidence.project(root, method, case, scenario, revision)
+        return None
     if case.get("kind") == "classification":
         return _classification_direct(root, method, case, scenario, revision)
     if case.get("kind") == "selection":
@@ -592,7 +601,11 @@ def project_matched_direct(root, method, case, scenario, recipe, runtime, revisi
         variant.update(implementationType="build", referenceCheck=compared["status"], referenceDelta=_delta(compared),
                        nativeCheck=edge["status"], nativeDelta=_delta(edge))
         variants.append(variant)
-    identity = {key: scenario["reference"][key] for key in ("name", "language", "version")}
+    identity = {key: scenario["reference"][key] for key in (
+        "name", "language", "version", "composition", "analyticalControl", "canonicalEligible", "implementationScope",
+    ) if key in scenario["reference"]}
+    if numpy_method:
+        identity["analyticalControl"] = True
     symbol = scenario["reference"].get("symbol") or node["operator"]
     return {
         "id": f"cli/{case['id']}", "label": case["label"], "status": observed["status"],

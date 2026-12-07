@@ -49,6 +49,7 @@ NUMPY_PREDICTION_REFERENCES = {
         "models.regularized.continuum_regression", "Stone and Brooks continuum regression (NumPy SVD)",
     ),
     "numpy_reference.NPLS": ("models.specialized.tensor_pls", "NumPy supervised rank-one SVD and residual deflation"),
+    "numpy_reference.ROSA": ("models.multiblock.rosa", "NumPy ROSA block selection and score deflation"),
 }
 # Generated rows of two SDKs: each SDK names the rows it generates, so the rows are matched by lineage.
 GENERATED_ROWS_KIND = "sdk_generated_rows_vs_portable"

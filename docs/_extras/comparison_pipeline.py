@@ -8,7 +8,11 @@ from pathlib import Path
 from urllib.parse import urlencode
 from zipfile import ZipFile
 
-from comparison_direct import augmentation_reference_identity, live_diagnostic_identity
+from comparison_direct import (
+    augmentation_reference_identity,
+    live_diagnostic_identity,
+    wavelet_reference_identity,
+)
 from comparison_matched_direct import project_matched_direct
 from comparison_reference import (
     attach_canonical_reference,
@@ -23,6 +27,12 @@ from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
 from benchmarks.cross_binding.dag_classification_evidence import (
     project_classification_hosts,
 )
+from benchmarks.cross_binding.diagnostic_external_boundaries import (
+    FIELD as DIAGNOSTIC_BOUNDARIES,
+)
+from benchmarks.cross_binding.diagnostic_external_boundaries import (
+    library_rows as diagnostic_boundary_rows,
+)
 from benchmarks.cross_binding.diagnostic_host_evidence import (
     project_refreshed_diagnostics,
 )
@@ -32,8 +42,6 @@ from benchmarks.cross_binding.matched_classification_evidence import (
     expose_discriminant_reference,
     expose_port_control,
 )
-from benchmarks.cross_binding.diagnostic_external_boundaries import FIELD as DIAGNOSTIC_BOUNDARIES
-from benchmarks.cross_binding.diagnostic_external_boundaries import library_rows as diagnostic_boundary_rows
 from benchmarks.cross_binding.mdatools_monitoring import FIELD as MDATOOLS_MONITORING
 from benchmarks.cross_binding.mdatools_monitoring import (
     library_rows as mdatools_monitoring_rows,
@@ -81,6 +89,14 @@ def _annotate_pipeline_references(root, entries, revision=None):
                 expose_crop_reference(reference, recipe, runtime)
             if method == "filters.spectral_quality":
                 expose_spectral_quality_reference(reference, recipe, runtime)
+            if method == "preprocessing.wavelets.wavelet_denoise" and language == "Python":
+                step = next((node for node in recipe["pipeline"] if node["id"] == "transform"), {})
+                attestation = runtime.get("execution_attestation", {})
+                packages = {name: package["version"] for name, package in attestation.get("packages", {}).items()
+                            if package.get("record_verified") is True and package.get("version") == runtime.get(name)}
+                reference.update(wavelet_reference_identity(
+                    method, step.get("operator"), packages, attested_calls=attestation.get("callables", {}),
+                ))
             if case.get("kind") == "diagnostics":
                 versions = runtime.get("reference_versions", {})
                 implementation = recipe["pipeline"][0].get("implementation")

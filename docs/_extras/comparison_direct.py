@@ -101,6 +101,29 @@ def augmentation_reference_identity(method, symbol, versions):
     }
 
 
+def wavelet_reference_identity(method, symbol, versions, *, attested_calls=None):
+    """Describe the measured PyWavelets denoising sequence in either execution mode."""
+    calls = ("pywt.wavedec", "pywt.threshold", "pywt.waverec")
+    if (method != "preprocessing.wavelets.wavelet_denoise"
+            or symbol not in {"pywt.wavedec/threshold/waverec", "+".join(calls)}
+            or not all(versions.get(package) for package in ("PyWavelets", "numpy"))
+            or attested_calls is not None and not all(attested_calls.get(call, 0) > 0 for call in calls)):
+        return {}
+    return {
+        "name": "PyWavelets", "implementationName": "PyWavelets", "language": "Python",
+        "symbol": "pywt.wavedec → pywt.threshold → pywt.waverec",
+        "version": f"PyWavelets {versions['PyWavelets']}, numpy {versions['numpy']}",
+        "composition": {
+            "scope": "Wavelet decomposition, median-based noise estimate, soft threshold and reconstruction",
+            "components": [
+                {"language": "Python", "package": package, "version": versions[package], "callable": call}
+                for package, call in (("PyWavelets", calls[0]), ("numpy", "numpy.median"),
+                                      ("PyWavelets", calls[1]), ("PyWavelets", calls[2]))
+            ],
+        },
+    }
+
+
 def _measurement(key, operand, build, hardware):
     versions = operand.get("versions", {})
     symbol = operand.get("symbol") or operand.get("implementation")
@@ -218,6 +241,10 @@ def add_direct_evidence(view, filename, receipt, cells):
             rows[canonical].update(live_diagnostic_identity(
                 cell["method"], operand.get("symbol") or operand.get("library"), operand.get("versions", {}),
             ))
+            if filename == SPECTRAL:
+                rows[canonical].update(wavelet_reference_identity(
+                    cell["method"], operand.get("symbol"), operand.get("versions", {}),
+                ))
             if filename == SPECTRAL and type(case.get("seed")) is int:
                 rows[canonical].update(augmentation_reference_identity(
                     cell["method"], operand.get("symbol"), operand.get("versions", {}),
