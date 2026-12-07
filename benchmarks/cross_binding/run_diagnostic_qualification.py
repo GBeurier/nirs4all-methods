@@ -26,12 +26,12 @@ from nirs4all.controllers import OperatorController, register_controller
 from nirs4all.data.dataset import SpectroDataset
 from threadpoolctl import threadpool_limits
 
+from benchmarks.cross_binding import diagnostic_external_boundaries as boundaries
 from benchmarks.cross_binding import (
     live_preflight_cases,
     sdk_diagnostic_profiles,
     stock_fanova,
 )
-from benchmarks.cross_binding import diagnostic_external_boundaries as boundaries
 from benchmarks.cross_binding import sdk_diagnostic_supplements as supplements
 from benchmarks.cross_binding.diagnostics_live_evidence import (
     INTEGER_FIELDS,
@@ -61,6 +61,10 @@ from benchmarks.cross_binding.sdk_execution_attestation import (
     attestation_for,
     attesting,
     observe_sdk_run,
+)
+from benchmarks.cross_binding.spectral_estimator_probe import (
+    DIAGNOSTIC_SYMBOLS,
+    probe_transform,
 )
 
 NODE = "qualification_diagnostic"
@@ -404,18 +408,6 @@ def native_diagnostic(config: dict, entry: str, arrays: dict, params: dict) -> d
 
 
 # Existing C ABI probes, kept separate by the request protocol they implement.
-SPECTRAL_DIAGNOSTICS = frozenset({
-    "diagnostics.correlation_test",
-    "diagnostics.explain.linear_shap",
-    "diagnostics.factor_association_exact",
-    "diagnostics.pca_reference_qc",
-    "diagnostics.permanova",
-    "diagnostics.pls_diagnostics",
-    "diagnostics.pls_monitoring",
-    "diagnostics.variance_components",
-    "model_selection.ranking",
-    "model_selection.relative_gain",
-})
 RAW_PROCEDURE_DIAGNOSTICS = frozenset({
     supplements.AOM_RIDGE_GRID,
     supplements.QUANTILES,
@@ -425,6 +417,10 @@ RAW_PROCEDURE_DIAGNOSTICS = frozenset({
 RUNNER_DIAGNOSTICS = RAW_PROCEDURE_DIAGNOSTICS | {
     supplements.AOM_SCORES, supplements.HDBSCAN, supplements.COX, supplements.NORMALIZE, supplements.SIGNAL,
 }
+SPECTRAL_DIAGNOSTICS = frozenset(
+    method for method in DIAGNOSTIC_SYMBOLS
+    if method.startswith(("diagnostics.", "model_selection.", "utilities.")) and method not in RUNNER_DIAGNOSTICS
+)
 HDBSCAN_ARGUMENTS = ("min_cluster_size", "min_samples", "selection_method", "allow_single_cluster")
 
 
@@ -435,8 +431,6 @@ def supports_runner_diagnostic(entry: str) -> bool:
 
 def spectral_diagnostic(config: dict, profile, arrays: dict, params: dict) -> dict:
     """Run the public C ABI probe on the exact diagnostic inputs read by the SDK."""
-    from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
-
     if profile.method not in SPECTRAL_DIAGNOSTICS or config.get("route") != "spectral_probe":
         raise ValueError(f"{profile.method}: no matching spectral probe operation")
     values, _ = probe_transform(
