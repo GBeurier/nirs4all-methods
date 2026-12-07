@@ -1,13 +1,9 @@
-"""pls4all — Python binding for the pls4all C ABI.
+"""Python binding for the PLS-focused subset of the Methods C ABI.
 
-Current scope: version / status / dtype / backend introspection, a Context
-and a Config wrapper, an OperatorBank wrapper, a ValidationPlan wrapper, and
-the AOM global / POP per-component selection result handles
-(`aom_global_select`, `aom_per_component_select`). Full Python model
-wrappers (NIPALS, orthogonal-scores, SIMPLS, kernel, wide-kernel, SVD,
-power, randomized-SVD, PLSCanonical, PLSSVD, PLS-DA, OPLS/OPLS-DA, PCR and
-the cross-validation / metrics / variable-selection surface) land in
-Phase 2 on top of the live C core.
+The package exposes fitted models, PLS algorithms, diagnostics, variable
+selection, and AOM/POP through the bundled libn4m. Use `pls4all.sklearn` for
+scikit-learn estimators, or `Context`, `Config`, and `Model` for direct access
+to the C API lifecycle. The full Methods catalog is available through `n4m`.
 """
 
 from ._ffi import lib  # noqa: F401  — eagerly loads libn4m
@@ -101,7 +97,7 @@ from ._methods import (
     rep_select,
     ipw_select,
     st_select,
-    # §19 Phase 50+ numerical methods
+    # Extended calibration and variable selection
     ecr_fit,
     iriv_select,
     irf_select,
@@ -217,7 +213,7 @@ __all__ = [
     "rep_select",
     "ipw_select",
     "st_select",
-    # §19 Phase 50+ numerical methods
+    # Extended calibration and variable selection
     "ecr_fit",
     "iriv_select",
     "irf_select",
