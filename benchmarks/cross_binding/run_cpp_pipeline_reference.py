@@ -303,16 +303,16 @@ def _replay_discrete(kind, record, build):
 
 
 def _classification_run(scenario, dataset, recipe, fields, build):
+    from benchmarks.cross_binding.pipeline_qualification import raw_f64le_sha256
     from benchmarks.cross_binding.run_classification_qualification import (
         QualifiedClassifier,
         sdk_classify,
     )
-    from benchmarks.cross_binding.run_matched_classification_routes import raw_sha256
 
     outputs, engine, _ = sdk_classify(scenario, dataset, recipe, fields, native_runner=build["role_runner"])
-    observed = {key: raw_sha256(value) for key, value in QualifiedClassifier.effective_inputs.items()}
-    expected = {"x_train": raw_sha256(dataset["fit"]["x"]), "y_train": raw_sha256(dataset["fit"]["y"]),
-                "x_eval": raw_sha256(dataset["evaluate"]["x"])}
+    observed = {key: raw_f64le_sha256(value) for key, value in QualifiedClassifier.effective_inputs.items()}
+    expected = {"x_train": raw_f64le_sha256(dataset["fit"]["x"]), "y_train": raw_f64le_sha256(dataset["fit"]["y"]),
+                "x_eval": raw_f64le_sha256(dataset["evaluate"]["x"])}
     if observed != expected:
         raise ValueError(f"{scenario}: the SDK full refit gave C++ other inputs than the archived matrices")
     return outputs, engine, observed

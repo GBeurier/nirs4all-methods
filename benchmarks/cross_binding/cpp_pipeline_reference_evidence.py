@@ -34,6 +34,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     is_cpp_pipeline_reference,
     is_cpp_selection_pipeline,
     prediction_runtime_identity,
+    raw_f64le_sha256,
     read_archives,
 )
 from benchmarks.cross_binding.r_external_transform_evidence import is_adopted_reference
@@ -66,10 +67,8 @@ def _declared_tolerance(case):
 
 
 def _raw_inputs(dataset):
-    from benchmarks.cross_binding.run_matched_classification_routes import raw_sha256
-
-    return {"x_train": raw_sha256(dataset["fit"]["x"]), "y_train": raw_sha256(dataset["fit"]["y"]),
-            "x_eval": raw_sha256(dataset["evaluate"]["x"])}
+    return {"x_train": raw_f64le_sha256(dataset["fit"]["x"]), "y_train": raw_f64le_sha256(dataset["fit"]["y"]),
+            "x_eval": raw_f64le_sha256(dataset["evaluate"]["x"])}
 
 
 def _prediction(case):

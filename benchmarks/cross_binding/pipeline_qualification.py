@@ -131,6 +131,13 @@ def prediction_runtime_identity(runtime):
     }
 
 
+def raw_f64le_sha256(values: Any) -> str:
+    """Hash the row-major little-endian binary64 values used by a run."""
+    import numpy as np
+
+    return hashlib.sha256(np.asarray(values, dtype="<f8").tobytes()).hexdigest()
+
+
 def write_json(path: Path, value: Any) -> None:
     path.write_text(json.dumps(value, ensure_ascii=False, allow_nan=False, indent=2) + "\n",
                     encoding="utf-8")

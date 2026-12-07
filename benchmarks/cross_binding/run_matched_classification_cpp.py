@@ -47,6 +47,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     CPP_METHOD_BASIS,
     classification_check,
     collect,
+    raw_f64le_sha256,
     read_archive,
     read_archives,
     write_json,
@@ -62,10 +63,7 @@ from benchmarks.cross_binding.run_classification_qualification import (
     reference_versions,
     sdk_classify,
 )
-from benchmarks.cross_binding.run_matched_classification_routes import (
-    find_case,
-    raw_sha256,
-)
+from benchmarks.cross_binding.run_matched_classification_routes import find_case
 from benchmarks.cross_binding.run_sdk_prediction_variants import BUILDS, PORTABLE, sha
 
 BINDING_TOLERANCE = 1e-12
@@ -136,7 +134,7 @@ def run_chain(inputs: dict, params: dict, declared: str, reference: dict) -> lis
 
 def run_pipeline(scenario: str, inputs: dict, recipe: dict, fields, runner: dict) -> tuple[list[dict], dict, dict]:
     outputs, receipt, _ = sdk_classify(scenario, inputs, recipe, tuple(fields), native_runner=runner)
-    effective = {key: raw_sha256(value) for key, value in QualifiedClassifier.effective_inputs.items()}
+    effective = {key: raw_f64le_sha256(value) for key, value in QualifiedClassifier.effective_inputs.items()}
     return outputs, receipt, effective
 
 
@@ -198,7 +196,7 @@ def measure_case(args, case_dir: Path, runners: dict) -> dict:
     matrices = {"x_train": np.asarray(inputs["fit"]["x"], dtype=np.float64),
                 "y_train": np.asarray(inputs["fit"]["y"], dtype=np.float64),
                 "x_eval": np.asarray(inputs["evaluate"]["x"], dtype=np.float64)}
-    effective = {key: raw_sha256(value) for key, value in matrices.items()}
+    effective = {key: raw_f64le_sha256(value) for key, value in matrices.items()}
     if effective != routes["effective_input_raw_f64le_sha256"]:
         raise ValueError(f"{method}/{scenario}: matrices differ from the archived estimator inputs")
     shared = {"dataset_sha256": fingerprint, "effective_input_raw_f64le_sha256": effective}

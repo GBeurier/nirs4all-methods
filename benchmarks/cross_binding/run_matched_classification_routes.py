@@ -29,11 +29,10 @@ import zipfile
 from dataclasses import asdict
 from pathlib import Path
 
-import numpy as np
-
 from benchmarks.cross_binding.pipeline_qualification import (
     classification_check,
     collect,
+    raw_f64le_sha256,
     read_archive,
     write_json,
 )
@@ -88,10 +87,6 @@ def exposed_fields(method: str) -> tuple[str, ...]:
     )
 
 
-def raw_sha256(values: np.ndarray) -> str:
-    return hashlib.sha256(np.asarray(values, dtype="<f8").tobytes()).hexdigest()
-
-
 def worker(job: Path) -> None:
     from n4m import build_capabilities
     from n4m._ffi import library_path
@@ -113,7 +108,7 @@ def worker(job: Path) -> None:
     runtime = {**native, **sdk, "engine_receipt": receipt}
     if step["operand"] == "binding":
         runtime["effective_input_raw_f64le_sha256"] = {
-            key: raw_sha256(value)
+            key: raw_f64le_sha256(value)
             for key, value in QualifiedClassifier.effective_inputs.items()
         }
     else:
@@ -213,8 +208,14 @@ def run_case(args: argparse.Namespace) -> bool:
     recipe = case_recipe(method, case, "binding", engine)
     reference_recipe = case_recipe(method, case, "reference", engine)
     if reference_id != "python-reference":
-        from benchmarks.cross_binding.classification_third_party import LOGISTIC, third_party_recipe
-        from benchmarks.cross_binding.run_classification_reference_chain import PROFILE, RUN_ID
+        from benchmarks.cross_binding.classification_third_party import (
+            LOGISTIC,
+            third_party_recipe,
+        )
+        from benchmarks.cross_binding.run_classification_reference_chain import (
+            PROFILE,
+            RUN_ID,
+        )
 
         if (method, reference_id) != (LOGISTIC, RUN_ID):
             raise ValueError(f"{method}: no runner for classifier reference {reference_id}")
@@ -235,9 +236,9 @@ def run_case(args: argparse.Namespace) -> bool:
     dataset_path = args.out / "dataset.json"
     dataset_path.write_bytes(dataset_bytes)
     effective = {
-        "x_train": raw_sha256(inputs["fit"]["x"]),
-        "y_train": raw_sha256(inputs["fit"]["y"]),
-        "x_eval": raw_sha256(inputs["evaluate"]["x"]),
+        "x_train": raw_f64le_sha256(inputs["fit"]["x"]),
+        "y_train": raw_f64le_sha256(inputs["fit"]["y"]),
+        "x_eval": raw_f64le_sha256(inputs["evaluate"]["x"]),
     }
     job = args.out / "sdk-job.json"
     write_json(
