@@ -60,7 +60,8 @@ jobs:
             docs/_extras/test_comparison_evidence.py \
             docs/_extras/test_methods_doc_lint.py \
             docs/_extras/test_method_navigation.py \
-            docs/_extras/test_method_scientific_coverage.py -q
+            docs/_extras/test_method_scientific_coverage.py \
+            scripts/tests/test_pack_methods_pages.py -q
 
       - name: Stage shared comparison browser
         if: github.ref != 'refs/heads/main' || github.event_name != 'workflow_dispatch'
