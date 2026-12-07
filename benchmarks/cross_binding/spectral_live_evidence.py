@@ -3038,7 +3038,7 @@ def spectral_quality_mask(values: np.ndarray, options: dict) -> np.ndarray:
 
 
 def filtering_cases(x):
-    from scipy.stats import median_abs_deviation
+    from scipy.stats import median_abs_deviation, pearsonr
     from sklearn.feature_selection import VarianceThreshold
 
     rows, cols = x.shape
@@ -3090,13 +3090,13 @@ def filtering_cases(x):
     )
 
     y = -train[:, -1] + 0.3 * train[:, -2]
-    centered = train - train.mean(axis=0)
-    correlations = np.divide(
-        centered.T @ (y - y.mean()),
-        np.linalg.norm(centered, axis=0) * np.linalg.norm(y - y.mean()),
-        out=np.zeros(width),
-        where=np.linalg.norm(centered, axis=0) != 0,
-    )
+
+    def correlation_filter(threshold):
+        nonconstant = np.ptp(train, axis=0) > 0
+        correlations = np.zeros(width)
+        correlations[nonconstant] = pearsonr(train[:, nonconstant], y[:, None], axis=0).statistic
+        return query[:, np.abs(correlations) >= threshold]
+
     for threshold in (0.25, 0.85):
         yield case(
             "correlation",
@@ -3104,9 +3104,10 @@ def filtering_cases(x):
             train,
             query,
             {"threshold": threshold},
-            "NumPy centered Pearson inner products",
-            lambda threshold=threshold: query[:, np.abs(correlations) >= threshold],
+            "scipy.stats.pearsonr",
+            lambda threshold=threshold: correlation_filter(threshold),
             target=y,
+            packages=("scipy",),
         )
 
     def leverage(training, held_out, center, components, absolute):
