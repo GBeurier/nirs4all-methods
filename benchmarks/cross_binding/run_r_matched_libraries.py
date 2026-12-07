@@ -326,7 +326,10 @@ def plan_slot(preview, method, item, core_sdk, node, native_sha, library):
     identifier = item.get("archiveScenario", item["id"])
     paths = [item["native"], item["reference"]]
     if not independent:
-        paths.append(item["cppReference"]["archive"])
+        operand = item.get("cppNative") or item.get("cppReference")
+        if not operand:
+            raise ValueError(f"{method}/{identifier}: expected a measured C++ SDK operand")
+        paths.append(operand["archive"])
     root = preview.resolve()
     archives = [(root / path).resolve() for path in paths]
     if any(not archive.is_relative_to(root) for archive in archives):
@@ -358,7 +361,8 @@ def slot_libraries(method):
     """Return stock R learners with a declared standalone prediction scope."""
     if method in MBPLS_PROFILES:
         return MBPLS_LIBRARIES
-    return (SGPLS,) if method == GROUP_SPARSE_METHOD else ()
+    library = {GROUP_SPARSE_METHOD: SGPLS, ROSA_METHOD: MULTIBLOCK, LWPLS_METHOD: LWPLS}.get(method)
+    return (library,) if library else ()
 
 
 def variant_note(method, library):
