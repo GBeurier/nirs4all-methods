@@ -137,8 +137,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 - ABI 2.26.0, an additive minor, carries the `axis_unit` manifest parameter.
   Symbols, layouts and the N4ME format are unchanged. The Python and
-  JavaScript loaders and the Rust `n4m` 0.6.0 candidate now require ABI 2.26
-  and refuse a 2.25 library, which does not know the parameter. A state without
+  JavaScript loaders and the Rust `n4m` binding require a library that knows
+  the parameter. A state without
   a declared unit is byte-identical to one written at the same writer ABI, and
   it stays readable across 2.25 and 2.26 in both directions.
 - Rust `n4m::roles::RolePipeline::export_state` exports one fitted state by
@@ -211,11 +211,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [1.6.0] - 2026-12-04
 
-ABI 2.26.0 is the release ABI. This minor series is additive over the ABI 2.24.0
+ABI 2.28.0 is the release ABI. This minor series is additive over the ABI 2.24.0
 of 1.5.2: ABI 2.25.0 adds generic UTF-8 string result vectors, and ABI 2.26.0 adds
-the optional `axis_unit` manifest parameter of `resampler` and `splice_correction`
+the optional `axis_unit` manifest parameter of `resampler` and `splice_correction`.
+ABI 2.27.0 adds the role-pipeline retention mask, and ABI 2.28.0 adds typed
+row inputs for fit and transform
 ([ABI changes](docs/abi/changes_log.md)). The Python and JavaScript loaders and the
-Rust `n4m` 0.6.0 binding require ABI 2.26. AOM calibration, AOM/POP-PLS
+Rust `n4m` 0.6.0 binding require ABI 2.28. AOM calibration, AOM/POP-PLS
 and the native AOM sweep and fixed-fit routes return owner-defined operator and
 chain names aligned with their existing numeric descriptors and scores. The fitted
 state formats retain their existing layouts. The independently released Rust
