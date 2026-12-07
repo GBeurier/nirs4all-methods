@@ -34,16 +34,9 @@ Exploratory group selection with predefined wavelength groups when post-fit coef
 
 ### Limits and validation
 
-The penalty acts on predictive coefficient groups after the latent fit. Its
-units depend on the input and target scaling. Tune it on validation data.
+The penalty acts on predictive coefficient groups after the latent fit. Its units depend on input and target scaling. Tune it on validation data.
 
-Portable n4m C++ is the reference in both execution modes. The qualification
-program that calls `pls::simpls.fit` and shrinks its fitted coefficients is an
-adapted control. The separate `sgPLS::gPLS` 1.8.1 comparison uses standardized
-inputs and selects three of four groups per component while fitting the
-latent loadings. Its group count and n4m's post-fit penalty specify different
-estimators. The observed prediction differences are published in the
-external comparison row. [Package reference](https://search.r-project.org/CRAN/refmans/sgPLS/html/sgPLS.html)
+Portable n4m C++ is the baseline in both execution modes. An adapted control applies group shrinkage to the coefficients of `pls::simpls.fit`. The separate `sgPLS::gPLS` 1.8.1 comparison uses standardized inputs and selects groups while fitting latent loadings. Its group count and n4m's post-fit penalty specify different estimators. The results table reports the resulting prediction differences. [Package reference](https://search.r-project.org/CRAN/refmans/sgPLS/html/sgPLS.html)
 
 ### Implementation
 
@@ -79,11 +72,11 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_numpy`** (python · sgpls_numpy) — `numpy` in-tree · diagnostic comparison — In-tree NumPy port of Liquet et al. 2016 group sparse PLS (R `sgPLS::gPLS`, regression mode, scale=TRUE). The archived default Python reference uses that port. The opt-in native route uses post-SIMPLS coefficient shrinkage and is not numerically equivalent to sgPLS::gPLS.
+- 📐 **`ref.python_numpy`** (python · sgpls_numpy) — `numpy` 1.26.4 · diagnostic comparison — In-tree NumPy port of Liquet et al. 2016 group sparse PLS (R `sgPLS::gPLS`, regression mode, scale=TRUE). This diagnostic control measures the effect of using a different formulation from the Methods post-SIMPLS coefficient shrinkage.
 
 - 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · strict (rmse_rel ≤ 1e-08) — R pls::simpls.fit followed by block soft-thresholding of its coefficients.
 
-- 📐 **`ref.r_sgpls`** (R · sgpls) — `sgPLS` 1.8.1 · diagnostic comparison — R `sgPLS::gPLS(X, Y, ncomp, ind.block.x, keepX=length(bnd))` (regression, scale=TRUE). The pls4all default kernel is a deterministic NumPy port of this algorithm and agrees to 1e-14 against this reference.
+- 📐 **`ref.r_sgpls`** (R · sgpls) — `sgPLS` 1.8.1 · diagnostic comparison — R `sgPLS::gPLS` selects feature groups while fitting the latent loadings. The separate n4m group-sparse comparison applies shrinkage to coefficients after SIMPLS.
 
 :::
 

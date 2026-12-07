@@ -52,7 +52,11 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     ),
     "group_sparse_pls": (
         "Exploratory group selection with predefined wavelength groups when post-fit coefficient shrinkage is acceptable.",
-        "The penalty shrinks predictive coefficient groups and affects predictions, but does not refit latent directions or implement sgPLS::gPLS. Its units depend on raw-X and target scaling; select it using held-out data.",
+        "The penalty acts on predictive coefficient groups after the latent fit. Its units depend on input and target scaling. Tune it on validation data.\n\n"
+        "Portable n4m C++ is the baseline in both execution modes. An adapted control applies group shrinkage to the coefficients of `pls::simpls.fit`. "
+        "The separate `sgPLS::gPLS` 1.8.1 comparison uses standardized inputs and selects groups while fitting latent loadings. "
+        "Its group count and n4m's post-fit penalty specify different estimators. The results table reports the resulting prediction differences. "
+        "[Package reference](https://search.r-project.org/CRAN/refmans/sgPLS/html/sgPLS.html)",
         _src("cpp/src/core/extra_pls.cpp"),
     ),
     "fused_sparse_pls": (
@@ -107,7 +111,11 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     ),
     "lw_pls": (
         "Local nonlinear calibration where each query is well represented by nearby calibration samples.",
-        "A separate weighted model is fitted per query; distance scaling, bandwidth, and poor neighbourhood coverage can dominate predictions.",
+        "Each query gets a separate weighted model. Distance scaling, bandwidth, and poor neighbourhood coverage can dominate predictions.\n\n"
+        "The weighted-mode reference is `lwpls::lwpls_fit` 0.3.0 on R 4.3.3. The four single-response scenarios cover tall normal and wide Student-t designs with one and two components. "
+        "The R fit uses every calibration row and Euclidean distances with `localization = max(1, n_neighbors / 2)`. Global scaling, robust weighting, and sparsity are disabled. "
+        "Direct and nirs4all SDK runs use the same calibration and held-out rows. The query-local scikit-learn PLSRegression fit is an adapted control. "
+        "The nearest-neighbor mode requires its own reference qualification. [Package reference](https://cran.r-project.org/web/packages/lwpls/refman/lwpls.html)",
         _src("cpp/src/core/extra_pls.cpp"),
     ),
     "gpr_pls": (
@@ -137,7 +145,11 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     ),
     "rosa": (
         "Response-oriented sequential extraction across blocks when each component should be assigned to a contributing block.",
-        "Greedy block selection and block scaling can change the extraction order and the resulting interpretation.",
+        "Greedy block selection and block scaling can change the extraction order and the resulting interpretation.\n\n"
+        "The stock R reference is `multiblock::rosa(canonical = TRUE)` 0.8.10. Direct and SDK qualification covers one and two components on tall normal and wide Student-t designs with a single response. "
+        "The R recipe preserves the binary32 calibration targets of the paired SDK fit. The results table reports the relative RMSE of the held-out predictions.\n\n"
+        "For multiple responses the R package subtracts `rep(colMeans(y), nrow(y))` from the column-major response matrix. "
+        "This cycles through the means within each column. The NumPy analytical control centers each response by its own mean.",
         _src("cpp/src/core/extra_pls.cpp"),
     ),
     "n_pls": (
@@ -217,7 +229,10 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     ),
     "pls_monitoring": (
         "Process or instrument monitoring with paired score-leverage and X-residual alarms.",
-        "Current control limits are empirical reference quantiles, so alpha is resolution-limited in small reference sets and no F/Jackson--Mudholkar model is fitted.",
+        "Control limits are empirical reference quantiles, so small reference sets limit their resolution. In the archived rank-one cases, stock `mdatools::pls` and n4m agree on Q. "
+        "On uncentered data, stock mdatools divides squared scores by its PLS score eigenvalue. The Methods protocol uses the centered sample variance. "
+        "The scores agree under the same variance convention. Stock mdatools also uses moment-based limits, which can change the observations flagged. "
+        "[Scientific qualification protocol](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md#portable-c-executed-in-an-nirs4all-pipeline)",
         _src("cpp/src/core/pls_monitoring.cpp"),
     ),
     "approximate_press": (
@@ -627,7 +642,8 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                  'linear kernel. The estimators can agree when $K_c$ is a projector, as in the saturated '
                                  'RBF limit. The benchmark controls show different predictions with '
                                  'a linear kernel too.'},
- 'lw_pls': {'paper': 'Centner, V. & Massart, D. L. (1998). *Optimization in locally weighted '
+ 'lw_pls': {'implementation': '`n4m_estimators_lw_pls_fit` supports Gaussian-weighted regression and a nearest-neighbor regression mode.',
+            'paper': 'Centner, V. & Massart, D. L. (1998). *Optimization in locally weighted '
                      'regression*. Analytical Chemistry 70(19), 4206--4211. DOI '
                      '[10.1021/ac980208r](https://doi.org/10.1021/ac980208r).'},
  'mb_pls': {'paper': 'Westerhuis, J. A., Kourti, T. & MacGregor, J. F. (1998). *Analysis of '
@@ -1089,6 +1105,9 @@ def _build_content() -> dict[str, dict[str, str]]:
 SCIENTIFIC_CONTENT = _build_content()
 
 REGISTRY_NOTES = {
+    "pls_monitoring": (
+        "Qualification measures stock R `mdatools::pls` and the adapted Methods control-limit profile."
+    ),
     "sparse_pls_da": (
         "With its default head, R `spls::splsda` fits an LDA classifier on sparse PLS scores. "
         "n4m selects the class with the largest fitted dummy-response score. "

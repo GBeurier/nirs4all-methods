@@ -5995,9 +5995,8 @@ write.table(preds, file='{pred_path}', sep=',', row.names=FALSE,
 class RosaMultiblockReference(_MultiblockBlockAdapter):
     """R `multiblock::rosa` — Response-Oriented Sequential Alternation."""
 
-    notes = ("R `multiblock::rosa 0.8.10` (Liland, Næs & Indahl 2016). "
-             "ROSA's greedy block-selection-per-component may diverge "
-             "from pls4all's ordering — tolerance widened.")
+    notes = ("R `multiblock::rosa(canonical = TRUE)` 0.8.10 (Liland, Næs & Indahl 2016). "
+             "The direct and nirs4all SDK comparisons use single-response inputs.")
 
     def __init__(self, n_blocks: int, n_components: int) -> None:
         super().__init__(n_blocks=n_blocks)
@@ -6049,13 +6048,8 @@ class RosaNumPyReference(ReferenceAdapter):
     library_name = "numpy"
     library_version = np.__version__
     language = "python"
-    notes = ("Canonical multiblock ROSA in NumPy (Liland, Næs & Indahl "
-             "2016). Reproduces R `multiblock::rosa(canonical=TRUE)` "
-             "exactly for single-target Y; for q >= 2 it uses proper "
-             "column-mean centering and diverges from R `multiblock` "
-             "because that package recycles `colMeans(y)` incorrectly. "
-             "pls4all matches this NumPy reference for q == 1 at IEEE "
-             "round-off.")
+    notes = ("Independent NumPy control for canonical ROSA (Liland, Næs & Indahl 2016). "
+             "The control centers each response column separately in multi-response fits.")
 
     def __init__(self, n_blocks: int, n_components: int) -> None:
         self._n_blocks = int(n_blocks)
@@ -7939,10 +7933,8 @@ class _GroupSparseSgplsReference(RAdapter):
 
     library_name = "sgPLS"
     library_version = "1.8.1"
-    notes = ("R `sgPLS::gPLS(X, Y, ncomp, ind.block.x, keepX=length(bnd))` "
-             "(regression, scale=TRUE). The pls4all default kernel is a "
-             "deterministic NumPy port of this algorithm and agrees to "
-             "1e-14 against this reference.")
+    notes = ("R `sgPLS::gPLS` selects feature groups while fitting the latent loadings. "
+             "The separate n4m group-sparse comparison applies shrinkage to coefficients after SIMPLS.")
 
     def __init__(self, n_components: int) -> None:
         super().__init__()
@@ -8688,13 +8680,8 @@ METHODS: list[MethodSpec] = [
             n_components=kw["n_components"])
             if _R_HAS.get("multiblock", False) else None),
         rmse_rel_tol=1e-6,
-        notes=("Canonical multiblock ROSA (Liland, Næs & Indahl 2016). "
-               "Both references implement the canonical formulation; "
-               "pls4all matches them bit-for-bit (max_abs < 1e-6) for "
-               "single-target Y. The R reference centers multi-target "
-               "Y incorrectly (recycles `colMeans(y)` rather than "
-               "broadcasting), so multi-target parity is intentionally "
-               "evaluated against the NumPy reference."),
+        notes=("Single-response qualification uses the canonical R algorithm. The NumPy control "
+               "also covers separate centering for each response in multi-response fits."),
     ),
     MethodSpec(
         name="vissa_select",
