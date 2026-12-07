@@ -10,8 +10,8 @@ Build locally:
     bash scripts/stage_comparison_ui.sh
     sphinx-build -b html docs docs/_build/html
 
-CI: see ``.github/workflows/docs.yml`` — builds + deploys to
-gh-pages on every push to main.
+The docs workflow builds previews for branch and PR checks. A manual run on
+main publishes the reviewed release site after checking its archive digest.
 """
 
 from __future__ import annotations
