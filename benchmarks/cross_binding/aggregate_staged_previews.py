@@ -1169,6 +1169,7 @@ def stager_verify(preview: Path, core_sdk: Path, node: str, lineage: dict | None
     from concurrent.futures import ThreadPoolExecutor
 
     from benchmarks.cross_binding import stage_spectral_sdk_preview as stager
+    from benchmarks.cross_binding.cpp_pipeline_reference_evidence import apply_cpp_pipeline_runs
 
     catalog = json.loads((preview / "index.json").read_bytes())
     source_of = {}
@@ -1215,14 +1216,22 @@ def stager_verify(preview: Path, core_sdk: Path, node: str, lineage: dict | None
             runtimes, runtime_error = {}, f"{type(error).__name__}: {error}"[:600]
     failures = [row for row in results if "error" in row]
     changed = [f"{row['method']}/{row['case']}" for row in results if row.get("index_changed")]
+    cpp_error = None
+    try:
+        # Share the site's batched archive checks. Its projection may update the
+        # in-memory catalog after the other checks have finished.
+        apply_cpp_pipeline_runs(preview, catalog, None, node=node)
+    except Exception as error:  # noqa: BLE001 - report the evidence refusal
+        cpp_error = f"{type(error).__name__}: {error}"[:600]
     sources = Counter(row["source"] for row in failures)
     verified_by_source = Counter(source_of.get((row["method"], row["case"])) for row in results if "error" not in row)
     return {"cases": len(jobs), "cases_verified": len(jobs) - len(failures), "failures": failures,
             "failures_by_source": dict(sorted(sources.items(), key=str)),
             "verified_by_source": dict(sorted(verified_by_source.items(), key=str)),
             "wasm_cases_by_runtime": runtimes, "wasm_runtime_error": runtime_error,
+            "cpp_pipeline_error": cpp_error,
             "index_changed_by_verifiers": changed,
-            "ok": not failures and not changed and runtime_error is None}
+            "ok": not failures and not changed and runtime_error is None and cpp_error is None}
 
 
 def _pairs(values: list[str], what: str) -> dict[str, str]:

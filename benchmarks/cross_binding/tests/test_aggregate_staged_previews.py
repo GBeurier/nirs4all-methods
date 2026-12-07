@@ -596,6 +596,28 @@ def test_stager_verify_reports_every_case_the_stager_refuses_and_names_its_sourc
     assert all("differ from their archives" in row["error"] for row in report["failures"])
 
 
+def test_stager_verify_checks_cpp_operands_even_when_primary_cases_pass(tmp_path, monkeypatch):
+    from benchmarks.cross_binding import cpp_pipeline_reference_evidence as cpp_evidence
+    from benchmarks.cross_binding import stage_spectral_sdk_preview as stager
+
+    root = stage(tmp_path / "a", cppReference={"archive": f"{METHOD}/c1/cpp-sdk-reference.n4a"})
+    index = (root / "index.json").read_bytes()
+
+    def reject_cpp(preview, entries, revision, *, node):
+        assert preview == root and revision is None and node == "test-node"
+        assert entries[METHOD]["cases"][0]["cppReference"]
+        raise ValueError(f"{METHOD}/c1: C++ run used a different SDK environment")
+
+    monkeypatch.setattr(cpp_evidence, "apply_cpp_pipeline_runs", reject_cpp)
+    monkeypatch.setattr(stager, "verify_preview_results", lambda *args: None)
+    monkeypatch.setattr(stager, "verify_sdk_numerical_limits", lambda *args: None)
+    monkeypatch.setattr(stager, "verify_wasm_replay_runtime", lambda *args, **kwargs: {})
+    report = aggregate.stager_verify(root, Path("sdk.js"), "test-node", workers=1)
+    assert not report["ok"]
+    assert report["cpp_pipeline_error"] == f"ValueError: {METHOD}/c1: C++ run used a different SDK environment"
+    assert (root / "index.json").read_bytes() == index
+
+
 def direct_receipt_stage(tmp_path, *, tamper=None):
     """A stage whose case records a classifier's direct C++ receipt (path, digest and the comparison rows of its cli-cpp runs)."""
     receipt_rows = [{"comparison_kind": "cli_vs_reference", "left": "cli-cpp-dev-release", "right": "ref", "status": "pass", "tolerance": 1e-8},

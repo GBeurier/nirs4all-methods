@@ -664,7 +664,7 @@ def stage_cpp_pipeline_replays(root, entries, campaigns):
     return copied
 
 
-def apply_cpp_pipeline_runs(root, entries, revision):
+def apply_cpp_pipeline_runs(root, entries, revision, *, node="node"):
     """Install matched C++ operands, using each verified pair's revision for a local preview."""
     jobs = []
     sdk = root / "runtime/core/src/index.js"
@@ -693,7 +693,7 @@ def apply_cpp_pipeline_runs(root, entries, revision):
                 if not path.is_relative_to(root) or path.suffix != ".n4a":
                     raise ValueError(f"{method}/{case['id']}: invalid SDK archive path {name}")
                 paths.append(path)
-        records = iter(read_archives(paths, sdk, "node", packaged_yaml=yaml))
+        records = iter(read_archives(paths, sdk, node, packaged_yaml=yaml))
         for method, case, scenario in batch:
             primary, cpp = next(records), next(records)
             expected_revision = revision or cpp["run"]["runtime"]["library_revision"]
