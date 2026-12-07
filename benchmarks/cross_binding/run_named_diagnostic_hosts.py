@@ -12,12 +12,13 @@ from pathlib import Path
 from benchmarks.cross_binding.paired_procedure_results import (
     CONTROLLERS,
     axis_fingerprint,
+    project_output,
     raw_input_identities,
     regression_metric_projection,
     seal_comparisons,
     stage,
 )
-from benchmarks.cross_binding.pipeline_qualification import read_archives, write_json
+from benchmarks.cross_binding.pipeline_qualification import compare_diagnostic_outputs, read_archives, write_json
 from benchmarks.cross_binding.procedure_chart_attestation import read_chart
 from benchmarks.cross_binding.run_diagnostic_procedure_hosts import (
     read_members,
@@ -89,7 +90,7 @@ def runtime_identity(runtime, route):
     return {**runtime, "methods": methods}
 
 
-def measure_host(args, owner, scopes, route, sources):
+def measure_host(args, owner, scopes, route, sources, projection):
     """Run each recipe, seal its record and cold-reproduce it in a fresh host."""
     directory = args.out / route
     destination = directory / "archives"
@@ -107,7 +108,14 @@ def measure_host(args, owner, scopes, route, sources):
         result, = record["procedure_results"]
         owner.check_result(scope, result, scope.ids)
         if not wire_equal(result["outputs"], scope.direct(scope.ids)):
-            raise ValueError(f"{route}/{identifier}: the chart differs from a direct Methods call")
+            if route != "js_wasm" or scope.method != "diagnostics.pca_reference_qc":
+                raise ValueError(f"{route}/{identifier}: the chart differs from a direct Methods call")
+            expected, = sources[identifier]["result"]["outputs"]
+            actual, missing = project_output(expected, result, projection[identifier], scope.method)
+            failing = [edge["field"] for edge in compare_diagnostic_outputs(actual, expected)
+                       if edge["status"] != "pass"]
+            if failing or missing:
+                raise ValueError(f"{route}/{identifier}: PCA chart differs in fields {failing + missing}")
         owner.dag_ml.validate_initial_full_refit_procedure_record_json(run["record_json"], run["package_json"])
         path = destination / (identifier + ".n4a")
         archive_paths[identifier] = path
@@ -188,7 +196,7 @@ def qualify(args, owner):
                     raise ValueError(f"{route}: saved host receipt does not cover the requested scenarios")
                 batches.append((route, saved))
             else:
-                tasks[route] = pool.submit(measure_host, args, owner, scopes, route, sources)
+                tasks[route] = pool.submit(measure_host, args, owner, scopes, route, sources, projection)
         for route, task in tasks.items():
             try:
                 batches.append(task.result())

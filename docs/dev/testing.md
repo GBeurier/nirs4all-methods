@@ -141,6 +141,10 @@ feature-axis and reference-domain operands from the archived scenarios.
 A failed host leaves the other hosts' verified comparisons available and
 sets a nonzero exit status. Re-run with a new `--out` and
 `--reuse-hosts <previous-output>` to verify and reuse completed host receipts.
+The WebAssembly PCA reference-QC chart compares the archived floating-point
+fields within the same relative tolerance as the standalone comparison.
+Integer fields must agree exactly, and the WebAssembly chart must reproduce
+its own complete record on cold replay.
 Use `run_diagnostic_refusal_hosts` for the expected invalid-argument
 scenarios of loss normalization. Repeated `--route` flags restrict that
 run to the required bindings. Attach both sets of receipts with
