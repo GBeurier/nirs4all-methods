@@ -233,6 +233,13 @@ binding_packed <- function(method, d, params) {
       c(row_major(result$attributions), row_major(result$expected),
         row_major(result$predictions))
     },
+    "utilities.sweep" = {
+      object <- n4m::n4m_sweep(cv = 4L, ridge_lambdas = vec(params[["ridge_lambdas"]]),
+        pls_components = integer(), heads = "ridge", score_only = flag(params[["score_only"]]),
+        center_x = FALSE, scale_x = FALSE, center_y = FALSE, scale_y = FALSE)
+      result <- n4m::n4m_run(object, X, d[["target"]], fold_ids = vec(params[["fold_ids"]]))
+      result$candidate_scores[, 4L]
+    },
     procedure(method, X, d[["target"]], d[["target_domain"]], params))
 }
 
@@ -420,6 +427,7 @@ run_route <- function(route) {
   seen <- new.env()
   compute <- function(X, y, validation_x = NULL) {
     data <- c(list(X = unname(X)), auxiliary)
+    if (identical(node$sdk_y, "target")) data$target <- unname(as.numeric(y))
     if (identical(node$sdk_y, "fit_y")) data$Y <- unname(as.numeric(y))
     if (identical(node$suite, "supplemental")) {
       fields <- if (reference) supplemental_reference(node$entry, data, params) else
@@ -461,6 +469,7 @@ run_route <- function(route) {
     },
     name = "qualification_diagnostic")
   if (isTRUE(node$allow_missing)) controller_args$allow_missing <- TRUE
+  if (isTRUE(node$allow_infinite)) controller_args$allow_infinite <- TRUE
   controller <- do.call(nirs4all_controller, controller_args)
   started <- proc.time()[["elapsed"]]
   refusal <- tryCatch({

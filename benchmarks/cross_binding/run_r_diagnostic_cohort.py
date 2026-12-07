@@ -120,6 +120,7 @@ ROUTED: dict[str, tuple[str, str | None]] = {
     "utilities.transfer_metrics": ("row_index", None),
     "utilities.ragged_summary": ("row_index", None),
     "utilities.moments": ("row_index", None),
+    "utilities.sweep": ("target", None),
     # Initial suite (preflight protocol and Tree SHAP).
     "summary": ("row_index", None),
     "repeatability": ("row_index", None),
@@ -421,6 +422,14 @@ def r_recipe(suite: str, node: dict, role: str) -> dict:
     entry = node["entry"]
     source, reference = ROUTED[entry]
     role_fit = entry == supplements.COX
+    allows_missing = (suite == "initial" and entry == "summary") or entry in {
+        "utilities.finite_column_quantiles",
+        "utilities.signal_type_detector",
+    }
+    allows_infinite = entry in {
+        "diagnostics.linear_sum_assignment",
+        "utilities.finite_column_quantiles",
+    }
     return {
         "language": "R",
         "profile": PROFILE,
@@ -439,7 +448,8 @@ def r_recipe(suite: str, node: dict, role: str) -> dict:
                 "parameters": node["parameters"],
                 "sdk_y": source,
                 **({"comparison_tolerance": node["comparison_tolerance"]} if role_fit else {}),
-                **({"allow_missing": True} if suite == "initial" and entry == "summary" else {}),
+                **({"allow_missing": True} if allows_missing else {}),
+                **({"allow_infinite": True} if allows_infinite else {}),
             }
         ],
     }
