@@ -9,8 +9,10 @@ import sys
 import tarfile
 from pathlib import Path, PurePosixPath
 
+ROOT = Path(__file__).resolve().parents[1]
 if __package__ in {None, ""}:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "docs" / "_extras"))
 
 from benchmarks.cross_binding.build_conformance import FIELD as CONFORMANCE
 from benchmarks.cross_binding.qualify_compute_variants import (
@@ -20,6 +22,7 @@ from benchmarks.cross_binding.qualify_compute_variants import (
 from benchmarks.cross_binding.wasm_replay_runtimes import (
     verify_preview as verify_wasm_replay_runtimes,
 )
+from comparison_inventory import native_binding_gaps, validation_inventory
 from scripts.sdk_release_matrix import MATRIX_RECEIPT, gap_message, site_matrix
 
 TIMED_RECEIPTS = (
@@ -136,6 +139,21 @@ def sdk_site_receipt(root: Path, revision: str, methods: set[str]) -> dict:
     }
 
 
+def validate_native_inventory(composition: dict, methods: dict) -> None:
+    """Recompute the standalone C++ and binding cells in the approved site."""
+    rows = [row for group in validation_inventory(composition, methods) for row in group["rows"]]
+    if len(rows) != len(methods) or {row["id"] for row in rows} != set(methods):
+        raise ValueError("The published standalone inventory differs from the release catalog")
+    gaps = {row["id"]: missing for row in rows if (missing := native_binding_gaps(row))}
+    if gaps:
+        examples = ", ".join(f"{method} ({', '.join(routes)})" for method, routes in list(gaps.items())[:5])
+        raise ValueError(f"Standalone binding checks remain on {len(gaps)} methods. Examples include {examples}.")
+    incomplete = [row["id"] for row in rows if row["cells"]["native_c_abi"]["state"] not in {"pass", "partial", "na"}
+                  or row["status_id"] not in {"validated", "partial"}]
+    if incomplete:
+        raise ValueError(f"Standalone C++ qualification is incomplete for {', '.join(incomplete[:5])}.")
+
+
 def validate_site(root: Path, revision: str) -> None:
     static = root / "_static"
     if not (root / "index.html").is_file() or not (root / "matrix.html").is_file():
@@ -165,6 +183,8 @@ def validate_site(root: Path, revision: str) -> None:
         or sorted(coverage["qualified_methods"]) != sorted(methods)
     ):
         raise ValueError("The approved site does not contain complete release qualification")
+    composition = json.loads((static / "comparison-predict.json").read_bytes())
+    validate_native_inventory(composition, methods)
     for filename in TIMED_RECEIPTS:
         data = receipt(filename)
         if sha256(static / filename) != catalog["artifacts"][filename]["sha256"]:
@@ -182,7 +202,7 @@ def validate_site(root: Path, revision: str) -> None:
         verify_cuda_receipt(path, cuda)
     if receipt(SDK_SITE_RECEIPT) != sdk_site_receipt(static / "pipeline-preview", revision, set(methods)):
         raise ValueError("The reviewed site does not match the packaged SDK evidence")
-    matrix = site_matrix(static, revision)
+    matrix = site_matrix(static, revision, composition)
     if not matrix["release_ready"]:
         raise ValueError(gap_message(matrix))
     if receipt(MATRIX_RECEIPT) != json.loads(json.dumps(matrix)):

@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from scripts.stage_qualified_site import qualified_variant, sdk_site_receipt
+from scripts.stage_qualified_site import qualified_variant, sdk_site_receipt, validate_native_inventory
 
 
 @pytest.fixture
@@ -13,6 +13,32 @@ def replay_assets(tmp_path):
         path = tmp_path / "runtime" / runtime
         path.parent.mkdir(parents=True, exist_ok=True)
         path.touch()
+
+
+def test_release_site_requires_native_binding_comparisons_for_the_catalog():
+    cpp = {"name": "n4m", "language": "C++", "executionRoute": "native_c_abi", "status": "measured"}
+    routes = ("python", "r", "js_wasm", "octave", "rust_linked", "rust_dynamic")
+    bindings = [{"bindingRoute": route, "implementationType": "binding", "nativeCheck": "pass"} for route in routes]
+    scenario = {"id": "fixture", "native": cpp, "variants": bindings, "canonicalReferenceOperand": "native"}
+    method = {"id": "example", "name": "Example", "family": "test", "scenarios": [scenario],
+              "canonicalReference": {"kind": "native", "measurement": cpp},
+              "validation": {"status": "validated", "category": "original", "reason": "Preliminary report passed."}}
+    composition = {"methods": [method]}
+    reports = {"example": {}}
+
+    validate_native_inventory(composition, reports)
+
+    bindings[2]["nativeCheck"] = "unavailable"
+    with pytest.raises(ValueError, match=r"Standalone binding checks remain.*example \(js_wasm\)"):
+        validate_native_inventory(composition, reports)
+
+    bindings[2]["nativeCheck"] = "pass"
+    cpp["status"] = "unrecorded"
+    with pytest.raises(ValueError, match="Standalone C[+][+] qualification is incomplete for example"):
+        validate_native_inventory(composition, reports)
+
+    with pytest.raises(ValueError, match="standalone inventory differs"):
+        validate_native_inventory(composition, {**reports, "missing": {}})
 
 
 def test_release_site_requires_sdk_coverage_and_real_archive_links(tmp_path, replay_assets):
