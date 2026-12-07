@@ -250,6 +250,19 @@ def _with_reviewed_limit(led, results):
     return led
 
 
+def _sdk_binding_check(case, row, canonical, independent, recipe):
+    primary = case.get("native")
+    reference = case.get("reference")
+    if recipe and row is primary and reference:
+        return row.get("referenceCheck")
+    if canonical:
+        matched = row.get("cppCheck")
+        if matched is None and row is not primary and row.get("nativeDelta") is not None:
+            matched = row.get("nativeCheck")
+        return _binding_verdict(_canonical_check(case, row, True), matched)
+    return _binding_comparison(row, primary, independent and reference and not reference.get("standaloneControl"))
+
+
 def _matrix_cells(method, report):
     native = method.get("scenarios", ())
     canonical = method.get("canonicalReference")
@@ -330,9 +343,7 @@ def _matrix_cells(method, report):
                             ("sdk_octave", "Octave"), ("sdk_rust", "Rust")):
         results = [(case, row, result) for case in pipeline for row in (case.get("native") or {}, *case.get("variants", ()))
                    if row.get("language") == language and row.get("implementationType") != "build"
-                   if (result := (_binding_verdict(_canonical_check(case, row, True), row.get("cppCheck")) if canonical
-                                  else _binding_comparison(row, case.get("native"), independent and case.get("reference")
-                                                           and not case["reference"].get("standaloneControl")))) is not None]
+                   if (result := _sdk_binding_check(case, row, canonical, independent, method.get("sdkRecipe"))) is not None]
         cells[route] = _with_reviewed_limit(
             _qualification_led([check for *_, check in results], f"{language} SDK binding conformance"), results)
         fallback = sum(check == "pass" and row.get("cppCheck") == "pass"

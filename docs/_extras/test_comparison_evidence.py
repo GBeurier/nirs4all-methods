@@ -1377,6 +1377,27 @@ def test_validation_matrix_keeps_native_and_sdk_provenance_separate():
     assert cells["native_c_abi"]["state"] == "pending"
 
 
+def test_sdk_matrix_displays_measured_portable_binding_and_recipe_routes():
+    from comparison_inventory import validation_inventory
+
+    reference = {"name": "n4m", "language": "C++", "executionRoute": "native_c_abi"}
+    scenario = {"id": "scope", "reference": reference, "canonicalReferenceOperand": "reference",
+                "native": {"language": "Python", "referenceCheck": "pass"},
+                "variants": [{"language": "R", "implementationType": "binding", "nativeCheck": "pass",
+                              "nativeDelta": {"metric": "Maximum absolute spectral difference", "value": 0.0}}]}
+    method = {"id": "example", "name": "Example", "family": "test", "scenarios": [], "pipelineScenarios": [scenario],
+              "canonicalReference": {"kind": "native", "measurement": reference},
+              "validation": {"category": "original", "status": "validated", "reason": "Measured."}}
+    cells = validation_inventory({"methods": [method]})[0]["rows"][0]["cells"]
+    assert cells["sdk_r"]["state"] == "pass"
+    assert cells["r"]["state"] == "pending"
+    del method["canonicalReference"]
+    method["sdkRecipe"] = {"label": "SDK recipe"}
+    cells = validation_inventory({"methods": [method]})[0]["rows"][0]["cells"]
+    assert cells["sdk_python"]["state"] == "pass"
+    assert cells["native_c_abi"]["state"] == "na"
+
+
 def test_third_party_failure_is_partial_only_when_every_failure_carries_its_reviewed_limit():
     from comparison_inventory import validation_inventory
 
