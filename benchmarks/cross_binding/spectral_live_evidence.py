@@ -26,7 +26,13 @@ import numpy as np
 from benchmarks.cross_binding import diagnostic_live_cases
 from benchmarks.cross_binding import spectral_estimator_probe as native_probe
 from benchmarks.cross_binding.execution_host import execution_host
+from benchmarks.cross_binding.qualification_scenarios import SCENARIOS, generate
 from benchmarks.cross_binding.qualify_predict import REPO, digest, store_array, timing
+from benchmarks.cross_binding.reference_identity_worker import (
+    ASTROPY_FLOORED_ABSORBANCE,
+    ASTROPY_RAW_ABSORBANCE,
+    CLAIMS,
+)
 from benchmarks.cross_binding.replay_evidence import replay
 from benchmarks.cross_binding.validation_limits import BEADS_INPUT_SHA256
 
@@ -745,10 +751,14 @@ inverse <- function(f) {
     stats::uniroot(function(r) km(r) - f, c(.Machine$double.xmin ^ 0.5, 1), tol = 1e-16)$root
 }
 adapter <- NULL
+invisible(loadNamespace("mdatools"))
+elapsed_ms <- function(started) as.numeric(difftime(Sys.time(), started, units = "secs")) * 1e3
 if (case == "forward") {
     source(adapter_file)
+    started <- Sys.time()
     clipped <- epsilon_clip(x, scale, epsilon)
     y <- mdatools::prep.ref2km(clipped$value)
+    milliseconds <- elapsed_ms(started)
     f64 <- function(M) writeBin(as.double(t(M)), raw(), size = 8L, endian = "little")
     adapter <- list(name = "epsilon_clip", file_sha256 = digest::digest(file = adapter_file, algo = "sha256"),
                     function_sha256 = sha(charToRaw(paste(deparse(epsilon_clip), collapse = "\\n"))),
@@ -756,13 +766,17 @@ if (case == "forward") {
                     elements = length(clipped$mask), below = clipped$below, above = clipped$above,
                     mask_sha256 = sha(as.raw(as.integer(t(clipped$mask)))), input_f64le_sha256 = sha(f64(clipped$value)))
 } else if (case == "forward-raw") {
+    started <- Sys.time()
     y <- mdatools::prep.ref2km(x / scale)
+    milliseconds <- elapsed_ms(started)
 } else {
+    started <- Sys.time()
     y <- matrix(vapply(x, inverse, 0.0), nrow(x))
+    milliseconds <- elapsed_ms(started)
 }
 y <- as.matrix(y); attributes(y) <- list(dim = dim(y))
 record <- list(R = as.character(getRversion()), mdatools = as.character(packageVersion("mdatools")),
-               stats = as.character(packageVersion("stats")), protocol = case, adapter = adapter,
+               stats = as.character(packageVersion("stats")), protocol = case, adapter = adapter, milliseconds = milliseconds,
                callable_sha256 = list(prep.ref2km = function_sha("mdatools", "prep.ref2km"),
                                       uniroot = function_sha("stats", "uniroot")))
 cat(jsonlite::toJSON(record, auto_unbox = TRUE, digits = I(17L), null = "null"), "\\n", sep = "")
@@ -770,7 +784,7 @@ cat(apply(y, 1, function(r) paste(sprintf("%.17g", r), collapse = ",")), sep = "
 """
 
 
-def r_km_stock(x, case, *, scale=1.0, epsilon=KM_DEFAULT_EPSILON, evidence=None):
+def r_km_stock(x, case, *, scale=1.0, epsilon=KM_DEFAULT_EPSILON, evidence=None, timing=None):
     """One stock Kubelka-Munk call in a fresh R process: ``forward`` (named adapter, then the documented call),
     ``forward-raw`` (the stock default, no clip) or ``inverse``. Returns the values and the R and mdatools versions;
     ``evidence`` receives the process's own record: callable digests, adapter record and package versions."""
@@ -784,6 +798,9 @@ def r_km_stock(x, case, *, scale=1.0, epsilon=KM_DEFAULT_EPSILON, evidence=None)
     )
     header, *values = result.stdout.splitlines()
     record = json.loads(header)
+    elapsed = record.pop("milliseconds")
+    if timing is not None:
+        timing["reference"] = elapsed
     if evidence is not None:
         evidence.clear()
         evidence.update(record)
@@ -799,23 +816,26 @@ rows <- as.integer(args[2])
 x <- as.matrix(read.csv(file("stdin"), header = FALSE))
 fit <- x[seq_len(rows), , drop = FALSE]
 evaluation <- x[seq.int(rows + 1L, nrow(x)), , drop = FALSE]
+fn <- getExportedValue("prospectr", if (args[1] == "snv") "standardNormalVariate" else "msc")
+started <- Sys.time()
 y <- if (args[1] == "snv") {
-    prospectr::standardNormalVariate(evaluation)
+    fn(evaluation)
 } else {
-    prospectr::msc(evaluation, ref_spectrum = colMeans(fit))
+    fn(evaluation, ref_spectrum = colMeans(fit))
 }
-cat(getRversion() |> as.character(), packageVersion("prospectr") |> as.character(), "\\n")
+elapsed <- as.double(difftime(Sys.time(), started, units = "secs")) * 1000
+cat(getRversion() |> as.character(), packageVersion("prospectr") |> as.character(), elapsed, "\\n")
 cat(apply(y, 1, function(r) paste(sprintf("%.17g", r), collapse = ",")), sep = "\\n")
 """
 
 
-def r_prospectr(mode, fit, evaluation):
+def r_prospectr(mode, fit, evaluation, *, with_timing=False, rscript="Rscript"):
     """Run the whole-method prospectr function on the evaluation rows: SNV standardizes each row with the sample
     standard deviation (ddof 1); MSC regresses each row on the calibration mean spectrum."""
     rows = len(fit) if mode == "msc" else 0
     stacked = np.vstack((fit, evaluation)) if mode == "msc" else evaluation
     result = subprocess.run(
-        ["Rscript", "--vanilla", "-e", _R_PROSPECTR, mode, str(rows)],
+        [rscript, "--vanilla", "-e", _R_PROSPECTR, mode, str(rows)],
         input=csv_matrix(stacked),
         check=True,
         text=True,
@@ -823,8 +843,11 @@ def r_prospectr(mode, fit, evaluation):
         timeout=60,
     )
     versions, *values = result.stdout.splitlines()
-    r, prospectr = versions.split()
-    return np.loadtxt(values, delimiter=",", ndmin=2), {"R": r, "prospectr": prospectr}
+    r, prospectr, elapsed = versions.split()
+    runtime = {"R": r, "prospectr": prospectr}
+    if with_timing:
+        runtime["elapsed_ms"] = float(elapsed)
+    return np.loadtxt(values, delimiter=",", ndmin=2), runtime
 
 
 PROSPECTR_SNV_OPTIONS = (True, True, 1)
@@ -883,6 +906,58 @@ def prospectr_snv_third_party(params, rows):
     return ThirdParty("prospectr", "prospectr::standardNormalVariate", (), call, language="R")
 
 
+ABSORBANCE = "preprocessing.signal_conversion.to_absorbance"
+ABSORBANCE_DEFAULT_EPSILON = 1e-10
+ABSORBANCE_STRESS_EPSILON = 0.15
+
+
+def fraction_signal(X):
+    """Map the generated spectrum monotonically to fractions strictly inside (0, 1)."""
+    return 0.015 + 0.97 * (0.5 + 0.5 * np.tanh(X / 3))
+
+
+def absorbance_inputs():
+    """Yield the union of standalone and SDK fixtures with identical stored input precision."""
+    for name, x, _ in spectra():
+        fraction = np.exp(-x / max(x.max(), 0.01) * 7)
+        for percent in (False, True):
+            values = np.asarray(100 * fraction if percent else fraction, dtype=np.float32)
+            yield name, percent, ABSORBANCE_DEFAULT_EPSILON, 20261203, values, None
+    for scenario in SCENARIOS[:3]:
+        design = generate(scenario)
+        for percent in (False, True):
+            scale = 100 if percent else 1
+            epsilon = ABSORBANCE_STRESS_EPSILON if percent else ABSORBANCE_DEFAULT_EPSILON
+            fit, evaluate = (
+                np.asarray(scale * fraction_signal(design[block]), dtype=np.float32)
+                for block in ("x_train", "x_eval")
+            )
+            yield scenario.id, percent, epsilon, scenario.seed, fit, evaluate
+
+
+def absorbance_cases():
+    """Use the same floor adapter and stock Astropy callable in both modes."""
+    for name, percent, epsilon, seed, fit, evaluate in absorbance_inputs():
+        params = {"is_percent": percent, "epsilon": epsilon}
+        query = np.asarray(fit if evaluate is None else evaluate, dtype=np.float64)
+        yield name, Case(
+            ABSORBANCE,
+            "percent" if percent else "fraction",
+            fit,
+            ASTROPY_FLOORED_ABSORBANCE,
+            ("astropy",),
+            partial(CLAIMS[ASTROPY_FLOORED_ABSORBANCE]["call"], None, query, params),
+            params,
+            evaluation=evaluate,
+            seed=seed,
+            third_party=ThirdParty(
+                "astropy_raw_dex", ASTROPY_RAW_ABSORBANCE, ("astropy",),
+                partial(CLAIMS[ASTROPY_RAW_ABSORBANCE]["call"], None, query, {"is_percent": percent}),
+            ),
+            description="Percent input is converted to fractions before applying the fractional epsilon floor.",
+        )
+
+
 def conversion_cases(x, rng):
     import astropy.units as u
     import pandas as pd
@@ -915,17 +990,6 @@ def conversion_cases(x, rng):
         transmittance = (fraction * u.dimensionless_unscaled).to_value(unit)
         params = {"is_percent": percent}
         label = "percent" if percent else "fraction"
-        yield Case(
-            prefix + "to_absorbance",
-            label,
-            transmittance,
-            "astropy.units dimensionless to dex",
-            ("astropy",),
-            lambda unit=unit, transmittance=transmittance: (
-                -u.Dex(transmittance * unit).to_value(u.dex(u.dimensionless_unscaled))
-            ),
-            params,
-        )
         yield Case(
             prefix + "from_absorbance",
             label,
@@ -3319,6 +3383,12 @@ def live_spectral_results(
             if wanted(case)
         )
         if diagnostics_only:
+            return rows
+    if not (scoped_preprocessing_only or augmentation_only or filters_only) and (selected is None or ABSORBANCE in selected):
+        rows.extend(
+            measure(out, name, case, native_metadata, probe, library) for name, case in absorbance_cases()
+        )
+        if selected == {ABSORBANCE}:
             return rows
     for (name, x, rng), family, mode in profiles:
         groups = [

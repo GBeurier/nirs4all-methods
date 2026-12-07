@@ -1582,6 +1582,7 @@ block_frame <- function(matrix, response) {
 }
 formula <- reformulate(names, response = "Y")
 dataset <- block_frame(x, y)
+started <- proc.time()[["elapsed"]]
 fit <- sopls(formula, ncomp = components, data = dataset, validation = "none")
 component_slice <- function(values) {
     slice <- which(dimnames(values)[[3]] == paste(components, collapse = ","))
@@ -1598,6 +1599,9 @@ _R_SOPLS_PREDICT = r"""
 query <- as.matrix(read.csv(args[[5]], header = FALSE))
 response <- matrix(0, nrow(query), ncol(y))
 heldout <- component_slice(predict(fit, newdata = block_frame(query, response), ncomp = components))
+if (length(args) == 6L && identical(args[[6L]], "timing")) {
+    cat(format(1000 * (proc.time()[["elapsed"]] - started), digits = 17), "\n")
+}
 changed <- component_slice(predict(fit, newdata = block_frame(query, response + 1000), ncomp = components))
 stopifnot(identical(heldout, changed))
 emit(heldout)
@@ -1606,7 +1610,7 @@ emit(component_slice(fit$fitted))
 """
 
 
-def _sopls_r_run(train, y, widths, components, query=None):
+def _sopls_r_run(train, y, widths, components, query=None, *, measure=False):
     with tempfile.TemporaryDirectory() as work:
         x_path = Path(work) / "x.csv"
         y_path = Path(work) / "y.csv"
@@ -1618,6 +1622,8 @@ def _sopls_r_run(train, y, widths, components, query=None):
             query_path = Path(work) / "query.csv"
             np.savetxt(query_path, query, delimiter=",")
             tail, extra = _R_SOPLS_PREDICT, [str(query_path)]
+            if measure:
+                extra.append("timing")
         completed = subprocess.run(
             [
                 "Rscript",
@@ -1641,9 +1647,11 @@ def _sopls_r_run(train, y, widths, components, query=None):
     runtime, package = header.split()
     if (runtime, package) != ("4.3.3", "0.8.10"):
         raise ValueError(f"Unexpected R SO-PLS environment: {header}")
+    timing = {"milliseconds": float(values.pop(0))} if measure else {}
     return np.loadtxt(values, delimiter=",", ndmin=2), {
         "R": runtime,
         "multiblock": package,
+        **timing,
     }
 
 
@@ -1651,9 +1659,9 @@ def sopls_r_calibration(train, y, widths):
     return _sopls_r_run(train, y, widths, [1] * len(widths))
 
 
-def sopls_r_predict(train, y, widths, query, components):
+def sopls_r_predict(train, y, widths, query, components, *, measure=False):
     """Return held-out and same-fit calibration predictions from the stock S3 method."""
-    values, versions = _sopls_r_run(train, y, widths, components, query)
+    values, versions = _sopls_r_run(train, y, widths, components, query, measure=measure)
     if values.shape != (len(query) + 2 * len(train), y.shape[1]):
         raise ValueError("R SO-PLS returned unexpected held-out or calibration dimensions")
     heldout, predict_train, fitted_train = np.split(values, [len(query), len(query) + len(train)])

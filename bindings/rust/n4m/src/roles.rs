@@ -1266,9 +1266,14 @@ impl RolePipeline {
         let cols = self.width(|p, out| unsafe { n4m_role_pipeline_transform_cols(p, out) })?;
         self.check_features(ctx, inputs.x.cols(), names)?;
         inputs.with_raw(|raw| {
-            matrix_output(inputs.x.rows(), cols, |out| unsafe {
-                n4m_role_pipeline_transform_with_inputs(ctx.ptr(), self.ptr(), raw, out)
-            }, ctx)
+            matrix_output(
+                inputs.x.rows(),
+                cols,
+                |out| unsafe {
+                    n4m_role_pipeline_transform_with_inputs(ctx.ptr(), self.ptr(), raw, out)
+                },
+                ctx,
+            )
         })
     }
     fn n_outputs(&self) -> Result<usize, Error> {
@@ -1281,7 +1286,12 @@ impl RolePipeline {
         let mut mask = vec![0u8; rows];
         check(
             unsafe {
-                n4m_role_pipeline_fit_keep_mask(ctx.ptr(), self.ptr(), mask.as_mut_ptr(), rows as i64)
+                n4m_role_pipeline_fit_keep_mask(
+                    ctx.ptr(),
+                    self.ptr(),
+                    mask.as_mut_ptr(),
+                    rows as i64,
+                )
             },
             Some(ctx.ptr()),
         )?;

@@ -91,7 +91,7 @@ def _measure_alternatives(method, case, root, alternatives, reference, train, ta
         archive = read_sealed(path)
         runtime = archive["run"]["runtime"]
         name = runtime.get("alternative")
-        if name not in alternatives:
+        if alternatives != "all" and name not in alternatives:
             continue
         recipe = archive["recipe"]
         identity = alternative_identity(method, recipe, runtime)
@@ -119,7 +119,7 @@ def _measure_alternatives(method, case, root, alternatives, reference, train, ta
         recorded.append({"alternative": name, "archive": link["path"], "sha256": archive["sha256"],
                          "versions": versions, "provenance": provenance, "selected_columns": columns,
                          "comparison": _comparison(DIRECT_SELECTOR_ALTERNATIVE, f"direct-{name}", LIVE, columns, live_columns)})
-    if {row["alternative"] for row in recorded} != set(alternatives):
+    if alternatives != "all" and {row["alternative"] for row in recorded} != set(alternatives):
         raise ValueError(f"{case['id']}: requested direct alternatives are missing from the SDK case")
     return recorded
 
@@ -216,11 +216,13 @@ def campaign(args):
     jobs = [(method, case) for method, entry in index.items() if not args.method or method in args.method
             for case in entry["cases"]
             if case.get("kind") == "selection" and case.get("reference") and case.get("native")
-            and "directControls" not in case]
+            and ((args.all_alternatives and case.get("libraryArchives"))
+                 or (not args.all_alternatives and "directControls" not in case))]
+    alternatives = "all" if args.all_alternatives else args.alternative
     outcomes = []
     for method, case in jobs:
         try:
-            outcomes.append(_measure(method, case, root, build, args.revision, _live_versions, args.alternative))
+            outcomes.append(_measure(method, case, root, build, args.revision, _live_versions, alternatives))
         except Exception as error:  # noqa: BLE001 - a refusal is reported with its case, never hidden
             outcomes.append(f"{type(error).__name__}: {error}"[:300])
     counts, omissions, methods = Counter(), defaultdict(list), set()
@@ -260,7 +262,10 @@ def main():
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--revision", required=True)
     parser.add_argument("--method", action="append")
-    parser.add_argument("--alternative", action="append", default=[], help="Run this sealed SDK comparator directly")
+    alternatives = parser.add_mutually_exclusive_group()
+    alternatives.add_argument("--alternative", action="append", default=[], help="Run this sealed SDK comparator directly")
+    alternatives.add_argument("--all-alternatives", action="store_true",
+                              help="Replay every sealed third-party comparator of the selected fixtures")
     args = parser.parse_args()
     args.out, args.preview = args.out.resolve(), args.preview.resolve()
     if args.out.exists() or args.out.is_relative_to(args.preview):

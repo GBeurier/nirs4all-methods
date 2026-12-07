@@ -10,6 +10,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     ENCODER_METHOD,
     GCU_REFERENCE,
 )
+from benchmarks.cross_binding.reference_identity_worker import ASTROPY_FLOORED_ABSORBANCE
 from benchmarks.cross_binding.spectral_live_evidence import (
     EXTERNAL_PARAMETER_REFERENCE,
     LOCAL_CENTERING_REFERENCE,
@@ -130,6 +131,28 @@ def expose_crop_reference(row, recipe, runtime):
     if step["operator"] == "numpy slicing (NumPy)" and params["end"] == -1:
         return
     row.update(name="NumPy", symbol=POSITIONAL_CROP_REFERENCE, language="Python", version=version)
+
+
+def expose_absorbance_reference(row, recipe, runtime):
+    """Keep the verified floor and Dex conversion distinct from the raw Astropy call."""
+    steps = recipe.get("pipeline", ())
+    if (len(steps) != 2 or recipe.get("language") != "Python" or runtime.get("sdk") != "nirs4all"
+            or (runtime.get("route") or {}).get("operation") != "run"
+            or not runtime.get("numpy") or not runtime.get("astropy")):
+        return
+    step, observer = steps
+    params = step.get("params", {})
+    if (step.get("operator") != ASTROPY_FLOORED_ABSORBANCE or params.keys() != {"epsilon", "is_percent"}
+            or type(params["is_percent"]) is not bool or not (params["epsilon"] > 0)
+            or observer["operator"] != "qualification_capture_spectra"):
+        return
+    row.update(name="Astropy", symbol="astropy.units.Dex.to_value", version=runtime["astropy"], composition={
+        "scope": "Absorbance after applying the declared epsilon in fractional transmittance units.",
+        "components": [
+            {"language": "Python", "package": "NumPy", "version": runtime["numpy"], "callable": "numpy.maximum"},
+            {"language": "Python", "package": "Astropy", "version": runtime["astropy"], "callable": "astropy.units.Dex.to_value"},
+        ],
+    })
 
 
 def _composition(row):

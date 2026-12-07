@@ -36,9 +36,13 @@ from __future__ import annotations
 
 SELECTION_PROTOCOL = "python-sdk-supervised-selection-v1"
 FEATURE_PROTOCOL = "python-sdk-feature-output-v1"
+CALIBRATION_PROTOCOL = "python-sdk-calibration-output-v1"
 DIAGNOSTIC_PROTOCOL = "python-sdk-diagnostics-v1"
 SPECTRAL_PROTOCOL = "python-sdk-spectra-v1"
 AREA_NORMALIZATION = "preprocessing.scatter.area_normalization"
+NORMALIZE = "preprocessing.scaling.normalize"
+ENCODING = "preprocessing.feature_selection.spectral_encoding"
+SO_PLS = "models.multiblock.so_pls"
 AREA_RULES = {
     "sum": ("Divide by the signed sum of the spectral channels.", "numpy.sum"),
     "abs_sum": ("Divide by the sum of absolute channel values.", "numpy.abs + numpy.sum"),
@@ -123,10 +127,78 @@ OPERATIONS = {
         }
         for rule, (summary, reference) in AREA_RULES.items()
     },
+    NORMALIZE: {
+        "calibration_minmax": {
+            "role_method": NORMALIZE,
+            "abi": ("n4m_transform_normalize_create", "n4m_transform_normalize_transform"),
+            "summary": "Fit column extrema and transform held-out columns to the requested affine bounds.",
+            "protocol": SPECTRAL_PROTOCOL,
+            "output_kind": "spectra",
+            "step": {"id": "transform", "operator": "n4m.roles.Normalize",
+                     "params": {"feature_min": -1, "feature_max": 2}},
+            "profile": None,
+            "reference": "sklearn.preprocessing.MinMaxScaler",
+        },
+        "calibration_column_l2": {
+            "role_method": NORMALIZE,
+            "abi": ("n4m_transform_normalize_create", "n4m_transform_normalize_transform"),
+            "summary": "Scale held-out columns by their frozen calibration L2 norms, with zero columns handled explicitly.",
+            "protocol": SPECTRAL_PROTOCOL,
+            "output_kind": "spectra",
+            "step": {"id": "transform", "operator": "n4m.roles.Normalize",
+                     "params": {"feature_min": -1, "feature_max": 1}},
+            "profile": None,
+            "reference": "numpy.linalg.norm",
+        },
+    },
+    ENCODING: {
+        name: {
+            "role_method": ENCODING,
+            "abi": ("n4m_decomposition_spectral_create", "n4m_decomposition_spectral_fit",
+                    "n4m_decomposition_spectral_transform"),
+            "summary": summary,
+            "protocol": FEATURE_PROTOCOL,
+            "output_kind": "spectra",
+            "step": {"id": "domain-transform", "operator": f"n4m.decomposition.{symbol}",
+                     "kind": "qualification_in_memory_encoding", "method": ENCODING,
+                     "controller": "qualification_in_memory_encoding"},
+            "profile": None,
+            "reference": reference,
+        }
+        for name, symbol, summary, reference in (
+            ("lvse", "LVSE", "Unconstrained SVD scores in independently standardized spectral windows.",
+             "numpy.linalg.svd"),
+            ("gcu", "GCU", "Held-out nonnegative codes in the fixed training basis.",
+             "sklearn.decomposition.NMF"),
+        )
+    },
+    SO_PLS: {
+        name: {
+            "role_method": SO_PLS,
+            "abi": ("n4m_estimators_so_pls_fit",),
+            "summary": summary,
+            "protocol": protocol,
+            "output_kind": "spectra",
+            "step": {"id": "observer", "operator": symbol, "operation": name},
+            "profile": None,
+            "reference": reference,
+        }
+        for name, symbol, summary, protocol, reference in (
+            ("calibration_fitted", "pls4all.so_pls_fit", "Fitted calibration values at the full component slice.",
+             CALIBRATION_PROTOCOL, "multiblock::sopls"),
+            ("heldout_predict", "n4m.roles.SOPLS", "Predict separate rows with the frozen sequential block model.",
+             FEATURE_PROTOCOL, "multiblock::predict.sopls"),
+        )
+    },
 }
 
 COMPARATORS = {
     "selection.interval": {
+        "python:numpy": {
+            "callable": "numpy.concatenate",
+            "operations": ("interval_generator",),
+            "supports": "Ordered concatenation of the requested slices, without scoring windows against a response.",
+        },
         "r:mdatools": {
             "callable": "mdatools::ipls",
             "operations": ("interval_select",),
@@ -153,6 +225,28 @@ COMPARATORS = {
         "python:scipy": {
             "callable": "scipy.integrate.trapezoid", "operations": ("trapz",),
             "supports": "Trapezoidal integration on a regular grid with half weight at each endpoint.",
+        },
+    },
+    NORMALIZE: {
+        "python:scikit-learn": {
+            "callable": "sklearn.preprocessing.MinMaxScaler", "operations": ("calibration_minmax",),
+            "supports": "Fit column extrema and affine bounds. Normalizer scales each input row independently.",
+        },
+    },
+    ENCODING: {
+        "python:numpy": {
+            "callable": "numpy.linalg.svd", "operations": ("lvse",),
+            "supports": "The window score reference uses unconstrained singular vectors.",
+        },
+        "python:scikit-learn": {
+            "callable": "sklearn.decomposition.NMF", "operations": ("gcu",),
+            "supports": "The nonnegative code reference uses a fitted coordinate-descent basis.",
+        },
+    },
+    SO_PLS: {
+        "python:numpy": {
+            "callable": "NumPy rank-one sequential block reconstruction", "operations": ("heldout_predict",),
+            "supports": "The independent NumPy recipe is for held-out predictions of rank-one blocks.",
         },
     },
 }

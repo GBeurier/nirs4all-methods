@@ -533,6 +533,94 @@ def runner_diagnostic(config: dict, entry: str, arrays: dict, params: dict) -> d
             for key, value in fields.items()}
 
 
+def evaluate_diagnostic(node, arrays, partitions, *, native=None):
+    """Evaluate the archived diagnostic inputs without a pipeline scheduler."""
+    entry, label = node["entry"], node["label"]
+    params = archive_parameters(node["parameters"], decode=True)
+    implementation = node["implementation"]
+    extra = {}
+    integer_fields = INTEGER_FIELDS
+    if implementation in boundaries.BOUNDARY_CALLS and implementation in boundaries.PROFILES.get(entry, {}).get(label, ()):
+        profile = sdk_diagnostic_profiles.profiles()[entry, label]
+        if params != profile.parameters:
+            raise ValueError(f"{entry}/{label}: archived stock comparison parameters differ")
+        for name, expected in profile.inputs.items():
+            np.testing.assert_array_equal(arrays[name], expected, err_msg=name)
+        output, extra = boundaries.python_call(implementation, arrays, params)
+        integer_fields = boundaries.INT_FIELDS
+    elif entry in REF_GENERATORS:
+        if node["operator"] == CPP_DIAGNOSTIC_OPERATOR:
+            output = native_diagnostic(native, entry, arrays, params)
+        elif implementation == BINDING:
+            output = binding(entry, arrays, params)
+        elif implementation == declaration(entry)[3]:
+            output = independent(entry, label, arrays, params)
+            if entry == "fanova":
+                extra["controls"] = stock_fanova.controls(arrays, params, output)
+                stock_fanova.check_controls(extra["controls"])
+        else:
+            raise ValueError(
+                f"Unsupported diagnostic implementation {implementation}"
+            )
+    else:
+        if entry == supplements.COX:
+            group = supplements
+            profile, _ = supplements.cox_profiles()[entry, label]
+            extra["field_sample_ids"] = {
+                "linear_risk": partitions["evaluate"]["sample_ids"]
+            }
+        elif is_cuda_sweep(entry, label):
+            group = supplements
+            profile = supplements.cuda_sweep_profiles()[entry, label]
+        else:
+            group = (
+                supplements
+                if (entry, label) in supplements.profiles()
+                else sdk_diagnostic_profiles
+            )
+            profile = group.profiles()[entry, label]
+        is_cpp = node["operator"] == CPP_DIAGNOSTIC_OPERATOR
+        implementations = {"Methods C++"} if is_cpp else {BINDING, profile.implementation}
+        stock_shap = entry == supplements.SHAP and implementation == supplements.EXACT_SHAP_REFERENCE
+        if stock_shap and not is_cpp:
+            implementations.add(supplements.EXACT_SHAP_REFERENCE)
+        if params != profile.parameters or implementation not in implementations:
+            raise ValueError(
+                f"{entry}/{label}: archived diagnostic parameters or implementation differ"
+            )
+        if is_cpp and native.get("route") == "role_runner":
+            output = runner_diagnostic(native, entry, arrays, params)
+        elif is_cpp and native.get("route") == "spectral_probe":
+            output = spectral_diagnostic(native, profile, arrays, params)
+        elif is_cpp:
+            if not supports_native_diagnostic(entry, params):
+                raise ValueError(f"{entry}/{label}: no standalone C++ diagnostic fixture")
+            output = native_diagnostic(native, entry, arrays, {"n_permutations": 10, "seed": 0, **params})
+        elif stock_shap and implementation != profile.implementation:
+            for name, expected in profile.inputs.items():
+                np.testing.assert_array_equal(arrays[name], expected, err_msg=name)
+            output = supplements.shap_outputs(profile, arrays, True, exact_reference=True)
+        else:
+            output = group.evaluate(profile, arrays, implementation != BINDING)
+        integer_fields = group.INTEGER_FIELDS
+        extra["comparison_tolerance"] = profile.tolerance
+    fields = {}
+    for key, value in output.items():
+        array = np.asarray(value, dtype=np.float64)
+        if key in integer_fields:
+            integers = array.astype(np.int64)
+            np.testing.assert_array_equal(array, integers, err_msg=key)
+            array = integers
+        fields[key] = tensor(array, input_data=entry == supplements.HDBSCAN)
+    return {
+        "name": "diagnostic",
+        "kind": "diagnostic_fields",
+        "operation": entry,
+        "fields": fields,
+        **extra,
+    }
+
+
 @register_controller
 class DiagnosticController(OperatorController):
     captured = None
@@ -550,7 +638,6 @@ class DiagnosticController(OperatorController):
         node = json.loads(config["node"])
         auxiliary, contract = config["auxiliary"], config["data"]
         entry, label = node["entry"], node["label"]
-        params = archive_parameters(node["parameters"], decode=True)
         arrays = {key: decode_tensor(value) for key, value in auxiliary.items()}
         for role, (x_name, y_name) in primary_roles(entry, label).items():
             partition = "train" if role == "fit" else "test"
@@ -574,88 +661,7 @@ class DiagnosticController(OperatorController):
                 np.testing.assert_array_equal(
                     arrays[name], decode_tensor(stored), err_msg=name
                 )
-        implementation = node["implementation"]
-        extra = {}
-        integer_fields = INTEGER_FIELDS
-        if implementation in boundaries.BOUNDARY_CALLS and implementation in boundaries.PROFILES.get(entry, {}).get(label, ()):
-            profile = sdk_diagnostic_profiles.profiles()[entry, label]
-            if params != profile.parameters:
-                raise ValueError(f"{entry}/{label}: archived stock comparison parameters differ")
-            for name, expected in profile.inputs.items():
-                np.testing.assert_array_equal(arrays[name], expected, err_msg=name)
-            output, extra = boundaries.python_call(implementation, arrays, params)
-            integer_fields = boundaries.INT_FIELDS
-        elif entry in REF_GENERATORS:
-            if node["operator"] == CPP_DIAGNOSTIC_OPERATOR:
-                output = native_diagnostic(config["native"], entry, arrays, params)
-            elif implementation == BINDING:
-                output = binding(entry, arrays, params)
-            elif implementation == declaration(entry)[3]:
-                output = independent(entry, label, arrays, params)
-                if entry == "fanova":
-                    extra["controls"] = stock_fanova.controls(arrays, params, output)
-                    stock_fanova.check_controls(extra["controls"])
-            else:
-                raise ValueError(
-                    f"Unsupported diagnostic implementation {implementation}"
-                )
-        else:
-            if entry == supplements.COX:
-                group = supplements
-                profile, _ = supplements.cox_profiles()[entry, label]
-                extra["field_sample_ids"] = {
-                    "linear_risk": contract["evaluate"]["sample_ids"]
-                }
-            elif is_cuda_sweep(entry, label):
-                group = supplements
-                profile = supplements.cuda_sweep_profiles()[entry, label]
-            else:
-                group = (
-                    supplements
-                    if (entry, label) in supplements.profiles()
-                    else sdk_diagnostic_profiles
-                )
-                profile = group.profiles()[entry, label]
-            is_cpp = node["operator"] == CPP_DIAGNOSTIC_OPERATOR
-            implementations = {"Methods C++"} if is_cpp else {BINDING, profile.implementation}
-            stock_shap = entry == supplements.SHAP and implementation == supplements.EXACT_SHAP_REFERENCE
-            if stock_shap and not is_cpp:
-                implementations.add(supplements.EXACT_SHAP_REFERENCE)
-            if params != profile.parameters or implementation not in implementations:
-                raise ValueError(
-                    f"{entry}/{label}: archived diagnostic parameters or implementation differ"
-                )
-            if is_cpp and config["native"].get("route") == "role_runner":
-                output = runner_diagnostic(config["native"], entry, arrays, params)
-            elif is_cpp and config["native"].get("route") == "spectral_probe":
-                output = spectral_diagnostic(config["native"], profile, arrays, params)
-            elif is_cpp:
-                if not supports_native_diagnostic(entry, params):
-                    raise ValueError(f"{entry}/{label}: no standalone C++ diagnostic fixture")
-                output = native_diagnostic(config["native"], entry, arrays, {"n_permutations": 10, "seed": 0, **params})
-            elif stock_shap and implementation != profile.implementation:
-                for name, expected in profile.inputs.items():
-                    np.testing.assert_array_equal(arrays[name], expected, err_msg=name)
-                output = supplements.shap_outputs(profile, arrays, True, exact_reference=True)
-            else:
-                output = group.evaluate(profile, arrays, implementation != BINDING)
-            integer_fields = group.INTEGER_FIELDS
-            extra["comparison_tolerance"] = profile.tolerance
-        fields = {}
-        for key, value in output.items():
-            array = np.asarray(value, dtype=np.float64)
-            if key in integer_fields:
-                integers = array.astype(np.int64)
-                np.testing.assert_array_equal(array, integers, err_msg=key)
-                array = integers
-            fields[key] = tensor(array, input_data=entry == supplements.HDBSCAN)
-        type(self).captured = {
-            "name": "diagnostic",
-            "kind": "diagnostic_fields",
-            "operation": entry,
-            "fields": fields,
-            **extra,
-        }
+        type(self).captured = evaluate_diagnostic(node, arrays, contract, native=config.get("native"))
         return context, None
 
 

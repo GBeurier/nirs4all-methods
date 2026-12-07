@@ -8,6 +8,7 @@ import hashlib
 import json
 import math
 import re
+import struct
 import subprocess
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -16,6 +17,17 @@ from typing import Any
 
 OWNER = "nirs4all-methods"
 MODES = {"in-n4a", "out-n4a"}
+
+
+def splitter_group_sha256(groups) -> str:
+    """Identify ordered group membership independently of the SDK's group codes."""
+    codes = {}
+    digest = hashlib.sha256()
+    for group in groups:
+        digest.update(struct.pack("<q", codes.setdefault(group, len(codes))))
+    return digest.hexdigest()
+
+
 NODE_STRUCTURE = ("id", "kind", "inputs")
 CPP_REFERENCE_OPERATOR = "n4m_cpp.standalone_fit_transform"
 CPP_EXTERNAL_PARAMETER_CONTROLLER = "qualification_external_parameter"

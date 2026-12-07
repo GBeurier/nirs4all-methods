@@ -25,6 +25,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     classification_check,
     classification_delta,
     describe_classification,
+    splitter_group_sha256,
 )
 from benchmarks.cross_binding.retention import direct_evidence as retention
 from benchmarks.cross_binding.selector_library_evidence import (
@@ -68,6 +69,7 @@ def _cpp(run, revision, method, hardware):
     row = {
         "name": runtime["library"], "language": "C++", "symbol": node["operator"],
         "status": "measured", "version": runtime["library_version"],
+        **({"buildProfile": runtime["build_profile"]} if runtime.get("build_profile") else {}),
         **_measured_timing(runtime, hardware),
     }
     return row, node["params"]
@@ -160,7 +162,8 @@ def _classification_direct(root, method, case, scenario, revision):
             raise ValueError(f"{label}/{run['id']}: standalone variant uses other parameters or baseline")
         build = checked(edge, run, cpp, edge["tolerance"])
         compared = classification_check(run, live, declared, run["id"], live["id"])
-        variant.update(name=f"n4m ({run['runtime']['build_profile']})", implementationType="build",
+        profile = run["runtime"]["build_profile"]
+        variant.update(name=f"n4m ({profile})", implementationType="build", buildProfile=profile,
                        referenceCheck=compared["status"], referenceDelta=classification_delta(compared, observation),
                        nativeCheck=build["status"],
                        nativeDelta={"metric": "Maximum per-class output difference vs portable",
@@ -405,30 +408,38 @@ def _folds_direct(root, method, case, scenario, revision):
         sealed_node, = (node for node in json.loads(archive.read("recipe.json"))["pipeline"] if node.get("id") == "test")
     dataset_sha = hashlib.sha256(dataset_bytes).hexdigest()
     archived = json.loads(dataset_bytes)["fit"]
+    sealed_outputs = [{key: fold[key] for key in ("name", "values")} for fold in sealed]
+    claimed_outputs = source.get("sealed_outputs", [source.get("sealed_output")])
     if (schema != FOLDS_SCHEMA or (source["id"], source["method"]) != (case["id"], method)
             or source["reference_archive"] != {"path": case["reference"], "sha256": hashlib.sha256(reference_bytes).hexdigest(),
                                                "dataset_sha256": dataset_sha}
-            or len(sealed) != 1 or sealed[0]["sample_ids"] != archived["sample_ids"]
-            or source["sealed_output"] != {"name": sealed[0]["name"], "values": sealed[0]["values"]}):
+            or not sealed or any(fold["sample_ids"] != archived["sample_ids"] for fold in sealed)
+            or claimed_outputs != sealed_outputs):
         raise ValueError(f"{label}: direct folds receipt names another case, reference archive or sealed output")
     runs = {run["id"]: run for run in source["runs"]}
     live, cpp = runs[FOLDS_RUNS[1]], runs[FOLDS_RUNS[2]]
     cpp_node, = cpp["recipe"]["pipeline"]
     live_node, = live["recipe"]["pipeline"]
     fingerprints = {"x_train": _array_sha256(archived["x"]), "y_train": _array_sha256(archived["y"])}
+    if sealed_node.get("group_by"):
+        fingerprints["groups"] = splitter_group_sha256(archived["groups"])
     if (live["role"], live["mode"]) != ("reference", "out-n4a") or (
             cpp["role"], cpp["mode"], cpp["recipe"]["language"], cpp["runtime"]["build_profile"]) != (
             "direct", "out-n4a", "C++", "dev-release") or cpp["runtime"].get("library_revision") != revision:
         raise ValueError(f"{label}: expected a live reference and the portable C++ role at the evidence revision")
     if (cpp_node["method"] != method or live_node != sealed_node
-            or cpp_node["params"] != sealed_node["params"]):
+            or cpp_node["params"] != sealed_node["params"] or cpp_node.get("group_by") != sealed_node.get("group_by")):
         raise ValueError(f"{label}: direct runs use another method or parameters than the sealed reference")
     if live["runtime"].get("reference_versions") != sealed_runtime["reference_versions"] or any(
             run["runtime"].get("dataset_sha256") != dataset_sha or run["runtime"].get("effective_input_sha256") != fingerprints
             for run in (live, cpp)):
         raise ValueError(f"{label}: direct runs use other package versions or inputs than the sealed reference")
-    values = {FOLDS_RUNS[0]: sealed[0]["values"], FOLDS_RUNS[1]: live["values"], FOLDS_RUNS[2]: cpp["values"]}
-    if any(len(value) != len(archived["sample_ids"]) or not _fold_ranks(value) for value in values.values()):
+    values = {FOLDS_RUNS[0]: [value for fold in sealed for value in fold["values"]],
+              FOLDS_RUNS[1]: live["values"], FOLDS_RUNS[2]: cpp["values"]}
+    sample_count = len(archived["sample_ids"])
+    if any(len(value) != sample_count * len(sealed)
+           or any(not _fold_ranks(value[i:i + sample_count]) for i in range(0, len(value), sample_count))
+           for value in values.values()):
         raise ValueError(f"{label}: recorded folds are not a train and validation partition of the calibration rows")
     edges = {row["comparison_kind"]: row for row in source["comparisons"]}
     if set(edges) != {DIRECT, REFERENCE} or len(edges) != len(source["comparisons"]):
@@ -516,6 +527,33 @@ def _retention_direct(root, method, case, scenario, recipe, runtime, revision):
 
 def project_matched_direct(root, method, case, scenario, recipe, runtime, revision):
     """Recompute the portable and variant CLI edges from their own recorded arrays."""
+    if case.get("kind") in {None, "prediction", "stack"} and "predictionDirectReceipt" in case:
+        from benchmarks.cross_binding import standalone_prediction_evidence as direct
+
+        path = (root / case[direct.FIELD]).resolve()
+        if path != root / method / case["id"] / "prediction-direct.json":
+            raise ValueError(f"{method}/{case['id']}: invalid standalone prediction receipt path")
+        receipt = json.loads(path.read_bytes())
+        comparison = direct.verify(root, method, case, revision, receipt)
+        measured = receipt["direct"]["runtime"]
+        step = receipt["direct"]["recipe"]["pipeline"][-1]
+        native = {"name": "n4m", "language": "C++", "symbol": measured.get("symbol") or step["operator"],
+                  "version": measured["library_version"], "status": "measured", "executionRoute": "native_c_abi"}
+        named = native.copy()
+        if comparison:
+            saved = scenario["reference"]
+            named = {key: saved[key] for key in ("name", "language", "symbol", "displaySymbol", "version", "composition")
+                     if key in saved}
+            native.update(referenceCheck=comparison["status"], referenceDelta=_delta(comparison))
+        if receipt.get("host"):
+            native["milliseconds"] = receipt["cppMilliseconds"]
+            if comparison:
+                named["milliseconds"] = receipt["referenceMilliseconds"]
+        return {"id": f"cli/{case['id']}", "label": case["label"],
+                "status": comparison["status"] if comparison else "pass",
+                "comparisonProtocol": "Direct predictions on matched calibration and held-out rows",
+                "reference": {**named, "status": "measured"}, "native": native, "libraries": [], "variants": [],
+                **({"hardware": timing_hardware({"host": receipt["host"]})} if receipt.get("host") else {})}
     if case.get("kind") == "spectra":
         from benchmarks.cross_binding import spectral_direct_evidence as direct
 
@@ -523,23 +561,53 @@ def project_matched_direct(root, method, case, scenario, recipe, runtime, revisi
             path = (root / case[direct.FIELD]).resolve()
             if path != root / method / case["id"] / "spectral-direct.json":
                 raise ValueError(f"{method}/{case['id']}: invalid standalone spectral receipt path")
-            cpp, reference, identity = direct.operands(root, method, case, revision)
             receipt = json.loads(path.read_bytes())
+            libraries = []
+            if direct.SOPLS_STOCK_FIELD in case:
+                stock = (root / case[direct.SOPLS_STOCK_FIELD]).resolve()
+                if stock != root / method / case["id"] / "standalone-sopls.json":
+                    raise ValueError(f"{method}/{case['id']}: invalid standalone SO-PLS receipt path")
+                [declaration] = scenario["libraries"]
+                libraries.append(direct.stock_sopls_row(root, case, receipt, declaration, json.loads(stock.read_bytes())))
+            if receipt["schema"] == direct.PORTABLE_SCHEMA:
+                cpp, identity = direct.portable_operand(root, method, case, revision)
+                direct.portable_result(case, cpp, identity, receipt)
+                measured = cpp["run"]["runtime"]
+                native = {"name": "n4m", "language": "C++", "symbol": measured["symbol"],
+                          "version": measured["library_version"], "status": "measured",
+                          "executionRoute": "native_c_abi"}
+                return {"id": f"cli/{case['id']}", "label": case["label"], "status": "pass",
+                        "comparisonProtocol": "Direct C++ and C++ pipeline on matched inputs",
+                        "canonicalReferenceOperand": "native", "reference": native.copy(),
+                        "native": {**native, "milliseconds": receipt["timing"]["cpp"]},
+                        "variants": [], "libraries": libraries, "hardware": timing_hardware(receipt["timing"])}
+            cpp, reference, identity = direct.operands(root, method, case, revision)
             observed = direct.check(case, cpp, reference, identity, receipt)
+            limit = direct.reviewed_limit(case, cpp, reference, observed)
             measured = cpp["run"]["runtime"]
             timing = receipt["timing"]
             hardware = timing_hardware(timing)
             saved = scenario["reference"]
             named = {key: saved[key] for key in ("name", "language", "symbol", "version", "composition") if key in saved}
+            if "rawAstropy" in receipt:
+                raw, version = direct.raw_absorbance_check(root, case, reference, receipt)
+                warning = raw["status"] == "fail"
+                libraries.append({"name": "Astropy", "language": "Python", "symbol": direct.RAW_ABSORBANCE,
+                                  "version": version, "status": "measured", "referenceDelta": _delta(raw),
+                                  "referenceCheck": "informational" if warning else raw["status"],
+                                  "externalWarning": warning, "note": direct.RAW_ABSORBANCE_NOTE,
+                                  "milliseconds": receipt["rawAstropy"]["milliseconds"]})
             return {"id": f"cli/{case['id']}", "label": case["label"], "status": observed["status"],
                     "comparisonProtocol": "Direct C++ and reference on matched pipeline inputs",
+                    **({"reviewedLimit": limit} if limit else {}),
                     "reference": {**named, "status": "measured", "milliseconds": timing["reference"],
                                   "note": "Direct fit and transform of the archived calibration and held-out rows."},
                     "native": {"name": "n4m", "language": "C++", "symbol": measured["symbol"],
                                "version": measured["library_version"], "status": "measured",
                                "executionRoute": "native_c_abi", "milliseconds": timing["cpp"],
-                               "referenceCheck": observed["status"], "referenceDelta": _delta(observed)},
-                    "variants": [], "libraries": [], "hardware": hardware}
+                               "referenceCheck": observed["status"], "referenceDelta": _delta(observed),
+                               **({"reviewedReferenceLimit": limit} if limit else {})},
+                    "variants": [], "libraries": libraries, "hardware": hardware}
     if case.get("kind") == "diagnostics":
         from benchmarks.cross_binding import diagnostic_direct_evidence
 
@@ -626,7 +694,8 @@ def project_matched_direct(root, method, case, scenario, recipe, runtime, revisi
                        nativeCheck=edge["status"], nativeDelta=_delta(edge))
         variants.append(variant)
     identity = {key: scenario["reference"][key] for key in (
-        "name", "language", "version", "composition", "analyticalControl", "canonicalEligible", "implementationScope",
+        "name", "language", "version", "displaySymbol", "composition", "analyticalControl", "canonicalEligible",
+        "implementationScope",
     ) if key in scenario["reference"]}
     if numpy_method:
         identity["analyticalControl"] = True

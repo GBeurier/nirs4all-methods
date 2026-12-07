@@ -248,7 +248,10 @@ def _claim_run(recorder, label, params, rng):
 CLAIMED_NODES = {
     "astropy.units dimensionless to percent": ("astropy.units dimensionless to percent", {"multiplier": 100}),
     "astropy.units percent to dimensionless": ("astropy.units percent to dimensionless", {"multiplier": 0.01}),
-    "astropy.units dimensionless to dex": ("astropy.units dimensionless to dex", {"is_percent": False, "epsilon": 1e-10}),
+    "astropy.units dimensionless to dex": ("astropy.units dimensionless to dex", {"is_percent": False}),
+    "astropy.units dimensionless to dex (epsilon floor)": (
+        "astropy.units dimensionless to dex (epsilon floor)", {"is_percent": False, "epsilon": 0.15},
+    ),
     "astropy.units dex to dimensionless": ("astropy.units dex to dimensionless", {"is_percent": True}),
     MINMAX: ("sklearn.preprocessing.MinMaxScaler", {"white_reference": FRACTIONS.tolist(), "as_percent": False,
                                                      "dark_reference": (0.5 * FRACTIONS[::-1] / 10).tolist()}),
@@ -278,12 +281,13 @@ def test_a_claimed_reference_node_runs_the_claims_own_callable_inside_the_sdk_ru
 
 
 def test_the_harness_keeps_no_equation_of_its_own_for_the_claimed_callables():
-    """The five nodes delegate to the claim table: the harness holds no second implementation of their science."""
+    """The nodes delegate to the claim table: the harness holds no second implementation of their science."""
     from benchmarks.cross_binding import run_transform_qualification as recorder
     from benchmarks.cross_binding.reference_identity_worker import CLAIMS
 
     labels = {"astropy.units dimensionless to percent", "astropy.units percent to dimensionless",
-              "astropy.units dimensionless to dex", "astropy.units dex to dimensionless", MINMAX}
+              "astropy.units dimensionless to dex", "astropy.units dimensionless to dex (epsilon floor)",
+              "astropy.units dex to dimensionless", MINMAX}
     assert labels == set(recorder.CLAIMED_REFERENCES) <= set(recorder.REFERENCE_FUNCTIONS)
     assert labels == {label for symbol, claim in CLAIMS.items() if claim["language"] == "Python"
                       and claim["trace"][0].split(".")[0] in {"astropy"} | {"sklearn"} for label in claim["labels"]
@@ -292,13 +296,17 @@ def test_the_harness_keeps_no_equation_of_its_own_for_the_claimed_callables():
         recorder.REFERENCE_FUNCTIONS)
 
 
-def test_the_astropy_absorbance_has_no_lower_bound_so_the_recorded_floor_stays_a_measured_limitation():
-    """The recorded epsilon is not an option of astropy's Dex conversion: where the Methods floor binds the two differ."""
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("epsilon", [1e-10, 0.15, 0.4])
+def test_the_absorbance_adapter_floors_fractional_transmittance_before_stock_dex(percent, epsilon):
     pytest.importorskip("astropy")
-    from benchmarks.cross_binding.reference_identity_worker import CLAIMS
+    from benchmarks.cross_binding.reference_identity_worker import ASTROPY_FLOORED_ABSORBANCE, ASTROPY_RAW_ABSORBANCE, CLAIMS
 
-    call = CLAIMS["astropy.units dimensionless to dex"]["call"]
-    values = np.array([[0.01, 0.5]])
-    floored = call(None, values, {"is_percent": False, "epsilon": 0.15})
-    assert np.array_equal(floored, call(None, values, {"is_percent": False, "epsilon": 1e-10}))
-    assert floored[0, 0] == pytest.approx(2.0) and floored[0, 0] > -np.log10(0.15)
+    values = np.array([[epsilon / 2, epsilon, 0.5]])
+    encoded = values * 100 if percent else values
+    options = {"is_percent": percent, "epsilon": epsilon}
+    adjusted = CLAIMS[ASTROPY_FLOORED_ABSORBANCE]["call"](None, encoded, options)
+    raw = CLAIMS[ASTROPY_RAW_ABSORBANCE]["call"](None, encoded, {"is_percent": percent})
+    np.testing.assert_allclose(adjusted, -np.log10([[epsilon, epsilon, 0.5]]), rtol=0, atol=1e-15)
+    np.testing.assert_allclose(raw, -np.log10(values), rtol=0, atol=1e-15)
+    assert raw[0, 0] > adjusted[0, 0]

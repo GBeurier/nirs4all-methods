@@ -779,6 +779,39 @@ def test_matched_prediction_cli_requires_the_same_estimator_inputs(tmp_path):
     with pytest.raises(ValueError, match="x_eval differs between routes"):
         project_matched_direct(tmp_path, method, case, scenario, recipe, runtime, "candidate")
 
+def test_standalone_sopls_keeps_stock_r_alternative_with_an_analytical_control(tmp_path, monkeypatch):
+    from comparison_matched_direct import project_matched_direct
+
+    from benchmarks.cross_binding import spectral_direct_evidence as direct
+    from benchmarks.cross_binding.pipeline_qualification import write_json
+
+    method = "models.multiblock.so_pls"
+    folder = tmp_path / method / "heldout"
+    folder.mkdir(parents=True)
+    receipt = folder / "spectral-direct.json"
+    stock = folder / "standalone-sopls.json"
+    write_json(receipt, {"schema": direct.SCHEMA, "timing": {"cpp": 1.0, "reference": 1.2}})
+    write_json(stock, {"schema": direct.SOPLS_STOCK_SCHEMA})
+    case = {"id": "heldout", "label": "Held-out responses", "kind": "spectra",
+            direct.FIELD: str(receipt.relative_to(tmp_path)),
+            direct.SOPLS_STOCK_FIELD: str(stock.relative_to(tmp_path))}
+    alternative = {"name": "multiblock", "symbol": "multiblock::predict.sopls",
+                   "externalWarning": True, "referenceCheck": "informational"}
+    scenario = {"reference": {"name": "NumPy", "symbol": "rank-one analytical predictor"},
+                "libraries": [alternative]}
+    cpp = {"run": {"runtime": {"symbol": "n4m_estimator_predict", "library_version": "1.6.0"}}}
+    monkeypatch.setattr(direct, "operands", lambda *args: (cpp, {}, {}))
+    monkeypatch.setattr(direct, "check", lambda *args: {"status": "pass", "metric": "max_abs",
+                                                       "value": 0.0, "tolerance": 1e-10})
+    monkeypatch.setattr(direct, "reviewed_limit", lambda *args: None)
+    monkeypatch.setattr(direct, "stock_sopls_row", lambda root, scope, verified, declared, observed: declared)
+
+    row = project_matched_direct(tmp_path, method, case, scenario, {}, {}, "candidate")
+
+    assert row["native"]["referenceCheck"] == "pass"
+    assert row["libraries"] == [alternative]
+
+
 def test_pipeline_variant_checks_compare_outputs_to_the_reference(tmp_path, monkeypatch):
     from benchmarks.cross_binding import pipeline_reference_checks
 
@@ -1806,6 +1839,25 @@ def test_inventory_keeps_pass_beside_sdk_scientific_caveat():
         assert row["cells"][route]["state"] == "pass"
         assert "1 additional comparison with scientific caveats" in row["cells"][route]["detail"]
     assert row["cells"]["sdk_python"]["state"] == "pass"
+
+
+def test_complete_inventory_preserves_reference_metadata_and_marks_unused_routes():
+    from comparison_inventory import validation_inventory
+
+    reference = {"name": "pybaselines", "language": "Python", "version": "1.2.1",
+                 "symbol": "pybaselines.Baseline.airpls"}
+    method = {"name": "AirPLS", "id": "preprocessing.baselines.airpls", "family": "Baselines",
+              "validation": {"category": "reproducible_reference", "status": "validated", "reason": "Passed."},
+              "canonicalReference": {"kind": "external", "measurement": reference}, "scenarios": []}
+    matrix = {"errors": [], "methods": {method["id"]: {"complete": True, "scopes": [{"compute": {}}],
+              "obligations": {"third_parties": {"python:pybaselines": {}}}}}}
+
+    row, = validation_inventory({"methods": [method]}, matrix=matrix)[1]["rows"]
+
+    assert row["reference_language"] == "Python"
+    assert row["reference_version"] == "1.2.1"
+    assert row["cells"]["sdk_third_party"]["state"] == "na"
+    assert row["cells"]["sdk_variants"]["state"] == "na"
 
 
 def test_inventory_does_not_count_standalone_control_or_build_as_sdk_binding():
@@ -2898,6 +2950,8 @@ def test_the_staged_sdk_index_carries_the_published_recipe(tmp_path):
     method = "models.ensembles.moment_stack"
     root = tmp_path / "preview"
     root.mkdir()
+    (root / "index.json").write_text("{}")
+    (root / "run.n4a").write_bytes(b"sealed evidence")
     entries = {method: {"cases": [], "scenarios": []}, "other": {"cases": [], "scenarios": []}}
     stage_pipeline_preview(root, entries, Path(__file__).resolve().parents[2], tmp_path / "site",
                            {method: {"sdkRecipe": sdk_recipes.public(method), "validation": {"category": "original"}},
@@ -2905,6 +2959,8 @@ def test_the_staged_sdk_index_carries_the_published_recipe(tmp_path):
     staged = json.loads((tmp_path / "site" / "pipeline-preview" / "index.json").read_text())
     assert staged[method]["sdkRecipe"] == sdk_recipes.public(method) and "canonicalReference" not in staged[method]
     assert "sdkRecipe" not in staged["other"]
+    assert (root / "index.json").read_text() == "{}"
+    assert (tmp_path / "site" / "pipeline-preview" / "run.n4a").samefile(root / "run.n4a")
 
 
 def _variants_receipt(*digests):
@@ -3296,3 +3352,36 @@ def test_a_direct_folds_receipt_is_refused_when_it_does_not_prove_its_claims(tmp
     refused(lambda body, case: body["runs"][1].update(values=[1, 1, 2, 3, -2, 4]), "not a train and validation partition", cpp=(1, 1, 2, 3, -2, 4))
     refused(lambda body, case: body["sealed_output"].update(name="fold-1"), "another case, reference archive or sealed output")
     refused(lambda body, case: case["directControls"].update(sha256="0" * 64), "digest differs")
+def test_absorbance_keeps_the_same_floored_reference_in_both_modes():
+    from comparison_reference import (
+        attach_canonical_reference,
+        expose_absorbance_reference,
+    )
+
+    raw = {"name": "astropy.units dimensionless to dex", "language": "Python", "version": "8.0.3",
+           "symbol": "astropy.units dimensionless to dex", "status": "measured"}
+    adapted = {**raw, "symbol": "astropy.units dimensionless to dex (epsilon floor)"}
+    recipe = {"language": "Python", "pipeline": [
+        {"operator": adapted["symbol"], "params": {"epsilon": 0.15, "is_percent": True}},
+        {"operator": "qualification_capture_spectra"},
+    ]}
+    expose_absorbance_reference(adapted, recipe, {
+        "astropy": "8.0.3", "numpy": "2.5.5", "sdk": "nirs4all", "route": {"operation": "run"},
+    })
+    native = {"name": "n4m", "language": "C++", "executionRoute": "native_c_abi", "referenceCheck": "pass"}
+    historical = {"reference": raw, "native": native, "variants": []}
+    direct = {"reference": dict(adapted), "native": native, "variants": [], "libraries": [dict(raw)]}
+    sdk = {"reference": dict(adapted), "native": native, "variants": [], "libraries": [dict(raw)]}
+    method = {"id": "preprocessing.signal_conversion.to_absorbance", "scenarios": [historical, direct],
+              "pipelineScenarios": [sdk], "validation": {"category": "reproducible_reference"}}
+
+    attach_canonical_reference(method)
+
+    reference = method["canonicalReference"]["measurement"]
+    assert reference["symbol"] == "astropy.units.Dex.to_value"
+    assert [component["callable"] for component in reference["composition"]["components"]] == [
+        "numpy.maximum", "astropy.units.Dex.to_value",
+    ]
+    assert direct["canonicalReferenceOperand"] == sdk["canonicalReferenceOperand"] == "reference"
+    assert "canonicalReferenceOperand" not in historical
+    assert all("canonicalImplementation" not in scenario["libraries"][0] for scenario in (direct, sdk))

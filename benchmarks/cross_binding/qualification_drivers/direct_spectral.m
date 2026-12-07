@@ -54,8 +54,21 @@ try
   if ~isempty(item.files.axis)
     aux.axis = read_binary(item.files.axis).';
   end
+  if isfield(item.files, 'sample_weight') && ~isempty(item.files.sample_weight)
+    aux.sample_weight = read_binary(item.files.sample_weight);
+  end
+  evaluate_aux = struct();
+  if isfield(item.files, 'external_parameter') && ~isempty(item.files.external_parameter)
+    aux.external_parameter = read_binary(item.files.external_parameter);
+    evaluate_aux.external_parameter = read_binary(item.files.evaluate_parameter);
+  end
   if ~isempty(item.files.x_target)
     aux.X_target = matrix(item.files.x_target, item.target_rows, item.x_cols);
+  end
+  if isfield(item, 'fit_inputs')
+    if isfield(item.fit_inputs, 'blocks'), aux.block_sizes = int64(item.fit_inputs.blocks(:)); end
+    if isfield(item.fit_inputs, 'feature_groups'), aux.feature_groups = int64(item.fit_inputs.feature_groups(:)); end
+    if isfield(item.fit_inputs, 'fold_ids'), aux.fold_ids = int64(item.fit_inputs.fold_ids(:)); end
   end
   params = struct();
   for j = 1:numel(item.params)
@@ -70,22 +83,101 @@ try
       case 'enum'
         params.(p.name) = p.text;
       case 'double_array'
-        params.(p.name) = cellfun(@hex_to_double, cellstr(p.list(:)), 'UniformOutput', true).';
+        values = zeros(1, 0);
+        if ~isempty(p.list)
+          values = cellfun(@hex_to_double, cellstr(p.list(:)), 'UniformOutput', true).';
+        end
+        params.(p.name) = values;
+      case 'int_array'
+        params.(p.name) = int64(p.integers(:)).';
       otherwise
         error('direct_spectral:parameter', 'unsupported parameter type %s', p.type);
     end
+  end
+  if isfield(item, 'operation') && strcmp(item.operation, 'procedure')
+    if isempty(item.files.y), Y = []; end
+    if isfield(item.files, 'labels'), aux.labels = read_categories(item.files.labels); end
+    if isfield(item.files, 'groups'), aux.groups = read_categories(item.files.groups); end
+    raw = n4m.procedure(item.method_id, X, params, [], Y, aux, 'typed');
+    outputs = cell(1, numel(raw));
+    for j = 1:numel(raw)
+      entry = raw(j);
+      field = struct('name', entry.name, 'kind', entry.kind);
+      switch entry.kind
+        case 'double_matrix'
+          field.values = arrayfun(@(k) cellstr(num2hex(entry.value(k, :).')), 1:size(entry.value, 1), ...
+                                  'UniformOutput', false);
+        case 'scalar'
+          field.value = num2hex(entry.value);
+        case 'int64_vector'
+          field.values = arrayfun(@(k) sprintf('%ld', k), entry.value(:), 'UniformOutput', false);
+        otherwise
+          field.values = num2cell(entry.value(:));
+      end
+      outputs{j} = field;
+    end
+    result.status = 'ok';
+    result.outputs = outputs;
+    result.numeric_encoding = 'f64be-hex';
+    return
   end
   tail = struct();
   for j = 1:numel(terminal.params)
     q = at(terminal.params, j);
     if strcmp(q.type, 'double'), tail.(q.name) = hex_to_double(q.bits); else tail.(q.name) = logical(q.bool); end
   end
-  steps = {struct('method_id', item.method_id, 'params', params), ...
-           struct('method_id', terminal.method_id, 'params', tail)};
-  model = n4m.RolePipeline(steps, {}, struct('num_threads', 1));
-  cleanup = onCleanup(@() model.close()); %#ok<NASGU>
-  model.fit(X, Y, aux);
-  out = model.transform(Xe);
+  if isfield(item, 'operation') && strcmp(item.operation, 'augment')
+    augmented = n4m.procedure(item.method_id, X, params, [], [], aux);
+    out = augmented.X;
+  else
+    kind = 'transform';
+    if isfield(item, 'operation')
+      kind = item.operation;
+    end
+    steps = {struct('method_id', item.method_id, 'params', params)};
+    if strcmp(kind, 'transform')
+      steps{end + 1} = struct('method_id', terminal.method_id, 'params', tail);
+    end
+    model = n4m.RolePipeline(steps, {}, struct('num_threads', 1));
+    cleanup = onCleanup(@() model.close()); %#ok<NASGU>
+    if any(strcmp(kind, {'predict_labels', 'decision_scores', 'predict_probabilities'}))
+      aux.labels = int64(Y(:));
+      Y = [];
+    end
+    if strcmp(kind, 'retention') && isempty(item.files.y)
+      Y = [];
+    end
+    model.fit(X, Y, aux);
+    switch kind
+      case 'predict'
+        out = model.predict(Xe);
+      case 'predict_labels'
+        out = double(model.predictLabels(Xe));
+        out = out(:);
+      case 'decision_scores'
+        out = model.decisionFunction(Xe);
+      case 'predict_probabilities'
+        out = model.predictProba(Xe);
+      case 'retention'
+        out = double(model.fitKeepMask());
+        out = out(:);
+      otherwise
+        if isfield(evaluate_aux, 'external_parameter')
+          out = model.transformWithInputs(Xe, evaluate_aux);
+        else
+          out = model.transform(Xe);
+        end
+    end
+    if isfield(item, 'observe_calibration') && item.observe_calibration
+      calibrated = model.transform(X);
+      write_binary([item.output '.calibration'], calibrated.');
+    end
+    if isfield(item, 'observe_axis') && item.observe_axis
+      fitted_result = model.stepFitResult(0);
+      write_binary([item.output '.axis'], fitted_result.axis(:));
+      result.axis_unit = fitted_result.axis_unit;
+    end
+  end
   write_binary(item.output, out.');
   result.status = 'ok';
   result.rows = size(out, 1);
@@ -96,6 +188,13 @@ catch err
   result.error_kind = err.identifier;
   result.native_status = [];
 end
+end
+
+function values = read_categories(path)
+file = fopen(path, 'rb', 'ieee-le');
+if file < 0, error('direct_spectral:input', 'cannot open %s', path); end
+cleanup = onCleanup(@() fclose(file)); %#ok<NASGU>
+values = fread(file, Inf, '*int64');
 end
 
 function value = at(collection, k)

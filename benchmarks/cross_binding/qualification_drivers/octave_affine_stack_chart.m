@@ -1,5 +1,9 @@
-function octave_affine_stack_chart()
+function octave_affine_stack_chart(directory)
 % SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+if nargin == 1
+    octave_standalone_charts(directory, @measure);
+    return;
+end
 module = fileread([mfilename('fullpath') '.m']);
 dispatcher = fileread(which('octave_methods_roles_adapter'));
 host = struct('operators', {{'n4m:qualification.affine_stack_predict'}}, ...

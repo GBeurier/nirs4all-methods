@@ -23,7 +23,7 @@ from benchmarks.cross_binding.wasm_replay_runtimes import (
     verify_preview as verify_wasm_replay_runtimes,
 )
 from comparison_inventory import native_binding_gaps, validation_inventory
-from scripts.sdk_release_matrix import MATRIX_RECEIPT, gap_message, site_matrix
+from scripts.sdk_release_matrix import MATRIX_RECEIPT, gap_message, missing_cli_routes, shared_fixture_alignment, site_matrix
 
 TIMED_RECEIPTS = (
     "predict-evidence-v1.json",
@@ -205,6 +205,12 @@ def validate_site(root: Path, revision: str) -> None:
     matrix = site_matrix(static, revision, composition)
     if not matrix["release_ready"]:
         raise ValueError(gap_message(matrix))
+    alignment = shared_fixture_alignment(composition, matrix)
+    if alignment["paired"] != alignment["required"]:
+        raise ValueError(f"Shared CLI and n4a fixtures need {alignment['required'] - alignment['paired']} verified CLI counterparts")
+    if missing := missing_cli_routes(composition, matrix):
+        examples = ", ".join(f"{row['method']}/{row['scope']} ({row['route']})" for row in missing[:3])
+        raise ValueError(f"{len(missing)} CLI comparisons remain open on the shared fixtures. Examples include {examples}.")
     if receipt(MATRIX_RECEIPT) != json.loads(json.dumps(matrix)):
         raise ValueError("The reviewed site does not match its SDK release matrix")
 

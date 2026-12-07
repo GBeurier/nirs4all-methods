@@ -6,6 +6,7 @@ import copy
 import hashlib
 import importlib.metadata
 import json
+import platform
 import shutil
 import subprocess
 import sys
@@ -20,12 +21,16 @@ from benchmarks.cross_binding.pipeline_qualification import (
     read_archives,
     write_json,
 )
+from benchmarks.cross_binding.reference_identity_proof import read_sealed
 from benchmarks.cross_binding.sdk_diagnostic_supplements import (
     EXACT_SHAP_REFERENCE,
     SHAP,
 )
 
 FIELD = "diagnosticExternalBoundaryRuns"
+DIRECT_FIELD = "standaloneDiagnosticBoundaryRuns"
+DIRECT_SCHEMA = "nirs4all-methods.standalone-diagnostic-boundaries.v1"
+DIRECT_FILENAME = "standalone-boundaries.json"
 DENSITY = "diagnostics.local_density"
 PRESS = "diagnostics.approximate_press"
 ONE_SE = "diagnostics.model_selection"
@@ -92,15 +97,37 @@ def alternative(source, implementation):
     return recipe
 
 
-def measure(source, recipe, rscript, work):
+def measure(source, recipe, rscript, work, *, direct=False):
     step = recipe["pipeline"][0]
     implementation = step["implementation"]
     if recipe["language"] == "Python":
         from benchmarks.cross_binding.run_diagnostic_qualification import (
+            decode_tensor,
+            evaluate_diagnostic,
+            primary_roles,
             runtime,
             sdk_run,
         )
         from benchmarks.cross_binding.sdk_execution_attestation import attestation_for
+
+        if direct:
+            from time import perf_counter
+
+            from threadpoolctl import threadpool_limits
+
+            dataset = source["dataset"]
+            arrays = {key: decode_tensor(tensor) for key, tensor in dataset.get("auxiliary", {}).items()}
+            for partition, (x, y) in primary_roles(step["entry"], step["label"]).items():
+                arrays[x] = decode_tensor(dataset[partition]["x"])
+                if y is not None:
+                    arrays[y] = decode_tensor(dataset[partition]["y"])
+            with threadpool_limits(limits=1):
+                start = perf_counter()
+                output = evaluate_diagnostic(step, arrays, dataset)
+                elapsed = (perf_counter() - start) * 1000
+            return output, {"python": platform.python_version(), "library": PACKAGES[implementation],
+                            "library_version": importlib.metadata.version(PACKAGES[implementation]),
+                            "elapsed_ms": elapsed, "entrypoint": CALLS[implementation]}
 
         output, route, elapsed = sdk_run(source["dataset"], recipe)
         return output, {**runtime(), **attestation_for(route), "route": route,
@@ -108,7 +135,7 @@ def measure(source, recipe, rscript, work):
                         "library_version": importlib.metadata.version(PACKAGES[implementation]),
                         "elapsed_ms": elapsed, "timing_scope": "One nirs4all.run call through the diagnostic controller"}
     request = work / "boundary.json"
-    write_json(request, {"dataset": source["dataset"], "step": step})
+    write_json(request, {"dataset": source["dataset"], "step": step, "mode": "direct" if direct else "sdk"})
     process = subprocess.run([rscript, "--vanilla", DRIVER, request], check=False, capture_output=True, timeout=120)
     if process.returncode:
         raise ValueError(process.stderr.decode().strip())
@@ -205,6 +232,96 @@ def library_rows(root, method, case, sdk, node):
     return rows, links
 
 
+def r_cohort_library_row(row, method):
+    """Use the called R function name in both direct and pipeline displays."""
+    if method in {"diagnostics.bh_adjust", "diagnostics.holm_adjust"}:
+        return {**row, "name": "stats", "symbol": "stats::p.adjust",
+                "note": f'{row["name"]}. {row.get("note", "")}'.strip()}
+    if method == "aom_pop.aom_chain_scores":
+        return {**row, "name": "base R", "symbol": "Fold-local centered ridge",
+                "note": f'{row["name"]}. {row.get("note", "")}'.strip()}
+    return row
+
+
+def standalone_rows(root, method, case, rows, links, revision):
+    """Project freshly executed stock boundaries tied to the same portable experiment."""
+    from benchmarks.cross_binding import standalone_diagnostic_bindings as direct
+
+    path = (root / case[DIRECT_FIELD]).resolve()
+    if path != root / method / case["id"] / DIRECT_FILENAME:
+        raise ValueError("the standalone diagnostic boundary path differs")
+    record = json.loads(path.read_bytes())
+    identity, _, portable = direct.operands(root, method, case, revision)
+    if record["schema"] != DIRECT_SCHEMA or record["identity"] != identity:
+        raise ValueError("the standalone diagnostic boundaries used another experiment")
+    by_path = dict(zip((link["path"] for link in links), rows, strict=True))
+    result = []
+    for relative, observed in record["libraries"].items():
+        archived = read_sealed(root / relative)
+        if (archived["sha256"] != observed["archiveSha256"] or archived["dataset_sha256"] != identity["datasetSha256"]
+                or archived["result"]["outputs"] != [observed["output"]]):
+            raise ValueError("the standalone stock call differs from its sealed SDK execution")
+        measured = {**by_path[relative], "milliseconds": observed["milliseconds"]}
+        if "languageVersion" in observed:
+            pinned = archived["run"]["runtime"]
+            if observed["languageVersion"] != pinned["R"] or observed["libraryVersion"] != pinned["stats_version"]:
+                raise ValueError("the standalone R runtime differs from its pipeline")
+            fields = compare_diagnostic_outputs(observed["output"], portable)
+            measured.update(referenceCheck="pass" if all(field["status"] == "pass" for field in fields) else "fail",
+                            referenceDelta={"metric": "Maximum absolute diagnostic difference",
+                                            "value": max(field["max_absolute_error"] for field in fields)})
+        result.append(measured)
+    return result
+
+
+def standalone(args):
+    """Execute every recorded stock boundary in the selected language without fitting an SDK pipeline."""
+    from benchmarks.cross_binding import standalone_diagnostic_bindings as direct
+
+    root = args.preview.resolve(strict=True)
+    out = args.out.resolve()
+    if out.is_relative_to(root):
+        raise ValueError("the standalone output must be outside the sealed evidence directory")
+    out.mkdir()
+    index = json.loads((root / "index.json").read_bytes())
+    measured, refused = 0, []
+    with TemporaryDirectory() as work:
+        for method in args.method or PROFILES:
+            for case in index[method]["cases"]:
+                if not case.get(FIELD):
+                    continue
+                identity, _, _ = direct.operands(root, method, case, args.revision)
+                observations = {}
+                for link in case[FIELD]:
+                    relative = link["archive"]
+                    archive = read_sealed(root / relative)
+                    recipe, pinned = archive["recipe"], archive["run"]["runtime"]
+                    if (recipe["language"] != args.language
+                            or (args.language == "Python" and pinned.get("python") != platform.python_version())):
+                        continue
+                    try:
+                        actual, runtime = measure(archive, recipe, args.rscript, Path(work), direct=True)
+                        if (archive["sha256"] != link["sha256"] or archive["dataset_sha256"] != identity["datasetSha256"]
+                                or archive["result"]["outputs"] != [actual]
+                                or any(runtime.get(key) != pinned[key] for key in
+                                       ("library", "library_version", "language_version", "python") if key in pinned)):
+                            raise ValueError("the standalone stock library, inputs or output differ from its sealed run")
+                        observations[relative] = {"archiveSha256": archive["sha256"], "output": actual,
+                                                  "milliseconds": runtime["elapsed_ms"]}
+                        measured += 1
+                    except (KeyError, OSError, RuntimeError, TypeError, ValueError) as error:
+                        refused.append({"case": f"{method}/{case['id']}", "archive": relative, "reason": str(error)})
+                if observations:
+                    folder = out / method / case["id"]
+                    folder.mkdir(parents=True)
+                    write_json(folder / DIRECT_FILENAME, {"schema": DIRECT_SCHEMA, "identity": identity,
+                                                        "libraries": observations})
+    result = {"measured": measured, "refused": refused}
+    write_json(out / "summary.json", result)
+    print(json.dumps(result))
+    return int(bool(refused) or not measured)
+
+
 def replay(args):
     """Re-execute a saved result in a fresh SDK process."""
     from benchmarks.cross_binding.run_r_diagnostic_cohort import read_verified
@@ -276,7 +393,14 @@ def main():
     parser.add_argument("--rscript", default="Rscript")
     parser.add_argument("--node", default="node")
     parser.add_argument("--method", choices=sorted(PROFILES), action="append")
+    parser.add_argument("--standalone", action="store_true", help="Run the already sealed boundary calls directly")
+    parser.add_argument("--revision", help="Methods revision for standalone qualification")
+    parser.add_argument("--language", choices=("Python", "R"), help="Stock language for standalone qualification")
     args = parser.parse_args()
+    if args.standalone:
+        if not (args.preview and args.out and args.language and args.revision):
+            parser.error("--standalone needs --preview, --out, --language and --revision")
+        raise SystemExit(standalone(args))
     if args.replay:
         replay(args)
     elif args.out:

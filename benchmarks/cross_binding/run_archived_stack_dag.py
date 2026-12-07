@@ -14,7 +14,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
-from sklearn.model_selection import KFold
 
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_REFERENCE_BASIS,
@@ -416,6 +415,8 @@ def execute_stack(
 
 def evaluate(cli, dag, adapter, branch, folder, archive, tolerance):
     """Reconstruct every archived stack output on the dataset and recipe saved by the SDK."""
+    from sklearn.model_selection import KFold
+
     recipe = archive["recipe"]
     step = recipe["pipeline"][-1]
     method = archive["run"]["method"]
@@ -541,6 +542,7 @@ def main() -> None:
     parser.add_argument("--method", choices=METHODS, action="append")
     parser.add_argument("--case", action="append")
     parser.add_argument("--node", default="node")
+    parser.add_argument("--standalone", action="store_true", help="Run the raw binding workers without sealing a pipeline")
     parser.add_argument(
         "--worker", type=Path, help="Methods host worker for C++ or a Rust linkage"
     )
@@ -630,7 +632,7 @@ def main() -> None:
         run = {
             "id": f"dag-stack-{args.host.replace('_', '-')}",
             "role": "binding",
-            "mode": "in-n4a",
+            "mode": "out-n4a" if args.standalone else "in-n4a",
             "recipe": recipe,
             "outputs": outputs,
             "runtime": {
@@ -638,7 +640,7 @@ def main() -> None:
                 **worker,
                 "input_archive_sha256": archive["sha256"],
                 "library_revision": source_runtime["library_revision"],
-                "cold_replay": True,
+                **({} if args.standalone else {"cold_replay": True}),
             },
         }
         if cpp_reference:
@@ -674,6 +676,11 @@ def main() -> None:
             )
         )
         print(case["id"], delta, flush=True)
+    if args.standalone:
+        args.out.mkdir()
+        write_json(args.out / "standalone-stacks.json", rows)
+        methods_stack_process_controller._close_hosts()
+        return
     with TemporaryDirectory(prefix="stack-evidence-", dir=args.out.parent) as work:
         ready = Path(work) / "ready"
         recordings = seal_stack_rows(rows, ready, args.core_sdk, args.node)

@@ -6,7 +6,39 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-08
+
+ABI 2.28.0 is the release ABI. This minor series is additive over the ABI 2.24.0
+of 1.5.2: ABI 2.25.0 adds generic UTF-8 string result vectors, and ABI 2.26.0 adds
+the optional `axis_unit` manifest parameter of `resampler` and `splice_correction`.
+ABI 2.27.0 adds the role-pipeline retention mask, and ABI 2.28.0 adds typed
+row inputs for fit and transform
+([ABI changes](docs/abi/changes_log.md)). The Python and JavaScript loaders and the
+Rust `n4m` 0.6.0 binding require ABI 2.28. AOM calibration, AOM/POP-PLS
+and the native AOM sweep and fixed-fit routes return owner-defined operator and
+chain names aligned with their existing numeric descriptors and scores. The fitted
+state formats retain their existing layouts. The independently released Rust
+binding advances to `n4m` 0.6.0.
+
 ### Added
+
+- The comparison catalogue qualifies standalone and n4a routes on the same
+  synthetic fixtures. It links numerical deltas, runtime versions and timings
+  to method documentation and results-only replay archives.
+  [Benchmark methodology](docs/benchmarks/methodology.md)
+
+- The Methods catalog and validation matrix link each method to its native and
+  SDK tests, reference versions, reported differences and measurement context.
+  [Scientific qualification](parity/SCIENTIFIC_QUALIFICATION.md)
+- Results-only `.n4a` archives retain the input data, pipeline recipe and
+  detailed results. The Core WASM profiles can be refitted from these archives
+  in the browser. The named AOM and stack profiles use DAG-ML 0.8.0.
+  [Portable stack profiles](docs/dev/stack_qualification.md)
+- The `n4m` 0.6.0 Rust binding reports how it reaches `libn4m`:
+  `n4m::RUNTIME_LINKAGE` and `n4m::build_identity()` return the linkage and the
+  ABI, version, git revision and build information of the library in use.
+  Dependent build scripts read `DEP_N4M_LINKAGE`, `DEP_N4M_LIB_DIR` and
+  `DEP_N4M_RUNTIME_RPATH`. [Rust binding](bindings/rust/n4m/README.md#runtime-linkage-and-identity)
 
 - Selector role `selection.interval_select` for the fixed-window supervised
   iPLS scan: the existing `n4m_feature_selection_interval_select` is reachable
@@ -135,6 +167,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Changed
 
+- `n4m` 0.6.0 refuses to compile when both `linked` and `dynamic` are enabled.
+  Earlier versions silently used `dynamic`. Request `dynamic` with
+  `default-features = false`.
+
 - ABI 2.26.0, an additive minor, carries the `axis_unit` manifest parameter.
   Symbols, layouts and the N4ME format are unchanged. The Python and
   JavaScript loaders and the Rust `n4m` binding require a library that knows
@@ -162,8 +198,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   A `uint64` fANOVA seed above 2^53 is now exact; `options` echoes it as a
   decimal string. Safe-integer `number` inputs and their echoes are unchanged.
 
-### Changed
-
 - The manifest now reports `column_aligned` for `splice_correction` and the
   `xcorr_align`, `icoshift_align`, `dtw_align` and `cow_align` alignments:
   output column j keeps input (reference) position j in every supported mode.
@@ -177,9 +211,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   algorithms over `std::mt19937_64`, rather than the standard library's
   distributions and `std::shuffle`. Ties keep a stable order, and the adapter
   uses binary64 without `long double` or libm `pow`.
-  **Numerical compatibility:** seeded results differ from Methods 1.5.2 and
-  1.6.0 on every build. Those releases promised repeatability only within one
-  compiled artifact. Fit states and the decomposition are unchanged.
+  **Numerical compatibility:** seeded results differ from Methods 1.5.2 on every build. The previous release
+  guaranteed repeatability within one compiled artifact. Fit states and the decomposition are unchanged.
   Continuous domains wider than DBL_MAX are now fitted on every build.
   Previously, only x87 `long double` builds fitted them.
   The C ABI is unchanged. See `docs/FANOVA.md` and `cpp/backends/rfr/README.md`.
@@ -203,46 +236,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - `bindings/python/smoke_aom_pop.py`, added in 0.66.0, is now
   `bindings/python/smoke_aom_global.py` and replays only the three frozen
   global-AOM fixtures. The frozen POP fixture predates the POP scoring
-  correction (1.6.0, Fixed) and stays under `parity/fixtures/` as provenance
+  correction (Fixed below) and stays under `parity/fixtures/` as provenance
   of the `AOM_v0` oracle. The paired analytic profile
   `pop_paired_single_target_v1` replaces its replay. The earlier script,
   which replays the POP fixture and fails on it since that correction, stays
   in the git history.
-
-## [1.6.0] - 2026-12-04
-
-ABI 2.28.0 is the release ABI. This minor series is additive over the ABI 2.24.0
-of 1.5.2: ABI 2.25.0 adds generic UTF-8 string result vectors, and ABI 2.26.0 adds
-the optional `axis_unit` manifest parameter of `resampler` and `splice_correction`.
-ABI 2.27.0 adds the role-pipeline retention mask, and ABI 2.28.0 adds typed
-row inputs for fit and transform
-([ABI changes](docs/abi/changes_log.md)). The Python and JavaScript loaders and the
-Rust `n4m` 0.6.0 binding require ABI 2.28. AOM calibration, AOM/POP-PLS
-and the native AOM sweep and fixed-fit routes return owner-defined operator and
-chain names aligned with their existing numeric descriptors and scores. The fitted
-state formats retain their existing layouts. The independently released Rust
-binding advances to `n4m` 0.6.0.
-
-### Added
-
-- The Methods catalog and validation matrix link each method to its native and
-  SDK tests, reference versions, reported differences and measurement context.
-  [Scientific qualification](parity/SCIENTIFIC_QUALIFICATION.md)
-- Results-only `.n4a` archives retain the input data, pipeline recipe and
-  detailed results. The Core WASM profiles can be refitted from these archives
-  in the browser. The named AOM and stack profiles use DAG-ML 0.7.1.
-  [Portable stack profiles](docs/dev/stack_qualification.md)
-- The `n4m` 0.6.0 Rust binding reports how it reaches `libn4m`:
-  `n4m::RUNTIME_LINKAGE` and `n4m::build_identity()` return the linkage and the
-  ABI, version, git revision and build information of the library in use.
-  Dependent build scripts read `DEP_N4M_LINKAGE`, `DEP_N4M_LIB_DIR` and
-  `DEP_N4M_RUNTIME_RPATH`. [Rust binding](bindings/rust/n4m/README.md#runtime-linkage-and-identity)
-
-### Changed
-
-- `n4m` 0.6.0 refuses to compile when both `linked` and `dynamic` are enabled.
-  Earlier versions silently used `dynamic`. Request `dynamic` with
-  `default-features = false`.
 
 ### Fixed
 

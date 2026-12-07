@@ -22,41 +22,55 @@ BUILD_FIELDS = ("library_revision", "library_version", "methods_library_sha256",
 
 
 def _operands(root, case):
-    native = case["cppNative"]["archive"]
-    paths = [(root / relative).resolve() for relative in (native, case["reference"])]
+    native = (case.get("cppReference") or case["cppNative"])["archive"]
+    relatives = [native]
+    if not case.get("cppReference"):
+        relatives.append(case["reference"])
+    paths = [(root / relative).resolve() for relative in relatives]
     if any(not path.is_relative_to(root) for path in paths):
         raise ValueError(f"{case['id']}: a diagnostic archive path leaves the evidence directory")
-    return tuple(read_sealed(path) for path in paths)
+    records = [read_sealed(path) for path in paths]
+    return records[0], records[1] if len(records) == 2 else None
 
 
 def _identity(native, reference):
-    cpp, source = (record["run"]["runtime"] for record in (native, reference))
-    return {
+    cpp = native["run"]["runtime"]
+    source = reference["run"]["runtime"] if reference else None
+    identity = {
         "build": {key: cpp[key] for key in BUILD_FIELDS},
-        "reference_versions": source["reference_versions"],
-        "python": source["python"],
         "nativeArchiveSha256": native["sha256"],
-        "referenceArchiveSha256": reference["sha256"],
         "datasetSha256": native["dataset_sha256"],
     }
+    if source:
+        identity.update(reference_versions=source["reference_versions"], python=source["python"],
+                        referenceArchiveSha256=reference["sha256"])
+    return identity
 
 
 def _checks(method, identifier, native, reference, revision, receipt):
     if (receipt["schema"], receipt["method"], receipt["case"], receipt["identity"]) != (
             SCHEMA, method, identifier, _identity(native, reference)):
         raise ValueError(f"{method}/{identifier}: standalone diagnostic names a different experiment")
-    for archived, role in ((native, "methods"), (reference, "reference")):
+    operands = ((native, "methods"), (reference, "reference")) if reference else ((native, "reference"),)
+    for archived, role in operands:
         run = archived["run"]
         if ((run["method"], run["scenario"], run["mode"], run["role"]) != (method, identifier, "in-n4a", role)
                 or archived["dataset_sha256"] != receipt["identity"]["datasetSha256"]):
             raise ValueError(f"{method}/{identifier}: the two SDK archives have different inputs or roles")
     if receipt["identity"]["build"]["library_revision"] != revision:
         raise ValueError(f"{method}/{identifier}: the standalone run used a different Methods revision")
-    [source], [expected] = (archive["result"]["outputs"] for archive in (native, reference))
-    if receipt["native"] != source or receipt["reference"] != expected:
+    [source] = native["result"]["outputs"]
+    if receipt["native"] != source:
         raise ValueError(f"{method}/{identifier}: a standalone operand differs from its SDK execution")
+    if reference is None:
+        if receipt["reference"] is not None or receipt["checks"]:
+            raise ValueError(f"{method}/{identifier}: a native reference has no external comparison")
+        return []
+    [expected] = reference["result"]["outputs"]
+    if receipt["reference"] != expected:
+        raise ValueError(f"{method}/{identifier}: the standalone reference differs from its SDK execution")
     fields = compare_diagnostic_outputs(receipt["native"], receipt["reference"])
-    if fields != receipt["checks"] or not all(field["status"] == "pass" for field in fields):
+    if fields != receipt["checks"]:
         raise ValueError(f"{method}/{identifier}: standalone comparisons differ from the measured diagnostic fields")
     return fields
 
@@ -70,16 +84,27 @@ def project(root, method, case, scenario, revision):
     native, reference = _operands(root, case)
     receipt = json.loads(path.read_bytes())
     checks = _checks(method, case["id"], native, reference, revision, receipt)
+    [node] = native["recipe"]["pipeline"]
+    measured = native["run"]["runtime"]
+    symbol = measured.get("symbol") or node["entry"]
+    if reference is None:
+        row = {"name": "n4m", "language": "C++", "symbol": symbol, "status": "measured",
+               "version": measured["library_version"], "executionRoute": "native_c_abi"}
+        return {"id": f"cli/{case['id']}", "label": case["label"], "status": "pass",
+                "comparisonProtocol": "Direct C++ and C++ diagnostic pipeline on matched inputs",
+                "canonicalReferenceOperand": "native", "reference": row.copy(), "native": row,
+                "libraries": [], "variants": []}
+    verdict = "pass" if all(field["status"] == "pass" for field in checks) else "fail"
     row = scenario["reference"]
     named = {key: row[key] for key in ("name", "language", "symbol", "version", "composition", "analyticalControl")
              if key in row}
     return {
-        "id": f"cli/{case['id']}", "label": case["label"], "status": "pass",
+        "id": f"cli/{case['id']}", "label": case["label"], "status": verdict,
         "comparisonProtocol": "Direct C++ and reference on matched pipeline inputs",
         "reference": {**named, "status": "measured", "note": "Direct call on the same typed operands and package versions."},
-        "native": {"name": "n4m", "language": "C++", "symbol": native["run"]["runtime"]["symbol"], "status": "measured",
+        "native": {"name": "n4m", "language": "C++", "symbol": symbol, "status": "measured",
                    "version": receipt["identity"]["build"]["library_version"], "executionRoute": "native_c_abi",
-                   "referenceCheck": "pass", "referenceDelta": {"metric": "Maximum absolute diagnostic difference",
+                   "referenceCheck": verdict, "referenceDelta": {"metric": "Maximum absolute diagnostic difference",
                                                                  "value": max(field["max_absolute_error"] for field in checks)}},
         "libraries": [], "variants": [],
         "basisNote": "The two standalone calls reproduce their respective SDK outputs on the same numeric inputs.",
@@ -140,6 +165,54 @@ def measure(root, method, case, build_root, revision):
     receipt = {"schema": SCHEMA, "method": method, "case": case["id"], "identity": identity,
                "native": direct_cpp, "reference": direct_reference,
                "checks": compare_diagnostic_outputs(direct_cpp, direct_reference)}
+    _checks(method, case["id"], native, reference, revision, receipt)
+    return receipt
+
+
+def measure_recorded(root, method, case, build_root, revision, role_runner):
+    """Call the numerical executor directly on the same recorded inputs as the SDK controller."""
+    import platform
+
+    from benchmarks.cross_binding import cpp_pipeline_diagnostics as cpp
+    from benchmarks.cross_binding.run_diagnostic_qualification import (
+        decode_tensor,
+        evaluate_diagnostic,
+        primary_roles,
+    )
+    from benchmarks.parity_timing.registry import R_PACKAGE_VERSIONS
+
+    native, reference = _operands(root, case)
+    identity = _identity(native, reference)
+    [node] = native["recipe"]["pipeline"]
+    entry, label = node["entry"], node["label"]
+    probe = cpp.identify(build_root, revision, entry, role_runner)
+    if any(probe.get(key) != value for key, value in identity["build"].items()):
+        raise ValueError(f"{entry}/{label}: the standalone diagnostic probe differs from the SDK run")
+    dataset = native["dataset"]
+    arrays = {key: decode_tensor(value) for key, value in dataset["auxiliary"].items()}
+    for role, (x_name, y_name) in primary_roles(entry, label).items():
+        arrays[x_name] = decode_tensor(dataset[role]["x"])
+        if y_name is not None:
+            arrays[y_name] = decode_tensor(dataset[role]["y"])
+    [saved] = native["result"]["outputs"]
+    configured = {**probe["probe"], "shapes": {name: field["shape"] for name, field in saved["fields"].items()}}
+    direct_cpp = evaluate_diagnostic(node, arrays, dataset, native=configured)
+    direct_reference = None
+    if reference:
+        [reference_node] = reference["recipe"]["pipeline"]
+        packages = identity["reference_versions"]
+        if "R" in packages:
+            installed = {name: R_PACKAGE_VERSIONS.get("base" if name == "R" else name.lower()) for name in packages}
+        else:
+            installed = {name: version(name) for name in packages}
+        if not packages or installed != packages or platform.python_version() != identity["python"]:
+            raise ValueError(f"{entry}/{label}: standalone reference did not load the archived Python and packages")
+        if any(node[key] != reference_node[key] for key in ("entry", "label", "parameters")):
+            raise ValueError(f"{entry}/{label}: diagnostic recipe parameters differ")
+        direct_reference = evaluate_diagnostic(reference_node, arrays, dataset)
+    receipt = {"schema": SCHEMA, "method": method, "case": case["id"], "identity": identity,
+               "native": direct_cpp, "reference": direct_reference,
+               "checks": compare_diagnostic_outputs(direct_cpp, direct_reference) if reference else []}
     _checks(method, case["id"], native, reference, revision, receipt)
     return receipt
 

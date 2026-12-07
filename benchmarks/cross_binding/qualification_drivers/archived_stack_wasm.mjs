@@ -42,6 +42,19 @@ function rows(matrix) {
     Array.from(matrix.data.subarray(index * matrix.cols, (index + 1) * matrix.cols)));
 }
 
+function invokeWithBoundedLineage(controller) {
+  return (...args) => {
+    const result = controller.callback(...args);
+    const outcome = JSON.parse(result);
+    const lineage = outcome.lineage;
+    // The pinned DAG controller renders compound execution IDs verbatim. Keep
+    // the same execution and identity components while respecting its wire limit.
+    if (!lineage || Buffer.byteLength(lineage.record_id) <= 128) return result;
+    lineage.record_id = `lineage:methods-wasm:${digest(Buffer.from(lineage.record_id))}`;
+    return JSON.stringify(outcome);
+  };
+}
+
 function selectMetaSteps(plan, calibration, outerFolds) {
   const steps = plan.meta_steps.map(step => ({ class: `n4m:${step.method_id}`, params: { ...step.params } }));
   if (!plan.meta_search) return steps;
@@ -61,7 +74,7 @@ function selectMetaSteps(plan, calibration, outerFolds) {
   try {
     const selection = JSON.parse(dag.select_parameters_for_full_fit_json(JSON.stringify(request),
       JSON.stringify(outerFolds), JSON.stringify([controller.manifest(dag)]), JSON.stringify(plan.envelope),
-      controller.callback, undefined));
+      invokeWithBoundedLineage(controller), undefined));
     const { params } = request.candidates.find(candidate => candidate.candidate_id === selection.decision.selected_candidate_id);
     steps[0].params = { ...steps[0].params, ...params };
     return steps;
@@ -89,7 +102,7 @@ function execute(plan) {
   });
   try {
     const runtime = [JSON.stringify([controller.manifest(dag)]), JSON.stringify(plan.envelope),
-      controller.callback, undefined];
+      invokeWithBoundedLineage(controller), undefined];
     const selection = JSON.parse(names.length === 1
       ? dag.execute_nested_stack_selection_json(JSON.stringify(request), ...runtime)
       : dag.execute_nested_response_stack_selection_json(JSON.stringify(request), JSON.stringify(names), ...runtime));

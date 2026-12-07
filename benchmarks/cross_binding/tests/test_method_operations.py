@@ -11,10 +11,13 @@ from benchmarks.cross_binding.method_operations import (
     AREA_NORMALIZATION,
     COMPARATORS,
     DIAGNOSTIC_PROTOCOL,
+    ENCODING,
     FEATURE_PROTOCOL,
+    NORMALIZE,
     OPERATIONS,
     PREFLIGHT,
     SELECTION_PROTOCOL,
+    SO_PLS,
     SPECTRAL_PROTOCOL,
     describe,
     excused,
@@ -69,6 +72,24 @@ def test_scipy_trapezoid_does_not_count_as_an_alternative_for_either_area_sum():
         if excuse:
             assert excuse["proof"]["step"]["params"] == {"method": mode}
         assert excused(AREA_NORMALIZATION, "python:numpy", operation) is None
+
+
+@pytest.mark.parametrize(("method", "yes", "no", "party"), [
+    (NORMALIZE, "calibration_minmax", "calibration_column_l2", "python:scikit-learn"),
+    (ENCODING, "gcu", "lvse", "python:scikit-learn"),
+    (ENCODING, "lvse", "gcu", "python:numpy"),
+    (SO_PLS, "heldout_predict", "calibration_fitted", "python:numpy"),
+])
+def test_distinct_observables_have_their_own_third_party_obligations(method, yes, no, party):
+    primary = {**PRIMARY, "method": method}
+    for name in (yes, no):
+        declaration = OPERATIONS[method][name]
+        recipe = {"pipeline": [declaration["step"]]}
+        operation = proven_operation(method, declaration["protocol"], primary, recipe)
+        assert operation["name"] == name
+        assert bool(excused(method, party, operation)) == (name == no)
+        unknown = proven_operation(method, "unrecognized-protocol", primary, recipe)
+        assert excused(method, party, unknown) is None
 
 
 def test_the_generator_recipe_step_is_the_python_role_the_catalog_method_generates():
@@ -137,10 +158,11 @@ def test_each_comparator_is_a_native_obligation_of_the_method_and_names_a_declar
     assert (package_id(stock_callable, host), stock_callable) == ("r:mdatools", COMPARATORS[METHOD]["r:mdatools"]["callable"])
     assert package_id(COMPARATORS[METHOD]["r:pls"]["callable"], "R") == "r:pls"
     for key, row in COMPARATORS[METHOD].items():
-        assert package_id(row["callable"], "R") == key
+        assert package_id(row["callable"], key.split(":", 1)[0]) == key
         assert set(row["operations"]) <= set(OPERATIONS[METHOD])
-    # No stock supervised-selection package supports the transform.
-    assert not any("interval_generator" in row["operations"] for row in COMPARATORS[METHOD].values())
+    assert {key for key, row in COMPARATORS[METHOD].items() if "interval_generator" in row["operations"]} == {
+        "python:numpy",
+    }
 
 
 def test_the_generator_scope_is_proven_by_its_exact_step_and_its_own_protocol_only():
@@ -169,8 +191,8 @@ def test_the_select_scope_needs_its_profile_beside_the_exact_step():
     both = {**recipe, "pipeline": [*recipe["pipeline"], dict(GENERATOR["step"])]}
     assert proven_operation(METHOD, SELECTION_PROTOCOL, PRIMARY, both)["name"] is None
     # The selector keeps every comparator it owes.
-    assert all(excused(METHOD, key, proven_operation(METHOD, SELECTION_PROTOCOL, PRIMARY, recipe)) is None
-               for key in COMPARATORS[METHOD])
+    selector = proven_operation(METHOD, SELECTION_PROTOCOL, PRIMARY, recipe)
+    assert {key for key in COMPARATORS[METHOD] if excused(METHOD, key, selector)} == {"python:numpy"}
 
 
 def test_the_published_boundary_and_the_protocol_document_describe_both_operations_and_each_comparator():

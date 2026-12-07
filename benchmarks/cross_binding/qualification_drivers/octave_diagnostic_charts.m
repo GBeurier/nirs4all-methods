@@ -1,6 +1,10 @@
-function octave_diagnostic_charts()
+function octave_diagnostic_charts(directory)
 % SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 % Route the diagnostic recipes to the public Octave binding.
+if nargin == 1
+    octave_standalone_charts(directory, @measure);
+    return;
+end
 module = fileread([mfilename('fullpath') '.m']);
 dispatcher = fileread(which('octave_methods_roles_adapter'));
 host = struct('operators', {{'n4m:diagnostics.preflight_qualification', ...

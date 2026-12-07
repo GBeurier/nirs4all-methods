@@ -3,6 +3,7 @@
 
 mod diagnostics;
 
+use std::collections::BTreeMap;
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -53,7 +54,9 @@ fn run(dir: &Path, library: &Path, mode: &str) -> Result<()> {
         procedures: diagnostics::handlers(),
     };
     let archive_root = dir.join("initial-archives");
-    fs::create_dir_all(&archive_root)?;
+    if mode != "direct" {
+        fs::create_dir_all(&archive_root)?;
+    }
     let jobs: Vec<Workload> =
         serde_json::from_slice(&fs::read(dir.join("initial-workload.json"))?)?;
     let mut cases = Vec::new();
@@ -72,6 +75,19 @@ fn run(dir: &Path, library: &Path, mode: &str) -> Result<()> {
             sample_ids: job.ids,
             axis: None,
         };
+        if mode == "direct" {
+            let dsl: Value = serde_json::from_str(&job.dsl)?;
+            let step = &dsl["steps"][0]["terminal_procedures"][0];
+            let operator = step["operator"].as_str().ok_or("procedure operator")?;
+            let handler = host.procedures.get(operator).ok_or("unregistered procedure")?;
+            let params: BTreeMap<String, Value> = serde_json::from_value(step["params"].clone())?;
+            let samples: Vec<dag_ml_core::SampleId> =
+                serde_json::from_value(json!(source.sample_ids))?;
+            let outputs = handler(&params, &source.x, source.cols, &samples)?;
+            cases.push(json!({"method": job.method, "id": job.id, "outputs": outputs,
+                              "input_sha256": job.sha, "library_sha256": binary}));
+            continue;
+        }
         let archive = archive_root.join(format!("{}.n4a", job.id));
         let (chart, archive_bytes) = if mode == "run" {
             let recipe = ProcedureChartRecipe {
@@ -144,11 +160,11 @@ fn run(dir: &Path, library: &Path, mode: &str) -> Result<()> {
 fn main() -> Result<()> {
     let args: Vec<_> = env::args_os().skip(1).collect();
     let [dir, library, mode] = args.as_slice() else {
-        return Err("Usage: n4m-rust-diagnostic-charts EVIDENCE_DIR LIBN4M run|replay".into());
+        return Err("Usage: n4m-rust-diagnostic-charts EVIDENCE_DIR LIBN4M run|replay|direct".into());
     };
     let mode = mode
         .to_str()
-        .filter(|mode| matches!(*mode, "run" | "replay"))
-        .ok_or("Expected run or replay")?;
+        .filter(|mode| matches!(*mode, "run" | "replay" | "direct"))
+        .ok_or("Expected run, replay or direct")?;
     run(&PathBuf::from(dir), &PathBuf::from(library), mode)
 }

@@ -353,6 +353,17 @@ def _third_party(row: dict, method: str) -> tuple[str, dict] | None:
     }
 
 
+def _library_call(row: dict) -> str | None:
+    """Keep distinct library callables separate within an otherwise identical fixture."""
+    if row.get("composition"):
+        return json.dumps(row["composition"], sort_keys=True, separators=(",", ":"))
+    symbol = row.get("displaySymbol") or row.get("symbol") or ""
+    # Configurations are identified by the sealed fixture. Use the callable
+    # when the display label includes a parenthesized description.
+    symbol = symbol.split("(", 1)[0].strip()
+    return symbol if re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]*(?:::?[A-Za-z_][A-Za-z0-9_.-]*)?", symbol) else None
+
+
 def native_obligations(composition: dict, catalog: dict, measured_builds: dict, compute: list[str],
                        cuda: tuple[bool, dict] = (False, {})) -> dict:
     """Collect the routes declared natively for each catalog method.
@@ -879,6 +890,7 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
         scope["compute"][build] = cell
 
     parties: dict[str, dict] = {}
+    library_calls: dict[str, set[tuple]] = defaultdict(set)
     found = _third_party(scenario.get("reference") or {}, method) if reference else None
     if found and (reference["execution"] == "sdk_pipeline" or found[0] in obligation["third_parties"]):
         parties[found[0]] = {**_cell(reference, verdict, reviewed, dataset, version=found[1]["versions"]),
@@ -917,6 +929,9 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
         previous = parties.get(found[0], {}).get("status")
         if previous not in {"covered", "documented_external_difference"} or cell["status"] == "covered":
             parties[found[0]] = cell
+        if (cell["status"] in {"covered", "documented_external_difference"}
+                and found[1]["identified"] and (call := _library_call(row))):
+            library_calls[found[0]].update((call, version) for version in found[1]["versions"])
     scope["third_parties"] = {}
     for key in sorted(set(obligation["third_parties"]) | set(parties)):
         cell = parties.get(key) or {"archive": None, "verdict": None, "status": "missing"}
@@ -936,6 +951,7 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
                 cell = {**cell, "applicability": reason,
                         **({"status": "missing_not_applicable"} if cell["status"] == "missing" else {})}
         scope["third_parties"][key] = cell
+    scope["third_party_calls"] = {key: sorted(calls) for key, calls in sorted(library_calls.items())}
     return scope
 
 
@@ -969,7 +985,7 @@ def _scope_gaps(scope: dict) -> list[dict]:
 
 ABSENT = {"missing", "missing_direct_baseline_comparison"}
 # Gap kinds a method carries once, whatever its scopes: they are never scope obligations.
-METHOD_LEVEL_GAPS = {"method", "canonical_reference", "canonical_divergence", "sdk_recipe"}
+METHOD_LEVEL_GAPS = {"method", "canonical_reference", "canonical_divergence", "variant_divergence", "sdk_recipe"}
 
 
 def _cell_state(status: str) -> str:
@@ -1208,10 +1224,17 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
                                  "status": "no executed comparison with the canonical reference"})
             for mode, cases in (("CLI", direct), ("n4a", scenarios.values())):
                 for case in cases:
+                    for row in case.get("variants", ()):
+                        if row.get("implementationType") == "build" and row.get("nativeCheck") == "fail":
+                            gaps.append({"kind": "variant_divergence", "scope": case["id"], "route": mode,
+                                         "status": f"{row['name']} exceeds the portable C++ tolerance"})
                     if case.get("canonicalReferenceOperand") != "reference" or case["reference"].get("standaloneControl"):
                         continue
                     native = case.get("native") or {}
                     for row in (native, *case.get("variants", ()), *case.get("libraries", ())):
+                        if (row.get("implementationType") == "build"
+                                or (row.get("implementationType") == "binding" and row.get("nativeCheck") == "pass")):
+                            continue
                         if row.get("referenceCheck") != "fail":
                             continue
                         limit = case.get("reviewedLimit")
@@ -1322,6 +1345,115 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
     }
 
 
+def shared_fixture_alignment(composition: dict, matrix: dict) -> dict:
+    """Count verified CLI counterparts of each selected, qualified SDK scope."""
+    methods = {}
+    for method in composition["methods"]:
+        if method.get("sdkRecipe"):
+            continue
+        verdicts = {"pass", "fail", "informational"}
+        paired = {(scenario["pairedPipelineCase"], scenario["pairedDatasetSha256"])
+                  for scenario in method["scenarios"]
+                  if scenario.get("pairedPipelineCase") and scenario.get("pairedDatasetSha256")
+                  and (scenario.get("native") or {}).get("executionRoute") == "native_c_abi"
+                  and scenario.get("status") in verdicts}
+        scopes = {}
+        for scope in matrix["methods"].get(method["id"], {}).get("scopes", ()):
+            if not scope["qualifying"]:
+                continue
+            # The matrix sets analysis_scope only after proving identical dataset,
+            # parameters, reference, Methods bytes and numerical outputs.
+            experiment = scope.get("analysis_scope", {}).get("id", scope["id"])
+            digest = scope.get("dataset_sha256")
+            scopes.setdefault((experiment, digest), set()).update(scope.get("scenario_ids", (scope["id"],)))
+        missing = [experiment for (experiment, digest), aliases in scopes.items() if not digest
+                   or all((alias, digest) not in paired for alias in aliases)]
+        methods[method["id"]] = {"required": len(scopes), "paired": len(scopes) - len(missing), "missing": missing}
+    return {"methods": methods, "required": sum(method["required"] for method in methods.values()),
+            "paired": sum(method["paired"] for method in methods.values())}
+
+
+def missing_cli_routes(composition: dict, matrix: dict) -> list[dict]:
+    """Find the admitted bindings, builds and libraries that still need a CLI result on the shared inputs."""
+    missing = []
+    for method in composition["methods"]:
+        if method.get("sdkRecipe"):
+            continue
+        method_id = method["id"]
+        measured = defaultdict(set)
+        reference_versions = defaultdict(set)
+        measured_calls = defaultdict(set)
+        for scenario in method["scenarios"]:
+            native = scenario.get("native") or {}
+            dataset = scenario.get("pairedDatasetSha256")
+            alias = scenario.get("pairedPipelineCase")
+            if not (dataset and alias and native.get("executionRoute") == "native_c_abi"):
+                continue
+            routes = measured[alias, dataset]
+            for row in scenario.get("variants", ()):
+                kind = row.get("implementationType")
+                if kind == "binding" and "pass" in (row.get("nativeCheck"), row.get("referenceCheck")):
+                    routes.add(("binding", row["bindingRoute"]))
+                if kind == "build" and row.get("nativeCheck") == "pass" and row.get("buildProfile"):
+                    routes.add(("compute", row["buildProfile"]))
+            for row in ((scenario.get("reference") or {}), *scenario.get("libraries", ())):
+                party = _third_party(row, method_id)
+                delta = row.get("referenceDelta") or {}
+                value = delta.get("value")
+                documented = (row.get("externalWarning") and row.get("note")
+                              and row.get("referenceCheck") in {"fail", "informational"}
+                              and type(value) in {int, float} and math.isfinite(value))
+                if (party and party[1]["identified"] and row.get("status") == "measured"
+                        and (row is scenario.get("reference") or row.get("referenceCheck") == "pass"
+                             or documented)):
+                    routes.add(("third_party", party[0]))
+                    reference_versions[alias, dataset, party[0]].update(party[1]["versions"])
+                    if call := _library_call(row):
+                        measured_calls[alias, dataset, party[0]].update((call, version) for version in party[1]["versions"])
+        scopes = defaultdict(list)
+        for scope in matrix["methods"].get(method_id, {}).get("scopes", ()):
+            if scope["qualifying"]:
+                id_ = scope.get("analysis_scope", {}).get("id", scope["id"])
+                scopes[id_, scope.get("dataset_sha256")].append(scope)
+        for (case, digest), members in scopes.items():
+            required, covered = set(), set()
+            packages = defaultdict(set)
+            versions = defaultdict(set)
+            calls = defaultdict(set)
+            completed = defaultdict(set)
+            aliases = set()
+            for scope in members:
+                for alias in scope.get("scenario_ids", (scope["id"],)):
+                    aliases.add(alias)
+                    covered.update(measured.get((alias, digest), ()))
+                    for party in scope["third_parties"]:
+                        versions[party].update(reference_versions.get((alias, digest, party), ()))
+                for field, kind in (("bindings", "binding"), ("compute", "compute"), ("third_parties", "third_party")):
+                    required.update((kind, name) for name, row in scope[field].items()
+                                    if _cell_state(row["status"]) == "covered"
+                                    and (kind != "compute" or row.get("comparator") == "portable")
+                                    and (kind != "third_party" or name != "c++:n4m"))
+                for party, row in scope["third_parties"].items():
+                    if _cell_state(row["status"]) == "covered":
+                        packages[party].update(row.get("version", ()))
+                for party, required_calls in scope.get("third_party_calls", {}).items():
+                    calls[party].update(map(tuple, required_calls))
+            for party, expected in packages.items():
+                if not expected <= versions[party]:
+                    covered.discard(("third_party", party))
+            missing.extend({"method": method_id, "scope": case, "kind": kind, "route": route}
+                           for kind, route in sorted(required - covered))
+            for party, expected in calls.items():
+                for alias in aliases:
+                    completed[party].update(measured_calls.get((alias, digest, party), ()))
+                if ("third_party", party) in required - covered:
+                    continue
+                missing.extend({"method": method_id, "scope": case, "kind": "third_party", "route": party,
+                                "callable": call, "version": version}
+                               for call, version in sorted(expected - completed[party]))
+    return missing
+
+
 def site_matrix(static: Path, revision: str, composition: dict | None = None) -> dict:
     """Build the matrix from a staged site's native receipts and packaged SDK evidence."""
     if composition is None:
@@ -1341,13 +1473,19 @@ def main() -> int:
     parser.add_argument("--require-ready", action="store_true", help="exit 1 unless the matrix is complete")
     args = parser.parse_args()
     report = json.loads((args.native_evidence / "catalog-execution-v1.json").read_bytes())
-    matrix = build_matrix(args.sdk, json.loads(args.composition.read_bytes()), args.native_evidence,
-                          report["methods"], args.revision or report["release_sha"])
+    composition = json.loads(args.composition.read_bytes())
+    matrix = build_matrix(args.sdk, composition, args.native_evidence, report["methods"],
+                          args.revision or report["release_sha"])
+    alignment = shared_fixture_alignment(composition, matrix)
+    remaining = missing_cli_routes(composition, matrix)
+    ready = matrix["release_ready"] and alignment["paired"] == alignment["required"] and not remaining
     if args.out:
         args.out.write_text(json.dumps(matrix, indent=1, sort_keys=True) + "\n", encoding="utf-8")
-    print(json.dumps({"release_ready": matrix["release_ready"], "errors": matrix["errors"][:50],
-                      "error_count": len(matrix["errors"]), **matrix["summary"]}, indent=2))
-    return 0 if matrix["release_ready"] or not (args.require_ready or matrix["errors"]) else 1
+    print(json.dumps({"release_ready": ready, "sdk_ready": matrix["release_ready"], "errors": matrix["errors"][:50],
+                      "error_count": len(matrix["errors"]), **matrix["summary"],
+                      "shared_cpp_fixtures": {key: alignment[key] for key in ("paired", "required")},
+                      "shared_cli_gaps": dict(sorted(Counter(row["kind"] for row in remaining).items()))}, indent=2))
+    return 0 if ready or not (args.require_ready or matrix["errors"]) else 1
 
 
 if __name__ == "__main__":

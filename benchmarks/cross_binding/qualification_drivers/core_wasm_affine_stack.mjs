@@ -7,8 +7,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const [coreRoot, methodsDist, chartPath, cohort, mode] = process.argv.slice(2);
-assert.ok(coreRoot && methodsDist && chartPath && cohort && ['run', 'replay'].includes(mode),
-  'Usage: node core_wasm_affine_stack.mjs CORE_ROOT METHODS_DIST DAG_CHART WORKLOAD run|replay');
+assert.ok(coreRoot && methodsDist && chartPath && cohort && ['run', 'replay', 'direct'].includes(mode),
+  'Usage: node core_wasm_affine_stack.mjs CORE_ROOT METHODS_DIST DAG_CHART WORKLOAD run|replay|direct');
 
 const core = await import(pathToFileURL(join(coreRoot, 'src/index.js')));
 const methods = await import(pathToFileURL(join(methodsDist, 'index.js')));
@@ -54,7 +54,7 @@ const options = { chartAdapter, methods, methodsWasmSha256 };
 const jobs = JSON.parse(readFileSync(join(cohort, 'workload.json')));
 const results = [];
 const archives = join(cohort, 'wasm');
-mkdirSync(archives, { recursive: true });
+if (mode !== 'direct') mkdirSync(archives, { recursive: true });
 for (const job of jobs) {
   assert.equal(methods.gitRevision(), job.revision);
   assert.equal(methods.version(), job.version);
@@ -64,6 +64,13 @@ for (const job of jobs) {
   assert.equal(bytes.byteLength, job.ids.length * job.width * 8);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const X = Float64Array.from({ length: bytes.byteLength / 8 }, (_, i) => view.getFloat64(i * 8, true));
+  if (mode === 'direct') {
+    const [terminal] = JSON.parse(job.dsl).steps[0].terminal_procedures;
+    assert.equal(terminal.operator, operator);
+    results.push({ id: job.id, outputs: predict(terminal.params, { data: X, rows: job.ids.length, cols: job.width }),
+      input_sha256: job.query.fingerprint, methodsWasmSha256, node: process.version });
+    continue;
+  }
   const source = { X, cols: job.width, sampleIds: job.ids };
   const path = join(archives, job.id + '.n4a');
   let fresh;

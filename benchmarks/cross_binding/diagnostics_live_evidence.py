@@ -13,7 +13,6 @@ from itertools import combinations, product
 from pathlib import Path
 
 import numpy as np
-from threadpoolctl import threadpool_limits
 
 from benchmarks.cross_binding import live_preflight_cases, stock_fanova
 from benchmarks.cross_binding.qualify_binding_roles import (
@@ -751,6 +750,8 @@ def verify(
 
 
 def main() -> int:
+    from threadpoolctl import threadpool_limits
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--portable", type=Path)

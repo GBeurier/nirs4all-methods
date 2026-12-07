@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import subprocess
+from collections import Counter
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -47,7 +48,11 @@ from comparison_matched_spectral import (
     load_matched_direct_spectral,
     matched_direct_spectral_protocols,
 )
-from comparison_pipeline import configure_pipeline_preview, pipeline_index_bytes, stage_pipeline_preview
+from comparison_pipeline import (
+    configure_pipeline_preview,
+    pipeline_index_bytes,
+    stage_pipeline_preview,
+)
 from comparison_registry import (
     MB_PLS_RECEIPT,
     VARIANT_RECEIPT,
@@ -266,14 +271,14 @@ def presentation(docs, raw, key, companions=None):
                     or (report_ids != catalog_ids and not ahead_of_report)):
                 raise ValueError("Coverage report and catalog disagree")
             result = (
-                "release evidence passed" if qualification_passed(companions)
-                else "release criteria unmet"
+                "baseline evidence verified" if qualification_passed(companions)
+                else "baseline qualification incomplete"
             )
             catalog_validation = (catalog_report[0].get("validation_summary") if catalog_report else None)
             if catalog_validation and qualification_passed(companions):
                 validated = catalog_validation["by_status"].get("validated", 0)
                 partial = catalog_validation["by_status"].get("partial", 0)
-                data["caption"] += f" · {validated}/{total} validated for the tested settings"
+                data["caption"] += f" · {validated}/{total} methods passed the baseline tests"
                 if partial:
                     data["caption"] += f" · {partial} partially validated"
                 data["caption"] += f" · {result}"
@@ -594,6 +599,7 @@ def configure_comparison(app, docs):
 
     methods = {method["id"]: method for view in views.values() for method in view["methods"]}
     matrix = None
+    routes = []
     if pipeline_preview is not None and predict_path:
         index_bytes = pipeline_index_bytes(pipeline_entries, methods)
         matrix = release_matrix.build_matrix(
@@ -603,7 +609,27 @@ def configure_comparison(app, docs):
         if public_revision and not matrix["release_ready"]:
             raise ValueError(release_matrix.gap_message(matrix))
         apply_audited_validation(views["predict"], matrix, reports)
-    inventory = validation_inventory(views.get("predict", {"methods": []}), reports)
+        alignment = release_matrix.shared_fixture_alignment(views["predict"], matrix)
+        paired, required = alignment["paired"], alignment["required"]
+        views["predict"]["caption"] += f" · C++ verified on {paired}/{required} shared CLI/n4a fixtures"
+        routes = release_matrix.missing_cli_routes(views["predict"], matrix)
+        pending_routes = Counter(row["method"] for row in routes)
+        if not matrix["release_ready"]:
+            views["predict"]["caption"] += " · n4a matrix qualification incomplete"
+        if routes:
+            views["predict"]["caption"] += f" · {len(routes)} shared CLI route comparisons open"
+        for method in views["predict"]["methods"]:
+            if (fixtures := alignment["methods"].get(method["id"])) and fixtures["missing"]:
+                method["validation"] = {**method["validation"], "status": "pending",
+                                        "reason": "Shared CLI and n4a fixtures remain to be verified."}
+            elif count := pending_routes[method["id"]]:
+                method["validation"] = {**method["validation"], "status": "pending",
+                                        "reason": f"Shared fixtures still require {count} standalone route comparisons."}
+        if public_revision and paired != required:
+            raise ValueError(f"Shared CLI and n4a fixtures need {required - paired} verified CLI counterparts")
+        if public_revision and routes:
+            raise ValueError(f"{len(routes)} standalone route comparisons remain open on the shared fixtures")
+    inventory = validation_inventory(views.get("predict", {"methods": []}), reports, matrix, routes)
     direct_binding_gaps = {row["id"]: missing for group in inventory for row in group["rows"]
                            if (missing := native_binding_gaps(row))}
     if public_revision and direct_binding_gaps:

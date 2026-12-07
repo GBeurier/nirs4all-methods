@@ -221,8 +221,11 @@ def typed_params(entry: dict, params: dict) -> list[dict]:
             raise ValueError(f"{entry['method_id']}: {name}={value!r} is not a native choice")
         if kind == "int" and (not isinstance(value, int) or isinstance(value, bool)):
             raise ValueError(f"{entry['method_id']}: {name}={value!r} is not an integer")
-        if kind not in {"int", "double", "bool", "enum", "double_array"}:
+        if kind not in {"int", "double", "bool", "enum", "double_array", "int_array"}:
             raise ValueError(f"{entry['method_id']}: unsupported parameter type {kind}")
+        if kind == "int_array" and (not isinstance(value, list)
+                or any(type(item) is not int or not -(2**31) < item < 2**31 for item in value)):
+            raise ValueError(f"{entry['method_id']}: {name} must be an array of exactly representable portable integers")
         typed.append({
             "name": name, "type": kind,
             "int": int(value) if kind == "int" else 0,
@@ -230,6 +233,7 @@ def typed_params(entry: dict, params: dict) -> list[dict]:
             "bool": bool(value) if kind == "bool" else False,
             "text": str(value) if kind == "enum" else "",
             "list": [double_bits(item) for item in value] if kind == "double_array" else [],
+            **({"integers": value} if kind == "int_array" else {}),
         })
     return typed
 
@@ -263,12 +267,19 @@ def read_archived(archive: Path, ref: dict) -> np.ndarray:
 def write_case(work: Path, archive: Path, cell: dict, entry: dict, control: str | None) -> tuple[dict, dict]:
     """The host request of one scenario and the arrays the C++ probe takes, from the receipt's own arrays."""
     arrays = {name: read_archived(archive, ref) for name, ref in cell["scenario"]["inputs"].items()}
+    return write_array_request(work, cell, entry, arrays, control)
+
+
+def write_array_request(work: Path, cell: dict, entry: dict, arrays: dict, control=None) -> tuple[dict, dict]:
+    """Write the same host contract from arrays verified by another qualification route."""
     typed = typed_params(entry, cell["scenario"]["parameters"])
     moved = perturb(typed) if control == "perturb-parameter" else None
     directory = work / re.sub(r"[^A-Za-z0-9_.-]+", "_", cell["scenario"]["id"])
     directory.mkdir(parents=True, exist_ok=True)
     files, digests, shapes = {}, {}, {}
-    for name, key in (("X", "x"), ("X_eval", "x_eval"), ("y", "y"), ("axis", "axis"), ("X_target", "x_target")):
+    for name, key in (("X", "x"), ("X_eval", "x_eval"), ("y", "y"), ("axis", "axis"), ("X_target", "x_target"),
+                      ("sample_weight", "sample_weight"), ("external_parameter", "external_parameter"),
+                      ("evaluate_parameter", "evaluate_parameter")):
         files[key] = ""
         if name not in arrays:
             continue

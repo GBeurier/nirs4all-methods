@@ -27,7 +27,7 @@
   <span>{{ indicator("pending", "Pending") }} <strong>{{ pending | length }}</strong> pending</span>
   <span>{{ indicator("fail", "Failed") }} <strong>{{ failed | length }}</strong> failed</span>
   {% if native_binding_pending_methods %}<span>{{ indicator("pending", "Open standalone binding checks") }} <strong>{{ native_binding_pending_methods }}</strong> methods with open standalone binding checks</span>{% endif %}
-  <a href="{{ pathto('benchmarks/methodology') }}#native-and-n4a">Native and n4a evidence ↗</a>
+  <a href="{{ pathto('benchmarks/methodology') }}#cli-and-n4a">CLI and n4a evidence ↗</a>
 </div>
 {% if partial %}<details class="n4-validation-failures" data-evidence-mode="native" open><summary>Partially validated ({{ partial | length }})</summary>
 <ul>{% for row in partial %}<li><a href="{{ (row.first_failure or row.documentation) | e }}">{{ row.name | e }}</a> · {{ row.reason | e }}</li>{% endfor %}</ul></details>{% endif %}

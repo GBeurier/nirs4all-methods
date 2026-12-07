@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-# Execute the stock R calls through a nirs4all learner and record their exact refusals.
+# Execute stock R calls and record their exact refusals on the qualification inputs.
 
 args <- commandArgs(trailingOnly = TRUE)
 stopifnot(length(args) == 1L)
@@ -21,8 +21,7 @@ refusal <- function(expr, expected) {
 }
 
 captured <- new.env()
-controller <- nirs4all::nirs4all_controller(
-  fit = function(x, target) {
+stock_call <- function(x, target) {
     stopifnot(identical(x, X), identical(as.numeric(target), as.numeric(y)))
     if (press) {
       stopifnot(nrow(x) == 2L, ncol(x) == 1L, step$parameters$max_components == 1L)
@@ -37,19 +36,30 @@ controller <- nirs4all::nirs4all_controller(
                                    "$ operator is invalid for atomic vectors")
     }
     list()
-  },
-  predict = function(state, X) stop("This terminal comparison has no prediction phase.", call. = FALSE),
-  name = "stock_diagnostic_boundary"
-)
-started <- proc.time()[["elapsed"]]
-invisible(nirs4all::nirs4all_fit(nirs4all::nirs4all_pipeline(learner = controller), X, y))
-elapsed_ms <- (proc.time()[["elapsed"]] - started) * 1000
+}
+direct <- identical(plan$mode, "direct")
+if (!direct) {
+  controller <- nirs4all::nirs4all_controller(
+    fit = stock_call,
+    predict = function(state, X) stop("This terminal comparison has no prediction phase.", call. = FALSE),
+    name = "stock_diagnostic_boundary"
+  )
+}
+started <- Sys.time()
+if (direct) {
+  invisible(stock_call(X, y))
+} else {
+  invisible(nirs4all::nirs4all_fit(nirs4all::nirs4all_pipeline(learner = controller), X, y))
+}
+elapsed_ms <- as.double(difftime(Sys.time(), started, units = "secs")) * 1000
 stopifnot(is.character(captured$messages))
 runtime <- list(
-  sdk = "nirs4all-r", sdk_version = as.character(utils::packageVersion("nirs4all")),
-  entrypoint = "nirs4all::nirs4all_fit", language_version = as.character(getRversion()),
+  sdk = if (direct) NULL else "nirs4all-r",
+  sdk_version = if (direct) NULL else as.character(utils::packageVersion("nirs4all")),
+  entrypoint = if (direct) step$implementation else "nirs4all::nirs4all_fit",
+  language_version = as.character(getRversion()),
   library = "pls", library_version = as.character(utils::packageVersion("pls")),
-  elapsed_ms = elapsed_ms, timing_scope = "R SDK fit and stock diagnostic call"
+  elapsed_ms = elapsed_ms, timing_scope = if (direct) "Stock diagnostic call" else "R SDK fit and stock diagnostic call"
 )
 cat(jsonlite::toJSON(list(runtime = runtime, messages = unname(as.list(captured$messages))),
                      auto_unbox = TRUE, digits = 17))

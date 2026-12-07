@@ -161,6 +161,7 @@ def probe_transform(
     fold_ids: np.ndarray | None = None,
     feature_groups: np.ndarray | None = None,
     block_sizes: np.ndarray | None = None,
+    stderr: list[str] | None = None,
 ) -> tuple[np.ndarray | tuple[np.ndarray, np.ndarray], float]:
     """Return native outputs and elapsed milliseconds measured inside the process."""
     axis_values = () if axis is None else axis
@@ -225,6 +226,8 @@ def probe_transform(
     if result.returncode == 2:
         raise UnsupportedProfile(result.stderr.strip())
     result.check_returncode()
+    if stderr is not None:
+        stderr.append(result.stderr)
     loaded_library, loaded_revision, loaded_version, metrics, *values = (
         result.stdout.splitlines()
     )

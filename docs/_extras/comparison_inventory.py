@@ -1,7 +1,7 @@
 """Readable and downloadable inventory of the catalog's validation results."""
 
 import csv
-from collections import defaultdict
+from collections import Counter, defaultdict
 from urllib.parse import urlencode
 
 from comparison_bindings import STANDALONE_DEDICATED_BASIS, STANDALONE_FIXTURE_BASIS
@@ -417,9 +417,13 @@ def apply_audited_validation(view, matrix, reports):
         method["validation"] = {**validation, "status": status, "reason": reason}
 
 
-def validation_inventory(view, reports=None):
+def validation_inventory(view, reports=None, matrix=None, cli_gaps=()):
     """List each catalog method once, preserving its documented category and outcome."""
     groups = defaultdict(list)
+    open_routes = defaultdict(Counter)
+    for gap in cli_gaps:
+        column = {"third_party": "third_party", "compute": "variants"}.get(gap["kind"], gap["route"])
+        open_routes[gap["method"]][column] += 1
     for method in sorted(view["methods"], key=lambda m: (m["family"], m["name"].casefold(), m["id"])):
         validation = method.get("validation")
         if validation is None:
@@ -438,6 +442,34 @@ def validation_inventory(view, reports=None):
                         or (case.get("canonicalReferenceOperand") == "reference" and any(
                             row.get("executionRoute") == "native_c_abi" and row.get("referenceCheck") == "fail"
                             for row in case.get("variants", ())))]
+        method_id = method["id"]
+        cells = _matrix_cells(method, (reports or {}).get(method_id, {}))
+        for route, count in open_routes.get(method_id, {}).items():
+            if cells[route]["state"] not in {"fail", "partial"}:
+                details = (f"{count} shared fixture comparisons still require CLI results" if count != 1
+                           else "One shared fixture comparison still requires a CLI result")
+                cells[route] = _led("pending", details)
+        if matrix and not matrix["errors"] and (audit := matrix["methods"].get(method_id)) and audit["complete"]:
+            # The scientific reference already has its own column in the inventory.
+            from scripts.sdk_release_matrix import _third_party
+
+            party = _third_party(reference, method_id)
+            comparator = {party[0]} if party else set()
+            alternatives = any(not row.get("canonicalImplementation")
+                               for case in (*method.get("scenarios", ()), *method.get("pipelineScenarios", ()))
+                               for row in case.get("libraries", ()))
+            required = {
+                "third_party": alternatives or bool(set(audit["obligations"]["third_parties"]) - comparator),
+                "variants": any(cell.get("comparator") == "portable" for case in audit["scopes"]
+                                for cell in case["compute"].values()),
+            }
+            for group, applicable in required.items():
+                if not applicable:
+                    for prefix in ("", "sdk_"):
+                        column = prefix + group
+                        if cells[column]["state"] == "pending":
+                            cells[column] = _led("na", "No applicable " + (
+                                "third-party implementation" if group == "third_party" else "compute variant"))
         groups[category].append({
             "name": method["name"],
             "id": method["id"],
@@ -459,7 +491,7 @@ def validation_inventory(view, reports=None):
                 "method": method["id"], "scenario": sdk_failures[0]["id"],
             }) if sdk_failures else None,
             "variants": ", ".join(validation.get("variants", [])),
-            "cells": _matrix_cells(method, (reports or {}).get(method["id"], {})),
+            "cells": cells,
         })
     return [{"name": name, "rows": groups[category]} for category, name in CATEGORIES.items()]
 

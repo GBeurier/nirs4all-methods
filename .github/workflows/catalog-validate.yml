@@ -19,6 +19,8 @@ jobs:
           python-version: "3.11"
       - name: Install BibTeX parser
         run: sudo apt-get update && sudo apt-get install -y texlive-binaries
+      - name: Install release receipt test dependencies
+        run: python -m pip install numpy pyyaml
       - name: Validate catalog (strict ABI + reference coverage)
         run: python catalog/scripts/validate.py --strict-abi --check-references
       - name: Check generated estimator manifest

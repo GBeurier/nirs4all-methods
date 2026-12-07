@@ -2868,7 +2868,7 @@ They compute different things, so a stock package that supports one says nothing
 
 | Operation | C ABI | Python recipe step | Comparison protocol | What it does | Independent comparator |
 | --- | --- | --- | --- | --- | --- |
-| `interval_generator` | `n4m_feature_selection_interval_generator_*` | `n4m.roles.IntervalGenerator` | `python-sdk-feature-output-v1` | Transform. Cuts the spectrum into half-open bands of `interval_size` columns every `step` columns, truncates the last band and concatenates the bands in order. It reads no response, scores no interval and selects none. | NumPy concatenation of the ordered slices |
+| `interval_generator` | `n4m_feature_selection_interval_generator_*` | `n4m.roles.IntervalGenerator` | `python-sdk-feature-output-v1` | Transform. Cuts the spectrum into half-open bands of `interval_size` columns every `step` columns, truncates the last band and concatenates the bands in order. It reads no response, scores no interval and selects none. | `numpy.concatenate` on the ordered slices |
 | `interval_select` | `n4m_feature_selection_interval_select` | `n4m.feature_selection.Selector(interval_select)` | `python-sdk-supervised-selection-v1` | Supervised selector. Scans fixed-width windows, scores each by the pooled cross-validated PLS error against the response and returns the band of lowest error. | `mdatools::ipls`, `pls::simpls.fit` |
 
 Each operation also names the generic Methods role that runs it, so that a host can fit the operation by its own role
@@ -2888,7 +2888,8 @@ the stager (`role_method`) offers the archived selector step to R, Core WASM, Co
 held-out error selecting one band) both need the response and a cross-validated error. Each supports `interval_select`
 only. Neither slices intervals in order, and the transform has no stock supervised-selection comparator.
 
-The native composition declares both packages for the method as a whole, so every scope of the method would owe them.
+`numpy.concatenate` is compared on `interval_generator` because that operation only reorders spectral columns.
+The supervised `interval_select` scenarios are covered by the R comparators.
 `benchmarks/cross_binding/method_operations.py` declares the table above, and the matrix applies it to a scope only
 when the scope's operation is proven by its primary archive alone: a live SDK pipeline run of the Methods binding
 (`in-n4a`, an SDK engine recorded, role `binding`) whose digest-verified `recipe.json` holds exactly one pipeline step

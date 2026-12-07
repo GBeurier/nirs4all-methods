@@ -12,8 +12,10 @@ from pathlib import Path
 from benchmarks.cross_binding.execution_host import execution_host
 from benchmarks.cross_binding.qualify_compute_variants import (
     BASELINE,
+    CUDA,
+    CUDA_VARIANT,
     VARIANTS,
-    environment,
+    cuda_device, environment,
     git,
     linked_libraries,
 )
@@ -40,18 +42,19 @@ RTOL = 1e-10
 ATOL = 1e-12
 
 
-def identify_build(build: Path, key: str, preset: str, revision: str) -> dict:
-    variant = VARIANTS[key]
+def identify_build(build: Path, key: str, preset: str, revision: str, *, device=None) -> dict:
+    variant = CUDA_VARIANT if key == CUDA else VARIANTS[key]
+    gpu = cuda_device(device) if variant.cuda else None
     library = (build / preset / "cpp/src/libn4m.so").resolve(strict=True)
     probe = find_probe(library)
-    env = environment(variant)
+    env = environment(variant, gpu["uuid"] if gpu else None)
     linked, linkage = linked_libraries(probe, env)
     identity = subprocess.check_output(
         [str(probe), "--identity"], env=env, encoding="utf-8", timeout=30
     )
     loaded, observed_revision, version, capabilities = identity.split("\n", 3)
     capabilities = capabilities.strip()
-    flags = f";blas={variant.blas};openmp={variant.openmp};cuda=0"
+    flags = f";blas={variant.blas};openmp={variant.openmp};cuda={variant.cuda}"
     if (
         linked.resolve() != library
         or Path(loaded).resolve() != library
@@ -80,6 +83,7 @@ def identify_build(build: Path, key: str, preset: str, revision: str) -> dict:
             "omp_num_threads": variant.threads,
             "blas_num_threads": 1,
             "symbol": SYMBOL,
+            **({"cuda_device": gpu} if gpu else {}),
         },
     }
 

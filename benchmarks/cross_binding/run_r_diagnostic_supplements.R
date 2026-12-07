@@ -92,6 +92,17 @@ supplemental_fields <- function(entry, d, params) {
       list(scale = scalar(result$scale), alphas = result$alphas)
     },
     "diagnostics.explain.model_agnostic" = shap_fields(d, params),
+    "diagnostics.explain.linear_shap" = {
+      groups <- as.integer(unlist(params[["feature_group"]]))
+      intercept <- as.numeric(unlist(params[["intercept"]]))
+      reference <- colMeans(d[["target_domain"]])
+      result <- if (length(groups)) {
+        n4m::linear_shap(X, d[["target"]], reference, intercept, groups, params[["n_groups"]])
+      } else {
+        n4m::linear_shap(X, d[["target"]], reference, intercept)
+      }
+      result[c("attributions", "expected", "predictions")]
+    },
     "diagnostics.hdbscan" = hdbscan_fields(X, params),
     "model_selection.normalize_loss" = tryCatch(
       list(loss_ratios = n4m::normalize_loss(X[, 1L], d[["baselines"]])),

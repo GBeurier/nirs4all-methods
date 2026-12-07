@@ -41,6 +41,7 @@ import shutil
 import subprocess
 import sys
 from array import array
+from io import BytesIO
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -76,7 +77,7 @@ def read_sealed(path):
     """Read one sealed archive after checking every member against its manifest."""
     path = Path(path)
     data = path.read_bytes()
-    with ZipFile(path) as archive:
+    with ZipFile(BytesIO(data)) as archive:
         manifest = json.loads(archive.read("manifest.json"))
         members = {}
         for member in manifest["members"]:

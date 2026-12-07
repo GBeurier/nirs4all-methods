@@ -157,12 +157,27 @@ def _astropy_scale(unit_from, unit_to, multiplier):
     return call
 
 
+ASTROPY_RAW_ABSORBANCE = "astropy.units dimensionless to dex"
+ASTROPY_FLOORED_ABSORBANCE = "astropy.units dimensionless to dex (epsilon floor)"
+
+
 def _astropy_to_dex(fit, evaluate, p):
     import astropy.units as u
 
-    _require(set(p) == {"is_percent", "epsilon"}, "unexpected absorbance options")
+    # Historical SDK recipes recorded the Methods epsilon even for the raw stock call.
+    _require(set(p) in ({"is_percent"}, {"is_percent", "epsilon"}), "unexpected stock Dex options")
     unit = u.percent if p["is_percent"] else u.dimensionless_unscaled
     return -u.Dex(evaluate * unit).to_value(u.dex(u.dimensionless_unscaled))
+
+
+def _astropy_to_dex_floored(fit, evaluate, p):
+    import astropy.units as u
+
+    _require(set(p) == {"is_percent", "epsilon"} and p["epsilon"] > 0, "expected a positive absorbance epsilon")
+    # Epsilon is expressed in fractional units for both input encodings.
+    fraction = evaluate / 100.0 if p["is_percent"] else evaluate
+    prepared = np.maximum(fraction, p["epsilon"])
+    return -u.Dex(prepared * u.dimensionless_unscaled).to_value(u.dex(u.dimensionless_unscaled))
 
 
 def _astropy_from_dex(fit, evaluate, p):
@@ -309,9 +324,12 @@ CLAIMS = {
     "astropy.units percent to dimensionless": _py(
         "{astropy}", ("astropy.units percent to dimensionless",), ("astropy",), ("astropy.units.Quantity.to_value",),
         _astropy_scale("percent", "dimensionless_unscaled", 0.01)),
-    "astropy.units dimensionless to dex": _py(
-        "{astropy}", ("astropy.units dimensionless to dex",), ("astropy",),
+    ASTROPY_RAW_ABSORBANCE: _py(
+        "{astropy}", (ASTROPY_RAW_ABSORBANCE,), ("astropy",),
         ("astropy.units.function.core.FunctionQuantity.to_value",), _astropy_to_dex),
+    ASTROPY_FLOORED_ABSORBANCE: _py(
+        "{astropy}", (ASTROPY_FLOORED_ABSORBANCE,), ("astropy",),
+        ("astropy.units.function.core.FunctionQuantity.to_value",), _astropy_to_dex_floored),
     "astropy.units dex to dimensionless": _py(
         "{astropy}", ("astropy.units dex to dimensionless",), ("astropy",),
         ("astropy.units.function.core.FunctionQuantity.to_value",), _astropy_from_dex),

@@ -1,5 +1,6 @@
 """Attach local SDK execution receipts to the method catalog and replay page."""
 
+import hashlib
 import json
 import os
 import re
@@ -16,6 +17,7 @@ from comparison_direct import (
 from comparison_matched_direct import project_matched_direct
 from comparison_reference import (
     attach_canonical_reference,
+    expose_absorbance_reference,
     expose_crop_reference,
     expose_domain_reference,
     expose_spectral_quality_reference,
@@ -27,11 +29,18 @@ from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
 from benchmarks.cross_binding.dag_classification_evidence import (
     project_classification_hosts,
 )
+from benchmarks.cross_binding.diagnostic_external_boundaries import r_cohort_library_row
+from benchmarks.cross_binding.diagnostic_external_boundaries import (
+    DIRECT_FIELD as STANDALONE_DIAGNOSTIC_LIBRARIES,
+)
 from benchmarks.cross_binding.diagnostic_external_boundaries import (
     FIELD as DIAGNOSTIC_BOUNDARIES,
 )
 from benchmarks.cross_binding.diagnostic_external_boundaries import (
     library_rows as diagnostic_boundary_rows,
+)
+from benchmarks.cross_binding.diagnostic_external_boundaries import (
+    standalone_rows as standalone_diagnostic_library_rows,
 )
 from benchmarks.cross_binding.diagnostic_host_evidence import (
     project_refreshed_diagnostics,
@@ -86,6 +95,11 @@ def _annotate_pipeline_references(root, entries, revision=None):
                 recipe = json.loads(archive.read("recipe.json"))
             language = recipe["language"]
             expose_domain_reference(reference, method, recipe, runtime)
+            if (method == "models.local.lw_pls" and language == "Python"
+                    and recipe["pipeline"][-1].get("operator") == "sklearn_reference.WeightedLocalPLS"):
+                reference.update(symbol="sklearn.cross_decomposition.PLSRegression", displaySymbol="PLSRegression")
+                reference["note"] = " ".join(filter(None, (reference.get("note"),
+                    "The reference uses query-local weighted centering before a scikit-learn PLSRegression fit.")))
             if method == "preprocessing.resampling.crop":
                 expose_crop_reference(reference, recipe, runtime)
             if method == "filters.spectral_quality":
@@ -129,6 +143,8 @@ def _annotate_pipeline_references(root, entries, revision=None):
             # A harness port of the Methods algorithm is a control, never the canonical reference.
             expose_port_control(reference, method, recipe)
             expose_discriminant_reference(reference, method, recipe, runtime)
+            if method == "preprocessing.signal_conversion.to_absorbance":
+                expose_absorbance_reference(reference, recipe, runtime)
             if case.get("kind") == "selection" and language == "R":
                 policy = next((step for node in recipe["pipeline"] for step in node.get("steps", ())
                                if step.get("call") == reference.get("symbol") and step.get("r_source")), None)
@@ -150,12 +166,64 @@ def _annotate_pipeline_references(root, entries, revision=None):
                 case["standaloneControl"] = True
             elif language != reference.get("language"):
                 reference["executionHost"] = language
-            if revision and not reference.get("standaloneControl"):
+            if revision and (not reference.get("standaloneControl") or
+                             (case.get("cppReference") and
+                              any(case.get(field) for field in
+                                  ("spectralDirectReceipt", "predictionDirectReceipt", "diagnosticDirectReceipt")))):
                 cli = project_matched_direct(root, method, case, scenario, recipe, runtime, revision)
                 if cli:
+                    if "standaloneBuildReceipt" in case:
+                        from benchmarks.cross_binding import standalone_build_evidence
+
+                        cli["variants"].extend(standalone_build_evidence.project(root, method, case, revision))
+                    if "standaloneBindingReceipt" in case:
+                        from benchmarks.cross_binding import (
+                            run_shared_spectral_bindings,
+                        )
+
+                        cli["variants"].extend(run_shared_spectral_bindings.project(root, method, case, revision))
+                    if "standaloneFoldBindingsReceipt" in case:
+                        from benchmarks.cross_binding import standalone_fold_bindings
+
+                        cli["variants"].extend(standalone_fold_bindings.project(root, method, case, revision))
+                    if "standaloneClassificationBindingsReceipt" in case:
+                        from benchmarks.cross_binding import (
+                            standalone_classification_bindings,
+                        )
+
+                        cli["variants"].extend(standalone_classification_bindings.project(root, method, case, revision))
+                    if "standaloneClassificationLibrariesReceipt" in case:
+                        from benchmarks.cross_binding import (
+                            standalone_classification_bindings,
+                        )
+
+                        cli["libraries"].extend(standalone_classification_bindings.project_libraries(
+                            root, method, case, scenario, revision))
+                    if "standaloneDiagnosticBindingsReceipt" in case:
+                        from benchmarks.cross_binding import (
+                            standalone_diagnostic_bindings,
+                        )
+
+                        cli["variants"].extend(standalone_diagnostic_bindings.project(root, method, case, revision))
+                    if "standaloneLibrariesReceipt" in case:
+                        from benchmarks.cross_binding import (
+                            standalone_prediction_libraries,
+                        )
+
+                        cli["libraries"].extend(standalone_prediction_libraries.project(root, method, case, scenario, revision))
+                    if "standaloneSpectralLibrariesReceipt" in case:
+                        from benchmarks.cross_binding import (
+                            standalone_spectral_libraries,
+                        )
+
+                        cli["libraries"].extend(standalone_spectral_libraries.project(root, method, case, scenario, revision))
                     # The direct call runs the same R program as the SDK archive, so its row carries the same scope.
                     expose_latent_reference(cli["reference"], method, recipe)
                     expose_port_control(cli["reference"], method, recipe)
+                    with ZipFile(path) as archive:
+                        if "dataset.json" in archive.namelist():
+                            cli["pairedPipelineCase"] = case["id"]
+                            cli["pairedDatasetSha256"] = hashlib.sha256(archive.read("dataset.json")).hexdigest()
                     direct.setdefault(method, []).append(cli)
     return direct
 
@@ -185,14 +253,27 @@ def configure_pipeline_preview(views, public_revision=None, evidence_revision=No
             scenarios = {row["id"]: index for index, row in enumerate(entry["scenarios"])}
             for index, case in enumerate(entry["cases"]):
                 position = scenarios[case["id"]]
+                external_rows, external_links = [], []
                 if MDATOOLS_MONITORING in case:
                     rows, links = mdatools_monitoring_rows(root, case, sdk, "node")
-                    entry["scenarios"][position].setdefault("libraries", []).extend(rows)
-                    case.setdefault("libraryArchives", []).extend(links)
+                    external_rows.extend(rows)
+                    external_links.extend(links)
                 if DIAGNOSTIC_BOUNDARIES in case:
                     rows, links = diagnostic_boundary_rows(root, method, case, sdk, "node")
-                    entry["scenarios"][position].setdefault("libraries", []).extend(rows)
-                    case.setdefault("libraryArchives", []).extend(links)
+                    external_rows.extend(rows)
+                    external_links.extend(links)
+                if external_rows:
+                    entry["scenarios"][position].setdefault("libraries", []).extend(external_rows)
+                    case.setdefault("libraryArchives", []).extend(external_links)
+                if STANDALONE_DIAGNOSTIC_LIBRARIES in case:
+                    [counterpart] = [row for row in direct.get(method, ())
+                                     if row.get("pairedPipelineCase") == case["id"]]
+                    scenario = entry["scenarios"][position]
+                    if "libraries" in scenario:
+                        scenario["libraries"] = [r_cohort_library_row(row, method) for row in scenario["libraries"]]
+                    counterpart["libraries"].extend(standalone_diagnostic_library_rows(
+                        root, method, case, scenario.get("libraries", []),
+                        case.get("libraryArchives", []), evidence_revision))
                 if STOCK_PREDICTION not in case:
                     continue
                 projected, scenario, cli = project_stock_prediction(
@@ -200,6 +281,9 @@ def configure_pipeline_preview(views, public_revision=None, evidence_revision=No
                 )
                 entry["cases"][index] = projected
                 entry["scenarios"][position] = scenario
+                cli["pairedPipelineCase"] = case["id"]
+                with ZipFile(root / projected["native"]) as archive:
+                    cli["pairedDatasetSha256"] = hashlib.sha256(archive.read("dataset.json")).hexdigest()
                 direct.setdefault(method, []).append(cli)
     for view in views.values():
         extra = 0
@@ -250,8 +334,30 @@ def pipeline_index_bytes(entries, methods):
 def stage_pipeline_preview(root, entries, repository, out, methods):
     if root is None:
         return
+    out.mkdir(parents=True, exist_ok=True)
     destination = out / "pipeline-preview"
-    shutil.copytree(root, destination, dirs_exist_ok=True)
+    same_filesystem = root.stat().st_dev == out.stat().st_dev
+
+    def stage_archive(source, target):
+        # Sealed archives are immutable. Copy the other resources, including the
+        # projected index and browser modules, because this step rewrites them.
+        if same_filesystem and Path(source).suffix == ".n4a" and not Path(source).is_symlink():
+            try:
+                return os.link(source, target)
+            except FileExistsError:
+                # Incremental builds already hold the same sealed archive.
+                if os.path.samefile(source, target):
+                    return target
+                Path(target).unlink()
+                try:
+                    return os.link(source, target)
+                except OSError:
+                    pass
+            except OSError:
+                pass
+        return shutil.copy2(source, target)
+
+    shutil.copytree(root, destination, copy_function=stage_archive, dirs_exist_ok=True)
     (destination / "index.json").write_bytes(pipeline_index_bytes(entries, methods))
     for name in ("sdk_pipeline_prediction.mjs", "pipeline_archive_evidence.mjs", "named_fit_inputs.mjs"):
         shutil.copyfile(repository / "benchmarks/cross_binding" / name, destination / name)

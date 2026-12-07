@@ -1,11 +1,12 @@
 # Execute planned R SDK prediction alternatives from one materialized case.
 args <- commandArgs(trailingOnly = TRUE)
-if (length(args) != 4L && !(length(args) == 5L && identical(args[[5L]], "--with-direct"))) {
-  stop("Usage: Rscript run_pipeline_qualification.R PLAN DATASET METHOD SCENARIO [--with-direct]",
+if (length(args) != 4L && !(length(args) == 5L && args[[5L]] %in% c("--with-direct", "--direct-only"))) {
+  stop("Usage: Rscript run_pipeline_qualification.R PLAN DATASET METHOD SCENARIO [--with-direct|--direct-only]",
        call. = FALSE)
 }
+direct_only <- length(args) == 5L && args[[5L]] == "--direct-only"
 sdk_source <- Sys.getenv("N4M_QUALIFICATION_R_SDK_SOURCE")
-if (nzchar(sdk_source)) {
+if (nzchar(sdk_source) && !direct_only) {
   pkgload::load_all(sdk_source, export_all = FALSE, quiet = TRUE)
 }
 native_path <- Sys.getenv("N4M_QUALIFICATION_R_NATIVE_LIBRARY")
@@ -104,7 +105,10 @@ record_timing <- function(runtime, fit_predict, predictions) {
   }, numeric(1))
   runtime$timing_samples_ms <- as.list(samples)
   runtime$timing_clock <- paste("microbenchmark", versions("microbenchmark"), "get_nanotime")
-  runtime$r_binding_sha256 <- digest::digest(file = getLoadedDLLs()[["n4m"]][["path"]], algo = "sha256")
+  binding <- getLoadedDLLs()[["n4m"]]
+  if (!is.null(binding)) {
+    runtime$r_binding_sha256 <- digest::digest(file = binding[["path"]], algo = "sha256")
+  }
   runtime
 }
 
@@ -461,7 +465,7 @@ measure <- function(alternative) {
       "sgPLS::gPLS" = sgpls_operations(model$params),
       "multiblock::rosa" = rosa_operations(model$params),
       mbpls_operations(model$params, native, cpp, model$call))
-    learner <- nirs4all::nirs4all_controller(
+    if (!direct_only) learner <- nirs4all::nirs4all_controller(
       function(x, y) {
         if (!identical(rownames(x), fit$ids) || raw_sha256(t(x)) != input_digests$x_train ||
             raw_sha256(y) != input_digests$y_train) {
@@ -481,11 +485,11 @@ measure <- function(alternative) {
     if (!setequal(names(model$params), supported) || !identical(model$params$algo, profile$algo)) {
       stop("Expected explicit n4m learner parameters.", call. = FALSE)
     }
-    learner <- do.call(nirs4all::nirs4all_pls, model$params)
+    if (!direct_only) learner <- do.call(nirs4all::nirs4all_pls, model$params)
   } else {
     operations <- if (mixomics) mixomics_operations(model$params) else reference_operations(model$params)
     # The SDK must hand the learner the calibration rows only, then the held-out rows.
-    learner <- nirs4all::nirs4all_controller(
+    if (!direct_only) learner <- nirs4all::nirs4all_controller(
       function(x, y) {
         if (!identical(rownames(x), fit$ids)) {
           stop("The SDK fitted the learner on rows other than the calibration rows.", call. = FALSE)
@@ -505,11 +509,16 @@ measure <- function(alternative) {
     # PCR scores depend on X only, so its responses fit independently; PLS2 scores do not.
     stop("Only the PCR reference decomposes a response matrix into SDK pipelines.", call. = FALSE)
   }
-  runtime <- c(list(sdk = "nirs4all", sdk_version = versions("nirs4all"),
+  runtime <- c(list(
                     language_version = as.character(getRversion()),
                     platform = R.version$platform, library = library,
-                    library_version = versions(library), n4m = n4m::n4m_version(),
+                    library_version = versions(library),
                     input_raw_f64le_sha256 = input_digests), provenance)
+  if (!direct_only) {
+    runtime$sdk <- "nirs4all"
+    runtime$sdk_version <- versions("nirs4all")
+    runtime$n4m <- n4m::n4m_version()
+  }
   if (check_inputs) runtime$effective_input_sha256 <- input_digests
   if (responses) runtime$response_pipelines <- responses
   observation <- function(predictions, mode, runtime) {
@@ -526,19 +535,22 @@ measure <- function(alternative) {
            sample_ids = as.list(evaluate$ids), values = values)),
          metrics = list(rmse = sqrt(mean((predictions - as.matrix(evaluate$y))^2))))
   }
-  steps <- if (is.null(snv)) list() else list(do.call(nirs4all::nirs4all_snv, snv))
-  pipeline <- nirs4all::nirs4all_pipeline(steps = steps, learner = learner)
-  fit_predict <- function() {
-    # One SDK pipeline per response column; a vector target is a single pipeline.
-    columns <- if (responses) lapply(seq_len(responses), function(j) fit$y[, j]) else list(fit$y)
-    do.call(cbind, lapply(columns, function(y) {
-      state <- nirs4all::nirs4all_fit(pipeline, fit$x, y, preprocessing = recipe$preprocessing)
-      nirs4all::nirs4all_predict(state, evaluate$x)
-    }))
+  runs <- list()
+  if (!direct_only) {
+    steps <- if (is.null(snv)) list() else list(do.call(nirs4all::nirs4all_snv, snv))
+    pipeline <- nirs4all::nirs4all_pipeline(steps = steps, learner = learner)
+    fit_predict <- function() {
+      # One SDK pipeline per response column; a vector target is a single pipeline.
+      columns <- if (responses) lapply(seq_len(responses), function(j) fit$y[, j]) else list(fit$y)
+      do.call(cbind, lapply(columns, function(y) {
+        state <- nirs4all::nirs4all_fit(pipeline, fit$x, y, preprocessing = recipe$preprocessing)
+        nirs4all::nirs4all_predict(state, evaluate$x)
+      }))
+    }
+    predictions <- fit_predict()
+    if (cpp) runtime <- c(runtime, operations$provenance())
+    runs[[1L]] <- observation(predictions, "in-n4a", record_timing(runtime, fit_predict, predictions))
   }
-  predictions <- fit_predict()
-  if (cpp) runtime <- c(runtime, operations$provenance())
-  runs <- list(observation(predictions, "in-n4a", record_timing(runtime, fit_predict, predictions)))
   if (length(args) == 5L) {
     direct_predict <- function() {
       x_fit <- if (is.null(snv)) fit$x else do.call(n4m::snv_transform, c(list(X = fit$x), snv))
@@ -553,7 +565,7 @@ measure <- function(alternative) {
     direct <- direct_predict()
     runtime$sdk <- "direct R packages"
     runtime$sdk_version <- NULL
-    runs[[2L]] <- observation(direct, "out-n4a", record_timing(runtime, direct_predict, direct))
+    runs[[length(runs) + 1L]] <- observation(direct, "out-n4a", record_timing(runtime, direct_predict, direct))
   }
   runs
 }

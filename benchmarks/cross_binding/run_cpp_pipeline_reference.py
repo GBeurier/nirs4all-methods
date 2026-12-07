@@ -375,7 +375,7 @@ def _with_proven_operand(scenario, identity):
     return {**scenario, "canonicalReferenceOperand": "reference"} if identity else scenario
 
 
-def _select(case, scenario, as_reference, kind, *, relabel=False):
+def _select(case, scenario, as_reference, kind, *, relabel=False, include_secondary=False):
     """Whether the case still lacks the C++ operand its canonical reference needs.
 
     ``relabel`` also takes a case that holds an operand in the opposite role. The new
@@ -397,7 +397,8 @@ def _select(case, scenario, as_reference, kind, *, relabel=False):
         return False
     if kind in {"folds", "retention", "diagnostics"}:
         return (case.get("kind") == kind and not case.get("exploratory")
-                and (kind != "retention" if as_reference else scenario.get("canonicalReferenceOperand") == "reference"))
+                and (kind != "retention" if as_reference else
+                     scenario.get("canonicalReferenceOperand") == "reference" or include_secondary))
     if kind == "prediction":
         comparison = case["comparison"]
         return (case.get("kind") in {None, "prediction"} and not case.get("exploratory")
@@ -413,7 +414,7 @@ def _select(case, scenario, as_reference, kind, *, relabel=False):
     )
     lvse_control = (case.get("outputKind") == "component_scores"
                     and (scenario.get("reference") or {}).get("symbol") == LVSE_REFERENCE)
-    return ((scenario.get("canonicalReferenceOperand") == "reference" or holdout_control or lvse_control)
+    return ((scenario.get("canonicalReferenceOperand") == "reference" or holdout_control or lvse_control or include_secondary)
             and "tolerance" in case
             and case["comparison"]["metric"] in {"Max absolute spectral difference", "Max absolute feature difference"})
 
@@ -512,7 +513,8 @@ def campaign(args):
             candidates = [case for case in entry["cases"]
                           if (not args.case or case["id"] in args.case)
                           and _select(case, _with_proven_operand(by_id.get(case["id"], {}), proven.get(case["id"])),
-                                      as_reference, args.kind, relabel=args.relabel_native)]
+                                      as_reference, args.kind, relabel=args.relabel_native,
+                                      include_secondary=args.include_secondary)]
             paths = [source / case["native"] for case in candidates]
             if not as_reference:
                 paths.extend(source / case["reference"] for case in candidates)
@@ -637,6 +639,8 @@ def main():
     parser.add_argument("--case", action="append", help="Restrict to these scope IDs (repeatable)")
     parser.add_argument("--relabel-native", action="store_true",
                         help="Remeasure an existing C++ operand when the canonical reference changes its role")
+    parser.add_argument("--include-secondary", action="store_true",
+                        help="Measure the existing secondary reference of each selected spectral or diagnostic case")
     parser.add_argument("--kind", choices=("spectra", "prediction", "selection", "folds", "retention", "diagnostics",
                                            "classification"), default="spectra")
     parser.add_argument("--diagnostic-build", choices=("dev-release", "analysis-all"), default="dev-release")
@@ -650,6 +654,8 @@ def main():
     args.out = args.out.resolve()
     if args.out.exists() or args.out.is_relative_to(args.preview.resolve()):
         parser.error("--out must be a new directory outside the matched preview")
+    if args.include_secondary and args.kind not in {"spectra", "diagnostics"}:
+        parser.error("--include-secondary requires a spectral or diagnostic campaign")
     if args.reference_identity:
         if args.kind != "spectra":
             parser.error("--reference-identity applies to --kind spectra")

@@ -70,10 +70,7 @@ def test_a_runner_is_required_for_exactly_the_diagnostics_it_implements():
 
 
 def test_spectral_probe_receives_the_matched_target_and_background(monkeypatch):
-    from benchmarks.cross_binding import (
-        sdk_diagnostic_profiles,
-        spectral_estimator_probe,
-    )
+    from benchmarks.cross_binding import sdk_diagnostic_profiles
 
     profile = next(profile for profile in sdk_diagnostic_profiles.profiles().values()
                    if profile.method == "diagnostics.explain.linear_shap")
@@ -88,7 +85,7 @@ def test_spectral_probe_receives_the_matched_target_and_background(monkeypatch):
         assert kwargs["target_domain"] is arrays["target_domain"]
         return packed, 0.0
 
-    monkeypatch.setattr(spectral_estimator_probe, "probe_transform", probe)
+    monkeypatch.setattr(qualification, "probe_transform", probe)
     operation = runner_config({}, route="spectral_probe")
     actual = qualification.spectral_diagnostic(operation, profile, arrays, profile.parameters)
     assert actual.keys() == expected.keys()

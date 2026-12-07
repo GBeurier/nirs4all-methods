@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import sys
 from collections import defaultdict
@@ -178,14 +179,19 @@ def read_sealed(root: Path, core: Path, node: str, accelerated=ACCELERATED) -> d
     sealed = {}
     for receipt in sorted(root.glob("*/comparison-index.json")):
         index = json.loads(receipt.read_bytes())
+        cases = {}
         for case in index["cases"]:
             key = index["method_id"], case["id"]
-            if key in sealed:
+            if key in sealed or key in cases:
                 raise ValueError(f"{key[0]}/{key[1]}: duplicate build archive cohort")
             paths = {run["id"]: receipt.parent / run["archive"] for run in case["runs"]}
             if set(paths) != {f"python-{build}" for build in (PORTABLE, *accelerated)}:
                 raise ValueError(f"{index['method_id']}/{case['id']}: unexpected sealed builds {sorted(paths)}")
-            records = dict(zip(paths, read_archives(list(paths.values()), core, node), strict=True))
+            cases[key] = paths
+        decoded = read_archives([path for paths in cases.values() for path in paths.values()], core, node)
+        records_by_path = dict(zip((path for paths in cases.values() for path in paths.values()), decoded, strict=True))
+        for key, paths in cases.items():
+            records = {build: records_by_path[path] for build, path in paths.items()}
             sealed[key] = {"root": root, "paths": paths, "records": records}
     return sealed
 
@@ -224,7 +230,8 @@ def project(preview: Path, roots: list[Path], out: Path, core: Path, node: str,
                          read_archives([preview / case["native"] for _, case in cases], core, node), strict=True))
     with TemporaryDirectory(prefix="conformance-", dir=out.parent) as temp:
         staged = Path(temp) / "preview"
-        shutil.copytree(preview, staged)
+        copy_file = os.link if preview.stat().st_dev == Path(temp).stat().st_dev else shutil.copy2
+        shutil.copytree(preview, staged, copy_function=copy_file)
         shown = 0
         for method, case in cases:
             key = (method, case["id"])
@@ -261,6 +268,7 @@ def project(preview: Path, roots: list[Path], out: Path, core: Path, node: str,
                 case["variantArchives"] = links
             scenario["variants"] = [*scenario["variants"], *rows]
             shown += len(rows)
+        (staged / INDEX).unlink()
         write_json_like(staged / INDEX, index)
         staged.rename(out)
     return {"cases": len(cases), "conformance_records": len(cases) * len(accelerated),

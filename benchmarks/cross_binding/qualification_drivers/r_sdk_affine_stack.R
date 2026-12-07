@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 suppressPackageStartupMessages(library(n4m))
-suppressPackageStartupMessages(library(nirs4all))
+arguments <- commandArgs(TRUE)
+direct <- length(arguments) == 2L && identical(arguments[[2L]], "direct")
+if (!direct) suppressPackageStartupMessages(library(nirs4all))
 
 matrix_rows <- function(x) do.call(rbind, lapply(x, unlist, use.names = FALSE))
 binary64 <- function(x) {
@@ -18,9 +20,7 @@ measure <- function(job) {
   colnames(X) <- colnames(query) <- paste0("feature-", seq_len(ncol(X)))
   y <- setNames(as.double(unlist(fit$y)), rownames(X))
   received <- new.env(parent = emptyenv())
-  controller <- nirs4all_controller(
-    name = "qualification-affine-stack",
-    fit = function(x, target) {
+  fit_affine <- function(x, target) {
       received$fit_x <- x
       received$fit_y <- target
       params <- job$params
@@ -28,14 +28,18 @@ measure <- function(job) {
                                               unlist(params$meta_intercept))
       result <- n4m_run_typed(procedure, matrix_rows(params$base_coefficients))
       n4m_model_import_linear_predictor(result$coefficients$value, as.vector(result$intercept$value), nrow(x))
-    },
-    predict = function(state, x) {
+  }
+  predict_affine <- function(state, x) {
       if (identical(rownames(x), rownames(query))) received$evaluate_x <- x
       drop(n4m_predict(state, x))
-    }
-  )
-  model <- nirs4all_fit(nirs4all_pipeline(learner = controller), X, y)
-  prediction <- nirs4all_predict(model, query)
+  }
+  if (direct) {
+    prediction <- predict_affine(fit_affine(X, y), query)
+  } else {
+    controller <- nirs4all_controller(name = "qualification-affine-stack", fit = fit_affine, predict = predict_affine)
+    model <- nirs4all_fit(nirs4all_pipeline(learner = controller), X, y)
+    prediction <- nirs4all_predict(model, query)
+  }
   stopifnot(identical(received$fit_x, X), identical(as.double(received$fit_y), as.double(y)),
             identical(received$evaluate_x, query), length(prediction) == nrow(query))
   list(id = job$id, fit_ids = as.list(rownames(received$fit_x)),
@@ -44,10 +48,11 @@ measure <- function(job) {
        evaluate_x = binary64(t(received$evaluate_x)), predictions = binary64(prediction))
 }
 
-jobs <- jsonlite::fromJSON(commandArgs(TRUE)[1], simplifyVector = FALSE)
+jobs <- jsonlite::fromJSON(arguments[[1L]], simplifyVector = FALSE)
 report <- list(
   cases = lapply(jobs, measure), r_version = as.character(getRversion()),
-  sdk_version = as.character(packageVersion("nirs4all")), n4m_version = as.character(packageVersion("n4m")),
-  library = getLoadedDLLs()[["n4m"]][["path"]], sdk_path = system.file(package = "nirs4all")
+  sdk_version = if (direct) NULL else as.character(packageVersion("nirs4all")),
+  n4m_version = as.character(packageVersion("n4m")),
+  library = getLoadedDLLs()[["n4m"]][["path"]], sdk_path = if (direct) NULL else system.file(package = "nirs4all")
 )
 cat(jsonlite::toJSON(report, auto_unbox = TRUE))

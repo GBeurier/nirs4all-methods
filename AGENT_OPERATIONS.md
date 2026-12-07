@@ -50,9 +50,10 @@ detect. Keep these scientific controls separate from the reference comparisons.
   See the [parity guide](parity/README.md) and
   [ABI ownership and compatibility policy](docs/abi/stability_policy.md).
 - For a runnable SDK operation, add a scenario to the appropriate qualification
-  driver. Seal both runs through Core, then replay each archive with its own
-  execution profile. Compare ordered sample identities and typed outputs.
-  Record supported SDK hosts separately from native bindings. Use
+  driver. Reuse its fixture, parameters and reference version in the standalone
+  driver. Seal the n4a results through Core, then replay each archive with its own
+  execution profile. Compare ordered sample identities and typed outputs. Run each
+  applicable binding, third-party callable and compute variant in both modes. Use
   [SDK pipeline qualification](parity/SCIENTIFIC_QUALIFICATION.md#sdk-pipeline-qualification)
   for the executable commands and public evidence scope.
 

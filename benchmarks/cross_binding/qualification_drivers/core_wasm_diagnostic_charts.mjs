@@ -7,8 +7,8 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const [coreRoot, cohort, mode, chartPath] = process.argv.slice(2);
-if (!coreRoot || !cohort || !chartPath || !['run', 'replay'].includes(mode)) {
-  throw new Error('Usage: node core_wasm_diagnostic_charts.mjs CORE_ROOT EVIDENCE_DIR run|replay DAG_CHART');
+if (!coreRoot || !cohort || !chartPath || !['run', 'replay', 'direct'].includes(mode)) {
+  throw new Error('Usage: node core_wasm_diagnostic_charts.mjs CORE_ROOT EVIDENCE_DIR run|replay|direct DAG_CHART');
 }
 const chart = await import(pathToFileURL(chartPath));
 const core = await import(pathToFileURL(join(coreRoot, 'src/index.js')));
@@ -200,13 +200,20 @@ const wasm = join(methodsDist, 'n4m.wasm');
 const opts = { chartAdapter, methods, methodsWasmSha256: sha(readFileSync(wasm)) };
 const results = [];
 const archives = join(cohort, 'initial-archives');
-mkdirSync(archives, { recursive: true });
+if (mode !== 'direct') mkdirSync(archives, { recursive: true });
 for (const job of jobs) {
   try {
     const bytes = readFileSync(join(cohort, job.input));
     assert.equal(sha(bytes), job.sha);
     const data = new Float64Array(bytes.length / 8);
     new Uint8Array(data.buffer).set(bytes);
+    const params = JSON.parse(job.dsl).steps[0].terminal_procedures[0].params;
+    if (mode === 'direct') {
+      const outputs = JSON.parse(chart.n4mProcedureOutputsJson(run(params, matrix(data, job.width))));
+      results.push({ method: job.method, id: job.id, outputs, input_sha256: job.sha,
+        wasm_sha256: opts.methodsWasmSha256, node: process.version });
+      continue;
+    }
     const source = { X: data, cols: job.width, sampleIds: job.ids };
     const archive = join(archives, job.id + '.n4a');
     let fresh;
@@ -228,7 +235,6 @@ for (const job of jobs) {
     const [measurement] = record.procedure_results;
     assert.deepEqual(measurement.sample_ids, job.ids);
     assert.deepEqual(record.input_data_identities.map(x => x.data_content_fingerprint), [job.dataset.fingerprint]);
-    const params = JSON.parse(job.dsl).steps[0].terminal_procedures[0].params;
     const direct = chart.n4mProcedureOutputsJson(run(params, matrix(data, job.width)));
     assert.deepEqual(measurement.outputs, JSON.parse(direct));
     results.push({ method: job.method, id: job.id, outputs: measurement.outputs, archive_sha256: sha(readFileSync(archive)),

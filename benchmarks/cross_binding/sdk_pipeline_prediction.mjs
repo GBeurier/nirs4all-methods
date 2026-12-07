@@ -19,6 +19,11 @@ export const PAIRED_SPECTRA_PROFILE = "archived-python-sdk-paired-spectra-v1";
 // numbered from one in the owner's output order. Units as the Python SDK states them
 // (spectral_replay_evidence.POSITIONAL_OUTPUT_UNITS).
 export const POSITIONAL_PROFILE = "archived-python-sdk-positional-v1";
+export const NATIVE_BINARY64_PROFILE = "native-binary64-spectra-v1";
+export const NATIVE_BINARY64_POSITIONAL_PROFILE = "native-binary64-positional-v1";
+export const NATIVE_BINARY64_NAMED_AXIS_PROFILE = "native-binary64-named-axis-v1";
+export const isPositionalProfile = profile => [POSITIONAL_PROFILE, NATIVE_BINARY64_POSITIONAL_PROFILE].includes(profile);
+export const isNamedAxisProfile = profile => [NAMED_AXIS_PROFILE, NATIVE_BINARY64_NAMED_AXIS_PROFILE].includes(profile);
 export const POSITIONAL_OUTPUT_UNITS = {
   component_scores: "component index",
   wavelet_coefficients: "coefficient index",
@@ -51,14 +56,23 @@ export function sdkInputPartitions(recipe, dataset) {
   if (recipe.inputProfile === undefined) return dataset;
   const paired = recipe.inputProfile === PAIRED_SPECTRA_PROFILE;
   const archived = recipe.inputProfile === ARCHIVED_SPECTRA_PROFILE || recipe.inputProfile === POSITIONAL_PROFILE || paired;
-  if (!archived && recipe.inputProfile !== "matched-float32-storage-v1") throw new Error("Unsupported SDK input profile.");
+  const native = [NATIVE_BINARY64_PROFILE, NATIVE_BINARY64_POSITIONAL_PROFILE].includes(recipe.inputProfile);
+  if (!archived && !native && recipe.inputProfile !== "matched-float32-storage-v1") throw new Error("Unsupported SDK input profile.");
   const { fit, evaluate } = dataset;
   const materialize = (partition) => {
-    if (partition.x_dtype !== "float32" || !partition.x.every(row => row.every(value => Math.fround(value) === value))) {
+    if (native) {
+      if (partition.x_dtype !== "float64" || !partition.x.every(row => row.every(Number.isFinite))) {
+        throw new Error("Expected finite native binary64 spectra.");
+      }
+    } else if (partition.x_dtype !== "float32" || !partition.x.every(row => row.every(value => Math.fround(value) === value))) {
       throw new Error("Expected archived spectra already stored in binary32.");
     }
     return { ...partition, feature_names: partition.feature_names ?? (partition.x[0] ?? []).map((_, index) => `column-${index}`) };
   };
+  if (native) {
+    if (fit.y !== undefined) throw new Error("The native transform profile has no measured target.");
+    return { fit: { ...materialize(fit), y: fit.x.map((_, row) => [row]) }, evaluate: materialize(evaluate) };
+  }
   if (archived) {
     const y = fit.y === undefined ? fit.x.map((_, row) => [row])
       : fit.y.map(value => (Array.isArray(value) ? value : [value]).map(Math.fround));
@@ -89,7 +103,7 @@ function recipeConfig(recipe) {
         || Object.keys(step).some(key => key !== "class" && key !== "params"))) {
     throw new Error("Expected a sequential JavaScript qualification recipe with class and params steps.");
   }
-  if ((outputKind !== undefined) !== (inputProfile === POSITIONAL_PROFILE)) {
+  if ((outputKind !== undefined) !== isPositionalProfile(inputProfile)) {
     throw new Error("A positional recipe names its output kind, and no other recipe does.");
   }
   return { inputProfile, config };
@@ -173,7 +187,7 @@ export async function sdkSpectra(N4mRolePipeline, methods, recipe, dataset) {
  */
 export async function sdkPositionalOutput(N4mRolePipeline, methods, recipe, dataset) {
   const kind = recipe.outputKind;
-  if (recipe.inputProfile !== POSITIONAL_PROFILE || !Object.hasOwn(POSITIONAL_OUTPUT_UNITS, kind)) {
+  if (!isPositionalProfile(recipe.inputProfile) || !Object.hasOwn(POSITIONAL_OUTPUT_UNITS, kind)) {
     throw new Error("Expected a positional recipe naming one of the SDK's positional output kinds.");
   }
   const { pipeline, evaluation } = await fittedEvaluation(N4mRolePipeline, methods, recipe, dataset);
@@ -211,11 +225,16 @@ export async function sdkNamedAxisSpectra(N4mRolePipeline, methods, recipe, data
   const unit = fit?.axis_unit;
   const binary32 = ({ x, x_dtype: dtype }) => [undefined, "float32"].includes(dtype)
     && x.every(row => row.every(value => Math.fround(value) === value));
-  if (inputProfile !== NAMED_AXIS_PROFILE || typeof N4mRolePipeline.fitSpectra !== "function"
+  const native = inputProfile === NATIVE_BINARY64_NAMED_AXIS_PROFILE;
+  const accepts = native
+    ? ({ x, x_dtype: dtype }) => dtype === "float64" && x.every(row => row.every(Number.isFinite))
+    : binary32;
+  if (!isNamedAxisProfile(inputProfile) || typeof N4mRolePipeline.fitSpectra !== "function"
       || Object.keys(dataset).length !== 2 || typeof unit !== "string" || !unit || evaluate.axis_unit !== unit
       || fit.axis.length !== evaluate.axis.length || fit.axis.some((value, i) => value !== evaluate.axis[i])
-      || !binary32(fit) || !binary32(evaluate) || evaluate.sample_ids.some(id => fit.sample_ids.includes(id))) {
-    throw new Error("Expected a named-axis recipe, a Core with typed spectra and binary32 spectra on one declared axis and unit.");
+      || (native && fit.y !== undefined) || !accepts(fit) || !accepts(evaluate)
+      || evaluate.sample_ids.some(id => fit.sample_ids.includes(id))) {
+    throw new Error("Expected a named-axis recipe and one declared axis and unit with spectra in the profile's stated precision.");
   }
   const typed = ({ sample_ids: sampleIds, x: X }) => ({ sampleIds, X, axis: fit.axis, axisUnit: unit });
   const y = fit.y === undefined ? fit.x.map((_, row) => [row])

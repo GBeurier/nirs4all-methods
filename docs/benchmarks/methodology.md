@@ -1,15 +1,31 @@
 # Qualification methodology
 
+## Shared fixtures
+
+A fixture defines a numerical experiment for one operation. It records the input values and precision, sample and feature identities, any wavelength axis and unit, calibration and evaluation partitions, targets or groups where applicable, the method parameters, and the acceptance rule. The dataset SHA-256 identifies the materialized input used by both CLI and n4a. The run records identify the actual method and reference callables, their versions, and the parameters passed to each.
+
+The standalone drivers also check the values the method receives after materialization. For example, the Python SDK regression fixtures store calibration targets in binary32. The matched C++ and external R calls receive those same target values and can then solve in binary64. The evidence records the effective calibration and evaluation checksums separately from the dataset checksum.
+
+| Fixture property | What it exercises |
+| --- | --- |
+| Tall, square and wide matrices | Changes in the relationship between the number of samples and features. |
+| Normal, heavy-tailed and bounded data, and latent reflectance spectra | Typical variation, outliers, bounded domains and correlated spectral features. |
+| Changes in scale, offset, wavelength units and spacing | Numerical stability and correct handling of physical units and axes. |
+| Zero, constant or nearly degenerate inputs | Exact invariants, stopping rules and expected refusals. |
+| Explicit parameter and seed variations | Distinct algorithm branches and reproducible stochastic behavior. Dataset and algorithm seeds are recorded separately. |
+
+The common set starts with the SDK fixtures and retains independent CLI fixtures when they add a domain, parameter regime or numerical boundary. Examples include exactly zero evaluation rows for L2 normalization and the BEADS waveforms on which the authors' solver is sensitive to rounding. Each retained case is executed in both modes. Within a method, a fixture applies only to operations that accept its inputs and parameters.
+
 ## CLI and n4a
 
-Each comparison identifies an exact method, operation, implementation, version, input and expected output. The catalog exposes two independently executed modes.
+The catalog exposes two independently executed modes of the same experiment. Each loads the same materialized fixture and uses the same method options, reference and output identities.
 
 | Mode | What runs | Evidence |
 | --- | --- | --- |
 | **CLI** (`out-n4a`) | Direct Methods entry points, public bindings, build variants and independent libraries run on matched inputs. | Numerical deltas, explicit verdicts, real implementation and language versions, and local timing when the work is comparable. |
 | **n4a** (`in-n4a`) | A nirs4all SDK executes the recipe for its language. Every alternative within that language uses the same pipeline except for the tested node. | The `.n4a` contains the exact input, recipe, execution metadata and detailed outputs. A replay refits the recipe from those inputs. |
 
-A native pass qualifies the measured native operation and bindings. An n4a pass qualifies the SDK route, method parameters and outputs in that case. The validation matrix has a Native and n4a switch. In n4a mode a grey binding mark means a matched pipeline comparison is still missing, even if a direct binding check passed. **Partially validated** identifies a measured profile with passing comparisons and a reproduced, documented numerical limit on a specific scenario. The original threshold and the out-of-tolerance result remain visible. A comparison outside the documented limit still fails. Consult the method page to decide whether that limitation affects your application. Choose the grid on a catalog card to open the corresponding comparison table. The n4a table also links to the archived runs and replay controls.
+A CLI pass qualifies the measured standalone operation and bindings. An n4a pass qualifies execution through the SDK on the same fixture. The catalog reports the number of fixtures with verified results in both modes. A grey mark identifies a missing comparison in the selected mode. **Partially validated** identifies a measured profile with passing comparisons and a reproduced, documented numerical limit on a specific scenario. The original tolerance and the out-of-tolerance result remain visible. Choose the grid on a catalog card to open its comparison table. The n4a table also links to the archived runs and replay controls.
 
 ## One reference per method
 
@@ -21,13 +37,15 @@ When a reference has a technical replay limit, the method page describes the lim
 
 Third-party implementations are compared with the scientific reference. A binding can qualify against the reference or a matched portable n4m result. Compute variants always use the portable n4m baseline from the same execution mode. In n4a, the table names C++ as the variant comparator when the measured portable pipeline output exactly matches the C++ archive. The table identifies the comparator for each measured result. The card displays Python, R, WASM, Octave and Rust binding families in a fixed order. The matrix lists linked and dynamic Rust separately where measured. A limited comparison uses an alternative scientific protocol or lacks a compatible acceptance rule. When a third-party output agrees within the reference tolerance on matched inputs, the table reports that numerical agreement for those cases.
 
+Third-party coverage is scoped to the operation recorded in the fixture. The column L2 normalization profile freezes the calibration norms and applies them to held-out rows. The scikit-learn MinMaxScaler comparison applies to the separate affine scaling profile. Spectral encoding also has distinct operations, with NumPy SVD for LVSE and scikit-learn NMF for GCU. The SO-PLS NumPy control reproduces the rank-one held-out prediction recipe. The fitted calibration values have their own comparison with R multiblock.
+
 In the Native matrix, green means agreement within tolerance. The C++ column compares the standalone output with the independent reference, or records standalone evidence for an original method. Binding marks summarize their measured agreement with the method’s scientific reference or with portable C++ on matched inputs. Each execution mode counts its own binding results. The CSV reports the open standalone binding checks separately from the open pipeline checks. Third-party implementations are compared with the reference when available. Each marker's tooltip gives the comparison scope.
 
 A substitution candidate requires matched pipeline runs for the original and replacement nodes, with explicit parameter mappings, the same materialized input values and aligned output identities. A standalone scientific control can check the output of a pipeline. It supplies no execution evidence for a reference SDK route. The `.n4a` container records the recipe and results for a run. Execution provenance determines whether it qualifies for the SDK matrix.
 
-## Synthetic datasets and metrics
+## Outputs and acceptance rules
 
-A qualified scenario names its data generation and operation. The synthetic challenge covers tall, square and wide matrices, bounded and heavy-tailed distributions, and latent reflectance spectra. Some protocols vary scale, offset, random seeds or parameters with scientifically distinct behavior. Split identities travel with predictive inputs, so fitting stays within the training partition and comparison uses held-out samples. Stochastic methods distinguish dataset seeds from algorithm seeds.
+Split identities travel with predictive inputs. Fitting uses the calibration partition and comparison uses held-out samples.
 
 The producer declares the outputs and acceptance rule for each test. A regression comparison may measure disagreement in predictions as well as a separate measured RMSE against observed targets. A spectral transform may compare values and its wavelength axis separately. Scenarios that deliberately exercise a mathematical or input-domain refusal record the refusal explicitly.
 
@@ -40,6 +58,8 @@ The R SDK feature-selection cases run the same selector and downstream SIMPLS PL
 The optional component analyses use the analysis-enabled Methods build. [fANOVA](../FANOVA.md) checks main effects, pair interactions and held-out error against the authors' Python implementation on a complete categorical factorial, with two seeds and both bootstrap and deterministic reference controls. The qualification records the distinct forest random streams. [Gaussian mixed effects](../MIXED_EFFECTS.md) compares crossed and nested random-intercept designs under ML and REML against statsmodels MixedLM. The recorded outputs include fixed coefficients, variance components, conditional covariance and log likelihood. The SDK runs preserve calibration and validation inputs separately and seal the measured fields for replay. The standard BLAS and OpenMP presets omit both optional backends. Those variants apply to these analyses only when the corresponding build includes the backend and the native run records it.
 
 The [Kubelka–Munk transform](../methods/pp_kubelka_munk.md) uses `mdatools::prep.ref2km` as its reference in both modes. The qualification adapter converts percent reflectance to fractions and applies the declared clipping interval before calling mdatools. Raw mdatools receives the unclipped fractions. The two percentage scenarios that exercise the clip show their raw-library differences as external warnings. The [inverse transform](../methods/preprocessing_signal_conversion_from_kubelka_munk.md) uses R `stats::uniroot` over the same mdatools function. The cases retain the original analytical NumPy outputs as controls and compare held-out spectra at the archived storage precision.
+
+[Absorbance conversion](../methods/pp_to_absorbance.md) checks both fraction and percentage input. A synthetic percentage case sets `epsilon=0.15` to exercise clipping after division by 100. The normal method default is `epsilon=1e-10` in fractional units. The adapted reference applies the declared floor before calling Astropy Dex. Raw Astropy Dex is a separate measurement, which makes the effect of the floor visible.
 
 ## How to read the tables
 

@@ -223,7 +223,11 @@ n4m_status_t run_cluster_jaccard_matrix(n4m_context_t* ctx, const Params& params
         sizes_a.data(), sizes_b.data());
     if (st != N4M_OK) return st;
     // Counts are at most n <= 2^53 (the kernel refuses more): exact as doubles.
-    std::vector<double> counts(intersections.begin(), intersections.end());
+    std::vector<double> counts;
+    counts.reserve(intersections.size());
+    for (const std::int64_t count : intersections) {
+        counts.push_back(static_cast<double>(count));
+    }
     auto result = std::make_unique<n4m_method_result_s>();
     result->set_double_matrix("jaccard", std::move(jaccard), na, nb);
     result->set_double_matrix("intersections", std::move(counts), na, nb);

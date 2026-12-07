@@ -18,23 +18,29 @@
 # refusal belongs to the SDK contract.
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 1L) stop("Usage: Rscript run_r_diagnostic_cohort.R PLAN", call. = FALSE)
-suppressPackageStartupMessages(library(nirs4all))
+plan <- jsonlite::read_json(args[[1L]])
+direct <- isTRUE(plan$kind %in% c("standalone", "multiblock_standalone"))
+if (direct) {
+  suppressPackageStartupMessages(library(n4m))
+} else {
+  suppressPackageStartupMessages(library(nirs4all))
+}
 native_path <- Sys.getenv("N4M_QUALIFICATION_R_NATIVE_LIBRARY")
 entries <- grep("/libn4m[.]so([.][0-9]+)*$", readLines("/proc/self/maps"), value = TRUE)
 mapped <- unique(normalizePath(sub("^[^/]*", "", entries), mustWork = TRUE))
 if (!nzchar(native_path) || !identical(mapped, normalizePath(native_path, mustWork = TRUE))) {
   stop("The R binding did not load exactly the requested Methods library.", call. = FALSE)
 }
-plan <- jsonlite::read_json(args[[1L]])
 driver <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
 source(file.path(dirname(normalizePath(driver, mustWork = TRUE)),
                  "run_r_diagnostic_supplements.R"))
 version_of <- function(package) as.character(utils::packageVersion(package))
 runtime <- list(
   R = paste(R.version$major, R.version$minor, sep = "."),
-  sdk = "nirs4all-r", sdk_version = version_of("nirs4all"),
-  sdk_library = normalizePath(find.package("nirs4all"), mustWork = TRUE),
-  entrypoint = "nirs4all::nirs4all_fit",
+  sdk = if (direct) NULL else "nirs4all-r",
+  sdk_version = if (direct) NULL else version_of("nirs4all"),
+  sdk_library = if (direct) NULL else normalizePath(find.package("nirs4all"), mustWork = TRUE),
+  entrypoint = if (direct) "n4m public binding" else "nirs4all::nirs4all_fit",
   n4m_r_version = version_of("n4m"),
   n4m_r_library = normalizePath(find.package("n4m"), mustWork = TRUE),
   native_library = mapped,
@@ -406,6 +412,12 @@ output_of <- function(result) {
 
 run_survival <- function(route, fit_x, fit_y, evaluate_x) {
   node <- route$recipe$pipeline[[1L]]
+  if (direct) {
+    constructor <- n4m::n4m_constructor(sub("^n4m:", "", node$operator))
+    fitted <- n4m::n4m_estimator_fit(do.call(constructor, node$parameters), fit_x, fit_y)
+    return(list(id = route$id, fit_ids = as.list(rownames(fit_x)), evaluate_ids = as.list(rownames(evaluate_x)),
+                fields = list(linear_risk = field(as.numeric(predict(fitted, evaluate_x))))))
+  }
   recipe <- list(pipeline = list(list(class = node$operator, params = node$parameters)))
   started <- proc.time()[["elapsed"]]
   fitted <- nirs4all_fit_role_recipe(recipe, fit_x, fit_y)
@@ -491,6 +503,24 @@ run_route <- function(route) {
     list(packed = if (reference) reference_packed(node$entry, data, params) else
       binding_packed(node$entry, data, params))
   }
+  if (identical(plan$kind, "standalone")) {
+    validation <- if (evaluate) sdk_block(dataset$evaluate, axis_names) else NULL
+    observe <- function() {
+      if (!evaluate || identical(node$entry, "fanova")) compute(fit_x, sdk_y, validation) else
+        compute(validation, sdk_y)
+    }
+    computed <- observe()
+    elapsed_ms <- NULL
+    if (isTRUE(route$measure)) {
+      runs <- 100L
+      started <- proc.time()[["elapsed"]]
+      for (iteration in seq_len(runs)) observe()
+      elapsed_ms <- 1000 * (proc.time()[["elapsed"]] - started) / runs
+    }
+    return(c(list(id = route$id, fit_ids = as.list(rownames(fit_x)),
+                  evaluate_ids = if (evaluate) as.list(rownames(validation)) else NULL,
+                  elapsed_ms = elapsed_ms), output_of(computed)))
+  }
   controller_args <- list(
     fit = function(X, y) {
       seen$fit_x <- X
@@ -567,7 +597,20 @@ run_multiblock <- function(job) {
   blocks <- as.integer(unlist(recipe$blocks))
   operation <- recipe$operation
   started <- proc.time()[["elapsed"]]
-  if (identical(operation, "heldout_predict")) {
+  if (direct) {
+    constructor <- n4m::n4m_constructor(sub("^n4m:", "", recipe$operator))
+    fitted <- n4m::n4m_estimator_fit(do.call(constructor, recipe$params), X, Y, blocks = blocks)
+    if (identical(operation, "heldout_predict")) {
+      query <- partition(job$dataset$evaluate)
+      values <- predict(fitted, query)
+    } else {
+      query <- X
+      diagnostic <- switch(operation, block_reconstruction_0 = "block_reconstruction_0",
+                           calibration_fitted = "predictions", stop("Unknown multiblock observation", call. = FALSE))
+      values <- n4m::n4m_fit_result(fitted)[[diagnostic]]
+    }
+    entrypoint <- runtime$entrypoint
+  } else if (identical(operation, "heldout_predict")) {
     model <- nirs4all_fit_role_recipe(list(pipeline = list(list(class = recipe$operator, params = recipe$params))),
                                      X, Y, fit_inputs = list(blocks = blocks))
     stopifnot(identical(model$fit_sample_ids, rownames(X)))
@@ -617,7 +660,7 @@ if (identical(plan$kind, "optional_backends")) {
   cat(jsonlite::toJSON(list(runtime = runtime, optional_backends = optional_backends()),
                        auto_unbox = TRUE, null = "null"))
 } else {
-  runs <- lapply(plan$routes, if (identical(plan$kind, "multiblock")) run_multiblock else run_route)
+  runs <- lapply(plan$routes, if (isTRUE(plan$kind %in% c("multiblock", "multiblock_standalone"))) run_multiblock else run_route)
   # Seventeen significant digits round-trip every double exactly.
   cat(jsonlite::toJSON(list(runtime = runtime, runs = runs), auto_unbox = TRUE,
                        digits = I(17), null = "null"))

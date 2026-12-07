@@ -123,7 +123,11 @@ from benchmarks.cross_binding.pipeline_qualification import (
 )
 from benchmarks.cross_binding.qualification_scenarios import SCENARIOS, generate
 from benchmarks.cross_binding.reference_identity_proof import worker_module
-from benchmarks.cross_binding.reference_identity_worker import calibration_column_norms
+from benchmarks.cross_binding.reference_identity_worker import (
+    ASTROPY_FLOORED_ABSORBANCE,
+    ASTROPY_RAW_ABSORBANCE,
+    calibration_column_norms,
+)
 from benchmarks.cross_binding.sdk_execution_attestation import (
     attestation_for,
     attesting,
@@ -137,14 +141,17 @@ from benchmarks.cross_binding.spectral_estimator_probe import (
     probe_transform,
 )
 from benchmarks.cross_binding.spectral_live_evidence import (
+    ABSORBANCE,
     BEADS_PARAMS,
     BEADS_TOOLBOX_VERSION,
     FITTED_LOG_REFERENCE,
     POSITIONAL_CROP_REFERENCE,
+    absorbance_inputs,
     alignment_cases,
     exhaustive_cow,
     exhaustive_dtw,
     fitted_log_offset,
+    fraction_signal,
     intervals_reference,
     log_with_offset,
     octave_beads,
@@ -811,7 +818,11 @@ def astropy_percent_to_dimensionless(X, *, axis, **options):
 
 
 def astropy_dimensionless_to_dex(X, *, axis, **options):
-    return _claimed("astropy.units dimensionless to dex", X, options)
+    return _claimed(ASTROPY_RAW_ABSORBANCE, X, options)
+
+
+def astropy_floored_dimensionless_to_dex(X, *, axis, **options):
+    return _claimed(ASTROPY_FLOORED_ABSORBANCE, X, options)
 
 
 def astropy_dex_to_dimensionless(X, *, axis, **options):
@@ -828,7 +839,8 @@ def min_max_scaler_white_dark(X, *, axis, **options):
 CLAIMED_REFERENCES = {
     "astropy.units dimensionless to percent": astropy_dimensionless_to_percent,
     "astropy.units percent to dimensionless": astropy_percent_to_dimensionless,
-    "astropy.units dimensionless to dex": astropy_dimensionless_to_dex,
+    ASTROPY_RAW_ABSORBANCE: astropy_dimensionless_to_dex,
+    ASTROPY_FLOORED_ABSORBANCE: astropy_floored_dimensionless_to_dex,
     "astropy.units dex to dimensionless": astropy_dex_to_dimensionless,
     "sklearn.preprocessing.MinMaxScaler (white and dark reference rows)": min_max_scaler_white_dark,
 }
@@ -1800,11 +1812,6 @@ def scatter_witness(X):
     return output
 
 
-def fraction_signal(X):
-    """Map the generated spectrum monotonically to fractions strictly inside (0, 1)."""
-    return 0.015 + 0.97 * (0.5 + 0.5 * np.tanh(X / 3))
-
-
 def percent_signal(X):
     return 100 * fraction_signal(X)
 
@@ -1910,20 +1917,6 @@ def collect_scatter_signal(output: Path, core_sdk: Path, node: str) -> None:
         profiles.extend(
             [
                 TransformProfile(
-                    f"{prefix}.to_absorbance",
-                    "astropy.units dimensionless to dex",
-                    {**params, "epsilon": bound},
-                    "n4m.roles.ToAbsorbance",
-                    {**params, "epsilon": bound, "clip_negative": True},
-                    astropy_version,
-                    variant,
-                    f"positive transmittance {unit}",
-                    prepare,
-                    # astropy's Dex conversion has no lower bound: where the recorded floor binds the two disagree,
-                    # and that measured limitation is recorded with its size, not asserted away.
-                    record_failure=True,
-                ),
-                TransformProfile(
                     f"{prefix}.from_absorbance",
                     "astropy.units dex to dimensionless",
                     params,
@@ -1959,6 +1952,68 @@ def collect_scatter_signal(output: Path, core_sdk: Path, node: str) -> None:
             ]
         )
     collect_same_width(profiles, output, core_sdk, node)
+
+
+    if _SELECTED_METHODS is None or ABSORBANCE in _SELECTED_METHODS:
+        collect_absorbance(output / ABSORBANCE, core_sdk, node, astropy_version)
+
+
+def collect_absorbance(output: Path, core_sdk: Path, node: str, astropy_version: dict) -> None:
+    """Archive live Methods, floored Astropy, and stock Dex on the same fixtures."""
+    native, sdk = runtime_versions(Path(library_path()).resolve())
+    cases = []
+    for name, percent, epsilon, _, fit, evaluate in absorbance_inputs():
+        unit = "percent" if percent else "fraction"
+        case_id = f"{name}-{unit}"
+        axis = np.linspace(4100.0, 6200.0, fit.shape[1]).tolist()
+        domain = "percentage in (0, 100)" if percent else "fraction in (0, 1)"
+        inputs = {
+            block: {
+                "sample_ids": [f"{name}-{block}-{i + 1}" for i in range(len(values))],
+                "x": values.tolist(),
+                "x_dtype": "float32",
+                "axis": axis,
+                "axis_unit": UNIT,
+                "signal_domain": f"positive transmittance {domain}",
+            }
+            for block, values in (("fit", fit), ("evaluate", fit if evaluate is None else evaluate))
+        }
+        params = {"is_percent": percent, "epsilon": epsilon}
+        profile = TransformProfile(
+            ABSORBANCE, ASTROPY_FLOORED_ABSORBANCE, params, "n4m.roles.ToAbsorbance",
+            {**params, "clip_negative": True}, astropy_version,
+        )
+        recipes = profile.alternatives()
+        recipes.extend(recipe_alternatives(recipes[0]["recipe"], "transform", [{
+            "id": "astropy-raw-dex",
+            "role": "third_party",
+            "implementation": {"operator": ASTROPY_RAW_ABSORBANCE, "params": {"is_percent": percent}},
+        }]))
+        runs = []
+        for recipe in recipes:
+            result, route, elapsed = sdk_transform(case_id, inputs, recipe["recipe"])
+            if (result["axis"] != axis or result["axis_unit"] != UNIT
+                    or result["sample_ids"] != inputs["evaluate"]["sample_ids"]):
+                raise ValueError(f"{case_id}: altered evaluation coordinates or identities")
+            versions = native if recipe["role"] == "binding" else astropy_version
+            runs.append({**recipe, "mode": "in-n4a", "outputs": [result],
+                         "runtime": sdk_run_runtime({**sdk, **versions}, route, elapsed)})
+        reference, binding, raw_dex = (run["outputs"][0] for run in runs)
+        comparisons = [
+            compare(binding, reference, f"SDK-hosted Methods vs {ASTROPY_FLOORED_ABSORBANCE}", 5e-7),
+            compare(raw_dex, reference, f"Stock Dex vs {ASTROPY_FLOORED_ABSORBANCE}", 5e-7, record_failure=True),
+        ]
+        comparisons[0].update(left="python-binding", right="python-reference")
+        comparisons[1].update(
+            left="astropy-raw-dex",
+            right="python-reference",
+            external_note=(
+                "Stock Astropy Dex uses the supplied transmittance directly. "
+                "The adapted reference applies the declared epsilon floor."
+            ),
+        )
+        cases.append({"id": case_id, "inputs": inputs, "runs": runs, "comparisons": comparisons})
+    collect({"method_id": ABSORBANCE, "cases": cases}, "transform", output, core_sdk, node)
 
 
 def collect_simple_scale_constant(output: Path, core_sdk: Path, node: str) -> None:

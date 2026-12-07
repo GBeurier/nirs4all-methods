@@ -39,26 +39,95 @@ typed_value <- function(item) {
     bool = isTRUE(item$bool),
     enum = item$text,
     double_array = vapply(item$list, from_bits, numeric(1)),
+    int_array = vapply(item$integers, as.integer, integer(1)),
     stop("unsupported parameter type ", item$type, call. = FALSE))
 }
 constructors <- getFromNamespace(".n4m_method_constructors", "n4m")
 
 run_case <- function(item) {
+  operation <- if (is.null(item$operation)) "transform" else item$operation
   files <- item$files
   x <- matrix_of(files$x, item$rows, item$x_cols)
-  evaluation <- if (nzchar(files$x_eval)) matrix_of(files$x_eval, item$eval_rows, item$x_cols) else x
   y <- if (nzchar(files$y)) matrix_of(files$y, item$rows, item$y_cols) else NULL
-  axis <- if (nzchar(files$axis)) read_f64(files$axis) else NULL
-  target <- if (nzchar(files$x_target)) matrix_of(files$x_target, item$target_rows, item$x_cols) else NULL
   params <- lapply(item$params, typed_value)
   names(params) <- vapply(item$params, function(p) p$name, character(1))
   constructor <- constructors[[item$method_id]]
   if (is.null(constructor)) stop("no n4m R constructor for ", item$method_id, call. = FALSE)
   model <- do.call(getExportedValue("n4m", constructor), params)
-  fitted <- n4m_estimator_fit(model, x, y, axis = axis, X_target = target)
-  out <- n4m_estimator_transform(fitted, evaluation)
+  if (operation == "split") {
+    groups <- if (is.null(item$groups_decimal)) NULL else unlist(item$groups_decimal)
+    folds <- lapply(n4m_split(model, x, y, groups), function(fold) {
+      list(train = as.list(fold$train - 1), test = as.list(fold$test - 1))
+    })
+    return(list(status = "ok", folds = folds))
+  }
+  evaluation <- if (nzchar(files$x_eval)) matrix_of(files$x_eval, item$eval_rows, item$x_cols) else x
+  axis <- if (nzchar(files$axis)) read_f64(files$axis) else NULL
+  target <- if (nzchar(files$x_target)) matrix_of(files$x_target, item$target_rows, item$x_cols) else NULL
+  weights <- if (!is.null(files$sample_weight) && nzchar(files$sample_weight)) read_f64(files$sample_weight) else NULL
+  if (operation == "procedure") {
+    bits <- function(value) paste(sprintf("%02x", as.integer(
+      writeBin(as.double(value), raw(), size = 8L, endian = "big"))), collapse = "")
+    if (inherits(model, "n4m_augmenter")) {
+      augmented <- n4m_augment(model, x, y, axis)
+      raw <- list(list(name = "X", kind = "double_matrix", value = augmented$X),
+                  list(name = "Y", kind = "double_matrix", value = augmented$Y),
+                  list(name = "partner_indices", kind = "int64_vector",
+                       value = as.character(augmented$lineage$partner_indices - 1)),
+                  list(name = "primary_weights", kind = "double_matrix",
+                       value = matrix(augmented$lineage$primary_weights, ncol = 1L)))
+    } else {
+      raw <- n4m_run_typed(model, x, y, axis = axis, X_target = target,
+                           fold_ids = unlist(item$fit_inputs$fold_ids),
+                           labels = unlist(item$category_inputs$labels),
+                           groups = unlist(item$category_inputs$groups))
+    }
+    outputs <- lapply(raw, function(entry) {
+      value <- entry$value
+      if (entry$kind == "scalar") return(list(name = entry$name, kind = entry$kind, value = bits(value)))
+      values <- if (entry$kind == "double_matrix") {
+        lapply(seq_len(nrow(value)), function(row) as.list(vapply(value[row, ], bits, character(1))))
+      } else as.list(value)
+      list(name = entry$name, kind = entry$kind, values = values)
+    })
+    return(list(status = "ok", outputs = unname(outputs), numeric_encoding = "f64be-hex"))
+  }
+  result <- list(status = "ok")
+  if (!is.null(files$external_parameter) && nzchar(files$external_parameter)) {
+    tail <- lapply(request$terminal$params, typed_value)
+    names(tail) <- vapply(request$terminal$params, function(p) p$name, character(1))
+    pipeline <- n4m_role_pipeline(list(list(method_id = item$method_id, params = params),
+                                      list(method_id = request$terminal$method_id, params = tail)))
+    fitted <- n4m_estimator_fit(pipeline, x, y, external_parameter = read_f64(files$external_parameter))
+    out <- n4m_estimator_transform(fitted, evaluation, external_parameter = read_f64(files$evaluate_parameter))
+  } else if (operation == "augment") {
+    out <- n4m_augment(model, x, axis = axis)
+  } else if (operation %in% c("predict_labels", "decision_scores", "predict_probabilities")) {
+    fitted <- n4m_estimator_fit(model, x, as.vector(y))
+    type <- switch(operation, predict_labels = "class", decision_scores = "decision",
+                   predict_probabilities = "prob")
+    out <- as.matrix(predict(fitted, evaluation, type = type))
+  } else {
+    fitted <- n4m_estimator_fit(model, x, y, axis = axis, X_target = target, sample_weight = weights,
+                                blocks = unlist(item$fit_inputs$blocks),
+                                feature_groups = unlist(item$fit_inputs$feature_groups),
+                                fold_ids = unlist(item$fit_inputs$fold_ids))
+    out <- switch(operation,
+      predict = predict(fitted, evaluation),
+      retention = matrix(as.double(n4m_sample_mask(fitted, evaluation, y)), ncol = 1L),
+      n4m_estimator_transform(fitted, evaluation))
+    if (isTRUE(item$observe_calibration)) {
+      calibrated <- n4m_estimator_transform(fitted, x)
+      writeBin(as.double(t(calibrated)), paste0(item$output, ".calibration"), size = 8L, endian = "little")
+    }
+    if (isTRUE(item$observe_axis)) {
+      fitted_result <- n4m_fit_result(fitted)
+      writeBin(as.double(fitted_result$axis), paste0(item$output, ".axis"), size = 8L, endian = "little")
+      result$axis_unit <- as.list(fitted_result$axis_unit)
+    }
+  }
   writeBin(as.double(t(out)), item$output, size = 8L, endian = "little")
-  list(status = "ok", rows = nrow(out), cols = ncol(out))
+  c(result, list(rows = nrow(out), cols = ncol(out)))
 }
 
 mapped_libraries <- function() {

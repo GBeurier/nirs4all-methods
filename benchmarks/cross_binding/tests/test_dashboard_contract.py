@@ -20,7 +20,7 @@ def test_catalog_without_receipts_keeps_every_documented_method():
     assert set(methods) == {entry["id"] for entry in index}
     for entry in index:
         method = methods[entry["id"]]
-        assert method == {
+        expected = {
             "id": entry["id"],
             "name": entry["name"],
             "family": entry["family"],
@@ -28,4 +28,7 @@ def test_catalog_without_receipts_keeps_every_documented_method():
             "documentation": f"methods/{entry['page']}.html",
             "scenarios": [],
         }
+        if entry["id"] == "models.ensembles.moment_stack":
+            expected["validation"] = {"category": "original", "status": "pending"}
+        assert method == expected
         assert (DOCS / "methods" / f"{entry['page']}.md").is_file()

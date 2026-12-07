@@ -433,7 +433,11 @@ fn fit_keep_mask_reports_the_filters_of_the_fit_and_retention_recipes_have_no_mo
         .unwrap();
     assert_eq!(retention.fit_keep_mask(&ctx, train.rows).unwrap(), kept);
     let refused = retention.predict(&ctx, train.view(), None).unwrap_err();
-    assert!(refused.message.contains("unsupported"), "{}", refused.message);
+    assert!(
+        refused.message.contains("unsupported"),
+        "{}",
+        refused.message
+    );
 }
 
 #[test]
@@ -445,7 +449,11 @@ fn external_parameter_reaches_epo_and_the_encoder_role_scores_like_the_standalon
     let targets = Dense::new(&fx["y_train"]);
     let test = Dense::new(&fx["x_test"]);
     let y = &targets.data;
-    let d: Vec<f64> = y.iter().enumerate().map(|(i, v)| 0.1 * v + 0.05 * (i % 7) as f64).collect();
+    let d: Vec<f64> = y
+        .iter()
+        .enumerate()
+        .map(|(i, v)| 0.1 * v + 0.05 * (i % 7) as f64)
+        .collect();
     let d_new: Vec<f64> = (0..test.rows).map(|i| 0.3 - 0.11 * i as f64).collect();
     let mut epo_params = Params::new(&ctx, "preprocessing.orthogonalization.epo").unwrap();
     epo_params.set("scale", &ParamValue::Bool(true)).unwrap();
@@ -455,10 +463,17 @@ fn external_parameter_reaches_epo_and_the_encoder_role_scores_like_the_standalon
     ];
     // d = y is the derived-D fit: the same fitted states.
     let mut derived = RolePipeline::new(&ctx, &steps).unwrap();
-    derived.fit(&ctx, &FitInputs::new(train.view()).y(targets.view())).unwrap();
+    derived
+        .fit(&ctx, &FitInputs::new(train.view()).y(targets.view()))
+        .unwrap();
     let mut explicit = RolePipeline::new(&ctx, &steps).unwrap();
     explicit
-        .fit(&ctx, &FitInputs::new(train.view()).y(targets.view()).external_parameter(y))
+        .fit(
+            &ctx,
+            &FitInputs::new(train.view())
+                .y(targets.view())
+                .external_parameter(y),
+        )
         .unwrap();
     assert_eq!(
         explicit.export_states(&ctx, false).unwrap(),
@@ -466,36 +481,74 @@ fn external_parameter_reaches_epo_and_the_encoder_role_scores_like_the_standalon
     );
     let mut measured = RolePipeline::new(&ctx, &steps).unwrap();
     measured
-        .fit(&ctx, &FitInputs::new(train.view()).y(targets.view()).external_parameter(&d))
+        .fit(
+            &ctx,
+            &FitInputs::new(train.view())
+                .y(targets.view())
+                .external_parameter(&d),
+        )
         .unwrap();
     let with_d = measured
-        .transform_with_inputs(&ctx, &FitInputs::new(test.view()).external_parameter(&d_new), None)
+        .transform_with_inputs(
+            &ctx,
+            &FitInputs::new(test.view()).external_parameter(&d_new),
+            None,
+        )
         .unwrap();
     assert_ne!(with_d, measured.transform(&ctx, test.view(), None).unwrap());
     // Without the external parameter: the calibration-only transform.
     assert_eq!(
-        measured.transform_with_inputs(&ctx, &FitInputs::new(test.view()), None).unwrap(),
+        measured
+            .transform_with_inputs(&ctx, &FitInputs::new(test.view()), None)
+            .unwrap(),
         measured.transform(&ctx, test.view(), None).unwrap()
     );
     let short = measured
-        .transform_with_inputs(&ctx, &FitInputs::new(test.view()).external_parameter(&d_new[1..]), None)
+        .transform_with_inputs(
+            &ctx,
+            &FitInputs::new(test.view()).external_parameter(&d_new[1..]),
+            None,
+        )
         .unwrap_err();
-    assert!(short.message.contains("external_parameter"), "{}", short.message);
+    assert!(
+        short.message.contains("external_parameter"),
+        "{}",
+        short.message
+    );
     let targets_refused = measured
         .transform_with_inputs(&ctx, &FitInputs::new(test.view()).y(test.view()), None)
         .unwrap_err();
-    assert!(targets_refused.message.contains("not a transform input"), "{}", targets_refused.message);
-    let mut unused =
-        RolePipeline::new(&ctx, &[("preprocessing.scatter.snv", None), ("models.regularized.ridge", None)])
-            .unwrap();
+    assert!(
+        targets_refused.message.contains("not a transform input"),
+        "{}",
+        targets_refused.message
+    );
+    let mut unused = RolePipeline::new(
+        &ctx,
+        &[
+            ("preprocessing.scatter.snv", None),
+            ("models.regularized.ridge", None),
+        ],
+    )
+    .unwrap();
     let refused = unused
-        .fit(&ctx, &FitInputs::new(train.view()).y(targets.view()).external_parameter(&d))
+        .fit(
+            &ctx,
+            &FitInputs::new(train.view())
+                .y(targets.view())
+                .external_parameter(&d),
+        )
         .unwrap_err();
-    assert!(refused.message.contains("not used by any step"), "{}", refused.message);
+    assert!(
+        refused.message.contains("not used by any step"),
+        "{}",
+        refused.message
+    );
 
     for kind in [SpectralEncodingKind::Lvse, SpectralEncodingKind::Gcu] {
         let mut options = SpectralEncodingOptions::new(kind);
-        let mut params = Params::new(&ctx, "preprocessing.feature_selection.spectral_encoding").unwrap();
+        let mut params =
+            Params::new(&ctx, "preprocessing.feature_selection.spectral_encoding").unwrap();
         match kind {
             SpectralEncodingKind::Lvse => {
                 (options.width, options.rank) = (4, 2);
@@ -513,12 +566,17 @@ fn external_parameter_reaches_epo_and_the_encoder_role_scores_like_the_standalon
         let mut pipeline = RolePipeline::new(
             &ctx,
             &[
-                ("preprocessing.feature_selection.spectral_encoding", Some(&params)),
+                (
+                    "preprocessing.feature_selection.spectral_encoding",
+                    Some(&params),
+                ),
                 ("models.regularized.ridge", None),
             ],
         )
         .unwrap();
-        pipeline.fit(&ctx, &FitInputs::new(train.view()).y(targets.view())).unwrap();
+        pipeline
+            .fit(&ctx, &FitInputs::new(train.view()).y(targets.view()))
+            .unwrap();
         let mut encoder = SpectralEncoder::new(options).unwrap();
         encoder.fit(train.view()).unwrap();
         assert_eq!(

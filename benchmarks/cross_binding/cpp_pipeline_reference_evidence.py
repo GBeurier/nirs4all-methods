@@ -55,6 +55,7 @@ ORIGINAL_WORKFLOWS = {
     "aom_pop.linear_stack_compress": "native-affine-compression",
 }
 ORIGINAL_WORKFLOW_TOLERANCE = 1e-12
+FITTED_AXIS_RTOL = 2e-15
 
 
 def _classification(case):
@@ -572,7 +573,7 @@ def external_comparisons(case, primary, cpp, reference, *, matched_final_refit=F
     rule = {"atol": case["tolerance"], "rtol": case.get("relativeTolerance", 0.0)}
     return {
         "referenceComparison": spectral_comparison(results, "cpp", "reference", "cpp_pipeline_vs_reference",
-                                                   rule, axis_rtol=2e-15, binary32_right=adopted),
+                                                   rule, axis_rtol=FITTED_AXIS_RTOL, binary32_right=adopted),
         "bindingComparison": spectral_comparison(results, "cpp", "binding", "cpp_pipeline_vs_binding",
                                                  {"atol": 0.0, "rtol": 0.0}),
     }

@@ -38,6 +38,7 @@ function parameterValue(item) {
         case "bool": return item.bool;
         case "enum": return item.text;
         case "double_array": return Float64Array.from(item.list, doubleFromBits);
+        case "int_array": return item.integers;
         default: throw new Error(`unsupported parameter type ${item.type}`);
     }
 }
@@ -56,18 +57,78 @@ function run(item) {
     const y = files.y ? { data: float64(files.y), rows: item.rows, cols: item.y_cols } : undefined;
     const inputs = {};
     if (files.axis) inputs.axis = float64(files.axis);
+    if (files.sample_weight) inputs.sampleWeight = float64(files.sample_weight);
     if (files.x_target) inputs.XTarget = { data: float64(files.x_target), rows: item.target_rows, cols: item.x_cols };
+    if (item.fit_inputs?.blocks) inputs.blocks = item.fit_inputs.blocks;
+    if (item.fit_inputs?.feature_groups) inputs.featureGroups = item.fit_inputs.feature_groups;
+    if (item.fit_inputs?.fold_ids) inputs.foldIds = item.fit_inputs.fold_ids;
+    for (const [name, values] of Object.entries(item.category_inputs ?? {})) {
+        inputs[name] = BigInt64Array.from(values, BigInt);
+    }
     const params = {};
     for (const param of item.params) params[param.name] = parameterValue(param);
+    if (files.external_parameter) {
+        const tail = Object.fromEntries(request.terminal.params.map(param => [param.name, parameterValue(param)]));
+        const pipeline = api.RolePipeline.fromSteps([[item.method_id, params], [request.terminal.method_id, tail]]);
+        try {
+            pipeline.fit(x, y, { externalParameter: float64(files.external_parameter) });
+            const output = pipeline.transform(evaluation, undefined, { externalParameter: float64(files.evaluate_parameter) });
+            const { data } = output;
+            writeFileSync(item.output, Buffer.from(data.buffer, data.byteOffset, data.byteLength));
+            return { status: "ok", rows: output.rows, cols: output.cols };
+        } finally {
+            pipeline.dispose();
+        }
+    }
     const Role = api.methodClass(item.method_id);
     const model = new Role(params);
     try {
-        model.fit(x, y, inputs);
-        const output = model.transform(evaluation);
+        if (item.operation === "procedure") {
+            const number = value => Number.isFinite(value) ? value : String(value);
+            const outputs = model.runTyped(x, y, inputs).map(({ name, kind, value }) => {
+                if (kind === "scalar") return { name, kind, value: number(value) };
+                const values = kind === "double_matrix"
+                    ? Array.from({ length: value.rows }, (_, row) =>
+                        Array.from(value.data.subarray(row * value.cols, (row + 1) * value.cols), number))
+                    : kind === "int64_vector" ? Array.from(value, String) : Array.from(value);
+                return { name, kind, values };
+            });
+            return { status: "ok", outputs };
+        }
+        let output;
+        const result = { status: "ok" };
+        if (item.operation === "augment") {
+            output = model.augment(x, inputs.axis);
+        } else {
+            const classifier = ["predict_labels", "decision_scores", "predict_probabilities"].includes(item.operation);
+            model.fit(x, classifier ? y.data : y, inputs);
+            switch (item.operation) {
+                case "predict": output = model.predict(evaluation); break;
+                case "predict_labels":
+                    output = { data: Float64Array.from(model.predictLabels(evaluation)), rows: evaluation.rows, cols: 1 };
+                    break;
+                case "decision_scores": output = model.decisionFunction(evaluation); break;
+                case "predict_probabilities": output = model.predictProba(evaluation); break;
+                case "retention":
+                    output = { data: Float64Array.from(model.getMask(evaluation, y?.data)), rows: evaluation.rows, cols: 1 };
+                    break;
+                default: output = model.transform(evaluation);
+            }
+            if (item.observe_calibration) {
+                const { data } = model.transform(x);
+                writeFileSync(`${item.output}.calibration`, Buffer.from(data.buffer, data.byteOffset, data.byteLength));
+            }
+            if (item.observe_axis) {
+                const { axis, axis_unit } = model.fitResult();
+                const { data } = axis;
+                writeFileSync(`${item.output}.axis`, Buffer.from(data.buffer, data.byteOffset, data.byteLength));
+                result.axis_unit = axis_unit;
+            }
+        }
         writeFileSync(item.output, Buffer.from(output.data.buffer, output.data.byteOffset, output.data.byteLength));
-        return { status: "ok", rows: output.rows, cols: output.cols };
+        return { ...result, rows: output.rows, cols: output.cols };
     } finally {
-        model.dispose();
+        model.dispose?.();
     }
 }
 

@@ -12,7 +12,6 @@ from benchmarks.cross_binding.build_conformance import (
 )
 from benchmarks.cross_binding.method_operations import (
     FEATURE_PROTOCOL,
-    PREFLIGHT,
     SELECTION_PROTOCOL,
     describe,
     excused,
@@ -24,8 +23,10 @@ from scripts.sdk_release_matrix import (
     _cell_state,
     build_matrix,
     gap_message,
+    missing_cli_routes,
     native_obligations,
     package_id,
+    shared_fixture_alignment,
 )
 
 METHOD = "models.pls.pls_regression"
@@ -43,6 +44,77 @@ MATCHED_ROUTES = {
                               "native_library_sha256": PORTABLE_SHA, "methods_binding_linkage": "dynamic"}),
 }
 DATASET = json.dumps({"fit": [1, 2], "evaluate": [3]}).encode()
+
+
+def test_shared_fixture_coverage_requires_the_executed_cpp_route_and_identical_dataset():
+    cases = [
+        {"id": "tall", "qualifying": True, "dataset_sha256": PORTABLE_SHA},
+        {"id": "wide", "qualifying": True, "dataset_sha256": BLAS_SHA},
+    ]
+    matrix = {"methods": {METHOD: {"scopes": cases}}}
+    cli = [
+        {"pairedPipelineCase": "tall", "pairedDatasetSha256": BLAS_SHA, "status": "pass",
+         "native": {"executionRoute": "native_c_abi"}},
+        {"pairedPipelineCase": "wide", "pairedDatasetSha256": BLAS_SHA, "status": "pass",
+         "native": {"executionRoute": "python"}},
+    ]
+    composition = {"methods": [{"id": METHOD, "scenarios": cli}]}
+    alignment = shared_fixture_alignment(composition, matrix)
+    assert (alignment["paired"], alignment["required"]) == (0, 2)
+
+    cli[0]["pairedDatasetSha256"] = PORTABLE_SHA
+    cli[0]["status"] = "fail"
+    alignment = shared_fixture_alignment(composition, matrix)
+    assert alignment["methods"][METHOD] == {"required": 2, "paired": 1, "missing": ["wide"]}
+
+    # A verified alias of the tall experiment does not require another execution.
+    cases[0]["analysis_scope"] = {"id": "tall", "members": ["tall", "tall-replay"]}
+    cases.append({**cases[0], "id": "tall-replay"})
+    assert shared_fixture_alignment(composition, matrix)["methods"][METHOD] == alignment["methods"][METHOD]
+
+
+def test_available_routes_need_their_own_result_on_the_shared_fixture():
+    scope = {"id": "tall", "qualifying": True, "dataset_sha256": PORTABLE_SHA,
+             "bindings": {"r": {"status": "covered_by_matched_check"}},
+             "compute": {"blas-on": {"status": "covered", "comparator": "portable"},
+                         "omp-on": {"status": "covered", "axis": "build conformance"}},
+             "third_parties": {"python:numpy": {"status": "missing_not_applicable"},
+                               "r:pls": {"status": "covered", "version": ["2.8-5"]}}}
+    matrix = {"methods": {METHOD: {"scopes": [scope]}}}
+    cli = {"pairedPipelineCase": "tall", "pairedDatasetSha256": BLAS_SHA,
+           "native": {"executionRoute": "native_c_abi"},
+           "variants": [{"implementationType": "binding", "bindingRoute": "r", "nativeCheck": "pass"},
+                        {"implementationType": "build", "buildProfile": "blas-on", "nativeCheck": "pass"}],
+           "reference": {"name": "pls", "language": "R", "status": "measured", "version": "2.8-5"}}
+    composition = {"methods": [{"id": METHOD, "scenarios": [cli]}]}
+    assert {(row["kind"], row["route"]) for row in missing_cli_routes(composition, matrix)} == {
+        ("binding", "r"), ("compute", "blas-on"), ("third_party", "r:pls"),
+    }
+    cli["pairedDatasetSha256"] = PORTABLE_SHA
+    assert missing_cli_routes(composition, matrix) == []
+    cli["variants"][0]["nativeCheck"] = "fail"
+    assert [row["route"] for row in missing_cli_routes(composition, matrix)] == ["r"]
+    cli["reference"]["version"] = "2.8-4"
+    assert [row["route"] for row in missing_cli_routes(composition, matrix)] == ["r", "r:pls"]
+
+
+def test_one_callable_does_not_cover_another_callable_of_the_same_version():
+    scope = {"id": "tall", "qualifying": True, "dataset_sha256": PORTABLE_SHA,
+             "bindings": {}, "compute": {},
+             "third_parties": {"r:pls": {"status": "covered", "version": ["2.8-5"]}},
+             "third_party_calls": {"r:pls": [("pls::pcr", "2.8-5"), ("pls::plsr", "2.8-5")]}}
+    cli = {"pairedPipelineCase": "tall", "pairedDatasetSha256": PORTABLE_SHA,
+           "native": {"executionRoute": "native_c_abi"},
+           "reference": {"name": "pls", "language": "R", "status": "measured", "version": "2.8-5",
+                         "symbol": "pls::pcr"}}
+    composition = {"methods": [{"id": METHOD, "scenarios": [cli]}]}
+    matrix = {"methods": {METHOD: {"scopes": [scope]}}}
+    assert missing_cli_routes(composition, matrix) == [
+        {"method": METHOD, "scope": "tall", "kind": "third_party", "route": "r:pls",
+         "callable": "pls::plsr", "version": "2.8-5"}
+    ]
+    cli["libraries"] = [{**cli["reference"], "symbol": "pls::plsr", "referenceCheck": "pass"}]
+    assert missing_cli_routes(composition, matrix) == []
 
 
 def write_archive(path, role, runtime, dataset=DATASET, language="Python", pipeline=(), result=b"{}",
@@ -368,10 +440,13 @@ def test_n4a_binding_divergence_is_cleared_only_by_a_pass_or_the_matching_limit_
     scenario.update(canonicalReferenceOperand="reference", reviewedLimit=limit,
                     native={"name": "n4m", "referenceCheck": "fail"})
     rows = {row["name"]: row for row in scenario["variants"]}
+    rows["BLAS"]["referenceCheck"] = "fail"                                 # agrees with portable C++
     rows["r"]["referenceCheck"] = "pass"                                    # agrees with the reference
-    rows["js_wasm"]["referenceCheck"] = "fail"                              # fails the reference, no proof
-    rows["octave"].update(referenceCheck="fail", reviewedReferenceLimit=limit)
-    rows["rust_linked"].update(referenceCheck="fail", reviewedReferenceLimit="A different reviewed limit.")
+    rows["js_wasm"].update(referenceCheck="fail", nativeCheck="fail")       # fails both operands, no proof
+    rows["octave"].update(referenceCheck="fail", nativeCheck="fail", reviewedReferenceLimit=limit)
+    rows["rust_linked"].update(referenceCheck="fail", nativeCheck="fail",
+                               reviewedReferenceLimit="A different reviewed limit.")
+    rows["rust_dynamic"]["referenceCheck"] = "fail"                        # agrees with portable C++
     (sdk / "index.json").write_text(json.dumps(index))
     assert _divergence_gaps(evidence) == ["js_wasm exceeds the canonical tolerance without a reviewed limit",
                                           "rust_linked exceeds the canonical tolerance without a reviewed limit"]
@@ -380,6 +455,17 @@ def test_n4a_binding_divergence_is_cleared_only_by_a_pass_or_the_matching_limit_
     (sdk / "index.json").write_text(json.dumps(index))
     assert len(_divergence_gaps(evidence)) == 4
     assert rows["octave"]["referenceCheck"] == rows["rust_linked"]["referenceCheck"] == "fail"
+
+
+def test_standalone_variant_must_match_cpp_even_when_it_matches_the_external_reference(evidence):
+    direct = _divergent_canonical_direct_scope(evidence)
+    direct["variants"] = [{"name": "BLAS", "implementationType": "build",
+                           "nativeCheck": "fail", "referenceCheck": "pass"}]
+    gaps = matrix_for(evidence)["methods"][METHOD]["gaps"]
+    assert [gap for gap in gaps if gap["kind"] == "variant_divergence"] == [
+        {"kind": "variant_divergence", "scope": direct["id"], "route": "CLI",
+         "status": "BLAS exceeds the portable C++ tolerance"},
+    ]
 
 
 def test_native_scope_names_are_diagnostic_and_declared_scopes_are_required(evidence):
@@ -1694,6 +1780,9 @@ def test_a_comparator_the_declaration_does_not_name_stays_required_on_every_oper
     generator = proven_operation_stub("interval_generator")
     assert excused(INTERVAL, "r:mdatools", generator) and excused(INTERVAL, "r:pls", generator)
     assert excused(INTERVAL, "python:numpy", generator) is None
+    assert excused(INTERVAL, "python:numpy", proven_operation_stub("interval_select"))["supported_operations"] == [
+        "interval_generator",
+    ]
     assert excused(INTERVAL, "r:somepackage", generator) is None
     assert excused("models.pls.pls_regression", "r:pls", generator) is None
     assert excused(INTERVAL, "r:pls", proven_operation_stub("interval_select")) is None
@@ -1710,18 +1799,18 @@ def test_a_method_with_a_single_operation_is_untouched(evidence):
     (scope,) = matrix["methods"][METHOD]["scopes"]
     assert "method_operation" not in scope and matrix["summary"]["method_operations"] == {}
     assert proven_operation(METHOD, "python-sdk-prediction-v1", scope["primary"], {"pipeline": []}) is None
-    assert set(matrix["operation_boundaries"]) == {INTERVAL, PREFLIGHT, "preprocessing.scatter.area_normalization"}
+    assert matrix["operation_boundaries"] == describe()
 
 
 def test_the_matrix_publishes_the_two_operations_and_what_each_comparator_supports():
     boundary = describe()[INTERVAL]
     generator, selector = boundary["operations"]["interval_generator"], boundary["operations"]["interval_select"]
-    assert generator["comparators"] == [] and selector["comparators"] == ["r:mdatools", "r:pls"]
+    assert generator["comparators"] == ["python:numpy"] and selector["comparators"] == ["r:mdatools", "r:pls"]
     assert generator["abi"] and selector["abi"] == ["n4m_feature_selection_interval_select"]
     assert not set(generator["abi"]) & set(selector["abi"])
     assert generator["protocol"] == FEATURE_PROTOCOL and selector["protocol"] == SELECTION_PROTOCOL
     assert generator["independent_reference"] == "numpy.concatenate (ordered interval slices)"
     assert {key: row["callable"] for key, row in boundary["comparators"].items()} == {
-        "r:mdatools": "mdatools::ipls", "r:pls": "pls::simpls.fit"}
+        "python:numpy": "numpy.concatenate", "r:mdatools": "mdatools::ipls", "r:pls": "pls::simpls.fit"}
     assert all(row["operations"] == ["interval_select"] and "interval_select only" in row["supports"]
-               for row in boundary["comparators"].values())
+               for key, row in boundary["comparators"].items() if key.startswith("r:"))

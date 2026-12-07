@@ -101,6 +101,7 @@ def main():
     parser.add_argument("--method", choices=METHODS, action="append")
     parser.add_argument("--case", action="append")
     parser.add_argument("--node", default="node")
+    parser.add_argument("--standalone", action="store_true", help="Run the raw WASM bindings without sealing a pipeline")
     args = parser.parse_args()
     if args.out.exists():
         raise FileExistsError(args.out)
@@ -169,7 +170,7 @@ def main():
         evidence = {
             "id": "dag-stack-wasm",
             "role": "binding",
-            "mode": "in-n4a",
+            "mode": "out-n4a" if args.standalone else "in-n4a",
             "recipe": recipe,
             "outputs": outputs,
             "runtime": {
@@ -181,7 +182,7 @@ def main():
                 "plan_archive_sha256": host["sha256"],
                 "input_archive_sha256": archive["sha256"],
                 "library_revision": runtime["revision"],
-                "cold_replay": True,
+                **({} if args.standalone else {"cold_replay": True}),
             },
         }
         rows.append(
@@ -202,6 +203,10 @@ def main():
             )
         )
         print(case["id"], delta, flush=True)
+    if args.standalone:
+        args.out.mkdir()
+        write_json(args.out / "standalone-stacks.json", rows)
+        return
     with TemporaryDirectory(prefix="stack-wasm-evidence-", dir=args.out.parent) as work:
         ready = Path(work) / "ready"
         for sealed in seal_stack_rows(rows, ready, args.core_sdk, args.node):

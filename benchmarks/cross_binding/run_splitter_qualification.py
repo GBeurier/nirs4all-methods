@@ -40,6 +40,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     compare_fold_outputs,
     read_archive,
+    splitter_group_sha256,
 )
 from benchmarks.cross_binding.qualify_registry_splitters import (
     REFS,
@@ -222,13 +223,6 @@ class CppMethodsSplitter:
 def splitter_input_sha256(values) -> str:
     matrix = np.ascontiguousarray(values, dtype="<f8")
     return hashlib.sha256(matrix.tobytes()).hexdigest()
-
-
-def splitter_group_sha256(groups) -> str:
-    """Identify ordered group membership independently of the SDK's group codes."""
-    codes = {}
-    partition = np.asarray([codes.setdefault(group, len(codes)) for group in groups], dtype="<i8")
-    return hashlib.sha256(partition.tobytes()).hexdigest()
 
 
 def systematic_split(y: np.ndarray, fraction: float, seed: int) -> tuple:

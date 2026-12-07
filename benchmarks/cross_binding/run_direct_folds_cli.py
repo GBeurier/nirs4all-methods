@@ -29,6 +29,7 @@ from benchmarks.cross_binding.run_splitter_qualification import (
     CppMethodsSplitter,
     IndependentSplitter,
     XOnlyMethodsSplitter,
+    splitter_group_sha256,
     splitter_input_sha256,
 )
 from benchmarks.parity_timing import registry
@@ -78,38 +79,45 @@ def _measure(method, case, root, runner, metadata, revision):
         return "not a Python SDK fold-membership archive"
     split = next(node for node in recipe["pipeline"] if node.get("id") == "test")
     native = next(node for node in binding["recipe"]["pipeline"] if node.get("id") == "test")
-    if split.get("group_by") or {split.get("method"), native.get("method")} != {method.rpartition(".")[2]}:
-        return "grouped or foreign splitter archive"
+    if {split.get("method"), native.get("method")} != {method.rpartition(".")[2]}:
+        return "foreign splitter archive"
     archived = run["runtime"].get("reference_versions")
     if not archived or live_versions(archived) != archived:
         return "installed reference packages differ from the archived reference versions"
-    if native["params"] != split["params"] or binding["dataset"] != reference["dataset"]:
-        return "the sealed binding and reference run other parameters or datasets"
+    if (native["params"] != split["params"] or binding["dataset"] != reference["dataset"]
+            or native.get("group_by") != split.get("group_by")):
+        return "the sealed binding and reference run other parameters, groups or datasets"
     fit = reference["dataset"]["fit"]
     train_x = np.asarray(fit["x"], dtype=np.float32)
     target = np.asarray(fit["y"], dtype=np.float32)
     ids = fit["sample_ids"]
+    groups = np.asarray(fit["groups"], dtype="<i8") if split.get("group_by") else None
+    group_hash = splitter_group_sha256(groups) if groups is not None else None
     if split["adapter"] == "x-only":
         return "the sealed reference splitter takes no targets"
     cpp_x_only = native["adapter"] == "x-only"
     sealed = reference["result"]["outputs"]
-    if len(sealed) != 1 or sealed[0]["sample_ids"] != ids or sealed[0]["input_partition"] != "fit":
-        return "the sealed reference holds more than one fold or another candidate partition"
-    sealed_values = sealed[0]["values"]
+    if not sealed or any(fold["sample_ids"] != ids or fold["input_partition"] != "fit" for fold in sealed):
+        return "the sealed reference holds another candidate partition"
+    sealed_values = [value for fold in sealed for value in fold["values"]]
 
     name = method.rpartition(".")[2]
     reference_splitter = IndependentSplitter(name, split["params"], split.get("quantile_method"))
     cpp_splitter = CppMethodsSplitter(method, native["params"], runner, splitter_input_sha256(fit["x"]),
-                                      None if cpp_x_only else splitter_input_sha256(target))
-    live_train, live_validation = next(reference_splitter.split(train_x, target))
-    cpp_train, cpp_validation = next(XOnlyMethodsSplitter(cpp_splitter).split(train_x) if cpp_x_only
-                                     else cpp_splitter.split(train_x, target))
-    live_values = ranks(ids, live_train, live_validation)
-    cpp_values = ranks(ids, cpp_train, cpp_validation)
+                                      None if cpp_x_only else splitter_input_sha256(target), group_hash)
+    live_folds = list(reference_splitter.split(train_x, target, groups))
+    cpp_folds = list(XOnlyMethodsSplitter(cpp_splitter).split(train_x) if cpp_x_only
+                     else cpp_splitter.split(train_x, target, groups))
+    if len(live_folds) != len(sealed) or len(cpp_folds) != len(sealed):
+        return "the direct splitters do not reproduce the archived fold count"
+    live_values = [rank for train, validation in live_folds for rank in ranks(ids, train, validation)]
+    cpp_values = [rank for train, validation in cpp_folds for rank in ranks(ids, train, validation)]
 
     dataset_sha = hashlib.sha256(_member(root / case["reference"], "dataset.json")).hexdigest()
     shared = {"dataset_sha256": dataset_sha, "effective_input_sha256": {
         "x_train": splitter_input_sha256(train_x), "y_train": splitter_input_sha256(target)}}
+    if group_hash is not None:
+        shared["effective_input_sha256"]["groups"] = group_hash
     link = _comparison(LINK, SEALED, LIVE, sealed_values, live_values)
     if link["membership_differences"] or link["order_differences"]:
         return "the live reference does not reproduce the sealed SDK folds"
@@ -123,7 +131,7 @@ def _measure(method, case, root, runner, metadata, revision):
     return {
         "id": case["id"], "method": method,
         "reference_archive": {"path": case["reference"], "sha256": reference["sha256"], "dataset_sha256": dataset_sha},
-        "sealed_output": {"name": sealed[0]["name"], "values": sealed_values},
+        "sealed_outputs": [{key: fold[key] for key in ("name", "values")} for fold in sealed],
         "runs": runs,
         "comparisons": [link, _comparison(DIRECT, CLI, LIVE, cpp_values, live_values)],
     }

@@ -37,8 +37,7 @@ if (params$n_components != 1L || params$center_x != params$center_y ||
 }
 
 captured <- new.env()
-controller <- nirs4all::nirs4all_controller(
-  fit = function(X, y) {
+stock_call <- function(X, y) {
     if (!identical(rownames(X), fit_ids) || !identical(unname(X), unname(fit_x)) ||
         !identical(as.numeric(y), as.numeric(fit_y))) {
       stop("The R SDK changed the stored calibration operands.", call. = FALSE)
@@ -75,20 +74,32 @@ controller <- nirs4all::nirs4all_controller(
     threshold <- function(values) as.numeric(stats::quantile(values, 1 - params$alpha, type = 7L))
     captured$adapted <- make_result(cal_t2, cal_q, t2, q, threshold(cal_t2), threshold(cal_q), params$alpha)
     list()
-  },
-  predict = function(state, X) stop("This terminal comparison has no prediction phase.", call. = FALSE),
-  name = "mdatools_pls_monitoring"
-)
-started <- proc.time()[["elapsed"]]
-invisible(nirs4all::nirs4all_fit(nirs4all::nirs4all_pipeline(learner = controller), fit_x, fit_y))
-elapsed_ms <- (proc.time()[["elapsed"]] - started) * 1000
+}
+direct <- identical(plan$mode, "direct")
+if (!direct) {
+  controller <- nirs4all::nirs4all_controller(
+    fit = stock_call,
+    predict = function(state, X) stop("This terminal comparison has no prediction phase.", call. = FALSE),
+    name = "mdatools_pls_monitoring"
+  )
+}
+started <- Sys.time()
+if (direct) {
+  invisible(stock_call(fit_x, fit_y))
+} else {
+  invisible(nirs4all::nirs4all_fit(nirs4all::nirs4all_pipeline(learner = controller), fit_x, fit_y))
+}
+elapsed_ms <- as.double(difftime(Sys.time(), started, units = "secs")) * 1000
 stopifnot(is.list(captured$raw), is.list(captured$adapted))
 runtime <- list(
-  sdk = "nirs4all-r", sdk_version = as.character(utils::packageVersion("nirs4all")),
-  entrypoint = "nirs4all::nirs4all_fit", language_version = as.character(getRversion()),
+  sdk = if (direct) NULL else "nirs4all-r",
+  sdk_version = if (direct) NULL else as.character(utils::packageVersion("nirs4all")),
+  entrypoint = if (direct) "mdatools::pls" else "nirs4all::nirs4all_fit",
+  language_version = as.character(getRversion()),
   library = "mdatools", library_version = as.character(utils::packageVersion("mdatools")),
   elapsed_ms = elapsed_ms,
-  timing_scope = if (monitoring) "R SDK fit and both monitoring profiles" else "R SDK fit and both calibration diagnostics"
+  timing_scope = if (direct) "Stock fit and both diagnostic profiles" else
+    if (monitoring) "R SDK fit and both monitoring profiles" else "R SDK fit and both calibration diagnostics"
 )
 cat(jsonlite::toJSON(list(runtime = runtime, raw = captured$raw, adapted = captured$adapted,
                           geometry = captured$geometry), auto_unbox = TRUE, digits = 17))

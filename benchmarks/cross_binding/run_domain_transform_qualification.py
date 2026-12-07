@@ -293,6 +293,15 @@ def aligned_values(ids, block, value_key):
     return values[[order[identifier] for identifier in ids]]
 
 
+def native_encoding_params(kind, params):
+    """Translate the two declared SDK spectral encoding profiles to the C ABI."""
+    if kind == 0 and params.keys() == {"width", "rank"}:
+        return {"kind": 0, "width": params["width"], "rank": params["rank"], "max_iter": 60, "tol": 1e-3}
+    if kind == 1 and params.keys() == {"rank", "max_iter", "tol"}:
+        return {"kind": 1, "width": 64, "rank": params["rank"], "max_iter": params["max_iter"], "tol": params["tol"]}
+    raise ValueError("Unsupported C++ spectral encoding profile")
+
+
 @register_controller
 class QualificationDomainController(OperatorController):
     """Feed explicit, identity-aligned auxiliary inputs to a tested transform."""
@@ -318,17 +327,7 @@ class QualificationDomainController(OperatorController):
 
             params = step["params"]
             if step_info.keyword == ENCODING:
-                # The probe takes the complete C ABI configuration. Expand
-                # only the exact profiles that the Python SDK recipe runs.
-                kind = step["encoding_kind"]
-                if kind == 0 and params.keys() == {"width", "rank"}:
-                    params = {"kind": 0, "width": params["width"], "rank": params["rank"],
-                              "max_iter": 60, "tol": 1e-3}
-                elif kind == 1 and params.keys() == {"rank", "max_iter", "tol"}:
-                    params = {"kind": 1, "width": 64, "rank": params["rank"],
-                              "max_iter": params["max_iter"], "tol": params["tol"]}
-                else:
-                    raise ValueError("Unsupported C++ spectral encoding profile")
+                params = native_encoding_params(step["encoding_kind"], params)
             estimator = CppProbeTransformer(
                 step["method"], params, **config["native_probe"],
                 output_axis=step_info.keyword == AXIS_CONVERSION,

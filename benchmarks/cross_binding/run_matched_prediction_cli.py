@@ -13,7 +13,9 @@ import copy
 import hashlib
 import json
 import os
+import re
 import shutil
+import subprocess
 import threading
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -35,6 +37,7 @@ from benchmarks.cross_binding.matched_route_evidence import (
     verify_matched_case,
 )
 from benchmarks.cross_binding.pipeline_qualification import write_json
+from benchmarks.cross_binding.qualify_compute_variants import CUDA, CUDA_KERNELS, TOLERANCE as CUDA_TOLERANCE
 from benchmarks.cross_binding.qualify_spectral_variants import identify_build
 from benchmarks.cross_binding.run_prediction_qualification import (
     R_LATENT_PACKAGES,
@@ -54,6 +57,7 @@ from benchmarks.cross_binding.stage_spectral_sdk_preview import (
 )
 
 PORTABLE = "dev-release"
+CUDA_PRESET = "cuda-on"
 BUILDS = {"native_c_abi": PORTABLE, "native_blas": "blas-on", "native_openmp": "omp-on",
           "native_blas_openmp": "blas-omp"}
 DIRECT = "direct_vs_live_reference"
@@ -231,16 +235,104 @@ def _measure(method, verified, builds, revision, host=None):
     return runs, checks
 
 
+def _measure_additional_builds(method, verified, builds, revision):
+    """Run missing standalone builds on an already measured CLI experiment."""
+    case = verified["case"]
+    direct = next((edge for edge in case["comparisons"] if edge["comparison_kind"] == DIRECT), None)
+    if direct is None:
+        return "standalone portable comparison is missing"
+    known = {run["id"]: run for run in case["runs"]}
+    cpp = known[direct["left"]]
+    already_run = {run["runtime"].get("build_profile") for run in known.values() if run["role"] == "direct"}
+    pending = {build: info for build, info in builds.items() if build not in already_run and build != PORTABLE}
+    if not pending:
+        return "standalone build comparisons already present"
+
+    primary = next(edge for edge in case["comparisons"] if edge["comparison_kind"] in PRIMARY_KINDS)
+    native, reference = (verified["records"][primary[key]] for key in ("left", "right"))
+    inputs, _ = materialize_prediction_dataset(case["id"], native["dataset"], native["recipe"])
+    arrays = prediction_fit_arrays(inputs)
+    fingerprints = prediction_fit_fingerprints(arrays)
+    weights, proof = _sample_weight(native, reference)
+    if proof:
+        fingerprints["sample_weight"] = proof["weight_refit_replay"]["sample_weight_sha256"]
+    if cpp["runtime"]["effective_input_sha256"] != fingerprints:
+        raise ValueError(f"{method}/{case['id']}: compute variants would receive a different fixture")
+
+    train, target, test = (arrays[key] for key in ("x_train", "y_train", "x_eval"))
+    learner = cpp["recipe"]["pipeline"][0]
+    declared = learner["params"]
+    params = {name: value for name, value in declared.items() if name not in {"blocks", "feature_groups"}}
+    fit_inputs = {argument: np.asarray(declared[name])
+                  for name, argument in (("blocks", "block_sizes"), ("feature_groups", "feature_groups"))
+                  if name in declared}
+    if native["recipe"].get("target_domain"):
+        fit_inputs["target_domain"] = np.asarray(native["dataset"]["target_domain"]["x"], dtype=np.float64)
+    sample_ids = native["dataset"]["evaluate"]["sample_ids"]
+    runs, edges = [], []
+    for build, info in pending.items():
+        provenance = info["metadata"]
+        def predict(env, stderr=None):
+            return probe_transform(info["probe"], info["library_path"], revision, provenance["library_version"],
+                                   method, params, train, test, target, None, False, env=env,
+                                   threads=provenance["effective_threads"], role="predict",
+                                   sample_weights=weights, stderr=stderr, **fit_inputs)[0]
+
+        prediction = predict(info["env"])
+        if build == CUDA_PRESET:
+            emitted = []
+            native = predict(info["audit_env"], emitted)
+            match = re.search(r"^N4M_SDK_BACKEND cublas (\S+) (.+)$", emitted[0], re.MULTILINE)
+            if not (match and match[1] in CUDA_KERNELS and Path(match[2]).resolve() == info["provider"]
+                    and np.array_equal(native, prediction)):
+                raise ValueError(f"{method}/{case['id']}: the CUDA probe did not reproduce a witnessed dispatch")
+            provenance = {**provenance, "kernel_witness": {
+                "status": "observed", "symbol": match[1], "provider": info["provider"].name,
+                "provider_sha256": info["provider_sha256"], "witness_sha256": info["witness_sha256"],
+            }}
+        run = _prediction_run(f"cli-cpp-{build}", "direct", "C++", learner, prediction,
+                              {**provenance, "dataset_sha256": verified["dataset_sha256"],
+                               "effective_input_sha256": fingerprints, "build_profile": build}, sample_ids)
+        if proof:
+            run.update(proof)
+        runs.append(run)
+        tolerance = CUDA_TOLERANCE if build == CUDA_PRESET else 1e-12
+        comparison = recompute({"left": run["id"], "right": cpp["id"], "metric": "max_abs", "tolerance": tolerance},
+                               {run["id"]: run, cpp["id"]: cpp})
+        edges.append({**comparison, "comparison_kind": VARIANT, "dataset_sha256": verified["dataset_sha256"]})
+    return runs, edges
+
+
+def _cuda_build(args):
+    info = identify_build(args.build_root, CUDA, CUDA_PRESET, args.revision, device=args.cuda_device)
+    dependencies = subprocess.check_output(["ldd", info["library_path"]], env=info["env"], text=True, timeout=30)
+    match = re.search(r"^\s*libcublas\.so\S* => (\S+) \(0x[0-9a-f]+\)$", dependencies, re.MULTILINE)
+    if not match:
+        raise ValueError("the CUDA build does not link cuBLAS")
+    provider = Path(match[1]).resolve(strict=True)
+    witness = args.cuda_witness.resolve(strict=True)
+
+    def digest(path):
+        with path.open("rb") as stream:
+            return hashlib.file_digest(stream, "sha256").hexdigest()
+
+    return {**info, "audit_env": {**info["env"], "LD_PRELOAD": str(witness), "N4M_WITNESS_CUDA": str(provider)},
+            "provider": provider, "provider_sha256": digest(provider), "witness_sha256": digest(witness)}
+
+
 def campaign(args):
     index = json.loads((args.preview / "index.json").read_bytes())
     host = {**execution_host(), "threads_per_cell": 1, "concurrent_cells": 1} if args.measure_timing else None
-    builds = {name: identify_build(args.build_root, key, name, args.revision) for key, name in BUILDS.items()}
+    builds = ({CUDA_PRESET: _cuda_build(args)} if args.cuda_device else
+              {name: identify_build(args.build_root, key, name, args.revision) for key, name in BUILDS.items()})
     jobs = []
     for method, entry in index.items():
         if args.method and method not in args.method:
             continue
         for case in entry["cases"]:
             if case.get("kind") == "prediction" and case.get("language") == "Python" and case.get("matchedReceipt"):
+                if args.cuda_device and not any("cuda-on" in Path(link["path"]).name for link in case.get("variantArchives", ())):
+                    continue
                 jobs.append((method, case))
 
     def measure(job):
@@ -253,14 +345,15 @@ def campaign(args):
         if (receipt["schema"] != MATCHED_SCHEMA or "type" in receipt
                 or relative != Path(method) / case["id"] / "matched-receipt.json"):
             return "not an untyped matched prediction receipt"
-        if any(edge.get("comparison_kind") == DIRECT for edge in raw["comparisons"]):
+        if not args.variants_only and any(edge.get("comparison_kind") == DIRECT for edge in raw["comparisons"]):
             return "standalone reference comparisons already present"
         directory = args.preview / method
         hosts = tuple((directory, host) for host in receipt["hosts"])
         replays = tuple(receipt["replays"])
         try:
             checked = verify_matched_case(directory, method, raw, args.core_sdk, args.node, hosts, replays)
-            measured = _measure(method, checked, builds, args.revision, host)
+            measured = (_measure_additional_builds(method, checked, builds, args.revision) if args.variants_only
+                        else _measure(method, checked, builds, args.revision, host))
             if isinstance(measured, str):
                 return measured
             runs, edges = measured
@@ -314,6 +407,10 @@ def main():
     parser.add_argument("--node", default="node")
     parser.add_argument("--method", action="append")
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--variants-only", action="store_true",
+                        help="Measure the missing standalone CPU builds on already qualified direct fixtures")
+    parser.add_argument("--cuda-device", help="Run the CUDA build on fixtures with CUDA evidence in n4a")
+    parser.add_argument("--cuda-witness", type=Path, help="The compiled cuBLAS audit library")
     parser.add_argument("--measure-timing", action="store_true", help="Measure three single-thread runs after warm-up, one case at a time")
     parser.add_argument("--slice", action="store_true",
                         help="write only the methods that gained a direct measurement (their complete case directories "
@@ -321,6 +418,8 @@ def main():
     args = parser.parse_args()
     if args.measure_timing:
         args.workers = 1
+    if args.cuda_device and (not args.variants_only or not args.cuda_witness):
+        parser.error("--cuda-device requires --variants-only and --cuda-witness")
     args.out, args.preview = args.out.resolve(), args.preview.resolve()
     if args.out.exists() or args.out.is_relative_to(args.preview):
         parser.error("--out must be a new directory outside the matched preview")

@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { nodePipelineSDK } from "./node_pipeline_sdk.mjs";
 import {
-  CLASS_CODE_PROFILE, NAMED_AXIS_PROFILE, POSITIONAL_PROFILE, sdkClassifications, sdkInputPartitions,
+  CLASS_CODE_PROFILE, isNamedAxisProfile, isPositionalProfile, sdkClassifications, sdkInputPartitions,
   sdkNamedAxisSpectra, sdkPositionalOutput, sdkPredictions, sdkSpectra,
 } from "./sdk_pipeline_prediction.mjs";
 
@@ -59,7 +59,7 @@ for (const { id, role, recipe } of recipes) {
     continue;
   }
   if (recipe.inputProfile === CLASS_CODE_PROFILE) throw new Error("Class-code recipes use the classify operation.");
-  if (recipe.inputProfile === NAMED_AXIS_PROFILE) {
+  if (isNamedAxisProfile(recipe.inputProfile)) {
     if (!transform) throw new Error("Named-axis recipes use the transform operation.");
     const { fit, evaluate } = inputs;
     const output = await sdkNamedAxisSpectra(core.N4mRolePipeline, methods, recipe, inputs);
@@ -77,7 +77,7 @@ for (const { id, role, recipe } of recipes) {
     continue;
   }
   const { fit, evaluate, fitInputs } = sdkInputPartitions(recipe, inputs);
-  const positional = recipe.inputProfile === POSITIONAL_PROFILE;
+  const positional = isPositionalProfile(recipe.inputProfile);
   if (positional && !transform) throw new Error("Positional recipes use the transform operation.");
   const result = await (transform ? (positional ? sdkPositionalOutput : sdkSpectra) : sdkPredictions)(
     core.N4mRolePipeline, methods, recipe, inputs);
