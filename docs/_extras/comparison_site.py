@@ -669,7 +669,6 @@ def configure_comparison(app, docs):
     app.add_config_value("methods_evidence_digest", digest.hexdigest(), "env")
     app.add_css_file("comparison-ui/methodEvidence.css")
     app.add_js_file("method-summary.js", loading_method="defer")
-    app.add_js_file("replay-dialog.js", loading_method="defer")
     _install_method_evidence(app, views, protocols, renderer)
 
     def publish(_, exception):

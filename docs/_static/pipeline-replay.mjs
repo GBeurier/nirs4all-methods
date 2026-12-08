@@ -349,7 +349,8 @@ function diagnostics(label, executionLabel, partition, predictions, references, 
 }
 
 async function start(entry) {
-  let selected = entry.cases.find(item => item.id === initialScenario)?.id ?? entry.cases[0].id;
+  const defaultRun = entry.cases.find(item => item.wasmReplay || item.language === "JavaScript") ?? entry.cases[0];
+  let selected = entry.cases.find(item => item.id === initialScenario)?.id ?? defaultRun.id;
   let status = "Loading archived pipeline runs…";
   let busy = true;
   let archive, local, result, ui;
@@ -400,34 +401,15 @@ async function start(entry) {
       const stack = scenario.kind === "stack";
       if (stack) evidence.requireEvidence(saved.sha256 === scenario.archiveSha256.native
         && reference.sha256 === scenario.archiveSha256.reference, "Stack archive fingerprint differs from the verified comparison.");
-      const wasm = saved.recipe.language === "JavaScript";
       const stored = saved.dataset.evaluate;
       const partition = { ...stored, y: firstResponse(stored.y) };
-      const savedValues = evidence.predictionValues(partition.sample_ids, archivedPrediction(saved, stack));
+      evidence.predictionValues(partition.sample_ids, archivedPrediction(saved, stack));
       const referenceValues = evidence.predictionValues(
         partition.sample_ids, archivedPrediction(reference, stack),
       );
       archive = { saved, reference, replay, referenceValues, scenario, blocker: await replayBlocker(replay) };
-      const check = wasm ? evidence.compare(
-        partition.sample_ids, savedValues, archivedPrediction(reference, stack), scenario.tolerance,
-      ) : undefined;
-      const comparisons = check ? [{
-        label: `Max |Δ prediction| vs ${recordedComparatorLabel(entry, scenario).toLowerCase()}`,
-        difference: check.maxAbsoluteDifference, passed: check.passed,
-      }] : stack ? scenario.stackOutputs.map(output => ({
-        label: output.output === "oof_prediction" ? "Maximum absolute out-of-fold difference" : "Maximum absolute held-out difference",
-        difference: output.value, passed: output.status === "pass",
-      })) : [{
-        label: scenario.comparison.metric === "max_abs" ? "Maximum absolute prediction difference" : "Relative RMSE across all responses",
-        difference: scenario.comparison.value,
-        passed: scenario.comparison.status === "pass",
-      }];
-      const width = Array.isArray(stored.y?.[0]) ? stored.y[0].length : 1;
-      const label = width > 1 ? `Archived predictions · response 1 of ${width}` : "Archived predictions";
-      result = diagnostics(label, wasm ? "WASM" : `${saved.recipe.language} SDK`,
-        partition, firstResponse(savedValues), firstResponse(referenceValues), comparisons);
       status = replay.recipe.language === "JavaScript" ? archive.blocker ?? "Ready to replay the saved WASM pipeline."
-        : `Archived ${saved.recipe.language} SDK predictions verified. Use the ${saved.recipe.language} SDK command to replay these recipes.`;
+        : `Results verified. Use the ${saved.recipe.language} SDK to rerun this pipeline.`;
     } catch (error) {
       status = `Cannot load comparison runs. ${error.message}`;
     } finally {
@@ -1202,13 +1184,13 @@ async function startResultTable(entry, kind) {
 function browseMethods(catalog) {
   const browser = document.querySelector("#pipeline-browser");
   if (!browser) return;
-  const entries = Object.entries(catalog).filter(([, entry]) => entry.cases.length > 0);
+  const entries = catalog.filter(entry => entry.scenarios.length || entry.pipelineScenarios?.length);
   const select = document.createElement("select");
   select.setAttribute("aria-label", "Method");
   const label = document.createElement("label");
   label.append("Method ", select);
   select.replaceChildren(new Option("Select a method", ""),
-    ...entries.map(([id, entry]) => new Option(`${entry.name} · ${id}`, id)));
+    ...entries.map(entry => new Option(`${entry.name} · ${entry.id}`, entry.id)));
   select.value = method ?? "";
   select.addEventListener("change", () => {
     const params = new URLSearchParams(location.search);
@@ -1217,9 +1199,7 @@ function browseMethods(catalog) {
     params.delete("scenario");
     location.search = params.toString();
   });
-  const summary = document.createElement("span");
-  summary.textContent = `${entries.length} methods · ${entries.reduce((n, [, entry]) => n + entry.cases.length, 0).toLocaleString("en")} archived comparisons`;
-  browser.replaceChildren(label, summary);
+  browser.replaceChildren(label);
 }
 
 function showRunOverview(entry) {
@@ -1281,30 +1261,69 @@ function showRunOverview(entry) {
   }
 }
 
+function showValidationNotes(entry) {
+  const panel = document.querySelector("#pipeline-validation-notes");
+  for (const [mode, validation] of [["CLI", entry.validation], ["n4a", entry.pipelineValidation]]) {
+    if (!["partial", "failed"].includes(validation?.status) || !validation.reason) continue;
+    const note = document.createElement("p");
+    const label = document.createElement("strong");
+    label.textContent = `${mode} · ${validation.status === "partial" ? "Partially validated" : "Failed validation"}`;
+    note.append(label, " — ", validation.reason);
+    panel.append(note);
+    panel.hidden = false;
+  }
+}
+
+async function comparisonMethods() {
+  const url = new URL("../comparison-predict.json", root);
+  const prediction = await fetch(url);
+  const response = prediction.status === 404 ? await fetch(new URL("../comparison-catalog.json", root)) : prediction;
+  if (!response.ok) throw new Error(`The comparison index returned HTTP ${response.status}.`);
+  return (await response.json()).methods;
+}
+
 try {
-  const catalog = await (await fetchFile("index.json")).json();
-  const entry = Object.hasOwn(catalog, method) && catalog[method];
-  browseMethods(catalog);
-  showRunOverview(entry);
-  const heading = document.querySelector("#pipeline-method");
-  heading.textContent = entry?.name ?? method ?? "";
-  if (entry?.documentation) {
-    const documentation = document.createElement("a");
-    documentation.href = entry.documentation;
-    documentation.textContent = heading.textContent;
-    heading.replaceChildren(documentation);
-  }
-  if (entry?.scenarios?.length) {
+  const methods = await comparisonMethods();
+  if (!method) browseMethods(methods);
+  const evidence = methods.find(entry => entry.id === method);
+  if (evidence) {
+    document.title = `${evidence.name} · Comparison results · nirs4all Methods`;
+    document.querySelector("#pipeline-method").textContent = evidence.name;
+    if (evidence.documentation) {
+      const documentation = document.createElement("a");
+      documentation.href = evidence.documentation;
+      documentation.textContent = "Method documentation";
+      document.querySelector("#pipeline-method-doc").append(documentation);
+    }
+    showValidationNotes(evidence);
     window.Nirs4allUIBrowser.mountComparisonSummary(document.querySelector("#pipeline-comparisons"), {
-      method: {
-        id: method, name: entry.name, family: "", scenarios: [], pipelineScenarios: entry.scenarios,
-        canonicalReference: entry.canonicalReference,
-        ...(entry.category && { validation: { category: entry.category } }),
-      },
-      executionMode: "n4a",
-      initialScenario,
+      method: evidence, initialScenario,
     });
+    if (host.dataset.pipelineAvailable === "true") {
+      const catalog = await (await fetchFile("index.json")).json();
+      const entry = Object.hasOwn(catalog, method) && catalog[method];
+      showRunOverview(entry);
+      if (entry?.cases.length) {
+        const replay = document.querySelector("#pipeline-replay-controls");
+        replay.hidden = false;
+        replay.addEventListener("toggle", () => {
+          if (replay.open) void openReplay(entry).catch(error => {
+            feedback.hidden = false;
+            feedback.textContent = `Cannot load this pipeline. ${error.message}`;
+          });
+        }, { once: true });
+        if (query.has("replay")) replay.open = true;
+      }
+    }
+  } else {
+    document.querySelector("#pipeline-page-status").textContent = method
+      ? "No recorded comparison is available for this method." : "Choose a method to see its CLI and n4a results.";
   }
+} catch (error) {
+  document.querySelector("#pipeline-page-status").textContent = `Cannot load comparison results. ${error.message}`;
+}
+
+async function openReplay(entry) {
   // The run overview keeps every archive inspectable. Paired plots require
   // a measured run of the method's scientific reference on the same input.
   const comparable = entry?.canonicalReference
@@ -1330,7 +1349,7 @@ try {
       ["Fixed recipe outputs", fixedSpectra, !showStack],
     ]) {
       const link = document.createElement("a");
-      const params = new URLSearchParams({ method, scenario: cases[0].id });
+      const params = new URLSearchParams({ method, scenario: cases[0].id, replay: "1" });
       link.href = `?${params}`;
       link.textContent = label;
       if (active) link.setAttribute("aria-current", "page");
@@ -1346,10 +1365,5 @@ try {
     await startResultTable(replayEntry, replayCases[0].kind);
   }
   else if (replayCases.length) await start(replayEntry);
-  else if (entry?.cases.length) feedback.textContent = "No paired n4a run against the scientific reference is available. The comparison table and run overview show the recorded evidence.";
-  else feedback.textContent = method ? "No recorded SDK comparison is available for this method."
-    : "Select a method to inspect its archived runs.";
-} catch (error) {
-  feedback.hidden = false;
-  feedback.textContent = `Cannot load comparison runs. ${error.message}`;
+  else feedback.textContent = "No paired n4a run against the scientific reference is available.";
 }

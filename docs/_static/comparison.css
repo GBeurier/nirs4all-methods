@@ -57,11 +57,17 @@ main { padding-bottom: 32px !important; }
   .top nav a { padding-block: 4px; white-space: nowrap; }
 }
 
-html[data-replay-embed] body { background: white; }
-html[data-replay-embed] .site-header { display: none; }
-html[data-replay-embed] #pipeline-replay { padding: 8px 14px; }
-html[data-replay-embed] #pipeline-replay h1 { display: none; }
-html[data-replay-embed] #pipeline-replay .intro { padding-top: 0; }
+.comparison-validation-notes {
+  margin-block: 12px;
+  padding: 8px 14px;
+  border-inline-start: 3px solid #b97626;
+  border-radius: 6px;
+  background: #fcf4e4;
+}
+.comparison-validation-notes p { margin: 4px 0; }
+#pipeline-replay-controls { margin-block: 18px; }
+#pipeline-replay-controls summary { cursor: pointer; color: var(--teal-d); font-weight: 650; }
+#pipeline-comparisons { margin-block: 12px 22px; }
 .spectral-replay-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-block: 10px; }
 .spectral-replay-field, .spectral-replay-controls > label {
   display: flex; flex-wrap: wrap; gap: 5px 8px; align-items: center; min-width: 0; max-width: 100%;
