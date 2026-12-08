@@ -40,6 +40,20 @@ def probabilities() -> dict[str, np.ndarray]:
     }
 
 
+def observe_adjustment(pvalues, mode, rscript="Rscript"):
+    """Execute the stock R adjustment and return versions, timing samples and values."""
+    completed = subprocess.run(
+        [rscript, "--vanilla", "-e", _R_P_ADJUST, mode],
+        input="\n".join(format(value, ".17g") for value in pvalues),
+        text=True,
+        capture_output=True,
+        check=True,
+        timeout=30,
+    )
+    versions, samples, *values = completed.stdout.splitlines()
+    return versions, list(map(float, samples.split())), np.asarray(values, dtype=np.float64)
+
+
 def adjustment_results(out: Path) -> list[dict]:
     """Measure fit-free native calls and R stats::p.adjust on the exact same vectors."""
     from n4m import Context, version
@@ -68,26 +82,17 @@ def adjustment_results(out: Path) -> list[dict]:
             }
             rows.append(result)
             try:
-                completed = subprocess.run(
-                    ["Rscript", "--vanilla", "-e", _R_P_ADJUST, mode],
-                    input="\n".join(format(value, ".17g") for value in pvalues),
-                    text=True,
-                    capture_output=True,
-                    check=True,
-                    timeout=30,
-                )
-                versions, sample_ms, *values = completed.stdout.splitlines()
+                versions, sample_ms, expected = observe_adjustment(pvalues, mode)
                 if versions != f"{R_VERSION} {R_VERSION}":
                     raise ValueError(
                         f"Expected R and stats {R_VERSION}, got {versions}"
                     )
-                expected = np.asarray(values, dtype=np.float64)
                 result["operands"]["r_stats"] = {
                     **REFERENCE,
                     "status": "measured",
                     "output": store_array(out, expected),
                     "timing": timing(
-                        [float(value) for value in sample_ms.split()],
+                        sample_ms,
                         "R stats::p.adjust; batches of 2000 calls, reported per call",
                     ),
                 }

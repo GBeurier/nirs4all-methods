@@ -15,6 +15,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
+from benchmarks.cross_binding import adjustment_evidence, mdatools_monitoring
 from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     compare_diagnostic_outputs,
@@ -45,6 +46,8 @@ PROFILES = {
     SHAP: {name: (EXACT_SHAP_REFERENCE,) for name in ("three-feature-exact_shap", "three-feature-kernel_shap",
                                                       "additive-permutation")},
 }
+MDATOOLS_METHODS = (mdatools_monitoring.DIAGNOSTICS, mdatools_monitoring.METHOD)
+STANDALONE_METHODS = (*PROFILES, *adjustment_evidence.ADJUSTMENTS, *MDATOOLS_METHODS)
 BOUNDARY_CALLS = {LOF: f"{LOF}.fit", SKLEARN_PRESS: f"{SKLEARN_PRESS}.fit"}
 CALLS = {**BOUNDARY_CALLS, EXACT_SHAP_REFERENCE: "shap.ExactExplainer.__call__"}
 PACKAGES = {LOF: "scikit-learn", SKLEARN_PRESS: "scikit-learn", R_PRESS: "pls", R_ONE_SE: "pls",
@@ -264,14 +267,51 @@ def standalone_rows(root, method, case, rows, links, revision):
         measured = {**by_path[relative], "milliseconds": observed["milliseconds"]}
         if "languageVersion" in observed:
             pinned = archived["run"]["runtime"]
-            if observed["languageVersion"] != pinned["R"] or observed["libraryVersion"] != pinned["stats_version"]:
+            if (observed["languageVersion"] != pinned.get("R", pinned.get("language_version"))
+                    or observed["libraryVersion"] != pinned.get("stats_version", pinned.get("library_version"))):
                 raise ValueError("the standalone R runtime differs from its pipeline")
             fields = compare_diagnostic_outputs(observed["output"], portable)
-            measured.update(referenceCheck="pass" if all(field["status"] == "pass" for field in fields) else "fail",
+            passed = all(field["status"] == "pass" for field in fields)
+            warning = measured.get("externalWarning") and measured.get("note")
+            measured.update(referenceCheck="pass" if passed else "informational" if warning else "fail",
                             referenceDelta={"metric": "Maximum absolute diagnostic difference",
                                             "value": max(field["max_absolute_error"] for field in fields)})
         result.append(measured)
     return result
+
+
+def _adjustment_observation(method, archive, rscript):
+    _, adjustment, _ = adjustment_evidence.ADJUSTMENTS[method]
+    step, = archive["recipe"]["pipeline"]
+    if step["implementation"] != f'stats::p.adjust(method = "{adjustment}")':
+        raise ValueError("The archive used a different p-value adjustment")
+    values = archive["dataset"]["fit"]["x"]["values"]
+    versions, milliseconds, actual = adjustment_evidence.observe_adjustment(values, adjustment, rscript)
+    language_version, library_version = versions.split()
+    [template] = archive["result"]["outputs"]
+    output = {**template, "fields": {"adjusted_probabilities": {
+        **template["fields"]["adjusted_probabilities"], "values": actual.tolist(),
+    }}}
+    return output, {"languageVersion": language_version, "libraryVersion": library_version,
+                    "milliseconds": float(np.median(milliseconds))}
+
+
+def _mdatools_observation(archive, rscript, work, cache):
+    step, = archive["recipe"]["pipeline"]
+    key = archive["dataset_sha256"], json.dumps(step["parameters"], sort_keys=True)
+    if key not in cache:
+        request = work / "monitoring.json"
+        write_json(request, {"dataset": archive["dataset"], "parameters": step["parameters"], "mode": "direct"})
+        cache[key] = mdatools_monitoring.measure(rscript, request)
+    observation = cache[key]
+    runtime = observation["runtime"]
+    if runtime["entrypoint"] != "mdatools::pls":
+        raise ValueError("The direct R script did not call stock mdatools")
+    [template] = archive["result"]["outputs"]
+    return mdatools_monitoring.result(observation[step["profile"]], template), {
+        "languageVersion": runtime["language_version"], "libraryVersion": runtime["library_version"],
+        "milliseconds": runtime["elapsed_ms"],
+    }
 
 
 def standalone(args):
@@ -286,30 +326,53 @@ def standalone(args):
     index = json.loads((root / "index.json").read_bytes())
     measured, refused = 0, []
     with TemporaryDirectory() as work:
-        for method in args.method or PROFILES:
+        cache = {}
+        for method in args.method or STANDALONE_METHODS:
+            if method not in index:
+                continue
             for case in index[method]["cases"]:
-                if not case.get(FIELD):
+                runs = case.get(FIELD) or case.get(mdatools_monitoring.FIELD) or (
+                    case.get("libraryArchives") if method in adjustment_evidence.ADJUSTMENTS else None)
+                if not runs:
                     continue
                 identity, _, _ = direct.operands(root, method, case, args.revision)
                 observations = {}
-                for link in case[FIELD]:
-                    relative = link["archive"]
-                    archive = read_sealed(root / relative)
+                for link in runs:
+                    relative = link.get("archive") or link["path"]
+                    archive_path = (root / relative).resolve()
+                    if not archive_path.is_relative_to(root):
+                        raise ValueError(f"{method}/{case['id']}: external archive leaves the preview")
+                    archive = read_sealed(archive_path)
                     recipe, pinned = archive["recipe"], archive["run"]["runtime"]
                     if (recipe["language"] != args.language
                             or (args.language == "Python" and pinned.get("python") != platform.python_version())):
                         continue
                     try:
-                        actual, runtime = measure(archive, recipe, args.rscript, Path(work), direct=True)
-                        if (archive["sha256"] != link["sha256"] or archive["dataset_sha256"] != identity["datasetSha256"]
-                                or archive["result"]["outputs"] != [actual]
-                                or any(runtime.get(key) != pinned[key] for key in
-                                       ("library", "library_version", "language_version", "python") if key in pinned)):
+                        if method in adjustment_evidence.ADJUSTMENTS:
+                            actual, timing = _adjustment_observation(method, archive, args.rscript)
+                        elif method in MDATOOLS_METHODS:
+                            actual, timing = _mdatools_observation(archive, args.rscript, Path(work), cache)
+                        else:
+                            actual, runtime = measure(archive, recipe, args.rscript, Path(work), direct=True)
+                            if any(runtime.get(key) != pinned[key] for key in
+                                   ("library", "library_version", "language_version", "python") if key in pinned):
+                                raise ValueError("The standalone diagnostic used a different library or language")
+                            timing = {"milliseconds": runtime["elapsed_ms"]}
+                        if "languageVersion" in timing and (
+                            timing["languageVersion"] != pinned.get("R", pinned.get("language_version"))
+                            or timing["libraryVersion"] != pinned.get("stats_version", pinned.get("library_version"))
+                        ):
+                            raise ValueError("The standalone R diagnostic used a different library or language")
+                        if ((link.get("sha256") and archive["sha256"] != link["sha256"])
+                                or archive["dataset_sha256"] != identity["datasetSha256"]
+                                or archive["run"]["method"] != method or archive["run"]["scenario"] != case["id"]
+                                or archive["run"]["mode"] != "in-n4a"
+                                or archive["result"]["outputs"] != [actual]):
                             raise ValueError("the standalone stock library, inputs or output differ from its sealed run")
                         observations[relative] = {"archiveSha256": archive["sha256"], "output": actual,
-                                                  "milliseconds": runtime["elapsed_ms"]}
+                                                  **timing}
                         measured += 1
-                    except (KeyError, OSError, RuntimeError, TypeError, ValueError) as error:
+                    except (KeyError, OSError, RuntimeError, subprocess.SubprocessError, TypeError, ValueError) as error:
                         refused.append({"case": f"{method}/{case['id']}", "archive": relative, "reason": str(error)})
                 if observations:
                     folder = out / method / case["id"]
@@ -392,7 +455,7 @@ def main():
     parser.add_argument("--core-sdk", type=Path, required=True)
     parser.add_argument("--rscript", default="Rscript")
     parser.add_argument("--node", default="node")
-    parser.add_argument("--method", choices=sorted(PROFILES), action="append")
+    parser.add_argument("--method", choices=sorted(STANDALONE_METHODS), action="append")
     parser.add_argument("--standalone", action="store_true", help="Run the already sealed boundary calls directly")
     parser.add_argument("--revision", help="Methods revision for standalone qualification")
     parser.add_argument("--language", choices=("Python", "R"), help="Stock language for standalone qualification")
@@ -404,6 +467,8 @@ def main():
     if args.replay:
         replay(args)
     elif args.out:
+        if args.method and any(method not in PROFILES for method in args.method):
+            parser.error("Use --standalone for p-value adjustments and mdatools diagnostics")
         qualify(args)
     else:
         parser.error("--preview requires --out")
