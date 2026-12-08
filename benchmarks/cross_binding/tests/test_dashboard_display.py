@@ -112,36 +112,34 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
             reference = card.locator(".n4mc-reference-name")
             symbol = cell["operands"]["sklearn"]["predict_symbol"]
             assert symbol.split("(", 1)[0].split(".")[-1] in reference.inner_text()
-            assert card.get_by_role("heading").inner_text() == "pls.pls_regression"
+            assert card.get_by_role("heading", level=3).inner_text() == "pls.pls_regression"
             assert card.locator(".n4mc-card-type").inner_text() == "pls regression"
             card.get_by_label("How this reference was tested").click()
             assert symbol in card.locator(".n4mc-reference-help > div").inner_text()
             card.get_by_label("How this reference was tested").click()
-            assert "Δ" in card.locator(".n4mc-reference-delta").inner_text()
+            cli_panel = card.get_by_role("region", name="CLI", exact=True)
+            assert "Δ" in cli_panel.locator(".n4mc-reference-delta").inner_text()
             assert " ms" not in card.inner_text()
             identity = reference.locator(".n4mc-reference-identity").get_attribute("title")
-            panel = card.get_by_role("tabpanel")
-            assert panel.get_by_text("n4m C++ vs reference", exact=True).is_visible()
-            assert panel.locator(".n4mc-reference-delta").count() == 1
+            assert cli_panel.get_by_text("n4m C++ vs reference", exact=True).is_visible()
+            assert cli_panel.locator(".n4mc-reference-delta").count() == 1
             assert card.get_by_role("group", name="Scientific reference").count() == 1
-            assert card.get_by_role("tabpanel").get_by_role("group", name="Scientific reference").count() == 0
-            native_tab = card.get_by_role("tab", name="CLI", exact=True)
-            native_tab.press("ArrowDown")
-            sdk_tab = card.get_by_role("tab", name="n4a", exact=True)
-            assert sdk_tab.get_attribute("aria-selected") == "true"
+            assert not card.get_by_role("tablist").count()
             assert reference.locator(".n4mc-reference-identity").get_attribute("title") == identity
             replay = card.get_by_role("link", name="Replay nirs4all comparisons for")
+            sdk_panel = card.get_by_role("region", name="n4a", exact=True)
             if has_sdk_comparisons:
-                assert "n4a" in panel.locator(".n4mc-reference-delta").get_attribute("title")
+                assert sdk_panel.is_visible()
+                assert "n4a" in sdk_panel.locator(".n4mc-reference-delta").get_attribute("title")
                 assert replay.get_attribute("href") == "pipeline-replay.html?method=models.pls.pls_regression"
             else:
-                assert panel.locator(".n4mc-reference-delta").count() == 0
+                assert sdk_panel.count() == 0
                 assert replay.count() == 0
-            sdk_tab.press("ArrowUp")
             card.get_by_role("button", name="Quick view for").click()
             popup = page.get_by_role("dialog")
-            summary = popup.get_by_role("table", name="Comparison summary")
-            assert summary.is_visible() and popup.get_by_role("table").count() == 1
+            summary = popup.get_by_role("region", name="CLI comparisons").get_by_role("table", name="Comparison summary")
+            assert summary.is_visible()
+            assert popup.get_by_role("table").count() == (2 if has_sdk_comparisons else 1)
             selected = popup.locator(f'option[data-scenario="{cell["scenario"]["id"]}"]').get_attribute("value")
             popup.get_by_label("Scope", exact=True).select_option(selected)
             native_summary = summary.locator('[data-implementation="libn4m"]').first
@@ -176,8 +174,10 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
             page.goto(f"{published}/methods/models_pls_pls_regression.html")
             document_replay = page.get_by_role("link", name="Replay nirs4all comparisons")
             assert document_replay.get_attribute("href") == f"../{pls['pipelineReplay']}"
-            document_table = page.get_by_role("table", name="Comparison summary")
+            document_table = page.get_by_role("region", name="CLI comparisons").get_by_role("table", name="Comparison summary")
             assert document_table.is_visible()
+            if has_sdk_comparisons:
+                assert page.get_by_role("region", name="n4a comparisons").is_visible()
             page.get_by_label("Scope", exact=True).select_option(selected)
             assert document_table.locator('[data-implementation="libn4m"]').first.locator(f'span[title^="Mean {value} "]').count() == 1
             assert page.get_by_role("link", name="Full details").is_visible()
@@ -222,11 +222,11 @@ def test_catalog_validation_filters_and_complete_list(published):
             matrix.wait_for()
             assert matrix.locator("tr[data-status]").count() == len(classified)
             page.locator("#validation-status").select_option("failed")
-            assert matrix.locator("tr[data-status]:visible").count() == len(failures)
+            assert matrix.locator("tr[data-status]:visible").count() == matrix.locator(
+                'tr[data-status="failed"], tr[data-sdk-status="failed"]').count()
             page.locator("#validation-status").select_option("")
-            page.get_by_role("button", name="n4a", exact=True).click()
+            assert matrix.get_by_role("columnheader", name="CLI", exact=True).is_visible()
             assert matrix.get_by_role("columnheader", name="n4a", exact=True).is_visible()
-            assert not matrix.get_by_role("columnheader", name="Native", exact=True).count()
         finally:
             browser.close()
 
@@ -252,7 +252,7 @@ def test_mb_pls_distinguishes_the_two_block_weighting_profiles(published):
             card = page.locator(f'[data-algo="{method_id}"]')
             reference = card.get_by_role("group", name="Scientific reference")
             expect(reference).to_contain_text("Native C++")
-            card.get_by_role("tab", name="n4a", exact=True).click()
+            expect(card.get_by_role("region", name="n4a", exact=True)).to_be_visible()
             expect(reference).to_contain_text("Native C++")
             expect(card.locator(".n4mc-reference-delta")).to_have_count(0)
             card.get_by_role("link", name="Replay nirs4all comparisons for").click()
@@ -266,8 +266,7 @@ def test_mb_pls_distinguishes_the_two_block_weighting_profiles(published):
             page.get_by_role("button", name="Close replay").click()
             standardized = page.locator(f'[data-algo="{method_id}_standardized_simpls"]')
             expect(standardized.get_by_role("group", name="Scientific reference")).to_contain_text("mbpls")
-            standardized.get_by_role("tab", name="n4a", exact=True).click()
-            expect(standardized.locator(".n4mc-reference-delta")).to_be_visible()
+            expect(standardized.get_by_role("region", name="n4a", exact=True).locator(".n4mc-reference-delta")).to_be_visible()
         finally:
             browser.close()
 

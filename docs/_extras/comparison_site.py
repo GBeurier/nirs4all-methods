@@ -308,14 +308,16 @@ def _render_documentation_tables(renderer, scenarios):
         )
     program = """
         import {readFileSync} from "node:fs";
-        const {renderComparisonSummary} = await import(process.argv[1]);
+        const {renderComparisonFrame} = await import(process.argv[1]);
         const methods = JSON.parse(readFileSync(0, "utf8"));
-        process.stdout.write(JSON.stringify(methods.map(method => renderComparisonSummary(
-            method.scenarios,
-            method.validation?.category === "nonreplayable_reference",
-            "native",
-            method.canonicalReference
-        ))));
+        process.stdout.write(JSON.stringify(methods.map(method => {
+            const category = method.validation?.category;
+            const analytical = category === "nonreplayable_reference" || category === "original";
+            const cli = renderComparisonFrame(method.scenarios, analytical, "native", method.canonicalReference);
+            const sdk = method.pipelineScenarios?.length
+                ? renderComparisonFrame(method.pipelineScenarios, analytical, "n4a", method.canonicalReference) : "";
+            return '<div class="n4-comparison-frames">' + cli + sdk + '</div>';
+        })));
     """
     result = subprocess.run(
         ["node", "--input-type=module", "-e", program, renderer.resolve().as_uri()],

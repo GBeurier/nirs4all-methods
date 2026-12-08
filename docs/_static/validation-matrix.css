@@ -1,4 +1,7 @@
-.n4-validation { max-width: 1080px; }
+.n4-validation { max-width: 1200px; }
+.n4-validation-overviews { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 8px; }
+.n4-validation-frame { min-width: 0; padding: 6px 9px; border: 1px solid #d5e0e5; border-radius: 8px; }
+.n4-validation-frame h2 { margin: 0; font-size: 13px; }
 .n4-validation-totals, .n4-validation-controls, .n4-validation-legend {
   display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px;
 }
@@ -24,16 +27,17 @@
 .n4-validation-legend { gap: 5px; }
 .n4-validation #validation-count { color: #526977; font-size: 12px; margin: 7px 0 4px; }
 .n4-validation-scroll { max-height: 73vh; overflow: auto; border: 1px solid #d5e0e5; border-radius: 8px; background: white; }
-.n4-validation-matrix { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 580px; font-size: 12px; }
-.n4-validation-matrix th, .n4-validation-matrix td { padding: 5px 7px; text-align: center; border-bottom: 1px solid #edf2f4; }
+.n4-validation-matrix { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 740px; font-size: 12px; }
+.n4-validation-matrix th, .n4-validation-matrix td { padding: 5px 4px; text-align: center; border-bottom: 1px solid #edf2f4; }
 .n4-validation-matrix thead { position: sticky; top: 0; z-index: 3; background: #eaf3f3; color: #173d48; }
 .n4-validation-matrix thead th { font-size: 11px; }
 .n4-validation-matrix abbr { cursor: help; text-decoration-color: #9fb5bd; }
-.n4-validation-matrix th:first-child { text-align: left; position: sticky; left: 0; }
-.n4-validation-matrix thead th:first-child { background: #eaf3f3; z-index: 1; }
+.n4-validation-matrix :is(.n4-validation-method, th[scope="row"]) { text-align: left; position: sticky; left: 0; }
+.n4-validation-matrix th.n4-validation-method { background: #eaf3f3; z-index: 1; }
+.n4-validation-matrix .n4-validation-mode-start { border-inline-start: 2px solid #cadfe0; }
 .n4-validation-matrix tbody tr th[scope="row"] { z-index: 1; background: white; line-height: 1.15; }
 .n4-validation-matrix tbody tr:hover :is(th, td) { background: #f3f8f8; }
-.n4-validation-matrix .n4-validation-group th { background: #f0f5f6; color: #315763; }
+.n4-validation-matrix .n4-validation-group th { text-align: left; background: #f0f5f6; color: #315763; }
 .n4-validation-matrix th a { text-decoration: none; }
 .n4-validation-matrix th a:hover { text-decoration: underline; }
 .n4-validation-matrix th small { display: block; color: #64748b; font-size: 10px; font-weight: 400; }
@@ -45,6 +49,3 @@
 .n4-validation-led.is-na { border-color: transparent; }
 @media (max-width: 600px) { .n4-validation-scroll { max-height: 67vh; } }
 .n4-validation [hidden] { display: none !important; }
-.n4-validation-modes { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid #dfe7ef; border-radius: 6px; background: #f3f6f7; }
-.n4-validation-modes button { border: 1px solid transparent; border-radius: 4px; padding: 4px 9px; background: transparent; color: #475569; font: 650 12px system-ui; cursor: pointer; }
-.n4-validation-modes button[aria-pressed="true"] { background: white; border-color: #cee6df; color: #116c60; }
