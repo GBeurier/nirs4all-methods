@@ -39,7 +39,13 @@ REFERENCES = {ROSA_METHOD: MULTIBLOCK, LWPLS_METHOD: LWPLS}
 LIVE_SCHEMA = "nirs4all-methods.stock-prediction-reference.v1"
 LIVE_REFERENCES = {
     "models.multiblock.o2pls": ("R", "4.3.3", "OmicsPLS", "2.1.0", "OmicsPLS::o2m"),
+    ROSA_METHOD: ("R", R_VERSION, MULTIBLOCK.package, MULTIBLOCK.version, "multiblock::rosa"),
     "models.specialized.tensor_pls": ("Octave", "10.3.0", "N-way Toolbox", "3.5", "npls → npred"),
+}
+LIVE_RECIPE_OPERATORS = {
+    "models.multiblock.o2pls": "r_reference.OmicsPLS",
+    ROSA_METHOD: "multiblock::rosa",
+    "models.specialized.tensor_pls": "npls + npred",
 }
 
 
@@ -159,7 +165,7 @@ def _project_live_stock(root, method, case, scenario, sdk, node, revision):
     primary, old, stock, cpp, *others = read_archives(archives, sdk, node)
     runtime = stock["run"]["runtime"]
     dataset = primary["datasetSha256"]
-    expected_operator = "npls + npred" if language == "Octave" else "r_reference.OmicsPLS"
+    learner = stock["recipe"]["pipeline"][-1]
     if source := evidence.get("stockArchive"):
         [selected] = [link for link in case.get("libraryArchives", []) if link["path"] == source]
         if (selected["sha256"] != runtime["source_archive_sha256"]
@@ -173,7 +179,7 @@ def _project_live_stock(root, method, case, scenario, sdk, node, revision):
             (primary, "primarySha256"), (stock, "archiveSha256"), (cpp, "cppSha256")))
         or (stock["recipe"]["language"], runtime["language_version"], runtime["library"], runtime["library_version"])
         != (language, interpreter, package, version)
-        or stock["recipe"]["pipeline"][-1]["operator"] != expected_operator
+        or (learner.get("operator") or learner.get("call")) != LIVE_RECIPE_OPERATORS[method]
         or runtime["cold_replay_exact"] is not True
     ):
         raise ValueError(f"{method}/{identifier}: reference runtime, fixture or archive identity differs")

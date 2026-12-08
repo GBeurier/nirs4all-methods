@@ -37,6 +37,7 @@ _ANALYTICAL = re.compile(
 
 _INTERNAL_PREDICTION_CONTROLS = {
     "models.multiblock.o2pls": {"numpy"},
+    "models.multiblock.rosa": {"numpy"},
     "models.regularized.continuum_regression": {"numpy", "stone-brooks-1990-py"},
     "models.specialized.tensor_pls": {"numpy"},
 }
