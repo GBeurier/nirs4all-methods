@@ -960,15 +960,13 @@ BIBLIOGRAPHY: dict[str, dict] = {
             "computational cost is comparable to standard PLS — "
             "matrix-vector products in each mode rather than one "
             "large matrix-vector product.\n\n"
-            "Note that pls4all takes the tensor as a **flattened** "
-            "matrix plus `mode_j` and `mode_k` shape parameters; the "
-            "kernel reshapes internally."
+            "n4m takes the tensor as a flattened matrix plus `mode_j` "
+            "and `mode_k` shape parameters. The kernel reshapes it internally."
         ),
         "implementation": (
             "`n4m_estimators_n_pls_fit` extracts two dominant singular "
-            "directions for each supervised tensor component. The strict "
-            "NumPy reference computes predictions by sequential deflation. "
-            "The TensorLy PARAFAC and OLS fit serves as a secondary comparison."
+            "directions for each supervised tensor component. The NumPy "
+            "analytical control computes predictions by sequential deflation."
         ),
     },
 
@@ -1005,9 +1003,7 @@ BIBLIOGRAPHY: dict[str, dict] = {
             "estimator fits use this profile, with enough columns in both blocks for "
             "the requested dimensions. Existing serialized affine estimators replay "
             "their saved coefficients. The direct C API accepts `N4M_SOLVER_NIPALS` "
-            "for the older centered peel-and-fit algorithm. "
-            "Strict parity uses NumPy full-basis SVD and dense least squares. "
-            "CRAN OmicsPLS 2.1.0 provides a secondary comparison."
+            "for the older centered peel-and-fit algorithm."
         ),
     },
 

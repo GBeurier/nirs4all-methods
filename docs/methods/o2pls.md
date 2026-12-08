@@ -6,7 +6,7 @@ _Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-10`
 
 O2PLS — bi-directional OPLS (Trygg & Wold 2003)
 
-> **Qualification reference** — `OmicsPLS::o2m` (OmicsPLS 2.1.0, R 4.3.3) is the independent reference for the joint-SVD prediction profile in the standalone and nirs4all comparisons.
+> **Registry note** — `OmicsPLS::o2m` (OmicsPLS 2.1.0, R 4.3.3) is the independent qualification reference for the joint-SVD prediction profile in both execution modes. The NumPy calculation listed under registry parity references serves as an analytical control.
 
 ### Parameters
 
@@ -66,14 +66,14 @@ The source signature has additional required inputs, so no example call is fabri
 
 The source signature has additional required inputs, so no example call is fabricated.
 
-**Qualification and development controls** 📐
+**Registry parity references** 📐
 
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_numpy`** (Python) — NumPy 1.26.4 · analytical control (relative RMSE ≤ 1e-10). Complete singular bases define the orthogonal complements. The calculation uses NumPy SVD and least squares on uncentered blocks.
+- 📐 **`ref.python_numpy`** (python · python) — `numpy` 1.26.4 · strict (rmse_rel ≤ 1e-10) — Complete singular bases define the orthogonal complements. The reference uses NumPy SVD and least squares on uncentered blocks.
 
-- 📐 **`ref.r_omicspls`** (R) — OmicsPLS 2.1.0 · independent reference for held-out joint-SVD O2PLS predictions.
+- 📐 **`ref.r_omicspls`** (R · r) — `OmicsPLS` 2.1.0 · diagnostic comparison — R `OmicsPLS::o2m` (Bouhaddani 2018), joint-SVD O2PLS. Explicit residual subtraction can lose precision when a block lies close to its predictive subspace.
 
 :::
 

@@ -6,7 +6,7 @@ _Group_: **Nonlinear / local** · _Registry tolerance_: `1e-06`
 
 Continuum regression (interpolates PLS / OLS)
 
-The portable n4m C++ implementation defines the comparison basis for the fractional covariance profile. The in-repository NumPy calculation is an analytical control. The stock R `JICO::continuum` call is an external comparison with its own parameterization.
+> **Registry note** — The portable n4m C++ implementation defines the comparison basis for the fractional covariance profile. The in-repository NumPy calculation is an analytical control. The stock R `JICO::continuum` call is an external comparison with its own parameterization.
 
 ### Parameters
 

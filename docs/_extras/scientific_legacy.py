@@ -101,7 +101,9 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     ),
     "continuum_regression": (
         "Exploring the continuum between covariance-driven PLS and inverse-covariance/OLS-like directions.",
-        "Current tau uses PLS at 0 and full-rank OLS-like weighting at 1; it has no PCR endpoint and differs from other continuum-regression parameterizations.",
+        "The package archives record tau and the solver with each comparison. "
+        "JICO defines gamma values of 0 for OLS and 0.5 for PLS, with large gamma values approaching PCR. "
+        "A measured difference at equal numeric tau and gamma describes the two documented profiles.",
         _src("cpp/src/core/extra_pls.cpp"),
     ),
     "kernel_pls_rbf": (
@@ -154,12 +156,29 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     ),
     "n_pls": (
         "Regression of multiway arrays while preserving tensor modes instead of unfolding all variables into one matrix.",
-        "Mode ranks and scaling must be chosen carefully; separable tensor components can underfit nonseparable structure.",
+        "Mode ranks and scaling must be chosen carefully; separable tensor components can underfit nonseparable structure.\n\n"
+        "The qualification compares held-out predictions on the same tall Gaussian and wide Student-t fixtures "
+        "with one or two components. Both modes use centering estimated from calibration rows and restore the target mean. "
+        "TensorLy 0.9.0 fits PARAFAC factors without the response, then uses OLS to regress the target on those factors. "
+        "Its standalone predictions differ from N-way Toolbox by a relative RMSE of 0.58–0.99 across the four fixtures. "
+        "The supervised C++ implementation agrees with the authors' N-PLS reference on these fixtures.",
         _src("cpp/src/core/tensor_pls.cpp"),
     ),
     "o2pls": (
         "Two-block integration that separates joint predictive covariance from block-specific structured variation.",
-        "Choose joint and orthogonal ranks within the resolved singular subspaces. The joint-SVD profile checks the requested dimensions and uses a relative singular-value cutoff of machine epsilon times the matrix dimension and largest singular value.",
+        "Choose joint and orthogonal ranks within the resolved singular subspaces. The joint-SVD profile checks "
+        "the requested dimensions and uses a relative singular-value cutoff of machine epsilon times the "
+        "matrix dimension and largest singular value.\n\n"
+        "Qualification compares held-out predictions on identical tall Gaussian and wide Student-t fixtures with "
+        "one or two joint components. The NumPy full-basis calculation provides an analytical control. "
+        "OmicsPLS forms its orthogonal residual by subtraction, which can lose precision near the predictive subspace. "
+        "[OmicsPLS citation and source](https://cloud.r-project.org/web/packages/OmicsPLS/index.html).\n\n"
+        "The R SDK controller passes the full calibration response matrix to `OmicsPLS::o2m`. Each archive records "
+        "the R and SDK versions, the joint and orthogonal component counts, the ordered calibration and evaluation inputs, "
+        "and the per-sample predictions. The standalone call and the R SDK produce identical predictions for the four "
+        "configurations. The [R qualification driver](https://github.com/GBeurier/nirs4all-methods/blob/main/"
+        "benchmarks/cross_binding/qualification_drivers/omicspls_reference.R) runs either path on the recorded "
+        "calibration and evaluation arrays.",
         _src("cpp/src/core/multiblock_extensions.cpp"),
     ),
     "di_pls": (
@@ -466,23 +485,18 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                           'calibration*. Analytica Chimica Acta 648(1), 77–84. Verified primary '
                           'link: '
                           '[https://doi.org/10.1016/j.aca.2009.06.046](https://doi.org/10.1016/j.aca.2009.06.046).'},
- 'continuum_regression': {'implementation': 'The default eigensystem path implements this tau '
-                                            'convention. The optional legacy NIPALS solver uses a '
-                                            'different score-rescaling heuristic, so solver and '
-                                            'tau must be reported together.',
+ 'continuum_regression': {'implementation': 'The default eigensystem path applies the fractional covariance power. '
+                                            'The explicit NIPALS solver rescales scores and has its own comparison profile.',
                           'paper': 'Stone, M. & Brooks, R. J. (1990). *Continuum regression: '
                                    'Cross-validated sequentially constructed prediction embracing '
                                    'ordinary least squares, partial least squares and principal '
                                    'components regression*. Journal of the Royal Statistical '
                                    'Society: Series B 52(2), 237--269. DOI '
                                    '[10.1111/j.2517-6161.1990.tb01786.x](https://doi.org/10.1111/j.2517-6161.1990.tb01786.x).',
-                          'principle': 'For the current parameter tau, each direction is '
-                                       'proportional to $(\\mathbf X^T\\mathbf X)^{-\\tau}\\mathbf '
-                                       'X^T\\mathbf y$, equivalently emphasizing squared '
-                                       'covariance with a $\\operatorname{Var}(\\mathbf '
-                                       'Xw)^{-2\\tau}$ factor. Thus tau=0 is PLS-like and, at full '
-                                       'rank, tau=1 is OLS-like. The implementation has no PCR '
-                                       'endpoint.'},
+                          'principle': 'The first direction uses the fractional covariance power '
+                                       '$(\\mathbf X^T\\mathbf X)^{-\\tau}\\mathbf X^T\\mathbf y$. '
+                                       'Subsequent components use SIMPLS deflation. At $\\tau=0$ the direction is PLS-like. '
+                                       'At $\\tau=1$ it is OLS-like on full-rank data.'},
  'cppls': {'implementation': 'The default Canonical Powered PLS path records gamma but does not '
                              'currently use it in component extraction. Only the explicitly '
                              'selected legacy SIMPLS branch applies gamma as a '
@@ -1105,6 +1119,21 @@ def _build_content() -> dict[str, dict[str, str]]:
 SCIENTIFIC_CONTENT = _build_content()
 
 REGISTRY_NOTES = {
+    "continuum_regression": (
+        "The portable n4m C++ implementation defines the comparison basis for the fractional covariance profile. "
+        "The in-repository NumPy calculation is an analytical control. "
+        "The stock R `JICO::continuum` call is an external comparison with its own parameterization."
+    ),
+    "n_pls": (
+        "`npls` and `npred` from the authors’ [N-way Toolbox 3.5](https://ucphchemometrics.com/nway/), "
+        "executed in GNU Octave 10.3.0, provide the independent qualification reference in both execution modes. "
+        "The NumPy calculation listed under registry parity references serves as an analytical control."
+    ),
+    "o2pls": (
+        "`OmicsPLS::o2m` (OmicsPLS 2.1.0, R 4.3.3) is the independent qualification reference for the joint-SVD "
+        "prediction profile in both execution modes. The NumPy calculation listed under registry parity references "
+        "serves as an analytical control."
+    ),
     "pls_monitoring": (
         "Qualification measures stock R `mdatools::pls` and the adapted Methods control-limit profile."
     ),

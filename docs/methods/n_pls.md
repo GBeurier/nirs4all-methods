@@ -6,7 +6,7 @@ _Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-06`
 
 N-PLS — supervised 3-way tensor partial least squares
 
-> **Qualification reference** — `npls` and `npred` from the authors’ [N-way Toolbox 3.5](https://ucphchemometrics.com/nway/), executed in GNU Octave 10.3.0, provide the independent reference in both execution modes.
+> **Registry note** — `npls` and `npred` from the authors’ [N-way Toolbox 3.5](https://ucphchemometrics.com/nway/), executed in GNU Octave 10.3.0, provide the independent qualification reference in both execution modes. The NumPy calculation listed under registry parity references serves as an analytical control.
 
 ### Parameters
 
@@ -38,7 +38,7 @@ Regression of multiway arrays while preserving tensor modes instead of unfolding
 
 Mode ranks and scaling must be chosen carefully; separable tensor components can underfit nonseparable structure.
 
-The qualification fits and compares held-out predictions on the same tall Gaussian and wide Student-t fixtures with one or two components. Both modes use centering estimated from calibration rows and restore the target mean after prediction. TensorLy 0.9.0 fits PARAFAC factors without the response, then a separate OLS model regresses the target on those factors. Its standalone predictions differ from N-way Toolbox by a relative RMSE of 0.58–0.99 across the four fixtures. The catalog records this difference under TensorLy. The supervised C++ implementation agrees with the authors' N-PLS reference on these fixtures.
+The qualification compares held-out predictions on the same tall Gaussian and wide Student-t fixtures with one or two components. Both modes use centering estimated from calibration rows and restore the target mean. TensorLy 0.9.0 fits PARAFAC factors without the response, then uses OLS to regress the target on those factors. Its standalone predictions differ from N-way Toolbox by a relative RMSE of 0.58–0.99 across the four fixtures. The supervised C++ implementation agrees with the authors' N-PLS reference on these fixtures.
 
 ### Implementation
 
@@ -63,14 +63,12 @@ The source signature has additional required inputs, so no example call is fabri
 
 The source signature has additional required inputs, so no example call is fabricated.
 
-**Qualification and development controls** 📐
+**Registry parity references** 📐
 
 :::{card}
 :class-card: external-refs
 
-- 📐 **`npls` + `npred`** (Octave) — N-way Toolbox 3.5 · independent reference for the supervised held-out prediction profile.
-
-- 📐 **`ref.python_numpy`** (Python) — NumPy 1.26.4 · analytical control (relative RMSE ≤ 1e-06). The calculation uses two singular decompositions per supervised component and direct sequential score deflation.
+- 📐 **`ref.python_numpy`** (python · python) — `numpy` 1.26.4 · strict (rmse_rel ≤ 1e-06) — An independent NumPy reconstruction using two singular decompositions per supervised component and direct sequential score deflation.
 
 - 📐 **`ref.python_tensorly`** (python · tensorly) — `tensorly` 0.9.0 · diagnostic comparison — Related Python tensorly PARAFAC + OLS on sample loadings. The native N-PLS projection is supervised.
 
