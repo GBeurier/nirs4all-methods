@@ -6,7 +6,7 @@ _Group_: **Nonlinear / local** · _Registry tolerance_: `1e-06`
 
 Continuum regression (interpolates PLS / OLS)
 
-> **Registry note** — Canonical Stone & Brooks (1990) continuum regression. Python `ContinuumPyReference` is a paper-faithful NumPy implementation (no widely installable Python port exists); the pls4all C++ kernel uses the same algorithm and matches bit-for-bit. The optional R `JICO::continuum` adapter uses a different (lambda, gamma, om) parameterization and is kept as a qualitative cross-check.
+The portable n4m C++ implementation defines the comparison basis for the fractional covariance profile. The in-repository NumPy calculation is an analytical control. The stock R `JICO::continuum` call is an external comparison with its own parameterization.
 
 ### Parameters
 
@@ -25,7 +25,7 @@ Stone, M. & Brooks, R. J. (1990). *Continuum regression: Cross-validated sequent
 
 ### Mathematical principle
 
-For the current parameter tau, each direction is proportional to $(\mathbf X^T\mathbf X)^{-\tau}\mathbf X^T\mathbf y$, equivalently emphasizing squared covariance with a $\operatorname{Var}(\mathbf Xw)^{-2\tau}$ factor. Thus tau=0 is PLS-like and, at full rank, tau=1 is OLS-like. The implementation has no PCR endpoint.
+The first direction uses the fractional covariance power $(\mathbf X^T\mathbf X)^{-\tau}\mathbf X^T\mathbf y$. Subsequent components use SIMPLS deflation. At $\tau=0$ the direction is PLS-like. At $\tau=1$ it is OLS-like on full-rank data.
 
 ### Appropriate uses
 
@@ -33,11 +33,11 @@ Exploring the continuum between covariance-driven PLS and inverse-covariance/OLS
 
 ### Limits and validation
 
-Current tau uses PLS at 0 and full-rank OLS-like weighting at 1; it has no PCR endpoint and differs from other continuum-regression parameterizations.
+The package archives record tau and the solver with each comparison. JICO defines gamma values of 0 for OLS and 0.5 for PLS, with large gamma values approaching PCR. A measured difference at equal numeric tau and gamma describes the two documented profiles.
 
 ### Implementation
 
-The default eigensystem path implements this tau convention. The optional legacy NIPALS solver uses a different score-rescaling heuristic, so solver and tau must be reported together.
+The default eigensystem path applies the fractional covariance power. The explicit NIPALS solver rescales scores and has its own comparison profile.
 
 ### Sources and provenance
 

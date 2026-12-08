@@ -10,7 +10,9 @@ from benchmarks.cross_binding.pipeline_qualification import (
     ENCODER_METHOD,
     GCU_REFERENCE,
 )
-from benchmarks.cross_binding.reference_identity_worker import ASTROPY_FLOORED_ABSORBANCE
+from benchmarks.cross_binding.reference_identity_worker import (
+    ASTROPY_FLOORED_ABSORBANCE,
+)
 from benchmarks.cross_binding.spectral_live_evidence import (
     EXTERNAL_PARAMETER_REFERENCE,
     LOCAL_CENTERING_REFERENCE,
@@ -32,6 +34,16 @@ _ANALYTICAL = re.compile(
     r"|[+×]|^numpy_reference\.",
     re.IGNORECASE,
 )
+
+_INTERNAL_PREDICTION_CONTROLS = {
+    "models.multiblock.o2pls": {"numpy"},
+    "models.regularized.continuum_regression": {"numpy", "stone-brooks-1990-py"},
+    "models.specialized.tensor_pls": {"numpy"},
+}
+_NON_EQUIVALENT_PREDICTION_PACKAGES = {
+    "models.regularized.continuum_regression": {"jico"},
+    "models.specialized.tensor_pls": {"tensorly"},
+}
 
 
 def _callable(row):
@@ -337,12 +349,21 @@ def attach_canonical_reference(method):
     pipelines = method.get("pipelineScenarios", [])
     scenarios = [*direct, *pipelines]
     known_symbols = {}
+    internal = _INTERNAL_PREDICTION_CONTROLS.get(method["id"], ())
+    alternatives = _NON_EQUIVALENT_PREDICTION_PACKAGES.get(method["id"], ())
     for scenario in scenarios:
         row = scenario.get("reference")
         for candidate in (row, *scenario.get("libraries", ())):
-            if candidate and pls_cox_numpy_control(method["id"], candidate):
+            if not candidate:
+                continue
+            package = (candidate.get("implementationName") or candidate.get("name", "")).casefold()
+            if package in internal and candidate.get("language", "").casefold() == "python":
+                candidate["analyticalControl"] = True
+            if package in alternatives:
+                candidate["canonicalEligible"] = False
+            if pls_cox_numpy_control(method["id"], candidate):
                 candidate.update(symbol=PLS_COX_NUMPY_CONTROL, analyticalControl=True)
-            if (candidate and method["id"] == "models.sparse.sparse_pls_da"
+            if (method["id"] == "models.sparse.sparse_pls_da"
                     and candidate.get("symbol") == SPARSE_PLS_DA_NUMPY_CONTROL):
                 candidate["analyticalControl"] = True
         if method["id"] == "preprocessing.scatter.snv":
@@ -416,6 +437,8 @@ def attach_canonical_reference(method):
             "measurement": {**display, "status": "Reference"},
         }
     elif category:
+        if method["id"] == "models.regularized.continuum_regression":
+            method["validation"]["category"] = "original"
         row = next((row for scenario in direct if (row := _native(scenario))), {})
         method["canonicalReference"] = {
             "kind": "native",

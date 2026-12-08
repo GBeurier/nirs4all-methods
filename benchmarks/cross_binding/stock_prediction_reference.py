@@ -20,6 +20,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     write_json,
 )
 from benchmarks.cross_binding.prediction_library_evidence import compare_library
+from benchmarks.cross_binding.procedure_chart_attestation import read_chart
 from benchmarks.cross_binding.run_r_matched_libraries import (
     EXECUTION_API,
     LWPLS,
@@ -35,6 +36,11 @@ from benchmarks.cross_binding.selector_library_evidence import ADAPTED_PRIMITIVE
 
 FIELD = "stockPredictionReference"
 REFERENCES = {ROSA_METHOD: MULTIBLOCK, LWPLS_METHOD: LWPLS}
+LIVE_SCHEMA = "nirs4all-methods.stock-prediction-reference.v1"
+LIVE_REFERENCES = {
+    "models.multiblock.o2pls": ("R", "4.3.3", "OmicsPLS", "2.1.0", "OmicsPLS::o2m"),
+    "models.specialized.tensor_pls": ("Octave", "10.3.0", "N-way Toolbox", "3.5", "npls → npred"),
+}
 
 
 def _within_case(root, folder, relative):
@@ -82,6 +88,8 @@ def project_stock_prediction(root, method, case, scenario, sdk, node, revision=N
     """Derive the two comparisons from the stock call and the exact matched calibration inputs."""
     root = root.resolve()
     receipt = case[FIELD]
+    if receipt.get("schema") == LIVE_SCHEMA:
+        return _project_live_stock(root, method, case, scenario, sdk, node, revision)
     folder = (root / method / case["id"]).resolve()
     if not folder.is_relative_to(root / method) or case["kind"] != "prediction" or method not in REFERENCES:
         raise ValueError(f"{method}/{case['id']}: no declared stock prediction profile")
@@ -120,7 +128,6 @@ def project_stock_prediction(root, method, case, scenario, sdk, node, revision=N
     if sha(content) != receipt["directSha256"]:
         raise ValueError(f"{method}/{case['id']}: direct stock prediction receipt changed")
 
-    projected_case, projected_scenario = deepcopy(case), deepcopy(scenario)
     named = {
         "name": library.package, "symbol": stock["recipe"]["pipeline"][-1]["call"],
         "version": library.version, "language": "R", "status": "measured",
@@ -131,6 +138,89 @@ def project_stock_prediction(root, method, case, scenario, sdk, node, revision=N
     checks = external_comparisons(case, primary, cpp, stock, matched_final_refit=True)
     if any(check["status"] != "pass" for check in checks.values()) or checks != receipt["checks"]:
         raise ValueError(f"{method}/{case['id']}: stock and C++ SDK comparison differs from its archives")
+    return _publish_stock(
+        method, case, scenario, named, direct, primary, old, stock, cpp, other_links, others, checks,
+        revision,
+    )
+
+
+def _project_live_stock(root, method, case, scenario, sdk, node, revision):
+    """Recompute a stock-reference comparison from sealed calls and live CLI observations."""
+    language, interpreter, package, version, call = LIVE_REFERENCES[method]
+    evidence = case[FIELD]
+    identifier = case["id"]
+    folder = (root / method / identifier).resolve()
+    if not folder.is_relative_to(root / method) or case.get("kind") not in {None, "prediction"}:
+        raise ValueError(f"{method}/{identifier}: invalid stock prediction scope")
+    links = [link for link in case.get("libraryArchives", []) if link["path"] != evidence.get("stockArchive")]
+    paths = [case["native"], case["reference"], evidence["archive"], evidence["cppArchive"],
+             *(link["path"] for link in links)]
+    archives = [_within_case(root, folder, path) for path in paths]
+    primary, old, stock, cpp, *others = read_archives(archives, sdk, node)
+    runtime = stock["run"]["runtime"]
+    dataset = primary["datasetSha256"]
+    expected_operator = "npls + npred" if language == "Octave" else "r_reference.OmicsPLS"
+    if (
+        (stock["run"]["scenario"], stock["run"]["role"], stock["run"]["mode"]) != (identifier, "reference", "in-n4a")
+        or any(archive["run"]["method"] != method or archive["datasetSha256"] != dataset
+               for archive in (old, stock, cpp))
+        or any(record["sha256"] != evidence[key] for record, key in (
+            (primary, "primarySha256"), (stock, "archiveSha256"), (cpp, "cppSha256")))
+        or (stock["recipe"]["language"], runtime["language_version"], runtime["library"], runtime["library_version"])
+        != (language, interpreter, package, version)
+        or stock["recipe"]["pipeline"][-1]["operator"] != expected_operator
+        or runtime["cold_replay_exact"] is not True
+    ):
+        raise ValueError(f"{method}/{identifier}: reference runtime, fixture or archive identity differs")
+    if language == "Octave":
+        owner = read_chart(_within_case(root, folder, evidence["ownerArchive"]),
+                           runtime["owner_workflow_archive_sha256"])
+        result, = owner["record"]["procedure_results"]
+        field, = result["outputs"]
+        archived, = stock["result"]["outputs"]
+        if (owner["artifacts"]["input.dataset"]["identity"]["fingerprint"] != dataset
+                or result["sample_ids"] != archived["sample_ids"] or field["values"] != archived["values"]):
+            raise ValueError(f"{method}/{identifier}: the author toolbox result differs from its Octave DAG archive")
+    raw = _within_case(root, folder, evidence["direct"]).read_bytes()
+    if sha(raw) != evidence["directSha256"]:
+        raise ValueError(f"{method}/{identifier}: direct stock prediction receipt changed")
+    direct = json.loads(raw)
+    cli, native = direct["reference"], direct["native"]
+    (refit,), (direct_prediction,) = stock["result"]["outputs"], cli["outputs"]
+    ids = stock["dataset"]["evaluate"]["sample_ids"]
+    if (direct["dataset_sha256"] != dataset or direct["scenario"] != identifier
+            or direct["native_library_sha256"] != cpp["run"]["runtime"]["native_library_sha256"]
+            or direct["effective_input_sha256"] != runtime["effective_input_sha256"]
+            or (cli["language"], cli["language_version"], cli["library"], cli["library_version"])
+            != (language, interpreter, package, version)
+            or any(output["sample_ids"] != ids for output in (refit, direct_prediction))
+            or native["outputs"] != cpp["result"]["outputs"]):
+        raise ValueError(f"{method}/{identifier}: direct calls use another scope, library or C++ result")
+    _, same = compare_library(method, direct_prediction, refit, warned=False)
+    cli_delta, cli_status = compare_library(method, native["outputs"][0], direct_prediction, warned=False)
+    checks = external_comparisons(case, primary, cpp, stock, matched_final_refit=True)
+    if same != "pass" or cli_status != "pass" or any(check["status"] != "pass" for check in checks.values()):
+        raise ValueError(f"{method}/{identifier}: the measured stock comparison differs")
+    named = {"name": package, "symbol": call, "version": version, "language": language,
+             "status": "measured", "verifiedStockReference": True,
+             "note": f"{language} {interpreter} on the archived calibration and held-out rows."}
+    if source_digest := runtime.get("stock_source_sha256"):
+        named["sourceSha256"] = source_digest
+    native_row = {"name": "n4m", "symbol": method, "language": "C++", "executionRoute": "native_c_abi",
+                  "version": cpp["run"]["runtime"]["library_version"], "status": "measured",
+                  "referenceCheck": cli_status, "referenceDelta": cli_delta}
+    counterpart = {"id": f"cli/stock/{identifier}", "label": case["label"], "status": cli_status,
+                   "comparisonProtocol": "Direct C++ and reference on matched pipeline inputs",
+                   "reference": named.copy(), "native": native_row, "libraries": [], "variants": []}
+    return _publish_stock(method, case, scenario, named, counterpart, primary, old, stock, cpp, links, others,
+                          checks, revision)
+
+
+def _publish_stock(method, case, scenario, named, direct, primary, old, stock, cpp,
+                   other_links, others, checks, revision):
+    receipt = case[FIELD]
+    library_links = case.get("libraryArchives", [])
+    projected_case, projected_scenario = deepcopy(case), deepcopy(scenario)
     check = checks["referenceComparison"]
     projected_case.update(reference=receipt["archive"], comparison=check, cppNative={
         "archive": receipt["cppArchive"], "sourceArchiveSha256": primary["sha256"],
@@ -143,7 +233,7 @@ def project_stock_prediction(root, method, case, scenario, sdk, node, revision=N
     new_libraries = []
     for row, link, record in zip(
         (row for row, link in zip(scenario["libraries"], library_links, strict=True)
-         if link["path"] != receipt["stockArchive"]), other_links, others, strict=True,
+         if link["path"] != receipt.get("stockArchive")), other_links, others, strict=True,
     ):
         if record["sha256"] != link["sha256"] or record["datasetSha256"] != stock["datasetSha256"]:
             raise ValueError(f"{method}/{case['id']}: unpaired third-party archive")
@@ -161,8 +251,8 @@ def project_stock_prediction(root, method, case, scenario, sdk, node, revision=N
     projected_case["libraryArchives"] = [*other_links, {"path": case["reference"], "sha256": old["sha256"],
                                                         "label": "Analytical control archive"}]
     projected_scenario["basisNote"] = (
-        "The stock R reference and n4m C++ in the SDK fit the same calibration rows and predict the same held-out rows. "
-        "The original calculation remains a control."
+        "The stock reference and n4m C++ fit the same calibration rows and predict the same held-out rows. "
+        "The original analytical calculation remains an additional control."
     )
     _project_external(method, projected_case, projected_scenario, primary, cpp, stock,
                       revision or primary["run"]["runtime"]["library_revision"], matched_final_refit=True)

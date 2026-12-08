@@ -406,6 +406,30 @@ def test_chain_symbol_without_a_declared_composition_stays_analytical():
     assert cli["canonicalReferenceOperand"] == "native" and "canonicalReferenceOperand" not in n4a
 
 
+def test_continuum_predictions_use_cpp_with_the_internal_control_and_stock_alternative():
+    from comparison_reference import attach_canonical_reference
+
+    def control(name, symbol, language):
+        return {"name": name, "symbol": symbol, "language": language, "version": "1.0", "status": "measured"}
+
+    native = {**control("n4m", "models.regularized.continuum_regression", "C++"),
+              "executionRoute": "native_c_abi", "referenceCheck": "pass"}
+    numpy = control("NumPy", "Stone and Brooks continuum regression (NumPy SVD)", "Python")
+    jico = control("JICO", "JICO::continuum", "R")
+    cli, sdk = ({"reference": reference, "native": native.copy(), "libraries": [], "variants": []}
+                for reference in (numpy, jico))
+    method = {"id": native["symbol"], "validation": {"category": "reproducible_reference"},
+              "scenarios": [cli], "pipelineScenarios": [sdk]}
+
+    attach_canonical_reference(method)
+
+    assert method["canonicalReference"]["kind"] == "native"
+    assert method["validation"]["category"] == "original"
+    assert cli["canonicalReferenceOperand"] == "native"
+    assert numpy["analyticalControl"]
+    assert jico["canonicalEligible"] is False
+
+
 def test_verified_stock_reference_is_preferred_over_repeated_adapted_comparisons():
     from comparison_reference import attach_canonical_reference
 
