@@ -6,6 +6,7 @@ _OWNER_NAME = re.compile(r"(?<![a-z0-9])(?:nirs[-_]?4[-_]?all|(?:lib)?n4m|pls4al
 PLS_COX_NUMPY_CONTROL = "NumPy PLS-Cox calibration-only control"
 SPARSE_PLS_DA_NUMPY_CONTROL = "NumPy Chun–Keles sparse SIMPLS and class argmax"
 _INTERNAL_PREDICTION_CONTROLS = {
+    "models.multiblock.mb_pls": {"numpy"},
     "models.multiblock.o2pls": {"numpy"},
     "models.multiblock.rosa": {"numpy"},
     "models.regularized.continuum_regression": {"numpy", "stone-brooks-1990-py"},

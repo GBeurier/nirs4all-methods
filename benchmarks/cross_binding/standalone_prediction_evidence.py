@@ -111,7 +111,11 @@ def _role_worker(method, build, runtime, runner, *, archived_worker=True):
 def _affine_predictor(params, worker):
     from n4m._impl.linear_ridge_stack import AffinePredictor
 
-    from benchmarks.cross_binding.run_standalone_originals import mat, matrix_of, run_role_request
+    from benchmarks.cross_binding.run_standalone_originals import (
+        mat,
+        matrix_of,
+        run_role_request,
+    )
 
     method = "aom_pop.linear_stack_compress"
     options = dict(params)
@@ -133,7 +137,11 @@ def _ridge_stack(params, x, y, test, worker):
     from n4m._validation import _selector_fold_ids
     from n4m.model_selection import aom_calibration
 
-    from benchmarks.cross_binding.run_standalone_originals import mat, matrix_of, run_role_request
+    from benchmarks.cross_binding.run_standalone_originals import (
+        mat,
+        matrix_of,
+        run_role_request,
+    )
 
     def sweep(X, target, chains, *, ridge_lambdas, cv, fold_ids=None, heads=("ridge",),
               center_x=True, scale_x=False, center_y=True, scale_y=False):
@@ -193,11 +201,15 @@ def _observe_stack(method, case, cpp, identity, build, role_runner):
 
 
 def _observe(root, method, case, build, revision, aom_runner=None, role_runner=None):
-    from benchmarks.cross_binding.run_matched_prediction_cli import _prediction_run, _reference_environment
+    from benchmarks.cross_binding.run_matched_prediction_cli import (
+        _prediction_run,
+        _reference_environment,
+    )
     from benchmarks.cross_binding.run_prediction_qualification import (
         materialize_prediction_dataset,
         prediction_fit_arrays,
         prediction_fit_fingerprints,
+        r_latent_runtime,
         sdk_model,
     )
     from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
@@ -255,6 +267,11 @@ def _observe(root, method, case, build, revision, aom_runner=None, role_runner=N
         node = reference["recipe"]["pipeline"][-1]
         versions = _reference_environment(node["operator"])
         ref_runtime = prediction_runtime_identity(reference["run"]["runtime"])
+        if versions and "r_latent_reference" in versions:
+            archived = ref_runtime.get("r_latent_reference", {})
+            required = versions["r_latent_reference"]
+            if archived.keys() > required.keys():
+                versions["r_latent_reference"] = r_latent_runtime(set(archived) - {"r"})
         if versions is None or any(ref_runtime.get(key) != value for key, value in versions.items()):
             raise ValueError(f"{method}/{case['id']}: the external comparison requires its archived package versions")
         # Older archives carry the effective-input proof on the C++ run, after
@@ -279,7 +296,9 @@ def verify(root, method, case, revision, receipt):
     runtime = cpp["run"]["runtime"]
     fresh = receipt["direct"]
     if case.get("kind") == "stack":
-        from benchmarks.cross_binding.run_archived_stack_dag import compare_stack_outputs
+        from benchmarks.cross_binding.run_archived_stack_dag import (
+            compare_stack_outputs,
+        )
 
         if (reference or fresh["recipe"] != {**cpp["recipe"], "language": "C++"}
                 or (fresh["mode"], fresh["role"]) != ("out-n4a", "direct")

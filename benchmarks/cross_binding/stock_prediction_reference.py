@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import math
 import os
 import shutil
 from copy import deepcopy
@@ -253,8 +254,36 @@ def _project_live_stock(root, method, case, scenario, sdk, node, revision, packa
     counterpart = {"id": f"cli/stock/{identifier}", "label": case["label"], "status": cli_status,
                    "comparisonProtocol": "Direct C++ and reference on matched pipeline inputs",
                    "reference": named.copy(), "native": native_row, "libraries": [], "variants": []}
-    return _publish_stock(method, case, scenario, named, counterpart, primary, old, stock, cpp, links, others,
-                          checks, revision)
+    projected_case, projected_scenario, counterpart = _publish_stock(
+        method, case, scenario, named, counterpart, primary, old, stock, cpp, links, others, checks, revision,
+    )
+    if libraries := direct.get("libraries"):
+        from benchmarks.cross_binding.standalone_prediction_libraries import (
+            _check,
+            _matches,
+        )
+
+        declarations = projected_scenario["libraries"][:len(links)]
+        measured = dict(zip((link["path"] for link in links), zip(others, declarations, strict=True), strict=True))
+        for path, observation in libraries.items():
+            if path not in measured:
+                raise ValueError(f"{method}/{identifier}: standalone library is absent from the matched SDK scope")
+            archive, declaration = measured[path]
+            elapsed = observation["milliseconds"]
+            if observation["archiveSha256"] != archive["sha256"] or not math.isfinite(elapsed) or elapsed < 0:
+                raise ValueError(f"{method}/{identifier}: invalid standalone library receipt")
+            output = observation["output"]
+            _matches(archive, output)
+            check = _check(output, direct_prediction, declaration)
+            if check != observation["comparison"]:
+                raise ValueError(f"{method}/{identifier}: standalone library difference changed")
+            warning = declaration.get("externalWarning") and declaration.get("note")
+            counterpart["libraries"].append({
+                **declaration, "milliseconds": elapsed,
+                "referenceCheck": "informational" if check["status"] == "fail" and warning else check["status"],
+                "referenceDelta": {"metric": "Relative RMSE", "value": check["value"], "tolerance": check["tolerance"]},
+            })
+    return projected_case, projected_scenario, counterpart
 
 
 def _publish_stock(method, case, scenario, named, direct, primary, old, stock, cpp,
