@@ -436,7 +436,7 @@ jobs:
           python -m venv "$RUNNER_TEMP/n4m-dedicated-python"
           "$RUNNER_TEMP/n4m-dedicated-python/bin/python" -m pip install \
             'numpy==1.26.4' 'scipy==1.11.4' 'scikit-learn==1.7.2' \
-            'pandas==2.2.3' 'pyparsing==3.3.3' pytest pyyaml \
+            'pandas==2.2.3' 'pyparsing==3.3.3' 'typing-extensions==4.16.0' pytest pyyaml \
             -r parity/environments/ranking-references.lock
           N4M_QUALIFICATION_PYTHON="$RUNNER_TEMP/n4m-dedicated-python/bin/python" \
             bash scripts/qualify_analysis_bindings.sh /tmp/qualification-evidence/dedicated
