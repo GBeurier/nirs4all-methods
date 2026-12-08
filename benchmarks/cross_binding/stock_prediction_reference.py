@@ -160,6 +160,11 @@ def _project_live_stock(root, method, case, scenario, sdk, node, revision):
     runtime = stock["run"]["runtime"]
     dataset = primary["datasetSha256"]
     expected_operator = "npls + npred" if language == "Octave" else "r_reference.OmicsPLS"
+    if source := evidence.get("stockArchive"):
+        [selected] = [link for link in case.get("libraryArchives", []) if link["path"] == source]
+        if (selected["sha256"] != runtime["source_archive_sha256"]
+                or sha(_within_case(root, folder, source).read_bytes()) != selected["sha256"]):
+            raise ValueError(f"{method}/{identifier}: the selected stock library differs from its source archive")
     if (
         (stock["run"]["scenario"], stock["run"]["role"], stock["run"]["mode"]) != (identifier, "reference", "in-n4a")
         or any(archive["run"]["method"] != method or archive["datasetSha256"] != dataset
@@ -198,6 +203,17 @@ def _project_live_stock(root, method, case, scenario, sdk, node, revision):
         raise ValueError(f"{method}/{identifier}: direct calls use another scope, library or C++ result")
     _, same = compare_library(method, direct_prediction, refit, warned=False)
     cli_delta, cli_status = compare_library(method, native["outputs"][0], direct_prediction, warned=False)
+    primary_runtime = primary["run"]["runtime"]
+    cpp_runtime = cpp["run"]["runtime"]
+    effective = runtime["effective_input_sha256"]
+    if (cpp_runtime["source_archive_sha256"] != primary["sha256"]
+            or cpp_runtime["effective_input_sha256"] != effective):
+        raise ValueError(f"{method}/{identifier}: C++ did not replay the archived calibration and holdout")
+    if "effective_input_sha256" not in primary_runtime:
+        if cpp_runtime.get("input_replay", {}).get("sourceArchiveSha256") != primary["sha256"]:
+            raise ValueError(f"{method}/{identifier}: the archived calibration and holdout lack a replay attestation")
+        # Older archives predate input fingerprints. Use the fingerprint measured by their exact source replay.
+        primary_runtime["effective_input_sha256"] = effective
     checks = external_comparisons(case, primary, cpp, stock, matched_final_refit=True)
     if same != "pass" or cli_status != "pass" or any(check["status"] != "pass" for check in checks.values()):
         raise ValueError(f"{method}/{identifier}: the measured stock comparison differs")
