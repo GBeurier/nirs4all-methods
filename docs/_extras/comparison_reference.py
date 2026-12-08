@@ -433,7 +433,7 @@ def attach_canonical_reference(method):
         }
     elif category:
         if method["id"] == "models.regularized.continuum_regression":
-            method["validation"]["category"] = "original"
+            method["validation"] = {**method["validation"], "category": "original"}
         row = next((row for scenario in direct if (row := _native(scenario))), {})
         method["canonicalReference"] = {
             "kind": "native",
