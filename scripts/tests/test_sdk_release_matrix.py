@@ -21,6 +21,7 @@ from benchmarks.cross_binding.sdk_cpu_build_evidence import SWEEP_COUNTERS, type
 from scripts.sdk_release_matrix import (
     PRIVATE_PORTS,
     _cell_state,
+    _third_party,
     build_matrix,
     gap_message,
     missing_cli_routes,
@@ -1560,9 +1561,18 @@ def test_a_private_port_is_an_analytical_control_not_an_owed_third_party(evidenc
     assert obligations["private_ports"] == {
         port: {"description": PRIVATE_PORTS[port], "native_scopes": 1} for port in sorted(PRIVATE_PORTS)}
     assert matrix["summary"]["private_ports"] == dict.fromkeys(sorted(PRIVATE_PORTS), 1)
-    # Only the declared ports are set apart: another library of the same ecosystem is still an obligation.
+    # Another library of the same ecosystem is still an obligation.
     scenario["libraries"].append({"name": "auswahl", "language": "Python", "version": "0.9.0", "status": "measured"})
     assert "python:auswahl" in matrix_for((sdk, native, composition, catalog))["methods"][METHOD]["obligations"]["third_parties"]
+
+
+def test_internal_numpy_prediction_controls_do_not_create_independent_package_obligations():
+    row = {"name": "NumPy", "language": "Python", "version": "1.26.4", "status": "measured"}
+    for method in ("models.multiblock.o2pls", "models.multiblock.rosa", "models.regularized.continuum_regression",
+                   "models.specialized.tensor_pls"):
+        assert _third_party(row, method) is None
+    found = _third_party({**row, "symbol": "numpy.trapezoid"}, "preprocessing.scatter.area_normalization")
+    assert found[0] == "python:numpy"
 
 
 def test_pls_cox_calibration_control_is_distinct_from_a_numpy_package_reference():

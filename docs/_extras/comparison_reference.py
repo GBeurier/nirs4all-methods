@@ -24,6 +24,7 @@ from benchmarks.cross_binding.spectral_live_evidence import (
 from benchmarks.parity_timing.reference_identity import (
     PLS_COX_NUMPY_CONTROL,
     SPARSE_PLS_DA_NUMPY_CONTROL,
+    internal_prediction_control,
     is_owner_reference,
     pls_cox_numpy_control,
 )
@@ -35,12 +36,6 @@ _ANALYTICAL = re.compile(
     re.IGNORECASE,
 )
 
-_INTERNAL_PREDICTION_CONTROLS = {
-    "models.multiblock.o2pls": {"numpy"},
-    "models.multiblock.rosa": {"numpy"},
-    "models.regularized.continuum_regression": {"numpy", "stone-brooks-1990-py"},
-    "models.specialized.tensor_pls": {"numpy"},
-}
 _NON_EQUIVALENT_PREDICTION_PACKAGES = {
     "models.regularized.continuum_regression": {"jico"},
     "models.specialized.tensor_pls": {"tensorly"},
@@ -350,7 +345,6 @@ def attach_canonical_reference(method):
     pipelines = method.get("pipelineScenarios", [])
     scenarios = [*direct, *pipelines]
     known_symbols = {}
-    internal = _INTERNAL_PREDICTION_CONTROLS.get(method["id"], ())
     alternatives = _NON_EQUIVALENT_PREDICTION_PACKAGES.get(method["id"], ())
     for scenario in scenarios:
         row = scenario.get("reference")
@@ -358,7 +352,7 @@ def attach_canonical_reference(method):
             if not candidate:
                 continue
             package = (candidate.get("implementationName") or candidate.get("name", "")).casefold()
-            if package in internal and candidate.get("language", "").casefold() == "python":
+            if internal_prediction_control(method["id"], candidate):
                 candidate["analyticalControl"] = True
             if package in alternatives:
                 candidate["canonicalEligible"] = False

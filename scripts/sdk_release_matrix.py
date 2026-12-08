@@ -46,7 +46,10 @@ from benchmarks.cross_binding.pipeline_qualification import (
 from benchmarks.cross_binding.r_external_transform_evidence import scope_refusal
 from benchmarks.cross_binding.scope_identity import Side, partition
 from benchmarks.cross_binding.sdk_cpu_build_evidence import typed_row
-from benchmarks.parity_timing.reference_identity import pls_cox_numpy_control
+from benchmarks.parity_timing.reference_identity import (
+    internal_prediction_control,
+    pls_cox_numpy_control,
+)
 
 SCHEMA = "nirs4all-methods.sdk-release-matrix.v1"
 MATRIX_RECEIPT = "sdk-release-matrix-v1.json"
@@ -345,7 +348,7 @@ def _third_party(row: dict, method: str) -> tuple[str, dict] | None:
     if not name or row.get("status") in NATIVE_WITNESS_STATUSES:
         return None
     identity = package_id(name, row.get("language"))
-    if identity in PRIVATE_PORTS or pls_cox_numpy_control(method, row):
+    if identity in PRIVATE_PORTS or pls_cox_numpy_control(method, row) or internal_prediction_control(method, row):
         return None
     return identity or f"unidentified:{_language(row.get('language'))}:{name}", {
         "name": name, "language": row.get("language"), "identified": identity is not None,
