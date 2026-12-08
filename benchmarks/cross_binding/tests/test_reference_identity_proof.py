@@ -381,13 +381,15 @@ def _spline_rows(fit):
         return np.stack([UnivariateSpline(channels, row, k=3, s=1 / len(channels))(channels) for row in fit])
 
 
-def attested_spline_runtime(*, calls=None, packages=None, **runtime):
+def attested_spline_runtime(*, calls=None, package_overrides=None, **runtime):
     """The runtime of a recorder-attested SDK run that called the SciPy spline once per calibration row."""
     scipy_version = metadata.version("scipy")
     records = {name: {"version": metadata.version(name), "module": name, "file_sha256": "1" * 64, "record_verified": True}
                for name in ("scipy", "numpy")}
+    for package, overrides in (package_overrides or {}).items():
+        records[package].update(overrides)
     block = {"schema": ATTESTATION_SCHEMA, "callables": {SPLINE: len(FIT)} if calls is None else calls,
-             "packages": records if packages is None else packages, "warnings": {}}
+             "packages": records, "warnings": {}}
     return {**RUNTIME, "numpy": NUMPY, "scipy": scipy_version, "seed": SEED, **runtime, ATTESTATION: block}
 
 
@@ -495,21 +497,18 @@ def test_a_spline_archive_without_the_attestation_keeps_its_label_and_only_a_rec
     assert set(proven_cases(out, root, SPLINE_METHOD, attested_only=True)) == {"case"}
 
 
-@pytest.mark.parametrize(("name", "runtime", "reason"), [
-    ("the live call was recorded for another callable", attested_spline_runtime(calls={"scipy.interpolate.CubicSpline": 6}),
+@pytest.mark.parametrize(("name", "attestation_options", "reason"), [
+    ("the live call was recorded for another callable", {"calls": {"scipy.interpolate.CubicSpline": 6}},
      "not the proof's"),
-    ("the spline was declared but never called", attested_spline_runtime(calls={SPLINE: 0}), "not the proof's"),
-    ("run at another SciPy than the witness", attested_spline_runtime(packages={
-        "scipy": {"version": "0.0.1", "module": "scipy", "file_sha256": "1" * 64, "record_verified": True},
-        "numpy": {"version": NUMPY, "module": "numpy", "file_sha256": "1" * 64, "record_verified": True}}),
+    ("the spline was declared but never called", {"calls": {SPLINE: 0}}, "not the proof's"),
+    ("run at another SciPy than the witness", {"package_overrides": {"scipy": {"version": "0.0.1"}}},
      "the archived run executed scipy 0.0.1"),
-    ("NumPy not verified against its install record", attested_spline_runtime(packages={
-        "scipy": {"version": metadata.version("scipy"), "module": "scipy", "file_sha256": "1" * 64, "record_verified": True},
-        "numpy": {"version": NUMPY, "module": "numpy", "file_sha256": "1" * 64, "record_verified": False}}),
+    ("NumPy not verified against its install record", {"package_overrides": {"numpy": {"record_verified": False}}},
      "did not record numpy verified"),
 ])
-def test_a_spline_attestation_must_name_the_same_callable_and_package_versions(tmp_path, name, runtime, reason):
-    runtime = {**runtime, "seed": SEED}
+def test_a_spline_attestation_must_name_the_same_callable_and_package_versions(tmp_path, name, attestation_options, reason):
+    pytest.importorskip("scipy.interpolate")
+    runtime = attested_spline_runtime(**attestation_options)
     root = _generated_preview(tmp_path, runtime=runtime)
     out, *_ = _prove_generated(tmp_path, root)
     case = _attach(root, out, method=SPLINE_METHOD)

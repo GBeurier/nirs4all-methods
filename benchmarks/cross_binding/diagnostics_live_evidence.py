@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-from benchmarks.cross_binding import live_preflight_cases, stock_fanova
+from benchmarks.cross_binding import stock_fanova
 from benchmarks.cross_binding.qualify_binding_roles import (
     artifact,
     capture,
@@ -327,6 +327,8 @@ def mixed_cases(*, with_reference: bool = True):
 
 
 def cases(entries: set[str] | None = None, *, with_mixed_reference: bool = True, with_fanova_reference: bool = True):
+    from benchmarks.cross_binding import live_preflight_cases
+
     for generator in live_preflight_cases.CASES:
         yield from (case for case in generator() if not entries or case[1] in entries)
     if not entries or "tree_shap" in entries:
