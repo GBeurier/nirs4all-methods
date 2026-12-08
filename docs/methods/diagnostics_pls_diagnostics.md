@@ -32,21 +32,9 @@ Diagnosing extrapolation, leverage, and spectral lack of fit for observations ev
 
 Statistics are model-relative and component-count dependent. T² needs stored training scores or an explicit reference; DModX scaling is unreliable with too few residual degrees of freedom. This is distinct from the standalone PCA utilities below.
 
+The full operation uses n4m C++ as its baseline. The independent R comparison uses `mdatools::pls` (0.15.0) with one PLS component and matching X and y preprocessing. The two measured profiles share the fit and the Q values. Both derive DModX from Q and the calibration residual variance. Stock mdatools uses the PLS score eigenvalue to normalize T². The adapted profile uses the centered sample variance of the calibration scores, as n4m does.
 
-### Comparison with R mdatools
-
-The full operation uses n4m C++ as its baseline. The independent R comparison
-uses `mdatools::pls` (0.15.0) with one PLS component and matching X and y
-preprocessing. The two measured profiles share the fit and the Q values. Both
-derive DModX from Q and the calibration residual variance. Stock mdatools uses
-the PLS score eigenvalue to normalize T². The adapted profile uses the centered
-sample variance of the calibration scores, as n4m does.
-
-The adapted profile passed both matched fixtures in CLI and n4a, with maximum
-absolute field differences of approximately `2.7e-15` and `6.2e-15`. Stock T²
-differed by up to `6.15` on the fixture with uncentered scores. This comparison
-qualifies the stated one-component profile. The interactive results expose the
-per-fixture numbers, the original pipelines, and the audited n4m CPU builds.
+The adapted profile passed both matched fixtures in CLI and n4a, with maximum absolute field differences of approximately `2.7e-15` and `6.2e-15`. Stock T² differed by up to `6.15` on the fixture with uncentered scores. This comparison qualifies the stated one-component profile. The interactive results expose the per-fixture numbers, the original pipelines, and the audited n4m CPU builds.
 
 ### Implementation
 

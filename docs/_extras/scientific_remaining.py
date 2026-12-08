@@ -1740,7 +1740,18 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "against one fitted PLS model.",
         "Statistics are model-relative and component-count dependent. T² needs stored training "
         "scores or an explicit reference; DModX scaling is unreliable with too few residual "
-        "degrees of freedom. This is distinct from the standalone PCA utilities below.",
+        "degrees of freedom. This is distinct from the standalone PCA utilities below.\n\n"
+        "The full operation uses n4m C++ as its baseline. The independent R comparison uses "
+        "`mdatools::pls` (0.15.0) with one PLS component and matching X and y preprocessing. "
+        "The two measured profiles share the fit and the Q values. Both derive DModX from Q "
+        "and the calibration residual variance. Stock mdatools uses the PLS score eigenvalue "
+        "to normalize T². The adapted profile uses the centered sample variance of the "
+        "calibration scores, as n4m does.\n\n"
+        "The adapted profile passed both matched fixtures in CLI and n4a, with maximum "
+        "absolute field differences of approximately `2.7e-15` and `6.2e-15`. Stock T² "
+        "differed by up to `6.15` on the fixture with uncentered scores. This comparison "
+        "qualifies the stated one-component profile. The interactive results expose the "
+        "per-fixture numbers, the original pipelines, and the audited n4m CPU builds.",
         "The C ABI entry is `n4m_metrics_pls_diagnostics_compute`, producing an "
         "`n4m_method_result_t`. The current public Python `n4m.metrics.diagnostics` module does "
         "not yet expose a wrapper; formulas are in `cpp/src/core/pls_diagnostics.cpp`.",
