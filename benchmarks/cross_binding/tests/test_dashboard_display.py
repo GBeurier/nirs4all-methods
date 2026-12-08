@@ -94,6 +94,10 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
             pytest.skip("This build has no measurements")
     with urlopen(f"{published}/_static/predict-evidence-v1.json") as response:
         raw = json.load(response)
+    with urlopen(f"{published}/_static/comparison-predict.json") as response:
+        methods = json.load(response)["methods"]
+    pls = next(method for method in methods if method["id"] == "models.pls.pls_regression")
+    has_sdk_comparisons = bool(pls.get("pipelineScenarios"))
     cell = next(cell for cell in raw["cells"] if cell["method"] == "pls" and cell["status"] == "pass")
     left = cell["operands"]["native_c_abi"]
     value = left["score"]["value"]
@@ -126,10 +130,13 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
             sdk_tab = card.get_by_role("tab", name="n4a", exact=True)
             assert sdk_tab.get_attribute("aria-selected") == "true"
             assert reference.locator(".n4mc-reference-identity").get_attribute("title") == identity
-            assert "n4a" in panel.locator(".n4mc-reference-delta").get_attribute("title")
-            assert card.get_by_role("link", name="Replay nirs4all comparisons for").get_attribute("href") == (
-                "pipeline-replay.html?method=models.pls.pls_regression"
-            )
+            replay = card.get_by_role("link", name="Replay nirs4all comparisons for")
+            if has_sdk_comparisons:
+                assert "n4a" in panel.locator(".n4mc-reference-delta").get_attribute("title")
+                assert replay.get_attribute("href") == "pipeline-replay.html?method=models.pls.pls_regression"
+            else:
+                assert panel.locator(".n4mc-reference-delta").count() == 0
+                assert replay.count() == 0
             sdk_tab.press("ArrowUp")
             card.get_by_role("button", name="Quick view for").click()
             popup = page.get_by_role("dialog")
@@ -139,7 +146,11 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
             popup.get_by_label("Scope", exact=True).select_option(selected)
             native_summary = summary.locator('[data-implementation="libn4m"]').first
             assert "Native C++" in native_summary.inner_text()
-            assert summary.locator('[data-implementation="scikit-learn"]').first.get_by_text("0%", exact=True).is_visible()
+            reference_timing = summary.locator('[data-implementation="scikit-learn"]').first.get_by_text("0%", exact=True)
+            if show_time:
+                assert reference_timing.is_visible()
+            else:
+                assert reference_timing.count() == 0
             assert native_summary.locator(f'span[title^="Mean {value} "]').count() == 1
             popup.get_by_role("button", name="Full details").click()
             table = page.get_by_role("table", name="All parity comparisons")
@@ -163,9 +174,8 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
                 assert "mixomics" in " ".join(pairs.all_inner_texts()).lower()
                 assert pairs.get_by_label("Pass").count() == 0
             page.goto(f"{published}/methods/models_pls_pls_regression.html")
-            assert page.get_by_role("link", name="Replay nirs4all comparisons").get_attribute("href") == (
-                "../pipeline-replay.html?method=models.pls.pls_regression"
-            )
+            document_replay = page.get_by_role("link", name="Replay nirs4all comparisons")
+            assert document_replay.get_attribute("href") == f"../{pls['pipelineReplay']}"
             document_table = page.get_by_role("table", name="Comparison summary")
             assert document_table.is_visible()
             page.get_by_label("Scope", exact=True).select_option(selected)
