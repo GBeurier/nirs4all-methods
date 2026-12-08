@@ -83,6 +83,10 @@ from benchmarks.cross_binding.qualify_predict import (
     REPO,
     SCENARIOS,
 )
+from benchmarks.cross_binding.reference_identity_worker import (
+    ASTROPY_FLOORED_ABSORBANCE,
+    ASTROPY_RAW_ABSORBANCE,
+)
 from benchmarks.cross_binding.registry_model_observation_evidence import (
     ARTIFACT as MODEL_OBSERVATION_ARTIFACT,
 )
@@ -132,6 +136,7 @@ from benchmarks.cross_binding.spectral_estimator_probe import (
     transform_symbol as native_probe_transform_symbol,
 )
 from benchmarks.cross_binding.spectral_live_evidence import (
+    ABSORBANCE,
     BEADS,
     BEADS_PARAMS,
     BEADS_TOLERANCE,
@@ -507,6 +512,22 @@ def _live_spectral_receipts(
                 third_party.add(raw_key)
             elif raw_key in operands:
                 raise ValueError("Unexpected mdatools raw-default measurement for this spectral scenario")
+            raw_absorbance = "astropy_raw_dex"
+            if row["method"] == ABSORBANCE:
+                raw = operands.get(raw_absorbance, {})
+                if (
+                    reference.get("symbol") != ASTROPY_FLOORED_ABSORBANCE
+                    or versions != {"astropy": dependencies["astropy"]}
+                    or raw.get("status") != "measured"
+                    or raw.get("language") != "Python"
+                    or raw.get("symbol") != ASTROPY_RAW_ABSORBANCE
+                    or raw.get("versions") != versions
+                    or raw["output"]["shape"] != reference["output"]["shape"]
+                ):
+                    raise ValueError("Invalid versioned Astropy absorbance measurements")
+                third_party.add(raw_absorbance)
+            elif raw_absorbance in operands:
+                raise ValueError("Unexpected raw Astropy measurement for this spectral scenario")
             required.update((key, "spectral_reference", "output") for key in third_party)
             if Counter((edge["left"], edge["right"], edge["output"])
                        for edge in row["comparisons"]) != Counter(required):
@@ -523,7 +544,7 @@ def _live_spectral_receipts(
                         or ((row["method"] == BEADS or edge["right"] == "native_c_abi")
                             and (edge["rtol"], edge["atol"]) != expected_tolerance)):
                     raise ValueError("Invalid spectral comparison rule")
-                if edge["left"] in {"prospectr", raw_key} and any(
+                if edge["left"] in {"prospectr", raw_key, raw_absorbance} and any(
                     edge[key] != native_comparison[key] for key in ("atol", "rtol")
                 ):
                     raise ValueError(f"{edge['left']} comparison does not use the canonical tolerance")

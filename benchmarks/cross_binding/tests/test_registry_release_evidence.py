@@ -188,32 +188,53 @@ def test_absorbance_receipt_names_the_declared_catalog_profile():
     }
 
 
-def test_kubelka_munk_release_replays_the_raw_default_observation(tmp_path):
-    method = "preprocessing.signal_conversion.kubelka_munk"
-    case = f"live-spectral/{method}/gaussian/fraction-epsilon-clip"
-    inputs = {"X": store_array(tmp_path, np.array([[0.05, 0.80]]))}
-    canonical = store_array(tmp_path, np.array([[2.408333333333333, 0.025]]))
-    raw = store_array(tmp_path, np.array([[9.025, 0.025]]))
+@pytest.mark.parametrize(
+    "method",
+    ["preprocessing.signal_conversion.kubelka_munk", gate.ABSORBANCE],
+)
+def test_spectral_release_replays_the_raw_third_party_observation(tmp_path, method):
+    signal = np.array([[0.05, 0.80]])
+    epsilon = 0.15
+    floored = np.maximum(signal, epsilon)
+    if method == gate.ABSORBANCE:
+        variant = "fraction"
+        parameters = {"is_percent": False, "epsilon": epsilon}
+        canonical_symbol = gate.ASTROPY_FLOORED_ABSORBANCE
+        raw_key, raw_symbol = "astropy_raw_dex", gate.ASTROPY_RAW_ABSORBANCE
+        reference = {"language": "Python", "versions": {"astropy": "8.0.3"}}
+        canonical_values, raw_values = -np.log10(floored), -np.log10(signal)
+    else:
+        variant = "fraction-epsilon-clip"
+        parameters = {"epsilon": epsilon}
+        canonical_symbol = "mdatools::prep.ref2km"
+        raw_key = "mdatools_raw_default"
+        raw_symbol = "mdatools::prep.ref2km (raw default, no epsilon clip)"
+        reference = {"language": "R", "versions": {"R": "4.3.3", "mdatools": "0.15.0"}}
+        canonical_values = (1 - floored) ** 2 / (2 * floored)
+        raw_values = (1 - signal) ** 2 / (2 * signal)
+
+    case = f"live-spectral/{method}/gaussian/{variant}"
+    inputs = {"X": store_array(tmp_path, signal)}
+    canonical = store_array(tmp_path, canonical_values)
+    raw = store_array(tmp_path, raw_values)
     library = {"library_revision": REVISION, "library_sha256": BINARY,
                "status": "measured", "output": canonical}
-    mdatools = {"language": "R", "versions": {"R": "4.3.3", "mdatools": "0.15.0"},
-                "status": "measured"}
+    reference["status"] = "measured"
     row = {
         "method": method, "canonical_reference": "spectral_reference",
-        "profile_id": f"live_spectral_v1/{method}", "status": "pass",
-        "scenario": {"id": case, "parameters": {"epsilon": 0.15}, "inputs": inputs},
+        "profile_id": spectral_profile_id(method), "status": "pass",
+        "scenario": {"id": case, "parameters": parameters, "inputs": inputs},
         "operands": {
             "native_c_abi": {**library, "language": "C++",
                              "symbol": gate.native_probe_transform_symbol(method, inputs)},
             "python_roles": {**library, "language": "Python"},
-            "spectral_reference": {**mdatools, "symbol": "mdatools::prep.ref2km", "output": canonical},
-            "mdatools_raw_default": {**mdatools, "output": raw,
-                                     "symbol": "mdatools::prep.ref2km (raw default, no epsilon clip)"},
+            "spectral_reference": {**reference, "symbol": canonical_symbol, "output": canonical},
+            raw_key: {**reference, "output": raw, "symbol": raw_symbol},
         },
         "comparisons": [],
     }
     for left, right in (("native_c_abi", "spectral_reference"), ("python_roles", "native_c_abi"),
-                        ("mdatools_raw_default", "spectral_reference")):
+                        (raw_key, "spectral_reference")):
         edge = {"left": left, "right": right, "output": "output", "metric": "elementwise_allclose",
                 "status": "unmeasured", "rtol": 0, "atol": 0}
         observed = replay(tmp_path, row, edge)
@@ -227,9 +248,17 @@ def test_kubelka_munk_release_replays_the_raw_default_observation(tmp_path):
                "native_library_sha256": BINARY, "cells": [row]}
     path = tmp_path / "live-spectral-v1.json"
     path.write_text(json.dumps(receipt))
-    assert gate._live_spectral_receipts(tmp_path, [row], REVISION, BINARY)[0] == [case]
+    assert gate._live_spectral_receipts(
+        tmp_path, [row], REVISION, BINARY, require_beads=False,
+    ) == ([case], [])
     assert row["comparisons"][-1]["status"] == "divergence"
 
+    row["operands"][raw_key]["versions"] = {}
+    path.write_text(json.dumps(receipt))
+    assert any("Invalid versioned" in issue
+               for issue in gate._live_spectral_receipts(tmp_path, [row], REVISION, BINARY)[1])
+
+    row["operands"][raw_key]["versions"] = reference["versions"]
     row["comparisons"].pop()
     path.write_text(json.dumps(receipt))
     assert any("Missing or duplicate spectral output comparisons" in issue
