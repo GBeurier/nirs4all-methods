@@ -319,6 +319,48 @@ def test_pls_diagnostics_reports_stock_and_adapted_results_and_audited_builds(pu
             browser.close()
 
 
+def test_classifier_chart_distinguishes_the_pls_callable_chains(published):
+    """Two SDK runs from the same package keep their full implementation identity."""
+    from urllib.error import HTTPError
+
+    from playwright.sync_api import expect, sync_playwright
+
+    try:
+        with urlopen(f"{published}/_static/pipeline-preview/index.json") as response:
+            methods = json.load(response)
+    except HTTPError as error:
+        if error.code == 404:
+            pytest.skip("This build has no SDK comparison archive")
+        raise
+    method = "models.classification.pls_lda"
+    if method not in methods:
+        pytest.skip("This build has no PLS-LDA reference profile")
+    with sync_playwright() as runtime:
+        browser = runtime.chromium.launch(executable_path=os.getenv("N4M_TEST_CHROMIUM"))
+        try:
+            page = browser.new_page()
+            page.goto(f"{published}/pipeline-replay.html?method={method}")
+            chart = page.get_by_role("region", name="Runs by implementation")
+            dataset = chart.get_by_label("Dataset", exact=True)
+            dataset.select_option("case:multiclass_holdout_v1-1735")
+            chart.get_by_text("Chart data and run details", exact=True).click()
+            table = chart.get_by_role("table", name="Archived run measurements")
+            stock = table.get_by_role("row").filter(has=page.get_by_role("button", name="scikit-learn", exact=True))
+            hybrid = table.get_by_role("row").filter(
+                has=page.get_by_role("button", name="R pls → scikit-learn", exact=True))
+            expect(stock).to_have_count(1)
+            expect(stock).to_contain_text("External warning")
+            expect(hybrid).to_have_count(1)
+            expect(hybrid).to_contain_text("pass")
+            dataset.select_option("mean")
+            chart.get_by_text("Mean values by implementation", exact=True).click()
+            averages = chart.get_by_role("table", name="Mean measurements")
+            expect(averages.get_by_role("rowheader", name="scikit-learn", exact=True).first).to_be_visible()
+            expect(averages.get_by_role("rowheader", name="R pls → scikit-learn", exact=True).first).to_be_visible()
+        finally:
+            browser.close()
+
+
 def test_packed_pipeline_download_and_wasm_replay(published):
     """The Pages transport preserves the original download and the saved replay."""
     from playwright.sync_api import expect, sync_playwright
