@@ -239,7 +239,9 @@ def campaign(args):
                 continue
             destination = stage / method / case["id"] / RECEIPT
             destination.parent.mkdir(exist_ok=True)
-            write_json(destination, {"schema": SCHEMA, "cases": [outcome]})
+            pending = destination.with_suffix(".next")
+            write_json(pending, {"schema": SCHEMA, "cases": [outcome]})
+            pending.replace(destination)
             case["directControls"] = {
                 "receipt": f"{method}/{case['id']}/{RECEIPT}",
                 "sha256": hashlib.sha256(destination.read_bytes()).hexdigest(),
