@@ -11,8 +11,8 @@ on:
   workflow_dispatch: {}
 
 env:
-  N4M_STACK_DAG_REVISION: 220fb3e4fd57b729dd7a565ecd000b2ae78f461b
-  DAG_RELEASE_TAG: v0.7.1
+  # Keep the DAG-ML source aligned with the portable AOM Rust witness lock.
+  N4M_STACK_DAG_REVISION: 3f3a5815a0d6bdcb1c4a2f4f6dbcf043bbdbf4ab
 
 jobs:
   full-registry-sweep:
@@ -200,8 +200,10 @@ jobs:
         run: |
           hosts="$RUNNER_TEMP/n4m-portable-aom"
           mkdir -p "$hosts"
-          git clone --depth=1 --branch "$DAG_RELEASE_TAG" \
-            https://github.com/GBeurier/dag-ml.git "$hosts/dag"
+          git init "$hosts/dag"
+          git -C "$hosts/dag" fetch --no-tags --depth=1 \
+            https://github.com/GBeurier/dag-ml.git "$N4M_STACK_DAG_REVISION"
+          git -C "$hosts/dag" checkout --detach FETCH_HEAD
           test "$(git -C "$hosts/dag" rev-parse HEAD)" = "$N4M_STACK_DAG_REVISION"
           echo "N4M_STACK_DAG_CHECKOUT=$hosts/dag" >> "$GITHUB_ENV"
           git init "$hosts/sdk"
@@ -260,6 +262,7 @@ jobs:
           hosts="$RUNNER_TEMP/n4m-portable-aom"
           mkdir -p "$hosts/stack-r-library"
           ln -s "$R_LIBS_USER/n4m" "$R_LIBS_USER/jsonlite" "$hosts/stack-r-library/"
+          export PATH="$hosts/python/bin:$PATH"
           PYTHONPATH="$hosts/dag-python:$PWD/bindings/python/src" \
             "$hosts/python/bin/python" scripts/qualify_stack_hosts.py \
             --dag "$hosts/dag" --cli "$hosts/dag/target/debug/dag-ml-cli" \
@@ -480,8 +483,10 @@ jobs:
         shell: bash
         run: |
           dag_checkout="$RUNNER_TEMP/n4m-dag-release"
-          git clone --depth=1 --branch "$DAG_RELEASE_TAG" \
-            https://github.com/GBeurier/dag-ml.git "$dag_checkout"
+          git init "$dag_checkout"
+          git -C "$dag_checkout" fetch --no-tags --depth=1 \
+            https://github.com/GBeurier/dag-ml.git "$N4M_STACK_DAG_REVISION"
+          git -C "$dag_checkout" checkout --detach FETCH_HEAD
           test "$(git -C "$dag_checkout" rev-parse HEAD)" = "$N4M_STACK_DAG_REVISION"
           shopt -s nullglob
           libraries=(/tmp/qualification-evidence/portable-stacks/artifacts/libn4m.so.*.*.*)

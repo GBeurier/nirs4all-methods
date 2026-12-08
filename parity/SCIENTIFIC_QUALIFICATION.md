@@ -3354,7 +3354,9 @@ their individual boundaries and cannot support an end-to-end speed ratio.
 
 ### Named portable AOM workflows
 
-DAG-ML 0.7.1 schedules the named screen/refit and staged chain recipes. The
+The qualification pins DAG-ML
+[3f3a5815](https://github.com/GBeurier/dag-ml/commit/3f3a5815a0d6bdcb1c4a2f4f6dbcf043bbdbf4ab)
+(0.8.0) for the named screen/refit and staged chain recipes. The
 recipe declares calibration fold identities, strict-linear chain descriptors,
 Ridge and PLS candidate grids, screen quotas, the exact-CV phase and the
 final fit. Methods owns the numerical scoring and refit operations.
@@ -3406,8 +3408,8 @@ directory and complete that comparison before restaging WASM for analysis.
 
 After collecting all stages, verify the receipts and build the validation report.
 Point `DAG_RELEASE_CHECKOUT` at the clean DAG release checkout used to build
-the portable AOM and stack runtimes. Use the same tagged revision as the
-nightly workflow.
+the portable AOM and stack runtimes. Use the revision in the nightly workflow's
+`N4M_STACK_DAG_REVISION` setting.
 
 ```sh
 export N4M_STACK_DAG_CHECKOUT="$DAG_RELEASE_CHECKOUT"
