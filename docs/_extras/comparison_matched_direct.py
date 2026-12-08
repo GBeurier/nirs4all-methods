@@ -31,6 +31,9 @@ from benchmarks.cross_binding.retention import direct_evidence as retention
 from benchmarks.cross_binding.selector_library_evidence import (
     COLUMN_FILTER_PROFILE,
     COLUMN_REFERENCES,
+    STANDALONE_LIBRARY_FIELD,
+    STANDALONE_LIBRARY_RECEIPT,
+    STANDALONE_LIBRARY_SCHEMA,
 )
 from benchmarks.cross_binding.spectral_estimator_probe import transform_symbol
 
@@ -240,7 +243,17 @@ def _selection_alternatives(root, method, case, source, dataset_sha, reference):
     libraries = []
     links = {link["path"]: link["sha256"] for link in case.get("libraryArchives", ())}
     seen = set()
-    for row in source.get("alternatives", ()):
+    alternatives = list(source.get("alternatives", ()))
+    if relative := case.get(STANDALONE_LIBRARY_FIELD):
+        path = (root / relative).resolve()
+        if path != root / method / case["id"] / STANDALONE_LIBRARY_RECEIPT:
+            raise ValueError(f"{method}/{case['id']}: invalid standalone selector library receipt path")
+        receipt = json.loads(path.read_bytes())
+        if (receipt["schema"] != STANDALONE_LIBRARY_SCHEMA
+                or receipt["directReceiptSha256"] != case["directControls"]["sha256"]):
+            raise ValueError(f"{method}/{case['id']}: standalone selector libraries name another experiment")
+        alternatives.extend(receipt["alternatives"])
+    for row in alternatives:
         name, relative = row["alternative"], row["archive"]
         path = (root / relative).resolve()
         if name in seen or not path.is_relative_to(root) or links.get(relative) != row["sha256"]:

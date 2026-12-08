@@ -15,6 +15,9 @@ its external warning with the declared message and reports ``algorithmEquivalenc
 WHOLE_METHOD = "whole-method"
 ADAPTED_PRIMITIVE = "adapted-primitive"
 COLUMN_FILTER_PROFILE = "python-sdk-column-filter-v1"
+STANDALONE_LIBRARY_RECEIPT = "standalone-selection-libraries.json"
+STANDALONE_LIBRARY_FIELD = "standaloneSelectionLibrariesReceipt"
+STANDALONE_LIBRARY_SCHEMA = "nirs4all-methods.standalone-selection-libraries.v1"
 COLUMN_REFERENCES = {
     "filters.correlation": ("scipy.stats.pearsonr", "scipy"),
     "filters.variance": ("sklearn.feature_selection.VarianceThreshold", "scikit-learn"),
@@ -38,9 +41,11 @@ ALTERNATIVES = {
             "carsAlgo",
             "carsAlgo::fit",
             "R",
-            "Stock carsAlgo uses weighted Monte Carlo sampling, a different exponential feature budget and its own "
-            "kernel-PLS cross-validation folds. Methods uses a coefficient-ranked elimination path with a minimum "
-            "feature count. Seeded runs of the two procedures can consequently select different columns.",
+            (
+                "Stock carsAlgo uses weighted Monte Carlo sampling, a different exponential feature budget and its own "
+                "kernel-PLS cross-validation folds. Methods uses a coefficient-ranked elimination path with a minimum "
+                "feature count. Seeded runs of the two procedures can consequently select different columns."
+            ),
         ),
     },
     "selection.iriv": {

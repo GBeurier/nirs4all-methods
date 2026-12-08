@@ -42,6 +42,9 @@ from benchmarks.cross_binding.selector_library_evidence import (
     COLUMN_FILTER_PROFILE,
     COLUMN_REFERENCES,
     R_ALTERNATIVE_DEPENDENCIES,
+    STANDALONE_LIBRARY_FIELD,
+    STANDALONE_LIBRARY_RECEIPT,
+    STANDALONE_LIBRARY_SCHEMA,
 )
 from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
 from benchmarks.parity_timing import registry
@@ -209,6 +212,54 @@ def _live_versions(package):
     return {"R": registry.R_PACKAGE_VERSIONS.get("base"), package: registry.R_PACKAGE_VERSIONS.get(package.lower())}
 
 
+def _without_timing(receipt):
+    return {
+        **{key: value for key, value in receipt.items() if key != "alternatives"},
+        "runs": [
+            {**run, "runtime": {key: value for key, value in run["runtime"].items() if key != "elapsed_ms"}}
+            for run in receipt["runs"]
+        ],
+    }
+
+
+def attach_live_alternatives(root, method, case, observation):
+    """Keep the original C++ anchor when adding new standalone third-party observations."""
+    relative = Path(method) / case["id"]
+    controls = case["directControls"]
+    if controls["receipt"] != (relative / RECEIPT).as_posix():
+        raise ValueError(f"{relative}: unexpected selector anchor path")
+    data = (root / controls["receipt"]).read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    document = json.loads(data)
+    original, = document["cases"]
+    if (digest != controls["sha256"] or document["schema"] != SCHEMA
+            or _without_timing(original) != _without_timing(observation)):
+        raise ValueError(f"{relative}: the new measurements do not replicate the selector anchor")
+    target = relative / STANDALONE_LIBRARY_RECEIPT
+    alternatives = {}
+    if previous := case.get(STANDALONE_LIBRARY_FIELD):
+        if previous != target.as_posix():
+            raise ValueError(f"{relative}: unexpected selector library receipt path")
+        document = json.loads((root / previous).read_bytes())
+        if document["schema"] != STANDALONE_LIBRARY_SCHEMA or document["directReceiptSha256"] != digest:
+            raise ValueError(f"{relative}: selector libraries name another anchor")
+        alternatives = {row["alternative"]: row for row in document["alternatives"]}
+    original_alternatives = {row["alternative"]: row for row in original.get("alternatives", ())}
+    for row in observation.get("alternatives", ()):
+        key = row["alternative"]
+        if row != original_alternatives.get(key, alternatives.get(key, row)):
+            raise ValueError(f"{relative}/{key}: the standalone selector observation changed")
+        if key not in original_alternatives:
+            alternatives[key] = row
+    if alternatives:
+        destination = root / target
+        pending = destination.with_suffix(".next")
+        write_json(pending, {"schema": STANDALONE_LIBRARY_SCHEMA, "directReceiptSha256": digest,
+                             "alternatives": list(alternatives.values())})
+        pending.replace(destination)
+        case[STANDALONE_LIBRARY_FIELD] = target.as_posix()
+
+
 def campaign(args):
     root = args.preview
     index = json.loads((root / "index.json").read_bytes())
@@ -236,6 +287,11 @@ def campaign(args):
         for (method, case), outcome in zip(jobs, outcomes, strict=True):
             if isinstance(outcome, str):
                 omissions[outcome].append(f"{method}/{case['id']}")
+                continue
+            if "directControls" in case:
+                attach_live_alternatives(stage, method, case, outcome)
+                methods.add(method)
+                counts.update(row["status"] for row in outcome["comparisons"] if row["comparison_kind"] == DIRECT)
                 continue
             destination = stage / method / case["id"] / RECEIPT
             destination.parent.mkdir(exist_ok=True)
