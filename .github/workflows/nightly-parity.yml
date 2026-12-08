@@ -171,26 +171,6 @@ jobs:
             --test estimator_roles --no-run --target-dir /tmp/n4m-rust-dynamic \
             --message-format json > /tmp/n4m-rust-dynamic-tests.jsonl
 
-      - name: Install R binding and locked donor packages
-        env:
-          N4M_R_LINK_PREBUILT: "1"
-          N4M_INCLUDE_DIR: ${{ github.workspace }}/cpp/include
-        run: |
-          mkdir -p "$R_LIBS_USER"
-          Rscript --vanilla parity/environments/registry-r-v1.R
-          mkdir -p "$RUNNER_TEMP/n4m-r-source"
-          git archive "$GITHUB_SHA:bindings/r/n4m" | tar -xf - -C "$RUNNER_TEMP/n4m-r-source"
-          R CMD INSTALL --preclean --no-multiarch --no-staged-install "$RUNNER_TEMP/n4m-r-source"
-
-      - name: Build the Octave role-pipeline MEX
-        env:
-          CC: /usr/bin/gcc-12
-          CXX: /usr/bin/g++-12
-          N4M_INCLUDE_DIR: ${{ github.workspace }}/cpp/include
-        run: |
-          octave-cli --no-gui --quiet --norc --eval \
-            "addpath('bindings/matlab'); build_mex({'n4m_role_pipeline_mex','n4m_procedure_mex','n4m_version_mex'});"
-
       - name: Build named portable AOM host runtimes
         env:
           AOM_SDK_SHA: d537664699ced6ec6d10b0567be519a94ca27da1
@@ -219,8 +199,27 @@ jobs:
             "nirs4all@$AOM_CORE_NPM" yaml@2.9.0
 
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
+          # DAG-ML depends on the Methods crate being qualified by this run.
+          # Keep the pinned DAG checkout intact for the reference verifier.
+          mkdir -p "$hosts/dag-build" "$hosts/.cargo" /tmp/qualification-evidence
+          git -C "$hosts/dag" archive "$N4M_STACK_DAG_REVISION" | tar -xf - -C "$hosts/dag-build"
+          printf '[patch.crates-io]\nn4m = { path = "%s" }\n' \
+            "$PWD/bindings/rust/n4m" > "$hosts/.cargo/config.toml"
           (
-            cd "$hosts/dag"
+            cd "$hosts/dag-build"
+            export CARGO_TARGET_DIR="$hosts/dag/target"
+            cargo update --package n4m --precise 0.6.0
+            cargo update --manifest-path crates/dag-ml-py/Cargo.toml --package n4m --precise 0.6.0
+            cp Cargo.lock /tmp/qualification-evidence/dag-candidate-Cargo.lock
+            cp crates/dag-ml-py/Cargo.lock /tmp/qualification-evidence/dag-python-candidate-Cargo.lock
+            "$aom_python" - <<'PY'
+          from pathlib import Path
+          import tomllib
+          for lock in (Path("Cargo.lock"), Path("crates/dag-ml-py/Cargo.lock")):
+              with lock.open("rb") as stream:
+                  package, = [entry for entry in tomllib.load(stream)["package"] if entry["name"] == "n4m"]
+              assert package["version"] == "0.6.0" and "source" not in package, lock
+          PY
             cargo build --locked -p dag-ml-cli -p dag-ml-capi
             cargo build --locked --release --target wasm32-unknown-unknown -p dag-ml-wasm
             bindgen_ver=$("$aom_python" -c 'import tomllib; print(next(p["version"] for p in tomllib.load(open("Cargo.lock", "rb"))["package"] if p["name"] == "wasm-bindgen"))')
@@ -233,6 +232,26 @@ jobs:
               --interpreter "$aom_python" --compatibility linux --out "$hosts/wheels"
           )
           "$aom_python" -m pip install --no-deps --target "$hosts/dag-python" "$hosts"/wheels/*.whl
+
+      - name: Install R binding and locked donor packages
+        env:
+          N4M_R_LINK_PREBUILT: "1"
+          N4M_INCLUDE_DIR: ${{ github.workspace }}/cpp/include
+        run: |
+          mkdir -p "$R_LIBS_USER"
+          Rscript --vanilla parity/environments/registry-r-v1.R
+          mkdir -p "$RUNNER_TEMP/n4m-r-source"
+          git archive "$GITHUB_SHA:bindings/r/n4m" | tar -xf - -C "$RUNNER_TEMP/n4m-r-source"
+          R CMD INSTALL --preclean --no-multiarch --no-staged-install "$RUNNER_TEMP/n4m-r-source"
+
+      - name: Build the Octave role-pipeline MEX
+        env:
+          CC: /usr/bin/gcc-12
+          CXX: /usr/bin/g++-12
+          N4M_INCLUDE_DIR: ${{ github.workspace }}/cpp/include
+        run: |
+          octave-cli --no-gui --quiet --norc --eval \
+            "addpath('bindings/matlab'); build_mex({'n4m_role_pipeline_mex','n4m_procedure_mex','n4m_version_mex'});"
 
       - name: Collect and verify named portable AOM receipts
         env:

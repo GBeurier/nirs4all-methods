@@ -3361,6 +3361,11 @@ recipe declares calibration fold identities, strict-linear chain descriptors,
 Ridge and PLS candidate grids, screen quotas, the exact-CV phase and the
 final fit. Methods owns the numerical scoring and refit operations.
 
+CI builds the pinned DAG-ML source in a separate directory and resolves its
+Rust binding against the Methods checkout under qualification. The artifact
+includes the resulting workspace and Python wheel Cargo lockfiles. The reference verifier uses the pinned
+DAG-ML checkout.
+
 The campaign tests exact CV on 39 × 12 and 24 × 35 calibration matrices and
 GCV proxy screening on 39 × 12 before exact rescoring. It checks ordered
 candidate lists, global and per-head retention, exact losses, the selected
