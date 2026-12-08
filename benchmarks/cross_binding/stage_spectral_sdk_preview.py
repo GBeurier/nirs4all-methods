@@ -2979,6 +2979,24 @@ def verify_staged_matched(stage, method, case, scenario, sdk, node):
     if stock_prediction_reference.FIELD in case:
         stock_prediction_reference.project_stock_prediction(stage, method, case, scenario, sdk, node)
         supplemental.add(stock_prediction_reference.FIELD)
+    if indexed.get("kind") == "prediction" and {"predictionDirectReceipt", "standaloneLibrariesReceipt"} & case.keys():
+        from benchmarks.cross_binding import (
+            standalone_prediction_evidence,
+            standalone_prediction_libraries,
+        )
+
+        primary = verified["records"][Path(indexed["native"]).stem]
+        revision = primary["run"]["runtime"]["library_revision"]
+        if relative := case.get(standalone_prediction_evidence.FIELD):
+            expected = f"{method}/{case['id']}/prediction-direct.json"
+            if relative != expected:
+                raise ValueError(f"{method}/{case['id']}: invalid standalone prediction receipt path")
+            receipt = json.loads((stage / relative).read_bytes())
+            standalone_prediction_evidence.verify(stage, method, case, revision, receipt)
+            supplemental.add(standalone_prediction_evidence.FIELD)
+        if standalone_prediction_libraries.FIELD in case:
+            standalone_prediction_libraries.project(stage, method, case, scenario, revision)
+            supplemental.add(standalone_prediction_libraries.FIELD)
     direct = case.get("directControls") or {}
     if "directControls" not in indexed and direct.get("receipt"):
         # The standalone C++ receipt that run_matched_classification_cpp attaches afterwards is verified by that
