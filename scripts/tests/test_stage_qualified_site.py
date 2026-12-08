@@ -1,8 +1,14 @@
 import json
+import subprocess
 
 import pytest
 
-from scripts.stage_qualified_site import qualified_variant, sdk_site_receipt, validate_native_inventory
+from scripts import stage_qualified_site
+from scripts.stage_qualified_site import (
+    qualified_variant,
+    sdk_site_receipt,
+    validate_native_inventory,
+)
 
 
 @pytest.fixture
@@ -13,6 +19,39 @@ def replay_assets(tmp_path):
         path = tmp_path / "runtime" / runtime
         path.parent.mkdir(parents=True, exist_ok=True)
         path.touch()
+
+
+def test_release_site_keeps_measurement_revision_for_documentation_changes(tmp_path, monkeypatch):
+    repo = tmp_path
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    monkeypatch.setattr(stage_qualified_site, "ROOT", repo)
+
+    def commit(file, payload):
+        path = repo / file
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(payload, encoding="utf-8")
+        subprocess.run(["git", "-C", str(repo), "add", file], check=True)
+        subprocess.run(
+            ["git", "-C", str(repo), "-c", "user.name=Test", "-c", "user.email=test@example.com",
+             "commit", "-qm", file],
+            check=True,
+        )
+        return subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
+
+    measured = commit("cpp/model.cpp", "recorded implementation\n")
+    release = commit("docs/methods/model.md", "reviewed report\n")
+    assert stage_qualified_site.site_source_receipt(release, measured) == {
+        "release_sha": release,
+        "measurement_sha": measured,
+        "changed_files": ["docs/methods/model.md"],
+    }
+
+    with pytest.raises(ValueError, match="must be an ancestor"):
+        stage_qualified_site.site_source_receipt(measured, release)
+
+    changed = commit("cpp/model.cpp", "different implementation\n")
+    with pytest.raises(ValueError, match=r"fresh measurements after changes to cpp/model.cpp"):
+        stage_qualified_site.site_source_receipt(changed, measured)
 
 
 def test_release_site_requires_native_binding_comparisons_for_the_catalog():

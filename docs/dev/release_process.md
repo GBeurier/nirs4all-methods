@@ -71,8 +71,17 @@ Sphinx site with `N4M_REQUIRE_RELEASE_EVIDENCE=1`, the full commit SHA in
 the verified SDK archive directory in `N4M_PIPELINE_EVIDENCE_ROOT`. Build
 that directory with the [SDK qualification commands](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md#sdk-pipeline-qualification).
 The site's SDK receipt binds the catalog and the paired scenario index to the
-release being packaged. Individual archives record their actual library and SDK
-versions. The publisher checks that each catalog method has a passing SDK
+measurement revision. Individual archives record their actual library and SDK
+versions. For a publication-only or qualification-tool follow-up, build from
+the clean release checkout with `N4M_SITE_SHA` set to its full commit SHA.
+Keep `N4M_EVIDENCE_SHA` set to the measured ancestor and preserve every receipt.
+The [publisher](https://github.com/GBeurier/nirs4all-methods/blob/main/scripts/stage_qualified_site.py)
+checks the ancestor relationship and permits only documentation and qualification-tool changes
+between the two. Both revisions and the changed files are recorded in
+`_static/release-provenance-v1.json`. Changes to the library, bindings,
+package manifests, or build inputs require fresh measurements.
+
+The publisher checks that each catalog method has a passing SDK
 scenario, the documented limits are retained, and all linked archives ship.
 The [SDK release matrix](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md#sdk-release-matrix)
 must also be complete. Each catalog method needs a qualifying SDK test scope.

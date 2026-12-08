@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 import re
+import subprocess
 import sys
 import tarfile
 from pathlib import Path, PurePosixPath
@@ -14,6 +15,8 @@ if __package__ in {None, ""}:
     sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "docs" / "_extras"))
 
+from comparison_inventory import native_binding_gaps, validation_inventory
+
 from benchmarks.cross_binding.build_conformance import FIELD as CONFORMANCE
 from benchmarks.cross_binding.qualify_compute_variants import (
     CUDA_ARTIFACT,
@@ -22,8 +25,13 @@ from benchmarks.cross_binding.qualify_compute_variants import (
 from benchmarks.cross_binding.wasm_replay_runtimes import (
     verify_preview as verify_wasm_replay_runtimes,
 )
-from comparison_inventory import native_binding_gaps, validation_inventory
-from scripts.sdk_release_matrix import MATRIX_RECEIPT, gap_message, missing_cli_routes, shared_fixture_alignment, site_matrix
+from scripts.sdk_release_matrix import (
+    MATRIX_RECEIPT,
+    gap_message,
+    missing_cli_routes,
+    shared_fixture_alignment,
+    site_matrix,
+)
 
 TIMED_RECEIPTS = (
     "predict-evidence-v1.json",
@@ -35,6 +43,43 @@ TIMED_RECEIPTS = (
     "mb-pls-r-heldout-evidence-v1.json",
 )
 SDK_SITE_RECEIPT = "sdk-pipeline-site-v1.json"
+SITE_SOURCE_RECEIPT = "release-provenance-v1.json"
+
+
+def site_source_receipt(revision: str, measured: str) -> dict:
+    """Keep approved measurements on their original source revision."""
+    for sha in (revision, measured):
+        if not isinstance(sha, str) or not re.fullmatch(r"[a-f0-9]{40}", sha):
+            raise ValueError("Site provenance requires full Git revisions")
+
+    changed = []
+    if revision != measured:
+        try:
+            subprocess.run(
+                ["git", "merge-base", "--is-ancestor", measured, revision],
+                cwd=ROOT, check=True, capture_output=True,
+            )
+            result = subprocess.check_output(
+                ["git", "diff", "--name-only", "--no-renames", "-z", measured, revision, "--"],
+                cwd=ROOT,
+            )
+        except subprocess.CalledProcessError as error:
+            raise ValueError("The measurement revision must be an ancestor of the site source") from error
+        changed = sorted(name for name in result.decode("utf-8").split("\0") if name)
+        release_tools = {
+            ".github/workflows/docs.yml",
+            "scripts/sdk_release_matrix.py",
+            "scripts/stage_qualified_site.py",
+            "scripts/tests/test_sdk_release_matrix.py",
+            "scripts/tests/test_stage_qualified_site.py",
+        }
+        runtime_changes = [
+            name for name in changed
+            if not name.startswith(("docs/", "benchmarks/")) and name not in release_tools
+        ]
+        if runtime_changes:
+            raise ValueError("Release requires fresh measurements after changes to " + ", ".join(runtime_changes))
+    return {"release_sha": revision, "measurement_sha": measured, "changed_files": changed}
 
 
 def sha256(path: Path) -> str:
@@ -161,10 +206,18 @@ def validate_site(root: Path, revision: str) -> None:
     if any((static / name).exists() for name in ("bench-data.json", "comparison-archive.json")):
         raise ValueError("The approved site contains a historical comparison snapshot")
 
+    source_path = static / SITE_SOURCE_RECEIPT
+    measured = revision
+    if source_path.is_file():
+        source = json.loads(source_path.read_bytes())
+        measured = source["measurement_sha"]
+        if source != site_source_receipt(revision, measured):
+            raise ValueError("The approved site does not match its release provenance")
+
     def receipt(filename: str) -> dict:
         data = json.loads((static / filename).read_bytes())
-        if data.get("release_sha") != revision or data.get("source_dirty", False):
-            raise ValueError(f"{filename} does not describe the clean release commit")
+        if data.get("release_sha") != measured or data.get("source_dirty", False):
+            raise ValueError(f"{filename} does not describe the clean measurement commit")
         return data
 
     coverage = receipt("coverage-v1.json")
@@ -200,9 +253,9 @@ def validate_site(root: Path, revision: str) -> None:
         if sha256(path) != catalog["artifacts"].get(CUDA_ARTIFACT, {}).get("sha256"):
             raise ValueError("The published CUDA evidence differs from the qualified receipt")
         verify_cuda_receipt(path, cuda)
-    if receipt(SDK_SITE_RECEIPT) != sdk_site_receipt(static / "pipeline-preview", revision, set(methods)):
+    if receipt(SDK_SITE_RECEIPT) != sdk_site_receipt(static / "pipeline-preview", measured, set(methods)):
         raise ValueError("The reviewed site does not match the packaged SDK evidence")
-    matrix = site_matrix(static, revision, composition)
+    matrix = site_matrix(static, measured, composition)
     if not matrix["release_ready"]:
         raise ValueError(gap_message(matrix))
     alignment = shared_fixture_alignment(composition, matrix)

@@ -550,6 +550,21 @@ def configure_comparison(app, docs):
     release_site = os.environ.get("N4M_REQUIRE_RELEASE_EVIDENCE") == "1"
     if release_site and (not qualified or os.environ.get("N4M_EVIDENCE_SHA") != evidence["release_sha"]):
         raise ValueError("Publishing Methods documentation requires a qualified exact-revision report")
+    site_source = None
+    if release_site:
+        from scripts.stage_qualified_site import SITE_SOURCE_RECEIPT, site_source_receipt
+
+        measured = evidence["release_sha"]
+        revision = os.environ.get("N4M_SITE_SHA", measured)
+        if revision != measured:
+            checkout = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=docs).decode().strip()
+            dirty = subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=no"], cwd=docs)
+            if checkout != revision or dirty:
+                raise ValueError("Publication requires a clean checkout of N4M_SITE_SHA")
+        site_source = site_source_receipt(revision, measured)
+        if revision != measured:
+            views["predict"]["caption"] = f"Release {revision[:12]} · {views['predict']['caption']}"
+            views["predict"]["sources"].append({"name": "Release and measurement revisions", "path": SITE_SOURCE_RECEIPT})
     if direct_path:
         companions = load_direct_qualification(Path(direct_path))
         coverage = companions["coverage-v1.json"][0]
@@ -662,11 +677,15 @@ def configure_comparison(app, docs):
         out.mkdir(exist_ok=True)
         _stage_ui(package, out)
         stage_pipeline_preview(pipeline_preview, pipeline_entries, docs.parent, out, methods)
+        from scripts.stage_qualified_site import SITE_SOURCE_RECEIPT
+
+        (out / SITE_SOURCE_RECEIPT).unlink(missing_ok=True)
         if public_revision:
             from scripts.stage_qualified_site import SDK_SITE_RECEIPT, sdk_site_receipt
 
             sdk_receipt = sdk_site_receipt(out / "pipeline-preview", public_revision, set(reports))
             _write(out / SDK_SITE_RECEIPT, sdk_receipt)
+            _write(out / SITE_SOURCE_RECEIPT, site_source)
         (out / release_matrix.MATRIX_RECEIPT).unlink(missing_ok=True)
         if matrix is not None:
             published = (out / "pipeline-preview" / "index.json").read_bytes()
