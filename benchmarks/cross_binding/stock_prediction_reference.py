@@ -94,8 +94,10 @@ def project_stock_prediction(root, method, case, scenario, sdk, node, revision=N
     """Derive the two comparisons from the stock call and the exact matched calibration inputs."""
     root = root.resolve()
     receipt = case[FIELD]
+    yaml = root / "runtime/yaml/index.js"
+    packaged_yaml = yaml if yaml.is_file() else None
     if receipt.get("schema") == LIVE_SCHEMA:
-        return _project_live_stock(root, method, case, scenario, sdk, node, revision)
+        return _project_live_stock(root, method, case, scenario, sdk, node, revision, packaged_yaml)
     folder = (root / method / case["id"]).resolve()
     if not folder.is_relative_to(root / method) or case["kind"] != "prediction" or method not in REFERENCES:
         raise ValueError(f"{method}/{case['id']}: no declared stock prediction profile")
@@ -104,9 +106,8 @@ def project_stock_prediction(root, method, case, scenario, sdk, node, revision=N
     library_links = case.get("libraryArchives", [])
     other_links = [link for link in library_links if link["path"] != receipt["stockArchive"]]
     archives = [_within_case(root, folder, path) for path in [*paths, *(link["path"] for link in other_links)]]
-    yaml = root / "runtime/yaml/index.js"
     primary, old, source, stock, cpp, *others = read_archives(
-        archives, sdk, node, packaged_yaml=yaml if yaml.is_file() else None,
+        archives, sdk, node, packaged_yaml=packaged_yaml,
     )
     runtime = stock["run"]["runtime"]
     plan = prepare_plan(library, method, case["id"], primary["dataset"], primary, old, old, "python-reference")
@@ -150,7 +151,7 @@ def project_stock_prediction(root, method, case, scenario, sdk, node, revision=N
     )
 
 
-def _project_live_stock(root, method, case, scenario, sdk, node, revision):
+def _project_live_stock(root, method, case, scenario, sdk, node, revision, packaged_yaml):
     """Recompute a stock-reference comparison from sealed calls and live CLI observations."""
     language, interpreter, package, version, call = LIVE_REFERENCES[method]
     evidence = case[FIELD]
@@ -162,7 +163,7 @@ def _project_live_stock(root, method, case, scenario, sdk, node, revision):
     paths = [case["native"], case["reference"], evidence["archive"], evidence["cppArchive"],
              *(link["path"] for link in links)]
     archives = [_within_case(root, folder, path) for path in paths]
-    primary, old, stock, cpp, *others = read_archives(archives, sdk, node)
+    primary, old, stock, cpp, *others = read_archives(archives, sdk, node, packaged_yaml=packaged_yaml)
     runtime = stock["run"]["runtime"]
     dataset = primary["datasetSha256"]
     learner = stock["recipe"]["pipeline"][-1]
