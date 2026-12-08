@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Run the archived AOM selection pipelines in all five non-Python binding routes."""
+"""Run the archived AOM selection campaigns in the bound CLI or SDK runtimes."""
 
 import argparse
 import json
 import os
+import platform
 import subprocess
 import sys
 from collections import defaultdict
@@ -11,8 +12,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import numpy as np
 import tomllib
 
+from benchmarks.cross_binding.affine_stack_host_evidence import archived_dataset
 from benchmarks.cross_binding.collect_portable_aom import observed_linkage
 from benchmarks.cross_binding.matched_route_evidence import recompute
 from benchmarks.cross_binding.pipeline_qualification import (
@@ -21,12 +24,15 @@ from benchmarks.cross_binding.pipeline_qualification import (
     write_json,
 )
 from benchmarks.cross_binding.qualify_portable_aom import (
+    compare,
+    observed_output,
     read_json,
     sha256,
     verify_provenance,
     verify_rust,
 )
 from benchmarks.cross_binding.staged_aom_host_evidence import (
+    BINDING_ROUTES,
     BINDINGS,
     METHODS,
     PROFILE,
@@ -81,13 +87,17 @@ def run_hosts(fixtures, hosts, dag, library, out, node):
         return dict(executor.map(run, commands))
 
 
-def qualify(preview, hosts, dag, library, core, node, out):
+def qualify(preview, hosts, dag, library, core, node, out, *, standalone=False):
     """Seal the matched runs and reproduce every result in new host processes."""
     catalog = read_json(preview / "index.json")
     cases = [(method, case) for method in METHODS for case in catalog[method]["cases"]]
     paths = [preview / path for _, case in cases for path in (case["native"], case["cppReference"]["archive"])]
     records = iter(read_archives(paths, core, node))
     sources = [(method, case, next(records), next(records)) for method, case in cases]
+    pairs = zip(paths[::2], paths[1::2], strict=True)
+    for (_, _, primary, cpp), (primary_path, cpp_path) in zip(sources, pairs, strict=True):
+        primary["dataset"] = archived_dataset(primary_path, primary["datasetSha256"])
+        cpp["dataset"] = archived_dataset(cpp_path, cpp["datasetSha256"])
     revision = sources[0][2]["run"]["runtime"]["library_revision"]
     dag_revision = subprocess.check_output(["git", "-C", str(dag), "rev-parse", "HEAD"], text=True).strip()
     dag_version = tomllib.loads((dag / "Cargo.toml").read_text())["workspace"]["package"]["version"]
@@ -98,6 +108,11 @@ def qualify(preview, hosts, dag, library, core, node, out):
     with TemporaryDirectory(prefix="staged-aom-", dir=out.parent) as temp:
         work = Path(temp)
         measured = run_hosts(dict.fromkeys(BINDINGS, fixtures), hosts, dag, library, work / "initial", node)
+        if standalone:
+            count = record_direct_bindings(preview, sources, fixtures, measured, hosts, provenance, rust, work / "cli")
+            (work / "cli").rename(out)
+            print(json.dumps({"scenarios": len(cases), "passing_standalone_bindings": count}))
+            return
         stage = work / "sealed"
         stage.mkdir()
         receipts = defaultdict(list)
@@ -160,16 +175,69 @@ def qualify(preview, hosts, dag, library, core, node, out):
     print(json.dumps({"scenarios": len(cases), "passing_and_replayed_runs": len(cases) * len(BINDINGS)}))
 
 
+def record_direct_bindings(preview, sources, fixtures, measured, hosts, provenance, rust, out):
+    """Compare standalone binding calls against the verified native C++ observations."""
+    from benchmarks.cross_binding import run_shared_spectral_bindings as direct
+    from benchmarks.cross_binding.run_aom_sdk_qualification import predict_direct
+
+    version = provenance["methods_shared"]["version"]
+    revision = provenance["methods_shared"]["revision"]
+    manifest = read_json(hosts / "collection-inputs.json")["arguments"]
+    r_version = subprocess.check_output(
+        [manifest["rscript"], "--vanilla", "-e", "cat(as.character(getRversion()))"], text=True,
+    ).strip()
+    octave_version = subprocess.check_output(
+        [manifest["octave"], "--quiet", "--norc", "--eval", "disp(version());"], text=True,
+    ).strip()
+    count = 0
+    for index, (method, case, primary, _) in enumerate(sources):
+        _, identity, portable, _, _ = direct._prediction_operand(preview, method, case, revision)
+        fixture = fixtures[index]
+        reference = observed_output(fixture["outcome"], fixture["predictions"])
+        raw = primary["dataset"]
+        data = {**raw, "fit": {**raw["fit"], "x": fixture["x"], "y": fixture["y"]}}
+        [python] = predict_direct(data, primary["recipe"])["outputs"]
+        bindings = {"python": {"output": python, "runtime": {"package_version": version,
+                                 "python": platform.python_version()}, **direct._delta("prediction", portable, python)}}
+        for route, binding in BINDING_ROUTES.items():
+            campaign, values = observation(measured[route][index])
+            deltas = compare(observed_output(campaign, values), reference)
+            if deltas["heldout_prediction_max_abs"] > case["tolerance"]:
+                raise ValueError(f"{method}/{case['id']}/{route}: standalone selection differs from C++")
+            result = {**portable, "values": np.asarray(values).reshape(len(values), -1).tolist()}
+            runtime = {"package_version": version, "dag_revision": provenance["dag_native_code_revision"]}
+            if route == "wasm":
+                runtime.update(node=provenance["methods_wasm"]["node"], wasm_sha256=provenance["methods_wasm"]["sha256"])
+            elif route == "octave":
+                runtime["octave"] = octave_version
+            elif route == "r":
+                runtime["r"] = r_version
+            else:
+                linkage = route.removeprefix("rust-")
+                runtime.update(version=version, linkage=linkage,
+                               executable_sha256=rust["rust"][linkage]["executable"]["sha256"])
+            bindings[binding] = {"output": result, "runtime": runtime, **direct._delta("prediction", portable, result)}
+        if any(row["check"] != "pass" for row in bindings.values()):
+            raise ValueError(f"{method}/{case['id']}: a standalone binding differs from the native prediction")
+        target = out / method / case["id"]
+        target.mkdir(parents=True)
+        write_json(target / "standalone-bindings.json", {"schema": direct.SCHEMA, "kind": "prediction",
+                                                        "identity": identity, "bindings": bindings})
+        count += len(bindings)
+    return count
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ("preview", "hosts", "dag-source", "methods-library", "core-sdk", "out"):
         parser.add_argument(f"--{arg}", required=True, type=Path)
     parser.add_argument("--node", default="node")
+    parser.add_argument("--standalone", action="store_true", help="Execute the public roles without writing n4a archives")
     args = parser.parse_args()
     if args.out.exists():
         raise FileExistsError(args.out)
     qualify(args.preview.resolve(), args.hosts.resolve(), args.dag_source.resolve(), args.methods_library.resolve(),
-            args.core_sdk.resolve(), args.node, args.out.resolve())
+            args.core_sdk.resolve(), args.node, args.out.resolve(), standalone=args.standalone)
 
 
 if __name__ == "__main__":

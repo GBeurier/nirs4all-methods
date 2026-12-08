@@ -27,6 +27,8 @@ The catalog exposes two independently executed modes of the same experiment. Eac
 
 A CLI pass qualifies the measured standalone operation and bindings. An n4a pass qualifies execution through the SDK on the same fixture. The catalog reports the number of fixtures with verified results in both modes. A grey mark identifies a missing comparison in the selected mode. **Partially validated** identifies a measured profile with passing comparisons and a reproduced, documented numerical limit on a specific scenario. The original tolerance and the out-of-tolerance result remain visible. Choose the grid on a catalog card to open its comparison table. The n4a table also links to the archived runs and replay controls.
 
+The staged AOM workflows and nested stacks compose public Methods roles. The CLI drivers execute their declared training and selection schedules directly. The n4a drivers execute the corresponding SDK recipe and seal the schedule and outputs for cold replay. The comparison checks the held-out prediction and each requested intermediate output on its recorded sample identities. MomentStack is an SDK recipe. Its constituent kernel checks and end-to-end SDK results are recorded separately.
+
 ## One reference per method
 
 Each card identifies one native n4m C++ method. It shows a single scientific reference in both execution modes. An independent implementation of the same method is preferred, with its callable, language and library version recorded. For an original method or a method implemented from theory without an independent implementation, n4m C++ is the reference. Equation checks, invariants and fixture replays remain available as scientific controls. Those methods have no external delta on the card.
