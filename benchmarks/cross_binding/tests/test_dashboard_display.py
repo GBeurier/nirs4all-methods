@@ -273,6 +273,52 @@ def test_mb_pls_distinguishes_the_two_block_weighting_profiles(published):
             browser.close()
 
 
+def test_pls_diagnostics_reports_stock_and_adapted_results_and_audited_builds(published):
+    """The presentation must show measurements that the release matrix credited."""
+    from urllib.error import HTTPError
+
+    from playwright.sync_api import expect, sync_playwright
+
+    try:
+        with urlopen(f"{published}/_static/comparison-predict.json") as response:
+            methods = json.load(response)["methods"]
+    except HTTPError as error:
+        if error.code == 404:
+            pytest.skip("This build has no release evidence")
+        raise
+    method = next(item for item in methods if item["id"] == "diagnostics.pls_diagnostics")
+    if not method.get("pipelineScenarios"):
+        pytest.skip("This build has no audited SDK build measurements")
+    with sync_playwright() as runtime:
+        browser = runtime.chromium.launch(executable_path=os.getenv("N4M_TEST_CHROMIUM"))
+        try:
+            page = browser.new_page()
+            page.goto(f"{published}/pipeline-replay.html?method=diagnostics.pls_diagnostics")
+            expect(page.locator("#pipeline-validation-notes")).to_contain_text("one PLS component")
+            case = page.get_by_label("Scope", exact=True).locator('option[value="case:pls_diagnostics-rank-one-seed-332"]')
+            page.get_by_label("Scope", exact=True).select_option(case.get_attribute("value"))
+            for mode in ("CLI", "n4a"):
+                summary = page.get_by_role("region", name=f"{mode} comparisons")
+                stock = summary.locator('[data-implementation="mdatools"]').filter(has=page.get_by_text("Stock", exact=True))
+                expect(stock).to_have_count(1)
+                expect(stock).to_contain_text("External warning")
+                expect(stock).to_contain_text("eigenvalue")
+                expect(stock.locator('[title^="Mean 6.146193794269524 "]')).to_have_count(1)
+                adapted = summary.locator('[data-implementation="mdatools"]').filter(
+                    has=page.get_by_text("Adapted · one PLS component", exact=True))
+                expect(adapted).to_have_count(1)
+                expect(adapted).to_contain_text("Passed")
+                expect(adapted.locator('[title^="Mean 6.217248937900877e-15 "]')).to_have_count(1)
+                expect(summary.get_by_text("Pending", exact=True)).to_have_count(0)
+            sdk = page.get_by_role("region", name="n4a comparisons")
+            for build in ("BLAS build", "OpenMP build", "BLAS + OpenMP build"):
+                row = sdk.locator(f'[data-implementation="{build}"]')
+                expect(row).to_contain_text("Passed")
+                expect(row.locator('[title*="Max absolute diagnostic difference"]')).to_have_count(1)
+        finally:
+            browser.close()
+
+
 def test_packed_pipeline_download_and_wasm_replay(published):
     """The Pages transport preserves the original download and the saved replay."""
     from playwright.sync_api import expect, sync_playwright

@@ -60,8 +60,12 @@ main { padding-bottom: 32px !important; }
 .comparison-validation-notes {
   margin-block: 12px;
   padding: 8px 14px;
-  border-inline-start: 3px solid #b97626;
+  border-inline-start: 3px solid #87b0ab;
   border-radius: 6px;
+  background: #eff6f4;
+}
+.comparison-validation-notes:has(.is-validation-warning) {
+  border-inline-start-color: #b97626;
   background: #fcf4e4;
 }
 .comparison-validation-notes p { margin: 4px 0; }

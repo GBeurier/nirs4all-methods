@@ -265,6 +265,9 @@ def standalone_rows(root, method, case, rows, links, revision):
                 or archived["result"]["outputs"] != [observed["output"]]):
             raise ValueError("the standalone stock call differs from its sealed SDK execution")
         measured = {**by_path[relative], "milliseconds": observed["milliseconds"]}
+        if method in MDATOOLS_METHODS:
+            profile = archived["recipe"]["pipeline"][0]["profile"]
+            measured["comparisonProfile"] = "Adapted · one PLS component" if profile == "adapted" else "Stock"
         if "languageVersion" in observed:
             pinned = archived["run"]["runtime"]
             if (observed["languageVersion"] != pinned.get("R", pinned.get("language_version"))

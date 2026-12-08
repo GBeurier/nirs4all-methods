@@ -1202,11 +1202,11 @@ function browseMethods(catalog) {
   browser.replaceChildren(label);
 }
 
-function showRunOverview(entry) {
+function showRunOverview(entry, scenarios) {
   const overview = document.querySelector("#pipeline-run-overview");
   const ui = window.Nirs4allUIBrowser;
   if (!overview || !ui.mountPipelineRunOverview || !entry?.scenarios?.length) return;
-  const runs = ui.projectPipelineRuns(entry.cases, entry.scenarios, entry.category, entry.canonicalReference);
+  const runs = ui.projectPipelineRuns(entry.cases, scenarios ?? entry.scenarios, entry.category, entry.canonicalReference);
   if (!runs.length) return;
   const cases = new Map(entry.cases.map(item => [item.id, item]));
   let selected, details, status, request = 0;
@@ -1263,9 +1263,17 @@ function showRunOverview(entry) {
 
 function showValidationNotes(entry) {
   const panel = document.querySelector("#pipeline-validation-notes");
+  const referenceScope = entry.referenceExplanation ?? entry.sdkRecipe?.summary;
+  if (referenceScope) {
+    const explanation = document.createElement("p");
+    explanation.textContent = referenceScope;
+    panel.append(explanation);
+    panel.hidden = false;
+  }
   for (const [mode, validation] of [["CLI", entry.validation], ["n4a", entry.pipelineValidation]]) {
     if (!["partial", "failed"].includes(validation?.status) || !validation.reason) continue;
     const note = document.createElement("p");
+    note.className = "is-validation-warning";
     const label = document.createElement("strong");
     label.textContent = `${mode} · ${validation.status === "partial" ? "Partially validated" : "Failed validation"}`;
     note.append(label, " — ", validation.reason);
@@ -1302,7 +1310,7 @@ try {
     if (host.dataset.pipelineAvailable === "true") {
       const catalog = await (await fetchFile("index.json")).json();
       const entry = Object.hasOwn(catalog, method) && catalog[method];
-      showRunOverview(entry);
+      showRunOverview(entry, evidence.pipelineScenarios);
       if (entry?.cases.length) {
         const replay = document.querySelector("#pipeline-replay-controls");
         replay.hidden = false;

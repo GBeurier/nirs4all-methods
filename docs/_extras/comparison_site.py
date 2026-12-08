@@ -31,6 +31,7 @@ from comparison_direct import (
     load_direct_qualification,
     verified_cases,
 )
+from comparison_display import expose_audited_comparisons
 from comparison_families import add_family_evidence, add_spectral_cpu_evidence
 from comparison_hardware import add_thread_scaling, attach_hardware, timing_hardware
 from comparison_inventory import (
@@ -554,7 +555,10 @@ def configure_comparison(app, docs):
         raise ValueError("Publishing Methods documentation requires a qualified exact-revision report")
     site_source = None
     if release_site:
-        from scripts.stage_qualified_site import SITE_SOURCE_RECEIPT, site_source_receipt
+        from scripts.stage_qualified_site import (
+            SITE_SOURCE_RECEIPT,
+            site_source_receipt,
+        )
 
         measured = evidence["release_sha"]
         revision = os.environ.get("N4M_SITE_SHA", measured)
@@ -659,6 +663,8 @@ def configure_comparison(app, docs):
         app.config.html_context["validation_routes"] = VALIDATION_ROUTES
         app.config.html_context["sdk_validation_routes"] = SDK_VALIDATION_ROUTES
         app.config.html_context["native_binding_pending_methods"] = len(direct_binding_gaps)
+    if matrix is not None:
+        expose_audited_comparisons(views["predict"]["methods"], pipeline_entries, matrix)
     package = Path(os.environ.get("N4M_UI_PACKAGE_DIR") or docs / "_build/ui/node_modules/nirs4all-ui")
     renderer = package / "dist/methodComparison/comparisonSummaryTable.js"
     # Recorded evidence, source injection and the table layout affect output.
