@@ -1884,6 +1884,40 @@ def test_complete_inventory_preserves_reference_metadata_and_marks_unused_routes
     assert row["cells"]["sdk_variants"]["state"] == "na"
 
 
+def test_inventory_uses_audited_third_party_results_and_preserves_cli_gaps():
+    from comparison_inventory import validation_inventory
+
+    reference = {"name": "pybaselines", "language": "Python", "version": "1.2.1",
+                 "symbol": "pybaselines.Baseline.airpls"}
+    method = {"name": "AirPLS", "id": "preprocessing.baselines.airpls", "family": "Baselines",
+              "validation": {"category": "reproducible_reference", "status": "validated", "reason": "Passed."},
+              "canonicalReference": {"kind": "external", "measurement": reference}, "scenarios": []}
+    comparison = {"status": "covered"}
+    scope = {"compute": {}, "third_parties": {"python:pybaselines": comparison, "r:baseline": comparison}}
+    audit = {"complete": True, "scopes": [scope]}
+    report = {"errors": [], "methods": {method["id"]: audit}}
+
+    def cells(gaps=()):
+        row, = validation_inventory({"methods": [method]}, matrix=report, cli_gaps=gaps)[1]["rows"]
+        return row["cells"]
+
+    assert cells()["third_party"]["state"] == cells()["sdk_third_party"]["state"] == "pass"
+    gap = {"kind": "third_party", "method": method["id"], "route": "r:baseline"}
+    assert cells([gap])["third_party"]["state"] == "pending"
+    assert cells([gap])["sdk_third_party"]["state"] == "pass"
+
+    scope["third_parties"]["r:baseline"] = {"status": "documented_external_difference"}
+    assert cells()["third_party"]["state"] == cells()["sdk_third_party"]["state"] == "caveat"
+
+    scope["third_parties"]["r:baseline"] = {"status": "covered_not_declared"}
+    assert cells()["third_party"]["state"] == "na"
+    assert cells()["sdk_third_party"]["state"] == "pass"
+
+    scope["third_parties"].pop("r:baseline")
+    scope["third_party_calls"] = {"python:pybaselines": [("airpls", "1.2.1")]}
+    assert cells()["sdk_third_party"]["state"] == "na"
+
+
 def test_inventory_does_not_count_standalone_control_or_build_as_sdk_binding():
     from comparison_inventory import validation_inventory
 

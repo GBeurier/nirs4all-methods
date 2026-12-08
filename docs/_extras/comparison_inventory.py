@@ -295,7 +295,7 @@ def _matrix_cells(method, report):
         tiers, variants, failures = [], [], []
         for case in scenarios:
             for row in case.get("libraries", ()):
-                if row.get("canonicalImplementation"):
+                if row.get("canonicalImplementation") or row.get("analyticalControl"):
                     continue
                 if canonical:
                     check = _canonical_check(case, row, bool(prefix))
@@ -303,7 +303,8 @@ def _matrix_cells(method, report):
                     check = row.get("referenceCheck")
                 else:
                     check = row.get("nativeCheck") if (prefix and case.get("native")) or id(case) in direct_cases else None
-                tiers.append(check)
+                if check in {"pass", "fail", "informational"}:
+                    tiers.append(check)
                 if check == "fail":
                     failures.append(row)
             for row in case.get("variants", ()):
@@ -417,6 +418,43 @@ def apply_audited_validation(view, matrix, reports):
         method["validation"] = {**validation, "status": status, "reason": reason}
 
 
+def _apply_audited_third_parties(cells, audit, reference, method_id, cli_gaps):
+    """Project the verified route coverage without counting the reference twice."""
+    from comparison_reference import _same_reference
+    from scripts.sdk_release_matrix import _library_call, _third_party
+
+    canonical = _third_party(reference, method_id)
+    excluded = {"c++:n4m"}
+    if canonical:
+        excluded.add(canonical[0])
+    canonical_call = _library_call(reference)
+    statuses = set()
+    for scope in audit["scopes"]:
+        for package, result in scope.get("third_parties", {}).items():
+            other_call = (
+                canonical and package == canonical[0] and canonical_call
+                and any(
+                    not _same_reference({**reference, "symbol": call, "version": version}, reference, {})
+                    for call, version in scope.get("third_party_calls", {}).get(package, ())
+                )
+            )
+            if package not in excluded or other_call:
+                statuses.add(result["status"])
+
+    for route, label in (("third_party", "Native"), ("sdk_third_party", "SDK")):
+        if route == "third_party" and cli_gaps:
+            continue
+        if cells[route]["state"] not in {"pending", "pass"}:
+            continue
+        if "documented_external_difference" in statuses:
+            cells[route] = _led("caveat", f"{label} external warning · different protocols")
+        elif cells[route]["state"] == "pending":
+            covered = "covered" in statuses or (
+                route == "sdk_third_party" and "covered_not_declared" in statuses)
+            cells[route] = (_led("pass", f"{label} third-party comparisons verified on the shared fixtures")
+                            if covered else _led("na", "No applicable additional implementation in this mode"))
+
+
 def validation_inventory(view, reports=None, matrix=None, cli_gaps=()):
     """List each catalog method once, preserving its documented category and outcome."""
     groups = defaultdict(list)
@@ -450,26 +488,12 @@ def validation_inventory(view, reports=None, matrix=None, cli_gaps=()):
                            else "One shared fixture comparison still requires a CLI result")
                 cells[route] = _led("pending", details)
         if matrix and not matrix["errors"] and (audit := matrix["methods"].get(method_id)) and audit["complete"]:
-            # The scientific reference already has its own column in the inventory.
-            from scripts.sdk_release_matrix import _third_party
-
-            party = _third_party(reference, method_id)
-            comparator = {party[0]} if party else set()
-            alternatives = any(not row.get("canonicalImplementation")
-                               for case in (*method.get("scenarios", ()), *method.get("pipelineScenarios", ()))
-                               for row in case.get("libraries", ()))
-            required = {
-                "third_party": alternatives or bool(set(audit["obligations"]["third_parties"]) - comparator),
-                "variants": any(cell.get("comparator") == "portable" for case in audit["scopes"]
-                                for cell in case["compute"].values()),
-            }
-            for group, applicable in required.items():
-                if not applicable:
-                    for prefix in ("", "sdk_"):
-                        column = prefix + group
-                        if cells[column]["state"] == "pending":
-                            cells[column] = _led("na", "No applicable " + (
-                                "third-party implementation" if group == "third_party" else "compute variant"))
+            _apply_audited_third_parties(cells, audit, reference, method_id, open_routes[method_id]["third_party"])
+            if not any(cell.get("comparator") == "portable" for case in audit["scopes"]
+                       for cell in case["compute"].values()):
+                for column in ("variants", "sdk_variants"):
+                    if cells[column]["state"] == "pending":
+                        cells[column] = _led("na", "No applicable compute variant")
         groups[category].append({
             "name": method["name"],
             "id": method["id"],
