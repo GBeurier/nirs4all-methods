@@ -8,7 +8,9 @@ const query = new URLSearchParams(location.search);
 const method = query.get("method");
 const initialScenario = query.get("scenario");
 
-const { archiveHref, fetchFile, enableDownloads } = archiveTransport(root, host.dataset.archiveEncoding);
+const { archiveHref, fetchFile, enableDownloads } = archiveTransport(
+  root, host.dataset.archiveEncoding, host.dataset.receiptEncoding
+);
 enableDownloads(host, message => { feedback.textContent = message; });
 
 // A case replays on the runtime that measured its WASM archive: the packaged default (runtime/) unless it names

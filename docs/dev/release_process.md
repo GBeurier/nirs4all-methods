@@ -97,10 +97,11 @@ sha256sum "$asset"
 Attach the archive to the matching GitHub Release. Dispatch the `docs`
 workflow on `main` with the reviewed archive's `site_sha256`. The workflow
 checks the exact hosted revision, the archive digest, local measurement
-provenance and scientific report. The workflow packs the verified n4a archives
-with gzip for GitHub Pages and runs the browser checks on that output. The
-playground restores the original sealed bytes when it opens or downloads a
-run. The reviewed release asset retains the original n4a files.
+provenance and scientific report. The workflow compresses the verified n4a
+archives and the SDK case receipts for GitHub Pages, removes Sphinx build
+caches, and runs the browser checks on that output. The playground restores
+the original bytes when it reads a receipt or opens or downloads a run.
+The reviewed release asset retains the original n4a files and receipts.
 
 Run these local checks before tagging or publishing:
 

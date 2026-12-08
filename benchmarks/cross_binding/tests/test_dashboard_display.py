@@ -278,6 +278,24 @@ def test_packed_pipeline_download_and_wasm_replay(published):
             page.goto(replay)
             playground = page.get_by_role("region", name="Pipeline replay playground", exact=True)
             expect(playground.get_by_role("status")).to_have_text("Ready to replay the saved WASM pipeline.")
+            replay_host = page.locator("#pipeline-replay")
+            expect(replay_host).to_have_attribute("data-receipt-encoding", "gzip")
+            evidence_root = urljoin(replay, replay_host.get_attribute("data-root"))
+            with urlopen(urljoin(evidence_root, "index.json")) as response:
+                catalog = json.load(response)
+            receipt = next(case["spectralHostReceipt"] for entry in catalog.values() for case in entry["cases"]
+                           if case.get("spectralHostReceipt"))
+            with urlopen(urljoin(evidence_root, f"{receipt}.gz")) as response:
+                expected_receipt = gzip.decompress(response.read()).decode("utf-8")
+            assert page.evaluate(
+                """async ({module, root, receipt}) => {
+                    const { archiveTransport } = await import(module);
+                    const transport = archiveTransport(new URL(root), "gzip", "gzip");
+                    return (await transport.fetchFile(receipt)).text();
+                }""",
+                {"module": urljoin(replay, "_static/archive-transport.mjs"),
+                 "root": evidence_root, "receipt": receipt},
+            ) == expected_receipt
             link = playground.get_by_role("link", name="Python SDK archive")
             archive = urljoin(replay, link.get_attribute("href"))
             assert archive.endswith(".n4a.gz")

@@ -1,4 +1,4 @@
-export function archiveTransport(root, encoding) {
+export function archiveTransport(root, encoding, receiptEncoding) {
   const packed = encoding === "gzip";
 
   function resolve(path) {
@@ -7,19 +7,28 @@ export function archiveTransport(root, encoding) {
     return url;
   }
 
+  function isPackedReceipt(url) {
+    const [directory, ...path] = url.pathname.slice(root.pathname.length).split("/");
+    return receiptEncoding === "gzip" && path.length > 0 && !["runtime", "runtimes"].includes(directory)
+      && url.pathname.endsWith(".json");
+  }
+
   function archiveHref(path) {
     const url = resolve(path);
-    if (packed && url.pathname.endsWith(".n4a")) url.pathname += ".gz";
+    if ((packed && url.pathname.endsWith(".n4a")) || isPackedReceipt(url)) url.pathname += ".gz";
     return url.href;
   }
 
   async function fetchFile(path) {
-    const compressed = packed && resolve(path).pathname.endsWith(".n4a");
+    const original = resolve(path);
+    const receipt = isPackedReceipt(original);
+    const compressed = receipt || (packed && original.pathname.endsWith(".n4a"));
     const response = await fetch(archiveHref(path));
     if (!response.ok) throw new Error(`Qualification asset returned HTTP ${response.status}.`);
     if (!compressed) return response;
     const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
-    return new Response(stream, { headers: { "Content-Type": "application/octet-stream" } });
+    const type = receipt ? "application/json" : "application/octet-stream";
+    return new Response(stream, { headers: { "Content-Type": type } });
   }
 
   function enableDownloads(container, onError) {
