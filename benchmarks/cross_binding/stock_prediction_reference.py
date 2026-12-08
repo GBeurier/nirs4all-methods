@@ -43,9 +43,9 @@ LIVE_REFERENCES = {
     "models.specialized.tensor_pls": ("Octave", "10.3.0", "N-way Toolbox", "3.5", "npls → npred"),
 }
 LIVE_RECIPE_OPERATORS = {
-    "models.multiblock.o2pls": "r_reference.OmicsPLS",
-    ROSA_METHOD: "multiblock::rosa",
-    "models.specialized.tensor_pls": "npls + npred",
+    "models.multiblock.o2pls": {"OmicsPLS::o2m", "r_reference.OmicsPLS"},
+    ROSA_METHOD: {"multiblock::rosa"},
+    "models.specialized.tensor_pls": {"npls + npred"},
 }
 
 
@@ -169,9 +169,20 @@ def _project_live_stock(root, method, case, scenario, sdk, node, revision, packa
     learner = stock["recipe"]["pipeline"][-1]
     if source := evidence.get("stockArchive"):
         [selected] = [link for link in case.get("libraryArchives", []) if link["path"] == source]
-        if (selected["sha256"] != runtime["source_archive_sha256"]
-                or sha(_within_case(root, folder, source).read_bytes()) != selected["sha256"]):
+        source_digest = evidence.get("stockSha256", runtime.get("source_archive_sha256"))
+        if (selected["sha256"] != source_digest
+                or sha(_within_case(root, folder, source).read_bytes()) != source_digest):
             raise ValueError(f"{method}/{identifier}: the selected stock library differs from its source archive")
+        if source_digest != runtime.get("source_archive_sha256"):
+            [previous] = read_archives([_within_case(root, folder, source)], sdk, node, packaged_yaml=packaged_yaml)
+            seen = previous["run"]["runtime"].get("r_latent_reference", {})
+            _, agreement = compare_library(method, previous["result"]["outputs"][0],
+                                           stock["result"]["outputs"][0], warned=False)
+            if (method != "models.multiblock.o2pls" or previous["datasetSha256"] != dataset
+                    or seen.get(package) != version or seen.get("r") != interpreter
+                    or previous["recipe"]["pipeline"][-1].get("operator") != "r_reference.OmicsPLS"
+                    or agreement != "pass"):
+                raise ValueError(f"{method}/{identifier}: the replaced stock route differed from the R SDK")
     if (
         (stock["run"]["scenario"], stock["run"]["role"], stock["run"]["mode"]) != (identifier, "reference", "in-n4a")
         or any(archive["run"]["method"] != method or archive["datasetSha256"] != dataset
@@ -180,10 +191,17 @@ def _project_live_stock(root, method, case, scenario, sdk, node, revision, packa
             (primary, "primarySha256"), (stock, "archiveSha256"), (cpp, "cppSha256")))
         or (stock["recipe"]["language"], runtime["language_version"], runtime["library"], runtime["library_version"])
         != (language, interpreter, package, version)
-        or (learner.get("operator") or learner.get("call")) != LIVE_RECIPE_OPERATORS[method]
+        or (learner.get("operator") or learner.get("call")) not in LIVE_RECIPE_OPERATORS[method]
         or runtime["cold_replay_exact"] is not True
     ):
         raise ValueError(f"{method}/{identifier}: reference runtime, fixture or archive identity differs")
+    if learner.get("operator") == "OmicsPLS::o2m":
+        driver = Path(__file__).with_name("qualification_drivers") / "omicspls_reference.R"
+        if (runtime.get("sdk") != "nirs4all-r"
+                or runtime.get("entrypoint") != "nirs4all::nirs4all_fit + nirs4all::nirs4all_predict"
+                or not runtime.get("sdk_revision") or not runtime.get("sdk_package_sha256")
+                or runtime.get("driver_sha256") != sha(driver.read_bytes())):
+            raise ValueError(f"{method}/{identifier}: the R reference lacks its SDK and driver identity")
     if language == "Octave":
         owner = read_chart(_within_case(root, folder, evidence["ownerArchive"]),
                            runtime["owner_workflow_archive_sha256"])

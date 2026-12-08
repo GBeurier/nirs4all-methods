@@ -41,6 +41,8 @@ Choose joint and orthogonal ranks within the resolved singular subspaces. The jo
 
 Qualification compares held-out predictions on identical tall Gaussian and wide Student-t fixtures with one or two joint components. The NumPy full-basis calculation provides an analytical control. OmicsPLS forms its orthogonal residual by subtraction, which can lose precision near the predictive subspace. [OmicsPLS citation and source](https://cloud.r-project.org/web/packages/OmicsPLS/index.html).
 
+The R SDK controller passes the full calibration response matrix to `OmicsPLS::o2m`. Each archive records the R and SDK versions, the joint and orthogonal component counts, the ordered calibration and evaluation inputs, and the per-sample predictions. The standalone call and the R SDK produce identical predictions for the four configurations. The [R qualification driver](https://github.com/GBeurier/nirs4all-methods/blob/main/benchmarks/cross_binding/qualification_drivers/omicspls_reference.R) runs either path on the recorded calibration and evaluation arrays.
+
 ### Implementation
 
 `n4m_estimators_o2pls_fit`. The joint-SVD profile uses orthogonal complement coordinates and solves score regressions directly. New generic estimator fits use this profile, with enough columns in both blocks for the requested dimensions. Existing serialized affine estimators replay their saved coefficients. The direct C API accepts `N4M_SOLVER_NIPALS` for the older centered peel-and-fit algorithm.
