@@ -6,7 +6,7 @@ _Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-06`
 
 N-PLS — supervised 3-way tensor partial least squares
 
-> **Registry note** — Strict parity uses supervised NumPy rank-one tensor directions. The TensorLy PARAFAC + OLS comparison learns unsupervised directions.
+> **Qualification reference** — `npls` and `npred` from the authors’ [N-way Toolbox 3.5](https://ucphchemometrics.com/nway/), executed in GNU Octave 10.3.0, provide the independent reference in both execution modes.
 
 ### Parameters
 
@@ -28,7 +28,7 @@ When the predictor is naturally a tensor $\mathcal{X} \in \mathbb{R}^{n \times J
 
 Compared to unfolding the tensor and running standard PLS, N-PLS respects the multilinear structure of the data and produces interpretable per-mode loadings. The computational cost is comparable to standard PLS — matrix-vector products in each mode rather than one large matrix-vector product.
 
-Note that pls4all takes the tensor as a **flattened** matrix plus `mode_j` and `mode_k` shape parameters; the kernel reshapes internally.
+n4m takes the tensor as a flattened matrix plus `mode_j` and `mode_k` shape parameters. The kernel reshapes it internally.
 
 ### Appropriate uses
 
@@ -38,9 +38,11 @@ Regression of multiway arrays while preserving tensor modes instead of unfolding
 
 Mode ranks and scaling must be chosen carefully; separable tensor components can underfit nonseparable structure.
 
+The qualification fits and compares held-out predictions on the same tall Gaussian and wide Student-t fixtures with one or two components. Both modes use centering estimated from calibration rows and restore the target mean after prediction. TensorLy PARAFAC plus OLS provides a separate unsupervised comparison.
+
 ### Implementation
 
-`n4m_estimators_n_pls_fit` extracts two dominant singular directions for each supervised tensor component. The strict NumPy reference computes predictions by sequential deflation. The TensorLy PARAFAC and OLS fit serves as a secondary comparison.
+`n4m_estimators_n_pls_fit` extracts two dominant singular directions for each supervised tensor component. The NumPy analytical control computes predictions by sequential deflation.
 
 ### Sources and provenance
 
@@ -61,12 +63,14 @@ The source signature has additional required inputs, so no example call is fabri
 
 The source signature has additional required inputs, so no example call is fabricated.
 
-**Registry parity references** 📐
+**Qualification and development controls** 📐
 
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_numpy`** (python · python) — `numpy` 1.26.4 · strict (rmse_rel ≤ 1e-06) — An independent NumPy reconstruction using two singular decompositions per supervised component and direct sequential score deflation.
+- 📐 **`npls` + `npred`** (Octave) — N-way Toolbox 3.5 · independent reference for the supervised held-out prediction profile.
+
+- 📐 **`ref.python_numpy`** (Python) — NumPy 1.26.4 · analytical control (relative RMSE ≤ 1e-06). The calculation uses two singular decompositions per supervised component and direct sequential score deflation.
 
 - 📐 **`ref.python_tensorly`** (python · tensorly) — `tensorly` 0.9.0 · diagnostic comparison — Related Python tensorly PARAFAC + OLS on sample loadings. The native N-PLS projection is supervised.
 

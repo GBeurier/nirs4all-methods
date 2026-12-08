@@ -6,7 +6,7 @@ _Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-10`
 
 O2PLS — bi-directional OPLS (Trygg & Wold 2003)
 
-> **Registry note** — Strict parity uses the NumPy full-basis joint-SVD O2PLS reference. OmicsPLS 2.1.0 is a secondary comparison with a cancellation-sensitive residual computation.
+> **Qualification reference** — `OmicsPLS::o2m` (OmicsPLS 2.1.0, R 4.3.3) is the independent reference for the joint-SVD prediction profile in the standalone and nirs4all comparisons.
 
 ### Parameters
 
@@ -39,9 +39,11 @@ Two-block integration that separates joint predictive covariance from block-spec
 
 Choose joint and orthogonal ranks within the resolved singular subspaces. The joint-SVD profile checks the requested dimensions and uses a relative singular-value cutoff of machine epsilon times the matrix dimension and largest singular value.
 
+Qualification compares held-out predictions on identical tall Gaussian and wide Student-t fixtures with one or two joint components. The NumPy full-basis calculation provides an analytical control. OmicsPLS forms its orthogonal residual by subtraction, which can lose precision near the predictive subspace. [OmicsPLS citation and source](https://cloud.r-project.org/web/packages/OmicsPLS/index.html).
+
 ### Implementation
 
-`n4m_estimators_o2pls_fit`. The joint-SVD profile uses orthogonal complement coordinates and solves score regressions directly. New generic estimator fits use this profile, with enough columns in both blocks for the requested dimensions. Existing serialized affine estimators replay their saved coefficients. The direct C API accepts `N4M_SOLVER_NIPALS` for the older centered peel-and-fit algorithm. Strict parity uses NumPy full-basis SVD and dense least squares. CRAN OmicsPLS 2.1.0 provides a secondary comparison.
+`n4m_estimators_o2pls_fit`. The joint-SVD profile uses orthogonal complement coordinates and solves score regressions directly. New generic estimator fits use this profile, with enough columns in both blocks for the requested dimensions. Existing serialized affine estimators replay their saved coefficients. The direct C API accepts `N4M_SOLVER_NIPALS` for the older centered peel-and-fit algorithm.
 
 ### Sources and provenance
 
@@ -62,14 +64,14 @@ The source signature has additional required inputs, so no example call is fabri
 
 The source signature has additional required inputs, so no example call is fabricated.
 
-**Registry parity references** 📐
+**Qualification and development controls** 📐
 
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_numpy`** (python · python) — `numpy` 1.26.4 · strict (rmse_rel ≤ 1e-10) — Complete singular bases define the orthogonal complements. The reference uses NumPy SVD and least squares on uncentered blocks.
+- 📐 **`ref.python_numpy`** (Python) — NumPy 1.26.4 · analytical control (relative RMSE ≤ 1e-10). Complete singular bases define the orthogonal complements. The calculation uses NumPy SVD and least squares on uncentered blocks.
 
-- 📐 **`ref.r_omicspls`** (R · r) — `OmicsPLS` 2.1.0 · diagnostic comparison — R `OmicsPLS::o2m` (Bouhaddani 2018), joint-SVD O2PLS. Explicit residual subtraction can lose precision when a block lies close to its predictive subspace.
+- 📐 **`ref.r_omicspls`** (R) — OmicsPLS 2.1.0 · independent reference for held-out joint-SVD O2PLS predictions.
 
 :::
 
