@@ -18,6 +18,10 @@ on:
         description: SHA-256 of the reviewed local Methods site archive
         required: true
         type: string
+      site_revision:
+        description: Existing qualified release SHA for a documentation-only redeployment
+        required: false
+        type: string
 
 # Allow only ONE concurrent docs deploy.
 concurrency:
@@ -64,7 +68,8 @@ jobs:
             docs/_extras/test_method_navigation.py \
             docs/_extras/test_method_scientific_coverage.py \
             scripts/tests/test_stage_qualified_site.py \
-            scripts/tests/test_pack_methods_pages.py -q
+            scripts/tests/test_pack_methods_pages.py \
+            docs/_extras/test_withdraw_legacy_results.py -q
 
       - name: Stage shared comparison browser
         if: github.ref != 'refs/heads/main' || github.event_name != 'workflow_dispatch'
@@ -91,29 +96,44 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           APPROVED_SITE_SHA256: ${{ inputs.site_sha256 }}
+          APPROVED_SITE_REVISION: ${{ inputs.site_revision }}
         run: |
-          python scripts/check_release_candidate.py --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA"
-          version=$(sed -nE 's/.*N4M_PROJECT_VERSION_STRING[[:space:]]+"([^"]+)".*/\1/p' cpp/include/n4m/n4m_version.h)
+          revision="${APPROVED_SITE_REVISION:-$GITHUB_SHA}"
+          [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$revision" "$GITHUB_SHA"
+          changes_file="$RUNNER_TEMP/approved-site-source-changes"
+          git diff --name-only --no-renames -z "$revision" "$GITHUB_SHA" > "$changes_file"
+          while IFS= read -r -d '' path; do
+            case "$path" in
+              docs/*|.github/workflows/docs.yml) ;;
+              *) echo "A qualified redeployment cannot cross a runtime change in $path" >&2; exit 1 ;;
+            esac
+          done < "$changes_file"
+          python scripts/check_release_candidate.py --repo "$GITHUB_REPOSITORY" --sha "$revision"
+          version=$(git show "$revision:cpp/include/n4m/n4m_version.h" |
+            sed -nE 's/.*N4M_PROJECT_VERSION_STRING[[:space:]]+"([^"]+)".*/\1/p')
           tag="refs/tags/v$version"
           git fetch --no-tags origin "$tag:$tag"
-          if [[ $(git rev-parse "$tag^{commit}") != "$GITHUB_SHA" ]]; then
-            echo "Release tag v$version does not identify this workflow commit" >&2
+          if [[ $(git rev-parse "$tag^{commit}") != "$revision" ]]; then
+            echo "Release tag v$version does not identify the approved site revision" >&2
             exit 1
           fi
-          asset="methods-site-$GITHUB_SHA.tar.gz"
+          asset="methods-site-$revision.tar.gz"
           gh release download "v$version" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --dir "$RUNNER_TEMP"
           python scripts/stage_qualified_site.py "$RUNNER_TEMP/$asset" docs/_build/html \
-            --revision "$GITHUB_SHA" --sha256 "$APPROVED_SITE_SHA256"
-
-      - name: Pack replay archives for GitHub Pages
-        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
-        run: python scripts/pack_methods_pages.py docs/_build/html
+            --revision "$revision" --sha256 "$APPROVED_SITE_SHA256"
 
       - name: Check published cells and keyboard navigation in Chromium
         run: |
           python -m pip install 'playwright>=1.58,<2'
           python -m playwright install --with-deps chromium
           python -m pytest -q benchmarks/cross_binding/tests/test_dashboard_display.py docs/_extras/test_comparison_evidence.py
+
+      - name: Withdraw legacy runs from the publication copy and pack the remaining archives
+        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+        run: |
+          python docs/_extras/withdraw_legacy_results.py docs/_build/html
+          python scripts/pack_methods_pages.py docs/_build/html
 
       - name: Upload Pages artifact
         if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
