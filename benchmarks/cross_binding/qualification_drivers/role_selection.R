@@ -109,6 +109,7 @@ measure <- function(item) {
   }
   list(
     id = item$id, elapsed_ms = elapsed_ms,
+    recipe_sha256 = digest::digest(file = item$recipe, algo = "sha256"),
     effective_input_raw_f64le_sha256 = fingerprint, effective_input_shapes = shapes,
     fit_inputs_passed = I(as.character(names(fit_inputs))),
     steps = lapply(seq_len(nrow(steps)), function(k) list(

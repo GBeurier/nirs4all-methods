@@ -1,8 +1,13 @@
 """The catalog can only receive verifiable comparisons against portable C++."""
 
+import json
+
+import numpy as np
 import pytest
 
+from benchmarks.cross_binding.pipeline_qualification import MIXED_CALIBRATION
 from benchmarks.cross_binding.report_anchored_campaign import (
+    merge_augmentation_hosts,
     merge_r_prediction_bindings,
     project_scope,
     separate_aom_control,
@@ -120,3 +125,47 @@ def test_aom_internal_equation_has_no_external_delta():
     output = project_scope(fixture)
     assert all("reference" not in edge["right"] for edge in output["comparisons"])
     assert sum(run["role"] == "control" for run in output["runs"]) == 2
+
+
+def test_mixture_comparisons_preserve_binary64_and_use_recorded_sdk_storage(tmp_path):
+    fixture = case()
+    key = {name: fixture[name] for name in ("method", "scenario", "fixture_sha256")}
+    raw = {
+        "name": "spectra",
+        "partition": MIXED_CALIBRATION,
+        "sample_ids": ["binding-mixture"],
+        "parent_ids": [["parent", "partner"]],
+        "parent_weights": [[0.75, 0.25]],
+        "y": [0.2],
+        "axis": [1200],
+        "axis_unit": "nm",
+        "dtype": "float64",
+        "shape": [1, 1],
+        "values": [[1.07]],
+    }
+    fixture["runs"]["cli"][0]["output"] = {**raw, "sample_ids": ["native-mixture"]}
+    fixture["runs"]["sdk"][0]["output"] = {
+        **raw,
+        "sample_ids": ["sdk-mixture"],
+        "dtype": "float32",
+        "values": [[float(np.float32(1.07))]],
+    }
+    rows = [
+        {
+            **key,
+            "mode": mode,
+            "binding_route": "r",
+            "build": "dev-release",
+            "status": "ok",
+            "output": raw,
+        }
+        for mode in ("cli", "sdk")
+    ]
+    (tmp_path / "summary.json").write_text(json.dumps({"observations": rows}))
+    merge_augmentation_hosts({tuple(key.values()): fixture}, tmp_path)
+    matched = [
+        edge for edge in fixture["comparisons"] if "-augmentation-" in edge["left"]
+    ]
+    assert len(matched) == 6
+    assert all(edge["status"] == "pass" and edge["delta"] == 0 for edge in matched)
+    assert fixture["runs"]["sdk"][-1]["output"] == raw

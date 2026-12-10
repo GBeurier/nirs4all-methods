@@ -36,7 +36,7 @@ const TRANSFORM_SCOPE: &str = "calibration fit and ordered held-out spectra";
 /// Typed spectra of one archived partition: unique sample IDs, binary32
 /// values held in binary64, one axis value per column and the declared unit.
 /// Core's typed API checks IDs, finiteness and shape again.
-fn archived_spectra(part: &Value) -> Result<Spectra, String> {
+pub(super) fn archived_spectra(part: &Value) -> Result<Spectra, String> {
     let sample_ids: Vec<String> =
         serde_json::from_value(part["sample_ids"].clone()).map_err(|e| e.to_string())?;
     let (values, width) = matrix(&part["x"], sample_ids.len())?;

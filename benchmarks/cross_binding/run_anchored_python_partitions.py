@@ -26,7 +26,9 @@ def main():
     parser.add_argument("--revision", required=True)
     parser.add_argument("--build", required=True)
     parser.add_argument(
-        "--operation", required=True, choices=("folds", "classification")
+        "--operation",
+        required=True,
+        choices=("folds", "classification", "selection", "diagnostics"),
     )
     args = parser.parse_args()
     library = Path(library_path()).resolve(strict=True)

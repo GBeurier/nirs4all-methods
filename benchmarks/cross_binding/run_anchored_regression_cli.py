@@ -14,7 +14,7 @@ from benchmarks.cross_binding.pipeline_qualification import write_json
 
 def stage(inputs, work, manifest):
     cases = json.loads((inputs / "cases.json").read_bytes())
-    requests, identity = [], []
+    requests, identity, refusals = [], [], {}
     for i, case in enumerate(cases):
         train, test, source = (
             json.loads((inputs / f"{i:03d}-{kind}.json").read_bytes())
@@ -36,8 +36,14 @@ def stage(inputs, work, manifest):
             "y": np.asarray(train["y"]["values"], dtype=np.float64),
         }
         cell = {"method": method, "scenario": {"id": case["id"], "parameters": params}}
-        request, _ = hosts.write_array_request(work, cell, manifest[method], arrays)
-        requests.append({**request, "operation": "predict", "fit_inputs": fit_inputs})
+        try:
+            request, _ = hosts.write_array_request(work, cell, manifest[method], arrays)
+        except (KeyError, ValueError) as error:
+            refusals[case["id"]] = str(error)
+        else:
+            requests.append(
+                {**request, "operation": "predict", "fit_inputs": fit_inputs}
+            )
         identity.append(
             {
                 **case,
@@ -45,7 +51,7 @@ def stage(inputs, work, manifest):
                 "target_names": train["target_names"],
             }
         )
-    return cases, requests, identity
+    return cases, requests, identity, refusals
 
 
 def main():
@@ -73,7 +79,9 @@ def main():
     args.library = args.library.resolve(strict=True)
     args.out.mkdir(parents=True)
     available = {row["method_id"]: row for row in manifest()["methods"]}
-    cases, requests, identities = stage(args.inputs, args.out / "inputs", available)
+    cases, requests, identities, refusals = stage(
+        args.inputs, args.out / "inputs", available
+    )
     settings = vars(args) | {
         "timeout": 300,
         "node": str(args.node),
@@ -88,15 +96,20 @@ def main():
         args.family,
         hosts.terminal_step(available),
     )
+    by_id = {request["id"]: request for request in requests}
     for family, result in results.items():
         out = args.out / family
         out.mkdir()
         write_json(out / "cases.json", cases)
         write_json(out / "runtime.json", result["runtime"])
         rows = {r["id"]: r for r in result["cases"]}
-        for i, (request, wanted) in enumerate(zip(requests, identities, strict=True)):
-            raw = rows.get(request["id"])
-            values = hosts.host_output(raw, hosts.output_path(request, family))
+        for i, wanted in enumerate(identities):
+            label = wanted["id"]
+            raw = rows.get(label)
+            if label in refusals:
+                values = refusals[label]
+            else:
+                values = hosts.host_output(raw, hosts.output_path(by_id[label], family))
             if isinstance(values, str):
                 row = {**wanted, "status": "error", "reason": values}
             else:

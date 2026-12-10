@@ -65,13 +65,28 @@ run_case <- function(item) {
   axis <- if (nzchar(files$axis)) read_f64(files$axis) else NULL
   target <- if (nzchar(files$x_target)) matrix_of(files$x_target, item$target_rows, item$x_cols) else NULL
   weights <- if (!is.null(files$sample_weight) && nzchar(files$sample_weight)) read_f64(files$sample_weight) else NULL
+  augment <- function() {
+    if (is.null(item$sdk_recipe)) {
+      return(n4m_augment(model, x, y = if (operation == "procedure") y else NULL, axis = axis))
+    }
+    factory <- function(options) nirs4all::nirs4all_controller(
+      name = "r.qualification.augmentation",
+      fit = function(X, y) {
+        augmenter <- do.call(getExportedValue("n4m", constructor), lapply(options, unlist))
+        n4m_augment(augmenter, X, y = if (operation == "procedure") y else NULL, axis = axis)
+      },
+      predict = function(state, X) stop("The qualification observes training augmentation only."))
+    pipeline <- nirs4all::nirs4all_r_pipeline_from_recipe(item$sdk_recipe,
+                     list(r.qualification.augmentation = factory))
+    nirs4all::nirs4all_fit(pipeline, x, as.vector(y))$state
+  }
   if (operation == "procedure") {
     bits <- function(value) paste(sprintf("%02x", as.integer(
       writeBin(as.double(value), raw(), size = 8L, endian = "big"))), collapse = "")
     if (inherits(model, "n4m_augmenter")) {
-      augmented <- n4m_augment(model, x, y, axis)
+      augmented <- augment()
       raw <- list(list(name = "X", kind = "double_matrix", value = augmented$X),
-                  list(name = "Y", kind = "double_matrix", value = augmented$Y),
+                  list(name = "Y", kind = "double_matrix", value = as.matrix(augmented$Y)),
                   list(name = "partner_indices", kind = "int64_vector",
                        value = as.character(augmented$lineage$partner_indices - 1)),
                   list(name = "primary_weights", kind = "double_matrix",
@@ -90,7 +105,11 @@ run_case <- function(item) {
       } else as.list(value)
       list(name = entry$name, kind = entry$kind, values = values)
     })
-    return(list(status = "ok", outputs = unname(outputs), numeric_encoding = "f64be-hex"))
+    result <- list(status = "ok", outputs = unname(outputs), numeric_encoding = "f64be-hex")
+    if (!is.null(item$sdk_recipe)) {
+      result$recipe_sha256 <- digest::digest(file = item$sdk_recipe, algo = "sha256")
+    }
+    return(result)
   }
   result <- list(status = "ok")
   if (!is.null(files$external_parameter) && nzchar(files$external_parameter)) {
@@ -101,7 +120,10 @@ run_case <- function(item) {
     fitted <- n4m_estimator_fit(pipeline, x, y, external_parameter = read_f64(files$external_parameter))
     out <- n4m_estimator_transform(fitted, evaluation, external_parameter = read_f64(files$evaluate_parameter))
   } else if (operation == "augment") {
-    out <- n4m_augment(model, x, axis = axis)
+    out <- augment()
+    if (!is.null(item$sdk_recipe)) {
+      result$recipe_sha256 <- digest::digest(file = item$sdk_recipe, algo = "sha256")
+    }
   } else if (operation %in% c("predict_labels", "decision_scores", "predict_probabilities")) {
     if (!is.null(item$sdk_recipe)) {
       labels <- factor(as.vector(y), levels = seq_along(item$classes) - 1L)

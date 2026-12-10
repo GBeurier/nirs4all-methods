@@ -100,7 +100,18 @@ try
     if isempty(item.files.y), Y = []; end
     if isfield(item.files, 'labels'), aux.labels = read_categories(item.files.labels); end
     if isfield(item.files, 'groups'), aux.groups = read_categories(item.files.groups); end
-    raw = n4m.procedure(item.method_id, X, params, [], Y, aux, 'typed');
+    if isfield(item, 'sdk_recipe')
+      addpath(item.sdk_path);
+      controllers = containers.Map();
+      controllers(item.method_id) = @(options) struct( ...
+          'fit', @(x, y) n4m.procedure(item.method_id, x, options, [], y, aux, 'typed'), ...
+          'apply', @(generated, query) generated(strcmp({generated.name}, 'X')).value);
+      run = nirs4all.runHostPipeline(item.sdk_recipe, X, Y, X, controllers);
+      raw = run.state;
+      result.recipe_sha256 = hash('sha256', fileread(item.sdk_recipe));
+    else
+      raw = n4m.procedure(item.method_id, X, params, [], Y, aux, 'typed');
+    end
     outputs = cell(1, numel(raw));
     for j = 1:numel(raw)
       entry = raw(j);
@@ -129,8 +140,19 @@ try
     if strcmp(q.type, 'double'), tail.(q.name) = hex_to_double(q.bits); else tail.(q.name) = logical(q.bool); end
   end
   if isfield(item, 'operation') && strcmp(item.operation, 'augment')
-    augmented = n4m.procedure(item.method_id, X, params, [], [], aux);
-    out = augmented.X;
+    if isfield(item, 'sdk_recipe')
+      addpath(item.sdk_path);
+      controllers = containers.Map();
+      controllers(item.method_id) = @(options) struct( ...
+          'fit', @(x, y) n4m.procedure(item.method_id, x, options, [], [], aux), ...
+          'apply', @(generated, query) generated.X);
+      run = nirs4all.runHostPipeline(item.sdk_recipe, X, Y, X, controllers);
+      out = run.values;
+      result.recipe_sha256 = hash('sha256', fileread(item.sdk_recipe));
+    else
+      augmented = n4m.procedure(item.method_id, X, params, [], [], aux);
+      out = augmented.X;
+    end
   else
     kind = 'transform';
     if isfield(item, 'operation')
@@ -139,9 +161,15 @@ try
     if isfield(item, 'sdk_recipe')
       addpath(item.sdk_path);
       controllers = containers.Map();
-      controllers(item.method_id) = @(params) struct( ...
-          'fit', @(x, y) fit_classifier(item.method_id, params, x, y, numel(item.classes)), ...
-          'apply', @(model, query) classifier_output(model, query, kind));
+      if strcmp(kind, 'transform')
+        controllers(item.method_id) = @(params) struct( ...
+            'fit', @(x, y) fit_projection(item.method_id, params, x, y, aux), ...
+            'apply', @(model, query) model.transform(query));
+      else
+        controllers(item.method_id) = @(params) struct( ...
+            'fit', @(x, y) fit_classifier(item.method_id, params, x, y, numel(item.classes)), ...
+            'apply', @(model, query) classifier_output(model, query, kind));
+      end
       run = nirs4all.runHostPipeline(item.sdk_recipe, X, Y, Xe, controllers);
       out = run.values;
       run.state.close();
@@ -206,6 +234,12 @@ catch err
   result.error_kind = err.identifier;
   result.native_status = [];
 end
+end
+
+function model = fit_projection(method, params, x, y, aux)
+steps = {struct('method_id', method, 'params', params.selector), params.terminal};
+model = n4m.RolePipeline(steps, {}, struct('num_threads', 1));
+model.fit(x, y, aux);
 end
 
 function model = fit_classifier(method, params, x, y, classes)

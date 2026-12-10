@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 import math
+from collections import defaultdict
 from pathlib import Path
 
 VERSION = "nirs4all-methods.anchored-campaign.v1"
@@ -518,6 +519,416 @@ def merge_classifier_hosts(cases, root):
             )
 
 
+def merge_selector_hosts(cases, directory):
+    import numpy as np
+
+    from benchmarks.cross_binding.anchored_spectral_hosts import HOSTS
+    from benchmarks.cross_binding.pipeline_qualification import compare_selection
+
+    for row in json.loads((directory / "summary.json").read_bytes())["observations"]:
+        case = cases[(row["method"], row["scenario"], row["fixture_sha256"])]
+        mode, family, build = (
+            row["mode"],
+            row["binding_route"].replace("_", "-"),
+            row["build"],
+        )
+        if row["status"] != "ok":
+            case["gaps"].append(
+                {"profile": f"{mode} {family} {build}", "reason": row["reason"]}
+            )
+            continue
+        [anchor] = [run for run in case["runs"][mode] if run["role"] == "native"]
+        identifier = f"{mode}-selector-{family}-{build}"
+        case["runs"][mode].append(
+            {
+                **row,
+                "id": identifier,
+                "role": "binding",
+                "implementation": f"n4m · {family}",
+                "language": HOSTS[family],
+            }
+        )
+        actual, expected = row["output"], anchor["output"]
+        result = compare_selection(actual, expected)
+        checks = [
+            (
+                "Selected column differences",
+                result["membership_differences"],
+                result["passed"],
+            )
+        ]
+        a, b = np.asarray(actual["values"]), np.asarray(expected["values"])
+        if result["passed"] and a.shape == b.shape:
+            checks.append(
+                (
+                    "Selected values absolute error",
+                    float(np.max(np.abs(a - b), initial=0)),
+                    np.array_equal(a, b),
+                )
+            )
+        for metric, delta, passed in checks:
+            case["comparisons"].append(
+                {
+                    "mode": mode,
+                    "left": identifier,
+                    "right": anchor["id"],
+                    "metric": metric,
+                    "delta": delta,
+                    "atol": 0,
+                    "timing_paired": False,
+                    "status": "pass" if passed else "fail",
+                }
+            )
+
+
+def merge_augmentation_hosts(cases, directory):
+    import numpy as np
+
+    from benchmarks.cross_binding.anchored_spectral_hosts import HOSTS
+    from benchmarks.cross_binding.pipeline_qualification import MIXED_CALIBRATION
+    from benchmarks.cross_binding.run_augmentation_qualification import (
+        compare_augmentation,
+    )
+    from benchmarks.cross_binding.run_sdk_mixture_reference import mixture_edge
+
+    for row in json.loads((directory / "summary.json").read_bytes())["observations"]:
+        case = cases[(row["method"], row["scenario"], row["fixture_sha256"])]
+        mode, family, build = (
+            row["mode"],
+            row["binding_route"].replace("_", "-"),
+            row["build"],
+        )
+        if row["status"] != "ok":
+            case["gaps"].append(
+                {"profile": f"{mode} {family} {build}", "reason": row["reason"]}
+            )
+            continue
+        [anchor] = [run for run in case["runs"][mode] if run["role"] == "native"]
+        identifier = f"{mode}-augmentation-{family}-{build}"
+        case["runs"][mode].append(
+            {
+                **row,
+                "id": identifier,
+                "role": "binding",
+                "implementation": f"n4m · {family}",
+                "language": HOSTS[family],
+            }
+        )
+        if row["output"]["partition"] == MIXED_CALIBRATION:
+            pair = {}
+            rounded = (
+                anchor["output"]["dtype"] == "float32"
+                and row["output"]["dtype"] == "float64"
+            )
+            for name, run in ((identifier, row), (anchor["id"], anchor)):
+                values = run["output"]
+                # The two SDKs can assign different IDs to the same generated row.
+                # Compare exact ordered parent identities and retain each host's IDs.
+                normalized = {
+                    **values,
+                    "sample_ids": [p[0] for p in values["parent_ids"]],
+                }
+                if rounded and name == identifier:
+                    normalized["values"] = np.asarray(
+                        values["values"], dtype=np.float32
+                    ).tolist()
+                pair[name] = {"outputs": [normalized]}
+            try:
+                difference = mixture_edge(
+                    pair, identifier, anchor["id"], "portable_cpp", 1e-12
+                )
+            except ValueError as error:
+                case["comparisons"].append(
+                    {
+                        "mode": mode,
+                        "left": identifier,
+                        "right": anchor["id"],
+                        "metric": "Mixture identity",
+                        "delta": None,
+                        "atol": 0,
+                        "status": "fail",
+                        "reason": str(error),
+                        "timing_paired": False,
+                    }
+                )
+            else:
+                for field, metric in (
+                    ("max_abs_error", "Maximum absolute error"),
+                    ("max_target_error", "Mixed target absolute error"),
+                    ("max_weight_error", "Parent weight absolute error"),
+                ):
+                    case["comparisons"].append(
+                        {
+                            "mode": mode,
+                            "left": identifier,
+                            "right": anchor["id"],
+                            "metric": metric,
+                            "delta": difference[field],
+                            "atol": difference["atol"],
+                            "status": "pass"
+                            if difference[field] <= difference["atol"]
+                            else "fail",
+                            "timing_paired": False,
+                            "reason": "Compared at the portable SDK's recorded binary32 storage precision."
+                            if rounded and field == "max_abs_error"
+                            else None,
+                        }
+                    )
+            continue
+        candidate, baseline = (
+            {**run["output"], "sample_ids": run["output"]["origin_ids"]}
+            for run in (row, anchor)
+        )
+        edge = compare_augmentation(
+            candidate, baseline, identifier, 1e-12, record_failure=True
+        )
+        case["comparisons"].append(
+            {
+                "mode": mode,
+                "left": identifier,
+                "right": anchor["id"],
+                "metric": "Maximum absolute error",
+                "delta": edge["max_abs_error"],
+                "atol": edge["atol"],
+                "status": edge["status"],
+                "timing_paired": mode == "cli",
+            }
+        )
+
+
+def merge_beads_library(cases, root):
+    from zipfile import ZipFile
+
+    import numpy as np
+
+    index = json.loads((root / "comparison-index.json").read_bytes())
+    method = index["method_id"]
+    for source in index["cases"]:
+        [cli] = [run for run in source["runs"] if run["id"] == "out-n4a-reference"]
+        [sdk] = [run for run in source["runs"] if run["id"] == "in-n4a-reference"]
+        archive = root / sdk["archive"]
+        with ZipFile(archive) as package:
+            dataset = hashlib.sha256(package.read("dataset.json")).hexdigest()
+            [sdk_output] = json.loads(package.read("result.json"))["outputs"]
+        case = cases[(method, source["id"], dataset)]
+        [cli_output] = cli["outputs"]
+        if (
+            cli["runtime"]["effective_input_raw_f64le_sha256"]
+            != sdk["runtime"]["effective_input_raw_f64le_sha256"]
+        ):
+            raise ValueError(
+                f"{source['id']}: pybaselines ran on different CLI and SDK inputs"
+            )
+        for mode, record, output in (
+            ("cli", cli, cli_output),
+            ("sdk", sdk, sdk_output),
+        ):
+            [anchor] = [run for run in case["runs"][mode] if run["role"] == "native"]
+            baseline = anchor["output"]
+            fields = ("sample_ids", "axis", "axis_unit", "shape")
+            if any(output[field] != baseline[field] for field in fields):
+                raise ValueError(
+                    f"{source['id']}: pybaselines and C++ outputs have different coordinates"
+                )
+            identifier = f"{mode}-beads-pybaselines"
+            runtime = record["runtime"]
+            run = {
+                "id": identifier,
+                "mode": mode,
+                "implementation": "pybaselines.Baseline.beads",
+                "role": "third_party",
+                "language": "Python",
+                "version": runtime["pybaselines"],
+                "elapsed_ms": runtime["elapsed_ms"],
+                "timing_scope": runtime["timing_scope"],
+                "output": output,
+            }
+            if mode == "sdk":
+                run["sdk_execution"] = runtime["sdk_execution"]
+            case["runs"][mode].append(run)
+            actual, expected = (
+                np.asarray(value["values"], dtype=np.float64)
+                for value in (output, baseline)
+            )
+            atol = 1e-6
+            passed = bool(np.allclose(actual, expected, atol=atol, rtol=1e-7))
+            known = source["id"] == "authors-toolbox-uniform"
+            case["comparisons"].append(
+                {
+                    "mode": mode,
+                    "left": identifier,
+                    "right": anchor["id"],
+                    "metric": "Maximum absolute error",
+                    "delta": float(np.max(np.abs(actual - expected))),
+                    "atol": atol,
+                    "status": "pass" if passed else "warning" if known else "fail",
+                    "reason": "SciPy's sparse solve amplifies rounding on the uniform fixture. See the BEADS solver study."
+                    if known and not passed
+                    else None,
+                }
+            )
+
+
+def add_diagnostic_comparison(case, run, anchor):
+    from benchmarks.cross_binding.pipeline_qualification import (
+        compare_diagnostic_outputs,
+    )
+    from benchmarks.cross_binding.run_r_diagnostic_cohort import same_seed_edges
+
+    actual, expected = run["output"], anchor["output"]
+    case["runs"][run["mode"]].append(run)
+    try:
+        edges = (
+            same_seed_edges(actual, expected)
+            if "attribution_standard_error" in actual["fields"]
+            else compare_diagnostic_outputs(actual, expected)
+        )
+    except ValueError as error:
+        edges = [
+            {
+                "status": "fail",
+                "field": "Diagnostic output contract",
+                "metric": "field validation",
+                "reason": str(error),
+            }
+        ]
+    for edge in edges:
+        case["comparisons"].append(
+            {
+                "mode": run["mode"],
+                "left": run["id"],
+                "right": anchor["id"],
+                "metric": f"{edge['field']} · {edge['metric']}",
+                "status": "pass" if edge["status"] == "pass" else "fail",
+                "delta": edge.get(
+                    "measured_difference", edge.get("max_absolute_error")
+                ),
+                "atol": edge.get("atol"),
+                "reason": edge.get("reason"),
+                "timing_paired": False,
+            }
+        )
+
+
+def merge_diagnostic_hosts(cases, directory):
+    from benchmarks.cross_binding.anchored_spectral_hosts import HOSTS
+
+    for row in json.loads((directory / "summary.json").read_bytes())["observations"]:
+        case = cases[(row["method"], row["scenario"], row["fixture_sha256"])]
+        family = row["binding_route"].replace("_", "-")
+        mode, build = row["mode"], row["build"]
+        if row["status"] != "ok":
+            case["gaps"].append(
+                {"profile": f"{mode} {family} {build}", "reason": row["reason"]}
+            )
+            continue
+        [anchor] = [run for run in case["runs"][mode] if run["role"] == "native"]
+        run = {
+            **row,
+            "id": f"{mode}-{family}-diagnostic-{build}",
+            "role": "binding",
+            "implementation": f"n4m · {family}",
+            "language": HOSTS[family],
+        }
+        add_diagnostic_comparison(case, run, anchor)
+
+
+def merge_r_diagnostics(cases, build, directory, *, library=False):
+    import numpy as np
+
+    from benchmarks.cross_binding.run_reference_r_diagnostics import packed_fields
+
+    root = Path(directory)
+    inputs = {
+        mode: {
+            run["id"]: run
+            for run in json.loads((root / f"{mode}.json").read_bytes())["runs"]
+        }
+        for mode in ("cli", "sdk")
+    }
+    for row in json.loads((root / "summary.json").read_bytes())["observations"]:
+        method, scenario, digest = (
+            row[key] for key in ("method", "scenario", "fixture_sha256")
+        )
+        case = cases[(method, scenario, digest)]
+        key = f"{method}-{scenario}"
+        source = (root / "recipes" / f"{key}.json").read_bytes()
+        [node] = json.loads(source)["pipeline"]
+        step = node["model"]["params"]
+        cli, sdk = (inputs[mode][key] for mode in ("cli", "sdk"))
+        if sdk.get("refused") is not None:
+            case["gaps"].append(
+                {"profile": f"R SDK diagnostics {build}", "reason": sdk["refused"]}
+            )
+            continue
+        cli_ids = cli["fit_ids"]
+        sdk_ids = sdk["observations"]["fit_ids"]
+        if ([cli_ids] if isinstance(cli_ids, str) else cli_ids) != (
+            [sdk_ids] if isinstance(sdk_ids, str) else sdk_ids
+        ):
+            raise ValueError(
+                f"{key}: the R modes used different calibration identities"
+            )
+        runtime = sdk["runtime"]
+        recipe = hashlib.sha256(source).hexdigest()
+        if runtime["sdk_execution"]["recipe_sha256"] != recipe:
+            raise ValueError(f"{key}: the R SDK executed different recipe bytes")
+        for mode, record in (("cli", cli), ("sdk", sdk)):
+            [anchor] = [run for run in case["runs"][mode] if run["role"] == "native"]
+            baseline = anchor["output"]
+            result = packed_fields(record, baseline, step)
+            if result.keys() != baseline["fields"].keys():
+                case["gaps"].append(
+                    {
+                        "profile": f"R {mode} diagnostics {build}",
+                        "reason": "The binding did not return every declared result field.",
+                    }
+                )
+                continue
+            fields = {}
+            for name, value in result.items():
+                expected = baseline["fields"][name]
+                dtype = np.dtype(expected["dtype"])
+                values = np.asarray(value["values"])
+                if dtype.kind in "biu" and not np.array_equal(
+                    values, values.astype(dtype)
+                ):
+                    raise ValueError(f"{key}: {name} has invalid typed values")
+                fields[name] = {
+                    "dtype": expected["dtype"],
+                    "shape": value["shape"],
+                    "values": values.astype(dtype).reshape(-1).tolist()
+                    if dtype.kind in "biu"
+                    else value["values"],
+                }
+            output = {**baseline, "fields": fields}
+            identifier = f"{mode}-r-diagnostic-{build}" + (
+                "-library" if library else ""
+            )
+            run = {
+                "id": identifier,
+                "mode": mode,
+                "implementation": row["variant"] if library else "n4m · r",
+                "language": "R",
+                "role": "third_party" if library else "binding",
+                "binding_route": "r",
+                "build": build,
+                "output": output,
+                "elapsed_ms": cli["elapsed_ms"]
+                if mode == "cli"
+                else runtime["elapsed_ms"],
+                "timing_scope": "Direct R binding and typed field capture"
+                if mode == "cli"
+                else "R SDK pipeline and typed field capture",
+            }
+            if mode == "sdk":
+                run["sdk_execution"] = {
+                    **runtime["sdk_execution"],
+                    "entry_point": "nirs4all::nirs4all_r_pipeline_from_recipe / nirs4all_fit",
+                }
+            add_diagnostic_comparison(case, run, anchor)
+
+
 def merge_public_regression(cases, inventory, inputs, lanes):
     import numpy as np
     from sklearn.model_selection import KFold
@@ -527,6 +938,7 @@ def merge_public_regression(cases, inventory, inputs, lanes):
     from benchmarks.parity_timing._comparator import reference_parity
 
     entry_points = {
+        "python": "nirs4all.run / export / predict",
         "r": "nirs4all::nirs4all_n4a_produce / nirs4all_n4a_predict",
         "octave": "nirs4all.n4aProduce / n4aPredict",
         "js-wasm": "nirs4all.produceN4aNative / predictN4aNative",
@@ -793,6 +1205,18 @@ def main():
     parser.add_argument("--retention-hosts", action="append", type=Path, default=[])
     parser.add_argument("--fold-hosts", action="append", type=Path, default=[])
     parser.add_argument("--classifier-hosts", action="append", type=Path, default=[])
+    parser.add_argument("--selector-hosts", action="append", type=Path, default=[])
+    parser.add_argument("--augmentation-hosts", action="append", type=Path, default=[])
+    parser.add_argument("--beads-library", type=Path)
+    parser.add_argument(
+        "--r-diagnostics",
+        nargs=2,
+        action="append",
+        default=[],
+        metavar=("BUILD", "DIRECTORY"),
+    )
+    parser.add_argument("--r-diagnostic-libraries", type=Path)
+    parser.add_argument("--diagnostic-hosts", action="append", type=Path, default=[])
     parser.add_argument(
         "--prediction-fixtures", nargs=2, type=Path, metavar=("INVENTORY", "INPUTS")
     )
@@ -802,6 +1226,13 @@ def main():
         action="append",
         default=[],
         metavar=("FAMILY", "MODE", "BUILD", "DIRECTORY"),
+    )
+    parser.add_argument(
+        "--prediction-batch-host",
+        nargs=5,
+        action="append",
+        default=[],
+        metavar=("INPUTS", "FAMILY", "MODE", "BUILD", "DIRECTORY"),
     )
     parser.add_argument("--wasm-sdk-folds", type=Path)
     parser.add_argument(
@@ -863,10 +1294,30 @@ def main():
         merge_fold_hosts(cases, None, args.wasm_sdk_folds)
     for directory in args.classifier_hosts:
         merge_classifier_hosts(cases, directory)
-    if args.prediction_host:
+    for directory in args.selector_hosts:
+        merge_selector_hosts(cases, directory)
+    for directory in args.augmentation_hosts:
+        merge_augmentation_hosts(cases, directory)
+    if args.beads_library:
+        merge_beads_library(cases, args.beads_library)
+    for build, directory in args.r_diagnostics:
+        merge_r_diagnostics(cases, build, directory)
+    if args.r_diagnostic_libraries:
+        merge_r_diagnostics(
+            cases, "dev-release", args.r_diagnostic_libraries, library=True
+        )
+    for directory in args.diagnostic_hosts:
+        merge_diagnostic_hosts(cases, directory)
+    if args.prediction_host or args.prediction_batch_host:
         if not args.prediction_fixtures:
-            parser.error("--prediction-host requires --prediction-fixtures")
-        merge_public_regression(cases, *args.prediction_fixtures, args.prediction_host)
+            parser.error("Prediction hosts require --prediction-fixtures")
+        inventory, inputs = args.prediction_fixtures
+        batches = defaultdict(list, {inputs: args.prediction_host})
+        for batch, *lane in args.prediction_batch_host:
+            batches[Path(batch)].append(lane)
+        for batch, lanes in batches.items():
+            if lanes:
+                merge_public_regression(cases, inventory, batch, lanes)
     if (
         args.cli_spectra
         or args.sdk_spectra

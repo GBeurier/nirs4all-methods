@@ -22,6 +22,7 @@ use nirs4all::{
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
+mod augmentation_recipe;
 mod classification_recipe;
 mod named_axis;
 mod positional;
@@ -634,6 +635,12 @@ fn main() -> Result<(), String> {
             return Err("usage: n4m-rust-pls-qualification --classification-recipe CASE_JSON LIBN4M REVISION".into());
         };
         return classification_recipe::run(case, library_path, revision);
+    }
+    if args.first().map(String::as_str) == Some("--augmentation-recipe") {
+        let [_, dataset, recipe, library_path, revision] = args.as_slice() else {
+            return Err("usage: n4m-rust-pls-qualification --augmentation-recipe DATASET RECIPE LIBN4M REVISION".into());
+        };
+        return augmentation_recipe::run(dataset, recipe, library_path, revision);
     }
     if args.first().map(String::as_str) == Some("--selector") {
         let [_, dataset, recipe, library_path, revision] = args.as_slice() else {

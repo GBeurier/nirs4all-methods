@@ -39,7 +39,8 @@ function selectedOrder(pipeline) {
 
 async function measure(item) {
   const dataset = JSON.parse(await readFile(item.dataset, "utf8"));
-  const recipe = JSON.parse(await readFile(item.recipe, "utf8"));
+  const recipeBytes = await readFile(item.recipe);
+  const recipe = JSON.parse(recipeBytes);
   const { fit, evaluate } = dataset;
   const cols = fit.x[0].length;
   const names = fit.axis.map(String);
@@ -74,6 +75,7 @@ async function measure(item) {
     return {
       id: item.id,
       elapsed_ms: elapsedMs,
+      recipe_sha256: sha256(recipeBytes),
       effective_input_raw_f64le_sha256: {
         x_train: rawF64(fit.x.flat()), y_train: rawF64(y), x_eval: rawF64(evaluate.x.flat()),
         ...(fitInputs && { fold_ids: rawF64(fitInputs.foldIds) }),
