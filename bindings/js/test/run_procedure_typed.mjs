@@ -153,5 +153,9 @@ assert.throws(() => new n4m.FiniteColumnQuantiles({ probabilities: [1.1] }).runT
     /invalid value for parameter 'probabilities'/);
 assert.throws(() => quantiles.runTyped({ data: new Float64Array(3), rows: 2, cols: 2 }));
 
-assert.match(n4m.gitRevision(), /^([0-9a-f]{40})?$/);
-console.log(`typed generic procedure results PASS (git revision ${n4m.gitRevision() || "none"})`);
+const revision = n4m.gitRevision();
+assert.match(revision, /^([0-9a-f]{40})?$/);
+if (process.env.N4M_EXPECT_GIT_REVISION) {
+    assert.equal(revision, process.env.N4M_EXPECT_GIT_REVISION, "WASM source revision");
+}
+console.log(`typed generic procedure results PASS (git revision ${revision || "none"})`);

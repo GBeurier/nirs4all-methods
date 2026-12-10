@@ -77,12 +77,14 @@ jobs:
 
       - name: Build the WASM module (static analysis engines)
         run: |
-          cmake --preset emscripten-analysis
+          source_revision="$(git rev-parse HEAD)"
+          cmake --preset emscripten-analysis "-DN4M_BUILD_GIT_REVISION=$source_revision"
           cmake --build --preset emscripten-analysis --target n4m_wasm
 
       - name: Build + stage + smoke-test the JS binding
         working-directory: bindings/js
         run: |
+          export N4M_EXPECT_GIT_REVISION="$(git rev-parse HEAD)"
           npm install
           npm run build          # tsc — must compile clean
           npm run stage:wasm     # copy n4m.{js,wasm} into dist/
