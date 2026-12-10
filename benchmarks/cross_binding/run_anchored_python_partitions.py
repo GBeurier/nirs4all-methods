@@ -28,7 +28,7 @@ def main():
     parser.add_argument(
         "--operation",
         required=True,
-        choices=("folds", "classification", "selection", "diagnostics"),
+        choices=("folds", "classification", "selection", "diagnostics", "retention"),
     )
     args = parser.parse_args()
     library = Path(library_path()).resolve(strict=True)
@@ -90,7 +90,24 @@ def main():
                 ValueError,
             ) as error:
                 row.update(status="error", reason=str(error))
-            observations.append(row)
+            if args.operation == "retention":
+                observation = {
+                    key: row[key] for key in ("method", "scenario", "fixture_sha256")
+                }
+                if row["status"] == "ok":
+                    observation["runs"] = [
+                        {
+                            **row,
+                            "id": f"{mode}-retention-python-{args.build}",
+                            "implementation": "n4m · python",
+                            "role": "binding",
+                        }
+                    ]
+                else:
+                    observation.update(variant=f"{mode} Python {args.build}", reason=row["reason"])
+                observations.append(observation)
+            else:
+                observations.append(row)
     write_json(
         args.out / "summary.json",
         {"observations": observations, "runtime": {**native, **sdk}},

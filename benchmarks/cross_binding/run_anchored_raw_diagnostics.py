@@ -4,6 +4,8 @@
 import argparse
 import hashlib
 import json
+import os
+import subprocess
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -86,7 +88,7 @@ def stage(args, available, anchors):
                 identity, f"fixture:{digest[:16]}", ids, x.shape[1]
             )
             dsl = build_dsl(envelope, method, params)
-            runtime = "wasm" if args.family == "js-wasm" else "rust"
+            runtime = {"js-wasm": "wasm", "octave": "octave"}.get(args.family, "rust")
             dsl["steps"][0]["metadata"]["controller_id"] = (
                 f"controller:methods.{runtime}.diagnostic-chart"
             )
@@ -166,6 +168,13 @@ def observe(args, fixture, mode, row):
         else "Public Core SDK procedure chart",
     )
     if mode == "sdk":
+        if args.family == "octave":
+            result["sdk_execution"] = {
+                "entry_point": "nirs4all.runProcedureCharts",
+                "recipe_format": "json",
+                "recipe_sha256": row["recipe_sha256"],
+            }
+            return result
         wasm = args.family == "js-wasm"
         direct_check = "direct_methods_wasm_equal" if wasm else "direct_methods_equal"
         for verified in ("fit_free", direct_check, "sealed_record_equals_run_record"):
@@ -187,6 +196,8 @@ def observe(args, fixture, mode, row):
 
 
 def run_sdk(args, fixtures, wasm_sha):
+    if args.family == "octave":
+        return run_octave_sdk(args, fixtures)
     if args.family == "js-wasm":
         args.expect_revision_full = args.revision
         request = wasm_request(args, fixtures, "run", args.out / "archives")
@@ -213,6 +224,59 @@ def run_sdk(args, fixtures, wasm_sha):
     return run_rust(args.family.replace("-", "_"), expected, request, args.out / "sdk")
 
 
+def run_octave_sdk(args, jobs):
+    library = args.library.resolve(strict=True)
+    digest = hashlib.sha256(library.read_bytes()).hexdigest()
+    request, response = (args.out / f"octave-sdk-{kind}.json" for kind in ("request", "response"))
+    for job in jobs:
+        folder = Path(job["x"]["f64le_file"]).parent
+        job["recipe_path"] = str(folder / "pipeline.json")
+        envelope = folder / "training-envelope.json"
+        envelope.write_text(job["envelope_text"], encoding="utf-8")
+        job["envelope_path"] = str(envelope)
+    write_json(
+        request,
+        {"jobs": jobs, "sdk": str(args.octave_sdk), "cli": str(args.core_cli),
+         "library": str(library), "library_sha256": digest},
+    )
+    env = os.environ | {
+        "OCTAVE_PATH": str(Path(__file__).with_name("qualification_drivers")),
+        "N4M_CHARTS_REQUEST": str(request),
+        "N4M_CHARTS_RESPONSE": str(response),
+    }
+    with (args.out / "octave-sdk.log").open("w") as log:
+        subprocess.run(
+            [
+                args.octave_home / "bin/octave", "--norc", "--quiet", "--eval",
+                "octave_core_procedure_charts(getenv('N4M_CHARTS_REQUEST'), getenv('N4M_CHARTS_RESPONSE'))",
+            ],
+            env=env, stdout=log, stderr=subprocess.STDOUT, check=True,
+        )
+    data = json.loads(response.read_bytes())
+    for row, job in zip(data["cases"], jobs, strict=True):
+        if row["id"] != job["id"]:
+            raise ValueError(f"{job['id']}: Octave returned another fixture")
+        if row["status"] != "measured":
+            continue
+        result = json.loads(row.pop("result"))
+        [call] = result["calls"]
+        [procedure] = json.loads(result["record_json"])["procedure_results"]
+        recipe_sha = hashlib.sha256(job["dsl_text"].encode()).hexdigest()
+        if (
+            json.loads(result["package_json"])["artifacts"]
+            or result["recipe_sha256"] != recipe_sha
+            or result["matrix_sha256"] != job["x"]["sha256"]
+            or call["sample_ids"] != job["sample_ids"]
+            or call["input_fingerprint"] != result["effective_input"]
+            or call["procedures"] != [f"n4m:{job['method']}"]
+            or result["runtime"]["library_sha256"] != digest
+            or result["runtime"]["revision"] != args.revision
+        ):
+            raise ValueError(f"{job['id']}: Octave SDK did not execute the declared fixture")
+        row.update(outputs=procedure["outputs"], elapsed_ms=result["elapsed_ms"], recipe_sha256=recipe_sha)
+    return {"cases": data["cases"], "runtime": {"octave": data["octave"], "library_sha256": digest}}
+
+
 def read_anchors(roots):
     anchors = {}
     for root in roots:
@@ -231,7 +295,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("out", "dag-source", "wasm-package", "library"):
         parser.add_argument(f"--{name}", type=Path, required=True)
-    for name in ("core-wasm-dir", "rust-driver", "rust-cli"):
+    for name in ("core-wasm-dir", "rust-driver", "rust-cli", "octave-home", "octave-package", "octave-sdk", "core-cli"):
         parser.add_argument(f"--{name}", type=Path)
     for name in ("fixtures", "anchors"):
         parser.add_argument(f"--{name}", type=Path, action="append", required=True)
@@ -239,7 +303,7 @@ def main():
         parser.add_argument(f"--{name}", required=True)
     parser.add_argument(
         "--family",
-        choices=("js-wasm", "rust-linked", "rust-dynamic"),
+        choices=("js-wasm", "rust-linked", "rust-dynamic", "octave"),
         default="js-wasm",
     )
     parser.add_argument("--build", default="dev-release")
@@ -248,6 +312,8 @@ def main():
         parser.error("--core-wasm-dir is required for JS/WASM")
     if args.family.startswith("rust-") and not (args.rust_driver and args.rust_cli):
         parser.error("--rust-driver and --rust-cli are required for Rust")
+    if args.family == "octave" and not all((args.octave_home, args.octave_package, args.octave_sdk, args.core_cli)):
+        parser.error("--octave-home, --octave-package, --octave-sdk and --core-cli are required for Octave")
     args.out = args.out.resolve()
     args.out.mkdir(parents=True)
     use_dag_source(args.dag_source)
