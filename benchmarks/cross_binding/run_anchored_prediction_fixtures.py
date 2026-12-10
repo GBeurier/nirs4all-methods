@@ -22,6 +22,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
 )
 from benchmarks.cross_binding.qualify_predict import reference_parity
 from benchmarks.cross_binding.qualify_spectral_variants import identify_build
+from benchmarks.cross_binding.report_anchored_campaign import R_REFERENCE_REQUIRED
 from benchmarks.cross_binding.rerun_prediction_fixtures import (
     load_fixture,
     prediction_index,
@@ -33,26 +34,42 @@ from benchmarks.cross_binding.run_prediction_qualification import (
     prediction_fit_fingerprints,
     sdk_predictions,
 )
+from benchmarks.cross_binding.run_reference_aom_fixtures import (
+    estimator as aom_estimator,
+)
+from benchmarks.cross_binding.run_reference_regression_cli import direct_reference
 from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
 
 DIRECT_WORKER = "benchmarks.cross_binding.run_reference_regression_cli"
 
 
-def direct_python(learner, arrays, root, profile):
+def direct_python(learner, arrays, root, profile, *, aom=False):
     write_json(root / "learner.json", learner)
     np.savez(root / "operands.npz", **arrays)
     command = [
         sys.executable,
         "-m",
-        DIRECT_WORKER,
-        "--reference-worker",
+        __spec__.name if aom else DIRECT_WORKER,
+        "--aom-cli-worker" if aom else "--reference-worker",
         str(root / "learner.json"),
         str(root / "operands.npz"),
         str(root / "prediction.json"),
     ]
-    subprocess.run(
-        command, env=profile["env"], check=True, capture_output=True, timeout=180
+    process = subprocess.run(
+        command,
+        check=False,
+        env=profile["env"],
+        capture_output=True,
+        text=True,
+        timeout=180,
     )
+    if process.returncode:
+        failures = process.stderr.strip().splitlines()
+        raise ValueError(
+            failures[-1]
+            if failures
+            else f"The CLI reference exited with {process.returncode}"
+        )
     result = json.loads((root / "prediction.json").read_bytes())
     return result["values"], result["elapsed_ms"]
 
@@ -149,6 +166,7 @@ def native_prediction(method, fixture, inputs, recipe, arrays, ids, profile, bui
             pipeline,
             model_factory=native_estimator,
             record_refit_inputs=True,
+            require_recipe_file=True,
         )
     sdk = _observe_sdk(
         role, "n4m C++", "C++", ids, arrays, result, build=profile, version=version
@@ -158,12 +176,17 @@ def native_prediction(method, fixture, inputs, recipe, arrays, ids, profile, bui
 
 def _observe_sdk(role, label, language, ids, arrays, result, **receipt):
     (output,) = result["outputs"]
+    effective_inputs = {key: arrays[key] for key in ("x_train", "y_train", "x_eval")}
     if output["sample_ids"] != ids or result[
         "effective_input_sha256"
-    ] != prediction_fit_fingerprints(arrays):
+    ] != prediction_fit_fingerprints(effective_inputs):
         raise ValueError(
             f"{label} SDK changed the materialized calibration or evaluation data"
         )
+    if "sample_weight" in arrays and not np.array_equal(
+        result.get("effective_refit_sample_weight"), arrays["sample_weight"]
+    ):
+        raise ValueError(f"{label} SDK changed the calibration weights")
     return _observation(
         "sdk",
         role,
@@ -177,8 +200,17 @@ def _observe_sdk(role, label, language, ids, arrays, result, **receipt):
 
 
 def evaluate(method, fixture, inputs, recipes, builds):
-    recipes = {role: {**recipe, "engine": "dag-ml"} for role, recipe in recipes.items()}
+    recipes = {
+        role: {
+            **recipe,
+            "engine": recipe["engine"] if recipe.get("fit_influence") else "dag-ml",
+        }
+        for role, recipe in recipes.items()
+    }
     binding = recipes["binding"]
+    aom = (
+        method.startswith("aom_pop.") or method == "models.neural.multibranch_regressor"
+    )
     if not binding["pipeline"][-1]["operator"].startswith("n4m.roles."):
         raise NotImplementedError(
             "The fixture needs an operation-specific prediction adapter"
@@ -188,17 +220,22 @@ def evaluate(method, fixture, inputs, recipes, builds):
     arrays = prediction_fit_arrays(data)
     if binding.get("target_domain"):
         arrays["x_target"] = np.asarray(inputs["target_domain"]["x"], dtype=np.float64)
-    if binding.get("fit_influence") or any(
-        key in binding["pipeline"][-1]["params"] for key in ("blocks", "feature_groups")
-    ):
-        raise NotImplementedError(
-            "Weighted, grouped and block prediction fixtures need their explicit CLI fit adapter"
+    if binding.get("fit_influence"):
+        groups = inputs["fit"]["physical_sample_ids"]
+        occurrences = Counter(groups)
+        arrays["sample_weight"] = np.asarray(
+            [1.0 / occurrences[group] for group in groups]
         )
     runs = {"cli": [], "sdk": []}
     gaps = []
     for role, recipe in recipes.items():
         learner = recipe["pipeline"][-1]
         label = learner["operator"]
+        if role == "reference" and label.startswith(
+            ("r_reference.", "kernlab_pls_reference.")
+        ):
+            gaps.append({"reason": R_REFERENCE_REQUIRED})
+            continue
         kind = (
             "binding"
             if role == "binding" or label.startswith(("n4m.", "pls4all."))
@@ -206,7 +243,11 @@ def evaluate(method, fixture, inputs, recipes, builds):
         )
         with TemporaryDirectory(prefix="n4m-anchored-predict-") as temp:
             values, elapsed = direct_python(
-                learner, arrays, Path(temp), builds["dev-release"]
+                learner,
+                arrays,
+                Path(temp),
+                builds["dev-release"],
+                aom=aom,
             )
         runs["cli"].append(
             _observation(
@@ -219,8 +260,14 @@ def evaluate(method, fixture, inputs, recipes, builds):
                 id=f"cli-{role}",
             )
         )
+        model_options = {"model_factory": aom_estimator} if aom else {}
         result = sdk_predictions(
-            fixture["id"], inputs, recipe, record_refit_inputs=True
+            fixture["id"],
+            inputs,
+            recipe,
+            record_refit_inputs=True,
+            require_recipe_file=True,
+            **model_options,
         )
         runs["sdk"].append(
             _observe_sdk(
@@ -275,6 +322,8 @@ def evaluate(method, fixture, inputs, recipes, builds):
 
 
 def main():
+    if sys.argv[1:2] == ["--aom-cli-worker"]:
+        return direct_reference(sys.argv[2:], model_factory=aom_estimator)
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("fixtures", "out", "build"):
         parser.add_argument(f"--{name}", type=Path, required=True)

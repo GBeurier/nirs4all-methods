@@ -112,11 +112,11 @@ from benchmarks.parity_timing.registry import (
     _CpplsRReference,
     _DiPlsLibReference,
     _EcrLibPlsReference,
-    _NplsTensorlyReference,
     _FusedPlsRReference,
     _GroupShrinkPlsRReference,
     _KernelPlsKernlabReference,
     _MirPlsRReference,
+    _NplsTensorlyReference,
     _OplsRoplsReference,
     _PlsRglmReference,
     _RandomSubspacePlsSklearnReference,
@@ -966,6 +966,7 @@ def sdk_predictions(
     model_factory: Callable = sdk_model,
     record_refit_inputs: bool = False,
     sdk_archive_path: Path | None = None,
+    require_recipe_file: bool = False,
 ) -> dict:
     """Return only the full-calibration refit prediction, joined by recorded sample IDs."""
     if sdk_archive_path is not None and recipe["engine"] != "dag-ml":
@@ -1016,7 +1017,7 @@ def sdk_predictions(
             sdk_archive_path.with_suffix(".pipeline.json")
             if sdk_archive_path is not None else Path(work) / "pipeline.json"
         )
-        if recipe["engine"] == "dag-ml":
+        if require_recipe_file or recipe["engine"] == "dag-ml":
             executed_recipe = json.dumps(serialize_component(steps), allow_nan=False)
             pipeline_path.parent.mkdir(parents=True, exist_ok=True)
             pipeline_path.write_text(executed_recipe, encoding="utf-8")

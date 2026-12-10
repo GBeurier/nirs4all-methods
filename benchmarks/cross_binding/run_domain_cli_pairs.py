@@ -40,7 +40,7 @@ def unpack(path: Path) -> tuple[dict, dict, dict, str]:
         )
 
 
-def direct(inputs: dict, recipe: dict) -> tuple[dict, float]:
+def direct(inputs: dict, recipe: dict, *, native_probe=None) -> tuple[dict, float]:
     step = recipe["pipeline"][0]
     profile = step["controller"]
     fit, evaluate = (inputs[part] for part in ("fit", "evaluate"))
@@ -49,7 +49,7 @@ def direct(inputs: dict, recipe: dict) -> tuple[dict, float]:
         for part in (fit, evaluate)
     )
     started = perf_counter()
-    estimator = domain_estimator(step, profile)
+    estimator = domain_estimator(step, profile, native_probe=native_probe)
     axis, unit = evaluate["axis"], evaluate["axis_unit"]
     actual_axis = None
     if profile == AXIS_CONVERSION:
@@ -67,6 +67,7 @@ def direct(inputs: dict, recipe: dict) -> tuple[dict, float]:
             if (
                 step["operator"] in {"n4m.decomposition.LVSE", "n4m.roles.LVSE"}
                 or type(estimator).__name__ == "LocalVarianceReference"
+                or step.get("encoding_kind") == 0
             ):
                 cal = estimator.transform(train)
                 peak = cal[np.argmax(np.abs(cal), axis=0), np.arange(cal.shape[1])]

@@ -37,6 +37,7 @@
 #include <cstdio>
 #include <dlfcn.h>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <sstream>
 #include <stdexcept>
@@ -159,7 +160,9 @@ Matrix read_matrix(const json::Value& value) {
     if (!data.IsArray() || static_cast<int64_t>(data.Size()) != out.rows * out.cols) {
         throw std::runtime_error("matrix data does not match its shape");
     }
-    for (const auto& entry : data.GetArray()) out.data.push_back(as_double(entry));
+    for (const auto& entry : data.GetArray()) {
+        out.data.push_back(entry.IsNull() ? std::numeric_limits<double>::quiet_NaN() : as_double(entry));
+    }
     return out;
 }
 

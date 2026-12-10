@@ -12,6 +12,7 @@ import numpy as np
 from benchmarks.cross_binding.run_anchored_spectral_fixtures import match_mode
 
 HOSTS = {
+    "python": "Python",
     "r": "R",
     "js-wasm": "JavaScript",
     "octave": "GNU Octave",
@@ -24,9 +25,21 @@ def load(path):
     return json.loads(path.read_bytes())
 
 
-def cli_runs(root):
-    for row in load(root / "summary.json")["observations"]:
+def cli_runs(root, expected_sha=None, family_filter=None):
+    summary = load(root / "summary.json")
+    if expected_sha:
+        for runtime in summary["runtime"].values():
+            mapped = runtime["mapped_libn4m"]
+            if (
+                len(mapped) != 1
+                or hashlib.sha256(Path(mapped[0]).read_bytes()).hexdigest()
+                != expected_sha
+            ):
+                raise ValueError(f"{root}: direct host loaded a different library")
+    for row in summary["observations"]:
         family = row["family"]
+        if family_filter and family != family_filter:
+            continue
         identifier = f"cli-{family}"
         if identifier in row["elapsed_ms"]:
             path = root / f"{row['method']}_{row['scenario']}" / f"output-{family}.bin"
@@ -44,12 +57,20 @@ def cli_runs(root):
             )
 
 
-def sdk_runs(family, root):
+def sdk_runs(family, root, expected_sha=None):
     for path in sorted(root.glob("**/comparison-index.json")):
         index = load(path)
         for case in index["cases"]:
             for record in case["runs"]:
                 runtime = record["runtime"]
+                if (
+                    expected_sha
+                    and runtime.get(
+                        "native_sha256", runtime.get("native_library_sha256")
+                    )
+                    != expected_sha
+                ):
+                    raise ValueError(f"{root}: SDK host loaded a different library")
                 with ZipFile(path.parent / record["archive"]) as package:
                     dataset = hashlib.sha256(package.read("dataset.json")).hexdigest()
                     (output,) = json.loads(package.read("result.json"))["outputs"]
@@ -84,13 +105,17 @@ def sdk_runs(family, root):
                 )
 
 
-def octave_runs(root):
+def octave_runs(root, expected_sha=None):
     for job, cli, sdk in zip(
         load(root / "request.json"),
         load(root / "cli.json"),
         load(root / "sdk.json"),
         strict=True,
     ):
+        if expected_sha and any(
+            run.get("native_library_sha256") != expected_sha for run in (cli, sdk)
+        ):
+            raise ValueError(f"{root}: Octave loaded a different library")
         recipe = Path(job["recipes"]["methods"]).read_bytes()
         digest = hashlib.sha256(recipe).hexdigest()
         if (
@@ -124,7 +149,36 @@ def octave_runs(root):
             )
 
 
-def merge_hosts(scopes, cli, sdk, octave):
+def python_runs(report, expected_sha):
+    source = load(report)
+    if source["runtime"]["native_library_sha256"] != expected_sha:
+        raise ValueError(f"{report}: Python loaded a different library")
+    for row in source["observations"]:
+        if "error" in row:
+            continue
+        mode = row["mode"]
+        operation = (
+            "augmentation"
+            if "origin_ids" in row["output"]
+            else "spectral fit and transform"
+        )
+        yield (
+            (row["method"], row["scenario"]),
+            row["fixture_sha256"],
+            "python",
+            {
+                **{key: row[key] for key in ("mode", "output", "elapsed_ms")},
+                "id": f"{mode}-python",
+                "version": source["runtime"]["methods_version"],
+                "timing_scope": f"Direct Python {operation}"
+                if mode == "cli"
+                else "Public nirs4all JSON recipe",
+                **({"sdk_execution": row["sdk_execution"]} if mode == "sdk" else {}),
+            },
+        )
+
+
+def merge_hosts(scopes, cli, sdk, octave, variants=()):
     observations = defaultdict(list)
     sources = ([cli_runs(cli)] if cli else []) + [
         sdk_runs(family, root) for family, root in sdk
@@ -134,6 +188,25 @@ def merge_hosts(scopes, cli, sdk, octave):
     for rows in sources:
         for key, fixture, family, run in rows:
             observations[key, fixture].append((family, run))
+    for family, build, expected_sha, cli_root, sdk_root in variants:
+        if family == "octave":
+            lanes = (octave_runs(cli_root, expected_sha),)
+        elif family == "python":
+            lanes = (
+                python_runs(cli_root, expected_sha),
+                python_runs(sdk_root, expected_sha),
+            )
+        else:
+            lanes = (
+                cli_runs(cli_root, expected_sha, family),
+                sdk_runs(family, sdk_root, expected_sha),
+            )
+        for lane in lanes:
+            for key, fixture, actual_family, run in lane:
+                if actual_family != family:
+                    raise ValueError(f"{build}: expected {family}, got {actual_family}")
+                run.update(id=f"{run['id']}-{build}", build=build)
+                observations[key, fixture].append((family, run))
     for case in scopes:
         identity = (case["method"], case["scenario"]), case["fixture_sha256"]
         for family, run in observations[identity]:
@@ -141,7 +214,7 @@ def merge_hosts(scopes, cli, sdk, octave):
             native = next(
                 (r for r in case["runs"].get(mode, ()) if r["role"] == "native"), None
             )
-            if not native or "axis" not in native["output"]:
+            if not native or not ("axis" in native["output"] or family == "python"):
                 continue
             anchor = native["output"]
             dtype = anchor.get("dtype", "float64")
@@ -152,7 +225,7 @@ def merge_hosts(scopes, cli, sdk, octave):
                     .reshape(np.asarray(anchor["values"]).shape)
                 )
                 run["output"] = {**anchor, "values": values.tolist()}
-            else:
+            elif "axis" in anchor:
                 run["output"]["values"] = np.asarray(
                     run["output"]["values"], dtype=dtype
                 ).tolist()

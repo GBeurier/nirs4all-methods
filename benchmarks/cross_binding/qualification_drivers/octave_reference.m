@@ -10,6 +10,24 @@ for index = 1:numel(request)
         response{index} = struct('error', problem.message);
     end
 end
+if ~isempty(getenv('N4M_ANCHORED_LIBRARY_SHA256'))
+    n4m.version();
+    entries = strsplit(fileread('/proc/self/maps'), "\n");
+    mapped = unique(regexp(entries, '/[^ ]*/libn4m\.so(\.[0-9]+)*$', 'match', 'once'));
+    mapped = mapped(~cellfun('isempty', mapped));
+    assert(numel(mapped) == 1, 'Expected one mapped Methods library.');
+    lib = fopen(mapped{1}, 'rb');
+    assert(lib >= 0);
+    unwind_protect
+        digest = hash('sha256', char(fread(lib, Inf, '*uint8').'));
+    unwind_protect_cleanup
+        fclose(lib);
+    end_unwind_protect
+    assert(strcmp(digest, getenv('N4M_ANCHORED_LIBRARY_SHA256')), 'Unexpected mapped Methods library.');
+    for index = 1:numel(response)
+        response{index}.native_library_sha256 = digest;
+    end
+end
 output = fopen(response_path, 'w');
 assert(output >= 0);
 unwind_protect

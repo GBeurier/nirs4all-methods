@@ -1,0 +1,448 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+"""Measure paired calibration, external parameters, encoding and physical axes."""
+
+import argparse
+import hashlib
+import json
+import subprocess
+import sys
+from copy import deepcopy
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import perf_counter
+
+import numpy as np
+
+from benchmarks.cross_binding.execution_host import execution_host
+from benchmarks.cross_binding.pipeline_qualification import (
+    CPP_AUGMENTATION_OPERATOR,
+    CPP_MULTIBLOCK_OPERATOR,
+    CPP_REFERENCE_OPERATOR,
+    ENCODER_KINDS,
+    write_json,
+)
+from benchmarks.cross_binding.qualification_fixture_inventory import read_record
+from benchmarks.cross_binding.qualify_spectral_variants import identify_build
+from benchmarks.cross_binding.run_anchored_spectral_fixtures import PROFILES, match_mode
+from benchmarks.cross_binding.run_domain_cli_pairs import direct
+from benchmarks.cross_binding.run_domain_transform_qualification import (
+    ENCODING,
+    sdk_run,
+)
+from benchmarks.cross_binding.run_mixture_cli_pairs import direct as direct_mixture
+from benchmarks.cross_binding.run_mixup_qualification import (
+    sdk_mixture as sdk_mixture_reference,
+)
+from benchmarks.cross_binding.run_multiblock_cli_pairs import DRIVER as SOPLS_DRIVER
+from benchmarks.cross_binding.run_multiblock_observation_sdk import (
+    FIT_RESULT_OBSERVATIONS,
+    OPERATIONS,
+    observe,
+    sdk_observe,
+)
+from benchmarks.cross_binding.run_sdk_mixture_reference import mixture_edge
+from benchmarks.cross_binding.run_transform_qualification import spectra
+from benchmarks.cross_binding.sdk_mixture_route import (
+    CAPTURE,
+    CONTROL,
+    mixture_ids,
+    sdk_mixture,
+    standalone_mixture,
+)
+
+
+def measure_mixture(mode, scenario, inputs, recipe, role, runner):
+    step = recipe["pipeline"][1]
+    if mode == "sdk":
+        if role == "reference":
+            output, receipt, elapsed = sdk_mixture_reference(scenario, inputs, recipe)
+            output["sample_ids"] = mixture_ids(scenario, len(output["sample_ids"]))
+        else:
+            pipeline = deepcopy(recipe)
+            pipeline["pipeline"][0].update(
+                operator="sample_augmentation", params=CONTROL
+            )
+            pipeline["pipeline"][2]["operator"] = CAPTURE
+            output, receipt, elapsed, _ = sdk_mixture(
+                scenario, inputs, pipeline, native_runner=runner
+            )
+        return output, elapsed, {"sdk_execution": receipt["sdk_execution"]}
+    if runner:
+        started = perf_counter()
+        output = standalone_mixture(
+            scenario, inputs, step["method"], step["params"], runner
+        )
+        return output, (perf_counter() - started) * 1000, {}
+    output, elapsed = direct_mixture(
+        scenario, inputs, recipe, reference=role == "reference"
+    )
+    return output, elapsed, {}
+
+
+def measure_observation(mode, scenario, inputs, recipe, probe, runner):
+    [step] = recipe["pipeline"]
+    if step["operator"] == "multiblock.sopls":
+        return measure_sopls_calibration(mode, scenario, inputs, step)
+    native_runner = (
+        runner
+        if probe and (step["method"], step["operation"]) in FIT_RESULT_OBSERVATIONS
+        else None
+    )
+    if mode == "sdk":
+        output, receipt, elapsed, _ = sdk_observe(
+            scenario, inputs, recipe, native_probe=probe, native_runner=native_runner
+        )
+        return output, elapsed, {"sdk_execution": receipt["sdk_execution"]}
+    partition, name, unit = OPERATIONS[step["operation"]]
+    fit, query = inputs["fit"], inputs[partition]
+    x, q = (
+        np.asarray(block["x"], dtype=np.float32).astype(np.float64)
+        for block in (fit, query)
+    )
+    y = (
+        np.linspace(0.125, 1.125, len(x))
+        if fit["y"] is None
+        else np.asarray(fit["y"], dtype=np.float32)
+    ).astype(np.float64)
+    started = perf_counter()
+    values, _ = observe(
+        x,
+        y.reshape(len(x), -1),
+        q,
+        {**step, "native_probe": probe, "native_runner": native_runner},
+    )
+    elapsed = (perf_counter() - started) * 1000
+    output = spectra(
+        query["sample_ids"],
+        np.arange(values.shape[1]),
+        values,
+        "Declared columns of the observed result",
+    )
+    return (
+        {**output, "name": name, "axis_unit": unit, "input_partition": partition},
+        elapsed,
+        {},
+    )
+
+
+def measure_sopls_calibration(mode, scenario, inputs, step):
+    with TemporaryDirectory(prefix="n4m-sopls-reference-") as temporary:
+        root = Path(temporary)
+        plan, result, recipe = (
+            root / f"{name}.json" for name in ("plan", "result", "pipeline")
+        )
+        write_json(
+            plan,
+            [
+                {
+                    "id": scenario,
+                    "recipe": str(recipe),
+                    "data": inputs,
+                    "widths": step["blocks"],
+                    "components": step["params"]["n_components_per_block"],
+                    "calibration": True,
+                }
+            ],
+        )
+        subprocess.run(
+            ["Rscript", "--vanilla", str(SOPLS_DRIVER), mode, str(plan), str(result)],
+            check=True,
+        )
+        [record] = json.loads(result.read_bytes())
+        ids = inputs["fit"]["sample_ids"]
+        if record["id"] != scenario or record["sample_ids"] != ids:
+            raise ValueError(
+                f"{scenario}: the R reference changed the calibration identities"
+            )
+        values = np.asarray(record["values"], dtype=np.float64).reshape(len(ids), -1)
+        output = spectra(
+            ids, np.arange(values.shape[1]), values, "Declared calibration predictions"
+        )
+        partition, name, unit = OPERATIONS[step["operation"]]
+        execution = {}
+        if mode == "sdk":
+            sha = hashlib.sha256(recipe.read_bytes()).hexdigest()
+            if sha != record["recipe_sha256"]:
+                raise ValueError(
+                    f"{scenario}: the R SDK executed different recipe bytes"
+                )
+            execution = {
+                "sdk_execution": {
+                    "entry_point": "nirs4all_r_pipeline_from_recipe / nirs4all_fit / nirs4all_predict",
+                    "recipe_format": "json",
+                    "recipe_sha256": sha,
+                }
+            }
+        return (
+            {**output, "name": name, "axis_unit": unit, "input_partition": partition},
+            record["elapsed_ms"],
+            execution,
+        )
+
+
+def run_mode(args):
+    build = identify_build(
+        args.build,
+        PROFILES[args.profile],
+        args.profile,
+        args.revision,
+        device=args.device,
+    )
+    meta = build["metadata"]
+    probe = {
+        "library": str(build["library_path"]),
+        "probe": str(build["probe"]),
+        "revision": args.revision,
+        "version": meta["library_version"],
+    }
+    observations = []
+    for root in args.fixtures:
+        for case in json.loads((root / "manifest.json").read_bytes())["scenarios"]:
+            routes = {route["route"]: route for route in case["routes"]}
+            dataset = routes["methods"]["dataset"]
+            if dataset["sha256"] != routes["reference"]["dataset"]["sha256"]:
+                raise ValueError(
+                    f"{case['scenario']}: the operands use different fixtures"
+                )
+            inputs = read_record(root, dataset)
+            recipes = {
+                role: read_record(root, routes[role]["recipe"])
+                for role in ("methods", "reference")
+            }
+            cpp = deepcopy(recipes["methods"])
+            mixture = case["operation"] == "mixture"
+            multiblock = case["operation"] == "multiblock"
+            node = cpp["pipeline"][int(mixture)]
+            if node.get("controller") == ENCODING:
+                node["encoding_kind"] = ENCODER_KINDS[node["operator"]]
+            node.update(
+                operator=CPP_AUGMENTATION_OPERATOR
+                if mixture
+                else CPP_MULTIBLOCK_OPERATOR
+                if multiblock
+                else CPP_REFERENCE_OPERATOR,
+                method=case["method"],
+            )
+            runner = {
+                **{k: probe[k] for k in ("library", "revision", "version")},
+                "executable": str(
+                    build["probe"].with_name("n4m_standalone_role_runner")
+                ),
+            }
+            plan = [
+                (
+                    "native" if args.profile == "dev-release" else "variant",
+                    cpp,
+                    runner if mixture else probe,
+                )
+            ]
+            if args.profile == "dev-release":
+                plan += [
+                    ("binding", recipes["methods"], None),
+                    ("reference", recipes["reference"], None),
+                ]
+            runs, gaps = [], []
+            for role, recipe, native_probe in plan:
+                mode = args.mode
+                identifier = f"{mode}-{role}-{args.profile}"
+                implementation = (
+                    "n4m C++"
+                    if native_probe
+                    else recipe["pipeline"][int(mixture)]["operator"]
+                )
+                r_reference = implementation == "multiblock.sopls"
+                try:
+                    if mixture:
+                        output, elapsed, execution = measure_mixture(
+                            mode, case["scenario"], inputs, recipe, role, native_probe
+                        )
+                    elif multiblock:
+                        output, elapsed, execution = measure_observation(
+                            mode, case["scenario"], inputs, recipe, native_probe, runner
+                        )
+                    elif mode == "cli":
+                        output, elapsed = direct(
+                            inputs, recipe, native_probe=native_probe
+                        )
+                        execution = {}
+                    else:
+                        output, receipt, elapsed = sdk_run(
+                            case["scenario"], inputs, recipe, native_probe=native_probe
+                        )
+                        execution = {"sdk_execution": receipt["sdk_execution"]}
+                    runs.append(
+                        {
+                            "id": identifier,
+                            "mode": mode,
+                            "implementation": "multiblock::sopls"
+                            if r_reference
+                            else implementation,
+                            "role": role,
+                            "language": "R"
+                            if r_reference
+                            else "C++"
+                            if native_probe
+                            else recipe["language"],
+                            "output": output,
+                            "elapsed_ms": elapsed,
+                            "timing_scope": "Calibration fit and held-out projection"
+                            if mode == "cli"
+                            else "Public nirs4all JSON recipe",
+                            **execution,
+                            **(
+                                {
+                                    "build": args.profile,
+                                    "version": meta["library_version"],
+                                }
+                                if native_probe
+                                else {}
+                            ),
+                        }
+                    )
+                except (
+                    ArithmeticError,
+                    AssertionError,
+                    ImportError,
+                    KeyError,
+                    OSError,
+                    RuntimeError,
+                    subprocess.SubprocessError,
+                    TypeError,
+                    ValueError,
+                ) as error:
+                    gaps.append(
+                        {
+                            "profile": f"{args.profile} {mode} {role}",
+                            "reason": str(error),
+                        }
+                    )
+            observations.append(
+                {
+                    "method": case["method"],
+                    "scenario": case["scenario"],
+                    "tolerance": case["tolerance"],
+                    "mixture": mixture,
+                    "fixture_sha256": dataset["sha256"],
+                    "runs": runs,
+                    "gaps": gaps,
+                }
+            )
+    write_json(args.out, observations)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--fixtures", type=Path, action="append", required=True)
+    parser.add_argument("--build", type=Path, required=True)
+    parser.add_argument("--revision", required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--profile", choices=PROFILES, action="append", default=[])
+    parser.add_argument("--device")
+    parser.add_argument("--mode", choices=("cli", "sdk"), help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    if args.mode:
+        (args.profile,) = args.profile
+        return run_mode(args)
+    args.out.mkdir(parents=True)
+    profiles = tuple(dict.fromkeys(("dev-release", *args.profile)))
+    observed = {}
+    for profile in profiles:
+        for mode in ("cli", "sdk"):
+            path = args.out / f"{profile}-{mode}.json"
+            command = [
+                sys.executable,
+                "-m",
+                __spec__.name,
+                "--build",
+                str(args.build),
+                "--revision",
+                args.revision,
+                "--out",
+                str(path),
+                "--profile",
+                profile,
+                "--mode",
+                mode,
+            ]
+            for root in args.fixtures:
+                command += ["--fixtures", str(root)]
+            if args.device:
+                command += ["--device", args.device]
+            build = identify_build(
+                args.build,
+                PROFILES[profile],
+                profile,
+                args.revision,
+                device=args.device,
+            )
+            subprocess.run(command, check=True, env=build["env"])
+            for row in json.loads(path.read_bytes()):
+                key = row["method"], row["scenario"], row["fixture_sha256"]
+                case = observed.setdefault(
+                    key, {**row, "runs": {"cli": [], "sdk": []}, "gaps": []}
+                )
+                case["runs"][mode].extend(row["runs"])
+                case["gaps"].extend(row["gaps"])
+    host = execution_host()
+    for index, case in enumerate(observed.values()):
+        edges = []
+        for mode, observations in case["runs"].items():
+            anchor = next(
+                (run for run in observations if run["role"] == "native"), None
+            )
+            if not anchor:
+                continue
+            for run in observations:
+                if run is anchor:
+                    continue
+                if not case["mixture"]:
+                    edges.append(match_mode(case, mode, anchor, run, False))
+                    continue
+                external = run["role"] == "reference"
+                left, right = (anchor, run) if external else (run, anchor)
+                runs = {
+                    item["id"]: {"outputs": [item["output"]]} for item in (left, right)
+                }
+                tolerance = case["tolerance"] if external else 1e-12
+                try:
+                    result = mixture_edge(
+                        runs, left["id"], right["id"], "portable_cpp", tolerance
+                    )
+                except ValueError as error:
+                    edges.append(
+                        {
+                            "mode": mode,
+                            "left": left["id"],
+                            "right": right["id"],
+                            "metric": "Mixture identity",
+                            "delta": None,
+                            "atol": 0,
+                            "status": "fail",
+                            "reason": str(error),
+                        }
+                    )
+                    continue
+                edges.extend(
+                    {
+                        "mode": mode,
+                        "left": left["id"],
+                        "right": right["id"],
+                        "metric": metric,
+                        "delta": result[field],
+                        "atol": tolerance,
+                        "status": result["status"],
+                    }
+                    for field, metric in (
+                        ("max_abs_error", "Maximum absolute error"),
+                        ("max_target_error", "Mixed target absolute error"),
+                        ("max_weight_error", "Parent weight absolute error"),
+                    )
+                )
+        write_json(
+            args.out / f"{index:04}.json",
+            {**case, "host": host, "revision": args.revision, "comparisons": edges},
+        )
+
+
+if __name__ == "__main__":
+    main()

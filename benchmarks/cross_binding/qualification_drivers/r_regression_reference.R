@@ -31,6 +31,32 @@ fit_native <- function(options, X, Y) {
   do.call(n4m::n4m_estimator_fit, c(list(object = estimator, X = X, y = Y), aux))
 }
 
+cpp_prediction <- function(runner, options, X, Y, query) {
+  mat <- function(x) list(rows = nrow(x), cols = ncol(x), data = as.list(as.double(t(x))))
+  parameters <- options$parameters
+  keys <- intersect(names(parameters), c("blocks", "feature_groups"))
+  inputs <- c(list(X = mat(X), Y = mat(Y)), parameters[keys])
+  parameters[keys] <- NULL
+  request <- list(id = options$method, op = "fit", method_id = options$method, params = parameters,
+                  inputs = inputs, eval = list(X = mat(query)), roles = list("predict"))
+  file <- tempfile(fileext = ".jsonl")
+  on.exit(unlink(file), add = TRUE)
+  writeLines(jsonlite::toJSON(request, digits = I(17), auto_unbox = TRUE, na = "null"), file)
+  response <- system2(runner$executable, stdin = file, stdout = TRUE, stderr = TRUE)
+  if (!is.null(attr(response, "status")) || length(response) != 2L)
+    stop("The C++ prediction command refused the fixture.", call. = FALSE)
+  identity <- jsonlite::fromJSON(response[[1L]], simplifyVector = FALSE)$identity
+  if (!identical(identity$git_revision, runner$revision) ||
+      !identical(normalizePath(identity$library_path), normalizePath(runner$library)))
+    stop("The C++ prediction command loaded a different library.", call. = FALSE)
+  result <- jsonlite::fromJSON(response[[2L]], simplifyVector = FALSE)
+  if (!identical(result$status, "ok") || !identical(result$id, options$method))
+    stop("C++ prediction refused the fixture: ", result$message, call. = FALSE)
+  prediction <- result$outputs$predict
+  stopifnot(prediction$rows == nrow(query), prediction$cols == ncol(Y))
+  matrix(as.numeric(unlist(prediction$data)), nrow = nrow(query), byrow = TRUE)
+}
+
 fit_reference <- function(options, affine, X, Y, draws) {
   p <- options$parameters
   k <- as.integer(if (is.null(p$ncomp)) p$n_components else p$ncomp)
@@ -179,14 +205,18 @@ measure <- function(job) {
     affine <- env$fit_reference
   }
   allow_missing <- job$method == "models.specialized.missing_aware_nipals"
-  arms <- lapply(c("methods", "reference"), function(arm) {
+  arm_names <- names(job$recipes)
+  arms <- lapply(arm_names, function(arm) {
     is_native <- identical(arm, "methods")
+    is_cpp <- identical(arm, "cpp")
     path <- job$recipes[[arm]]
-    expected <- if (is_native) job$method_options else options$parameters
+    expected <- if (is_native || is_cpp) job$method_options else options$parameters
     draws <- NULL
-    fit <- if (is_native) function(x, y) fit_native(job$method_options, x, as.matrix(y))
+    fit <- if (is_cpp) function(x, y) list(X = x, Y = as.matrix(y))
+      else if (is_native) function(x, y) fit_native(job$method_options, x, as.matrix(y))
       else function(x, y) fit_reference(options, affine, x, as.matrix(y), draws)
-    predict <- if (is_native) function(state, x) stats::predict(state, x)
+    predict <- if (is_cpp) function(state, x) cpp_prediction(job$cpp, job$method_options, state$X, state$Y, x)
+      else if (is_native) function(state, x) stats::predict(state, x)
       else function(state, x) matrix(as.numeric(predict_reference(options, state, x)), nrow = nrow(x))
     if (sdk) {
       factory <- function(params) {
@@ -221,7 +251,7 @@ measure <- function(job) {
     list(values = lapply(seq_len(nrow(result)), function(i) as.list(result[i, ])), folds = fold_results,
          elapsed_ms = elapsed, recipe_sha256 = if (sdk) digest::digest(file = path, algo = "sha256") else NULL)
   })
-  names(arms) <- c("methods", "reference")
+  names(arms) <- arm_names
   list(arms = arms, fit_ids = job$fit_ids, query_ids = job$query_ids, fixture_sha256 = job$fixture_sha256,
        inputs = list(x_train = mat_digest(X), y_train = mat_digest(Y), x_eval = mat_digest(query)),
        runtime = list(language_version = as.character(getRversion()), methods_revision = n4m::n4m_git_revision(),
@@ -230,6 +260,13 @@ measure <- function(job) {
                       r_sdk_version = if (sdk) as.character(utils::packageVersion("nirs4all")) else NULL))
 }
 
+if (nzchar(Sys.getenv("N4M_ANCHORED_LIBRARY_SHA256"))) {
+  stopifnot(is.character(n4m::n4m_git_revision()))
+  entries <- grep("/libn4m[.]so([.][0-9]+)*$", readLines("/proc/self/maps"), value = TRUE)
+  mapped <- unique(sub("^.*[[:space:]](/[^[:space:]]+)$", "\\1", entries))
+  stopifnot(length(mapped) == 1L,
+            identical(digest::digest(file = mapped, algo = "sha256"), Sys.getenv("N4M_ANCHORED_LIBRARY_SHA256")))
+}
 out <- setNames(lapply(jobs, function(job) {
   result <- tryCatch(measure(job), error = function(error) list(error = conditionMessage(error)))
   cat(job$method, job$scenario, if (is.null(result$error)) "executed" else result$error, "\n")

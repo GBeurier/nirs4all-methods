@@ -231,6 +231,7 @@ def replay_sealed(args, sealed):
 
 def campaign(args):
     args.library_sha = sha(args.native_library.read_bytes())
+    fixture_library_sha = args.fixture_library_sha256 or args.library_sha
     manifest, roles = methods_manifest(args), role_methods(args.revision)
     if args.named_axis:
         roles = {**roles, **SDK_WRAPPERS}
@@ -257,7 +258,7 @@ def campaign(args):
             if method not in manifest:
                 reason = "method absent from the frozen role manifest"
             elif (runtime.get("library_revision"), runtime.get("native_library_sha256")) != (
-                args.revision, args.library_sha
+                args.revision, fixture_library_sha
             ):
                 reason = "different source build"
             elif case.get("matchedReceipt"):
@@ -331,6 +332,7 @@ def campaign(args):
     if args.matrix is None:
         summary |= {"selection": {
             "mode": "preview", "revision": args.revision, "native_library_sha256": args.library_sha,
+            "fixture_library_sha256": fixture_library_sha,
             "index_sha256": sha((args.preview / "index.json").read_bytes()),
             "r_sdk_revision": args.r_sdk_revision, "r_sdk_source_sha256": source_sha256(args.r_sdk_source),
             "named_axis_profile": NAMED_AXIS_PROFILE if args.named_axis else None,
@@ -350,6 +352,8 @@ def main():
     parser.add_argument("--matrix", type=Path,
                         help="Audited release matrix; without it the preview's own spectra cases are selected")
     parser.add_argument("--revision", required=True)
+    parser.add_argument("--fixture-library-sha256",
+                        help="Exact source build hash when reusing the portable build's fixtures for a variant")
     parser.add_argument("--r-sdk-revision", required=True)
     parser.add_argument("--rscript", default="Rscript")
     parser.add_argument("--node", default="node")

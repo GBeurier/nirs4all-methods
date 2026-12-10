@@ -2,7 +2,12 @@
 
 import pytest
 
-from benchmarks.cross_binding.report_anchored_campaign import project_scope
+from benchmarks.cross_binding.report_anchored_campaign import (
+    merge_r_prediction_bindings,
+    project_scope,
+    separate_aom_control,
+    separate_r_proxy,
+)
 
 
 def case():
@@ -73,3 +78,45 @@ def test_binding_cannot_compare_to_a_reference_or_another_mode(operand):
     edge["right"] = operand
     with pytest.raises(ValueError, match="Invalid operands for native parity"):
         project_scope(fixture)
+
+
+def test_same_reference_symbol_in_another_language_is_a_different_route():
+    fixture = case()
+    fixture["runs"]["sdk"][1]["language"] = "R"
+    with pytest.raises(ValueError, match="different reference callables"):
+        project_scope(fixture)
+
+
+def test_python_proxy_is_replaced_by_independent_r_sdk_and_r_cli_measurements():
+    python, genuine = case(), case()
+    for mode in python["runs"]:
+        [_, proxy, binding, _] = python["runs"][mode]
+        proxy["implementation"] = "r_reference.PairedPLS"
+        binding["id"] = f"{mode}-python-binding"
+        binding["output"] = {"sample_ids": ["test-0"], "values": [[1.0]]}
+        for edge in python["comparisons"]:
+            if edge["left"] == f"{mode}-binding":
+                edge["left"] = binding["id"]
+        genuine["runs"][mode][0]["output"] = binding["output"]
+        genuine["runs"][mode][1].update(language="R", implementation="pls::plsr")
+    assert separate_r_proxy(python)
+    merge_r_prediction_bindings(genuine, python)
+    result = project_scope(genuine)
+    added = [
+        row for row in result["comparisons"] if row["left"].endswith("python-binding")
+    ]
+    assert [(row["mode"], row["right"], row["delta"]) for row in added] == [
+        ("cli", "cli-native", 0),
+        ("sdk", "sdk-native", 0),
+    ]
+
+
+def test_aom_internal_equation_has_no_external_delta():
+    fixture = case()
+    fixture["method"] = "aom_pop.example"
+    for runs in fixture["runs"].values():
+        runs[1]["implementation"] = "numpy.qualification_equation"
+    separate_aom_control(fixture)
+    output = project_scope(fixture)
+    assert all("reference" not in edge["right"] for edge in output["comparisons"])
+    assert sum(run["role"] == "control" for run in output["runs"]) == 2

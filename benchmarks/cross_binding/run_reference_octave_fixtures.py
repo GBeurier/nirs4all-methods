@@ -124,6 +124,7 @@ def make_job(
         "fixture_dtype": query.get("x_dtype", "float32"),
         "input_sha256": input_hash,
         "folds": folds,
+        "query_ids": query["sample_ids"],
         "tolerance": scope["tolerance"],
     }
 
@@ -398,6 +399,12 @@ def main() -> int:
     ):
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--octave", default="octave-cli")
+    parser.add_argument("--method", action="append", choices=sorted(METHODS))
+    parser.add_argument(
+        "--binding-library",
+        type=Path,
+        help="Verify the actual Methods library loaded by Octave",
+    )
     parser.add_argument(
         "--native-spectra",
         type=Path,
@@ -416,7 +423,9 @@ def main() -> int:
     scopes = [
         scope
         for scope in manifest["scenarios"]
-        if scope["method"] in METHODS and scope["shared_primary_fixture"]
+        if scope["method"] in METHODS
+        and scope["shared_primary_fixture"]
+        and (not args.method or scope["method"] in args.method)
     ]
     if args.direct_spectra_worker:
         write_json(args.out, spectra_worker(args.fixtures, scopes, sdk=False))
@@ -475,11 +484,24 @@ def main() -> int:
     with ZipFile(args.beads_toolbox) as archive:
         (args.out / "beads.m").write_bytes(archive.read("BEADS_toolbox/beads.m"))
     paths = [DRIVER, args.methods_octave, args.libpls, args.out]
+    library_env = {}
+    if args.binding_library:
+        library = args.binding_library.resolve(strict=True)
+        library_env = {
+            "LD_PRELOAD": str(library),
+            "N4M_ANCHORED_LIBRARY_SHA256": hashlib.sha256(
+                library.read_bytes()
+            ).hexdigest(),
+        }
     records = {}
     for mode in ("cli", "sdk"):
         response = args.out / f"{mode}.json"
         search = [*paths, args.octave_sdk] if mode == "sdk" else paths
-        env = {**os.environ, "OCTAVE_PATH": os.pathsep.join(map(str, search))}
+        env = {
+            **os.environ,
+            **library_env,
+            "OCTAVE_PATH": os.pathsep.join(map(str, search)),
+        }
         with (args.out / f"{mode}.log").open("w") as log:
             subprocess.run(
                 [

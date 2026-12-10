@@ -115,7 +115,7 @@ def run_native(operation, scenario, inputs, recipe, profile, build, observed):
             pipeline, receipt, sdk_ms = SDK[operation](
                 scenario, inputs, recipe, native_runner=runner
             )
-    role = "native" if profile == "dev-release" else "variant"
+    role = "native" if profile in {"dev-release", "analysis-all"} else "variant"
     common = {
         "role": role,
         "implementation": "n4m C++",
@@ -152,7 +152,12 @@ def evaluate(scope, fixtures, raw, builds):
         for arm in ("methods", "reference"):
             identifier = f"{mode}-{arm}"
             if identifier not in raw:
-                gaps.append({"reason": f"The current run did not return {identifier}"})
+                gaps.append(
+                    {
+                        "reason": raw.get("error")
+                        or f"The current run did not return {identifier}"
+                    }
+                )
                 continue
             data = raw[identifier]
             role = "binding" if arm == "methods" else "reference"
@@ -326,14 +331,21 @@ def main():
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--revision", required=True)
     parser.add_argument("--operation", choices=tuple(DIRECT), default="folds")
+    parser.add_argument(
+        "--baseline", choices=("dev-release", "analysis-all"), default="dev-release"
+    )
     parser.add_argument("--device")
     parser.add_argument("--profile", choices=PROFILES, action="append")
     parser.add_argument("--method", action="append")
     args = parser.parse_args()
-    profiles = tuple(dict.fromkeys(("dev-release", *(args.profile or ()))))
+    profiles = tuple(dict.fromkeys((args.baseline, *(args.profile or ()))))
     builds = {
         name: identify_build(
-            args.build, PROFILES[name], name, args.revision, device=args.device
+            args.build,
+            PROFILES.get(name, "native_c_abi"),
+            name,
+            args.revision,
+            device=args.device,
         )
         for name in profiles
     }
@@ -348,12 +360,21 @@ def main():
         ):
             continue
         fixture = scope["routes"][0]["dataset"]["sha256"]
-        raw = json.loads(
-            (args.typed_runs / f"{fixture[:12]}-{method}-{scenario}.json").read_bytes()
-        )
         try:
+            raw = json.loads(
+                (
+                    args.typed_runs / f"{fixture[:12]}-{method}-{scenario}.json"
+                ).read_bytes()
+            )
             row = evaluate(scope, args.fixtures, raw, builds)
-        except (ArithmeticError, KeyError, OSError, RuntimeError, ValueError) as error:
+        except (
+            ArithmeticError,
+            AssertionError,
+            KeyError,
+            OSError,
+            RuntimeError,
+            ValueError,
+        ) as error:
             row = {"runs": {}, "comparisons": [], "gaps": [{"reason": str(error)}]}
         write_json(
             args.out / f"{len(results):04}.json",

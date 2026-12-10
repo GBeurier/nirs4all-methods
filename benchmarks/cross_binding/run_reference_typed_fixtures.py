@@ -341,6 +341,7 @@ def cli_rows(scopes: list, fixtures: Path) -> list[dict]:
             results.append(runs)
         except (
             ArithmeticError,
+            AssertionError,
             AttributeError,
             ImportError,
             KeyError,
@@ -485,6 +486,7 @@ def main() -> int:
             }
         except (
             ArithmeticError,
+            AssertionError,
             AttributeError,
             ImportError,
             KeyError,

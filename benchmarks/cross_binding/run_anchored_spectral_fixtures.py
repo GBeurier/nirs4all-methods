@@ -18,6 +18,7 @@ from n4m import roles
 from benchmarks.cross_binding.cpp_pipeline_spectral import (
     RESAMPLER_OPERATOR,
     CppProbeResampler,
+    CppProbeSplice,
     CppProbeTransformer,
     missing_resampler_options,
 )
@@ -46,6 +47,7 @@ from benchmarks.cross_binding.run_reference_transform_fixtures import (
 from benchmarks.cross_binding.run_transform_qualification import (
     CAPTURE,
     declared_unit,
+    missing_splice_options,
     runtime_versions,
     sdk_transform,
     spectra,
@@ -228,9 +230,16 @@ def native_transform(scope, inputs, recipe, build):
     params = node["params"]
     output_kind = observer.get("params", {}).get("output", True)
     resampler = node["operator"] == RESAMPLER_OPERATOR
-    role = None if resampler else getattr(roles, node["operator"].rsplit(".", 1)[-1])
+    splice = node["operator"] == "MethodsSdkSplice"
+    role = (
+        None
+        if resampler or splice
+        else getattr(roles, node["operator"].rsplit(".", 1)[-1])
+    )
     with_target = role is not None and role.input_requirements()["y"] == "required"
-    axis = np.asarray(fit["axis"]) if resampler else None
+    axis = np.asarray(fit["axis"]) if resampler or splice else None
+    if splice and missing_splice_options(params):
+        raise ValueError(f"{scenario}: the source recipe omitted splice options")
     if resampler:
         if missing_resampler_options(params):
             raise ValueError(f"{scenario}: the source recipe omitted resampler options")
@@ -284,7 +293,10 @@ def native_transform(scope, inputs, recipe, build):
     def factory(_, parameters):
         if resampler:
             return CppProbeResampler(**parameters, cpp=cpp)
-        return CppProbeTransformer(params=parameters, with_target=with_target, **cpp)
+        transformer = CppProbeTransformer(
+            params=parameters, with_target=with_target, **cpp
+        )
+        return CppProbeSplice(transformer) if splice else transformer
 
     sdk_output, route, sdk_elapsed = sdk_transform(
         scenario, inputs, pipeline, estimator_factory=factory
@@ -395,7 +407,7 @@ def evaluate(scope, root, direct, builds, runtime, octave=None):
         len(nodes) != 2
         or (
             not nodes[0]["operator"].startswith("n4m.roles.")
-            and nodes[0]["operator"] != RESAMPLER_OPERATOR
+            and nodes[0]["operator"] not in {RESAMPLER_OPERATOR, "MethodsSdkSplice"}
         )
         or nodes[1]["operator"] != CAPTURE
     ):

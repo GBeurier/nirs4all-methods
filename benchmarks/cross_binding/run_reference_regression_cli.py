@@ -21,14 +21,17 @@ from benchmarks.cross_binding.pipeline_qualification import read_archives, write
 from benchmarks.cross_binding.qualify_predict import reference_parity
 from benchmarks.cross_binding.qualify_spectral_variants import identify_build
 from benchmarks.cross_binding.run_prediction_qualification import (
-    materialize_prediction_dataset, prediction_fit_arrays, prediction_fit_fingerprints, sdk_model,
+    materialize_prediction_dataset,
+    prediction_fit_arrays,
+    prediction_fit_fingerprints,
+    sdk_model,
 )
 from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
 
 MODULE = "benchmarks.cross_binding.run_reference_regression_cli"
 
 
-def direct_reference(arguments: list[str]) -> int:
+def direct_reference(arguments: list[str], *, model_factory=sdk_model) -> int:
     """Invoke the independent Python method directly on the command-line inputs."""
     recipe, operands, output = map(Path, arguments)
     learner = json.loads(recipe.read_bytes())
@@ -37,8 +40,11 @@ def direct_reference(arguments: list[str]) -> int:
         fit_inputs = {"sample_weight": arrays["sample_weight"]} if "sample_weight" in arrays else {}
         if "x_target" in arrays:
             fit_inputs["X_target"] = arrays["x_target"]
+        if learner["operator"].startswith("n4m.roles."):
+            fit_inputs.update({key: learner["params"][key] for key in ("blocks", "feature_groups")
+                               if key in learner["params"]})
     started = perf_counter()
-    model = sdk_model(learner)
+    model = model_factory(learner)
     values = np.asarray(model.fit(train, target, **fit_inputs).predict(query)).reshape(len(query), -1)
     write_json(output, {"elapsed_ms": (perf_counter() - started) * 1000, "values": values.tolist()})
     return 0
