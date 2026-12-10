@@ -78,6 +78,29 @@ def identify_r_selector_reference(case):
         run["implementation"] = f"{CANONICAL_CALLABLES[symbol]} ({symbol})"
 
 
+def canonical_scopes(cases):
+    """Keep supervised interval selection under its dedicated registry identifier."""
+    for (method, scenario, fixture), case in cases.items():
+        if method == "selection.interval":
+            selector = cases.get(("selection.interval_select", scenario, fixture))
+            if selector is not None:
+                # The earlier catalog also used selection.interval for this
+                # supervised selector. Both receipts must match before it is dropped.
+                outputs = [
+                    {
+                        (mode, run["role"]): run["output"]
+                        for mode, observations in item["runs"].items()
+                        for run in observations
+                        if run["role"] in {"native", "reference"}
+                    }
+                    for item in (case, selector)
+                ]
+                if len(outputs[0]) != 4 or outputs[0] != outputs[1]:
+                    raise ValueError(f"{scenario}: conflicting interval selector receipts")
+                continue
+        yield case
+
+
 def merge_r_prediction_bindings(case, python):
     """Compare the Python held-out predictions with the R cohort's portable C++ outputs."""
     import numpy as np
@@ -1364,7 +1387,7 @@ def main():
         json.dumps(
             {
                 "schema": VERSION,
-                "scopes": [project_scope(case) for case in cases.values()],
+                "scopes": [project_scope(case) for case in canonical_scopes(cases)],
             },
             separators=(",", ":"),
         )

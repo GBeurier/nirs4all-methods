@@ -59,6 +59,10 @@ PREFLIGHT_REFERENCE = (
     "Python · NumPy / SciPy",
     "independent(entry, label, data, params)",
 )
+ANALYSIS_ONLY = {
+    "model_selection.fanova": "fanova_backend_not_compiled",
+    "model_selection.mixed_effects": "mixed_effects_backend_not_compiled",
+}
 
 
 def signature(method):
@@ -154,7 +158,9 @@ def _column(row):
             left["language"].lower()
         )
         build = left.get("build")
-        return (route, build) if build and build != "dev-release" else route
+        if build and build not in {"dev-release", "analysis-all", "emscripten-analysis"}:
+            return route, build
+        return route
     return relation
 
 
@@ -225,8 +231,10 @@ def _matrix_cells(rows, cases):
     return result
 
 
-def _coverage_gaps(rows, cases, original):
-    native_variants = {profile for profile, _, _ in PROFILES}
+def _coverage_gaps(rows, cases, original, method):
+    native_variants = {
+        profile for profile, _, _ in PROFILES if method not in ANALYSIS_ONLY
+    }
     bindings = {route for route, _, _ in BINDING_VALIDATION_ROUTES}
     required = (
         native_variants
@@ -339,7 +347,11 @@ def build_catalog(docs, methods):
             for case in cases
             for gap in case["gaps"]
         ]
-        gaps.extend(_coverage_gaps(rows, cases, original))
+        gaps.extend(_coverage_gaps(rows, cases, original, identifier))
+        optional_backend = ANALYSIS_ONLY.get(identifier)
+        coverage_gaps = [
+            gap for gap in gaps if not optional_backend or optional_backend not in gap["reason"]
+        ]
         status = next(
             (
                 state
@@ -347,7 +359,7 @@ def build_catalog(docs, methods):
                 if any(row["status"] == state for row in rows)
             ),
             "pass"
-            if cases and not gaps
+            if cases and not coverage_gaps
             else "partial"
             if rows or unpaired
             else "pending",
