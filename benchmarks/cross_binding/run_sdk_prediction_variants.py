@@ -96,6 +96,8 @@ def observation_profile(recipe: dict) -> str | None:
 
 def worker(job: Path) -> None:
     from n4m import build_capabilities
+
+    from benchmarks.cross_binding.execution_host import execution_host
     from n4m._ffi import library_path
 
     from benchmarks.cross_binding.run_prediction_qualification import (
@@ -167,6 +169,7 @@ def worker(job: Path) -> None:
         elapsed_ms = value.pop("elapsed_ms")
         if not traced:
             runtime["elapsed_ms"] = elapsed_ms
+            runtime["timing_host"] = execution_host()
             runtime["timing_scope"] = "One nirs4all.run call including CV, calibration refit and prediction"
     print(json.dumps({**value, "runtime": runtime}, allow_nan=False))
 
@@ -364,7 +367,8 @@ def measure(case: tuple, args, builds: dict[str, Path], logs: Path) -> tuple[str
             "role": "reference",
             "mode": "in-n4a",
             "recipe": reference["recipe"],
-            "runtime": {**reference_runtime, "input_archive_sha256": reference["sha256"]},
+            "runtime": {**reference_runtime, "input_archive_sha256": reference["sha256"],
+                        "build_profile": PORTABLE},
         })
     else:
         operands.insert(0, (PORTABLE, builds[PORTABLE], reference))
