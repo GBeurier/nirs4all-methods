@@ -975,6 +975,40 @@ def merge_r_diagnostics(cases, build, directory, *, library=False):
             add_diagnostic_comparison(case, run, anchor)
 
 
+def merge_named_predictions(cases, directory):
+    import numpy as np
+
+    from benchmarks.cross_binding.anchored_spectral_hosts import HOSTS
+    from benchmarks.parity_timing._comparator import reference_parity
+
+    summary = json.loads((directory / "summary.json").read_bytes())
+    for row in summary["observations"]:
+        case = cases[(row["method"], row["scenario"], row["fixture_sha256"])]
+        mode, family, build = (row[key] for key in ("mode", "binding_route", "build"))
+        if row["status"] != "ok":
+            case["gaps"].append({"profile": f"{mode} {family} {build}", "reason": row["reason"]})
+            continue
+        [anchor] = [run for run in case["runs"][mode] if run["role"] == "native"]
+        if row["output"]["sample_ids"] != anchor["output"]["sample_ids"]:
+            raise ValueError(f"{row['scenario']}: the binding predicted on different samples")
+        identifier = f"{mode}-named-prediction-{family}-{build}"
+        case["runs"][mode].append({
+            **row, "id": identifier, "implementation": f"n4m · {family}",
+            "role": "binding", "language": HOSTS[family.replace("_", "-")],
+        })
+        tolerance = 1e-10
+        delta = reference_parity(
+            np.asarray(row["output"]["values"]),
+            np.asarray(anchor["output"]["values"]),
+            tolerance,
+        )
+        case["comparisons"].append({
+            "mode": mode, "left": identifier, "right": anchor["id"],
+            "metric": "Relative RMSE", "delta": delta.rmse_rel, "atol": tolerance,
+            "status": "pass" if delta.ok else "fail", "timing_paired": mode == "cli",
+        })
+
+
 def merge_public_regression(cases, inventory, inputs, lanes):
     import numpy as np
     from sklearn.model_selection import KFold
@@ -1264,6 +1298,7 @@ def main():
     )
     parser.add_argument("--r-diagnostic-libraries", type=Path)
     parser.add_argument("--diagnostic-hosts", action="append", type=Path, default=[])
+    parser.add_argument("--named-prediction-hosts", action="append", type=Path, default=[])
     parser.add_argument(
         "--prediction-fixtures", nargs=2, type=Path, metavar=("INVENTORY", "INPUTS")
     )
@@ -1355,6 +1390,8 @@ def main():
         )
     for directory in args.diagnostic_hosts:
         merge_diagnostic_hosts(cases, directory)
+    for directory in args.named_prediction_hosts:
+        merge_named_predictions(cases, directory)
     if args.prediction_host or args.prediction_batch_host:
         if not args.prediction_fixtures:
             parser.error("Prediction hosts require --prediction-fixtures")

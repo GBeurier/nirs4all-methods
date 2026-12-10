@@ -25,6 +25,7 @@ use sha2::{Digest, Sha256};
 mod augmentation_recipe;
 mod classification_recipe;
 mod named_axis;
+mod named_prediction;
 mod positional;
 mod retention;
 mod row_inputs;
@@ -616,6 +617,12 @@ fn replay(sealed: &str, library_path: &str, revision: &str) -> Result<(), String
 
 fn main() -> Result<(), String> {
     let mut args: Vec<_> = env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("--named-predictions") {
+        let [_, request, library, revision] = args.as_slice() else {
+            return Err("usage: --named-predictions REQUEST_JSON LIBN4M REVISION".into());
+        };
+        return named_prediction::run(request, library, revision);
+    }
     if args.first().map(String::as_str) == Some("--manifest") {
         let [_, library_path, revision] = args.as_slice() else {
             return Err("usage: n4m-rust-pls-qualification --manifest LIBN4M REVISION".into());
