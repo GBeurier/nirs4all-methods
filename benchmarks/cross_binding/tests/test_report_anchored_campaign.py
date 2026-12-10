@@ -92,6 +92,23 @@ def test_same_reference_symbol_in_another_language_is_a_different_route():
         project_scope(fixture)
 
 
+def test_typed_selector_names_the_r_callable_attested_by_the_r_sdk():
+    fixture = case()
+    fixture["method"] = "selection.cars"
+    for mode in ("cli", "sdk"):
+        fixture["runs"][mode][1].update(
+            implementation="_CarsPathPlsReference", language="python"
+        )
+    fixture["runs"]["sdk"][1]["sdk_execution"]["entry_point"] = (
+        "nirs4all_r_pipeline_from_recipe / nirs4all_fit / nirs4all_predict"
+    )
+    refs = [row for row in project_scope(fixture)["runs"] if row["role"] == "reference"]
+    assert {row["language"] for row in refs} == {"R"}
+    assert {row["implementation"] for row in refs} == {
+        "pls::simpls.fit (_CarsPathPlsReference)"
+    }
+
+
 def test_python_proxy_is_replaced_by_independent_r_sdk_and_r_cli_measurements():
     python, genuine = case(), case()
     for mode in python["runs"]:

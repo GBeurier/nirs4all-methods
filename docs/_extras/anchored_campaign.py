@@ -51,9 +51,7 @@ REFERENCE_CHOICES = {
         "Python",
         "numpy.linalg.svd (LVSE)",
     ),
-    "preprocessing.scatter.area_normalization": ("Python", "numpy.sum"),
     "selection.interval": ("Python", "numpy.concatenate (ordered interval slices)"),
-    "selection.variable_select": ("Python", "_VipKernelRankReference"),
     "models.multiblock.so_pls": ("R", "multiblock::sopls"),
 }
 PREFLIGHT = "diagnostics.preflight_qualification"
@@ -80,9 +78,21 @@ def signature(method):
 
 def _reference(run, method):
     language = run["language"]
-    if method == PREFLIGHT and language.lower() == "python" and run["role"] == "reference":
-        return PREFLIGHT_REFERENCE
-    return ("Python" if language == "python" else language), run["implementation"]
+    implementation = run["implementation"]
+    if run["role"] == "reference":
+        if method == PREFLIGHT and language.lower() == "python":
+            return PREFLIGHT_REFERENCE
+        if method == "preprocessing.scatter.area_normalization" and implementation in {
+            "numpy.sum", "numpy.abs+numpy.sum", "scipy.integrate.trapezoid",
+        }:
+            return "Python · NumPy / SciPy", "area_normalization_reference(X, *, method, axis)"
+        if method == "selection.variable_select" and language == "R" and implementation in {
+            "pls::simpls.fit (_PlsCoefRankReference)",
+            "pls::simpls.fit (_SelectivityRatioPlsReference)",
+            "pls::kernelpls.fit (_VipKernelRankReference)",
+        }:
+            return "R · pls", "select_features(X, Y) · coefficient, SR or VIP"
+    return ("Python" if language == "python" else language), implementation
 
 
 def _stats(records):

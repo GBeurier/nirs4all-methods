@@ -57,6 +57,27 @@ def separate_r_proxy(case):
     return True
 
 
+def identify_r_selector_reference(case):
+    """Label the R runs of the typed selector driver with their executed library call."""
+    from benchmarks.cross_binding.selector_library_evidence import CANONICAL_CALLABLES
+
+    cli, sdk = (
+        next((run for run in case["runs"].get(mode, ()) if run["role"] == "reference"), None)
+        for mode in ("cli", "sdk")
+    )
+    if cli is None or sdk is None:
+        return
+    symbol = sdk["implementation"]
+    if symbol not in CANONICAL_CALLABLES or cli["implementation"] != symbol:
+        return
+    entry_point = sdk.get("sdk_execution", {}).get("entry_point", "")
+    if not entry_point.startswith("nirs4all_r_pipeline_from_recipe /"):
+        return
+    for run in (cli, sdk):
+        run["language"] = "R"
+        run["implementation"] = f"{CANONICAL_CALLABLES[symbol]} ({symbol})"
+
+
 def merge_r_prediction_bindings(case, python):
     """Compare the Python held-out predictions with the R cohort's portable C++ outputs."""
     import numpy as np
@@ -1082,6 +1103,7 @@ def merge_public_regression(cases, inventory, inputs, lanes):
 
 
 def project_scope(case):
+    identify_r_selector_reference(case)
     scope = {
         key: case[key]
         for key in ("method", "scenario", "fixture_sha256", "revision", "host", "gaps")
