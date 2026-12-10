@@ -467,6 +467,42 @@ the same saved dataset by evaluation sample ID. Spectral runs show an overlay
 for a selected sample, the maximum difference across the whole evaluation
 partition, and both archived results.
 
+### Rerun sealed fixtures with the current SDK
+
+Build Methods and install the matching owners before the run. Point
+`PYTHONPATH` at the selected Python SDK source and set `N4M_LIB_PATH` to the
+exact Methods library. Set the OpenMP, OpenBLAS, MKL and Rayon thread limits
+to one for the portable timing baseline.
+
+```sh
+python -m benchmarks.cross_binding.rerun_prediction_fixtures \
+  --preview "$FIXTURE_PREVIEW" --core-sdk "$CORE_JS" --node "$NODE" \
+  --out "$NEW_PREDICTION_EVIDENCE"
+```
+
+The runner opens both archived operands through Core, verifies the common
+dataset digest and keeps the estimator recipes and fold parameters. It
+runs the Python pair with `engine="dag-ml"` and records the engine receipt,
+the fixture digest and each elapsed observation. Its timing summary divides
+the reference mean by the Methods mean over the same passing pairs. Cases
+requiring an R or Octave reference remain in the inventory so their
+independent reference can run in its own SDK.
+
+For CPU or CUDA build variants, use `run_sdk_prediction_variants --strict-dag`
+with an index of the new sealed inputs. Each timed build now has its own
+runtime and host identity. Dispatch probes run separately and produce no
+timing sample. Use `run_matched_classification_routes --strict-dag` with
+the sealed classifier pair. The QDA qualification captures held-out
+probabilities from the estimator fitted by DAG-ML and verifies the class
+and sample order of that same inference.
+
+Use `run_wasm_fold_routes fixtures` to execute the sealed splitter cohorts
+with a new pin for the Methods WASM bytes. The Core pipeline signs the
+folds and runs CV or holdout followed by refit. The receipt compares the
+signed folds with a fresh direct Methods splitter and audits leakage.
+The pipeline and the direct splitter each retain an elapsed measurement
+for their own workload.
+
 ### Matched regression cohort across C++, Python, Core WASM and Rust
 
 Use the staged SDK index from the Python regression campaign for the input
