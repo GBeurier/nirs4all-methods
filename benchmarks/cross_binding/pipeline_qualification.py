@@ -750,8 +750,10 @@ def archive_members(directory: Path, method: str, case: dict, run: dict, route: 
 def collect(
     results: dict, tested_node: str, output: Path, sdk: Path, node: str,
     language_nodes: dict[str, str] | None = None,
+    *,
+    archive_direct: bool = False,
 ) -> None:
-    """Verify SDK results and store recipe, inputs and observations with Core."""
+    """Verify results and seal the recorded execution mode with Core."""
     method = path_key(results["method_id"])
     if output.exists():
         raise FileExistsError(output)
@@ -777,9 +779,12 @@ def collect(
                     raise ValueError(f"{scenario}/{mode}: duplicate route {route!r}")
                 identifiers.add((mode, route))
                 recorded = {"id": route, "mode": mode, "role": run["role"], "runtime": run["runtime"]}
-                if mode == "in-n4a":
-                    location = Path(scenario) / f"{route}.n4a"
-                    directory = stage / scenario / route
+                if mode == "out-n4a":
+                    recorded.update(recipe=run["recipe"], outputs=run["outputs"], metrics=run.get("metrics", {}))
+                if mode == "in-n4a" or archive_direct:
+                    folder = Path(scenario) if mode == "in-n4a" else Path(scenario) / "standalone"
+                    location = folder / f"{route}.n4a"
+                    directory = stage / folder / route
                     members = archive_members(directory, method, case, run, route)
                     jobs.append({
                         "manifest": str(directory / "manifest.json"),
@@ -791,9 +796,6 @@ def collect(
                         "receipt": str(published / location.with_suffix(".receipt.json")),
                     })
                     recorded["archive"] = location.as_posix()
-                else:
-                    # Direct runs retain their own execution mode and detailed outputs.
-                    recorded.update(recipe=run["recipe"], outputs=run["outputs"], metrics=run.get("metrics", {}))
                 routes.append(recorded)
             index.append({"id": scenario, "runs": routes, "comparisons": case.get("comparisons", [])})
         if not jobs:

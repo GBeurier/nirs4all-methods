@@ -460,7 +460,7 @@ def collect_campaign(out: Path, core: Path, node: str, requested: list[str]) -> 
                 )
 
         collect(
-            {"method_id": method, "cases": cases}, "learner", out / method, core, node
+            {"method_id": method, "cases": cases}, "learner", out / method, core, node, archive_direct=True
         )
         preview[method] = preview_entry(method, cases)
         print(f"{method}: {[case['comparisons'][0]['status'] for case in cases]}")
@@ -524,6 +524,7 @@ def collect_multibranch(out: Path, core: Path, node: str) -> None:
         out / MULTIBRANCH,
         core,
         node,
+        archive_direct=True,
     )
     write_json(out / "index.json", {MULTIBRANCH: preview_entry(MULTIBRANCH, cases)})
     print(f"{MULTIBRANCH}: {[case['comparisons'][0]['status'] for case in cases]}")
@@ -591,7 +592,7 @@ def preview_entry(method: str, cases: list[dict]) -> dict:
                 "kind": "prediction",
                 "language": "Python",
                 "native": f"{method}/{name}/python-binding.n4a",
-                "reference": f"{method}/{name}/python-reference.n4a",
+                "reference": f"{method}/{name}/standalone/python-reference.n4a",
                 "tolerance": check["tolerance"],
                 "comparison": check,
             }
@@ -604,7 +605,7 @@ def execute_case(method, name, inputs, factory, params, basis, equation, native,
     for role, route in (("reference", basis), ("binding", "sdk")):
         recipe = {
             "language": "Python",
-            "engine": "legacy",
+            "engine": "dag-ml" if route == "sdk" else "standalone",
             "compute_dtype": "float64",
             "pipeline": [
                 {
@@ -648,7 +649,7 @@ def execute_case(method, name, inputs, factory, params, basis, equation, native,
                 **result,
                 "id": f"python-{role}",
                 "role": role,
-                "mode": "in-n4a",
+                "mode": "in-n4a" if route == "sdk" else "out-n4a",
                 "recipe": recipe,
                 "runtime": runtime,
             }
