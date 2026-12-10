@@ -281,15 +281,18 @@ def archived_rust_case(source: dict, raw: dict, detail: dict, manifest: dict, ca
     """Verify one Rust run of an archived Python SDK spectra case and compare its spectra."""
     method = source["run"]["method"]
     identity, recorded = raw["runtime"], source["run"]["runtime"]
-    run_id = f"rust-core-{args.linkage}-{PORTABLE}"
+    build = getattr(args, "build", PORTABLE)
+    fixture_sha = getattr(args, "fixture_library_sha256", None) or library_sha
+    role = "binding" if build == PORTABLE else "variant"
+    run_id = f"rust-core-{args.linkage}-{build}"
     if (
         source["run"]["mode"] != "in-n4a"
         or source["run"]["role"] != "binding"
         or recorded.get("build_profile", PORTABLE) != PORTABLE
-        or recorded["native_library_sha256"] != library_sha
+        or recorded["native_library_sha256"] != fixture_sha
         or recorded["library_revision"] != args.revision
         or raw["id"] != run_id
-        or raw["role"] != "binding"
+        or raw["role"] != role
         or raw["mode"] != "in-n4a"
     ):
         raise ValueError(f"{case_id}: expected the portable Python SDK operand of the requested library")
@@ -298,13 +301,15 @@ def archived_rust_case(source: dict, raw: dict, detail: dict, manifest: dict, ca
         "dataset_sha256": source["datasetSha256"],
         "native_library_sha256": library_sha,
         "library_revision": args.revision,
-        "build_profile": PORTABLE,
+        "build_profile": build,
         "methods_binding_linkage": args.linkage,
         "execution_api": RUST_NAMED_AXIS_API if detail["recipe"]["inputProfile"] == NAMED_AXIS_PROFILE
         else TRANSFORM_API,
         "scope": SCOPE,
         "fitted_state_replay_exact": True,
     }
+    if build != PORTABLE:
+        expected["fixture_library_sha256"] = fixture_sha
     for key, value in expected.items():
         if identity.get(key) != value:
             raise ValueError(f"{case_id}: Rust did not verify the required {key}")
@@ -396,6 +401,8 @@ def archived_campaign(args) -> int:
     if args.named_axis:
         roles = {**roles, **SDK_WRAPPERS}
     host_flags = (["--named-axis"] if args.named_axis else []) + (["--positional-outputs"] if args.positional else [])
+    if args.build != PORTABLE:
+        host_flags += ["--fixture-build", args.build, args.fixture_library_sha256]
     manifest, manifest_runtime = rust_manifest(args, library_sha)
     selected = source_cases(SimpleNamespace(evidence=args.preview, method=args.method, positional=args.positional))
     by_method: dict[str, list] = {}
@@ -685,6 +692,8 @@ def main() -> int:
     parser.add_argument("--core-sdk", type=Path, required=True)
     parser.add_argument("--node", required=True)
     parser.add_argument("--linkage", choices=("linked", "dynamic"), default="dynamic")
+    parser.add_argument("--build", default=PORTABLE, help="Native build under test for archived fixtures")
+    parser.add_argument("--fixture-library-sha256", help="Pinned portable library of the source archive for a variant")
     parser.add_argument(
         "--named-axis", action="store_true",
         help="Also run methods that require only the axis fit input through Core's typed spectra API "
@@ -705,6 +714,8 @@ def main() -> int:
         "--method", action="append", help="Restrict to these catalog IDs"
     )
     args = parser.parse_args()
+    if args.build != PORTABLE and not (args.preview and args.fixture_library_sha256):
+        parser.error("--build variants require --preview and --fixture-library-sha256")
     args.cold_executable = [(linkage, Path(path)) for linkage, path in args.cold_executable]
     if args.preview is None:
         return matched_campaign(args)

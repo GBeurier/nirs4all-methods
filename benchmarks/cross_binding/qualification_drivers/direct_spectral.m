@@ -237,7 +237,12 @@ end
 end
 
 function model = fit_projection(method, params, x, y, aux)
-steps = {struct('method_id', method, 'params', params.selector), params.terminal};
+if isfield(params, 'steps')
+  steps = params.steps;
+  if isstruct(steps), steps = num2cell(steps); end
+else
+  steps = {struct('method_id', method, 'params', params.selector), params.terminal};
+end
 model = n4m.RolePipeline(steps, {}, struct('num_threads', 1));
 model.fit(x, y, aux);
 end

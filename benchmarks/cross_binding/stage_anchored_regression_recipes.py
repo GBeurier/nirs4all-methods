@@ -20,7 +20,18 @@ def main():
     for name in ("fixtures", "anchors", "io-sdk", "out"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--node", default="node")
+    parser.add_argument(
+        "--archived",
+        action="store_true",
+        help="Stage archived ordinary regression fixtures",
+    )
+    parser.add_argument("--exclude-cases", action="append", type=Path, default=[])
     args = parser.parse_args()
+    excluded = {
+        case["id"]
+        for path in args.exclude_cases
+        for case in json.loads(path.read_bytes())
+    }
     methods = {row["method_id"]: row for row in manifest()["methods"]}
     anchors = {
         (scope["method"], scope["scenario"], scope["fixture_sha256"])
@@ -34,8 +45,10 @@ def main():
     ]:
         method, scenario = scope["method"], scope["scenario"]
         info = methods.get(method, {})
-        if scope["operation"] != "prediction" or "regressor" not in info.get(
-            "roles", ()
+        if (
+            scope["operation"] != (None if args.archived else "prediction")
+            or "regressor" not in info.get("roles", ())
+            or f"{method}/{scenario}" in excluded
         ):
             continue
         route = next(route for route in scope["routes"] if route["route"] == "methods")
@@ -43,7 +56,14 @@ def main():
             continue
         data = read_record(args.fixtures, route["dataset"])
         fit, query = data["fit"], data["evaluate"]
-        fold, learner = read_record(args.fixtures, route["recipe"])["pipeline"]
+        recipe = read_record(args.fixtures, route["recipe"])
+        if (
+            set(data) != {"fit", "evaluate"}
+            or recipe.get("fit_influence")
+            or recipe.get("na_policy") == "ignore"
+        ):
+            continue
+        fold, learner = recipe["pipeline"]
         if fold["operator"] != "sklearn.model_selection.KFold":
             raise ValueError(f"{method}/{scenario}: unsupported calibration splitter")
         fit["y"] = np.asarray(fit["y"]).reshape(len(fit["sample_ids"]), -1).tolist()

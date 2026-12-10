@@ -27,6 +27,7 @@ def load(path):
 
 def cli_runs(root, expected_sha=None, family_filter=None):
     summary = load(root / "summary.json")
+    mode = summary.get("mode", "cli")
     if expected_sha:
         for runtime in summary["runtime"].values():
             mapped = runtime["mapped_libn4m"]
@@ -40,8 +41,8 @@ def cli_runs(root, expected_sha=None, family_filter=None):
         family = row["family"]
         if family_filter and family != family_filter:
             continue
-        identifier = f"cli-{family}"
-        if identifier in row["elapsed_ms"]:
+        identifier = f"{mode}-{family}"
+        if identifier in row.get("elapsed_ms", {}):
             path = root / f"{row['method']}_{row['scenario']}" / f"output-{family}.bin"
             yield (
                 (row["method"], row["scenario"]),
@@ -49,10 +50,13 @@ def cli_runs(root, expected_sha=None, family_filter=None):
                 family,
                 {
                     "id": identifier,
-                    "mode": "cli",
+                    "mode": mode,
                     "elapsed_ms": row["elapsed_ms"][identifier],
                     "timing_scope": row["timing_scope"],
                     "values": np.fromfile(path, dtype="<f8"),
+                    **(
+                        {"sdk_execution": row["sdk_execution"]} if mode == "sdk" else {}
+                    ),
                 },
             )
 
@@ -180,7 +184,7 @@ def python_runs(report, expected_sha):
 
 def merge_hosts(scopes, cli, sdk, octave, variants=()):
     observations = defaultdict(list)
-    sources = ([cli_runs(cli)] if cli else []) + [
+    sources = [cli_runs(root) for root in cli] + [
         sdk_runs(family, root) for family, root in sdk
     ]
     if octave:
@@ -190,7 +194,14 @@ def merge_hosts(scopes, cli, sdk, octave, variants=()):
             observations[key, fixture].append((family, run))
     for family, build, expected_sha, cli_root, sdk_root in variants:
         if family == "octave":
-            lanes = (octave_runs(cli_root, expected_sha),)
+            lanes = (
+                (octave_runs(cli_root, expected_sha),)
+                if cli_root == sdk_root
+                else (
+                    cli_runs(cli_root, expected_sha, family),
+                    cli_runs(sdk_root, expected_sha, family),
+                )
+            )
         elif family == "python":
             lanes = (
                 python_runs(cli_root, expected_sha),
@@ -236,4 +247,7 @@ def merge_hosts(scopes, cli, sdk, octave, variants=()):
                 binding_route=family.replace("-", "_"),
             )
             case["runs"][mode].append(run)
-            case["comparisons"].append(match_mode(case, mode, native, run, False))
+            edge = match_mode(case, mode, native, run, False)
+            if "terminal regressor" in run["timing_scope"]:
+                edge["timing_paired"] = False
+            case["comparisons"].append(edge)

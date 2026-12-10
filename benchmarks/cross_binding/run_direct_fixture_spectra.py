@@ -21,17 +21,23 @@ from benchmarks.cross_binding.run_matched_direct_spectral_hosts import (
     terminal_step,
     write_array_request,
 )
+from benchmarks.cross_binding.spectral_replay_evidence import WASM_TERMINAL
 
 LANGUAGES = {
     "r": "R",
     "js-wasm": "WASM",
+    "octave": "GNU Octave",
     "rust-linked": "Rust linked",
     "rust-dynamic": "Rust dynamic",
 }
 
 
 def plan(
-    source: Path, out: Path, capabilities: dict, archive_index: dict
+    source: Path,
+    out: Path,
+    capabilities: dict,
+    archive_index: dict,
+    octave_sdk: Path | None = None,
 ) -> tuple[list, dict]:
     requests = []
     observed = {}
@@ -64,6 +70,36 @@ def plan(
                 "scenario": {"id": key, "parameters": recipe["pipeline"][0]["params"]},
             }
             request, prepared = write_array_request(out, cell, capability, arrays)
+            if octave_sdk is not None:
+                pipeline = prepared["directory"] / "pipeline.json"
+                write_json(
+                    pipeline,
+                    {
+                        "pipeline": [
+                            {
+                                "operator": method,
+                                "params": {
+                                    "steps": [
+                                        {
+                                            "method_id": method,
+                                            "params": cell["scenario"]["parameters"],
+                                        },
+                                        {
+                                            "method_id": WASM_TERMINAL[
+                                                "class"
+                                            ].removeprefix("n4m:"),
+                                            "params": WASM_TERMINAL["params"],
+                                        },
+                                    ]
+                                },
+                            }
+                        ]
+                    },
+                )
+                request.update(
+                    sdk_recipe=str(pipeline),
+                    sdk_path=str(octave_sdk),
+                )
             requests.append(request)
             observed[key] = {
                 "fixture_sha256": hashlib.sha256(raw).hexdigest(),
@@ -79,10 +115,16 @@ def main() -> int:
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--rust-linked", type=Path)
     parser.add_argument("--rust-dynamic", type=Path)
+    parser.add_argument("--octave-package", type=Path)
+    parser.add_argument(
+        "--octave-sdk", type=Path, help="Execute the recipe in nirs4all.runHostPipeline"
+    )
     parser.add_argument("--family", choices=LANGUAGES, action="append", required=True)
     parser.add_argument("--revision", required=True)
     parser.add_argument("--node", default="node")
     args = parser.parse_args()
+    if args.octave_sdk is not None and args.family != ["octave"]:
+        parser.error("--octave-sdk requires --family octave")
     args.out.mkdir(parents=True)
     args.methods_sdk = args.methods_sdk.resolve(strict=True)
     methods = methods_manifest(args)
@@ -91,6 +133,7 @@ def main() -> int:
         args.out,
         methods,
         json.loads((args.source / "index.json").read_bytes()),
+        args.octave_sdk,
     )
     package = args.methods_sdk.parent
     library = args.library.resolve(strict=True)
@@ -111,6 +154,7 @@ def main() -> int:
         for host, payload in families.items()
     }
     rows = []
+    mode = "sdk" if args.octave_sdk is not None else "cli"
     for request in requests:
         method, scenario = request["id"].split("/", 1)
         plan_case = expected[request["id"]]
@@ -125,7 +169,11 @@ def main() -> int:
                 "variant": f"{LANGUAGES[host]} direct binding",
                 "fixture_sha256": plan_case["fixture_sha256"],
                 "family": host,
-                "timing_scope": "Direct host command after runtime load, including per-fixture input and output",
+                "timing_scope": "Public nirs4all Octave pipeline with a terminal regressor and held-out transform"
+                if mode == "sdk"
+                else "Octave binding fit with a terminal regressor and held-out transform"
+                if host == "octave"
+                else "Direct host command after runtime load, including per-fixture input and output",
             }
             if isinstance(actual, str):
                 rows.append({**row, "status": "error", "reason": actual})
@@ -142,7 +190,20 @@ def main() -> int:
                 continue
             delta = float(np.max(np.abs(actual - wanted), initial=0))
             status = "pass" if delta == 0 else "fail"
-            operand = f"cli-{host}"
+            operand = f"{mode}-{host}"
+            if mode == "sdk":
+                digest = hashlib.sha256(
+                    Path(request["sdk_recipe"]).read_bytes()
+                ).hexdigest()
+                if digest != entry["recipe_sha256"]:
+                    raise ValueError(
+                        f"{method}/{scenario}: Octave executed different recipe bytes"
+                    )
+                row["sdk_execution"] = {
+                    "entry_point": "nirs4all.runHostPipeline",
+                    "recipe_format": "json",
+                    "recipe_sha256": digest,
+                }
             rows.append(
                 {
                     **row,
@@ -165,6 +226,7 @@ def main() -> int:
         {
             "counts": counts,
             "observations": rows,
+            "mode": mode,
             "runtime": {name: result["runtime"] for name, result in families.items()},
         },
     )

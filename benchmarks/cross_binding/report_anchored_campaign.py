@@ -1190,7 +1190,7 @@ def project_scope(case):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--cli-spectra", type=Path)
+    parser.add_argument("--cli-spectra", type=Path, action="append", default=[])
     parser.add_argument(
         "--sdk-spectra",
         action="append",

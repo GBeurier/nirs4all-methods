@@ -644,7 +644,10 @@ fn main() -> Result<(), String> {
     }
     if args.first().map(String::as_str) == Some("--selector") {
         let [_, dataset, recipe, library_path, revision] = args.as_slice() else {
-            return Err("usage: n4m-rust-pls-qualification --selector DATASET RECIPE LIBN4M REVISION".into());
+            return Err(
+                "usage: n4m-rust-pls-qualification --selector DATASET RECIPE LIBN4M REVISION"
+                    .into(),
+            );
         };
         return selector::run(dataset, recipe, library_path, revision);
     }
@@ -668,10 +671,17 @@ fn main() -> Result<(), String> {
     // requires the axis fit input keeps its named fit-input refusal and a transform whose output
     // is not column aligned keeps its refusal.
     let (mut named_axis, mut positional) = (false, false);
+    let mut variant = None;
     loop {
         match args.first().map(String::as_str) {
             Some("--named-axis") => named_axis = true,
             Some("--positional-outputs") => positional = true,
+            Some("--fixture-build") => {
+                if variant.is_some() || args.len() < 3 {
+                    return Err("--fixture-build requires BUILD and PORTABLE_LIBRARY_SHA256".into());
+                }
+                variant = Some((args.remove(1), args.remove(1)));
+            }
             _ => break,
         }
         args.remove(0);
@@ -716,28 +726,47 @@ fn main() -> Result<(), String> {
         )
     };
     let mut build_source = serde_json::Map::new();
-    let build = match recorded["build_profile"].as_str() {
-        Some(build) => build,
-        // An archived Python SDK spectra preview omits the build profile of its
-        // portable run. Admit it only for the exact library bytes and revision
-        // that the archive records.
-        None if library_digest == library.sha.as_str() && library_revision == revision.as_str() => {
-            build_source.insert(
-                "build_profile_source".into(),
-                json!(
-                    "absent from the source run; portable preview operand of the \
-                    recorded native_library_sha256 and library_revision"
-                ),
+    let build = if let Some((build, fixture_sha256)) = variant.as_ref() {
+        if recorded["build_profile"].as_str().unwrap_or(PORTABLE_BUILD) != PORTABLE_BUILD
+            || library_digest != fixture_sha256.as_str()
+            || library_revision != revision.as_str()
+            || fixture_sha256 == &library.sha
+            || build == PORTABLE_BUILD
+        {
+            return Err(
+                "the variant requires a matching portable fixture and a different loaded library"
+                    .into(),
             );
-            PORTABLE_BUILD
         }
-        None => return Err("missing build profile".into()),
+        build_source.insert("fixture_library_sha256".into(), json!(fixture_sha256));
+        build
+    } else {
+        match recorded["build_profile"].as_str() {
+            Some(build) => build,
+            // An archived Python SDK spectra preview omits the build profile of its
+            // portable run. Admit it only for the exact library bytes and revision
+            // that the archive records.
+            None if library_digest == library.sha.as_str()
+                && library_revision == revision.as_str() =>
+            {
+                build_source.insert(
+                    "build_profile_source".into(),
+                    json!(
+                        "absent from the source run; portable preview operand of the \
+                    recorded native_library_sha256 and library_revision"
+                    ),
+                );
+                PORTABLE_BUILD
+            }
+            None => return Err("missing build profile".into()),
+        }
     };
     let role = if build == PORTABLE_BUILD {
         "binding"
     } else {
         "variant"
     };
+    let source_role = if variant.is_some() { "binding" } else { role };
     if named_axis && required_fit_inputs(&manifest_entry(method)?)? == ["axis"] {
         if !remaining.is_empty() {
             return Err("the named-axis profile takes no weight replay".into());
@@ -745,7 +774,7 @@ fn main() -> Result<(), String> {
         let stored: Value =
             serde_json::from_slice(member("result.json")?).map_err(|e| e.to_string())?;
         let mut measured =
-            named_axis::run(method, &dataset, &source_recipe, &source_run, &stored, role)?;
+            named_axis::run(method, &dataset, &source_recipe, &source_run, &stored, source_role)?;
         measured.runtime_extra.extend(build_source);
         return report(Receipt {
             measured,
@@ -839,7 +868,7 @@ fn main() -> Result<(), String> {
             .get("compute_dtype")
             .map_or(true, |dtype| dtype == "float64"),
     };
-    if source_run["role"] != role || source_run["mode"] != "in-n4a" || !compute_dtype {
+    if source_run["role"] != source_role || source_run["mode"] != "in-n4a" || !compute_dtype {
         return Err("unsupported source qualification profile".into());
     }
     let fit = &dataset["fit"];
