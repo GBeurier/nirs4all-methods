@@ -29,6 +29,28 @@ Each valid case has one timed observation after one warm-up. The reference is sc
 
 The same 67 standalone fixtures and the expected refusal also passed with each of the BLAS, OpenMP, combined BLAS and OpenMP, and CUDA libraries. These runs used the C++ CLI and the Python, R, Octave, linked Rust and dynamic Rust bindings. The binding endpoints resolved independently verified copies of the requested native libraries. The maximum relative RMSE against the independent reference, across these four builds and six routes, was $9.43 \times 10^{-14}$. WASM used the portable browser build.
 
+## Standalone CLI against R and Octave references
+
+All 58 direct package calls reproduced the corresponding archived reference predictions. The C++ C ABI CLI passed each comparison against those results. The maximum relative RMSE was $3.85 \times 10^{-11}$. The timed operation includes process startup, data transport, fitting and ordered prediction on each endpoint.
+
+| Method | Fixtures | Mean CLI (ms) | Mean reference (ms) | Reference / CLI | Mean relative RMSE |
+|---|---:|---:|---:|---:|---:|
+| models.ensembles.bagging_pls | 4 | 4.9051 | 119.07 | 24.28 | 1.4e-15 |
+| models.ensembles.boosting_pls | 4 | 4.7989 | 111.52 | 23.24 | 1.49e-15 |
+| models.ensembles.random_subspace_pls | 4 | 4.8033 | 117.24 | 24.41 | 1.18e-15 |
+| models.heads.pls_glm | 4 | 3.978 | 1029.2 | 258.7 | 4.69e-13 |
+| models.multiblock.mb_pls_standardized_simpls | 4 | 4.8412 | 966.17 | 199.6 | 1.65e-15 |
+| models.multiblock.mir_pls | 4 | 4.5989 | 98.77 | 21.48 | 1.66e-15 |
+| models.pls.cppls | 4 | 4.4849 | 122.66 | 27.35 | 1.54e-15 |
+| models.pls.kernel | 8 | 4.5441 | 332.69 | 73.21 | 4.81e-12 |
+| models.pls.opls | 2 | 4.2751 | 3109.4 | 727.3 | 2.32e-15 |
+| models.regularized.robust_pls | 2 | 3.7399 | 177.79 | 47.54 | 3.14e-15 |
+| models.sparse.fused_sparse_pls | 4 | 4.515 | 96.002 | 21.26 | 1.85e-15 |
+| models.sparse.group_sparse_pls | 4 | 4.9055 | 118.19 | 24.09 | 1.87e-15 |
+| models.sparse.sparse_simpls | 4 | 4.9528 | 105.71 | 21.34 | 1.92e-15 |
+| models.specialized.ecr | 4 | 4.7448 | 248.8 | 52.44 | 5.14e-16 |
+| models.specialized.missing_aware_nipals | 2 | 3.4439 | 103.01 | 29.91 | 1.67e-15 |
+
 ## Python SDK regression with DAG-ML
 
 186 passing pairs, 4 refused and 63 assigned to the external-reference and procedure-specific profiles below.
@@ -84,10 +106,10 @@ Separate forwarding witnesses observed BLAS calls on 127 fixtures in each BLAS-e
 - The strict Python classifier build lane recorded 32 runs across 8 fixtures. Maximum absolute class-output delta was 3.07e-12. The separate probability capture for QDA is recorded in its runtime.
 - The exact-candidate standalone CPU probe passed 3 of 3 cases.
 - The exact-candidate standalone CUDA probe passed 3 of 3 cases.
-- The Octave DAG adapter passed 178 of 178 compared regression fixtures, with 8 recorded refusals. The maximum absolute difference was 0. Each run attests the binary64 estimator inputs.
-- Octave's in-memory training-row opt-in passed 8 additional synthetic regressions. The results-only archives contain no fitted state.
+- The Octave DAG adapter reproduced 186 held-out predictions bit for bit on each of the five builds. Eight fixtures use the in-memory training-row option for synthetic calibration data. The results-only archives contain no fitted state. Each run attests its binary64 estimator inputs.
+- The R SDK's Methods role process adapter executed calibration REFIT and fresh target-free PREDICT for the same cohort. It agreed bit for bit on 168 fixtures per build across five builds. The 18 refusals cover named block inputs and the training-row export policy.
 - Python SDK DAG callbacks passed 58 comparisons against R and Octave libraries. The Python SDK scheduled their folds and refits. Five procedure-specific fixtures use the separate Methods controls below.
-- The Python SDK's multibranch DAG route reproduced all 3 standalone Methods controls bit for bit. The two MomentStack profiles also reproduced their own Methods controls for both OOF and held-out predictions.
+- The Python SDK DAG route passed 70 AOM and POP scenarios against their analytical or standalone controls. The 3 multibranch fixtures reproduced their standalone Methods controls bit for bit. Both MomentStack profiles reproduced their Methods controls for OOF and held-out predictions.
 - The R SDK native DAG smoke exercised CV, refit and prediction. A glmnet ridge trial used a penalty that differed after response scaling. The unpaired trial is outside the timing tables.
 
 ## Reproduction
