@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from collections import Counter
@@ -21,13 +22,22 @@ from benchmarks.cross_binding.run_prediction_qualification import sdk_prediction
 from benchmarks.cross_binding.run_transform_qualification import runtime_versions
 
 TIMING_SCOPE = "One nirs4all.run call including CV, calibration refit and prediction"
-PYTHON_PREFIXES = ("sklearn.", "numpy_reference.", "scipy.", "ikpls.", "tensorly.")
+PYTHON_PREFIXES = (
+    "sklearn.", "sklearn_reference.", "numpy_reference.", "scipy.", "ikpls_reference.",
+    "mbpls_reference.", "tensorly_reference.", "diplslib.",
+)
 
 
 def supports_recipe(path: Path) -> bool:
     with ZipFile(path) as archive:
         recipe = json.loads(archive.read("recipe.json"))
-    return recipe.get("language") == "Python" and recipe.get("compute_dtype") == "float64"
+    pipeline = recipe.get("pipeline", ())
+    return (
+        recipe.get("language") == "Python"
+        and recipe.get("compute_dtype") == "float64"
+        and len(pipeline) == 2
+        and pipeline[0].get("operator") == "sklearn.model_selection.KFold"
+    )
 
 
 def measure_pair(method, scenario, records, runtime):
@@ -110,7 +120,9 @@ def main():
     runtime = {
         **native,
         **sdk,
+        "engine": "dag-ml",
         "dag_ml": version("dag-ml"),
+        "qualification_source_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         "reference_packages": {name: version(name) for name in ("numpy", "scipy", "scikit-learn")},
         "timing_host": execution_host(),
         "threads": dict.fromkeys(("openmp", "openblas", "mkl", "rayon"), 1),
@@ -121,7 +133,7 @@ def main():
         parser.error("Set the four numeric execution thread limits to one before starting")
     observations = []
     timing = {}
-    for method in sorted(args.method or index):
+    for method in sorted(args.method or (key for key in index if key.startswith("models."))):
         planned = []
         for case in index[method]["cases"]:
             if case["id"].endswith("-matched-routes"):
@@ -147,7 +159,7 @@ def main():
                     continue
                 try:
                     case = measure_pair(method, scenario, pair, runtime)
-                except (ArithmeticError, ImportError, RuntimeError, TypeError, ValueError) as error:
+                except (ArithmeticError, ImportError, KeyError, RuntimeError, TypeError, ValueError) as error:
                     observations.append({
                         **identity, "status": "refused",
                         "reason": f"{type(error).__name__}: {error}",
