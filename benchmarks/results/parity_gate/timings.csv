@@ -1,4 +1,0 @@
-method,n_samples,n_features,pls4all_ms,pls4all_min_ms,python_ref_ms,python_ref_lib,r_ref_ms,r_ref_lib,binding_overhead_vs_py_pct,binding_overhead_vs_r_pct,repeats,status
-sparse_simpls,200,50,0.341,0.341,nan,(none),108.437,spls,nan,-99.7,1,ok
-cars_select,200,40,7.055,7.055,nan,(none),3269.461,enpls,nan,-99.8,1,ok
-shaving_select,200,40,2.611,2.611,nan,(none),1391.304,plsVarSel,nan,-99.8,1,ok

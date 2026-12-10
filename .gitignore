@@ -134,9 +134,9 @@ docs/_build/
 # Playwright MCP scratch dir (browser-automation artifacts, not project content)
 .playwright-mcp/
 
-# Self-consistency gate run artifact (verdict JSON; the gate is the exit code,
-# nothing consumes the file — regenerated each `make parity-paper-only`).
-parity/results/self_consistency.json
+# Generated parity and benchmark results
+parity/results/
+benchmarks/results/
 
 # Generated dual-package dirs (bindings/python/scripts/make_python_package.py)
 bindings/python_nirs4all_methods/
@@ -197,10 +197,6 @@ benchmarks/cross_binding/aom_staged_full57_20260608_recall_characterization.md
 benchmarks/cross_binding/aom_staged_oracle_comparison.md
 benchmarks/cross_binding/aom_staged_real_cohort_diesel_pls_many_batched_cuda_smoke_oracle_compare.md
 benchmarks/cross_binding/moment_gpu_crossover.md
-benchmarks/results/aom_global/summary.md
-benchmarks/results/matrix/summary.md
-benchmarks/results/parity_gate/summary.md
-benchmarks/results/pls_regression/summary.md
 bindings/_archive/android/ARCHIVED.md
 bindings/_archive/android/README.md
 bindings/_archive/dotnet/README.md

@@ -47,7 +47,7 @@ The counts must share integration time, averaging and gain, or be normalized (ra
 
 ### Implementation
 
-The native `preprocessing.signal_conversion.reflectance_from_references` transformer is exposed as ReflectanceFromReferences in Python and JS and as n4m_reflectance_from_references in R (project 1.5.2, ABI 2.24.0 unchanged). External-reference parity: identical to `prospectr::readASD` and `asdreader::get_spectra` reflectance on three real ASD files; vendor comparison (parity/results/spectral_conversions_vendor.json): identical to AvaSoft 6/7 binary files and OceanView output, within the 2-decimal rounding of SVC files; AvaSoft 8 text exports differ by up to 0.6 % (undocumented vendor processing).
+The native `preprocessing.signal_conversion.reflectance_from_references` transformer is exposed as ReflectanceFromReferences in Python and JS and as n4m_reflectance_from_references in R. The qualification tools can compare matched sample, white and dark inputs with independent R readers and vendor output.
 
 ### Sources and provenance
 

@@ -137,7 +137,7 @@ test-matlab-binding:
 METHOD ?= all
 REF ?= n4m_self
 
-# Binding/reference parity summary over the committed results (parity/results).
+# Summarize locally generated binding/reference parity results.
 parity:
 	python parity/comparator/run.py --method $(METHOD)
 

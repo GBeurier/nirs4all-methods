@@ -1,8 +1,4 @@
-"""Phase-C-minimal gate: the parity comparator summary is well-formed and its
-totals are consistent with the per-method verdicts. Validates the committed
-`parity/results/latest.json` (no result CSVs needed); also smoke-tests the
-generator when the result CSVs are present.
-"""
+"""Check parity summary construction and refusal of missing measurements."""
 from __future__ import annotations
 
 import json
@@ -13,15 +9,22 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[3]
-LATEST = REPO / "parity" / "results" / "latest.json"
 RESULTS = REPO / "benchmarks" / "cross_binding" / "results"
 
 
-@pytest.fixture(scope="module")
-def summary() -> dict:
-    if not LATEST.exists():
-        pytest.skip(f"{LATEST} not present (run `make parity`)")
-    return json.loads(LATEST.read_text())
+@pytest.fixture
+def summary(monkeypatch, tmp_path) -> dict:
+    from parity.comparator import run
+    import build_landing
+
+    methods = {
+        "pcr": {"reference": {"exact": 2}, "binding": {"exact": 5}, "divergence": 0},
+        "pls": {"reference": {"exact": 4}, "binding": {"exact": 7}, "divergence": 0},
+    }
+    monkeypatch.setattr(build_landing, "build_payload", lambda _: {
+        "payload": {"generated_at": None, "method_scores": methods},
+    })
+    return run.build_summary(tmp_path)
 
 
 def test_summary_shape(summary):

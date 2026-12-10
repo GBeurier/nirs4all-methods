@@ -38,7 +38,7 @@ Per [`bindings/SPEC.md`](../../bindings/SPEC.md), the new binding must implement
 ### Inter-binding parity
 
 - [ ] `rmse_rel < 1e-12` vs C++ raw across the catalog
-- [ ] Verdict report committed under `parity/results/_bindings/<lang>/`
+- [ ] Fresh verdict report linked from the pull request as a CI artifact
 
 ### Native packaging
 
