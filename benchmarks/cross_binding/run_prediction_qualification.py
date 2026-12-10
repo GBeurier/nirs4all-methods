@@ -1032,11 +1032,19 @@ def sdk_predictions(
         for warning in caught
         if warning.category.__name__ == "LegacyEngineUsageWarning"
     ]
-    if (
-        len(engine_receipts) != 1
-        or engine_receipts[0]["engine"] != "legacy"
-        or len(records) != 1
+    if recipe["engine"] == "dag-ml":
+        if result.execution_engine != "dag-ml" or engine_receipts:
+            raise ValueError(f"{case}: SDK did not attest strict DAG-ML execution")
+        engine_receipt = {"engine": result.execution_engine, "lane": result.execution_lane}
+    elif (
+        recipe["engine"] == "legacy"
+        and len(engine_receipts) == 1
+        and engine_receipts[0]["engine"] == "legacy"
     ):
+        engine_receipt = engine_receipts[0]
+    else:
+        raise ValueError(f"{case}: SDK did not attest the requested engine")
+    if len(records) != 1:
         raise ValueError(
             f"{case}: expected one full-calibration refit from the requested SDK route"
         )
@@ -1102,7 +1110,7 @@ def sdk_predictions(
             }
         ],
         "metrics": {"heldout_rmse": float(np.sqrt(np.mean(np.square(residuals))))},
-        "engine_receipt": engine_receipts[0],
+        "engine_receipt": engine_receipt,
         "elapsed_ms": elapsed_ms,
     }
 
@@ -1142,7 +1150,7 @@ def archived_refit_sample_weight(source: dict, data: dict) -> tuple[list[float],
                      "runner_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
 
 
-def evaluate_scenario(scenario: Scenario, runtime: dict) -> dict:
+def evaluate_scenario(scenario: Scenario, runtime: dict, *, engine: str = "legacy") -> dict:
     if scenario.method == "pls_glm":
         case = next(
             case
@@ -1286,6 +1294,7 @@ def evaluate_scenario(scenario: Scenario, runtime: dict) -> dict:
             )
         )
     for route in recipes:
+        route["recipe"]["engine"] = engine
         result = sdk_predictions(scenario.id, inputs, route["recipe"])
         receipt = result.pop("engine_receipt")
         elapsed_ms = result.pop("elapsed_ms")
@@ -1566,6 +1575,10 @@ def main() -> int:
     parser.add_argument("--core-sdk", type=Path, required=True)
     parser.add_argument("--node", default="node")
     parser.add_argument(
+        "--engine", choices=("dag-ml", "legacy"),
+        help="Select the engine for fresh runs. Replays use the archive's engine.",
+    )
+    parser.add_argument(
         "--scenario", action="append", choices=[s.id for s in SDK_SCENARIOS]
     )
     parser.add_argument(
@@ -1641,6 +1654,8 @@ def main() -> int:
             "--extended-models selects a fresh campaign and cannot be combined with --scenario or --replay"
         )
     if args.replay:
+        if args.engine:
+            parser.error("--engine applies to fresh runs only")
         if args.scenario:
             parser.error(
                 "--scenario selects fresh runs. An archive already identifies its scenario."
@@ -1774,7 +1789,7 @@ def main() -> int:
             )
         else:
             try:
-                details = evaluate_scenario(scenario, runtime)
+                details = evaluate_scenario(scenario, runtime, engine=args.engine or "legacy")
                 by_method[method_id].append(details)
                 observation.update(details["comparisons"][0])
             except (ArithmeticError, RuntimeError, TypeError, ValueError) as error:
