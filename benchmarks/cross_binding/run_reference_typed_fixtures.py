@@ -180,7 +180,7 @@ def direct_classification(inputs: dict, recipe: dict, *, native_runner=None) -> 
     return class_output(inputs, field, values, labels)
 
 
-def direct_selection(inputs: dict, recipe: dict) -> dict:
+def direct_selection(inputs: dict, recipe: dict, *, native_runner=None) -> dict:
     cal, holdout = (inputs[role] for role in ("fit", "evaluate"))
     x, query = (np.asarray(block["x"], dtype=np.float32) for block in (cal, holdout))
     y = np.asarray(cal["y"], dtype=np.float32).reshape(len(x), -1)
@@ -193,6 +193,7 @@ def direct_selection(inputs: dict, recipe: dict) -> dict:
         step["operand"],
         cal.get("fold_ids"),
         step.get("alternative"),
+        native_probe=native_runner,
     )
     model.fit(x, y)
     return {

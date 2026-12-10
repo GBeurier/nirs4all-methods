@@ -11,6 +11,8 @@ from pathlib import Path
 from time import perf_counter
 from unittest.mock import patch
 
+import numpy as np
+
 from benchmarks.cross_binding.execution_host import execution_host
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_DIAGNOSTIC_OPERATOR,
@@ -18,6 +20,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     compare_diagnostic_outputs,
     compare_fold_outputs,
     compare_retention,
+    compare_selection,
     write_json,
 )
 from benchmarks.cross_binding.qualify_spectral_variants import identify_build
@@ -36,8 +39,10 @@ from benchmarks.cross_binding.run_reference_typed_fixtures import (
     direct_diagnostic,
     direct_folds,
     direct_retention,
+    direct_selection,
     operands,
 )
+from benchmarks.cross_binding.run_selector_qualification import sdk_select
 from benchmarks.cross_binding.run_splitter_qualification import sdk_split
 
 DIRECT = {
@@ -45,6 +50,7 @@ DIRECT = {
     "retention": direct_retention,
     "classification": direct_classification,
     "diagnostics": direct_diagnostic,
+    "selection": direct_selection,
 }
 SDK = {"folds": sdk_split, "retention": sdk_filter, "classification": sdk_classify}
 
@@ -71,11 +77,11 @@ def native_diagnostic_configuration(recipe, build, runner, observed):
 
 def run_native(operation, scenario, inputs, recipe, profile, build, observed):
     meta = build["metadata"]
-    retention = operation == "retention"
+    probe_operation = operation in {"retention", "selection"}
     runner = {
         "executable": str(
             build["probe"]
-            if retention
+            if probe_operation
             else build["probe"].with_name("n4m_standalone_role_runner")
         ),
         "library": str(build["library_path"]),
@@ -101,6 +107,10 @@ def run_native(operation, scenario, inputs, recipe, profile, build, observed):
         elapsed = (perf_counter() - started) * 1000
         if operation == "diagnostics":
             pipeline, receipt, sdk_ms = sdk_diagnostic(inputs, recipe, native=runner)
+        elif operation == "selection":
+            pipeline, receipt, sdk_ms = sdk_select(
+                scenario, inputs, recipe, native_probe=runner
+            )
         else:
             pipeline, receipt, sdk_ms = SDK[operation](
                 scenario, inputs, recipe, native_runner=runner
@@ -202,6 +212,38 @@ def evaluate(scope, fixtures, raw, builds):
                 continue
             external = other["role"] == "reference"
             left, right = (native, other) if external else (other, native)
+            if operation == "selection":
+                result = compare_selection(left["output"], right["output"])
+                selected_left = set(left["output"]["selected_columns"])
+                selected_right = set(right["output"]["selected_columns"])
+                edges.append(
+                    {
+                        "mode": mode,
+                        "left": left["id"],
+                        "right": right["id"],
+                        "delta": len(selected_left ^ selected_right),
+                        "metric": "Selected column differences",
+                        "atol": 0,
+                        "status": "pass" if result["passed"] else "fail",
+                    }
+                )
+                if selected_left == selected_right:
+                    a, b = (
+                        np.asarray(run["output"]["values"]) for run in (left, right)
+                    )
+                    if a.shape == b.shape:
+                        edges.append(
+                            {
+                                "mode": mode,
+                                "left": left["id"],
+                                "right": right["id"],
+                                "delta": float(np.max(np.abs(a - b), initial=0)),
+                                "metric": "Selected values absolute error",
+                                "atol": 0,
+                                "status": "pass" if np.array_equal(a, b) else "fail",
+                            }
+                        )
+                continue
             if operation == "classification":
                 tolerance = scope["tolerance"] if external else 1e-12
                 delta = classification_check(
