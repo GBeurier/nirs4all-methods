@@ -296,7 +296,7 @@ def require_build(runtime: dict, build: str) -> None:
         )
 
 
-def get_case(index: dict, selection: str, root: Path, core: Path, node: str) -> tuple:
+def get_case(index: dict, selection: str, root: Path, core: Path, node: str, *, strict_dag: bool = False) -> tuple:
     method, scenario = map(path_key, selection.split(":", 1))
     (case,) = (row for row in index[method]["cases"] if row["id"] == scenario)
     (native, reference) = (
@@ -312,7 +312,10 @@ def get_case(index: dict, selection: str, root: Path, core: Path, node: str) -> 
             role,
         ):
             raise ValueError(f"{selection}: incorrect archived recipe")
-        if record["recipe"].get("engine") != "legacy":
+        engine = "dag-ml" if strict_dag else "legacy"
+        if record["recipe"].get("engine") != engine or (
+            strict_dag and run["runtime"].get("engine_receipt", {}).get("engine") != engine
+        ):
             raise ValueError(
                 f"{selection}: this driver requires paired Python SDK recipes"
             )
@@ -348,10 +351,20 @@ def measure(case: tuple, args, builds: dict[str, Path], logs: Path) -> tuple[str
     method, scenario, native, reference, tolerance = case
     archive_base = f"{method}-{scenario}"
     runs = []
-    for build, library, candidate in (
-        (PORTABLE, builds[PORTABLE], reference),
-        *((build, library, native) for build, library in builds.items()),
-    ):
+    operands = [(build, library, native) for build, library in builds.items()]
+    if args.strict_dag:
+        reference_runtime = reference["run"]["runtime"]
+        runs.append({
+            **reference["result"],
+            "id": "python-reference",
+            "role": "reference",
+            "mode": "in-n4a",
+            "recipe": reference["recipe"],
+            "runtime": {**reference_runtime, "input_archive_sha256": reference["sha256"]},
+        })
+    else:
+        operands.insert(0, (PORTABLE, builds[PORTABLE], reference))
+    for build, library, candidate in operands:
         independent = candidate is reference
         role = "reference" if independent else "binding"
         suffix = role if independent or build == PORTABLE else build
@@ -712,6 +725,8 @@ def main() -> int:
     parser.add_argument("--core-sdk", type=Path)
     parser.add_argument("--node", default="node")
     parser.add_argument("--case", action="append", default=[])
+    parser.add_argument("--strict-dag", action="store_true",
+                        help="Measure the build variants of an attested DAG-ML pair")
     parser.add_argument(
         "--pls-svd",
         action="store_true",
@@ -775,7 +790,7 @@ def main() -> int:
     builds = {key: parsed[key] for key in BUILDS if key in parsed}
     index = json.loads((args.preview / "index.json").read_bytes())
     selected = [
-        get_case(index, text, args.preview, args.core_sdk, args.node)
+        get_case(index, text, args.preview, args.core_sdk, args.node, strict_dag=args.strict_dag)
         for text in args.case
     ]
     for method, case, native, _, _ in selected:
