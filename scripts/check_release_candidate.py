@@ -80,15 +80,17 @@ def failures_for(
 
         runs_by_recency = sorted(candidates, key=lambda row: row["id"], reverse=True)
         run = runs_by_recency[0]
-        # A fast-forward to main can repeat the checks already completed on RC.
-        if (
-            run["head_branch"] == "main"
-            and run["status"] != "completed"
-            and len(runs_by_recency) > 1
-        ):
+        # Main can repeat a gate already completed for this exact RC revision.
+        if run["head_branch"] == "main" and len(runs_by_recency) > 1:
             previous = runs_by_recency[1]
             if previous["head_branch"].startswith("rc/") and previous["status"] == "completed":
-                run = previous
+                if run["status"] != "completed":
+                    run = previous
+                elif run["conclusion"] == "cancelled" and previous["conclusion"] == "success":
+                    jobs = api(f"repos/{repo}/actions/runs/{run['id']}/jobs?filter=latest&per_page=100")["jobs"]
+                    incomplete = {None, "success", "skipped", "cancelled", "neutral"}
+                    if all(job["conclusion"] in incomplete for job in jobs):
+                        run = previous
         if run["status"] != "completed" or run["conclusion"] != "success":
             state = run["conclusion"] or run["status"]
             failures.append(f"{workflow}: {state} ({run['html_url']})")
