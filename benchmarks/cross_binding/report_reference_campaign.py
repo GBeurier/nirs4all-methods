@@ -316,6 +316,9 @@ def edge_rows(row: dict, scope: dict, lane: str):
                 for k, name in DELTA_FIELDS.items()
                 if field.get(k) is not None
             }
+            if field.get("delta") is not None:
+                metric = field["metric"]
+                metrics[DELTA_FIELDS.get(metric, metric)] = field["delta"]
             if field.get("fold_relative_rmse", field.get("fold_deltas")):
                 metrics["maximum fold delta"] = max(
                     field.get("fold_relative_rmse", field.get("fold_deltas"))

@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 import re
+from collections import defaultdict
 from pathlib import Path
 
 
@@ -27,6 +28,7 @@ def check(site: Path, expected_digest: str) -> None:
     if hashlib.sha256(measurements.read_bytes()).hexdigest() != expected_digest:
         raise ValueError("The published measurements differ from the approved digest")
     summary = json.loads(downloads["reference-campaign-summary.json"].read_bytes())
+    method_rows = defaultdict(list)
     with measurements.open(newline="", encoding="utf-8") as stream:
         count = 0
         for count, row in enumerate(csv.DictReader(stream), start=1):
@@ -34,19 +36,38 @@ def check(site: Path, expected_digest: str) -> None:
                 not re.fullmatch(r"[a-f0-9]{64}", row["fixture_sha256"])
                 or not row["left"]
                 or not row["right"]
+                or not row["delta"]
+                or not math.isfinite(float(row["delta"]))
                 or not all(
                     math.isfinite(float(row[k])) and float(row[k]) >= 0
                     for k in ("left_ms", "right_ms")
                 )
             ):
                 raise ValueError(
-                    f"Measurement {count} is missing fixture, operand or timing data"
+                    f"Measurement {count} is missing fixture, operand, delta or timing data"
                 )
+            method_rows[row.pop("method")].append(row)
     if not count or count != summary["measurement_rows"]:
         raise ValueError(
             "The published CSV row count does not match the coverage summary"
         )
     static = site / "_static"
+    matrix = (site / "validation.html").read_text(encoding="utf-8")
+    details = re.findall(
+        r'data-measurements="_static/reference-campaign/([^"/]+)\.json"', matrix
+    )
+    if len(details) != len(method_rows) or set(details) != method_rows.keys():
+        raise ValueError(
+            "The published validation matrix does not cover every measured method exactly once"
+        )
+    for method, rows in method_rows.items():
+        if (
+            json.loads((static / "reference-campaign" / f"{method}.json").read_bytes())
+            != rows
+        ):
+            raise ValueError(
+                f"The published matrix measurements differ from the approved CSV for {method}"
+            )
     for pattern in (
         "*.n4a",
         "*.n4a.gz",

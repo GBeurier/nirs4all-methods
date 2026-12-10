@@ -1,0 +1,53 @@
+{% set groups = reference_campaign.groups %}
+{% set routes = reference_campaign.routes %}
+{% set states = {"validated": "Pass", "warning": "Warning", "measured": "Measured", "pending": "No measurement", "failed": "Fail"} %}
+{% set marks = {"validated": "✓", "warning": "≈", "measured": "◐", "pending": "–", "failed": "×"} %}
+{% set styles = {"validated": "pass", "warning": "caveat", "measured": "partial", "pending": "na", "failed": "fail"} %}
+{% macro indicator(cell) %}
+{% set label = states[cell.status] ~ (" · " ~ cell.count ~ " fixture profiles" if cell.count else "") %}
+<span class="n4-validation-led is-{{ styles[cell.status] }}" role="img" title="{{ label | e }}" aria-label="{{ label | e }}"><span aria-hidden="true">{{ marks[cell.status] }}</span></span>
+{% endmacro %}
+<div class="intro"><div><h1>Validation matrix</h1>
+<p>Methods 1.6.1 reference campaign. Open Measurements for individual fixtures, bindings, builds, deltas and elapsed times.</p></div>
+<a class="n4-validation-download" href="{{ pathto('benchmarks/local-qualification-1-6-1') }}">Campaign report and CSV</a></div>
+<div class="n4-validation-controls">
+  <label>Method <input type="search" id="validation-search" placeholder="Name, path, or family"></label>
+  <label>Family <select id="validation-category"><option value="">All families</option>{% for family in groups %}<option>{{ family | e }}</option>{% endfor %}</select></label>
+  <label>Status <select id="validation-status"><option value="">All results</option>{% for key, name in states.items() %}<option value="{{ key }}">{{ name }}</option>{% endfor %}</select></label>
+</div>
+<p class="n4-validation-legend" aria-label="Validation legend">
+  {% for key, name in states.items() %}{{ indicator({"status": key, "count": 0}) }} {{ name }}{% if not loop.last %} · {% endif %}{% endfor %}
+</p>
+<p id="validation-count" role="status">{{ reference_campaign.method_count }} methods</p>
+{% set width = 1 + routes | length %}
+<div class="n4-validation-scroll" role="region" aria-label="Validation matrix" tabindex="0">
+<table class="n4-validation-matrix" aria-label="Method validation matrix">
+<colgroup span="1"></colgroup><colgroup span="{{ width }}"></colgroup><colgroup span="{{ width }}"></colgroup><colgroup span="1"></colgroup>
+<thead><tr><th scope="col" rowspan="2" class="n4-validation-method">Method</th>
+<th scope="colgroup" colspan="{{ width }}">CLI</th><th scope="colgroup" colspan="{{ width }}" class="n4-validation-mode-start">n4a</th>
+<th scope="col" rowspan="2">Details</th></tr>
+<tr>{% for mode in ('cli', 'sdk') %}<th scope="col"{% if mode == 'sdk' %} class="n4-validation-mode-start"{% endif %}>Status</th>
+{% for _, short, name in routes %}<th scope="col"><abbr title="{{ name | e }}">{{ short }}</abbr></th>{% endfor %}
+{% endfor %}</tr></thead>
+{% for family, rows in groups.items() %}<tbody data-category="{{ family | e }}">
+<tr class="n4-validation-group"><th scope="rowgroup" colspan="{{ 2 + width * 2 }}">{{ family | e }} <small>{{ rows | length }}</small></th></tr>
+{% for row in rows %}<tr data-status="{{ row.cells.cli.overall.status }}" data-sdk-status="{{ row.cells.sdk.overall.status }}" data-search="{{ (row.id ~ ' ' ~ row.name ~ ' ' ~ row.family) | e }}">
+<th scope="row"><a href="{{ row.documentation | e }}">{{ row.name | e }}</a><small>{{ row.id | e }}</small></th>
+{% for mode in ('cli', 'sdk') %}<td{% if mode == 'sdk' %} class="n4-validation-mode-start"{% endif %}>{{ indicator(row.cells[mode].overall) }}</td>
+{% for key, _, _ in routes %}<td>{{ indicator(row.cells[mode][key]) }}</td>{% endfor %}{% endfor %}
+<td><button type="button" data-measurements="{{ pathto('_static/reference-campaign/' ~ row.id ~ '.json', 1) }}" data-method="{{ row.name | e }}" aria-label="{{ row.name | e }} measurements">{{ row.measurements }} measurements</button></td>
+</tr>{% endfor %}</tbody>{% endfor %}
+</table></div>
+<dialog id="campaign-measurements" aria-labelledby="campaign-method">
+<div class="campaign-detail-title"><h2 id="campaign-method">Measurements</h2><form method="dialog"><button type="submit" autofocus>Close</button></form></div>
+<div class="n4-validation-controls">
+  <label>Fixture <select id="campaign-fixture"><option value="">All fixtures</option></select></label>
+  <label>Variant <select id="campaign-variant"><option value="">All variants</option></select></label>
+  <label>Comparison <select id="campaign-mode"><option value="">All comparisons</option><option value="cli">CLI</option><option value="sdk">n4a</option><option value="cross">CLI / n4a</option></select></label>
+</div>
+<p id="campaign-count" role="status"></p>
+<div class="n4-validation-scroll" role="region" aria-label="Comparison measurements" tabindex="0">
+<table class="campaign-detail-table"><thead><tr>
+  {% for label in ('Fixture', 'Variant', 'Comparison', 'Field and metric', 'Delta', 'Tolerance', 'Left (ms)', 'Right (ms)', 'Verdict', 'Timing scope and notes') %}<th scope="col">{{ label }}</th>{% endfor %}
+</tr></thead><tbody></tbody></table></div>
+</dialog>

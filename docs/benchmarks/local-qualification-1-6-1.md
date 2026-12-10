@@ -1,5 +1,7 @@
 # Methods 1.6.1 reference campaign
 
+Open the <a href="../validation.html">validation matrix</a> to inspect results by method and execution mode.
+
 {download}`Download the scenario measurements <reference-campaign-measurements.csv>`
 or {download}`read the coverage counts <reference-campaign-summary.json>`. The CSV
 contains a row per numeric comparison field, including the dataset SHA-256,

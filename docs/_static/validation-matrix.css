@@ -49,3 +49,13 @@
 .n4-validation-led.is-na { border-color: transparent; }
 @media (max-width: 600px) { .n4-validation-scroll { max-height: 67vh; } }
 .n4-validation [hidden] { display: none !important; }
+#campaign-measurements { width: min(96vw, 1280px); max-width: 100%; max-height: 90vh; padding: 14px; border: 1px solid #9fb5bd; border-radius: 8px; color: #173549; }
+#campaign-measurements::backdrop { background: rgb(16 39 52 / 54%); }
+#campaign-measurements .n4-validation-controls { position: static; }
+#campaign-measurements .n4-validation-controls select { max-width: min(70vw, 330px); text-overflow: ellipsis; }
+.campaign-detail-title { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.campaign-detail-title h2 { margin: 0; }
+.campaign-detail-table { width: 100%; min-width: 920px; border-collapse: separate; border-spacing: 0; font-size: 12px; }
+.campaign-detail-table thead { position: sticky; top: 0; background: #eaf3f3; }
+.campaign-detail-table :is(td, th) { padding: 6px; border-bottom: 1px solid #d5e0e5; text-align: left; vertical-align: top; }
+.campaign-detail-table th small { display: block; min-width: 9em; max-width: 15em; overflow-wrap: anywhere; font-weight: normal; }

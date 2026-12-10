@@ -77,6 +77,10 @@ from comparison_standalone import (
     standalone_protocols,
 )
 from method_parity_protocols import protocol_sections, sdk_protocol_section
+from reference_campaign_matrix import (
+    publish_reference_campaign,
+    reference_campaign_matrix,
+)
 
 from benchmarks.cross_binding.qualify_compute_variants import (
     CUDA_ARTIFACT,
@@ -713,6 +717,10 @@ def configure_comparison(app, docs):
         if public_revision and routes:
             raise ValueError(f"{len(routes)} standalone route comparisons remain open on the shared fixtures")
     inventory = validation_inventory(views.get("predict", {"methods": []}), reports, matrix, routes)
+    campaign = None
+    if not predict_path and not direct_path:
+        campaign = reference_campaign_matrix(docs / "benchmarks", views["catalog"]["methods"])
+        app.config.html_context["reference_campaign"] = {key: campaign[key] for key in ("groups", "routes", "method_count")}
     direct_binding_gaps = {row["id"]: missing for group in inventory for row in group["rows"]
                            if (missing := native_binding_gaps(row))}
     if public_revision and direct_binding_gaps:
@@ -745,6 +753,8 @@ def configure_comparison(app, docs):
         out = Path(app.outdir) / "_static"
         out.mkdir(exist_ok=True)
         _stage_ui(package, out)
+        if campaign is not None:
+            publish_reference_campaign(out, campaign)
         stage_pipeline_preview(pipeline_preview, pipeline_entries, docs.parent, out, methods)
         from scripts.stage_qualified_site import SITE_SOURCE_RECEIPT
 

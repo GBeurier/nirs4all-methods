@@ -11,6 +11,9 @@
 {% set nav_active = 'validation' %}{% include 'comparison_nav.html' %}
 </div></header>
 <main class="shell n4-validation">
+{% if reference_campaign %}
+{% include 'reference_campaign_matrix.html' %}
+{% else %}
 <div class="intro"><div><h1>Validation matrix</h1><p>Open a method to inspect the comparisons in either mode. The CSV reports open standalone binding checks and open pipeline checks separately.</p></div>
 {% if validation_inventory %}<a class="n4-validation-download" href="{{ pathto('_static/method-validation.csv', 1) }}" download>Download CSV ↓</a>{% endif %}</div>
 {% if validation_inventory %}
@@ -88,4 +91,5 @@
 </tr>{% endfor %}</tbody>{% endfor %}
 </table></div>
 {% else %}<p>This documentation build has no matching validation report.</p>{% endif %}
+{% endif %}
 </main></body></html>
