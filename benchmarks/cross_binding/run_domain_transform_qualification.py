@@ -5,8 +5,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
-import subprocess
 import sys
 import warnings
 from collections import defaultdict
@@ -164,39 +162,6 @@ class ExternalParameterReference:
         return X - np.outer(d - self.center_, self.coefficients_)
 
 
-_ASTROPY_SCRIPT = """
-from importlib.metadata import version
-import json
-import sys
-import astropy.units as u
-from astropy.constants import c
-import numpy as np
-
-record = json.load(sys.stdin)
-units = {"nm": u.nm, "cm-1": u.cm**-1}
-source, target = record["source_unit"], record["target_unit"]
-source_unit, target_unit = units[source], units[target]
-in_axis = np.array(record["axis"]) * source_unit
-out_axis = in_axis.to_value(target_unit, equivalencies=u.spectral())
-scale = np.ones(len(in_axis))
-if record["spectral_density"]:
-    flux = u.W / u.m**2
-    physical_flux = scale * flux / source_unit
-    equivalency = u.spectral_density(in_axis)
-    c_cm = c.to(u.cm / u.s)
-    if source == "cm-1":
-        physical_flux = (physical_flux / c_cm).to(flux / u.Hz)
-    if target == "cm-1":
-        physical_flux = physical_flux.to(flux / u.Hz, equivalencies=equivalency) * c_cm
-    scale = physical_flux.to_value(flux / target_unit, equivalencies=equivalency)
-order = np.argsort(out_axis)
-print(json.dumps({
-    "axis": out_axis[order].tolist(), "columns": order.tolist(),
-    "scale": scale.tolist(), "astropy": version("astropy"),
-}))
-"""
-
-
 class AstropyAxisReference:
     """Compute physical conversion and optional density scaling with Astropy."""
 
@@ -206,21 +171,26 @@ class AstropyAxisReference:
         self.spectral_density = spectral_density
 
     def fit(self, X, *, axis):
-        python = os.environ.get("N4M_ASTROPY_PYTHON", sys.executable)
-        self.fit_result_ = json.loads(
-            subprocess.check_output(
-                [python, "-c", _ASTROPY_SCRIPT],
-                text=True,
-                input=json.dumps(
-                    {
-                        "axis": axis.tolist(),
-                        "source_unit": self.source_unit,
-                        "target_unit": self.target_unit,
-                        "spectral_density": self.spectral_density,
-                    }
-                ),
-            )
-        )
+        import astropy.units as u
+        from astropy.constants import c
+
+        units = {"nm": u.nm, "cm-1": u.cm**-1}
+        source_unit, target_unit = units[self.source_unit], units[self.target_unit]
+        in_axis = np.asarray(axis) * source_unit
+        out_axis = in_axis.to_value(target_unit, equivalencies=u.spectral())
+        scale = np.ones(len(in_axis))
+        if self.spectral_density:
+            flux = u.W / u.m**2
+            physical_flux = scale * flux / source_unit
+            equivalency = u.spectral_density(in_axis)
+            c_cm = c.to(u.cm / u.s)
+            if self.source_unit == "cm-1":
+                physical_flux = (physical_flux / c_cm).to(flux / u.Hz)
+            if self.target_unit == "cm-1":
+                physical_flux = physical_flux.to(flux / u.Hz, equivalencies=equivalency) * c_cm
+            scale = physical_flux.to_value(flux / target_unit, equivalencies=equivalency)
+        order = np.argsort(out_axis)
+        self.fit_result_ = {"axis": out_axis[order], "columns": order, "scale": scale}
         return self
 
     def transform(self, X):
@@ -303,6 +273,44 @@ def native_encoding_params(kind, params):
     raise ValueError("Unsupported C++ spectral encoding profile")
 
 
+def domain_estimator(step, profile, native_probe=None):
+    """Resolve the declared callable for both SDK and standalone execution."""
+    operator = step["operator"]
+    if operator == CPP_REFERENCE_OPERATOR:
+        from benchmarks.cross_binding.cpp_pipeline_spectral import (
+            CppProbeTransformer,
+        )
+
+        params = step["params"]
+        if profile == ENCODING:
+            params = native_encoding_params(step["encoding_kind"], params)
+        estimator = CppProbeTransformer(
+            step["method"], params, **native_probe,
+            output_axis=profile == AXIS_CONVERSION,
+            with_target=profile == EXTERNAL, record_inputs=True,
+        )
+    elif profile == ENCODING:
+        factory = (
+            ENCODERS[operator.rsplit(".", 1)[-1]]
+            if operator.startswith("n4m.")
+            else REFERENCE_FACTORIES[operator]
+        )
+    elif operator.startswith("n4m.roles."):
+        factory = PAIRED_METHODS[step["method"]]
+        if operator != f"n4m.roles.{factory.__name__}":
+            raise ValueError(f"Unexpected binding for {step['method']}: {operator}")
+    elif operator in {
+        "n4m.domain_adaptation.orthogonalization.EPO",
+        "n4m._impl.feature_extraction.EPO",
+    }:
+        factory = EPO
+    else:
+        factory = REFERENCE_FACTORIES[operator]
+    if operator != CPP_REFERENCE_OPERATOR:
+        estimator = factory(**step["params"])
+    return estimator
+
+
 @register_controller
 class QualificationDomainController(OperatorController):
     """Feed explicit, identity-aligned auxiliary inputs to a tested transform."""
@@ -320,39 +328,7 @@ class QualificationDomainController(OperatorController):
     def execute(self, step_info, dataset, context, runtime_context, **kwargs):
         config = step_info.original_step[step_info.keyword]
         step = config["step"]
-        operator = step["operator"]
-        if operator == CPP_REFERENCE_OPERATOR:
-            from benchmarks.cross_binding.cpp_pipeline_spectral import (
-                CppProbeTransformer,
-            )
-
-            params = step["params"]
-            if step_info.keyword == ENCODING:
-                params = native_encoding_params(step["encoding_kind"], params)
-            estimator = CppProbeTransformer(
-                step["method"], params, **config["native_probe"],
-                output_axis=step_info.keyword == AXIS_CONVERSION,
-                with_target=step_info.keyword == EXTERNAL, record_inputs=True,
-            )
-        elif step_info.keyword == ENCODING:
-            factory = (
-                ENCODERS[operator.rsplit(".", 1)[-1]]
-                if operator.startswith("n4m.")
-                else REFERENCE_FACTORIES[operator]
-            )
-        elif operator.startswith("n4m.roles."):
-            factory = PAIRED_METHODS[step["method"]]
-            if operator != f"n4m.roles.{factory.__name__}":
-                raise ValueError(f"Unexpected binding for {step['method']}: {operator}")
-        elif operator in {
-            "n4m.domain_adaptation.orthogonalization.EPO",
-            "n4m._impl.feature_extraction.EPO",
-        }:
-            factory = EPO
-        else:
-            factory = REFERENCE_FACTORIES[operator]
-        if operator != CPP_REFERENCE_OPERATOR:
-            estimator = factory(**step["params"])
+        estimator = domain_estimator(step, step_info.keyword, config.get("native_probe"))
         train = context.with_partition("train").selector
         fit_ids = dataset.metadata(train, columns=["sample_id"])["sample_id"].to_list()
         all_ids = dataset.metadata(context.selector, columns=["sample_id"])[
@@ -788,16 +764,7 @@ def collect_campaign(out, core_sdk, node, *, axis_only, encoding_only):
             if recipe["role"] == "binding":
                 versions = native
             elif controller == AXIS_CONVERSION:
-                python = os.environ.get("N4M_ASTROPY_PYTHON", sys.executable)
-                actual = subprocess.check_output(
-                    [
-                        python,
-                        "-c",
-                        "from importlib.metadata import version;print(version('astropy'))",
-                    ],
-                    text=True,
-                ).strip()
-                versions = {"astropy": actual}
+                versions = {"astropy": version("astropy")}
             else:
                 versions = {"scikit_learn": version("scikit-learn")}
             runs.append(

@@ -48,10 +48,31 @@ def extract(source: Path, output: Path, relative: str) -> dict:
     }
 
 
-def inventory(source: Path, output: Path) -> dict:
+def grouped_index(source: Path, operation: str) -> dict:
+    """Read primary fixture declarations from freshly sealed per-method indexes."""
+    index = {}
+    for path in sorted(source.glob("**/comparison-index.json")):
+        group = json.loads(path.read_bytes())
+        cases = []
+        for case in group["cases"]:
+            runs = {run["role"]: run["archive"] for run in case["runs"]}
+            cases.append({
+                "id": case["id"], "kind": operation,
+                "native": str(path.parent.relative_to(source) / runs["binding"]),
+                "reference": str(path.parent.relative_to(source) / runs["reference"]),
+                "tolerance": case["comparisons"][0].get("atol"),
+            })
+        if cases:
+            index[group["method_id"]] = {"cases": cases}
+    if not index:
+        raise ValueError(f"{source}: no fresh comparison indexes")
+    return index
+
+
+def inventory(source: Path, output: Path, operation: str | None = None) -> dict:
     """List each declared scenario and its binding, reference and host inputs."""
     source = source.resolve(strict=True)
-    index = json.loads((source / "index.json").read_bytes())
+    index = grouped_index(source, operation) if operation else json.loads((source / "index.json").read_bytes())
     output.mkdir(parents=True)
     (output / "datasets").mkdir()
     (output / "recipes").mkdir()
@@ -124,8 +145,9 @@ def main() -> int:
         help="Existing declarations of fixture inputs",
     )
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--grouped-operation", help="Operation of freshly sealed per-method comparison indexes")
     args = parser.parse_args()
-    report = inventory(args.source, args.out)
+    report = inventory(args.source, args.out, args.grouped_operation)
     print(
         json.dumps(
             {

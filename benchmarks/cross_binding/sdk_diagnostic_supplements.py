@@ -5,8 +5,6 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
-import sys
 from dataclasses import dataclass
 from functools import lru_cache
 from struct import pack
@@ -510,50 +508,22 @@ def shap_outputs(profile: Profile, data: dict, reference: bool, *, exact_referen
     return fields
 
 
-HDBSCAN_REFERENCE = """
-import importlib.metadata
-import json
-import sys
-
-pinned = json.loads(sys.argv[1])
-installed = {name: importlib.metadata.version(name) for name in pinned}
-if installed != pinned:
-    raise SystemExit(f"HDBSCAN reference versions differ: {installed}")
-import numpy as np
-from parity.generators.hdbscan_v1 import reference
-payload = json.load(sys.stdin)
-params = payload["params"]
-result = reference(np.asarray(payload["x"], dtype=float), params["min_cluster_size"],
-                   params["min_samples"], "leaf" if params["selection_method"] else "eom",
-                   bool(params["allow_single_cluster"]))
-print(json.dumps(result, allow_nan=False))
-"""
-
-
 def hdbscan_outputs(profile: Profile, x: np.ndarray, reference: bool) -> dict:
     from n4m.metrics.diagnostics import hdbscan
 
     params = profile.parameters
     if reference:
-        runtime = os.environ.get("N4M_HDBSCAN_REFERENCE_DIR")
-        if runtime is None:
-            raise ValueError(
-                "Set N4M_HDBSCAN_REFERENCE_DIR to the pinned reference environment"
-            )
-        raw = json.loads(
-            subprocess.check_output(
-                [
-                    sys.executable,
-                    "-c",
-                    HDBSCAN_REFERENCE,
-                    json.dumps(profile.reference_versions),
-                ],
-                input=json.dumps({"x": x.tolist(), "params": params}),
-                text=True,
-                timeout=60,
-                cwd=REPO,
-                env={**os.environ, "PYTHONPATH": str(runtime)},
-            )
+        from importlib.metadata import version
+
+        from parity.generators.hdbscan_v1 import reference as stock_hdbscan
+
+        pinned = profile.reference_versions
+        installed = {name: version(name) for name in pinned}
+        if installed != pinned:
+            raise ValueError(f"HDBSCAN reference versions differ: {installed}")
+        raw = stock_hdbscan(
+            np.asarray(x, dtype=np.float64), params["min_cluster_size"], params["min_samples"],
+            "leaf" if params["selection_method"] else "eom", bool(params["allow_single_cluster"]),
         )
         return {
             **{

@@ -1022,7 +1022,9 @@ def main() -> int:
             if not enabled()
         }
         selected -= unsupported
-        if not selected:
+        if selected == {supplements.HDBSCAN}:
+            expected = supplements.reference_pins()
+        elif not selected:
             expected.clear()
         elif "mixed" not in selected:
             expected.pop("statsmodels", None)

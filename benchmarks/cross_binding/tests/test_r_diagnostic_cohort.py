@@ -50,7 +50,8 @@ def test_every_routed_operation_has_an_r_adapter_and_declared_reference():
             step, = recipe["pipeline"]
             assert step["operator"] == f"n4m:{entry}"
             assert step["sdk_y"] == "fit_y" and reference is None
-            assert "nirs4all_fit_role_recipe(recipe, fit_x, fit_y)" in source
+            assert "nirs4all_fit_role_recipe(path, fit_x, fit_y)" in source
+            assert "nirs4all_r_pipeline_from_recipe(path" in source
             assert "nirs4all_predict(fitted, evaluate_x)" in source
             continue
         if entry in supplemental:

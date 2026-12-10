@@ -29,7 +29,7 @@ on:
 
 # Allow only ONE concurrent docs deploy.
 concurrency:
-  group: pages
+  group: ${{ github.event_name == 'workflow_dispatch' && 'methods-pages-deployment' || format('methods-docs-preview-{0}', github.ref) }}
   cancel-in-progress: false
 
 permissions:

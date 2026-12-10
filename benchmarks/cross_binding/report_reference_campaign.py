@@ -390,6 +390,13 @@ def main() -> int:
     parser.add_argument("--campaign", type=Path, required=True)
     parser.add_argument("--fixtures", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument(
+        "--supplemental-result",
+        nargs=2,
+        metavar=("OPERATION", "SUMMARY"),
+        action="append",
+        default=[],
+    )
     args = parser.parse_args()
     scopes = {
         identity(s): s for s in read(args.fixtures / "manifest.json")["scenarios"]
@@ -483,6 +490,44 @@ def main() -> int:
         for route in scope["routes"][2:]
     ]
     pending = [slot for slot in declared_slots if slot not in declared]
+    supplemental = {}
+    for operation, path in args.supplemental_result:
+        for row in read(Path(path))["observations"]:
+            key = identity(row)
+            if key in scopes:
+                raise ValueError(
+                    f"{path}: supplemental case {key} is already in the primary inventory"
+                )
+            if (prior := supplemental.get(key)) is not None and prior[
+                "fixture_sha256"
+            ] != row["fixture_sha256"]:
+                raise ValueError(f"{path}: supplemental case {key} changed its fixture")
+            if row.get("operation", operation) != operation:
+                raise ValueError(
+                    f"{path}: supplemental case {key} has a different operation"
+                )
+            supplemental[key] = {"operation": operation, **row}
+    supplemental_counts = Counter()
+    supplemental_methods = set()
+    unresolved = []
+    for row in supplemental.values():
+        operation = row["operation"]
+        supplemental_counts[operation, row["status"]] += 1
+        if row.get("comparisons") and row.get("elapsed_ms"):
+            scope = {
+                "operation": operation,
+                "routes": [{"dataset": {"sha256": row["fixture_sha256"]}}],
+            }
+            rows.extend(edge_rows(row, scope, "Supplemental pair"))
+            if row["status"] in MEASURED:
+                supplemental_methods.add(row["method"])
+        else:
+            unresolved.append(
+                {
+                    key: row.get(key)
+                    for key in ("method", "scenario", "status", "reason")
+                }
+            )
     args.out.mkdir(parents=True, exist_ok=True)
     write_csv(args.out / "reference-campaign-measurements.csv", rows)
     summary = {
@@ -498,6 +543,15 @@ def main() -> int:
         "method_count": len(method_ids),
         "recipe_count": sum(len(s["routes"]) for s in scopes.values()),
         "measurement_rows": len(rows),
+        "supplemental_paired": {
+            "scenario_count": len(supplemental),
+            "measured_methods": sorted(supplemental_methods),
+            "counts": [
+                {"operation": operation, "status": status, "count": n}
+                for (operation, status), n in sorted(supplemental_counts.items())
+            ],
+            "unresolved": unresolved,
+        },
         "declared_variants": {
             "total": len(declared_slots),
             "measured": len(declared_slots) - len(pending),
@@ -526,6 +580,9 @@ def main() -> int:
             "catalog_method_count": len(methods),
             "without_primary_fixture_in_this_inventory": sorted(
                 methods.keys() - method_ids
+            ),
+            "without_a_paired_fixture_in_this_report": sorted(
+                methods.keys() - method_ids - supplemental_methods
             ),
         }
     cli_factorial = (

@@ -151,8 +151,11 @@ if (identical(mode, "direct") && km) {
   # The forward is the documented call, mdatools::prep.ref2km on the whole matrix; the inverse has no documented
   # call, so it is the Methods reference script. The script is also run for the forward, to show the two agree.
   documented <- function(X) mdatools::prep.ref2km(X / stock_scale)
+  started <- microbenchmark::get_nanotime()
   script <- list(calibration = km_counted(km_methods_script(fit$input)), heldout = km_counted(km_methods_script(evaluate$input)))
+  if (km_forward) started <- microbenchmark::get_nanotime()
   primary <- if (km_forward) list(calibration = km_counted(documented(fit$input)), heldout = km_counted(documented(evaluate$input))) else script
+  elapsed_ms <- (microbenchmark::get_nanotime() - started) / 1e6
   result <- list(mode = "direct", profile = profile, params = params, protocol = protocol, adapter = adapter,
                  nirs4all_loaded = "nirs4all" %in% loadedNamespaces(),
                  dataset_sha256 = sha_file(dataset_path), callable_sha256 = km_functions,
@@ -160,6 +163,7 @@ if (identical(mode, "direct") && km) {
                    paste0("mdatools::prep.ref2km(X", if (identical(unit, "percent")) " / 100", ")") else
                    "Methods R_KM_SCRIPT: stats::uniroot per value over mdatools::prep.ref2km, root * scale",
                  calibration = primary$calibration, heldout = primary$heldout, methods_script = script,
+                 elapsed_ms = elapsed_ms,
                  runtime = list(R = rversion, stats = as.character(utils::packageVersion("stats")),
                                 mdatools = package_files("mdatools")))
   writeLines(to_json(result), out_path, useBytes = TRUE)
@@ -208,7 +212,10 @@ refusal <- function(expr) tryCatch({ force(expr); NULL }, error = conditionMessa
 step <- if (km) nirs4all_external_transform(profile, reflectance_unit = stock_unit) else nirs4all_external_transform(profile)
 pipeline <- nirs4all_pipeline(list(step), nirs4all_pls(2L))
 recipe_text <- as.character(nirs4all_export_pipeline(pipeline, format = "json", name = profile, scope = "r_native"))
-rebuilt <- nirs4all_r_pipeline_from_recipe(recipe_text)
+recipe_path <- paste0(out_path, ".pipeline.json")
+writeChar(recipe_text, recipe_path, eos = NULL, useBytes = TRUE)
+started <- microbenchmark::get_nanotime()
+rebuilt <- nirs4all_r_pipeline_from_recipe(recipe_path)
 seen <- new.env()
 observed <- nirs4all_pipeline(rebuilt$steps, capture_learner(seen))
 reset_calls()
@@ -225,6 +232,7 @@ if (is.null(fit_refusal)) {
     preprocess_equal <- identical(nirs4all_preprocess(fitted, evaluate$input), heldout)
   }
 }
+elapsed_ms <- (microbenchmark::get_nanotime() - started) / 1e6
 state <- if (is.null(fitted)) NULL else fitted$step_states[[1L]]
 labels_kept <- function(M, block) !is.null(M) && identical(rownames(M), block$ids) && identical(colnames(M), colnames(block$X))
 calibration_labels <- labels_kept(seen$fit, fit)
@@ -257,6 +265,7 @@ state_fields <- c("profile", "package", "callable", "operation", "fit_scope", "p
 result <- list(
   mode = "sdk", profile = profile, params = params, protocol = protocol, adapter = adapter,
   dataset_sha256 = sha_file(dataset_path), recipe_text = recipe_text,
+  recipe_sha256 = sha_file(recipe_path), elapsed_ms = elapsed_ms,
   rebuilt_profile = rebuilt$steps[[1L]]$profile, rebuilt_params = if (km) rebuilt$steps[[1L]]$params else NULL,
   callable_sha256 = km_functions, fit_calls = fit_calls, predict_calls = predict_calls,
   fit_refusal = fit_refusal, predict_refusal = predict_refusal,

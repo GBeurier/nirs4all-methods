@@ -30,6 +30,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     read_archive,
     recipe_alternatives,
+    write_sdk_pipeline,
 )
 from benchmarks.cross_binding.qualify_model_observations import ONPLS
 from benchmarks.cross_binding.qualify_model_observations import cases as model_cases
@@ -262,9 +263,11 @@ def sdk_observe(
         redirect_stdout(sys.stderr),
     ):
         warnings.simplefilter("always")
+        path = Path(work) / "pipeline.json"
+        receipt = write_sdk_pipeline(path, [{CONTROLLER: step}])
         start = perf_counter()
         nirs4all.run(
-            [{CONTROLLER: step}],
+            str(path),
             dataset,
             engine=recipe["engine"],
             workspace_path=work,
@@ -290,7 +293,7 @@ def sdk_observe(
         raise ValueError(
             "The SDK reordered or changed multiblock observation identities"
         )
-    return output, receipts[0], elapsed, reference_runtime
+    return output, {**receipts[0], "sdk_execution": receipt}, elapsed, reference_runtime
 
 
 def observations():

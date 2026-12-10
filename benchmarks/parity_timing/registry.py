@@ -8002,51 +8002,15 @@ class PlsCoxSurvivalReference(RAdapter):
         times_path = x_path.with_name(x_path.stem + "_times.csv")
         np.savetxt(events_path, np.asarray(self._extras["y_labels"]) > 0, fmt="%d")
         np.savetxt(times_path, self._extras["sample_weights"])
+        driver = Path(__file__).resolve().parents[1] / "cross_binding/qualification_drivers/r_pls_cox_reference.R"
         return f"""
+source({json.dumps(str(driver))})
 X <- as.matrix(read.csv('{x_path}', header=FALSE))
 Xn <- as.matrix(read.csv('{x_predict_path}', header=FALSE))
 times <- scan('{times_path}', quiet=TRUE)
 events <- scan('{events_path}', quiet=TRUE)
-means <- colMeans(X)
-X <- sweep(X, 2L, means, '-')
-scale <- sqrt(colMeans(X^2))
-scale[scale == 0] <- 1
-X <- sweep(X, 2L, scale, '/')
-Xn <- sweep(sweep(Xn, 2L, means, '-'), 2L, scale, '/')
-outcome <- survival::Surv(times, events)
-control <- survival::coxph.control(eps=1e-12, toler.chol=1e-14, iter.max=200, timefix=FALSE)
-null <- survival::coxph(outcome ~ 1, ties='breslow', control=control)
-deviance <- residuals(null, type='deviance')
-latent <- pls::oscorespls.fit(X, matrix(deviance, ncol=1L),
-                             ncomp={self._k}, center=FALSE, stripped=FALSE)
-scores <- latent$scores
-separation_warning <- FALSE
-fit <- withCallingHandlers(
-    survival::coxph(outcome ~ scores, ties='breslow', control=control),
-    warning=function(w) {{
-        if (grepl('coefficient may be infinite', conditionMessage(w), fixed=TRUE)) {{
-            separation_warning <<- TRUE
-            invokeRestart('muffleWarning')
-        }}
-    }})
-query_scores <- Xn %*% latent$projection
-if (separation_warning) {{
-    # Look for a separating direction in the R latent space. Any strictly
-    # positive solution can be rescaled to a margin of one.
-    contrasts <- lapply(which(events != 0), function(i) {{
-        risk <- which(times >= times[i] & seq_along(times) != i)
-        -sweep(scores[risk, , drop=FALSE], 2L, scores[i, ], '-')
-    }})
-    contrasts <- do.call(rbind, contrasts)
-    if (utils::packageVersion('quadprog') != '1.5.8') stop('expected quadprog 1.5.8')
-    direction <- quadprog::solve.QP(diag(ncol(scores)), rep(0, ncol(scores)),
-                                    t(contrasts), rep(1, nrow(contrasts)))$solution
-    prediction <- query_scores %*% direction
-}} else {{
-    beta <- coef(fit)
-    beta[is.na(beta)] <- 0
-    prediction <- query_scores %*% beta - sum(fit$means * beta)
-}}
+fitted <- fit_pls_cox_reference(X, times, events, {self._k})
+prediction <- predict_pls_cox_reference(fitted, Xn)
 write.table(prediction, file='{pred_path}', sep=',', row.names=FALSE, col.names=FALSE)
 """
 

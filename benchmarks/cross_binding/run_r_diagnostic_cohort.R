@@ -412,28 +412,82 @@ output_of <- function(result) {
 
 run_survival <- function(route, fit_x, fit_y, evaluate_x) {
   node <- route$recipe$pipeline[[1L]]
-  if (direct) {
-    constructor <- n4m::n4m_constructor(sub("^n4m:", "", node$operator))
-    fitted <- n4m::n4m_estimator_fit(do.call(constructor, node$parameters), fit_x, fit_y)
-    return(list(id = route$id, fit_ids = as.list(rownames(fit_x)), evaluate_ids = as.list(rownames(evaluate_x)),
-                fields = list(linear_risk = field(as.numeric(predict(fitted, evaluate_x))))))
+  reference <- identical(node$role, "reference")
+  if (reference) {
+    source(file.path(dirname(driver), "qualification_drivers/r_pls_cox_reference.R"), local = TRUE)
+    fit_reference <- function(X, y) fit_pls_cox_reference(
+      X, y[, 1L], y[, 2L], node$parameters$n_components)
+    predict_reference <- predict_pls_cox_reference
   }
-  recipe <- list(pipeline = list(list(class = node$operator, params = node$parameters)))
-  started <- proc.time()[["elapsed"]]
-  fitted <- nirs4all_fit_role_recipe(recipe, fit_x, fit_y)
+  started <- microbenchmark::get_nanotime()
+  if (direct) {
+    if (reference) {
+      prediction <- predict_reference(fit_reference(fit_x, fit_y), evaluate_x)
+    } else {
+      constructor <- n4m::n4m_constructor(sub("^n4m:", "", node$operator))
+      fitted <- n4m::n4m_estimator_fit(do.call(constructor, node$parameters), fit_x, fit_y)
+      prediction <- as.numeric(predict(fitted, evaluate_x))
+    }
+    elapsed_ms <- (microbenchmark::get_nanotime() - started) / 1e6
+    return(list(id = route$id, fit_ids = as.list(rownames(fit_x)), evaluate_ids = as.list(rownames(evaluate_x)),
+                fields = list(linear_risk = field(prediction)), elapsed_ms = elapsed_ms))
+  }
+  path <- route$pipeline_source
+  if (is.null(path)) {
+    path <- tempfile(fileext = ".json")
+    on.exit(unlink(path), add = TRUE)
+  }
+  if (reference) {
+    key <- "r.qualification.pls_cox"
+    seen <- new.env()
+    params <- c(node$parameters, list(
+      event_sample_ids = as.list(rownames(fit_x)), events = as.list(fit_y[, 2L])))
+    recipe <- list(pipeline = list(list(model = list(class = key, params = params))))
+    jsonlite::write_json(recipe, path, auto_unbox = TRUE, digits = NA)
+    factory <- function(spec) {
+      if (as.integer(spec$n_components) != as.integer(params$n_components) ||
+          !identical(unlist(spec$event_sample_ids), unlist(params$event_sample_ids)) ||
+          !identical(as.double(unlist(spec$events)), as.double(unlist(params$events)))) {
+        stop("The R SDK changed the PLS-Cox recipe parameters", call. = FALSE)
+      }
+      events <- setNames(as.numeric(unlist(spec$events)), unlist(spec$event_sample_ids))
+      nirs4all_controller(name = key, predict = function(state, X) {
+        seen$predict_ids <- rownames(X)
+        predict_reference(state, X)
+      }, fit = function(X, y) {
+        ids <- rownames(X)
+        if (anyDuplicated(ids) || !setequal(ids, names(events))) {
+          stop("Survival events must match the SDK calibration identities", call. = FALSE)
+        }
+        seen$fit_ids <- ids
+        fit_pls_cox_reference(X, y, unname(events[ids]), spec$n_components)
+      })
+    }
+    pipeline <- nirs4all_r_pipeline_from_recipe(path, setNames(list(factory), key))
+    fitted <- nirs4all_fit(pipeline, fit_x, fit_y[, 1L])
+    entrypoint <- "nirs4all::nirs4all_r_pipeline_from_recipe"
+  } else {
+    recipe <- list(pipeline = list(list(class = node$operator, params = node$parameters)))
+    jsonlite::write_json(recipe, path, auto_unbox = TRUE, digits = NA)
+    fitted <- nirs4all_fit_role_recipe(path, fit_x, fit_y)
+    entrypoint <- "nirs4all::nirs4all_fit_role_recipe"
+  }
   prediction <- as.numeric(nirs4all_predict(fitted, evaluate_x))
-  elapsed_ms <- (proc.time()[["elapsed"]] - started) * 1000
-  stopifnot(identical(fitted$fit_sample_ids, rownames(fit_x)))
+  elapsed_ms <- (microbenchmark::get_nanotime() - started) / 1e6
+  fit_ids <- if (reference) seen$fit_ids else fitted$fit_sample_ids
+  predict_ids <- if (reference) seen$predict_ids else rownames(evaluate_x)
+  stopifnot(identical(fit_ids, rownames(fit_x)), identical(predict_ids, rownames(evaluate_x)))
   list(
     id = route$id,
     fields = list(linear_risk = field(prediction)),
     observations = list(
-      fit_ids = as.list(fitted$fit_sample_ids), fit_feature_names = as.list(colnames(fit_x)),
+      fit_ids = as.list(fit_ids), fit_feature_names = as.list(colnames(fit_x)),
       fit_x = rows(fit_x), fit_y = rows(fit_y), fitted_state_retained = FALSE,
-      predict_ids = as.list(rownames(evaluate_x)), predict_feature_names = as.list(colnames(evaluate_x)),
+      predict_ids = as.list(predict_ids), predict_feature_names = as.list(colnames(evaluate_x)),
       predict_x = rows(evaluate_x)
     ),
-    runtime = modifyList(runtime, list(elapsed_ms = elapsed_ms, entrypoint = "nirs4all::nirs4all_fit_role_recipe"))
+    runtime = modifyList(runtime, list(elapsed_ms = elapsed_ms, entrypoint = entrypoint,
+      sdk_execution = list(recipe_format = "json", recipe_sha256 = digest::digest(file = path, algo = "sha256"))))
   )
 }
 

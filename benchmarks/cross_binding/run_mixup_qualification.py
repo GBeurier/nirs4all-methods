@@ -31,6 +31,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     read_archive,
     recipe_alternatives,
     validate_mixed_calibration,
+    write_sdk_pipeline,
 )
 from benchmarks.cross_binding.run_augmentation_qualification import augmentation_inputs
 from benchmarks.cross_binding.run_standalone_originals import (
@@ -238,9 +239,11 @@ def sdk_mixture(
         redirect_stdout(sys.stderr),
     ):
         warnings.simplefilter("always")
+        path = Path(work) / "pipeline.json"
+        receipt = write_sdk_pipeline(path, [{control["operator"]: transform}, {observer["operator"]: True}])
         start = perf_counter()
         nirs4all.run(
-            [{control["operator"]: transform}, {observer["operator"]: True}],
+            str(path),
             data,
             engine=recipe["engine"],
             workspace_path=work,
@@ -273,7 +276,7 @@ def sdk_mixture(
         ):
             raise ValueError(f"The mixture recipe changed original {role} rows")
     validate_mixed_calibration(output, inputs)
-    return output, receipts[0], elapsed
+    return output, {**receipts[0], "sdk_execution": receipt}, elapsed
 
 
 def compare_mixtures(left: dict, right: dict, tolerance: float) -> dict:

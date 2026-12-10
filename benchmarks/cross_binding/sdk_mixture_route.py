@@ -19,6 +19,7 @@ import json
 import sys
 import warnings
 from contextlib import contextmanager, redirect_stdout
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
 from unittest import mock
@@ -32,6 +33,7 @@ from nirs4all.data import SpectroDataset
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_AUGMENTATION_OPERATOR,
     MIXED_CALIBRATION,
+    write_sdk_pipeline,
 )
 from benchmarks.cross_binding.pipeline_qualification import (
     SDK_MIXTURE_CAPTURE as CAPTURE,
@@ -173,15 +175,18 @@ def sdk_mixture(scenario: str, inputs: dict, recipe: dict, *, native_runner: dic
     calls: list[dict] = []
     with TemporaryDirectory() as work, warnings.catch_warnings(record=True) as caught, redirect_stdout(sys.stderr):
         warnings.simplefilter("always")
-        steps = [{"sample_augmentation": {"transformers": [factory(**transform["params"])], **control["params"]}},
+        steps = [{"sample_augmentation": {"transformers": [{"class": f"n4m.roles.{factory.__name__}",
+                                                           "params": transform["params"]}], **control["params"]}},
                  {CAPTURE: True}]
+        path = Path(work) / "pipeline.json"
+        receipt = write_sdk_pipeline(path, steps)
         start = perf_counter()
         if cpp:
             with cpp_role_execution(method, transform["params"], native_runner, inputs) as calls:
-                nirs4all.run(steps, data, engine=recipe["engine"], workspace_path=work, save_artifacts=False,
+                nirs4all.run(str(path), data, engine=recipe["engine"], workspace_path=work, save_artifacts=False,
                              save_charts=False, refit=False, verbose=0)
         else:
-            nirs4all.run(steps, data, engine=recipe["engine"], workspace_path=work, save_artifacts=False,
+            nirs4all.run(str(path), data, engine=recipe["engine"], workspace_path=work, save_artifacts=False,
                          save_charts=False, refit=False, verbose=0)
         elapsed = (perf_counter() - start) * 1000
     receipts = [json.loads(str(w.message)) for w in caught if w.category.__name__ == "LegacyEngineUsageWarning"]
@@ -206,7 +211,7 @@ def sdk_mixture(scenario: str, inputs: dict, recipe: dict, *, native_runner: dic
         sdk_sample_ids=seen["generated"],
         sdk_parent_sample_ids=[[primary, partner] for primary, partner, _ in seen["lineage"]],
     )
-    return output, receipts[0], elapsed, calls
+    return output, {**receipts[0], "sdk_execution": receipt}, elapsed, calls
 
 
 def lineage_output(scenario: str, inputs: dict, mixed, targets, partners, weights, provenance: str) -> dict:

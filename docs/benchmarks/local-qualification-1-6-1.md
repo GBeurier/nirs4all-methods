@@ -12,8 +12,9 @@ The campaign uses Methods revision
 DAG-ML 0.8.3, IO 0.6.0 and local SDK candidates. The reference inventory
 contains 1,081 primary scenarios across 205 methods. All 3,618 alternative
 library, binding and build routes declared for those fixtures have measured
-deltas and times. The coverage summary lists catalog IDs outside the
-primary inventory and records the standalone registry sweep separately.
+deltas and times. An additional 225 paired scenarios cover the remaining
+54 methods, bringing the paired report to all 259 catalog methods. The
+standalone synthetic registry sweep contributes a separate 888 CLI cells.
 
 | Primary scenario | Measured in both modes | Result |
 | --- | ---: | --- |
@@ -25,6 +26,13 @@ primary inventory and records the standalone registry sweep separately.
 | Calibration retention | 26 | 26 pass |
 | Classification | 8 | 8 pass |
 | Stacking with out-of-fold predictions | 3 | 3 pass |
+
+The supplemental runs include 66 diagnostic and model-observation
+cases, 18 selection cases and 141 spectral or augmentation cases.
+Of those 225 runs, 223 pass and two measure the distinct raw mdatools
+Kubelka–Munk definition. The R SO-PLS calibration comparison uses
+`multiblock::sopls` fitted values. The held-out comparison uses the
+sequential-projection control and records stock R prediction separately.
 
 The 252 spectral fixtures shared by the R, Octave, WASM and linked and
 dynamic Rust runtimes have direct and SDK timing records. Each of these
@@ -99,7 +107,8 @@ python -m benchmarks.cross_binding.run_reference_regression_cli \
   --source SDK_RESULTS --out CLI_RESULTS --core-sdk CORE_JS --node NODE \
   --build BUILD_ROOT --revision METHODS_SHA --verify-folds
 python -m benchmarks.cross_binding.report_reference_campaign \
-  --campaign CAMPAIGN --fixtures FIXTURES --out REPORT
+  --campaign CAMPAIGN --fixtures FIXTURES --out REPORT \
+  --supplemental-result diagnostics DIAGNOSTIC_RESULTS/summary.json
 ```
 
 The [stack qualification guide](../dev/stack_qualification.md) describes the

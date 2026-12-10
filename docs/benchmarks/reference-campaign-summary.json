@@ -266,7 +266,89 @@
   "scenario_count": 1081,
   "method_count": 205,
   "recipe_count": 5780,
-  "measurement_rows": 24106,
+  "measurement_rows": 25722,
+  "supplemental_paired": {
+    "scenario_count": 225,
+    "measured_methods": [
+      "aom_pop.aom_chain_scores",
+      "aom_pop.linear_ridge_grid",
+      "augmentation.drift.linear_drift",
+      "augmentation.drift.path_length",
+      "augmentation.drift.poly_drift",
+      "augmentation.mixup.local_mixup",
+      "augmentation.mixup.mixup",
+      "augmentation.noise.gaussian_noise",
+      "augmentation.noise.hetero_noise",
+      "augmentation.noise.multiplicative_noise",
+      "augmentation.splines.spline_smoothing",
+      "diagnostics.explain.model_agnostic",
+      "diagnostics.explain.tree_shap",
+      "diagnostics.hdbscan",
+      "diagnostics.preflight_qualification",
+      "filters.correlation",
+      "filters.variance",
+      "model_selection.fanova",
+      "model_selection.mixed_effects",
+      "model_selection.normalize_loss",
+      "models.heads.pls_cox",
+      "models.multiblock.on_pls",
+      "models.multiblock.so_pls",
+      "models.transfer.ds",
+      "models.transfer.pds",
+      "preprocessing.baselines.saps",
+      "preprocessing.feature_selection.spectral_encoding",
+      "preprocessing.orthogonalization.epo",
+      "preprocessing.resampling.axis_unit_conversion",
+      "preprocessing.scaling.block_rms",
+      "preprocessing.scatter.local_centering",
+      "preprocessing.scatter.local_snv",
+      "preprocessing.scatter.localized_msc",
+      "preprocessing.scatter.piecewise_msc",
+      "preprocessing.scatter.piecewise_snv",
+      "preprocessing.scatter.robust_snv",
+      "preprocessing.scatter.vsn",
+      "preprocessing.signal_conversion.from_kubelka_munk",
+      "preprocessing.signal_conversion.kubelka_munk",
+      "preprocessing.signal_conversion.splice_correction",
+      "preprocessing.specialized.fck_static",
+      "preprocessing.transfer.direct_standardization",
+      "preprocessing.transfer.piecewise_direct_standardization",
+      "preprocessing.transfer.robust_direct_standardization",
+      "preprocessing.wavelets.wavelet_features",
+      "preprocessing.wavelets.wavelet_pca",
+      "preprocessing.wavelets.wavelet_svd",
+      "selection.interval_select",
+      "selection.irf",
+      "selection.random_frog",
+      "selection.vip_spa",
+      "selection.vissa",
+      "utilities.finite_column_quantiles",
+      "utilities.signal_type_detector"
+    ],
+    "counts": [
+      {
+        "operation": "diagnostics",
+        "status": "pass",
+        "count": 66
+      },
+      {
+        "operation": "selection",
+        "status": "pass",
+        "count": 18
+      },
+      {
+        "operation": "spectra",
+        "status": "measured",
+        "count": 2
+      },
+      {
+        "operation": "spectra",
+        "status": "pass",
+        "count": 139
+      }
+    ],
+    "unresolved": []
+  },
   "declared_variants": {
     "total": 3618,
     "measured": 3618,
@@ -332,7 +414,8 @@
       "selection.vissa",
       "utilities.finite_column_quantiles",
       "utilities.signal_type_detector"
-    ]
+    ],
+    "without_a_paired_fixture_in_this_report": []
   },
   "supplemental_cli_factorial": {
     "source": "synthetic-registry-factorial-v1",

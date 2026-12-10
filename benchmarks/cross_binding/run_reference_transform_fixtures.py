@@ -76,7 +76,7 @@ def direct_transform(inputs: dict, recipe: dict) -> tuple[dict, float]:
         if fit["axis_unit"] != query["axis_unit"] or fit["axis"] != query["axis"]:
             raise ValueError("This direct transform requires one shared spectral axis")
         estimator.fit(x_train, target, wavelengths=np.asarray(fit["axis"]))
-        values = estimator.transform(x_eval)
+        values = estimator.transform(x_eval, wavelengths=np.asarray(query["axis"]))
     else:
         estimator = Float64Transformer(
             estimator, orient_components=output_kind == "component_scores"

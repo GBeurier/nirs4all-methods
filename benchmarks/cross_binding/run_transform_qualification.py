@@ -7,7 +7,6 @@ import argparse
 import ctypes
 import hashlib
 import json
-import os
 import platform
 import subprocess
 import sys
@@ -263,33 +262,12 @@ class MethodsSdkSplice(SpectraTransformerMixin):
         return self.native_.transform(np.asarray(X, dtype=np.float64))
 
 
-_SPECDAL_SCRIPT = """
-from importlib.metadata import version
-import json
-import sys
-import pandas as pd
-from specdal.operator import jump_correct
-
-record = json.load(sys.stdin)
-rows = [
-    jump_correct(pd.Series(row, index=record["axis"]), record["splices"], record["reference"]).tolist()
-    for row in record["x"]
-]
-print(json.dumps({"values": rows, "specdal": version("specdal"), "pandas": version("pandas")}))
-"""
-
-
 def specdal_jump(rows, axis, splices, reference):
-    python = os.environ.get("N4M_SPECDAL_PYTHON", sys.executable)
-    return json.loads(
-        subprocess.check_output(
-            [python, "-c", _SPECDAL_SCRIPT],
-            text=True,
-            input=json.dumps(
-                {"x": rows, "axis": axis, "splices": splices, "reference": reference}
-            ),
-        )
-    )
+    import pandas as pd
+    from specdal.operator import jump_correct
+
+    values = [jump_correct(pd.Series(row, index=axis), splices, reference).tolist() for row in rows]
+    return {"values": values, "specdal": version("specdal"), "pandas": version("pandas")}
 
 
 class SpecdalReference(TransformerMixin, BaseEstimator):
