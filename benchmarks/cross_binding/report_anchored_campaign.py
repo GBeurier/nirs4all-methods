@@ -538,13 +538,14 @@ def merge_selector_hosts(cases, directory):
             )
             continue
         [anchor] = [run for run in case["runs"][mode] if run["role"] == "native"]
-        identifier = f"{mode}-selector-{family}-{build}"
+        alternative = row.get("role") == "third_party"
+        identifier = f"{mode}-selector-{row['implementation']}" if alternative else f"{mode}-selector-{family}-{build}"
         case["runs"][mode].append(
             {
                 **row,
                 "id": identifier,
-                "role": "binding",
-                "implementation": f"n4m · {family}",
+                "role": "third_party" if alternative else "binding",
+                "implementation": row["implementation"] if alternative else f"n4m · {family}",
                 "language": HOSTS[family],
             }
         )
@@ -574,9 +575,10 @@ def merge_selector_hosts(cases, directory):
                     "right": anchor["id"],
                     "metric": metric,
                     "delta": delta,
-                    "atol": 0,
+                    "atol": None if alternative else 0,
                     "timing_paired": False,
-                    "status": "pass" if passed else "fail",
+                    "status": "measured" if alternative else "pass" if passed else "fail",
+                    "reason": row["difference"] if alternative else None,
                 }
             )
 

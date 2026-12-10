@@ -160,16 +160,30 @@ end
 end
 
 function selected = libpls_selector(method, params, X, Y)
-if strcmp(method, 'selection.cars')
+Y = Y(:, 1);
+switch method
+  case 'selection.cars'
     rng(0, 'twister');
     model = carspls(X, Y, double(params.n_components), 5, 'center', double(params.n_iterations), 1, 0, 0);
-    selected = sort(unique(model.vsel(:)));
-else
+    selected = model.vsel;
+  case 'selection.iriv'
     pkg load statistics;
     rng(params.seed, 'twister');
     model = iriv(X, Y, params.n_components, params.fold, 'center');
-    selected = sort(unique(model.SelectedVariables(:)));
+    selected = model.SelectedVariables;
+  case 'selection.random_frog'
+    rng(mod(params.seed, 2^32), 'twister');
+    model = randomfrog_pls(X, Y, params.n_components, 'center', params.n_iterations, params.initial_size, 'regcoef');
+    selected = model.Vrank(1:params.top_k);
+  case 'selection.irf'
+    rng(mod(params.seed, 2^32), 'twister');
+    model = irf(X, Y, params.n_iterations, params.window_size, params.initial_intervals, params.n_components, 'center');
+    ranking = model.Intervalsrank(1:params.top_k);
+    selected = bsxfun(@plus, ranking(:), 0:(params.window_size - 1));
+  otherwise
+    error('octave_reference:selector', 'Unsupported libPLS selector %s', method);
 end
+selected = sort(unique(selected(:)));
 end
 
 function model = ecr_fit(params, x, y)
