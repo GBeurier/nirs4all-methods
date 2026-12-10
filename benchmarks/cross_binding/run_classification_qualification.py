@@ -134,7 +134,7 @@ class QualifiedClassifier(ClassifierMixin, BaseEstimator):
     evaluation_data: np.ndarray | None = None
     captured_scores: np.ndarray | None = None
     observed_full_fit: bool = False
-    # Binding fields observed during full-refit inference, beyond the declared one.
+    # Fields observed on the held-out rows of the verified full refit.
     capture_fields: tuple[str, ...] = ()
     captured_fields: dict | None = None
     # Binary64 matrices the binding received in the full refit.
@@ -204,6 +204,8 @@ class QualifiedClassifier(ClassifierMixin, BaseEstimator):
         values = self.estimator_.predict(x)
         if observed and self.observation == "decision_scores":
             type(self).captured_scores = values
+        if observed and "prediction_probabilities" in type(self).capture_fields:
+            type(self).captured_fields["prediction_probabilities"] = values
         # The reference's argmax rule supplies labels to the SDK; the
         # independent matrices remain in their declared score/probability field.
         return self.classes_[np.argmax(values, axis=1)]
@@ -267,7 +269,14 @@ def sdk_classify(
     QualifiedClassifier.evaluation_data = np.array(inputs["evaluate"]["x"])
     QualifiedClassifier.captured_scores = None
     QualifiedClassifier.observed_full_fit = False
-    QualifiedClassifier.capture_fields = extra
+    strict_probabilities = (
+        recipe["engine"] == "dag-ml" and declared == "prediction_probabilities"
+    )
+    # The callback SDK's final prediction row carries labels only. Capture the
+    # declared probability columns from that exact fitted estimator and query.
+    QualifiedClassifier.capture_fields = (
+        (*extra, declared) if strict_probabilities else extra
+    )
     QualifiedClassifier.captured_fields = {}
     QualifiedClassifier.effective_inputs = None
     QualifiedClassifier.native_runner = native_runner
@@ -356,12 +365,24 @@ def sdk_classify(
     ]
     for field in fields:
         if field == declared == "prediction_probabilities":
-            probabilities = np.asarray(record["y_proba"])
-            if probabilities.shape != (len(expected_ids), len(class_order)):
-                raise ValueError(
-                    f"{scenario}: SDK final test record does not expose class probabilities"
-                )
-            values = probabilities[order]
+            stored = record["y_proba"]
+            if strict_probabilities:
+                values = np.asarray(QualifiedClassifier.captured_fields.get(field))
+                probabilities = np.asarray(stored) if stored is not None else np.empty(0)
+                if probabilities.size and (
+                    probabilities.shape != values.shape
+                    or not np.array_equal(probabilities[order], values)
+                ):
+                    raise ValueError(
+                        f"{scenario}: SDK probabilities differ from full-refit inference"
+                    )
+            else:
+                probabilities = np.asarray(stored)
+                if probabilities.shape != (len(expected_ids), len(class_order)):
+                    raise ValueError(
+                        f"{scenario}: SDK final test record does not expose class probabilities"
+                    )
+                values = probabilities[order]
         elif field == declared:
             # The SDK store has no decision-score field. These are the
             # classifier's raw scores observed during full-refit inference.
@@ -462,6 +483,7 @@ def case_recipe(method: str, case, operand: str, engine: str) -> dict:
 
 
 def default_engine(method: str) -> str:
+    """Return the engine recorded by historical classifier campaigns."""
     return "legacy" if method == PLSQDA._method_id else "dag-ml"
 
 
@@ -494,6 +516,11 @@ def experiment(method: str, library: Path, engine: str) -> dict:
                     "runtime": {
                         **runtime,
                         "engine_receipt": receipt,
+                        **(
+                            {"probability_source": "held-out inference on the SDK-fitted estimator"}
+                            if engine == "dag-ml" and case.role == "predict_proba"
+                            else {}
+                        ),
                         "elapsed_ms": elapsed,
                         "timing_scope": "Full Python SDK stratified CV, refit and classification output capture",
                     },
@@ -542,7 +569,7 @@ def main() -> int:
         return int(not all(item["exact_replay"] for item in report))
     if args.out is None or args.method is None:
         parser.error("--method and --out are required for new experiments")
-    engine = args.engine or default_engine(args.method)
+    engine = args.engine or "dag-ml"
     results = experiment(args.method, Path(os.environ["N4M_LIB_PATH"]), engine)
     collect(results, "test", args.out, args.core_sdk, args.node)
     return int(
