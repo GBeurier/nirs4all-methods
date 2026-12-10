@@ -1,0 +1,35 @@
+<div class="intro"><div><h1>Method catalog</h1></div></div>
+<div class="n4mc-filter-bar">
+  <label>Method <input type="search" id="anchored-catalog-search" placeholder="Name, n4m signature, or reference"></label>
+  <a href="{{ pathto('benchmarks/methodology') }}#shared-fixtures">Benchmark methodology</a>
+</div>
+<p id="anchored-catalog-count" role="status">{{ anchored_catalog | length }} methods</p>
+<div class="n4mc-cards anchored-cards" id="method-comparison">
+{% set labels = {'fail': 'Fail', 'warning': 'Warning', 'partial': 'Coverage incomplete', 'pending': 'Comparison pending', 'pass': 'Pass'} %}
+{% for method in anchored_catalog %}
+<article class="n4mc-card mcard" data-algo="{{ method.id | e }}" data-validation="{{ method.status }}" style="--n4mc-accent:#0f766e">
+  <header class="n4mc-card-head"><div>
+    <h3 class="n4mc-card-name"><a class="n4mc-card-open method-link" href="{{ method.documentation | e }}">{{ method.name | e }}</a></h3>
+    <code class="anchored-signature" title="{{ method.signature | e }}">{{ method.signature | e }}</code>
+  </div></header>
+  <div class="n4mc-card-comparisons">
+    <div class="n4mc-reference-frame">
+    {% if method.reference %}<span class="n4mc-reference-caption">{{ method.reference[0] | e }}</span>
+    <code class="anchored-reference">{{ method.reference[1] | e }}</code>
+    {% elif method.original %}<span>Original n4m implementation. No independent AOM reference is selected.</span>
+    {% else %}<span>External reference comparison pending.</span>{% endif %}
+    </div>
+    {% if method.reference %}<div class="n4mc-mode-layout">
+    {% for key, label in (('cli', 'CLI'), ('sdk', 'n4a')) %}{% set score = method.scores[key] %}
+    <div class="n4mc-mode-panel"><h4 class="n4mc-mode-label">{{ label }}</h4>
+      {% if score.count %}<div class="anchored-score-values"><span title="{{ score.metric or 'No comparable mean delta' }}">Δ {{ score.delta or '—' }}</span>
+      <strong title="Geometric mean of reference elapsed time divided by C++ elapsed time">{{ score.speed or '—' }}</strong></div>
+      {% else %}<span>Pending</span>{% endif %}
+    </div>{% endfor %}</div>{% endif %}
+  </div>
+  <div class="anchored-card-footer"><span class="n4mc-card-status">{{ labels[method.status] }}</span>
+    <a class="n4mc-check-action" href="{{ method.details | e }}" aria-label="{{ method.name | e }} run details">Details <span aria-hidden="true">›</span></a>
+  </div>
+</article>
+{% endfor %}
+</div>

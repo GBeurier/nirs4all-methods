@@ -171,6 +171,7 @@ html_additional_pages = {
     "index": "comparison.html",
     "matrix": "comparison.html",
     "validation": "validation_inventory.html",
+    "method-results": "method_results.html",
     "pipeline-replay": "pipeline_replay.html",
 }
 

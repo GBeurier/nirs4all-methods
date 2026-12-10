@@ -42,6 +42,15 @@ a:focus-visible, summary:focus-visible, select:focus-visible { outline: 3px soli
 .skip:focus { top: 0; }
 main { padding-bottom: 32px !important; }
 #comparison-status { color: var(--text-2); }
+.anchored-signature, .anchored-reference { display: block; overflow-wrap: anywhere; color: var(--text-2); font-size: 11px; }
+.anchored-cards [hidden] { display: none; }
+.anchored-cards .n4mc-card-name { font: 680 14px/1.3 var(--font); }
+.anchored-cards .n4mc-reference-frame { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.anchored-cards .n4mc-mode-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.anchored-cards .n4mc-mode-panel { display: flex; flex-direction: column; gap: 4px; }
+.anchored-score-values { display: flex; flex-wrap: wrap; column-gap: 8px; align-items: baseline; font-size: 12px; font-variant-numeric: tabular-nums; }
+.anchored-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; }
+.anchored-card-footer .n4mc-check-action { width: auto; gap: 10px; }
 @media(max-width: 650px) {
   .brand img { width: 106px; }
   .top nav a { font-size: 11px; }

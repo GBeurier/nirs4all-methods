@@ -15,6 +15,12 @@
 {% set nav_active = 'catalog' %}{% include 'comparison_nav.html' %}
 </div></header>
 <main class="shell">
+{% if anchored_catalog and not inline %}
+{% include 'anchored_catalog.html' %}
+</main>
+<script src="{{ pathto('_static/anchored-catalog.js', 1) }}" defer></script>
+</body></html>
+{% else %}
 <div class="intro">
   <div><h1>Method catalog</h1><p>{% if comparison_primary_file %}Scientific references, numerical parity and execution times. <a href="{{ pathto('benchmarks/methodology') }}#shared-fixtures">Shared fixtures and test modes</a>.{% else %}Browse methods and their documentation.{% endif %}</p></div>
   <div class="evidence-select"{% if comparison_sets|length == 1 %} hidden{% endif %}><label for="comparison-set">Data set</label><select id="comparison-set">{% for value, label in comparison_sets %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
@@ -32,3 +38,4 @@
 <script type="application/json" id="software-licenses">{{ inline.licenses|safe }}</script>
 {% else %}<script src="{{ pathto('_static/comparison-ui/nirs4all-ui-browser.iife.js', 1) }}"></script>
 <script src="{{ pathto('_static/comparison.js', 1) }}"></script>{% endif %}</body></html>
+{% endif %}

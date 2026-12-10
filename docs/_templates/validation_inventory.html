@@ -11,7 +11,9 @@
 {% set nav_active = 'validation' %}{% include 'comparison_nav.html' %}
 </div></header>
 <main class="shell n4-validation">
-{% if reference_campaign %}
+{% if anchored_catalog %}
+{% include 'anchored_matrix.html' %}
+{% elif reference_campaign %}
 {% include 'reference_campaign_matrix.html' %}
 {% else %}
 <div class="intro"><div><h1>Validation matrix</h1><p>Open a method to inspect the comparisons in either mode. The CSV reports open standalone binding checks and open pipeline checks separately.</p></div>

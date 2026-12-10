@@ -1,0 +1,232 @@
+"""Join the public catalog to the portable C++ campaign receipts."""
+
+import json
+import os
+from collections import Counter, defaultdict
+from pathlib import Path
+from statistics import geometric_mean, mean
+from urllib.parse import urlencode
+
+from comparison_inventory import BINDING_VALIDATION_ROUTES
+
+from benchmarks.cross_binding.report_anchored_campaign import VERSION
+
+PUBLIC_DATA = "anchored-campaign.json"
+STATUS = {
+    "pass": "Pass",
+    "warning": "Warning",
+    "fail": "Fail",
+    "measured": "Outside parity scope",
+}
+PROFILES = [
+    ("blas-on", "BLAS", "C++ with BLAS"),
+    ("omp-on", "OMP", "C++ with OpenMP"),
+    ("blas-omp", "B+O", "C++ with BLAS and OpenMP"),
+    ("cuda-on", "CUDA", "C++ CUDA build"),
+]
+COLUMNS = [
+    ("reference", "Ref", "Portable C++ versus external reference"),
+    *BINDING_VALIDATION_ROUTES,
+    *PROFILES,
+    ("third_party", "Third", "Other packages versus C++"),
+]
+LANGUAGE_COLUMN = {
+    "Python": "python",
+    "R": "r",
+    "GNU Octave": "octave",
+    "JavaScript": "js_wasm",
+}
+
+
+def signature(method):
+    name = method.get("fq_name")
+    estimator = method.get("estimator") or {}
+    if name and estimator.get("params"):
+        params = ", ".join(
+            f"{p['name']}={p['default']!r}" if "default" in p else p["name"]
+            for p in estimator["params"]
+        )
+        return f"{name}({params})"
+    if name:
+        return name
+    symbols = method.get("c_surface") or method.get("abi_symbols", [])
+    return " · ".join(symbols) if isinstance(symbols, list) else ""
+
+
+def _reference(run):
+    return run["language"], run["implementation"]
+
+
+def _stats(records):
+    deltas_by_metric = defaultdict(list)
+    for row in records:
+        if row["delta"] is not None:
+            deltas_by_metric[row["metric"]].append(row["delta"])
+    metric = (
+        "membership differences"
+        if "membership differences" in deltas_by_metric
+        else (next(iter(deltas_by_metric)) if len(deltas_by_metric) == 1 else None)
+    )
+    ratios = {
+        (
+            row["fixture_sha256"],
+            row["fixture"],
+            row["left"]["id"],
+            row["right"]["id"],
+        ): row["right"]["elapsed_ms"] / row["left"]["elapsed_ms"]
+        for row in records
+        if row["right"]["elapsed_ms"] > 0 and row["left"]["elapsed_ms"] > 0
+    }
+    return {
+        "delta": f"{mean(deltas_by_metric[metric]):.3g}" if metric else None,
+        "metric": metric,
+        "speed": f"{geometric_mean(ratios.values()):.2f}×" if ratios else None,
+        "count": len({(row["fixture_sha256"], row["fixture"]) for row in records}),
+    }
+
+
+def _load_cases(path):
+    if not path.is_file():
+        return []
+    data = json.loads(path.read_bytes())
+    if data["schema"] != VERSION:
+        raise ValueError(f"Unsupported measurement schema in {path}")
+    return data["scopes"]
+
+
+def case_file(docs):
+    configured = os.environ.get("N4M_ANCHORED_CAMPAIGN")
+    return Path(configured) if configured else docs / "benchmarks" / PUBLIC_DATA
+
+
+def _column(row):
+    relation = row["relation"]
+    if relation == "variant":
+        return row["left"].get("build")
+    if relation == "binding":
+        return row["left"].get("binding_route") or LANGUAGE_COLUMN.get(
+            row["left"]["language"]
+        )
+    return relation
+
+
+def _matrix_cells(rows):
+    cells = defaultdict(list)
+    for row in rows:
+        cells[row["mode"], _column(row)].append(row)
+    result = {}
+    for key, records in cells.items():
+        status = next(
+            state
+            for state in ("fail", "warning", "measured", "pass")
+            if any(row["status"] == state for row in records)
+        )
+        description = []
+        for row in records:
+            delta = (
+                f"Δ {row['delta']:.4g}"
+                if row["delta"] is not None
+                else "Delta unavailable"
+            )
+            description.append(
+                f"{row['fixture']} · {delta} · {row['left']['elapsed_ms']:.4g} / "
+                f"{row['right']['elapsed_ms']:.4g} ms · {row['verdict']}"
+            )
+        result.setdefault(key[0], {})[key[1]] = {
+            "status": status,
+            "description": "\n".join(description),
+        }
+    return result
+
+
+def build_catalog(docs, methods):
+    from catalog_loader import load_methods
+
+    groups = defaultdict(list)
+    for case in _load_cases(case_file(docs)):
+        groups[case["method"]].append(case)
+    declarations = {method["method_id"]: method for method in load_methods()}
+    catalog, details = [], {}
+    for method in methods:
+        identifier = method["id"]
+        cases = groups[identifier]
+        counts = Counter(
+            _reference(run)
+            for case in cases
+            for run in case["runs"]
+            if run["mode"] == "cli" and run["role"] == "reference"
+        )
+        canonical = min(counts, key=lambda ref: (-counts[ref], ref)) if counts else None
+        rows = []
+        for case in cases:
+            runs = {run["id"]: run for run in case["runs"]}
+            for edge in case["comparisons"]:
+                left, right = (runs[edge[key]] for key in ("left", "right"))
+                relation = (
+                    "reference"
+                    if left["role"] == "native" and _reference(right) == canonical
+                    else ("third_party" if left["role"] == "native" else left["role"])
+                )
+                if relation == "third_party" and left["role"] == "native":
+                    left, right = right, left
+                rows.append(
+                    {
+                        **edge,
+                        "left": left,
+                        "right": right,
+                        "relation": relation,
+                        "fixture": case["scenario"],
+                        "fixture_sha256": case["fixture_sha256"],
+                        "hardware": case["host"]["cpu_model"],
+                        "verdict": STATUS[edge["status"]],
+                    }
+                )
+        modes = {
+            mode: _stats(
+                [
+                    row
+                    for row in rows
+                    if row["mode"] == mode and row["relation"] == "reference"
+                ]
+            )
+            for mode in ("cli", "sdk")
+        }
+        status = next(
+            (
+                state
+                for state in ("fail", "warning")
+                if any(row["status"] == state for row in rows)
+            ),
+            "partial" if rows else "pending",
+        )
+        original = method["family"] == "aom_pop" and canonical is None
+        card = {
+            **method,
+            "signature": signature(declarations[identifier]),
+            "reference": canonical,
+            "status": status,
+            "original": original,
+            "scores": modes,
+            "matrix": _matrix_cells(rows),
+            "details": "method-results.html?" + urlencode({"method": identifier}),
+        }
+        catalog.append(card)
+        details[identifier] = {
+            "method": card,
+            "rows": rows,
+            "gaps": [
+                {"fixture": case["scenario"], **gap}
+                for case in cases
+                for gap in case["gaps"]
+            ],
+        }
+    return catalog, details
+
+
+def publish_details(out, details):
+    directory = out / "anchored-campaign"
+    directory.mkdir(exist_ok=True)
+    for method, data in details.items():
+        (directory / f"{method}.json").write_text(
+            json.dumps(data, ensure_ascii=False, allow_nan=False), encoding="utf-8"
+        )

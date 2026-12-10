@@ -10,6 +10,7 @@ from collections import Counter
 from pathlib import Path
 from urllib.parse import urlencode
 
+from anchored_campaign import COLUMNS, build_catalog, case_file, publish_details
 from comparison_bindings import (
     DEDICATED,
     ROLES,
@@ -390,7 +391,7 @@ def _add_catalog_timings(source, timings):
     )
 
 
-def _install_method_evidence(app, views, protocols, renderer):
+def _install_method_evidence(app, views, protocols, renderer, anchor_details=None):
     """Render the same recorded operands on scientific pages, including absent evidence."""
     from method_benchmark_tables import replace_benchmark_section
 
@@ -422,6 +423,24 @@ def _install_method_evidence(app, views, protocols, renderer):
             source[0] = _add_catalog_timings(source[0], catalog_timings)
             return
         if docname not in by_page:
+            return
+        if anchor_details is not None:
+            links = []
+            for _, _, method in by_page[docname]:
+                entry = anchor_details[method["id"]]["method"]
+                href = html.escape(entry["details"], quote=True)
+                scores = entry["scores"]
+                rows = "".join(f"<tr><th scope='row'>{label}</th><td>{score['delta'] or '—'}</td>"
+                               f"<td>{score['speed'] or '—'}</td><td>{score['count']}</td></tr>"
+                               for label, score in (("CLI", scores["cli"]), ("n4a", scores["sdk"])))
+                links.append(_raw_html(
+                    f'<details><summary>Reference campaign</summary><table><thead><tr><th>Mode</th>'
+                    f'<th>Mean delta</th><th>Reference time / C++ time</th><th>Comparisons</th>'
+                    f'</tr></thead><tbody>{rows}</tbody></table><p><a href="../{href}">Run details</a></p></details>'
+                ))
+            block = "### Benchmarks\n\n" + "\n\n".join(links) + "\n"
+            source[0] = (replace_benchmark_section(source[0], block) if "### Benchmarks" in source[0]
+                         else source[0] + "\n" + block)
             return
         blocks = ["### Benchmarks", ""]
         blocks.append('<p><a href="../benchmarks/local-qualification-1-6-1.html">Reference campaign measurements</a></p>')
@@ -718,9 +737,14 @@ def configure_comparison(app, docs):
             raise ValueError(f"{len(routes)} standalone route comparisons remain open on the shared fixtures")
     inventory = validation_inventory(views.get("predict", {"methods": []}), reports, matrix, routes)
     campaign = None
+    anchor_details = None
     if not predict_path and not direct_path:
         campaign = reference_campaign_matrix(docs / "benchmarks", views["catalog"]["methods"])
         app.config.html_context["reference_campaign"] = {key: campaign[key] for key in ("groups", "routes", "method_count")}
+        if case_file(docs).is_file():
+            cards, anchor_details = build_catalog(docs, views["catalog"]["methods"])
+            app.config.html_context["anchored_catalog"] = cards
+            app.config.html_context["anchored_columns"] = COLUMNS
     direct_binding_gaps = {row["id"]: missing for group in inventory for row in group["rows"]
                            if (missing := native_binding_gaps(row))}
     if public_revision and direct_binding_gaps:
@@ -740,12 +764,14 @@ def configure_comparison(app, docs):
     # Recorded evidence, source injection and the table layout affect output.
     digest = hashlib.sha256(json.dumps((views, protocols), sort_keys=True, ensure_ascii=True).encode())
     digest.update(Path(__file__).read_bytes())
+    if anchor_details is not None:
+        digest.update(case_file(docs).read_bytes())
     if renderer.is_file():
         digest.update(renderer.read_bytes())
     app.add_config_value("methods_evidence_digest", digest.hexdigest(), "env")
     app.add_css_file("comparison-ui/methodEvidence.css")
     app.add_js_file("method-summary.js", loading_method="defer")
-    _install_method_evidence(app, views, protocols, renderer)
+    _install_method_evidence(app, views, protocols, renderer, anchor_details)
 
     def publish(_, exception):
         if exception or app.builder.format != "html":
@@ -755,6 +781,8 @@ def configure_comparison(app, docs):
         _stage_ui(package, out)
         if campaign is not None:
             publish_reference_campaign(out, campaign)
+        if anchor_details is not None:
+            publish_details(out, anchor_details)
         stage_pipeline_preview(pipeline_preview, pipeline_entries, docs.parent, out, methods)
         from scripts.stage_qualified_site import SITE_SOURCE_RECEIPT
 
