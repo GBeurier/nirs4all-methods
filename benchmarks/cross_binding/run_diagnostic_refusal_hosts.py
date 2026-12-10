@@ -4,7 +4,6 @@
 import argparse
 import json
 import subprocess
-import sys
 from pathlib import Path
 
 from benchmarks.cross_binding.diagnostic_procedure_evidence import (
@@ -83,7 +82,7 @@ def external_reports(args, owner, scopes, route, work, stored=None):
     browser = route == "js_wasm"
     if browser:
         schema = "dag-ml.wasm-procedure-chart-roles-request.v1"
-        command = [args.node, args.dag_root / "scripts/run_wasm_procedure_chart_roles.mjs",
+        command = [args.node, Path(__file__).with_name("qualification_drivers") / "wasm_procedure_chart_roles.mjs",
                    args.dag_wasm, args.methods_dist]
         runtime = {"expect": {"wasm_sha256": sha256_file(args.methods_dist / "n4m.wasm"),
                               "git_revision": scopes[0].archived_runtime["methods_revision"]}}
@@ -281,8 +280,10 @@ def main() -> None:
     args.rust_driver = dict(args.rust_driver)
     if args.rust_driver.keys() != (set(args.routes) & RUST_LINKAGE.keys()):
         parser.error("--rust-driver must specify each requested Rust linkage")
-    sys.path.insert(0, str(args.dag_root.resolve() / "scripts"))
-    import qualify_procedure_roles_hosts as owner
+    from benchmarks.cross_binding.diagnostic_dag_source import use_dag_source
+
+    use_dag_source(args.dag_root)
+    from benchmarks.cross_binding import qualify_procedure_roles_hosts as owner
 
     paths = sorted(args.primary.glob(f"{NORMALIZE}/*/python-binding.n4a"))
     scopes = [owner.RoleScope(args.primary, str(path.relative_to(args.primary))) for path in paths]

@@ -32,9 +32,11 @@ BINDING = "octave"
 def measure(out: Path, dag: Path, core: Path, node: str, mode: str, library: Path, *,
             entry: Path = ENTRY, operators: tuple[str, ...] = tuple(f"n4m:{method}" for method in METHODS)) -> dict:
     """Run the Octave operator in the DAG scheduler and seal or replay its original record."""
-    sys.path.insert(0, str(dag / "scripts"))
-    from qualify_procedure_hosts_r_octave import HostWorker, capture
-    from qualify_raw_procedures_python import dag_ml, manifest
+    from benchmarks.cross_binding.diagnostic_dag_source import use_dag_source
+
+    use_dag_source(dag)
+    from benchmarks.cross_binding.qualify_procedure_hosts_r_octave import HostWorker, capture
+    from benchmarks.cross_binding.qualify_raw_procedures_python import dag_ml, manifest
 
     dispatcher = dag / "examples/adapters/octave_methods_roles_adapter.m"
     jobs = read_json(out / "initial-workload.json")

@@ -4,7 +4,6 @@
 import hashlib
 import json
 import shutil
-import sys
 from math import prod
 from pathlib import Path
 from typing import Any
@@ -134,8 +133,10 @@ def chart_input(dataset: dict, step: dict, method: str | None = None) -> tuple[s
 def workload(preview: Path, out: Path, dag_scripts: Path, binding: str = "js_wasm",
              methods: tuple[str, ...] = DEFAULT_METHODS) -> list[dict]:
     """Bind the host recipe and the binary64 inputs to an existing qualification dataset."""
-    sys.path.insert(0, str(dag_scripts))
-    from qualify_raw_procedures_python import build_dsl, canonical, dag_ml, relations
+    from benchmarks.cross_binding.diagnostic_dag_source import use_dag_source
+
+    use_dag_source(dag_scripts.parent)
+    from benchmarks.cross_binding.qualify_raw_procedures_python import build_dsl, canonical, dag_ml, relations
 
     index = read_json(preview / "index.json")
     jobs = []

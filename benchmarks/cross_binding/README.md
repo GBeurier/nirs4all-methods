@@ -751,6 +751,28 @@ PCA and SVD operators emit feature statistics or scores. These five
 operators need an archive protocol with explicit coefficient or
 feature coordinates before qualification in the SDK.
 
+
+## DAG-ML diagnostic qualification
+
+The Methods qualification source owns the input fixtures, numerical comparisons and
+run reports. The archived chart drivers moved here from DAG-ML qualification commit
+`6817054154ee8095ae8ec2060c02bd9e654c288e` under the original repository license.
+Select the matching DAG-ML source for its public host adapters and schemas, plus the
+matching installed DAG-ML build. Existing `--dag-scripts` and `--dag-root` arguments
+identify that source. Direct driver invocations use `DAG_ML_SOURCE`.
+
+From the Methods checkout, inspect the driver arguments with:
+
+```bash
+DAG_ML_SOURCE=/path/to/dag-ml .venv/bin/python -m benchmarks.cross_binding.qualify_raw_procedures_python --help
+```
+
+The Python chart drivers use the explicit REFIT/PREDICT APIs. The R and Octave
+drivers use the DAG-ML process adapters, and the Node driver calls the WASM chart
+API. Record the owner source and adapter digests alongside the Methods driver
+hashes. Use a matching DAG-ML build with the chart contracts before counting
+the result as evidence.
+
 ## Timing protocol
 
 Every scheduled cell starts with run #1 as a timed warmstart. If this

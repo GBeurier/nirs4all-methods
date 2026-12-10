@@ -6,7 +6,6 @@ import hashlib
 import json
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -43,8 +42,10 @@ OCTAVE_DRIVER = DRIVER.with_name("octave_affine_stack_chart.m")
 
 def workload(preview, core, node, dag_scripts, out, *, controller, native=None, wasm_digest=None):
     """Preserve the exact held-out rows and bind them and the recipe to the source dataset."""
-    sys.path.insert(0, str(dag_scripts))
-    from qualify_raw_procedures_python import build_dsl, canonical, dag_ml, relations
+    from benchmarks.cross_binding.diagnostic_dag_source import use_dag_source
+
+    use_dag_source(dag_scripts.parent)
+    from benchmarks.cross_binding.qualify_raw_procedures_python import build_dsl, canonical, dag_ml, relations
 
     entries = read_json(preview / "index.json")[METHOD]["cases"]
     paths = [(preview / case["native"], preview / case["cppReference"]["archive"]) for case in entries]

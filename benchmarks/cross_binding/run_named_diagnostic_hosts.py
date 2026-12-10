@@ -231,8 +231,10 @@ def main():
     if args.reuse_hosts is not None and not args.reuse_hosts.is_dir():
         parser.error("--reuse-hosts must name an existing campaign output directory")
     args.rust_driver = dict(args.rust_driver)
-    sys.path.insert(0, str(args.dag_root.resolve() / "scripts"))
-    import qualify_procedure_roles_hosts as owner
+    from benchmarks.cross_binding.diagnostic_dag_source import use_dag_source
+
+    use_dag_source(args.dag_root)
+    from benchmarks.cross_binding import qualify_procedure_roles_hosts as owner
 
     return qualify(args, owner)
 

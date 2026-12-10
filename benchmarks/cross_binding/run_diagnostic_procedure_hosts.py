@@ -99,9 +99,11 @@ def write_report(path: Path, value: dict) -> None:
 
 
 def load_owner(dag_scripts: Path):
-    """Import the owner's chart harness modules from the pinned DAG-ML source."""
-    sys.path.insert(0, str(dag_scripts))
-    modules = {name: importlib.import_module(name) for name in OWNER_MODULES}
+    """Import Methods qualification drivers with the pinned DAG-ML adapters."""
+    from benchmarks.cross_binding.diagnostic_dag_source import use_dag_source
+
+    use_dag_source(dag_scripts.parent)
+    modules = {name: importlib.import_module(f"benchmarks.cross_binding.{name}") for name in OWNER_MODULES}
     return tuple(modules[name] for name in OWNER_MODULES)
 
 
@@ -327,14 +329,25 @@ def provenance(args: argparse.Namespace, raw) -> dict:
     root = args.dag_scripts.resolve().parent
     if wheel_extension != sha256_file(extension):
         raise SystemExit("the imported DAG-ML extension is not the one of the pinned wheel")
-    if not root.name.endswith(args.dag_commit):
+    if (root / ".git").exists():
+        revision = subprocess.check_output(["git", "-C", root, "rev-parse", "HEAD"], text=True).strip()
+        requested = subprocess.check_output(
+            ["git", "-C", root, "rev-parse", f"{args.dag_commit}^{{commit}}"], text=True
+        ).strip()
+        dirty = subprocess.check_output(["git", "-C", root, "status", "--porcelain"], text=True)
+        if revision != requested or dirty:
+            raise SystemExit(f"{root} must be a clean checkout at DAG-ML {args.dag_commit}")
+    elif not root.name.endswith(args.dag_commit):
         raise SystemExit(f"{root} is not the source export of DAG-ML {args.dag_commit}")
-    files = {f"scripts/{name}.py": sha256_file(root / "scripts" / f"{name}.py") for name in OWNER_MODULES}
-    files.update({f"examples/adapters/{name}": sha256_file(root / "examples" / "adapters" / name) for name in ADAPTERS})
+    methods_root = Path(__file__).resolve().parent
+    qualification_files = (*OWNER_MODULES, "diagnostic_dag_source", Path(__file__).stem)
+    qualification_hashes = {f"benchmarks/cross_binding/{name}.py": sha256_file(methods_root / f"{name}.py")
+                            for name in qualification_files}
+    files = {f"examples/adapters/{name}": sha256_file(root / "examples" / "adapters" / name) for name in ADAPTERS}
     return {"dag_ml_version": raw.dag_ml.__version__, "dag_ml_module": str(package / "__init__.py"),
             "dag_source_commit": args.dag_commit, "dag_source_dirty": False,
             "dag_wheel_sha256": sha256_file(args.dag_wheel), "dag_extension_sha256": wheel_extension,
-            "dag_files_sha256": files}
+            "dag_files_sha256": files, "qualification_files_sha256": qualification_hashes}
 
 
 def reference(args: argparse.Namespace) -> int:
@@ -838,6 +851,8 @@ def counted_runtime(route: str, ref: dict, host: dict, primary: dict, reference_
         "host_runtime": host_runtime, "host_description": host_description(route, host_runtime),
         "timing_scope": "One initial full refit and one fit-free PREDICT replay of the procedure chart through the host",
     }
+    if "qualification_files_sha256" in base:
+        runtime["qualification_files_sha256"] = base["qualification_files_sha256"]
     if route == "js_wasm":
         runtime.update(methodsWasmSha256=host_runtime["methods"]["wasm_sha256"],
                        coreWasmSha256=host_runtime["modules"]["core_native_wasm"]["sha256"],
