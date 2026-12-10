@@ -130,51 +130,80 @@ def chart_input(dataset: dict, step: dict, method: str | None = None) -> tuple[s
     return partition, samples, values, params
 
 
+def chart_cases(source: Path, methods: tuple[str, ...], methods_version: str | None):
+    if methods_version is not None:
+        from benchmarks.cross_binding.qualification_fixture_inventory import read_record
+
+        for case in read_json(source / "manifest.json")["scenarios"]:
+            method = case["method"]
+            if method not in methods or case["operation"] != "diagnostics":
+                continue
+            route = next(route for route in case["routes"] if route["route"] == "methods")
+            digest = route["dataset"]["sha256"]
+            identity = {
+                "owner": OWNER,
+                "schema": f"{OWNER}.pipeline-qualification.dataset",
+                "schema_version": 1,
+                "fingerprint_profile": RAW_PROFILE,
+                "fingerprint": digest,
+            }
+            yield (method, case["scenario"], read_record(source, route["dataset"]),
+                   read_record(source, route["recipe"]), identity, f"fixture:{digest}", methods_version)
+        return
+    index = read_json(source / "index.json")
+    for method in dict.fromkeys(methods):
+        for case in index[method]["cases"]:
+            with ZipFile(source / case["native"]) as bundle:
+                manifest = json.loads(bundle.read("manifest.json"))
+                dataset, recipe = (json.loads(bundle.read(f"{name}.json")) for name in ("dataset", "recipe"))
+                runtime = json.loads(bundle.read("run.json"))["runtime"]
+                identity = next(row["identity"] for row in manifest["artifacts"] if row["id"] == "dataset")
+                if identity["fingerprint"] != hashlib.sha256(bundle.read("dataset.json")).hexdigest():
+                    raise ValueError(f"{case['id']}: dataset bytes differ from the archive identity")
+                yield method, case["id"], dataset, recipe, identity, manifest["container_id"], runtime["methods_version"]
+
+
 def workload(preview: Path, out: Path, dag_scripts: Path, binding: str = "js_wasm",
-             methods: tuple[str, ...] = DEFAULT_METHODS) -> list[dict]:
+             methods: tuple[str, ...] = DEFAULT_METHODS, *, methods_version: str | None = None) -> list[dict]:
     """Bind the host recipe and the binary64 inputs to an existing qualification dataset."""
     from benchmarks.cross_binding.diagnostic_dag_source import use_dag_source
 
     use_dag_source(dag_scripts.parent)
-    from benchmarks.cross_binding.qualify_raw_procedures_python import build_dsl, canonical, dag_ml, relations
+    from benchmarks.cross_binding.qualify_raw_procedures_python import (
+        build_dsl,
+        canonical,
+        dag_ml,
+        relations,
+    )
 
-    index = read_json(preview / "index.json")
     jobs = []
-    for method in dict.fromkeys(methods):
-        for case in index[method]["cases"]:
-            with ZipFile(preview / case["native"]) as bundle:
-                manifest = json.loads(bundle.read("manifest.json"))
-                dataset, recipe = (json.loads(bundle.read(f"{name}.json")) for name in ("dataset", "recipe"))
-                runtime = json.loads(bundle.read("run.json"))["runtime"]
-                dataset_identity = next(row["identity"] for row in manifest["artifacts"] if row["id"] == "dataset")
-                if dataset_identity["fingerprint"] != hashlib.sha256(bundle.read("dataset.json")).hexdigest():
-                    raise ValueError(f"{case['id']}: dataset bytes differ from the archive identity")
-            step, = recipe["pipeline"]
-            partition, samples, values, params = chart_input(dataset, step, method)
-            raw = values.tobytes()
-            binary = f"{case['id']}.f64le"
-            (out / binary).write_bytes(raw)
-            training = relations(samples)
-            envelope = {
-                "schema_version": 1,
-                "schema_fingerprint": canonical({"artifact_schema": dataset_identity["schema"],
-                                                  "schema_version": dataset_identity["schema_version"],
-                                                  "field": f"{partition}.x",
-                                                  "dtype": dataset[partition].get("x_dtype") or dataset[partition]["x"]["dtype"],
-                                                  "width": values.shape[1]}),
-                "plan_fingerprint": canonical({"container_id": manifest["container_id"], "member": "dataset.json",
-                                                "view": f"{partition}.x"}),
-                "relation_fingerprint": dag_ml.sample_relation_set_fingerprint_json(json.dumps(training)),
-                "coordinator_relations": training,
-                "data_content_fingerprint": dataset_identity["fingerprint"],
-                "target_content_fingerprint": None,
-            }
-            dsl = build_dsl(envelope, chart_method(method, binding), params)
-            dsl["steps"][0]["metadata"]["controller_id"] = CONTROLLER_IDS[binding]
-            jobs.append({"method": method, "id": case["id"], "input": binary, "width": values.shape[1],
-                         "sha": hashlib.sha256(raw).hexdigest(), "dataset": dataset_identity, "ids": samples,
-                         "methods_version": runtime["methods_version"],
-                         "dsl": json.dumps(dsl, allow_nan=False), "envelope": json.dumps(envelope)})
+    for method, case, dataset, recipe, identity, container_id, version in chart_cases(preview, methods, methods_version):
+        step, = recipe["pipeline"]
+        partition, samples, values, params = chart_input(dataset, step, method)
+        raw = values.tobytes()
+        binary = f"{case}.f64le"
+        (out / binary).write_bytes(raw)
+        training = relations(samples)
+        envelope = {
+            "schema_version": 1,
+            "schema_fingerprint": canonical({"artifact_schema": identity["schema"],
+                                              "schema_version": identity["schema_version"],
+                                              "field": f"{partition}.x",
+                                              "dtype": dataset[partition].get("x_dtype") or dataset[partition]["x"]["dtype"],
+                                              "width": values.shape[1]}),
+            "plan_fingerprint": canonical({"container_id": container_id, "member": "dataset.json",
+                                            "view": f"{partition}.x"}),
+            "relation_fingerprint": dag_ml.sample_relation_set_fingerprint_json(json.dumps(training)),
+            "coordinator_relations": training,
+            "data_content_fingerprint": identity["fingerprint"],
+            "target_content_fingerprint": None,
+        }
+        dsl = build_dsl(envelope, chart_method(method, binding), params)
+        dsl["steps"][0]["metadata"]["controller_id"] = CONTROLLER_IDS[binding]
+        jobs.append({"method": method, "id": case, "input": binary, "width": values.shape[1],
+                     "sha": hashlib.sha256(raw).hexdigest(), "dataset": identity, "ids": samples,
+                     "methods_version": version, "dsl": json.dumps(dsl, allow_nan=False),
+                     "envelope": json.dumps(envelope)})
     return jobs
 
 

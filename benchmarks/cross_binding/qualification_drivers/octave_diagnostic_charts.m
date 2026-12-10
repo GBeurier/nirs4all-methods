@@ -1,7 +1,10 @@
-function octave_diagnostic_charts(directory)
+function octave_diagnostic_charts(directory, mode)
 % SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 % Route the diagnostic recipes to the public Octave binding.
-if nargin == 1
+if nargin == 2
+    octave_standalone_charts(directory, @measure, mode);
+    return;
+elseif nargin == 1
     octave_standalone_charts(directory, @measure);
     return;
 end

@@ -3,6 +3,10 @@
 
 import argparse
 import hashlib
+import json
+import math
+import os
+import struct
 import subprocess
 from pathlib import Path
 from zipfile import ZipFile
@@ -46,6 +50,17 @@ def observe(args, row, job, mode, times, anchors):
         else "Public Core SDK diagnostic recipe",
     }
     if mode == "sdk":
+        if args.family == "octave":
+            path = Path(job["octave_recipe"])
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            if digest != row["recipe_sha256"]:
+                raise ValueError(f"{method}/{scenario}: the Octave SDK read a different recipe")
+            result["sdk_execution"] = {
+                "entry_point": "nirs4all.runHostPipeline",
+                "recipe_format": "json",
+                "recipe_sha256": digest,
+            }
+            return result
         archive = args.out / "initial-archives" / f"{scenario}.n4a"
         if hashlib.sha256(archive.read_bytes()).hexdigest() != row["archive_sha256"]:
             raise ValueError(f"{method}/{scenario}: the SDK archive bytes differ")
@@ -64,12 +79,12 @@ def observe(args, row, job, mode, times, anchors):
         raise ValueError(
             f"{method}/{scenario}: the binding received different input bytes"
         )
-    if args.family != "js_wasm" and row.get("library_sha256") != args.library_sha:
+    if args.family.startswith("rust_") and row.get("library_sha256") != args.library_sha:
         raise ValueError(
             f"{method}/{scenario}: the Rust chart loaded different Methods bytes"
         )
     if (
-        args.family != "js_wasm"
+        args.family.startswith("rust_")
         and mode == "sdk"
         and row["linkage"] != args.family.removeprefix("rust_")
     ):
@@ -77,37 +92,81 @@ def observe(args, row, job, mode, times, anchors):
     return result
 
 
+def octave_run(args, mode):
+    env = os.environ | {
+        "OCTAVE_PATH": os.pathsep.join(map(str, (DRIVER.parent, args.octave_package, args.octave_sdk))),
+        "N4M_CHARTS_WORK": str(args.out),
+        "N4M_CHARTS_MODE": mode,
+    }
+    return (
+        [args.octave, "--quiet", "--norc", "--eval",
+         "octave_diagnostic_charts(getenv('N4M_CHARTS_WORK'), getenv('N4M_CHARTS_MODE'))"],
+        env,
+        args.out / f"octave-{mode}.json",
+    )
+
+
+def octave_float(value):
+    number, = struct.unpack(">d", bytes.fromhex(value))
+    return "NaN" if math.isnan(number) else number
+
+
+def octave_outputs(record):
+    for field in record["outputs"]:
+        if field["kind"] == "double_matrix":
+            flat = [octave_float(value) for value in field.pop("hex")]
+            cols = field["cols"]
+            if len(flat) != field["rows"] * cols:
+                raise ValueError(f"{record['id']}: incomplete Octave matrix")
+            field["values"] = [flat[row * cols : (row + 1) * cols] for row in range(field["rows"])]
+        elif field["kind"] == "scalar":
+            field["value"] = octave_float(field.pop("hex"))
+    return record
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("preview", "dag-source", "out"):
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--preview", type=Path)
+    source.add_argument("--fixtures", type=Path, action="append")
+    for name in ("dag-source", "out"):
         parser.add_argument(f"--{name}", type=Path, required=True)
-    for name in ("core-wasm-dir", "rust-driver", "native-library"):
+    for name in ("core-wasm-dir", "rust-driver", "native-library", "octave", "octave-package", "octave-sdk"):
         parser.add_argument(f"--{name}", type=Path)
     parser.add_argument("--anchors", required=True, action="append", type=Path)
     parser.add_argument("--method", choices=METHODS, required=True, action="append")
     parser.add_argument("--node", default="node")
     parser.add_argument(
         "--family",
-        choices=("js_wasm", "rust_linked", "rust_dynamic"),
+        choices=("js_wasm", "rust_linked", "rust_dynamic", "octave"),
         default="js_wasm",
     )
     parser.add_argument("--build", default="dev-release")
     args = parser.parse_args()
+    if args.fixtures:
+        from n4m import version
+
+        methods_version = version()
+    else:
+        methods_version = None
     if args.family == "js_wasm" and args.core_wasm_dir is None:
         parser.error("--core-wasm-dir is required for JS/WASM")
-    if args.family != "js_wasm" and not (args.rust_driver and args.native_library):
+    if args.family.startswith("rust_") and not (args.rust_driver and args.native_library):
         parser.error("--rust-driver and --native-library are required for Rust")
+    if args.family == "octave" and not all((args.octave, args.octave_package, args.octave_sdk, args.native_library)):
+        parser.error("--octave, --octave-package, --octave-sdk and --native-library are required for Octave")
     if args.native_library:
         args.library_sha = hashlib.sha256(args.native_library.read_bytes()).hexdigest()
     args.out.mkdir(parents=True)
     anchors = read_anchors(args.anchors)
-    jobs = workload(
-        args.preview,
-        args.out,
-        args.dag_source / "scripts",
-        args.family,
-        tuple(args.method),
-    )
+    jobs = [
+        job
+        for root in args.fixtures or [args.preview]
+        for job in workload(
+            root, args.out, args.dag_source / "scripts", args.family,
+            tuple(args.method), methods_version=methods_version,
+        )
+    ]
     for job in jobs:
         if (job["method"], job["id"], job["dataset"]["fingerprint"]) not in anchors:
             raise ValueError(
@@ -116,10 +175,21 @@ def main():
     by_id = {(job["method"], job["id"]): job for job in jobs}
     if len(by_id) != len(jobs) or len({job["id"] for job in jobs}) != len(jobs):
         raise ValueError("The named diagnostics require distinct fixture IDs")
+    if args.family == "octave":
+        for i, job in enumerate(jobs, 1):
+            [step] = json.loads(job["dsl"])["steps"]
+            [terminal] = step["terminal_procedures"]
+            recipe = args.out / f"{i}-octave-pipeline.json"
+            write_json(recipe, {"pipeline": [{"operator": terminal["operator"], "params": terminal["params"]}]})
+            job["octave_recipe"] = str(recipe)
     write_json(args.out / "initial-workload.json", jobs)
     rows = []
     for mode, route in (("cli", "direct"), ("sdk", "run")):
-        if args.family == "js_wasm":
+        env = None
+        result_path = args.out / f"initial-{route}.json"
+        if args.family == "octave":
+            command, env, result_path = octave_run(args, mode)
+        elif args.family == "js_wasm":
             chart = (
                 args.core_wasm_dir / "node_modules/dag-ml-wasm/n4m_procedure_chart.mjs"
             )
@@ -132,14 +202,22 @@ def main():
                 command,
                 stdout=log,
                 stderr=subprocess.STDOUT,
+                env=env,
                 check=False,
             )
-        result_path = args.out / f"initial-{route}.json"
         if process.returncode and not result_path.is_file():
             raise RuntimeError(
                 f"{args.family} {mode} exited with {process.returncode}. See {log_path}."
             )
         results = read_json(result_path)
+        if args.family == "octave":
+            libraries = {Path(path).resolve() for path in results["libraries"]}
+            if libraries != {args.native_library.resolve()}:
+                raise ValueError(f"Octave mapped {libraries}, expected {args.native_library}")
+            results = [octave_outputs(row) for row in results["rows"]]
+            measurements = results
+        else:
+            measurements = read_json(args.out / f"initial-{route}-timing.json")
         result_keys = [(row["method"], row["id"]) for row in results]
         if len(result_keys) != len(jobs) or set(result_keys) != by_id.keys():
             raise ValueError(
@@ -147,7 +225,7 @@ def main():
             )
         times = {
             (row["method"], row["id"]): row["elapsed_ms"]
-            for row in read_json(args.out / f"initial-{route}-timing.json")
+            for row in measurements
         }
         rows.extend(
             observe(args, row, by_id[row["method"], row["id"]], mode, times, anchors)

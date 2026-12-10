@@ -8,6 +8,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 from benchmarks.cross_binding.pipeline_qualification import write_json
+from benchmarks.cross_binding.qualification_fixture_inventory import read_record
 from benchmarks.cross_binding.run_anchored_raw_diagnostics import read_anchors
 from benchmarks.cross_binding.run_r_diagnostic_cohort import (
     ROUTED,
@@ -19,43 +20,57 @@ from benchmarks.cross_binding.run_r_diagnostic_cohort import (
 )
 
 
-def stage(args, anchors):
+def source_cases(args):
+    if args.fixtures:
+        manifest = json.loads((args.fixtures / "manifest.json").read_bytes())
+        for scope in manifest["scenarios"]:
+            method = scope["method"]
+            if scope["operation"] != "diagnostics" or (args.method and method not in args.method):
+                continue
+            route = next(route for route in scope["routes"] if route["route"] == "methods")
+            [node] = read_record(args.fixtures, route["recipe"])["pipeline"]
+            data = read_record(args.fixtures, route["dataset"])
+            yield method, scope["scenario"], route["dataset"]["sha256"], node, data
+        return
     index = json.loads((args.preview / "index.json").read_bytes())
-    jobs = {}
     for method, entry in index.items():
+        if args.method and method not in args.method:
+            continue
         for item in entry["cases"]:
             path = args.preview / item["native"]
             with ZipFile(path) as archive:
                 dataset_bytes = archive.read("dataset.json")
                 [node] = json.loads(archive.read("recipe.json"))["pipeline"]
-            if node["entry"] not in ROUTED:
-                continue
-            case = item["id"]
             digest = hashlib.sha256(dataset_bytes).hexdigest()
-            if (method, case, digest) not in anchors:
-                raise ValueError(
-                    f"{method}/{case}: the source dataset differs from the native anchor"
-                )
-            suite = (
-                "initial"
-                if method
-                in {
-                    "diagnostics.preflight_qualification",
-                    "diagnostics.explain.tree_shap",
-                }
-                else "supplemental"
+            yield method, item["id"], digest, node, json.loads(dataset_bytes)
+
+
+def stage(args, anchors):
+    jobs = {}
+    for method, case, digest, node, dataset in source_cases(args):
+        if node["entry"] not in ROUTED:
+            continue
+        if (method, case, digest) not in anchors:
+            raise ValueError(
+                f"{method}/{case}: the source dataset differs from the native anchor"
             )
-            identifier = f"{method}/{case}"
-            source = args.out / method / case / "pipeline.json"
-            source.parent.mkdir(parents=True)
-            jobs[identifier] = {
-                "id": identifier,
-                "recipe": r_recipe(suite, node, "binding"),
-                "measure": True,
-                "pipeline_source": str(source),
-                "fixture_sha256": digest,
-                "dataset": json.loads(dataset_bytes),
-            }
+        suite = (
+            "initial"
+            if node["entry"] in {"fanova", "mixed"}
+            or method in {"diagnostics.preflight_qualification", "diagnostics.explain.tree_shap"}
+            else "supplemental"
+        )
+        identifier = f"{method}/{case}"
+        source = args.out / method / case / "pipeline.json"
+        source.parent.mkdir(parents=True)
+        jobs[identifier] = {
+            "id": identifier,
+            "recipe": r_recipe(suite, node, "binding"),
+            "measure": True,
+            "pipeline_source": str(source),
+            "fixture_sha256": digest,
+            "dataset": dataset,
+        }
     return jobs
 
 
@@ -81,7 +96,10 @@ def observe(args, mode, job, row, library_sha):
         recipe = hashlib.sha256(Path(job["pipeline_source"]).read_bytes()).hexdigest()
         if execution["recipe_sha256"] != recipe:
             raise ValueError(f"{job['id']}: the R SDK executed different recipe bytes")
-        effective_input_audit(job["dataset"], node["sdk_y"], row["observations"], node)
+        audit = effective_input_audit(job["dataset"], node["sdk_y"], row["observations"], node)
+        if not audit["passed"]:
+            rejected = sorted(key for key, value in audit.items() if value is False)
+            raise ValueError(f"{job['id']}: R SDK input audit failed for {rejected}")
         elapsed = runtime["elapsed_ms"]
         receipt["sdk_execution"] = {
             **execution,
@@ -108,7 +126,11 @@ def observe(args, mode, job, row, library_sha):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("preview", "out", "native-library"):
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--preview", type=Path)
+    source.add_argument("--fixtures", type=Path)
+    parser.add_argument("--method", action="append")
+    for name in ("out", "native-library"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--anchors", required=True, action="append", type=Path)
     for name in ("rscript", "r-libs", "r-sdk-revision", "build"):
