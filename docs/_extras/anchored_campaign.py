@@ -215,9 +215,7 @@ def _matrix_cells(rows, cases):
     return result
 
 
-def _checked_in_both_modes(rows, cases, original):
-    if not cases or any(case["gaps"] for case in cases):
-        return False
+def _coverage_gaps(rows, cases, original):
     native_variants = {profile for profile, _, _ in PROFILES}
     bindings = {route for route, _, _ in BINDING_VALIDATION_ROUTES}
     required = (
@@ -233,14 +231,22 @@ def _checked_in_both_modes(rows, cases, original):
         required.add("reference")
     coverage = defaultdict(set)
     for row in rows:
-        if row["status"] == "pass":
-            key = row["fixture"], row["fixture_sha256"], row["mode"]
-            coverage[key].add(_column(row))
-    return all(
-        required <= coverage[case["scenario"], case["fixture_sha256"], mode]
-        for case in cases
-        for mode in ("cli", "sdk")
-    )
+        key = row["fixture"], row["fixture_sha256"], row["mode"]
+        coverage[key].add(_column(row))
+    names = {key: short for key, short, _ in COLUMNS}
+    for case in cases:
+        for mode, label in (("cli", "CLI"), ("sdk", "n4a")):
+            missing = required - coverage[case["scenario"], case["fixture_sha256"], mode]
+            if missing:
+                profiles = [
+                    f"{names[key[0]]} {names[key[1]]}"
+                    if isinstance(key, tuple) else names[key]
+                    for key in missing
+                ]
+                yield {
+                    "fixture": case["scenario"], "profile": label,
+                    "reason": "Awaiting comparison for " + ", ".join(sorted(profiles)) + ".",
+                }
 
 
 def build_catalog(docs, methods):
@@ -318,6 +324,12 @@ def build_catalog(docs, methods):
         qualification = declaration.get("parity", {}).get("qualification", {})
         original = canonical is None and qualification.get("category") == "original"
         original_reason = qualification.get("reason") if original else None
+        gaps = [
+            {"fixture": case["scenario"], **gap}
+            for case in cases
+            for gap in case["gaps"]
+        ]
+        gaps.extend(_coverage_gaps(rows, cases, original))
         status = next(
             (
                 state
@@ -325,7 +337,7 @@ def build_catalog(docs, methods):
                 if any(row["status"] == state for row in rows)
             ),
             "pass"
-            if _checked_in_both_modes(rows, cases, original)
+            if cases and not gaps
             else "partial"
             if rows or unpaired
             else "pending",
@@ -342,11 +354,6 @@ def build_catalog(docs, methods):
             "details": "method-results.html?" + urlencode({"method": identifier}),
         }
         catalog.append(card)
-        gaps = [
-            {"fixture": case["scenario"], **gap}
-            for case in cases
-            for gap in case["gaps"]
-        ]
         if len(counts) > 1 and canonical is None:
             gaps.append(
                 {
