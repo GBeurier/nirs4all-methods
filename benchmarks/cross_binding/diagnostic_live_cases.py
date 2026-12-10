@@ -1511,27 +1511,34 @@ def external_ranking_reference(scores: np.ndarray) -> tuple[np.ndarray, dict[str
     return np.loadtxt(values, delimiter=",", ndmin=2), versions
 
 
+def relative_gain_array(data: np.ndarray) -> np.ndarray:
+    """Evaluate the stock Statsmodels reference on the supplied study rows."""
+    from statsmodels.stats.meta_analysis import combine_effects
+
+    baseline, candidate, variances = data.T
+    gains = (baseline - candidate) / baseline
+    result = combine_effects(gains, variances, method_re="dl")
+    if result.tau2 <= 0:
+        raise ValueError("This profile requires a positive between-study variance")
+    return np.array([[len(gains), gains.mean(), gains.std(ddof=1), result.mean_effect_re,
+                      result.sd_eff_w_re, result.tau2, result.q, result.i2]])
+
+
 _RELATIVE_GAIN_SCRIPT = """
 from importlib.metadata import version
 import json
 import platform
 import sys
 import numpy as np
-from statsmodels.stats.meta_analysis import combine_effects
+from benchmarks.cross_binding.diagnostic_live_cases import relative_gain_array
 
-baseline, candidate, variances = np.loadtxt(sys.stdin, delimiter=",", ndmin=2).T
-gains = (baseline - candidate) / baseline
-result = combine_effects(gains, variances, method_re="dl")
-if result.tau2 <= 0:
-    raise ValueError("This profile requires a positive between-study variance")
-values = [len(gains), gains.mean(), gains.std(ddof=1), result.mean_effect_re,
-          result.sd_eff_w_re, result.tau2, result.q, result.i2]
+values = relative_gain_array(np.loadtxt(sys.stdin, delimiter=",", ndmin=2))
 print(json.dumps({
     "Python": platform.python_version(),
     "numpy": version("numpy"),
     "statsmodels": version("statsmodels"),
 }))
-np.savetxt(sys.stdout, np.array([values]), delimiter=",")
+np.savetxt(sys.stdout, values, delimiter=",")
 """
 
 
@@ -1545,6 +1552,7 @@ def relative_gain_reference(data):
     np.savetxt(input_stream, data, delimiter=",")
     completed = subprocess.run(
         [interpreter, "-c", _RELATIVE_GAIN_SCRIPT],
+        cwd=Path(__file__).resolve().parents[2],
         input=input_stream.getvalue(),
         text=True,
         capture_output=True,

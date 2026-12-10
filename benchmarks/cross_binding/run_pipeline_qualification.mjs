@@ -62,11 +62,14 @@ for (const { id, role, recipe } of recipes) {
   if (isNamedAxisProfile(recipe.inputProfile)) {
     if (!transform) throw new Error("Named-axis recipes use the transform operation.");
     const { fit, evaluate } = inputs;
+    const started = performance.now();
     const output = await sdkNamedAxisSpectra(core.N4mRolePipeline, methods, recipe, inputs);
+    const elapsed_ms = performance.now() - started;
     const { axis_steps: axisSteps, ...record } = output;
     runs.push({
       id, role, mode: "in-n4a", recipe, runtime: {
         sdk: "N4mRolePipeline", entrypoint: "N4mRolePipeline.fitSpectra/transformSpectra", ...runtime, axis_steps: axisSteps,
+        elapsed_ms,
         effective_input_raw_f64le_sha256: {
           x_train: hashBinary64(fit.x.flat()), y_train: hashBinary64((fit.y ?? fit.x.map((_, row) => [row])).flat().map(Math.fround)),
           x_eval: hashBinary64(evaluate.x.flat()), axis: hashBinary64(fit.axis),
@@ -79,8 +82,10 @@ for (const { id, role, recipe } of recipes) {
   const { fit, evaluate, fitInputs } = sdkInputPartitions(recipe, inputs);
   const positional = isPositionalProfile(recipe.inputProfile);
   if (positional && !transform) throw new Error("Positional recipes use the transform operation.");
+  const started = performance.now();
   const result = await (transform ? (positional ? sdkPositionalOutput : sdkSpectra) : sdkPredictions)(
     core.N4mRolePipeline, methods, recipe, inputs);
+  const elapsed_ms = performance.now() - started;
   const { ownerOutputWidth, ...labelled } = positional ? result : {};
   const output = positional ? labelled
     : { name: transform ? "spectra" : "prediction", sample_ids: inputs.evaluate.sample_ids, values: result };
@@ -95,7 +100,7 @@ for (const { id, role, recipe } of recipes) {
     ...(fitInputs?.XTarget && { x_target: hashBinary64(fitInputs.XTarget.data) }),
   } : undefined;
   runs.push({
-    id, role, mode: "in-n4a", recipe, runtime: { sdk: "N4mRolePipeline", entrypoint: "N4mRolePipeline.fit", ...runtime,
+    id, role, mode: "in-n4a", recipe, runtime: { sdk: "N4mRolePipeline", entrypoint: "N4mRolePipeline.fit", ...runtime, elapsed_ms,
       ...(effective && { effective_input_raw_f64le_sha256: effective }),
       ...(positional && { owner_output_width: ownerOutputWidth }),
     },

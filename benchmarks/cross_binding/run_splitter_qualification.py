@@ -41,6 +41,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     compare_fold_outputs,
     read_archive,
     splitter_group_sha256,
+    write_sdk_pipeline,
 )
 from benchmarks.cross_binding.qualify_registry_splitters import (
     REFS,
@@ -304,11 +305,9 @@ def spxy_group_folds(
         yield np.flatnonzero(~membership), np.flatnonzero(membership)
 
 
-def sdk_split(
-    scenario: str, inputs: dict, recipe: dict, *, native_runner: dict | None = None,
-) -> tuple[list[dict], dict, float]:
-    """Capture SDK fold assignments; positive ordinal is train, negative is validation."""
-    split, observer = recipe["pipeline"]
+def splitter_operator(inputs: dict, recipe: dict, *, native_runner: dict | None = None):
+    """Resolve the actual method or reference splitter."""
+    split, _ = recipe["pipeline"]
     if native_runner:
         fit = inputs["fit"]
         y = np.asarray(fit["y"], dtype=np.float32) if split["adapter"] != "x-only" else None
@@ -329,6 +328,15 @@ def sdk_split(
         }[split["operator"]]()
     if split["adapter"] == "x-only":
         operator = XOnlyMethodsSplitter(operator)
+    return operator
+
+
+def sdk_split(
+    scenario: str, inputs: dict, recipe: dict, *, native_runner: dict | None = None,
+) -> tuple[list[dict], dict, float]:
+    """Capture SDK fold assignments; positive ordinal is train, negative is validation."""
+    split, observer = recipe["pipeline"]
+    operator = splitter_operator(inputs, recipe, native_runner=native_runner)
     dataset = SpectroDataset(scenario)
     for role, partition in (("fit", "train"), ("evaluate", "test")):
         block = inputs[role]
@@ -353,14 +361,14 @@ def sdk_split(
         redirect_stdout(sys.stderr),
     ):
         warnings.simplefilter("always")
+        path = Path(workspace) / "pipeline.json"
+        execution = write_sdk_pipeline(path, [
+            {"split": operator, "group_by": split["group_by"]} if split.get("group_by") else operator,
+            {observer["operator"]: True},
+        ])
         started = perf_counter()
         nirs4all.run(
-            [
-                {"split": operator, "group_by": split["group_by"]}
-                if split.get("group_by")
-                else operator,
-                {observer["operator"]: True},
-            ],
+            str(path),
             dataset,
             engine="legacy",
             workspace_path=workspace,
@@ -405,7 +413,7 @@ def sdk_split(
             raise ValueError(
                 f"{scenario}: grouped K-fold validation must cover every sample once"
             )
-    return CaptureFolds.captured, receipts[0], elapsed_ms
+    return CaptureFolds.captured, {**receipts[0], "sdk_execution": execution}, elapsed_ms
 
 
 def split_cases(method: str) -> Iterator[Case]:
@@ -659,8 +667,11 @@ def main() -> int:
             runner = None
             run = archived["run"]
             if recipe["pipeline"][0]["operator"] == CPP_FOLDS_OPERATOR:
-                from benchmarks.cross_binding.cpp_pipeline_reference_evidence import PYTHON_SDK_IDENTITY
                 from n4m._ffi import library_path
+
+                from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
+                    PYTHON_SDK_IDENTITY,
+                )
 
                 if args.cpp_role_runner is None:
                     parser.error("Pass --cpp-role-runner for a C++ fold archive")

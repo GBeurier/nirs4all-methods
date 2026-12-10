@@ -47,6 +47,7 @@ async function measure(item) {
   const fitInputs = item.fold_ids ? { foldIds: fit.fold_ids.map(Number) } : undefined;
   const training = { X: fit.x, rows: fit.x.length, cols, featureNames: names, y, ...(fitInputs && { fitInputs }) };
   const held = { X: evaluate.x, rows: evaluate.x.length, cols, featureNames: names };
+  const started = performance.now();
   const fitted = await core.N4mRolePipeline.fit({ pipeline: recipe.pipeline }, training, { methods });
   let restored;
   try {
@@ -56,6 +57,7 @@ async function measure(item) {
     const project = pipeline => pipeline.transform({ data: flat, rows: held.rows, cols }, names);
     const projected = project(fitted.pipeline);
     const predicted = fitted.predict(held);
+    const elapsedMs = performance.now() - started;
     const envelope = JSON.stringify(fitted);
     restored = await core.N4mRolePipeline.fromJSON(envelope, { methods });
     const replay = selectedOrder(restored.pipeline);
@@ -71,6 +73,7 @@ async function measure(item) {
     }
     return {
       id: item.id,
+      elapsed_ms: elapsedMs,
       effective_input_raw_f64le_sha256: {
         x_train: rawF64(fit.x.flat()), y_train: rawF64(y), x_eval: rawF64(evaluate.x.flat()),
         ...(fitInputs && { fold_ids: rawF64(fitInputs.foldIds) }),

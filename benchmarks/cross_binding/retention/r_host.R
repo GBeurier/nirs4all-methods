@@ -19,8 +19,12 @@ y <- vapply(fit$y, function(row) {
   num(row[[1]])
 }, numeric(1))
 ids <- vapply(fit$sample_ids, as.character, character(1))
-fitted <- nirs4all_fit_role_recipe(list(pipeline = spec$steps), X, y, sample_ids = ids)
+recipe_path <- paste0(case_path, ".pipeline.json")
+write_json(list(pipeline = spec$steps), recipe_path, auto_unbox = TRUE, digits = NA)
+started <- microbenchmark::get_nanotime()
+fitted <- nirs4all_fit_role_recipe(recipe_path, X, y, sample_ids = ids)
 result <- nirs4all_calibration_retention(fitted)
+elapsed_ms <- (microbenchmark::get_nanotime() - started) / 1e6
 out <- list(
   output = list(name = result$name, input_partition = result$input_partition,
                 sample_ids = I(result$sample_ids), values = I(result$values),
@@ -28,6 +32,7 @@ out <- list(
   api = "nirs4all R SDK nirs4all_fit_role_recipe/nirs4all_calibration_retention",
   runtime = list(r = R.version.string, nirs4all = as.character(packageVersion("nirs4all")),
                  n4m = as.character(packageVersion("n4m")), methods_version = n4m::n4m_version(),
-                 methods_revision = n4m::n4m_git_revision())
+                 methods_revision = n4m::n4m_git_revision(), elapsed_ms = elapsed_ms,
+                 sdk_recipe_sha256 = digest::digest(file = recipe_path, algo = "sha256"))
 )
 cat(toJSON(out, auto_unbox = TRUE, digits = NA), "\n", sep = "")

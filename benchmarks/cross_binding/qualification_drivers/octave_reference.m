@@ -1,0 +1,177 @@
+% SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+function octave_reference(mode, request_path, response_path)
+request = jsondecode(fileread(request_path), 'makeValidName', false);
+response = cell(numel(request), 1);
+for index = 1:numel(request)
+    job = request(index);
+    try
+        response{index} = measure(job, mode);
+    catch problem
+        response{index} = struct('error', problem.message);
+    end
+end
+output = fopen(response_path, 'w');
+assert(output >= 0);
+unwind_protect
+    fwrite(output, jsonencode(response));
+unwind_protect_cleanup
+    fclose(output);
+end_unwind_protect
+end
+
+function row = measure(job, mode)
+arms = {'methods', 'reference'};
+if any(strcmp(job.operation, {'spectra', 'selection'}))
+    arms = {'reference'};
+elseif any(strcmp(job.operation, {'native-spectra', 'native-selection', 'retention'}))
+    arms = {'methods'};
+end
+f = fopen(job.input_path, 'r', 'ieee-le');
+assert(f >= 0);
+unwind_protect
+    raw = fread(f, Inf, '*uint8');
+    frewind(f);
+    job.x = read_matrix(f, job.x_shape);
+    job.y = read_matrix(f, job.y_shape);
+    job.query = read_matrix(f, job.query_shape);
+    if isfield(job, 'axis_size')
+        job.axis = fread(f, job.axis_size, '*double').';
+    end
+unwind_protect_cleanup
+    fclose(f);
+end_unwind_protect
+for a = 1:numel(arms)
+    arm = arms{a};
+    recipe = job.recipes.(arm);
+    if strcmp(arm, 'methods')
+        factory = @(p) methods_controller(job, p);
+    else
+        factory = @(p) reference_controller(job, p);
+    end
+    operation = sprintf('octave.qualification.%s', arm);
+    registry = containers.Map({operation}, {factory});
+    folds = cell(numel(job.folds), 1);
+    started = tic();
+    for f = 1:numel(job.folds)
+        fold = job.folds(f);
+        folds{f} = struct('indices', fold.validation(:).', ...
+            'values', execute(mode, recipe, factory, job.parameters.(arm), ...
+                              job.x(fold.train, :), job.y(fold.train, :), job.x(fold.validation, :), registry));
+    end
+    [values, recipe_text, state] = execute(mode, recipe, factory, job.parameters.(arm), job.x, job.y, job.query, registry);
+    elapsed = 1000 * toc(started);
+    row.(arm) = struct('values', values, 'folds', {folds}, 'elapsed_ms', elapsed, ...
+                       'recipe_sha256', '');
+    if strcmp(mode, 'sdk')
+        row.(arm).recipe_sha256 = hash('sha256', recipe_text);
+    end
+    if strcmp(job.operation, 'selection')
+        row.(arm).selected_columns = state(:).' - 1;
+    end
+end
+row.octave = OCTAVE_VERSION;
+row.matrix_sha256 = hash('sha256', char(raw.'));
+end
+
+function value = read_matrix(file, shape)
+value = fread(file, [shape(2), shape(1)], '*double').';
+end
+
+function [values, recipe_text, state] = execute(mode, path, factory, params, x, y, query, registry)
+recipe_text = '';
+if strcmp(mode, 'sdk')
+    result = nirs4all.runHostPipeline(path, x, y, query, registry);
+    values = result.values;
+    recipe_text = result.recipe;
+    state = result.state;
+else
+    controller = factory(params);
+    state = controller.fit(x, y);
+    values = controller.apply(state, query);
+end
+end
+
+function controller = methods_controller(job, params)
+if any(strcmp(job.operation, {'native-spectra', 'native-selection'}))
+    controller = struct('fit', @(x, y) spectral_fit(job, params, x, y), ...
+                        'apply', @(model, query) model.transform(query));
+elseif strcmp(job.operation, 'retention')
+    controller = struct('fit', @(x, y) methods_fit(job.method, params, x, y), ...
+                        'apply', @(model, query) double(model.fitKeepMask()));
+else
+    controller = struct('fit', @(x, y) methods_fit(job.method, params, x, y), ...
+                        'apply', @(model, query) model.predict(query));
+end
+end
+
+function model = methods_fit(method, params, x, y)
+model = n4m.RolePipeline(struct('method_id', method, 'params', params), {}, struct('num_threads', 1));
+model.fit(x, y);
+end
+
+function model = spectral_fit(job, params, x, y)
+transform = struct('method_id', job.method, 'params', params);
+terminal = struct('method_id', 'models.regularized.ridge', 'params', struct('alpha', 1));
+if strcmp(job.operation, 'native-selection')
+    terminal.params = struct('alpha', 0.125, 'center_x', true, 'center_y', true, 'scale_x', false);
+end
+model = n4m.RolePipeline({transform, terminal}, {}, struct('num_threads', 1));
+aux = struct();
+if isfield(job, 'axis') && ~isempty(job.axis)
+    aux.axis = job.axis;
+end
+if isfield(job, 'fold_ids')
+    aux.fold_ids = int64(job.fold_ids(:));
+end
+if isempty(y)
+    y = (0:size(x, 1) - 1).';
+end
+model.fit(x, y, aux);
+end
+
+function controller = reference_controller(job, params)
+if strcmp(job.operation, 'spectra')
+    controller = struct('fit', @(x, y) [], 'apply', @(state, query) beads_apply(query));
+elseif strcmp(job.operation, 'selection')
+    controller = struct('fit', @(x, y) libpls_selector(job.method, params, x, y), ...
+                        'apply', @(state, query) query(:, state));
+else
+    controller = struct('fit', @(x, y) ecr_fit(params, x, y), 'apply', @(model, query) ...
+                        (query - model.x_mean) * model.coefficients + model.y_mean);
+end
+end
+
+function selected = libpls_selector(method, params, X, Y)
+if strcmp(method, 'selection.cars')
+    rng(0, 'twister');
+    model = carspls(X, Y, double(params.n_components), 5, 'center', double(params.n_iterations), 1, 0, 0);
+    selected = sort(unique(model.vsel(:)));
+else
+    pkg load statistics;
+    rng(params.seed, 'twister');
+    model = iriv(X, Y, params.n_components, params.fold, 'center');
+    selected = sort(unique(model.SelectedVariables(:)));
+end
+end
+
+function model = ecr_fit(params, x, y)
+fit = ecr(x, y, params.n_components, 'center', params.alpha);
+model = struct('x_mean', mean(x, 1), 'y_mean', mean(y, 1), 'coefficients', fit.regcoef(:, end));
+end
+
+function corrected = beads_apply(x)
+[row_count, width] = size(x);
+corrected = zeros(row_count, width);
+coordinate = -1 + (2 / (width - 1)) * (0:width-1);
+for i = 1:row_count
+    signal = x(i, :);
+    ymin = min(signal);
+    left = signal(1) - ymin;
+    right = signal(end) - ymin;
+    c = 0.5 * (right + left);
+    b = c - left;
+    parabola = ymin + b * coordinate + (c * coordinate) .* coordinate;
+    [~, baseline] = beads(signal - parabola, 1, 0.005, 6, 0.15, 0.5, 0.5);
+    corrected(i, :) = signal - (baseline.' + parabola);
+end
+end

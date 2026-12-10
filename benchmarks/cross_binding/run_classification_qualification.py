@@ -27,6 +27,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     compare_classification,
     read_archive,
+    write_sdk_pipeline,
 )
 from benchmarks.cross_binding.qualify_registry_predictions import (
     classification_cases,
@@ -292,9 +293,11 @@ def sdk_classify(
         redirect_stdout(sys.stderr),
     ):
         warnings.simplefilter("always")
+        path = Path(work) / "pipeline.json"
+        execution = write_sdk_pipeline(path, [StratifiedKFold(**folds["params"]), {"model": classifier}])
         started = perf_counter()
         result = nirs4all.run(
-            [StratifiedKFold(**folds["params"]), {"model": classifier}],
+            str(path),
             data,
             engine=recipe["engine"],
             workspace_path=work,
@@ -410,7 +413,7 @@ def sdk_classify(
                 "values": values.tolist(),
             }
         )
-    return blocks, receipt, elapsed
+    return blocks, {**receipt, "sdk_execution": execution}, elapsed
 
 
 def scenarios(method: str) -> Iterator:

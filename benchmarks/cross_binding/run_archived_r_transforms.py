@@ -147,6 +147,9 @@ def describe(method, case, source, raw, detail):
 def measure(case, result, runtime, args):
     source = case["source"]
     binding = host_run("r", case, result, runtime, args)
+    if "elapsed_ms" in result:
+        binding["runtime"].update(elapsed_ms=result["elapsed_ms"], sdk_recipe_sha256=result["sdk_recipe_sha256"],
+                                  timing_scope="Public R SDK role recipe fit and held-out preprocessing")
     if case["terminal_row_targets"]:
         binding["recipe"]["terminal_target_policy"] = "zero_based_calibration_row_index"
     if target := case.get("paired_target_sha256"):
@@ -290,7 +293,11 @@ def campaign(args):
         if items:
             capture = run_host("r", work, items, args, options)
             replay = run_host("r", work, items, args, options)
-            if capture != replay:
+            same_runtime = capture["runtime"] == replay["runtime"]
+            same_outputs = [{k: v for k, v in row.items() if k != "elapsed_ms"} for row in capture["results"]] == [
+                {k: v for k, v in row.items() if k != "elapsed_ms"} for row in replay["results"]
+            ]
+            if not same_runtime or not same_outputs:
                 raise ValueError("Fresh R process did not reproduce the archived spectra or their refusals")
             for case, result in zip(eligible, capture["results"], strict=True):
                 if refusal := result.get("refusal"):

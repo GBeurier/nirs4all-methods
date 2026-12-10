@@ -62,8 +62,8 @@ function dataset(fit, Y, names, partitions) {
     ...(fit.groups && { groups: fit.groups.map(String) }), ...(partitions && { partitions }) });
 }
 
-async function runCv(item, fit, Y, names) {
-  const options = { methods, io, dagMl, estimatorAdapter, pipeline: pipelines.cv, splitter: item.splitter, seed, runId: `run:cwf:cv:${tag(item.id)}` };
+async function runCv(fit, Y, names, recipe) {
+  const options = { methods, io, dagMl, estimatorAdapter, ...recipe };
   const started = performance.now();
   const model = await core.runBrowserPipeline(dataset(fit, Y, names).toJSON(), options);
   const elapsed_ms = performance.now() - started;
@@ -89,9 +89,8 @@ async function runCv(item, fit, Y, names) {
   };
 }
 
-async function runHoldout(item, fit, Y, names) {
-  const options = { methods, io, dagMl, estimatorAdapter, pipelineStepsAdapter, pipeline: pipelines.holdout, splitter: item.splitter, seed,
-    runId: `run:cwf:ho:${tag(item.id)}` };
+async function runHoldout(item, fit, Y, names, recipe) {
+  const options = { methods, io, dagMl, estimatorAdapter, pipelineStepsAdapter, ...recipe };
   const started = performance.now();
   const model = await core.runBrowserHoldout(dataset(fit, Y, names).toJSON(), options);
   const elapsed_ms = performance.now() - started;
@@ -148,7 +147,19 @@ for (const item of request.cases) {
   const entry = { id: item.id, profile: item.profile };
   try {
     if (item.profile !== 'cv' && item.profile !== 'holdout') throw new Error(`Unknown profile ${item.profile}`);
-    Object.assign(entry, { status: 'ok' }, await (item.profile === 'cv' ? runCv : runHoldout)(item, fit, Y, names));
+    const cv = item.profile === 'cv';
+    const recipePath = join(dirname(requestPath), `fold-${tag(item.id)}.pipeline.json`);
+    writeFileSync(recipePath, JSON.stringify({
+      pipeline: pipelines[item.profile], splitter: item.splitter, seed,
+      runId: `run:cwf:${cv ? 'cv' : 'ho'}:${tag(item.id)}`,
+    }));
+    const recipeText = readFileSync(recipePath, 'utf8');
+    const recipe = JSON.parse(recipeText);
+    const result = await (cv ? runCv(fit, Y, names, recipe) : runHoldout(item, fit, Y, names, recipe));
+    Object.assign(entry, { status: 'ok', sdk_execution: {
+      entry_point: cv ? 'nirs4all.runBrowserPipeline' : 'nirs4all.runBrowserHoldout',
+      recipe_format: 'json', recipe: recipeText, recipe_sha256: sha(recipeText),
+    }}, result);
   } catch (error) { Object.assign(entry, { status: 'refused', reason: String(error?.message ?? error) }); }
   results.push(entry);
   console.log(item.id, item.profile, entry.status, entry.reason ?? '');

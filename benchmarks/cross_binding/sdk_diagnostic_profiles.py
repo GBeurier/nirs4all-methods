@@ -443,11 +443,17 @@ def unpack(profile: Profile, values) -> dict:
     raise ValueError(f"No typed diagnostic field layout for {profile.method}")
 
 
-def evaluate(profile: Profile, data: dict, reference: bool) -> dict:
+def evaluate(profile: Profile, data: dict, reference: bool, *, current_sdk_runtime: bool = False) -> dict:
     if data.keys() != profile.inputs.keys():
         raise ValueError(f"{profile.method}: direct profile input fields differ")
     for name, expected in profile.inputs.items():
         np.testing.assert_array_equal(data[name], expected, err_msg=name)
+    if reference and current_sdk_runtime:
+        if profile.method == live.RANKING:
+            return unpack(profile, live.complete_block_ranking(data["X"]))
+        if profile.method == live.RELATIVE_GAIN:
+            return unpack(profile, live.relative_gain_array(data["X"]))
+        raise ValueError(f"No current SDK reference profile for {profile.method}")
     if reference:
         # Some fixtures close over variables reused later in the generator.
         # Evaluate the oracle before advancing beyond the matching case.

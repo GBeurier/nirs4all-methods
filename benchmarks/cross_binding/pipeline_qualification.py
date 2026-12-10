@@ -155,6 +155,21 @@ def write_json(path: Path, value: Any) -> None:
                     encoding="utf-8")
 
 
+def write_sdk_pipeline(path: Path, steps: list) -> dict[str, str]:
+    """Write the actual Python SDK recipe and record its bytes for the run receipt."""
+    from nirs4all.pipeline.config.component_serialization import serialize_component
+
+    text = json.dumps(serialize_component(steps), allow_nan=False)
+    encoded = text.encode("utf-8")
+    path.write_bytes(encoded)
+    return {
+        "entry_point": "nirs4all.run",
+        "recipe_format": "json",
+        "recipe": text,
+        "recipe_sha256": hashlib.sha256(encoded).hexdigest(),
+    }
+
+
 def read_archive(archive: Path, core_sdk: Path, node: str) -> dict:
     """Read typed qualification records after Core verifies the archived members."""
     (record,) = read_archives([archive], core_sdk, node)

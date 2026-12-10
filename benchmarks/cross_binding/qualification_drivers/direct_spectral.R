@@ -135,11 +135,13 @@ mapped_libraries <- function() {
   unique(normalizePath(sub("^[^/]*", "", entries), mustWork = TRUE))
 }
 results <- lapply(request$cases, function(item) {
+  started <- microbenchmark::get_nanotime()
   outcome <- tryCatch(run_case(item), error = function(error) {
     list(status = "refused", reason = conditionMessage(error), error_kind = class(error)[[1L]],
          native_status = NULL)
   })
   outcome$id <- item$id
+  outcome$elapsed_ms <- (microbenchmark::get_nanotime() - started) / 1e6
   outcome
 })
 runtime <- list(

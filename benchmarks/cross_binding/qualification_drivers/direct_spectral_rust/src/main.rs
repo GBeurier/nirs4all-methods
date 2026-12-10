@@ -339,12 +339,14 @@ fn main() -> Result<(), Box<dyn Error>> {
     let ctx = Context::new()?;
     let mut cases = Vec::new();
     for case in request["cases"].as_array().ok_or("cases")? {
+        let started = std::time::Instant::now();
         let mut outcome = match run_case(&ctx, case, &request["terminal"]) {
             Ok(value) => value,
             Err(error) => json!({"status": "refused", "reason": error.to_string(),
                                  "error_kind": "Harness", "native_status": null}),
         };
         outcome["id"] = case["id"].clone();
+        outcome["elapsed_ms"] = json!(started.elapsed().as_secs_f64() * 1000.0);
         cases.push(outcome);
     }
     let runtime = json!({

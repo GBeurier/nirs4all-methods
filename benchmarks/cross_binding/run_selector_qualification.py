@@ -36,6 +36,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     compare_selection,
     read_archive,
+    write_sdk_pipeline,
 )
 from benchmarks.cross_binding.qualify_registry_selectors import (
     INTERVAL_SELECTOR_METHOD,
@@ -312,9 +313,11 @@ def sdk_select(
         redirect_stdout(sys.stderr),
     ):
         warnings.simplefilter("always")
+        path = Path(workspace) / "pipeline.json"
+        execution = write_sdk_pipeline(path, [operand, {observer["operator"]: True}])
         started = perf_counter()
         nirs4all.run(
-            [operand, {observer["operator"]: True}],
+            str(path),
             dataset,
             engine="legacy",
             workspace_path=workspace,
@@ -369,7 +372,7 @@ def sdk_select(
             "selected_axis_unit": evaluate["axis_unit"],
             "axis_provenance": "Archived physical input coordinates indexed by fitted selector support",
         },
-        receipts[0],
+        {**receipts[0], "sdk_execution": execution},
         elapsed_ms,
     )
 

@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import tempfile
 from pathlib import Path
+from time import perf_counter
 
 import nirs4all
 import numpy as np
@@ -15,6 +16,7 @@ from sklearn.model_selection import KFold
 from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     write_json,
+    write_sdk_pipeline,
 )
 from benchmarks.cross_binding.run_aom_sdk_qualification import stimulus
 from benchmarks.cross_binding.run_prediction_qualification import SpectroDataset
@@ -40,6 +42,7 @@ def measure(inputs: dict, recipe: dict, model_factory) -> dict:
     y = np.asarray(fit["y"], dtype=np.float64).reshape(len(x), width)
     query = np.asarray(evaluate["x"], dtype=np.float32)
     truth = np.asarray(evaluate["y"], dtype=np.float64).reshape(len(query), width)
+    runtime = {}
     if recipe["pipeline"][-1]["qualification_route"] == "dag-ml":
         data = SpectroDataset("stack-qualification")
         for block, partition in ((fit, "train"), (evaluate, "test")):
@@ -51,8 +54,11 @@ def measure(inputs: dict, recipe: dict, model_factory) -> dict:
             data.add_metadata(np.asarray(block["sample_ids"])[:, None], ["sample_id"])
         data.set_task_type("regression")
         with tempfile.TemporaryDirectory(prefix="stack-sdk-results-") as temporary:
+            path = Path(temporary) / "pipeline.json"
+            execution = write_sdk_pipeline(path, [folds, model_factory(**params)])
+            started = perf_counter()
             result = nirs4all.run(
-                [folds, model_factory(**params)],
+                str(path),
                 data,
                 engine="dag-ml",
                 verbose=0,
@@ -62,6 +68,7 @@ def measure(inputs: dict, recipe: dict, model_factory) -> dict:
                 save_charts=False,
                 random_state=0,
             )
+            runtime = {"elapsed_ms": (perf_counter() - started) * 1000, "sdk_execution": execution}
             if result.execution_engine != "dag-ml":
                 raise ValueError(
                     f"SDK routed the stack through {result.execution_engine!r}"
@@ -105,6 +112,7 @@ def measure(inputs: dict, recipe: dict, model_factory) -> dict:
         oof = aligned(validation, fit["sample_ids"])
         predicted = aligned(final, evaluate["sample_ids"])
     else:
+        started = perf_counter()
         oof = np.empty_like(y)
         target = y.ravel() if width == 1 else y
         for train, validate in folds.split(x):
@@ -117,8 +125,10 @@ def measure(inputs: dict, recipe: dict, model_factory) -> dict:
         predicted = (
             model_factory(**params).fit(x, target).predict(query).reshape(-1, width)
         )
+        runtime = {"elapsed_ms": (perf_counter() - started) * 1000}
 
     return {
+        "measurement": runtime,
         "outputs": [
             {
                 "name": name,

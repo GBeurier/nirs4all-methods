@@ -81,6 +81,7 @@ measure <- function(item) {
     if (length(folds) != length(fit$ids)) stop("Expected one fold ID per calibration row.", call. = FALSE)
     fit_inputs$fold_ids <- as.integer(folds)
   }
+  started <- proc.time()[["elapsed"]]
   fitted <- if (length(fit_inputs))
     nirs4all::nirs4all_fit_role_recipe(item$recipe, fit$x, fit$y, fit_inputs = fit_inputs) else
     nirs4all::nirs4all_fit_role_recipe(item$recipe, fit$x, fit$y)
@@ -88,6 +89,7 @@ measure <- function(item) {
   selection <- selected_order(fitted$role_pipeline)
   prediction <- as.matrix(nirs4all::nirs4all_predict(fitted, evaluate$x))
   output <- nirs4all::nirs4all_preprocess(fitted, evaluate$x)
+  elapsed_ms <- 1000 * (proc.time()[["elapsed"]] - started)
   envelope <- nirs4all::nirs4all_export_trained_pipeline(fitted)
   restored <- nirs4all::nirs4all_import_trained_pipeline(envelope)
   replay <- selected_order(restored$role_pipeline)
@@ -106,7 +108,8 @@ measure <- function(item) {
     shapes$fold_ids <- I(length(fit_inputs$fold_ids))
   }
   list(
-    id = item$id, effective_input_raw_f64le_sha256 = fingerprint, effective_input_shapes = shapes,
+    id = item$id, elapsed_ms = elapsed_ms,
+    effective_input_raw_f64le_sha256 = fingerprint, effective_input_shapes = shapes,
     fit_inputs_passed = I(as.character(names(fit_inputs))),
     steps = lapply(seq_len(nrow(steps)), function(k) list(
       method_id = steps$method_id[k], role = steps$role[k],

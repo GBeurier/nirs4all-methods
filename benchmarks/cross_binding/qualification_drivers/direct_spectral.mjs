@@ -134,13 +134,14 @@ function run(item) {
 
 const results = [];
 for (const item of request.cases) {
+    const started = performance.now();
     let outcome;
     try {
         outcome = run(item);
     } catch (error) {
         outcome = refusal(error);
     }
-    results.push({ id: item.id, ...outcome });
+    results.push({ id: item.id, elapsed_ms: performance.now() - started, ...outcome });
 }
 const runtime = {
     node: process.version,

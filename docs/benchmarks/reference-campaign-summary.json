@@ -1,0 +1,347 @@
+{
+  "primary": [
+    {
+      "operation": "classification",
+      "status": "pass",
+      "count": 8
+    },
+    {
+      "operation": "diagnostics",
+      "status": "pass",
+      "count": 88
+    },
+    {
+      "operation": "folds",
+      "status": "pass",
+      "count": 83
+    },
+    {
+      "operation": "prediction",
+      "status": "pass",
+      "count": 245
+    },
+    {
+      "operation": "regression",
+      "status": "pass",
+      "count": 250
+    },
+    {
+      "operation": "retention",
+      "status": "pass",
+      "count": 26
+    },
+    {
+      "operation": "selection",
+      "status": "pass",
+      "count": 48
+    },
+    {
+      "operation": "spectra",
+      "status": "measured",
+      "count": 1
+    },
+    {
+      "operation": "spectra",
+      "status": "pass",
+      "count": 327
+    },
+    {
+      "operation": "spectra",
+      "status": "warning",
+      "count": 2
+    },
+    {
+      "operation": "stack",
+      "status": "pass",
+      "count": 3
+    }
+  ],
+  "variants": [
+    {
+      "lane": "BEADS on blas-omp",
+      "status": "measured",
+      "count": 3
+    },
+    {
+      "lane": "BEADS on blas-on",
+      "status": "measured",
+      "count": 3
+    },
+    {
+      "lane": "BEADS on omp-on",
+      "status": "measured",
+      "count": 3
+    },
+    {
+      "lane": "Direct and SDK interval selection",
+      "status": "pass",
+      "count": 10
+    },
+    {
+      "lane": "Direct and SDK retention bindings",
+      "status": "pass",
+      "count": 130
+    },
+    {
+      "lane": "Methods R diagnostics binding and SDK",
+      "status": "pass",
+      "count": 75
+    },
+    {
+      "lane": "Native prediction on blas-omp",
+      "status": "pass",
+      "count": 558
+    },
+    {
+      "lane": "Native prediction on blas-on",
+      "status": "pass",
+      "count": 558
+    },
+    {
+      "lane": "Native prediction on cuda-on",
+      "status": "pass",
+      "count": 558
+    },
+    {
+      "lane": "Native prediction on dev-release",
+      "status": "pass",
+      "count": 1156
+    },
+    {
+      "lane": "Native prediction on omp-on",
+      "status": "pass",
+      "count": 558
+    },
+    {
+      "lane": "Observed AOM backend",
+      "status": "pass",
+      "count": 6
+    },
+    {
+      "lane": "Observed Python prediction backend",
+      "status": "pass",
+      "count": 326
+    },
+    {
+      "lane": "Octave spectral binding and SDK",
+      "status": "pass",
+      "count": 252
+    },
+    {
+      "lane": "Python and reference on BLAS",
+      "status": "measured",
+      "count": 7
+    },
+    {
+      "lane": "Python and reference on BLAS",
+      "status": "pass",
+      "count": 319
+    },
+    {
+      "lane": "Python and reference on BLAS",
+      "status": "warning",
+      "count": 1
+    },
+    {
+      "lane": "Python and reference on BLAS and OpenMP",
+      "status": "measured",
+      "count": 7
+    },
+    {
+      "lane": "Python and reference on BLAS and OpenMP",
+      "status": "pass",
+      "count": 319
+    },
+    {
+      "lane": "Python and reference on BLAS and OpenMP",
+      "status": "warning",
+      "count": 1
+    },
+    {
+      "lane": "Python and reference on CUDA build",
+      "status": "measured",
+      "count": 7
+    },
+    {
+      "lane": "Python and reference on CUDA build",
+      "status": "pass",
+      "count": 319
+    },
+    {
+      "lane": "Python and reference on CUDA build",
+      "status": "warning",
+      "count": 1
+    },
+    {
+      "lane": "Python and reference on OpenMP",
+      "status": "measured",
+      "count": 7
+    },
+    {
+      "lane": "Python and reference on OpenMP",
+      "status": "pass",
+      "count": 319
+    },
+    {
+      "lane": "Python and reference on OpenMP",
+      "status": "warning",
+      "count": 1
+    },
+    {
+      "lane": "R SDK spectra",
+      "status": "pass",
+      "count": 252
+    },
+    {
+      "lane": "R and reference on BLAS",
+      "status": "pass",
+      "count": 62
+    },
+    {
+      "lane": "R and reference on BLAS and OpenMP",
+      "status": "pass",
+      "count": 62
+    },
+    {
+      "lane": "R and reference on CUDA build",
+      "status": "pass",
+      "count": 62
+    },
+    {
+      "lane": "R and reference on OpenMP",
+      "status": "pass",
+      "count": 62
+    },
+    {
+      "lane": "Rust dynamic SDK spectra",
+      "status": "pass",
+      "count": 252
+    },
+    {
+      "lane": "Rust linked SDK spectra",
+      "status": "pass",
+      "count": 252
+    },
+    {
+      "lane": "Stock IKPLS",
+      "status": "pass",
+      "count": 2
+    },
+    {
+      "lane": "Stock PySwarms selector",
+      "status": "measured",
+      "count": 2
+    },
+    {
+      "lane": "Stock R diagnostic library",
+      "status": "pass",
+      "count": 16
+    },
+    {
+      "lane": "Stock R library",
+      "status": "measured",
+      "count": 135
+    },
+    {
+      "lane": "Stock R selector",
+      "status": "measured",
+      "count": 36
+    },
+    {
+      "lane": "Stock libPLS selector",
+      "status": "measured",
+      "count": 4
+    },
+    {
+      "lane": "WASM SDK spectra",
+      "status": "pass",
+      "count": 252
+    },
+    {
+      "lane": "pybaselines BEADS",
+      "status": "measured",
+      "count": 3
+    }
+  ],
+  "scenario_count": 1081,
+  "method_count": 205,
+  "recipe_count": 5780,
+  "measurement_rows": 24106,
+  "declared_variants": {
+    "total": 3618,
+    "measured": 3618,
+    "pending": 0,
+    "pending_methods": 0,
+    "pending_by_operation": {},
+    "pending_routes": []
+  },
+  "catalog_coverage": {
+    "catalog_method_count": 259,
+    "without_primary_fixture_in_this_inventory": [
+      "aom_pop.aom_chain_scores",
+      "aom_pop.linear_ridge_grid",
+      "augmentation.drift.linear_drift",
+      "augmentation.drift.path_length",
+      "augmentation.drift.poly_drift",
+      "augmentation.mixup.local_mixup",
+      "augmentation.mixup.mixup",
+      "augmentation.noise.gaussian_noise",
+      "augmentation.noise.hetero_noise",
+      "augmentation.noise.multiplicative_noise",
+      "augmentation.splines.spline_smoothing",
+      "diagnostics.explain.model_agnostic",
+      "diagnostics.explain.tree_shap",
+      "diagnostics.hdbscan",
+      "diagnostics.preflight_qualification",
+      "filters.correlation",
+      "filters.variance",
+      "model_selection.fanova",
+      "model_selection.mixed_effects",
+      "model_selection.normalize_loss",
+      "models.heads.pls_cox",
+      "models.multiblock.on_pls",
+      "models.multiblock.so_pls",
+      "models.transfer.ds",
+      "models.transfer.pds",
+      "preprocessing.baselines.saps",
+      "preprocessing.feature_selection.spectral_encoding",
+      "preprocessing.orthogonalization.epo",
+      "preprocessing.resampling.axis_unit_conversion",
+      "preprocessing.scaling.block_rms",
+      "preprocessing.scatter.local_centering",
+      "preprocessing.scatter.local_snv",
+      "preprocessing.scatter.localized_msc",
+      "preprocessing.scatter.piecewise_msc",
+      "preprocessing.scatter.piecewise_snv",
+      "preprocessing.scatter.robust_snv",
+      "preprocessing.scatter.vsn",
+      "preprocessing.signal_conversion.from_kubelka_munk",
+      "preprocessing.signal_conversion.kubelka_munk",
+      "preprocessing.signal_conversion.splice_correction",
+      "preprocessing.specialized.fck_static",
+      "preprocessing.transfer.direct_standardization",
+      "preprocessing.transfer.piecewise_direct_standardization",
+      "preprocessing.transfer.robust_direct_standardization",
+      "preprocessing.wavelets.wavelet_features",
+      "preprocessing.wavelets.wavelet_pca",
+      "preprocessing.wavelets.wavelet_svd",
+      "selection.interval_select",
+      "selection.irf",
+      "selection.random_frog",
+      "selection.vip_spa",
+      "selection.vissa",
+      "utilities.finite_column_quantiles",
+      "utilities.signal_type_detector"
+    ]
+  },
+  "supplemental_cli_factorial": {
+    "source": "synthetic-registry-factorial-v1",
+    "status": "complete",
+    "dataset_shapes": 12,
+    "cells": {
+      "pass": 851,
+      "native_invariant_required": 36,
+      "expected_refusal": 1
+    }
+  }
+}

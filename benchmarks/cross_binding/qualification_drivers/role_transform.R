@@ -132,13 +132,17 @@ measure <- function(item) {
       fit_inputs$X_target <- domain$x
     }
   }
+  started <- microbenchmark::get_nanotime()
   fitted <- if (named)
     nirs4all::nirs4all_fit_role_recipe(item$recipe, fit$x, target, fit_inputs = list(axis = axes$fit$values),
                                        axis_unit = axes$fit$unit) else if (length(fit_inputs))
     nirs4all::nirs4all_fit_role_recipe(item$recipe, fit$x, target, fit_inputs = fit_inputs) else
     nirs4all::nirs4all_fit_role_recipe(item$recipe, fit$x, target)
+  fitted_ms <- (microbenchmark::get_nanotime() - started) / 1e6
   steps <- n4m::n4m_role_pipeline_steps(fitted$role_pipeline)
+  started <- microbenchmark::get_nanotime()
   prediction <- nirs4all::nirs4all_predict(fitted, evaluate$x)
+  elapsed_ms <- fitted_ms + (microbenchmark::get_nanotime() - started) / 1e6
   envelope <- nirs4all::nirs4all_export_trained_pipeline(fitted, allow_training_rows = prediction_only)
   restored <- nirs4all::nirs4all_import_trained_pipeline(envelope)
   predicted <- as.matrix(prediction)
@@ -148,7 +152,9 @@ measure <- function(item) {
   output <- predicted
   exact <- identical(nirs4all::nirs4all_predict(restored, evaluate$x), prediction)
   if (!prediction_only) {
+    started <- microbenchmark::get_nanotime()
     output <- nirs4all::nirs4all_preprocess(fitted, evaluate$x)
+    elapsed_ms <- fitted_ms + (microbenchmark::get_nanotime() - started) / 1e6
     width <- ncol(evaluate$x)
     if (isTRUE(item$positional_profile)) {
       if (named || nrow(steps) != 2L || steps$role[[1L]] != "transformer" || steps$role[[2L]] != "regressor")
@@ -190,6 +196,8 @@ measure <- function(item) {
         fit_axis_unit = if (is.na(typed$steps$fit_axis_unit[k])) NULL else typed$steps$fit_axis_unit[k])))
   }
   c(list(id = item$id), inputs, stated, list(
+    elapsed_ms = elapsed_ms,
+    sdk_recipe_sha256 = digest::digest(file = item$recipe, algo = "sha256"),
     fit_input_raw_f64le_sha256 = lapply(fit_inputs, function(input) raw_sha256(if (is.matrix(input)) t(input) else input)),
     steps = lapply(seq_len(nrow(steps)), function(k) list(
       method_id = steps$method_id[k], role = steps$role[k],

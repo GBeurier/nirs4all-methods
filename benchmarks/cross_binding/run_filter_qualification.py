@@ -34,6 +34,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     compare_retention,
     read_archive,
+    write_sdk_pipeline,
 )
 from benchmarks.cross_binding.run_transform_qualification import runtime_versions
 from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
@@ -284,9 +285,11 @@ def sdk_filter(
         redirect_stdout(sys.stderr),
     ):
         warnings.simplefilter("always")
+        path = Path(workspace) / "pipeline.json"
+        execution = write_sdk_pipeline(path, [{"exclude": operator}, {observer["operator"]: True}])
         started = perf_counter()
         nirs4all.run(
-            [{"exclude": operator}, {observer["operator"]: True}],
+            str(path),
             dataset,
             engine="legacy",
             workspace_path=workspace,
@@ -340,7 +343,7 @@ def sdk_filter(
             "values": mask,
             "retained_ids": retained_ids,
         },
-        receipts[0],
+        {**receipts[0], "sdk_execution": execution},
         elapsed_ms,
     )
 

@@ -32,6 +32,7 @@ import zipfile
 from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import perf_counter
 from types import SimpleNamespace
 
 import numpy as np
@@ -67,9 +68,6 @@ from benchmarks.cross_binding.rust_pls_qualification.collect_rust import (
     verify_runtime_attestation,
 )
 from benchmarks.cross_binding.spectral_replay_evidence import (
-    RUST_TRANSFORM_API as TRANSFORM_API,
-)
-from benchmarks.cross_binding.spectral_replay_evidence import (
     AXIS_STEP_BASES,
     NAMED_AXIS_PROFILE,
     POSITIONAL_PROFILE,
@@ -82,6 +80,9 @@ from benchmarks.cross_binding.spectral_replay_evidence import (
     positional_inputs,
     positional_output,
     verify_positional_run,
+)
+from benchmarks.cross_binding.spectral_replay_evidence import (
+    RUST_TRANSFORM_API as TRANSFORM_API,
 )
 
 SOURCE = f"python-binding-{PORTABLE}"
@@ -412,7 +413,9 @@ def archived_campaign(args) -> int:
             gap, detail = plan(method, source, manifest, roles, args.named_axis, args.positional)
             label = f"{method}/{case['id']}"
             if gap is None:
+                started = perf_counter()
                 response = run_rust(args, *host_flags, archive, args.native_library, args.revision)
+                elapsed_ms = (perf_counter() - started) * 1000
                 raw_path = args.output / "raw" / method / f"{path_key(case['id'])}.json"
                 raw_path.parent.mkdir(parents=True, exist_ok=True)
                 raw_path.write_bytes(response.stdout)
@@ -425,6 +428,7 @@ def archived_campaign(args) -> int:
                 except ValueError as error:
                     execution_errors.append({"method": method, "case": case["id"], "error": str(error)})
                     continue
+                matched["runs"][0]["runtime"].update(elapsed_ms=elapsed_ms, timing_scope="CLI process running the Rust SDK recipe")
                 measured.setdefault(method, []).append(matched)
                 sources[method, case["id"]] = source
                 continue

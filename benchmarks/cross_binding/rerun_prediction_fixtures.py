@@ -51,6 +51,29 @@ def load_fixture(root: Path, fixture: dict) -> tuple[dict, dict]:
     return json.loads(data), recipes
 
 
+def prediction_index(root: Path, reference_route: str = "reference") -> dict:
+    """Select regression inputs from the complete campaign manifest or a dedicated index."""
+    if not (root / "manifest.json").exists():
+        return json.loads((root / "index.json").read_bytes())
+    index = {}
+    manifest = json.loads((root / "manifest.json").read_bytes())
+    for scope in manifest["scenarios"]:
+        if scope["operation"] not in (None, "prediction") or not scope["shared_primary_fixture"]:
+            continue
+        routes = {route["route"]: route for route in scope["routes"]}
+        if reference_route not in routes:
+            continue
+        native, reference = (routes[arm] for arm in ("methods", reference_route))
+        if native["dataset"]["sha256"] != reference["dataset"]["sha256"]:
+            raise ValueError(f"{scope['scenario']}: {reference_route} uses a different dataset")
+        index.setdefault(scope["method"], {"cases": []})["cases"].append({
+            "id": scope["scenario"], "dataset": native["dataset"]["path"],
+            "dataset_sha256": native["dataset"]["sha256"], "native": native["recipe"]["path"],
+            "reference": reference["recipe"]["path"], "tolerance": scope["tolerance"],
+        })
+    return index
+
+
 def measure_pair(fixture, inputs, recipes, runtime, archive_directory):
     scenario = fixture["id"]
     archive_directory.mkdir(parents=True)
@@ -118,9 +141,10 @@ def main():
     parser.add_argument("--core-sdk", type=Path, required=True)
     parser.add_argument("--node", default="node")
     parser.add_argument("--method", action="append")
+    parser.add_argument("--reference-route", default="reference")
     args = parser.parse_args()
     args.out.mkdir(parents=True)
-    index = json.loads((args.fixtures / "index.json").read_bytes())
+    index = prediction_index(args.fixtures, args.reference_route)
     native, sdk = runtime_versions(Path(os.environ["N4M_LIB_PATH"]))
     runtime = {
         **native,
@@ -139,7 +163,7 @@ def main():
     observations = []
     timing = {}
     fresh_index = {}
-    for method in sorted(args.method or (key for key in index if key.startswith("models."))):
+    for method in sorted(args.method or index):
         planned = index[method]["cases"]
         cases = []
         for fixture in planned:
@@ -168,14 +192,16 @@ def main():
                     })
                     continue
                 case = measure_pair(fixture, inputs, recipes, runtime, args.out / "sdk-archives" / method / scenario)
-            except Exception as error:
+            except (ArithmeticError, AttributeError, ImportError, KeyError, OSError, RuntimeError, TypeError, ValueError) as error:
                 observations.append({
                     **identity, "status": "refused",
                     "reason": f"{type(error).__name__}: {error}",
                 })
                 continue
             cases.append(case)
-            observations.append({**identity, **case["comparisons"][0]})
+            observations.append({**identity, **case["comparisons"][0],
+                                 "fixture_sha256": fixture["dataset_sha256"],
+                                 "elapsed_ms": {run["role"]: run["runtime"]["elapsed_ms"] for run in case["runs"]}})
         if cases:
             collect({"method_id": method, "cases": cases}, "learner", args.out / method,
                     args.core_sdk, args.node)

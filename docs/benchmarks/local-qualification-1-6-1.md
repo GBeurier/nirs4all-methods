@@ -1,132 +1,108 @@
 # Methods 1.6.1 reference campaign
 
-The reference campaign executes each method and its reference on the same
-materialized fixture. Each side uses the same precision, row and feature order,
-calibration and holdout identities, method options and declared folds when the
-test includes CV. Each SDK run starts from a JSON pipeline file and writes an
-archive through the public nirs4all API. Each CLI run invokes its method or
-reference directly from the command line in the corresponding language.
-The [methodology](methodology.md) defines the evidence and timing rules.
+{download}`Download the scenario measurements <reference-campaign-measurements.csv>`
+or {download}`read the coverage counts <reference-campaign-summary.json>`. The CSV
+contains a row per numeric comparison field, including the dataset SHA-256,
+the two operands, the measured delta, the declared threshold and both
+elapsed times. Filter by method, scenario and lane to compare the same
+experimental conditions.
 
-Methods uses revision `7f492895cea1d22ecf8340f562be9077df45247a` with ABI
-2.28.0. The portable SDK cohort uses DAG-ML 0.8.3, IO 0.6.0 and local Core
-source. R runs under R 4.3.3 and Octave under GNU Octave 10.3.0.
+The campaign uses Methods revision
+`7f492895cea1d22ecf8340f562be9077df45247a` with ABI 2.28.0,
+DAG-ML 0.8.3, IO 0.6.0 and local SDK candidates. The reference inventory
+contains 1,081 primary scenarios across 205 methods. All 3,618 alternative
+library, binding and build routes declared for those fixtures have measured
+deltas and times. The coverage summary lists catalog IDs outside the
+primary inventory and records the standalone registry sweep separately.
 
-## Fresh regression results
+| Primary scenario | Measured in both modes | Result |
+| --- | ---: | --- |
+| Calibration and held-out prediction | 495 | 495 pass |
+| Spectral transformations and augmentations | 330 | 327 pass, 2 numerical warnings, 1 distinct definition |
+| Fit, score and diagnostic procedures | 88 | 88 pass |
+| Split and fold membership | 83 | 83 pass |
+| Feature selection | 48 | 48 pass |
+| Calibration retention | 26 | 26 pass |
+| Classification | 8 | 8 pass |
+| Stacking with out-of-fold predictions | 3 | 3 pass |
 
-The Python DAG-ML SDK executed 186 method/reference pairs. Both alternatives
-used `nirs4all.run` with the exact JSON recipe and exported an independent
-`.n4a` with the SDK. All 186 pairs passed. The largest relative RMSE was
-$1.79 \times 10^{-10}$. Those newly produced reference predictions are the
-comparators for the other SDKs.
+The 252 spectral fixtures shared by the R, Octave, WASM and linked and
+dynamic Rust runtimes have direct and SDK timing records. Each of these
+paths reproduces the portable SDK result at the declared output precision.
+The BLAS, OpenMP, combined BLAS/OpenMP and CUDA builds also have
+separate paired records for Python spectra and the R regression cohort.
 
-Each public native SDK produced a model archive from the calibration record
-and predicted from that archive with the target-free holdout record. The
-first 178 cases use the default policy. For the other eight, Core revision
-`5e23e5c50a82714f68b743f8cd49bfee005fb1bf` accepts
-`allow_training_rows_in_artifact` in the final step's `params.unsafe_flags`.
-These LW-PLS and GPR-PLS model archives include the synthetic calibration rows.
+The CSV labels confirmed BLAS, OpenMP and CUDA dispatch using the
+observed provider symbol, such as `cublasDgemm_v2` on an RTX 4090.
+Other build labels identify the loaded library. Dispatch was checked in
+separate instrumented executions that reproduced the timed outputs.
 
-| SDK | Public entry points | Default recipe | Explicit training-row permission | Maximum relative RMSE |
-|---|---|---:|---:|---:|
-| Rust | `parse_native_recipe_json`, `produce_n4a_native` and `predict_n4a_native` | 178 | 8 | $1.79 \times 10^{-10}$ |
-| Python | `nirs4all.run` with the canonical native profile and `nirs4all.predict` | 178 | 8 | $1.79 \times 10^{-10}$ |
-| R | `nirs4all_n4a_produce` and `nirs4all_n4a_predict` | 178 | 8 | $1.79 \times 10^{-10}$ |
-| GNU Octave | `nirs4all.n4aProduce` and `nirs4all.n4aPredict` | 178 | 8 | $1.79 \times 10^{-10}$ |
-| WASM | `produceN4aNative` and `predictN4aNative` | 178 | 8 | $1.79 \times 10^{-10}$ |
+## Execution
 
-R also replayed the ten MB-PLS and ROSA archives produced by WASM. The
-production and cross-SDK replay paths produced identical predictions after
-alignment by sample ID.
+Both modes use the same materialized spectra, targets, sample and feature
+order, coordinates, parameters and split membership. Each CLI operation runs
+in a command process through the library's language binding or public
+package API. Each SDK operation runs from a JSON pipeline file submitted to
+the public nirs4all SDK of that language. The executed JSON and its SHA-256
+are retained with the measurement. Classification references using
+`MASS::lda` or `MASS::qda` and splitter references using `prospectr` or
+`twinning` run in R. ECR uses the original libPLS implementation in GNU
+Octave. The BEADS reference uses the verified authors' toolbox in Octave.
+See the [qualification methodology](methodology.md).
 
-Rust, Python, R and GNU Octave each completed 186 cases with each local BLAS,
-OpenMP, combined BLAS/OpenMP and CUDA Methods build against the fresh
-reference outputs. The four builds used identical recipes and records.
-This comparison qualifies the compiled variants on this cohort. Accelerator
-dispatch varies by operation and fixture.
+Some profiles compare two paths through the same Methods implementation.
+The CSV identifies those profiles. A stock package implementing a different
+operation is reported with its measured delta and definition. For example,
+unfloored Astropy Dex and transmittance with an explicit floor have separate
+comparisons.
 
-## CLI regression comparisons
+## Timings
 
-The fresh standalone C++ and Python method/reference calls passed all 186
-comparisons from the same materialized SDK fixtures. The standalone
-predictions are bit-identical to the corresponding SDK predictions. The
-standalone checks also run the 372 declared calibration folds. Another 58
-fresh direct comparisons with R and Octave libraries passed their CLI checks
-in the corresponding language. The largest relative RMSE for those 58
-comparisons was $3.85 \times 10^{-11}$.
+A timer starts after host and fixture setup. For standalone Python
+regression, it includes constructing and fitting the estimator and predicting
+the held-out samples. Each declared calibration fold is also checked. The
+Python SDK timer includes the full CV and refit pipeline and excludes archive
+export. R and Octave regression timers cover the declared calibration folds,
+calibration refit and held-out predictions. A transform clock covers fit
+and evaluation. For augmentation it covers generating the calibration rows.
+The typed operation clocks cover the operation named by the fixture. The
+SDK timers also include the work of the public SDK entry point.
 
-The standalone Methods Python, R and GNU Octave bindings also ran the same 186
-calibration and holdout records on the portable build and each of the four
-compute builds. Both bindings matched the paired SDK's held-out predictions
-on every case. The largest relative RMSE across these mode comparisons was
-$1.41 \times 10^{-13}$.
-The WebAssembly Methods binding called directly from Node also matched
-the WebAssembly SDK on all 186 cases, with bit-identical predictions.
+The runs use Linux under WSL2 on an Intel Core i9-12900K. Portable CPU
+groups use one numerical thread. The observed OpenMP groups request two
+OpenMP threads and one BLAS thread. Groups can use different CPU affinities.
+The CSV identifies the timing scope for each comparison. For example, a
+standalone prediction may time calibration and held-out prediction, while
+its SDK run also includes cross-validation.
 
-## Paired timings
+## Documented numerical limitations
 
-The [timing CSV](local-reference-regression-timings.csv) contains 186 fresh
-pairs across 13 methods. Both measurement modes ran serially on logical CPU 8
-of an Intel Core i9-12900K on Linux/WSL2, with OpenMP, OpenBLAS, MKL and Rayon
-limited to one thread. Each row gives the arithmetic means over the same
-fixtures, their reference-to-Methods ratio and the maximum relative RMSE.
-Each fixture contributes one observation per side.
-
-The CLI clock measures construction of the standalone estimator, fit on the
-full calibration partition and held-out prediction. Process startup and data
-transport are outside that clock. The Python SDK clock measures one
-`nirs4all.run` call including CV, calibration refit, held-out prediction and
-its artifact staging. The subsequent archive export is outside that clock.
-Compare Methods and the reference within each timing scope.
-
-## Weighted PLS
-
-Four additional Python SDK pairs use corrected synthetic specimen identities.
-Positive and negative observations are distinct physical specimens. Spectra,
-targets, fold membership and normalized fit weights are the same in both
-alternatives. The runner records the actual SDK refit inputs and uses the
-same weights in the standalone C++ and Python calls. All four passed in both
-modes, with bit-identical held-out predictions for each side across modes.
-The maximum relative RMSE between Methods and the reference was
-$1.57 \times 10^{-15}$.
-
-Two additional Di-PLS fixtures passed in Python SDK and CLI using the same
-unpaired target-domain calibration rows. The trace retains their separate
-identity from calibration and holdout rows. The maximum relative RMSE was
-$1.52 \times 10^{-13}$, and the CLI and SDK held-out predictions agreed
-bit for bit on each side.
-
-## Remaining coverage
-
-Coverage is limited to the measurements above. A third-party library needs an actual
-pipeline execution in the nirs4all SDK of its language before it appears as an
-SDK result. The 58 R and Octave reference comparisons still need that SDK
-path. Classifiers, transforms, procedures and splitters also remain to be
-qualified in this campaign. The five Moment Stack and Multibranch cases use
-the same Methods implementation on both sides and belong to self-consistency
-coverage. Timing is reported only for identical operation scopes on a shared
-measurement host.
-
-The scientific exception rules cover the documented BEADS rounding sensitivity
-and AirPLS stopping iteration on their specific fixtures. A missing SDK route
-is recorded as a coverage gap.
+The BEADS uniform fixture reproduces the authored solver's rounding
+sensitivity. Its max absolute delta is approximately `9.64e-4`. Gaussian
+and Laplace fixtures satisfy the declared tolerance. AirPLS reproduces a
+different stopping iteration on the documented tall fixture. The max
+absolute delta is approximately `9.34e-2`. Both warning rules check the
+fixture, reference callable, parameters, runtime and measured bounds.
 
 ## Reproduction
 
-Prepare a fixture directory with an `index.json` keyed by method. Each
-method lists `cases` with an `id`, a shared `dataset` JSON path and its
-`dataset_sha256`, the `native` and `reference` recipe JSON paths and the
-`tolerance`. Fixture paths are relative to that directory. A fixture
-contains only inputs and recipes.
+The fixture pack stores the dataset and recipe members by content digest.
+The inventory command reads those members and ignores archived results and
+timestamps.
 
-Run `python -m benchmarks.cross_binding.rerun_prediction_fixtures --fixtures FIXTURES --out OUTPUT --core-sdk CORE_JS --node NODE`
-with the attested Methods library and the four numeric thread limits set to
-one. The `sdk-archives` directory contains the executed JSON pipelines and
-the SDK archives, with comparison receipts stored by method. Run
-`python -m benchmarks.cross_binding.run_reference_regression_cli --source OUTPUT --out CLI_OUTPUT --core-sdk CORE_JS --node NODE --build BUILD_ROOT --revision METHODS_SHA`
-against those fresh pairs for the standalone comparison. Pass `--verify-folds`
-to check each declared calibration fold as well. Run
-`python -m benchmarks.cross_binding.rerun_weighted_pls_sdk --fixtures FIXTURES --out OUTPUT --build BUILD_ROOT --revision METHODS_SHA`
-for the corrected Weighted PLS cohort. The
-[stack qualification guide](../dev/stack_qualification.md) describes the
-builds and environments.
+```bash
+python -m benchmarks.cross_binding.qualification_fixture_inventory \
+  --source FIXTURE_DECLARATIONS --out FIXTURES
+python -m benchmarks.cross_binding.rerun_prediction_fixtures \
+  --fixtures FIXTURES --out SDK_RESULTS --core-sdk CORE_JS --node NODE
+python -m benchmarks.cross_binding.run_reference_regression_cli \
+  --source SDK_RESULTS --out CLI_RESULTS --core-sdk CORE_JS --node NODE \
+  --build BUILD_ROOT --revision METHODS_SHA --verify-folds
+python -m benchmarks.cross_binding.report_reference_campaign \
+  --campaign CAMPAIGN --fixtures FIXTURES --out REPORT
+```
+
+The [stack qualification guide](../dev/stack_qualification.md) describes the
+builds and environments. The specialist drivers in `benchmarks/cross_binding`
+use the same input inventory for typed operations, spectra and the R and
+Octave references.

@@ -8,6 +8,7 @@ import hashlib
 import json
 from collections import Counter
 from pathlib import Path
+from time import perf_counter
 
 import nirs4all
 import numpy as np
@@ -21,7 +22,11 @@ from benchmarks.cross_binding.qualify_predict import reference_parity
 from benchmarks.cross_binding.qualify_spectral_variants import identify_build
 from benchmarks.cross_binding.rerun_prediction_fixtures import load_fixture
 from benchmarks.cross_binding.run_prediction_qualification import (
-    Float64Regressor, _REFIT_RECEIPT, _WEIGHT_RECEIPTS, prediction_fit_fingerprints, sdk_model,
+    _REFIT_RECEIPT,
+    _WEIGHT_RECEIPTS,
+    Float64Regressor,
+    prediction_fit_fingerprints,
+    sdk_model,
 )
 from benchmarks.cross_binding.run_reference_regression_cli import run_direct_pair
 
@@ -62,7 +67,8 @@ def qualify_case(fixtures: Path, case: dict, output: Path, build: dict, revision
         repetition_ids=[f"scan.{index}" for index in range(len(ids))],
         name=label,
     )
-    (directory / "dataset.json").write_text(json.dumps(Dataset(cohort).to_dict()), encoding="utf-8")
+    dataset_bytes = json.dumps(Dataset(cohort).to_dict()).encode()
+    (directory / "dataset.json").write_bytes(dataset_bytes)
     arrays = {"x_train": x[:n_fit].astype(np.float64), "y_train": y[:n_fit].astype(np.float64).reshape(n_fit, -1),
               "x_eval": x[n_fit:].astype(np.float64)}
     fingerprints = prediction_fit_fingerprints(arrays)
@@ -88,6 +94,7 @@ def qualify_case(fixtures: Path, case: dict, output: Path, build: dict, revision
         token = _REFIT_RECEIPT.set(receipt)
         observed_weights = []
         weight_token = _WEIGHT_RECEIPTS.set(observed_weights)
+        started = perf_counter()
         try:
             result = nirs4all.run(
                 str(pipeline), cohort, engine="dag-ml", workspace_path=directory / role,
@@ -96,6 +103,7 @@ def qualify_case(fixtures: Path, case: dict, output: Path, build: dict, revision
         finally:
             _REFIT_RECEIPT.reset(token)
             _WEIGHT_RECEIPTS.reset(weight_token)
+        elapsed_ms = (perf_counter() - started) * 1000
         if result.execution_engine != "dag-ml":
             raise ValueError(f"{label}/{role}: the SDK did not use DAG-ML")
         if (receipt["inputs"] != {key: fingerprints[key] for key in ("x_train", "y_train")}
@@ -115,6 +123,7 @@ def qualify_case(fixtures: Path, case: dict, output: Path, build: dict, revision
         with archive_path.open("rb") as archive_file:
             archive_sha256 = hashlib.file_digest(archive_file, "sha256").hexdigest()
         runs[role] = {
+            "elapsed_ms": elapsed_ms,
             "entry_point": "nirs4all.run",
             "operator": learner["operator"],
             "pipeline": pipeline.name,
@@ -126,7 +135,7 @@ def qualify_case(fixtures: Path, case: dict, output: Path, build: dict, revision
     if not np.array_equal(weights["native"], weights["reference"]):
         raise ValueError(f"{label}: different specimen weights in the two SDK fits")
     arrays["sample_weight"] = weights["native"]
-    cli_native, cli_reference, _, _ = run_direct_pair(
+    cli_native, cli_reference, native_ms, reference_ms = run_direct_pair(
         METHOD, learners["native"]["params"], learners["reference"], arrays, build, revision,
     )
     checks = {
@@ -140,9 +149,11 @@ def qualify_case(fixtures: Path, case: dict, output: Path, build: dict, revision
         fold_arrays = {"x_train": arrays["x_train"][training], "y_train": arrays["y_train"][training],
                        "x_eval": arrays["x_train"][validation],
                        "sample_weight": np.asarray(expected_weights[tuple(training)])}
-        left, right, _, _ = run_direct_pair(
+        left, right, fold_native_ms, fold_reference_ms = run_direct_pair(
             METHOD, learners["native"]["params"], learners["reference"], fold_arrays, build, revision,
         )
+        native_ms += fold_native_ms
+        reference_ms += fold_reference_ms
         comparison = reference_parity(left, right, case["tolerance"])
         folds.append({"fit_ids": [ids[row] for row in training], "validation_ids": [ids[row] for row in validation],
                       "inputs_sha256": prediction_fit_fingerprints(fold_arrays),
@@ -151,6 +162,9 @@ def qualify_case(fixtures: Path, case: dict, output: Path, build: dict, revision
         "scenario": label,
         "source_fixture": case["id"],
         "source_dataset_sha256": case["dataset_sha256"],
+        "fixture_sha256": hashlib.sha256(dataset_bytes).hexdigest(),
+        "elapsed_ms": {"cli-methods": native_ms, "cli-reference": reference_ms,
+                       "sdk-methods": runs["native"]["elapsed_ms"], "sdk-reference": runs["reference"]["elapsed_ms"]},
         "heldout_ids": query["sample_ids"],
         "runs": runs,
         "effective_input_sha256": prediction_fit_fingerprints(arrays),

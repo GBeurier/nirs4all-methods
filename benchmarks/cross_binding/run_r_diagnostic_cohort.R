@@ -512,10 +512,10 @@ run_route <- function(route) {
     computed <- observe()
     elapsed_ms <- NULL
     if (isTRUE(route$measure)) {
-      runs <- 100L
-      started <- proc.time()[["elapsed"]]
+      runs <- if (is.null(plan$timing_repeats)) 100L else as.integer(plan$timing_repeats)
+      started <- microbenchmark::get_nanotime()
       for (iteration in seq_len(runs)) observe()
-      elapsed_ms <- 1000 * (proc.time()[["elapsed"]] - started) / runs
+      elapsed_ms <- (microbenchmark::get_nanotime() - started) / (1e6 * runs)
     }
     return(c(list(id = route$id, fit_ids = as.list(rownames(fit_x)),
                   evaluate_ids = if (evaluate) as.list(rownames(validation)) else NULL,
@@ -543,16 +543,28 @@ run_route <- function(route) {
   if (isTRUE(node$allow_missing)) controller_args$allow_missing <- TRUE
   if (isTRUE(node$allow_infinite)) controller_args$allow_infinite <- TRUE
   controller <- do.call(nirs4all_controller, controller_args)
-  started <- proc.time()[["elapsed"]]
+  pipeline_source <- route$pipeline_source
+  if (is.null(pipeline_source)) {
+    pipeline_source <- tempfile(fileext = ".json")
+    on.exit(unlink(pipeline_source), add = TRUE)
+  }
+  jsonlite::write_json(list(pipeline = list(list(model = list(class = "r.qualification.diagnostic", params = node)))),
+                       pipeline_source, auto_unbox = TRUE, digits = NA)
+  started <- microbenchmark::get_nanotime()
   refusal <- tryCatch({
-    fitted <- nirs4all_fit(nirs4all_pipeline(learner = controller), fit_x, sdk_y)
+    pipeline <- nirs4all_r_pipeline_from_recipe(pipeline_source, list(r.qualification.diagnostic = function(params) {
+      if (!identical(params$entry, node$entry) || !identical(params$label, node$label))
+        stop("The diagnostic recipe changed its registered operation", call. = FALSE)
+      controller
+    }))
+    fitted <- nirs4all_fit(pipeline, fit_x, sdk_y)
     if (evaluate) {
       predicted <- nirs4all_predict(fitted, sdk_block(dataset$evaluate, axis_names))
       seen$predicted <- as.numeric(predicted)
     }
     NULL
   }, error = function(error) conditionMessage(error))
-  elapsed_ms <- (proc.time()[["elapsed"]] - started) * 1000
+  elapsed_ms <- (microbenchmark::get_nanotime() - started) / 1e6
   if (!is.null(refusal)) {
     received <- !is.null(seen$fit_x)
     direct <- NULL
@@ -578,7 +590,9 @@ run_route <- function(route) {
     predict_feature_names = as.list(colnames(seen$predict_x)),
     predict_x = rows(seen$predict_x), sdk_predictions = encode(seen$predicted)))
   c(list(id = route$id, refused = NULL, observations = observations,
-         runtime = c(runtime, list(elapsed_ms = elapsed_ms))), output)
+         runtime = c(runtime, list(elapsed_ms = elapsed_ms,
+           sdk_execution = list(recipe_format = "json",
+             recipe_sha256 = digest::digest(file = pipeline_source, algo = "sha256"))))), output)
 }
 
 run_multiblock <- function(job) {

@@ -16,7 +16,9 @@ request = jsondecode(fileread(request_path));
 cases = request.cases;
 results = cell(1, numel(cases));
 for k = 1:numel(cases)
+  started = tic();
   results{k} = run_case(at(cases, k), request.terminal);
+  results{k}.elapsed_ms = 1000 * toc(started);
 end
 maps = strsplit(fileread('/proc/self/maps'), "\n");
 mapped = {};

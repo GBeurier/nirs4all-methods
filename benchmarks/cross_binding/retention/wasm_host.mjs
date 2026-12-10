@@ -6,7 +6,7 @@
 //
 // usage: node wasm_host.mjs CASE_JSON CORE_INDEX_JS METHODS_INDEX_JS
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const [casePath, coreIndex, methodsIndex] = process.argv.slice(2);
@@ -28,9 +28,14 @@ const spectra = {
   y: fit.y.map((row) => row[0]),
 };
 if (fit.y.some((row) => row.length !== 1)) throw new Error('one target per row is expected');
-const fitted = await N4mRolePipeline.fitSpectra({ pipeline: testCase.steps }, spectra, { methods });
+const recipePath = `${casePath}.pipeline.json`;
+writeFileSync(recipePath, JSON.stringify({ pipeline: testCase.steps }));
+const recipe = readFileSync(recipePath);
+const started = performance.now();
+const fitted = await N4mRolePipeline.fitSpectra(JSON.parse(recipe), spectra, { methods });
 try {
   const result = fitted.calibrationRetention();
+  const elapsed_ms = performance.now() - started;
   const wasm = readFileSync(new URL('./n4m.wasm', pathToFileURL(methodsIndex)));
   process.stdout.write(`${JSON.stringify({
     output: {
@@ -44,6 +49,7 @@ try {
       methods_version: methods.version(), methods_revision: methods.gitRevision(),
       methods_abi: methods.abiVersion(),
       methods_wasm_sha256: createHash('sha256').update(wasm).digest('hex'),
+      elapsed_ms, sdk_recipe_sha256: createHash('sha256').update(recipe).digest('hex'),
     },
   })}\n`);
 } finally {

@@ -37,6 +37,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     read_archive,
     recipe_alternatives,
     write_json,
+    write_sdk_pipeline,
 )
 from benchmarks.cross_binding.qualification_scenarios import SCENARIOS, generate
 from benchmarks.cross_binding.run_transform_qualification import (
@@ -48,7 +49,6 @@ from benchmarks.cross_binding.run_transform_qualification import (
 )
 from benchmarks.cross_binding.sdk_execution_attestation import (
     attesting,
-    is_declared,
     observe_sdk_run,
 )
 from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
@@ -277,31 +277,9 @@ class CaptureAugmentedCalibration(OperatorController):
         return context, None
 
 
-def sdk_augmentation(
-    scenario: str, inputs: dict, recipe: dict, *, native_probe=None,
-) -> tuple[dict, dict, float]:
-    """Run the recipe through ``nirs4all.run``; inside ``attesting`` the run also records the callables it invoked."""
-    with observe_sdk_run(recipe) as observed:
-        output, route, elapsed = _sdk_augmentation(scenario, inputs, recipe, native_probe=native_probe)
-    observed.attach(route)
-    return output, route, elapsed
-
-
-def _sdk_augmentation(
-    scenario: str, inputs: dict, recipe: dict, *, native_probe=None,
-) -> tuple[dict, dict, float]:
-    data = SpectroDataset(scenario)
-    for partition, role in (("train", "fit"), ("test", "evaluate")):
-        block = inputs[role]
-        data.add_samples(
-            np.asarray(block["x"], dtype=np.float32),
-            indexes={"partition": partition},
-            headers=[str(v) for v in block["axis"]],
-            header_unit=block["axis_unit"],
-        )
-        data.add_targets(np.asarray(block["y"], dtype=float))
-        data.add_metadata(np.asarray(block["sample_ids"])[:, None], ["sample_id"])
-    control, transform, observer = recipe["pipeline"]
+def augmentation_estimator(scenario: str, inputs: dict, recipe: dict, *, native_probe=None):
+    """Resolve the augmentation operator for the direct and SDK execution paths."""
+    control, transform, _ = recipe["pipeline"]
     namespace, _, symbol = transform["operator"].rpartition(".")
     if transform["operator"] == CPP_AUGMENTATION_OPERATOR:
         if (native_probe is None or control["operator"] != "sample_augmentation"
@@ -326,7 +304,7 @@ def _sdk_augmentation(
             estimator = factory(**transform["params"])
         elif namespace in {"numpy_reference", "scipy_reference"}:
             estimator = SharedReference(
-                method_id, variant, transform["params"], in_process=is_declared(transform["operator"])
+                method_id, variant, transform["params"], in_process=True
             )
         else:
             raise ValueError(f"Unknown augmentation namespace {namespace!r}")
@@ -339,6 +317,62 @@ def _sdk_augmentation(
         estimator = AugmentationReference(symbol, transform["params"])
     else:
         raise ValueError(f"Unknown augmentation namespace {namespace!r}")
+    return estimator
+
+
+def direct_augmentation(scenario: str, inputs: dict, recipe: dict) -> tuple[dict, float]:
+    """Apply the declared augmentation to the calibration rows using its direct API."""
+    control = recipe["pipeline"][0]
+    if control["params"] != {"count": 1, "selection": "all", "variation_scope": "batch"}:
+        raise ValueError(f"{scenario}: direct qualification requires one full calibration augmentation")
+    fit = inputs["fit"]
+    x = np.asarray(fit["x"], dtype=fit["x_dtype"]).astype(np.float64)
+    axis = np.asarray(fit["axis"])
+    started = perf_counter()
+    operator = augmentation_estimator(scenario, inputs, recipe)
+    if isinstance(operator, roles.NativeAugmenter):
+        requirements = operator.input_requirements()
+        values = operator.augment(x, axis=axis if requirements["axis"] != "none" else None)
+    elif isinstance(operator, SpectraTransformerMixin):
+        operator.fit(x, fit["y"], wavelengths=axis)
+        values = operator.transform(x)
+    else:
+        values = operator.fit(x, fit["y"]).transform(x)
+    values = np.asarray(values, dtype=fit["x_dtype"])
+    elapsed = (perf_counter() - started) * 1000
+    rows = len(x) + len(inputs["evaluate"]["x"])
+    output = spectra([f"sample:{rows + i}" for i in range(len(x))], axis, values, "Calibration input spectral axis")
+    output.update(axis_unit=fit["axis_unit"], partition="generated_calibration", origin_ids=fit["sample_ids"],
+                  origin_sample_indices=list(range(len(x))), y=fit["y"])
+    return output, elapsed
+
+
+def sdk_augmentation(
+    scenario: str, inputs: dict, recipe: dict, *, native_probe=None,
+) -> tuple[dict, dict, float]:
+    """Run the recipe through ``nirs4all.run``; inside ``attesting`` the run also records the callables it invoked."""
+    with observe_sdk_run(recipe) as observed:
+        output, route, elapsed = _sdk_augmentation(scenario, inputs, recipe, native_probe=native_probe)
+    observed.attach(route)
+    return output, route, elapsed
+
+
+def _sdk_augmentation(
+    scenario: str, inputs: dict, recipe: dict, *, native_probe=None,
+) -> tuple[dict, dict, float]:
+    data = SpectroDataset(scenario)
+    for partition, role in (("train", "fit"), ("test", "evaluate")):
+        block = inputs[role]
+        data.add_samples(
+            np.asarray(block["x"], dtype=np.float32),
+            indexes={"partition": partition},
+            headers=[str(v) for v in block["axis"]],
+            header_unit=block["axis_unit"],
+        )
+        data.add_targets(np.asarray(block["y"], dtype=float))
+        data.add_metadata(np.asarray(block["sample_ids"])[:, None], ["sample_id"])
+    control, _, observer = recipe["pipeline"]
+    estimator = augmentation_estimator(scenario, inputs, recipe, native_probe=native_probe)
     CaptureAugmentedCalibration.captured = None
     with (
         TemporaryDirectory() as work,
@@ -346,17 +380,14 @@ def _sdk_augmentation(
         redirect_stdout(sys.stderr),
     ):
         warnings.simplefilter("always")
+        source = Path(work) / "pipeline.json"
+        execution = write_sdk_pipeline(source, [
+            {control["operator"]: {"transformers": [estimator], **control["params"]}},
+            {observer["operator"]: True},
+        ])
         start = perf_counter()
         nirs4all.run(
-            [
-                {
-                    control["operator"]: {
-                        "transformers": [estimator],
-                        **control["params"],
-                    }
-                },
-                {observer["operator"]: True},
-            ],
+            str(source),
             data,
             engine=recipe["engine"],
             workspace_path=work,
@@ -397,7 +428,7 @@ def _sdk_augmentation(
             raise ValueError(
                 f"{scenario}: augmented target does not belong to origin {origin}"
             )
-    return output, receipts[0], elapsed
+    return output, {**receipts[0], "sdk_execution": execution}, elapsed
 
 
 def compare_augmentation(
@@ -645,8 +676,12 @@ def main() -> None:
             recipe = evidence["recipe"]
             probe = None
             if recipe["pipeline"][1]["operator"] == CPP_AUGMENTATION_OPERATOR:
-                from benchmarks.cross_binding.cpp_pipeline_reference_evidence import PYTHON_SDK_IDENTITY
-                from benchmarks.cross_binding.qualify_spectral_variants import identify_build
+                from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
+                    PYTHON_SDK_IDENTITY,
+                )
+                from benchmarks.cross_binding.qualify_spectral_variants import (
+                    identify_build,
+                )
 
                 runtime = run["runtime"]
                 library = Path(library_path()).resolve()

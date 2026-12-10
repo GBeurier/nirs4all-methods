@@ -538,7 +538,26 @@ measure <- function(alternative) {
   runs <- list()
   if (!direct_only) {
     steps <- if (is.null(snv)) list() else list(do.call(nirs4all::nirs4all_snv, snv))
-    pipeline <- nirs4all::nirs4all_pipeline(steps = steps, learner = learner)
+    template <- nirs4all::nirs4all_pipeline(steps = steps, learner = nirs4all::nirs4all_pls())
+    executable <- jsonlite::fromJSON(nirs4all::nirs4all_export_pipeline(template, format = "json"),
+                                     simplifyVector = FALSE)
+    alias <- "r.qualification.reference"
+    executable$pipeline[[length(executable$pipeline)]] <- list(
+      model = list(class = alias, params = model$params))
+    recipe_path <- tempfile(fileext = ".json")
+    on.exit(unlink(recipe_path), add = TRUE)
+    json <- jsonlite::toJSON(executable, auto_unbox = TRUE, digits = I(17), null = "null")
+    writeLines(json, recipe_path, useBytes = TRUE)
+    pipeline <- nirs4all::nirs4all_r_pipeline_from_recipe(recipe_path, controllers = setNames(list(
+      function(params) {
+        if (!identical(params, model$params))
+          stop("The R SDK changed the declared learner parameters.", call. = FALSE)
+        learner
+      }), alias))
+    runtime$sdk_execution <- list(
+      entry_point = "nirs4all::nirs4all_r_pipeline_from_recipe / nirs4all_fit / nirs4all_predict",
+      recipe_format = "json", recipe = paste0(as.character(json), "\n"),
+      recipe_sha256 = digest::digest(file = recipe_path, algo = "sha256"))
     fit_predict <- function() {
       # One SDK pipeline per response column; a vector target is a single pipeline.
       columns <- if (responses) lapply(seq_len(responses), function(j) fit$y[, j]) else list(fit$y)

@@ -37,8 +37,6 @@ from zipfile import ZipFile
 import numpy as np
 
 from benchmarks.cross_binding.execution_host import execution_host
-from benchmarks.cross_binding.run_splitter_qualification import GROUPED_METHODS, METHODS, X_ONLY_METHODS
-
 from benchmarks.cross_binding.matched_typed_evidence import fold_comparison
 from benchmarks.cross_binding.pipeline_qualification import (
     collect,
@@ -46,6 +44,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     read_archives,
     write_json,
 )
+from benchmarks.cross_binding.qualification_fixture_inventory import read_record
 from benchmarks.cross_binding.run_splitter_cohort import (
     PROFILE,
     attach_fold_run,
@@ -55,6 +54,11 @@ from benchmarks.cross_binding.run_splitter_cohort import (
 )
 from benchmarks.cross_binding.run_splitter_cohort import (
     recipe as cohort_recipe,
+)
+from benchmarks.cross_binding.run_splitter_qualification import (
+    GROUPED_METHODS,
+    METHODS,
+    X_ONLY_METHODS,
 )
 from benchmarks.cross_binding.stage_spectral_sdk_preview import verify_staged_matched
 
@@ -188,6 +192,7 @@ def sealed_run(settings: dict, profile: str, method: str, owner: dict, measured:
         "qualification_source_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         "qualification_driver_sha256": hashlib.sha256(DRIVER.read_bytes()).hexdigest(),
         "observations": measured["observations"], "elapsed_ms": measured["elapsed_ms"],
+        **({"sdk_execution": measured["sdk_execution"]} if "sdk_execution" in measured else {}),
     }
     runtime["leakage_audit"] = leakage_audit(method, inputs, outputs)
     return {"id": route["id"], "mode": "in-n4a", "role": "binding", "recipe": recipe, "outputs": outputs,
@@ -299,7 +304,7 @@ def attach(args: argparse.Namespace, settings: dict) -> int:
 
 
 def run_fixtures(args: argparse.Namespace, settings: dict) -> int:
-    """Compare fresh Core WASM and direct Methods folds on the sealed inputs."""
+    """Compare fresh Core WASM and direct Methods folds on shared fixture inputs."""
     from n4m._ffi import library_path
 
     from benchmarks.cross_binding.run_transform_qualification import runtime_versions
@@ -310,25 +315,37 @@ def run_fixtures(args: argparse.Namespace, settings: dict) -> int:
         raise ValueError("The direct comparator must use the named Methods revision")
     if "methodsWasmSha256" not in settings["expect"]:
         raise ValueError("Pin methodsWasmSha256 when using fixtures from a different build")
-    preview = args.preview.resolve()
-    index = json.loads((preview / "index.json").read_bytes())
-    methods = selected_methods(index, args)
     wanted = set(args.case) if args.case else None
-    originals = read_cases(preview, index, methods, wanted, args.core_sdk, args.node)
+    if args.fixtures:
+        inventory = json.loads((args.fixtures / "manifest.json").read_bytes())
+        originals = []
+        methods = selected_methods({case["method"]: None for case in inventory["scenarios"]
+                                    if case["operation"] == "folds"}, args)
+        for case in inventory["scenarios"]:
+            identifier, scenario = case["method"], case["scenario"]
+            if case["operation"] != "folds" or identifier not in methods or (
+                wanted and f"{identifier}/{scenario}" not in wanted
+            ):
+                continue
+            operand = next(r for r in case["routes"] if r["route"] == "methods")
+            originals.append((identifier, {"id": scenario}, {
+                "dataset": read_record(args.fixtures, operand["dataset"]), "datasetSha256": operand["dataset"]["sha256"],
+                "recipe": read_record(args.fixtures, operand["recipe"]),
+            }))
+    else:
+        preview = args.preview.resolve()
+        index = json.loads((preview / "index.json").read_bytes())
+        methods = selected_methods(index, args)
+        originals = read_cases(preview, index, methods, wanted, args.core_sdk, args.node)
     if not originals:
         raise ValueError("No matching splitter fixtures")
     args.out.mkdir(parents=True)
-    measured, identity = measure(settings, args.out / "work", "fixtures", originals)
     records, refusals, outcomes = defaultdict(list), [], []
     host = execution_host()
+    standalone = {}
     for identifier, case, record in originals:
         method = identifier.removeprefix("splitters.")
         label = f"{identifier}/{case['id']}"
-        profile, result = measured[label]
-        route = ROUTES[profile]["id"]
-        if result["status"] != "ok":
-            refusals.append({"case": label, "route": route, "reason": result["reason"]})
-            continue
         data = record["dataset"]
         step = record["recipe"]["pipeline"][0]
         fit = data["fit"]
@@ -345,22 +362,32 @@ def run_fixtures(args: argparse.Namespace, settings: dict) -> int:
              "values": ranks(ids, [ids[row] for row in train], [ids[row] for row in validation])}
             for i, (train, validation) in enumerate(folds)
         ]
-        run = sealed_run(settings, profile, method, record, result, identity)
-        run["runtime"].update(
-            timing_host=host, fixture_dataset_sha256=record["datasetSha256"],
-            fixture_archive_sha256=record["sha256"],
-            timing_scope="Core WASM pipeline through refit, including fold generation",
-        )
-        direct = {
+        record["result"] = {"outputs": direct_outputs}
+        standalone[label] = {
             "id": "methods-python-direct", "mode": "out-n4a", "role": "binding",
             "recipe": {**record["recipe"], "language": "Python"}, "outputs": direct_outputs,
             "runtime": {**native, "elapsed_ms": direct_ms, "timing_host": host,
                         "timing_scope": "Methods Python splitter call only"},
         }
+    measured, identity = measure(settings, args.out / "work", "fixtures", originals)
+    for identifier, case, record in originals:
+        method = identifier.removeprefix("splitters.")
+        label = f"{identifier}/{case['id']}"
+        profile, result = measured[label]
+        route = ROUTES[profile]["id"]
+        if result["status"] != "ok":
+            refusals.append({"case": label, "route": route, "reason": result["reason"]})
+            continue
+        run = sealed_run(settings, profile, method, record, result, identity)
+        run["runtime"].update(timing_host=host, fixture_dataset_sha256=record["datasetSha256"],
+                              timing_scope="Core WASM pipeline through refit, including fold generation")
+        if "sha256" in record:
+            run["runtime"]["fixture_archive_sha256"] = record["sha256"]
+        direct = standalone[label]
         check = fold_comparison({"id": route, "role": "binding"}, direct, run)
         audit = run["runtime"]["leakage_audit"]
         outcomes.append({"case": label, "route": route, "leakage_audit": audit["passed"], **check})
-        records[identifier].append({"id": case["id"], "inputs": data, "runs": [run, direct],
+        records[identifier].append({"id": case["id"], "inputs": record["dataset"], "runs": [run, direct],
                                     "comparisons": [check]})
     for identifier, cases in records.items():
         collect({"method_id": identifier, "cases": cases}, "test",
@@ -475,6 +502,7 @@ def main() -> int:
     parser.add_argument("--node", default="node", help="Node.js for the Core archive reader and sealer")
     parser.add_argument("--wasm-node", help="Node.js that runs the Core WASM routes (default: --node)")
     parser.add_argument("--preview", type=Path, help="staged preview that holds the owner archives (attach, control)")
+    parser.add_argument("--fixtures", type=Path, help="input-only fixture inventory for fresh measurements")
     parser.add_argument("--replay", type=Path, help="staged slice written by attach (replay)")
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--method", action="append", help="only splitters.<method>")
@@ -490,8 +518,11 @@ def main() -> int:
     parser.add_argument("--expect", action="append", metavar="KEY=SHA256", help="pinned module identity")
     parser.add_argument("--timeout", type=int, default=3600)
     args = parser.parse_args()
-    if (args.mode == "replay") != (args.replay is not None) or (args.mode != "replay" and args.preview is None):
-        parser.error("attach, control and fixtures need --preview; replay needs --replay")
+    if ((args.mode == "replay") != (args.replay is not None) or
+        (args.mode in {"attach", "control"} and args.preview is None) or
+        (args.mode == "fixtures" and (args.fixtures is None) == (args.preview is None)) or
+        (args.mode != "fixtures" and args.fixtures is not None)):
+        parser.error("attach and control need --preview, replay needs --replay, fixtures needs --fixtures or --preview")
     settings = runtime_settings(args)
     return {"attach": attach, "replay": replay, "control": control, "fixtures": run_fixtures}[args.mode](args, settings)
 

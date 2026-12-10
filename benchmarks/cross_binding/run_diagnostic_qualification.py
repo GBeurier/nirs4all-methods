@@ -54,6 +54,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     read_archive,
     recipe_alternatives,
     write_json,
+    write_sdk_pipeline,
 )
 from benchmarks.cross_binding.qualify_binding_roles import capture
 from benchmarks.cross_binding.qualify_predict import digest
@@ -600,6 +601,10 @@ def evaluate_diagnostic(node, arrays, partitions, *, native=None):
             for name, expected in profile.inputs.items():
                 np.testing.assert_array_equal(arrays[name], expected, err_msg=name)
             output = supplements.shap_outputs(profile, arrays, True, exact_reference=True)
+        elif node.get("reference_runtime") == "current-sdk":
+            if group is not sdk_diagnostic_profiles or implementation == BINDING:
+                raise ValueError(f"{entry}/{label}: no stock reference in the current SDK runtime")
+            output = group.evaluate(profile, arrays, True, current_sdk_runtime=True)
         else:
             output = group.evaluate(profile, arrays, implementation != BINDING)
         integer_fields = group.INTEGER_FIELDS
@@ -735,9 +740,11 @@ def sdk_run(inputs: dict, recipe: dict, *, native: dict | None = None) -> tuple[
         redirect_stdout(sys.stderr),
     ):
         warnings.simplefilter("always")
+        path = Path(work) / "pipeline.json"
+        execution = write_sdk_pipeline(path, [{NODE: config}])
         start = perf_counter()
         nirs4all.run(
-            [{NODE: config}],
+            str(path),
             dataset,
             engine=recipe["engine"],
             workspace_path=work,
@@ -759,7 +766,7 @@ def sdk_run(inputs: dict, recipe: dict, *, native: dict | None = None) -> tuple[
     ):
         raise ValueError(f"{entry}: the SDK did not run the diagnostic extension")
     observed.attach(engine[0])
-    return DiagnosticController.captured, engine[0], elapsed
+    return DiagnosticController.captured, {**engine[0], "sdk_execution": execution}, elapsed
 
 
 def runtime() -> dict:

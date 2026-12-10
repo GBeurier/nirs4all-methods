@@ -35,6 +35,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     read_archive,
     recipe_alternatives,
+    write_sdk_pipeline,
 )
 from benchmarks.cross_binding.run_transform_qualification import (
     CAPTURE,
@@ -496,9 +497,12 @@ def sdk_run(scenario, inputs, recipe, *, native_probe=None):
         redirect_stdout(sys.stderr),
     ):
         warnings.simplefilter("always")
+        path = Path(work) / "pipeline.json"
+        steps = [{route: config}, {observer["operator"]: observer.get("output", True)}]
+        execution = write_sdk_pipeline(path, steps)
         start = perf_counter()
         nirs4all.run(
-            [{route: config}, {observer["operator"]: observer.get("output", True)}],
+            str(path),
             data,
             engine=recipe["engine"],
             workspace_path=work,
@@ -538,7 +542,7 @@ def sdk_run(scenario, inputs, recipe, *, native_probe=None):
         raise ValueError("SDK correction changed held-out coordinates")
     if result["sample_ids"] != inputs["evaluate"]["sample_ids"]:
         raise ValueError("SDK correction changed held-out identities or coordinates")
-    return result, receipts[0], elapsed
+    return result, {**receipts[0], "sdk_execution": execution}, elapsed
 
 
 def observations(name, fit, evaluate):

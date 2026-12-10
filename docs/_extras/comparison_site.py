@@ -420,6 +420,7 @@ def _install_method_evidence(app, views, protocols, renderer):
         if docname not in by_page:
             return
         blocks = ["### Benchmarks", ""]
+        blocks.append('<p><a href="../benchmarks/local-qualification-1-6-1.html">Reference campaign measurements</a></p>')
         for key, date, method in by_page[docname]:
             query = urlencode({"method": method["id"], "evidence": key})
             link = "../index.html?" + html.escape(query, quote=True)

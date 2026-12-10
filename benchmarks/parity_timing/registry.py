@@ -2340,6 +2340,7 @@ def _aom_preprocess_pls4all(ctx, cfg, X, Y, *, n_operators, gating_mode,
                              **_):
     """Build a compact strict-linear OperatorBank and run AOM preprocessing."""
     import ctypes
+
     import pls4all
     from pls4all._ffi import lib
 
@@ -5764,8 +5765,7 @@ class _PlsQdaSklearnReference(ReferenceAdapter):
 
     def fit(self, X, Y, *, y_labels, **kwargs):
         from sklearn.cross_decomposition import PLSRegression
-        from sklearn.discriminant_analysis import (
-            QuadraticDiscriminantAnalysis)
+        from sklearn.discriminant_analysis import QuadraticDiscriminantAnalysis
         X = np.asarray(X, dtype=np.float64)
         labels = np.asarray(y_labels, dtype=np.int64).reshape(-1)
         oh = np.zeros((X.shape[0], self._n_classes), dtype=np.float64)
@@ -6235,6 +6235,7 @@ class MatchedEnsemblePlsSklearnReference(ReferenceAdapter):
 
     def fit(self, X, Y, **kwargs):
         from sklearn.cross_decomposition import PLSRegression
+
         from benchmarks.parity_timing.ensemble_draws import ensemble_draws
 
         x = np.asarray(X, dtype=np.float64)
@@ -7599,6 +7600,20 @@ class _EmcuvePlsVarSelReference(_MaskReferenceAdapter):
         self._n_ens = int(n_ensembles)
         self._vote = float(vote_threshold)
 
+    def _r_call(self, n: int, p: int) -> str:
+        return f"""
+p <- ncol(X)
+votes <- integer(p)
+for (e in seq_len({self._n_ens})) {{
+  set.seed(11 + e)
+  res <- plsVarSel::mcuve_pls(y, X, ncomp={self._k}, N=3, ratio=0.75)
+  sel <- res$mcuve.selection
+  votes[sel] <- votes[sel] + 1L
+}}
+freq <- votes / {self._n_ens}
+selected <- sort(which(freq >= {self._vote}))
+"""
+
     def _compute_indices(self, X, Y, **kwargs):
         if not _R_HAS.get("plsVarSel", False):
             raise RuntimeError("plsVarSel is not installed")
@@ -7615,16 +7630,7 @@ pdf(NULL)
 suppressPackageStartupMessages({{library(pls); library(plsVarSel)}})
 X <- as.matrix(read.csv('{x_path}', header=FALSE))
 y <- as.numeric(scan('{y_path}', quiet=TRUE))
-p <- ncol(X)
-votes <- integer(p)
-for (e in 1:{self._n_ens}) {{
-  set.seed(11 + e)
-  res <- mcuve_pls(y, X, ncomp={self._k}, N=3, ratio=0.75)
-  sel <- res$mcuve.selection
-  votes[sel] <- votes[sel] + 1L
-}}
-freq <- votes / {self._n_ens}
-selected <- sort(which(freq >= {self._vote}))
+{self._r_call(n, p)}
 write.table(matrix(as.integer(selected), ncol=1),
              file='{idx_path}', sep=',', row.names=FALSE,
              col.names=FALSE)
@@ -7731,8 +7737,8 @@ class _NplsTensorlyReference(ReferenceAdapter):
 
     def fit(self, X, Y, **_kwargs):
         import tensorly as tl
-        from tensorly.decomposition import parafac
         from sklearn.linear_model import LinearRegression
+        from tensorly.decomposition import parafac
 
         self.library_version = tl.__version__
         X = np.asarray(X, dtype=np.float64)

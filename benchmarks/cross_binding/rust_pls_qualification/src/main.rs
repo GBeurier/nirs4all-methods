@@ -26,6 +26,7 @@ mod named_axis;
 mod positional;
 mod retention;
 mod row_inputs;
+mod selector;
 
 const CORE_REVISION: &str = env!("N4A_CORE_REVISION");
 // Core's role pipeline needs a terminal learner. It is fitted on the
@@ -626,6 +627,12 @@ fn main() -> Result<(), String> {
             );
         };
         return retention::run(case, library_path, revision);
+    }
+    if args.first().map(String::as_str) == Some("--selector") {
+        let [_, dataset, recipe, library_path, revision] = args.as_slice() else {
+            return Err("usage: n4m-rust-pls-qualification --selector DATASET RECIPE LIBN4M REVISION".into());
+        };
+        return selector::run(dataset, recipe, library_path, revision);
     }
     if args.first().map(String::as_str) == Some("--row-inputs") {
         let [_, case, library_path, revision] = args.as_slice() else {

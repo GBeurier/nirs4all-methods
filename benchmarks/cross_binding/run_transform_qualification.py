@@ -120,6 +120,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     read_archive,
     recipe_alternatives,
+    write_sdk_pipeline,
 )
 from benchmarks.cross_binding.qualification_scenarios import SCENARIOS, generate
 from benchmarks.cross_binding.reference_identity_proof import worker_module
@@ -1116,12 +1117,11 @@ def _sdk_transform(
         redirect_stdout(sys.stderr),
     ):
         warnings.simplefilter("always")
+        recipe_path = Path(workspace) / "pipeline.json"
+        execution = write_sdk_pipeline(recipe_path, [estimator, {observer["operator"]: output_kind}])
         started = perf_counter()
         nirs4all.run(
-            [
-                estimator,
-                {observer["operator"]: output_kind},
-            ],
+            str(recipe_path),
             dataset,
             engine="legacy",
             workspace_path=workspace,
@@ -1142,7 +1142,8 @@ def _sdk_transform(
         or CaptureSpectra.captured is None
     ):
         raise RuntimeError("The explicit legacy route did not collect held-out spectra")
-    return CaptureSpectra.captured, routes[0], elapsed_ms
+    route = {**routes[0], "sdk_execution": execution}
+    return CaptureSpectra.captured, route, elapsed_ms
 
 
 def measure(
