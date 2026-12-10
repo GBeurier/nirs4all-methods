@@ -1576,7 +1576,7 @@ def main() -> int:
     parser.add_argument("--node", default="node")
     parser.add_argument(
         "--engine", choices=("dag-ml", "legacy"),
-        help="Select the engine for fresh runs. Replays use the archive's engine.",
+        help="Select the engine for fresh runs (default DAG-ML). Replays use the archive's engine.",
     )
     parser.add_argument(
         "--scenario", action="append", choices=[s.id for s in SDK_SCENARIOS]
@@ -1789,7 +1789,7 @@ def main() -> int:
             )
         else:
             try:
-                details = evaluate_scenario(scenario, runtime, engine=args.engine or "legacy")
+                details = evaluate_scenario(scenario, runtime, engine=args.engine or "dag-ml")
                 by_method[method_id].append(details)
                 observation.update(details["comparisons"][0])
             except (ArithmeticError, RuntimeError, TypeError, ValueError) as error:
