@@ -17,6 +17,7 @@ from sklearn.model_selection import KFold
 
 from benchmarks.cross_binding import run_aom_sdk_qualification as aom
 from benchmarks.cross_binding import run_stack_sdk_qualification as stack
+from benchmarks.cross_binding.execution_host import execution_host
 from benchmarks.cross_binding.pipeline_qualification import write_json
 from benchmarks.cross_binding.qualification_fixture_inventory import read_record
 from benchmarks.cross_binding.run_prediction_qualification import sdk_predictions
@@ -143,12 +144,54 @@ def compare(runs, tolerance) -> list:
     return edges
 
 
+def project_composition(row, recipes, measurements, revision):
+    runs = {}
+    for mode in ("cli", "sdk"):
+        observations = []
+        for arm, recipe in recipes.items():
+            identifier = f"{mode}-{arm}"
+            result = measurements[identifier]
+            operator = recipe["pipeline"][-1]["operator"]
+            if (
+                arm == "reference"
+                and operator == recipes["methods"]["pipeline"][-1]["operator"]
+            ):
+                continue
+            observation = {
+                "id": identifier,
+                "mode": mode,
+                "implementation": operator,
+                "language": recipe["language"],
+                "role": "control" if arm == "reference" else "binding",
+                "output": result["outputs"],
+                "elapsed_ms": result["elapsed_ms"],
+                "timing_scope": "Declared calibration folds, full refit and prediction",
+            }
+            if mode == "sdk":
+                observation["sdk_execution"] = result["sdk_execution"]
+            observations.append(observation)
+        runs[mode] = observations
+    return {
+        **{k: row[k] for k in ("method", "scenario", "fixture_sha256")},
+        "host": execution_host(),
+        "revision": revision,
+        "runs": runs,
+        "comparisons": [],
+        "gaps": [
+            {
+                "reason": "This composed workflow has no standalone portable C++ entry point for the complete recipe."
+            }
+        ],
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fixtures", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--method")
     parser.add_argument("--scenario", action="append", default=[])
+    parser.add_argument("--project-composition", metavar="REVISION")
     parser.add_argument("--direct-worker", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     manifest = json.loads((args.fixtures / "manifest.json").read_bytes())
@@ -246,6 +289,11 @@ def main() -> int:
                 elapsed_ms={key: run["elapsed_ms"] for key, run in runs.items()},
             )
             write_json(args.out / f"{row['method']}-{row['scenario']}.json", runs)
+            if args.project_composition:
+                projected = project_composition(
+                    row, recipes, runs, args.project_composition
+                )
+                write_json(args.out / f"{len(rows):04}.json", projected)
         except (
             ArithmeticError,
             AttributeError,

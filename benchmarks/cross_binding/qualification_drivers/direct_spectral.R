@@ -103,10 +103,21 @@ run_case <- function(item) {
   } else if (operation == "augment") {
     out <- n4m_augment(model, x, axis = axis)
   } else if (operation %in% c("predict_labels", "decision_scores", "predict_probabilities")) {
-    fitted <- n4m_estimator_fit(model, x, as.vector(y))
-    type <- switch(operation, predict_labels = "class", decision_scores = "decision",
-                   predict_probabilities = "prob")
-    out <- as.matrix(predict(fitted, evaluation, type = type))
+    if (!is.null(item$sdk_recipe)) {
+      labels <- factor(as.vector(y), levels = seq_along(item$classes) - 1L)
+      fitted <- nirs4all::nirs4all_fit_role_recipe(item$sdk_recipe, x, labels)
+      values <- switch(operation,
+        predict_labels = as.integer(nirs4all::nirs4all_predict(fitted, evaluation)) - 1L,
+        decision_scores = predict(fitted$role_pipeline, evaluation, type = "decision"),
+        predict_probabilities = nirs4all::nirs4all_predict_proba(fitted, evaluation))
+      out <- as.matrix(values)
+      result$recipe_sha256 <- digest::digest(file = item$sdk_recipe, algo = "sha256")
+    } else {
+      fitted <- n4m_estimator_fit(model, x, as.vector(y))
+      type <- switch(operation, predict_labels = "class", decision_scores = "decision",
+                     predict_probabilities = "prob")
+      out <- as.matrix(predict(fitted, evaluation, type = type))
+    }
   } else {
     fitted <- n4m_estimator_fit(model, x, y, axis = axis, X_target = target, sample_weight = weights,
                                 blocks = unlist(item$fit_inputs$blocks),

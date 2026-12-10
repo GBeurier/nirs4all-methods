@@ -10,6 +10,7 @@ function splitter_hosts(package, request_path, out_path)
 % returns zero-based int64 train and test indices in the order Methods reports them.
 addpath(package);
 request = jsondecode(fileread(request_path));
+if isfield(request, 'octave_sdk'), addpath(request.octave_sdk); end
 cases = request.cases;
 results = cell(1, numel(cases));
 for k = 1:numel(cases)
@@ -42,38 +43,67 @@ try
   if ~isempty(item.files.groups)
     aux.groups = read_binary(item.files.groups, 'int64=>int64');
   end
-  params = struct();
-  for j = 1:numel(item.params)
-    p = at(item.params, j);
-    switch p.type
-      case 'int'
-        params.(p.name) = p.int;
-      case 'double'
-        params.(p.name) = hex_to_double(p.bits);
-      case 'bool'
-        params.(p.name) = logical(p.bool);
-      case 'enum'
-        params.(p.name) = p.text;
-      otherwise
-        error('splitter_hosts:parameter', 'unsupported parameter type %s', p.type);
-    end
-  end
   started = tic();
-  native = n4m.procedure(item.method_id, X, params, [], Y, aux);
+  if isfield(item, 'sdk_recipe')
+    controllers = containers.Map();
+    controllers(item.method_id) = @(params) struct( ...
+        'fit', @(x, y) n4m.procedure(item.method_id, x, decode_params(params.entries), [], y, aux), ...
+        'apply', @(state, query) fold_ranks(state.folds, size(query, 1)));
+    executed = nirs4all.runHostPipeline(item.sdk_recipe, X, Y, X, controllers);
+  else
+    native = n4m.procedure(item.method_id, X, decode_params(item.params), [], Y, aux);
+  end
   elapsed_ms = toc(started) * 1000;
-  folds = cell(1, numel(native.folds));
-  for f = 1:numel(native.folds)
-    folds{f} = struct('train', double(native.folds(f).train(:)).', ...
-                      'test', double(native.folds(f).test(:)).');
+  if isfield(item, 'sdk_recipe')
+    result.recipe_sha256 = hash('sha256', fileread(item.sdk_recipe));
+    result.fold_ranks = executed.values;
+  else
+    folds = cell(1, numel(native.folds));
+    for f = 1:numel(native.folds)
+      folds{f} = struct('train', double(native.folds(f).train(:)).', ...
+                        'test', double(native.folds(f).test(:)).');
+    end
+    result.folds = folds;
   end
   result.status = 'ok';
   result.elapsed_ms = elapsed_ms;
-  result.folds = folds;
 catch err
   result.status = 'refused';
   result.reason = err.message;
   result.error_kind = err.identifier;
   result.native_status = [];
+end
+end
+
+function values = fold_ranks(folds, n)
+values = zeros(n, numel(folds));
+for f = 1:numel(folds)
+    train = double(folds(f).train) + 1;
+    test = double(folds(f).test) + 1;
+    if ~isequal(sort([train(:); test(:)]), (1:n).')
+        error('splitter_hosts:folds', 'The splitter did not partition the calibration rows.');
+    end
+    values(train, f) = 1:numel(train);
+    values(test, f) = -(1:numel(test));
+end
+end
+
+function params = decode_params(entries)
+params = struct();
+for j = 1:numel(entries)
+  p = at(entries, j);
+  switch p.type
+    case 'int'
+      params.(p.name) = p.int;
+    case 'double'
+      params.(p.name) = hex_to_double(p.bits);
+    case 'bool'
+      params.(p.name) = logical(p.bool);
+    case 'enum'
+      params.(p.name) = p.text;
+    otherwise
+      error('splitter_hosts:parameter', 'unsupported parameter type %s', p.type);
+  end
 end
 end
 

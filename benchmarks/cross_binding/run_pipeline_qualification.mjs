@@ -34,7 +34,8 @@ if (required.some(key => !values[key]?.trim())) {
 const { core, methods, runtime } = await nodePipelineSDK(
   resolve(values["core-sdk"]), resolve(values["methods-sdk"]),
 );
-const recipes = JSON.parse(await readFile(values.plan, "utf8"));
+const planText = await readFile(values.plan, "utf8");
+const recipes = JSON.parse(planText);
 const inputs = JSON.parse(await readFile(values.dataset, "utf8"));
 if (recipes.length === 0 || new Set(recipes.map(route => route.id)).size !== recipes.length) {
   throw new Error("The plan must contain distinct alternatives.");
@@ -44,12 +45,27 @@ if (!["predict", "transform", "classify"].includes(values.operation)) {
 }
 const transform = values.operation === "transform";
 const runs = [];
-for (const { id, role, recipe } of recipes) {
+for (const { id, role, recipe, calibrationFolds = [] } of recipes) {
   if (values.operation === "classify") {
-    const outputs = await sdkClassifications(core.N4mRolePipeline, methods, recipe, inputs);
     const { fit, evaluate } = inputs;
+    const subset = indices => Object.fromEntries(Object.entries(fit).map(([field, rows]) =>
+      [field, indices.map(index => rows[index])],
+    ));
+    const started = performance.now();
+    for (const {train, test} of calibrationFolds) {
+      const rows = [...train, ...test];
+      if (!train.length || !test.length || rows.length !== fit.x.length || new Set(rows).size !== rows.length ||
+          rows.some(index => !Number.isSafeInteger(index) || index < 0 || index >= fit.x.length)) {
+        throw new Error("Each calibration fold must partition the calibration rows exactly once.");
+      }
+      await sdkClassifications(core.N4mRolePipeline, methods, recipe,
+        { classes: inputs.classes, fit: subset(train), evaluate: subset(test) });
+    }
+    const outputs = await sdkClassifications(core.N4mRolePipeline, methods, recipe, inputs);
+    const elapsed_ms = performance.now() - started;
     runs.push({
       id, role, mode: "in-n4a", recipe, runtime: { sdk: "N4mRolePipeline", entrypoint: "N4mRolePipeline.fit", ...runtime,
+        elapsed_ms, recipe_sha256: createHash("sha256").update(planText).digest("hex"),
         effective_input_raw_f64le_sha256: {
           x_train: hashBinary64(fit.x.flat()), y_train: hashBinary64(fit.y), x_eval: hashBinary64(evaluate.x.flat()),
         },

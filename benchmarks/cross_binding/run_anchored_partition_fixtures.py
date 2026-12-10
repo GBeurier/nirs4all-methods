@@ -34,6 +34,7 @@ from benchmarks.cross_binding.run_diagnostic_qualification import (
     sdk_run as sdk_diagnostic,
 )
 from benchmarks.cross_binding.run_filter_qualification import sdk_filter
+from benchmarks.cross_binding.run_r_diagnostic_cohort import same_seed_edges
 from benchmarks.cross_binding.run_reference_typed_fixtures import (
     direct_classification,
     direct_diagnostic,
@@ -280,7 +281,11 @@ def evaluate(scope, fixtures, raw, builds):
                     )
                 continue
             if operation == "diagnostics":
-                delta = compare_diagnostic_outputs(left["output"], right["output"])
+                actual, expected = left["output"], right["output"]
+                if not external and "attribution_standard_error" in expected["fields"]:
+                    delta = same_seed_edges(actual, expected)
+                else:
+                    delta = compare_diagnostic_outputs(actual, expected)
                 for field in delta:
                     edges.append(
                         {

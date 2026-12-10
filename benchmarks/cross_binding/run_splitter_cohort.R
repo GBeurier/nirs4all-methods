@@ -53,11 +53,36 @@ run_route <- function(node) {
     stats::setNames(targets[, 1L], ids) else `rownames<-`(targets, ids)
   folds <- if (is.null(node$r_params$n_splits)) 1L else as.integer(node$r_params$n_splits)
   observations <- list()
+  sdk_execution <- NULL
   if (identical(node$workflow, "native_split")) {
     outputs <- lapply(seq_len(folds), function(index) {
       split <- nirs4all_native_split(spec, X, y, ids, groups, fold = index)
       fold_output(index, split$train_sample_ids, split$test_sample_ids)
     })
+  } else if (identical(node$workflow, "recipe_split")) {
+    source <- node$pipeline_source
+    key <- "r.qualification.splitter"
+    options <- list(kind = kind, params = node$r_params, fold_count = folds)
+    outputs <- NULL
+    factory <- function(params) {
+      stopifnot(identical(params$kind, options$kind), identical(params$params, options$params),
+                as.integer(params$fold_count) == folds)
+      nirs4all_controller(name = key, multi_output = TRUE, fit = function(x, target) {
+        stopifnot(identical(rownames(x), ids), identical(dim(x), dim(X)), identical(as.double(x), as.double(X)),
+                  identical(as.double(target), as.double(targets)))
+        splitter <- do.call(nirs4all_native_splitter, c(list(params$kind), params$params))
+        outputs <<- lapply(seq_len(folds), function(index) {
+          split <- nirs4all_native_split(splitter, x, y, ids, groups, fold = index)
+          fold_output(index, split$train_sample_ids, split$test_sample_ids)
+        })
+        list(length = length(outputs))
+      }, predict = function(state, x) rep(0, nrow(x)))
+    }
+    pipeline <- nirs4all_r_pipeline_from_recipe(source, setNames(list(factory), key))
+    nirs4all_fit(pipeline, X, if (ncol(targets) == 1L) targets[, 1L] else targets)
+    stopifnot(length(outputs) == folds)
+    sdk_execution <- list(entry_point = "nirs4all_r_pipeline_from_recipe / nirs4all_fit / nirs4all_native_split",
+                          recipe_format = "json", recipe_sha256 = digest::digest(file = source, algo = "sha256"))
   } else if (identical(node$workflow, "dag_cv_refit_predict")) {
     if (ncol(targets) != 1L)
       stop("The DAG CV learner fixture requires a single target.", call. = FALSE)
@@ -97,7 +122,7 @@ run_route <- function(node) {
   } else {
     stop("Unsupported R splitter workflow.", call. = FALSE)
   }
-  list(outputs = outputs, observations = observations)
+  list(outputs = outputs, observations = observations, sdk_execution = sdk_execution)
 }
 
 runs <- lapply(plan, function(route) {
@@ -105,7 +130,8 @@ runs <- lapply(plan, function(route) {
   result <- run_route(route$recipe$pipeline[[1L]])
   elapsed_ms <- (proc.time()[["elapsed"]] - started) * 1000
   list(id = route$id, outputs = result$outputs, observations = result$observations,
-       runtime = c(runtime, list(elapsed_ms = elapsed_ms)))
+       runtime = c(runtime, list(elapsed_ms = elapsed_ms),
+                   if (!is.null(result$sdk_execution)) list(sdk_execution = result$sdk_execution)))
 })
 cat(jsonlite::toJSON(list(runtime = runtime, runs = runs), auto_unbox = TRUE,
                      digits = NA, null = "null"))

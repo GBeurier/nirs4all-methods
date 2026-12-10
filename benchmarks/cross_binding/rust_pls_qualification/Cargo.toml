@@ -9,6 +9,12 @@ publish = false
 default = ["methods-dynamic"]
 methods-dynamic = ["nirs4all/methods-dynamic", "n4m/dynamic"]
 methods-linked = ["nirs4all/methods-linked", "n4m/linked"]
+split-pipeline = []
+
+[[bin]]
+name = "qualify-folds"
+path = "src/bin/qualify-folds.rs"
+required-features = ["split-pipeline"]
 
 [dependencies]
 nirs4all = { version = ">=0.7, <0.8", default-features = false }

@@ -19,8 +19,37 @@ from benchmarks.cross_binding.run_prediction_qualification import (
     sdk_model,
     sdk_predictions,
 )
+from benchmarks.cross_binding.run_standalone_originals import (
+    mat,
+    matrix_of,
+    run_role_request,
+)
 from benchmarks.cross_binding.run_transform_qualification import sdk_run_runtime
 from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
+
+
+class CppAffineStackCompression(RegressorMixin, BaseEstimator):
+    """Use the native affine compression call and apply its fitted coefficients."""
+
+    def __init__(self, parameters, runner):
+        self.parameters = parameters
+        self.runner = runner
+
+    def fit(self, X, y):
+        method = "aom_pop.linear_stack_compress"
+        request = {"id": method, "method_id": method, "op": "linear_stack_compress"}
+        request.update(
+            {key: mat(np.atleast_2d(value)) for key, value in self.parameters.items()}
+        )
+        result = run_role_request(self.runner, request)
+        self.coefficients_ = matrix_of(result["coefficients"])
+        self.intercept_ = matrix_of(result["intercept"])
+        self.flatten_ = np.ndim(y) == 1
+        return self
+
+    def predict(self, X):
+        values = X @ self.coefficients_ + self.intercept_
+        return values.ravel() if self.flatten_ and values.shape[1] == 1 else values
 
 
 class CppProbeRegressor(RegressorMixin, BaseEstimator):
@@ -84,7 +113,9 @@ def replay_sdk_prediction_source(archive, inputs, sdk_runtime):
     run = archive["run"]
     _require_archived_sdk(run, sdk_runtime)
     if archive["recipe"]["pipeline"][-1].get("qualification_route") == "sdk":
-        from benchmarks.cross_binding.run_aom_sdk_qualification import model_factory as original_model
+        from benchmarks.cross_binding.run_aom_sdk_qualification import (
+            model_factory as original_model,
+        )
     else:
         original_model = sdk_model
     fresh = sdk_predictions(run["scenario"], inputs, archive["recipe"], model_factory=original_model,

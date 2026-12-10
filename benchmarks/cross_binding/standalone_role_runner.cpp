@@ -26,6 +26,7 @@
 // n4m_cluster_hdbscan; its response lists the per-row arrays and the
 // cluster and condensed-tree arrays cut to the lengths the call reports.
 #include <n4m/component_analysis.h>
+#include <n4m/ensemble.h>
 #include <n4m/estimator.h>
 #include <n4m/metrics.h>
 #include <n4m/n4m.h>
@@ -579,6 +580,28 @@ std::string hdbscan(n4m_context_t* ctx, const json::Value& request) {
 std::string handle(n4m_context_t* ctx, const json::Value& request) {
     const std::string op = member(request, "op")->GetString();
     if (op == "hdbscan") return hdbscan(ctx, request);
+    if (op == "linear_stack_compress") {
+        const auto matrix = [&](const char* name) {
+            const auto* input = member(request, name);
+            if (input == nullptr) throw std::runtime_error(std::string("missing matrix ") + name);
+            return read_matrix(*input);
+        };
+        auto base = matrix("base_coefficients");
+        auto bias = matrix("base_intercepts");
+        auto meta = matrix("meta_weights");
+        auto offset = matrix("meta_intercept");
+        Matrix coefficients{base.rows, meta.cols, std::vector<double>(static_cast<size_t>(base.rows * meta.cols))};
+        Matrix intercept{1, meta.cols, std::vector<double>(static_cast<size_t>(meta.cols))};
+        auto b = base.view(), i = bias.view(), m = meta.view(), o = offset.view();
+        auto c = coefficients.view(), a = intercept.view();
+        const auto started = std::chrono::steady_clock::now();
+        check(n4m_ensemble_linear_stack_compress(&b, &i, &m, &o, &c, &a),
+              "n4m_ensemble_linear_stack_compress");
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+        return "\"symbols\":[\"n4m_ensemble_linear_stack_compress\"],\"elapsed_ms\":" + number(ms) +
+               ",\"outputs\":{\"coefficients\":" + matrix_json(coefficients.data.data(), coefficients.rows, coefficients.cols) +
+               ",\"intercept\":" + matrix_json(intercept.data.data(), intercept.rows, intercept.cols) + "}";
+    }
     if (op == "normalize_loss") {
         const auto values = read_doubles(*member(request, "values"));
         const auto baselines = read_doubles(*member(request, "baselines"));

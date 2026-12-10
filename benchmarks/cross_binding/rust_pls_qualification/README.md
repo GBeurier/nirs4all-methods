@@ -69,6 +69,19 @@ process before it attaches each archive. The scientific reference is the one
 selected by the case. Class labels and each available observation are compared
 separately.
 
+For fresh fixture qualification, `run_anchored_classification_bindings`
+passes a separate JSON recipe to the executable's `--classification-recipe`
+entry point. It runs each declared calibration fold and the final held-out
+prediction through `N4mRolePipeline`. The receipt identifies the recipe,
+the loaded Methods library, the Core revision and the linkage. Pass the
+linked and dynamic executables separately to the Python runner.
+
+The optional `qualify-folds` executable uses the Core `methods_split` SDK
+entry point. Build it with `--features split-pipeline --bin qualify-folds`
+and the selected Methods linkage, against a Core that exposes that entry
+point. `run_anchored_rust_folds` supplies the exact current WASM fixture
+plans and writes one JSON recipe and result per splitter fixture and linkage.
+
 ## Matched spectral transforms
 
 The same executable runs the transforms of the

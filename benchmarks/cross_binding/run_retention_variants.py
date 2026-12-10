@@ -93,12 +93,27 @@ def run_sdk(
     lines = result.stdout.splitlines()
     report = json.loads(next(line for line in reversed(lines) if line.startswith("{")))
     write_json(folder / "sdk.json", report)
+    pipeline = source.with_suffix(".json.pipeline.json")
+    recipe = pipeline if pipeline.is_file() else source
+    digest = hashlib.sha256(recipe.read_bytes()).hexdigest()
+    expected = report.get("runtime", {}).get(
+        "sdk_recipe_sha256", report.get("case_sha256")
+    )
+    if expected != digest:
+        raise ValueError(
+            f"{scope['scenario']}: {family} did not attest the recipe it received"
+        )
     return {
         "output": report["output"],
         "elapsed_ms": report.get("runtime", {}).get("elapsed_ms", wall_ms),
         "timing_scope": "Rust SDK process receiving the JSON case"
         if family.startswith("rust")
         else "Public SDK calibration fit and keep mask",
+        "sdk_execution": {
+            "entry_point": report["api"],
+            "recipe_format": "json",
+            "recipe_sha256": digest,
+        },
     }
 
 
@@ -140,6 +155,10 @@ def run_octave_sdk(folder, scope, data, params, args):
         "OCTAVE_EXEC_HOME": str(args.octave_home),
         "N4M_REQUEST": str(request),
         "N4M_RESPONSE": str(response),
+        "LD_PRELOAD": str(args.library),
+        "N4M_ANCHORED_LIBRARY_SHA256": hashlib.sha256(
+            args.library.read_bytes()
+        ).hexdigest(),
     }
     with (folder / "sdk.log").open("w") as log:
         command = [
@@ -174,6 +193,11 @@ def run_octave_sdk(folder, scope, data, params, args):
         "output": {"sample_ids": data["fit"]["sample_ids"], "values": run["values"]},
         "elapsed_ms": run["elapsed_ms"],
         "timing_scope": "Public Octave SDK calibration fit and keep mask",
+        "sdk_execution": {
+            "entry_point": "nirs4all.runHostPipeline",
+            "recipe_format": "json",
+            "recipe_sha256": run["recipe_sha256"],
+        },
     }
 
 
@@ -245,6 +269,8 @@ def main():
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--revision", required=True)
     parser.add_argument("--node", default="node")
+    parser.add_argument("--build-id", default="dev-release")
+    parser.add_argument("--family", choices=FAMILIES, action="append")
     args = parser.parse_args()
     args.out.mkdir(parents=True)
     args.methods_sdk = args.methods_sdk.resolve(strict=True)
@@ -277,8 +303,9 @@ def main():
             (package / "n4m.wasm").read_bytes()
         ).hexdigest(),
     }
+    families = args.family or FAMILIES
     direct = run_hosts(
-        settings, args.out, requests, list(FAMILIES), terminal_step(capabilities)
+        settings, args.out, requests, list(families), terminal_step(capabilities)
     )
     indexed = {
         family: {row["id"]: row for row in result["cases"]}
@@ -292,7 +319,7 @@ def main():
         baseline = json.loads(
             (args.canonical / f"{checksum[:12]}-{method}-{scenario}.json").read_bytes()
         )
-        for family in FAMILIES:
+        for family in families:
             record = indexed[family].get(request["id"])
             cli = host_output(record, output_path(request, family))
             sdk = run_sdk(
@@ -310,6 +337,33 @@ def main():
                     "sdk-methods": sdk["elapsed_ms"],
                     "sdk-python": baseline["sdk-methods"]["elapsed_ms"],
                 }
+                result["runs"] = [
+                    {
+                        "id": f"{mode}-{family}-{args.build_id}",
+                        "mode": mode,
+                        "implementation": f"n4m · {family}",
+                        "role": "binding",
+                        "binding_route": family.replace("-", "_"),
+                        "build": args.build_id,
+                        "elapsed_ms": result["elapsed_ms"][f"{mode}-methods"],
+                        "timing_scope": "Direct calibration fit and keep mask"
+                        if mode == "cli"
+                        else sdk["timing_scope"],
+                        "output": {
+                            "sample_ids": data["fit"]["sample_ids"],
+                            "values": values,
+                        },
+                        **receipt,
+                    }
+                    for mode, values, receipt in (
+                        ("cli", np.asarray(cli).reshape(-1).astype(bool).tolist(), {}),
+                        (
+                            "sdk",
+                            sdk["output"]["values"],
+                            {"sdk_execution": sdk["sdk_execution"]},
+                        ),
+                    )
+                ]
             rows.append(result)
             print(
                 method,

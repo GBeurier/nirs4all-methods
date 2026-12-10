@@ -10,11 +10,15 @@ from collections import Counter
 from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import perf_counter
 from unittest.mock import patch
 
 import numpy as np
 
-from benchmarks.cross_binding.cpp_pipeline_prediction import CppProbeRegressor
+from benchmarks.cross_binding.cpp_pipeline_prediction import (
+    CppAffineStackCompression,
+    CppProbeRegressor,
+)
 from benchmarks.cross_binding.execution_host import execution_host
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_PREDICTION_OPERATOR,
@@ -41,6 +45,7 @@ from benchmarks.cross_binding.run_reference_regression_cli import direct_referen
 from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
 
 DIRECT_WORKER = "benchmarks.cross_binding.run_reference_regression_cli"
+AFFINE_COMPRESSION = "aom_pop.linear_stack_compress"
 
 
 def direct_python(learner, arrays, root, profile, *, aom=False):
@@ -100,25 +105,18 @@ def _observation(mode, role, implementation, language, output, elapsed, **receip
     }
 
 
-def native_prediction(method, fixture, inputs, recipe, arrays, ids, profile, build):
-    params = dict(recipe["pipeline"][-1]["params"])
+def native_values(method, arrays, build, params, threads, read_fit, native_estimator):
+    if method == AFFINE_COMPRESSION:
+        started = perf_counter()
+        fitted = native_estimator(None).fit(arrays["x_train"], arrays["y_train"])
+        values = fitted.predict(arrays["x_eval"])
+        return values, (perf_counter() - started) * 1000
     metadata = build["metadata"]
-    threads = metadata["effective_threads"]
-    revision, version = metadata["library_revision"], metadata["library_version"]
-    probe, library = build["probe"], build["library_path"]
-    read_fit = {
-        option: np.asarray(params.pop(key))
-        for key, option in (
-            ("blocks", "block_sizes"),
-            ("feature_groups", "feature_groups"),
-        )
-        if key in params
-    }
-    values, elapsed = probe_transform(
-        probe,
-        library,
-        revision,
-        version,
+    return probe_transform(
+        build["probe"],
+        build["library_path"],
+        metadata["library_revision"],
+        metadata["library_version"],
         method,
         params,
         arrays["x_train"],
@@ -133,6 +131,37 @@ def native_prediction(method, fixture, inputs, recipe, arrays, ids, profile, bui
         role="predict",
         **read_fit,
     )
+
+
+def native_prediction(method, fixture, inputs, recipe, arrays, ids, profile, build):
+    params = dict(recipe["pipeline"][-1]["params"])
+    metadata = build["metadata"]
+    threads = metadata["effective_threads"]
+    revision, version = metadata["library_revision"], metadata["library_version"]
+    probe, library = build["probe"], build["library_path"]
+    read_fit = {
+        option: np.asarray(params.pop(key))
+        for key, option in (
+            ("blocks", "block_sizes"),
+            ("feature_groups", "feature_groups"),
+        )
+        if key in params
+    }
+    if method == AFFINE_COMPRESSION:
+        runner = {
+            "executable": str(build["role_runner"]),
+            "library": str(library),
+            "revision": revision,
+            "version": version,
+        }
+        native_estimator = lambda _: CppAffineStackCompression(params, runner)
+    else:
+        native_estimator = lambda _: CppProbeRegressor(
+            method, params, str(probe), str(library), revision, version, threads
+        )
+    values, elapsed = native_values(
+        method, arrays, build, params, threads, read_fit, native_estimator
+    )
     role = "native" if profile == "dev-release" else "variant"
     cli = _observation(
         "cli",
@@ -146,9 +175,6 @@ def native_prediction(method, fixture, inputs, recipe, arrays, ids, profile, bui
     )
     pipeline = deepcopy(recipe)
     pipeline["pipeline"][-1]["operator"] = CPP_PREDICTION_OPERATOR
-    native_estimator = lambda _: CppProbeRegressor(
-        method, params, str(probe), str(library), revision, version, threads
-    )
     runtime_env = {
         name: build["env"][name]
         for name in (
@@ -211,7 +237,9 @@ def evaluate(method, fixture, inputs, recipes, builds):
     aom = (
         method.startswith("aom_pop.") or method == "models.neural.multibranch_regressor"
     )
-    if not binding["pipeline"][-1]["operator"].startswith("n4m.roles."):
+    if method != AFFINE_COMPRESSION and not binding["pipeline"][-1][
+        "operator"
+    ].startswith("n4m.roles."):
         raise NotImplementedError(
             "The fixture needs an operation-specific prediction adapter"
         )
@@ -332,6 +360,7 @@ def main():
     parser.add_argument("--device", help="GPU index or UUID for the CUDA build")
     parser.add_argument("--method", action="append")
     parser.add_argument("--scenario", action="append")
+    parser.add_argument("--role-runner-root", type=Path)
     args = parser.parse_args()
     profiles = tuple(dict.fromkeys(("dev-release", *(args.profile or ()))))
     builds = {
@@ -340,6 +369,13 @@ def main():
         )
         for name in profiles
     }
+    for name, build in builds.items():
+        parent = (
+            args.role_runner_root / name
+            if args.role_runner_root
+            else build["probe"].parent
+        )
+        build["role_runner"] = parent / "n4m_standalone_role_runner"
     index = prediction_index(args.fixtures)
     args.out.mkdir(parents=True)
     host = execution_host()

@@ -136,6 +136,22 @@ try
     if isfield(item, 'operation')
       kind = item.operation;
     end
+    if isfield(item, 'sdk_recipe')
+      addpath(item.sdk_path);
+      controllers = containers.Map();
+      controllers(item.method_id) = @(params) struct( ...
+          'fit', @(x, y) fit_classifier(item.method_id, params, x, y, numel(item.classes)), ...
+          'apply', @(model, query) classifier_output(model, query, kind));
+      run = nirs4all.runHostPipeline(item.sdk_recipe, X, Y, Xe, controllers);
+      out = run.values;
+      run.state.close();
+      write_binary(item.output, out.');
+      result.status = 'ok';
+      result.rows = size(out, 1);
+      result.cols = size(out, 2);
+      result.recipe_sha256 = hash('sha256', fileread(item.sdk_recipe));
+      return;
+    end
     steps = {struct('method_id', item.method_id, 'params', params)};
     if strcmp(kind, 'transform')
       steps{end + 1} = struct('method_id', terminal.method_id, 'params', tail);
@@ -189,6 +205,29 @@ catch err
   result.reason = err.message;
   result.error_kind = err.identifier;
   result.native_status = [];
+end
+end
+
+function model = fit_classifier(method, params, x, y, classes)
+model = n4m.RolePipeline({struct('method_id', method, 'params', params)}, {}, struct('num_threads', 1));
+model.fit(x, [], struct('labels', int64(y(:))));
+actual = model.classes();
+if ~isequal(double(actual(:)).', 0:classes-1)
+  error('direct_spectral:classes', 'The classifier changed the declared class order.');
+end
+end
+
+function out = classifier_output(model, query, kind)
+switch kind
+  case 'predict_labels'
+    out = double(model.predictLabels(query));
+    out = out(:);
+  case 'decision_scores'
+    out = model.decisionFunction(query);
+  case 'predict_probabilities'
+    out = model.predictProba(query);
+  otherwise
+    error('direct_spectral:output', 'Unsupported classifier output %s', kind);
 end
 end
 
