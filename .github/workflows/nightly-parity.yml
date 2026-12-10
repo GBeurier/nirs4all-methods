@@ -12,7 +12,7 @@ on:
 
 env:
   # Keep the DAG-ML source aligned with the portable AOM Rust witness lock.
-  N4M_STACK_DAG_REVISION: 3f3a5815a0d6bdcb1c4a2f4f6dbcf043bbdbf4ab
+  N4M_STACK_DAG_REVISION: 85f84c3b60a803334922a2b6e706ad4d271f4c60
 
 jobs:
   full-registry-sweep:

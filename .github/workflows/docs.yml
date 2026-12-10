@@ -64,6 +64,7 @@ jobs:
           # regression test for historical C-family prefixes.
           python -m pytest \
             docs/_extras/test_comparison_evidence.py \
+            docs/_extras/test_comparison_archive_timings.py \
             docs/_extras/test_methods_doc_lint.py \
             docs/_extras/test_method_navigation.py \
             docs/_extras/test_method_scientific_coverage.py \
