@@ -100,15 +100,23 @@ try
     if isempty(item.files.y), Y = []; end
     if isfield(item.files, 'labels'), aux.labels = read_categories(item.files.labels); end
     if isfield(item.files, 'groups'), aux.groups = read_categories(item.files.groups); end
+    if isfield(item.files, 'fold_ids'), aux.fold_ids = read_categories(item.files.fold_ids); end
     if isfield(item, 'sdk_recipe')
       addpath(item.sdk_path);
-      controllers = containers.Map();
-      controllers(item.method_id) = @(options) struct( ...
-          'fit', @(x, y) n4m.procedure(item.method_id, x, options, [], y, aux, 'typed'), ...
-          'apply', @(generated, query) generated(strcmp({generated.name}, 'X')).value);
-      run = nirs4all.runHostPipeline(item.sdk_recipe, X, Y, X, controllers);
-      raw = run.state;
       result.recipe_sha256 = hash('sha256', fileread(item.sdk_recipe));
+      controllers = containers.Map();
+      if isfield(item, 'sdk_chart')
+        controllers(item.method_id) = @(options) struct( ...
+            'run', @(x, y) n4m.procedure(item.method_id, x, options, [], y, aux, 'typed'));
+        run = nirs4all.runHostPipeline(item.sdk_recipe, X, Y, [], controllers, 'operation', 'procedure');
+        raw = run.values;
+      else
+        controllers(item.method_id) = @(options) struct( ...
+            'fit', @(x, y) n4m.procedure(item.method_id, x, options, [], y, aux, 'typed'), ...
+            'apply', @(generated, query) generated(strcmp({generated.name}, 'X')).value);
+        run = nirs4all.runHostPipeline(item.sdk_recipe, X, Y, X, controllers);
+        raw = run.state;
+      end
     else
       raw = n4m.procedure(item.method_id, X, params, [], Y, aux, 'typed');
     end

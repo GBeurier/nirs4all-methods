@@ -212,7 +212,14 @@ class PairedScope:
         self.dataset_identity = dataset_artifact["identity"]
         self.container_id = manifest_json["container_id"]
         self.recipe_sha256 = hashlib.sha256(members["recipe.json"]).hexdigest()
-        dataset = json.loads(members["dataset.json"])
+        self.archived_runtime = json.loads(members["run.json"])["runtime"]
+        self._load_operands(
+            json.loads(members["dataset.json"]),
+            json.loads(members["recipe.json"]),
+            json.loads(members["result.json"])["outputs"][0]["fields"],
+        )
+
+    def _load_operands(self, dataset, recipe, fields):
         fit = dataset["fit"]
         check({"sample_ids", "x"} <= set(fit) <= {"sample_ids", "x", "y"},
               f"{self.case}: unexpected dataset fields")
@@ -221,11 +228,9 @@ class PairedScope:
         self.ids = list(dataset["fit"]["sample_ids"])
         check(len(self.ids) == self.x.shape[0] == len(set(self.ids)), "sample IDs must be unique rows")
         self.rows = dict(zip(self.ids, self.x))
-        recipe = json.loads(members["recipe.json"])
         check(len(recipe["pipeline"]) == 1 and recipe["pipeline"][0]["entry"] == self.method, "recipe entry")
         self.archived_params = dict(recipe["pipeline"][0]["parameters"])
-        self.archived = json.loads(members["result.json"])["outputs"][0]["fields"]
-        self.archived_runtime = json.loads(members["run.json"])["runtime"]
+        self.archived = fields
         # Explicit translation of the archived parameters.
         table = ARCHIVE_ROLES[self.method]
         check(set(self.archived_params) <= set(table),

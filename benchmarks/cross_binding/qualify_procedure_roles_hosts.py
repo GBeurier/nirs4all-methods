@@ -166,7 +166,14 @@ class RoleScope:
               "dataset artifact identity differs from its bytes")
         self.dataset_identity = dataset_artifact["identity"]
         self.container_id = manifest_json["container_id"]
-        dataset = json.loads(members["dataset.json"])
+        self.archived_runtime = json.loads(members["run.json"])["runtime"]
+        self._load_operands(
+            json.loads(members["dataset.json"]),
+            json.loads(members["recipe.json"]),
+            json.loads(members["result.json"])["outputs"][0]["fields"],
+        )
+
+    def _load_operands(self, dataset, recipe, fields):
         check(set(dataset) <= {"fit", "auxiliary"} and set(dataset["fit"]) == {"sample_ids", "x"},
               f"{self.case}: unexpected dataset fields")
         self.auxiliary = sorted(dataset.get("auxiliary") or {})
@@ -193,7 +200,6 @@ class RoleScope:
         self.ids = list(dataset["fit"]["sample_ids"])
         check(len(self.ids) == self.x.shape[0] == len(set(self.ids)), "sample IDs must be unique rows")
         self.rows = dict(zip(self.ids, self.x))
-        recipe = json.loads(members["recipe.json"])
         check(len(recipe["pipeline"]) == 1 and recipe["pipeline"][0]["entry"] == self.method, "recipe entry")
         self.params = dict(recipe["pipeline"][0]["parameters"])
         if self.method == "utilities.signal_type_detector":
@@ -214,7 +220,7 @@ class RoleScope:
             self.ids = [self.ids[i] for i in self.row_selection]
             self.x = self.x[self.row_selection]
             self.rows = dict(zip(self.ids, self.x))
-        self.archived = json.loads(members["result.json"])["outputs"][0]["fields"]
+        self.archived = fields
         self.expected_refusal = False
         if self.method == NORMALIZE_LOSS:
             check(set(auxiliary) == {"baselines"}, "normalization requires the archived baselines")
@@ -225,7 +231,6 @@ class RoleScope:
                 check(self.archived == {"status": {"dtype": "int64", "shape": [], "values": [1]}},
                       "invalid normalization expects the native invalid-argument status")
             self.expected_refusal = invalid
-        self.archived_runtime = json.loads(members["run.json"])["runtime"]
         self.target = self.target_shape = None
         self.reference = None
         self.reference_ids: list[str] = []
@@ -256,6 +261,7 @@ class RoleScope:
             self.roles["axis"] = "x"
         if self.reference is not None:
             self.roles[self.reference_role] = PORT
+
 
     # --- identities ---------------------------------------------------------------
 
