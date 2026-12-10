@@ -26,15 +26,35 @@ PROFILES = [
 ]
 COLUMNS = [
     ("reference", "Ref", "Portable C++ versus external reference"),
+    ("native", "C++", "Portable C++ execution"),
     *BINDING_VALIDATION_ROUTES,
     *PROFILES,
     ("third_party", "Third", "Other packages versus C++"),
 ]
 LANGUAGE_COLUMN = {
-    "Python": "python",
-    "R": "r",
-    "GNU Octave": "octave",
-    "JavaScript": "js_wasm",
+    "python": "python",
+    "r": "r",
+    "gnu octave": "octave",
+    "javascript": "js_wasm",
+}
+REFERENCE_CHOICES = {
+    "diagnostics.correlation_test": (
+        "Python",
+        "scipy.stats.pearsonr and NumPy PCG64 permutations",
+    ),
+    "diagnostics.local_density": ("Python", "sklearn.neighbors.LocalOutlierFactor"),
+    "diagnostics.explain.model_agnostic": (
+        "Python",
+        "SHAP ExactExplainer on the empirical background",
+    ),
+    "preprocessing.feature_selection.spectral_encoding": (
+        "Python",
+        "numpy.linalg.svd (LVSE)",
+    ),
+    "preprocessing.scatter.area_normalization": ("Python", "numpy.sum"),
+    "selection.interval": ("Python", "numpy.concatenate (ordered interval slices)"),
+    "selection.variable_select": ("Python", "_VipKernelRankReference"),
+    "models.multiblock.so_pls": ("R", "multiblock::sopls"),
 }
 
 
@@ -54,7 +74,8 @@ def signature(method):
 
 
 def _reference(run):
-    return run["language"], run["implementation"]
+    language = run["language"]
+    return ("Python" if language == "python" else language), run["implementation"]
 
 
 def _stats(records):
@@ -62,11 +83,16 @@ def _stats(records):
     for row in records:
         if row["delta"] is not None:
             deltas_by_metric[row["metric"]].append(row["delta"])
-    metric = (
-        "membership differences"
-        if "membership differences" in deltas_by_metric
-        else (next(iter(deltas_by_metric)) if len(deltas_by_metric) == 1 else None)
+    primary = (
+        "Relative RMSE",
+        "Maximum absolute error",
+        "Different class labels",
+        "membership differences",
+        "Selected column differences",
     )
+    metric = next((name for name in primary if name in deltas_by_metric), None)
+    if metric is None and len(deltas_by_metric) == 1:
+        metric = next(iter(deltas_by_metric))
     ratios = {
         (
             row["fixture_sha256"],
@@ -75,7 +101,9 @@ def _stats(records):
             row["right"]["id"],
         ): row["right"]["elapsed_ms"] / row["left"]["elapsed_ms"]
         for row in records
-        if row["right"]["elapsed_ms"] > 0 and row["left"]["elapsed_ms"] > 0
+        if row.get("timing_paired", True)
+        and row["right"]["elapsed_ms"] > 0
+        and row["left"]["elapsed_ms"] > 0
     }
     return {
         "delta": f"{mean(deltas_by_metric[metric]):.3g}" if metric else None,
@@ -104,16 +132,40 @@ def _column(row):
     if relation == "variant":
         return row["left"].get("build")
     if relation == "binding":
-        return row["left"].get("binding_route") or LANGUAGE_COLUMN.get(
-            row["left"]["language"]
+        left = row["left"]
+        route = left.get("binding_route") or LANGUAGE_COLUMN.get(
+            left["language"].lower()
         )
+        build = left.get("build")
+        return (route, build) if build and build != "dev-release" else route
     return relation
 
 
-def _matrix_cells(rows):
+def matrix_columns(catalog):
+    measured = {
+        column
+        for card in catalog
+        for mode in card["matrix"].values()
+        for column in mode
+    }
+    columns = []
+    for key, short, name in COLUMNS:
+        columns.append((key, short, name))
+        for build, build_short, _ in PROFILES:
+            if f"{key}/{build}" in measured:
+                columns.append(
+                    (f"{key}/{build}", f"{short} {build_short}", f"{name} · {build}")
+                )
+    return columns
+
+
+def _matrix_cells(rows, cases):
     cells = defaultdict(list)
     for row in rows:
-        cells[row["mode"], _column(row)].append(row)
+        column = _column(row)
+        cells[
+            row["mode"], "/".join(column) if isinstance(column, tuple) else column
+        ].append(row)
     result = {}
     for key, records in cells.items():
         status = next(
@@ -121,7 +173,10 @@ def _matrix_cells(rows):
             for state in ("fail", "warning", "measured", "pass")
             if any(row["status"] == state for row in records)
         )
-        description = []
+        checked = len({(row["fixture_sha256"], row["fixture"]) for row in records})
+        description = [
+            f"Measured on {checked} of {len(cases)} campaign fixtures for this method."
+        ]
         for row in records:
             delta = (
                 f"Δ {row['delta']:.4g}"
@@ -129,14 +184,54 @@ def _matrix_cells(rows):
                 else "Delta unavailable"
             )
             description.append(
-                f"{row['fixture']} · {delta} · {row['left']['elapsed_ms']:.4g} / "
+                f"{row['fixture']} · {row['metric']} · {delta} · {row['left']['elapsed_ms']:.4g} / "
                 f"{row['right']['elapsed_ms']:.4g} ms · {row['verdict']}"
             )
         result.setdefault(key[0], {})[key[1]] = {
             "status": status,
             "description": "\n".join(description),
         }
+    for mode in ("cli", "sdk"):
+        descriptions = [
+            f"{case['scenario']} · {run['elapsed_ms']:.4g} ms"
+            for case in cases
+            for run in case["runs"]
+            if run["role"] == "native" and run["mode"] == mode
+        ]
+        if descriptions:
+            result.setdefault(mode, {})["native"] = {
+                "status": "executed",
+                "description": "\n".join(descriptions),
+            }
     return result
+
+
+def _checked_in_both_modes(rows, cases, original):
+    if not cases or any(case["gaps"] for case in cases):
+        return False
+    native_variants = {profile for profile, _, _ in PROFILES}
+    bindings = {route for route, _, _ in BINDING_VALIDATION_ROUTES}
+    required = (
+        native_variants
+        | bindings
+        | {
+            (route, profile)
+            for route in bindings - {"js_wasm"}
+            for profile in native_variants
+        }
+    )
+    if not original:
+        required.add("reference")
+    coverage = defaultdict(set)
+    for row in rows:
+        if row["status"] == "pass":
+            key = row["fixture"], row["fixture_sha256"], row["mode"]
+            coverage[key].add(_column(row))
+    return all(
+        required <= coverage[case["scenario"], case["fixture_sha256"], mode]
+        for case in cases
+        for mode in ("cli", "sdk")
+    )
 
 
 def build_catalog(docs, methods):
@@ -149,6 +244,7 @@ def build_catalog(docs, methods):
     catalog, details = [], {}
     for method in methods:
         identifier = method["id"]
+        declaration = declarations[identifier]
         cases = groups[identifier]
         counts = Counter(
             _reference(run)
@@ -156,10 +252,29 @@ def build_catalog(docs, methods):
             for run in case["runs"]
             if run["mode"] == "cli" and run["role"] == "reference"
         )
-        canonical = min(counts, key=lambda ref: (-counts[ref], ref)) if counts else None
-        rows = []
+        canonical = (
+            REFERENCE_CHOICES.get(identifier)
+            if len(counts) > 1
+            else next(iter(counts), None)
+        )
+        rows, unpaired = [], []
         for case in cases:
             runs = {run["id"]: run for run in case["runs"]}
+            compared = {
+                edge[operand]
+                for edge in case["comparisons"]
+                for operand in ("left", "right")
+            }
+            unpaired.extend(
+                {
+                    **run,
+                    "fixture": case["scenario"],
+                    "fixture_sha256": case["fixture_sha256"],
+                    "hardware": case["host"]["cpu_model"],
+                }
+                for run in runs.values()
+                if run["id"] not in compared
+            )
             for edge in case["comparisons"]:
                 left, right = (runs[edge[key]] for key in ("left", "right"))
                 relation = (
@@ -191,34 +306,55 @@ def build_catalog(docs, methods):
             )
             for mode in ("cli", "sdk")
         }
+        qualification = declaration.get("parity", {}).get("qualification", {})
+        original = canonical is None and qualification.get("category") == "original"
+        original_reason = qualification.get("reason") if original else None
         status = next(
             (
                 state
                 for state in ("fail", "warning")
                 if any(row["status"] == state for row in rows)
             ),
-            "partial" if rows else "pending",
+            "pass"
+            if _checked_in_both_modes(rows, cases, original)
+            else "partial"
+            if rows or unpaired
+            else "pending",
         )
-        original = method["family"] == "aom_pop" and canonical is None
         card = {
             **method,
-            "signature": signature(declarations[identifier]),
+            "signature": signature(declaration),
             "reference": canonical,
             "status": status,
             "original": original,
+            "original_reason": original_reason,
             "scores": modes,
-            "matrix": _matrix_cells(rows),
+            "matrix": _matrix_cells(rows, cases),
             "details": "method-results.html?" + urlencode({"method": identifier}),
         }
         catalog.append(card)
+        gaps = [
+            {"fixture": case["scenario"], **gap}
+            for case in cases
+            for gap in case["gaps"]
+        ]
+        if len(counts) > 1 and canonical is None:
+            gaps.append(
+                {
+                    "reason": "A single reference callable has not yet been selected for this method."
+                }
+            )
+        if cases and not counts and not original:
+            gaps.append(
+                {
+                    "reason": "No independent reference was executed in both modes for this method."
+                }
+            )
         details[identifier] = {
             "method": card,
             "rows": rows,
-            "gaps": [
-                {"fixture": case["scenario"], **gap}
-                for case in cases
-                for gap in case["gaps"]
-            ],
+            "unpaired": unpaired,
+            "gaps": gaps,
         }
     return catalog, details
 

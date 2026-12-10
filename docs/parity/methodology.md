@@ -266,7 +266,7 @@ step also changes the latent-space algorithm to NIPALS.
 ## Statuses
 
 A comparison cell summarizes runs, and its status depends on the scope you
-open. The [reading guide](../benchmarks/methodology.md#how-to-read-the-tables)
+open. The {ref}`reading guide <how-to-read-the-tables>`
 describes the controls.
 
 | Status | Meaning |

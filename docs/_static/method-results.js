@@ -14,11 +14,12 @@
         const data = await response.json();
         root.querySelector("h1").textContent = data.method.name;
         document.title = `${data.method.name} · Method run details`;
-        root.querySelector("#method-result-reference").textContent = data.method.reference?.join(" · ") || "External reference comparison pending";
+        root.querySelector("#method-result-reference").textContent = data.method.reference?.join(" · ") ||
+            data.method.original_reason || "External reference comparison pending";
         const doc = root.querySelector("#method-result-doc");
         doc.href = data.method.documentation;
         doc.hidden = false;
-        for (const value of [...new Set(data.rows.map(row => row.fixture))].sort()) fixture.add(new Option(value, value));
+        for (const value of [...new Set([...data.rows, ...data.unpaired].map(row => row.fixture))].sort()) fixture.add(new Option(value, value));
         const gaps = root.querySelector("#method-result-gaps");
         gaps.hidden = !data.gaps.length;
         for (const gap of data.gaps) {
@@ -28,7 +29,8 @@
         }
         function render() {
             const rows = data.rows.filter(row => !fixture.value || row.fixture === fixture.value);
-            status.textContent = `${rows.length} matched C++ comparisons`;
+            const unpaired = data.unpaired.filter(run => !fixture.value || run.fixture === fixture.value);
+            status.textContent = `${rows.length} matched C++ comparisons${unpaired.length ? ` · ${unpaired.length} other executed runs` : ""}`;
             for (const section of content.querySelectorAll("[data-mode]")) {
                 const mode = section.dataset.mode;
                 const selected = rows.filter(row => row.mode === mode);
@@ -60,6 +62,19 @@
                         metric: row.metric, difference: row.delta ?? undefined, milliseconds: row.left.elapsed_ms,
                         timingScope: row.left.timing_scope, hardware: row.hardware, outcome: row.status });
                 }
+                for (const run of unpaired.filter(run => run.mode === mode)) {
+                    const element = document.createElement("tr");
+                    const heading = document.createElement("th");
+                    heading.scope = "row";
+                    heading.textContent = run.fixture;
+                    element.append(heading);
+                    const provenance = [run.timing_scope, run.hardware, run.entry_point,
+                        run.recipe_sha256 && `Recipe SHA-256 ${run.recipe_sha256}`, `Output SHA-256 ${run.output_sha256}`];
+                    for (const value of [name(run), "—", "—", "—", format(run.elapsed_ms), "—", "Executed", provenance.filter(Boolean).join(" · ")]) {
+                        element.insertCell().textContent = value;
+                    }
+                    fragments.append(element);
+                }
                 section.querySelector("tbody").replaceChildren(fragments);
                 const view = section.querySelector(".method-result-chart");
                 charts.get(mode)?.unmount();
@@ -68,13 +83,13 @@
                         document.getElementById(run.archive)?.scrollIntoView({ block: "nearest" });
                     },
                 }));
-                section.hidden = !points.length;
+                section.hidden = !points.length && !unpaired.some(run => run.mode === mode);
             }
         }
         fixture.addEventListener("change", render);
         content.hidden = false;
         render();
-        if (!data.rows.length) status.textContent = "Matched C++ runs are pending for this method.";
+        if (!data.rows.length && !data.unpaired.length) status.textContent = "Matched C++ runs are pending for this method.";
     } catch (error) {
         status.textContent = error.message;
     }

@@ -16,7 +16,7 @@
     <div class="n4mc-reference-frame">
     {% if method.reference %}<span class="n4mc-reference-caption">{{ method.reference[0] | e }}</span>
     <code class="anchored-reference">{{ method.reference[1] | e }}</code>
-    {% elif method.original %}<span>Original n4m implementation. No independent AOM reference is selected.</span>
+    {% elif method.original %}<span title="{{ method.original_reason | e }}">Original n4m implementation</span>
     {% else %}<span>External reference comparison pending.</span>{% endif %}
     </div>
     {% if method.reference %}<div class="n4mc-mode-layout">
@@ -27,7 +27,7 @@
       {% else %}<span>Pending</span>{% endif %}
     </div>{% endfor %}</div>{% endif %}
   </div>
-  <div class="anchored-card-footer"><span class="n4mc-card-status">{{ labels[method.status] }}</span>
+  <div class="anchored-card-footer"><span class="n4mc-card-status{% if method.status == 'fail' %} n4q-sev-high{% elif method.status == 'warning' %} n4q-sev-warning{% endif %}">{{ labels[method.status] }}</span>
     <a class="n4mc-check-action" href="{{ method.details | e }}" aria-label="{{ method.name | e }} run details">Details <span aria-hidden="true">›</span></a>
   </div>
 </article>

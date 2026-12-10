@@ -20,8 +20,8 @@
     <a href="{{ pathto('benchmarks/methodology') }}#shared-fixtures">Benchmark methodology</a></div>
     {% for key, label in (('cli', 'CLI'), ('sdk', 'n4a')) %}
     <section class="method-result-mode" data-mode="{{ key }}">
-      <h2>{{ label }} comparisons</h2><div class="method-result-chart"></div>
-      <div class="n4-validation-scroll" role="region" aria-label="{{ label }} comparisons" tabindex="0">
+      <h2>{{ label }} runs</h2><div class="method-result-chart"></div>
+      <div class="n4-validation-scroll" role="region" aria-label="{{ label }} runs" tabindex="0">
       <table class="campaign-detail-table"><thead><tr>{% for header in ('Fixture', 'Implementation', 'Comparator', 'Delta', 'Tolerance', 'Implementation (ms)', 'Comparator (ms)', 'Verdict', 'Timing scope and provenance') %}<th scope="col">{{ header }}</th>{% endfor %}</tr></thead><tbody></tbody></table>
       </div>
     </section>{% endfor %}

@@ -1,6 +1,6 @@
-{% set labels = {'pass': 'Pass', 'warning': 'Warning', 'fail': 'Fail', 'measured': 'Outside parity scope', 'pending': 'Pending'} %}
-{% set styles = {'pass': 'pass', 'warning': 'caveat', 'fail': 'fail', 'measured': 'partial', 'pending': 'na'} %}
-{% set marks = {'pass': '✓', 'warning': '≈', 'fail': '×', 'measured': '◐', 'pending': '–'} %}
+{% set labels = {'pass': 'Pass', 'warning': 'Warning', 'fail': 'Fail', 'measured': 'Outside parity scope', 'executed': 'C++ run recorded', 'pending': 'Pending'} %}
+{% set styles = {'pass': 'pass', 'warning': 'caveat', 'fail': 'fail', 'measured': 'partial', 'executed': 'partial', 'pending': 'na'} %}
+{% set marks = {'pass': '✓', 'warning': '≈', 'fail': '×', 'measured': '◐', 'executed': '●', 'pending': '–'} %}
 {% set width = anchored_columns | length %}
 <div class="intro"><div><h1>Validation matrix</h1><p>External reference versus portable C++. Bindings, builds and third-party packages versus portable C++ in the same execution mode.</p></div></div>
 <div class="n4-validation-controls">

@@ -23,7 +23,7 @@ The catalog exposes two independently executed modes of the same experiment. Eac
 | Mode | What runs | Evidence |
 | --- | --- | --- |
 | **CLI** (`out-n4a`) | Direct Methods entry points, public bindings, build variants and independent libraries run on matched inputs. | Numerical deltas, explicit verdicts, real implementation and language versions, and local timing when the work is comparable. |
-| **n4a** (`in-n4a`) | A nirs4all SDK executes the recipe for its language. Every alternative within that language uses the same pipeline except for the tested node. | The `.n4a` contains the exact input, recipe, execution metadata and detailed outputs. A replay refits the recipe from those inputs. |
+| **n4a** (`in-n4a`) | A nirs4all SDK executes the recipe for its language. Every alternative within that language uses the same pipeline except for the tested node. | The receipt identifies the SDK entry point, input, recipe and detailed outputs. Sealed `.n4a` artifacts support a replay from their stored inputs. |
 
 A CLI pass qualifies the measured standalone operation and bindings. An n4a pass qualifies execution through the SDK on the same fixture. A grey mark identifies a missing comparison in the selected mode. A documented numerical warning keeps the original tolerance and the measured discrepancy visible. Use **Details** on a catalog card to open the two run tables and charts.
 
@@ -41,17 +41,17 @@ The staged AOM workflows and nested stacks compose public Methods roles. The CLI
 
 ## One reference per method
 
-Each card identifies one native n4m C++ method. It shows a single scientific reference in both execution modes. An independent implementation of the same method is preferred, with its callable, language and library version recorded. For an original method or a method implemented from theory without an independent implementation, n4m C++ is the reference. Equation checks, invariants and fixture replays remain available as scientific controls. Those methods have no external delta on the card.
+Each card identifies one native n4m C++ method and its chosen independent implementation, including the language, library and callable. An original algorithm such as an AOM method can record why an external implementation is unavailable. Equation checks, invariants and fixture replays provide scientific controls. A portable C++ run has no external delta in the absence of an independent run.
 
-The reference block stays fixed when changing modes. The selected mode shows **n4m C++ vs reference**, with the measured difference and elapsed-time change for that execution path. A pipeline binding has its own row and score. If the selected mode has no matched C++ run, the card shows **Comparison pending**. The CLI and n4a tables use the same reference, followed by n4m C++, third-party implementations, bindings and compute variants. The n4a view also links to the executed pipelines. A run against another package, version or callable keeps its identity in the run details. Another release of the chosen library is marked **Other version** in the comparison table. Only measured edges to the recorded reference version contribute to the reference delta.
+The card shows separate CLI and n4a scores against the chosen reference. The details retain each measured implementation, version, comparator, case result and SDK recipe checksum. An absent matched run leaves the corresponding score pending.
 
 When a reference has a technical replay limit, the method page describes the limit and the observation that could be made, such as a statistic for a hidden random state. A reproducible mismatch fails its recorded test unless the method page documents a reproduced numerical limitation. Build and binding conformance checks retain their actual comparator in the run details.
 
-Third-party implementations are compared with the scientific reference. A binding can qualify against the reference or a matched portable n4m result. Compute variants always use the portable n4m baseline from the same execution mode. In n4a, the table names C++ as the variant comparator when the measured portable pipeline output exactly matches the C++ archive. The table identifies the comparator for each measured result. The card displays Python, R, WASM, Octave and Rust binding families in a fixed order. The matrix lists linked and dynamic Rust separately where measured. A limited comparison uses an alternative scientific protocol or lacks a compatible acceptance rule. When a third-party output agrees within the reference tolerance on matched inputs, the table reports that numerical agreement for those cases.
+Third-party packages, bindings and compute variants are compared with portable n4m C++ on the same fixture in their own execution mode. The matrix lists linked and dynamic Rust separately and identifies each measured build variant of a binding. When a package implements a different scientific definition, the details identify the difference and the scope of the comparison.
 
 Third-party coverage is scoped to the operation recorded in the fixture. The column L2 normalization profile freezes the calibration norms and applies them to held-out rows. The scikit-learn MinMaxScaler comparison applies to the separate affine scaling profile. Spectral encoding also has distinct operations, with NumPy SVD for LVSE and scikit-learn NMF for GCU. The SO-PLS NumPy control reproduces the rank-one held-out prediction recipe. The fitted calibration values have their own comparison with R multiblock.
 
-In the matrix, a check means agreement within tolerance. The reference column compares the portable C++ output with the independently implemented reference. Binding, build and third-party columns compare against portable C++ on the matched inputs in that execution mode. Each marker's tooltip lists the measured delta and the paired elapsed times for its fixtures.
+In the matrix, a check means agreement within tolerance. The C++ column shows the portable anchor's measured execution time. Each comparison marker's tooltip lists the metric, delta and paired elapsed times for its fixtures.
 
 A substitution candidate requires matched pipeline runs for the original and replacement nodes, with explicit parameter mappings, the same materialized input values and aligned output identities. A standalone scientific control can check the output of a pipeline. It supplies no execution evidence for a reference SDK route. The `.n4a` container records the recipe and results for a run. Execution provenance determines whether it qualifies for the SDK matrix.
 
@@ -73,17 +73,14 @@ The [Kubelka–Munk transform](../methods/pp_kubelka_munk.md) uses `mdatools::pr
 
 [Absorbance conversion](../methods/pp_to_absorbance.md) checks both fraction and percentage input. A synthetic percentage case sets `epsilon=0.15` to exercise clipping after division by 100. The normal method default is `epsilon=1e-10` in fractional units. The adapted reference applies the declared floor before calling Astropy Dex. Raw Astropy Dex is a separate measurement, which makes the effect of the floor visible.
 
-## How to read the tables
+(how-to-read-the-tables)=
+## Read a method's results
 
-The popup and the method page start with one row per implementation. Select **Scope** to view all runs, one test protocol or a specific dataset and run. The same renderer supplies both pages. **Full details** lists individual runs, thresholds, notes and measured library-to-library pairs.
-
-Each quantitative cell displays the mean and sample variance over comparable observations, with the number of observations. If measurements span different protocols, comparator identities or metrics, the cell displays the largest comparable group and identifies that other groups exist. Select a test or run to inspect its measurements. A single observation has a measured value and no sample variance. A blank value indicates missing measurements. The aggregate verdict retains recorded failures even when a different measurement group is displayed.
-
-In the n4a explorer, **Runs by implementation** puts the archived reference, Methods, other libraries, bindings and builds on the same chart. Filter by dataset or difference metric and select a point to read its pipeline parameters or download its results archive. The chart data table lists each run's exact difference and comparator. Paired plots and residual differences require a recorded run against the same scientific reference. Other archived runs remain available for inspection. When paired local timings are unavailable, the time axis uses recorded milliseconds and the table gives the measurement boundary.
+Select **Details** on a catalog card to see the CLI and n4a tables and charts. The fixture filter shows the corresponding observations in both modes. Each row gives the two operands, the delta and its units, the tolerance, the two timings, the result and execution identity. Select a chart point to locate its row. The method documentation links to the same details from its folded comparison section.
 
 ## Execution times
 
-Timing is a secondary measurement. Read the hardware and execution details behind **?** in the Local time column. The producer records the machine, operating system, thread settings, workload boundary, repetitions and the statistic used for each run. Milliseconds describe that local measurement. The timing baseline is the independent reference when available, or a recorded native C++ run. Its relative change is 0%. For another implementation, `Δ time` is the percent change in elapsed time from a matched measurement. Positive values mean a longer elapsed time. The summary keeps groups on separate hardware, scopes or timing statistics separate. Binding checks normally report conformance and omit duration.
+The two elapsed times describe the recorded execution on the benchmark machine. The details identify the timing boundary and hardware for each pair. A catalog speed ratio above `1×` means portable C++ took less time than the external reference in that mode. Timing measurements with different boundaries retain the raw elapsed times in the details.
 
 ## Reproduce a comparison
 

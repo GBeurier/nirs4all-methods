@@ -10,7 +10,7 @@ from collections import Counter
 from pathlib import Path
 from urllib.parse import urlencode
 
-from anchored_campaign import COLUMNS, build_catalog, case_file, publish_details
+from anchored_campaign import build_catalog, case_file, matrix_columns, publish_details
 from comparison_bindings import (
     DEDICATED,
     ROLES,
@@ -744,7 +744,7 @@ def configure_comparison(app, docs):
         if case_file(docs).is_file():
             cards, anchor_details = build_catalog(docs, views["catalog"]["methods"])
             app.config.html_context["anchored_catalog"] = cards
-            app.config.html_context["anchored_columns"] = COLUMNS
+            app.config.html_context["anchored_columns"] = matrix_columns(cards)
     direct_binding_gaps = {row["id"]: missing for group in inventory for row in group["rows"]
                            if (missing := native_binding_gaps(row))}
     if public_revision and direct_binding_gaps:
