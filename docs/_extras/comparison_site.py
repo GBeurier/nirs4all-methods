@@ -78,10 +78,6 @@ from comparison_standalone import (
     standalone_protocols,
 )
 from method_parity_protocols import protocol_sections, sdk_protocol_section
-from reference_campaign_matrix import (
-    publish_reference_campaign,
-    reference_campaign_matrix,
-)
 
 from benchmarks.cross_binding.qualify_compute_variants import (
     CUDA_ARTIFACT,
@@ -736,15 +732,14 @@ def configure_comparison(app, docs):
         if public_revision and routes:
             raise ValueError(f"{len(routes)} standalone route comparisons remain open on the shared fixtures")
     inventory = validation_inventory(views.get("predict", {"methods": []}), reports, matrix, routes)
-    campaign = None
     anchor_details = None
-    if not predict_path and not direct_path:
-        campaign = reference_campaign_matrix(docs / "benchmarks", views["catalog"]["methods"])
-        app.config.html_context["reference_campaign"] = {key: campaign[key] for key in ("groups", "routes", "method_count")}
-        if case_file(docs).is_file():
-            cards, anchor_details = build_catalog(docs, views["catalog"]["methods"])
-            app.config.html_context["anchored_catalog"] = cards
-            app.config.html_context["anchored_columns"] = matrix_columns(cards)
+    campaign = case_file(docs)
+    if os.environ.get("N4M_ANCHORED_CAMPAIGN") and not campaign.is_file():
+        raise FileNotFoundError(f"Reference campaign does not exist: {campaign}")
+    if campaign.is_file() or not (predict_path or direct_path):
+        cards, anchor_details = build_catalog(docs, views["catalog"]["methods"])
+        app.config.html_context["anchored_catalog"] = cards
+        app.config.html_context["anchored_columns"] = matrix_columns(cards)
     direct_binding_gaps = {row["id"]: missing for group in inventory for row in group["rows"]
                            if (missing := native_binding_gaps(row))}
     if public_revision and direct_binding_gaps:
@@ -765,7 +760,7 @@ def configure_comparison(app, docs):
     digest = hashlib.sha256(json.dumps((views, protocols), sort_keys=True, ensure_ascii=True).encode())
     digest.update(Path(__file__).read_bytes())
     if anchor_details is not None:
-        digest.update(case_file(docs).read_bytes())
+        digest.update(campaign.read_bytes() if campaign.is_file() else b"")
     if renderer.is_file():
         digest.update(renderer.read_bytes())
     app.add_config_value("methods_evidence_digest", digest.hexdigest(), "env")
@@ -779,8 +774,6 @@ def configure_comparison(app, docs):
         out = Path(app.outdir) / "_static"
         out.mkdir(exist_ok=True)
         _stage_ui(package, out)
-        if campaign is not None:
-            publish_reference_campaign(out, campaign)
         if anchor_details is not None:
             publish_details(out, anchor_details)
         stage_pipeline_preview(pipeline_preview, pipeline_entries, docs.parent, out, methods)

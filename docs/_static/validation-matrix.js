@@ -27,6 +27,73 @@
     category.addEventListener("change", filter);
     status.addEventListener("change", filter);
 
+    const tooltip = document.querySelector("#validation-tooltip");
+    if (tooltip) {
+        const methods = new Map();
+        let active;
+        let dismiss;
+        const hide = () => {
+            active?.removeAttribute("aria-describedby");
+            active = undefined;
+            tooltip.hidden = true;
+        };
+        function position(cell) {
+            const bounds = cell.getBoundingClientRect();
+            const margin = 8;
+            tooltip.style.left = `${Math.max(margin, Math.min(bounds.left, innerWidth - tooltip.offsetWidth - margin))}px`;
+            const below = bounds.bottom + margin;
+            const top = below + tooltip.offsetHeight < innerHeight ? below : bounds.top - tooltip.offsetHeight - margin;
+            tooltip.style.top = `${Math.max(margin, top)}px`;
+        }
+        async function show(cell) {
+            clearTimeout(dismiss);
+            if (active === cell) return;
+            hide();
+            active = cell;
+            const method = cell.closest("tr").dataset.method;
+            const [mode, ...column] = cell.dataset.measurement.split("/");
+            if (!methods.has(method)) {
+                const url = `${table.dataset.measurementRoot}/${encodeURIComponent(method)}.json`;
+                methods.set(method, fetch(url).then(response => {
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    return response.json();
+                }).catch(error => {
+                    methods.delete(method);
+                    throw error;
+                }));
+            }
+            let description;
+            try {
+                const data = await methods.get(method);
+                description = data.method.matrix[mode]?.[column.join("/")]?.description;
+            } catch {
+                description = "Open the method details to load the measurements.";
+            }
+            if (active !== cell || !description) return;
+            tooltip.textContent = `${cell.getAttribute("aria-label")}\n${description}`;
+            tooltip.hidden = false;
+            cell.setAttribute("aria-describedby", tooltip.id);
+            position(cell);
+        }
+        const scheduleHide = () => { dismiss = setTimeout(hide, 180); };
+        table.addEventListener("pointerover", event => {
+            const cell = event.target.closest("[data-measurement]");
+            if (cell) show(cell);
+        });
+        table.addEventListener("pointerout", event => {
+            const cell = event.target.closest("[data-measurement]");
+            if (cell && !cell.contains(event.relatedTarget)) scheduleHide();
+        });
+        tooltip.addEventListener("pointerenter", () => clearTimeout(dismiss));
+        tooltip.addEventListener("pointerleave", scheduleHide);
+        table.closest(".n4-validation-scroll").addEventListener("scroll", () => {
+            if (!active) return;
+            if (!active.matches(":hover")) hide();
+            else if (!tooltip.hidden) position(active);
+        }, { passive: true });
+        window.addEventListener("resize", hide);
+    }
+
     const dialog = document.querySelector("#campaign-measurements");
     if (!dialog) return;
     const title = dialog.querySelector("#campaign-method");

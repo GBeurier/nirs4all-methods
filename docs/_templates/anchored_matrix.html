@@ -1,6 +1,6 @@
-{% set labels = {'pass': 'Pass', 'warning': 'Warning', 'fail': 'Fail', 'measured': 'Outside parity scope', 'executed': 'C++ run recorded', 'pending': 'Pending'} %}
-{% set styles = {'pass': 'pass', 'warning': 'caveat', 'fail': 'fail', 'measured': 'partial', 'executed': 'partial', 'pending': 'na'} %}
-{% set marks = {'pass': '✓', 'warning': '≈', 'fail': '×', 'measured': '◐', 'executed': '●', 'pending': '–'} %}
+{% set labels = {'pass': 'Pass', 'warning': 'Warning', 'fail': 'Fail', 'partial': 'Coverage incomplete', 'measured': 'Outside parity scope', 'executed': 'C++ run recorded', 'pending': 'Pending'} %}
+{% set styles = {'pass': 'pass', 'warning': 'caveat', 'fail': 'fail', 'partial': 'partial', 'measured': 'partial', 'executed': 'partial', 'pending': 'na'} %}
+{% set marks = {'pass': '✓', 'warning': '≈', 'fail': '×', 'partial': '◐', 'measured': '◇', 'executed': '●', 'pending': '–'} %}
 {% set width = anchored_columns | length %}
 <div class="intro"><div><h1>Validation matrix</h1><p>External reference versus portable C++. Bindings, builds and third-party packages versus portable C++ in the same execution mode.</p></div></div>
 <div class="n4-validation-controls">
@@ -11,19 +11,20 @@
 <p class="n4-validation-legend">{% for key, name in labels.items() %}{{ marks[key] }} {{ name }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
 <p id="validation-count" role="status">{{ anchored_catalog | length }} methods</p>
 <div class="n4-validation-scroll" role="region" aria-label="Validation matrix" tabindex="0">
-<table class="n4-validation-matrix" aria-label="Method validation matrix">
+<table class="n4-validation-matrix" aria-label="Method validation matrix" data-measurement-root="{{ pathto('_static/anchored-campaign', 1) }}">
 <colgroup span="1"></colgroup><colgroup span="{{ width }}"></colgroup><colgroup span="{{ width }}"></colgroup>
 <thead><tr><th scope="col" rowspan="2" class="n4-validation-method">Method</th>
 <th scope="colgroup" colspan="{{ width }}">CLI</th><th scope="colgroup" colspan="{{ width }}" class="n4-validation-mode-start">n4a</th></tr>
 <tr>{% for mode in ('cli', 'sdk') %}{% for key, short, name in anchored_columns %}<th scope="col"{% if mode == 'sdk' and loop.first %} class="n4-validation-mode-start"{% endif %}><abbr title="{{ name | e }}">{{ short }}</abbr></th>{% endfor %}{% endfor %}</tr></thead>
 {% for group in anchored_catalog | groupby('family') %}<tbody data-category="{{ group.grouper | e }}">
 <tr class="n4-validation-group"><th scope="rowgroup" colspan="{{ 1 + width * 2 }}">{{ group.grouper | e }}</th></tr>
-{% for row in group.list %}<tr data-status="{{ row.status }}" data-search="{{ (row.id ~ ' ' ~ row.name ~ ' ' ~ row.family) | e }}">
+{% for row in group.list %}<tr data-status="{{ row.status }}" data-method="{{ row.id | e }}" data-search="{{ (row.id ~ ' ' ~ row.name ~ ' ' ~ row.family) | e }}">
 <th scope="row"><a href="{{ row.details | e }}">{{ row.name | e }}</a></th>
 {% for mode in ('cli', 'sdk') %}{% for key, _, name in anchored_columns %}{% set cell = row.matrix.get(mode, {}).get(key) %}{% set status = cell.status if cell else 'pending' %}
-{% set text = name ~ ' · ' ~ labels[status] ~ ('\n' ~ cell.description if cell else '') %}
+{% set text = name ~ ' · ' ~ labels[status] %}
 <td{% if mode == 'sdk' and loop.first %} class="n4-validation-mode-start"{% endif %}>
-<span class="n4-validation-led is-{{ styles[status] }}" role="img" title="{{ text | e }}" aria-label="{{ text | e }}"><span aria-hidden="true">{{ marks[status] }}</span></span>
+<span class="n4-validation-led is-{{ styles[status] }}" role="img" aria-label="{{ text | e }}"{% if cell %} data-measurement="{{ mode }}/{{ key | e }}"{% endif %}><span aria-hidden="true">{{ marks[status] }}</span></span>
 </td>{% endfor %}{% endfor %}
 </tr>{% endfor %}</tbody>{% endfor %}
 </table></div>
+<div id="validation-tooltip" class="n4-validation-tooltip" role="tooltip" hidden></div>

@@ -56,6 +56,11 @@ REFERENCE_CHOICES = {
     "selection.variable_select": ("Python", "_VipKernelRankReference"),
     "models.multiblock.so_pls": ("R", "multiblock::sopls"),
 }
+PREFLIGHT = "diagnostics.preflight_qualification"
+PREFLIGHT_REFERENCE = (
+    "Python · NumPy / SciPy",
+    "independent(entry, label, data, params)",
+)
 
 
 def signature(method):
@@ -73,8 +78,10 @@ def signature(method):
     return " · ".join(symbols) if isinstance(symbols, list) else ""
 
 
-def _reference(run):
+def _reference(run, method):
     language = run["language"]
+    if method == PREFLIGHT and language.lower() == "python" and run["role"] == "reference":
+        return PREFLIGHT_REFERENCE
     return ("Python" if language == "python" else language), run["implementation"]
 
 
@@ -174,6 +181,8 @@ def _matrix_cells(rows, cases):
             if any(row["status"] == state for row in records)
         )
         checked = len({(row["fixture_sha256"], row["fixture"]) for row in records})
+        if status == "pass" and checked < len(cases):
+            status = "partial"
         description = [
             f"Measured on {checked} of {len(cases)} campaign fixtures for this method."
         ]
@@ -247,7 +256,7 @@ def build_catalog(docs, methods):
         declaration = declarations[identifier]
         cases = groups[identifier]
         counts = Counter(
-            _reference(run)
+            _reference(run, identifier)
             for case in cases
             for run in case["runs"]
             if run["mode"] == "cli" and run["role"] == "reference"
@@ -279,7 +288,7 @@ def build_catalog(docs, methods):
                 left, right = (runs[edge[key]] for key in ("left", "right"))
                 relation = (
                     "reference"
-                    if left["role"] == "native" and _reference(right) == canonical
+                    if left["role"] == "native" and _reference(right, identifier) == canonical
                     else ("third_party" if left["role"] == "native" else left["role"])
                 )
                 if relation == "third_party" and left["role"] == "native":

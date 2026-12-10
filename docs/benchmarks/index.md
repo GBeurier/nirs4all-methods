@@ -4,4 +4,4 @@
 - The <a href="../validation.html">validation matrix</a> shows coverage for each public binding and execution route.
 - [Methodology](methodology.md) explains the Native and n4a modes, synthetic inputs, metrics and local timing.
 - [Reading the results](overview.md) explains how the recorded measurements support each validation claim.
-- [Methods 1.6.1 qualification](local-qualification-1-6-1.md) reports the fresh reference fixtures and public SDK results.
+- [Methods 1.6.1 qualification](local-qualification-1-6-1.md) explains the reference fixtures and public SDK results.

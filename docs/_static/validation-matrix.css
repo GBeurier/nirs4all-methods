@@ -47,6 +47,22 @@
 .n4-validation-led.is-fail { background: #fae0e4; border-color: #efb4b8; color: #a2293c; }
 .n4-validation-led.is-partial, .n4-validation-led.is-caveat { background: #f8ead2; border-color: #eac08b; color: #825110; }
 .n4-validation-led.is-na { border-color: transparent; }
+.n4-validation-led[data-measurement] { cursor: help; }
+.n4-validation-tooltip {
+  position: fixed;
+  z-index: 20;
+  max-width: min(680px, calc(100vw - 16px));
+  max-height: 48vh;
+  overflow: auto;
+  padding: 8px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+  color: #173549;
+  box-shadow: 0 8px 24px rgb(23 53 73 / 16%);
+  font-size: 12px;
+  white-space: pre-line;
+}
 @media (max-width: 600px) { .n4-validation-scroll { max-height: 67vh; } }
 .n4-validation [hidden] { display: none !important; }
 #campaign-measurements { width: min(96vw, 1280px); max-width: 100%; max-height: 90vh; padding: 14px; border: 1px solid #9fb5bd; border-radius: 8px; color: #173549; }
