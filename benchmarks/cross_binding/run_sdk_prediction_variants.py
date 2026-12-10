@@ -110,7 +110,7 @@ def worker(job: Path) -> None:
     plan = json.loads(job.read_bytes())
     # Keep tracing in this SDK process. Descendant probes and Core do not
     # participate in the backend observation.
-    os.environ.pop("LD_PRELOAD", None)
+    traced = bool(os.environ.pop("LD_PRELOAD", None))
     native, sdk = runtime_versions(Path(library_path()).resolve())
     native["qualification_source_sha256"] = sha(Path(__file__))
     native["build_capabilities"] = asdict(build_capabilities())
@@ -161,9 +161,13 @@ def worker(job: Path) -> None:
         if "effective_input_sha256" in value:
             runtime["effective_input_sha256"] = value.pop("effective_input_sha256")
     if learner.get("qualification_route", "sdk") == "sdk":
-        runtime["engine_receipt"] = value.pop("engine_receipt")
-        # Tracing is an eligibility check, not a timing measurement.
-        value.pop("elapsed_ms")
+        receipt = value.pop("engine_receipt")
+        runtime["engine_receipt"] = receipt
+        runtime["engine"] = receipt["engine"]
+        elapsed_ms = value.pop("elapsed_ms")
+        if not traced:
+            runtime["elapsed_ms"] = elapsed_ms
+            runtime["timing_scope"] = "One nirs4all.run call including CV, calibration refit and prediction"
     print(json.dumps({**value, "runtime": runtime}, allow_nan=False))
 
 

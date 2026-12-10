@@ -19,6 +19,7 @@ import zipfile
 from collections import defaultdict
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import perf_counter
 
 import numpy as np
 from dag_ml import _dag_ml as dag_native
@@ -28,6 +29,7 @@ from benchmarks.cross_binding.archived_prediction_sources import (
     archived_cases,
     attest_effective_inputs,
 )
+from benchmarks.cross_binding.execution_host import execution_host
 from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     prediction_runtime_identity,
@@ -163,10 +165,12 @@ def execute(args, adapter, plan):
     label = "reg-" + sha(f"{method}/{identifier}".encode())[:12]
     with TemporaryDirectory(prefix="octave-matched-", dir=args.out) as temp:
         try:
+            started = perf_counter()
             values, runtime, dsl, artifact = run_dag_octave(
                 args, adapter, dataset, steps, {}, label, Path(temp), target_names=plan["target_names"],
                 allow_training_rows=args.allow_transient_training_rows, fit_inputs=plan["fit_inputs"],
                 allow_missing=plan["allow_missing"])
+            elapsed_ms = (perf_counter() - started) * 1000
         except OWNER_REFUSALS as error:
             # Keep the owner's own message: an Octave "error:" line from the worker's
             # stderr, else the last line of a wrapped callback traceback.
@@ -195,6 +199,8 @@ def execute(args, adapter, plan):
         dag_extension_sha256=file_sha256(Path(dag_native.__file__)),
         dag_octave_adapter_sha256=file_sha256(args.dag_source / OWNER_ADAPTER),
         dag_octave_driver_sha256=file_sha256(args.dag_source / OWNER_DRIVER),
+        elapsed_ms=elapsed_ms, timing_host=execution_host(),
+        timing_scope="DAG REFIT and cold PREDICT in Octave processes",
         scope="DAG REFIT on the calibration rows, then target-free replay of the held-out rows "
               "in a separate Octave worker",
     )
