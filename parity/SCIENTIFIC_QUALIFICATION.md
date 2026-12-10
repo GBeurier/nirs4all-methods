@@ -8,6 +8,34 @@ execute during Native qualification. The registry sweep reports fit outputs.
 Predictive RMSE and its held-out sample/target counts appear in the separate
 prediction receipt.
 
+## Full qualification campaign
+
+Pin each participating owner's `main` commit before building the CLI,
+bindings and SDKs. Record every package version, source commit, binary digest
+and engine observed during execution. Reuse the same materialized fixtures
+for every operand and preserve sample IDs, axes, train and evaluation
+partitions, parameters, seeds and comparison precision.
+
+Schedule the following for each applicable method and fixture.
+
+| Execution mode | Implementations to measure |
+| --- | --- |
+| `out-n4a` | Portable Methods CLI, each direct binding, each applicable build through the CLI and bindings, the independent reference, and each eligible third-party library. |
+| `in-n4a` | Actual DAG-ML execution through each eligible language SDK, including its Methods binding and applicable builds. Run the independent reference and other eligible libraries in the SDK of their language. Retain the recipe, execution metadata and ordered outputs in the archive. |
+
+Use the strict DAG-ML engine for new SDK measurements. Legacy controller
+profiles documented below describe historical evidence. If a pinned SDK
+cannot execute a recipe, record the missing combination or the owner's
+refusal in the campaign inventory.
+
+Take one measured execution per implementation, context and fixture in the
+initial campaign. Compare outputs aligned by identity with the same metric
+and precision. Record the machine, device, thread count and timed stages.
+Pair timings only for the same fixture, host and workload boundary. For
+paired fixtures in one execution mode, report the mean delta, mean elapsed
+time of each operand, and reference mean time divided by implementation
+mean time. Keep the individual runs and their provenance accessible.
+
 ## SDK pipeline qualification
 
 Qualification keeps two execution modes. `out-n4a` exercises the native,

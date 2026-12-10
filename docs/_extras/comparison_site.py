@@ -341,22 +341,27 @@ def _raw_html(markup):
 
 def _catalog_timings(renderer, methods):
     """Use the same reference timing as the interactive catalog cards."""
+    catalog_methods = [
+        method for method in methods
+        if (method.get("documentation") or "").startswith("methods/") and method.get("canonicalReference")
+    ]
+    if not catalog_methods:
+        return {}
     program = """
         import {readFileSync} from "node:fs";
         const {nativeReferenceScore} = await import(new URL("./canonicalReference.js", process.argv[1]));
         const {compactNumber} = await import(new URL("./measurementDisplay.js", process.argv[1]));
         const methods = JSON.parse(readFileSync(0, "utf8"));
-        process.stdout.write(JSON.stringify(Object.fromEntries(methods.flatMap(method => {
-            if (!method.documentation?.startsWith("methods/") || !method.canonicalReference) return [];
+        process.stdout.write(JSON.stringify(Object.fromEntries(methods.map(method => {
             const timing = nativeReferenceScore(method, false)?.timing;
             const label = method.canonicalReference.kind === "native" ? "1× · C++ baseline"
                 : timing ? `${compactNumber(timing.multiplier)}×` : "No matched timing";
-            return [[method.documentation.slice(8, -5), label]];
+            return [method.documentation.slice(8, -5), label];
         }))));
     """
     result = subprocess.run(
         ["node", "--input-type=module", "-e", program, renderer.resolve().as_uri()],
-        input=json.dumps(methods, ensure_ascii=False, allow_nan=False),
+        input=json.dumps(catalog_methods, ensure_ascii=False, allow_nan=False),
         capture_output=True, text=True, encoding="utf-8", timeout=60, check=True,
     )
     return json.loads(result.stdout)
