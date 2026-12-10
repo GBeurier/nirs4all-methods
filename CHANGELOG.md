@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-10
+
+### Fixed
+
+- Embed the exact source revision in published WebAssembly builds and verify it
+  against the release checkout.
+- Read recorded reference timings in the catalog and require a shared dataset,
+  execution host, and timing scope before showing an archive-derived ratio.
+
+### Qualification
+
+- Restore the Methods diagnostic drivers and use DAG-ML 0.8.3 for the hosted
+  portable qualification checks.
+- Document the matched CLI and strict DAG-ML SDK campaign for new measurements.
+
+
 ## [1.6.0] - 2026-12-08
 
 ABI 2.28.0 is the release ABI. This minor series is additive over the ABI 2.24.0
