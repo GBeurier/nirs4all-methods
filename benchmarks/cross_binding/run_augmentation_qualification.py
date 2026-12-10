@@ -207,7 +207,7 @@ class CppAugmenter(SpectraTransformerMixin):
         try:
             values, _ = probe_transform(
                 Path(probe["probe"]), Path(probe["library"]), probe["revision"], probe["version"],
-                self.method, self.params, X, X, None, wavelengths, False, threads=1,
+                self.method, self.params, X, X, None, wavelengths, False, threads=probe.get("threads", 1),
             )
         except CalledProcessError as error:
             raise RuntimeError(f"{self.method}: {error.stderr.strip() or error}") from error

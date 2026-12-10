@@ -212,7 +212,7 @@ class CppSampleFilter(SampleFilter):
         mask, _ = probe_transform(
             Path(probe["executable"]), Path(probe["library"]), probe["revision"], probe["version"],
             self.method, self.probe_params(self.method, self.params), self.calibration_, X, self.targets_, None, False,
-            evaluation_target=y if self.target_sha256 is not None else None, threads=1,
+            evaluation_target=y if self.target_sha256 is not None else None, threads=probe.get("threads", 1),
         )
         if mask.shape != (len(X), 1) or not np.isin(mask, [0, 1]).all():
             raise ValueError("The C++ probe returned an invalid filter keep mask")

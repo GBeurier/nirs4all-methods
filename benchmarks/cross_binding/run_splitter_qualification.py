@@ -312,8 +312,11 @@ def splitter_operator(inputs: dict, recipe: dict, *, native_runner: dict | None 
         fit = inputs["fit"]
         y = np.asarray(fit["y"], dtype=np.float32) if split["adapter"] != "x-only" else None
         groups = np.asarray(fit["groups"], dtype="<i8") if split.get("group_by") else None
+        method = split["method"]
+        if not method.startswith("splitters."):
+            method = f"splitters.{method}"
         operator = CppMethodsSplitter(
-            split["method"], split["params"], native_runner, splitter_input_sha256(fit["x"]),
+            method, split["params"], native_runner, splitter_input_sha256(fit["x"]),
             None if y is None else splitter_input_sha256(y),
             None if groups is None else splitter_group_sha256(groups),
         )

@@ -1,0 +1,354 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+"""Measure prediction routes against portable C++ in each execution mode."""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from collections import Counter
+from copy import deepcopy
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+import numpy as np
+
+from benchmarks.cross_binding.cpp_pipeline_prediction import CppProbeRegressor
+from benchmarks.cross_binding.execution_host import execution_host
+from benchmarks.cross_binding.pipeline_qualification import (
+    CPP_PREDICTION_OPERATOR,
+    write_json,
+)
+from benchmarks.cross_binding.qualify_predict import reference_parity
+from benchmarks.cross_binding.qualify_spectral_variants import identify_build
+from benchmarks.cross_binding.rerun_prediction_fixtures import (
+    load_fixture,
+    prediction_index,
+)
+from benchmarks.cross_binding.run_anchored_spectral_fixtures import PROFILES
+from benchmarks.cross_binding.run_prediction_qualification import (
+    materialize_prediction_dataset,
+    prediction_fit_arrays,
+    prediction_fit_fingerprints,
+    sdk_predictions,
+)
+from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
+
+DIRECT_WORKER = "benchmarks.cross_binding.run_reference_regression_cli"
+
+
+def direct_python(learner, arrays, root, profile):
+    write_json(root / "learner.json", learner)
+    np.savez(root / "operands.npz", **arrays)
+    command = [
+        sys.executable,
+        "-m",
+        DIRECT_WORKER,
+        "--reference-worker",
+        str(root / "learner.json"),
+        str(root / "operands.npz"),
+        str(root / "prediction.json"),
+    ]
+    subprocess.run(
+        command, env=profile["env"], check=True, capture_output=True, timeout=180
+    )
+    result = json.loads((root / "prediction.json").read_bytes())
+    return result["values"], result["elapsed_ms"]
+
+
+def _output(values, ids):
+    return {
+        "values": np.asarray(values).reshape(len(ids), -1).tolist(),
+        "sample_ids": ids,
+    }
+
+
+def _observation(mode, role, implementation, language, output, elapsed, **receipt):
+    suffix = receipt.get("build", role)
+    return {
+        "id": f"{mode}-{suffix}",
+        "mode": mode,
+        "role": role,
+        "implementation": implementation,
+        "language": language,
+        "output": output,
+        "elapsed_ms": elapsed,
+        "timing_scope": (
+            "CLI estimator construction, calibration fit and held-out prediction"
+            if mode == "cli"
+            else "Public nirs4all JSON recipe including CV, refit and prediction"
+        ),
+        **receipt,
+    }
+
+
+def native_prediction(method, fixture, inputs, recipe, arrays, ids, profile, build):
+    params = dict(recipe["pipeline"][-1]["params"])
+    metadata = build["metadata"]
+    threads = metadata["effective_threads"]
+    revision, version = metadata["library_revision"], metadata["library_version"]
+    probe, library = build["probe"], build["library_path"]
+    read_fit = {
+        option: np.asarray(params.pop(key))
+        for key, option in (
+            ("blocks", "block_sizes"),
+            ("feature_groups", "feature_groups"),
+        )
+        if key in params
+    }
+    values, elapsed = probe_transform(
+        probe,
+        library,
+        revision,
+        version,
+        method,
+        params,
+        arrays["x_train"],
+        arrays["x_eval"],
+        arrays["y_train"],
+        None,
+        False,
+        target_domain=arrays.get("x_target"),
+        sample_weights=arrays.get("sample_weight"),
+        env=build["env"],
+        threads=threads,
+        role="predict",
+        **read_fit,
+    )
+    role = "native" if profile == "dev-release" else "variant"
+    cli = _observation(
+        "cli",
+        role,
+        "n4m C++",
+        "C++",
+        _output(values, ids),
+        elapsed,
+        build=profile,
+        version=version,
+    )
+    pipeline = deepcopy(recipe)
+    pipeline["pipeline"][-1]["operator"] = CPP_PREDICTION_OPERATOR
+    native_estimator = lambda _: CppProbeRegressor(
+        method, params, str(probe), str(library), revision, version, threads
+    )
+    runtime_env = {
+        name: build["env"][name]
+        for name in (
+            "OMP_NUM_THREADS",
+            "OPENBLAS_NUM_THREADS",
+            "MKL_NUM_THREADS",
+            "CUDA_VISIBLE_DEVICES",
+        )
+        if name in build["env"]
+    }
+    with patch.dict(os.environ, runtime_env):
+        result = sdk_predictions(
+            fixture["id"],
+            inputs,
+            pipeline,
+            model_factory=native_estimator,
+            record_refit_inputs=True,
+        )
+    sdk = _observe_sdk(
+        role, "n4m C++", "C++", ids, arrays, result, build=profile, version=version
+    )
+    return cli, sdk
+
+
+def _observe_sdk(role, label, language, ids, arrays, result, **receipt):
+    (output,) = result["outputs"]
+    if output["sample_ids"] != ids or result[
+        "effective_input_sha256"
+    ] != prediction_fit_fingerprints(arrays):
+        raise ValueError(
+            f"{label} SDK changed the materialized calibration or evaluation data"
+        )
+    return _observation(
+        "sdk",
+        role,
+        label,
+        language,
+        _output(output["values"], ids),
+        result["elapsed_ms"],
+        sdk_execution=result["sdk_execution"],
+        **receipt,
+    )
+
+
+def evaluate(method, fixture, inputs, recipes, builds):
+    recipes = {role: {**recipe, "engine": "dag-ml"} for role, recipe in recipes.items()}
+    binding = recipes["binding"]
+    if not binding["pipeline"][-1]["operator"].startswith("n4m.roles."):
+        raise NotImplementedError(
+            "The fixture needs an operation-specific prediction adapter"
+        )
+    data, _ = materialize_prediction_dataset(fixture["id"], inputs, binding)
+    ids = inputs["evaluate"]["sample_ids"]
+    arrays = prediction_fit_arrays(data)
+    if binding.get("target_domain"):
+        arrays["x_target"] = np.asarray(inputs["target_domain"]["x"], dtype=np.float64)
+    if binding.get("fit_influence") or any(
+        key in binding["pipeline"][-1]["params"] for key in ("blocks", "feature_groups")
+    ):
+        raise NotImplementedError(
+            "Weighted, grouped and block prediction fixtures need their explicit CLI fit adapter"
+        )
+    runs = {"cli": [], "sdk": []}
+    gaps = []
+    for role, recipe in recipes.items():
+        learner = recipe["pipeline"][-1]
+        label = learner["operator"]
+        kind = (
+            "binding"
+            if role == "binding" or label.startswith(("n4m.", "pls4all."))
+            else "reference"
+        )
+        with TemporaryDirectory(prefix="n4m-anchored-predict-") as temp:
+            values, elapsed = direct_python(
+                learner, arrays, Path(temp), builds["dev-release"]
+            )
+        runs["cli"].append(
+            _observation(
+                "cli",
+                kind,
+                label,
+                recipe["language"],
+                _output(values, ids),
+                elapsed,
+                id=f"cli-{role}",
+            )
+        )
+        result = sdk_predictions(
+            fixture["id"], inputs, recipe, record_refit_inputs=True
+        )
+        runs["sdk"].append(
+            _observe_sdk(
+                kind, label, recipe["language"], ids, arrays, result, id=f"sdk-{role}"
+            )
+        )
+    for profile, build in builds.items():
+        try:
+            cli, sdk = native_prediction(
+                method, fixture, inputs, binding, arrays, ids, profile, build
+            )
+        except (
+            ArithmeticError,
+            KeyError,
+            OSError,
+            RuntimeError,
+            subprocess.SubprocessError,
+            ValueError,
+        ) as error:
+            gaps.append({"profile": profile, "reason": str(error)})
+        else:
+            runs["cli"].append(cli)
+            runs["sdk"].append(sdk)
+    comparisons = []
+    for mode, observations in runs.items():
+        native = next((run for run in observations if run["role"] == "native"), None)
+        if native is None:
+            continue
+        for other in observations:
+            if other is native:
+                continue
+            independent = other["role"] == "reference"
+            left, right = (native, other) if independent else (other, native)
+            tolerance = fixture["tolerance"] if independent else 1e-10
+            diff = reference_parity(
+                np.asarray(left["output"]["values"]),
+                np.asarray(right["output"]["values"]),
+                tolerance,
+            )
+            comparisons.append(
+                {
+                    "mode": mode,
+                    "left": left["id"],
+                    "right": right["id"],
+                    "delta": diff.rmse_rel,
+                    "metric": "Relative RMSE",
+                    "atol": tolerance,
+                    "status": "pass" if diff.ok else "fail",
+                }
+            )
+    return {"runs": runs, "comparisons": comparisons, "gaps": gaps}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("fixtures", "out", "build"):
+        parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument("--revision", required=True)
+    parser.add_argument("--profile", choices=PROFILES, action="append")
+    parser.add_argument("--device", help="GPU index or UUID for the CUDA build")
+    parser.add_argument("--method", action="append")
+    parser.add_argument("--scenario", action="append")
+    args = parser.parse_args()
+    profiles = tuple(dict.fromkeys(("dev-release", *(args.profile or ()))))
+    builds = {
+        name: identify_build(
+            args.build, PROFILES[name], name, args.revision, device=args.device
+        )
+        for name in profiles
+    }
+    index = prediction_index(args.fixtures)
+    args.out.mkdir(parents=True)
+    host = execution_host()
+    outcomes = []
+    for method, doc in index.items():
+        if args.method and method not in args.method:
+            continue
+        for fixture in doc["cases"]:
+            if args.scenario and fixture["id"] not in args.scenario:
+                continue
+            try:
+                inputs, recipes = load_fixture(args.fixtures, fixture)
+                row = evaluate(method, fixture, inputs, recipes, builds)
+            except (
+                ArithmeticError,
+                AttributeError,
+                KeyError,
+                OSError,
+                RuntimeError,
+                subprocess.SubprocessError,
+                TypeError,
+                ValueError,
+            ) as error:
+                row = {"runs": {}, "comparisons": [], "gaps": [{"reason": str(error)}]}
+            write_json(
+                args.out / f"{len(outcomes):04}.json",
+                {
+                    "method": method,
+                    "scenario": fixture["id"],
+                    "fixture_sha256": fixture["dataset_sha256"],
+                    "revision": args.revision,
+                    "host": host,
+                    **row,
+                },
+            )
+            print(
+                method,
+                fixture["id"],
+                dict(Counter(edge["status"] for edge in row["comparisons"])),
+                row["gaps"],
+                flush=True,
+            )
+            outcomes.append(row)
+    write_json(
+        args.out / "summary.json",
+        {
+            "scopes": len(outcomes),
+            "profiles": profiles,
+            "comparisons": dict(
+                Counter(
+                    edge["status"] for row in outcomes for edge in row["comparisons"]
+                )
+            ),
+            "uncovered_scopes": sum(not row["comparisons"] for row in outcomes),
+        },
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

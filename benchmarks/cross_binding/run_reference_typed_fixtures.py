@@ -50,12 +50,17 @@ EDGES = (
 )
 
 
-def direct_retention(inputs: dict, recipe: dict) -> dict:
+def direct_retention(inputs: dict, recipe: dict, *, native_runner=None) -> dict:
     fit = inputs["fit"]
     x, y = (np.asarray(fit[key], dtype=np.float32) for key in ("x", "y"))
     step = recipe["pipeline"][0]
     method, params = step["method"], step["params"]
-    if step["operand"] == "reference":
+    if native_runner:
+        operator = retention.CppSampleFilter(
+            method, params, native_runner, retention.calibration_sha256(x),
+            retention.calibration_sha256(y) if method == "filters.y_outlier" else None,
+        )
+    elif step["operand"] == "reference":
         operator = retention.IndependentSampleFilter(method, params)
     elif method == "filters.composite":
         operator = retention.CompositeSampleFilter(params)
@@ -72,10 +77,10 @@ def direct_retention(inputs: dict, recipe: dict) -> dict:
     }
 
 
-def direct_folds(inputs: dict, recipe: dict) -> list[dict]:
+def direct_folds(inputs: dict, recipe: dict, *, native_runner=None) -> list[dict]:
     fit = inputs["fit"]
     x, y = (np.asarray(fit[key], dtype=np.float32) for key in ("x", "y"))
-    operator = splitter.splitter_operator(inputs, recipe)
+    operator = splitter.splitter_operator(inputs, recipe, native_runner=native_runner)
     ids = fit["sample_ids"]
     if isinstance(operator, splitter.XOnlyMethodsSplitter):
         splits = operator.split(x)
@@ -102,7 +107,7 @@ def direct_folds(inputs: dict, recipe: dict) -> list[dict]:
     return result
 
 
-def direct_diagnostic(inputs: dict, recipe: dict) -> dict:
+def direct_diagnostic(inputs: dict, recipe: dict, *, native_runner=None) -> dict:
     [step] = recipe["pipeline"]
     arrays = {
         name: diagnostic.decode_tensor(value)
@@ -114,7 +119,7 @@ def direct_diagnostic(inputs: dict, recipe: dict) -> dict:
         if y_name is not None:
             arrays[y_name] = diagnostic.decode_tensor(inputs[role]["y"])
     return diagnostic.evaluate_diagnostic(
-        step, arrays, {role: inputs[role] for role in roles}
+        step, arrays, {role: inputs[role] for role in roles}, native=native_runner,
     )
 
 
@@ -135,7 +140,7 @@ def class_output(
     return outputs
 
 
-def direct_classification(inputs: dict, recipe: dict) -> list[dict]:
+def direct_classification(inputs: dict, recipe: dict, *, native_runner=None) -> list[dict]:
     cal, holdout = (inputs[role] for role in ("fit", "evaluate"))
     x, query = (
         np.asarray(block["x"], dtype=np.float32).astype(np.float64)
@@ -148,9 +153,12 @@ def direct_classification(inputs: dict, recipe: dict) -> list[dict]:
 
     def run(train, target, test):
         if step["operand"] == "binding":
-            model = classification.CLASSIFIERS[step["method"]](**step["params"]).fit(
-                train, target
-            )
+            if native_runner:
+                roles = () if field == "prediction_labels" else (classification.FIELD_TO_ROLE[field],)
+                model = classification.CppRoleClassifier(step["method"], step["params"], native_runner, roles)
+            else:
+                model = classification.CLASSIFIERS[step["method"]](**step["params"])
+            model.fit(train, target)
             labels = model.predict(test)
             values = (
                 getattr(model, classification.FIELD_TO_ROLE[field])(test)
