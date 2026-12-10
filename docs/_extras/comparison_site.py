@@ -88,6 +88,11 @@ from benchmarks.cross_binding.qualify_role_cpu_builds import (
 )
 from catalog.scripts.report_profile_execution import REFERENCE_POLICY
 
+VALIDATION_STUDIES = {
+    "preprocessing.baselines.airpls": ("AirPLS precision study", "airpls_stopping"),
+    "preprocessing.baselines.beads": ("BEADS solver study", "beads_solver_sensitivity"),
+}
+
 SPECTRAL_CPU = "spectral-cpu-variants-evidence-v1.json"
 
 
@@ -376,6 +381,9 @@ def _install_method_evidence(app, views, protocols, renderer):
             table = tables.get((key, method["id"]))
             if table:
                 ident = html.escape(method["id"], quote=True)
+                if study := VALIDATION_STUDIES.get(method["id"]):
+                    title, page = study
+                    blocks.append(f'<p>See the <a href="../parity/{page}.html">{title}</a>.</p>')
                 payload = json.dumps(method, ensure_ascii=False, allow_nan=False).replace("<", "\\u003c")
                 blocks.append(_raw_html(
                     f'<div data-comparison-summary="{ident}">{table}'
