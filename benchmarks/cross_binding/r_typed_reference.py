@@ -18,7 +18,7 @@ R_SPLITTERS = {
     "twinning::twin with shared starting row",
 }
 R_CLASSIFIERS = {"pls::simpls.fit + MASS::lda", "pls::simpls.fit + MASS::qda"}
-R_SELECTOR_ALTERNATIVES = {"plsvarsel", "mdatools", "enpls"}
+R_SELECTOR_ALTERNATIVES = {"plsvarsel", "mdatools", "enpls", "carsalgo"}
 
 
 def stock_selector_body(adapter, n: int, p: int) -> str:
@@ -38,6 +38,24 @@ result <- mdatools::ipls(X, y, glob.ncomp={adapter._k}, int.limits=limits,
                         int.niter=max(1L, nrow(limits) - {adapter._min_intervals}), method="backward",
                         full=TRUE, cv=list("ven", 3), silent=TRUE)
 selected <- as.integer(result$var.selected)
+"""
+    if isinstance(adapter, registry._IplsForwardReference):
+        return f"""
+starts <- seq(1L, ncol(X) - {adapter._w} + 1L, by={adapter._step})
+limits <- cbind(starts, starts + {adapter._w} - 1L)
+result <- mdatools::ipls(X, y, glob.ncomp={adapter._k}, int.limits=limits,
+                        method="forward", cv=list("ven", 3), silent=TRUE)
+selected <- as.integer(result$var.selected)
+"""
+    if isinstance(adapter, registry._CarsAlgoReference):
+        return f"""
+RNGkind("Mersenne-Twister", "Inversion", "Rejection")
+config <- carsAlgo::CARSAlgorithm(max_iter={adapter._iterations},
+    N={adapter._monte_carlo_runs}, cv_folds={adapter._cv}, random_state={adapter._seed})
+plot <- tempfile(fileext = ".jpg"); on.exit(unlink(plot), add = TRUE)
+result <- carsAlgo::fit(config, X, y, max_components={adapter._components},
+                       plot=TRUE, plot_path=plot)
+selected <- as.integer(result$best_features)
 """
     if isinstance(adapter, registry._CarsEnplsReference):
         return f"""
