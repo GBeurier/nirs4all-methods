@@ -97,7 +97,58 @@ The table reports the paired reference mean divided by each build mean. The larg
 
 Separate forwarding witnesses observed BLAS calls on 127 fixtures in each BLAS-enabled build, multicore teams on 10 fixtures in each OpenMP build and cuBLAS on 127 CUDA fixtures. Predictions from the instrumented runs agreed with the timed runs. The remaining cases establish agreement for the compiled build.
 
-## Additional execution routes
+## Public n4a SDK checks
+
+The earlier regression tables retain timings for the workloads named above.
+Public SDK coverage uses a new run from a JSON pipeline file and the archive
+exported by that SDK. A standalone package invocation remains a CLI result.
+
+The Python DAG-ML SDK reran 186 native/reference pairs from JSON recipes.
+Each native and reference pipeline used `nirs4all.run` with that recipe file
+and exported a separate `.n4a` with the SDK. All 186 pairs passed. The largest
+relative RMSE was $1.79 \times 10^{-10}$. The driver keeps the pipeline files,
+SDK archive hashes and the detailed comparison records for each pair.
+
+Ten MB-PLS and ROSA fixtures were rerun with one JSON recipe per fixture using
+`nirs4all_n4a_produce` and `nirs4all_n4a_predict` in R and
+`produceN4aNative` and `predictN4aNative` in WASM. The R SDK also replayed the
+WASM-produced archives. All three paths gave bit-identical predictions after
+alignment by sample ID. The WASM rerun used local Core source revision
+`722f8fec537643bfecc5c9bf9f6f8a76510c2f1c`. Both runtimes used the same
+Rust `fit_inputs_v1` declaration and archived binary32 operands.
+
+The public native `.n4a` regression rerun used the same JSON recipes and IO
+records in Python, R, GNU Octave and WASM. Each SDK produced the archive
+from the calibration record and predicted from that archive with the
+target-free held-out record. All four passed 178 cases with the default
+recipe policy. All four also passed the eight LW-PLS and GPR-PLS cases using
+Core source revision `5e23e5c50a82714f68b743f8cd49bfee005fb1bf` and the
+explicit `allow_training_rows_in_artifact` declaration in the final step's
+`params.unsafe_flags`. The resulting model archives contain synthetic
+calibration rows. Missing permission remains a refusal.
+
+| SDK | Public entry points | Default recipe | Explicit training-row permission | Maximum relative RMSE |
+|---|---|---:|---:|---:|
+| Python | `nirs4all.run` with the canonical native profile and `nirs4all.predict` | 178 | 8 | $1.79 \times 10^{-10}$ |
+| R | `nirs4all_n4a_produce` and `nirs4all_n4a_predict` | 178 | 8 | $1.79 \times 10^{-10}$ |
+| GNU Octave | `nirs4all.n4aProduce` and `nirs4all.n4aPredict` | 178 | 8 | $1.79 \times 10^{-10}$ |
+| WASM | `produceN4aNative` and `predictN4aNative` | 178 | 8 | $1.79 \times 10^{-10}$ |
+
+These are output comparisons on the portable build. They establish no new
+paired timings or coverage for other compute builds, MATLAB, or reference
+packages without a qualifying SDK execution in their own language.
+
+The documented numerical exceptions concern the BEADS reference solver and
+the AirPLS reference stopping iteration on the specific archived inputs.
+Their original tolerances remain in force. A comparison with a different
+scientific operation, such as a conversion without the specified
+transmittance floor, requires a matching reference before it counts.
+
+## Supporting execution checks
+
+The direct SDK operations and low-level controller runs below are supporting
+binding evidence. Coverage for an n4a SDK or third-party SDK path requires a
+separate receipt from that language's public pipeline entry point.
 
 - The Core WASM SDK passed 23 CV and 60 holdout fixtures with exact fold membership and order. The direct splitter time and pipeline time cover distinct operations.
 - The Core Rust SDK passed 83 of 83 fold fixtures with linked Methods. Comparisons include ordered membership and a leakage audit.
@@ -107,11 +158,19 @@ Separate forwarding witnesses observed BLAS calls on 127 fixtures in each BLAS-e
 - The exact-candidate standalone CPU probe passed 3 of 3 cases.
 - The exact-candidate standalone CUDA probe passed 3 of 3 cases.
 - The Octave DAG adapter reproduced 186 held-out predictions bit for bit on each of the five builds. Eight fixtures use the in-memory training-row option for synthetic calibration data. The results-only archives contain no fitted state. Each run attests its binary64 estimator inputs.
-- The R SDK's Methods role process adapter executed calibration REFIT and fresh target-free PREDICT for the same cohort. It agreed bit for bit on 168 fixtures per build across five builds. The 18 refusals cover named block inputs and the training-row export policy.
-- Python SDK DAG callbacks passed 58 comparisons against R and Octave libraries. The Python SDK scheduled their folds and refits. Five procedure-specific fixtures use the separate Methods controls below.
+- The low-level R Methods role process adapter executed calibration REFIT and fresh target-free PREDICT for the same cohort. It agreed bit for bit on 168 fixtures per build across five builds. The 18 refusals cover named block inputs and the training-row export policy.
+- Python SDK DAG callbacks passed 58 scientific comparisons against R and Octave libraries. The Python SDK scheduled their folds and refits. Five procedure-specific fixtures use the separate Methods controls below.
 - The Python SDK DAG route passed 70 AOM and POP scenarios against their analytical or standalone controls. The 3 multibranch fixtures reproduced their standalone Methods controls bit for bit. Both MomentStack profiles reproduced their Methods controls for OOF and held-out predictions.
 - The R SDK native DAG smoke exercised CV, refit and prediction. A glmnet ridge trial used a penalty that differed after response scaling. The unpaired trial is outside the timing tables.
 
 ## Reproduction
 
 The [qualification methodology](methodology.md) and [stack qualification guide](../dev/stack_qualification.md) describe the paired workloads and receipts. The Methods checkout contains the fixture rerun commands in `parity/SCIENTIFIC_QUALIFICATION.md`. Measurements here use the exact Methods candidate and the pinned local SDK revisions above. The fold and binding-conformance counts apply to the stated entry points. An SDK can support a final fit while lacking a matching CV recipe or a controller for a specific external reference.
+
+For the Python prediction cohort with Python references, run
+`python -m benchmarks.cross_binding.rerun_prediction_fixtures --preview FIXTURES --out OUTPUT --core-sdk CORE_JS --node NODE`
+with the attested Methods library and the four numeric thread limits set to
+one. The `sdk-archives` directory contains the executed JSON pipelines and
+the public SDK exports. The comparisons and receipts are kept by method.
+References from other languages require their own SDK run. The earlier R
+and Octave library callbacks cannot fill those entries.

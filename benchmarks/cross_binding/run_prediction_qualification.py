@@ -29,6 +29,7 @@ import numpy as np
 from n4m import roles
 from n4m._ffi import lib, library_path
 from nirs4all.data import SpectroDataset
+from nirs4all.pipeline.config.component_serialization import serialize_component
 from sklearn.base import BaseEstimator, RegressorMixin, clone
 from sklearn.cross_decomposition import PLSRegression
 from sklearn.decomposition import PCA
@@ -964,8 +965,11 @@ def sdk_predictions(
     *,
     model_factory: Callable = sdk_model,
     record_refit_inputs: bool = False,
+    sdk_archive_path: Path | None = None,
 ) -> dict:
     """Return only the full-calibration refit prediction, joined by recorded sample IDs."""
+    if sdk_archive_path is not None and recipe["engine"] != "dag-ml":
+        raise ValueError(f"{case}: SDK archive requires DAG-ML execution")
     data, sample_ids = materialize_prediction_dataset(case, inputs, recipe)
     refit = None
     if record_refit_inputs:
@@ -999,23 +1003,41 @@ def sdk_predictions(
         model_config["na_policy"] = recipe["na_policy"]
     if recipe.get("fit_influence"):
         model_config["fit_influence"] = recipe["fit_influence"]
+    steps = [KFold(**folds["params"]), model_config]
+    sdk_execution = {}
     with (
         TemporaryDirectory() as work,
         warnings.catch_warnings(record=True) as caught,
         redirect_stdout(sys.stderr),
     ):
         warnings.simplefilter("always")
+        pipeline: list | str = steps
+        pipeline_path = (
+            sdk_archive_path.with_suffix(".pipeline.json")
+            if sdk_archive_path is not None else Path(work) / "pipeline.json"
+        )
+        if recipe["engine"] == "dag-ml":
+            executed_recipe = json.dumps(serialize_component(steps), allow_nan=False)
+            pipeline_path.parent.mkdir(parents=True, exist_ok=True)
+            pipeline_path.write_text(executed_recipe, encoding="utf-8")
+            pipeline = str(pipeline_path)
+            sdk_execution = {
+                "entry_point": "nirs4all.run",
+                "recipe_format": "json",
+                "recipe": executed_recipe,
+                "recipe_sha256": hashlib.sha256(executed_recipe.encode("utf-8")).hexdigest(),
+            }
         started = perf_counter()
         weights = [] if recipe.get("fit_influence") else None
         token = _WEIGHT_RECEIPTS.set(weights)
         refit_token = _REFIT_RECEIPT.set(refit)
         try:
             result = nirs4all.run(
-                [KFold(**folds["params"]), model_config],
+                pipeline,
                 data,
                 engine=recipe["engine"],
                 workspace_path=work,
-                save_artifacts=False,
+                save_artifacts=sdk_archive_path is not None,
                 save_charts=False,
                 refit=True,
                 verbose=0,
@@ -1027,6 +1049,13 @@ def sdk_predictions(
         records = result.predictions.filter_predictions(
             partition="test", fold_id="final"
         )
+        if sdk_archive_path is not None:
+            if result.execution_engine != "dag-ml":
+                raise ValueError(f"{case}: SDK archive requires DAG-ML execution")
+            result.export(sdk_archive_path)
+            sdk_execution["recipe_file"] = pipeline_path.name
+            with sdk_archive_path.open("rb") as archive:
+                sdk_execution["archive_sha256"] = hashlib.file_digest(archive, "sha256").hexdigest()
     engine_receipts = [
         json.loads(str(warning.message))
         for warning in caught
@@ -1111,6 +1140,7 @@ def sdk_predictions(
         ],
         "metrics": {"heldout_rmse": float(np.sqrt(np.mean(np.square(residuals))))},
         "engine_receipt": engine_receipt,
+        **({"sdk_execution": sdk_execution} if sdk_execution else {}),
         "elapsed_ms": elapsed_ms,
     }
 

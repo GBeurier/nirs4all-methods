@@ -40,7 +40,7 @@ def supports_recipe(path: Path) -> bool:
     )
 
 
-def measure_pair(method, scenario, records, runtime):
+def measure_pair(method, scenario, records, runtime, archive_directory):
     binding, reference = records
     if (
         binding["datasetSha256"] != reference["datasetSha256"]
@@ -52,17 +52,20 @@ def measure_pair(method, scenario, records, runtime):
     ):
         raise ValueError("Archived operands identify different data, scope or roles")
     inputs = binding["dataset"]
+    archive_directory.mkdir(parents=True)
     runs = []
     for record in records:
         run = record["run"]
         recipe = {**record["recipe"], "engine": "dag-ml"}
-        result = sdk_predictions(scenario, inputs, recipe)
+        archive_path = archive_directory / f"{run['role']}.n4a"
+        result = sdk_predictions(scenario, inputs, recipe, sdk_archive_path=archive_path)
         measured = {
             **runtime,
             "fixture_dataset_sha256": binding["datasetSha256"],
             "fixture_archive_sha256": record["sha256"],
             "source_recipe_engine": record["recipe"]["engine"],
             "engine_receipt": result.pop("engine_receipt"),
+            "sdk_execution": {**result.pop("sdk_execution"), "archive_file": archive_path.name},
             "elapsed_ms": result.pop("elapsed_ms"),
             "timing_scope": TIMING_SCOPE,
         }
@@ -158,7 +161,8 @@ def main():
                     })
                     continue
                 try:
-                    case = measure_pair(method, scenario, pair, runtime)
+                    case = measure_pair(method, scenario, pair, runtime,
+                                        args.out / "sdk-archives" / method / scenario)
                 except (ArithmeticError, ImportError, KeyError, RuntimeError, TypeError, ValueError) as error:
                     observations.append({
                         **identity, "status": "refused",
