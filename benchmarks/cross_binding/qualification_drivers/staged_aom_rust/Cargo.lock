@@ -54,7 +54,7 @@ dependencies = [
 
 [[package]]
 name = "dag-ml-core"
-version = "0.8.0"
+version = "0.8.3"
 dependencies = [
  "indexmap",
  "serde",
