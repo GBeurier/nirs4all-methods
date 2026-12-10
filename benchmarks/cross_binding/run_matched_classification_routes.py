@@ -29,6 +29,7 @@ import zipfile
 from dataclasses import asdict
 from pathlib import Path
 
+from benchmarks.cross_binding.execution_host import execution_host
 from benchmarks.cross_binding.pipeline_qualification import (
     classification_check,
     collect,
@@ -100,12 +101,17 @@ def worker(job: Path) -> None:
     native["build_capabilities"] = asdict(build_capabilities())
     sdk["engine"] = recipe["engine"]
     fields = plan.get("fields")
-    outputs, receipt, _ = sdk_classify(
+    outputs, receipt, elapsed = sdk_classify(
         plan["case"], plan["inputs"], recipe, None if fields is None else tuple(fields)
     )
     step = recipe["pipeline"][-1]
     # The build stamp identifies the SDK process's libn4m for every operand.
-    runtime = {**native, **sdk, "engine_receipt": receipt}
+    runtime = {
+        **native, **sdk, "engine_receipt": receipt,
+        "elapsed_ms": elapsed,
+        "timing_host": execution_host(),
+        "timing_scope": "One Python SDK stratified CV, refit and classification output capture",
+    }
     if step["operand"] == "binding":
         runtime["effective_input_raw_f64le_sha256"] = {
             key: raw_f64le_sha256(value)
@@ -204,7 +210,12 @@ def run_case(args: argparse.Namespace) -> bool:
     ):
         raise ValueError("The archived dataset members differ from the Core fingerprint")
     inputs = json.loads(dataset_bytes)
-    engine = default_engine(method)
+    engine = "dag-ml" if args.strict_dag else default_engine(method)
+    if args.strict_dag and any(
+        item["run"]["runtime"].get("engine_receipt", {}).get("engine") != engine
+        for item in (source, reference_source)
+    ):
+        raise ValueError("Both sealed source runs must attest strict DAG-ML execution")
     recipe = case_recipe(method, case, "binding", engine)
     reference_recipe = case_recipe(method, case, "reference", engine)
     if reference_id != "python-reference":
@@ -308,7 +319,7 @@ def run_case(args: argparse.Namespace) -> bool:
     archived_versions = reference_source["run"]["runtime"]["reference_versions"]
     evidence_sets = {"evidence": (runs, "matched-routes")}
     reference = reference_source["result"]
-    if reference_id == "python-reference":
+    if reference_id == "python-reference" and not args.strict_dag:
         reference_job = args.out / "reference-job.json"
         write_json(
             reference_job,
@@ -417,6 +428,8 @@ def main() -> int:
     parser.add_argument("--scenario", required=True)
     parser.add_argument("--node", default="node")
     parser.add_argument("--revision", required=True)
+    parser.add_argument("--strict-dag", action="store_true",
+                        help="Measure the build variants of an attested DAG-ML pair")
     parser.add_argument("--auditor", type=Path)
     parser.add_argument("--standalone-cpp", help="Frozen n4m_qualify_predict to probe")
     parser.add_argument(
