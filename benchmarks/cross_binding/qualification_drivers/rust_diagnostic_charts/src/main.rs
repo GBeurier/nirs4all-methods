@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 use nirs4all::n4a::OwnerIdentity;
 use nirs4all::n4a_physical::N4aMemoryBudget;
@@ -60,6 +61,7 @@ fn run(dir: &Path, library: &Path, mode: &str) -> Result<()> {
     let jobs: Vec<Workload> =
         serde_json::from_slice(&fs::read(dir.join("initial-workload.json"))?)?;
     let mut cases = Vec::new();
+    let mut timings = Vec::new();
     for job in jobs {
         let bytes = fs::read(dir.join(&job.input))?;
         if bytes.len() % 8 != 0 || digest(&bytes) != job.sha {
@@ -79,13 +81,21 @@ fn run(dir: &Path, library: &Path, mode: &str) -> Result<()> {
             let dsl: Value = serde_json::from_str(&job.dsl)?;
             let step = &dsl["steps"][0]["terminal_procedures"][0];
             let operator = step["operator"].as_str().ok_or("procedure operator")?;
-            let handler = host.procedures.get(operator).ok_or("unregistered procedure")?;
+            let handler = host
+                .procedures
+                .get(operator)
+                .ok_or("unregistered procedure")?;
             let params: BTreeMap<String, Value> = serde_json::from_value(step["params"].clone())?;
             let samples: Vec<dag_ml_core::SampleId> =
                 serde_json::from_value(json!(source.sample_ids))?;
+            let started = Instant::now();
             let outputs = handler(&params, &source.x, source.cols, &samples)?;
-            cases.push(json!({"method": job.method, "id": job.id, "outputs": outputs,
-                              "input_sha256": job.sha, "library_sha256": binary}));
+            timings.push(json!({"method": job.method, "id": job.id,
+                                "elapsed_ms": started.elapsed().as_secs_f64() * 1000.0}));
+            cases.push(
+                json!({"method": job.method, "id": job.id, "outputs": outputs,
+                              "input_sha256": job.sha, "library_sha256": binary}),
+            );
             continue;
         }
         let archive = archive_root.join(format!("{}.n4a", job.id));
@@ -96,7 +106,10 @@ fn run(dir: &Path, library: &Path, mode: &str) -> Result<()> {
                 training_sample_ids: &source.sample_ids,
                 package_id: &format!("package:n4m.initial.{}", job.id),
             };
+            let started = Instant::now();
             let chart = run_procedure_charts_with_host(recipe, &source, &host)?;
+            timings.push(json!({"method": job.method, "id": job.id,
+                                "elapsed_ms": started.elapsed().as_secs_f64() * 1000.0}));
             let matrix = OwnerIdentity {
                 owner: "nirs4all-methods".into(),
                 schema: "nirs4all-methods.pipeline-qualification.f64le".into(),
@@ -147,20 +160,28 @@ fn run(dir: &Path, library: &Path, mode: &str) -> Result<()> {
         }
         cases.push(json!({"method": job.method, "id": job.id, "outputs": result.outputs,
                          "archive_sha256": digest(&archive_bytes), "controller_version": chart.runtime.controller_version,
-                         "linkage": chart.runtime.linkage}));
+                         "linkage": chart.runtime.linkage, "library_sha256": binary}));
         println!("{}: pass", job.id);
     }
     fs::write(
         dir.join(format!("initial-{mode}.json")),
         serde_json::to_vec_pretty(&cases)?,
     )?;
+    if mode != "replay" {
+        fs::write(
+            dir.join(format!("initial-{mode}-timing.json")),
+            serde_json::to_vec(&timings)?,
+        )?;
+    }
     Ok(())
 }
 
 fn main() -> Result<()> {
     let args: Vec<_> = env::args_os().skip(1).collect();
     let [dir, library, mode] = args.as_slice() else {
-        return Err("Usage: n4m-rust-diagnostic-charts EVIDENCE_DIR LIBN4M run|replay|direct".into());
+        return Err(
+            "Usage: n4m-rust-diagnostic-charts EVIDENCE_DIR LIBN4M run|replay|direct".into(),
+        );
     };
     let mode = mode
         .to_str()

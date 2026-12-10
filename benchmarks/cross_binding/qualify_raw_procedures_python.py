@@ -134,20 +134,22 @@ class Scope:
 
     def envelope(self) -> dict[str, Any]:
         """Training envelope: attested raw-input content, no target proof."""
-        training = relations(self.ids)
-        return {
-            "schema_version": 1,
-            "schema_fingerprint": canonical({
-                "artifact_schema": self.dataset_identity["schema"],
-                "schema_version": self.dataset_identity["schema_version"],
-                "field": "fit.x", "dtype": "float64", "width": int(self.x.shape[1])}),
-            "plan_fingerprint": canonical({"container_id": self.container_id, "member": "dataset.json",
-                                           "view": "fit.x"}),
-            "relation_fingerprint": dag_ml.sample_relation_set_fingerprint_json(json.dumps(training)),
-            "coordinator_relations": training,
-            "data_content_fingerprint": self.dataset_identity["fingerprint"],
-            "target_content_fingerprint": None,
-        }
+        return raw_input_envelope(self.dataset_identity, self.container_id, self.ids, self.x.shape[1])
+
+
+def raw_input_envelope(identity: dict, container_id: str, ids: list[str], width: int) -> dict:
+    training = relations(ids)
+    return {
+        "schema_version": 1,
+        "schema_fingerprint": canonical({
+            "artifact_schema": identity["schema"], "schema_version": identity["schema_version"],
+            "field": "fit.x", "dtype": "float64", "width": int(width)}),
+        "plan_fingerprint": canonical({"container_id": container_id, "member": "dataset.json", "view": "fit.x"}),
+        "relation_fingerprint": dag_ml.sample_relation_set_fingerprint_json(json.dumps(training)),
+        "coordinator_relations": training,
+        "data_content_fingerprint": identity["fingerprint"],
+        "target_content_fingerprint": None,
+    }
 
 
 def build_dsl(envelope: dict[str, Any], method: str, params: dict[str, Any]) -> dict[str, Any]:

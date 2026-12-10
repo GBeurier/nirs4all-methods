@@ -11,12 +11,13 @@ if (!coreRoot || !cohort || !chartPath || !['run', 'replay', 'direct'].includes(
   throw new Error('Usage: node core_wasm_diagnostic_charts.mjs CORE_ROOT EVIDENCE_DIR run|replay|direct DAG_CHART');
 }
 const chart = await import(pathToFileURL(chartPath));
-const core = await import(pathToFileURL(join(coreRoot, 'src/index.js')));
-const methods = await core.loadMethodsWasm();
+const methodsDist = join(coreRoot, 'node_modules/@nirs4all/methods/dist');
+const core = mode === 'direct' ? null : await import(pathToFileURL(join(coreRoot, 'src/index.js')));
+const methods = core ? await core.loadMethodsWasm() : await import(pathToFileURL(join(methodsDist, 'index.js')));
+if (!core) await methods.loadModule();
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const jobs = JSON.parse(readFileSync(join(cohort, 'initial-workload.json')));
 const attestation = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).update(readFileSync(chartPath));
-const methodsDist = join(coreRoot, 'node_modules/@nirs4all/methods/dist');
 if (jobs.some(job => job.method === 'diagnostics.explain.model_agnostic')) {
   for (const file of ['explain.js', 'estimatorRoles.js', 'estimatorRolesGenerated.js']) {
     attestation.update(readFileSync(join(methodsDist, file)));
@@ -199,6 +200,7 @@ const chartAdapter = { N4mWasmProcedureChartController: class extends chart.N4mW
 const wasm = join(methodsDist, 'n4m.wasm');
 const opts = { chartAdapter, methods, methodsWasmSha256: sha(readFileSync(wasm)) };
 const results = [];
+const timings = [];
 const archives = join(cohort, 'initial-archives');
 if (mode !== 'direct') mkdirSync(archives, { recursive: true });
 for (const job of jobs) {
@@ -209,7 +211,9 @@ for (const job of jobs) {
     new Uint8Array(data.buffer).set(bytes);
     const params = JSON.parse(job.dsl).steps[0].terminal_procedures[0].params;
     if (mode === 'direct') {
+      const started = performance.now();
       const outputs = JSON.parse(chart.n4mProcedureOutputsJson(run(params, matrix(data, job.width))));
+      timings.push({ method: job.method, id: job.id, elapsed_ms: performance.now() - started });
       results.push({ method: job.method, id: job.id, outputs, input_sha256: job.sha,
         wasm_sha256: opts.methodsWasmSha256, node: process.version });
       continue;
@@ -218,8 +222,10 @@ for (const job of jobs) {
     const archive = join(archives, job.id + '.n4a');
     let fresh;
     if (mode === 'run') {
+      const started = performance.now();
       fresh = await core.runProcedureCharts({ dsl: job.dsl, trainingEnvelope: job.envelope,
         trainingSampleIds: job.ids, packageId: 'package:n4m.initial.' + job.id }, source, opts);
+      timings.push({ method: job.method, id: job.id, elapsed_ms: performance.now() - started });
       assert.equal(JSON.parse(fresh.packageJson).artifacts.length, 0);
       const sealed = await core.sealProcedureChartResults(fresh, { inputs: [
         { id: 'dataset', identity: job.dataset },
@@ -246,4 +252,5 @@ for (const job of jobs) {
   }
 }
 writeFileSync(join(cohort, 'initial-' + mode + '.json'), JSON.stringify(results, null, 2));
+if (mode !== 'replay') writeFileSync(join(cohort, 'initial-' + mode + '-timing.json'), JSON.stringify(timings));
 process.exitCode = results.some(x => x.error) ? 1 : 0;
