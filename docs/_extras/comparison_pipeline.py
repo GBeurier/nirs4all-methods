@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 from zipfile import ZipFile
 
+from comparison_archive_timings import project_archive_timings
 from comparison_direct import (
     augmentation_reference_identity,
     live_diagnostic_identity,
@@ -313,6 +314,7 @@ def configure_pipeline_preview(views, public_revision=None, evidence_revision=No
             view["caption"] += f" · {extra} matched CLI runs"
     if root:
         add_reference_checks(root, cases)
+        project_archive_timings(root, cases, (method for view in views.values() for method in view["methods"]))
     return root, cases
 
 

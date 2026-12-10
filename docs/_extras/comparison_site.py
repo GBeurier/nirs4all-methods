@@ -339,6 +339,48 @@ def _raw_html(markup):
     return f"```{{raw}} html\n{markup}\n```"
 
 
+def _catalog_timings(renderer, methods):
+    """Use the same reference timing as the interactive catalog cards."""
+    program = """
+        import {readFileSync} from "node:fs";
+        const {nativeReferenceScore} = await import(new URL("./canonicalReference.js", process.argv[1]));
+        const {compactNumber} = await import(new URL("./measurementDisplay.js", process.argv[1]));
+        const methods = JSON.parse(readFileSync(0, "utf8"));
+        process.stdout.write(JSON.stringify(Object.fromEntries(methods.flatMap(method => {
+            if (!method.documentation?.startsWith("methods/") || !method.canonicalReference) return [];
+            const timing = nativeReferenceScore(method, false)?.timing;
+            const label = method.canonicalReference.kind === "native" ? "1× · C++ baseline"
+                : timing ? `${compactNumber(timing.multiplier)}×` : "No matched timing";
+            return [[method.documentation.slice(8, -5), label]];
+        }))));
+    """
+    result = subprocess.run(
+        ["node", "--input-type=module", "-e", program, renderer.resolve().as_uri()],
+        input=json.dumps(methods, ensure_ascii=False, allow_nan=False),
+        capture_output=True, text=True, encoding="utf-8", timeout=60, check=True,
+    )
+    return json.loads(result.stdout)
+
+
+def _add_catalog_timings(source, timings):
+    """Add the measured ratios to the generated documentation index."""
+    source = source.replace(
+        "# Methods catalogue\n",
+        '# Methods catalogue\n\n<p>Reference times are shown relative to direct C++ on matched inputs. '
+        '<a href="../index.html">Open the interactive method catalog</a>.</p>\n',
+        1,
+    )
+    source = source.replace("| Method | Fully-qualified name |", "| Method | Reference time vs C++ | Fully-qualified name |")
+    source = source.replace("|--------|----------------------|-----------|------|",
+                            "|--------|----------------------|----------------------|-----------|------|")
+    return re.sub(
+        r"^(\| \[`[^`]+`\]\(([^/()]+)\.md\) \|)(?= .*\|$)",
+        lambda match: match[1] + f" <span aria-hidden=\"true\">⏱</span> {timings[match[2]]} |"
+        if match[2] in timings else match[1] + " — |",
+        source, flags=re.MULTILINE,
+    )
+
+
 def _install_method_evidence(app, views, protocols, renderer):
     """Render the same recorded operands on scientific pages, including absent evidence."""
     from method_benchmark_tables import replace_benchmark_section
@@ -354,6 +396,7 @@ def _install_method_evidence(app, views, protocols, renderer):
                     method_scenarios[(key, method["id"])] = method
 
     tables = {}
+    catalog_timings = {}
 
     def prepare(builder_app):
         if builder_app.builder.format == "html" and method_scenarios:
@@ -362,8 +405,13 @@ def _install_method_evidence(app, views, protocols, renderer):
                 _render_documentation_tables(renderer, list(method_scenarios.values())),
                 strict=True,
             ))
+            if published := views.get("predict"):
+                catalog_timings.update(_catalog_timings(renderer, published["methods"]))
 
     def inject(_, docname, source):
+        if docname == "methods/index" and catalog_timings:
+            source[0] = _add_catalog_timings(source[0], catalog_timings)
+            return
         if docname not in by_page:
             return
         blocks = ["### Benchmarks", ""]
