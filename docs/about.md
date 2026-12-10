@@ -48,6 +48,7 @@ architecture/ordered_search_space
 native-default-r2
 benchmarks/index
 benchmarks/overview
+benchmarks/local-qualification-1-6-1
 benchmarks/methodology
 benchmarks/representative_nirs_pca
 landing/dashboard
