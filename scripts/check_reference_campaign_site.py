@@ -12,6 +12,7 @@ from pathlib import Path
 from statistics import geometric_mean, mean
 
 SCHEMA = "nirs4all-methods.anchored-campaign.v1"
+CLI_TIMINGS = "reference-cli-timings.json.gz"
 
 
 def check(site: Path, expected_digest: str) -> None:
@@ -27,6 +28,17 @@ def check(site: Path, expected_digest: str) -> None:
         raise ValueError(
             "The published campaign must attest the active numerical policy"
         )
+    timing_path = report.with_name(CLI_TIMINGS)
+    if timing_path.is_file():
+        timings = json.loads(gzip.decompress(timing_path.read_bytes()))
+        if (
+            timings.get("schema") != "nirs4all-methods.reference-cli-timings.v1"
+            or timings.get("campaign_sha256") != expected_digest
+        ):
+            raise ValueError("The published CLI timing receipt names another campaign")
+        cli_timings = timings["methods"]
+    else:
+        cli_timings = {}
     matrix = (site / "validation.html").read_text(encoding="utf-8")
     methods = re.findall(r'<tr data-status="([^"]+)" data-method="([^"]+)"', matrix)
     if not methods or len({method for _, method in methods}) != len(methods):
@@ -116,6 +128,7 @@ def check(site: Path, expected_digest: str) -> None:
         ):
             raise ValueError(f"Incorrect reference/binding ratio for {method}")
         cli_pairs = {}
+        cli_operands = {}
         for row in details["rows"]:
             operands = row["left"], row["right"]
             if row["relation"] == "third_party" and row["left"]["role"] == "reference":
@@ -138,10 +151,26 @@ def check(site: Path, expected_digest: str) -> None:
                 json.dumps(row["validation"], sort_keys=True),
             )
             actual[key] += 1
-            if row["mode"] == "cli" and row["relation"] == "reference" and row["timing_paired"]:
+            if row["mode"] == "cli" and row["relation"] == "reference":
+                key = row["fixture"], row["fixture_sha256"], *endpoints
+                cli_operands[key] = operands
                 native, reference = (elapsed for elapsed, _ in clocks)
-                if native > 0 and reference > 0:
-                    cli_pairs[(row["fixture"], row["fixture_sha256"], *endpoints)] = reference / native
+                if row["timing_paired"] and native > 0 and reference > 0:
+                    cli_pairs[key] = reference / native
+        warmed = [
+            {**pair, "ratio": pair["reference_ms"] / pair["native_ms"]}
+            for pair in cli_timings.get(method, ())
+        ]
+        if details["cli_timing_pairs"] != warmed:
+            raise ValueError(f"The details differ from the paired CLI receipts for {method}")
+        if warmed:
+            cli_pairs.clear()
+        for pair in warmed:
+            key = pair["fixture"], pair["fixture_sha256"], pair["native"], pair["reference"]
+            native, reference = cli_operands[key]
+            if native["output_sha256"] != pair["native_output"] or reference["output_sha256"] != pair["reference_output"]:
+                raise ValueError(f"The CLI clocks are not bound to the compared outputs for {method}/{key}")
+            cli_pairs[key] = pair["ratio"]
         for mode, paired in (("cli", cli_pairs.values()), ("sdk", ratios)):
             score = details["method"]["scores"][mode]
             ratio = geometric_mean(paired) if paired else None

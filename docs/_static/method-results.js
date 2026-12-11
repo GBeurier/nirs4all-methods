@@ -78,6 +78,14 @@
         const rows = data.rows.map((row, index) => describe(row, index, labels));
         const unpaired = data.unpaired.map((run, index) => describeRun(run, index, labels));
         const sdkTimings = data.sdk_timing_pairs || [];
+        const cliTimings = data.cli_timing_pairs || [];
+        const pairedCLI = new Set(cliTimings.map(pair => `${pair.fixture_sha256}/${pair.fixture}/${pair.reference}`));
+        for (const row of rows) {
+            if (row.mode === "cli" && row.type === "reference"
+                && pairedCLI.has(`${row.fixture_sha256}/${row.fixture}/${row.implementation.id}`)) {
+                row.pairedCLI = true;
+            }
+        }
         renderSummary(card, rows, unpaired);
         renderSettings(card, rows, unpaired, labels);
         renderGaps(data.gaps);
@@ -119,7 +127,8 @@
         function render() {
             fixtureSummary.textContent = fixture.value ? `Fixture · ${fixture.value}` : `All fixtures (${fixtures.length})`;
             renderFixtureSettings(data.fixture_settings || {});
-            renderSdkTimings(sdkTimings);
+            renderTimingPairs("cli", cliTimings);
+            renderTimingPairs("sdk", sdkTimings);
             const keep = item => (!fixture.value || item.fixture === fixture.value) && (!types.value || item.type === types.value);
             const selected = rows.filter(row => keep(row) && (!verdict.value || row.status === verdict.value));
             const others = verdict.value ? [] : unpaired.filter(keep);
@@ -130,6 +139,11 @@
             remember();
         }
         for (const group of [fixturesGroup, verdictGroup, typeGroup]) group.addEventListener("change", render);
+        content.addEventListener("click", event => {
+            if (event.target.closest('a[href="#method-result-cli-timings"]')) {
+                root.querySelector("#method-result-cli-timings").open = true;
+            }
+        });
         content.hidden = false;
         render();
         if (!rows.length && !unpaired.length) status.textContent = "Matched C++ runs are pending for this method.";
@@ -207,6 +221,9 @@
     }
     function ratioCell(item, span) {
         const attributes = span > 1 ? ` rowspan="${span}"` : "";
+        if (item.pairedCLI) {
+            return `<td class="n4c-num n4c-ratio"${attributes}><a href="#method-result-cli-timings">Paired CLI timings</a></td>`;
+        }
         if (item.ratio == null) {
             const note = item.mode === "sdk" ? "see same-SDK timings" : "different timing boundaries";
             return `<td class="n4c-num n4c-ratio is-unpaired"${attributes}>—<span class="n4c-sr"> ${note}</span></td>`;
@@ -214,7 +231,8 @@
         return `<td class="n4c-num n4c-ratio"${attributes}>${HOURGLASS}<span class="n4c-sr">time relative to portable C++ </span>${multiplier(item.ratio)}</td>`;
     }
     function verdictCell(row) {
-        const reason = row.reason ? `<small class="n4c-reason">${escape(row.reason)}</small>` : "";
+        const explanation = row.explanation || row.reason;
+        const reason = explanation ? `<small class="n4c-reason">${escape(explanation)}</small>` : "";
         return `<td class="n4c-verdict">${badge(row.status, VERDICTS)}${reason}</td>`;
     }
     function renderMode(section, selected, others) {
@@ -361,6 +379,12 @@
         if (card.notes?.length) {
             const notes = root.querySelector("#method-result-notes");
             notes.textContent = card.notes.join(" ");
+            if (card.study) {
+                const link = document.createElement("a");
+                link.textContent = card.study.label;
+                link.href = card.study.url;
+                notes.append(" ", link);
+            }
             notes.hidden = false;
         }
         const doc = root.querySelector("#method-result-doc");
@@ -490,13 +514,13 @@
         const score = check.score == null ? "—" : number(check.score);
         return `<td class="n4c-num" title="${escape(rule)}"><b>${score}</b><small>${escape(rule)}</small></td>`;
     }
-    function renderSdkTimings(pairs) {
-        const table = root.querySelector("#method-result-sdk-timings");
+    function renderTimingPairs(mode, pairs) {
+        const table = root.querySelector(`#method-result-${mode}-timings`);
         const matching = pairs.filter(pair => !fixture.value || pair.fixture === fixture.value);
         table.hidden = matching.length === 0;
         table.querySelector("tbody").innerHTML = matching.map(pair =>
-            `<tr><th scope="row">${escape(pair.fixture)}</th><td>${escape(pair.language)}<small>${pair.samples > 1 ? `Median of ${pair.samples} runs` : "One paired run"}</small></td>`
-            + `<td>${milliseconds(pair.reference_ms)}</td><td>${milliseconds(pair.binding_ms)}</td>`
+            `<tr><th scope="row">${escape(pair.fixture)}</th><td>${escape(pair.scope || pair.language)}<small>${pair.samples > 1 ? `Median of ${pair.samples} runs` : "One paired run"}</small></td>`
+            + `<td>${milliseconds(pair.reference_ms)}</td><td>${milliseconds(pair.native_ms ?? pair.binding_ms)}${pair.native_route ? `<small>${escape(pair.native_route)}</small>` : ""}</td>`
             + `<td>${multiplier(pair.ratio)}</td></tr>`
         ).join("");
     }

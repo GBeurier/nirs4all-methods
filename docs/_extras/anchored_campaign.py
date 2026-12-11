@@ -19,9 +19,33 @@ from benchmarks.cross_binding.pair_reference_sdk_timings import (
 )
 from benchmarks.cross_binding.report_anchored_campaign import VERSION
 
+VALIDATION_STUDIES = {
+    "preprocessing.baselines.airpls": ("AirPLS precision study", "airpls_stopping"),
+    "preprocessing.baselines.beads": ("BEADS solver study", "beads_solver_sensitivity"),
+}
+FAILURE_SECTIONS = {
+    "aom_pop.linear_ridge_stack": "aom-linear-ridge-stack",
+    "models.pls.kernel": "kernel-pls",
+    "models.heads.pls_glm": "pls-glm",
+    "utilities.q_residuals": "q-residuals",
+    "models.specialized.gpr_pls": "gpr-pls",
+    "models.multiblock.on_pls": "onpls",
+    "models.ensembles.moment_stack": "momentstack",
+}
+
+WARNING_EXPLANATIONS = {
+    "Roundoff changes the reference stopping iteration on a spectrum with two zero residuals. See the AirPLS precision study.":
+        "pybaselines rounds two zero residuals below zero and takes an extra iteration. n4m agrees with the high-precision control.",
+    "The authored Octave solver amplifies rounding on uniform spectra. See the BEADS solver study.":
+        "The authors’ MATLAB code, run in GNU Octave, amplifies rounding in its sparse normal-equation solve. n4m agrees with the high-precision control.",
+    "SciPy's sparse solve amplifies rounding on the uniform fixture. See the BEADS solver study.":
+        "pybaselines’ SciPy sparse normal-equation solve amplifies rounding on the uniform fixture.",
+}
+
 PUBLIC_DATA = "anchored-campaign.json.gz"
 FIXTURE_SETTINGS = "reference-fixture-settings.json.gz"
 SDK_TIMINGS = "reference-sdk-timings.json.gz"
+CLI_TIMINGS = "reference-cli-timings.json.gz"
 STATUS = {
     "pass": "Pass",
     "warning": "Warning",
@@ -297,7 +321,7 @@ def _reference(run, method):
     return ("Python" if language == "python" else language), implementation
 
 
-def _stats(records, identifier, sdk_ratios=None):
+def _stats(records, identifier, paired):
     deltas_by_metric = defaultdict(list)
     for row in records:
         if row["delta"] is not None:
@@ -317,20 +341,7 @@ def _stats(records, identifier, sdk_ratios=None):
             metric = max(candidates, key=lambda name: len(deltas_by_metric[name]))
     if metric is None and len(deltas_by_metric) == 1:
         metric = next(iter(deltas_by_metric))
-    ratios = {
-        (
-            row["fixture_sha256"],
-            row["fixture"],
-            row["left"]["id"],
-            row["right"]["id"],
-        ): row["right"]["elapsed_ms"] / row["left"]["elapsed_ms"]
-        for row in records
-        if row.get("timing_paired", True)
-        and row["right"]["elapsed_ms"] > 0
-        and row["left"]["elapsed_ms"] > 0
-    }
     delta = mean(deltas_by_metric[metric]) if metric else None
-    paired = ratios.values() if sdk_ratios is None else sdk_ratios
     speed = geometric_mean(paired) if paired else None
     worst_budget = max(
         (score for row in records if (score := row.get("validation", {}).get("score")) is not None),
@@ -425,6 +436,45 @@ def _sdk_timing_pairs(identifier, cases, canonical, timings):
                     "ratio": reference_ms / binding_ms,
                     "samples": pair.get("samples", 1),
                 })
+    return pairs
+
+
+def _load_cli_timings(docs, campaign):
+    path = docs / "benchmarks" / CLI_TIMINGS
+    if not path.is_file() or not campaign.is_file():
+        return {}
+    data = json.loads(gzip.decompress(path.read_bytes()))
+    if data["schema"] != "nirs4all-methods.reference-cli-timings.v1":
+        raise ValueError(f"Unsupported paired CLI timing schema in {path}")
+    if data["campaign_sha256"] != hashlib.sha256(campaign.read_bytes()).hexdigest():
+        if os.environ.get("N4M_ANCHORED_CAMPAIGN"):
+            return {}
+        raise ValueError(f"The CLI times in {path} name another campaign")
+    return data["methods"]
+
+
+def _cli_timing_pairs(identifier, rows, timings):
+    references = {
+        (row["fixture"], row["fixture_sha256"], row["left"]["id"], row["right"]["id"]):
+        (row["left"], row["right"])
+        for row in rows if row["mode"] == "cli" and row["relation"] == "reference"
+    }
+    pairs = {}
+    for pair in timings.get(identifier, ()):
+        key = pair["fixture"], pair["fixture_sha256"], pair["native"], pair["reference"]
+        if key in pairs or key not in references:
+            raise ValueError(f"No unique reference comparison for {identifier}/{key}")
+        native, reference = references[key]
+        if (
+            pair["native_output"] != native["output_sha256"]
+            or pair["reference_output"] != reference["output_sha256"]
+            or pair["samples"] < 3
+            or not pair["scope"]
+            or not all(math.isfinite(pair[name]) and pair[name] > 0
+                       for name in ("native_ms", "reference_ms"))
+        ):
+            raise ValueError(f"Invalid paired CLI timing for {identifier}/{key}")
+        pairs[key] = {**pair, "ratio": pair["reference_ms"] / pair["native_ms"]}
     return pairs
 
 
@@ -582,6 +632,7 @@ def build_catalog(docs, methods):
 
     campaign = case_file(docs)
     timings = _load_sdk_timings(docs, campaign)
+    cli_timings = _load_cli_timings(docs, campaign)
     groups = defaultdict(list)
     for case in _load_cases(campaign):
         groups[case["method"]].append(case)
@@ -645,9 +696,21 @@ def build_catalog(docs, methods):
                         "fixture_sha256": case["fixture_sha256"],
                         "hardware": case["host"]["cpu_model"],
                         "verdict": STATUS[edge["status"]],
+                        **({"explanation": WARNING_EXPLANATIONS[edge["reason"]]}
+                           if edge["status"] == "warning" and edge.get("reason") in WARNING_EXPLANATIONS else {}),
                     }
                 )
         sdk_pairs = _sdk_timing_pairs(identifier, cases, canonical, timings)
+        cli_pairs = _cli_timing_pairs(identifier, rows, cli_timings)
+        cli_ratios = {
+            (row["fixture"], row["fixture_sha256"], row["left"]["id"], row["right"]["id"]):
+            row["right"]["elapsed_ms"] / row["left"]["elapsed_ms"]
+            for row in rows
+            if row["mode"] == "cli" and row["relation"] == "reference" and row["timing_paired"]
+            and row["left"]["elapsed_ms"] > 0 and row["right"]["elapsed_ms"] > 0
+        }
+        if cli_pairs:
+            cli_ratios = {key: pair["ratio"] for key, pair in cli_pairs.items()}
         modes = {
             mode: _stats(
                 [
@@ -656,7 +719,7 @@ def build_catalog(docs, methods):
                     if row["mode"] == mode and row["relation"] == "reference"
                 ],
                 identifier,
-                [pair["ratio"] for pair in sdk_pairs] if mode == "sdk" else None,
+                [pair["ratio"] for pair in sdk_pairs] if mode == "sdk" else list(cli_ratios.values()),
             )
             for mode in ("cli", "sdk")
         }
@@ -698,9 +761,11 @@ def build_catalog(docs, methods):
                 method["family"], method["family"].replace("_", " ").capitalize()
             ),
             "fixtures": len(cases),
-            "notes": sorted({
-                row["reason"] for row in rows if row["status"] in {"warning", "fail"} and row.get("reason")
-            }),
+            "notes": list(dict.fromkeys(
+                row.get("explanation", row["reason"])
+                for row in rows if row["status"] in {"warning", "fail"} and row.get("reason")
+            )),
+            "study": None,
             "reference": canonical,
             "status": status,
             "original": original,
@@ -709,6 +774,13 @@ def build_catalog(docs, methods):
             "matrix": _matrix_cells(rows, cases),
             "details": "method-results.html?" + urlencode({"method": identifier}),
         }
+        if status == "warning" and (study := VALIDATION_STUDIES.get(identifier)):
+            card["study"] = {"label": study[0], "url": f"parity/{study[1]}.html"}
+        elif status == "fail" and (section := FAILURE_SECTIONS.get(identifier)):
+            card["study"] = {
+                "label": "Divergence analysis",
+                "url": f"parity/campaign_divergences.html#{section}",
+            }
         catalog.append(card)
         if len(counts) > 1 and canonical is None:
             gaps.append(
@@ -759,6 +831,7 @@ def build_catalog(docs, methods):
             "unpaired": unpaired,
             "gaps": gaps,
             "sdk_timing_pairs": sdk_pairs,
+            "cli_timing_pairs": list(cli_pairs.values()),
             "fixture_settings": fixture_settings,
             # Display names for independent implementations; the rows keep the recorded identities.
             "labels": labels,
@@ -839,6 +912,8 @@ def campaign_summary(card, prefix="../"):
     details = escape(prefix + card["details"], quote=True)
     matrix = escape(f"{prefix}validation.html#{card['id']}", quote=True)
     notes = "".join(f"<li>{escape(note)}</li>" for note in card.get("notes", ()))
+    if study := card.get("study"):
+        notes += f'<li><a href="{escape(prefix + study["url"], quote=True)}">{escape(study["label"])}</a></li>'
     return (
         f'<details class="n4c-doc-campaign" data-status="{card["status"]}">'
         f'<summary><span class="n4c-doc-title">Reference campaign</span> '

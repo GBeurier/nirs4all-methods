@@ -38,9 +38,19 @@
       <div class="n4c-modes is-wide" id="method-result-scores"></div>
       <dl class="n4c-facts" id="method-result-facts"></dl>
     </section>
+    <details class="n4c-definition" id="method-result-cli-timings" hidden>
+      <summary>Paired CLI timings</summary>
+      <p>These times cover the direct calls on the matched fixtures after warm-up. Input transfer, process startup and output export are outside the clocks.</p>
+      <div class="n4-validation-scroll" role="region" aria-label="Paired CLI timing pairs" tabindex="0">
+        <table class="campaign-detail-table">
+          <thead><tr><th scope="col">Fixture</th><th scope="col">Operation</th><th scope="col">Reference</th><th scope="col">Portable C++</th><th scope="col">Ratio</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </details>
     <details class="n4c-definition" id="method-result-sdk-timings" hidden>
       <summary>Same-SDK timings</summary>
-      <p>The reference time is divided by the time of the language’s n4m binding. Each pair uses the same SDK and fixture.</p>
+      <p>Both clocks include the SDK work in the same pipeline and fixture. The ratio divides the reference time by the n4m binding time.</p>
       <div class="n4-validation-scroll" role="region" aria-label="Same-SDK timing pairs" tabindex="0">
         <table class="campaign-detail-table">
           <thead><tr><th scope="col">Fixture</th><th scope="col">SDK</th><th scope="col">Reference</th><th scope="col">n4m binding</th><th scope="col">Ratio</th></tr></thead>

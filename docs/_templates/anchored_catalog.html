@@ -91,7 +91,7 @@
     {% else %}
     <p class="n4c-ident is-original"><span class="n4c-vs">vs</span><span class="n4c-desc">External reference pending</span></p>
     {% endif %}
-    {% if method.notes %}<p class="n4c-note">{{ method.notes[0] | e }}</p>{% endif %}
+    {% if method.notes %}<p class="n4c-note">{{ method.notes[0] | e }}{% if method.study %} <a href="{{ method.study.url | e }}">{{ method.study.label | e }}</a>{% endif %}</p>{% endif %}
     <div class="n4c-modes">
     {% for key, label in (('cli', 'CLI'), ('sdk', 'n4a')) %}{% set score = method.scores[key] %}
       <div class="n4c-mode{% if score.delta_display is none and not score.speed_display %} is-empty{% endif %}" tabindex="0" data-tip aria-describedby="tip-{{ key }}-{{ uid }}">

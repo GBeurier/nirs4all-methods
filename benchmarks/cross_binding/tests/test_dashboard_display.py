@@ -97,7 +97,7 @@ def check_campaign_pages(page, published):
     assert not any(re.search(r"\d[eE][+-]?\d+×", value) for value in ratios)
     for method in ("models.ensembles.random_subspace_pls", "models.regularized.robust_pls"):
         card = page.locator(f'[data-algo="{method}"]')
-        expect(card.locator(".n4c-time").nth(0)).to_contain_text("—")
+        expect(card.locator(".n4c-time").nth(0)).to_contain_text(re.compile(r"\d×"))
         expect(card.locator(".n4c-time").nth(1)).to_contain_text(re.compile(r"\d×"))
     for family in ("diagnostics", "utilities"):
         values = page.locator(f'.n4c-card[data-family="{family}"] .n4c-delta b').all_text_contents()
@@ -146,6 +146,10 @@ def check_campaign_pages(page, published):
     assert language.evaluate("image => image.complete && image.naturalWidth > 0")
     expect(card.locator(".n4c-ident.is-ref")).not_to_contain_text("lam0")
     expect(card.locator(".n4c-badge")).to_have_text(re.compile("Warning"))
+    expect(card.get_by_role("link", name="BEADS solver study")).to_have_attribute(
+        "href", "parity/beads_solver_sensitivity.html"
+    )
+    expect(card.locator(".n4c-note")).to_contain_text("MATLAB code, run in GNU Octave")
     expect(card.locator(".n4c-delta b")).to_have_count(2)
     expect(card.locator(".n4c-time .n4c-hourglass")).to_have_count(2)
     doc_link = card.locator(".method-link")
@@ -203,6 +207,9 @@ def check_campaign_pages(page, published):
     if numeric.locator(".n4c-num[title^='atol']").count():
         expect(numeric.locator(".n4c-num[title^='atol']").first).to_contain_text("rtol")
 
+    page.goto(f"{published}/method-results.html?method=models.ensembles.random_subspace_pls")
+    page.locator("#method-result-cli-timings summary").click()
+    expect(page.locator("#method-result-cli-timings tbody tr")).to_have_count(4)
     primary.get_by_role("link", name="Matrix").click()
     expect(page.locator("tr[data-method]")).to_have_count(method_count)
     assert page.get_by_role("combobox").count() == 0

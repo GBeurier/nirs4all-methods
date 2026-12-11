@@ -1,10 +1,17 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 # Run the declared R splitter or classifier directly or from an R SDK recipe.
 args <- commandArgs(trailingOnly = TRUE)
-stopifnot(length(args) == 3L, args[[1L]] %in% c("cli", "sdk", "paired-sdk"))
-paired <- args[[1L]] == "paired-sdk"
-sdk <- args[[1L]] != "cli"
+stopifnot(length(args) == 3L, args[[1L]] %in% c("cli", "sdk", "paired-cli", "paired-sdk"))
+paired <- startsWith(args[[1L]], "paired-")
+sdk <- endsWith(args[[1L]], "sdk")
 jobs <- jsonlite::read_json(args[[2L]])
+if (paired && !sdk) {
+  loadNamespace("n4m")
+  entries <- grep("/libn4m[.]so([.][0-9]+)*$", readLines("/proc/self/maps"), value = TRUE)
+  mapped <- unique(sub("^.*[[:space:]](/[^[:space:]]+)$", "\\1", entries))
+  stopifnot(length(mapped) == 1L,
+            identical(digest::digest(file = mapped, algo = "sha256"), Sys.getenv("N4M_ANCHORED_LIBRARY_SHA256")))
+}
 
 matrix_rows <- function(data) {
   matrix(unlist(data, use.names = FALSE), nrow = length(data), byrow = TRUE)
@@ -162,12 +169,13 @@ measure <- function(job) {
     native <- binding_controller(job, is_split, is_selection)
     run_reference <- function() record("reference", job$recipe, options, fit, predict)
     run_binding <- function() record("methods", job$binding_recipe, job$binding_options, native$fit, native$predict)
-    run_reference()
-    run_binding()
+    warm <- list(reference = run_reference(), binding = run_binding())
     pairs <- lapply(1:3, function(i) {
       if (i %% 2L) list(reference = run_reference(), binding = run_binding()) else
         list(binding = run_binding(), reference = run_reference())
     })
+    if (!sdk) return(list(pairs = c(list(warm), pairs),
+                         sample_ids = if (is_split) job$fit_ids else job$query_ids))
     return(list(pairs = pairs, sdk_version = as.character(utils::packageVersion("nirs4all")),
                 sample_ids = if (is_split) job$fit_ids else job$query_ids))
   }

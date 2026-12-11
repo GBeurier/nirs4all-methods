@@ -164,7 +164,7 @@ def octave_spectral_runs(source):
         )
 
 
-def native_augmentation(scope, inputs, recipe, build):
+def native_augmentation(scope, inputs, recipe, build, *, direct_only=False):
     method, scenario = scope["method"], scope["scenario"]
     _, node, _ = recipe["pipeline"]
     fit, query = inputs["fit"], inputs["evaluate"]
@@ -208,6 +208,8 @@ def native_augmentation(scope, inputs, recipe, build):
         origin_sample_indices=list(range(len(x))),
         y=fit["y"],
     )
+    if direct_only:
+        return output, elapsed
     pipeline = deepcopy(recipe)
     pipeline["pipeline"][1].update(operator=CPP_AUGMENTATION_OPERATOR, method=method)
     native_probe = {
@@ -223,7 +225,7 @@ def native_augmentation(scope, inputs, recipe, build):
     return output, elapsed, sdk_output, route, sdk_elapsed
 
 
-def native_transform(scope, inputs, recipe, build):
+def native_transform(scope, inputs, recipe, build, *, direct_only=False):
     method, scenario = scope["method"], scope["scenario"]
     node, observer = recipe["pipeline"]
     fit, query = inputs["fit"], inputs["evaluate"]
@@ -279,6 +281,8 @@ def native_transform(scope, inputs, recipe, build):
         )
         output["axis_unit"] = query["axis_unit"]
     cli = output, elapsed
+    if direct_only:
+        return cli
     pipeline = deepcopy(recipe)
     pipeline["pipeline"][0]["operator"] = "qualification_cpp_transform"
     cpp = {

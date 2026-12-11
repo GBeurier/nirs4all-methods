@@ -2,8 +2,9 @@
 # Execute the same R learner operations directly and through a public SDK recipe.
 
 args <- commandArgs(trailingOnly = TRUE)
-stopifnot(length(args) == 3L, args[[1L]] %in% c("cli", "sdk"))
+stopifnot(length(args) == 3L, args[[1L]] %in% c("cli", "sdk", "cli-timing"))
 sdk <- identical(args[[1L]], "sdk")
+timing <- identical(args[[1L]], "cli-timing")
 jobs <- jsonlite::read_json(args[[2L]])
 if (sdk) loadNamespace("nirs4all")
 
@@ -205,7 +206,7 @@ measure <- function(job) {
     affine <- env$fit_reference
   }
   allow_missing <- job$method == "models.specialized.missing_aware_nipals"
-  arm_names <- names(job$recipes)
+  arm_names <- if (timing) "reference" else names(job$recipes)
   arms <- lapply(arm_names, function(arm) {
     is_native <- identical(arm, "methods")
     is_cpp <- identical(arm, "cpp")
@@ -225,14 +226,18 @@ measure <- function(job) {
       }
       pipeline <- nirs4all::nirs4all_r_pipeline_from_recipe(path, setNames(list(factory), paste0("r.qualification.", arm)))
     }
+    operation_ns <- 0
     execute <- function(x, y, test) {
+      if (timing) started <- microbenchmark::get_nanotime()
       if (sdk) {
         state <- nirs4all::nirs4all_fit(pipeline, x, y)
         values <- nirs4all::nirs4all_predict(state, test)
       } else {
         values <- predict(fit(x, y), test)
       }
-      matrix(as.numeric(values), nrow = nrow(test))
+      values <- matrix(as.numeric(values), nrow = nrow(test))
+      if (timing) operation_ns <<- operation_ns + microbenchmark::get_nanotime() - started
+      values
     }
     start <- microbenchmark::get_nanotime()
     fold_results <- lapply(job$folds, function(fold) {
@@ -249,7 +254,8 @@ measure <- function(job) {
     elapsed <- (microbenchmark::get_nanotime() - start) / 1e6
     stopifnot(all(is.finite(result)))
     list(values = lapply(seq_len(nrow(result)), function(i) as.list(result[i, ])), folds = fold_results,
-         elapsed_ms = elapsed, recipe_sha256 = if (sdk) digest::digest(file = path, algo = "sha256") else NULL)
+         elapsed_ms = if (timing) operation_ns / 1e6 else elapsed,
+         recipe_sha256 = if (sdk) digest::digest(file = path, algo = "sha256") else NULL)
   })
   names(arms) <- arm_names
   list(arms = arms, fit_ids = job$fit_ids, query_ids = job$query_ids, fixture_sha256 = job$fixture_sha256,
