@@ -1,11 +1,16 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 # Run the declared R splitter or classifier directly or from an R SDK recipe.
 args <- commandArgs(trailingOnly = TRUE)
-stopifnot(length(args) == 3L, args[[1L]] %in% c("cli", "sdk", "paired-cli", "paired-sdk"))
-paired <- startsWith(args[[1L]], "paired-")
-sdk <- endsWith(args[[1L]], "sdk")
+stopifnot(length(args) == 3L,
+          args[[1L]] %in% c("cli", "sdk", "paired-cli", "paired-sdk", "paired-sdk-operator"))
+# paired-sdk-operator also clocks the fit and predict calls of each arm's
+# operator inside the SDK pipeline.
+operator_clock <- endsWith(args[[1L]], "-operator")
+mode <- sub("-operator$", "", args[[1L]])
+paired <- startsWith(mode, "paired-")
+sdk <- endsWith(mode, "sdk")
 jobs <- jsonlite::read_json(args[[2L]])
-if (paired && !sdk) {
+if (paired && (!sdk || operator_clock)) {
   loadNamespace("n4m")
   entries <- grep("/libn4m[.]so([.][0-9]+)*$", readLines("/proc/self/maps"), value = TRUE)
   mapped <- unique(sub("^.*[[:space:]](/[^[:space:]]+)$", "\\1", entries))
@@ -153,7 +158,25 @@ measure <- function(job) {
     result <- nirs4all::nirs4all_predict(nirs4all::nirs4all_fit(pipeline, x, y), q)
     if (is_split || is_survival) result else observed
   }
+  clock <- new.env()
+  clocked <- function(f, name) {
+    force(f)
+    function(...) {
+      started <- microbenchmark::get_nanotime()
+      on.exit({
+        clock$ms[[name]] <- clock$ms[[name]] + (microbenchmark::get_nanotime() - started) / 1e6
+        clock$calls[[name]] <- clock$calls[[name]] + 1L
+      })
+      f(...)
+    }
+  }
   record <- function(arm, recipe, configuration, fit_fn, predict_fn) {
+    if (operator_clock) {
+      clock$ms <- list(fit = 0, predict = 0)
+      clock$calls <- list(fit = 0L, predict = 0L)
+      fit_fn <- clocked(fit_fn, "fit")
+      predict_fn <- clocked(predict_fn, "predict")
+    }
     started <- microbenchmark::get_nanotime()
     for (fold in job$folds) {
       cal <- unlist(fold$train)
@@ -162,8 +185,9 @@ measure <- function(job) {
     }
     values <- execute(X, y, query, configuration, recipe, arm, fit_fn, predict_fn)
     elapsed <- (microbenchmark::get_nanotime() - started) / 1e6
-    list(values = if (is_selection) values else unname(values), elapsed_ms = elapsed,
-         recipe_sha256 = if (sdk) digest::digest(file = recipe, algo = "sha256") else NULL)
+    c(list(values = if (is_selection) values else unname(values), elapsed_ms = elapsed,
+           recipe_sha256 = if (sdk) digest::digest(file = recipe, algo = "sha256") else NULL),
+      if (operator_clock) list(operator_ms = clock$ms, operator_calls = clock$calls))
   }
   if (paired) {
     native <- binding_controller(job, is_split, is_selection)

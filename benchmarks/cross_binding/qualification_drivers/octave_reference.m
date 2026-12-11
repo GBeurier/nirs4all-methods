@@ -11,6 +11,8 @@ for index = 1:numel(request)
     try
         if strcmp(mode, 'paired-sdk')
             response{index} = measure_pair(job, 'sdk');
+        elseif strcmp(mode, 'paired-sdk-operator')
+            response{index} = measure_pair(job, 'sdk', true);
         elseif strcmp(mode, 'paired-cli')
             response{index} = measure_pair(job, 'cli');
         else
@@ -47,19 +49,24 @@ unwind_protect_cleanup
 end_unwind_protect
 end
 
-function output = measure_pair(job, mode)
+function output = measure_pair(job, mode, operator_clock)
 % Warm both arms, then alternate their order. The direct command keeps the
-% warm-up pair first so its consumer can verify and discard it.
-warm_reference = measure(job, mode, 'reference');
-warm_binding = measure(job, mode, 'methods');
+% warm-up pair first so its consumer can verify and discard it. With
+% operator_clock, each row also reports the time spent in the fit and apply
+% calls of the arm's controller.
+if nargin < 3
+    operator_clock = false;
+end
+warm_reference = measure(job, mode, 'reference', operator_clock);
+warm_binding = measure(job, mode, 'methods', operator_clock);
 pairs = cell(3, 1);
 for i = 1:numel(pairs)
     if mod(i, 2) == 1
-        reference = measure(job, mode, 'reference');
-        binding = measure(job, mode, 'methods');
+        reference = measure(job, mode, 'reference', operator_clock);
+        binding = measure(job, mode, 'methods', operator_clock);
     else
-        binding = measure(job, mode, 'methods');
-        reference = measure(job, mode, 'reference');
+        binding = measure(job, mode, 'methods', operator_clock);
+        reference = measure(job, mode, 'reference', operator_clock);
     end
     assert(strcmp(reference.matrix_sha256, binding.matrix_sha256));
     pairs{i} = struct('reference', reference.reference, 'binding', binding.methods);
@@ -70,9 +77,13 @@ end
 output = struct('pairs', {pairs}, 'octave', OCTAVE_VERSION, 'matrix_sha256', reference.matrix_sha256);
 end
 
-function row = measure(job, mode, arm_override)
+function row = measure(job, mode, arm_override, operator_clock)
+global N4M_OPERATOR_CLOCK
+if nargin < 4
+    operator_clock = false;
+end
 arms = {'methods', 'reference'};
-if nargin == 3
+if nargin >= 3
     arms = {arm_override};
 elseif any(strcmp(job.operation, {'spectra', 'selection'}))
     arms = {'reference'};
@@ -101,6 +112,10 @@ for a = 1:numel(arms)
     else
         factory = @(p) reference_controller(job, p);
     end
+    if operator_clock
+        factory = @(p) clocked_controller(factory(p));
+        N4M_OPERATOR_CLOCK = struct('fit', 0, 'apply', 0, 'fit_calls', 0, 'apply_calls', 0);
+    end
     operation = sprintf('octave.qualification.%s', arm);
     registry = containers.Map({operation}, {factory});
     folds = cell(numel(job.folds), 1);
@@ -121,9 +136,29 @@ for a = 1:numel(arms)
     if strcmp(job.operation, 'selection')
         row.(arm).selected_columns = state(:).' - 1;
     end
+    if operator_clock
+        row.(arm).operator_ms = struct('fit', N4M_OPERATOR_CLOCK.fit, 'apply', N4M_OPERATOR_CLOCK.apply);
+        row.(arm).operator_calls = struct('fit', N4M_OPERATOR_CLOCK.fit_calls, ...
+                                          'apply', N4M_OPERATOR_CLOCK.apply_calls);
+    end
 end
 row.octave = OCTAVE_VERSION;
 row.matrix_sha256 = hash('sha256', char(raw.'));
+end
+
+function controller = clocked_controller(controller)
+fit = controller.fit;
+apply = controller.apply;
+controller.fit = @(x, y) clocked_call('fit', fit, x, y);
+controller.apply = @(state, query) clocked_call('apply', apply, state, query);
+end
+
+function value = clocked_call(name, handle, first, second)
+global N4M_OPERATOR_CLOCK
+started = tic();
+value = handle(first, second);
+N4M_OPERATOR_CLOCK.(name) = N4M_OPERATOR_CLOCK.(name) + 1000 * toc(started);
+N4M_OPERATOR_CLOCK.([name '_calls']) = N4M_OPERATOR_CLOCK.([name '_calls']) + 1;
 end
 
 function value = read_matrix(file, shape)
