@@ -172,7 +172,7 @@ try
       if strcmp(kind, 'transform')
         controllers(item.method_id) = @(params) struct( ...
             'fit', @(x, y) fit_projection(item.method_id, params, x, y, aux), ...
-            'apply', @(model, query) model.transform(query));
+            'apply', @(model, query) apply_projection(model, query, evaluate_aux));
       else
         controllers(item.method_id) = @(params) struct( ...
             'fit', @(x, y) fit_classifier(item.method_id, params, x, y, numel(item.classes)), ...
@@ -180,6 +180,14 @@ try
       end
       run = nirs4all.runHostPipeline(item.sdk_recipe, X, Y, Xe, controllers);
       out = run.values;
+      if isfield(item, 'observe_calibration') && item.observe_calibration
+        write_binary([item.output '.calibration'], run.state.transform(X).');
+      end
+      if isfield(item, 'observe_axis') && item.observe_axis
+        fitted_result = run.state.stepFitResult(0);
+        write_binary([item.output '.axis'], fitted_result.axis(:));
+        result.axis_unit = fitted_result.axis_unit;
+      end
       run.state.close();
       write_binary(item.output, out.');
       result.status = 'ok';
@@ -253,6 +261,14 @@ else
 end
 model = n4m.RolePipeline(steps, {}, struct('num_threads', 1));
 model.fit(x, y, aux);
+end
+
+function output = apply_projection(model, query, inputs)
+if isempty(fieldnames(inputs))
+  output = model.transform(query);
+else
+  output = model.transformWithInputs(query, inputs);
+end
 end
 
 function model = fit_classifier(method, params, x, y, classes)

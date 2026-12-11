@@ -145,7 +145,7 @@ def cases(make_case):
         f,
         norm,
         pearsonr,
-        spearmanr,
+        rankdata,
     )
     from sklearn.metrics import (
         adjusted_rand_score,
@@ -288,13 +288,15 @@ def cases(make_case):
             },
         )
 
-    def correlation(x, y, oracle, options):
+    def correlation(x, y, options):
+        if options["method"] == "spearman":
+            x, y = rankdata(x, method="average"), rankdata(y, method="average")
         rng = np.random.default_rng(options["seed"])
-        observed = oracle(x, y).statistic
+        observed = pearsonr(x, y).statistic
         cutoff = abs(observed) - np.sqrt(np.finfo(np.float64).eps)
         draws = options["permutations"]
         exceed = sum(
-            abs(oracle(x, rng.permutation(y)).statistic) >= cutoff for _ in range(draws)
+            abs(pearsonr(x, rng.permutation(y)).statistic) >= cutoff for _ in range(draws)
         )
         multiplicities = [np.unique(v, return_counts=True)[1] for v in (x, y)]
         bounds = [
@@ -314,7 +316,7 @@ def cases(make_case):
             ]
         )
 
-    for name, oracle in (("pearson", pearsonr), ("spearman", spearmanr)):
+    for name in ("pearson", "spearman"):
         for permutations, y in (
             (31, np.array([3.0, 1.0, 4.0, 1.0, 5.0, 5.0])),
             (73, np.array([5.0, 4.0, 3.0, 3.0, 1.0, 2.0])),
@@ -325,10 +327,8 @@ def cases(make_case):
                 "correlation_test",
                 f"{name}-{permutations}",
                 x[:, None],
-                f"scipy.stats.{oracle.__name__} and NumPy PCG64 permutations",
-                lambda x=x, y=y, oracle=oracle, params=params: correlation(
-                    x, y, oracle, params
-                ),
+                "scipy.stats.pearsonr on raw or average-ranked values; NumPy PCG64 permutations",
+                lambda x=x, y=y, params=params: correlation(x, y, params),
                 params,
                 target=y,
                 seed=193,
@@ -908,12 +908,22 @@ def cases(make_case):
             rtol=1e-9,
             atol=1e-9,
         )
+    identical = np.ones((5, 3))
+
+    def zero_reachability():
+        model = LocalOutlierFactor(n_neighbors=len(identical) - 1).fit(identical)
+        distances, _ = model.kneighbors()
+        if np.any(distances):
+            raise ValueError("The zero-reachability fixture has nonzero neighbor distances")
+        return np.full((1, len(identical)), 4.0)
+
     yield case(
         "local_density",
         "identical-unavailable",
-        np.ones((5, 3)),
-        "Identical rows have zero reachability distance",
-        lambda: np.full((1, 5), 4.0),
+        identical,
+        "sklearn.neighbors.LocalOutlierFactor with zero-reachability check",
+        zero_reachability,
+        packages=("scikit-learn",),
     )
 
     def noise_proxy(x):

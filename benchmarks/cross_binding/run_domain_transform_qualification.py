@@ -253,6 +253,11 @@ class NonnegativeCodeReference:
         return self.model_.transform(self._normalize(X))
 
 
+def spectral_encoding_reference(kind, **params):
+    """Use NumPy SVD for LVSE and scikit-learn NMF for GCU."""
+    return {"lvse": LocalVarianceReference, "gcu": NonnegativeCodeReference}[kind](**params)
+
+
 def aligned_values(ids, block, value_key):
     keys = block["source_sample_ids"]
     values = np.asarray(block[value_key], dtype=np.float64)
@@ -427,6 +432,7 @@ PAIRED_METHODS = {
 }
 ENCODERS = {"LVSE": LVSE, "GCU": GCU}
 REFERENCE_FACTORIES = {
+    "spectral_encoding_reference": spectral_encoding_reference,
     LVSE_REFERENCE: LocalVarianceReference,
     GCU_REFERENCE: NonnegativeCodeReference,
     PAIRED_TRANSFER_REFERENCE: TransferReference,

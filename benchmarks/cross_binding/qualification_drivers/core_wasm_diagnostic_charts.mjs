@@ -55,6 +55,21 @@ function multiblock(p, x) {
   }
 }
 
+function affine(params, query) {
+  const { entry, base_coefficients: base, meta_weights, source_training_samples, ...compression } = params;
+  const procedure = new methods.LinearStackCompress({ ...compression, meta_weights: meta_weights.flat() });
+  const { coefficients, intercept } = procedure.run(matrix(f64(base.flat()), base[0].length));
+  const context = methods.Context.create();
+  let model;
+  try {
+    model = methods.NativeModel.fromLinearPredictor(context, coefficients, intercept.data, source_training_samples);
+    return [field('prediction', model.predict(query)), field('coefficients', coefficients), field('intercept', intercept)];
+  } finally {
+    model?.destroy();
+    context.destroy();
+  }
+}
+
 const operations = {
   fanova: (p, x) => {
     const r = methods.fanova(x, matrix(f64(p.fit_y), 1), Uint32Array.from(p.types), matrix(f64(p.domain), 2), {
@@ -78,6 +93,7 @@ const operations = {
   },
   'models.multiblock.on_pls': multiblock,
   'models.multiblock.so_pls': multiblock,
+  'aom_pop.linear_stack_compress': affine,
   'models.heads.pls_cox': (p, x) => {
     const model = new methods.PLSCox({ n_components: p.n_components, max_iter: p.max_iter, tol: p.tol });
     try {
@@ -191,6 +207,7 @@ const hostProcedures = { sha256: digest, run: {
   'n4m:qualification.pls_cox_linear_risk': run,
   'n4m:qualification.on_pls_observation': run,
   'n4m:qualification.so_pls_observation': run,
+  'n4m:qualification.affine_stack_predict': run,
   'n4m:model_selection.fanova': run,
   'n4m:model_selection.mixed_effects': run,
 } };

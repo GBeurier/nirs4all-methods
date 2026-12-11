@@ -82,7 +82,7 @@ def measure_mixture(mode, scenario, inputs, recipe, role, runner):
 def measure_observation(mode, scenario, inputs, recipe, probe, runner):
     [step] = recipe["pipeline"]
     if step["operator"] == "multiblock.sopls":
-        return measure_sopls_calibration(mode, scenario, inputs, step)
+        return measure_stock_sopls(mode, scenario, inputs, step)
     native_runner = (
         runner
         if probe and (step["method"], step["operation"]) in FIT_RESULT_OBSERVATIONS
@@ -125,7 +125,9 @@ def measure_observation(mode, scenario, inputs, recipe, probe, runner):
     )
 
 
-def measure_sopls_calibration(mode, scenario, inputs, step):
+def measure_stock_sopls(mode, scenario, inputs, step):
+    partition, name, unit = OPERATIONS[step["operation"]]
+    calibration = partition == "fit"
     with TemporaryDirectory(prefix="n4m-sopls-reference-") as temporary:
         root = Path(temporary)
         plan, result, recipe = (
@@ -140,7 +142,7 @@ def measure_sopls_calibration(mode, scenario, inputs, step):
                     "data": inputs,
                     "widths": step["blocks"],
                     "components": step["params"]["n_components_per_block"],
-                    "calibration": True,
+                    "calibration": calibration,
                 }
             ],
         )
@@ -149,16 +151,15 @@ def measure_sopls_calibration(mode, scenario, inputs, step):
             check=True,
         )
         [record] = json.loads(result.read_bytes())
-        ids = inputs["fit"]["sample_ids"]
+        ids = inputs[partition]["sample_ids"]
         if record["id"] != scenario or record["sample_ids"] != ids:
             raise ValueError(
-                f"{scenario}: the R reference changed the calibration identities"
+                f"{scenario}: the R reference changed the observed identities"
             )
         values = np.asarray(record["values"], dtype=np.float64).reshape(len(ids), -1)
         output = spectra(
-            ids, np.arange(values.shape[1]), values, "Declared calibration predictions"
+            ids, np.arange(values.shape[1]), values, "Declared SO-PLS predictions"
         )
-        partition, name, unit = OPERATIONS[step["operation"]]
         execution = {}
         if mode == "sdk":
             sha = hashlib.sha256(recipe.read_bytes()).hexdigest()
@@ -237,10 +238,25 @@ def run_mode(args):
                 )
             ]
             if args.profile == "dev-release":
+                reference = recipes["reference"]
+                if case["method"] == "models.multiblock.so_pls":
+                    stock = deepcopy(reference)
+                    stock["pipeline"][0]["operator"] = "multiblock.sopls"
+                    plan.append(("third_party", stock, None))
+                    reference = deepcopy(reference)
+                    reference["pipeline"][0]["operator"] = "numpy.sopls_holdout"
+                    reference["language"] = "Python"
+                elif node.get("controller") == ENCODING:
+                    reference = deepcopy(reference)
+                    source = reference["pipeline"][0]
+                    kind = recipes["methods"]["pipeline"][0]["operator"].rsplit(".", 1)[-1].lower()
+                    source.update(operator="spectral_encoding_reference", params={"kind": kind, **source["params"]})
                 plan += [
                     ("binding", recipes["methods"], None),
-                    ("reference", recipes["reference"], None),
+                    ("reference", reference, None),
                 ]
+            elif args.binding_variants and not mixture:
+                plan.append(("binding", recipes["methods"], None))
             runs, gaps = [], []
             for role, recipe, native_probe in plan:
                 mode = args.mode
@@ -274,7 +290,10 @@ def run_mode(args):
                         {
                             "id": identifier,
                             "mode": mode,
-                            "implementation": "multiblock::sopls"
+                            "implementation": (
+                                "multiblock::sopls" if recipe["pipeline"][0]["operation"] == "calibration_fitted"
+                                else "multiblock::predict.sopls"
+                            )
                             if r_reference
                             else implementation,
                             "role": role,
@@ -295,6 +314,12 @@ def run_mode(args):
                                     "version": meta["library_version"],
                                 }
                                 if native_probe
+                                else {
+                                    "build": args.profile,
+                                    "version": meta["library_version"],
+                                    "binding_route": "python",
+                                }
+                                if role == "binding"
                                 else {}
                             ),
                         }
@@ -337,6 +362,8 @@ def main():
     parser.add_argument("--revision", required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--profile", choices=PROFILES, action="append", default=[])
+    parser.add_argument("--binding-variants", action="store_true",
+                        help="Measure the Python binding against each requested native build")
     parser.add_argument("--device")
     parser.add_argument("--mode", choices=("cli", "sdk"), help=argparse.SUPPRESS)
     args = parser.parse_args()
@@ -368,6 +395,8 @@ def main():
                 command += ["--fixtures", str(root)]
             if args.device:
                 command += ["--device", args.device]
+            if args.binding_variants:
+                command.append("--binding-variants")
             build = identify_build(
                 args.build,
                 PROFILES[profile],
@@ -396,7 +425,11 @@ def main():
                 if run is anchor:
                     continue
                 if not case["mixture"]:
-                    edges.append(match_mode(case, mode, anchor, run, False))
+                    edge = match_mode(case, mode, anchor, run, False)
+                    if run["implementation"] == "multiblock::predict.sopls":
+                        edge.update(status="measured", atol=None, rtol=None,
+                                    reason="Stock SO-PLS prediction uses a different held-out projection rule.")
+                    edges.append(edge)
                     continue
                 external = run["role"] == "reference"
                 left, right = (anchor, run) if external else (run, anchor)

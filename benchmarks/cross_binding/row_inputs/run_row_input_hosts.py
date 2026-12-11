@@ -209,7 +209,7 @@ def command(route: str, path: Path, work: Path, args) -> tuple[list[str], dict]:
         env.pop("LD_LIBRARY_PATH", None)
         return [str(host), "--row-inputs", str(path), str(args.native_library), args.revision], env
     if route == "r":
-        env.update(R_LIBS=args.r_libs, N4M_LIB_PATH=str(args.native_library),
+        env.update(R_LIBS=args.r_libs, N4M_LIB_PATH=str(args.native_library), LD_PRELOAD=str(args.native_library),
                    LD_LIBRARY_PATH=f"{args.r_home}/lib", PATH=f"{args.r_home}/bin:{env['PATH']}")
         return [f"{args.r_home}/bin/Rscript", str(HERE / "r_host.R"), str(path)], env
     env.update(OCTAVE_HOME=args.r_home, DAG_ML_OCTAVE=args.octave, N4M_LIB_PATH=str(args.native_library),

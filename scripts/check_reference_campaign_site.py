@@ -1,73 +1,69 @@
 #!/usr/bin/env python3
-"""Verify the reviewed campaign report in a clean Sphinx publication build."""
+"""Verify the reviewed measurements and their projection in the Sphinx publication."""
 
 import argparse
-import csv
+import gzip
 import hashlib
 import json
-import math
 import re
-from collections import defaultdict
+from collections import Counter
 from pathlib import Path
+
+SCHEMA = "nirs4all-methods.anchored-campaign.v1"
 
 
 def check(site: Path, expected_digest: str) -> None:
-    page = site / "benchmarks/local-qualification-1-6-1.html"
-    markup = page.read_text(encoding="utf-8")
-    downloads = {}
-    for filename in (
-        "reference-campaign-measurements.csv",
-        "reference-campaign-summary.json",
-    ):
-        [artifact] = (site / "_downloads").glob(f"*/{filename}")
-        href = "../" + artifact.relative_to(site).as_posix()
-        if f'href="{href}"' not in markup:
-            raise ValueError(f"{page.name} does not link to {filename}")
-        downloads[filename] = artifact
-    measurements = downloads["reference-campaign-measurements.csv"]
-    if hashlib.sha256(measurements.read_bytes()).hexdigest() != expected_digest:
-        raise ValueError("The published measurements differ from the approved digest")
-    summary = json.loads(downloads["reference-campaign-summary.json"].read_bytes())
-    method_rows = defaultdict(list)
-    with measurements.open(newline="", encoding="utf-8") as stream:
-        count = 0
-        for count, row in enumerate(csv.DictReader(stream), start=1):
-            if (
-                not re.fullmatch(r"[a-f0-9]{64}", row["fixture_sha256"])
-                or not row["left"]
-                or not row["right"]
-                or not row["delta"]
-                or not math.isfinite(float(row["delta"]))
-                or not all(
-                    math.isfinite(float(row[k])) and float(row[k]) >= 0
-                    for k in ("left_ms", "right_ms")
-                )
-            ):
-                raise ValueError(
-                    f"Measurement {count} is missing fixture, operand, delta or timing data"
-                )
-            method_rows[row.pop("method")].append(row)
-    if not count or count != summary["measurement_rows"]:
-        raise ValueError(
-            "The published CSV row count does not match the coverage summary"
-        )
     static = site / "_static"
+    report = static / "anchored-campaign" / "measurements.json.gz"
+    payload = report.read_bytes()
+    if hashlib.sha256(payload).hexdigest() != expected_digest:
+        raise ValueError("The published measurements differ from the approved digest")
+    data = json.loads(gzip.decompress(payload))
+    if data["schema"] != SCHEMA:
+        raise ValueError("The published measurement schema differs from the campaign")
     matrix = (site / "validation.html").read_text(encoding="utf-8")
-    details = re.findall(
-        r'data-measurements="_static/reference-campaign/([^"/]+)\.json"', matrix
-    )
-    if len(details) != len(method_rows) or set(details) != method_rows.keys():
+    methods = re.findall(r'<tr data-status="([^"]+)" data-method="([^"]+)"', matrix)
+    if not methods or len({method for _, method in methods}) != len(methods):
+        raise ValueError("The published matrix must list each catalog method once")
+    scoped_methods = {scope["method"] for scope in data["scopes"]}
+    if scoped_methods != {method for _, method in methods}:
         raise ValueError(
-            "The published validation matrix does not cover every measured method exactly once"
+            "The published matrix and measured report cover different methods"
         )
-    for method, rows in method_rows.items():
-        if (
-            json.loads((static / "reference-campaign" / f"{method}.json").read_bytes())
-            != rows
-        ):
+    pending = [
+        method for status, method in methods if status not in {"pass", "warning"}
+    ]
+    if pending:
+        raise ValueError(f"Incomplete campaign methods: {', '.join(pending)}")
+    warnings = {method for status, method in methods if status == "warning"}
+    if warnings != {"preprocessing.baselines.airpls", "preprocessing.baselines.beads"}:
+        raise ValueError("The matrix differs from the two reviewed numerical warnings")
+    expected = Counter()
+    for scope in data["scopes"]:
+        key = scope["method"], scope["scenario"], scope["fixture_sha256"]
+        for row in scope["comparisons"]:
+            expected[(*key, row["mode"], row["status"], row["metric"])] += 1
+    actual = Counter()
+    for method in scoped_methods:
+        details = json.loads(
+            (static / "anchored-campaign" / f"{method}.json").read_bytes()
+        )
+        if details["method"]["id"] != method:
             raise ValueError(
-                f"The published matrix measurements differ from the approved CSV for {method}"
+                f"The details page uses another method's measurements: {method}"
             )
+        for row in details["rows"]:
+            key = (
+                method,
+                row["fixture"],
+                row["fixture_sha256"],
+                row["mode"],
+                row["status"],
+                row["metric"],
+            )
+            actual[key] += 1
+    if actual != expected:
+        raise ValueError("The published details differ from the approved comparisons")
     for pattern in (
         "*.n4a",
         "*.n4a.gz",
@@ -76,7 +72,7 @@ def check(site: Path, expected_digest: str) -> None:
     ):
         if next(static.rglob(pattern), None) is not None:
             raise ValueError(
-                f"Run archives or release qualification metadata found in the report build: {pattern}"
+                f"Historical run artifacts found in the publication: {pattern}"
             )
 
 

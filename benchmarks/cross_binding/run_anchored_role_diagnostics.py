@@ -72,9 +72,8 @@ def stage(args, inventory, anchors):
                 continue
             paired = method in ARCHIVE_ROLES
             auxiliary = set(data.get("auxiliary", {}))
-            if not paired and not auxiliary.intersection(
-                {"target", "baselines", "target_domain", "axis"}
-            ):
+            has_roles = paired or bool(auxiliary)
+            if has_roles == args.raw_only:
                 continue
             if not paired and (
                 auxiliary - {"target", "baselines", "target_domain", "axis"}
@@ -98,7 +97,7 @@ def stage(args, inventory, anchors):
                 "fingerprint": digest,
             }
             scope._load_operands(data, recipe, anchor["cli"]["fields"])
-            if not scope.roles:
+            if not scope.roles and not args.raw_only:
                 continue
             if getattr(scope, "blocked", None):
                 continue
@@ -353,6 +352,7 @@ def main():
     ):
         parser.add_argument(f"--{name}", type=Path)
     parser.add_argument("--method", action="append")
+    parser.add_argument("--raw-only", action="store_true", help="Use matrix-only fixtures")
     parser.add_argument("--node", default="node")
     parser.add_argument("--build", required=True)
     parser.add_argument("--revision", required=True)

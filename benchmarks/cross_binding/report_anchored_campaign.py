@@ -857,7 +857,10 @@ def add_diagnostic_comparison(case, run, anchor):
 
 
 def merge_diagnostic_hosts(cases, directory):
+    import numpy as np
+
     from benchmarks.cross_binding.anchored_spectral_hosts import HOSTS
+    from benchmarks.cross_binding.run_anchored_spectral_fixtures import match_mode
 
     for row in json.loads((directory / "summary.json").read_bytes())["observations"]:
         case = cases[(row["method"], row["scenario"], row["fixture_sha256"])]
@@ -876,7 +879,24 @@ def merge_diagnostic_hosts(cases, directory):
             "implementation": f"n4m · {family}",
             "language": HOSTS[family],
         }
-        add_diagnostic_comparison(case, run, anchor)
+        if "fields" in anchor["output"]:
+            add_diagnostic_comparison(case, run, anchor)
+        elif "axis" in anchor["output"]:
+            output = run["output"]
+            output["values"] = np.asarray(output["values"], dtype=anchor["output"]["dtype"]).tolist()
+            case["runs"][mode].append(run)
+            case["comparisons"].append(match_mode(case, mode, anchor, run, False))
+        else:
+            output, expected = run["output"], anchor["output"]
+            if output["sample_ids"] != expected["sample_ids"] or np.shape(output["values"]) != np.shape(expected["values"]):
+                raise ValueError(f"{case['scenario']}: the binding changed the prediction identities or shape")
+            delta = float(np.max(np.abs(np.asarray(output["values"]) - np.asarray(expected["values"]))))
+            case["runs"][mode].append(run)
+            case["comparisons"].append({
+                "mode": mode, "left": run["id"], "right": anchor["id"],
+                "metric": "Maximum absolute error", "delta": delta, "atol": 1e-10,
+                "timing_paired": False, "status": "pass" if delta <= 1e-10 else "fail",
+            })
 
 
 def merge_r_diagnostics(cases, build, directory, *, library=False):
@@ -1159,6 +1179,68 @@ def merge_public_regression(cases, inventory, inputs, lanes):
             )
 
 
+def merge_composed_workflows(cases, receipt):
+    """Compare complete composed outputs to the portable anchor in each mode."""
+    import numpy as np
+
+    for row in json.loads(receipt.read_bytes()):
+        key = row["method"], row["scenario"], row["fixture_sha256"]
+        case = cases[key]
+        for mode, observations in row["runs"].items():
+            if not observations:
+                continue
+            [anchor] = [run for run in observations if run["role"] == "native"]
+            arms = case["runs"][mode]
+            baseline_fields = {field["name"]: field for field in anchor["output"]}
+            for run in [*arms, *observations]:
+                if run["id"] == anchor["id"] or run["role"] == "control":
+                    continue
+                fields = {field["name"]: field for field in run["output"]}
+                if fields.keys() != baseline_fields.keys():
+                    raise ValueError(f"{key}: the workflow output fields differ")
+                for name, actual in fields.items():
+                    expected = baseline_fields[name]
+                    coordinates = ("sample_ids", "response_ids", "input_partition")
+                    if any(
+                        actual.get(field) != expected.get(field)
+                        for field in coordinates
+                    ):
+                        raise ValueError(
+                            f"{key}/{name}: the workflow output identities differ"
+                        )
+                    values, reference = (
+                        np.asarray(field["values"], dtype=np.float64)
+                        for field in (actual, expected)
+                    )
+                    if values.shape != reference.shape or not (
+                        np.isfinite(values).all() and np.isfinite(reference).all()
+                    ):
+                        raise ValueError(
+                            f"{key}/{name}: invalid workflow output values"
+                        )
+                    delta = float(np.max(np.abs(values - reference)))
+                    compared_pair = (
+                        (anchor["id"], run["id"])
+                        if run["role"] == "reference"
+                        else (run["id"], anchor["id"])
+                    )
+                    case["comparisons"].append(
+                        {
+                            "mode": mode,
+                            "left": compared_pair[0],
+                            "right": compared_pair[1],
+                            "metric": f"Maximum absolute error · {name}",
+                            "delta": delta,
+                            "atol": row["tolerance"],
+                            "status": "pass" if delta <= row["tolerance"] else "fail",
+                            "timing_paired": run["timing_scope"]
+                            == anchor["timing_scope"],
+                        }
+                    )
+            arms.extend(observations)
+        case["gaps"] = row["gaps"]
+
+
 def project_scope(case):
     identify_r_selector_reference(case)
     scope = {
@@ -1176,7 +1258,7 @@ def project_scope(case):
                 or elapsed < 0
                 or not math.isfinite(elapsed)
             ):
-                raise ValueError(f"Invalid executed run {identifier}")
+                raise ValueError(f"{case['method']}/{case['scenario']}: invalid executed run {identifier}")
             run = {
                 key: observation[key]
                 for key in (
@@ -1203,6 +1285,8 @@ def project_scope(case):
                     )
                 run["entry_point"] = receipt["entry_point"]
                 run["recipe_sha256"] = receipt["recipe_sha256"]
+                if "calibration_recipe_sha256s" in receipt:
+                    run["calibration_recipe_sha256s"] = receipt["calibration_recipe_sha256s"]
             run["output_sha256"] = hashlib.sha256(
                 json.dumps(observation["output"], sort_keys=True).encode()
             ).hexdigest()
@@ -1298,6 +1382,7 @@ def main():
     )
     parser.add_argument("--r-diagnostic-libraries", type=Path)
     parser.add_argument("--diagnostic-hosts", action="append", type=Path, default=[])
+    parser.add_argument("--composed-workflows", type=Path)
     parser.add_argument("--named-prediction-hosts", action="append", type=Path, default=[])
     parser.add_argument(
         "--prediction-fixtures", nargs=2, type=Path, metavar=("INVENTORY", "INPUTS")
@@ -1392,6 +1477,8 @@ def main():
         merge_diagnostic_hosts(cases, directory)
     for directory in args.named_prediction_hosts:
         merge_named_predictions(cases, directory)
+    if args.composed_workflows:
+        merge_composed_workflows(cases, args.composed_workflows)
     if args.prediction_host or args.prediction_batch_host:
         if not args.prediction_fixtures:
             parser.error("Prediction hosts require --prediction-fixtures")

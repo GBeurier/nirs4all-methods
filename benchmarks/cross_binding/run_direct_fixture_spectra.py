@@ -13,6 +13,7 @@ from zipfile import ZipFile
 import numpy as np
 
 from benchmarks.cross_binding.pipeline_qualification import write_json
+from benchmarks.cross_binding.row_inputs.run_row_input_hosts import ENCODERS, measured_d
 from benchmarks.cross_binding.run_archived_wasm_transforms import methods_manifest
 from benchmarks.cross_binding.run_matched_direct_spectral_hosts import (
     host_output,
@@ -64,12 +65,25 @@ def plan(
                 arrays["X_target"] = np.asarray(
                     [rows[key] for key in fit["sample_ids"]], dtype="<f8"
                 )
+            if "calibration_d" in data:
+                values = measured_d(data)
+                arrays["external_parameter"] = np.asarray([values[sid] for sid in fit["sample_ids"]])
+                arrays["evaluate_parameter"] = np.asarray([values[sid] for sid in query["sample_ids"]])
             key = f"{method}/{case['id']}"
+            step = recipe["pipeline"][0]
+            encoder = ENCODERS.get(step["operator"])
+            params = {"kind": encoder, **step["params"]} if encoder else step["params"]
             cell = {
                 "method": method,
-                "scenario": {"id": key, "parameters": recipe["pipeline"][0]["params"]},
+                "scenario": {"id": key, "parameters": params},
             }
             request, prepared = write_array_request(out, cell, capability, arrays)
+            if expected["name"] == "spectra" and (
+                expected["axis"] != query["axis"] or expected["axis_unit"] != query["axis_unit"]
+            ):
+                request["observe_axis"] = True
+            if encoder == "lvse":
+                request["observe_calibration"] = True
             if octave_sdk is not None:
                 pipeline = prepared["directory"] / "pipeline.json"
                 write_json(
@@ -178,6 +192,27 @@ def main() -> int:
             if isinstance(actual, str):
                 rows.append({**row, "status": "error", "reason": actual})
                 continue
+            if request.get("observe_calibration"):
+                result_path = output_path(request, host)
+                calibration = np.fromfile(result_path.with_suffix(".bin.calibration"), dtype="<f8").reshape(
+                    request["rows"], entry["cols"]
+                )
+                columns = np.arange(entry["cols"])
+                peak = calibration[np.argmax(np.abs(calibration), axis=0), columns]
+                actual *= np.copysign(1, peak)
+                actual.astype("<f8").tofile(result_path)
+            if request.get("observe_axis"):
+                path = output_path(request, host).with_suffix(".bin.axis")
+                axis = np.fromfile(path, dtype="<f8")
+                unit = entry["axis_unit"]
+                if isinstance(unit, list):
+                    (unit,) = unit
+                if unit != output["axis_unit"] or axis.shape != (len(output["axis"]),):
+                    rows.append({**row, "status": "error", "reason": "The fitted axis or unit differs"})
+                    continue
+                if not np.allclose(axis, output["axis"], rtol=5e-12, atol=0):
+                    rows.append({**row, "status": "error", "reason": "The fitted coordinates differ"})
+                    continue
             actual = actual.astype(output["dtype"]).astype(np.float64)
             if actual.shape != wanted.shape:
                 rows.append(

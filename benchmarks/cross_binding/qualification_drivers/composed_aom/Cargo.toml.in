@@ -1,0 +1,27 @@
+[package]
+name = "n4m-staged-aom-sdk-probe"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "n4m-staged-aom-sdk-probe"
+path = "main.rs"
+
+[features]
+default = ["dynamic"]
+dynamic = ["nirs4all/methods-dynamic"]
+linked = ["nirs4all/methods-linked"]
+
+[dependencies]
+anyhow = "1"
+dag-ml-core = "0.8.3"
+n4m = {version = "0.6", default-features = false}
+nirs4all = {path = @CORE_RUST_PACKAGE@, default-features = false}
+serde = {version = "1", features = ["derive"]}
+serde_json = {version = "1", features = ["float_roundtrip"]}
+sha2 = "0.10"
+
+[[bin]]
+name = "n4m-staged-aom-sdk-anchor"
+path = "native_anchor.rs"

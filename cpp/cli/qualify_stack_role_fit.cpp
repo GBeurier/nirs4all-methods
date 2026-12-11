@@ -165,6 +165,7 @@ Matrix fit(n4m_context_t* ctx, const json::Document& request) {
 }
 }  // namespace
 
+#ifndef N4M_STACK_ROLE_FIT_LIBRARY
 int main() {
     n4m_context_t* raw = nullptr;
     if (n4m_context_create(&raw) != N4M_OK) return 1;
@@ -195,3 +196,5 @@ int main() {
         std::cout << buffer.GetString() << std::endl;
     }
 }
+
+#endif

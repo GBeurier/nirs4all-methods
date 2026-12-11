@@ -14,12 +14,24 @@ host = struct('operators', {{'n4m:diagnostics.preflight_qualification', ...
     'n4m:diagnostics.explain.tree_shap', 'n4m:diagnostics.explain.linear_shap', ...
     'n4m:diagnostics.explain.model_agnostic', 'n4m:models.heads.pls_cox', ...
     'n4m:models.multiblock.on_pls', 'n4m:models.multiblock.so_pls', ...
+    'n4m:qualification.affine_stack_predict', ...
     'n4m:model_selection.fanova', 'n4m:model_selection.mixed_effects'}}, ...
     'run', @measure, 'sha256', hash('sha256', [module dispatcher]));
 octave_methods_roles_adapter(host);
 end
 
 function fields = measure(operator, p, X)
+if strcmp(operator, 'n4m:qualification.affine_stack_predict')
+    base = p.base_coefficients;
+    training = p.source_training_samples;
+    p = rmfield(p, {'base_coefficients', 'source_training_samples', 'entry'});
+    p.meta_weights = reshape(p.meta_weights.', [], 1);
+    stack = n4m.procedure('aom_pop.linear_stack_compress', base, p);
+    prediction = n4m.affine_predict(X, stack.coefficients, stack.intercept, training);
+    fields = [matrix('prediction', prediction), matrix('coefficients', stack.coefficients), ...
+              matrix('intercept', stack.intercept)];
+    return;
+end
 if strcmp(operator, 'n4m:models.multiblock.on_pls') || strcmp(operator, 'n4m:models.multiblock.so_pls')
     assert(strcmp(operator, ['n4m:' p.entry]), 'Unexpected multiblock observation');
     aux = struct('block_sizes', int64(p.blocks));

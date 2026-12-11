@@ -3,6 +3,7 @@
 {% set marks = {'pass': '✓', 'warning': '≈', 'fail': '×', 'partial': '◐', 'measured': '◇', 'executed': '●', 'pending': '–'} %}
 {% set width = anchored_columns | length %}
 <div class="intro"><div><h1>Validation matrix</h1><p>External reference versus portable C++. Bindings, builds and third-party packages versus portable C++ in the same execution mode.</p></div></div>
+{% if anchored_download %}<p><a href="{{ pathto('_static/anchored-campaign/measurements.json.gz', 1) }}" download>Download the campaign measurements (JSON gzip)</a></p>{% endif %}
 <div class="n4-validation-controls">
   <label>Method <input type="search" id="validation-search" placeholder="Name, path, or family"></label>
   <label>Family <select id="validation-category"><option value="">All families</option>{% for group in anchored_catalog | groupby('family') %}<option>{{ group.grouper | e }}</option>{% endfor %}</select></label>

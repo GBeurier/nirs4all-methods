@@ -180,6 +180,8 @@ def evaluate(scope, fixtures, raw, builds):
             }
             if mode == "sdk":
                 run["sdk_execution"] = data["receipt"]["sdk_execution"]
+            if "version" in data:
+                run["version"] = data["version"]
             observations.append(run)
     if any(len(side) != 2 for side in runs.values()):
         return {"runs": {}, "comparisons": [], "gaps": gaps}

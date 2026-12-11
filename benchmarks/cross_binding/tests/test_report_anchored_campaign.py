@@ -8,6 +8,7 @@ import pytest
 from benchmarks.cross_binding.pipeline_qualification import MIXED_CALIBRATION
 from benchmarks.cross_binding.report_anchored_campaign import (
     merge_augmentation_hosts,
+    merge_composed_workflows,
     merge_r_prediction_bindings,
     project_scope,
     separate_aom_control,
@@ -90,6 +91,30 @@ def test_same_reference_symbol_in_another_language_is_a_different_route():
     fixture["runs"]["sdk"][1]["language"] = "R"
     with pytest.raises(ValueError, match="different reference callables"):
         project_scope(fixture)
+
+
+def test_composed_workflow_compares_held_out_values_and_preserves_partial_sdk(tmp_path):
+    fixture = case()
+    key = {name: fixture[name] for name in ("method", "scenario", "fixture_sha256")}
+    portable, _, binding, _ = fixture["runs"]["cli"]
+    field = {"name": "prediction", "sample_ids": ["held-out"], "values": [[0.5]]}
+    portable["output"] = [field]
+    binding["output"] = [{**field, "values": [[0.501]]}]
+    fixture["runs"] = {"cli": [binding], "sdk": []}
+    fixture["comparisons"] = []
+    gaps = [{"reason": "The SDK workflow has pending routes."}]
+    evidence = {**key, "runs": {"cli": [portable]}, "gaps": gaps, "tolerance": 0.01}
+    receipt = tmp_path / "workflow.json"
+    receipt.write_text(json.dumps([evidence]))
+
+    merge_composed_workflows({tuple(key.values()): fixture}, receipt)
+
+    result = project_scope(fixture)
+    [edge] = result["comparisons"]
+    assert edge["right"] == "cli-native"
+    assert edge["delta"] == pytest.approx(0.001)
+    assert edge["status"] == "pass"
+    assert result["gaps"] == gaps
 
 
 def test_typed_selector_names_the_r_callable_attested_by_the_r_sdk():

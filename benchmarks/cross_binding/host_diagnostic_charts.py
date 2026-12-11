@@ -39,6 +39,7 @@ from benchmarks.cross_binding.procedure_chart_attestation import (
 from benchmarks.cross_binding.replay_evidence import read_output
 from benchmarks.cross_binding.run_r_diagnostic_cohort import comparison, same_seed_edges
 from benchmarks.cross_binding.sdk_diagnostic_supplements import COX
+from benchmarks.cross_binding.affine_stack_host_evidence import METHOD as AFFINE, OPERATOR as AFFINE_OPERATOR
 
 LINEAR_SHAP = "diagnostics.explain.linear_shap"
 MODEL_AGNOSTIC = "diagnostics.explain.model_agnostic"
@@ -48,7 +49,7 @@ OPTIONAL_ANALYSIS_METHODS = (FANOVA_METHOD, MIXED_EFFECTS_METHOD)
 # The terminal chart returns held-out risk. It must not replace the registered learner.
 PLS_COX_CHART = "qualification.pls_cox_linear_risk"
 DEFAULT_METHODS = ("diagnostics.preflight_qualification", "diagnostics.explain.tree_shap")
-METHODS = (*DEFAULT_METHODS, LINEAR_SHAP, MODEL_AGNOSTIC, COX, *MULTIBLOCK_METHODS, *OPTIONAL_ANALYSIS_METHODS)
+METHODS = (*DEFAULT_METHODS, LINEAR_SHAP, MODEL_AGNOSTIC, COX, AFFINE, *MULTIBLOCK_METHODS, *OPTIONAL_ANALYSIS_METHODS)
 CONTROLLER_IDS = {"js_wasm": "controller:methods.wasm.diagnostic-chart",
                   "octave": "controller:methods.octave.diagnostic-chart",
                   "rust_dynamic": "controller:methods.rust.diagnostic-chart",
@@ -64,6 +65,8 @@ def read_json(path: Path) -> Any:
 
 def chart_method(method: str, binding: str) -> str:
     """Keep Octave on its signed catalog route and use a separate chart ID elsewhere."""
+    if method == AFFINE:
+        return AFFINE_OPERATOR.removeprefix("n4m:")
     if method in MULTIBLOCK_METHODS and binding != "octave":
         return f"qualification.{method.rsplit('.', 1)[-1]}_observation"
     return PLS_COX_CHART if method == COX and binding != "octave" else method
@@ -94,6 +97,11 @@ def multiblock_input(dataset: dict, step: dict, method: str) -> tuple[str, list[
 
 def chart_input(dataset: dict, step: dict, method: str | None = None) -> tuple[str, list[str], np.ndarray, dict]:
     """Select the rows and all auxiliary operands exercised by this diagnostic."""
+    if method == AFFINE:
+        query = dataset["evaluate"]
+        values = np.asarray(query["x"], dtype=np.float32).astype("<f8")
+        params = {**step["params"], "entry": AFFINE, "source_training_samples": len(dataset["fit"]["sample_ids"])}
+        return "evaluate", query["sample_ids"], values, params
     if method in MULTIBLOCK_METHODS:
         return multiblock_input(dataset, step, method)
     partition = "evaluate" if step["entry"] in ("tree_shap", COX) else "fit"
@@ -136,7 +144,8 @@ def chart_cases(source: Path, methods: tuple[str, ...], methods_version: str | N
 
         for case in read_json(source / "manifest.json")["scenarios"]:
             method = case["method"]
-            if method not in methods or case["operation"] != "diagnostics":
+            operation = "multiblock" if method in MULTIBLOCK_METHODS else "prediction" if method == AFFINE else "diagnostics"
+            if method not in methods or case["operation"] != operation:
                 continue
             route = next(route for route in case["routes"] if route["route"] == "methods")
             digest = route["dataset"]["sha256"]
@@ -178,7 +187,7 @@ def workload(preview: Path, out: Path, dag_scripts: Path, binding: str = "js_was
 
     jobs = []
     for method, case, dataset, recipe, identity, container_id, version in chart_cases(preview, methods, methods_version):
-        step, = recipe["pipeline"]
+        step = recipe["pipeline"][-1]
         partition, samples, values, params = chart_input(dataset, step, method)
         raw = values.tobytes()
         binary = f"{case}.f64le"
@@ -237,6 +246,12 @@ def chart_output(outputs: list[dict], baseline: dict, ids: list[str]) -> dict:
     """Project a typed chart result onto the archived observation and its row identities."""
     if "fields" in baseline:
         return typed_fields(outputs, baseline)
+    if "shape" not in baseline:
+        [field] = [result for result in outputs if result["name"] == "prediction"]
+        values = np.asarray(field["values"], dtype=np.float64)
+        if ids != baseline["sample_ids"] or values.shape != np.shape(baseline["values"]) or not np.isfinite(values).all():
+            raise ValueError("The affine prediction differs from the archived output contract")
+        return {**baseline, "values": values.tolist()}
     field, = outputs
     expected_shape = baseline["shape"]
     values = field["values"]

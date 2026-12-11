@@ -51,10 +51,14 @@ if (identical(spec$output, "component_scores")) {
                  axis = I(coordinates$values), axis_unit = coordinates$unit)
   api <- "nirs4all R SDK nirs4all_fit_role_recipe(row_inputs)/nirs4all_preprocess(row_inputs)"
 }
+maps <- grep("/libn4m\\.so", readLines("/proc/self/maps"), value = TRUE)
+libraries <- unique(sub("^.*? (/)", "/", maps, perl = TRUE))
+stopifnot(length(libraries) == 1L)
 out <- list(
-  output = output, api = api,
+  output = output, api = api, case_sha256 = digest::digest(file = case_path, algo = "sha256"),
   runtime = list(r = R.version.string, nirs4all = as.character(packageVersion("nirs4all")),
                  n4m = as.character(packageVersion("n4m")), methods_version = n4m::n4m_version(),
-                 methods_revision = n4m::n4m_git_revision())
+                 methods_revision = n4m::n4m_git_revision(),
+                 native_library_sha256 = digest::digest(file = libraries[[1L]], algo = "sha256"))
 )
 cat(toJSON(out, auto_unbox = TRUE, digits = NA), "\n", sep = "")

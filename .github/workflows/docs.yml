@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       site_sha256:
-        description: SHA-256 of the reviewed site archive or the reference campaign CSV
+        description: SHA-256 of the reviewed site archive or the compressed reference campaign
         required: true
         type: string
       site_revision:

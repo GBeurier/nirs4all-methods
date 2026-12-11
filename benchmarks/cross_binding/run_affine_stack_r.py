@@ -41,20 +41,24 @@ def sha256_file(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def run_r(rscript, library, output, phase, jobs):
+def run_r(rscript, library, output, phase, jobs, *, direct=False):
     """Use the R SDK and confirm the loaded C++ owner before trusting the controller output."""
     request, log, report = (output / f"{phase}-{suffix}" for suffix in ("inputs.json", "loader.log", "results.json"))
     write_json(request, jobs)
     env = {**os.environ, "LD_PRELOAD": str(library), "LD_DEBUG": "libs",
            "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1"}
     with log.open("w") as stderr, report.open("w") as stdout:
-        subprocess.run([rscript, "--vanilla", str(DRIVER), str(request)], env=env, stdout=stdout, stderr=stderr, check=True)
+        command = [rscript, "--vanilla", str(DRIVER), str(request)]
+        if direct:
+            command.append("direct")
+        subprocess.run(command, env=env, stdout=stdout, stderr=stderr, check=True)
     observed_linkage(log, {"libn4m.so.2": library})
     result = read_json(report)
-    sdk = Path(result["sdk_path"])
     runtime = {name: result[name] for name in ("r_version", "n4m_version", "sdk_version")}
-    runtime.update(hostModuleSha256=sha256_file(DRIVER), sdkPackageSha256=sha256_file(sdk / "R/nirs4all.rdb"),
-                   bindingSharedSha256=sha256_file(Path(result["library"])))
+    runtime.update(hostModuleSha256=sha256_file(DRIVER), bindingSharedSha256=sha256_file(Path(result["library"])))
+    if not direct:
+        sdk = Path(result["sdk_path"])
+        runtime["sdkPackageSha256"] = sha256_file(sdk / "R/nirs4all.rdb")
     records = []
     for job, row in zip(jobs, result["cases"], strict=True):
         inputs = {"fit_ids": row["fit_ids"], "evaluate_ids": row["evaluate_ids"],
@@ -67,6 +71,8 @@ def run_r(rscript, library, output, phase, jobs):
             raise ValueError(f"{job['id']}: the R SDK returned invalid held-out predictions")
         records.append({"inputs": inputs, "output": {"name": "prediction", "sample_ids": inputs["evaluate_ids"],
                                                      "values": values.tolist()}})
+        if "elapsed_ms" in row:
+            records[-1].update(elapsed_ms=row["elapsed_ms"], recipe_sha256=row.get("recipe_sha256"))
     return runtime, records
 
 
@@ -132,15 +138,56 @@ def qualify(preview, core, node, rscript, library, out):
     print(json.dumps(checks, indent=2))
 
 
+def measure_fixtures(args):
+    from benchmarks.cross_binding.qualification_fixture_inventory import read_record
+
+    jobs = []
+    for cell in read_json(args.fixtures / "manifest.json")["scenarios"]:
+        if cell["method"] != METHOD:
+            continue
+        route = next(route for route in cell["routes"] if route["route"] == "methods")
+        recipe = read_record(args.fixtures, route["recipe"])
+        data = read_record(args.fixtures, route["dataset"])
+        jobs.append({"id": cell["scenario"], "fixture_sha256": route["dataset"]["sha256"],
+                     "dataset": data, "params": recipe["pipeline"][-1]["params"],
+                     "recipe": str(args.out / f"{cell['scenario']}.json")})
+    rows = []
+    for mode in ("cli", "sdk"):
+        _, records = run_r(args.rscript, args.methods_library.resolve(), args.out, mode, jobs, direct=mode == "cli")
+        for job, record in zip(jobs, records, strict=True):
+            row = {"method": METHOD, "scenario": job["id"], "fixture_sha256": job["fixture_sha256"],
+                   "mode": mode, "binding_route": "r", "build": args.build, "status": "ok",
+                   "output": record["output"], "elapsed_ms": record["elapsed_ms"],
+                   "timing_scope": "Affine compression and held-out prediction"}
+            if mode == "sdk":
+                digest = sha256_file(Path(job["recipe"]))
+                if record["recipe_sha256"] != digest:
+                    raise ValueError(f"{job['id']}: R SDK read a different recipe")
+                row["sdk_execution"] = {"entry_point": "nirs4all_r_pipeline_from_recipe / nirs4all_fit / nirs4all_predict",
+                                        "recipe_format": "json", "recipe_sha256": digest}
+            rows.append(row)
+    write_json(args.out / "summary.json", {"observations": rows})
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for flag in ("preview", "core-sdk", "methods-library", "out"):
+    for flag in ("methods-library", "out"):
         parser.add_argument(f"--{flag}", type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--preview", type=Path)
+    source.add_argument("--fixtures", type=Path)
+    parser.add_argument("--core-sdk", type=Path)
+    parser.add_argument("--build", default="dev-release")
     parser.add_argument("--node", default="node")
     parser.add_argument("--rscript", default="Rscript")
     args = parser.parse_args()
     args.out.mkdir(parents=True)
-    qualify(args.preview, args.core_sdk, args.node, args.rscript, args.methods_library.resolve(), args.out)
+    if args.fixtures:
+        measure_fixtures(args)
+    elif args.core_sdk:
+        qualify(args.preview, args.core_sdk, args.node, args.rscript, args.methods_library.resolve(), args.out)
+    else:
+        parser.error("--preview requires --core-sdk")
 
 
 if __name__ == "__main__":

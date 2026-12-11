@@ -222,9 +222,12 @@ def plan(
 
 def execute(recipe: dict, data: bytes, method: str, case_id: str, work: Path, args):
     """Run one recipe through the Core WASM SDK driver; return its run or its error."""
+    from time import perf_counter
+
     dataset, plan_path = work / "dataset.json", work / "plan.json"
     dataset.write_bytes(data)
     write_json(plan_path, [{"id": HOST, "role": "binding", "recipe": recipe}])
+    started = perf_counter()
     response = subprocess.run(
         [
             args.node,
@@ -249,12 +252,16 @@ def execute(recipe: dict, data: bytes, method: str, case_id: str, work: Path, ar
         check=False,
         timeout=600,
     )
+    elapsed_ms = (perf_counter() - started) * 1000
     if response.returncode:
         lines = [line.strip() for line in response.stderr.splitlines()]
         return None, next(
             (line for line in lines if "Error:" in line), lines[-1] if lines else ""
         )
     ((run,),) = (case["runs"] for case in json.loads(response.stdout)["cases"])
+    run["runtime"].update(
+        elapsed_ms=elapsed_ms, timing_scope="CLI process running the Core WASM SDK recipe"
+    )
     return run, None
 
 

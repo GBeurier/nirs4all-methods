@@ -432,6 +432,12 @@ def main() -> int:
                     "receipt": receipt,
                     "elapsed_ms": elapsed,
                 }
+            if scope["method"] == "diagnostics.explain.model_agnostic":
+                reference = arms["reference"]["pipeline"][0]["implementation"]
+                if reference.startswith("SHAP "):
+                    for mode in ("cli", "sdk"):
+                        runs[f"{mode}-reference"]["version"] = version("shap")
+                    row["reference_packages"] = {"shap": version("shap")}
             if job := r_jobs.get((scope["method"], scope["scenario"])):
                 measured = r_records[job["recipe"]]
                 if "error" in measured:

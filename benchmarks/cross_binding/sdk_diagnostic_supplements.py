@@ -28,6 +28,8 @@ HDBSCAN = "diagnostics.hdbscan"
 COX = "models.heads.pls_cox"
 SHAP = "diagnostics.explain.model_agnostic"
 EXACT_SHAP_REFERENCE = "SHAP ExactExplainer on the empirical background"
+ANALYTIC_SHAP_REFERENCE = "Analytic Shapley values for the three-feature empirical-background interaction"
+PERMUTATION_SHAP_REFERENCE = "SHAP PermutationExplainer on the same additive Ridge predictor"
 NORMALIZE = "model_selection.normalize_loss"
 QUANTILES = "utilities.finite_column_quantiles"
 SIGNAL = "utilities.signal_type_detector"
@@ -216,9 +218,10 @@ def cases():
                 "background": np.array([[0.5, 1.0, 0.0], [-1.0, 0.5, 2.0]]),
             },
             {"method": mode, "model": "three-feature"},
-            "Analytic Shapley values for the three-feature empirical-background interaction",
+            EXACT_SHAP_REFERENCE,
             atol=1e-12,
             fields={"attributions": 1e-8} if mode == "kernel_shap" else None,
+            packages=("shap", "numpy"),
         )
     rng = np.random.default_rng(4)
     background, queries = rng.normal(size=(5, 5)), rng.normal(size=(3, 5))
@@ -228,7 +231,7 @@ def cases():
             f"nonlinear-{mode}",
             {"X": queries, "background": background},
             {"method": mode, "model": "nonlinear"},
-            "SHAP ExactExplainer on the empirical background",
+            EXACT_SHAP_REFERENCE,
             atol=1e-10,
             fields={"attributions": 1e-8} if mode == "kernel_shap" else None,
             packages=("shap", "numpy"),
@@ -243,7 +246,7 @@ def cases():
             "n_permutations": 200,
             "seed": 1,
         },
-        "SHAP ExactExplainer on the empirical background",
+        EXACT_SHAP_REFERENCE,
         atol=1e-10,
         packages=("shap", "numpy"),
     )
@@ -264,7 +267,7 @@ def cases():
             "n_permutations": 20,
             "seed": 0,
         },
-        "SHAP PermutationExplainer on the same additive Ridge predictor",
+        EXACT_SHAP_REFERENCE,
         atol=1e-9,
         packages=("shap", "scikit-learn", "numpy"),
     )
@@ -434,7 +437,7 @@ def cox_outputs(profile: Profile, data: dict, reference: bool) -> dict:
     return {"linear_risk": np.asarray(risk).reshape(len(data["evaluate_X"]))}
 
 
-def shap_outputs(profile: Profile, data: dict, reference: bool, *, exact_reference: bool = False) -> dict:
+def shap_outputs(profile: Profile, data: dict, reference: bool, *, exact_reference: bool = True) -> dict:
     from n4m.explain import explain
 
     kind = profile.parameters["model"]

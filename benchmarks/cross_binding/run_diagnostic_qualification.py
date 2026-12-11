@@ -582,9 +582,14 @@ def evaluate_diagnostic(node, arrays, partitions, *, native=None):
             profile = group.profiles()[entry, label]
         is_cpp = node["operator"] == CPP_DIAGNOSTIC_OPERATOR
         implementations = {"Methods C++"} if is_cpp else {BINDING, profile.implementation}
-        stock_shap = entry == supplements.SHAP and implementation == supplements.EXACT_SHAP_REFERENCE
-        if stock_shap and not is_cpp:
-            implementations.add(supplements.EXACT_SHAP_REFERENCE)
+        alternate_shap = None
+        if entry == supplements.SHAP:
+            if label.startswith("three-feature-"):
+                alternate_shap = supplements.ANALYTIC_SHAP_REFERENCE
+            elif label == "additive-permutation":
+                alternate_shap = supplements.PERMUTATION_SHAP_REFERENCE
+        if alternate_shap and not is_cpp:
+            implementations.add(alternate_shap)
         if params != profile.parameters or implementation not in implementations:
             raise ValueError(
                 f"{entry}/{label}: archived diagnostic parameters or implementation differ"
@@ -597,10 +602,10 @@ def evaluate_diagnostic(node, arrays, partitions, *, native=None):
             if not supports_native_diagnostic(entry, params):
                 raise ValueError(f"{entry}/{label}: no standalone C++ diagnostic fixture")
             output = native_diagnostic(native, entry, arrays, {"n_permutations": 10, "seed": 0, **params})
-        elif stock_shap and implementation != profile.implementation:
+        elif alternate_shap and implementation == alternate_shap:
             for name, expected in profile.inputs.items():
                 np.testing.assert_array_equal(arrays[name], expected, err_msg=name)
-            output = supplements.shap_outputs(profile, arrays, True, exact_reference=True)
+            output = supplements.shap_outputs(profile, arrays, True, exact_reference=False)
         elif node.get("reference_runtime") == "current-sdk":
             if group is not sdk_diagnostic_profiles or implementation == BINDING:
                 raise ValueError(f"{entry}/{label}: no stock reference in the current SDK runtime")

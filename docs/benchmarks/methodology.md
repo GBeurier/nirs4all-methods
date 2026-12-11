@@ -6,6 +6,8 @@ A fixture defines a numerical experiment for one operation. It records the input
 
 The standalone drivers also check the values the method receives after materialization. For example, the Python SDK regression fixtures store calibration targets in binary32. The matched C++ and external R calls receive those same target values and can then solve in binary64. The evidence records the effective calibration and evaluation checksums separately from the dataset checksum.
 
+Several regression fixtures can reuse the same data and partitions with different methods or settings. The fixture count includes those individual scenarios. Mixup and LocalMixup reuse one calibration and evaluation split for three scenarios. The scenarios exercise unrestricted partners and neighborhoods of two and five using the same seed. The comparisons check parent identities and weights, the mixed spectra and targets, and which rows remain held out.
+
 | Fixture property | What it exercises |
 | --- | --- |
 | Tall, square and wide matrices | Changes in the relationship between the number of samples and features. |
@@ -37,7 +39,9 @@ Compare the portable C++ output with the external reference output. Compare ever
 
 Use the tolerances of each fixture and comparison. A documented warning names the exact fixture, versions, options, threshold and magnitude of the observed discrepancy. Evidence with an absent run or an unverified SDK entry point remains incomplete. The catalog summarizes arithmetic mean delta for a single metric and the geometric mean of the paired reference-to-C++ timing ratios, separately for CLI and n4a. The per-method view gives the two elapsed times for each pair and names the timing boundary. CUDA build results carry that label until a dispatch trace identifies GPU execution for the fixture.
 
-The staged AOM workflows and nested stacks compose public Methods roles. The CLI drivers execute their declared training and selection schedules directly. The n4a drivers execute the corresponding SDK recipe and seal the schedule and outputs for cold replay. The comparison checks the held-out prediction and each requested intermediate output on its recorded sample identities. MomentStack is an SDK recipe. Its constituent kernel checks and end-to-end SDK results are recorded separately.
+The staged AOM workflows and nested stacks compose public Methods roles. The CLI drivers execute their declared training and selection schedules directly. The n4a drivers execute the corresponding SDK recipe and record its receipt. The comparison checks the held-out prediction and each requested intermediate output on its recorded sample identities. MomentStack is an SDK recipe. Its constituent kernel checks and end-to-end SDK results are recorded separately.
+
+The staged AOM drivers measure all three declared calibration folds and the held-out refit. The nested-stack drivers reconstruct out-of-fold predictions in calibration sample order before comparing them. The SDK receipts identify the held-out recipe and each calibration recipe. The R and Octave qualification drivers run the registered host fits in-process and pass binary64 matrices through the compiled bridge. Use `octave-cli --no-gui` for the Octave measurements. The portable SDK anchors use the same C++ Methods roles through the Core pipeline. The procedure and nested-selection facades used during qualification were built from the local SDK sources.
 
 ## One reference per method
 

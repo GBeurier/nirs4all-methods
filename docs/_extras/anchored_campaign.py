@@ -1,5 +1,6 @@
 """Join the public catalog to the portable C++ campaign receipts."""
 
+import gzip
 import json
 import os
 from collections import Counter, defaultdict
@@ -11,7 +12,7 @@ from comparison_inventory import BINDING_VALIDATION_ROUTES
 
 from benchmarks.cross_binding.report_anchored_campaign import VERSION
 
-PUBLIC_DATA = "anchored-campaign.json"
+PUBLIC_DATA = "anchored-campaign.json.gz"
 STATUS = {
     "pass": "Pass",
     "warning": "Warning",
@@ -38,21 +39,12 @@ LANGUAGE_COLUMN = {
     "javascript": "js_wasm",
 }
 REFERENCE_CHOICES = {
-    "diagnostics.correlation_test": (
-        "Python",
-        "scipy.stats.pearsonr and NumPy PCG64 permutations",
-    ),
     "diagnostics.local_density": ("Python", "sklearn.neighbors.LocalOutlierFactor"),
     "diagnostics.explain.model_agnostic": (
         "Python",
         "SHAP ExactExplainer on the empirical background",
     ),
-    "preprocessing.feature_selection.spectral_encoding": (
-        "Python",
-        "numpy.linalg.svd (LVSE)",
-    ),
     "selection.interval": ("Python", "numpy.concatenate (ordered interval slices)"),
-    "models.multiblock.so_pls": ("R", "multiblock::sopls"),
 }
 PREFLIGHT = "diagnostics.preflight_qualification"
 PREFLIGHT_REFERENCE = (
@@ -86,6 +78,13 @@ def _reference(run, method):
     if run["role"] == "reference":
         if method == PREFLIGHT and language.lower() == "python":
             return PREFLIGHT_REFERENCE
+        if method == "diagnostics.local_density" and implementation in {
+            "sklearn.neighbors.LocalOutlierFactor",
+            "sklearn.neighbors.LocalOutlierFactor with zero-reachability check",
+        }:
+            return "Python · scikit-learn", "sklearn.neighbors.LocalOutlierFactor"
+        if implementation == "spectral_encoding_reference":
+            return "Python · NumPy / scikit-learn", "spectral_encoding_reference(kind, **params)"
         if method == "preprocessing.scatter.area_normalization" and implementation in {
             "numpy.sum", "numpy.abs+numpy.sum", "scipy.integrate.trapezoid",
         }:
@@ -137,7 +136,8 @@ def _stats(records):
 def _load_cases(path):
     if not path.is_file():
         return []
-    data = json.loads(path.read_bytes())
+    raw = gzip.decompress(path.read_bytes()) if path.suffix == ".gz" else path.read_bytes()
+    data = json.loads(raw)
     if data["schema"] != VERSION:
         raise ValueError(f"Unsupported measurement schema in {path}")
     return data["scopes"]

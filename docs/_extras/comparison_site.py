@@ -740,6 +740,7 @@ def configure_comparison(app, docs):
         cards, anchor_details = build_catalog(docs, views["catalog"]["methods"])
         app.config.html_context["anchored_catalog"] = cards
         app.config.html_context["anchored_columns"] = matrix_columns(cards)
+        app.config.html_context["anchored_download"] = campaign.is_file() and campaign.suffix == ".gz"
     direct_binding_gaps = {row["id"]: missing for group in inventory for row in group["rows"]
                            if (missing := native_binding_gaps(row))}
     if public_revision and direct_binding_gaps:
@@ -776,6 +777,8 @@ def configure_comparison(app, docs):
         _stage_ui(package, out)
         if anchor_details is not None:
             publish_details(out, anchor_details)
+            if campaign.is_file() and campaign.suffix == ".gz":
+                shutil.copyfile(campaign, out / "anchored-campaign" / "measurements.json.gz")
         stage_pipeline_preview(pipeline_preview, pipeline_entries, docs.parent, out, methods)
         from scripts.stage_qualified_site import SITE_SOURCE_RECEIPT
 

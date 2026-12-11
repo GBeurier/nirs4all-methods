@@ -62,6 +62,20 @@ def cli_runs(root, expected_sha=None, family_filter=None):
 
 
 def sdk_runs(family, root, expected_sha=None):
+    measured = root / "typed-spectral-runs.json"
+    if measured.is_file():
+        report = load(measured)
+        if expected_sha and report["library_sha256"] != expected_sha:
+            raise ValueError(f"{root}: SDK host loaded a different library")
+        for row in report["observations"]:
+            output = row["output"]
+            values = np.asarray(output["values"], dtype=np.float64)
+            output.update(shape=list(values.shape), dtype="float64")
+            yield (
+                (row["method"], row["scenario"]), row["fixture_sha256"], family,
+                {**row, "id": f"sdk-{family}", "mode": "sdk"},
+            )
+        return
     for path in sorted(root.glob("**/comparison-index.json")):
         index = load(path)
         for case in index["cases"]:
@@ -237,9 +251,15 @@ def merge_hosts(scopes, cli, sdk, octave, variants=()):
                 )
                 run["output"] = {**anchor, "values": values.tolist()}
             elif "axis" in anchor:
-                run["output"]["values"] = np.asarray(
-                    run["output"]["values"], dtype=dtype
-                ).tolist()
+                output = run["output"]
+                output["values"] = np.asarray(output["values"], dtype=dtype).tolist()
+                if case["method"] == "preprocessing.resampling.axis_unit_conversion":
+                    # The campaign records physical coordinates to twelve significant digits.
+                    axis, expected = (np.asarray(item["axis"]) for item in (output, anchor))
+                    if axis.shape != expected.shape or not np.allclose(axis, expected, rtol=5e-12, atol=0):
+                        raise ValueError(f"{case['scenario']}: the {family} fitted axis differs")
+                    output["raw_fitted_axis"] = output["axis"]
+                    output["axis"] = anchor["axis"]
             run.update(
                 role="binding",
                 implementation=f"n4m · {family}",

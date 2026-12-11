@@ -7,10 +7,12 @@ import json
 from pathlib import Path
 from zipfile import ZipFile
 
+from benchmarks.cross_binding import sdk_diagnostic_profiles
 from benchmarks.cross_binding.pipeline_qualification import write_json
 from benchmarks.cross_binding.qualification_fixture_inventory import read_record
 from benchmarks.cross_binding.run_anchored_raw_diagnostics import read_anchors
 from benchmarks.cross_binding.run_r_diagnostic_cohort import (
+    ROLE_FIT,
     ROUTED,
     effective_input_audit,
     r_recipe,
@@ -18,6 +20,7 @@ from benchmarks.cross_binding.run_r_diagnostic_cohort import (
     run_r,
     typed_output,
 )
+from benchmarks.cross_binding.sdk_diagnostic_supplements import COX
 
 
 def source_cases(args):
@@ -50,16 +53,25 @@ def stage(args, anchors):
     for method, case, digest, node, dataset in source_cases(args):
         if node["entry"] not in ROUTED:
             continue
-        if (method, case, digest) not in anchors:
+        anchor = anchors.get((method, case, digest))
+        if anchor is None:
             raise ValueError(
                 f"{method}/{case}: the source dataset differs from the native anchor"
             )
-        suite = (
-            "initial"
-            if node["entry"] in {"fanova", "mixed"}
-            or method in {"diagnostics.preflight_qualification", "diagnostics.explain.tree_shap"}
-            else "supplemental"
-        )
+        if method == COX:
+            node = {
+                **node,
+                "comparison_tolerance": anchor["sdk"]["comparison_tolerance"],
+            }
+            suite = "survival"
+        elif (node["entry"], node["label"]) in sdk_diagnostic_profiles.profiles():
+            suite = "extended"
+        elif node["entry"] in {"fanova", "mixed"} or method in {
+            "diagnostics.preflight_qualification", "diagnostics.explain.tree_shap",
+        }:
+            suite = "initial"
+        else:
+            suite = "supplemental"
         identifier = f"{method}/{case}"
         source = args.out / method / case / "pipeline.json"
         source.parent.mkdir(parents=True)
@@ -103,7 +115,7 @@ def observe(args, mode, job, row, library_sha):
         elapsed = runtime["elapsed_ms"]
         receipt["sdk_execution"] = {
             **execution,
-            "entry_point": "nirs4all::nirs4all_r_pipeline_from_recipe / nirs4all_fit",
+            "entry_point": ROLE_FIT if method == COX else "nirs4all::nirs4all_r_pipeline_from_recipe / nirs4all_fit",
         }
     else:
         if row["fit_ids"] != job["dataset"]["fit"]["sample_ids"]:
@@ -111,7 +123,14 @@ def observe(args, mode, job, row, library_sha):
                 f"{job['id']}: the direct binding changed the input identities"
             )
         elapsed = row["elapsed_ms"]
-    output = typed_output(node["suite"], node["entry"], node["label"], row)
+    if method == COX and mode == "cli":
+        if row["evaluate_ids"] != job["dataset"]["evaluate"]["sample_ids"]:
+            raise ValueError(f"{job['id']}: the binding changed the evaluation identities")
+        row = {**row, "observations": {"predict_ids": row["evaluate_ids"]}}
+    output = typed_output(
+        node["suite"], node["entry"], node["label"], row,
+        tolerance=node.get("comparison_tolerance"),
+    )
     return {
         **base,
         **receipt,
