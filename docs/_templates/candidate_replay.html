@@ -1,0 +1,14 @@
+{% macro replay_status(replay) %}
+<div class="n4c-replay is-{{ replay.state }}"><strong>Candidate · {{ replay.label }}</strong>
+  <span>{{ replay.summary }}</span>
+</div>
+{% endmacro %}
+
+{% macro replay_overview(catalog, url) %}
+{% set replays = catalog | selectattr('candidate_replay', 'defined') | map(attribute='candidate_replay') | list %}
+{% if replays %}
+<p class="n4c-replay-overview"><a href="{{ url }}">Candidate replay</a>
+  <span>{{ replays | sum(attribute='passed') }} passed · {{ replays | sum(attribute='failed') }} failed · {{ replays | sum(attribute='pending') }} pending</span>
+</p>
+{% endif %}
+{% endmacro %}

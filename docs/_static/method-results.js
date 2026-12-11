@@ -255,7 +255,13 @@
     function verdictCell(row) {
         const explanation = row.explanation || row.reason;
         const reason = explanation ? `<small class="n4c-reason">${escape(explanation)}</small>` : "";
-        return `<td class="n4c-verdict">${badge(row.status, VERDICTS)}${reason}</td>`;
+        const replay = row.candidate_replay;
+        const replayStatus = replay?.status === "not executed" ? "pending" : replay?.status;
+        const replayScore = replay?.score != null ? ` · score ${number(replay.score)}` : "";
+        const result = replay
+            ? `<small class="n4c-replay-result is-${replayStatus}">Candidate ${replayStatus}${replayScore}</small>`
+            : "";
+        return `<td class="n4c-verdict">${badge(row.status, VERDICTS)}${result}${reason}</td>`;
     }
     function renderRuns(selected, others) {
         const table = runSection.querySelector(".n4c-compare");
@@ -388,7 +394,17 @@
         const family = root.querySelector("#method-result-family");
         family.textContent = card.family_label || card.family;
         family.href = `${root.dataset.catalog}?family=${encodeURIComponent(card.family)}`;
-        root.querySelector("#method-result-badge").innerHTML = badge(card.status);
+        const replay = card.candidate_replay;
+        const labels = replay ? { ...BADGES, fail: ["×", "Archived fail"] } : BADGES;
+        root.querySelector("#method-result-badge").innerHTML = badge(card.status, labels);
+        if (replay) {
+            const summary = root.querySelector("#method-result-replay");
+            summary.className = `n4c-replay is-${replay.state}`;
+            const build = replay.revision ? ` · Build <code>${escape(replay.revision)}</code>` : "";
+            summary.innerHTML = `<strong>Candidate · ${escape(replay.label)}</strong>`
+                + `<span>${escape(replay.summary)}${build}</span>`;
+            summary.hidden = false;
+        }
         if (card.identity) {
             const identity = root.querySelector("#method-result-identity");
             const packageLabel = card.identity.package ? `<span class="n4c-pkg">${escape(card.identity.package)}</span>` : "";

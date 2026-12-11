@@ -92,6 +92,16 @@ body { background: var(--n4-color-bg, #faf7f0); }
 .n4c-card.is-target { box-shadow: 0 0 0 3px rgb(13 148 136 / .35), var(--c-shadow); }
 .n4c-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .n4c-card-verdict { display: grid; justify-items: center; gap: 5px; }
+.n4c-replay-overview { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 8px 0 0; color: var(--c-muted); font: 600 12px/1.5 var(--c-sans); }
+.n4c-replay { display: grid; gap: 2px; padding: 5px 8px; border-left: 3px solid #6b8f92; border-radius: 0 5px 5px 0; background: #f4f8f8; color: var(--c-muted); font: 500 11.5px/1.35 var(--c-sans); overflow-wrap: anywhere; }
+.n4c-replay strong { color: var(--c-text); font-weight: 700; }
+.n4c-replay.is-pass { border-color: var(--c-pass); background: var(--c-pass-soft); }
+.n4c-replay.is-fail { border-color: var(--c-fail); background: var(--c-fail-soft); }
+.n4c-replay-result { display: block; margin-top: 4px; color: var(--c-muted); font: 650 11.5px/1.35 var(--c-sans); }
+.n4c-replay-result.is-pass { color: var(--c-pass); }
+.n4c-replay-result.is-fail { color: var(--c-fail); }
+.n4c-matrix .n4c-replay, .n4c-verdict-dialog .n4c-replay { margin: 5px 0; }
+.n4c-details .n4c-replay { width: fit-content; max-width: 100%; }
 .n4c-verdict-help { display: grid; place-items: center; min-width: 32px; min-height: 32px; padding: 3px; border: 1px solid var(--c-border); border-radius: 50%; background: var(--c-surface); color: var(--c-primary-deep); font: 800 14px/1 var(--c-sans); cursor: pointer; }
 .n4c-verdict-help:hover { background: #e6f5f2; border-color: var(--c-primary-deep); }
 .n4c-verdict-dialog { width: min(440px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--c-border); border-radius: 12px; background: var(--c-surface); color: var(--c-text); box-shadow: 0 16px 48px rgb(15 23 42 / .24); }

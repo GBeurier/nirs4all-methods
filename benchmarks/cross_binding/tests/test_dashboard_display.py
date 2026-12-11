@@ -1,11 +1,13 @@
 """Public comparison table checks against owner evidence and built pages."""
 import functools
 import gzip
+import hashlib
 import http.server
 import json
 import os
 import re
 import threading
+from collections import Counter, defaultdict
 from pathlib import Path
 from urllib.parse import urljoin
 from urllib.request import urlopen
@@ -248,6 +250,47 @@ def check_campaign_pages(page, published):
     expect(page.locator("#validation-tooltip")).to_contain_text(re.compile(r"Δ.*ms", re.S))
     page.keyboard.press("ArrowRight")
     expect(warning).not_to_be_focused()
+    check_candidate_replay(page, published)
+
+
+def check_candidate_replay(page, published):
+    from playwright.sync_api import expect
+
+    receipt = DOCS / "parity/campaign-failure-replay.json"
+    if not receipt.is_file():
+        return
+    replay = json.loads(receipt.read_bytes())
+    with urlopen(f"{published}/_static/anchored-campaign/measurements.json.gz") as response:
+        if hashlib.sha256(response.read()).hexdigest() != replay["campaign_sha256"]:
+            return
+
+    by_method = defaultdict(Counter)
+    for scope in replay["scopes"]:
+        by_method[scope["method"]].update(row["candidate"]["status"] for row in scope["comparisons"])
+    page.goto(f"{published}/")
+    for method, counts in by_method.items():
+        card = page.locator(f'article[data-algo="{method}"]')
+        expect(card.locator(".n4c-card-verdict .n4c-badge")).to_contain_text("Archived Fail")
+        status = card.locator(":scope > .n4c-replay")
+        expect(status).to_contain_text(f'{counts["pass"]} passed')
+        if counts["fail"]:
+            expect(status).to_contain_text(f'{counts["fail"]} failed')
+        if counts["not executed"]:
+            expect(status).to_contain_text(f'{counts["not executed"]} pending')
+
+    page.goto(f"{published}/validation.html")
+    expect(page.locator("tr[data-method] .n4c-replay")).to_have_count(len(by_method))
+    for method, counts in by_method.items():
+        row = page.locator(f'tr[data-method="{method}"]')
+        expect(row).to_have_attribute("data-status", "fail")
+        expect(row.locator(".n4c-replay")).to_contain_text(f'{counts["pass"]} passed')
+
+    for method in ("utilities.q_residuals", "models.pls.kernel"):
+        page.goto(f"{published}/method-results.html?method={method}&verdict=fail")
+        counts = by_method[method]
+        expect(page.locator("#method-result-replay")).to_contain_text(f'{counts["pass"]} passed')
+        for result, css in (("pass", "pass"), ("fail", "fail"), ("not executed", "pending")):
+            expect(page.locator(f".n4c-compare .n4c-replay-result.is-{css}")).to_have_count(counts[result])
 
 
 

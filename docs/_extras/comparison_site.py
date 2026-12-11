@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from anchored_campaign import (
+    CANDIDATE_REPLAY,
     CLI_TIMINGS,
     FIXTURE_SETTINGS,
     OPERATOR_TIMING_FILES,
@@ -766,6 +767,9 @@ def configure_comparison(app, docs):
             evidence_path = docs / "benchmarks" / name
             if evidence_path.is_file():
                 digest.update(evidence_path.read_bytes())
+        replay_path = docs / CANDIDATE_REPLAY
+        if replay_path.is_file():
+            digest.update(replay_path.read_bytes())
         assets = digest.copy()
         for name in ("anchored-catalog.js", "campaign.css", "campaign-ui.js",
                      "comparison.css", "method-results.js", "validation-matrix.js"):

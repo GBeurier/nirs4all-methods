@@ -73,6 +73,8 @@ Each fixture records materialized input values and precision, sample and feature
 
 The operation declares which outputs to compare. Spectral transforms can check both values and axis. Selectors can check column IDs, order and downstream predictions independently. Predictors compare held-out values and recorded calibration folds by sample identity. Stack runners reconstruct out-of-fold predictions in calibration sample order. The staged AOM drivers record three calibration folds and the held-out refit. Mixup and LocalMixup identify generated rows by ordered calibration parents and check the parent weights, spectra and mixed targets. Expected refusals have explicit evidence.
 
+The catalog and validation matrix show the archived campaign verdict. A candidate replay adds results for previously failed comparisons, with passed, failed and pending counts. The run details tie those results to the original comparisons and identify the candidate build. The [divergence analysis](../parity/campaign_divergences.md#candidate-replay) records which routes were replayed.
+
 Adapters record settings that change the meaning of the call. For instance, [Kubelka–Munk](../methods/pp_kubelka_munk.md) converts percentage reflectance and clips the declared interval before invoking `mdatools::prep.ref2km`. Raw mdatools is a separate operation. For [absorbance](../methods/pp_to_absorbance.md), the adapter applies the fractional reflectance floor before calling Astropy Dex. Optional [fANOVA](../FANOVA.md) and [Gaussian mixed-effects](../MIXED_EFFECTS.md) runs name the analysis-enabled build and compare the fields and statistical controls declared by their protocols.
 
 ### What the clocks measure

@@ -81,6 +81,7 @@ WARNING_EXPLANATIONS = {
 }
 
 PUBLIC_DATA = "anchored-campaign.json.gz"
+CANDIDATE_REPLAY = "parity/campaign-failure-replay.json"
 FIXTURE_SETTINGS = "reference-fixture-settings.json.gz"
 SDK_TIMINGS = "reference-sdk-timings.json.gz"
 # Instrumented replays that split each same-SDK clock into the tested operator's
@@ -437,6 +438,76 @@ def case_file(docs):
     return Path(configured) if configured else docs / "benchmarks" / PUBLIC_DATA
 
 
+def _comparison_identity(row):
+    return tuple(row[key] for key in ("mode", "left", "right", "metric"))
+
+
+def _load_candidate_replay(docs, campaign, groups):
+    """Project the attested candidate results onto the archived failures they reran."""
+    path = docs / CANDIDATE_REPLAY
+    if not path.is_file() or not campaign.is_file():
+        return {}, {}
+    receipt = json.loads(path.read_bytes())
+    if receipt["schema"] != "nirs4all-methods.campaign-failure-replay.v1":
+        raise ValueError(f"Unsupported candidate replay schema in {path}")
+    if receipt["campaign_sha256"] != hashlib.sha256(campaign.read_bytes()).hexdigest():
+        if os.environ.get("N4M_ANCHORED_CAMPAIGN"):
+            return {}, {}
+        raise ValueError(f"The candidate replay in {path} names a different reference campaign")
+    archived = {
+        (method, case["scenario"], case["fixture_sha256"], *_comparison_identity(row)):
+        row["validation"]["score"]
+        for method, cases in groups.items()
+        for case in cases
+        for row in case["comparisons"]
+        if row["status"] == "fail"
+    }
+    results = {}
+    counts = defaultdict(Counter)
+    for scope in receipt["scopes"]:
+        method = scope["method"]
+        key = method, scope["scenario"], scope["fixture_sha256"]
+        for row in scope["comparisons"]:
+            identity = (*key, *_comparison_identity(row))
+            if (
+                identity in results
+                or identity not in archived
+                or row["archived"]["status"] != "fail"
+                or row["archived"]["score"] != archived[identity]
+            ):
+                raise ValueError(f"Unmatched candidate replay comparison {identity}")
+            result = row["candidate"]
+            status = result["status"]
+            if status not in {"pass", "fail", "not executed"}:
+                raise ValueError(f"Unsupported candidate replay verdict {status}")
+            results[identity] = result
+            counts[method][status] += 1
+    for identity in archived.keys() - results.keys():
+        method = identity[0]
+        if method in counts:
+            results[identity] = {"status": "not executed"}
+            counts[method]["not executed"] += 1
+    summaries = {}
+    for method, count in counts.items():
+        passed, failed, pending = (count[key] for key in ("pass", "fail", "not executed"))
+        summaries[method] = {
+            "passed": passed,
+            "failed": failed,
+            "pending": pending,
+            "state": "fail" if failed else "partial" if pending else "pass",
+            "label": (
+                "Failures in replay" if failed else "Tested comparisons passed" if passed else "Replay pending"
+            ),
+            "summary": " · ".join(
+                f"{n} {label}"
+                for n, label in ((passed, "passed"), (failed, "failed"), (pending, "pending"))
+                if n
+            ),
+            "revision": receipt["candidate"].get("native_library_revision", "")[:8],
+        }
+    return results, summaries
+
+
 def _load_sdk_timings(docs, campaign):
     path = docs / "benchmarks" / SDK_TIMINGS
     if not path.is_file() or not campaign.is_file():
@@ -761,6 +832,7 @@ def build_catalog(docs, methods):
     groups = defaultdict(list)
     for case in _load_cases(campaign):
         groups[case["method"]].append(case)
+    replay_rows, replay_summaries = _load_candidate_replay(docs, campaign, groups)
     settings_path = docs / "benchmarks" / FIXTURE_SETTINGS
     all_settings = (
         json.loads(gzip.decompress(settings_path.read_bytes()))
@@ -803,6 +875,9 @@ def build_catalog(docs, methods):
                 if run["id"] not in compared
             )
             for edge in case["comparisons"]:
+                replay = replay_rows.get(
+                    (identifier, case["scenario"], case["fixture_sha256"], *_comparison_identity(edge))
+                )
                 left, right = (runs[edge[key]] for key in ("left", "right"))
                 relation = (
                     "reference"
@@ -821,6 +896,7 @@ def build_catalog(docs, methods):
                         "fixture_sha256": case["fixture_sha256"],
                         "hardware": case["host"]["cpu_model"],
                         "verdict": STATUS[edge["status"]],
+                        **({"candidate_replay": replay} if replay is not None else {}),
                         **({"explanation": WARNING_EXPLANATIONS[edge["reason"]]}
                            if edge["status"] == "warning" and edge.get("reason") in WARNING_EXPLANATIONS else {}),
                     }
@@ -912,6 +988,8 @@ def build_catalog(docs, methods):
                 identifier,
                 "A recorded comparison has a numerical discrepancy. Open the run details to see the affected outputs.",
             )
+        if identifier in replay_summaries:
+            card["candidate_replay"] = replay_summaries[identifier]
         catalog.append(card)
         if len(counts) > 1 and canonical is None:
             gaps.append(
@@ -1051,14 +1129,20 @@ def campaign_summary(card, prefix="../"):
     notes = "".join(f"<li>{escape(note)}</li>" for note in card.get("notes", ()))
     if study := card.get("study"):
         notes += f'<li><a href="{escape(prefix + study["url"], quote=True)}">{escape(study["label"])}</a></li>'
+    replay = card.get("candidate_replay")
+    candidate = (
+        f'<p><b>Candidate replay</b> · {escape(replay["summary"])}</p>' if replay else ""
+    )
     return (
         f'<details class="n4c-doc-campaign" data-status="{card["status"]}">'
         f'<summary><span class="n4c-doc-title">Reference campaign</span> '
-        f'<span class="n4c-doc-badge is-{card["status"]}"><span aria-hidden="true">{mark}</span> {label}</span> '
+        f'<span class="n4c-doc-badge is-{card["status"]}"><span aria-hidden="true">{mark}</span> '
+        f'{"Archived " if replay else ""}{label}</span> '
         f'{against}</summary><div class="n4c-doc-body">'
         '<table class="n4c-doc-modes" aria-label="Reference comparison summary"><thead><tr>'
         '<th scope="col">Mode</th><th scope="col">Mean delta</th><th scope="col">Time ratio</th>'
         f'</tr></thead><tbody>{"".join(modes)}</tbody></table><p class="n4c-doc-meaning">{meaning}</p>'
+        + candidate
         + (f'<ul class="n4c-doc-notes">{notes}</ul>' if notes else "")
         + f'<p><a href="{details}">Run details</a> · <a href="{matrix}">Matrix row</a></p></div></details>'
     )
