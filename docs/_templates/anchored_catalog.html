@@ -37,7 +37,7 @@
 </nav>
 <div class="n4c-legend" aria-label="How to read a card">
   <span><b>Δ</b> mean difference, portable C++ versus the reference</span>
-  <span>{{ hourglass() }} reference time ÷ portable C++ time; above 1×, C++ took less time</span>
+  <span>{{ hourglass() }} reference time ÷ n4m time. Above 1×, n4m took less time.</span>
   <span>{{ mode_icon('cli') }} <b>CLI</b> standalone runs</span>
   <span>{{ mode_icon('sdk') }} <b>n4a</b> nirs4all pipeline runs</span>
   <a href="{{ pathto('benchmarks/methodology') }}#how-to-read-the-tables">Methodology</a>
@@ -94,6 +94,7 @@
       <div class="n4c-mode{% if score.delta_display is none and not score.speed_display %} is-empty{% endif %}" tabindex="0" data-tip aria-describedby="tip-{{ key }}-{{ uid }}">
         <span class="n4c-mode-label">{{ mode_icon(key) }}{{ label }}</span>
         {% if method.original %}<span class="n4c-mode-none">No external reference</span>{% else %}<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Mean delta</span> <b>{{ score.delta_display if score.delta_display is not none else '—' }}</b></span>
+        {% if score.delta_output %}<small class="n4c-mode-metric">{{ score.delta_output | e }}</small>{% endif %}
         <span class="n4c-time">{{ hourglass() }}<span class="n4c-sr">Time ratio</span> {{ score.speed_display or '—' }}</span>{% endif %}
       </div>
       <span hidden id="tip-{{ key }}-{{ uid }}">{% if key == 'cli' %}CLI: standalone runs of each implementation.{% else %}n4a: each implementation runs inside a nirs4all pipeline.{% endif %}
@@ -101,8 +102,10 @@
         {% elif method.original %}No delta: an original method has no external reference.
         {% elif score.count %}No mean delta: the reference comparisons have no common primary metric. The details list each metric.
         {% else %}No delta: no portable C++ versus reference comparison is recorded in this mode.{% endif %}
-        {% if score.speed_display %}Time {{ score.speed_precise }}: reference time divided by portable C++ time, geometric mean of {{ score.timed }} paired run{{ 's' if score.timed != 1 }}. Above 1×, portable C++ took less time.
+        {% for field in score.delta_by_metric %}{{ field.metric | e }} · mean {{ field.delta }} over {{ field.samples }} comparison{{ 's' if field.samples != 1 }}.{% endfor %}
+        {% if score.speed_display %}Time {{ score.speed_precise }}: reference time divided by {% if key == 'sdk' %}the n4m binding time in the same SDK{% else %}portable C++ time{% endif %}, geometric mean of {{ score.timed }} paired run{{ 's' if score.timed != 1 }}. Above 1×, n4m took less time.
         {% elif method.original %}No time ratio without a reference.
+        {% elif key == 'sdk' and score.count %}No verified same-SDK timing pair for this reference.
         {% elif score.count %}No time ratio: the reference and C++ runs have different timing boundaries.
         {% else %}No time ratio recorded.{% endif %}</span>
     {% endfor %}

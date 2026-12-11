@@ -8,6 +8,7 @@ import json
 import re
 from collections import Counter
 from pathlib import Path
+from statistics import geometric_mean
 
 SCHEMA = "nirs4all-methods.anchored-campaign.v1"
 
@@ -52,6 +53,21 @@ def check(site: Path, expected_digest: str) -> None:
             raise ValueError(
                 f"The details page uses another method's measurements: {method}"
             )
+        sdk_references = {
+            row["fixture"] for row in details["rows"]
+            if row["mode"] == "sdk" and row["relation"] == "reference"
+        }
+        pairs = details["sdk_timing_pairs"]
+        if Counter(pair["fixture"] for pair in pairs) != Counter(sdk_references):
+            raise ValueError(f"Incomplete paired SDK timing coverage for {method}")
+        ratios = [pair["reference_ms"] / pair["binding_ms"] for pair in pairs]
+        if any(pair["ratio"] != ratio for pair, ratio in zip(pairs, ratios, strict=True)):
+            raise ValueError(f"Incorrect reference/binding ratio for {method}")
+        score = details["method"]["scores"]["sdk"]
+        if score["timed"] != len(ratios) or score["speed"] != (
+            f"{geometric_mean(ratios):.2f}×" if ratios else None
+        ):
+            raise ValueError(f"Incorrect paired SDK timing summary for {method}")
         for row in details["rows"]:
             key = (
                 method,

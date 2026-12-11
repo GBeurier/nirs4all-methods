@@ -3,9 +3,17 @@ function octave_reference(mode, request_path, response_path)
 request = jsondecode(fileread(request_path), 'makeValidName', false);
 response = cell(numel(request), 1);
 for index = 1:numel(request)
-    job = request(index);
+    if iscell(request)
+        job = request{index};
+    else
+        job = request(index);
+    end
     try
-        response{index} = measure(job, mode);
+        if strcmp(mode, 'paired-sdk')
+            response{index} = measure_pair(job);
+        else
+            response{index} = measure(job, mode);
+        end
     catch problem
         response{index} = struct('error', problem.message);
     end
@@ -37,9 +45,29 @@ unwind_protect_cleanup
 end_unwind_protect
 end
 
-function row = measure(job, mode)
+function output = measure_pair(job)
+measure(job, 'sdk', 'reference');
+measure(job, 'sdk', 'methods');
+pairs = cell(3, 1);
+for i = 1:numel(pairs)
+    if mod(i, 2) == 1
+        reference = measure(job, 'sdk', 'reference');
+        binding = measure(job, 'sdk', 'methods');
+    else
+        binding = measure(job, 'sdk', 'methods');
+        reference = measure(job, 'sdk', 'reference');
+    end
+    assert(strcmp(reference.matrix_sha256, binding.matrix_sha256));
+    pairs{i} = struct('reference', reference.reference, 'binding', binding.methods);
+end
+output = struct('pairs', {pairs}, 'octave', OCTAVE_VERSION, 'matrix_sha256', reference.matrix_sha256);
+end
+
+function row = measure(job, mode, arm_override)
 arms = {'methods', 'reference'};
-if any(strcmp(job.operation, {'spectra', 'selection'}))
+if nargin == 3
+    arms = {arm_override};
+elseif any(strcmp(job.operation, {'spectra', 'selection'}))
     arms = {'reference'};
 elseif any(strcmp(job.operation, {'native-spectra', 'native-selection', 'retention'}))
     arms = {'methods'};
@@ -110,7 +138,10 @@ end
 end
 
 function controller = methods_controller(job, params)
-if any(strcmp(job.operation, {'native-spectra', 'native-selection'}))
+if strcmp(job.operation, 'spectra')
+    controller = struct('fit', @(x, y) struct('x', x, 'y', y), ...
+                        'apply', @(state, query) n4m.fit_transform(job.method, state.x, query, params, state.y));
+elseif any(strcmp(job.operation, {'native-spectra', 'native-selection'}))
     controller = struct('fit', @(x, y) spectral_fit(job, params, x, y), ...
                         'apply', @(model, query) model.transform(query));
 elseif strcmp(job.operation, 'retention')

@@ -271,8 +271,8 @@ body { background: var(--n4-color-bg, #faf7f0); }
 @media (max-width: 650px) {
   .n4c-hero { padding-top: 14px; }
   .n4c-toolbar { position: static; }
-  .n4c-toolbar label { flex: 1 1 100%; justify-content: space-between; }
-  .n4c-toolbar label select { flex: 1; }
+  .n4c-toolbar label { flex: 1 1 100%; justify-content: space-between; min-width: 0; }
+  .n4c-toolbar label select { flex: 1; min-width: 0; }
   .n4c-family-status { margin-left: 0; }
   .n4c-legend { gap: 4px 12px; }
   .n4c-legend-keys { display: none !important; }

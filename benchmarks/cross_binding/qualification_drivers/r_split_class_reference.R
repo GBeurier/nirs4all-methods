@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 # Run the declared R splitter or classifier directly or from an R SDK recipe.
 args <- commandArgs(trailingOnly = TRUE)
-stopifnot(length(args) == 3L, args[[1L]] %in% c("cli", "sdk"))
-sdk <- args[[1L]] == "sdk"
+stopifnot(length(args) == 3L, args[[1L]] %in% c("cli", "sdk", "paired-sdk"))
+paired <- args[[1L]] == "paired-sdk"
+sdk <- args[[1L]] != "cli"
 jobs <- jsonlite::read_json(args[[2L]])
 
 matrix_rows <- function(data) {
@@ -45,6 +46,44 @@ class_values <- function(state, X, method) {
   sweep((z %*% model$scaling) %*% t(means), 2L, log(model$prior) - rowSums(means^2) / 2, "+")
 }
 
+binding_controller <- function(job, is_split, is_selection) {
+  options <- job$binding_options
+  constructor <- getExportedValue("n4m", options$constructor)
+  if (job$operation == "survival") {
+    events <- setNames(as.numeric(unlist(job$options$events)), unlist(job$options$event_sample_ids))
+    fit <- function(x, y) {
+      stopifnot(!anyDuplicated(rownames(x)), all(rownames(x) %in% names(events)))
+      n4m::n4m_estimator_fit(do.call(constructor, options$parameters), x, cbind(y, unname(events[rownames(x)])))
+    }
+    return(list(fit = fit, predict = function(state, x) stats::predict(state, x)))
+  }
+  if (is_split) {
+    fit <- function(x, y) {
+      folded <- n4m::n4m_split(do.call(constructor, options$parameters), x)[[1L]]
+      ranks <- integer(nrow(x))
+      ranks[folded$train] <- seq_along(folded$train)
+      ranks[folded$test] <- -seq_along(folded$test)
+      stats::setNames(ranks, rownames(x))
+    }
+    predict <- function(state, x) unname(state[rownames(x)])
+  } else {
+    fit <- function(x, y) {
+      model <- do.call(constructor, options$parameters)
+      if (is_selection) {
+        fitted <- n4m::n4m_estimator_fit(model, x, as.matrix(y), fold_ids = unlist(options$fold_ids))
+        return(sort(as.integer(n4m::n4m_selected_indices(fitted))))
+      }
+      n4m::n4m_estimator_fit(model, x, y)
+    }
+    if (is_selection) {
+      predict <- function(state, x) list(selected_columns = as.list(state - 1L), values = unname(x[, state, drop = FALSE]))
+    } else {
+      predict <- function(state, x) stats::predict(state, x, type = if (job$options$method == "qda") "prob" else "decision")
+    }
+  }
+  list(fit = fit, predict = predict)
+}
+
 measure <- function(job) {
   X <- matrix_rows(job$x)
   y <- unlist(job$y)
@@ -53,6 +92,7 @@ measure <- function(job) {
   options <- job$options
   is_split <- job$operation == "folds"
   is_selection <- job$operation == "selection"
+  is_survival <- job$operation == "survival"
   if (is_split) {
     fit <- function(x, y) stats::setNames(fold_rank(x, options), rownames(x))
     predict <- function(state, x) unname(state[rownames(x)])
@@ -67,6 +107,17 @@ measure <- function(job) {
     query <- matrix_rows(job$query)
     rownames(query) <- unlist(job$query_ids)
     packages <- options$package
+  } else if (is_survival) {
+    source(job$reference_source, local = TRUE)
+    events <- setNames(as.numeric(unlist(options$events)), unlist(options$event_sample_ids))
+    fit <- function(x, y) {
+      stopifnot(!anyDuplicated(rownames(x)), all(rownames(x) %in% names(events)))
+      fit_pls_cox_reference(x, y, unname(events[rownames(x)]), options$n_components)
+    }
+    predict <- predict_pls_cox_reference
+    query <- matrix_rows(job$query)
+    rownames(query) <- unlist(job$query_ids)
+    packages <- c("survival", "pls")
   } else {
     fit <- function(x, y) fit_classifier(x, y, options)
     predict <- function(state, x) class_values(state, x, options$method)
@@ -74,12 +125,12 @@ measure <- function(job) {
     rownames(query) <- unlist(job$query_ids)
     packages <- c("pls", "MASS")
   }
-  execute <- function(x, target, q, options) {
+  execute <- function(x, target, q, options, recipe, arm, fit, predict) {
     if (!sdk) return(predict(fit(x, target), q))
     observed <- NULL
     factory <- function(params) {
-      stopifnot(identical(params, options))
-      if (is_split) return(nirs4all::nirs4all_controller(fit, predict, name = "Qualification reference"))
+      stopifnot(identical(params[sort(names(params))], options[sort(names(options))]))
+      if (is_split || is_survival) return(nirs4all::nirs4all_controller(fit, predict, name = "Qualification reference"))
       if (is_selection) return(nirs4all::nirs4all_controller(fit, function(state, X) {
         observed <<- predict(state, X)
         rowSums(observed$values)
@@ -89,24 +140,41 @@ measure <- function(job) {
         factor(max.col(observed, ties.method = "first") - 1L, levels = 0:2)
       }, name = "Qualification reference", task = "classification")
     }
-    pipeline <- nirs4all::nirs4all_r_pipeline_from_recipe(job$recipe, list(r.qualification.reference = factory))
-    y <- if (is_split || is_selection) target else factor(target, levels = 0:2)
+    key <- if (is_survival && arm == "reference") "r.qualification.pls_cox" else paste0("r.qualification.", arm)
+    pipeline <- nirs4all::nirs4all_r_pipeline_from_recipe(recipe, setNames(list(factory), key))
+    y <- if (is_split || is_selection || is_survival) target else factor(target, levels = 0:2)
     result <- nirs4all::nirs4all_predict(nirs4all::nirs4all_fit(pipeline, x, y), q)
-    if (is_split) result else observed
+    if (is_split || is_survival) result else observed
   }
-  started <- microbenchmark::get_nanotime()
-  for (fold in job$folds) {
-    cal <- unlist(fold$train)
-    val <- unlist(fold$validation)
-    execute(X[cal, , drop = FALSE], y[cal], X[val, , drop = FALSE], options)
+  record <- function(arm, recipe, configuration, fit_fn, predict_fn) {
+    started <- microbenchmark::get_nanotime()
+    for (fold in job$folds) {
+      cal <- unlist(fold$train)
+      val <- unlist(fold$validation)
+      execute(X[cal, , drop = FALSE], y[cal], X[val, , drop = FALSE], configuration, recipe, arm, fit_fn, predict_fn)
+    }
+    values <- execute(X, y, query, configuration, recipe, arm, fit_fn, predict_fn)
+    elapsed <- (microbenchmark::get_nanotime() - started) / 1e6
+    list(values = if (is_selection) values else unname(values), elapsed_ms = elapsed,
+         recipe_sha256 = if (sdk) digest::digest(file = recipe, algo = "sha256") else NULL)
   }
-  values <- execute(X, y, query, options)
-  elapsed <- (microbenchmark::get_nanotime() - started) / 1e6
-  list(values = if (is_selection) values else unname(values), elapsed_ms = elapsed,
+  if (paired) {
+    native <- binding_controller(job, is_split, is_selection)
+    run_reference <- function() record("reference", job$recipe, options, fit, predict)
+    run_binding <- function() record("methods", job$binding_recipe, job$binding_options, native$fit, native$predict)
+    run_reference()
+    run_binding()
+    pairs <- lapply(1:3, function(i) {
+      if (i %% 2L) list(reference = run_reference(), binding = run_binding()) else
+        list(binding = run_binding(), reference = run_reference())
+    })
+    return(list(pairs = pairs, sdk_version = as.character(utils::packageVersion("nirs4all")),
+                sample_ids = if (is_split) job$fit_ids else job$query_ids))
+  }
+  c(record("reference", job$recipe, options, fit, predict), list(
        runtime = list(R = as.character(getRversion()),
                       packages = as.list(stats::setNames(vapply(packages, function(p) as.character(utils::packageVersion(p)), ""), packages))),
-       sample_ids = if (is_split) job$fit_ids else job$query_ids,
-       recipe_sha256 = if (sdk) digest::digest(file = job$recipe, algo = "sha256") else NULL)
+       sample_ids = if (is_split) job$fit_ids else job$query_ids))
 }
 results <- lapply(jobs, function(job) {
   tryCatch(measure(job), error = function(problem) list(error = conditionMessage(problem)))

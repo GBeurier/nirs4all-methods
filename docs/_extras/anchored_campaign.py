@@ -1,7 +1,9 @@
 """Join the public catalog to the portable C++ campaign receipts."""
 
 import gzip
+import hashlib
 import json
+import math
 import os
 import re
 from collections import Counter, defaultdict
@@ -11,10 +13,14 @@ from urllib.parse import urlencode
 
 from comparison_inventory import BINDING_VALIDATION_ROUTES
 
+from benchmarks.cross_binding.pair_reference_sdk_timings import (
+    SCHEMA as SDK_TIMING_SCHEMA,
+)
 from benchmarks.cross_binding.report_anchored_campaign import VERSION
 
 PUBLIC_DATA = "anchored-campaign.json.gz"
 FIXTURE_SETTINGS = "reference-fixture-settings.json.gz"
+SDK_TIMINGS = "reference-sdk-timings.json.gz"
 STATUS = {
     "pass": "Pass",
     "warning": "Warning",
@@ -97,6 +103,51 @@ PREFLIGHT_REFERENCE = (
 ANALYSIS_ONLY = {
     "model_selection.fanova": "fanova_backend_not_compiled",
     "model_selection.mixed_effects": "mixed_effects_backend_not_compiled",
+}
+# Headline outputs for procedures that report several different quantities.
+# The remaining measured means stay available in the score tooltip.
+HEADLINE_OUTPUTS = {
+    "aom_pop.aom_chain_scores": "cv_rmse",
+    "aom_pop.linear_ridge_grid": "alphas",
+    "diagnostics.approximate_press": "press",
+    "diagnostics.cluster_jaccard_matrix": "jaccard_scores",
+    "diagnostics.correlation_test": "correlation",
+    "diagnostics.energy_distance": "statistic",
+    "diagnostics.explain.linear_shap": "attributions",
+    "diagnostics.explain.model_agnostic": "attributions",
+    "diagnostics.explain.tree_shap": "attributions",
+    "diagnostics.factor_association_exact": "p_value",
+    "diagnostics.group_means": "group_means",
+    "diagnostics.hdbscan": "Maximum scaled numerical difference",
+    "diagnostics.linear_sum_assignment": "assignment_columns",
+    "diagnostics.local_density": "lof",
+    "diagnostics.model_selection": "mean_rmse",
+    "diagnostics.pca_monitor": "monitored_q",
+    "diagnostics.pca_reference_qc": "q",
+    "diagnostics.permanova": "pseudo_f",
+    "diagnostics.permdisp": "f_statistic",
+    "diagnostics.pls_diagnostics": "dmodx",
+    "diagnostics.pls_monitoring": "t2",
+    "diagnostics.preflight_qualification": "scores",
+    "diagnostics.regression_metrics": "rmse",
+    "diagnostics.regression_scores": "rmse",
+    "diagnostics.spectral_events_qc": "global_spike_fraction",
+    "diagnostics.spectral_noise_proxy": "global_noise_sigma",
+    "diagnostics.spectral_population_events_qc": "global_spike_fraction",
+    "diagnostics.spectral_reference_qc": "spectral_angle",
+    "diagnostics.variance_components": "within_variance",
+    "model_selection.fanova": "main_fractions",
+    "model_selection.mixed_effects": "beta",
+    "model_selection.normalize_loss": "loss_ratios",
+    "model_selection.ranking": "average_ranks",
+    "model_selection.relative_gain": "mean_gain",
+    "utilities.finite_column_quantiles": "quantiles",
+    "utilities.hotelling_t2": "hotelling_t2",
+    "utilities.moments": "cxx",
+    "utilities.q_residuals": "q_residuals",
+    "utilities.ragged_summary": "summary_features",
+    "utilities.signal_type_detector": "confidence",
+    "utilities.transfer_metrics": "cka_similarity",
 }
 
 
@@ -245,7 +296,7 @@ def _reference(run, method):
     return ("Python" if language == "python" else language), implementation
 
 
-def _stats(records):
+def _stats(records, identifier, sdk_ratios=None):
     deltas_by_metric = defaultdict(list)
     for row in records:
         if row["delta"] is not None:
@@ -258,6 +309,11 @@ def _stats(records):
         "Selected column differences",
     )
     metric = next((name for name in primary if name in deltas_by_metric), None)
+    headline = HEADLINE_OUTPUTS.get(identifier)
+    if headline and metric is None:
+        candidates = [name for name in deltas_by_metric if name.split(" · ", 1)[0] == headline]
+        if candidates:
+            metric = max(candidates, key=lambda name: len(deltas_by_metric[name]))
     if metric is None and len(deltas_by_metric) == 1:
         metric = next(iter(deltas_by_metric))
     ratios = {
@@ -273,18 +329,24 @@ def _stats(records):
         and row["left"]["elapsed_ms"] > 0
     }
     delta = mean(deltas_by_metric[metric]) if metric else None
-    speed = geometric_mean(ratios.values()) if ratios else None
+    paired = ratios.values() if sdk_ratios is None else sdk_ratios
+    speed = geometric_mean(paired) if paired else None
     return {
         "delta": f"{delta:.3g}" if metric else None,
         "metric": metric,
-        "speed": f"{speed:.2f}×" if ratios else None,
+        "speed": f"{speed:.2f}×" if speed is not None else None,
         "count": len({(row["fixture_sha256"], row["fixture"]) for row in records}),
         # Display forms of the same two values.
         "delta_display": _number(delta) if metric else None,
         "delta_samples": len(deltas_by_metric[metric]) if metric else 0,
-        "speed_display": multiplier(speed) if ratios else None,
-        "speed_precise": f"{speed:.3g}×" if ratios else None,
-        "timed": len(ratios),
+        "delta_output": headline.replace("_", " ") if headline and metric and metric.split(" · ", 1)[0] == headline else None,
+        "delta_by_metric": [
+            {"metric": name, "delta": _number(mean(values)), "samples": len(values)}
+            for name, values in sorted(deltas_by_metric.items())
+        ] if len(deltas_by_metric) > 1 else [],
+        "speed_display": multiplier(speed) if speed is not None else None,
+        "speed_precise": f"{speed:.3g}×" if speed is not None else None,
+        "timed": len(paired),
     }
 
 
@@ -301,6 +363,63 @@ def _load_cases(path):
 def case_file(docs):
     configured = os.environ.get("N4M_ANCHORED_CAMPAIGN")
     return Path(configured) if configured else docs / "benchmarks" / PUBLIC_DATA
+
+
+def _load_sdk_timings(docs, campaign):
+    path = docs / "benchmarks" / SDK_TIMINGS
+    if not path.is_file() or not campaign.is_file():
+        return {}
+    data = json.loads(gzip.decompress(path.read_bytes()))
+    if data["schema"] != SDK_TIMING_SCHEMA:
+        raise ValueError(f"Unsupported paired SDK timing schema in {path}")
+    if data["campaign_sha256"] != hashlib.sha256(campaign.read_bytes()).hexdigest():
+        if os.environ.get("N4M_ANCHORED_CAMPAIGN"):
+            return {}
+        raise ValueError(f"The SDK timing pairs in {path} name a different reference campaign")
+    return {(case["method"], case["fixture"], case["fixture_sha256"]): case["pairs"] for case in data["cases"]}
+
+
+def _sdk_timing_pairs(identifier, cases, canonical, timings):
+    pairs = []
+    for case in cases:
+        runs = {run["id"]: run for run in case["runs"] if run["mode"] == "sdk"}
+        for pair in timings.get((identifier, case["scenario"], case["fixture_sha256"]), ()):
+            reference = runs[pair["reference"]]
+            binding = runs[pair["binding"]]
+            if reference["role"] != "reference" or binding["role"] != "binding":
+                raise ValueError(f"Invalid same-SDK timing pair for {identifier}/{case['scenario']}")
+            if "samples" in pair:
+                language = pair["sdk"]
+                reference_ms, binding_ms = pair["reference_ms"], pair["binding_ms"]
+                if (
+                    language.casefold() != binding["language"].casefold()
+                    or pair["samples"] < 2
+                    or not all(math.isfinite(value) and value > 0 for value in (reference_ms, binding_ms))
+                ):
+                    raise ValueError(f"Invalid SDK timing rerun for {identifier}/{case['scenario']}")
+            else:
+                language = reference["language"]
+                reference_ms, binding_ms = reference["elapsed_ms"], binding["elapsed_ms"]
+                if (
+                    language.casefold() != binding["language"].casefold()
+                    or reference["entry_point"] != binding["entry_point"]
+                    or reference["timing_scope"] != binding["timing_scope"]
+                    or reference["recipe_sha256"] != pair["reference_recipe"]
+                    or binding["recipe_sha256"] != pair["binding_recipe"]
+                    or min(reference_ms, binding_ms) <= 0
+                ):
+                    raise ValueError(f"Invalid recovered SDK timings for {identifier}/{case['scenario']}")
+            if _reference(reference, identifier) == canonical:
+                pairs.append({
+                    "fixture": case["scenario"],
+                    "language": language,
+                    "entry_point": pair.get("entry_point", reference["entry_point"]),
+                    "reference_ms": reference_ms,
+                    "binding_ms": binding_ms,
+                    "ratio": reference_ms / binding_ms,
+                    "samples": pair.get("samples", 1),
+                })
+    return pairs
 
 
 def _column(row):
@@ -364,9 +483,9 @@ def _measurement_line(row):
     )
     delta = f"Δ {_number(row['delta'])}" if row["delta"] is not None else "Δ unavailable"
     timing = f"{_milliseconds(implementation['elapsed_ms'])} vs C++ {_milliseconds(anchor['elapsed_ms'])}"
-    if row.get("timing_paired", True) and implementation["elapsed_ms"] > 0 and anchor["elapsed_ms"] > 0:
+    if row["mode"] == "cli" and row.get("timing_paired", True) and implementation["elapsed_ms"] > 0 and anchor["elapsed_ms"] > 0:
         timing += f" ({multiplier(implementation['elapsed_ms'] / anchor['elapsed_ms'])})"
-    else:
+    elif row["mode"] == "cli":
         timing += " (different timing boundaries)"
     return f"{row['fixture']} · {row['metric']} {delta} · {timing} · {row['verdict']}"
 
@@ -455,8 +574,10 @@ def _coverage_gaps(rows, cases, original, method):
 def build_catalog(docs, methods):
     from catalog_loader import load_methods
 
+    campaign = case_file(docs)
+    timings = _load_sdk_timings(docs, campaign)
     groups = defaultdict(list)
-    for case in _load_cases(case_file(docs)):
+    for case in _load_cases(campaign):
         groups[case["method"]].append(case)
     settings_path = docs / "benchmarks" / FIXTURE_SETTINGS
     all_settings = (
@@ -520,13 +641,16 @@ def build_catalog(docs, methods):
                         "verdict": STATUS[edge["status"]],
                     }
                 )
+        sdk_pairs = _sdk_timing_pairs(identifier, cases, canonical, timings)
         modes = {
             mode: _stats(
                 [
                     row
                     for row in rows
                     if row["mode"] == mode and row["relation"] == "reference"
-                ]
+                ],
+                identifier,
+                [pair["ratio"] for pair in sdk_pairs] if mode == "sdk" else None,
             )
             for mode in ("cli", "sdk")
         }
@@ -628,6 +752,7 @@ def build_catalog(docs, methods):
             "rows": rows,
             "unpaired": unpaired,
             "gaps": gaps,
+            "sdk_timing_pairs": sdk_pairs,
             "fixture_settings": fixture_settings,
             # Display names for independent implementations; the rows keep the recorded identities.
             "labels": labels,
@@ -700,8 +825,8 @@ def campaign_summary(card, prefix="../"):
     if reference:
         meaning = (
             "Δ is the arithmetic mean difference between portable n4m C++ and the reference, separately for "
-            "CLI and n4a. The hourglass gives the reference time divided by the portable C++ time "
-            "(geometric mean of paired runs). Above 1×, portable C++ took less time."
+            "CLI and n4a. The CLI time ratio compares the reference with portable C++. The n4a time ratio "
+            "compares the reference with the n4m binding in the same SDK. Above 1×, n4m took less time."
         )
     else:
         meaning = escape(card.get("original_reason") or "No external reference comparison is recorded.")

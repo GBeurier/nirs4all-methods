@@ -92,6 +92,9 @@ def check_campaign_pages(page, published):
     expect(primary.get_by_role("link", name="Matrix")).to_be_visible()
     expect(page.locator("#method-comparison .mcard")).to_have_count(method_count)
     expect(page.locator(".n4c-family h2").first).to_be_visible()
+    for family in ("diagnostics", "utilities"):
+        values = page.locator(f'.n4c-card[data-family="{family}"] .n4c-delta b').all_text_contents()
+        assert values and all(value != "—" for value in values)
     page.set_viewport_size({"width": 320, "height": 844})
     long_name = page.locator('[data-algo="preprocessing.orthogonalization.osc"]')
     identities = long_name.locator(".n4c-ident-text")
@@ -164,6 +167,13 @@ def check_campaign_pages(page, published):
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     page.set_viewport_size({"width": 1280, "height": 900})
+
+    page.goto(f"{published}/method-results.html?method=preprocessing.scatter.snv")
+    timings = page.locator("#method-result-sdk-timings")
+    timings.locator("summary").click()
+    expect(timings.get_by_role("table")).to_be_visible()
+    expect(timings.get_by_role("columnheader", name="n4m binding")).to_be_visible()
+    assert timings.locator("tbody tr").count() > 0
 
     primary.get_by_role("link", name="Matrix").click()
     expect(page.locator("tr[data-method]")).to_have_count(method_count)

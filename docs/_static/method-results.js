@@ -75,6 +75,7 @@
 
         const rows = data.rows.map((row, index) => describe(row, index, labels));
         const unpaired = data.unpaired.map((run, index) => describeRun(run, index, labels));
+        const sdkTimings = data.sdk_timing_pairs || [];
         renderSummary(card, rows, unpaired);
         renderSettings(card, rows, unpaired, labels);
         renderGaps(data.gaps);
@@ -109,6 +110,7 @@
         function render() {
             for (const chip of types.querySelectorAll("[data-type]")) chip.setAttribute("aria-pressed", String(chip.dataset.type === type));
             renderFixtureSettings(data.fixture_settings || {});
+            renderSdkTimings(sdkTimings);
             const keep = item => (!fixture.value || item.fixture === fixture.value) && (!type || item.type === type);
             const selected = rows.filter(row => keep(row) && (!verdict.value || row.status === verdict.value));
             const others = verdict.value ? [] : unpaired.filter(keep);
@@ -142,7 +144,7 @@
         const type = row.relation === "reference" ? "reference" : row.relation;
         const build = implementation.build;
         const group = type === "variant" ? build : type === "binding" && !PORTABLE.has(build) ? build : "portable";
-        const paired = row.timing_paired !== false && implementation.elapsed_ms > 0 && anchor.elapsed_ms > 0;
+        const paired = row.mode === "cli" && row.timing_paired !== false && implementation.elapsed_ms > 0 && anchor.elapsed_ms > 0;
         return {
             ...row, index, type, group, implementation, anchor,
             ratio: paired ? implementation.elapsed_ms / anchor.elapsed_ms : null,
@@ -204,7 +206,8 @@
     function ratioCell(item, span) {
         const attributes = span > 1 ? ` rowspan="${span}"` : "";
         if (item.ratio == null) {
-            return `<td class="n4c-num n4c-ratio is-unpaired"${attributes}>—<span class="n4c-sr"> different timing boundaries</span></td>`;
+            const note = item.mode === "sdk" ? "see same-SDK timings" : "different timing boundaries";
+            return `<td class="n4c-num n4c-ratio is-unpaired"${attributes}>—<span class="n4c-sr"> ${note}</span></td>`;
         }
         return `<td class="n4c-num n4c-ratio"${attributes}>${HOURGLASS}<span class="n4c-sr">time relative to portable C++ </span>${multiplier(item.ratio)}</td>`;
     }
@@ -376,8 +379,12 @@
                 lines.push(card.original ? "No delta: an original method has no external reference."
                     : score.count ? "No mean delta: the reference comparisons have no common primary metric." : "No reference comparison in this mode.");
             }
+            for (const field of score.delta_by_metric || []) {
+                lines.push(`${field.metric} · mean ${field.delta} over ${field.samples} comparison${field.samples === 1 ? "" : "s"}.`);
+            }
+            const timedImplementation = key === "sdk" ? "the n4m binding time in the same SDK" : "portable C++ time";
             lines.push(score.speed_display
-                ? `Time ${score.speed_precise}: reference time divided by portable C++ time, geometric mean of ${score.timed} paired run${score.timed === 1 ? "" : "s"}. Above 1×, portable C++ took less time.`
+                ? `Time ${score.speed_precise}: reference time divided by ${timedImplementation}, geometric mean of ${score.timed} paired run${score.timed === 1 ? "" : "s"}. Above 1×, n4m took less time.`
                 : card.original ? "No time ratio without a reference." : "No paired reference timing.");
             const description = tip(lines.join(" "));
             const modeIcon = key === "cli"
@@ -467,5 +474,15 @@
         }).join("");
         container.innerHTML = `<h3>Declared fixture parameters</h3>${rows || "<p>No parameter values recorded for this selection.</p>"}`;
         container.dataset.fixture = fixture.value;
+    }
+    function renderSdkTimings(pairs) {
+        const table = root.querySelector("#method-result-sdk-timings");
+        const matching = pairs.filter(pair => !fixture.value || pair.fixture === fixture.value);
+        table.hidden = matching.length === 0;
+        table.querySelector("tbody").innerHTML = matching.map(pair =>
+            `<tr><th scope="row">${escape(pair.fixture)}</th><td>${escape(pair.language)}<small>${pair.samples > 1 ? `Median of ${pair.samples} runs` : "One paired run"}</small></td>`
+            + `<td>${milliseconds(pair.reference_ms)}</td><td>${milliseconds(pair.binding_ms)}</td>`
+            + `<td>${multiplier(pair.ratio)}</td></tr>`
+        ).join("");
     }
 })();

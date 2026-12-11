@@ -65,9 +65,10 @@ mxArray* typed_result(const n4m_method_result_t* result, n4m_context_t* ctx, boo
 void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     try {
         require(nrhs >= 2 && nrhs <= 7, "unexpected procedure or diagnostics arguments");
-        const bool fit = (nrhs == 5 && mxIsLogicalScalarTrue(prhs[4])) ||
+        const bool transform = nrhs == 7 && mxIsChar(prhs[4]) && text(prhs[4]) == "fit_transform";
+        const bool fit = transform || (nrhs == 5 && mxIsLogicalScalarTrue(prhs[4])) ||
                          (nrhs >= 6 && mxIsChar(prhs[4]) && text(prhs[4]) == "fit_diagnostics");
-        const bool predict = fit && nrhs == 7;
+        const bool predict = fit && !transform && nrhs == 7;
         const bool typed = !fit && nrhs == 7;
         if (typed) {
             require(mxIsChar(prhs[6]) && text(prhs[6]) == "typed", "output format must be 'typed'");
@@ -109,6 +110,19 @@ void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
             estimator.reset(created);
             check(n4m_estimator_fit(entry.context, estimator.get(), &storage.inputs),
                   entry.context, "estimator_fit");
+            if (transform) {
+                require(info.roles & N4M_ROLE_TRANSFORMER, "query transform requires a transformer");
+                const auto query = matrix(prhs[6]);
+                int64_t columns = 0;
+                check(n4m_estimator_transform_cols(estimator.get(), &columns), entry.context,
+                      "estimator_transform_cols");
+                MxOwner output(mxCreateDoubleMatrix(query.rows, columns, mxREAL));
+                auto transformed = matrix(output.get());
+                check(n4m_estimator_transform(entry.context, estimator.get(), &query, &transformed),
+                      entry.context, "estimator_transform");
+                plhs[0] = output.release();
+                return;
+            }
             if (predict) {
                 require(info.roles & N4M_ROLE_REGRESSOR, "query prediction requires a regressor");
                 const auto query = matrix(prhs[6]);

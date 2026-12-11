@@ -38,6 +38,16 @@
       <div class="n4c-modes is-wide" id="method-result-scores"></div>
       <dl class="n4c-facts" id="method-result-facts"></dl>
     </section>
+    <details class="n4c-definition" id="method-result-sdk-timings" hidden>
+      <summary>Same-SDK timings</summary>
+      <p>The reference time is divided by the time of the language’s n4m binding. Each pair uses the same SDK and fixture.</p>
+      <div class="n4-validation-scroll" role="region" aria-label="Same-SDK timing pairs" tabindex="0">
+        <table class="campaign-detail-table">
+          <thead><tr><th scope="col">Fixture</th><th scope="col">SDK</th><th scope="col">Reference</th><th scope="col">n4m binding</th><th scope="col">Ratio</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </details>
     <details class="n4c-definition" id="method-result-definition">
       <summary>Method, reference and build settings</summary>
       <dl id="method-result-settings"></dl>
@@ -71,7 +81,7 @@
     </section>{% endfor %}
     <span hidden id="tip-delta-head">Measured difference between this implementation and the portable C++ anchor, with its metric. The reference row compares the canonical reference with portable C++.</span>
     <span hidden id="tip-time-head">Recorded elapsed time of this run, in milliseconds, within the timing boundary named in the implementation details.</span>
-    <span hidden id="tip-ratio-head">This run's time divided by the portable C++ time on the same fixture and mode. Above 1×, portable C++ took less time. A dash means the two runs have different timing boundaries; compare the elapsed times instead.</span>
+    <span hidden id="tip-ratio-head">For compatible CLI timings, this is the run time divided by the portable C++ time. The n4a reference ratios appear under Same-SDK timings.</span>
     <details id="method-result-gaps" class="n4c-definition" hidden><summary>Open fixture checks</summary><ul></ul></details>
   </div>
 </main>

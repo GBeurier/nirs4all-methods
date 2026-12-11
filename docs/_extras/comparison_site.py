@@ -12,6 +12,7 @@ from urllib.parse import urlencode
 
 from anchored_campaign import (
     FIXTURE_SETTINGS,
+    SDK_TIMINGS,
     build_catalog,
     campaign_summary,
     catalog_families,
@@ -763,9 +764,10 @@ def configure_comparison(app, docs):
     if anchor_details is not None:
         digest.update(campaign.read_bytes() if campaign.is_file() else b"")
         digest.update(Path(__file__).with_name("anchored_campaign.py").read_bytes())
-        settings = docs / "benchmarks" / FIXTURE_SETTINGS
-        if settings.is_file():
-            digest.update(settings.read_bytes())
+        for name in (FIXTURE_SETTINGS, SDK_TIMINGS):
+            evidence_path = docs / "benchmarks" / name
+            if evidence_path.is_file():
+                digest.update(evidence_path.read_bytes())
         assets = digest.copy()
         for name in ("anchored-catalog.js", "campaign.css", "campaign-ui.js",
                      "comparison.css", "method-results.js", "validation-matrix.js"):
