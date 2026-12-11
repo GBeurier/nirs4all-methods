@@ -427,7 +427,7 @@
                 if (pair) {
                     marks.push({ id: pair.id, series, mode: row.mode, fixture: row.fixture, panel: "time", value: pair.ratio,
                         clock: "cli-warm", detail: `reference ${milliseconds(pair.reference_ms)} · C++ ${milliseconds(pair.native_ms)}` });
-                } else if (row.ratio != null && !row.hasTimingPair) {
+                } else if (row.type !== "reference" && row.ratio != null && !row.hasTimingPair) {
                     marks.push({ id: row.id, series, mode: row.mode, fixture: row.fixture, panel: "time", value: row.ratio,
                         clock: "cli-paired", detail: `${milliseconds(row.implementation.elapsed_ms)} · C++ ${milliseconds(row.anchor.elapsed_ms)}` });
                 } else continue;
@@ -466,6 +466,7 @@
                     outcome: VERDICTS[row.status] ? row.status : "measured" });
             }
             for (const pair of pairs) {
+                if (!Number.isFinite(pair.ratio)) continue;
                 const samples = pair.samples > 1 ? ` · median of ${pair.samples}` : "";
                 if (pair.mode === "cli") {
                     marks.push({ id: pair.id, series: "anchor", mode: "cli", fixture: pair.fixture, panel: "time", value: 1 / pair.ratio,
@@ -678,7 +679,10 @@
                         const outside = covered && !covered.has(row.id) ? " is-off-baseline" : "";
                         html += `<tr class="n4c-row is-${row.type}${position ? " is-continued" : ""}${outside}" id="${row.id}">`;
                         if (!position) html += implementationCell(row, metrics.length);
-                        html += `<td class="n4c-num n4c-delta"><b>${number(row.delta)}</b><small>${escape(row.metric)}</small></td>`
+                        const check = row.validation;
+                        const relative = Number.isFinite(check?.relative_error)
+                            ? `<small>${number(check.relative_error * 100)}% ${escape(check.relative_metric)}</small>` : "";
+                        html += `<td class="n4c-num n4c-delta"><b>${number(row.delta)}</b><small>${escape(row.metric)}</small>${relative}</td>`
                             + validationCell(row);
                         if (!position) {
                             html += `<td class="n4c-num n4c-ms"${metrics.length > 1 ? ` rowspan="${metrics.length}"` : ""}>${milliseconds(row.implementation.elapsed_ms)}</td>`
@@ -760,10 +764,10 @@
             return `<div class="n4c-mode${empty}">`
                 + `<span class="n4c-mode-label">${modeIcon}${label}</span>`
                 + (card.original ? '<span class="n4c-mode-none">No external reference</span>'
-                    : `<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Mean delta</span> <b>${escape(score.delta_display ?? "—")}</b></span>`
+                    : `<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Mean delta</span> <b>${escape(score.relative_display ?? score.delta_display ?? "—")}</b></span>`
                     + `<span class="n4c-time">${HOURGLASS}<span class="n4c-sr">Time ratio</span> ${escape(timingRatio + timingLabel)}</span>`)
                 + (operator ? `<small class="n4c-mode-metric">${escape(score.speed_display)} pipeline</small>` : "")
-                + (score.metric ? `<small class="n4c-mode-metric">${escape(score.metric)} · ${score.count} fixture${score.count === 1 ? "" : "s"}</small>` : "")
+                + (score.metric ? `<small class="n4c-mode-metric">${escape(score.relative_metric ?? score.metric)} · ${score.count} fixture${score.count === 1 ? "" : "s"}</small>` : "")
                 + "</div>";
         }).join("");
         const fixtures = new Set([...rows, ...unpaired].map(item => item.fixture)).size;
@@ -873,7 +877,7 @@
             return `<tbody id="${pair.id}" tabindex="-1">${operator}<tr>${fixtureCell}${mode}`
                 + `<td>${escape(scope)}<small>${pair.samples > 1 ? `Median of ${pair.samples} runs` : "One paired run"}</small></td>`
                 + `<td>${milliseconds(pair.reference_ms)}</td><td>${milliseconds(pair.native_ms ?? pair.binding_ms)}${pair.native_route ? `<small>${escape(pair.native_route)}</small>` : ""}</td>`
-                + `<td>${multiplier(pair.ratio)}</td></tr></tbody>`;
+                + `<td>${Number.isFinite(pair.ratio) ? multiplier(pair.ratio) : "—"}</td></tr></tbody>`;
         }).join(""));
     }
 })();

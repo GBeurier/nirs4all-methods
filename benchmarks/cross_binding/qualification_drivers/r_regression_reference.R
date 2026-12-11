@@ -220,10 +220,13 @@ measure <- function(job) {
     draws <- NULL
     fit <- if (is_cpp) function(x, y) list(X = x, Y = as.matrix(y))
       else if (is_native) function(x, y) fit_native(job$method_options, x, as.matrix(y))
-      else function(x, y) fit_reference(options, affine, x, as.matrix(y), draws)
+      else function(x, y) fit_reference(options, affine, x, if (timing) y else as.matrix(y), draws)
     predict <- if (is_cpp) function(state, x) cpp_prediction(job$cpp, job$method_options, state$X, state$Y, x)
       else if (is_native) function(state, x) stats::predict(state, x)
-      else function(state, x) matrix(as.numeric(predict_reference(options, state, x)), nrow = nrow(x))
+      else function(state, x) {
+        values <- predict_reference(options, state, x)
+        if (timing) values else matrix(as.numeric(values), nrow = nrow(x))
+      }
     # Operator clocks: each interval covers exactly one fit or predict callback of the
     # controller; recording the interval and the input shape happens after it closes.
     clock <- new.env()
@@ -267,9 +270,8 @@ measure <- function(job) {
       } else {
         values <- predict(fit(x, y), test)
       }
-      values <- matrix(as.numeric(values), nrow = nrow(test))
       if (timing) operation_ns <<- operation_ns + microbenchmark::get_nanotime() - started
-      values
+      matrix(as.numeric(values), nrow = nrow(test))
     }
     function() {
       reset_clock()

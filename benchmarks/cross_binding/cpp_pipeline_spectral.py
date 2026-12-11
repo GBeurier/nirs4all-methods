@@ -54,7 +54,8 @@ class CppProbeTransformer(TransformerMixin, BaseEstimator):
     """Forward calibration and transform matrices to the standalone C ABI probe."""
 
     def __init__(self, method, params, library, probe, revision, version, with_target=False,
-                 output_axis=False, record_inputs=False, threads=1):
+                 output_axis=False, record_inputs=False, threads=1,
+                 operator_trials=0, operator_measurements=None):
         self.method = method
         self.params = params
         self.library = library
@@ -65,6 +66,8 @@ class CppProbeTransformer(TransformerMixin, BaseEstimator):
         self.output_axis = output_axis
         self.record_inputs = record_inputs
         self.threads = threads
+        self.operator_trials = operator_trials
+        self.operator_measurements = operator_measurements
 
     def __sklearn_tags__(self):
         tags = super().__sklearn_tags__()
@@ -98,6 +101,8 @@ class CppProbeTransformer(TransformerMixin, BaseEstimator):
             Path(self.probe), Path(self.library), self.revision, self.version, self.method,
             self.params, self.calibration_, X, self.target_, self.axis_, self.output_axis,
             evaluation_target=evaluation_target, target_domain=self.domain_, threads=self.threads,
+            operator_trials=self.operator_trials,
+            operator_measurements=self.operator_measurements,
         )
         if self.output_axis:
             values, axis = values

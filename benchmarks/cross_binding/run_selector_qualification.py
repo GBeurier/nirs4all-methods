@@ -176,6 +176,8 @@ class MeasuredSelector(TransformerMixin, BaseEstimator):
                 Path(probe["executable"]), Path(probe["library"]), probe["revision"],
                 probe["version"], self.method, self.params, X, None, y, None, False,
                 role="selected_indices", threads=1, fold_ids=self.fold_ids,
+                operator_trials=probe.get("operator_trials", 0),
+                operator_measurements=probe.get("operator_measurements"),
             )
             support = mask[0]
         elif self.role == "binding" and self.method == INTERVAL_METHOD:

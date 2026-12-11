@@ -51,7 +51,7 @@
   {% for family in anchored_families %}<button type="button" class="n4mc-cat" aria-pressed="false" data-family="{{ family.key | e }}" style="--n4mc-accent:{{ family.accent }}"><i class="n4mc-cat-dot" aria-hidden="true"></i>{{ family.label | e }} <span class="n4mc-cat-count">{{ family.methods | length }}</span></button>{% endfor %}
 </nav>
 <div class="n4c-legend" aria-label="How to read a card">
-  <span><b>Δ</b> mean difference, portable C++ versus the reference</span>
+  <span><b>Δ</b> mean relative error or mismatch rate against the reference</span>
   <span>{{ hourglass() }} reference time ÷ n4m time. CLI uses portable C++. n4a uses the binding in the same SDK.</span>
   <span>{{ mode_icon('cli') }} <b>CLI</b> standalone runs</span>
   <span>{{ mode_icon('sdk') }} <b>n4a</b> nirs4all pipeline runs</span>
@@ -74,8 +74,8 @@
     data-speed-cli="{{ method.scores.cli.speed_ratio if method.scores.cli.speed_ratio is not none else '' }}"
     data-speed-sdk="{{ method.scores.sdk.operator_speed_ratio | default(method.scores.sdk.speed_ratio or '') }}"
     data-sdk-clock="{{ 'operator' if method.scores.sdk.operator_speed_ratio is defined else 'pipeline' }}"
-    data-diff-cli="{{ method.scores.cli.delta_value if method.scores.cli.delta_value is not none else '' }}"
-    data-diff-sdk="{{ method.scores.sdk.delta_value if method.scores.sdk.delta_value is not none else '' }}"
+    data-diff-cli="{{ method.scores.cli.relative_value if method.scores.cli.relative_value is not none else '' }}"
+    data-diff-sdk="{{ method.scores.sdk.relative_value if method.scores.sdk.relative_value is not none else '' }}"
     data-search="{{ (method.id ~ ' ' ~ method.name ~ ' ' ~ method.family_label ~ ' ' ~ method.identity.fq_name ~ ' ' ~ (ref.full if ref else 'original')) | lower | e }}">
     <header class="n4c-card-head">
       <h3 class="n4c-card-title"><a class="method-link" href="{{ method.documentation | e }}">{{ method.name | e }}</a></h3>
@@ -123,8 +123,8 @@
     {% for key, label in (('cli', 'CLI'), ('sdk', 'n4a')) %}{% set score = method.scores[key] %}
       <div class="n4c-mode{% if score.delta_display is none and not score.speed_display %} is-empty{% endif %}">
         <span class="n4c-mode-label">{{ mode_icon(key) }}{{ label }}</span>
-        <span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Mean delta</span> <b>{{ score.delta_display if score.delta_display is not none else '—' }}</b></span>
-        {% if score.delta_output %}<small class="n4c-mode-metric">{{ score.delta_output | e }}</small>{% endif %}
+        <span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Mean delta</span> <b>{{ (score.relative_display or score.delta_display or '—') | e }}</b></span>
+        {% if score.relative_metric or score.delta_output or score.metric %}<small class="n4c-mode-metric">{{ ([score.relative_metric, score.delta_output or (score.metric if not score.relative_metric else none)] | select | join(' · ')) | e }}</small>{% endif %}
         <span class="n4c-time">{{ hourglass() }}<span class="n4c-sr">Time ratio</span>
           {% if key == 'sdk' and score.operator_speed_display %}
             {{ score.operator_speed_display }} operator{% if score.operator_timed < score.timed %} · {{ score.operator_timed }}/{{ score.timed }} pairs{% endif %}

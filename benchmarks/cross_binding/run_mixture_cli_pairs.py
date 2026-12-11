@@ -24,11 +24,12 @@ from benchmarks.cross_binding.sdk_mixture_route import (
     CONTROL,
     lineage_output,
     mixture_ids,
+    runner_lineage,
     sdk_mixture,
 )
 
 
-def direct(scenario, inputs, recipe, *, reference):
+def direct(scenario, inputs, recipe, *, reference, native_runner=None):
     step = recipe["pipeline"][1]
     fit = inputs["fit"]
     x, y = (np.asarray(fit[k], dtype=np.float32).astype(np.float64) for k in ("x", "y"))
@@ -37,8 +38,11 @@ def direct(scenario, inputs, recipe, *, reference):
     if reference:
         values = independent_mix(x, y, step["params"])
     else:
-        constructor = roles.method_class(step["method"])
-        result = constructor(**(step["params"] | {"return_lineage": True})).run(x, y)
+        if native_runner is None:
+            constructor = roles.method_class(step["method"])
+            result = constructor(**(step["params"] | {"return_lineage": True})).run(x, y)
+        else:
+            result = runner_lineage(native_runner, step["method"], step["params"], x, y)
         values = tuple(
             result[key] for key in ("X", "Y", "partner_indices", "primary_weights")
         )

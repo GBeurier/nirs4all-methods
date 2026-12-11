@@ -1,8 +1,34 @@
 # CLI slowdown and parity audit
 
-## CLI methods below 0.8×
+## Current direct measurements
 
-The cutoff applies to the geometric mean on the catalog card before this audit. All 21 selected means used the Python binding on the n4m side. The campaign measured a standalone callable in those cases. The callable can include context creation, parameter conversion, and reading the output fields from a native result handle.
+The CLI card uses warm portable C++ and reference operator clocks. Preparation, result retrieval and output encoding are outside both clocks. Standalone binding checks retain their observed elapsed times in the details. Only a matched native receipt contributes to the CLI ratio.
+
+The campaign has 1,145 measured CLI pairs across 225 of the 236 methods with independent references. There is one missing Local Density pair for identical inputs. The following methods have no matched CLI timing yet.
+
+| Methods | Timing coverage gap |
+| --- | --- |
+| Model-agnostic SHAP, Tree SHAP, Preflight Qualification, fANOVA, Gaussian Mixed Effects | The dedicated diagnostic driver still needs an isolated C++ operator clock. fANOVA and Mixed Effects also require the analysis-enabled build. |
+| OnPLS and SO-PLS | The multiblock replay needs clocks at the matched fit and held-out prediction boundaries. |
+| HDBSCAN | The pinned reference's SciPy version was unavailable in the timing environment. |
+| Gaussian-process PLS | The replayed reference output did not reproduce the recorded digest. |
+| Exact Factor Association and Signal Type Detector | The comparison uses stored expected values or a precomputed statistical control. It provides numerical evidence without a measured independent operator. |
+
+Variance Components now uses the single change of sign in the balanced REML profile to locate the same bisection bracket without scanning the grid. The three matched CLI fixtures went from 0.65× to 2.18× in geometric mean. The native times fell from 132–375 µs to 42–105 µs. A 720-case check against the previous library reproduced the public fit values, statuses and diagnostic counters bit for bit. The updated n4a operator ratio is 0.75×, with a pipeline ratio near 1.03×. The SDK calls still include the binding and result adaptation.
+
+The CLI aggregate can hide an individual slowdown. These fixtures remain below 0.8× on the matched clocks.
+
+| Method | CLI mean | Slowest pair | Fixture profile |
+| --- | ---: | ---: | --- |
+| PCR | 13× | 0.147× | Three heavy-tailed tall refits. |
+| Wavelet PCA | 1.70× | 0.357× | Tall db4/symmetric and Haar/periodization transforms. |
+| Continuum regression | 1.64× | 0.478× | Four wide Student-t refits with one or two components. |
+| Flexible PCA | 2.52× | 0.554× | Tall case with a 0.85 explained-variance target. |
+| Wavelet SVD | 3.09× | 0.566× | Tall db4/symmetric transform. |
+
+## Earlier binding-based screening below 0.8×
+
+The cutoff here describes the initial screening values. All 21 selected means used the Python binding on the n4m side. The campaign measured a standalone callable in those cases. The callable can include context creation, parameter conversion, and reading the output fields from a native result handle.
 
 The audit replayed the sealed operands on the campaign's portable CPU build and checked both output digests on every trial. It used the medians of 31 alternating warm calls after three warm-ups on the i9-12900K host, with one BLAS and OpenMP thread. The C ABI probes time calls through ctypes, including argument conversion. These times locate the work and give an upper bound on the time inside the C calls. They are diagnostic measurements outside the published CLI ratios.
 
@@ -33,24 +59,6 @@ The stock R alternatives for BH, Holm, group means, and balanced variance compon
 | Group means | 0.735× | **Binding.** The C grouping call took 4.8–5.8 µs against 43–45 µs for NumPy. Its end-to-end binding time includes context and NumPy array handling. |
 
 The result-handling costs have a common cause. The Python binding walks each field through `n4m_method_result_entry`. Each call rebuilds and sorts the complete field list. Preparing that list once per immutable result is a shared optimization candidate. The profile does not show a C++ limitation for these operations. The two-observation PRESS benchmark does not establish how the general leave-one-out refit scales.
-
-### Slower fixtures hidden by the mean
-
-Eleven other methods had a mean of at least 0.8× and at least one measured warm pair below 0.8×. These are fixture-level performance observations from the campaign.
-
-| Method | Mean | Slowest pair | Fixture profile |
-| --- | ---: | ---: | --- |
-| PCR | 9.98× | 0.151× | Three heavy-tailed tall refits took 11.8–12.5 ms in C++ and 1.77–2.02 ms in the reference. |
-| Finite column quantiles | 1.70× | 0.335× | Endpoint quantiles on the extreme-value fixture. The reference handles endpoints with min/max. |
-| Wavelet PCA | 1.64× | 0.382× | Tall db4/symmetric transform. The tall Haar case also fell below the cutoff. |
-| Continuum regression | 1.23× | 0.484× | Four wide Student-t refits with one or two components. |
-| High-leverage filter | 0.844× | 0.562× | Two standalone typed captures with hat-matrix scoring. |
-| Path-length augmentation | 1.22× | 0.591× | Wide reflectance fixture. |
-| Wavelet SVD | 2.79× | 0.593× | Tall db4/symmetric transform. |
-| Target outlier filter | 1.33× | 0.628× | Two standalone typed z-score captures. |
-| Flexible PCA | 2.54× | 0.668× | Tall case with a 0.85 explained-variance target. |
-| Binned stratified group k-fold | 0.971× | 0.702× | Two folds with shuffled quantile bins. |
-| Systematic circular splitter | 1.04× | 0.795× | 40 samples with seed 17. |
 
 ## Passing comparisons with large raw differences
 

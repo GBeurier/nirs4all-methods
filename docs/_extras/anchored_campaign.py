@@ -320,6 +320,13 @@ def multiplier(value):
     return f"{Decimal(f'{value:.3g}').normalize():f}×"
 
 
+def percentage(value):
+    percent = 100 * value
+    if 0 < percent < 1e-6:
+        return "<0.000001%"
+    return f"{Decimal(f'{percent:.3g}').normalize():f}%"
+
+
 def _reference(run, method):
     language = run["language"]
     implementation = run["implementation"]
@@ -368,6 +375,19 @@ def _stats(records, identifier, paired, operators=()):
     if metric is None and len(deltas_by_metric) == 1:
         metric = next(iter(deltas_by_metric))
     delta = mean(deltas_by_metric[metric]) if metric else None
+    comparisons = [
+        row["validation"] for row in records
+        if row["metric"] == metric and row["delta"] is not None
+    ]
+    relative = None
+    relative_metric = None
+    if comparisons and all("relative_error" in check for check in comparisons):
+        labels = {check["relative_metric"] for check in comparisons if check["relative_error"]}
+        if not labels:
+            labels = {comparisons[0]["relative_metric"]}
+        if len(labels) == 1:
+            relative = mean(check["relative_error"] for check in comparisons)
+            relative_metric = labels.pop()
     speed = geometric_mean(paired) if paired else None
     operator_speed = geometric_mean(split["ratio"] for split in operators) if operators else None
     worst_budget = max(
@@ -382,6 +402,9 @@ def _stats(records, identifier, paired, operators=()):
         # Display forms of the same two values.
         "delta_display": _number(delta) if metric else None,
         "delta_value": delta,
+        "relative_value": relative,
+        "relative_display": percentage(relative) if relative is not None else None,
+        "relative_metric": relative_metric,
         "delta_samples": len(deltas_by_metric[metric]) if metric else 0,
         "delta_output": headline.replace("_", " ") if headline and metric and metric.split(" · ", 1)[0] == headline else None,
         "delta_by_metric": [
@@ -575,6 +598,7 @@ def _sdk_timing_pairs(identifier, cases, canonical, timings, operators=None):
                 ):
                     raise ValueError(f"Invalid recovered SDK timings for {identifier}/{case['scenario']}")
             if _reference(reference, identifier) == canonical:
+                reads_expected_values = "reads precomputed " in reference.get("timing_scope", "")
                 split = (operators or {}).get(
                     (identifier, case["scenario"], case["fixture_sha256"], pair["binding"], pair["reference"])
                 )
@@ -592,7 +616,8 @@ def _sdk_timing_pairs(identifier, cases, canonical, timings, operators=None):
                     "entry_point": pair.get("entry_point", reference["entry_point"]),
                     "reference_ms": reference_ms,
                     "binding_ms": binding_ms,
-                    "ratio": reference_ms / binding_ms,
+                    "ratio": None if reads_expected_values else reference_ms / binding_ms,
+                    **({"scope": "Reference reads expected values"} if reads_expected_values else {}),
                     "samples": pair.get("samples", 1),
                     **({"operator": _operator_split(split)} if split else {}),
                 })
@@ -619,25 +644,14 @@ def _cli_timing_pairs(identifier, rows, timings):
         (row["left"], row["right"])
         for row in rows if row["mode"] == "cli" and row["relation"] == "reference"
     }
-    bindings = defaultdict(list)
-    for row in rows:
-        if row["mode"] == "cli" and row["relation"] == "binding":
-            key = row["fixture"], row["fixture_sha256"], row["left"]["id"], row["right"]["id"]
-            bindings[key].append(row)
     pairs = {}
     for pair in timings.get(identifier, ()):
+        if pair.get("native_binding") or "binding" in pair.get("native_route", "").lower():
+            raise ValueError(f"{identifier} has a CLI receipt timed through a binding")
         key = pair["fixture"], pair["fixture_sha256"], pair["native"], pair["reference"]
         if key in pairs or key not in references:
             raise ValueError(f"No unique reference comparison for {identifier}/{key}")
         native, reference = references[key]
-        if binding := pair.get("native_binding"):
-            proof = bindings.get((pair["fixture"], pair["fixture_sha256"], binding, pair["native"]), ())
-            if not proof or any(
-                row.get("initial", row)["status"] != "pass"
-                or row["left"]["output_sha256"] != pair.get("native_observed_output")
-                for row in proof
-            ):
-                raise ValueError(f"Unqualified CLI timing binding for {identifier}/{key}")
         if (
             pair["native_output"] != native["output_sha256"]
             or pair["reference_output"] != reference["output_sha256"]
@@ -891,15 +905,7 @@ def build_catalog(docs, methods):
                 rows.append(row)
         sdk_pairs = _sdk_timing_pairs(identifier, cases, canonical, timings, operator_timings)
         cli_pairs = _cli_timing_pairs(identifier, rows, cli_timings)
-        cli_ratios = {
-            (row["fixture"], row["fixture_sha256"], row["left"]["id"], row["right"]["id"]):
-            row["right"]["elapsed_ms"] / row["left"]["elapsed_ms"]
-            for row in rows
-            if row["mode"] == "cli" and row["relation"] == "reference" and row["timing_paired"]
-            and row["left"]["elapsed_ms"] > 0 and row["right"]["elapsed_ms"] > 0
-        }
-        if cli_pairs:
-            cli_ratios = {key: pair["ratio"] for key, pair in cli_pairs.items()}
+        cli_ratios = [pair["ratio"] for pair in cli_pairs.values()]
         modes = {
             mode: _stats(
                 [
@@ -908,7 +914,7 @@ def build_catalog(docs, methods):
                     if row["mode"] == mode and row["relation"] == "reference"
                 ],
                 identifier,
-                [pair["ratio"] for pair in sdk_pairs] if mode == "sdk" else list(cli_ratios.values()),
+                [pair["ratio"] for pair in sdk_pairs if pair["ratio"] is not None] if mode == "sdk" else cli_ratios,
                 [pair["operator"] for pair in sdk_pairs if "operator" in pair] if mode == "sdk" else (),
             )
             for mode in ("cli", "sdk")

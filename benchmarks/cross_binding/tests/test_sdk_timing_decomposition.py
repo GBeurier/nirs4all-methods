@@ -76,3 +76,14 @@ def test_partial_decomposition_reports_operator_ratio_with_its_coverage():
     assert stats["operator_timed"] == 1
     assert stats["timed"] == 2
     assert stats["speed_display"] == "1.67×"
+
+
+def test_pipeline_that_reads_expected_values_has_no_speed_ratio():
+    case = _case()
+    case["runs"][1]["timing_scope"] = "Pipeline reads precomputed signal type and confidence values"
+    [pair] = anchored_campaign._sdk_timing_pairs(
+        "m", [case], ("Python", "ref"), {("m", "f", "sha"): [_pair()]}
+    )
+    assert pair["reference_ms"] > 0
+    assert pair["binding_ms"] > 0
+    assert pair["ratio"] is None

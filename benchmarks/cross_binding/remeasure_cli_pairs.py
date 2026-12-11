@@ -73,6 +73,23 @@ def native_predict(args, method, params, x, y, query, **extra):
     )
 
 
+def native_fold_predictions(args, method, params, x, y, query, parts, trials):
+    groups = []
+
+    def run(train, target, test):
+        times = []
+        values, _ = native_predict(
+            args, method, params, train, target, test,
+            operator_trials=trials, operator_measurements=times,
+        )
+        groups.append(times)
+        return values
+
+    values = run(x, y, query)
+    folds = [run(x[train], y[train], x[validation]) for train, validation in parts]
+    return values, folds, [sum(trial) for trial in zip(*groups, strict=True)]
+
+
 def native_r(args, job):
     x, y, query = (np.array(job[key], dtype=np.float64) for key in ("x", "y", "query"))
     parts = [
@@ -81,24 +98,18 @@ def native_r(args, job):
     ]
     method = job["method"]
     params = job["method_options"]["parameters"]
-    values, elapsed = native_predict(args, method, params, x, y, query)
-    folds = []
-    for train, validation in parts:
-        scores, fold_ms = native_predict(
-            args, method, params, x[train], y[train], x[validation]
-        )
-        elapsed += fold_ms
-        folds.append(
-            {
-                "sample_ids": [job["fit_ids"][i] for i in validation],
-                "values": scores.tolist(),
-            }
-        )
-    return {
+    values, scores, timings = native_fold_predictions(
+        args, method, params, x, y, query, parts, args.samples + 1,
+    )
+    output = {
         "values": values.tolist(),
         "sample_ids": job["query_ids"],
-        "folds": folds,
-    }, elapsed
+        "folds": [
+            {"sample_ids": [job["fit_ids"][i] for i in validation], "values": scores.tolist()}
+            for (_, validation), scores in zip(parts, scores, strict=True)
+        ],
+    }
+    return [(output, elapsed) for elapsed in timings]
 
 
 def r_references(args, jobs, library_digest):
@@ -110,7 +121,7 @@ def r_references(args, jobs, library_digest):
             json.dumps(
                 [
                     {**job, "id": f"{job['id']}/{trial}"}
-                    for trial in range(SAMPLES + 1)
+                    for trial in range(args.samples + 1)
                     for job in jobs
                 ]
             )
@@ -171,35 +182,23 @@ def python_run(args, key, fixture):
         weights = np.asarray([1.0 / occurrences[group] for group in groups])
         fit["sample_weight"] = weights
 
-    def native():
-        return native_predict(
-            args,
-            method,
-            native_learner["params"],
-            x,
-            y,
-            query,
-            target_domain=target,
-            sample_weights=weights,
-        )
-
-    def external():
-        start = perf_counter()
+    times = []
+    native, _ = native_predict(
+        args, method, native_learner["params"], x, y, query, target_domain=target,
+        sample_weights=weights, operator_trials=args.samples + 1,
+        operator_measurements=times,
+    )
+    native_output = {"sample_ids": ids, "values": native.tolist()}
+    reference = []
+    for _trial in range(args.samples + 1):
         estimator = sdk_model(reference_learner)
-        values = np.asarray(estimator.fit(x, y, **fit).predict(query)).reshape(
-            len(ids), -1
-        )
-        return values, (perf_counter() - start) * 1000
-
-    measurements = {"native": [], "reference": []}
-    for trial in range(SAMPLES + 1):
-        order = (("native", native), ("reference", external))
-        for arm, run in order[::-1] if trial % 2 else order:
-            values, elapsed = run()
-            measurements[arm].append(
-                ({"sample_ids": ids, "values": values.tolist()}, elapsed)
-            )
-    return measurements
+        start = perf_counter()
+        estimator.fit(x, y, **fit)
+        prediction = estimator.predict(query)
+        elapsed = (perf_counter() - start) * 1000
+        values = np.asarray(prediction).reshape(len(ids), -1)
+        reference.append(({"sample_ids": ids, "values": values.tolist()}, elapsed))
+    return {"native": [(native_output, elapsed) for elapsed in times], "reference": reference}
 
 
 def typed_run(fixture, reference):
@@ -315,11 +314,175 @@ def diagnostic_profile_clocks(fixture, samples):
     return measurements, calls
 
 
+def native_diagnostic_pair(args, fixture, scope, library_digest):
+    """Measure direct C++ and the reference callable before typed output capture."""
+    from benchmarks.cross_binding.profile_sdk_operator_timing import (
+        Clock,
+        Unsupported,
+        _arm_specs,
+        instrumented,
+    )
+    from benchmarks.cross_binding.run_anchored_partition_fixtures import (
+        native_diagnostic_configuration,
+    )
+    from benchmarks.cross_binding.run_reference_typed_fixtures import (
+        direct_diagnostic,
+        operands,
+    )
+
+    root, case = fixture
+    inputs, recipes = operands(case, root)
+    observed = direct_diagnostic(inputs, recipes["methods"])
+    build = {"probe": args.probe}
+    native_measurements = []
+    runner = {
+        "executable": str(args.probe.with_name("n4m_standalone_role_runner")),
+        "library": str(args.library),
+        "revision": args.revision,
+        "version": args.version,
+        "operator_trials": args.samples + 1,
+        "operator_measurements": native_measurements,
+    }
+    native_recipe = native_diagnostic_configuration(recipes["methods"], build, runner, observed)
+    if runner["route"] == "probe":
+        raise Unsupported("The specialized native probe has no attested operator clock")
+    native = direct_diagnostic(inputs, native_recipe, native_runner=runner)
+    if len(native_measurements) != args.samples + 1:
+        raise Unsupported("The standalone probe did not report all native operator samples")
+    method = case["method"]
+    declared = operator_clock.supported(method)
+    if not declared:
+        _, specs = _arm_specs(method, "diagnostics", case["scenario"], inputs, {
+            "binding": recipes["methods"], "reference": recipes["reference"],
+        })
+    references = []
+    for _trial in range(args.samples + 1):
+        if declared:
+            clock = operator_clock.OperatorClock()
+            with clock.patch(method, "reference"):
+                result = direct_diagnostic(inputs, recipes["reference"])
+            elapsed = clock.elapsed_ms
+        else:
+            clock = Clock()
+            with instrumented(clock, specs["reference"]):
+                result = direct_diagnostic(inputs, recipes["reference"])
+            if clock.precomputed or clock.spawned:
+                raise Unsupported("The reference has no isolated operator execution")
+            elapsed = sum(
+                duration for name, calls in clock.calls.items()
+                if name.startswith("operator.") for duration, _ in calls
+            )
+        if elapsed <= 0:
+            raise Unsupported("The reference made no measured operator call")
+        references.append((result, elapsed))
+    result = timing_pair(scope, {
+        "native": [(native, elapsed) for elapsed in native_measurements],
+        "reference": references,
+    }, operation="Direct portable C++ and independent calls, excluding fixture preparation and output capture")
+    return {**result, "native_library_sha256": library_digest, "native_revision": args.revision}
+
+
+def native_typed_pair(args, fixture, scope, library_digest):
+    """Compare the typed fixture's standalone native and reference computation."""
+    from benchmarks.cross_binding.profile_sdk_operator_timing import (
+        Clock,
+        _arm_specs,
+        instrumented,
+    )
+    from benchmarks.cross_binding.run_reference_typed_fixtures import DIRECT, operands
+
+    root, case = fixture
+    inputs, recipes = operands(case, root)
+    operation = case["operation"]
+    method = case["method"]
+    if operation in {"spectra", "augmentation"} and "controller" not in recipes["methods"]["pipeline"][0]:
+        observations = spectral_run(args, fixture)
+        paired = timing_pair(
+            scope, observations,
+            operation="Direct portable C++ and independent calls, excluding fixture preparation and output capture",
+        )
+        return {**paired, "native_library_sha256": library_digest, "native_revision": args.revision}
+    native_measurements = []
+    trials = args.samples + 1
+    runner = {
+        "executable": str(args.probe if operation in {"retention", "selection"}
+                          else args.probe.with_name("n4m_standalone_role_runner")),
+        "library": str(args.library), "revision": args.revision, "version": args.version,
+        "operator_trials": trials, "operator_measurements": native_measurements,
+    }
+    if operation == "mixture":
+        from benchmarks.cross_binding.run_mixture_cli_pairs import direct as mix
+
+        native, _ = mix(case["scenario"], inputs, recipes["methods"], reference=False, native_runner=runner)
+        references = [
+            mix(case["scenario"], inputs, recipes["reference"], reference=True)
+            for _ in range(trials)
+        ]
+    else:
+        _, specs = _arm_specs(method, operation, case["scenario"], inputs, {
+            "binding": recipes["methods"], "reference": recipes["reference"],
+        })
+        if operation == "spectra":
+            from copy import deepcopy
+
+            from benchmarks.cross_binding.pipeline_qualification import ENCODER_KINDS
+            from benchmarks.cross_binding.run_domain_cli_pairs import direct as domain
+            from benchmarks.cross_binding.run_domain_transform_qualification import (
+                CPP_REFERENCE_OPERATOR,
+                ENCODING,
+            )
+
+            native_recipe = deepcopy(recipes["methods"])
+            native_step = native_recipe["pipeline"][0]
+            if native_step["controller"] == ENCODING:
+                native_step["encoding_kind"] = ENCODER_KINDS[native_step["operator"]]
+            native_step["operator"] = CPP_REFERENCE_OPERATOR
+            probe = {key: value for key, value in runner.items() if key != "executable"} | {"probe": str(args.probe)}
+            native, _ = domain(inputs, native_recipe, native_probe=probe)
+
+            def reference():
+                return domain(inputs, recipes["reference"])[0]
+        else:
+            direct = DIRECT[operation]
+            if operation == "classification":
+                native = native_classifier_trials(case, inputs, recipes["methods"], runner)
+            else:
+                native = direct(inputs, recipes["methods"], native_runner=runner)
+
+            def reference():
+                return direct(inputs, recipes["reference"])
+
+        references = []
+        for _ in range(trials):
+            clock = Clock()
+            with instrumented(clock, specs["reference"]):
+                result = reference()
+            times = [
+                duration for name, calls in clock.calls.items()
+                if name.startswith("operator.") and (operation != "selection" or name == "operator.fit")
+                for duration, _ in calls
+            ]
+            if not times or clock.precomputed or clock.spawned:
+                raise ValueError(f"{method}: reference did not execute a standalone matched operator")
+            references.append((result, sum(times)))
+    if not native_measurements or len(native_measurements) % trials:
+        raise ValueError(f"{method}: native operator clock did not measure complete trials")
+    native_times = [sum(native_measurements[i::trials]) for i in range(trials)]
+    result = timing_pair(scope, {
+        "native": [(native, elapsed) for elapsed in native_times],
+        "reference": references,
+    }, operation="Direct portable C++ and independent calls, excluding fixture preparation and output capture")
+    return {**result, "native_library_sha256": library_digest, "native_revision": args.revision}
+
+
 def r_survival_pairs(args, scopes, library_digest):
     """Pair the R binding of PLS-Cox with the stock R reference in one R process."""
     from benchmarks.cross_binding.rerun_reference_sdk_timings import (
         cox_jobs,
         fixture_records,
+    )
+    from benchmarks.cross_binding.run_anchored_partition_fixtures import (
+        native_diagnostic_configuration,
     )
     from benchmarks.cross_binding.run_reference_typed_fixtures import (
         direct_diagnostic,
@@ -335,7 +498,6 @@ def r_survival_pairs(args, scopes, library_digest):
         ]
         if (
             key[0] == "models.heads.pls_cox"
-            and scope["revision"] == args.revision
             and len(references) == 1
             and references[0]["language"] == "R"
         ):
@@ -346,13 +508,15 @@ def r_survival_pairs(args, scopes, library_digest):
         root = Path(directory)
         planned = list(cox_jobs(items, manifests, args.cox_recipe, root))
         request, response = root / "jobs.json", root / "response.json"
-        request.write_text(json.dumps([job for _, job in planned]))
+        request.write_text(json.dumps([
+            {**job, "operator_trials": args.samples + 1} for _, job in planned
+        ]))
         subprocess.run(
             [
                 args.rscript,
                 "--vanilla",
                 str(DRIVER.with_name("r_split_class_reference.R")),
-                "paired-cli",
+                "reference-cli-operator",
                 str(request),
                 str(response),
             ],
@@ -371,37 +535,31 @@ def r_survival_pairs(args, scopes, library_digest):
             ids = result["sample_ids"]
             if ids != job["query_ids"]:
                 raise ValueError("the R command used different sample identities")
-            # The archived C++ observation carries the typed diagnostic fields;
-            # the R binding values replace the risk values of that envelope.
             root, case = cases[key]
             inputs, recipes = operands(case, root)
             template = direct_diagnostic(inputs, recipes["methods"])
-            trials = {"native": [], "reference": []}
-            for pair in result["pairs"]:
-                for arm, observation in pair.items():
-                    values = [float(value) for value in observation["values"]]
-                    if arm == "binding":
-                        output = {
-                            **template,
-                            "fields": {
-                                "linear_risk": {
-                                    **template["fields"]["linear_risk"],
-                                    "values": values,
-                                }
-                            },
-                        }
-                        trials["native"].append((output, observation["elapsed_ms"]))
-                    else:
-                        output = {"linear_risk": values, "sample_ids": ids}
-                        trials["reference"].append((output, observation["elapsed_ms"]))
+            times = []
+            runner = {
+                "executable": str(args.probe.with_name("n4m_standalone_role_runner")),
+                "library": str(args.library), "revision": args.revision, "version": args.version,
+                "operator_trials": args.samples + 1, "operator_measurements": times,
+            }
+            native_recipe = native_diagnostic_configuration(
+                recipes["methods"], {"probe": args.probe}, runner, template,
+            )
+            native = direct_diagnostic(inputs, native_recipe, native_runner=runner)
+            references = [
+                ({"linear_risk": [float(value) for value in observation["values"]], "sample_ids": ids},
+                 sum(observation["operator_ms"].values()))
+                for observation in result["trials"]
+            ]
             pair = timing_pair(
                 scopes[key],
-                trials,
-                operation="R calibration fit and held-out risk prediction through direct R calls",
+                {"native": [(native, time) for time in times], "reference": references},
+                operation="Direct portable C++ and R operator calls, excluding fixture preparation and output capture",
             )
-            pair["native_route"] = "Portable C++ through the R C ABI binding"
             yield key[0], pair
-        except (ValueError, KeyError) as error:
+        except (ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
             print(key[:2], "unpaired R survival timing", error, flush=True)
 
 
@@ -493,32 +651,24 @@ def octave_pairs(args, scopes, library_digest):
                         witness.add(digest(full))
                         folds = observation["folds"]
                     else:
-                        reference.append((full, observation["elapsed_ms"]))
+                        if set(observation["operator_calls"].values()) != {len(job["folds"]) + 1}:
+                            raise ValueError("The Octave reference skipped a fit or prediction")
+                        reference.append((full, sum(observation["operator_ms"].values())))
             if witness != {binding["output_sha256"]}:
                 raise ValueError("the Octave binding differs from its archived run")
             x, y, query = octave_operands(job)
             params = job["parameters"]["methods"]
-            native = []
-            for _ in range(len(reference)):
-                values, elapsed = native_predict(args, key[0], params, x, y[:, 0], query)
-                predicted = []
-                for fold in job["folds"]:
-                    train = np.asarray(fold["train"]) - 1
-                    validation = np.asarray(fold["validation"]) - 1
-                    scores, fold_ms = native_predict(
-                        args, key[0], params, x[train], y[train, 0], x[validation]
-                    )
-                    elapsed += fold_ms
-                    predicted.append(np.asarray(scores).ravel().tolist())
-                if predicted != [
-                    np.atleast_1d(fold["values"]).ravel().tolist() for fold in folds
-                ]:
-                    raise ValueError("the C++ fold predictions differ from the Octave binding")
-                output = {
-                    "values": np.asarray(values).reshape(count, -1).tolist(),
-                    "sample_ids": ids,
-                }
-                native.append((output, elapsed))
+            parts = [(np.asarray(fold["train"]) - 1, np.asarray(fold["validation"]) - 1)
+                     for fold in job["folds"]]
+            values, predicted, timings = native_fold_predictions(
+                args, key[0], params, x, y[:, 0], query, parts, len(reference),
+            )
+            if [scores.ravel().tolist() for scores in predicted] != [
+                np.atleast_1d(fold["values"]).ravel().tolist() for fold in folds
+            ]:
+                raise ValueError("the C++ fold predictions differ from the Octave binding")
+            output = {"values": values.reshape(count, -1).tolist(), "sample_ids": ids}
+            native = [(output, elapsed) for elapsed in timings]
             pair = timing_pair(
                 scope,
                 {"native": native, "reference": reference},
@@ -531,6 +681,11 @@ def octave_pairs(args, scopes, library_digest):
 
 
 def spectral_run(args, fixture):
+    from benchmarks.cross_binding.profile_sdk_operator_timing import (
+        Clock,
+        _arm_specs,
+        instrumented,
+    )
     from benchmarks.cross_binding.run_anchored_spectral_fixtures import (
         native_augmentation,
         native_transform,
@@ -546,6 +701,7 @@ def spectral_run(args, fixture):
     )
 
     root, case = fixture
+    trial_count = args.samples + 1
     if case["method"] == BEADS_ID:
         from benchmarks.cross_binding.run_transform_qualification import spectra
         from benchmarks.cross_binding.spectral_live_evidence import octave_beads_trials
@@ -559,7 +715,7 @@ def spectral_run(args, fixture):
             raise ValueError("The recipe does not name the authors’ BEADS toolbox")
         query = inputs["evaluate"]
         warm_reference = []
-        for values, _, elapsed in octave_beads_trials(matrix(query), SAMPLES + 1):
+        for values, _, elapsed in octave_beads_trials(matrix(query), trial_count):
             output = spectra(
                 query["sample_ids"], query["axis"], values.astype(query["x_dtype"]),
                 "Declared fixture and transform output axis",
@@ -582,23 +738,32 @@ def spectral_run(args, fixture):
         },
     }
 
-    def reference():
-        if augmentation:
-            return direct_augmentation(case["scenario"], inputs, recipes["reference"])
-        return direct_transform(inputs, recipes["reference"])
-
-    measurements = {"native": [], "reference": []}
-    for trial in range(SAMPLES + 1):
-        order = ["native", "reference"]
-        for arm in order[::-1] if trial % 2 else order:
-            if arm == "native":
-                observed = native(case, inputs, recipes["methods"], build, direct_only=True)
-            elif warm_reference is not None:
-                observed = warm_reference[trial]
-            else:
-                observed = reference()
-            measurements[arm].append(observed)
-    return measurements
+    times = []
+    build.update(operator_trials=trial_count, operator_measurements=times)
+    observed, _ = native(case, inputs, recipes["methods"], build, direct_only=True)
+    if len(times) != trial_count:
+        raise ValueError("Missing portable C++ spectral operator samples")
+    if warm_reference is None:
+        _, specs = _arm_specs(
+            case["method"], "augmentation" if augmentation else "spectra", case["scenario"],
+            inputs, {"binding": recipes["methods"], "reference": recipes["reference"]},
+        )
+        warm_reference = []
+        for _ in range(trial_count):
+            clock = Clock()
+            with instrumented(clock, specs["reference"]):
+                if augmentation:
+                    output, _ = direct_augmentation(case["scenario"], inputs, recipes["reference"])
+                else:
+                    output, _ = direct_transform(inputs, recipes["reference"])
+            elapsed = sum(
+                duration for name, calls in clock.calls.items()
+                if name.startswith("operator.") for duration, _ in calls
+            )
+            if elapsed <= 0 or clock.precomputed or clock.spawned:
+                raise ValueError("The reference did not execute a standalone spectral operator")
+            warm_reference.append((output, elapsed))
+    return {"native": [(observed, elapsed) for elapsed in times], "reference": warm_reference}
 
 
 def timing_pair(scope, measurements, *, binding_language=None, operation=None):
@@ -689,37 +854,92 @@ def timing_pair(scope, measurements, *, binding_language=None, operation=None):
     return pair
 
 
+def native_classifier_trials(case, inputs, recipe, runner):
+    """Measure one classifier fit and one prediction per fold and held-out refit."""
+    from sklearn.model_selection import StratifiedKFold
+
+    from benchmarks.cross_binding.run_reference_typed_fixtures import class_output
+    from benchmarks.cross_binding.run_standalone_originals import (
+        mat,
+        matrix_of,
+        run_role_request,
+    )
+
+    fit, query = (inputs[role] for role in ("fit", "evaluate"))
+    x, prediction = (np.asarray(block["x"], dtype=np.float32).astype(np.float64) for block in (fit, query))
+    y = np.asarray(fit["y"], dtype=np.int64)
+    split, learner = recipe["pipeline"]
+    field = learner["observation"]
+    role = "predict_proba" if "qda" in case["method"] or field == "class_probabilities" else "decision_function"
+    if field != "prediction_labels":
+        from benchmarks.cross_binding.run_classification_qualification import (
+            FIELD_TO_ROLE,
+        )
+
+        role = FIELD_TO_ROLE[field]
+
+    def run(train, target, test):
+        response = run_role_request(runner, {
+            "id": case["method"], "op": "fit", "method_id": case["method"],
+            "params": learner["params"], "inputs": {"X": mat(train), "labels": target.tolist()},
+            "eval": {"X": mat(test)}, "roles": ["classes", role],
+        })
+        return matrix_of(response[role]), np.asarray(response["classes"])
+
+    for training, validation in StratifiedKFold(**split["params"]).split(x, y):
+        run(x[training], y[training], x[validation])
+    values, labels = run(x, y, prediction)
+    return class_output(inputs, field, values, labels[np.argmax(values, axis=1)])
+
+
 def r_typed_pairs(args, scopes, library_digest):
     from benchmarks.cross_binding.r_typed_reference import DRIVER as TYPED_DRIVER
+    from benchmarks.cross_binding.r_typed_reference import plan
     from benchmarks.cross_binding.rerun_reference_sdk_timings import (
         fixture_records,
         r_jobs,
         requests,
     )
-    from benchmarks.cross_binding.run_reference_typed_fixtures import class_output
+    from benchmarks.cross_binding.run_reference_typed_fixtures import (
+        DIRECT,
+        class_output,
+        operands,
+    )
 
     items = []
+    stock_splitters = []
     for key, scope in scopes.items():
-        if scope["revision"] != args.revision:
-            continue
         references = [
             r for r in scope["runs"] if r["mode"] == "sdk" and r["role"] == "reference"
         ]
         if len(references) == 1 and references[0]["language"].casefold() == "r":
             items.append((key, references[0], None, "r"))
+        elif len(references) == 1 and key[0] in {"splitters.kennard_stone", "splitters.split_splitter"}:
+            stock_splitters.append((key, references[0], None, "r"))
     manifests = fixture_records(args.manifest)
+    declared = dict(fixtures(args.manifest))
     originals = requests(args.r_typed_request, lambda job: job["recipe"])
     with TemporaryDirectory(prefix="n4m-typed-cli-timing-") as directory:
         root = Path(directory)
         planned = list(r_jobs(items, manifests, originals, root))
+        for item in stock_splitters:
+            if item[0] not in declared:
+                continue
+            dataset, fixture = declared[item[0]]
+            inputs, recipes = operands(fixture, dataset)
+            job = plan(item[0][1], inputs, recipes["reference"], root)
+            if job and job["operation"] == "folds":
+                planned.append((item, job))
         request, response = root / "jobs.json", root / "response.json"
-        request.write_text(json.dumps([job for _, job in planned]))
+        request.write_text(json.dumps([
+            {**job, "operator_trials": args.samples + 1} for _, job in planned
+        ]))
         subprocess.run(
             [
                 args.rscript,
                 "--vanilla",
                 str(TYPED_DRIVER),
-                "paired-cli",
+                "reference-cli-operator",
                 str(request),
                 str(response),
             ],
@@ -742,36 +962,40 @@ def r_typed_pairs(args, scopes, library_digest):
             directory, route = manifests[key]
             inputs = read_record(directory, route["dataset"])
             recipe = read_record(directory, route["recipe"])
-            trials = {"native": [], "reference": []}
-            for pair in result["pairs"]:
-                for arm, observation in pair.items():
-                    values = observation["values"]
-                    if operation == "selection":
-                        output = {
-                            "name": "selected-spectra",
-                            "sample_ids": ids,
-                            **values,
-                        }
-                    elif operation == "folds":
-                        output = [
-                            {
-                                "name": "fold-0",
-                                "input_partition": "fit",
-                                "sample_ids": ids,
-                                "values": values,
-                            }
-                        ]
-                    else:
-                        field = recipe["pipeline"][-1]["observation"]
-                        matrix = np.asarray(values)
-                        output = class_output(
-                            inputs, field, matrix, np.argmax(matrix, axis=1)
-                        )
-                    trials["native" if arm == "binding" else arm].append(
-                        (output, observation["elapsed_ms"])
-                    )
-            yield key[0], timing_pair(scopes[key], trials, binding_language="R")
-        except (ValueError, KeyError) as error:
+            times = []
+            trial_count = args.samples + 1
+            runner = {
+                "executable": str(args.probe if operation == "selection"
+                                  else args.probe.with_name("n4m_standalone_role_runner")),
+                "library": str(args.library), "revision": args.revision, "version": args.version,
+                "operator_trials": trial_count, "operator_measurements": times,
+            }
+            if operation == "classification":
+                native = native_classifier_trials(scopes[key], inputs, recipe, runner)
+            else:
+                native = DIRECT[operation](inputs, recipe, native_runner=runner)
+            if not times or len(times) % trial_count:
+                raise ValueError("the C++ runner did not report complete operator trials")
+            native_times = [sum(times[i::trial_count]) for i in range(trial_count)]
+            reference = []
+            for observation in result["trials"]:
+                values = observation["values"]
+                if operation == "selection":
+                    output = {"name": "selected-spectra", "sample_ids": ids, **values}
+                elif operation == "folds":
+                    output = [{
+                        "name": "fold-0", "input_partition": "fit", "sample_ids": ids, "values": values,
+                    }]
+                else:
+                    field = recipe["pipeline"][-1]["observation"]
+                    matrix = np.asarray(values)
+                    output = class_output(inputs, field, matrix, np.argmax(matrix, axis=1))
+                reference.append((output, sum(observation["operator_ms"].values())))
+            yield key[0], timing_pair(
+                scopes[key], {"native": [(native, time) for time in native_times], "reference": reference},
+                operation="Direct portable C++ and R operator calls, excluding fixture preparation and output capture",
+            )
+        except (ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
             print(key[:2], "unpaired R timing", error, flush=True)
 
 
@@ -835,6 +1059,14 @@ def main():
     )
     parser.add_argument(
         "--typed", action="store_true", help="Time direct typed Python observations"
+    )
+    parser.add_argument(
+        "--native-diagnostics", action="store_true",
+        help="Time direct C++ diagnostics and their independent reference calls",
+    )
+    parser.add_argument(
+        "--native-typed", action="store_true",
+        help="Time direct C++ typed fixtures and their independent reference calls",
     )
     parser.add_argument(
         "--method", action="append", default=[], help="Restrict every route to these methods"
@@ -913,7 +1145,7 @@ def main():
             ):
                 raise ValueError("the job names another native build")
             observations = []
-            for trial in range(SAMPLES + 1):
+            for trial in range(args.samples + 1):
                 measured = references[f"{job['id']}/{trial}"]
                 if "error" in measured:
                     raise ValueError(measured["error"])
@@ -936,7 +1168,7 @@ def main():
                     scopes[key],
                     {
                         "reference": observations,
-                        "native": [native_r(args, job) for _ in range(SAMPLES + 1)],
+                        "native": native_r(args, job),
                     },
                 )
             )
@@ -963,9 +1195,12 @@ def main():
             len(references) != 1
             or (
                 references[0]["language"].casefold() != "python"
-                and not (key[0] == BEADS_ID and args.python_spectra)
+                and not (key[0] == BEADS_ID and (args.python_spectra or args.native_typed))
             )
-            or scope["revision"] != args.revision
+            or (
+                not (args.native_diagnostics or args.native_typed or args.python_predictions)
+                and scope["revision"] != args.revision
+            )
         ):
             continue
         operation = fixture[1]["operation"]
@@ -976,7 +1211,10 @@ def main():
         ):
             try:
                 result[key[0]].append(
-                    timing_pair(scope, python_run(args, key, fixture))
+                    timing_pair(
+                        scope, python_run(args, key, fixture),
+                        operation="Direct portable C++ and reference fit and predict, excluding output capture",
+                    )
                 )
             except (
                 ArithmeticError,
@@ -989,6 +1227,36 @@ def main():
                 subprocess.SubprocessError,
             ) as error:
                 print(key[:2], "unpaired", error, flush=True)
+        elif args.native_diagnostics and operation == "diagnostics":
+            try:
+                result[key[0]].append(native_diagnostic_pair(args, fixture, scope, library_digest))
+            except (
+                ArithmeticError,
+                AttributeError,
+                ImportError,
+                KeyError,
+                RuntimeError,
+                TypeError,
+                ValueError,
+                subprocess.SubprocessError,
+            ) as error:
+                print(key[:2], "unpaired native diagnostic timing", error, flush=True)
+        elif args.native_typed and operation in {
+            "augmentation", "classification", "folds", "mixture", "retention", "selection", "spectra",
+        }:
+            try:
+                result[key[0]].append(native_typed_pair(args, fixture, scope, library_digest))
+            except (
+                ArithmeticError,
+                AttributeError,
+                ImportError,
+                KeyError,
+                RuntimeError,
+                TypeError,
+                ValueError,
+                subprocess.SubprocessError,
+            ) as error:
+                print(key[:2], "unpaired native typed timing", error, flush=True)
         elif args.python_spectra and any(
             r["mode"] == "cli"
             and r["role"] == "native"
@@ -1077,7 +1345,11 @@ def main():
         sum(map(len, result.values())), "paired fixtures across", len(result), "methods"
     )
     if previous:
-        receipt = merge(previous, receipt, replace=args.refresh_diagnostic_clocks)
+        receipt = merge(
+            previous, receipt,
+            replace=(args.refresh_diagnostic_clocks or args.native_diagnostics
+                     or args.native_typed or args.python_predictions),
+        )
     args.out.write_bytes(
         gzip.compress(
             (json.dumps(receipt, sort_keys=True) + "\n").encode(),

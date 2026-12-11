@@ -198,11 +198,18 @@ def run_role_request(
     An expected refusal must return the exact status code on the same request.
     A supplied ``runner["env"]`` is the complete child environment.
     """
+    trials = runner.get("operator_trials", 0)
+    if trials:
+        request = {**request, "operator_clock": True}
+    encoded = json.dumps(request, allow_nan=allow_non_finite) + "\n"
     data = subprocess.check_output(
-        [runner["executable"]], input=json.dumps(request, allow_nan=allow_non_finite) + "\n",
+        [runner["executable"]], input=encoded * (trials or 1),
         text=True, timeout=60, env=runner.get("env"),
     )
-    identity, result = map(json.loads, data.splitlines())
+    identity, *results = map(json.loads, data.splitlines())
+    if len(results) != (trials or 1):
+        raise ValueError("The C++ runner returned a different number of observations")
+    result = results[0]
     runtime = identity["identity"]
     method = request["method_id"]
     if (Path(runtime["library_path"]).resolve() != Path(runner["library"])
@@ -210,6 +217,20 @@ def run_role_request(
         raise ValueError(f"{method}: the C++ runner loaded a different library")
     if result.get("id") != request["id"]:
         raise ValueError(f"{method}: C++ role request returned another request ID")
+    if trials:
+        timings = []
+        expected = None
+        for observation in results:
+            elapsed = observation.pop("operator_ms", None)
+            if elapsed is None or elapsed <= 0:
+                raise ValueError(f"{method}: no separable C++ operator clock")
+            timings.append(elapsed)
+            observation.pop("elapsed_ms", None)
+            output = json.dumps(observation, sort_keys=True)
+            if expected is not None and output != expected:
+                raise ValueError(f"{method}: C++ role trials did not reproduce their results")
+            expected = output
+        runner["operator_measurements"].extend(timings)
     if expected_refusal is not None:
         if result.get("status") != "refused" or result.get("abi_status") != expected_refusal:
             raise ValueError(f"{method}: expected ABI refusal {expected_refusal}, received {result}")

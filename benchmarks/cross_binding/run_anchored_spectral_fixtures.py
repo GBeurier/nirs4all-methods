@@ -193,6 +193,8 @@ def native_augmentation(scope, inputs, recipe, build, *, direct_only=False):
         False,
         env=build["env"],
         threads=threads,
+        operator_trials=build.get("operator_trials", 0),
+        operator_measurements=build.get("operator_measurements"),
     )
     start = len(x) + len(query["x"])
     output = spectra(
@@ -270,6 +272,8 @@ def native_transform(scope, inputs, recipe, build, *, direct_only=False):
         resampler,
         env=build["env"],
         threads=threads,
+        operator_trials=build.get("operator_trials", 0),
+        operator_measurements=build.get("operator_measurements"),
     )
     values, output_axis = values if resampler else (values, query["axis"])
     values = np.asarray(values, dtype=query.get("x_dtype", "float32"))

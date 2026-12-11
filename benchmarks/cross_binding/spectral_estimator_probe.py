@@ -6,10 +6,13 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from statistics import median
 
 import numpy as np
 
-from benchmarks.cross_binding.pipeline_qualification import ENCODER_METHOD as ENCODER_METHOD
+from benchmarks.cross_binding.pipeline_qualification import (
+    ENCODER_METHOD as ENCODER_METHOD,
+)
 
 SOURCE = Path(__file__).with_suffix(".cpp")
 SYMBOL = "n4m_estimator_fit + n4m_estimator_transform"
@@ -162,6 +165,8 @@ def probe_transform(
     feature_groups: np.ndarray | None = None,
     block_sizes: np.ndarray | None = None,
     stderr: list[str] | None = None,
+    operator_trials: int = 0,
+    operator_measurements: list[float] | None = None,
 ) -> tuple[np.ndarray | tuple[np.ndarray, np.ndarray], float]:
     """Return native outputs and elapsed milliseconds measured inside the process."""
     axis_values = () if axis is None else axis
@@ -214,6 +219,8 @@ def probe_transform(
         command.append(str(threads))
     if role != "transform":
         command.append(role)
+    if operator_trials:
+        env = dict(os.environ if env is None else env, N4M_PROBE_OPERATOR_TRIALS=str(operator_trials))
     result = subprocess.run(
         command,
         env=env,
@@ -228,22 +235,33 @@ def probe_transform(
     result.check_returncode()
     if stderr is not None:
         stderr.append(result.stderr)
-    loaded_library, loaded_revision, loaded_version, metrics, *values = (
-        result.stdout.splitlines()
-    )
-    if (Path(loaded_library).resolve(), loaded_revision, loaded_version) != (
-        library.resolve(),
-        revision,
-        version,
-    ):
-        raise RuntimeError(
-            "C ABI probe loaded a different library from the expected build"
-        )
-    elapsed, rows, columns, axis_size = metrics.split()
-    count = int(axis_size)
-    if len(values) != int(rows) * int(columns) + count or bool(count) != output_axis:
-        raise RuntimeError("C ABI probe returned an inconsistent result shape")
+    report = result.stdout.splitlines()
+    offset = 0
+    timings = []
+    previous = None
+    for _trial in range(operator_trials or 1):
+        loaded_library, loaded_revision, loaded_version, metrics = report[offset:offset + 4]
+        if (Path(loaded_library).resolve(), loaded_revision, loaded_version) != (
+            library.resolve(), revision, version,
+        ):
+            raise RuntimeError("C ABI probe loaded a different library from the expected build")
+        elapsed, rows, columns, axis_size = metrics.split()
+        count = int(axis_size)
+        size = int(rows) * int(columns) + count
+        values = report[offset + 4:offset + 4 + size]
+        if len(values) != size or bool(count) != output_axis:
+            raise RuntimeError("C ABI probe returned an inconsistent result shape")
+        output_identity = (rows, columns, axis_size, values)
+        if previous is not None and previous != output_identity:
+            raise RuntimeError("C ABI probe trials did not reproduce the same outputs")
+        previous = output_identity
+        offset += 4 + size
+        timings.append(float(elapsed))
+    if offset != len(report):
+        raise RuntimeError("Unexpected trailing native probe output")
+    if operator_measurements is not None:
+        operator_measurements.extend(timings)
     output = np.asarray(values, dtype=np.float64)
     transformed = output[: output.size - count].reshape(int(rows), int(columns))
     data = (transformed, output[-count:]) if output_axis else transformed
-    return data, float(elapsed)
+    return data, median(timings[1:] if operator_trials else timings)

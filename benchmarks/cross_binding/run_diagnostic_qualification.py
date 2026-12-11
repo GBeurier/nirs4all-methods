@@ -438,6 +438,8 @@ def spectral_diagnostic(config: dict, profile, arrays: dict, params: dict) -> di
         Path(config["executable"]), Path(config["library"]), config["revision"], config["version"],
         profile.method, params, arrays["X"], arrays["X"], arrays.get("target"), None, False,
         target_domain=arrays.get("target_domain"),
+        operator_trials=config.get("operator_trials", 0),
+        operator_measurements=config.get("operator_measurements"),
     )
     return sdk_diagnostic_profiles.unpack(profile, values)
 
@@ -453,6 +455,9 @@ def runner_diagnostic(config: dict, entry: str, arrays: dict, params: dict) -> d
     if config.get("route") != "role_runner" or not supports_runner_diagnostic(entry):
         raise ValueError(f"{entry}: no standalone role runner adapter for this diagnostic")
     runner = {key: config[key] for key in ("executable", "library", "revision", "version")}
+    if config.get("operator_trials"):
+        runner["operator_trials"] = config["operator_trials"]
+        runner["operator_measurements"] = config["operator_measurements"]
     if entry in RAW_PROCEDURE_DIAGNOSTICS:
         if arrays.keys() != {"X"}:
             raise ValueError(f"{entry}: raw procedure expects only the archived spectra")

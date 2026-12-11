@@ -19,6 +19,15 @@ def test_binary32_storage_and_bitwise_checks_have_distinct_requirements():
     assert not budget([1], [2])["within_budget"]
 
 
+def test_relative_error_uses_reference_energy_and_discrete_mismatches():
+    measured = budget([1.01, 2.02], [1.0, 2.0])
+    scaled = budget([1.01e12, 2.02e12], [1e12, 2e12])
+    assert measured["relative_error"] == pytest.approx(0.01)
+    assert scaled["relative_error"] == pytest.approx(measured["relative_error"])
+    assert budget([1, 2], [1, 3])["relative_error"] == 0.5
+    assert "relative_error" not in budget([1e-14], [0.0])
+
+
 def test_augmented_rows_are_paired_on_lineage_and_threshold_is_checked():
     common = {"origin_ids": ["original"], "dtype": "float64", "values": [[0.5]]}
     left = {"role": "native", "output": {**common, "sample_ids": ["native-id"]}}

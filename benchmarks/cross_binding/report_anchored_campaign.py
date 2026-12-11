@@ -24,7 +24,7 @@ UNVERIFIED_CPP_TIMINGS = {
 UNPAIRED_TIMING_BOUNDARIES = (
     "including C++ subprocess startup",
     "matched timing boundary not attested",
-    "reads precomputed signal type and confidence values",
+    "reads precomputed ",
 )
 
 
@@ -1293,6 +1293,8 @@ def project_scope(case, *, validate_outputs=False):
                 run["timing_scope"] += ", matched timing boundary not attested"
             if case["method"] == SIGNAL and run["role"] == "reference":
                 run["timing_scope"] += ", reads precomputed signal type and confidence values"
+            if case["method"] == "diagnostics.factor_association_exact" and run["role"] == "reference":
+                run["timing_scope"] += ", reads precomputed expected factor-association values"
             for key in ("version", "build", "binding_route"):
                 if key in observation:
                     run[key] = observation[key]

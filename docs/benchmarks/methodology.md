@@ -40,7 +40,7 @@ The common set starts with SDK fixtures and adds independently designed CLI fixt
 (how-to-read-the-tables)=
 ### Read the results
 
-Each card reports one independent reference when available, a mean delta for each execution mode, and a time ratio when comparable measurements exist. The mean uses the parity comparisons for the displayed metric. Exploratory comparisons with a different operation or tie-break rule appear in the run details as **Outside parity scope**. Open **Run details** to inspect individual fixtures, output fields, deltas, the worst error-to-budget score, run times and the actual comparator.
+Each card reports one independent reference when available, a mean relative difference for each execution mode, and a time ratio when comparable measurements exist. The mean uses the parity comparisons for the displayed output. The relative RMS difference is `100 × RMS(n4m − reference) / RMS(reference)`. For calibration folds the largest fold percentage is used. Discrete outputs use the percentage of differing entries when comparable counts are available. An exact match is shown as 0%. A nonzero difference against an all-zero reference has only an absolute delta. The percentage describes the output difference. The error-to-budget score still governs acceptance. Exploratory comparisons with a different operation or tie-break rule appear in the run details as **Outside parity scope**. Open **Run details** for the raw deltas, outputs, budgets, and clocks.
 
 The chart and table share the run filters. Selecting a comparison anchor shows the measured comparisons for that anchor and keeps each comparison's recorded metric and budget. The fixture labels identify the data and input shape. Open their details for the recorded setup, the parameters and the property the fixture checks.
 
@@ -52,7 +52,7 @@ Each method has one verdict. An unexplained result outside its budget makes the 
 
 | Mode | Entry point | What the run records |
 | --- | --- | --- |
-| **CLI** (`out-n4a`) | A standalone command calls the Methods C ABI, a public binding or the independent library directly. | The callable, build or package version, matched inputs and outputs, and the scope of the timer. |
+| **CLI** (`out-n4a`) | A standalone executable runs portable C++ and a standalone reference command runs the independent operation. Binding checks are recorded under their own implementation. | The callable, build or package version, matched inputs and outputs, and the scope of the timer. |
 | **n4a** (`in-n4a`) | A public nirs4all SDK executes a JSON or YAML pipeline in its language. Within an SDK, the paired recipes use the same materialized inputs and pipeline apart from the tested node. | The public SDK entry point, exact recipe digest, input and output identities, run results, and available sealed `.n4a` artifacts. |
 
 The n4a route qualifies execution through the SDK. It requires a real pipeline run, with the owner operation delegated through Core for native nodes where supported. A standalone scientific control can corroborate an output. SDK coverage requires its own execution receipt.
@@ -85,17 +85,19 @@ Each ratio divides the reference time by the n4m time for the same fixture and t
 
 | Clock | Timed work |
 | --- | --- |
-| **CLI** | Warm standalone operation. Depending on the profile, the n4m timer runs inside the C++ command or around the public C ABI binding call in the language of the reference. |
+| **CLI** | Warm standalone operation. The n4m timer runs inside the C++ executable. The reference timer covers the same declared computation on prepared inputs. Reading result handles, adapting output arrays, serialization and parity checks are outside both clocks. |
 | **n4a operator** | The tested operator calls inside matching SDK runs. This includes work inside the n4m binding call. The card shows the measured operator ratio and its coverage when fewer pairs have an operator clock. When only the pipeline was timed, the card labels that ratio explicitly. |
 | **n4a pipeline** | End-to-end execution of the two recipes in the same SDK. This includes SDK setup, dispatch, data adaptation and result collection. |
 
 Run details retain the observed elapsed times and their scopes. A native prediction probe launched as a subprocess can include serialization, temporary-file I/O and process startup while the reference executes in-process. Such measurements still supply numerical evidence. A speed ratio requires a separate matched timer. The warm CLI profiles check recorded output digests and exclude package loading, process startup and export. When a method has warm CLI pairs, its CLI ratio uses those pairs exclusively. **Paired reference timings** lists the clocks, the absolute times and the sample counts. Repeated measurements warm both arms and report their median elapsed times. CLI and n4a summaries may cover different numbers of fixtures.
 
-The direct diagnostic operator clock starts on decoded inputs and stops when the declared callable returns. Diagnostic scenario generation and typed output capture occur outside that clock. On tiny fixtures, the n4m Python binding can take longer than a specialized reference call. For the 3 × 2 linear assignment fixture, the direct calls took about 0.087 ms in the n4m binding and 0.013 ms in SciPy. The same calls through the SDK measured about 0.103 ms and 0.015 ms respectively.
+The direct diagnostic operator clock starts on decoded inputs and stops when the computation returns. Diagnostic scenario generation and typed output capture occur outside that clock. A pipeline timing may still reflect the cost of the SDK or its binding, which matters when a kernel takes only a few microseconds.
 
 A timed binding can reproduce its own recorded output and use its existing passing parity comparison against portable C++. For the additive permutation SHAP fixture, the timed Python route fits scikit-learn Ridge and then calls Methods for the permutation explanation. The portable C++ route fits Methods Ridge. Their predictions and attributions differ by at most `1.78e-15` on this fixture, and each route has its own output digest. The timing receipt names the Python route.
 
-A pipeline that reads precomputed reference values provides a pipeline clock only. A reference invoked in a separate process needs a clock inside that process to measure the operator. The operator receipts retain exclusions and their causes, and the details expose available clocks for individual fixtures.
+A pipeline that reads precomputed expected values provides elapsed times for inspection. Its comparison has no speed ratio because the two arms do different work. A reference invoked in a separate process needs a clock inside that process to measure the operator. The timing receipts retain available paired clocks, and the details expose their fixture coverage.
+
+The [CLI timing audit](cli-slowdowns.md#current-direct-measurements) lists the available operator coverage, remaining gaps, and fixture-specific slowdowns.
 
 The [CLI slowdown audit](cli-slowdowns.md) profiles the Methods C ABI calls separately from the standalone bindings, and checks the alternative R references on the matched diagnostic fixtures.
 

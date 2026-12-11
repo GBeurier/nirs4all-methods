@@ -34,6 +34,7 @@
 #include "cereal/external/rapidjson/document.h"
 
 #include <chrono>
+#include "standalone_operator_clock.hpp"
 #include <cmath>
 #include <cstdio>
 #include <dlfcn.h>
@@ -48,6 +49,8 @@
 #include <vector>
 
 namespace {
+
+n4m_qualification::OperatorClock operator_clock;
 namespace json = CEREAL_RAPIDJSON_NAMESPACE;
 
 // ---- Output ---------------------------------------------------------------
@@ -430,11 +433,12 @@ std::string estimator_roles(n4m_context_t* ctx, const n4m_estimator_t* est,
                               : role == "predict"         ? n4m_estimator_predict
                               : role == "decision_function" ? n4m_estimator_decision_function
                                                           : n4m_estimator_predict_proba;
-            check(call(ctx, est, &x_view, &output_view), "n4m_estimator_" + role, ctx);
+            check(operator_clock.call(call, ctx, est, &x_view, &output_view),
+                  "n4m_estimator_" + role, ctx);
             value = matrix_json(output.data.data(), output.rows, output.cols);
         } else if (role == "predict_labels") {
             std::vector<int64_t> labels(static_cast<std::size_t>(x_eval.rows));
-            check(n4m_estimator_predict_labels(ctx, est, &x_view, labels.data(), x_eval.rows),
+            check(operator_clock.call(n4m_estimator_predict_labels, ctx, est, &x_view, labels.data(), x_eval.rows),
                   "n4m_estimator_predict_labels", ctx);
             value = array(labels.data(), x_eval.rows);
         } else if (role == "classes" || role == "selected_indices") {
@@ -558,7 +562,7 @@ std::string hdbscan(n4m_context_t* ctx, const json::Value& request) {
     int64_t clusters = 0;
     int64_t nodes = 0;
     const auto started = std::chrono::steady_clock::now();
-    check(n4m_cluster_hdbscan(ctx, &view, min_cluster_size, min_samples, static_cast<int32_t>(selection_method),
+    check(operator_clock.call(n4m_cluster_hdbscan, ctx, &view, min_cluster_size, min_samples, static_cast<int32_t>(selection_method),
                               static_cast<int32_t>(allow_single_cluster), labels.data(), membership.data(),
                               scores.data(), &clusters, persistence.data(), &nodes, parent.data(), size.data(),
                               tree_label.data(), birth.data(), death.data(), stability.data()),
@@ -608,7 +612,7 @@ std::string handle(n4m_context_t* ctx, const json::Value& request) {
         if (values.size() != baselines.size()) throw std::runtime_error("length mismatch");
         std::vector<double> output(values.size(), std::nan(""));
         const auto started = std::chrono::steady_clock::now();
-        check(n4m_component_normalize_loss_v1(values.data(), baselines.data(),
+        check(operator_clock.call(n4m_component_normalize_loss_v1, values.data(), baselines.data(),
                                                static_cast<int64_t>(values.size()), output.data()),
               "n4m_component_normalize_loss_v1");
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
@@ -631,7 +635,7 @@ std::string handle(n4m_context_t* ctx, const json::Value& request) {
         FitData fit;
         read_fit(*member(request, "inputs"), fit);
         n4m_method_result_t* raw = nullptr;
-        check(n4m_procedure_run(ctx, method.index, params.get(), &fit.inputs, &raw),
+        check(operator_clock.call(n4m_procedure_run, ctx, method.index, params.get(), &fit.inputs, &raw),
               "n4m_procedure_run", ctx);
         std::unique_ptr<n4m_method_result_t, decltype(&n4m_method_result_destroy)> result(
             raw, n4m_method_result_destroy);
@@ -656,7 +660,7 @@ std::string handle(n4m_context_t* ctx, const json::Value& request) {
         if (op == "fit") {
             FitData fit;
             read_fit(*member(request, "inputs"), fit);
-            check(n4m_estimator_fit(ctx, est.get(), &fit.inputs), "n4m_estimator_fit", ctx);
+            check(operator_clock.call(n4m_estimator_fit, ctx, est.get(), &fit.inputs), "n4m_estimator_fit", ctx);
             symbols = "\"n4m_estimator_create\",\"n4m_estimator_fit\"";
         } else {
             int32_t index = -1;
@@ -711,8 +715,11 @@ int main(int argc, char** argv) {
             request["id"].IsString()) {
             id = quote(request["id"].GetString());
         }
+        operator_clock = {};
         try {
             if (request.HasParseError()) throw std::runtime_error("invalid JSON request");
+            const auto* timed = member(request, "operator_clock");
+            operator_clock = {timed != nullptr && timed->IsTrue()};
             n4m_context_clear_error(ctx.get());
             body = "\"status\":\"ok\"," + handle(ctx.get(), request);
         } catch (const Refusal& refusal) {
@@ -720,6 +727,9 @@ int main(int argc, char** argv) {
                    ",\"operation\":" + quote(refusal.operation) + ",\"message\":" + quote(refusal.what());
         } catch (const std::exception& error) {
             body = "\"status\":\"error\",\"message\":" + quote(error.what());
+        }
+        if (operator_clock.enabled && operator_clock.calls != 0) {
+            body += ",\"operator_ms\":" + number(operator_clock.milliseconds());
         }
         std::cout << "{\"id\":" << id << "," << body << "}" << std::endl;
     }

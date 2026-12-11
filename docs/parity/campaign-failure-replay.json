@@ -1,5 +1,5 @@
 {
- "campaign_sha256": "407f8e0ddf11684812f7854ec0cacf080cab9e560a7fe0853fd3d8586f08c274",
+ "campaign_sha256": "5ab37b87f5330d4f5234e671f369140f4d5f80996a31c59ba62410099a7a248f",
  "candidate": {
   "native_library_revision": "5cea3903a352e2444c2a0ee94bd5987880980dd9",
   "native_library_sha256": "e5df0ff32fc025e1f78beb6043a3883c57a54baf3f97ef14efb34b03f2994e74",
@@ -48,6 +48,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 1.736984420056049e-14,
+       "relative_metric": "relative RMS",
        "rms_ratio": 1.7369204443765414e-06,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -75,6 +77,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 1.736984420056049e-14,
+       "relative_metric": "relative RMS",
        "rms_ratio": 1.7369204443765414e-06,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -143,6 +147,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 5.630300814522853e-15,
+       "relative_metric": "relative RMS",
        "rms_ratio": 5.630071584391806e-07,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -170,6 +176,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 5.630300814522853e-15,
+       "relative_metric": "relative RMS",
        "rms_ratio": 5.630071584391806e-07,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -238,6 +246,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 3.191581478162358e-14,
+       "relative_metric": "relative RMS",
        "rms_ratio": 3.191551039037207e-06,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -265,6 +275,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 3.191581478162358e-14,
+       "relative_metric": "relative RMS",
        "rms_ratio": 3.191551039037207e-06,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -333,6 +345,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 4.11271230634574e-15,
+       "relative_metric": "relative RMS",
        "rms_ratio": 4.1126727781579726e-07,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -360,6 +374,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 4.11271230634574e-15,
+       "relative_metric": "relative RMS",
        "rms_ratio": 4.1126727781579726e-07,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -428,6 +444,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 1.736984420056049e-14,
+       "relative_metric": "relative RMS",
        "rms_ratio": 1.7369204443765414e-06,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -455,6 +473,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 1.736984420056049e-14,
+       "relative_metric": "relative RMS",
        "rms_ratio": 1.7369204443765414e-06,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -523,6 +543,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 5.630300814522853e-15,
+       "relative_metric": "relative RMS",
        "rms_ratio": 5.630071584391806e-07,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -550,6 +572,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 5.630300814522853e-15,
+       "relative_metric": "relative RMS",
        "rms_ratio": 5.630071584391806e-07,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -618,6 +642,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 3.191581478162358e-14,
+       "relative_metric": "relative RMS",
        "rms_ratio": 3.191551039037207e-06,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -645,6 +671,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 3.191581478162358e-14,
+       "relative_metric": "relative RMS",
        "rms_ratio": 3.191551039037207e-06,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -713,6 +741,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 4.11271230634574e-15,
+       "relative_metric": "relative RMS",
        "rms_ratio": 4.1126727781579726e-07,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -740,6 +770,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 4.11271230634574e-15,
+       "relative_metric": "relative RMS",
        "rms_ratio": 4.1126727781579726e-07,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -807,6 +839,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rtol": 1e-10,
        "rule": "absolute-relative",
        "score": 0.0,
@@ -815,7 +849,7 @@
       "within_budget": true
      },
      "left": "cli-methods",
-     "metric": "limit \u00b7 elementwise_allclose",
+     "metric": "limit · elementwise_allclose",
      "mode": "cli",
      "right": "cli-cpp-dev-release"
     },
@@ -831,6 +865,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rtol": 1e-10,
        "rule": "absolute-relative",
        "score": 0.0,
@@ -839,7 +875,7 @@
       "within_budget": true
      },
      "left": "cli-methods",
-     "metric": "q_residuals \u00b7 elementwise_allclose",
+     "metric": "q_residuals · elementwise_allclose",
      "mode": "cli",
      "right": "cli-cpp-dev-release"
     },
@@ -855,6 +891,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 1.4798985466582753e-15,
+       "relative_metric": "relative RMS",
        "rtol": 1e-10,
        "rule": "absolute-relative",
        "score": 1.4791283748508327e-05,
@@ -863,7 +901,7 @@
       "within_budget": true
      },
      "left": "cli-cpp-dev-release",
-     "metric": "limit \u00b7 elementwise_allclose",
+     "metric": "limit · elementwise_allclose",
      "mode": "cli",
      "right": "cli-reference"
     },
@@ -879,6 +917,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 4.636774100475227e-15,
+       "relative_metric": "relative RMS",
        "rtol": 1e-10,
        "rule": "absolute-relative",
        "score": 0.00020929475543910171,
@@ -887,7 +927,7 @@
       "within_budget": true
      },
      "left": "cli-cpp-dev-release",
-     "metric": "q_residuals \u00b7 elementwise_allclose",
+     "metric": "q_residuals · elementwise_allclose",
      "mode": "cli",
      "right": "cli-reference"
     },
@@ -903,6 +943,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rtol": 1e-10,
        "rule": "absolute-relative",
        "score": 0.0,
@@ -911,7 +953,7 @@
       "within_budget": true
      },
      "left": "sdk-methods",
-     "metric": "limit \u00b7 elementwise_allclose",
+     "metric": "limit · elementwise_allclose",
      "mode": "sdk",
      "right": "sdk-cpp-dev-release"
     },
@@ -927,6 +969,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rtol": 1e-10,
        "rule": "absolute-relative",
        "score": 0.0,
@@ -935,7 +979,7 @@
       "within_budget": true
      },
      "left": "sdk-methods",
-     "metric": "q_residuals \u00b7 elementwise_allclose",
+     "metric": "q_residuals · elementwise_allclose",
      "mode": "sdk",
      "right": "sdk-cpp-dev-release"
     },
@@ -951,6 +995,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 1.4798985466582753e-15,
+       "relative_metric": "relative RMS",
        "rtol": 1e-10,
        "rule": "absolute-relative",
        "score": 1.4791283748508327e-05,
@@ -959,7 +1005,7 @@
       "within_budget": true
      },
      "left": "sdk-cpp-dev-release",
-     "metric": "limit \u00b7 elementwise_allclose",
+     "metric": "limit · elementwise_allclose",
      "mode": "sdk",
      "right": "sdk-reference"
     },
@@ -975,6 +1021,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 4.636774100475227e-15,
+       "relative_metric": "relative RMS",
        "rtol": 1e-10,
        "rule": "absolute-relative",
        "score": 0.00020929475543910171,
@@ -983,7 +1031,7 @@
       "within_budget": true
      },
      "left": "sdk-cpp-dev-release",
-     "metric": "q_residuals \u00b7 elementwise_allclose",
+     "metric": "q_residuals · elementwise_allclose",
      "mode": "sdk",
      "right": "sdk-reference"
     }
@@ -1008,7 +1056,7 @@
     "cli-reference": {
      "archived_output_sha256": "2a120d67d71ace205ec82f5e002e5c6c75ec493b5358a0341c1593fdf8a1cc88",
      "candidate_output_sha256": "2a120d67d71ace205ec82f5e002e5c6c75ec493b5358a0341c1593fdf8a1cc88",
-     "implementation": "NumPy SVD and Jackson\u2013Mudholkar normal quantile",
+     "implementation": "NumPy SVD and Jackson–Mudholkar normal quantile",
      "reproduces_archive": true,
      "role": "reference"
     },
@@ -1029,7 +1077,7 @@
     "sdk-reference": {
      "archived_output_sha256": "2a120d67d71ace205ec82f5e002e5c6c75ec493b5358a0341c1593fdf8a1cc88",
      "candidate_output_sha256": "2a120d67d71ace205ec82f5e002e5c6c75ec493b5358a0341c1593fdf8a1cc88",
-     "implementation": "NumPy SVD and Jackson\u2013Mudholkar normal quantile",
+     "implementation": "NumPy SVD and Jackson–Mudholkar normal quantile",
      "reproduces_archive": true,
      "role": "reference"
     }
@@ -1054,6 +1102,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rtol": 1e-10,
        "rule": "absolute-relative",
        "score": 0.0,
@@ -1062,7 +1112,7 @@
       "within_budget": true
      },
      "left": "cli-methods",
-     "metric": "limit \u00b7 elementwise_allclose",
+     "metric": "limit · elementwise_allclose",
      "mode": "cli",
      "right": "cli-cpp-dev-release"
     },
@@ -1078,6 +1128,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rtol": 1e-10,
        "rule": "absolute-relative",
        "score": 0.0,
@@ -1086,7 +1138,7 @@
       "within_budget": true
      },
      "left": "cli-methods",
-     "metric": "q_residuals \u00b7 elementwise_allclose",
+     "metric": "q_residuals · elementwise_allclose",
      "mode": "cli",
      "right": "cli-cpp-dev-release"
     },
@@ -1102,6 +1154,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 4.453812986838623e-16,
+       "relative_metric": "relative RMS",
        "rtol": 1e-10,
        "rule": "absolute-relative",
        "score": 4.452417558094858e-06,
@@ -1110,7 +1164,7 @@
       "within_budget": true
      },
      "left": "cli-cpp-dev-release",
-     "metric": "limit \u00b7 elementwise_allclose",
+     "metric": "limit · elementwise_allclose",
      "mode": "cli",
      "right": "cli-reference"
     },
@@ -1126,6 +1180,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 1.2377950899833085e-15,
+       "relative_metric": "relative RMS",
        "rtol": 1e-10,
        "rule": "absolute-relative",
        "score": 4.038147357649239e-05,
@@ -1134,7 +1190,7 @@
       "within_budget": true
      },
      "left": "cli-cpp-dev-release",
-     "metric": "q_residuals \u00b7 elementwise_allclose",
+     "metric": "q_residuals · elementwise_allclose",
      "mode": "cli",
      "right": "cli-reference"
     },
@@ -1150,6 +1206,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rtol": 1e-10,
        "rule": "absolute-relative",
        "score": 0.0,
@@ -1158,7 +1216,7 @@
       "within_budget": true
      },
      "left": "sdk-methods",
-     "metric": "limit \u00b7 elementwise_allclose",
+     "metric": "limit · elementwise_allclose",
      "mode": "sdk",
      "right": "sdk-cpp-dev-release"
     },
@@ -1174,6 +1232,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rtol": 1e-10,
        "rule": "absolute-relative",
        "score": 0.0,
@@ -1182,7 +1242,7 @@
       "within_budget": true
      },
      "left": "sdk-methods",
-     "metric": "q_residuals \u00b7 elementwise_allclose",
+     "metric": "q_residuals · elementwise_allclose",
      "mode": "sdk",
      "right": "sdk-cpp-dev-release"
     },
@@ -1198,6 +1258,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 4.453812986838623e-16,
+       "relative_metric": "relative RMS",
        "rtol": 1e-10,
        "rule": "absolute-relative",
        "score": 4.452417558094858e-06,
@@ -1206,7 +1268,7 @@
       "within_budget": true
      },
      "left": "sdk-cpp-dev-release",
-     "metric": "limit \u00b7 elementwise_allclose",
+     "metric": "limit · elementwise_allclose",
      "mode": "sdk",
      "right": "sdk-reference"
     },
@@ -1222,6 +1284,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 1.2377950899833085e-15,
+       "relative_metric": "relative RMS",
        "rtol": 1e-10,
        "rule": "absolute-relative",
        "score": 4.038147357649239e-05,
@@ -1230,7 +1294,7 @@
       "within_budget": true
      },
      "left": "sdk-cpp-dev-release",
-     "metric": "q_residuals \u00b7 elementwise_allclose",
+     "metric": "q_residuals · elementwise_allclose",
      "mode": "sdk",
      "right": "sdk-reference"
     }
@@ -1255,7 +1319,7 @@
     "cli-reference": {
      "archived_output_sha256": "cad2b9094551fb1a2a340b9908ddf4fd5a9b74cbaf28243e1d2ad705126c62c1",
      "candidate_output_sha256": "cad2b9094551fb1a2a340b9908ddf4fd5a9b74cbaf28243e1d2ad705126c62c1",
-     "implementation": "NumPy SVD and Jackson\u2013Mudholkar normal quantile",
+     "implementation": "NumPy SVD and Jackson–Mudholkar normal quantile",
      "reproduces_archive": true,
      "role": "reference"
     },
@@ -1276,7 +1340,7 @@
     "sdk-reference": {
      "archived_output_sha256": "cad2b9094551fb1a2a340b9908ddf4fd5a9b74cbaf28243e1d2ad705126c62c1",
      "candidate_output_sha256": "cad2b9094551fb1a2a340b9908ddf4fd5a9b74cbaf28243e1d2ad705126c62c1",
-     "implementation": "NumPy SVD and Jackson\u2013Mudholkar normal quantile",
+     "implementation": "NumPy SVD and Jackson–Mudholkar normal quantile",
      "reproduces_archive": true,
      "role": "reference"
     }
@@ -1301,6 +1365,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rtol": 1e-10,
        "rule": "absolute-relative",
        "score": 0.0,
@@ -1309,7 +1375,7 @@
       "within_budget": true
      },
      "left": "cli-methods",
-     "metric": "limit \u00b7 elementwise_allclose",
+     "metric": "limit · elementwise_allclose",
      "mode": "cli",
      "right": "cli-cpp-dev-release"
     },
@@ -1325,6 +1391,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rtol": 1e-10,
        "rule": "absolute-relative",
        "score": 0.0,
@@ -1333,7 +1401,7 @@
       "within_budget": true
      },
      "left": "cli-methods",
-     "metric": "q_residuals \u00b7 elementwise_allclose",
+     "metric": "q_residuals · elementwise_allclose",
      "mode": "cli",
      "right": "cli-cpp-dev-release"
     },
@@ -1349,6 +1417,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 2.3856180468057056e-15,
+       "relative_metric": "relative RMS",
        "rtol": 1e-10,
        "rule": "absolute-relative",
        "score": 2.3841626416911517e-05,
@@ -1357,7 +1427,7 @@
       "within_budget": true
      },
      "left": "cli-cpp-dev-release",
-     "metric": "limit \u00b7 elementwise_allclose",
+     "metric": "limit · elementwise_allclose",
      "mode": "cli",
      "right": "cli-reference"
     },
@@ -1373,6 +1443,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 6.521124015410699e-16,
+       "relative_metric": "relative RMS",
        "rtol": 1e-10,
        "rule": "absolute-relative",
        "score": 6.751442611202094e-05,
@@ -1381,7 +1453,7 @@
       "within_budget": true
      },
      "left": "cli-cpp-dev-release",
-     "metric": "q_residuals \u00b7 elementwise_allclose",
+     "metric": "q_residuals · elementwise_allclose",
      "mode": "cli",
      "right": "cli-reference"
     },
@@ -1397,6 +1469,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rtol": 1e-10,
        "rule": "absolute-relative",
        "score": 0.0,
@@ -1405,7 +1479,7 @@
       "within_budget": true
      },
      "left": "sdk-methods",
-     "metric": "limit \u00b7 elementwise_allclose",
+     "metric": "limit · elementwise_allclose",
      "mode": "sdk",
      "right": "sdk-cpp-dev-release"
     },
@@ -1421,6 +1495,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rtol": 1e-10,
        "rule": "absolute-relative",
        "score": 0.0,
@@ -1429,7 +1505,7 @@
       "within_budget": true
      },
      "left": "sdk-methods",
-     "metric": "q_residuals \u00b7 elementwise_allclose",
+     "metric": "q_residuals · elementwise_allclose",
      "mode": "sdk",
      "right": "sdk-cpp-dev-release"
     },
@@ -1445,6 +1521,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 2.3856180468057056e-15,
+       "relative_metric": "relative RMS",
        "rtol": 1e-10,
        "rule": "absolute-relative",
        "score": 2.3841626416911517e-05,
@@ -1453,7 +1531,7 @@
       "within_budget": true
      },
      "left": "sdk-cpp-dev-release",
-     "metric": "limit \u00b7 elementwise_allclose",
+     "metric": "limit · elementwise_allclose",
      "mode": "sdk",
      "right": "sdk-reference"
     },
@@ -1469,6 +1547,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 6.521124015410699e-16,
+       "relative_metric": "relative RMS",
        "rtol": 1e-10,
        "rule": "absolute-relative",
        "score": 6.751442611202094e-05,
@@ -1477,7 +1557,7 @@
       "within_budget": true
      },
      "left": "sdk-cpp-dev-release",
-     "metric": "q_residuals \u00b7 elementwise_allclose",
+     "metric": "q_residuals · elementwise_allclose",
      "mode": "sdk",
      "right": "sdk-reference"
     }
@@ -1502,7 +1582,7 @@
     "cli-reference": {
      "archived_output_sha256": "d8564eb98426b15eb1536ae012b47db3a1c4ec749d55ec8c88e12a61223c7c3d",
      "candidate_output_sha256": "d8564eb98426b15eb1536ae012b47db3a1c4ec749d55ec8c88e12a61223c7c3d",
-     "implementation": "NumPy SVD and Jackson\u2013Mudholkar normal quantile",
+     "implementation": "NumPy SVD and Jackson–Mudholkar normal quantile",
      "reproduces_archive": true,
      "role": "reference"
     },
@@ -1523,7 +1603,7 @@
     "sdk-reference": {
      "archived_output_sha256": "d8564eb98426b15eb1536ae012b47db3a1c4ec749d55ec8c88e12a61223c7c3d",
      "candidate_output_sha256": "d8564eb98426b15eb1536ae012b47db3a1c4ec749d55ec8c88e12a61223c7c3d",
-     "implementation": "NumPy SVD and Jackson\u2013Mudholkar normal quantile",
+     "implementation": "NumPy SVD and Jackson–Mudholkar normal quantile",
      "reproduces_archive": true,
      "role": "reference"
     }
@@ -1549,6 +1629,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -1576,6 +1658,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "maximum fold relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -1603,6 +1687,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 3.686275486751685e-16,
+       "relative_metric": "relative RMS",
        "rms_ratio": 3.686147392731091e-08,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -1630,6 +1716,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 4.917239090214112e-16,
+       "relative_metric": "maximum fold relative RMS",
        "rms_ratio": 4.917077605412163e-08,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -1657,6 +1745,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -1684,6 +1774,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "maximum fold relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -1711,6 +1803,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 3.686275486751685e-16,
+       "relative_metric": "relative RMS",
        "rms_ratio": 3.686147392731091e-08,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -1738,6 +1832,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 4.917239090214112e-16,
+       "relative_metric": "maximum fold relative RMS",
        "rms_ratio": 4.917077605412163e-08,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -1766,7 +1862,7 @@
     "cli-methods-dev-release": {
      "archived_output_sha256": "fce5c79ad80767e239b335d921347239e73c8b2307345e68397c1288a1bfbd0d",
      "candidate_output_sha256": "ddbc5256662d1a13ecfd13d74f956a4d435217e315bd8c55e178034e72b7c7fe",
-     "implementation": "n4m \u00b7 R",
+     "implementation": "n4m · R",
      "reproduces_archive": false,
      "role": "binding"
     },
@@ -1787,7 +1883,7 @@
     "sdk-methods-dev-release": {
      "archived_output_sha256": "fce5c79ad80767e239b335d921347239e73c8b2307345e68397c1288a1bfbd0d",
      "candidate_output_sha256": "ddbc5256662d1a13ecfd13d74f956a4d435217e315bd8c55e178034e72b7c7fe",
-     "implementation": "n4m \u00b7 R",
+     "implementation": "n4m · R",
      "reproduces_archive": false,
      "role": "binding"
     },
@@ -1820,6 +1916,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -1847,6 +1945,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "maximum fold relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -1874,6 +1974,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 4.2505972603784882e-16,
+       "relative_metric": "relative RMS",
        "rms_ratio": 4.2503388215329286e-08,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -1901,6 +2003,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 6.906577870051107e-16,
+       "relative_metric": "maximum fold relative RMS",
        "rms_ratio": 5.423884856790826e-08,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -1928,6 +2032,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -1955,6 +2061,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "maximum fold relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -1982,6 +2090,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 4.2505972603784882e-16,
+       "relative_metric": "relative RMS",
        "rms_ratio": 4.2503388215329286e-08,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -2009,6 +2119,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 6.906577870051107e-16,
+       "relative_metric": "maximum fold relative RMS",
        "rms_ratio": 5.423884856790826e-08,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -2037,7 +2149,7 @@
     "cli-methods-dev-release": {
      "archived_output_sha256": "4887ce054baf0b84542d50fe15e8bda1608dd9b9e02fcd772d8211f8e4c0d706",
      "candidate_output_sha256": "aef77ba1d77fc53f8a651958d2ce227890426d9f50222a5a8b732b3956febb5a",
-     "implementation": "n4m \u00b7 R",
+     "implementation": "n4m · R",
      "reproduces_archive": false,
      "role": "binding"
     },
@@ -2058,7 +2170,7 @@
     "sdk-methods-dev-release": {
      "archived_output_sha256": "4887ce054baf0b84542d50fe15e8bda1608dd9b9e02fcd772d8211f8e4c0d706",
      "candidate_output_sha256": "aef77ba1d77fc53f8a651958d2ce227890426d9f50222a5a8b732b3956febb5a",
-     "implementation": "n4m \u00b7 R",
+     "implementation": "n4m · R",
      "reproduces_archive": false,
      "role": "binding"
     },
@@ -2091,6 +2203,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -2118,6 +2232,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "maximum fold relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -2145,6 +2261,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 1.7672945019146435e-11,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.001767274701504371,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -2172,6 +2290,8 @@
       "status": "fail",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 4.193242375486941e-11,
+       "relative_metric": "maximum fold relative RMS",
        "rms_ratio": 0.004193201268689884,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -2199,6 +2319,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -2226,6 +2348,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "maximum fold relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -2253,6 +2377,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 1.7672945019146435e-11,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.001767274701504371,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -2280,6 +2406,8 @@
       "status": "fail",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 4.193242375486941e-11,
+       "relative_metric": "maximum fold relative RMS",
        "rms_ratio": 0.004193201268689884,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -2347,7 +2475,7 @@
     "cli-methods-dev-release": {
      "archived_output_sha256": "67fb93b6c1e4f0586ea1b262a4db7fda10106748712f375859e8e1a0878e59fd",
      "candidate_output_sha256": "7a7a0d56ca3d5f25f624cbdb3681b8902ea3df7b29f64db91e1e47b2e98f392d",
-     "implementation": "n4m \u00b7 R",
+     "implementation": "n4m · R",
      "reproduces_archive": false,
      "role": "binding"
     },
@@ -2368,7 +2496,7 @@
     "sdk-methods-dev-release": {
      "archived_output_sha256": "67fb93b6c1e4f0586ea1b262a4db7fda10106748712f375859e8e1a0878e59fd",
      "candidate_output_sha256": "7a7a0d56ca3d5f25f624cbdb3681b8902ea3df7b29f64db91e1e47b2e98f392d",
-     "implementation": "n4m \u00b7 R",
+     "implementation": "n4m · R",
      "reproduces_archive": false,
      "role": "binding"
     },
@@ -2401,6 +2529,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -2428,6 +2558,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "maximum fold relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -2455,6 +2587,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 1.7672945019146435e-11,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.001767274701504371,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -2482,6 +2616,8 @@
       "status": "fail",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 4.193242375486941e-11,
+       "relative_metric": "maximum fold relative RMS",
        "rms_ratio": 0.004193201268689884,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -2509,6 +2645,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -2536,6 +2674,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "maximum fold relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -2563,6 +2703,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 1.7672945019146435e-11,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.001767274701504371,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -2590,6 +2732,8 @@
       "status": "fail",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 4.193242375486941e-11,
+       "relative_metric": "maximum fold relative RMS",
        "rms_ratio": 0.004193201268689884,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -2657,7 +2801,7 @@
     "cli-methods-dev-release": {
      "archived_output_sha256": "67fb93b6c1e4f0586ea1b262a4db7fda10106748712f375859e8e1a0878e59fd",
      "candidate_output_sha256": "7a7a0d56ca3d5f25f624cbdb3681b8902ea3df7b29f64db91e1e47b2e98f392d",
-     "implementation": "n4m \u00b7 R",
+     "implementation": "n4m · R",
      "reproduces_archive": false,
      "role": "binding"
     },
@@ -2678,7 +2822,7 @@
     "sdk-methods-dev-release": {
      "archived_output_sha256": "67fb93b6c1e4f0586ea1b262a4db7fda10106748712f375859e8e1a0878e59fd",
      "candidate_output_sha256": "7a7a0d56ca3d5f25f624cbdb3681b8902ea3df7b29f64db91e1e47b2e98f392d",
-     "implementation": "n4m \u00b7 R",
+     "implementation": "n4m · R",
      "reproduces_archive": false,
      "role": "binding"
     },
@@ -2710,6 +2854,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 1.1000794594265729e-13,
+       "relative_metric": "relative RMS",
        "rtol": 1e-10,
        "rule": "absolute-relative",
        "score": 0.09660518782928255,
@@ -2734,6 +2880,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 1.1000794594265729e-13,
+       "relative_metric": "relative RMS",
        "rtol": 1e-10,
        "rule": "absolute-relative",
        "score": 0.09660518782928255,
@@ -2800,6 +2948,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -2810,7 +2960,7 @@
       "within_budget": true
      },
      "left": "cli-methods",
-     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "metric": "Maximum absolute error · oof_prediction",
      "mode": "cli",
      "right": "cli-cpp-composed-dev-release"
     },
@@ -2827,6 +2977,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -2837,7 +2989,7 @@
       "within_budget": true
      },
      "left": "cli-methods",
-     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "metric": "Maximum absolute error · heldout_prediction",
      "mode": "cli",
      "right": "cli-cpp-composed-dev-release"
     },
@@ -2854,6 +3006,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 4.219113094287792e-13,
+       "relative_metric": "relative RMS",
        "rms_ratio": 4.2185457064400654e-05,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -2864,7 +3018,7 @@
       "within_budget": true
      },
      "left": "cli-python-nested-blas-on",
-     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "metric": "Maximum absolute error · oof_prediction",
      "mode": "cli",
      "right": "cli-cpp-composed-dev-release"
     },
@@ -2881,6 +3035,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 3.655552793854418e-14,
+       "relative_metric": "relative RMS",
        "rms_ratio": 3.6550689006690673e-06,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -2891,7 +3047,7 @@
       "within_budget": true
      },
      "left": "cli-python-nested-blas-on",
-     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "metric": "Maximum absolute error · heldout_prediction",
      "mode": "cli",
      "right": "cli-cpp-composed-dev-release"
     },
@@ -2908,6 +3064,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -2918,7 +3076,7 @@
       "within_budget": true
      },
      "left": "cli-python-nested-omp-on",
-     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "metric": "Maximum absolute error · oof_prediction",
      "mode": "cli",
      "right": "cli-cpp-composed-dev-release"
     },
@@ -2935,6 +3093,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -2945,7 +3105,7 @@
       "within_budget": true
      },
      "left": "cli-python-nested-omp-on",
-     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "metric": "Maximum absolute error · heldout_prediction",
      "mode": "cli",
      "right": "cli-cpp-composed-dev-release"
     },
@@ -2962,6 +3122,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 4.219113094287792e-13,
+       "relative_metric": "relative RMS",
        "rms_ratio": 4.2185457064400654e-05,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -2972,7 +3134,7 @@
       "within_budget": true
      },
      "left": "cli-python-nested-blas-omp",
-     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "metric": "Maximum absolute error · oof_prediction",
      "mode": "cli",
      "right": "cli-cpp-composed-dev-release"
     },
@@ -2989,6 +3151,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 3.655552793854418e-14,
+       "relative_metric": "relative RMS",
        "rms_ratio": 3.6550689006690673e-06,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -2999,7 +3163,7 @@
       "within_budget": true
      },
      "left": "cli-python-nested-blas-omp",
-     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "metric": "Maximum absolute error · heldout_prediction",
      "mode": "cli",
      "right": "cli-cpp-composed-dev-release"
     },
@@ -3016,6 +3180,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 4.219113094287792e-13,
+       "relative_metric": "relative RMS",
        "rms_ratio": 4.2185457064400654e-05,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3026,7 +3192,7 @@
       "within_budget": true
      },
      "left": "cli-python-nested-cuda-on",
-     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "metric": "Maximum absolute error · oof_prediction",
      "mode": "cli",
      "right": "cli-cpp-composed-dev-release"
     },
@@ -3043,6 +3209,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 3.655552793854418e-14,
+       "relative_metric": "relative RMS",
        "rms_ratio": 3.6550689006690673e-06,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3053,7 +3221,7 @@
       "within_budget": true
      },
      "left": "cli-python-nested-cuda-on",
-     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "metric": "Maximum absolute error · heldout_prediction",
      "mode": "cli",
      "right": "cli-cpp-composed-dev-release"
     },
@@ -3070,6 +3238,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3080,7 +3250,7 @@
       "within_budget": true
      },
      "left": "sdk-methods",
-     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "metric": "Maximum absolute error · oof_prediction",
      "mode": "sdk",
      "right": "sdk-cpp-nested-dev-release"
     },
@@ -3097,6 +3267,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3107,7 +3279,7 @@
       "within_budget": true
      },
      "left": "sdk-methods",
-     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "metric": "Maximum absolute error · heldout_prediction",
      "mode": "sdk",
      "right": "sdk-cpp-nested-dev-release"
     },
@@ -3124,6 +3296,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 4.219113094287792e-13,
+       "relative_metric": "relative RMS",
        "rms_ratio": 4.2185457064400654e-05,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3134,7 +3308,7 @@
       "within_budget": true
      },
      "left": "sdk-python-nested-blas-on",
-     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "metric": "Maximum absolute error · oof_prediction",
      "mode": "sdk",
      "right": "sdk-cpp-nested-dev-release"
     },
@@ -3151,6 +3325,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 3.655552793854418e-14,
+       "relative_metric": "relative RMS",
        "rms_ratio": 3.6550689006690673e-06,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3161,7 +3337,7 @@
       "within_budget": true
      },
      "left": "sdk-python-nested-blas-on",
-     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "metric": "Maximum absolute error · heldout_prediction",
      "mode": "sdk",
      "right": "sdk-cpp-nested-dev-release"
     },
@@ -3178,6 +3354,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3188,7 +3366,7 @@
       "within_budget": true
      },
      "left": "sdk-python-nested-omp-on",
-     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "metric": "Maximum absolute error · oof_prediction",
      "mode": "sdk",
      "right": "sdk-cpp-nested-dev-release"
     },
@@ -3205,6 +3383,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3215,7 +3395,7 @@
       "within_budget": true
      },
      "left": "sdk-python-nested-omp-on",
-     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "metric": "Maximum absolute error · heldout_prediction",
      "mode": "sdk",
      "right": "sdk-cpp-nested-dev-release"
     },
@@ -3232,6 +3412,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 4.219113094287792e-13,
+       "relative_metric": "relative RMS",
        "rms_ratio": 4.2185457064400654e-05,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3242,7 +3424,7 @@
       "within_budget": true
      },
      "left": "sdk-python-nested-blas-omp",
-     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "metric": "Maximum absolute error · oof_prediction",
      "mode": "sdk",
      "right": "sdk-cpp-nested-dev-release"
     },
@@ -3259,6 +3441,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 3.655552793854418e-14,
+       "relative_metric": "relative RMS",
        "rms_ratio": 3.6550689006690673e-06,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3269,7 +3453,7 @@
       "within_budget": true
      },
      "left": "sdk-python-nested-blas-omp",
-     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "metric": "Maximum absolute error · heldout_prediction",
      "mode": "sdk",
      "right": "sdk-cpp-nested-dev-release"
     },
@@ -3286,6 +3470,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 4.219113094287792e-13,
+       "relative_metric": "relative RMS",
        "rms_ratio": 4.2185457064400654e-05,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3296,7 +3482,7 @@
       "within_budget": true
      },
      "left": "sdk-python-nested-cuda-on",
-     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "metric": "Maximum absolute error · oof_prediction",
      "mode": "sdk",
      "right": "sdk-cpp-nested-dev-release"
     },
@@ -3313,6 +3499,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 3.655552793854418e-14,
+       "relative_metric": "relative RMS",
        "rms_ratio": 3.6550689006690673e-06,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3323,7 +3511,7 @@
       "within_budget": true
      },
      "left": "sdk-python-nested-cuda-on",
-     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "metric": "Maximum absolute error · heldout_prediction",
      "mode": "sdk",
      "right": "sdk-cpp-nested-dev-release"
     }
@@ -3348,28 +3536,28 @@
     "cli-python-nested-blas-omp": {
      "archived_output_sha256": "10c111e56b713268c4fbb11c57c5ade8030f0de0628397b6a1f3f4bbce64a3b1",
      "candidate_output_sha256": "a472e5fbae97ecd26e319dae5938f64df3747e74badcb8c147eab12dc10e0aa4",
-     "implementation": "n4m \u00b7 Python",
+     "implementation": "n4m · Python",
      "reproduces_archive": false,
      "role": "binding"
     },
     "cli-python-nested-blas-on": {
      "archived_output_sha256": "10c111e56b713268c4fbb11c57c5ade8030f0de0628397b6a1f3f4bbce64a3b1",
      "candidate_output_sha256": "a472e5fbae97ecd26e319dae5938f64df3747e74badcb8c147eab12dc10e0aa4",
-     "implementation": "n4m \u00b7 Python",
+     "implementation": "n4m · Python",
      "reproduces_archive": false,
      "role": "binding"
     },
     "cli-python-nested-cuda-on": {
      "archived_output_sha256": "f00585d459aa31e3f7cea8a4960e184bd3d369905e67db8bda46f98b58d8a3f2",
      "candidate_output_sha256": "a472e5fbae97ecd26e319dae5938f64df3747e74badcb8c147eab12dc10e0aa4",
-     "implementation": "n4m \u00b7 Python",
+     "implementation": "n4m · Python",
      "reproduces_archive": false,
      "role": "binding"
     },
     "cli-python-nested-omp-on": {
      "archived_output_sha256": "6f5c48f272695d2cfc50ea13ca6e6adf7f28ba068467cc4dc46ecf692503feea",
      "candidate_output_sha256": "aa26760528b3e6f496e3350da5d02c51a337e0f13b131c0aaaf41bd1855c6e8b",
-     "implementation": "n4m \u00b7 Python",
+     "implementation": "n4m · Python",
      "reproduces_archive": false,
      "role": "binding"
     },
@@ -3390,28 +3578,28 @@
     "sdk-python-nested-blas-omp": {
      "archived_output_sha256": "10c111e56b713268c4fbb11c57c5ade8030f0de0628397b6a1f3f4bbce64a3b1",
      "candidate_output_sha256": "a472e5fbae97ecd26e319dae5938f64df3747e74badcb8c147eab12dc10e0aa4",
-     "implementation": "n4m \u00b7 Python",
+     "implementation": "n4m · Python",
      "reproduces_archive": false,
      "role": "binding"
     },
     "sdk-python-nested-blas-on": {
      "archived_output_sha256": "10c111e56b713268c4fbb11c57c5ade8030f0de0628397b6a1f3f4bbce64a3b1",
      "candidate_output_sha256": "a472e5fbae97ecd26e319dae5938f64df3747e74badcb8c147eab12dc10e0aa4",
-     "implementation": "n4m \u00b7 Python",
+     "implementation": "n4m · Python",
      "reproduces_archive": false,
      "role": "binding"
     },
     "sdk-python-nested-cuda-on": {
      "archived_output_sha256": "f00585d459aa31e3f7cea8a4960e184bd3d369905e67db8bda46f98b58d8a3f2",
      "candidate_output_sha256": "a472e5fbae97ecd26e319dae5938f64df3747e74badcb8c147eab12dc10e0aa4",
-     "implementation": "n4m \u00b7 Python",
+     "implementation": "n4m · Python",
      "reproduces_archive": false,
      "role": "binding"
     },
     "sdk-python-nested-omp-on": {
      "archived_output_sha256": "6f5c48f272695d2cfc50ea13ca6e6adf7f28ba068467cc4dc46ecf692503feea",
      "candidate_output_sha256": "aa26760528b3e6f496e3350da5d02c51a337e0f13b131c0aaaf41bd1855c6e8b",
-     "implementation": "n4m \u00b7 Python",
+     "implementation": "n4m · Python",
      "reproduces_archive": false,
      "role": "binding"
     }
@@ -3437,6 +3625,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3447,7 +3637,7 @@
       "within_budget": true
      },
      "left": "cli-methods",
-     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "metric": "Maximum absolute error · oof_prediction",
      "mode": "cli",
      "right": "cli-cpp-composed-dev-release"
     },
@@ -3464,6 +3654,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3474,7 +3666,7 @@
       "within_budget": true
      },
      "left": "cli-methods",
-     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "metric": "Maximum absolute error · heldout_prediction",
      "mode": "cli",
      "right": "cli-cpp-composed-dev-release"
     },
@@ -3491,6 +3683,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 1.0090234881787477e-14,
+       "relative_metric": "relative RMS",
        "rms_ratio": 1.0089073299526141e-06,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3501,7 +3695,7 @@
       "within_budget": true
      },
      "left": "cli-python-nested-blas-on",
-     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "metric": "Maximum absolute error · oof_prediction",
      "mode": "cli",
      "right": "cli-cpp-composed-dev-release"
     },
@@ -3518,6 +3712,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 3.033281754738299e-15,
+       "relative_metric": "relative RMS",
        "rms_ratio": 3.032905605661769e-07,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3528,7 +3724,7 @@
       "within_budget": true
      },
      "left": "cli-python-nested-blas-on",
-     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "metric": "Maximum absolute error · heldout_prediction",
      "mode": "cli",
      "right": "cli-cpp-composed-dev-release"
     },
@@ -3545,6 +3741,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3555,7 +3753,7 @@
       "within_budget": true
      },
      "left": "cli-python-nested-omp-on",
-     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "metric": "Maximum absolute error · oof_prediction",
      "mode": "cli",
      "right": "cli-cpp-composed-dev-release"
     },
@@ -3572,6 +3770,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3582,7 +3782,7 @@
       "within_budget": true
      },
      "left": "cli-python-nested-omp-on",
-     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "metric": "Maximum absolute error · heldout_prediction",
      "mode": "cli",
      "right": "cli-cpp-composed-dev-release"
     },
@@ -3599,6 +3799,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 1.0090234881787477e-14,
+       "relative_metric": "relative RMS",
        "rms_ratio": 1.0089073299526141e-06,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3609,7 +3811,7 @@
       "within_budget": true
      },
      "left": "cli-python-nested-blas-omp",
-     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "metric": "Maximum absolute error · oof_prediction",
      "mode": "cli",
      "right": "cli-cpp-composed-dev-release"
     },
@@ -3626,6 +3828,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 3.033281754738299e-15,
+       "relative_metric": "relative RMS",
        "rms_ratio": 3.032905605661769e-07,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3636,7 +3840,7 @@
       "within_budget": true
      },
      "left": "cli-python-nested-blas-omp",
-     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "metric": "Maximum absolute error · heldout_prediction",
      "mode": "cli",
      "right": "cli-cpp-composed-dev-release"
     },
@@ -3653,6 +3857,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 1.2755519626340949e-14,
+       "relative_metric": "relative RMS",
        "rms_ratio": 1.2754051217973288e-06,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3663,7 +3869,7 @@
       "within_budget": true
      },
      "left": "cli-python-nested-cuda-on",
-     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "metric": "Maximum absolute error · oof_prediction",
      "mode": "cli",
      "right": "cli-cpp-composed-dev-release"
     },
@@ -3680,6 +3886,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 4.270266472013309e-15,
+       "relative_metric": "relative RMS",
        "rms_ratio": 4.2697369278034865e-07,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3690,7 +3898,7 @@
       "within_budget": true
      },
      "left": "cli-python-nested-cuda-on",
-     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "metric": "Maximum absolute error · heldout_prediction",
      "mode": "cli",
      "right": "cli-cpp-composed-dev-release"
     },
@@ -3707,6 +3915,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3717,7 +3927,7 @@
       "within_budget": true
      },
      "left": "sdk-methods",
-     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "metric": "Maximum absolute error · oof_prediction",
      "mode": "sdk",
      "right": "sdk-cpp-nested-dev-release"
     },
@@ -3734,6 +3944,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3744,7 +3956,7 @@
       "within_budget": true
      },
      "left": "sdk-methods",
-     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "metric": "Maximum absolute error · heldout_prediction",
      "mode": "sdk",
      "right": "sdk-cpp-nested-dev-release"
     },
@@ -3761,6 +3973,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 1.0090234881787477e-14,
+       "relative_metric": "relative RMS",
        "rms_ratio": 1.0089073299526141e-06,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3771,7 +3985,7 @@
       "within_budget": true
      },
      "left": "sdk-python-nested-blas-on",
-     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "metric": "Maximum absolute error · oof_prediction",
      "mode": "sdk",
      "right": "sdk-cpp-nested-dev-release"
     },
@@ -3788,6 +4002,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 3.033281754738299e-15,
+       "relative_metric": "relative RMS",
        "rms_ratio": 3.032905605661769e-07,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3798,7 +4014,7 @@
       "within_budget": true
      },
      "left": "sdk-python-nested-blas-on",
-     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "metric": "Maximum absolute error · heldout_prediction",
      "mode": "sdk",
      "right": "sdk-cpp-nested-dev-release"
     },
@@ -3815,6 +4031,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3825,7 +4043,7 @@
       "within_budget": true
      },
      "left": "sdk-python-nested-omp-on",
-     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "metric": "Maximum absolute error · oof_prediction",
      "mode": "sdk",
      "right": "sdk-cpp-nested-dev-release"
     },
@@ -3842,6 +4060,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 0.0,
+       "relative_metric": "relative RMS",
        "rms_ratio": 0.0,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3852,7 +4072,7 @@
       "within_budget": true
      },
      "left": "sdk-python-nested-omp-on",
-     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "metric": "Maximum absolute error · heldout_prediction",
      "mode": "sdk",
      "right": "sdk-cpp-nested-dev-release"
     },
@@ -3869,6 +4089,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 1.0090234881787477e-14,
+       "relative_metric": "relative RMS",
        "rms_ratio": 1.0089073299526141e-06,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3879,7 +4101,7 @@
       "within_budget": true
      },
      "left": "sdk-python-nested-blas-omp",
-     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "metric": "Maximum absolute error · oof_prediction",
      "mode": "sdk",
      "right": "sdk-cpp-nested-dev-release"
     },
@@ -3896,6 +4118,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 3.033281754738299e-15,
+       "relative_metric": "relative RMS",
        "rms_ratio": 3.032905605661769e-07,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3906,7 +4130,7 @@
       "within_budget": true
      },
      "left": "sdk-python-nested-blas-omp",
-     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "metric": "Maximum absolute error · heldout_prediction",
      "mode": "sdk",
      "right": "sdk-cpp-nested-dev-release"
     },
@@ -3923,6 +4147,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 1.2755519626340949e-14,
+       "relative_metric": "relative RMS",
        "rms_ratio": 1.2754051217973288e-06,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3933,7 +4159,7 @@
       "within_budget": true
      },
      "left": "sdk-python-nested-cuda-on",
-     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "metric": "Maximum absolute error · oof_prediction",
      "mode": "sdk",
      "right": "sdk-cpp-nested-dev-release"
     },
@@ -3950,6 +4176,8 @@
       "status": "pass",
       "validation": {
        "atol": 1e-12,
+       "relative_error": 4.270266472013309e-15,
+       "relative_metric": "relative RMS",
        "rms_ratio": 4.2697369278034865e-07,
        "rms_rtol": 1e-08,
        "rtol": 1e-10,
@@ -3960,7 +4188,7 @@
       "within_budget": true
      },
      "left": "sdk-python-nested-cuda-on",
-     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "metric": "Maximum absolute error · heldout_prediction",
      "mode": "sdk",
      "right": "sdk-cpp-nested-dev-release"
     }
@@ -3985,28 +4213,28 @@
     "cli-python-nested-blas-omp": {
      "archived_output_sha256": "8a4df4a777261dad9e40d0f822c3a7a6532459ec81f1ce25b430369962036d78",
      "candidate_output_sha256": "3353ef4e87cfef39af972df9145e7c662c7bc66eb3550fef1e6eb962d137352a",
-     "implementation": "n4m \u00b7 Python",
+     "implementation": "n4m · Python",
      "reproduces_archive": false,
      "role": "binding"
     },
     "cli-python-nested-blas-on": {
      "archived_output_sha256": "8a4df4a777261dad9e40d0f822c3a7a6532459ec81f1ce25b430369962036d78",
      "candidate_output_sha256": "3353ef4e87cfef39af972df9145e7c662c7bc66eb3550fef1e6eb962d137352a",
-     "implementation": "n4m \u00b7 Python",
+     "implementation": "n4m · Python",
      "reproduces_archive": false,
      "role": "binding"
     },
     "cli-python-nested-cuda-on": {
      "archived_output_sha256": "2d02610abad84842f5be29f7a1ee039e28918e1f9dcd47939aa9304a5528887f",
      "candidate_output_sha256": "7e4623407fce853607bab36366c6540b1630897606d0e01cf553f93de18a3024",
-     "implementation": "n4m \u00b7 Python",
+     "implementation": "n4m · Python",
      "reproduces_archive": false,
      "role": "binding"
     },
     "cli-python-nested-omp-on": {
      "archived_output_sha256": "0f5460e64ef0328dd33bf55523a73f42833f40a999edc473121c8d7b81f02919",
      "candidate_output_sha256": "321f2802cbdffffaf4e51d0be156b5e7240de42d22b922f6a5fdc86b1b53346f",
-     "implementation": "n4m \u00b7 Python",
+     "implementation": "n4m · Python",
      "reproduces_archive": false,
      "role": "binding"
     },
@@ -4027,28 +4255,28 @@
     "sdk-python-nested-blas-omp": {
      "archived_output_sha256": "8a4df4a777261dad9e40d0f822c3a7a6532459ec81f1ce25b430369962036d78",
      "candidate_output_sha256": "3353ef4e87cfef39af972df9145e7c662c7bc66eb3550fef1e6eb962d137352a",
-     "implementation": "n4m \u00b7 Python",
+     "implementation": "n4m · Python",
      "reproduces_archive": false,
      "role": "binding"
     },
     "sdk-python-nested-blas-on": {
      "archived_output_sha256": "8a4df4a777261dad9e40d0f822c3a7a6532459ec81f1ce25b430369962036d78",
      "candidate_output_sha256": "3353ef4e87cfef39af972df9145e7c662c7bc66eb3550fef1e6eb962d137352a",
-     "implementation": "n4m \u00b7 Python",
+     "implementation": "n4m · Python",
      "reproduces_archive": false,
      "role": "binding"
     },
     "sdk-python-nested-cuda-on": {
      "archived_output_sha256": "2d02610abad84842f5be29f7a1ee039e28918e1f9dcd47939aa9304a5528887f",
      "candidate_output_sha256": "7e4623407fce853607bab36366c6540b1630897606d0e01cf553f93de18a3024",
-     "implementation": "n4m \u00b7 Python",
+     "implementation": "n4m · Python",
      "reproduces_archive": false,
      "role": "binding"
     },
     "sdk-python-nested-omp-on": {
      "archived_output_sha256": "0f5460e64ef0328dd33bf55523a73f42833f40a999edc473121c8d7b81f02919",
      "candidate_output_sha256": "321f2802cbdffffaf4e51d0be156b5e7240de42d22b922f6a5fdc86b1b53346f",
-     "implementation": "n4m \u00b7 Python",
+     "implementation": "n4m · Python",
      "reproduces_archive": false,
      "role": "binding"
     }

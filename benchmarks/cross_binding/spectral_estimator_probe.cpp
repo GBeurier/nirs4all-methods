@@ -23,12 +23,17 @@
 #include <iostream>
 #include <limits>
 #include <memory>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "standalone_operator_clock.hpp"
+
 namespace {
+
+n4m_qualification::OperatorClock operator_clock;
 
 struct Unsupported : std::runtime_error {
     using std::runtime_error::runtime_error;
@@ -182,7 +187,11 @@ void print_identity() {
 
 void write_result(const Matrix& output, std::chrono::steady_clock::time_point started,
                   const double* axis_values = nullptr, std::size_t axis_size = 0) {
+    if (operator_clock.enabled && operator_clock.calls == 0) {
+        throw Unsupported("This probe route has no declared operator clock");
+    }
     const auto elapsed =
+        operator_clock.enabled ? operator_clock.milliseconds() :
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started)
             .count();
     print_identity();
@@ -221,11 +230,11 @@ void run_epo(Matrix& train, Matrix& evaluation, const Matrix& targets, const Mat
           "n4m_domain_adaptation_epo_create");
     const std::unique_ptr<n4m_pp_epo_handle_t, decltype(&n4m_domain_adaptation_epo_destroy)> estimator(
         raw_estimator, n4m_domain_adaptation_epo_destroy);
-    check(n4m_domain_adaptation_epo_fit(estimator.get(), train_view, targets.values.data(),
+    check(operator_clock.call(n4m_domain_adaptation_epo_fit, estimator.get(), train_view, targets.values.data(),
                                        targets.rows),
           "n4m_domain_adaptation_epo_fit");
     Matrix output{evaluation.rows, evaluation.cols, std::vector<double>(evaluation.values.size())};
-    check(n4m_domain_adaptation_epo_transform_with_d(
+    check(operator_clock.call(n4m_domain_adaptation_epo_transform_with_d,
               estimator.get(), eval_view, eval_targets.values.data(), eval_targets.rows,
               output.view()),
           "n4m_domain_adaptation_epo_transform_with_d");
@@ -262,14 +271,14 @@ void run_encoder(Matrix& train, Matrix& evaluation, std::size_t parameter_count)
           "n4m_decomposition_spectral_create");
     const std::unique_ptr<n4m_spectral_encoder_t, decltype(&n4m_decomposition_spectral_destroy)>
         encoder(raw, n4m_decomposition_spectral_destroy);
-    check(n4m_decomposition_spectral_fit(encoder.get(), train.view()),
+    check(operator_clock.call(n4m_decomposition_spectral_fit, encoder.get(), train.view()),
           "n4m_decomposition_spectral_fit");
     int64_t columns = 0;
     check(n4m_decomposition_spectral_output_cols(encoder.get(), &columns),
           "n4m_decomposition_spectral_output_cols");
     Matrix output{evaluation.rows, columns,
                   std::vector<double>(matrix_size(evaluation.rows, columns))};
-    check(n4m_decomposition_spectral_transform(encoder.get(), evaluation.view(), output.view()),
+    check(operator_clock.call(n4m_decomposition_spectral_transform, encoder.get(), evaluation.view(), output.view()),
           "n4m_decomposition_spectral_transform");
     write_result(output, started);
 }
@@ -304,7 +313,7 @@ void run_composite(Matrix& train, Matrix& evaluation, std::size_t parameter_coun
     const std::unique_ptr<n4m_filter_leverage_handle_t,
                           decltype(&n4m_outlier_detection_high_leverage_destroy)>
         leverage(raw_leverage, n4m_outlier_detection_high_leverage_destroy);
-    check(n4m_outlier_detection_high_leverage_fit(leverage.get(), train.view()),
+    check(operator_clock.call(n4m_outlier_detection_high_leverage_fit, leverage.get(), train.view()),
           "n4m_outlier_detection_high_leverage_fit");
 
     n4m_filter_quality_handle_t* raw_quality = nullptr;
@@ -330,7 +339,7 @@ void run_composite(Matrix& train, Matrix& evaluation, std::size_t parameter_coun
 
     std::vector<uint8_t> mask(matrix_size(evaluation.rows, 1));
     n4m_filter_stats_t stats{};
-    check(n4m_outlier_detection_composite_apply(composite.get(), evaluation.view(), mask.data(),
+    check(operator_clock.call(n4m_outlier_detection_composite_apply, composite.get(), evaluation.view(), mask.data(),
                                                &stats),
           "n4m_outlier_detection_composite_apply");
     const auto kept = std::count(mask.begin(), mask.end(), 1);
@@ -429,7 +438,7 @@ void run_interval_selection(n4m_context_t* context, Matrix& train, Matrix& targe
               "n4m_validation_plan_add_fold");
     }
     n4m_method_result_t* raw_result = nullptr;
-    check(n4m_feature_selection_interval_select(context, config.get(), &x, &y, plan.get(),
+    check(operator_clock.call(n4m_feature_selection_interval_select, context, config.get(), &x, &y, plan.get(),
                                                 width, step, &raw_result),
           "n4m_feature_selection_interval_select", context);
     const std::unique_ptr<n4m_method_result_t, decltype(&n4m_method_result_destroy)> result(
@@ -530,7 +539,7 @@ void run_on_pls_reconstruction(n4m_context_t* context, const n4m_params_t* param
     const std::unique_ptr<n4m_config_t, decltype(&n4m_config_destroy)> config(raw, n4m_config_destroy);
     check(n4m_config_set_solver(config.get(), N4M_SOLVER_NIPALS), "set NIPALS solver");
     n4m_method_result_t* result = nullptr;
-    check(n4m_estimators_on_pls_fit(context, config.get(), blocks.data(),
+    check(operator_clock.call(n4m_estimators_on_pls_fit, context, config.get(), blocks.data(),
                                   static_cast<int32_t>(blocks.size()),
                                   int_parameter(params, "n_joint"), unique.data(), count, &result),
           "n4m_estimators_on_pls_fit", context);
@@ -551,7 +560,7 @@ void run_legacy_robust_fit(n4m_context_t* context, const n4m_params_t* params, M
     int64_t count = 0;
     check(n4m_params_get_double(params, "huber_k", &huber_k, 1, &count), "huber_k");
     n4m_method_result_t* result = nullptr;
-    check(n4m_estimators_robust_pls_fit(context, config.get(), &x, &y, huber_k,
+    check(operator_clock.call(n4m_estimators_robust_pls_fit, context, config.get(), &x, &y, huber_k,
                                       int_parameter(params, "max_irls_iter"), &result),
           "n4m_estimators_robust_pls_fit", context);
     write_method_matrix(result, "predictions", started);
@@ -612,7 +621,7 @@ void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
         Matrix output{train.rows, 1, std::vector<double>(matrix_size(train.rows, 1))};
         const auto adjust = method == "diagnostics.bh_adjust"
                                 ? n4m_stats_bh_adjust : n4m_preflight_holm_adjust;
-        check(adjust(ctx, train.values.data(), train.rows, output.values.data()), method, ctx);
+        check(operator_clock.call(adjust, ctx, train.values.data(), train.rows, output.values.data()), method, ctx);
         write_result(output, started);
     } else if (method == "diagnostics.adjusted_rand_index") {
         if (parameter_count != 2) throw Unsupported("Expected two partition label arrays");
@@ -622,7 +631,7 @@ void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
             throw Unsupported("Partition label arrays must match the observation count");
         }
         double score = 0.0;
-        check(n4m_preflight_adjusted_rand_index(ctx, labels_a.data(), labels_b.data(),
+        check(operator_clock.call(n4m_preflight_adjusted_rand_index, ctx, labels_a.data(), labels_b.data(),
                                                train.rows, &score), method, ctx);
         write_result({1, 1, {score}}, started);
     } else if (method == "diagnostics.cluster_jaccard_matrix") {
@@ -638,7 +647,7 @@ void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
         std::vector<double> scores(cells);
         std::vector<int64_t> intersection(cells), sizes_a(matrix_size(clusters_a, 1)),
             sizes_b(matrix_size(clusters_b, 1));
-        check(n4m_cluster_jaccard_matrix(ctx, labels_a.data(), labels_b.data(), train.rows,
+        check(operator_clock.call(n4m_cluster_jaccard_matrix, ctx, labels_a.data(), labels_b.data(), train.rows,
                                        clusters_a, clusters_b, scores.data(), intersection.data(),
                                        sizes_a.data(), sizes_b.data()), method, ctx);
         // Encode an undefined Jaccard coefficient outside its valid [0, 1] range.
@@ -663,7 +672,7 @@ void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
         const auto seed = read_named<uint64_t>("seed");
         int64_t counts[2]{};
         Matrix output{1, 7, std::vector<double>(7)};
-        check(n4m_stats_correlation_test(ctx, train.values.data(), targets.values.data(), train.rows,
+        check(operator_clock.call(n4m_stats_correlation_test, ctx, train.values.data(), targets.values.data(), train.rows,
                                         kind == "pearson" ? 0 : 1, draws, seed,
                                         output.values.data(), counts), method, ctx);
         output.values[5] = static_cast<double>(counts[0]);
@@ -679,7 +688,7 @@ void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
         auto x = train.view();
         std::vector<double> means(matrix_size(groups, train.cols));
         std::vector<int64_t> counts(matrix_size(groups, 1));
-        check(n4m_stats_group_means(ctx, &x, codes.data(), groups, means.data(), counts.data()),
+        check(operator_clock.call(n4m_stats_group_means, ctx, &x, codes.data(), groups, means.data(), counts.data()),
               method, ctx);
         Matrix output{groups, train.cols + 1, {}};
         output.values.reserve(matrix_size(output.rows, output.cols));
@@ -703,7 +712,7 @@ void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
         const auto count = train.rows < train.cols ? train.rows : train.cols;
         std::vector<int64_t> rows(matrix_size(count, 1)), cols(matrix_size(count, 1));
         int64_t assigned = 0;
-        check(n4m_linear_sum_assignment(ctx, &x, maximize, rows.data(), cols.data(), &assigned),
+        check(operator_clock.call(n4m_linear_sum_assignment, ctx, &x, maximize, rows.data(), cols.data(), &assigned),
               method, ctx);
         if (assigned != count) throw std::runtime_error("Incomplete assignment");
         Matrix output{assigned, 2, {}};
@@ -726,7 +735,7 @@ void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
         }
         const std::vector<uint8_t> present(baseline.size(), 1);
         Matrix output{1, 8, std::vector<double>(8)};
-        check(n4m_ranking_relative_gain_v1(baseline.data(), candidate.data(), present.data(),
+        check(operator_clock.call(n4m_ranking_relative_gain_v1, baseline.data(), candidate.data(), present.data(),
                                          variances.data(), train.rows, output.values.data(),
                                          output.cols), method);
         write_result(output, started);
@@ -759,7 +768,7 @@ void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
             raw_config, n4m_config_destroy);
         auto y = targets.view();
         n4m_method_result_t* raw_result = nullptr;
-        check(n4m_estimators_so_pls_fit(ctx, config.get(), blocks.data(),
+        check(operator_clock.call(n4m_estimators_so_pls_fit, ctx, config.get(), blocks.data(),
                                        static_cast<int32_t>(blocks.size()), &y, components.data(),
                                        static_cast<int64_t>(components.size()), &raw_result),
               "n4m_estimators_so_pls_fit", ctx);
@@ -774,7 +783,7 @@ void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
         Matrix output{evaluation.rows, targets.cols,
                       std::vector<double>(matrix_size(evaluation.rows, targets.cols))};
         auto prediction = output.view();
-        check(n4m_model_predict(ctx, model.get(), &query, &prediction), "n4m_model_predict", ctx);
+        check(operator_clock.call(n4m_model_predict, ctx, model.get(), &query, &prediction), "n4m_model_predict", ctx);
         write_result(output, started);
     } else if (method == "models.specialized.missing_aware_nipals") {
         if (parameter_count != 1 || train.rows != targets.rows || train.cols != evaluation.cols) {
@@ -791,7 +800,7 @@ void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
             raw_config, n4m_config_destroy);
         check(n4m_config_set_n_components(config.get(), components), "n4m_config_set_n_components");
         n4m_method_result_t* raw_result = nullptr;
-        check(n4m_estimators_missing_aware_nipals_fit(ctx, config.get(), &x, &y, &raw_result),
+        check(operator_clock.call(n4m_estimators_missing_aware_nipals_fit, ctx, config.get(), &x, &y, &raw_result),
               "n4m_estimators_missing_aware_nipals_fit", ctx);
         const std::unique_ptr<n4m_method_result_t, decltype(&n4m_method_result_destroy)>
             result(raw_result, n4m_method_result_destroy);
@@ -827,7 +836,7 @@ void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
         fit.X = &x;
         expect(n4m_estimator_fit(ctx, model.get(), &fit), N4M_ERR_INVALID_ARGUMENT, "fit without Y");
         fit.Y = &y;
-        check(n4m_estimator_fit(ctx, model.get(), &fit), "n4m_estimator_fit", ctx);
+        check(operator_clock.call(n4m_estimator_fit, ctx, model.get(), &fit), "n4m_estimator_fit", ctx);
 
         auto wrong_query = query;
         --wrong_query.cols;
@@ -838,13 +847,13 @@ void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
         fit.Y = &wrong_y;
         expect(n4m_estimator_fit(ctx, model.get(), &fit), N4M_ERR_SHAPE_MISMATCH,
                "refit with unmatched target rows");
-        check(n4m_estimator_predict(ctx, model.get(), &query, &heldout_output),
+        check(operator_clock.call(n4m_estimator_predict, ctx, model.get(), &query, &heldout_output),
               "n4m_estimator_predict after refused refit", ctx);
 
         Matrix calibration{train.rows, targets.cols,
                            std::vector<double>(matrix_size(train.rows, targets.cols))};
         auto calibration_output = calibration.view();
-        check(n4m_estimator_predict(ctx, model.get(), &x, &calibration_output),
+        check(operator_clock.call(n4m_estimator_predict, ctx, model.get(), &x, &calibration_output),
               "n4m_estimator_predict on calibration", ctx);
         const auto dedicated = result_matrix(result.get(), "predictions");
         if (calibration.values != dedicated.values) {
@@ -882,7 +891,7 @@ void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
         const auto row_columns = matrix_size(group_count, targets.cols);
         std::vector<double> scores(matrix_size(train.rows, static_cast<int64_t>(row_columns)));
         std::vector<double> expected(matrix_size(train.rows, targets.cols)), predicted(expected.size());
-        check(n4m_explain_linear_v1(ctx, &x, &coefficients, intercept.data(), reference.data(),
+        check(operator_clock.call(n4m_explain_linear_v1, ctx, &x, &coefficients, intercept.data(), reference.data(),
                                    grouping.empty() ? nullptr : grouping.data(), group_count,
                                    scores.data(), static_cast<int64_t>(scores.size()),
                                    expected.data(), static_cast<int64_t>(expected.size()),
@@ -903,7 +912,7 @@ void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
             throw Unsupported("Factor codes must match observations");
         }
         Matrix output{1, 4, std::vector<double>(4)};
-        check(n4m_stats_factor_association_exact(ctx, groups.data(), targets.values.data(), train.rows,
+        check(operator_clock.call(n4m_stats_factor_association_exact, ctx, groups.data(), targets.values.data(), train.rows,
                                                 categorical, maximum, output.values.data()),
               method, ctx);
         write_result(output, started);
@@ -920,7 +929,7 @@ void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
         double summary[13]{};
         auto x = train.view();
         auto monitored = target_domain.view();
-        check(n4m_stats_pca_monitor(ctx, &x, &monitored, components, folds, alpha,
+        check(operator_clock.call(n4m_stats_pca_monitor, ctx, &x, &monitored, components, folds, alpha,
                                    eigenvalues.data(), ref_t2.data(), ref_q.data(),
                                    new_t2.data(), new_q.data(), &effective, counts, summary),
               method, ctx);
@@ -949,9 +958,9 @@ void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
         auto x = train.view();
         const bool conditional = scheme == "freedman_lane";
         const auto status = conditional
-            ? n4m_stats_permanova_freedman_lane(ctx, &x, codes.data(), strata.data(), 1, draws, seed,
+            ? operator_clock.call(n4m_stats_permanova_freedman_lane, ctx, &x, codes.data(), strata.data(), 1, draws, seed,
                                                summary, counts, &scale)
-            : n4m_stats_permanova(ctx, &x, codes.data(), strata.empty() ? nullptr : strata.data(),
+            : operator_clock.call(n4m_stats_permanova, ctx, &x, codes.data(), strata.empty() ? nullptr : strata.data(),
                                   draws, seed, summary, counts, &scale);
         check(status, method, ctx);
         Matrix output{1, 0, {}};
@@ -975,7 +984,7 @@ void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
         double summary[8]{};
         int32_t scale = 0;
         auto x = train.view();
-        check(n4m_stats_permdisp(ctx, &x, codes.data(), draws, seed, distances.data(),
+        check(operator_clock.call(n4m_stats_permdisp, ctx, &x, codes.data(), draws, seed, distances.data(),
                                 means.data(), summary, counts, &scale), method, ctx);
         for (auto& distance : distances) distance = std::ldexp(distance, scale);
         for (std::size_t i = 0; i < static_cast<std::size_t>(summary[3]); ++i) {
@@ -999,7 +1008,7 @@ void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
         double summary[5]{};
         int64_t counts[3]{};
         auto x = train.view();
-        check(n4m_stats_energy_distance(ctx, &x, codes.data(), groups, draws, seed,
+        check(operator_clock.call(n4m_stats_energy_distance, ctx, &x, codes.data(), groups, draws, seed,
                                         energy.data(), bounds.data(), distances.data(),
                                         summary, counts), method, ctx);
         energy.insert(energy.end(), distances.begin(), distances.end());
@@ -1015,7 +1024,7 @@ void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
         const auto statistic = method == "utilities.hotelling_t2"
                                    ? n4m_outlier_detection_hotelling_t2
                                    : n4m_outlier_detection_q_residuals;
-        check(statistic(train.view(), components, alpha, output.values.data(), train.rows,
+        check(operator_clock.call(statistic, train.view(), components, alpha, output.values.data(), train.rows,
                         &output.values.back()), method);
         write_result(output, started);
     } else if (method == "diagnostics.regression_metrics") {
@@ -1030,7 +1039,7 @@ void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
         };
         Matrix output{1, 8, std::vector<double>(8)};
         for (std::size_t i = 0; i < output.values.size(); ++i) {
-            check(metrics[i](train.values.data(), targets.values.data(), train.rows,
+            check(operator_clock.call(metrics[i], train.values.data(), targets.values.data(), train.rows,
                              &output.values[i]), method);
         }
         // Positive infinite RPD/RPIQ on perfect fits is encoded outside their range.
@@ -1050,7 +1059,7 @@ void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
         auto x = train.view();
         std::vector<double> candidates(matrix_size(train.cols, 10));
         double summary[9]{};
-        check(n4m_ranking_compute_v1(&x, present.data(), &options, candidates.data(),
+        check(operator_clock.call(n4m_ranking_compute_v1, &x, present.data(), &options, candidates.data(),
                                      static_cast<int64_t>(candidates.size()), summary, 9), method, ctx);
         Matrix output{1, train.cols + 2, std::vector<double>(count + 2)};
         for (std::size_t i = 0; i < count; ++i) output.values[i] = candidates[i * 10 + 2];
@@ -1067,13 +1076,13 @@ void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
         std::vector<double> estimates(matrix_size(train.cols, 8)), intervals(estimates.size());
         std::vector<int32_t> status(matrix_size(train.cols, 1));
         std::vector<int64_t> bootstrap_valid(status.size());
-        check(n4m_stats_variance_components_reml(ctx, &x, groups.data(), nullptr,
+        check(operator_clock.call(n4m_stats_variance_components_reml, ctx, &x, groups.data(), nullptr,
                                                  estimates.data(), status.data()), method, ctx);
         if (std::any_of(status.begin(), status.end(), [](int32_t value) { return value != 0; })) {
             throw std::runtime_error("Expected a finite interior REML estimate for every feature");
         }
-        check(n4m_stats_variance_components_intervals(ctx, &x, groups.data(), nullptr, nullptr,
-                                                      0.95, 0, 0, intervals.data(), bootstrap_valid.data()), method, ctx);
+        check(operator_clock.call(n4m_stats_variance_components_intervals, ctx, &x, groups.data(), nullptr, nullptr,
+                                                      0.95, 0, uint64_t{0}, intervals.data(), bootstrap_valid.data()), method, ctx);
         Matrix output{train.cols, 5, std::vector<double>(matrix_size(train.cols, 5))};
         for (std::size_t i = 0; i < status.size(); ++i) {
             std::copy_n(estimates.data() + i * 8, 3, output.values.data() + i * 5);
@@ -1085,7 +1094,7 @@ void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
             throw Unsupported("Regression scores need two matched vectors");
         }
         Matrix output{1, 4, std::vector<double>(4)};
-        check(n4m_stats_regression_scores(ctx, train.values.data(), targets.values.data(),
+        check(operator_clock.call(n4m_stats_regression_scores, ctx, train.values.data(), targets.values.data(),
                                          train.rows, output.values.data()),
               method, ctx);
         write_result(output, started);
@@ -1111,7 +1120,7 @@ void run_utility(const std::string& method, Matrix& train, Matrix& targets, Matr
         const auto neighbors = read_named<int32_t>("k_neighbors");
         const auto seed = read_named<uint64_t>("seed");
         n4m_transfer_metrics_t metrics{};
-        check(n4m_domain_adaptation_transfer_metrics_compute(train.view(), target_domain.view(),
+        check(operator_clock.call(n4m_domain_adaptation_transfer_metrics_compute, train.view(), target_domain.view(),
                                                              components, neighbors, seed, &metrics),
               "n4m_domain_adaptation_transfer_metrics_compute");
         write_result({1, 7, {metrics.grassmann_distance, metrics.evr_source, metrics.evr_target,
@@ -1131,10 +1140,10 @@ void run_utility(const std::string& method, Matrix& train, Matrix& targets, Matr
     n4m_method_result_t* raw_result = nullptr;
     if (method == "utilities.moments") {
         if (parameter_count == 0) {
-            check(n4m_lowlevel_moments_compute(ctx, &x, &y, &raw_result), method, ctx);
+            check(operator_clock.call(n4m_lowlevel_moments_compute, ctx, &x, &y, &raw_result), method, ctx);
         } else if (parameter_count == 1) {
             const auto indices = read_vector<int64_t>(read_named<std::size_t>("row_indices"));
-            check(n4m_lowlevel_moments_subset_compute(ctx, &x, &y, indices.data(),
+            check(operator_clock.call(n4m_lowlevel_moments_subset_compute, ctx, &x, &y, indices.data(),
                                                       static_cast<int64_t>(indices.size()), &raw_result),
                   method, ctx);
         } else {
@@ -1172,7 +1181,7 @@ void run_utility(const std::string& method, Matrix& train, Matrix& targets, Matr
     check(n4m_config_set_scale_y(config.get(), 0), "n4m_config_set_scale_y");
     check(n4m_config_set_aom_score_only(config.get(), score_only), "n4m_config_set_aom_score_only");
     constexpr int32_t ridge_head = 1;
-    check(n4m_model_selection_sweep_run(ctx, config.get(), &x, &y, 0, folds.data(),
+    check(operator_clock.call(n4m_model_selection_sweep_run, ctx, config.get(), &x, &y, 0, folds.data(),
                                        static_cast<int64_t>(folds.size()), penalties.data(),
                                        static_cast<int64_t>(penalties.size()), nullptr, 0, ridge_head,
                                        &raw_result), method, ctx);
@@ -1439,7 +1448,7 @@ void run(const char* method_id, int threads, const std::string& role) {
             throw Unsupported("This procedure does not publish an axis");
         }
         n4m_method_result_t* raw_result = nullptr;
-        check(n4m_procedure_run(context.get(), method_index, params.get(), &fit, &raw_result),
+        check(operator_clock.call(n4m_procedure_run, context.get(), method_index, params.get(), &fit, &raw_result),
               "n4m_procedure_run", context.get());
         const std::unique_ptr<n4m_method_result_t, decltype(&n4m_method_result_destroy)>
             result(raw_result, n4m_method_result_destroy);
@@ -1502,12 +1511,12 @@ void run(const char* method_id, int threads, const std::string& role) {
           "n4m_estimator_create", context.get());
     const std::unique_ptr<n4m_estimator_t, decltype(&n4m_estimator_destroy)> estimator(
         raw_estimator, n4m_estimator_destroy);
-    check(n4m_estimator_fit(context.get(), estimator.get(), &fit), "n4m_estimator_fit",
+    check(operator_clock.call(n4m_estimator_fit, context.get(), estimator.get(), &fit), "n4m_estimator_fit",
           context.get());
     verify_axis_unit(estimator.get(), declared_axis_unit);
     if (role == "predict_labels") {
         std::vector<int64_t> output(matrix_size(evaluation.rows, 1));
-        check(n4m_estimator_predict_labels(context.get(), estimator.get(), &eval_view,
+        check(operator_clock.call(n4m_estimator_predict_labels, context.get(), estimator.get(), &eval_view,
                                           output.data(), evaluation.rows),
               operation.symbol, context.get());
         write_result({evaluation.rows, 1, {output.begin(), output.end()}}, started);
@@ -1520,7 +1529,7 @@ void run(const char* method_id, int threads, const std::string& role) {
     if (sample_filter) {
         auto y_view = eval_targets.view();
         std::vector<uint8_t> mask(matrix_size(evaluation.rows, 1));
-        check(n4m_estimator_apply_mask(context.get(), estimator.get(), &eval_view,
+        check(operator_clock.call(n4m_estimator_apply_mask, context.get(), estimator.get(), &eval_view,
                                        eval_targets.values.empty() ? nullptr : &y_view,
                                        mask.data(), evaluation.rows),
               "n4m_estimator_apply_mask", context.get());
@@ -1537,7 +1546,7 @@ void run(const char* method_id, int threads, const std::string& role) {
     Matrix output{evaluation.rows, columns,
                   std::vector<double>(matrix_size(evaluation.rows, columns))};
     auto output_view = output.view();
-    check(operation.execute(context.get(), estimator.get(), &eval_view, &output_view),
+    check(operator_clock.call(operation.execute, context.get(), estimator.get(), &eval_view, &output_view),
           operation.symbol, context.get());
 
     const double* axis_values = nullptr;
@@ -1570,7 +1579,24 @@ int main(int argc, char** argv) {
         if (argc >= 3 && threads < 1) {
             throw std::runtime_error("Expected a positive context thread count");
         }
-        run(argv[1], threads, argc == 4 ? argv[3] : "transform");
+        const std::string role = argc == 4 ? argv[3] : "transform";
+        const char* samples = std::getenv("N4M_PROBE_OPERATOR_TRIALS");
+        if (samples == nullptr) {
+            run(argv[1], threads, role);
+        } else {
+            const int trials = std::stoi(samples);
+            if (trials < 2) throw std::runtime_error("Operator timing needs warm trials");
+            std::ostringstream saved;
+            saved << std::cin.rdbuf();
+            const auto request = saved.str();
+            for (int trial = 0; trial < trials; ++trial) {
+                std::istringstream input(request);
+                auto* stdin_buffer = std::cin.rdbuf(input.rdbuf());
+                operator_clock = {true};
+                run(argv[1], threads, role);
+                std::cin.rdbuf(stdin_buffer);
+            }
+        }
         return 0;
     } catch (const Unsupported& error) {
         std::cerr << error.what() << '\n';

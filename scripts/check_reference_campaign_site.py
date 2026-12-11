@@ -210,7 +210,17 @@ def check(site: Path, expected_digest: str) -> None:
         pairs = details["sdk_timing_pairs"]
         if Counter(pair["fixture"] for pair in pairs) != Counter(sdk_references):
             raise ValueError(f"Incomplete paired SDK timing coverage for {method}")
-        ratios = [pair["reference_ms"] / pair["binding_ms"] for pair in pairs]
+        fixed_references = {
+            (row["fixture"], row["right"]["id"])
+            for row in details["rows"]
+            if row["mode"] == "sdk" and row["relation"] == "reference"
+            and "reads precomputed " in row["right"]["timing_scope"]
+        }
+        ratios = [
+            None if (pair["fixture"], pair["reference"]) in fixed_references
+            else pair["reference_ms"] / pair["binding_ms"]
+            for pair in pairs
+        ]
         if any(
             pair["ratio"] != ratio for pair, ratio in zip(pairs, ratios, strict=True)
         ):
@@ -243,7 +253,6 @@ def check(site: Path, expected_digest: str) -> None:
             raise ValueError(f"Incorrect operator timing summary for {method}")
         cli_pairs = {}
         cli_operands = {}
-        binding_proofs = {}
         for row in details["rows"]:
             operands = row["left"], row["right"]
             if row["relation"] == "third_party" and row["left"]["role"] == "reference":
@@ -282,35 +291,21 @@ def check(site: Path, expected_digest: str) -> None:
             if row["mode"] == "cli" and row["relation"] == "reference":
                 key = row["fixture"], row["fixture_sha256"], *endpoints
                 cli_operands[key] = operands
-                native, reference = (elapsed for elapsed, _ in clocks)
-                if row["timing_paired"] and native > 0 and reference > 0:
-                    cli_pairs[key] = reference / native
-            elif row["mode"] == "cli" and row["relation"] == "binding":
-                key = row["fixture"], row["fixture_sha256"], *endpoints
-                binding_proofs.setdefault(key, []).append(row)
         warmed = [
             {**pair, "ratio": pair["reference_ms"] / pair["native_ms"]}
             for pair in cli_timings.get(method, ())
         ]
         if details["cli_timing_pairs"] != warmed:
             raise ValueError(f"The details differ from the paired CLI receipts for {method}")
-        if warmed:
-            cli_pairs.clear()
         for pair in warmed:
             key = pair["fixture"], pair["fixture_sha256"], pair["native"], pair["reference"]
             native, reference = cli_operands[key]
             if native["output_sha256"] != pair["native_output"] or reference["output_sha256"] != pair["reference_output"]:
                 raise ValueError(f"The CLI clocks are not bound to the compared outputs for {method}/{key}")
-            if binding := pair.get("native_binding"):
-                proof = binding_proofs.get((pair["fixture"], pair["fixture_sha256"], binding, pair["native"]), ())
-                if not proof or any(
-                    row.get("initial", row)["status"] != "pass"
-                    or row["left"]["output_sha256"] != pair.get("native_observed_output")
-                    for row in proof
-                ):
-                    raise ValueError(f"The timed CLI binding has no passing comparison for {method}/{key}")
+            if pair.get("native_binding") or "binding" in pair.get("native_route", "").lower():
+                raise ValueError(f"The CLI clock timed a binding for {method}/{key}")
             cli_pairs[key] = pair["ratio"]
-        for mode, paired in (("cli", cli_pairs.values()), ("sdk", ratios)):
+        for mode, paired in (("cli", cli_pairs.values()), ("sdk", [ratio for ratio in ratios if ratio is not None])):
             score = details["method"]["scores"][mode]
             ratio = geometric_mean(paired) if paired else None
             display = f"{Decimal(f'{ratio:.3g}').normalize():f}×" if ratio is not None else None

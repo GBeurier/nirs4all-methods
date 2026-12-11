@@ -2,10 +2,11 @@
 # Run the declared R splitter or classifier directly or from an R SDK recipe.
 args <- commandArgs(trailingOnly = TRUE)
 stopifnot(length(args) == 3L,
-          args[[1L]] %in% c("cli", "sdk", "paired-cli", "paired-sdk", "paired-sdk-operator"))
+          args[[1L]] %in% c("cli", "sdk", "paired-cli", "paired-sdk", "paired-sdk-operator", "reference-cli-operator"))
 # paired-sdk-operator also clocks the fit and predict calls of each arm's
 # operator inside the SDK pipeline.
 operator_clock <- endsWith(args[[1L]], "-operator")
+direct_operator <- identical(args[[1L]], "reference-cli-operator")
 mode <- sub("-operator$", "", args[[1L]])
 paired <- startsWith(mode, "paired-")
 sdk <- endsWith(mode, "sdk")
@@ -22,14 +23,14 @@ matrix_rows <- function(data) {
   matrix(unlist(data, use.names = FALSE), nrow = length(data), byrow = TRUE)
 }
 
-fold_rank <- function(X, options) {
+fold_rank <- function(X, options, call = function(f, ...) f(...)) {
   if (options$package == "prospectr") {
-    split <- prospectr::kenStone(X, k = options$count, metric = "euclid", .center = FALSE, .scale = FALSE)
+    split <- call(prospectr::kenStone, X, k = options$count, metric = "euclid", .center = FALSE, .scale = FALSE)
     train <- split$model
     train[1:2] <- sort(train[1:2])
     heldout <- split$test
   } else {
-    heldout <- twinning::twin(X, r = options$ratio, u1 = options$start)
+    heldout <- call(twinning::twin, X, r = options$ratio, u1 = options$start)
     train <- setdiff(seq_len(nrow(X)), heldout)
   }
   stopifnot(identical(sort(as.integer(c(train, heldout))), seq_len(nrow(X))))
@@ -174,8 +175,14 @@ measure <- function(job) {
     if (operator_clock) {
       clock$ms <- list(fit = 0, predict = 0)
       clock$calls <- list(fit = 0L, predict = 0L)
-      fit_fn <- clocked(fit_fn, "fit")
-      predict_fn <- clocked(predict_fn, "predict")
+      if (direct_operator && is_split) {
+        fit_fn <- function(x, y) stats::setNames(fold_rank(x, options, function(f, ...) clocked(f, "fit")(...)), rownames(x))
+      } else {
+        fit_fn <- clocked(fit_fn, "fit")
+      }
+      if (!direct_operator || (!is_split && !is_selection)) {
+        predict_fn <- clocked(predict_fn, "predict")
+      }
     }
     started <- microbenchmark::get_nanotime()
     for (fold in job$folds) {
@@ -188,6 +195,15 @@ measure <- function(job) {
     c(list(values = if (is_selection) values else unname(values), elapsed_ms = elapsed,
            recipe_sha256 = if (sdk) digest::digest(file = recipe, algo = "sha256") else NULL),
       if (operator_clock) list(operator_ms = clock$ms, operator_calls = clock$calls))
+  }
+  if (direct_operator) {
+    if (is_selection && any(grepl("scores_path|plot[[:space:]]*=[[:space:]]*TRUE|write[.]table|read[.]table",
+                                  readLines(options$source)))) {
+      stop("The recorded selector performs file or plot I/O inside its reference callable")
+    }
+    return(list(trials = lapply(seq_len(job$operator_trials), function(i) {
+      record("reference", job$recipe, options, fit, predict)
+    }), sample_ids = if (is_split) job$fit_ids else job$query_ids))
   }
   if (paired) {
     native <- binding_controller(job, is_split, is_selection)

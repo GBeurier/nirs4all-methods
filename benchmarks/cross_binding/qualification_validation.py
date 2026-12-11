@@ -39,7 +39,12 @@ def budget(
     if a.shape != b.shape:
         raise ValueError(f"Different output shapes: {a.shape} and {b.shape}")
     if a.dtype.kind in "biu" and b.dtype.kind in "biu":
-        return exact_budget(np.array_equal(a, b), "exact")
+        mismatches = np.count_nonzero(a != b)
+        return {
+            **exact_budget(mismatches == 0, "exact"),
+            "relative_error": float(mismatches / a.size) if a.size else 0.0,
+            "relative_metric": "mismatch fraction",
+        }
     a, b = a.astype(np.float64), b.astype(np.float64)
     finite = np.isfinite(b)
     if not np.array_equal(np.isfinite(a), finite) or not np.array_equal(
@@ -64,9 +69,14 @@ def budget(
         diff = np.abs(a - b)
         ratio = float((diff / (atol + rtol * np.abs(b))).max(initial=0))
     result = {"rule": "absolute-relative", "atol": atol, "rtol": rtol}
+    error, scale = (rms(diff), rms(b)) if b.size else (0.0, 0.0)
+    if error == 0 or scale > 0:
+        relative = finite_score(error / scale if error else 0.0)
+        if relative is not None:
+            result.update(relative_error=relative, relative_metric="relative RMS")
     if prediction and b.size:
         rms_rtol = max(1e-8, rtol)
-        rms_ratio = rms(diff) / (atol + rms_rtol * rms(b))
+        rms_ratio = error / (atol + rms_rtol * scale)
         result.update(rms_rtol=rms_rtol, rms_ratio=finite_score(rms_ratio))
         ratio = max(ratio, rms_ratio)
     return {
@@ -176,6 +186,13 @@ def qualified_edge(edge, left, right, *, method=None):
         or "monte_carlo" in metric
     ):
         result = declared_budget(edge)
+        if "monte_carlo" in metric:
+            relative = score_output(edge, left, right, metric)
+            if "relative_error" in relative:
+                result.update(
+                    relative_error=relative["relative_error"],
+                    relative_metric=relative["relative_metric"],
+                )
     else:
         try:
             if method == "model_selection.mixed_effects" and right["role"] == "reference":
@@ -196,6 +213,11 @@ def qualified_edge(edge, left, right, *, method=None):
             result.get("reason")
             or reason
             or "The output exceeds the declared numerical budget."
+        )
+    if "relative_error" not in result and result["within_budget"] and edge.get("delta") == 0:
+        result.update(
+            relative_error=0.0,
+            relative_metric="mismatch fraction" if result["rule"] in {"exact", "bitwise"} else "relative RMS",
         )
     return {**edge, "status": verdict, "reason": reason, "validation": result}
 
@@ -224,10 +246,17 @@ def score_output(edge, left, right, metric):
             if a["sample_ids"] != b["sample_ids"]:
                 raise ValueError("Different calibration fold identities")
             scores.append(budget(a["values"], b["values"], prediction=True))
-        return max(
+        peak = max(
             scores,
             key=lambda score: math.inf if score["score"] is None else score["score"],
         )
+        peak = {key: value for key, value in peak.items() if not key.startswith("relative_")}
+        if all("relative_error" in score for score in scores):
+            peak.update(
+                relative_error=max(score["relative_error"] for score in scores),
+                relative_metric="maximum fold relative RMS",
+            )
+        return peak
     if not isinstance(actual, (dict, list)) or not isinstance(expected, (dict, list)):
         return declared_budget(edge)
     if isinstance(actual, dict) and isinstance(expected, dict):

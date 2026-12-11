@@ -14,7 +14,7 @@ for index = 1:numel(request)
         elseif strcmp(mode, 'paired-sdk-operator')
             response{index} = measure_pair(job, 'sdk', true);
         elseif strcmp(mode, 'paired-cli')
-            response{index} = measure_pair(job, 'cli');
+            response{index} = measure_pair(job, 'cli', true);
         else
             response{index} = measure(job, mode);
         end
