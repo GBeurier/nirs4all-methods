@@ -18,6 +18,7 @@ not executed again is listed as such and never scored with candidate outputs.
 from __future__ import annotations
 
 import argparse
+import ctypes
 import gzip
 import hashlib
 import json
@@ -108,49 +109,95 @@ def python_sdk(scope, fixture):
     return {"sdk": {"route": "public Python SDK fixture driver", "outputs": outputs}}
 
 
-def r_paired(scope, root: Path, library: Path, mode: str):
-    """Run the archived paired R job with the candidate library preloaded."""
-    jobs = json.loads((root / "r-paired-reference/request.json").read_text())
+NATIVE_R = "native-anchor-r-prediction-full/dev-release"
+R_ARMS = ("methods", "cpp", "reference")
+
+
+def r_job(scope, root: Path, runner: dict):
+    """The archived three-arm R job of the scope, pointed at the candidate C++ runner.
+
+    The campaign's ``{mode}-methods``, ``{mode}-cpp`` and ``{mode}-reference`` runs come
+    from these jobs: ``methods`` fits the R binding role, ``cpp`` sends the same role to
+    the standalone C++ runner from a nirs4all controller, and ``reference`` fits the R
+    reference.
+    """
+    jobs = json.loads((root / NATIVE_R / "jobs.json").read_text())
     selected = [
         job
         for job in jobs
-        if job["method"] == scope["method"] and job["scenario"] == scope["scenario"]
+        if (job["method"], job["scenario"], job["fixture_sha256"])
+        == (scope["method"], scope["scenario"], scope["fixture_sha256"])
     ]
-    if len(selected) != 1:
-        raise ValueError("Expected exactly one archived paired R job")
+    if len(selected) != 1 or set(selected[0]["recipes"]) != set(R_ARMS):
+        raise ValueError("Expected exactly one archived three-arm R job")
+    return {**selected[0], "cpp": runner}
+
+
+def r_paired(scope, job, root: Path, library: Path, mode: str):
+    """Run the archived R job in ``mode`` with the candidate library preloaded."""
+    runs = {run["id"]: run for run in scope["runs"]}
     with tempfile.TemporaryDirectory(prefix="failed-scope-r-") as folder:
         request, result = Path(folder, "jobs.json"), Path(folder, "out.json")
-        request.write_text(json.dumps(selected))
+        request.write_text(json.dumps([job]))
         environment = {
             **os.environ,
             "LD_PRELOAD": str(library),
+            "N4M_LIB_PATH": str(library),
+            "N4M_LIBRARY_PATH": str(library),
             "N4M_ANCHORED_LIBRARY_SHA256": sha256(library.read_bytes()),
             "OPENBLAS_NUM_THREADS": "1",
             "OMP_NUM_THREADS": "1",
             "MKL_NUM_THREADS": "1",
         }
-        subprocess.run(
+        completed = subprocess.run(
             ["Rscript", "--vanilla", str(R_DRIVER), mode, str(request), str(result)],
-            check=True,
+            check=False,
             env=environment,
             capture_output=True,
             text=True,
         )
-        record = json.loads(result.read_text())[selected[0]["id"]]
+        if completed.returncode:
+            return {
+                "not_executed": f"R driver exited {completed.returncode}: "
+                + completed.stderr.strip()[-400:]
+            }
+        record = json.loads(result.read_text())[job["id"]]
     if "error" in record:
-        raise RuntimeError(f"R paired driver: {record['error']}")
-    outputs = {
-        arm: {
+        # The driver fits the three arms together; a failed arm leaves the whole job
+        # without candidate operands rather than mixing builds.
+        return {"not_executed": f"R driver ({mode}): {record['error']}"}
+    expected_folds = [
+        [job["fit_ids"][index - 1] for index in fold["validation"]]
+        for fold in job["folds"]
+    ]
+    outputs = {}
+    for arm in R_ARMS:
+        values = record["arms"][arm]
+        if [fold["sample_ids"] for fold in values["folds"]] != expected_folds:
+            raise ValueError(f"{arm}: the R driver ran other calibration folds")
+        identifier = f"{mode}-{arm}-dev-release"
+        if (
+            mode == "sdk"
+            and values["recipe_sha256"] != runs[identifier]["recipe_sha256"]
+        ):
+            raise ValueError(f"{identifier}: the R SDK read another recipe")
+        outputs[identifier] = {
             "sample_ids": record["query_ids"],
             "values": values["values"],
             "folds": values["folds"],
         }
-        for arm, values in record["arms"].items()
+    runtime = record["runtime"]
+    route = f"archived three-arm R job ({mode})"
+    if mode == "sdk":
+        package = Path(runtime["r_sdk_path"]).resolve().relative_to(root.resolve())
+        route += (
+            f", nirs4all R {runtime['r_sdk_version']} from $campaign_root/{package}"
+        )
+    return {
+        "route": route,
+        "methods_revision": runtime["methods_revision"],
+        "outputs_by_id": outputs,
     }
-    execution = {"route": f"paired R regression driver ({mode})", "outputs": outputs}
-    if scope["method"] == "models.pls.kernel":
-        execution["exact_control"] = exact_control(selected[0], outputs, root)
-    return execution
 
 
 def exact_control(job, outputs, root: Path):
@@ -162,16 +209,32 @@ def exact_control(job, outputs, root: Path):
     )
 
     exact = exact_outputs(job)
-    archived = json.loads((root / "r-paired-reference/cli.json").read_text())[
-        job["id"]
-    ]["arms"]
+    archived = json.loads((root / NATIVE_R / "cli.json").read_text())[job["id"]]["arms"]
     return {
         "operation": "sigmoid Gram, training-mean centring, single-response PLS on the centred Gram",
         "arithmetic": f"{DIGITS}-digit decimal from the exact binary64 fixture values",
-        "candidate_methods": scores_against_exact(outputs["methods"], exact),
-        "archived_methods": scores_against_exact(archived["methods"], exact),
-        "reference": scores_against_exact(outputs["reference"], exact),
+        "candidate_cpp_controller": scores_against_exact(
+            outputs["cli-cpp-dev-release"], exact
+        ),
+        "candidate_r_binding": scores_against_exact(
+            outputs["cli-methods-dev-release"], exact
+        ),
+        "archived_cpp_controller": scores_against_exact(archived["cpp"], exact),
+        "archived_r_binding": scores_against_exact(archived["methods"], exact),
+        "reference": scores_against_exact(outputs["cli-reference-dev-release"], exact),
     }
+
+
+def r_executions(scope, root: Path, library: Path, runner: dict):
+    job = r_job(scope, root, runner)
+    executions = {
+        mode: r_paired(scope, job, root, library, mode) for mode in ("cli", "sdk")
+    }
+    if scope["method"] == "models.pls.kernel" and "outputs_by_id" in executions["cli"]:
+        executions["cli"]["exact_control"] = exact_control(
+            job, executions["cli"]["outputs_by_id"], root
+        )
+    return executions
 
 
 def python_stack(scope, fixture):
@@ -194,7 +257,7 @@ def python_stack(scope, fixture):
     return executions
 
 
-def execute(scope, fixtures, root: Path, library: Path):
+def execute(scope, fixtures, root: Path, library: Path, runner: dict | None):
     method = scope["method"]
     if method in {"aom_pop.linear_ridge_stack", "models.ensembles.moment_stack"}:
         key = (method, scope["scenario"], scope["fixture_sha256"])
@@ -203,9 +266,9 @@ def execute(scope, fixtures, root: Path, library: Path):
     if any(
         run["role"] == "reference" and run["language"] == "R" for run in runs.values()
     ):
-        # The driver's ``sdk`` mode needs the nirs4all R package of the archived campaign;
-        # the pinned R library rejects its factory arguments, so only ``cli`` runs here.
-        return {"cli": r_paired(scope, root, library, "cli")}
+        if runner is None:
+            raise ValueError("R scopes need the candidate C++ role runner (--runner)")
+        return r_executions(scope, root, library, runner)
     key = (method, scope["scenario"], scope["fixture_sha256"])
     if key not in fixtures:
         key = (method, scope["scenario"].removesuffix(MATCHED), scope["fixture_sha256"])
@@ -216,7 +279,12 @@ def operand(run, executions):
     """Map an archived run to the output executed for its role and mode, if any."""
     if run["mode"] not in executions:
         return None
-    outputs = executions[run["mode"]]["outputs"]
+    execution = executions[run["mode"]]
+    if "not_executed" in execution:
+        return None
+    if "outputs_by_id" in execution:
+        return execution["outputs_by_id"].get(run["id"])
+    outputs = execution["outputs"]
     if run["role"] == "reference":
         return outputs.get("reference")
     if run["role"] == "native" and "reference" in outputs:
@@ -226,29 +294,36 @@ def operand(run, executions):
     return None
 
 
-def replay_scope(scope, failed, fixtures, root, library):
-    executions = execute(scope, fixtures, root, library)
+def replay_scope(scope, failed, fixtures, root, library, runner=None):
+    executions = execute(scope, fixtures, root, library, runner)
     runs = {run["id"]: run for run in scope["runs"]}
     operands = {}
-    for edge in failed:
-        for identifier in (edge["left"], edge["right"]):
-            run = runs[identifier]
-            output = operand(run, executions)
-            operands[identifier] = {
-                "role": run["role"],
-                "implementation": run["implementation"],
-                "archived_output_sha256": run["output_sha256"],
-                **(
-                    {
-                        "candidate_output_sha256": sha256(output),
-                        "reproduces_archive": sha256(output) == run["output_sha256"],
-                    }
-                    if output is not None
-                    else {"executed": False}
-                ),
-            }
-            if output is not None:
-                operands[identifier]["_output"] = output
+    # Operands of the failed comparisons, then any other archived run the candidate
+    # executed (for example the R binding beside the C++ controller).
+    identifiers = [i for edge in failed for i in (edge["left"], edge["right"])]
+    identifiers += [
+        i
+        for execution in executions.values()
+        for i in execution.get("outputs_by_id", ())
+    ]
+    for identifier in dict.fromkeys(identifiers):
+        run = runs[identifier]
+        output = operand(run, executions)
+        operands[identifier] = {
+            "role": run["role"],
+            "implementation": run["implementation"],
+            "archived_output_sha256": run["output_sha256"],
+            **(
+                {
+                    "candidate_output_sha256": sha256(output),
+                    "reproduces_archive": sha256(output) == run["output_sha256"],
+                }
+                if output is not None
+                else {"executed": False}
+            ),
+        }
+        if output is not None:
+            operands[identifier]["_output"] = output
     comparisons = []
     for edge in failed:
         left, right = (operands[edge[key]] for key in ("left", "right"))
@@ -310,7 +385,22 @@ def replay_scope(scope, failed, fixtures, root, library):
         "method": scope["method"],
         "scenario": scope["scenario"],
         "fixture_sha256": scope["fixture_sha256"],
-        "routes": {mode: value["route"] for mode, value in executions.items()},
+        "routes": {
+            mode: value["route"]
+            for mode, value in executions.items()
+            if "route" in value
+        },
+        **(
+            {"unexecuted_modes": unexecuted}
+            if (
+                unexecuted := {
+                    mode: value["not_executed"]
+                    for mode, value in executions.items()
+                    if "not_executed" in value
+                }
+            )
+            else {}
+        ),
         **next(
             (
                 {"exact_control": value["exact_control"]}
@@ -346,6 +436,13 @@ def load_composed_outputs(root: Path):
             ARCHIVED_OUTPUTS[(method, scenario, identifier)] = record["outputs"]
 
 
+def native_revision(library):
+    """Return the source revision embedded in a libn4m build."""
+    handle = ctypes.CDLL(str(library))
+    handle.n4m_get_git_revision.restype = ctypes.c_char_p
+    return handle.n4m_get_git_revision().decode()
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--campaign", type=Path, required=True)
@@ -353,6 +450,11 @@ def main(argv=None):
         "--root", type=Path, required=True, help="Archived campaign measurement root"
     )
     parser.add_argument("--library", type=Path, required=True, help="Candidate libn4m")
+    parser.add_argument(
+        "--runner",
+        type=Path,
+        help="Candidate n4m_standalone_role_runner for the archived R C++ controller arm",
+    )
     parser.add_argument("--method", action="append", default=[])
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
@@ -367,10 +469,19 @@ def main(argv=None):
     campaign = json.loads(gzip.decompress(raw))
     fixtures = manifest_cases(args.root)
     load_composed_outputs(args.root)
+    runner = (
+        {
+            "executable": str(args.runner.resolve()),
+            "revision": native_revision(library),
+            "library": str(library),
+        }
+        if args.runner
+        else None
+    )
     scopes = []
     for scope, failed in failed_scopes(campaign, set(args.method)):
         print(scope["method"], scope["scenario"], flush=True)
-        scopes.append(replay_scope(scope, failed, fixtures, args.root, library))
+        scopes.append(replay_scope(scope, failed, fixtures, args.root, library, runner))
     revision = subprocess.run(
         ["git", "rev-parse", "HEAD"],
         cwd=REPO,
@@ -402,6 +513,12 @@ def main(argv=None):
             "source_revision": revision,
             "source_tree_clean": not dirty,
             "native_library_sha256": sha256(library.read_bytes()),
+            "native_library_revision": native_revision(library),
+            **(
+                {"role_runner_sha256": sha256(Path(runner["executable"]).read_bytes())}
+                if runner
+                else {}
+            ),
         },
         "archived_verdicts": "unchanged; this receipt does not alter the campaign",
         "scopes": scopes,
