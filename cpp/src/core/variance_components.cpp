@@ -24,14 +24,14 @@ struct Profile {
     ld ssw, n;
 
     struct Value { ld f, slope, q; };
-    Value operator()(ld gamma) const {
+    Value operator()(ld gamma, bool objective = true) const {
         ld sw = 0, swm = 0, sw2 = 0, slog = 0;
         for (const auto& c : classes) {
             const ld a = gamma + 1.0L / c.r, w = 1.0L / a;
             sw += c.count * w;
             swm += c.count * w * c.mean;
             sw2 += c.count * w * w;
-            slog += c.count * std::log(a);
+            if (objective) slog += c.count * std::log(a);
         }
         const ld mu = swm / sw;
         ld q = 0, q2 = 0;
@@ -42,7 +42,7 @@ struct Profile {
             q2 += w * w * dev;
         }
         const ld total = ssw + q;
-        return {(n - 1) * std::log(total / (n - 1)) + slog + std::log(sw),
+        return {objective ? (n - 1) * std::log(total / (n - 1)) + slog + std::log(sw) : 0,
                 -(n - 1) * q2 / total + sw - sw2 / sw, q};
     }
 };
@@ -119,14 +119,14 @@ Fit fit_reml(const std::vector<Group>& groups, const int64_t* multiplicity,
     auto loglik = [&](ld f) { return -0.5L * ((n - 1) * (log_two_pi + 1) + sum_log_r + f); };
     const double top =
         static_cast<double>(std::log10(1e3L) + std::max(0.0L, log2_f * std::log10(2.0L)));
-    const auto cells = static_cast<size_t>(std::ceil((top - grid_low) / grid_step));
-    std::vector<ld> gamma(cells + 2, 0.0L);
-    std::vector<Profile::Value> at(gamma.size());
-    for (size_t k = 1; k < gamma.size(); ++k)
-        gamma[k] = std::pow(10.0L, grid_low + grid_step * static_cast<double>(k - 1));
-    for (size_t k = 0; k < gamma.size(); ++k) at[k] = profile(gamma[k]);
-    const size_t last = gamma.size() - 1;
-    if (at[last].slope < 0) return finish(not_converged, nan, nan, 0, nan, nan);
+    const auto last = static_cast<size_t>(std::ceil((top - grid_low) / grid_step)) + 1;
+    const auto gamma_at = [](size_t k) {
+        return k == 0 ? 0.0L :
+            std::pow(10.0L, grid_low + grid_step * static_cast<double>(k - 1));
+    };
+    const auto boundary = profile(0);
+    const ld last_slope = profile(gamma_at(last), false).slope;
+    if (last_slope < 0) return finish(not_converged, nan, nan, 0, nan, nan);
     // Every local minimum of f on [0, gamma_max]: the boundary when
     // f'(0) >= 0, and each - to + sign change of f' refined by bisection.
     const ld tolerance = 4 * static_cast<ld>(std::numeric_limits<double>::epsilon());
@@ -140,24 +140,55 @@ Fit fit_reml(const std::vector<Group>& groups, const int64_t* multiplicity,
             found = true;
         }
     };
-    if (at[0].slope >= 0) consider(0, at[0].f);
-    for (size_t k = 0; k < last; ++k) {
-        if (k > 0 && at[k].slope == 0) {
-            consider(gamma[k], at[k].f);
-            continue;
-        }
-        if (!(at[k].slope < 0 && at[k + 1].slope > 0)) continue;
-        ld lo = gamma[k], hi = gamma[k + 1];
+    auto refine = [&](ld lo, ld hi) {
         int steps = 0;
         while (hi - lo > tolerance * hi && steps < max_bisections) {
             const ld mid = lo + 0.5L * (hi - lo);
-            if (profile(mid).slope < 0) lo = mid; else hi = mid;
+            if (profile(mid, false).slope < 0) lo = mid; else hi = mid;
             ++steps;
         }
         fit.iterations += steps;
-        if (hi - lo > tolerance * hi) return finish(not_converged, nan, nan, 0, nan, nan);
+        if (hi - lo > tolerance * hi) return false;
         const ld root = lo + 0.5L * (hi - lo);
         consider(root, profile(root).f);
+        return true;
+    };
+    if (boundary.slope >= 0) consider(0, boundary.f);
+    // With one replication count the sign of the profiled slope has at most
+    // one change. Locate the same grid bracket before using the same bisection.
+    // Near the boundary keep the full scan to retain its cancellation behavior.
+    const bool balanced = classes.size() == 1;
+    const ld boundary_roundoff =
+        16 * std::numeric_limits<ld>::epsilon() * n * classes.front().r;
+    if (balanced && std::abs(boundary.slope) > boundary_roundoff) {
+        if (boundary.slope < 0) {
+            size_t lo = 0, hi = last;
+            while (hi - lo > 1) {
+                const size_t mid = lo + (hi - lo) / 2;
+                if (profile(gamma_at(mid), false).slope < 0) lo = mid; else hi = mid;
+            }
+            const ld hi_gamma = gamma_at(hi);
+            const auto upper = profile(hi_gamma);
+            if (upper.slope == 0 && hi < last) {
+                consider(hi_gamma, upper.f);
+            } else if (upper.slope > 0 && !refine(gamma_at(lo), hi_gamma)) {
+                return finish(not_converged, nan, nan, 0, nan, nan);
+            }
+        }
+    } else {
+        ld lower_gamma = 0;
+        auto lower = boundary;
+        for (size_t k = 0; k < last; ++k) {
+            const ld upper_gamma = gamma_at(k + 1);
+            const auto upper = profile(upper_gamma);
+            if (k > 0 && lower.slope == 0) {
+                consider(lower_gamma, lower.f);
+            } else if (lower.slope < 0 && upper.slope > 0 && !refine(lower_gamma, upper_gamma)) {
+                return finish(not_converged, nan, nan, 0, nan, nan);
+            }
+            lower_gamma = upper_gamma;
+            lower = upper;
+        }
     }
     if (!found) return finish(not_converged, nan, nan, 0, nan, nan);
     const auto best = profile(best_gamma);
