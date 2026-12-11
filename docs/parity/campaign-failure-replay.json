@@ -1,0 +1,3007 @@
+{
+ "archived_verdicts": "unchanged; this receipt does not alter the campaign",
+ "campaign_sha256": "0715fe3fa362512d25f30f20d435a8a1c1264d77b12b15857d810a9b2c8477d0",
+ "candidate": {
+  "native_library_sha256": "65b47204314445ba466f8d9ee0bf50d470359b86e3826694823e57156e7fa99f",
+  "source_revision": "46ad9b2030989d0339001becc59ec546797c7d5b",
+  "source_tree_clean": true
+ },
+ "schema": "nirs4all-methods.campaign-failure-replay.v1",
+ "scopes": [
+  {
+   "comparisons": [
+    {
+     "archived": {
+      "score": 5.775174427889308,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "cli-dev-release",
+     "metric": "Relative RMSE",
+     "mode": "cli",
+     "right": "cli-reference"
+    },
+    {
+     "archived": {
+      "score": 5.775174427889308,
+      "status": "fail"
+     },
+     "candidate": {
+      "basis": "both operands executed with the candidate",
+      "rms_ratio": 1.7369204443765414e-06,
+      "score": 0.011244917869355529,
+      "status": "pass",
+      "within_budget": true
+     },
+     "left": "sdk-dev-release",
+     "metric": "Relative RMSE",
+     "mode": "sdk",
+     "right": "sdk-reference"
+    }
+   ],
+   "fixture_sha256": "247ce6ed6804426de3962cad03e8ca0620495fe4bede1da81eefae17f091ee5f",
+   "method": "models.specialized.gpr_pls",
+   "not_executed": [
+    "cli-binding",
+    "cli-blas-omp",
+    "cli-blas-on",
+    "cli-cuda-on",
+    "cli-dev-release",
+    "cli-omp-on",
+    "cli-reference",
+    "cli-regression-js-wasm-dev-release",
+    "cli-regression-octave-blas-omp",
+    "cli-regression-octave-blas-on",
+    "cli-regression-octave-cuda-on",
+    "cli-regression-octave-dev-release",
+    "cli-regression-octave-omp-on",
+    "cli-regression-python-blas-omp",
+    "cli-regression-python-blas-on",
+    "cli-regression-python-cuda-on",
+    "cli-regression-python-dev-release",
+    "cli-regression-python-omp-on",
+    "cli-regression-r-blas-omp",
+    "cli-regression-r-blas-on",
+    "cli-regression-r-cuda-on",
+    "cli-regression-r-dev-release",
+    "cli-regression-r-omp-on",
+    "cli-regression-rust-dynamic-blas-omp",
+    "cli-regression-rust-dynamic-blas-on",
+    "cli-regression-rust-dynamic-cuda-on",
+    "cli-regression-rust-dynamic-dev-release",
+    "cli-regression-rust-dynamic-omp-on",
+    "cli-regression-rust-linked-blas-omp",
+    "cli-regression-rust-linked-blas-on",
+    "cli-regression-rust-linked-cuda-on",
+    "cli-regression-rust-linked-dev-release",
+    "cli-regression-rust-linked-omp-on",
+    "sdk-binding",
+    "sdk-blas-omp",
+    "sdk-blas-on",
+    "sdk-cuda-on",
+    "sdk-omp-on",
+    "sdk-regression-js-wasm-dev-release",
+    "sdk-regression-octave-blas-omp",
+    "sdk-regression-octave-blas-on",
+    "sdk-regression-octave-cuda-on",
+    "sdk-regression-octave-dev-release",
+    "sdk-regression-octave-omp-on",
+    "sdk-regression-python-blas-omp",
+    "sdk-regression-python-blas-on",
+    "sdk-regression-python-cuda-on",
+    "sdk-regression-python-dev-release",
+    "sdk-regression-python-omp-on",
+    "sdk-regression-r-blas-omp",
+    "sdk-regression-r-blas-on",
+    "sdk-regression-r-cuda-on",
+    "sdk-regression-r-dev-release",
+    "sdk-regression-r-omp-on",
+    "sdk-regression-rust-dynamic-blas-omp",
+    "sdk-regression-rust-dynamic-blas-on",
+    "sdk-regression-rust-dynamic-cuda-on",
+    "sdk-regression-rust-dynamic-dev-release",
+    "sdk-regression-rust-dynamic-omp-on",
+    "sdk-regression-rust-linked-blas-omp",
+    "sdk-regression-rust-linked-blas-on",
+    "sdk-regression-rust-linked-cuda-on",
+    "sdk-regression-rust-linked-dev-release",
+    "sdk-regression-rust-linked-omp-on"
+   ],
+   "operands": {
+    "cli-dev-release": {
+     "archived_output_sha256": "a31d683cc3572e82ff7442a11333557ea095f413c67768990289228cf1e5529d",
+     "executed": false,
+     "implementation": "n4m C++",
+     "role": "native"
+    },
+    "cli-reference": {
+     "archived_output_sha256": "74e72ee7898768489cd3a670b4f0c53b2e96e5ecbbaa6b253cedfab61a7c269e",
+     "executed": false,
+     "implementation": "sklearn_reference.GaussianProcessPLS",
+     "role": "reference"
+    },
+    "sdk-dev-release": {
+     "archived_output_sha256": "a31d683cc3572e82ff7442a11333557ea095f413c67768990289228cf1e5529d",
+     "candidate_output_sha256": "a31d683cc3572e82ff7442a11333557ea095f413c67768990289228cf1e5529d",
+     "implementation": "n4m C++",
+     "reproduces_archive": true,
+     "role": "native"
+    },
+    "sdk-reference": {
+     "archived_output_sha256": "74e72ee7898768489cd3a670b4f0c53b2e96e5ecbbaa6b253cedfab61a7c269e",
+     "candidate_output_sha256": "17b39ddba78754bdcccc7b83df06b56501070f635fb40fcd927bc3aa0b059f1d",
+     "implementation": "sklearn_reference.GaussianProcessPLS",
+     "reproduces_archive": false,
+     "role": "reference"
+    }
+   },
+   "routes": {
+    "sdk": "public Python SDK fixture driver"
+   },
+   "scenario": "gpr_pls-tall-normal-seed7001-components1-v1"
+  },
+  {
+   "comparisons": [
+    {
+     "archived": {
+      "score": 5.211329858375069,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "cli-dev-release",
+     "metric": "Relative RMSE",
+     "mode": "cli",
+     "right": "cli-reference"
+    },
+    {
+     "archived": {
+      "score": 5.211329858375069,
+      "status": "fail"
+     },
+     "candidate": {
+      "basis": "both operands executed with the candidate",
+      "rms_ratio": 5.630071584391806e-07,
+      "score": 0.003867061215870509,
+      "status": "pass",
+      "within_budget": true
+     },
+     "left": "sdk-dev-release",
+     "metric": "Relative RMSE",
+     "mode": "sdk",
+     "right": "sdk-reference"
+    }
+   ],
+   "fixture_sha256": "4b2581f62749ff9b13ef68ea10443a5c70e0be980eb6726a62e30d1bf70205af",
+   "method": "models.specialized.gpr_pls",
+   "not_executed": [
+    "cli-binding",
+    "cli-blas-omp",
+    "cli-blas-on",
+    "cli-cuda-on",
+    "cli-dev-release",
+    "cli-omp-on",
+    "cli-reference",
+    "cli-regression-js-wasm-dev-release",
+    "cli-regression-octave-blas-omp",
+    "cli-regression-octave-blas-on",
+    "cli-regression-octave-cuda-on",
+    "cli-regression-octave-dev-release",
+    "cli-regression-octave-omp-on",
+    "cli-regression-python-blas-omp",
+    "cli-regression-python-blas-on",
+    "cli-regression-python-cuda-on",
+    "cli-regression-python-dev-release",
+    "cli-regression-python-omp-on",
+    "cli-regression-r-blas-omp",
+    "cli-regression-r-blas-on",
+    "cli-regression-r-cuda-on",
+    "cli-regression-r-dev-release",
+    "cli-regression-r-omp-on",
+    "cli-regression-rust-dynamic-blas-omp",
+    "cli-regression-rust-dynamic-blas-on",
+    "cli-regression-rust-dynamic-cuda-on",
+    "cli-regression-rust-dynamic-dev-release",
+    "cli-regression-rust-dynamic-omp-on",
+    "cli-regression-rust-linked-blas-omp",
+    "cli-regression-rust-linked-blas-on",
+    "cli-regression-rust-linked-cuda-on",
+    "cli-regression-rust-linked-dev-release",
+    "cli-regression-rust-linked-omp-on",
+    "sdk-binding",
+    "sdk-blas-omp",
+    "sdk-blas-on",
+    "sdk-cuda-on",
+    "sdk-omp-on",
+    "sdk-regression-js-wasm-dev-release",
+    "sdk-regression-octave-blas-omp",
+    "sdk-regression-octave-blas-on",
+    "sdk-regression-octave-cuda-on",
+    "sdk-regression-octave-dev-release",
+    "sdk-regression-octave-omp-on",
+    "sdk-regression-python-blas-omp",
+    "sdk-regression-python-blas-on",
+    "sdk-regression-python-cuda-on",
+    "sdk-regression-python-dev-release",
+    "sdk-regression-python-omp-on",
+    "sdk-regression-r-blas-omp",
+    "sdk-regression-r-blas-on",
+    "sdk-regression-r-cuda-on",
+    "sdk-regression-r-dev-release",
+    "sdk-regression-r-omp-on",
+    "sdk-regression-rust-dynamic-blas-omp",
+    "sdk-regression-rust-dynamic-blas-on",
+    "sdk-regression-rust-dynamic-cuda-on",
+    "sdk-regression-rust-dynamic-dev-release",
+    "sdk-regression-rust-dynamic-omp-on",
+    "sdk-regression-rust-linked-blas-omp",
+    "sdk-regression-rust-linked-blas-on",
+    "sdk-regression-rust-linked-cuda-on",
+    "sdk-regression-rust-linked-dev-release",
+    "sdk-regression-rust-linked-omp-on"
+   ],
+   "operands": {
+    "cli-dev-release": {
+     "archived_output_sha256": "3d6bcd07e35824d8e982749d571becc0cb724d2cfd5a32cb5e4383ae03c88f47",
+     "executed": false,
+     "implementation": "n4m C++",
+     "role": "native"
+    },
+    "cli-reference": {
+     "archived_output_sha256": "06555a204240e96b1ce944d89ee4f1bd8e7ffd379c21bf9db09d785bc2594467",
+     "executed": false,
+     "implementation": "sklearn_reference.GaussianProcessPLS",
+     "role": "reference"
+    },
+    "sdk-dev-release": {
+     "archived_output_sha256": "3d6bcd07e35824d8e982749d571becc0cb724d2cfd5a32cb5e4383ae03c88f47",
+     "candidate_output_sha256": "3d6bcd07e35824d8e982749d571becc0cb724d2cfd5a32cb5e4383ae03c88f47",
+     "implementation": "n4m C++",
+     "reproduces_archive": true,
+     "role": "native"
+    },
+    "sdk-reference": {
+     "archived_output_sha256": "06555a204240e96b1ce944d89ee4f1bd8e7ffd379c21bf9db09d785bc2594467",
+     "candidate_output_sha256": "628d9c03e993e80e99ba47cf2c95bdac46d0442704692616ec217cc126423004",
+     "implementation": "sklearn_reference.GaussianProcessPLS",
+     "reproduces_archive": false,
+     "role": "reference"
+    }
+   },
+   "routes": {
+    "sdk": "public Python SDK fixture driver"
+   },
+   "scenario": "gpr_pls-tall-normal-seed7001-components2-v1"
+  },
+  {
+   "comparisons": [
+    {
+     "archived": {
+      "score": 6.061810702862012,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "cli-dev-release",
+     "metric": "Relative RMSE",
+     "mode": "cli",
+     "right": "cli-reference"
+    },
+    {
+     "archived": {
+      "score": 6.061810702862012,
+      "status": "fail"
+     },
+     "candidate": {
+      "basis": "both operands executed with the candidate",
+      "rms_ratio": 3.191551039037207e-06,
+      "score": 0.0011716444535000323,
+      "status": "pass",
+      "within_budget": true
+     },
+     "left": "sdk-dev-release",
+     "metric": "Relative RMSE",
+     "mode": "sdk",
+     "right": "sdk-reference"
+    }
+   ],
+   "fixture_sha256": "d7f0735471477267e12223ae26424ef6ac37fa5b43ce7ee3d56bde8f3d4bd2f4",
+   "method": "models.specialized.gpr_pls",
+   "not_executed": [
+    "cli-binding",
+    "cli-blas-omp",
+    "cli-blas-on",
+    "cli-cuda-on",
+    "cli-dev-release",
+    "cli-omp-on",
+    "cli-reference",
+    "cli-regression-js-wasm-dev-release",
+    "cli-regression-octave-blas-omp",
+    "cli-regression-octave-blas-on",
+    "cli-regression-octave-cuda-on",
+    "cli-regression-octave-dev-release",
+    "cli-regression-octave-omp-on",
+    "cli-regression-python-blas-omp",
+    "cli-regression-python-blas-on",
+    "cli-regression-python-cuda-on",
+    "cli-regression-python-dev-release",
+    "cli-regression-python-omp-on",
+    "cli-regression-r-blas-omp",
+    "cli-regression-r-blas-on",
+    "cli-regression-r-cuda-on",
+    "cli-regression-r-dev-release",
+    "cli-regression-r-omp-on",
+    "cli-regression-rust-dynamic-blas-omp",
+    "cli-regression-rust-dynamic-blas-on",
+    "cli-regression-rust-dynamic-cuda-on",
+    "cli-regression-rust-dynamic-dev-release",
+    "cli-regression-rust-dynamic-omp-on",
+    "cli-regression-rust-linked-blas-omp",
+    "cli-regression-rust-linked-blas-on",
+    "cli-regression-rust-linked-cuda-on",
+    "cli-regression-rust-linked-dev-release",
+    "cli-regression-rust-linked-omp-on",
+    "sdk-binding",
+    "sdk-blas-omp",
+    "sdk-blas-on",
+    "sdk-cuda-on",
+    "sdk-omp-on",
+    "sdk-regression-js-wasm-dev-release",
+    "sdk-regression-octave-blas-omp",
+    "sdk-regression-octave-blas-on",
+    "sdk-regression-octave-cuda-on",
+    "sdk-regression-octave-dev-release",
+    "sdk-regression-octave-omp-on",
+    "sdk-regression-python-blas-omp",
+    "sdk-regression-python-blas-on",
+    "sdk-regression-python-cuda-on",
+    "sdk-regression-python-dev-release",
+    "sdk-regression-python-omp-on",
+    "sdk-regression-r-blas-omp",
+    "sdk-regression-r-blas-on",
+    "sdk-regression-r-cuda-on",
+    "sdk-regression-r-dev-release",
+    "sdk-regression-r-omp-on",
+    "sdk-regression-rust-dynamic-blas-omp",
+    "sdk-regression-rust-dynamic-blas-on",
+    "sdk-regression-rust-dynamic-cuda-on",
+    "sdk-regression-rust-dynamic-dev-release",
+    "sdk-regression-rust-dynamic-omp-on",
+    "sdk-regression-rust-linked-blas-omp",
+    "sdk-regression-rust-linked-blas-on",
+    "sdk-regression-rust-linked-cuda-on",
+    "sdk-regression-rust-linked-dev-release",
+    "sdk-regression-rust-linked-omp-on"
+   ],
+   "operands": {
+    "cli-dev-release": {
+     "archived_output_sha256": "2ec00b8d5ab55513d0821e47bd6e0e2a2c2b149e6671de3fd80e518d52adccc1",
+     "executed": false,
+     "implementation": "n4m C++",
+     "role": "native"
+    },
+    "cli-reference": {
+     "archived_output_sha256": "8476b73e48fd32ecdcca47f6a410a925a6f99424abccaf0388e406d6b1d71908",
+     "executed": false,
+     "implementation": "sklearn_reference.GaussianProcessPLS",
+     "role": "reference"
+    },
+    "sdk-dev-release": {
+     "archived_output_sha256": "2ec00b8d5ab55513d0821e47bd6e0e2a2c2b149e6671de3fd80e518d52adccc1",
+     "candidate_output_sha256": "2ec00b8d5ab55513d0821e47bd6e0e2a2c2b149e6671de3fd80e518d52adccc1",
+     "implementation": "n4m C++",
+     "reproduces_archive": true,
+     "role": "native"
+    },
+    "sdk-reference": {
+     "archived_output_sha256": "8476b73e48fd32ecdcca47f6a410a925a6f99424abccaf0388e406d6b1d71908",
+     "candidate_output_sha256": "9c074da1c98f17de1fa04e802f3856b43cc97e4cc6ecace1c86aea6e3e8ea097",
+     "implementation": "sklearn_reference.GaussianProcessPLS",
+     "reproduces_archive": false,
+     "role": "reference"
+    }
+   },
+   "routes": {
+    "sdk": "public Python SDK fixture driver"
+   },
+   "scenario": "gpr_pls-wide-student_t-seed7007-components1-v1"
+  },
+  {
+   "comparisons": [
+    {
+     "archived": {
+      "score": 3.867788619519631,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "cli-dev-release",
+     "metric": "Relative RMSE",
+     "mode": "cli",
+     "right": "cli-reference"
+    },
+    {
+     "archived": {
+      "score": 3.867788619519631,
+      "status": "fail"
+     },
+     "candidate": {
+      "basis": "both operands executed with the candidate",
+      "rms_ratio": 4.1126727781579726e-07,
+      "score": 0.0004582284873739425,
+      "status": "pass",
+      "within_budget": true
+     },
+     "left": "sdk-dev-release",
+     "metric": "Relative RMSE",
+     "mode": "sdk",
+     "right": "sdk-reference"
+    }
+   ],
+   "fixture_sha256": "fd5e6e6ff03effe9193688d73d9d765e7deb1ba6a884639af3afe57268dac493",
+   "method": "models.specialized.gpr_pls",
+   "not_executed": [
+    "cli-binding",
+    "cli-blas-omp",
+    "cli-blas-on",
+    "cli-cuda-on",
+    "cli-dev-release",
+    "cli-omp-on",
+    "cli-reference",
+    "cli-regression-js-wasm-dev-release",
+    "cli-regression-octave-blas-omp",
+    "cli-regression-octave-blas-on",
+    "cli-regression-octave-cuda-on",
+    "cli-regression-octave-dev-release",
+    "cli-regression-octave-omp-on",
+    "cli-regression-python-blas-omp",
+    "cli-regression-python-blas-on",
+    "cli-regression-python-cuda-on",
+    "cli-regression-python-dev-release",
+    "cli-regression-python-omp-on",
+    "cli-regression-r-blas-omp",
+    "cli-regression-r-blas-on",
+    "cli-regression-r-cuda-on",
+    "cli-regression-r-dev-release",
+    "cli-regression-r-omp-on",
+    "cli-regression-rust-dynamic-blas-omp",
+    "cli-regression-rust-dynamic-blas-on",
+    "cli-regression-rust-dynamic-cuda-on",
+    "cli-regression-rust-dynamic-dev-release",
+    "cli-regression-rust-dynamic-omp-on",
+    "cli-regression-rust-linked-blas-omp",
+    "cli-regression-rust-linked-blas-on",
+    "cli-regression-rust-linked-cuda-on",
+    "cli-regression-rust-linked-dev-release",
+    "cli-regression-rust-linked-omp-on",
+    "sdk-binding",
+    "sdk-blas-omp",
+    "sdk-blas-on",
+    "sdk-cuda-on",
+    "sdk-omp-on",
+    "sdk-regression-js-wasm-dev-release",
+    "sdk-regression-octave-blas-omp",
+    "sdk-regression-octave-blas-on",
+    "sdk-regression-octave-cuda-on",
+    "sdk-regression-octave-dev-release",
+    "sdk-regression-octave-omp-on",
+    "sdk-regression-python-blas-omp",
+    "sdk-regression-python-blas-on",
+    "sdk-regression-python-cuda-on",
+    "sdk-regression-python-dev-release",
+    "sdk-regression-python-omp-on",
+    "sdk-regression-r-blas-omp",
+    "sdk-regression-r-blas-on",
+    "sdk-regression-r-cuda-on",
+    "sdk-regression-r-dev-release",
+    "sdk-regression-r-omp-on",
+    "sdk-regression-rust-dynamic-blas-omp",
+    "sdk-regression-rust-dynamic-blas-on",
+    "sdk-regression-rust-dynamic-cuda-on",
+    "sdk-regression-rust-dynamic-dev-release",
+    "sdk-regression-rust-dynamic-omp-on",
+    "sdk-regression-rust-linked-blas-omp",
+    "sdk-regression-rust-linked-blas-on",
+    "sdk-regression-rust-linked-cuda-on",
+    "sdk-regression-rust-linked-dev-release",
+    "sdk-regression-rust-linked-omp-on"
+   ],
+   "operands": {
+    "cli-dev-release": {
+     "archived_output_sha256": "aa719f5240e9561f30adcb8f4c22dbb01acc5be04f5f1e6681f52870e0cc34c0",
+     "executed": false,
+     "implementation": "n4m C++",
+     "role": "native"
+    },
+    "cli-reference": {
+     "archived_output_sha256": "7938443aea30800deddb2f6ead201f440f893a0ec3dc7a7947348dffa03cbbbd",
+     "executed": false,
+     "implementation": "sklearn_reference.GaussianProcessPLS",
+     "role": "reference"
+    },
+    "sdk-dev-release": {
+     "archived_output_sha256": "aa719f5240e9561f30adcb8f4c22dbb01acc5be04f5f1e6681f52870e0cc34c0",
+     "candidate_output_sha256": "aa719f5240e9561f30adcb8f4c22dbb01acc5be04f5f1e6681f52870e0cc34c0",
+     "implementation": "n4m C++",
+     "reproduces_archive": true,
+     "role": "native"
+    },
+    "sdk-reference": {
+     "archived_output_sha256": "7938443aea30800deddb2f6ead201f440f893a0ec3dc7a7947348dffa03cbbbd",
+     "candidate_output_sha256": "051d008ad364d09d91e081363579cb3fe7d0755a858a3e8cc0d63df35caccdb9",
+     "implementation": "sklearn_reference.GaussianProcessPLS",
+     "reproduces_archive": false,
+     "role": "reference"
+    }
+   },
+   "routes": {
+    "sdk": "public Python SDK fixture driver"
+   },
+   "scenario": "gpr_pls-wide-student_t-seed7007-components2-v1"
+  },
+  {
+   "comparisons": [
+    {
+     "archived": {
+      "score": 5.775174427889308,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "cli-dev-release",
+     "metric": "Relative RMSE",
+     "mode": "cli",
+     "right": "cli-reference"
+    },
+    {
+     "archived": {
+      "score": 5.775174427889308,
+      "status": "fail"
+     },
+     "candidate": {
+      "basis": "both operands executed with the candidate",
+      "rms_ratio": 1.7369204443765414e-06,
+      "score": 0.011244917869355529,
+      "status": "pass",
+      "within_budget": true
+     },
+     "left": "sdk-dev-release",
+     "metric": "Relative RMSE",
+     "mode": "sdk",
+     "right": "sdk-reference"
+    }
+   ],
+   "fixture_sha256": "247ce6ed6804426de3962cad03e8ca0620495fe4bede1da81eefae17f091ee5f",
+   "method": "models.specialized.gpr_pls",
+   "not_executed": [
+    "cli-binding",
+    "cli-blas-omp",
+    "cli-blas-on",
+    "cli-cuda-on",
+    "cli-dev-release",
+    "cli-omp-on",
+    "cli-reference",
+    "cli-regression-js-wasm-dev-release",
+    "cli-regression-octave-blas-omp",
+    "cli-regression-octave-blas-on",
+    "cli-regression-octave-cuda-on",
+    "cli-regression-octave-dev-release",
+    "cli-regression-octave-omp-on",
+    "cli-regression-python-blas-omp",
+    "cli-regression-python-blas-on",
+    "cli-regression-python-cuda-on",
+    "cli-regression-python-dev-release",
+    "cli-regression-python-omp-on",
+    "cli-regression-r-blas-omp",
+    "cli-regression-r-blas-on",
+    "cli-regression-r-cuda-on",
+    "cli-regression-r-dev-release",
+    "cli-regression-r-omp-on",
+    "cli-regression-rust-dynamic-blas-omp",
+    "cli-regression-rust-dynamic-blas-on",
+    "cli-regression-rust-dynamic-cuda-on",
+    "cli-regression-rust-dynamic-dev-release",
+    "cli-regression-rust-dynamic-omp-on",
+    "cli-regression-rust-linked-blas-omp",
+    "cli-regression-rust-linked-blas-on",
+    "cli-regression-rust-linked-cuda-on",
+    "cli-regression-rust-linked-dev-release",
+    "cli-regression-rust-linked-omp-on",
+    "sdk-binding",
+    "sdk-blas-omp",
+    "sdk-blas-on",
+    "sdk-cuda-on",
+    "sdk-omp-on",
+    "sdk-regression-js-wasm-dev-release",
+    "sdk-regression-octave-blas-omp",
+    "sdk-regression-octave-blas-on",
+    "sdk-regression-octave-cuda-on",
+    "sdk-regression-octave-dev-release",
+    "sdk-regression-octave-omp-on",
+    "sdk-regression-python-blas-omp",
+    "sdk-regression-python-blas-on",
+    "sdk-regression-python-cuda-on",
+    "sdk-regression-python-dev-release",
+    "sdk-regression-python-omp-on",
+    "sdk-regression-r-blas-omp",
+    "sdk-regression-r-blas-on",
+    "sdk-regression-r-cuda-on",
+    "sdk-regression-r-dev-release",
+    "sdk-regression-r-omp-on",
+    "sdk-regression-rust-dynamic-blas-omp",
+    "sdk-regression-rust-dynamic-blas-on",
+    "sdk-regression-rust-dynamic-cuda-on",
+    "sdk-regression-rust-dynamic-dev-release",
+    "sdk-regression-rust-dynamic-omp-on",
+    "sdk-regression-rust-linked-blas-omp",
+    "sdk-regression-rust-linked-blas-on",
+    "sdk-regression-rust-linked-cuda-on",
+    "sdk-regression-rust-linked-dev-release",
+    "sdk-regression-rust-linked-omp-on"
+   ],
+   "operands": {
+    "cli-dev-release": {
+     "archived_output_sha256": "a31d683cc3572e82ff7442a11333557ea095f413c67768990289228cf1e5529d",
+     "executed": false,
+     "implementation": "n4m C++",
+     "role": "native"
+    },
+    "cli-reference": {
+     "archived_output_sha256": "74e72ee7898768489cd3a670b4f0c53b2e96e5ecbbaa6b253cedfab61a7c269e",
+     "executed": false,
+     "implementation": "sklearn_reference.GaussianProcessPLS",
+     "role": "reference"
+    },
+    "sdk-dev-release": {
+     "archived_output_sha256": "a31d683cc3572e82ff7442a11333557ea095f413c67768990289228cf1e5529d",
+     "candidate_output_sha256": "a31d683cc3572e82ff7442a11333557ea095f413c67768990289228cf1e5529d",
+     "implementation": "n4m C++",
+     "reproduces_archive": true,
+     "role": "native"
+    },
+    "sdk-reference": {
+     "archived_output_sha256": "74e72ee7898768489cd3a670b4f0c53b2e96e5ecbbaa6b253cedfab61a7c269e",
+     "candidate_output_sha256": "17b39ddba78754bdcccc7b83df06b56501070f635fb40fcd927bc3aa0b059f1d",
+     "implementation": "sklearn_reference.GaussianProcessPLS",
+     "reproduces_archive": false,
+     "role": "reference"
+    }
+   },
+   "routes": {
+    "sdk": "public Python SDK fixture driver"
+   },
+   "scenario": "gpr_pls-tall-normal-seed7001-components1-v1-matched-routes"
+  },
+  {
+   "comparisons": [
+    {
+     "archived": {
+      "score": 5.211329858375069,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "cli-dev-release",
+     "metric": "Relative RMSE",
+     "mode": "cli",
+     "right": "cli-reference"
+    },
+    {
+     "archived": {
+      "score": 5.211329858375069,
+      "status": "fail"
+     },
+     "candidate": {
+      "basis": "both operands executed with the candidate",
+      "rms_ratio": 5.630071584391806e-07,
+      "score": 0.003867061215870509,
+      "status": "pass",
+      "within_budget": true
+     },
+     "left": "sdk-dev-release",
+     "metric": "Relative RMSE",
+     "mode": "sdk",
+     "right": "sdk-reference"
+    }
+   ],
+   "fixture_sha256": "4b2581f62749ff9b13ef68ea10443a5c70e0be980eb6726a62e30d1bf70205af",
+   "method": "models.specialized.gpr_pls",
+   "not_executed": [
+    "cli-binding",
+    "cli-blas-omp",
+    "cli-blas-on",
+    "cli-cuda-on",
+    "cli-dev-release",
+    "cli-omp-on",
+    "cli-reference",
+    "cli-regression-js-wasm-dev-release",
+    "cli-regression-octave-blas-omp",
+    "cli-regression-octave-blas-on",
+    "cli-regression-octave-cuda-on",
+    "cli-regression-octave-dev-release",
+    "cli-regression-octave-omp-on",
+    "cli-regression-python-blas-omp",
+    "cli-regression-python-blas-on",
+    "cli-regression-python-cuda-on",
+    "cli-regression-python-dev-release",
+    "cli-regression-python-omp-on",
+    "cli-regression-r-blas-omp",
+    "cli-regression-r-blas-on",
+    "cli-regression-r-cuda-on",
+    "cli-regression-r-dev-release",
+    "cli-regression-r-omp-on",
+    "cli-regression-rust-dynamic-blas-omp",
+    "cli-regression-rust-dynamic-blas-on",
+    "cli-regression-rust-dynamic-cuda-on",
+    "cli-regression-rust-dynamic-dev-release",
+    "cli-regression-rust-dynamic-omp-on",
+    "cli-regression-rust-linked-blas-omp",
+    "cli-regression-rust-linked-blas-on",
+    "cli-regression-rust-linked-cuda-on",
+    "cli-regression-rust-linked-dev-release",
+    "cli-regression-rust-linked-omp-on",
+    "sdk-binding",
+    "sdk-blas-omp",
+    "sdk-blas-on",
+    "sdk-cuda-on",
+    "sdk-omp-on",
+    "sdk-regression-js-wasm-dev-release",
+    "sdk-regression-octave-blas-omp",
+    "sdk-regression-octave-blas-on",
+    "sdk-regression-octave-cuda-on",
+    "sdk-regression-octave-dev-release",
+    "sdk-regression-octave-omp-on",
+    "sdk-regression-python-blas-omp",
+    "sdk-regression-python-blas-on",
+    "sdk-regression-python-cuda-on",
+    "sdk-regression-python-dev-release",
+    "sdk-regression-python-omp-on",
+    "sdk-regression-r-blas-omp",
+    "sdk-regression-r-blas-on",
+    "sdk-regression-r-cuda-on",
+    "sdk-regression-r-dev-release",
+    "sdk-regression-r-omp-on",
+    "sdk-regression-rust-dynamic-blas-omp",
+    "sdk-regression-rust-dynamic-blas-on",
+    "sdk-regression-rust-dynamic-cuda-on",
+    "sdk-regression-rust-dynamic-dev-release",
+    "sdk-regression-rust-dynamic-omp-on",
+    "sdk-regression-rust-linked-blas-omp",
+    "sdk-regression-rust-linked-blas-on",
+    "sdk-regression-rust-linked-cuda-on",
+    "sdk-regression-rust-linked-dev-release",
+    "sdk-regression-rust-linked-omp-on"
+   ],
+   "operands": {
+    "cli-dev-release": {
+     "archived_output_sha256": "3d6bcd07e35824d8e982749d571becc0cb724d2cfd5a32cb5e4383ae03c88f47",
+     "executed": false,
+     "implementation": "n4m C++",
+     "role": "native"
+    },
+    "cli-reference": {
+     "archived_output_sha256": "06555a204240e96b1ce944d89ee4f1bd8e7ffd379c21bf9db09d785bc2594467",
+     "executed": false,
+     "implementation": "sklearn_reference.GaussianProcessPLS",
+     "role": "reference"
+    },
+    "sdk-dev-release": {
+     "archived_output_sha256": "3d6bcd07e35824d8e982749d571becc0cb724d2cfd5a32cb5e4383ae03c88f47",
+     "candidate_output_sha256": "3d6bcd07e35824d8e982749d571becc0cb724d2cfd5a32cb5e4383ae03c88f47",
+     "implementation": "n4m C++",
+     "reproduces_archive": true,
+     "role": "native"
+    },
+    "sdk-reference": {
+     "archived_output_sha256": "06555a204240e96b1ce944d89ee4f1bd8e7ffd379c21bf9db09d785bc2594467",
+     "candidate_output_sha256": "628d9c03e993e80e99ba47cf2c95bdac46d0442704692616ec217cc126423004",
+     "implementation": "sklearn_reference.GaussianProcessPLS",
+     "reproduces_archive": false,
+     "role": "reference"
+    }
+   },
+   "routes": {
+    "sdk": "public Python SDK fixture driver"
+   },
+   "scenario": "gpr_pls-tall-normal-seed7001-components2-v1-matched-routes"
+  },
+  {
+   "comparisons": [
+    {
+     "archived": {
+      "score": 6.061810702862012,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "cli-dev-release",
+     "metric": "Relative RMSE",
+     "mode": "cli",
+     "right": "cli-reference"
+    },
+    {
+     "archived": {
+      "score": 6.061810702862012,
+      "status": "fail"
+     },
+     "candidate": {
+      "basis": "both operands executed with the candidate",
+      "rms_ratio": 3.191551039037207e-06,
+      "score": 0.0011716444535000323,
+      "status": "pass",
+      "within_budget": true
+     },
+     "left": "sdk-dev-release",
+     "metric": "Relative RMSE",
+     "mode": "sdk",
+     "right": "sdk-reference"
+    }
+   ],
+   "fixture_sha256": "d7f0735471477267e12223ae26424ef6ac37fa5b43ce7ee3d56bde8f3d4bd2f4",
+   "method": "models.specialized.gpr_pls",
+   "not_executed": [
+    "cli-binding",
+    "cli-blas-omp",
+    "cli-blas-on",
+    "cli-cuda-on",
+    "cli-dev-release",
+    "cli-omp-on",
+    "cli-reference",
+    "cli-regression-js-wasm-dev-release",
+    "cli-regression-octave-blas-omp",
+    "cli-regression-octave-blas-on",
+    "cli-regression-octave-cuda-on",
+    "cli-regression-octave-dev-release",
+    "cli-regression-octave-omp-on",
+    "cli-regression-python-blas-omp",
+    "cli-regression-python-blas-on",
+    "cli-regression-python-cuda-on",
+    "cli-regression-python-dev-release",
+    "cli-regression-python-omp-on",
+    "cli-regression-r-blas-omp",
+    "cli-regression-r-blas-on",
+    "cli-regression-r-cuda-on",
+    "cli-regression-r-dev-release",
+    "cli-regression-r-omp-on",
+    "cli-regression-rust-dynamic-blas-omp",
+    "cli-regression-rust-dynamic-blas-on",
+    "cli-regression-rust-dynamic-cuda-on",
+    "cli-regression-rust-dynamic-dev-release",
+    "cli-regression-rust-dynamic-omp-on",
+    "cli-regression-rust-linked-blas-omp",
+    "cli-regression-rust-linked-blas-on",
+    "cli-regression-rust-linked-cuda-on",
+    "cli-regression-rust-linked-dev-release",
+    "cli-regression-rust-linked-omp-on",
+    "sdk-binding",
+    "sdk-blas-omp",
+    "sdk-blas-on",
+    "sdk-cuda-on",
+    "sdk-omp-on",
+    "sdk-regression-js-wasm-dev-release",
+    "sdk-regression-octave-blas-omp",
+    "sdk-regression-octave-blas-on",
+    "sdk-regression-octave-cuda-on",
+    "sdk-regression-octave-dev-release",
+    "sdk-regression-octave-omp-on",
+    "sdk-regression-python-blas-omp",
+    "sdk-regression-python-blas-on",
+    "sdk-regression-python-cuda-on",
+    "sdk-regression-python-dev-release",
+    "sdk-regression-python-omp-on",
+    "sdk-regression-r-blas-omp",
+    "sdk-regression-r-blas-on",
+    "sdk-regression-r-cuda-on",
+    "sdk-regression-r-dev-release",
+    "sdk-regression-r-omp-on",
+    "sdk-regression-rust-dynamic-blas-omp",
+    "sdk-regression-rust-dynamic-blas-on",
+    "sdk-regression-rust-dynamic-cuda-on",
+    "sdk-regression-rust-dynamic-dev-release",
+    "sdk-regression-rust-dynamic-omp-on",
+    "sdk-regression-rust-linked-blas-omp",
+    "sdk-regression-rust-linked-blas-on",
+    "sdk-regression-rust-linked-cuda-on",
+    "sdk-regression-rust-linked-dev-release",
+    "sdk-regression-rust-linked-omp-on"
+   ],
+   "operands": {
+    "cli-dev-release": {
+     "archived_output_sha256": "2ec00b8d5ab55513d0821e47bd6e0e2a2c2b149e6671de3fd80e518d52adccc1",
+     "executed": false,
+     "implementation": "n4m C++",
+     "role": "native"
+    },
+    "cli-reference": {
+     "archived_output_sha256": "8476b73e48fd32ecdcca47f6a410a925a6f99424abccaf0388e406d6b1d71908",
+     "executed": false,
+     "implementation": "sklearn_reference.GaussianProcessPLS",
+     "role": "reference"
+    },
+    "sdk-dev-release": {
+     "archived_output_sha256": "2ec00b8d5ab55513d0821e47bd6e0e2a2c2b149e6671de3fd80e518d52adccc1",
+     "candidate_output_sha256": "2ec00b8d5ab55513d0821e47bd6e0e2a2c2b149e6671de3fd80e518d52adccc1",
+     "implementation": "n4m C++",
+     "reproduces_archive": true,
+     "role": "native"
+    },
+    "sdk-reference": {
+     "archived_output_sha256": "8476b73e48fd32ecdcca47f6a410a925a6f99424abccaf0388e406d6b1d71908",
+     "candidate_output_sha256": "9c074da1c98f17de1fa04e802f3856b43cc97e4cc6ecace1c86aea6e3e8ea097",
+     "implementation": "sklearn_reference.GaussianProcessPLS",
+     "reproduces_archive": false,
+     "role": "reference"
+    }
+   },
+   "routes": {
+    "sdk": "public Python SDK fixture driver"
+   },
+   "scenario": "gpr_pls-wide-student_t-seed7007-components1-v1-matched-routes"
+  },
+  {
+   "comparisons": [
+    {
+     "archived": {
+      "score": 3.867788619519631,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "cli-dev-release",
+     "metric": "Relative RMSE",
+     "mode": "cli",
+     "right": "cli-reference"
+    },
+    {
+     "archived": {
+      "score": 3.867788619519631,
+      "status": "fail"
+     },
+     "candidate": {
+      "basis": "both operands executed with the candidate",
+      "rms_ratio": 4.1126727781579726e-07,
+      "score": 0.0004582284873739425,
+      "status": "pass",
+      "within_budget": true
+     },
+     "left": "sdk-dev-release",
+     "metric": "Relative RMSE",
+     "mode": "sdk",
+     "right": "sdk-reference"
+    }
+   ],
+   "fixture_sha256": "fd5e6e6ff03effe9193688d73d9d765e7deb1ba6a884639af3afe57268dac493",
+   "method": "models.specialized.gpr_pls",
+   "not_executed": [
+    "cli-binding",
+    "cli-blas-omp",
+    "cli-blas-on",
+    "cli-cuda-on",
+    "cli-dev-release",
+    "cli-omp-on",
+    "cli-reference",
+    "cli-regression-js-wasm-dev-release",
+    "cli-regression-octave-blas-omp",
+    "cli-regression-octave-blas-on",
+    "cli-regression-octave-cuda-on",
+    "cli-regression-octave-dev-release",
+    "cli-regression-octave-omp-on",
+    "cli-regression-python-blas-omp",
+    "cli-regression-python-blas-on",
+    "cli-regression-python-cuda-on",
+    "cli-regression-python-dev-release",
+    "cli-regression-python-omp-on",
+    "cli-regression-r-blas-omp",
+    "cli-regression-r-blas-on",
+    "cli-regression-r-cuda-on",
+    "cli-regression-r-dev-release",
+    "cli-regression-r-omp-on",
+    "cli-regression-rust-dynamic-blas-omp",
+    "cli-regression-rust-dynamic-blas-on",
+    "cli-regression-rust-dynamic-cuda-on",
+    "cli-regression-rust-dynamic-dev-release",
+    "cli-regression-rust-dynamic-omp-on",
+    "cli-regression-rust-linked-blas-omp",
+    "cli-regression-rust-linked-blas-on",
+    "cli-regression-rust-linked-cuda-on",
+    "cli-regression-rust-linked-dev-release",
+    "cli-regression-rust-linked-omp-on",
+    "sdk-binding",
+    "sdk-blas-omp",
+    "sdk-blas-on",
+    "sdk-cuda-on",
+    "sdk-omp-on",
+    "sdk-regression-js-wasm-dev-release",
+    "sdk-regression-octave-blas-omp",
+    "sdk-regression-octave-blas-on",
+    "sdk-regression-octave-cuda-on",
+    "sdk-regression-octave-dev-release",
+    "sdk-regression-octave-omp-on",
+    "sdk-regression-python-blas-omp",
+    "sdk-regression-python-blas-on",
+    "sdk-regression-python-cuda-on",
+    "sdk-regression-python-dev-release",
+    "sdk-regression-python-omp-on",
+    "sdk-regression-r-blas-omp",
+    "sdk-regression-r-blas-on",
+    "sdk-regression-r-cuda-on",
+    "sdk-regression-r-dev-release",
+    "sdk-regression-r-omp-on",
+    "sdk-regression-rust-dynamic-blas-omp",
+    "sdk-regression-rust-dynamic-blas-on",
+    "sdk-regression-rust-dynamic-cuda-on",
+    "sdk-regression-rust-dynamic-dev-release",
+    "sdk-regression-rust-dynamic-omp-on",
+    "sdk-regression-rust-linked-blas-omp",
+    "sdk-regression-rust-linked-blas-on",
+    "sdk-regression-rust-linked-cuda-on",
+    "sdk-regression-rust-linked-dev-release",
+    "sdk-regression-rust-linked-omp-on"
+   ],
+   "operands": {
+    "cli-dev-release": {
+     "archived_output_sha256": "aa719f5240e9561f30adcb8f4c22dbb01acc5be04f5f1e6681f52870e0cc34c0",
+     "executed": false,
+     "implementation": "n4m C++",
+     "role": "native"
+    },
+    "cli-reference": {
+     "archived_output_sha256": "7938443aea30800deddb2f6ead201f440f893a0ec3dc7a7947348dffa03cbbbd",
+     "executed": false,
+     "implementation": "sklearn_reference.GaussianProcessPLS",
+     "role": "reference"
+    },
+    "sdk-dev-release": {
+     "archived_output_sha256": "aa719f5240e9561f30adcb8f4c22dbb01acc5be04f5f1e6681f52870e0cc34c0",
+     "candidate_output_sha256": "aa719f5240e9561f30adcb8f4c22dbb01acc5be04f5f1e6681f52870e0cc34c0",
+     "implementation": "n4m C++",
+     "reproduces_archive": true,
+     "role": "native"
+    },
+    "sdk-reference": {
+     "archived_output_sha256": "7938443aea30800deddb2f6ead201f440f893a0ec3dc7a7947348dffa03cbbbd",
+     "candidate_output_sha256": "051d008ad364d09d91e081363579cb3fe7d0755a858a3e8cc0d63df35caccdb9",
+     "implementation": "sklearn_reference.GaussianProcessPLS",
+     "reproduces_archive": false,
+     "role": "reference"
+    }
+   },
+   "routes": {
+    "sdk": "public Python SDK fixture driver"
+   },
+   "scenario": "gpr_pls-wide-student_t-seed7007-components2-v1-matched-routes"
+  },
+  {
+   "comparisons": [
+    {
+     "archived": {
+      "score": 9.41058265398424,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "cli-cpp-dev-release",
+     "metric": "limit \u00b7 elementwise_allclose",
+     "mode": "cli",
+     "right": "cli-reference"
+    },
+    {
+     "archived": {
+      "score": 9.41058265398424,
+      "status": "fail"
+     },
+     "candidate": {
+      "basis": "both operands executed with the candidate",
+      "score": 1.4791283748508327e-05,
+      "status": "pass",
+      "within_budget": true
+     },
+     "left": "sdk-cpp-dev-release",
+     "metric": "limit \u00b7 elementwise_allclose",
+     "mode": "sdk",
+     "right": "sdk-reference"
+    }
+   ],
+   "fixture_sha256": "a19d9ebeeb87fc06070c14f881b7541e6acefc32ce93ae4eb6eb64aa6c1b9cb0",
+   "method": "utilities.q_residuals",
+   "not_executed": [
+    "cli-cpp-blas-omp",
+    "cli-cpp-blas-on",
+    "cli-cpp-cuda-on",
+    "cli-cpp-dev-release",
+    "cli-cpp-omp-on",
+    "cli-js-wasm-diagnostic-dev-release",
+    "cli-methods",
+    "cli-octave-diagnostic-blas-omp",
+    "cli-octave-diagnostic-blas-on",
+    "cli-octave-diagnostic-cuda-on",
+    "cli-octave-diagnostic-dev-release",
+    "cli-octave-diagnostic-omp-on",
+    "cli-python-diagnostic-blas-omp",
+    "cli-python-diagnostic-blas-on",
+    "cli-python-diagnostic-cuda-on",
+    "cli-python-diagnostic-omp-on",
+    "cli-r-diagnostic-blas-omp",
+    "cli-r-diagnostic-blas-on",
+    "cli-r-diagnostic-cuda-on",
+    "cli-r-diagnostic-dev-release",
+    "cli-r-diagnostic-omp-on",
+    "cli-reference",
+    "cli-rust-dynamic-diagnostic-blas-omp",
+    "cli-rust-dynamic-diagnostic-blas-on",
+    "cli-rust-dynamic-diagnostic-cuda-on",
+    "cli-rust-dynamic-diagnostic-dev-release",
+    "cli-rust-dynamic-diagnostic-omp-on",
+    "cli-rust-linked-diagnostic-blas-omp",
+    "cli-rust-linked-diagnostic-blas-on",
+    "cli-rust-linked-diagnostic-cuda-on",
+    "cli-rust-linked-diagnostic-dev-release",
+    "cli-rust-linked-diagnostic-omp-on",
+    "sdk-cpp-blas-omp",
+    "sdk-cpp-blas-on",
+    "sdk-cpp-cuda-on",
+    "sdk-cpp-omp-on",
+    "sdk-js-wasm-diagnostic-dev-release",
+    "sdk-methods",
+    "sdk-octave-diagnostic-blas-omp",
+    "sdk-octave-diagnostic-blas-on",
+    "sdk-octave-diagnostic-cuda-on",
+    "sdk-octave-diagnostic-dev-release",
+    "sdk-octave-diagnostic-omp-on",
+    "sdk-python-diagnostic-blas-omp",
+    "sdk-python-diagnostic-blas-on",
+    "sdk-python-diagnostic-cuda-on",
+    "sdk-python-diagnostic-omp-on",
+    "sdk-r-diagnostic-blas-omp",
+    "sdk-r-diagnostic-blas-on",
+    "sdk-r-diagnostic-cuda-on",
+    "sdk-r-diagnostic-dev-release",
+    "sdk-r-diagnostic-omp-on",
+    "sdk-rust-dynamic-diagnostic-blas-omp",
+    "sdk-rust-dynamic-diagnostic-blas-on",
+    "sdk-rust-dynamic-diagnostic-cuda-on",
+    "sdk-rust-dynamic-diagnostic-dev-release",
+    "sdk-rust-dynamic-diagnostic-omp-on",
+    "sdk-rust-linked-diagnostic-blas-omp",
+    "sdk-rust-linked-diagnostic-blas-on",
+    "sdk-rust-linked-diagnostic-cuda-on",
+    "sdk-rust-linked-diagnostic-dev-release",
+    "sdk-rust-linked-diagnostic-omp-on"
+   ],
+   "operands": {
+    "cli-cpp-dev-release": {
+     "archived_output_sha256": "fcd228ed74a856cc705252c1cbe48b2208831728d08738f4a937737eef7c3215",
+     "executed": false,
+     "implementation": "n4m C++",
+     "role": "native"
+    },
+    "cli-reference": {
+     "archived_output_sha256": "2a120d67d71ace205ec82f5e002e5c6c75ec493b5358a0341c1593fdf8a1cc88",
+     "executed": false,
+     "implementation": "NumPy SVD and Jackson\u2013Mudholkar normal quantile",
+     "role": "reference"
+    },
+    "sdk-cpp-dev-release": {
+     "archived_output_sha256": "fcd228ed74a856cc705252c1cbe48b2208831728d08738f4a937737eef7c3215",
+     "candidate_output_sha256": "d610a930f9a2f1c1fba32b556c1baad168c9bee531367e5ec67f47d75fab4c23",
+     "implementation": "n4m C++",
+     "reproduces_archive": false,
+     "role": "native"
+    },
+    "sdk-reference": {
+     "archived_output_sha256": "2a120d67d71ace205ec82f5e002e5c6c75ec493b5358a0341c1593fdf8a1cc88",
+     "candidate_output_sha256": "2a120d67d71ace205ec82f5e002e5c6c75ec493b5358a0341c1593fdf8a1cc88",
+     "implementation": "NumPy SVD and Jackson\u2013Mudholkar normal quantile",
+     "reproduces_archive": true,
+     "role": "reference"
+    }
+   },
+   "routes": {
+    "sdk": "public Python SDK fixture driver"
+   },
+   "scenario": "q_residuals-35x7-rank-2"
+  },
+  {
+   "comparisons": [
+    {
+     "archived": {
+      "score": 1.8128196184485537,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "cli-cpp-dev-release",
+     "metric": "limit \u00b7 elementwise_allclose",
+     "mode": "cli",
+     "right": "cli-reference"
+    },
+    {
+     "archived": {
+      "score": 1.8128196184485537,
+      "status": "fail"
+     },
+     "candidate": {
+      "basis": "both operands executed with the candidate",
+      "score": 4.452417558094858e-06,
+      "status": "pass",
+      "within_budget": true
+     },
+     "left": "sdk-cpp-dev-release",
+     "metric": "limit \u00b7 elementwise_allclose",
+     "mode": "sdk",
+     "right": "sdk-reference"
+    }
+   ],
+   "fixture_sha256": "bd606353a1e19d10a301e34a8fc91c2864ca1919e9c49122da1dead56bc19190",
+   "method": "utilities.q_residuals",
+   "not_executed": [
+    "cli-cpp-blas-omp",
+    "cli-cpp-blas-on",
+    "cli-cpp-cuda-on",
+    "cli-cpp-dev-release",
+    "cli-cpp-omp-on",
+    "cli-js-wasm-diagnostic-dev-release",
+    "cli-methods",
+    "cli-octave-diagnostic-blas-omp",
+    "cli-octave-diagnostic-blas-on",
+    "cli-octave-diagnostic-cuda-on",
+    "cli-octave-diagnostic-dev-release",
+    "cli-octave-diagnostic-omp-on",
+    "cli-python-diagnostic-blas-omp",
+    "cli-python-diagnostic-blas-on",
+    "cli-python-diagnostic-cuda-on",
+    "cli-python-diagnostic-omp-on",
+    "cli-r-diagnostic-blas-omp",
+    "cli-r-diagnostic-blas-on",
+    "cli-r-diagnostic-cuda-on",
+    "cli-r-diagnostic-dev-release",
+    "cli-r-diagnostic-omp-on",
+    "cli-reference",
+    "cli-rust-dynamic-diagnostic-blas-omp",
+    "cli-rust-dynamic-diagnostic-blas-on",
+    "cli-rust-dynamic-diagnostic-cuda-on",
+    "cli-rust-dynamic-diagnostic-dev-release",
+    "cli-rust-dynamic-diagnostic-omp-on",
+    "cli-rust-linked-diagnostic-blas-omp",
+    "cli-rust-linked-diagnostic-blas-on",
+    "cli-rust-linked-diagnostic-cuda-on",
+    "cli-rust-linked-diagnostic-dev-release",
+    "cli-rust-linked-diagnostic-omp-on",
+    "sdk-cpp-blas-omp",
+    "sdk-cpp-blas-on",
+    "sdk-cpp-cuda-on",
+    "sdk-cpp-omp-on",
+    "sdk-js-wasm-diagnostic-dev-release",
+    "sdk-methods",
+    "sdk-octave-diagnostic-blas-omp",
+    "sdk-octave-diagnostic-blas-on",
+    "sdk-octave-diagnostic-cuda-on",
+    "sdk-octave-diagnostic-dev-release",
+    "sdk-octave-diagnostic-omp-on",
+    "sdk-python-diagnostic-blas-omp",
+    "sdk-python-diagnostic-blas-on",
+    "sdk-python-diagnostic-cuda-on",
+    "sdk-python-diagnostic-omp-on",
+    "sdk-r-diagnostic-blas-omp",
+    "sdk-r-diagnostic-blas-on",
+    "sdk-r-diagnostic-cuda-on",
+    "sdk-r-diagnostic-dev-release",
+    "sdk-r-diagnostic-omp-on",
+    "sdk-rust-dynamic-diagnostic-blas-omp",
+    "sdk-rust-dynamic-diagnostic-blas-on",
+    "sdk-rust-dynamic-diagnostic-cuda-on",
+    "sdk-rust-dynamic-diagnostic-dev-release",
+    "sdk-rust-dynamic-diagnostic-omp-on",
+    "sdk-rust-linked-diagnostic-blas-omp",
+    "sdk-rust-linked-diagnostic-blas-on",
+    "sdk-rust-linked-diagnostic-cuda-on",
+    "sdk-rust-linked-diagnostic-dev-release",
+    "sdk-rust-linked-diagnostic-omp-on"
+   ],
+   "operands": {
+    "cli-cpp-dev-release": {
+     "archived_output_sha256": "6ae9299bf8786637381e3497d02d08618178b89a14a1f97ee2c78ef83a32b0d1",
+     "executed": false,
+     "implementation": "n4m C++",
+     "role": "native"
+    },
+    "cli-reference": {
+     "archived_output_sha256": "cad2b9094551fb1a2a340b9908ddf4fd5a9b74cbaf28243e1d2ad705126c62c1",
+     "executed": false,
+     "implementation": "NumPy SVD and Jackson\u2013Mudholkar normal quantile",
+     "role": "reference"
+    },
+    "sdk-cpp-dev-release": {
+     "archived_output_sha256": "6ae9299bf8786637381e3497d02d08618178b89a14a1f97ee2c78ef83a32b0d1",
+     "candidate_output_sha256": "c660d64167248e2884f329d24d07b65c215ea9f4effc22b213fa799f43824e9a",
+     "implementation": "n4m C++",
+     "reproduces_archive": false,
+     "role": "native"
+    },
+    "sdk-reference": {
+     "archived_output_sha256": "cad2b9094551fb1a2a340b9908ddf4fd5a9b74cbaf28243e1d2ad705126c62c1",
+     "candidate_output_sha256": "cad2b9094551fb1a2a340b9908ddf4fd5a9b74cbaf28243e1d2ad705126c62c1",
+     "implementation": "NumPy SVD and Jackson\u2013Mudholkar normal quantile",
+     "reproduces_archive": true,
+     "role": "reference"
+    }
+   },
+   "routes": {
+    "sdk": "public Python SDK fixture driver"
+   },
+   "scenario": "q_residuals-12x16-rank-3"
+  },
+  {
+   "comparisons": [
+    {
+     "archived": {
+      "score": 15.150506126499177,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "cli-cpp-dev-release",
+     "metric": "limit \u00b7 elementwise_allclose",
+     "mode": "cli",
+     "right": "cli-reference"
+    },
+    {
+     "archived": {
+      "score": 15.150506126499177,
+      "status": "fail"
+     },
+     "candidate": {
+      "basis": "both operands executed with the candidate",
+      "score": 2.3841626416911517e-05,
+      "status": "pass",
+      "within_budget": true
+     },
+     "left": "sdk-cpp-dev-release",
+     "metric": "limit \u00b7 elementwise_allclose",
+     "mode": "sdk",
+     "right": "sdk-reference"
+    }
+   ],
+   "fixture_sha256": "115f9cd62dd1dbd6346ea8c11407749cdbe729e2498e37ac825d00717c3f6c3a",
+   "method": "utilities.q_residuals",
+   "not_executed": [
+    "cli-cpp-blas-omp",
+    "cli-cpp-blas-on",
+    "cli-cpp-cuda-on",
+    "cli-cpp-dev-release",
+    "cli-cpp-omp-on",
+    "cli-js-wasm-diagnostic-dev-release",
+    "cli-methods",
+    "cli-octave-diagnostic-blas-omp",
+    "cli-octave-diagnostic-blas-on",
+    "cli-octave-diagnostic-cuda-on",
+    "cli-octave-diagnostic-dev-release",
+    "cli-octave-diagnostic-omp-on",
+    "cli-python-diagnostic-blas-omp",
+    "cli-python-diagnostic-blas-on",
+    "cli-python-diagnostic-cuda-on",
+    "cli-python-diagnostic-omp-on",
+    "cli-r-diagnostic-blas-omp",
+    "cli-r-diagnostic-blas-on",
+    "cli-r-diagnostic-cuda-on",
+    "cli-r-diagnostic-dev-release",
+    "cli-r-diagnostic-omp-on",
+    "cli-reference",
+    "cli-rust-dynamic-diagnostic-blas-omp",
+    "cli-rust-dynamic-diagnostic-blas-on",
+    "cli-rust-dynamic-diagnostic-cuda-on",
+    "cli-rust-dynamic-diagnostic-dev-release",
+    "cli-rust-dynamic-diagnostic-omp-on",
+    "cli-rust-linked-diagnostic-blas-omp",
+    "cli-rust-linked-diagnostic-blas-on",
+    "cli-rust-linked-diagnostic-cuda-on",
+    "cli-rust-linked-diagnostic-dev-release",
+    "cli-rust-linked-diagnostic-omp-on",
+    "sdk-cpp-blas-omp",
+    "sdk-cpp-blas-on",
+    "sdk-cpp-cuda-on",
+    "sdk-cpp-omp-on",
+    "sdk-js-wasm-diagnostic-dev-release",
+    "sdk-methods",
+    "sdk-octave-diagnostic-blas-omp",
+    "sdk-octave-diagnostic-blas-on",
+    "sdk-octave-diagnostic-cuda-on",
+    "sdk-octave-diagnostic-dev-release",
+    "sdk-octave-diagnostic-omp-on",
+    "sdk-python-diagnostic-blas-omp",
+    "sdk-python-diagnostic-blas-on",
+    "sdk-python-diagnostic-cuda-on",
+    "sdk-python-diagnostic-omp-on",
+    "sdk-r-diagnostic-blas-omp",
+    "sdk-r-diagnostic-blas-on",
+    "sdk-r-diagnostic-cuda-on",
+    "sdk-r-diagnostic-dev-release",
+    "sdk-r-diagnostic-omp-on",
+    "sdk-rust-dynamic-diagnostic-blas-omp",
+    "sdk-rust-dynamic-diagnostic-blas-on",
+    "sdk-rust-dynamic-diagnostic-cuda-on",
+    "sdk-rust-dynamic-diagnostic-dev-release",
+    "sdk-rust-dynamic-diagnostic-omp-on",
+    "sdk-rust-linked-diagnostic-blas-omp",
+    "sdk-rust-linked-diagnostic-blas-on",
+    "sdk-rust-linked-diagnostic-cuda-on",
+    "sdk-rust-linked-diagnostic-dev-release",
+    "sdk-rust-linked-diagnostic-omp-on"
+   ],
+   "operands": {
+    "cli-cpp-dev-release": {
+     "archived_output_sha256": "3589d1b6a7b7f50dac033adad81794d9581102dd645c441d3524f1a75328ac70",
+     "executed": false,
+     "implementation": "n4m C++",
+     "role": "native"
+    },
+    "cli-reference": {
+     "archived_output_sha256": "d8564eb98426b15eb1536ae012b47db3a1c4ec749d55ec8c88e12a61223c7c3d",
+     "executed": false,
+     "implementation": "NumPy SVD and Jackson\u2013Mudholkar normal quantile",
+     "role": "reference"
+    },
+    "sdk-cpp-dev-release": {
+     "archived_output_sha256": "3589d1b6a7b7f50dac033adad81794d9581102dd645c441d3524f1a75328ac70",
+     "candidate_output_sha256": "ecfa01149cb093121705266ea17da05eab0f468ccb7f387b8944022ba8b39cf2",
+     "implementation": "n4m C++",
+     "reproduces_archive": false,
+     "role": "native"
+    },
+    "sdk-reference": {
+     "archived_output_sha256": "d8564eb98426b15eb1536ae012b47db3a1c4ec749d55ec8c88e12a61223c7c3d",
+     "candidate_output_sha256": "d8564eb98426b15eb1536ae012b47db3a1c4ec749d55ec8c88e12a61223c7c3d",
+     "implementation": "NumPy SVD and Jackson\u2013Mudholkar normal quantile",
+     "reproduces_archive": true,
+     "role": "reference"
+    }
+   },
+   "routes": {
+    "sdk": "public Python SDK fixture driver"
+   },
+   "scenario": "q_residuals-32x4-rank-1"
+  },
+  {
+   "comparisons": [
+    {
+     "archived": {
+      "score": 20.51105791750729,
+      "status": "fail"
+     },
+     "candidate": {
+      "basis": "both operands executed with the candidate",
+      "rms_ratio": 4.917077605412163e-08,
+      "score": 1.125966141629548e-05,
+      "status": "pass",
+      "within_budget": true
+     },
+     "left": "cli-cpp-dev-release",
+     "metric": "Maximum fold relative RMSE",
+     "mode": "cli",
+     "right": "cli-reference-dev-release"
+    },
+    {
+     "archived": {
+      "score": 20.51105791750729,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "sdk-cpp-dev-release",
+     "metric": "Maximum fold relative RMSE",
+     "mode": "sdk",
+     "right": "sdk-reference-dev-release"
+    }
+   ],
+   "fixture_sha256": "007f8a1121ba8be732cab8e01c56c48a2a04b2a1b7a859291d5711d66a011fff",
+   "method": "models.heads.pls_glm",
+   "not_executed": [
+    "cli-binding",
+    "cli-cpp-blas-omp",
+    "cli-cpp-blas-on",
+    "cli-cpp-cuda-on",
+    "cli-cpp-omp-on",
+    "cli-methods-blas-omp",
+    "cli-methods-blas-on",
+    "cli-methods-cuda-on",
+    "cli-methods-dev-release",
+    "cli-methods-omp-on",
+    "cli-regression-js-wasm-dev-release",
+    "cli-regression-octave-blas-omp",
+    "cli-regression-octave-blas-on",
+    "cli-regression-octave-cuda-on",
+    "cli-regression-octave-dev-release",
+    "cli-regression-octave-omp-on",
+    "cli-regression-python-blas-omp",
+    "cli-regression-python-blas-on",
+    "cli-regression-python-cuda-on",
+    "cli-regression-python-dev-release",
+    "cli-regression-python-omp-on",
+    "cli-regression-r-blas-omp",
+    "cli-regression-r-blas-on",
+    "cli-regression-r-cuda-on",
+    "cli-regression-r-dev-release",
+    "cli-regression-r-omp-on",
+    "cli-regression-rust-dynamic-blas-omp",
+    "cli-regression-rust-dynamic-blas-on",
+    "cli-regression-rust-dynamic-cuda-on",
+    "cli-regression-rust-dynamic-dev-release",
+    "cli-regression-rust-dynamic-omp-on",
+    "cli-regression-rust-linked-blas-omp",
+    "cli-regression-rust-linked-blas-on",
+    "cli-regression-rust-linked-cuda-on",
+    "cli-regression-rust-linked-dev-release",
+    "cli-regression-rust-linked-omp-on",
+    "sdk-binding",
+    "sdk-cpp-blas-omp",
+    "sdk-cpp-blas-on",
+    "sdk-cpp-cuda-on",
+    "sdk-cpp-dev-release",
+    "sdk-cpp-omp-on",
+    "sdk-methods-blas-omp",
+    "sdk-methods-blas-on",
+    "sdk-methods-cuda-on",
+    "sdk-methods-dev-release",
+    "sdk-methods-omp-on",
+    "sdk-reference-dev-release",
+    "sdk-regression-js-wasm-dev-release",
+    "sdk-regression-octave-blas-omp",
+    "sdk-regression-octave-blas-on",
+    "sdk-regression-octave-cuda-on",
+    "sdk-regression-octave-dev-release",
+    "sdk-regression-octave-omp-on",
+    "sdk-regression-python-blas-omp",
+    "sdk-regression-python-blas-on",
+    "sdk-regression-python-cuda-on",
+    "sdk-regression-python-dev-release",
+    "sdk-regression-python-omp-on",
+    "sdk-regression-r-blas-omp",
+    "sdk-regression-r-blas-on",
+    "sdk-regression-r-cuda-on",
+    "sdk-regression-r-dev-release",
+    "sdk-regression-r-omp-on",
+    "sdk-regression-rust-dynamic-blas-omp",
+    "sdk-regression-rust-dynamic-blas-on",
+    "sdk-regression-rust-dynamic-cuda-on",
+    "sdk-regression-rust-dynamic-dev-release",
+    "sdk-regression-rust-dynamic-omp-on",
+    "sdk-regression-rust-linked-blas-omp",
+    "sdk-regression-rust-linked-blas-on",
+    "sdk-regression-rust-linked-cuda-on",
+    "sdk-regression-rust-linked-dev-release",
+    "sdk-regression-rust-linked-omp-on"
+   ],
+   "operands": {
+    "cli-cpp-dev-release": {
+     "archived_output_sha256": "fce5c79ad80767e239b335d921347239e73c8b2307345e68397c1288a1bfbd0d",
+     "candidate_output_sha256": "ddbc5256662d1a13ecfd13d74f956a4d435217e315bd8c55e178034e72b7c7fe",
+     "implementation": "n4m C++",
+     "reproduces_archive": false,
+     "role": "native"
+    },
+    "cli-reference-dev-release": {
+     "archived_output_sha256": "cf07ed360ac04e0ea2986fef0a2411556f2667e7c09855b07c20f2567b506397",
+     "candidate_output_sha256": "cf07ed360ac04e0ea2986fef0a2411556f2667e7c09855b07c20f2567b506397",
+     "implementation": "plsRglm::plsRglm",
+     "reproduces_archive": true,
+     "role": "reference"
+    },
+    "sdk-cpp-dev-release": {
+     "archived_output_sha256": "fce5c79ad80767e239b335d921347239e73c8b2307345e68397c1288a1bfbd0d",
+     "executed": false,
+     "implementation": "n4m C++",
+     "role": "native"
+    },
+    "sdk-reference-dev-release": {
+     "archived_output_sha256": "cf07ed360ac04e0ea2986fef0a2411556f2667e7c09855b07c20f2567b506397",
+     "executed": false,
+     "implementation": "plsRglm::plsRglm",
+     "role": "reference"
+    }
+   },
+   "routes": {
+    "cli": "paired R regression driver (cli)"
+   },
+   "scenario": "poisson_glm_holdout_v1-63x12"
+  },
+  {
+   "comparisons": [
+    {
+     "archived": {
+      "score": 30.439694469108158,
+      "status": "fail"
+     },
+     "candidate": {
+      "basis": "both operands executed with the candidate",
+      "rms_ratio": 5.423884856790826e-08,
+      "score": 1.572272028274686e-05,
+      "status": "pass",
+      "within_budget": true
+     },
+     "left": "cli-cpp-dev-release",
+     "metric": "Maximum fold relative RMSE",
+     "mode": "cli",
+     "right": "cli-reference-dev-release"
+    },
+    {
+     "archived": {
+      "score": 30.439694469108158,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "sdk-cpp-dev-release",
+     "metric": "Maximum fold relative RMSE",
+     "mode": "sdk",
+     "right": "sdk-reference-dev-release"
+    }
+   ],
+   "fixture_sha256": "4738e57e5134824806e71529f58bb175e52bab13974bc0a3b3897cf30b9850d6",
+   "method": "models.heads.pls_glm",
+   "not_executed": [
+    "cli-binding",
+    "cli-cpp-blas-omp",
+    "cli-cpp-blas-on",
+    "cli-cpp-cuda-on",
+    "cli-cpp-omp-on",
+    "cli-methods-blas-omp",
+    "cli-methods-blas-on",
+    "cli-methods-cuda-on",
+    "cli-methods-dev-release",
+    "cli-methods-omp-on",
+    "cli-regression-js-wasm-dev-release",
+    "cli-regression-octave-blas-omp",
+    "cli-regression-octave-blas-on",
+    "cli-regression-octave-cuda-on",
+    "cli-regression-octave-dev-release",
+    "cli-regression-octave-omp-on",
+    "cli-regression-python-blas-omp",
+    "cli-regression-python-blas-on",
+    "cli-regression-python-cuda-on",
+    "cli-regression-python-dev-release",
+    "cli-regression-python-omp-on",
+    "cli-regression-r-blas-omp",
+    "cli-regression-r-blas-on",
+    "cli-regression-r-cuda-on",
+    "cli-regression-r-dev-release",
+    "cli-regression-r-omp-on",
+    "cli-regression-rust-dynamic-blas-omp",
+    "cli-regression-rust-dynamic-blas-on",
+    "cli-regression-rust-dynamic-cuda-on",
+    "cli-regression-rust-dynamic-dev-release",
+    "cli-regression-rust-dynamic-omp-on",
+    "cli-regression-rust-linked-blas-omp",
+    "cli-regression-rust-linked-blas-on",
+    "cli-regression-rust-linked-cuda-on",
+    "cli-regression-rust-linked-dev-release",
+    "cli-regression-rust-linked-omp-on",
+    "sdk-binding",
+    "sdk-cpp-blas-omp",
+    "sdk-cpp-blas-on",
+    "sdk-cpp-cuda-on",
+    "sdk-cpp-dev-release",
+    "sdk-cpp-omp-on",
+    "sdk-methods-blas-omp",
+    "sdk-methods-blas-on",
+    "sdk-methods-cuda-on",
+    "sdk-methods-dev-release",
+    "sdk-methods-omp-on",
+    "sdk-reference-dev-release",
+    "sdk-regression-js-wasm-dev-release",
+    "sdk-regression-octave-blas-omp",
+    "sdk-regression-octave-blas-on",
+    "sdk-regression-octave-cuda-on",
+    "sdk-regression-octave-dev-release",
+    "sdk-regression-octave-omp-on",
+    "sdk-regression-python-blas-omp",
+    "sdk-regression-python-blas-on",
+    "sdk-regression-python-cuda-on",
+    "sdk-regression-python-dev-release",
+    "sdk-regression-python-omp-on",
+    "sdk-regression-r-blas-omp",
+    "sdk-regression-r-blas-on",
+    "sdk-regression-r-cuda-on",
+    "sdk-regression-r-dev-release",
+    "sdk-regression-r-omp-on",
+    "sdk-regression-rust-dynamic-blas-omp",
+    "sdk-regression-rust-dynamic-blas-on",
+    "sdk-regression-rust-dynamic-cuda-on",
+    "sdk-regression-rust-dynamic-dev-release",
+    "sdk-regression-rust-dynamic-omp-on",
+    "sdk-regression-rust-linked-blas-omp",
+    "sdk-regression-rust-linked-blas-on",
+    "sdk-regression-rust-linked-cuda-on",
+    "sdk-regression-rust-linked-dev-release",
+    "sdk-regression-rust-linked-omp-on"
+   ],
+   "operands": {
+    "cli-cpp-dev-release": {
+     "archived_output_sha256": "4887ce054baf0b84542d50fe15e8bda1608dd9b9e02fcd772d8211f8e4c0d706",
+     "candidate_output_sha256": "aef77ba1d77fc53f8a651958d2ce227890426d9f50222a5a8b732b3956febb5a",
+     "implementation": "n4m C++",
+     "reproduces_archive": false,
+     "role": "native"
+    },
+    "cli-reference-dev-release": {
+     "archived_output_sha256": "c9d2c834c7d0d78a17b77de5d2054be748af6e0c174ef7cc31c556f6967677a6",
+     "candidate_output_sha256": "c9d2c834c7d0d78a17b77de5d2054be748af6e0c174ef7cc31c556f6967677a6",
+     "implementation": "plsRglm::plsRglm",
+     "reproduces_archive": true,
+     "role": "reference"
+    },
+    "sdk-cpp-dev-release": {
+     "archived_output_sha256": "4887ce054baf0b84542d50fe15e8bda1608dd9b9e02fcd772d8211f8e4c0d706",
+     "executed": false,
+     "implementation": "n4m C++",
+     "role": "native"
+    },
+    "sdk-reference-dev-release": {
+     "archived_output_sha256": "c9d2c834c7d0d78a17b77de5d2054be748af6e0c174ef7cc31c556f6967677a6",
+     "executed": false,
+     "implementation": "plsRglm::plsRglm",
+     "role": "reference"
+    }
+   },
+   "routes": {
+    "cli": "paired R regression driver (cli)"
+   },
+   "scenario": "poisson_glm_holdout_v1-44x28"
+  },
+  {
+   "comparisons": [
+    {
+     "archived": {
+      "score": 1.401813537844701,
+      "status": "fail"
+     },
+     "candidate": {
+      "basis": "both operands executed with the candidate",
+      "rms_ratio": 0.001767274701504371,
+      "score": 0.8620178979822432,
+      "status": "pass",
+      "within_budget": true
+     },
+     "left": "cli-cpp-dev-release",
+     "metric": "Relative RMSE",
+     "mode": "cli",
+     "right": "cli-reference-dev-release"
+    },
+    {
+     "archived": {
+      "score": 42.717690624633455,
+      "status": "fail"
+     },
+     "candidate": {
+      "basis": "both operands executed with the candidate",
+      "rms_ratio": 0.004193201268689884,
+      "score": 25.587967074488475,
+      "status": "fail",
+      "within_budget": false
+     },
+     "left": "cli-cpp-dev-release",
+     "metric": "Maximum fold relative RMSE",
+     "mode": "cli",
+     "right": "cli-reference-dev-release"
+    },
+    {
+     "archived": {
+      "score": 1.401813537844701,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "sdk-cpp-dev-release",
+     "metric": "Relative RMSE",
+     "mode": "sdk",
+     "right": "sdk-reference-dev-release"
+    },
+    {
+     "archived": {
+      "score": 42.717690624633455,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "sdk-cpp-dev-release",
+     "metric": "Maximum fold relative RMSE",
+     "mode": "sdk",
+     "right": "sdk-reference-dev-release"
+    }
+   ],
+   "exact_control": {
+    "archived_methods": {
+     "fold_scores": [
+      0.2989077593128152,
+      31.627970051580125
+     ],
+     "heldout_score": 0.6985917401385782
+    },
+    "arithmetic": "60-digit decimal from the exact binary64 fixture values",
+    "candidate_methods": {
+     "fold_scores": [
+      0.0001186954229809005,
+      0.0015066016212582321
+     ],
+     "heldout_score": 0.0002312942256562978
+    },
+    "operation": "sigmoid Gram, training-mean centring, single-response PLS on the centred Gram",
+    "reference": {
+     "fold_scores": [
+      0.2998418406849693,
+      25.58924477029571
+     ],
+     "heldout_score": 0.8622491922822269
+    }
+   },
+   "fixture_sha256": "24bdb381c56f2eb89b4c236b691293d101400e740a55034a0b05de19cef0bfb8",
+   "method": "models.pls.kernel",
+   "not_executed": [
+    "cli-binding",
+    "cli-cpp-blas-omp",
+    "cli-cpp-blas-on",
+    "cli-cpp-cuda-on",
+    "cli-cpp-omp-on",
+    "cli-methods-blas-omp",
+    "cli-methods-blas-on",
+    "cli-methods-cuda-on",
+    "cli-methods-dev-release",
+    "cli-methods-omp-on",
+    "cli-regression-js-wasm-dev-release",
+    "cli-regression-octave-blas-omp",
+    "cli-regression-octave-blas-on",
+    "cli-regression-octave-cuda-on",
+    "cli-regression-octave-dev-release",
+    "cli-regression-octave-omp-on",
+    "cli-regression-python-blas-omp",
+    "cli-regression-python-blas-on",
+    "cli-regression-python-cuda-on",
+    "cli-regression-python-dev-release",
+    "cli-regression-python-omp-on",
+    "cli-regression-r-blas-omp",
+    "cli-regression-r-blas-on",
+    "cli-regression-r-cuda-on",
+    "cli-regression-r-dev-release",
+    "cli-regression-r-omp-on",
+    "cli-regression-rust-dynamic-blas-omp",
+    "cli-regression-rust-dynamic-blas-on",
+    "cli-regression-rust-dynamic-cuda-on",
+    "cli-regression-rust-dynamic-dev-release",
+    "cli-regression-rust-dynamic-omp-on",
+    "cli-regression-rust-linked-blas-omp",
+    "cli-regression-rust-linked-blas-on",
+    "cli-regression-rust-linked-cuda-on",
+    "cli-regression-rust-linked-dev-release",
+    "cli-regression-rust-linked-omp-on",
+    "sdk-binding",
+    "sdk-cpp-blas-omp",
+    "sdk-cpp-blas-on",
+    "sdk-cpp-cuda-on",
+    "sdk-cpp-dev-release",
+    "sdk-cpp-omp-on",
+    "sdk-methods-blas-omp",
+    "sdk-methods-blas-on",
+    "sdk-methods-cuda-on",
+    "sdk-methods-dev-release",
+    "sdk-methods-omp-on",
+    "sdk-reference-dev-release",
+    "sdk-regression-js-wasm-dev-release",
+    "sdk-regression-octave-blas-omp",
+    "sdk-regression-octave-blas-on",
+    "sdk-regression-octave-cuda-on",
+    "sdk-regression-octave-dev-release",
+    "sdk-regression-octave-omp-on",
+    "sdk-regression-python-blas-omp",
+    "sdk-regression-python-blas-on",
+    "sdk-regression-python-cuda-on",
+    "sdk-regression-python-dev-release",
+    "sdk-regression-python-omp-on",
+    "sdk-regression-r-blas-omp",
+    "sdk-regression-r-blas-on",
+    "sdk-regression-r-cuda-on",
+    "sdk-regression-r-dev-release",
+    "sdk-regression-r-omp-on",
+    "sdk-regression-rust-dynamic-blas-omp",
+    "sdk-regression-rust-dynamic-blas-on",
+    "sdk-regression-rust-dynamic-cuda-on",
+    "sdk-regression-rust-dynamic-dev-release",
+    "sdk-regression-rust-dynamic-omp-on",
+    "sdk-regression-rust-linked-blas-omp",
+    "sdk-regression-rust-linked-blas-on",
+    "sdk-regression-rust-linked-cuda-on",
+    "sdk-regression-rust-linked-dev-release",
+    "sdk-regression-rust-linked-omp-on"
+   ],
+   "operands": {
+    "cli-cpp-dev-release": {
+     "archived_output_sha256": "67fb93b6c1e4f0586ea1b262a4db7fda10106748712f375859e8e1a0878e59fd",
+     "candidate_output_sha256": "7a7a0d56ca3d5f25f624cbdb3681b8902ea3df7b29f64db91e1e47b2e98f392d",
+     "implementation": "n4m C++",
+     "reproduces_archive": false,
+     "role": "native"
+    },
+    "cli-reference-dev-release": {
+     "archived_output_sha256": "b4a58396e0b72a71096c1b3abe19aa5ed3563a8042b5e4da1eeebee831936d7a",
+     "candidate_output_sha256": "b4a58396e0b72a71096c1b3abe19aa5ed3563a8042b5e4da1eeebee831936d7a",
+     "implementation": "kernlab kernelMatrix and pls::plsr on the centered Gram design",
+     "reproduces_archive": true,
+     "role": "reference"
+    },
+    "sdk-cpp-dev-release": {
+     "archived_output_sha256": "67fb93b6c1e4f0586ea1b262a4db7fda10106748712f375859e8e1a0878e59fd",
+     "executed": false,
+     "implementation": "n4m C++",
+     "role": "native"
+    },
+    "sdk-reference-dev-release": {
+     "archived_output_sha256": "b4a58396e0b72a71096c1b3abe19aa5ed3563a8042b5e4da1eeebee831936d7a",
+     "executed": false,
+     "implementation": "kernlab kernelMatrix and pls::plsr on the centered Gram design",
+     "role": "reference"
+    }
+   },
+   "routes": {
+    "cli": "paired R regression driver (cli)"
+   },
+   "scenario": "kernel_pls-wide-sigmoid-v1"
+  },
+  {
+   "comparisons": [
+    {
+     "archived": {
+      "score": 1.401813537844701,
+      "status": "fail"
+     },
+     "candidate": {
+      "basis": "both operands executed with the candidate",
+      "rms_ratio": 0.001767274701504371,
+      "score": 0.8620178979822432,
+      "status": "pass",
+      "within_budget": true
+     },
+     "left": "cli-cpp-dev-release",
+     "metric": "Relative RMSE",
+     "mode": "cli",
+     "right": "cli-reference-dev-release"
+    },
+    {
+     "archived": {
+      "score": 42.717690624633455,
+      "status": "fail"
+     },
+     "candidate": {
+      "basis": "both operands executed with the candidate",
+      "rms_ratio": 0.004193201268689884,
+      "score": 25.587967074488475,
+      "status": "fail",
+      "within_budget": false
+     },
+     "left": "cli-cpp-dev-release",
+     "metric": "Maximum fold relative RMSE",
+     "mode": "cli",
+     "right": "cli-reference-dev-release"
+    },
+    {
+     "archived": {
+      "score": 1.401813537844701,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "sdk-cpp-dev-release",
+     "metric": "Relative RMSE",
+     "mode": "sdk",
+     "right": "sdk-reference-dev-release"
+    },
+    {
+     "archived": {
+      "score": 42.717690624633455,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "sdk-cpp-dev-release",
+     "metric": "Maximum fold relative RMSE",
+     "mode": "sdk",
+     "right": "sdk-reference-dev-release"
+    }
+   ],
+   "exact_control": {
+    "archived_methods": {
+     "fold_scores": [
+      0.2989077593128152,
+      31.627970051580125
+     ],
+     "heldout_score": 0.6985917401385782
+    },
+    "arithmetic": "60-digit decimal from the exact binary64 fixture values",
+    "candidate_methods": {
+     "fold_scores": [
+      0.0001186954229809005,
+      0.0015066016212582321
+     ],
+     "heldout_score": 0.0002312942256562978
+    },
+    "operation": "sigmoid Gram, training-mean centring, single-response PLS on the centred Gram",
+    "reference": {
+     "fold_scores": [
+      0.2998418406849693,
+      25.58924477029571
+     ],
+     "heldout_score": 0.8622491922822269
+    }
+   },
+   "fixture_sha256": "24bdb381c56f2eb89b4c236b691293d101400e740a55034a0b05de19cef0bfb8",
+   "method": "models.pls.kernel",
+   "not_executed": [
+    "cli-binding",
+    "cli-cpp-blas-omp",
+    "cli-cpp-blas-on",
+    "cli-cpp-cuda-on",
+    "cli-cpp-omp-on",
+    "cli-methods-blas-omp",
+    "cli-methods-blas-on",
+    "cli-methods-cuda-on",
+    "cli-methods-dev-release",
+    "cli-methods-omp-on",
+    "cli-regression-js-wasm-dev-release",
+    "cli-regression-octave-blas-omp",
+    "cli-regression-octave-blas-on",
+    "cli-regression-octave-cuda-on",
+    "cli-regression-octave-dev-release",
+    "cli-regression-octave-omp-on",
+    "cli-regression-python-blas-omp",
+    "cli-regression-python-blas-on",
+    "cli-regression-python-cuda-on",
+    "cli-regression-python-dev-release",
+    "cli-regression-python-omp-on",
+    "cli-regression-r-blas-omp",
+    "cli-regression-r-blas-on",
+    "cli-regression-r-cuda-on",
+    "cli-regression-r-dev-release",
+    "cli-regression-r-omp-on",
+    "cli-regression-rust-dynamic-blas-omp",
+    "cli-regression-rust-dynamic-blas-on",
+    "cli-regression-rust-dynamic-cuda-on",
+    "cli-regression-rust-dynamic-dev-release",
+    "cli-regression-rust-dynamic-omp-on",
+    "cli-regression-rust-linked-blas-omp",
+    "cli-regression-rust-linked-blas-on",
+    "cli-regression-rust-linked-cuda-on",
+    "cli-regression-rust-linked-dev-release",
+    "cli-regression-rust-linked-omp-on",
+    "sdk-binding",
+    "sdk-cpp-blas-omp",
+    "sdk-cpp-blas-on",
+    "sdk-cpp-cuda-on",
+    "sdk-cpp-dev-release",
+    "sdk-cpp-omp-on",
+    "sdk-methods-blas-omp",
+    "sdk-methods-blas-on",
+    "sdk-methods-cuda-on",
+    "sdk-methods-dev-release",
+    "sdk-methods-omp-on",
+    "sdk-reference-dev-release",
+    "sdk-regression-js-wasm-dev-release",
+    "sdk-regression-octave-blas-omp",
+    "sdk-regression-octave-blas-on",
+    "sdk-regression-octave-cuda-on",
+    "sdk-regression-octave-dev-release",
+    "sdk-regression-octave-omp-on",
+    "sdk-regression-python-blas-omp",
+    "sdk-regression-python-blas-on",
+    "sdk-regression-python-cuda-on",
+    "sdk-regression-python-dev-release",
+    "sdk-regression-python-omp-on",
+    "sdk-regression-r-blas-omp",
+    "sdk-regression-r-blas-on",
+    "sdk-regression-r-cuda-on",
+    "sdk-regression-r-dev-release",
+    "sdk-regression-r-omp-on",
+    "sdk-regression-rust-dynamic-blas-omp",
+    "sdk-regression-rust-dynamic-blas-on",
+    "sdk-regression-rust-dynamic-cuda-on",
+    "sdk-regression-rust-dynamic-dev-release",
+    "sdk-regression-rust-dynamic-omp-on",
+    "sdk-regression-rust-linked-blas-omp",
+    "sdk-regression-rust-linked-blas-on",
+    "sdk-regression-rust-linked-cuda-on",
+    "sdk-regression-rust-linked-dev-release",
+    "sdk-regression-rust-linked-omp-on"
+   ],
+   "operands": {
+    "cli-cpp-dev-release": {
+     "archived_output_sha256": "67fb93b6c1e4f0586ea1b262a4db7fda10106748712f375859e8e1a0878e59fd",
+     "candidate_output_sha256": "7a7a0d56ca3d5f25f624cbdb3681b8902ea3df7b29f64db91e1e47b2e98f392d",
+     "implementation": "n4m C++",
+     "reproduces_archive": false,
+     "role": "native"
+    },
+    "cli-reference-dev-release": {
+     "archived_output_sha256": "b4a58396e0b72a71096c1b3abe19aa5ed3563a8042b5e4da1eeebee831936d7a",
+     "candidate_output_sha256": "b4a58396e0b72a71096c1b3abe19aa5ed3563a8042b5e4da1eeebee831936d7a",
+     "implementation": "kernlab kernelMatrix and pls::plsr on the centered Gram design",
+     "reproduces_archive": true,
+     "role": "reference"
+    },
+    "sdk-cpp-dev-release": {
+     "archived_output_sha256": "67fb93b6c1e4f0586ea1b262a4db7fda10106748712f375859e8e1a0878e59fd",
+     "executed": false,
+     "implementation": "n4m C++",
+     "role": "native"
+    },
+    "sdk-reference-dev-release": {
+     "archived_output_sha256": "b4a58396e0b72a71096c1b3abe19aa5ed3563a8042b5e4da1eeebee831936d7a",
+     "executed": false,
+     "implementation": "kernlab kernelMatrix and pls::plsr on the centered Gram design",
+     "role": "reference"
+    }
+   },
+   "routes": {
+    "cli": "paired R regression driver (cli)"
+   },
+   "scenario": "kernel_pls-wide-sigmoid-v1-matched-routes"
+  },
+  {
+   "comparisons": [
+    {
+     "archived": {
+      "score": 5.761289876645935,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "cli-native-dev-release",
+     "metric": "Maximum absolute error",
+     "mode": "cli",
+     "right": "cli-reference-dev-release"
+    },
+    {
+     "archived": {
+      "score": 5.761289876645935,
+      "status": "fail"
+     },
+     "candidate": {
+      "basis": "both operands executed with the candidate",
+      "score": 0.09660518782928255,
+      "status": "pass",
+      "within_budget": true
+     },
+     "left": "sdk-native-dev-release",
+     "metric": "Maximum absolute error",
+     "mode": "sdk",
+     "right": "sdk-reference-dev-release"
+    }
+   ],
+   "fixture_sha256": "812cee824baa0ad098231b85280c07ddc2e50eee0233af4e22c4b3bb2b3a5470",
+   "method": "models.multiblock.on_pls",
+   "not_executed": [
+    "cli-binding-blas-omp",
+    "cli-binding-blas-on",
+    "cli-binding-cuda-on",
+    "cli-binding-dev-release",
+    "cli-binding-omp-on",
+    "cli-js-wasm-diagnostic-dev-release",
+    "cli-native-dev-release",
+    "cli-octave-diagnostic-blas-omp",
+    "cli-octave-diagnostic-blas-on",
+    "cli-octave-diagnostic-cuda-on",
+    "cli-octave-diagnostic-dev-release",
+    "cli-octave-diagnostic-omp-on",
+    "cli-r-diagnostic-blas-omp",
+    "cli-r-diagnostic-blas-on",
+    "cli-r-diagnostic-cuda-on",
+    "cli-r-diagnostic-dev-release",
+    "cli-r-diagnostic-omp-on",
+    "cli-reference-dev-release",
+    "cli-rust-dynamic-diagnostic-blas-omp",
+    "cli-rust-dynamic-diagnostic-blas-on",
+    "cli-rust-dynamic-diagnostic-cuda-on",
+    "cli-rust-dynamic-diagnostic-dev-release",
+    "cli-rust-dynamic-diagnostic-omp-on",
+    "cli-rust-linked-diagnostic-blas-omp",
+    "cli-rust-linked-diagnostic-blas-on",
+    "cli-rust-linked-diagnostic-cuda-on",
+    "cli-rust-linked-diagnostic-dev-release",
+    "cli-rust-linked-diagnostic-omp-on",
+    "cli-variant-blas-omp",
+    "cli-variant-blas-on",
+    "cli-variant-cuda-on",
+    "cli-variant-omp-on",
+    "sdk-binding-blas-omp",
+    "sdk-binding-blas-on",
+    "sdk-binding-cuda-on",
+    "sdk-binding-dev-release",
+    "sdk-binding-omp-on",
+    "sdk-js-wasm-diagnostic-dev-release",
+    "sdk-octave-diagnostic-blas-omp",
+    "sdk-octave-diagnostic-blas-on",
+    "sdk-octave-diagnostic-cuda-on",
+    "sdk-octave-diagnostic-dev-release",
+    "sdk-octave-diagnostic-omp-on",
+    "sdk-r-diagnostic-blas-omp",
+    "sdk-r-diagnostic-blas-on",
+    "sdk-r-diagnostic-cuda-on",
+    "sdk-r-diagnostic-dev-release",
+    "sdk-r-diagnostic-omp-on",
+    "sdk-rust-dynamic-diagnostic-blas-omp",
+    "sdk-rust-dynamic-diagnostic-blas-on",
+    "sdk-rust-dynamic-diagnostic-cuda-on",
+    "sdk-rust-dynamic-diagnostic-dev-release",
+    "sdk-rust-dynamic-diagnostic-omp-on",
+    "sdk-rust-linked-diagnostic-blas-omp",
+    "sdk-rust-linked-diagnostic-blas-on",
+    "sdk-rust-linked-diagnostic-cuda-on",
+    "sdk-rust-linked-diagnostic-dev-release",
+    "sdk-rust-linked-diagnostic-omp-on",
+    "sdk-variant-blas-omp",
+    "sdk-variant-blas-on",
+    "sdk-variant-cuda-on",
+    "sdk-variant-omp-on"
+   ],
+   "operands": {
+    "cli-native-dev-release": {
+     "archived_output_sha256": "bdf120abfc109337917217472eb65d00ad9ad15536c76464d3133529ec25922a",
+     "executed": false,
+     "implementation": "n4m C++",
+     "role": "native"
+    },
+    "cli-reference-dev-release": {
+     "archived_output_sha256": "f42b8ab8deeee26d48d14ae3cc8754c340f7a979269c2494dbb1b35481b8191b",
+     "executed": false,
+     "implementation": "OnPLS.estimators.OnPLS",
+     "role": "reference"
+    },
+    "sdk-native-dev-release": {
+     "archived_output_sha256": "bdf120abfc109337917217472eb65d00ad9ad15536c76464d3133529ec25922a",
+     "candidate_output_sha256": "bdf120abfc109337917217472eb65d00ad9ad15536c76464d3133529ec25922a",
+     "implementation": "n4m C++",
+     "reproduces_archive": true,
+     "role": "native"
+    },
+    "sdk-reference-dev-release": {
+     "archived_output_sha256": "f42b8ab8deeee26d48d14ae3cc8754c340f7a979269c2494dbb1b35481b8191b",
+     "candidate_output_sha256": "2cde44998af2986a5f3a58b16163d267f16f96eb73bb6b7117010cbcba210109",
+     "implementation": "OnPLS.estimators.OnPLS",
+     "reproduces_archive": false,
+     "role": "reference"
+    }
+   },
+   "routes": {
+    "sdk": "public Python SDK fixture driver"
+   },
+   "scenario": "calibration-block0-9127-v1"
+  },
+  {
+   "comparisons": [
+    {
+     "archived": {
+      "score": 68.83504473972351,
+      "status": "fail"
+     },
+     "candidate": {
+      "basis": "candidate operand versus the archived C++ composition (not executed again)",
+      "rms_ratio": 0.0,
+      "score": 0.0,
+      "status": "pass",
+      "within_budget": true
+     },
+     "left": "cli-methods",
+     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "mode": "cli",
+     "right": "cli-cpp-composed-dev-release"
+    },
+    {
+     "archived": {
+      "score": 1.2513358365660583,
+      "status": "fail"
+     },
+     "candidate": {
+      "basis": "candidate operand versus the archived C++ composition (not executed again)",
+      "rms_ratio": 0.0,
+      "score": 0.0,
+      "status": "pass",
+      "within_budget": true
+     },
+     "left": "cli-methods",
+     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "mode": "cli",
+     "right": "cli-cpp-composed-dev-release"
+    },
+    {
+     "archived": {
+      "score": 68.78798231606929,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "cli-python-nested-blas-on",
+     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "mode": "cli",
+     "right": "cli-cpp-composed-dev-release"
+    },
+    {
+     "archived": {
+      "score": 1.2442434264624977,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "cli-python-nested-blas-on",
+     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "mode": "cli",
+     "right": "cli-cpp-composed-dev-release"
+    },
+    {
+     "archived": {
+      "score": 68.83504473972351,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "cli-python-nested-omp-on",
+     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "mode": "cli",
+     "right": "cli-cpp-composed-dev-release"
+    },
+    {
+     "archived": {
+      "score": 1.2513358365660583,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "cli-python-nested-omp-on",
+     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "mode": "cli",
+     "right": "cli-cpp-composed-dev-release"
+    },
+    {
+     "archived": {
+      "score": 68.78798231606929,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "cli-python-nested-blas-omp",
+     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "mode": "cli",
+     "right": "cli-cpp-composed-dev-release"
+    },
+    {
+     "archived": {
+      "score": 1.2442434264624977,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "cli-python-nested-blas-omp",
+     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "mode": "cli",
+     "right": "cli-cpp-composed-dev-release"
+    },
+    {
+     "archived": {
+      "score": 68.82597297842185,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "cli-python-nested-cuda-on",
+     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "mode": "cli",
+     "right": "cli-cpp-composed-dev-release"
+    },
+    {
+     "archived": {
+      "score": 1.2388248251433776,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "cli-python-nested-cuda-on",
+     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "mode": "cli",
+     "right": "cli-cpp-composed-dev-release"
+    },
+    {
+     "archived": {
+      "score": 68.83504473972351,
+      "status": "fail"
+     },
+     "candidate": {
+      "basis": "candidate operand versus the archived C++ composition (not executed again)",
+      "rms_ratio": 0.0,
+      "score": 0.0,
+      "status": "pass",
+      "within_budget": true
+     },
+     "left": "sdk-methods",
+     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "mode": "sdk",
+     "right": "sdk-cpp-nested-dev-release"
+    },
+    {
+     "archived": {
+      "score": 1.2513358365660583,
+      "status": "fail"
+     },
+     "candidate": {
+      "basis": "candidate operand versus the archived C++ composition (not executed again)",
+      "rms_ratio": 0.0,
+      "score": 0.0,
+      "status": "pass",
+      "within_budget": true
+     },
+     "left": "sdk-methods",
+     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "mode": "sdk",
+     "right": "sdk-cpp-nested-dev-release"
+    },
+    {
+     "archived": {
+      "score": 68.78798231606929,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "sdk-python-nested-blas-on",
+     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "mode": "sdk",
+     "right": "sdk-cpp-nested-dev-release"
+    },
+    {
+     "archived": {
+      "score": 1.2442434264624977,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "sdk-python-nested-blas-on",
+     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "mode": "sdk",
+     "right": "sdk-cpp-nested-dev-release"
+    },
+    {
+     "archived": {
+      "score": 68.83504473972351,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "sdk-python-nested-omp-on",
+     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "mode": "sdk",
+     "right": "sdk-cpp-nested-dev-release"
+    },
+    {
+     "archived": {
+      "score": 1.2513358365660583,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "sdk-python-nested-omp-on",
+     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "mode": "sdk",
+     "right": "sdk-cpp-nested-dev-release"
+    },
+    {
+     "archived": {
+      "score": 68.78798231606929,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "sdk-python-nested-blas-omp",
+     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "mode": "sdk",
+     "right": "sdk-cpp-nested-dev-release"
+    },
+    {
+     "archived": {
+      "score": 1.2442434264624977,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "sdk-python-nested-blas-omp",
+     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "mode": "sdk",
+     "right": "sdk-cpp-nested-dev-release"
+    },
+    {
+     "archived": {
+      "score": 68.82597297842185,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "sdk-python-nested-cuda-on",
+     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "mode": "sdk",
+     "right": "sdk-cpp-nested-dev-release"
+    },
+    {
+     "archived": {
+      "score": 1.2388248251433776,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "sdk-python-nested-cuda-on",
+     "metric": "Maximum absolute error \u00b7 heldout_prediction",
+     "mode": "sdk",
+     "right": "sdk-cpp-nested-dev-release"
+    }
+   ],
+   "fixture_sha256": "a74f5203313311a09f085608df76db5fdd7e7848c6f6628591d1fdc5dcc297fc",
+   "method": "aom_pop.linear_ridge_stack",
+   "not_executed": [
+    "cli-cpp-composed-blas-omp",
+    "cli-cpp-composed-blas-on",
+    "cli-cpp-composed-cuda-on",
+    "cli-cpp-composed-dev-release",
+    "cli-cpp-composed-omp-on",
+    "cli-octave-nested-blas-omp",
+    "cli-octave-nested-blas-on",
+    "cli-octave-nested-cuda-on",
+    "cli-octave-nested-dev-release",
+    "cli-octave-nested-omp-on",
+    "cli-python-nested-blas-omp",
+    "cli-python-nested-blas-on",
+    "cli-python-nested-cuda-on",
+    "cli-python-nested-omp-on",
+    "cli-r-nested-blas-omp",
+    "cli-r-nested-blas-on",
+    "cli-r-nested-cuda-on",
+    "cli-r-nested-dev-release",
+    "cli-r-nested-omp-on",
+    "cli-rust-dynamic-nested-blas-omp",
+    "cli-rust-dynamic-nested-blas-on",
+    "cli-rust-dynamic-nested-cuda-on",
+    "cli-rust-dynamic-nested-dev-release",
+    "cli-rust-dynamic-nested-omp-on",
+    "cli-rust-linked-nested-blas-omp",
+    "cli-rust-linked-nested-blas-on",
+    "cli-rust-linked-nested-cuda-on",
+    "cli-rust-linked-nested-dev-release",
+    "cli-rust-linked-nested-omp-on",
+    "cli-wasm-nested-dev-release",
+    "sdk-cpp-nested-blas-omp",
+    "sdk-cpp-nested-blas-on",
+    "sdk-cpp-nested-cuda-on",
+    "sdk-cpp-nested-dev-release",
+    "sdk-cpp-nested-omp-on",
+    "sdk-octave-nested-blas-omp",
+    "sdk-octave-nested-blas-on",
+    "sdk-octave-nested-cuda-on",
+    "sdk-octave-nested-dev-release",
+    "sdk-octave-nested-omp-on",
+    "sdk-python-nested-blas-omp",
+    "sdk-python-nested-blas-on",
+    "sdk-python-nested-cuda-on",
+    "sdk-python-nested-omp-on",
+    "sdk-r-nested-blas-omp",
+    "sdk-r-nested-blas-on",
+    "sdk-r-nested-cuda-on",
+    "sdk-r-nested-dev-release",
+    "sdk-r-nested-omp-on",
+    "sdk-rust-dynamic-nested-blas-omp",
+    "sdk-rust-dynamic-nested-blas-on",
+    "sdk-rust-dynamic-nested-cuda-on",
+    "sdk-rust-dynamic-nested-dev-release",
+    "sdk-rust-dynamic-nested-omp-on",
+    "sdk-rust-linked-nested-blas-omp",
+    "sdk-rust-linked-nested-blas-on",
+    "sdk-rust-linked-nested-cuda-on",
+    "sdk-rust-linked-nested-dev-release",
+    "sdk-rust-linked-nested-omp-on",
+    "sdk-wasm-nested-dev-release"
+   ],
+   "operands": {
+    "cli-cpp-composed-dev-release": {
+     "archived_output_sha256": "aa26760528b3e6f496e3350da5d02c51a337e0f13b131c0aaaf41bd1855c6e8b",
+     "executed": false,
+     "implementation": "C++ Methods roles with DAG-ML scheduling",
+     "role": "native"
+    },
+    "cli-methods": {
+     "archived_output_sha256": "6f5c48f272695d2cfc50ea13ca6e6adf7f28ba068467cc4dc46ecf692503feea",
+     "candidate_output_sha256": "aa26760528b3e6f496e3350da5d02c51a337e0f13b131c0aaaf41bd1855c6e8b",
+     "implementation": "n4m._impl.linear_ridge_stack.LinearRidgeStackRegressor",
+     "reproduces_archive": false,
+     "role": "binding"
+    },
+    "cli-python-nested-blas-omp": {
+     "archived_output_sha256": "10c111e56b713268c4fbb11c57c5ade8030f0de0628397b6a1f3f4bbce64a3b1",
+     "executed": false,
+     "implementation": "n4m \u00b7 Python",
+     "role": "binding"
+    },
+    "cli-python-nested-blas-on": {
+     "archived_output_sha256": "10c111e56b713268c4fbb11c57c5ade8030f0de0628397b6a1f3f4bbce64a3b1",
+     "executed": false,
+     "implementation": "n4m \u00b7 Python",
+     "role": "binding"
+    },
+    "cli-python-nested-cuda-on": {
+     "archived_output_sha256": "f00585d459aa31e3f7cea8a4960e184bd3d369905e67db8bda46f98b58d8a3f2",
+     "executed": false,
+     "implementation": "n4m \u00b7 Python",
+     "role": "binding"
+    },
+    "cli-python-nested-omp-on": {
+     "archived_output_sha256": "6f5c48f272695d2cfc50ea13ca6e6adf7f28ba068467cc4dc46ecf692503feea",
+     "executed": false,
+     "implementation": "n4m \u00b7 Python",
+     "role": "binding"
+    },
+    "sdk-cpp-nested-dev-release": {
+     "archived_output_sha256": "aa26760528b3e6f496e3350da5d02c51a337e0f13b131c0aaaf41bd1855c6e8b",
+     "executed": false,
+     "implementation": "C++ Methods roles with DAG-ML scheduling",
+     "role": "native"
+    },
+    "sdk-methods": {
+     "archived_output_sha256": "6f5c48f272695d2cfc50ea13ca6e6adf7f28ba068467cc4dc46ecf692503feea",
+     "candidate_output_sha256": "aa26760528b3e6f496e3350da5d02c51a337e0f13b131c0aaaf41bd1855c6e8b",
+     "implementation": "n4m._impl.linear_ridge_stack.LinearRidgeStackRegressor",
+     "reproduces_archive": false,
+     "role": "binding"
+    },
+    "sdk-python-nested-blas-omp": {
+     "archived_output_sha256": "10c111e56b713268c4fbb11c57c5ade8030f0de0628397b6a1f3f4bbce64a3b1",
+     "executed": false,
+     "implementation": "n4m \u00b7 Python",
+     "role": "binding"
+    },
+    "sdk-python-nested-blas-on": {
+     "archived_output_sha256": "10c111e56b713268c4fbb11c57c5ade8030f0de0628397b6a1f3f4bbce64a3b1",
+     "executed": false,
+     "implementation": "n4m \u00b7 Python",
+     "role": "binding"
+    },
+    "sdk-python-nested-cuda-on": {
+     "archived_output_sha256": "f00585d459aa31e3f7cea8a4960e184bd3d369905e67db8bda46f98b58d8a3f2",
+     "executed": false,
+     "implementation": "n4m \u00b7 Python",
+     "role": "binding"
+    },
+    "sdk-python-nested-omp-on": {
+     "archived_output_sha256": "6f5c48f272695d2cfc50ea13ca6e6adf7f28ba068467cc4dc46ecf692503feea",
+     "executed": false,
+     "implementation": "n4m \u00b7 Python",
+     "role": "binding"
+    }
+   },
+   "routes": {
+    "cli": "n4m Python stack estimator (direct)",
+    "sdk": "n4m Python stack estimator (dag-ml)"
+   },
+   "scenario": "default-single-response-sdk-v1"
+  },
+  {
+   "comparisons": [
+    {
+     "archived": {
+      "score": 1.7356861203436171,
+      "status": "fail"
+     },
+     "candidate": {
+      "basis": "candidate operand versus the archived C++ composition (not executed again)",
+      "rms_ratio": 0.0,
+      "score": 0.0,
+      "status": "pass",
+      "within_budget": true
+     },
+     "left": "cli-methods",
+     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "mode": "cli",
+     "right": "cli-cpp-composed-dev-release"
+    },
+    {
+     "archived": {
+      "score": 1.7727524058369182,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "cli-python-nested-blas-on",
+     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "mode": "cli",
+     "right": "cli-cpp-composed-dev-release"
+    },
+    {
+     "archived": {
+      "score": 1.7356861203436171,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "cli-python-nested-omp-on",
+     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "mode": "cli",
+     "right": "cli-cpp-composed-dev-release"
+    },
+    {
+     "archived": {
+      "score": 1.7727524058369182,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "cli-python-nested-blas-omp",
+     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "mode": "cli",
+     "right": "cli-cpp-composed-dev-release"
+    },
+    {
+     "archived": {
+      "score": 1.848749751522145,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "cli-python-nested-cuda-on",
+     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "mode": "cli",
+     "right": "cli-cpp-composed-dev-release"
+    },
+    {
+     "archived": {
+      "score": 1.7356861203436171,
+      "status": "fail"
+     },
+     "candidate": {
+      "basis": "candidate operand versus the archived C++ composition (not executed again)",
+      "rms_ratio": 0.0,
+      "score": 0.0,
+      "status": "pass",
+      "within_budget": true
+     },
+     "left": "sdk-methods",
+     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "mode": "sdk",
+     "right": "sdk-cpp-nested-dev-release"
+    },
+    {
+     "archived": {
+      "score": 1.7727524058369182,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "sdk-python-nested-blas-on",
+     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "mode": "sdk",
+     "right": "sdk-cpp-nested-dev-release"
+    },
+    {
+     "archived": {
+      "score": 1.7356861203436171,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "sdk-python-nested-omp-on",
+     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "mode": "sdk",
+     "right": "sdk-cpp-nested-dev-release"
+    },
+    {
+     "archived": {
+      "score": 1.7727524058369182,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "sdk-python-nested-blas-omp",
+     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "mode": "sdk",
+     "right": "sdk-cpp-nested-dev-release"
+    },
+    {
+     "archived": {
+      "score": 1.848749751522145,
+      "status": "fail"
+     },
+     "candidate": {
+      "status": "not executed"
+     },
+     "left": "sdk-python-nested-cuda-on",
+     "metric": "Maximum absolute error \u00b7 oof_prediction",
+     "mode": "sdk",
+     "right": "sdk-cpp-nested-dev-release"
+    }
+   ],
+   "fixture_sha256": "f611534d30c5f048a56606f207a7410724853222434026d59551ed8ff264cd99",
+   "method": "models.ensembles.moment_stack",
+   "not_executed": [
+    "cli-cpp-composed-blas-omp",
+    "cli-cpp-composed-blas-on",
+    "cli-cpp-composed-cuda-on",
+    "cli-cpp-composed-dev-release",
+    "cli-cpp-composed-omp-on",
+    "cli-octave-nested-blas-omp",
+    "cli-octave-nested-blas-on",
+    "cli-octave-nested-cuda-on",
+    "cli-octave-nested-dev-release",
+    "cli-octave-nested-omp-on",
+    "cli-python-nested-blas-omp",
+    "cli-python-nested-blas-on",
+    "cli-python-nested-cuda-on",
+    "cli-python-nested-omp-on",
+    "cli-r-nested-blas-omp",
+    "cli-r-nested-blas-on",
+    "cli-r-nested-cuda-on",
+    "cli-r-nested-dev-release",
+    "cli-r-nested-omp-on",
+    "cli-rust-dynamic-nested-blas-omp",
+    "cli-rust-dynamic-nested-blas-on",
+    "cli-rust-dynamic-nested-cuda-on",
+    "cli-rust-dynamic-nested-dev-release",
+    "cli-rust-dynamic-nested-omp-on",
+    "cli-rust-linked-nested-blas-omp",
+    "cli-rust-linked-nested-blas-on",
+    "cli-rust-linked-nested-cuda-on",
+    "cli-rust-linked-nested-dev-release",
+    "cli-rust-linked-nested-omp-on",
+    "cli-wasm-nested-dev-release",
+    "sdk-cpp-nested-blas-omp",
+    "sdk-cpp-nested-blas-on",
+    "sdk-cpp-nested-cuda-on",
+    "sdk-cpp-nested-dev-release",
+    "sdk-cpp-nested-omp-on",
+    "sdk-octave-nested-blas-omp",
+    "sdk-octave-nested-blas-on",
+    "sdk-octave-nested-cuda-on",
+    "sdk-octave-nested-dev-release",
+    "sdk-octave-nested-omp-on",
+    "sdk-python-nested-blas-omp",
+    "sdk-python-nested-blas-on",
+    "sdk-python-nested-cuda-on",
+    "sdk-python-nested-omp-on",
+    "sdk-r-nested-blas-omp",
+    "sdk-r-nested-blas-on",
+    "sdk-r-nested-cuda-on",
+    "sdk-r-nested-dev-release",
+    "sdk-r-nested-omp-on",
+    "sdk-rust-dynamic-nested-blas-omp",
+    "sdk-rust-dynamic-nested-blas-on",
+    "sdk-rust-dynamic-nested-cuda-on",
+    "sdk-rust-dynamic-nested-dev-release",
+    "sdk-rust-dynamic-nested-omp-on",
+    "sdk-rust-linked-nested-blas-omp",
+    "sdk-rust-linked-nested-blas-on",
+    "sdk-rust-linked-nested-cuda-on",
+    "sdk-rust-linked-nested-dev-release",
+    "sdk-rust-linked-nested-omp-on",
+    "sdk-wasm-nested-dev-release"
+   ],
+   "operands": {
+    "cli-cpp-composed-dev-release": {
+     "archived_output_sha256": "321f2802cbdffffaf4e51d0be156b5e7240de42d22b922f6a5fdc86b1b53346f",
+     "executed": false,
+     "implementation": "C++ Methods roles with DAG-ML scheduling",
+     "role": "native"
+    },
+    "cli-methods": {
+     "archived_output_sha256": "0f5460e64ef0328dd33bf55523a73f42833f40a999edc473121c8d7b81f02919",
+     "candidate_output_sha256": "321f2802cbdffffaf4e51d0be156b5e7240de42d22b922f6a5fdc86b1b53346f",
+     "implementation": "n4m._impl.native_sweeps.NativeMomentStackRegressor",
+     "reproduces_archive": false,
+     "role": "binding"
+    },
+    "cli-python-nested-blas-omp": {
+     "archived_output_sha256": "8a4df4a777261dad9e40d0f822c3a7a6532459ec81f1ce25b430369962036d78",
+     "executed": false,
+     "implementation": "n4m \u00b7 Python",
+     "role": "binding"
+    },
+    "cli-python-nested-blas-on": {
+     "archived_output_sha256": "8a4df4a777261dad9e40d0f822c3a7a6532459ec81f1ce25b430369962036d78",
+     "executed": false,
+     "implementation": "n4m \u00b7 Python",
+     "role": "binding"
+    },
+    "cli-python-nested-cuda-on": {
+     "archived_output_sha256": "2d02610abad84842f5be29f7a1ee039e28918e1f9dcd47939aa9304a5528887f",
+     "executed": false,
+     "implementation": "n4m \u00b7 Python",
+     "role": "binding"
+    },
+    "cli-python-nested-omp-on": {
+     "archived_output_sha256": "0f5460e64ef0328dd33bf55523a73f42833f40a999edc473121c8d7b81f02919",
+     "executed": false,
+     "implementation": "n4m \u00b7 Python",
+     "role": "binding"
+    },
+    "sdk-cpp-nested-dev-release": {
+     "archived_output_sha256": "321f2802cbdffffaf4e51d0be156b5e7240de42d22b922f6a5fdc86b1b53346f",
+     "executed": false,
+     "implementation": "C++ Methods roles with DAG-ML scheduling",
+     "role": "native"
+    },
+    "sdk-methods": {
+     "archived_output_sha256": "0f5460e64ef0328dd33bf55523a73f42833f40a999edc473121c8d7b81f02919",
+     "candidate_output_sha256": "321f2802cbdffffaf4e51d0be156b5e7240de42d22b922f6a5fdc86b1b53346f",
+     "implementation": "n4m._impl.native_sweeps.NativeMomentStackRegressor",
+     "reproduces_archive": false,
+     "role": "binding"
+    },
+    "sdk-python-nested-blas-omp": {
+     "archived_output_sha256": "8a4df4a777261dad9e40d0f822c3a7a6532459ec81f1ce25b430369962036d78",
+     "executed": false,
+     "implementation": "n4m \u00b7 Python",
+     "role": "binding"
+    },
+    "sdk-python-nested-blas-on": {
+     "archived_output_sha256": "8a4df4a777261dad9e40d0f822c3a7a6532459ec81f1ce25b430369962036d78",
+     "executed": false,
+     "implementation": "n4m \u00b7 Python",
+     "role": "binding"
+    },
+    "sdk-python-nested-cuda-on": {
+     "archived_output_sha256": "2d02610abad84842f5be29f7a1ee039e28918e1f9dcd47939aa9304a5528887f",
+     "executed": false,
+     "implementation": "n4m \u00b7 Python",
+     "role": "binding"
+    },
+    "sdk-python-nested-omp-on": {
+     "archived_output_sha256": "0f5460e64ef0328dd33bf55523a73f42833f40a999edc473121c8d7b81f02919",
+     "executed": false,
+     "implementation": "n4m \u00b7 Python",
+     "role": "binding"
+    }
+   },
+   "routes": {
+    "cli": "n4m Python stack estimator (direct)",
+    "sdk": "n4m Python stack estimator (dag-ml)"
+   },
+   "scenario": "default-joint-response-sdk-v1"
+  }
+ ],
+ "validation_policy": "nirs4all-methods.output-budgets.v1"
+}
