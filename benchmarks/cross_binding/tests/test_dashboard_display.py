@@ -38,7 +38,9 @@ def test_served_comparison_browser(published):
     from playwright.sync_api import sync_playwright
 
     with urlopen(f"{published}/") as response:
-        has_receipts = b'value="predict"' in response.read()
+        home = response.read()
+    has_campaign = b'id="method-comparison"' in home
+    has_receipts = b'value="predict"' in home
     for path in ("bench-data.json", "comparison-archive.json"):
         with pytest.raises(HTTPError, match="404"):
             urlopen(f"{published}/_static/{path}")
@@ -46,6 +48,9 @@ def test_served_comparison_browser(published):
         browser = runtime.chromium.launch(executable_path=os.getenv("N4M_TEST_CHROMIUM"))
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         try:
+            if has_campaign:
+                check_campaign_pages(page, published)
+                return
             page.goto(f"{published}/matrix.html?evidence=predict")
             with urlopen(f"{published}/_static/comparison-{'predict' if has_receipts else 'catalog'}.json") as response:
                 method_count = len(json.load(response)["methods"])
@@ -75,6 +80,41 @@ def test_served_comparison_browser(published):
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         finally:
             browser.close()
+
+
+def check_campaign_pages(page, published):
+    from playwright.sync_api import expect
+
+    with urlopen(f"{published}/_static/comparison-catalog.json") as response:
+        method_count = len(json.load(response)["methods"])
+    page.goto(f"{published}/")
+    expect(page.locator("#method-comparison .mcard")).to_have_count(method_count)
+    card = page.locator('[data-algo="preprocessing.baselines.beads"]')
+    expect(card.locator(".anchored-signature")).to_be_visible()
+    expect(card.locator(".anchored-reference")).to_be_visible()
+    doc_link = card.locator(".method-link")
+    doc = doc_link.get_attribute("href")
+    doc_link.focus()
+    page.keyboard.press("Enter")
+    expect(page).to_have_url(urljoin(f"{published}/", doc))
+    comparison = page.locator("details").filter(has_text="comparison").last
+    expect(comparison).to_be_attached()
+    assert comparison.get_attribute("open") is None
+
+    page.goto(f"{published}/")
+    card.locator(".n4mc-check-action").click()
+    expect(page.locator("#method-result-content")).to_be_visible()
+    for mode in ("cli", "sdk"):
+        panel = page.locator(f"[data-mode={mode}]")
+        expect(panel.locator(".campaign-detail-table tbody tr").first).to_be_visible()
+        expect(panel.locator(".method-result-chart > *").first).to_be_visible()
+
+    page.goto(f"{published}/validation.html")
+    expect(page.locator("tr[data-method]")).to_have_count(method_count)
+    page.locator('tr[data-method="preprocessing.baselines.beads"] .is-caveat').first.hover()
+    expect(page.locator("#validation-tooltip")).to_contain_text(re.compile(r"Δ.*ms", re.S))
+    page.locator("#validation-search").fill("beads")
+    expect(page.locator("tr[data-method]:visible")).to_have_count(1)
 
 
 
