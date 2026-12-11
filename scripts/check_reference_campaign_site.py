@@ -14,6 +14,7 @@ from statistics import geometric_mean, mean
 SCHEMA = "nirs4all-methods.anchored-campaign.v1"
 CLI_TIMINGS = "reference-cli-timings.json.gz"
 SDK_TIMINGS = "reference-sdk-timings.json.gz"
+RECHECKS = "campaign-failure-replay.json"
 OPERATOR_TIMING_FILES = (
     "reference-sdk-operator-timings.json.gz",
     "reference-sdk-operator-timings-drivers.json.gz",
@@ -34,6 +35,25 @@ def check(site: Path, expected_digest: str) -> None:
         raise ValueError(
             "The published campaign must attest the active numerical policy"
         )
+    rechecks = {}
+    recheck_path = report.with_name(RECHECKS)
+    has_rechecks = recheck_path.is_file()
+    if has_rechecks:
+        receipt = json.loads(recheck_path.read_bytes())
+        if (
+            receipt["schema"] != "nirs4all-methods.campaign-failure-replay.v1"
+            or receipt["campaign_sha256"] != expected_digest
+            or receipt["validation_policy"] != data["validation_policy"]
+        ):
+            raise ValueError("The published rechecks name another campaign or numerical policy")
+        for scope in receipt["scopes"]:
+            key = scope["method"], scope["scenario"], scope["fixture_sha256"]
+            for row in scope["comparisons"]:
+                identity = (*key, *(row[field] for field in ("mode", "left", "right", "metric")))
+                result = row["candidate"]
+                if identity in rechecks or result["status"] not in {"pass", "fail"}:
+                    raise ValueError(f"Duplicate or unfinished numerical recheck for {identity}")
+                rechecks[identity] = row
     timing_path = report.with_name(CLI_TIMINGS)
     if timing_path.is_file():
         timings = json.loads(gzip.decompress(timing_path.read_bytes()))
@@ -81,6 +101,7 @@ def check(site: Path, expected_digest: str) -> None:
         raise ValueError(f"Incomplete campaign methods: {', '.join(pending)}")
     expected = Counter()
     statuses = {method: set() for method in scoped_methods}
+    applied_rechecks = set()
     for scope in data["scopes"]:
         key = scope["method"], scope["scenario"], scope["fixture_sha256"]
         runs = {run["id"]: run for run in scope["runs"]}
@@ -95,7 +116,29 @@ def check(site: Path, expected_digest: str) -> None:
                 score = check["score"]
                 if check["within_budget"] != (score is not None and 0 <= score <= 1):
                     raise ValueError(f"Incorrect error-to-budget score for {key}")
-            statuses[scope["method"]].add(status)
+            identity = (*key, *(row[field] for field in ("mode", "left", "right", "metric")))
+            current = status
+            if identity in rechecks:
+                replay = rechecks[identity]
+                result = replay["candidate"]
+                validation = result["validation"]
+                current = result["status"]
+                if (
+                    replay["archived"] != {"status": status, "score": check["score"]}
+                    or status not in {"pass", "fail"}
+                    or validation["within_budget"] != (current == "pass")
+                    or any(validation.get(field) != check.get(field)
+                           for field in ("rule", "atol", "rtol"))
+                    or (check["rule"] == "absolute-relative"
+                        and validation["within_budget"] != (
+                            validation["score"] is not None and 0 <= validation["score"] <= 1
+                        ))
+                ):
+                    raise ValueError(f"Incorrect numerical recheck for {identity}")
+                applied_rechecks.add(identity)
+            elif has_rechecks and status == "fail":
+                raise ValueError(f"No recheck of the failed comparison for {identity}")
+            statuses[scope["method"]].add(current)
             clocks = tuple(
                 (runs[row[side]]["elapsed_ms"], runs[row[side]]["timing_scope"])
                 for side in ("left", "right")
@@ -122,7 +165,10 @@ def check(site: Path, expected_digest: str) -> None:
                     json.dumps(check, sort_keys=True),
                 )
             ] += 1
-    for status, method in methods:
+    if rechecks.keys() != applied_rechecks:
+        raise ValueError("The published rechecks include unrecognized comparisons")
+    verdicts = {method: status for status, method in methods}
+    for method, status in verdicts.items():
         expected_status = next(
             (state for state in ("fail", "warning") if state in statuses[method]),
             "pass",
@@ -130,14 +176,27 @@ def check(site: Path, expected_digest: str) -> None:
         if status != expected_status:
             raise ValueError(f"The matrix hides a numerical verdict for {method}")
     actual = Counter()
+    checked_recipes = set()
     for method in scoped_methods:
         details = json.loads(
             (static / "anchored-campaign" / f"{method}.json").read_bytes()
         )
-        if details["method"]["id"] != method:
+        if (details["method"]["id"], details["method"]["status"]) != (method, verdicts[method]):
             raise ValueError(
                 f"The details page uses another method's measurements: {method}"
             )
+        runs = [run for row in details["rows"] for run in (row["left"], row["right"])]
+        for run in runs + details["unpaired"]:
+            recipe = run.get("recipe_download")
+            if not recipe:
+                continue
+            match = re.fullmatch(r"_static/anchored-campaign/recipes/([a-f0-9]{64})\.(json|ya?ml)", recipe)
+            if not match or run["mode"] != "sdk" or run["recipe_sha256"] != match[1]:
+                raise ValueError(f"The recipe link names a different run input for {method}/{run['id']}")
+            if recipe not in checked_recipes:
+                if hashlib.sha256((site / recipe).read_bytes()).hexdigest() != match[1]:
+                    raise ValueError(f"The published recipe bytes differ from their digest: {recipe}")
+                checked_recipes.add(recipe)
         sdk_references = {
             row["fixture"]
             for row in details["rows"]
@@ -185,20 +244,30 @@ def check(site: Path, expected_digest: str) -> None:
                 operands = operands[::-1]
             endpoints = tuple(run["id"] for run in operands)
             clocks = tuple((run["elapsed_ms"], run["timing_scope"]) for run in operands)
+            identity = (method, row["fixture"], row["fixture_sha256"], row["mode"], *endpoints, row["metric"])
+            initial = row.get("initial")
+            replay = rechecks.get(identity)
+            if bool(initial) != bool(replay):
+                raise ValueError(f"The details disagree with the rechecked comparison for {identity}")
+            if replay:
+                result = replay["candidate"]
+                if any(row[field] != result[field] for field in ("status", "delta", "validation")):
+                    raise ValueError(f"The details disagree with the current numerical result for {identity}")
+            measured = initial or row
             key = (
                 method,
                 row["fixture"],
                 row["fixture_sha256"],
                 row["mode"],
                 *endpoints,
-                row["status"],
+                measured["status"],
                 row["metric"],
-                row["delta"],
+                measured["delta"],
                 row["atol"],
-                row["reason"],
+                measured["reason"],
                 row["timing_paired"],
                 clocks,
-                json.dumps(row["validation"], sort_keys=True),
+                json.dumps(measured["validation"], sort_keys=True),
             )
             actual[key] += 1
             if row["mode"] == "cli" and row["relation"] == "reference":
@@ -226,7 +295,8 @@ def check(site: Path, expected_digest: str) -> None:
             if binding := pair.get("native_binding"):
                 proof = binding_proofs.get((pair["fixture"], pair["fixture_sha256"], binding, pair["native"]), ())
                 if not proof or any(
-                    row["status"] != "pass" or row["left"]["output_sha256"] != pair.get("native_observed_output")
+                    row.get("initial", row)["status"] != "pass"
+                    or row["left"]["output_sha256"] != pair.get("native_observed_output")
                     for row in proof
                 ):
                     raise ValueError(f"The timed CLI binding has no passing comparison for {method}/{key}")
@@ -253,6 +323,15 @@ def check(site: Path, expected_digest: str) -> None:
                 f"{mean(deltas):.3g}" if deltas else None
             ):
                 raise ValueError(f"Incorrect {mode} reference delta for {method}")
+            worst = max(
+                (value for row in references if (value := row["validation"].get("score")) is not None),
+                default=None,
+            )
+            displayed = score["worst_budget"]
+            if (float(displayed) if displayed is not None else None) != (
+                float(f"{worst:.3g}") if worst is not None else None
+            ):
+                raise ValueError(f"Incorrect {mode} error budget summary for {method}")
     if actual != expected:
         raise ValueError("The published details differ from the approved comparisons")
     for pattern in (

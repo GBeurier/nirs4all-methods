@@ -602,6 +602,31 @@ def _copy_receipt(source, receipt, destination, expected_sha=None):
     destination.write_bytes(blob)
 
 
+def _link_campaign_recipes(details, source):
+    """Attach verified recipe downloads to the SDK operands that used them."""
+    if not source.is_dir():
+        raise ValueError(f"Campaign recipe directory does not exist: {source}")
+    files = {}
+    for path in sorted(source.iterdir()):
+        if path.is_file() and re.fullmatch(r"[a-f0-9]{64}\.(?:json|ya?ml)", path.name):
+            files.setdefault(path.stem, path)
+    assets = {}
+    for detail in details.values():
+        runs = [run for row in detail["rows"] for run in (row["left"], row["right"])]
+        runs.extend(detail["unpaired"])
+        for run in runs:
+            path = files.get(run.get("recipe_sha256")) if run["mode"] == "sdk" else None
+            if path is None:
+                continue
+            if path.name not in assets:
+                payload = path.read_bytes()
+                if hashlib.sha256(payload).hexdigest() != path.stem:
+                    raise ValueError(f"Campaign recipe differs from its recorded digest: {path.name}")
+                assets[path.name] = payload
+            run["recipe_download"] = f"_static/anchored-campaign/recipes/{path.name}"
+    return assets
+
+
 def configure_comparison(app, docs):
     views = {}
     protocols = {}
@@ -732,11 +757,15 @@ def configure_comparison(app, docs):
             raise ValueError(f"{len(routes)} standalone route comparisons remain open on the shared fixtures")
     inventory = validation_inventory(views.get("predict", {"methods": []}), reports, matrix, routes)
     anchor_details = None
+    campaign_recipes = {}
+    recipe_root = os.environ.get("N4M_CAMPAIGN_RECIPE_DIR")
     campaign = case_file(docs)
     if os.environ.get("N4M_ANCHORED_CAMPAIGN") and not campaign.is_file():
         raise FileNotFoundError(f"Reference campaign does not exist: {campaign}")
     if campaign.is_file() or not (predict_path or direct_path):
         cards, anchor_details = build_catalog(docs, views["catalog"]["methods"])
+        if recipe_root:
+            campaign_recipes = _link_campaign_recipes(anchor_details, Path(recipe_root))
         app.config.html_context["anchored_catalog"] = cards
         app.config.html_context["anchored_families"] = catalog_families(cards)
         app.config.html_context["anchored_columns"] = matrix_columns(cards)
@@ -770,10 +799,14 @@ def configure_comparison(app, docs):
         replay_path = docs / CANDIDATE_REPLAY
         if replay_path.is_file():
             digest.update(replay_path.read_bytes())
+        digest.update(json.dumps(sorted(campaign_recipes)).encode())
         assets = digest.copy()
         for name in ("anchored-catalog.js", "campaign.css", "campaign-ui.js",
                      "comparison.css", "method-results.js", "validation-matrix.js"):
             assets.update((docs / "_static" / name).read_bytes())
+        browser_bundle = package / "dist/browser/nirs4all-ui-browser.iife.js"
+        if browser_bundle.is_file():
+            assets.update(browser_bundle.read_bytes())
         app.config.html_context["anchored_cache_key"] = assets.hexdigest()[:12]
     if renderer.is_file():
         digest.update(renderer.read_bytes())
@@ -790,8 +823,15 @@ def configure_comparison(app, docs):
         _stage_ui(package, out)
         if anchor_details is not None:
             publish_details(out, anchor_details)
+            if campaign_recipes:
+                recipe_dir = out / "anchored-campaign" / "recipes"
+                recipe_dir.mkdir(exist_ok=True)
+                for name, blob in campaign_recipes.items():
+                    (recipe_dir / name).write_bytes(blob)
             if campaign.is_file() and campaign.suffix == ".gz":
                 shutil.copyfile(campaign, out / "anchored-campaign" / "measurements.json.gz")
+            if replay_path.is_file() and not os.environ.get("N4M_ANCHORED_CAMPAIGN"):
+                shutil.copyfile(replay_path, out / "anchored-campaign" / replay_path.name)
             for name in (CLI_TIMINGS, SDK_TIMINGS, *OPERATOR_TIMING_FILES):
                 timing_path = docs / "benchmarks" / name
                 if timing_path.is_file() and not os.environ.get("N4M_ANCHORED_CAMPAIGN"):

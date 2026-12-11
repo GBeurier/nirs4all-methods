@@ -38,8 +38,7 @@
         binding: "n4m binding", variant: "Native build", control: "Control",
     };
     const TYPE_ORDER = { anchor: 0, reference: 1, third_party: 2, control: 3, variant: 4, binding: 5 };
-    const VERDICTS = { pass: ["✓", "Pass"], warning: ["!", "Warning"], fail: ["×", "Fail"], measured: ["◇", "Outside parity scope"] };
-    const BADGES = { pass: ["✓", "Pass"], warning: ["!", "Warning"], fail: ["×", "Fail"], partial: ["◐", "Coverage incomplete"], pending: ["–", "Comparison pending"] };
+    const VERDICTS = { pass: ["✓", "Pass"], warning: ["!", "Warning"], fail: ["×", "Fail"] };
     const HOURGLASS = '<svg class="n4c-hourglass" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 1.5h9M3.5 14.5h9M4.5 1.5c0 3.5 3.5 4.5 3.5 6.5S4.5 11 4.5 14.5M11.5 1.5c0 3.5-3.5 4.5-3.5 6.5s3.5 3 3.5 6.5"/></svg>';
 
     const escape = value => String(value ?? "").replace(/[&<>"']/g, character => ({
@@ -59,8 +58,8 @@
     const icon = (lang, label) => lang
         ? `<img class="n4mc-lang" src="${assets}method-languages/${escape(lang)}.svg" alt="${escape(label)}" width="15" height="15">` : "";
     const logo = () => `<img class="n4c-logo" src="${assets}brand/methods-icon.svg" alt="n4m" width="15" height="15">`;
-    const badge = (key, table = BADGES) => {
-        const [mark, label] = table[key] || ["·", key];
+    const badge = key => {
+        const [mark, label] = VERDICTS[key];
         return `<span class="n4c-badge is-${escape(key)}"><span aria-hidden="true">${mark}</span> ${escape(label)}</span>`;
     };
     const filterButton = (value, label, style = "n4c-chip") =>
@@ -78,7 +77,7 @@
         const data = await response.json();
         const card = data.method;
         const labels = data.labels || {};
-        renderHeader(card);
+        renderHeader(card, data.rows.some(row => row.initial));
 
         const rows = data.rows.map((row, index) => describe(row, index, labels));
         const unpaired = data.unpaired.map((run, index) => describeRun(run, index, labels));
@@ -127,7 +126,7 @@
         const verdictButtons = [filterButton("", "All verdicts")];
         for (const key of Object.keys(VERDICTS)) {
             const count = rows.filter(row => row.status === key).length;
-            if (count) verdictButtons.push(filterButton(key, `${badge(key, VERDICTS)} <strong>${count}</strong>`));
+            if (count) verdictButtons.push(filterButton(key, `${badge(key)} <strong>${count}</strong>`));
         }
         verdictGroup.innerHTML = verdictButtons.join("");
         const verdict = window.n4cButtonFilter(verdictGroup);
@@ -235,11 +234,16 @@
         const description = tip(provenance(item.implementation, [item.hardware, ...(extra || [])]));
         const build = label.build ? `<span class="n4c-build">${escape(BUILDS[label.build] || label.build)}</span>` : "";
         const language = item.implementation.language || "";
+        const recipe = item.mode === "sdk" ? item.implementation.recipe_download : null;
+        const format = recipe?.match(/^_static\/(?:[\w-]+\/)*[\w.-]+\.(json|ya?ml)$/i)?.[1];
+        const recipeLink = format
+            ? `<a class="n4c-recipe-download" href="${escape(recipe)}" download>Download ${format.toLowerCase() === "json" ? "JSON" : "YAML"}</a>`
+            : "";
         return `<th scope="row"${span > 1 ? ` rowspan="${span}"` : ""} class="n4c-impl is-${type}${label.build ? " has-build" : ""}">`
             + `<span class="n4c-impl-line" tabindex="0" data-tip aria-describedby="${description.id}">`
             + `${label.n4m ? logo() : ""}${icon(label.icon, language)}<span class="n4c-impl-name">${escape(label.name)}</span>${build}</span>`
             + (label.detail ? `<small class="n4c-impl-detail">${escape(label.detail)}</small>` : "")
-            + `<span class="n4c-type is-${type}">${escape(TYPES[type])}</span>${description.span}</th>`;
+            + `<span class="n4c-type is-${type}">${escape(TYPES[type])}</span>${recipeLink}${description.span}</th>`;
     }
     function ratioCell(item, span) {
         const attributes = span > 1 ? ` rowspan="${span}"` : "";
@@ -255,13 +259,9 @@
     function verdictCell(row) {
         const explanation = row.explanation || row.reason;
         const reason = explanation ? `<small class="n4c-reason">${escape(explanation)}</small>` : "";
-        const replay = row.candidate_replay;
-        const replayStatus = replay?.status === "not executed" ? "pending" : replay?.status;
-        const replayScore = replay?.score != null ? ` · score ${number(replay.score)}` : "";
-        const result = replay
-            ? `<small class="n4c-replay-result is-${replayStatus}">Candidate ${replayStatus}${replayScore}</small>`
-            : "";
-        return `<td class="n4c-verdict">${badge(row.status, VERDICTS)}${result}${reason}</td>`;
+        const mark = row.status === "measured"
+            ? '<span class="n4c-executed">Outside parity scope</span>' : badge(row.status);
+        return `<td class="n4c-verdict">${mark}${reason}</td>`;
     }
     function renderRuns(selected, others) {
         const table = runSection.querySelector(".n4c-compare");
@@ -286,14 +286,14 @@
             for (const item of items) if (item.anchor) anchors.set(item.anchor.id, item.anchor);
             for (const item of items) if (item.unpaired && item.type === "anchor") anchors.set(item.implementation.id, item.implementation);
             const counts = {};
-            for (const item of items) if (!item.unpaired) counts[item.status] = (counts[item.status] || 0) + 1;
+            for (const item of items) if (VERDICTS[item.status]) counts[item.status] = (counts[item.status] || 0) + 1;
             const hardware = items.find(item => item.hardware)?.hardware;
             let html = `<tr class="n4c-fixture-row"><th colspan="6" scope="rowgroup"><span class="n4c-run-mode is-${mode}">${MODES[mode]}</span> <b>${escape(name)}</b>`
                 + (hardware ? `<span class="n4c-fixture-meta">${escape(hardware)}</span>` : "")
-                + `<span class="n4c-fixture-counts">${Object.entries(counts).map(([key, count]) => `<span class="n4c-mini is-${key}"><span aria-hidden="true">${VERDICTS[key]?.[0] || ""}</span> ${count} ${escape((VERDICTS[key]?.[1] || key).toLowerCase())}</span>`).join("")}</span></th></tr>`;
+                + `<span class="n4c-fixture-counts">${Object.entries(counts).map(([key, count]) => `<span class="n4c-mini is-${key}"><span aria-hidden="true">${VERDICTS[key][0]}</span> ${count} ${escape(VERDICTS[key][1].toLowerCase())}</span>`).join("")}</span></th></tr>`;
             for (const anchor of anchors.values()) {
                 const id = `${mode}-anchor-${fixtureIndex}-${anchor.id}`;
-                const label = { label: implementationLabel(anchor, "anchor", {}), type: "anchor", implementation: { ...anchor, hardware } };
+                const label = { label: implementationLabel(anchor, "anchor", {}), type: "anchor", mode, implementation: { ...anchor, hardware } };
                 html += `<tr class="n4c-row is-anchor" id="${escape(id)}">${implementationCell(label, 1, ["the baseline for this mode and fixture"])}`
                     + `<td class="n4c-anchor-note" colspan="2">Baseline for this mode and fixture</td>`
                     + `<td class="n4c-num n4c-ms"><b>${milliseconds(anchor.elapsed_ms)}</b></td><td class="n4c-num n4c-ratio is-baseline">baseline</td>`
@@ -354,7 +354,7 @@
             points.sort((a, b) => TYPE_ORDER[a.role] - TYPE_ORDER[b.role]
                 || a.implementationName.localeCompare(b.implementationName) || a.mode.localeCompare(b.mode));
             const props = {
-                runs: points, mode: "campaign", onSelect: run => {
+                runs: points, mode: "campaign", chartOnly: true, onSelect: run => {
                     const target = document.getElementById(run.archive);
                     target?.scrollIntoView({ block: "nearest" });
                     document.getElementById(run.implementationRow)?.querySelector(".n4c-impl-line")
@@ -383,28 +383,18 @@
             comparison: item.anchor ? `Portable n4m C++ · ${MODES[item.mode]}` : undefined,
             metric: item.metric, difference: item.delta ?? undefined,
             milliseconds: run.elapsed_ms ?? undefined, timingScope: run.timing_scope,
-            hardware: item.hardware, outcome: item.status,
+            hardware: item.hardware, outcome: VERDICTS[item.status] ? item.status : undefined,
         };
     }
 
-    function renderHeader(card) {
+    function renderHeader(card, rechecked) {
         root.querySelector("#method-result-title").textContent = card.name;
         root.querySelector("#method-result-crumb").textContent = card.name;
         document.title = `${card.name} · Method run details · nirs4all Methods`;
         const family = root.querySelector("#method-result-family");
         family.textContent = card.family_label || card.family;
         family.href = `${root.dataset.catalog}?family=${encodeURIComponent(card.family)}`;
-        const replay = card.candidate_replay;
-        const labels = replay ? { ...BADGES, fail: ["×", "Archived fail"] } : BADGES;
-        root.querySelector("#method-result-badge").innerHTML = badge(card.status, labels);
-        if (replay) {
-            const summary = root.querySelector("#method-result-replay");
-            summary.className = `n4c-replay is-${replay.state}`;
-            const build = replay.revision ? ` · Build <code>${escape(replay.revision)}</code>` : "";
-            summary.innerHTML = `<strong>Candidate · ${escape(replay.label)}</strong>`
-                + `<span>${escape(replay.summary)}${build}</span>`;
-            summary.hidden = false;
-        }
+        root.querySelector("#method-result-badge").innerHTML = badge(card.status);
         if (card.identity) {
             const identity = root.querySelector("#method-result-identity");
             const packageLabel = card.identity.package ? `<span class="n4c-pkg">${escape(card.identity.package)}</span>` : "";
@@ -428,15 +418,16 @@
             reference.innerHTML = `<span class="n4c-vs">vs</span><span class="n4c-desc">${card.original
                 ? "Original n4m method, no external reference" : "External reference comparison pending"}</span>`;
         }
-        if (card.verdict_summary || card.notes?.length) {
+        if (card.verdict_summary || card.notes?.length || card.study || rechecked) {
             const notes = root.querySelector("#method-result-notes");
-            notes.textContent = card.verdict_summary || card.notes.join(" ");
+            notes.textContent = card.verdict_summary || card.notes?.join(" ") || "";
             if (card.study) {
                 const link = document.createElement("a");
                 link.textContent = card.study.label;
                 link.href = card.study.url;
                 notes.append(" ", link);
             }
+            if (rechecked) notes.append(" Timing values come from the separate performance runs.");
             notes.hidden = false;
         }
         const doc = root.querySelector("#method-result-doc");
@@ -473,7 +464,9 @@
             ["Fixtures", fixtures],
             ["Comparisons", rows.length.toLocaleString("en-US")],
             ["Implementations compared", implementations],
-            ...Object.entries(counts).map(([key, count]) => [VERDICTS[key]?.[1] || key, count.toLocaleString("en-US")]),
+            ...Object.entries(counts).map(([key, count]) => [
+                VERDICTS[key]?.[1] || "Outside parity scope", count.toLocaleString("en-US"),
+            ]),
         ];
         if (unpaired.length) facts.push(["Other executed runs", unpaired.length]);
         root.querySelector("#method-result-facts").innerHTML = facts

@@ -124,18 +124,19 @@ def check_campaign_pages(page, published):
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     page.set_viewport_size({"width": 1280, "height": 900})
     verdicts = page.get_by_role("group", name="Verdict", exact=True)
-    warning_filter = verdicts.get_by_role("button", name="Warning 2")
+    warning_count = page.locator('#method-comparison .mcard[data-validation="warning"]').count()
+    warning_filter = verdicts.get_by_role("button", name=f"Warning {warning_count}")
     warning_filter.focus()
     page.keyboard.press("Space")
     expect(warning_filter).to_have_attribute("aria-pressed", "true")
-    expect(page.locator("#method-comparison .mcard:visible")).to_have_count(2)
+    expect(page.locator("#method-comparison .mcard:visible")).to_have_count(warning_count)
     expect(page).to_have_url(re.compile(r"\?verdict=warning$"))
     page.reload()
     expect(warning_filter).to_have_attribute("aria-pressed", "true")
     page.get_by_role("group", name="Reference", exact=True).get_by_role(
         "button", name=re.compile(r"^External reference")
     ).click()
-    expect(page.locator("#method-comparison .mcard:visible")).to_have_count(2)
+    expect(page.locator("#method-comparison .mcard:visible")).to_have_count(warning_count)
     page.locator("#catalog-reset").click()
     expect(page.locator("#method-comparison .mcard:visible")).to_have_count(method_count)
     assert page.get_by_role("combobox").count() == 1
@@ -156,6 +157,9 @@ def check_campaign_pages(page, published):
     expect(dialog).to_be_hidden()
     help_button.click()
     expect(dialog).to_contain_text("MATLAB code run in GNU Octave")
+    expect(dialog.get_by_role("link", name="BEADS solver study")).to_have_attribute(
+        "href", "parity/beads_solver_sensitivity.html"
+    )
     expect(dialog.get_by_role("link", name="Run details")).to_have_attribute(
         "href", "method-results.html?method=preprocessing.baselines.beads&verdict=warning"
     )
@@ -201,6 +205,10 @@ def check_campaign_pages(page, published):
     table = panel.locator("table.n4c-compare")
     expect(table).to_have_count(1)
     expect(panel.locator(".method-result-chart > *")).to_have_count(1)
+    if os.getenv("N4M_UI_PACKAGE_DIR"):
+        expect(panel.locator("table")).to_have_count(1)
+        expect(panel.get_by_role("region", name="Run comparison chart")).to_be_visible()
+        expect(panel.locator(".method-result-chart select")).to_have_count(0)
     expect(page.locator("#method-result-scores [data-tip]")).to_have_count(0)
     for mode in ("cli", "sdk"):
         group = table.locator(f"tbody[data-mode={mode}]")
@@ -237,7 +245,7 @@ def check_campaign_pages(page, published):
     assert page.get_by_role("combobox").count() == 0
     matrix_verdicts = page.get_by_role("group", name="Method verdict")
     matrix_verdicts.get_by_role("button", name="Warning", exact=True).click()
-    expect(page.locator("tr[data-method]:visible")).to_have_count(2)
+    expect(page.locator("tr[data-method]:visible")).to_have_count(warning_count)
     matrix_verdicts.get_by_role("button", name="All verdicts").click()
     builds = page.get_by_role("group", name="Build columns")
     builds.get_by_role("button", name="Portable build").click()
@@ -247,50 +255,110 @@ def check_campaign_pages(page, published):
     expect(page.locator("tr[data-method]:visible")).to_have_count(1)
     warning = page.locator('tr[data-method="preprocessing.baselines.beads"] .is-caveat').first
     warning.focus()
-    expect(page.locator("#validation-tooltip")).to_contain_text(re.compile(r"Δ.*ms", re.S))
+    expect(page.locator("#validation-tooltip")).to_contain_text(re.compile(r"Δ.*ms", re.DOTALL))
     page.keyboard.press("ArrowRight")
     expect(warning).not_to_be_focused()
-    check_candidate_replay(page, published)
+    check_rechecked_verdicts(page, published)
+    check_recipe_downloads(page, published)
 
 
-def check_candidate_replay(page, published):
+def check_recipe_downloads(page, published):
     from playwright.sync_api import expect
 
-    receipt = DOCS / "parity/campaign-failure-replay.json"
-    if not receipt.is_file():
+    method = "aom_pop.aom_preprocessing"
+    with urlopen(f"{published}/_static/anchored-campaign/{method}.json") as response:
+        details = json.load(response)
+    available = {
+        run["recipe_download"]: run["recipe_sha256"]
+        for run in [
+            *(run for row in details["rows"] for run in (row["left"], row["right"])),
+            *details["unpaired"],
+        ]
+        if run.get("recipe_download")
+    }
+    if not available:
+        assert not os.getenv("N4M_CAMPAIGN_RECIPE_DIR")
         return
-    replay = json.loads(receipt.read_bytes())
-    with urlopen(f"{published}/_static/anchored-campaign/measurements.json.gz") as response:
-        if hashlib.sha256(response.read()).hexdigest() != replay["campaign_sha256"]:
-            return
+    page.goto(f"{published}/method-results.html?method={method}")
+    links = page.locator("tbody[data-mode=sdk] a.n4c-recipe-download")
+    expect(links.first).to_be_visible()
+    expect(links.first).to_have_text(re.compile(r"^Download (JSON|YAML)$"))
+    expect(page.locator("tbody[data-mode=cli] a.n4c-recipe-download")).to_have_count(0)
+    assert set(links.evaluate_all("links => links.map(link => link.getAttribute('href'))")) == available.keys()
+    with page.expect_download() as downloaded:
+        links.first.click()
+    assert hashlib.sha256(downloaded.value.path().read_bytes()).hexdigest() == available[links.first.get_attribute("href")]
 
+
+def check_rechecked_verdicts(page, published):
+    from urllib.error import HTTPError
+
+    from playwright.sync_api import expect
+
+    try:
+        with urlopen(f"{published}/_static/anchored-campaign/campaign-failure-replay.json") as response:
+            replay = json.load(response)
+    except HTTPError as error:
+        if error.code == 404:
+            return
+        raise
+    with urlopen(f"{published}/_static/anchored-campaign/measurements.json.gz") as response:
+        packed = response.read()
+    assert hashlib.sha256(packed).hexdigest() == replay["campaign_sha256"]
+
+    def key(scope, row):
+        return tuple(scope[field] for field in ("method", "scenario", "fixture_sha256")) + tuple(
+            row[field] for field in ("mode", "left", "right", "metric")
+        )
+
+    updated = {
+        key(scope, row): row["candidate"]["status"]
+        for scope in replay["scopes"]
+        for row in scope["comparisons"]
+    }
+    assert updated and set(updated.values()) <= {"pass", "fail"}
+    methods = {identity[0] for identity in updated}
     by_method = defaultdict(Counter)
-    for scope in replay["scopes"]:
-        by_method[scope["method"]].update(row["candidate"]["status"] for row in scope["comparisons"])
+    for scope in json.loads(gzip.decompress(packed))["scopes"]:
+        if scope["method"] in methods:
+            by_method[scope["method"]].update(
+                updated.get(key(scope, row), row["status"]) for row in scope["comparisons"]
+            )
+    verdicts = {
+        method: next((verdict for verdict in ("fail", "warning") if counts[verdict]), "pass")
+        for method, counts in by_method.items()
+    }
     page.goto(f"{published}/")
-    for method, counts in by_method.items():
+    for method, verdict in verdicts.items():
         card = page.locator(f'article[data-algo="{method}"]')
-        expect(card.locator(".n4c-card-verdict .n4c-badge")).to_contain_text("Archived Fail")
-        status = card.locator(":scope > .n4c-replay")
-        expect(status).to_contain_text(f'{counts["pass"]} passed')
-        if counts["fail"]:
-            expect(status).to_contain_text(f'{counts["fail"]} failed')
-        if counts["not executed"]:
-            expect(status).to_contain_text(f'{counts["not executed"]} pending')
+        expect(card).to_have_attribute("data-validation", verdict)
+        expect(card.locator(".n4c-card-verdict .n4c-badge")).to_have_text(
+            re.compile(rf"^[✓!×]\s+{verdict.title()}$")
+        )
+    expect(page.locator(".n4c-replay, .n4c-replay-overview")).to_have_count(0)
 
     page.goto(f"{published}/validation.html")
-    expect(page.locator("tr[data-method] .n4c-replay")).to_have_count(len(by_method))
-    for method, counts in by_method.items():
+    for method, verdict in verdicts.items():
         row = page.locator(f'tr[data-method="{method}"]')
-        expect(row).to_have_attribute("data-status", "fail")
-        expect(row.locator(".n4c-replay")).to_contain_text(f'{counts["pass"]} passed')
+        expect(row).to_have_attribute("data-status", verdict)
+        expect(row.locator(".n4c-verdict-col .n4c-badge")).to_have_text(
+            re.compile(rf"^[✓!×]\s+{verdict.title()}$")
+        )
 
     for method in ("utilities.q_residuals", "models.pls.kernel"):
-        page.goto(f"{published}/method-results.html?method={method}&verdict=fail")
+        page.goto(f"{published}/method-results.html?method={method}")
         counts = by_method[method]
-        expect(page.locator("#method-result-replay")).to_contain_text(f'{counts["pass"]} passed')
-        for result, css in (("pass", "pass"), ("fail", "fail"), ("not executed", "pending")):
-            expect(page.locator(f".n4c-compare .n4c-replay-result.is-{css}")).to_have_count(counts[result])
+        expect(page.locator("#method-result-badge .n4c-badge")).to_have_text(
+            re.compile(rf"^[✓!×]\s+{verdicts[method].title()}$")
+        )
+        expect(page.locator("#method-result-replay, .n4c-replay-result")).to_have_count(0)
+        for verdict in ("pass", "fail", "warning"):
+            expect(page.locator(f".n4c-compare .n4c-verdict .n4c-badge.is-{verdict}")).to_have_count(counts[verdict])
+        if counts["fail"]:
+            page.get_by_role("group", name="Verdict", exact=True).get_by_role(
+                "button", name=re.compile(r"Fail")
+            ).click()
+            expect(page.locator(".n4c-compare .n4c-verdict .n4c-badge")).to_have_count(counts["fail"])
 
 
 

@@ -1,5 +1,4 @@
-{% from 'candidate_replay.html' import replay_overview, replay_status %}
-{% set badges = {'pass': ('✓', 'Pass'), 'warning': ('!', 'Warning'), 'fail': ('×', 'Fail'), 'partial': ('◐', 'Coverage incomplete'), 'pending': ('–', 'Comparison pending')} %}
+{% set badges = {'pass': ('✓', 'Pass'), 'warning': ('!', 'Warning'), 'fail': ('×', 'Fail')} %}
 {% set statuses = anchored_catalog | map(attribute='status') | list %}
 {% set originals = anchored_catalog | selectattr('original') | list | length %}
 {% set referenced = anchored_catalog | selectattr('reference') | list | length %}
@@ -12,12 +11,11 @@
 <section class="n4c-hero" aria-labelledby="catalog-title">
   <div>
     <h1 id="catalog-title">Method catalog</h1>
-    <p class="n4c-lead">CLI and n4a scores and verdict filters describe the archived reference campaign. Candidate results cover the failures replayed after the fixes. Bindings and builds are in the <a href="{{ pathto('validation') }}">matrix</a> and the run details.</p>
-    {{ replay_overview(anchored_catalog, pathto('parity/campaign_divergences') ~ '#candidate-replay') }}
+    <p class="n4c-lead">Compare CLI and n4a results against the declared reference. The <a href="{{ pathto('validation') }}">validation matrix</a> and run details cover each binding and build.</p>
   </div>
   <div class="n4c-filters" id="catalog-verdict" role="group" aria-label="Verdict">
     <button type="button" class="n4c-chip" data-value="" aria-pressed="true">All verdicts <strong>{{ anchored_catalog | length }}</strong></button>
-    {% for key in ('pass', 'warning', 'fail', 'partial', 'pending') %}{% set count = statuses | select('equalto', key) | list | length %}{% if count %}
+    {% for key in ('pass', 'warning', 'fail') %}{% set count = statuses | select('equalto', key) | list | length %}{% if count %}
     <button type="button" class="n4c-chip" data-value="{{ key }}" aria-pressed="false"><span class="n4c-badge is-{{ key }}"><span aria-hidden="true">{{ badges[key][0] }}</span> {{ badges[key][1] }}</span> <strong>{{ count }}</strong></button>{% endif %}{% endfor %}
     <span class="n4c-stat-note"><strong>{{ fixtures }}</strong> fixtures</span>
   </div>
@@ -54,7 +52,7 @@
 <section class="n4c-family" data-family="{{ family.key | e }}" style="--n4mc-accent:{{ family.accent }}" aria-labelledby="family-{{ family.key | e }}">
   <div class="n4mc-section-head n4c-family-head"><i class="n4mc-cat-bar" aria-hidden="true"></i><h2 id="family-{{ family.key | e }}">{{ family.label | e }}</h2>
     <span class="n4c-family-count" data-total="{{ family.methods | length }}">{{ family.methods | length }} methods</span>
-    <span class="n4c-family-status">{% for key in ('pass', 'warning', 'fail', 'partial', 'pending') %}{% if family.counts[key] %}<span class="n4c-mini is-{{ key }}"><span aria-hidden="true">{{ badges[key][0] }}</span> {{ family.counts[key] }} {{ badges[key][1] | lower }}</span>{% endif %}{% endfor %}</span></div>
+    <span class="n4c-family-status">{% for key in ('pass', 'warning', 'fail') %}{% if family.counts[key] %}<span class="n4c-mini is-{{ key }}"><span aria-hidden="true">{{ badges[key][0] }}</span> {{ family.counts[key] }} {{ badges[key][1] | lower }}</span>{% endif %}{% endfor %}</span></div>
   <div class="n4c-cards">
   {% for method in family.methods %}{% set uid = method.id | replace('.', '-') %}{% set ref = method.reference_display %}
   <article class="n4c-card mcard" id="card-{{ uid }}" data-algo="{{ method.id | e }}" data-validation="{{ method.status }}" data-family="{{ method.family | e }}"
@@ -65,14 +63,14 @@
       <h3 class="n4c-card-title"><a class="method-link" href="{{ method.documentation | e }}">{{ method.name | e }}</a></h3>
       {% set badge = badges[method.status] %}
       <div class="n4c-card-verdict">
-        <span class="n4c-badge is-{{ method.status }}"><span aria-hidden="true">{{ badge[0] }}</span> {% if method.candidate_replay %}Archived {% endif %}{{ badge[1] }}</span>
+        <span class="n4c-badge is-{{ method.status }}"><span aria-hidden="true">{{ badge[0] }}</span> {{ badge[1] }}</span>
         {% if method.verdict_summary %}
         <button type="button" class="n4c-verdict-help" data-verdict-dialog="verdict-{{ uid }}" aria-haspopup="dialog" aria-controls="verdict-{{ uid }}" aria-label="Explain the {{ badge[1] | lower }} for {{ method.name | e }}">?</button>
         <dialog class="n4c-verdict-dialog" id="verdict-{{ uid }}" aria-labelledby="verdict-title-{{ uid }}" aria-describedby="verdict-summary-{{ uid }}">
           <h2 id="verdict-title-{{ uid }}">{{ method.name | e }}</h2>
           <p id="verdict-summary-{{ uid }}">{{ method.verdict_summary | e }}</p>
-          {% if method.candidate_replay %}{{ replay_status(method.candidate_replay) }}{% endif %}
           <form method="dialog">
+            {% if method.study %}<a href="{{ method.study.url | e }}">{{ method.study.label | e }}</a>{% endif %}
             <a class="n4c-details-link" href="{{ method.details | e }}&amp;verdict={{ method.status }}">Run details</a>
             <button type="submit" class="n4c-reset" autofocus>Close</button>
           </form>
@@ -80,7 +78,6 @@
         {% endif %}
       </div>
     </header>
-    {% if method.candidate_replay %}{{ replay_status(method.candidate_replay) }}{% endif %}
     <p class="n4c-ident is-n4m">
       <img class="n4c-logo" src="{{ logo }}" alt="n4m" width="16" height="16">
       <span class="n4c-ident-text">

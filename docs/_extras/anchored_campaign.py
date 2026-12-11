@@ -17,13 +17,16 @@ from comparison_inventory import BINDING_VALIDATION_ROUTES
 from benchmarks.cross_binding.pair_reference_sdk_timings import (
     SCHEMA as SDK_TIMING_SCHEMA,
 )
+from benchmarks.cross_binding.qualification_validation import (
+    POLICY as VALIDATION_POLICY,
+)
 from benchmarks.cross_binding.report_anchored_campaign import VERSION
 
 VALIDATION_STUDIES = {
     "preprocessing.baselines.airpls": ("AirPLS precision study", "airpls_stopping"),
     "preprocessing.baselines.beads": ("BEADS solver study", "beads_solver_sensitivity"),
 }
-FAILURE_SECTIONS = {
+DIVERGENCE_SECTIONS = {
     "aom_pop.linear_ridge_stack": "aom-linear-ridge-stack",
     "models.pls.kernel": "kernel-pls",
     "models.heads.pls_glm": "pls-glm",
@@ -33,33 +36,10 @@ FAILURE_SECTIONS = {
     "models.ensembles.moment_stack": "momentstack",
 }
 VERDICT_SUMMARIES = {
-    "aom_pop.linear_ridge_stack": (
-        "Some predictions for samples held out of calibration folds exceeded the parity tolerance. "
-        "The Python and C++ stacks used different ridge fitting and prediction paths."
-    ),
     "models.pls.kernel": (
-        "On a wide dataset, the sigmoid kernel values were close to saturation. Rounding then "
-        "affected the centered kernel and moved some predictions outside the parity tolerance."
-    ),
-    "models.heads.pls_glm": (
-        "On two count datasets, some calibration predictions differed because the Poisson fits "
-        "stopped at different iterations. The held-out predictions passed the parity check."
-    ),
-    "utilities.q_residuals": (
-        "The archived n4m build used an approximate normal quantile that shifted the upper "
-        "Q-residual limit used to flag spectra. The updated calculation passes the affected fixtures."
-    ),
-    "models.specialized.gpr_pls": (
-        "The reference added a small extra noise term to its Gaussian process on the PLS scores. "
-        "That shifted some held-out predictions outside the parity tolerance."
-    ),
-    "models.multiblock.on_pls": (
-        "The Python reference stopped its iterations earlier, leaving a small difference in the "
-        "reconstruction of the first calibration block."
-    ),
-    "models.ensembles.moment_stack": (
-        "The Python and C++ stacks combined their base predictions through different ridge fitting "
-        "paths. Some out-of-fold predictions exceeded the parity tolerance."
+        "R kernlab rounds kernel values close to sigmoid saturation. Centering magnifies that "
+        "rounding and makes the predictions on one calibration fold exceed the parity tolerance. "
+        "n4m agrees with the 60-digit control."
     ),
     "preprocessing.baselines.airpls": (
         "In pybaselines, rounding moved two residuals just below zero. The reference ran an extra "
@@ -443,69 +423,69 @@ def _comparison_identity(row):
 
 
 def _load_candidate_replay(docs, campaign, groups):
-    """Project the attested candidate results onto the archived failures they reran."""
+    """Verify that the current comparisons reproduce the campaign scopes and budgets."""
     path = docs / CANDIDATE_REPLAY
-    if not path.is_file() or not campaign.is_file():
-        return {}, {}
+    if not campaign.is_file():
+        return {}
+    if not path.is_file():
+        if not os.environ.get("N4M_ANCHORED_CAMPAIGN") and any(
+            row["status"] == "fail" for cases in groups.values()
+            for case in cases for row in case["comparisons"]
+        ):
+            raise ValueError(f"Missing comparison rechecks in {path}")
+        return {}
     receipt = json.loads(path.read_bytes())
     if receipt["schema"] != "nirs4all-methods.campaign-failure-replay.v1":
         raise ValueError(f"Unsupported candidate replay schema in {path}")
+    if receipt["validation_policy"] != VALIDATION_POLICY:
+        raise ValueError(f"The comparison rechecks in {path} use another numerical policy")
     if receipt["campaign_sha256"] != hashlib.sha256(campaign.read_bytes()).hexdigest():
         if os.environ.get("N4M_ANCHORED_CAMPAIGN"):
-            return {}, {}
+            return {}
         raise ValueError(f"The candidate replay in {path} names a different reference campaign")
-    archived = {
+    rechecked_methods = {scope["method"] for scope in receipt["scopes"]}
+    initial = {
         (method, case["scenario"], case["fixture_sha256"], *_comparison_identity(row)):
-        row["validation"]["score"]
+        row
         for method, cases in groups.items()
         for case in cases
         for row in case["comparisons"]
-        if row["status"] == "fail"
+        if row["status"] == "fail" or (method in rechecked_methods and row["status"] == "pass")
     }
     results = {}
-    counts = defaultdict(Counter)
     for scope in receipt["scopes"]:
         method = scope["method"]
         key = method, scope["scenario"], scope["fixture_sha256"]
         for row in scope["comparisons"]:
             identity = (*key, *_comparison_identity(row))
+            original = initial.get(identity)
             if (
                 identity in results
-                or identity not in archived
-                or row["archived"]["status"] != "fail"
-                or row["archived"]["score"] != archived[identity]
+                or original is None
+                or row["archived"]["status"] != original["status"]
+                or row["archived"]["score"] != original["validation"]["score"]
             ):
                 raise ValueError(f"Unmatched candidate replay comparison {identity}")
             result = row["candidate"]
             status = result["status"]
-            if status not in {"pass", "fail", "not executed"}:
-                raise ValueError(f"Unsupported candidate replay verdict {status}")
+            if status not in {"pass", "fail"}:
+                raise ValueError(f"Missing rechecked comparison {identity}")
+            validation = result["validation"]
+            if (
+                validation["within_budget"] != (status == "pass")
+                or any(validation.get(key) != original["validation"].get(key)
+                       for key in ("rule", "atol", "rtol"))
+                or (validation["rule"] == "absolute-relative"
+                    and validation["within_budget"] != (
+                        validation["score"] is not None and 0 <= validation["score"] <= 1
+                    ))
+            ):
+                raise ValueError(f"Invalid numerical recheck for {identity}")
             results[identity] = result
-            counts[method][status] += 1
-    for identity in archived.keys() - results.keys():
-        method = identity[0]
-        if method in counts:
-            results[identity] = {"status": "not executed"}
-            counts[method]["not executed"] += 1
-    summaries = {}
-    for method, count in counts.items():
-        passed, failed, pending = (count[key] for key in ("pass", "fail", "not executed"))
-        summaries[method] = {
-            "passed": passed,
-            "failed": failed,
-            "pending": pending,
-            "state": "fail" if failed else "partial" if pending else "pass",
-            "label": (
-                "Failures in replay" if failed else "Tested comparisons passed" if passed else "Replay pending"
-            ),
-            "summary": " · ".join(
-                f"{n} {label}"
-                for n, label in ((passed, "passed"), (failed, "failed"), (pending, "pending"))
-                if n
-            ),
-            "revision": receipt["candidate"].get("native_library_revision", "")[:8],
-        }
-    return results, summaries
+    missing = {identity for identity, row in initial.items() if row["status"] == "fail"} - results.keys()
+    if missing:
+        raise ValueError(f"Missing {len(missing)} failed comparison rechecks, including {min(missing)}")
+    return results
 
 
 def _load_sdk_timings(docs, campaign):
@@ -656,7 +636,8 @@ def _cli_timing_pairs(identifier, rows, timings):
         if binding := pair.get("native_binding"):
             proof = bindings.get((pair["fixture"], pair["fixture_sha256"], binding, pair["native"]), ())
             if not proof or any(
-                row["status"] != "pass" or row["left"]["output_sha256"] != pair.get("native_observed_output")
+                row.get("initial", row)["status"] != "pass"
+                or row["left"]["output_sha256"] != pair.get("native_observed_output")
                 for row in proof
             ):
                 raise ValueError(f"Unqualified CLI timing binding for {identifier}/{key}")
@@ -728,7 +709,7 @@ def _milliseconds(value):
 
 
 def _measurement_line(row):
-    """One tooltip line: the measured implementation against portable C++, never a recalculated value."""
+    """Summarize the comparison and its recorded timing."""
     implementation, anchor = (
         (row["right"], row["left"]) if row["relation"] == "reference" else (row["left"], row["right"])
     )
@@ -755,12 +736,10 @@ def _matrix_cells(rows, cases):
     for key, records in cells.items():
         status = next(
             state
-            for state in ("fail", "warning", "measured", "pass")
+            for state in ("fail", "warning", "pass", "measured")
             if any(row["status"] == state for row in records)
         )
         checked = len({(row["fixture_sha256"], row["fixture"]) for row in records})
-        if status == "pass" and checked < len(cases):
-            status = "partial"
         description = [f"Measured on {checked} of {len(cases)} campaign fixtures."]
         ordered = sorted(records, key=lambda row: (row["status"] == "pass", row["fixture"], row["metric"]))
         description.extend(_measurement_line(row) for row in ordered[:TOOLTIP_LINES])
@@ -832,7 +811,7 @@ def build_catalog(docs, methods):
     groups = defaultdict(list)
     for case in _load_cases(campaign):
         groups[case["method"]].append(case)
-    replay_rows, replay_summaries = _load_candidate_replay(docs, campaign, groups)
+    replay_rows = _load_candidate_replay(docs, campaign, groups)
     settings_path = docs / "benchmarks" / FIXTURE_SETTINGS
     all_settings = (
         json.loads(gzip.decompress(settings_path.read_bytes()))
@@ -886,21 +865,27 @@ def build_catalog(docs, methods):
                 )
                 if relation == "third_party" and left["role"] == "native":
                     left, right = right, left
-                rows.append(
-                    {
-                        **edge,
-                        "left": left,
-                        "right": right,
-                        "relation": relation,
-                        "fixture": case["scenario"],
-                        "fixture_sha256": case["fixture_sha256"],
-                        "hardware": case["host"]["cpu_model"],
-                        "verdict": STATUS[edge["status"]],
-                        **({"candidate_replay": replay} if replay is not None else {}),
-                        **({"explanation": WARNING_EXPLANATIONS[edge["reason"]]}
-                           if edge["status"] == "warning" and edge.get("reason") in WARNING_EXPLANATIONS else {}),
-                    }
-                )
+                row = {
+                    **edge,
+                    "left": left,
+                    "right": right,
+                    "relation": relation,
+                    "fixture": case["scenario"],
+                    "fixture_sha256": case["fixture_sha256"],
+                    "hardware": case["host"]["cpu_model"],
+                }
+                if replay is not None:
+                    row["initial"] = {key: edge[key] for key in ("status", "delta", "validation", "reason")}
+                    row.update(
+                        status=replay["status"],
+                        delta=replay["delta"],
+                        validation=replay["validation"],
+                        reason=replay.get("reason"),
+                    )
+                row["verdict"] = STATUS[row["status"]]
+                if row["status"] == "warning" and row.get("reason") in WARNING_EXPLANATIONS:
+                    row["explanation"] = WARNING_EXPLANATIONS[row["reason"]]
+                rows.append(row)
         sdk_pairs = _sdk_timing_pairs(identifier, cases, canonical, timings, operator_timings)
         cli_pairs = _cli_timing_pairs(identifier, rows, cli_timings)
         cli_ratios = {
@@ -944,11 +929,7 @@ def build_catalog(docs, methods):
                 for state in ("fail", "warning")
                 if any(row["status"] == state for row in rows)
             ),
-            "pass"
-            if cases and not coverage_gaps
-            else "partial"
-            if rows or unpaired
-            else "pending",
+            "pass" if cases and not coverage_gaps else "warning",
         )
         versions = sorted({
             row["right"]["version"] for row in rows
@@ -978,18 +959,19 @@ def build_catalog(docs, methods):
         }
         if status == "warning" and (study := VALIDATION_STUDIES.get(identifier)):
             card["study"] = {"label": study[0], "url": f"parity/{study[1]}.html"}
-        elif status == "fail" and (section := FAILURE_SECTIONS.get(identifier)):
+        elif (section := DIVERGENCE_SECTIONS.get(identifier)) and (
+            status == "fail" or any("initial" in row for row in rows)
+        ):
             card["study"] = {
                 "label": "Divergence analysis",
                 "url": f"parity/campaign_divergences.html#{section}",
             }
         if status in {"warning", "fail"}:
-            card["verdict_summary"] = VERDICT_SUMMARIES.get(
-                identifier,
-                "A recorded comparison has a numerical discrepancy. Open the run details to see the affected outputs.",
+            card["verdict_summary"] = VERDICT_SUMMARIES.get(identifier) or (
+                "Some fixture comparisons are missing. See the run details for their scope."
+                if coverage_gaps and not card["notes"]
+                else "A recorded comparison has a numerical discrepancy. Open the run details to see the affected outputs."
             )
-        if identifier in replay_summaries:
-            card["candidate_replay"] = replay_summaries[identifier]
         catalog.append(card)
         if len(counts) > 1 and canonical is None:
             gaps.append(
@@ -1066,8 +1048,6 @@ STATUS_BADGES = {
     "pass": ("✓", "Pass"),
     "warning": ("!", "Warning"),
     "fail": ("×", "Fail"),
-    "partial": ("◐", "Coverage incomplete"),
-    "pending": ("–", "Comparison pending"),
 }
 HOURGLASS = (
     '<svg class="n4c-hourglass" width="12" height="12" viewBox="0 0 16 16" fill="none" '
@@ -1129,20 +1109,15 @@ def campaign_summary(card, prefix="../"):
     notes = "".join(f"<li>{escape(note)}</li>" for note in card.get("notes", ()))
     if study := card.get("study"):
         notes += f'<li><a href="{escape(prefix + study["url"], quote=True)}">{escape(study["label"])}</a></li>'
-    replay = card.get("candidate_replay")
-    candidate = (
-        f'<p><b>Candidate replay</b> · {escape(replay["summary"])}</p>' if replay else ""
-    )
     return (
         f'<details class="n4c-doc-campaign" data-status="{card["status"]}">'
         f'<summary><span class="n4c-doc-title">Reference campaign</span> '
         f'<span class="n4c-doc-badge is-{card["status"]}"><span aria-hidden="true">{mark}</span> '
-        f'{"Archived " if replay else ""}{label}</span> '
+        f'{label}</span> '
         f'{against}</summary><div class="n4c-doc-body">'
         '<table class="n4c-doc-modes" aria-label="Reference comparison summary"><thead><tr>'
         '<th scope="col">Mode</th><th scope="col">Mean delta</th><th scope="col">Time ratio</th>'
         f'</tr></thead><tbody>{"".join(modes)}</tbody></table><p class="n4c-doc-meaning">{meaning}</p>'
-        + candidate
         + (f'<ul class="n4c-doc-notes">{notes}</ul>' if notes else "")
         + f'<p><a href="{details}">Run details</a> · <a href="{matrix}">Matrix row</a></p></div></details>'
     )

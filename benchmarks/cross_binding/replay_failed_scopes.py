@@ -1,19 +1,5 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Replay archived failed campaign scopes against a candidate Methods build.
-
-The archived campaign and its verdicts are inputs only. For every scope with a
-failed comparison, the operands that can be executed locally are executed again
-with the candidate library and the current reference adapters:
-
-* Python operands through the public SDK fixture drivers;
-* the paired R regression driver (``cli`` mode) for R references;
-* the Python stack estimators, compared with the archived C++ composition.
-
-An operand whose implementation is unchanged must reproduce its archived output
-digest; the receipt records this control. The candidate pair is scored with the
-campaign comparator under the archived metric. Every archived operand that was
-not executed again is listed as such and never scored with candidate outputs.
-"""
+"""Recheck failed campaign comparisons on the same fixtures, modes and builds."""
 
 from __future__ import annotations
 
@@ -26,11 +12,21 @@ import os
 import subprocess
 import sys
 import tempfile
+from contextlib import redirect_stdout
 from copy import deepcopy
 from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
 
 from benchmarks.cross_binding.qualification_fixture_inventory import read_record
-from benchmarks.cross_binding.qualification_validation import POLICY, score_output
+from benchmarks.cross_binding.qualification_validation import (
+    POLICY,
+    field_pair,
+    score_output,
+)
+from benchmarks.cross_binding.remeasure_cli_pairs import native_predict
+from benchmarks.parity_timing._comparator import align_outputs, reference_parity
 
 REPO = Path(__file__).resolve().parents[2]
 R_DRIVER = (
@@ -38,6 +34,7 @@ R_DRIVER = (
 )
 SCHEMA = "nirs4all-methods.campaign-failure-replay.v1"
 MATCHED = "-matched-routes"
+STACK_BUILDS = ("blas-on", "omp-on", "blas-omp", "cuda-on")
 
 
 def sha256(value) -> str:
@@ -107,6 +104,82 @@ def python_sdk(scope, fixture):
                 recipe,
             )[0]
     return {"sdk": {"route": "public Python SDK fixture driver", "outputs": outputs}}
+
+
+def python_cli(scope, fixture, probe):
+    """Run the standalone C ABI probe and the matching Python reference."""
+    from benchmarks.cross_binding.pipeline_qualification import CPP_MULTIBLOCK_OPERATOR
+    from benchmarks.cross_binding.run_anchored_domain_fixtures import (
+        measure_observation,
+    )
+    from benchmarks.cross_binding.run_diagnostic_qualification import (
+        CPP_DIAGNOSTIC_OPERATOR,
+    )
+    from benchmarks.cross_binding.run_prediction_qualification import (
+        materialize_prediction_dataset,
+        prediction_fit_arrays,
+        sdk_model,
+    )
+    from benchmarks.cross_binding.run_reference_typed_fixtures import direct_diagnostic
+
+    root, case = fixture
+    routes = {route["route"]: route for route in case["routes"]}
+    inputs = read_record(root, routes["methods"]["dataset"])
+    recipes = {
+        arm: read_record(root, routes[arm]["recipe"])
+        for arm in ("methods", "reference")
+    }
+    if scope["method"] == "utilities.q_residuals":
+        step = recipes["methods"]["pipeline"][0]
+        step.update(operator=CPP_DIAGNOSTIC_OPERATOR, implementation="Methods C++")
+        observed = {
+            arm: direct_diagnostic(inputs, recipe, native_runner=probe)
+            for arm, recipe in recipes.items()
+        }
+    elif scope["method"] == "models.multiblock.on_pls":
+        for recipe in recipes.values():
+            recipe["pipeline"][0]["method"] = scope["method"]
+        recipes["methods"]["pipeline"][0]["operator"] = CPP_MULTIBLOCK_OPERATOR
+        recipes["reference"]["pipeline"][0]["operator"] = "OnPLS.estimators.OnPLS"
+        observed = {
+            arm: measure_observation(
+                "cli",
+                scope["scenario"],
+                inputs,
+                recipe,
+                {**probe, "probe": probe["executable"]},
+                None,
+            )[0]
+            for arm, recipe in recipes.items()
+        }
+    else:
+        native, reference = (recipe["pipeline"][-1] for recipe in recipes.values())
+        dataset, _ = materialize_prediction_dataset(
+            scope["scenario"], inputs, recipes["methods"]
+        )
+        x, y, query = prediction_fit_arrays(dataset).values()
+        args = SimpleNamespace(
+            probe=probe["executable"],
+            library=probe["library"],
+            revision=probe["revision"],
+            version=probe["version"],
+        )
+        actual, _ = native_predict(args, scope["method"], native["params"], x, y, query)
+        expected = sdk_model(reference).fit(x, y).predict(query)
+        ids = inputs["evaluate"]["sample_ids"]
+        observed = {
+            arm: {
+                "sample_ids": ids,
+                "values": np.asarray(values).reshape(len(ids), -1).tolist(),
+            }
+            for arm, values in (("methods", actual), ("reference", expected))
+        }
+    return {
+        "cli": {
+            "route": "standalone C ABI probe and direct Python reference",
+            "outputs": observed,
+        }
+    }
 
 
 NATIVE_R = "native-anchor-r-prediction-full/dev-release"
@@ -237,42 +310,187 @@ def r_executions(scope, root: Path, library: Path, runner: dict):
     return executions
 
 
-def python_stack(scope, fixture):
+def stack_binding(inputs, recipe, method):
     from benchmarks.cross_binding.run_stack_sdk_qualification import METHODS, measure
 
-    root, case = fixture
-    route = case["routes"][0]
-    inputs, recipe = (read_record(root, route[key]) for key in ("dataset", "recipe"))
-    executions = {}
-    # The archived cli-methods operand fits the estimator directly; sdk-methods runs the
-    # same estimator through nirs4all.run with the DAG-ML engine.
+    outputs = {}
     for mode, schedule in (("cli", "direct"), ("sdk", "dag-ml")):
         step = deepcopy(recipe)
         step["pipeline"][-1]["qualification_route"] = schedule
-        result = measure(inputs, step, METHODS[scope["method"]])
-        executions[mode] = {
-            "route": f"n4m Python stack estimator ({schedule})",
-            "outputs": {"methods": result["outputs"]},
+        outputs[mode] = measure(inputs, step, METHODS[method])["outputs"]
+    return outputs
+
+
+def stack_anchor(scope, root, inputs, recipe, library, stack):
+    """Re-execute both canonical C++ compositions, preserving their recorded schedules."""
+    from benchmarks.cross_binding.run_archived_stack_dag import (
+        evaluate,
+        worker_identity,
+    )
+
+    cli, dag, worker, anchor = stack
+    sys.path[:0] = [str(dag / "scripts"), str(dag / "examples/adapters")]
+    import methods_stack_process_controller as adapter
+    from test_process_nested_stack import branch
+
+    filename = f"{scope['method']}-{scope['scenario']}.json"
+    workload_path = root / "nested-stack-sdk-probe" / filename
+    workload = json.loads(workload_path.read_bytes())
+    if (
+        workload["fixture_sha256"] != scope["fixture_sha256"]
+        or workload["dataset"] != inputs
+    ):
+        raise ValueError(f"{filename}: the native composition uses another dataset")
+
+    os.environ.update(DAGML_STACK_BACKEND="cpp", DAGML_STACK_CPP_FIT=str(worker))
+    archive = {
+        "recipe": recipe,
+        "dataset": inputs,
+        "run": {"method": scope["method"]},
+        "result": {"outputs": workload["outputs"]},
+    }
+    try:
+        with tempfile.TemporaryDirectory(prefix="recheck-stack-anchor-") as work:
+            standalone, _, _ = evaluate(
+                cli,
+                dag,
+                adapter,
+                branch,
+                Path(work),
+                archive,
+                float("inf"),
+            )
+        worker_identity(adapter, "cpp", sha256(library.read_bytes()))
+    finally:
+        adapter._close_hosts()
+
+    result = subprocess.run(
+        [str(anchor), str(workload_path)],
+        check=True,
+        capture_output=True,
+        text=True,
+        env={**os.environ, "LD_PRELOAD": str(library), "LD_DEBUG": "libs"},
+    )
+    loaded = [
+        Path(line.split("calling init:", 1)[1].strip()).resolve()
+        for line in result.stderr.splitlines()
+        if "calling init:" in line and "libn4m.so" in line
+    ]
+    if loaded != [library]:
+        raise ValueError(f"{filename}: the SDK anchor loaded {loaded!r}")
+    native = json.loads(result.stdout)
+    if (
+        native["entry_point"]
+        != "nirs4all::pipeline_workflow::run_nested_stack_pipeline"
+    ):
+        raise ValueError(f"{filename}: unexpected SDK stack entry point")
+    observations = native["observations"]
+    if not isinstance(observations, list):
+        observations = [observations]
+    oof = {}
+    for campaign, record in zip(workload["campaigns"], observations, strict=True):
+        if campaign["prediction_sample_ids"] != record["sample_ids"]:
+            raise ValueError(f"{filename}: different SDK stack sample IDs")
+    original = json.loads(
+        workload_path.with_suffix(".json.cpp-sdk-dev-release.json").read_bytes()
+    )
+    if [r["recipe_sha256"] for r in observations] != [
+        r["recipe_sha256"] for r in original["observations"]
+    ]:
+        raise ValueError(f"{filename}: different SDK stack recipes")
+    for record in observations[:-1]:
+        for sample, value in zip(record["sample_ids"], record["values"], strict=True):
+            if sample in oof:
+                raise ValueError(f"{filename}: duplicated validation sample {sample}")
+            oof[sample] = value
+    values = {
+        "oof_prediction": oof,
+        "heldout_prediction": dict(
+            zip(
+                observations[-1]["sample_ids"],
+                observations[-1]["values"],
+                strict=True,
+            )
+        ),
+    }
+    sdk = []
+    for output in workload["outputs"]:
+        actual = values[output["name"]]
+        if actual.keys() != set(output["sample_ids"]):
+            raise ValueError(f"{filename}: different SDK stack output identities")
+        sdk.append(
+            {**output, "values": [actual[sample] for sample in output["sample_ids"]]}
+        )
+    return {"cli": standalone, "sdk": sdk}
+
+
+def python_stack(scope, fixture, root, library, stack, variants):
+    fixture_root, case = fixture
+    route = case["routes"][0]
+    inputs, recipe = (
+        read_record(fixture_root, route[key]) for key in ("dataset", "recipe")
+    )
+    method = scope["method"]
+    native = stack_anchor(scope, root, inputs, recipe, library, stack)
+    binding = stack_binding(inputs, recipe, method)
+    executions = {
+        mode: {
+            "route": f"C++ composition and Python stack estimator ({mode})",
+            "outputs_by_id": {
+                f"{mode}-methods": binding[mode],
+                "cli-cpp-composed-dev-release"
+                if mode == "cli"
+                else "sdk-cpp-nested-dev-release": native[mode],
+            },
         }
+        for mode in ("cli", "sdk")
+    }
+    for build, variant in variants.items():
+        process = subprocess.run(
+            [sys.executable, "-m", __spec__.name, "--stack-worker", method],
+            input=json.dumps({"inputs": inputs, "recipe": recipe}),
+            text=True,
+            capture_output=True,
+            check=False,
+            env={
+                **os.environ,
+                "N4M_LIB_PATH": str(variant),
+                "N4M_LIBRARY_PATH": str(variant),
+            },
+        )
+        if process.returncode:
+            raise ValueError(f"{method}/{build}: {process.stderr[-3000:]}")
+        values = json.loads(process.stdout)
+        if values["library_sha256"] != sha256(variant.read_bytes()):
+            raise ValueError(f"{method}/{build}: the process loaded another library")
+        for mode in executions:
+            executions[mode]["outputs_by_id"][f"{mode}-python-nested-{build}"] = values[
+                mode
+            ]
     return executions
 
 
-def execute(scope, fixtures, root: Path, library: Path, runner: dict | None):
+def execute(scope, fixtures, args, probe, runner):
     method = scope["method"]
     if method in {"aom_pop.linear_ridge_stack", "models.ensembles.moment_stack"}:
         key = (method, scope["scenario"], scope["fixture_sha256"])
-        return python_stack(scope, fixtures[key])
+        return python_stack(
+            scope, fixtures[key], args.root, args.library, args.stack, args.variants
+        )
     runs = {run["id"]: run for run in scope["runs"]}
     if any(
         run["role"] == "reference" and run["language"] == "R" for run in runs.values()
     ):
         if runner is None:
             raise ValueError("R scopes need the candidate C++ role runner (--runner)")
-        return r_executions(scope, root, library, runner)
+        return r_executions(scope, args.root, args.library, runner)
     key = (method, scope["scenario"], scope["fixture_sha256"])
     if key not in fixtures:
         key = (method, scope["scenario"].removesuffix(MATCHED), scope["fixture_sha256"])
-    return python_sdk(scope, fixtures[key])
+    return {
+        **python_cli(scope, fixtures[key], probe),
+        **python_sdk(scope, fixtures[key]),
+    }
 
 
 def operand(run, executions):
@@ -294,93 +512,93 @@ def operand(run, executions):
     return None
 
 
-def replay_scope(scope, failed, fixtures, root, library, runner=None):
-    executions = execute(scope, fixtures, root, library, runner)
+def observed_delta(left, right, metric):
+    if metric == "Maximum fold relative RMSE":
+        return max(
+            reference_parity(a["values"], b["values"], 0).rmse_rel
+            for a, b in zip(left["folds"], right["folds"], strict=True)
+        )
+    a, b = field_pair(left, right, metric)
+    if metric == "Relative RMSE":
+        return reference_parity(a["values"], b["values"], 0).rmse_rel
+    actual, expected = align_outputs(
+        np.atleast_1d(a["values"]), np.atleast_1d(b["values"])
+    )
+    return float(np.max(np.abs(actual - expected)))
+
+
+def replay_scope(scope, failed, fixtures, args, probe, runner=None):
+    executions = execute(scope, fixtures, args, probe, runner)
     runs = {run["id"]: run for run in scope["runs"]}
     operands = {}
-    # Operands of the failed comparisons, then any other archived run the candidate
-    # executed (for example the R binding beside the C++ controller).
-    identifiers = [i for edge in failed for i in (edge["left"], edge["right"])]
-    identifiers += [
-        i
-        for execution in executions.values()
-        for i in execution.get("outputs_by_id", ())
-    ]
-    for identifier in dict.fromkeys(identifiers):
-        run = runs[identifier]
+    outputs = {}
+    for identifier, run in runs.items():
         output = operand(run, executions)
+        if output is None:
+            continue
+        outputs[identifier] = output
+        observed_sha256 = sha256(output)
         operands[identifier] = {
             "role": run["role"],
             "implementation": run["implementation"],
             "archived_output_sha256": run["output_sha256"],
-            **(
-                {
-                    "candidate_output_sha256": sha256(output),
-                    "reproduces_archive": sha256(output) == run["output_sha256"],
-                }
-                if output is not None
-                else {"executed": False}
-            ),
+            "candidate_output_sha256": observed_sha256,
+            "reproduces_archive": observed_sha256 == run["output_sha256"],
         }
-        if output is not None:
-            operands[identifier]["_output"] = output
-    comparisons = []
     for edge in failed:
-        left, right = (operands[edge[key]] for key in ("left", "right"))
+        for side in ("left", "right"):
+            if edge[side] not in outputs:
+                raise ValueError(
+                    f"{scope['scenario']}: missing {edge[side]} from {executions.keys()}"
+                )
+    comparisons = []
+    for edge in scope["comparisons"]:
+        metric = edge["metric"]
+        if not (
+            edge["status"] in {"pass", "fail"}
+            and edge["left"] in outputs
+            and edge["right"] in outputs
+            and (
+                edge["status"] == "fail"
+                or metric in {"Relative RMSE", "Maximum fold relative RMSE"}
+                or metric.startswith("Maximum absolute error")
+                or metric.endswith(" · elementwise_allclose")
+            )
+        ):
+            continue
+        actual, expected = (outputs[edge[side]] for side in ("left", "right"))
+        result = score_output(
+            edge,
+            {**runs[edge["left"]], "output": actual},
+            {**runs[edge["right"]], "output": expected},
+            metric,
+        )
+        if result["rule"] == "declared":
+            raise ValueError(
+                f"{scope['scenario']}: no current output comparator for {metric}"
+            )
         entry = {
             "mode": edge["mode"],
             "left": edge["left"],
             "right": edge["right"],
-            "metric": edge["metric"],
+            "metric": metric,
             "archived": {
                 "status": edge["status"],
                 "score": edge["validation"]["score"],
             },
-        }
-        executed_left, executed_right = "_output" in left, "_output" in right
-        if executed_left and executed_right:
-            basis = "both operands executed with the candidate"
-        elif (executed_left or executed_right) and runs[
-            edge["right"] if executed_left else edge["left"]
-        ]["implementation"].startswith("C++ Methods roles"):
-            basis = "candidate operand versus the archived C++ composition (not executed again)"
-        else:
-            entry["candidate"] = {"status": "not executed"}
-            comparisons.append(entry)
-            continue
-        actual = (
-            left["_output"] if executed_left else archived_output(scope, edge["left"])
-        )
-        expected = (
-            right["_output"]
-            if executed_right
-            else archived_output(scope, edge["right"])
-        )
-        if actual is None or expected is None:
-            entry["candidate"] = {"status": "not executed"}
-        else:
-            result = score_output(
-                edge,
-                {"output": actual, "role": left["role"]},
-                {"output": expected, "role": right["role"]},
-                edge["metric"],
-            )
-            entry["candidate"] = {
+            "candidate": {
                 "status": "pass" if result["within_budget"] else "fail",
-                "basis": basis,
+                "basis": "both operands executed",
+                "delta": observed_delta(actual, expected, metric),
+                "validation": result,
                 **{
                     key: result[key]
-                    for key in ("score", "within_budget")
+                    for key in ("score", "within_budget", "rms_ratio")
                     if key in result
                 },
-                **({"rms_ratio": result["rms_ratio"]} if "rms_ratio" in result else {}),
-            }
+            },
+        }
         comparisons.append(entry)
-    for value in operands.values():
-        value.pop("_output", None)
-    executed_ids = {
-        key for key, value in operands.items() if value.get("executed", True)
-    }
     return {
         "method": scope["method"],
         "scenario": scope["scenario"],
@@ -390,17 +608,6 @@ def replay_scope(scope, failed, fixtures, root, library, runner=None):
             for mode, value in executions.items()
             if "route" in value
         },
-        **(
-            {"unexecuted_modes": unexecuted}
-            if (
-                unexecuted := {
-                    mode: value["not_executed"]
-                    for mode, value in executions.items()
-                    if "not_executed" in value
-                }
-            )
-            else {}
-        ),
         **next(
             (
                 {"exact_control": value["exact_control"]}
@@ -411,29 +618,7 @@ def replay_scope(scope, failed, fixtures, root, library, runner=None):
         ),
         "operands": operands,
         "comparisons": comparisons,
-        "not_executed": sorted(run for run in runs if run not in executed_ids),
     }
-
-
-ARCHIVED_OUTPUTS: dict = {}
-
-
-def archived_output(scope, identifier):
-    return ARCHIVED_OUTPUTS.get((scope["method"], scope["scenario"], identifier))
-
-
-def load_composed_outputs(root: Path):
-    """Archived C++ composition outputs (the native anchor of the stack scopes)."""
-    for path in sorted((root / "native-composed-current-cli-v1").glob("*.json")):
-        record = json.loads(path.read_text())
-        if record.get("status") != "pass":
-            continue
-        method, scenario = path.stem.split("-", 1)
-        for identifier in (
-            "cli-cpp-composed-dev-release",
-            "sdk-cpp-nested-dev-release",
-        ):
-            ARCHIVED_OUTPUTS[(method, scenario, identifier)] = record["outputs"]
 
 
 def native_revision(library):
@@ -444,6 +629,15 @@ def native_revision(library):
 
 
 def main(argv=None):
+    if len(sys.argv) == 3 and sys.argv[1] == "--stack-worker":
+        from n4m._ffi import library_path
+
+        payload = json.load(sys.stdin)
+        with redirect_stdout(sys.stderr):
+            output = stack_binding(payload["inputs"], payload["recipe"], sys.argv[2])
+        output["library_sha256"] = sha256(Path(library_path()).read_bytes())
+        print(json.dumps(output, allow_nan=False))
+        return
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--campaign", type=Path, required=True)
     parser.add_argument(
@@ -456,10 +650,32 @@ def main(argv=None):
         help="Candidate n4m_standalone_role_runner for the archived R C++ controller arm",
     )
     parser.add_argument("--method", action="append", default=[])
+    parser.add_argument(
+        "--stack",
+        nargs=4,
+        type=Path,
+        metavar=("DAG_CLI", "DAG_SOURCE", "ROLE_WORKER", "SDK_ANCHOR"),
+    )
+    parser.add_argument(
+        "--variant", nargs=2, action="append", default=[], metavar=("BUILD", "LIBRARY")
+    )
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
-    library = args.library.resolve()
+    library = args.library = args.library.resolve(strict=True)
+    args.variants = {
+        name: Path(path).resolve(strict=True) for name, path in args.variant
+    }
+    stack_methods = {"aom_pop.linear_ridge_stack", "models.ensembles.moment_stack"}
+    if not args.method or stack_methods.intersection(args.method):
+        if args.stack is None or set(args.variants) != set(STACK_BUILDS):
+            parser.error(
+                "Stack rechecks require --stack and one library for each variant build"
+            )
+        args.stack = tuple(path.resolve(strict=True) for path in args.stack)
+    import n4m
     from n4m._ffi import library_path
+
+    from benchmarks.cross_binding.spectral_estimator_probe import find_probe
 
     if Path(library_path()).resolve() != library:
         raise SystemExit(
@@ -468,7 +684,13 @@ def main(argv=None):
     raw = args.campaign.read_bytes()
     campaign = json.loads(gzip.decompress(raw))
     fixtures = manifest_cases(args.root)
-    load_composed_outputs(args.root)
+    probe = {
+        "route": "spectral_probe",
+        "executable": find_probe(library),
+        "library": library,
+        "revision": native_revision(library),
+        "version": n4m.version(),
+    }
     runner = (
         {
             "executable": str(args.runner.resolve()),
@@ -481,7 +703,7 @@ def main(argv=None):
     scopes = []
     for scope, failed in failed_scopes(campaign, set(args.method)):
         print(scope["method"], scope["scenario"], flush=True)
-        scopes.append(replay_scope(scope, failed, fixtures, args.root, library, runner))
+        scopes.append(replay_scope(scope, failed, fixtures, args, probe, runner))
     revision = subprocess.run(
         ["git", "rev-parse", "HEAD"],
         cwd=REPO,
@@ -514,16 +736,36 @@ def main(argv=None):
             "source_tree_clean": not dirty,
             "native_library_sha256": sha256(library.read_bytes()),
             "native_library_revision": native_revision(library),
+            "replay_driver_sha256": sha256(Path(__file__).read_bytes()),
+            "variants": {
+                build: {
+                    "sha256": sha256(path.read_bytes()),
+                    "revision": native_revision(path),
+                }
+                for build, path in args.variants.items()
+            },
+            **(
+                {
+                    "stack_driver_sha256": [
+                        sha256(path.read_bytes())
+                        for path in args.stack
+                        if path.is_file()
+                    ]
+                }
+                if args.stack
+                else {}
+            ),
             **(
                 {"role_runner_sha256": sha256(Path(runner["executable"]).read_bytes())}
                 if runner
                 else {}
             ),
         },
-        "archived_verdicts": "unchanged; this receipt does not alter the campaign",
         "scopes": scopes,
     }
-    args.out.write_text(json.dumps(receipt, indent=1, sort_keys=True) + "\n")
+    args.out.write_text(
+        json.dumps(receipt, indent=1, sort_keys=True, allow_nan=False) + "\n"
+    )
 
 
 if __name__ == "__main__":

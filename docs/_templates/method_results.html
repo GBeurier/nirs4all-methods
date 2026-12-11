@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="{{ pathto('_static/validation-matrix.css', 1) }}">
 <link rel="stylesheet" href="{{ pathto('_static/comparison-ui/nirs4all-default.css', 1) }}">
 <link rel="stylesheet" href="{{ pathto('_static/campaign.css', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}">
-<script src="{{ pathto('_static/comparison-ui/nirs4all-ui-browser.iife.js', 1) }}" defer></script>
+<script src="{{ pathto('_static/comparison-ui/nirs4all-ui-browser.iife.js', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}" defer></script>
 <script src="{{ pathto('_static/campaign-ui.js', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}" defer></script>
 <script src="{{ pathto('_static/method-results.js', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}" defer></script>
 </head><body>
@@ -25,7 +25,6 @@
       <p class="n4c-ident is-n4m" id="method-result-identity" hidden></p>
       <p class="n4c-ident is-ref" id="method-result-reference"></p>
       <p class="n4c-note" id="method-result-notes" hidden></p>
-      <div id="method-result-replay" hidden></div>
     </div>
     <div class="n4c-method-actions">
       <a class="n4c-button" id="method-result-doc" hidden>Scientific documentation</a>
@@ -75,7 +74,7 @@
           <th scope="col">Error / budget</th>
           <th scope="col"><span tabindex="0" data-tip aria-describedby="tip-time-head">Time</span></th>
           <th scope="col"><span tabindex="0" data-tip aria-describedby="tip-ratio-head">× C++ time</span></th>
-          <th scope="col">Archived verdict and replay</th>
+          <th scope="col">Verdict</th>
         </tr></thead>
       </table>
       </div>

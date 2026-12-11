@@ -19,7 +19,7 @@
         cards: [...section.querySelectorAll("article[data-algo]")],
     }));
     const total = sections.reduce((sum, entry) => sum + entry.cards.length, 0);
-    const order = { fail: 0, warning: 1, partial: 2, pending: 3, pass: 4 };
+    const order = { fail: 0, warning: 1, pass: 2 };
     let family = "";
 
     const params = () => new URLSearchParams(location.search);
