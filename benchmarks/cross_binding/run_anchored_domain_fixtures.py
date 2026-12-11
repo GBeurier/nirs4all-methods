@@ -50,6 +50,10 @@ from benchmarks.cross_binding.sdk_mixture_route import (
     standalone_mixture,
 )
 
+CLI_TIMING = "Calibration fit and held-out projection"
+SDK_TIMING = "Public nirs4all JSON recipe"
+CPP_SUBPROCESS_SUFFIX = ", including C++ subprocess startup and data transfer"
+
 
 def measure_mixture(mode, scenario, inputs, recipe, role, runner):
     step = recipe["pipeline"][1]
@@ -304,9 +308,8 @@ def run_mode(args):
                             else recipe["language"],
                             "output": output,
                             "elapsed_ms": elapsed,
-                            "timing_scope": "Calibration fit and held-out projection"
-                            if mode == "cli"
-                            else "Public nirs4all JSON recipe",
+                            "timing_scope": (CLI_TIMING if mode == "cli" else SDK_TIMING)
+                            + (CPP_SUBPROCESS_SUFFIX if native_probe else ""),
                             **execution,
                             **(
                                 {
@@ -426,6 +429,7 @@ def main():
                     continue
                 if not case["mixture"]:
                     edge = match_mode(case, mode, anchor, run, False)
+                    edge["timing_paired"] = False
                     if run["implementation"] == "multiblock::predict.sopls":
                         edge.update(status="measured", atol=None, rtol=None,
                                     reason="Stock SO-PLS prediction uses a different held-out projection rule.")
@@ -452,6 +456,7 @@ def main():
                             "atol": 0,
                             "status": "fail",
                             "reason": str(error),
+                            "timing_paired": False,
                         }
                     )
                     continue
@@ -464,6 +469,7 @@ def main():
                         "delta": result[field],
                         "atol": tolerance,
                         "status": result["status"],
+                        "timing_paired": False,
                     }
                     for field, metric in (
                         ("max_abs_error", "Maximum absolute error"),

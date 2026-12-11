@@ -7,8 +7,9 @@ import hashlib
 import json
 import re
 from collections import Counter
+from decimal import Decimal
 from pathlib import Path
-from statistics import geometric_mean
+from statistics import geometric_mean, mean
 
 SCHEMA = "nirs4all-methods.anchored-campaign.v1"
 
@@ -46,6 +47,7 @@ def check(site: Path, expected_digest: str) -> None:
     statuses = {method: set() for method in scoped_methods}
     for scope in data["scopes"]:
         key = scope["method"], scope["scenario"], scope["fixture_sha256"]
+        runs = {run["id"]: run for run in scope["runs"]}
         for row in scope["comparisons"]:
             check = row["validation"]
             status = row["status"]
@@ -58,6 +60,16 @@ def check(site: Path, expected_digest: str) -> None:
                 if check["within_budget"] != (score is not None and 0 <= score <= 1):
                     raise ValueError(f"Incorrect error-to-budget score for {key}")
             statuses[scope["method"]].add(status)
+            clocks = tuple(
+                (runs[row[side]]["elapsed_ms"], runs[row[side]]["timing_scope"])
+                for side in ("left", "right")
+            )
+            if row["timing_paired"] and any(
+                marker in boundary
+                for _, boundary in clocks
+                for marker in ("including C++ subprocess startup", "matched timing boundary not attested")
+            ):
+                raise ValueError(f"An asymmetric probe clock was paired for {key}")
             expected[
                 (
                     *key,
@@ -66,6 +78,11 @@ def check(site: Path, expected_digest: str) -> None:
                     row["right"],
                     row["status"],
                     row["metric"],
+                    row["delta"],
+                    row["atol"],
+                    row["reason"],
+                    row["timing_paired"],
+                    clocks,
                     json.dumps(check, sort_keys=True),
                 )
             ] += 1
@@ -98,15 +115,13 @@ def check(site: Path, expected_digest: str) -> None:
             pair["ratio"] != ratio for pair, ratio in zip(pairs, ratios, strict=True)
         ):
             raise ValueError(f"Incorrect reference/binding ratio for {method}")
-        score = details["method"]["scores"]["sdk"]
-        if score["timed"] != len(ratios) or score["speed"] != (
-            f"{geometric_mean(ratios):.2f}×" if ratios else None
-        ):
-            raise ValueError(f"Incorrect paired SDK timing summary for {method}")
+        cli_pairs = {}
         for row in details["rows"]:
-            endpoints = row["left"]["id"], row["right"]["id"]
+            operands = row["left"], row["right"]
             if row["relation"] == "third_party" and row["left"]["role"] == "reference":
-                endpoints = endpoints[::-1]
+                operands = operands[::-1]
+            endpoints = tuple(run["id"] for run in operands)
+            clocks = tuple((run["elapsed_ms"], run["timing_scope"]) for run in operands)
             key = (
                 method,
                 row["fixture"],
@@ -115,9 +130,40 @@ def check(site: Path, expected_digest: str) -> None:
                 *endpoints,
                 row["status"],
                 row["metric"],
+                row["delta"],
+                row["atol"],
+                row["reason"],
+                row["timing_paired"],
+                clocks,
                 json.dumps(row["validation"], sort_keys=True),
             )
             actual[key] += 1
+            if row["mode"] == "cli" and row["relation"] == "reference" and row["timing_paired"]:
+                native, reference = (elapsed for elapsed, _ in clocks)
+                if native > 0 and reference > 0:
+                    cli_pairs[(row["fixture"], row["fixture_sha256"], *endpoints)] = reference / native
+        for mode, paired in (("cli", cli_pairs.values()), ("sdk", ratios)):
+            score = details["method"]["scores"][mode]
+            ratio = geometric_mean(paired) if paired else None
+            display = f"{Decimal(f'{ratio:.3g}').normalize():f}×" if ratio is not None else None
+            if (
+                score["timed"] != len(paired)
+                or score["speed_ratio"] != ratio
+                or score["speed_display"] != display
+            ):
+                raise ValueError(f"Incorrect paired {mode} timing summary for {method}")
+            references = [
+                row for row in details["rows"]
+                if row["mode"] == mode and row["relation"] == "reference"
+            ]
+            deltas = [
+                row["delta"] for row in references
+                if row["metric"] == score["metric"] and row["delta"] is not None
+            ]
+            if score["delta_samples"] != len(deltas) or score["delta"] != (
+                f"{mean(deltas):.3g}" if deltas else None
+            ):
+                raise ValueError(f"Incorrect {mode} reference delta for {method}")
     if actual != expected:
         raise ValueError("The published details differ from the approved comparisons")
     for pattern in (

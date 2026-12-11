@@ -18,6 +18,11 @@ from benchmarks.cross_binding.run_anchored_spectral_fixtures import PROFILES
 from benchmarks.cross_binding.run_prediction_qualification import REFERENCE_LABELS
 from benchmarks.cross_binding.run_reference_r_fixtures import DRIVER, plan
 
+IN_PROCESS_TIMING = "Declared calibration folds, full refit and prediction"
+CPP_SUBPROCESS_TIMING = (
+    f"{IN_PROCESS_TIMING}, including C++ subprocess startup and JSON transfer"
+)
+
 
 def run_profile(rscript, jobs, out, build, role_runner):
     out.mkdir()
@@ -123,7 +128,7 @@ def collect_job(job, profiles, index):
                         "folds": observation["folds"],
                     },
                     "elapsed_ms": observation["elapsed_ms"],
-                    "timing_scope": "Declared calibration folds, full refit and prediction",
+                    "timing_scope": CPP_SUBPROCESS_TIMING if arm == "cpp" else IN_PROCESS_TIMING,
                 }
                 if arm != "reference":
                     run["build"] = profile
@@ -192,6 +197,9 @@ def collect_job(job, profiles, index):
                         "delta": delta,
                         "metric": metric,
                         "atol": tolerance,
+                        # The probe validates C++ outputs. Its wall clock includes
+                        # process startup and JSON I/O absent from the in-process arms.
+                        "timing_paired": False,
                     }
                 )
     return {"runs": runs, "comparisons": edges, "gaps": gaps}

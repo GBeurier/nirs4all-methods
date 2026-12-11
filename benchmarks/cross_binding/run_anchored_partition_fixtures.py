@@ -54,6 +54,7 @@ DIRECT = {
     "selection": direct_selection,
 }
 SDK = {"folds": sdk_split, "retention": sdk_filter, "classification": sdk_classify}
+CPP_SUBPROCESS_SUFFIX = ", including C++ subprocess startup and data transfer"
 
 
 def native_diagnostic_configuration(recipe, build, runner, observed):
@@ -130,7 +131,7 @@ def run_native(operation, scenario, inputs, recipe, profile, build, observed):
         "id": f"cli-cpp-{profile}",
         "output": direct,
         "elapsed_ms": elapsed,
-        "timing_scope": "C++ operation and ordered output capture",
+        "timing_scope": "C++ operation and ordered output capture" + CPP_SUBPROCESS_SUFFIX,
     }
     yield {
         **common,
@@ -138,7 +139,7 @@ def run_native(operation, scenario, inputs, recipe, profile, build, observed):
         "id": f"sdk-cpp-{profile}",
         "output": pipeline,
         "elapsed_ms": sdk_ms,
-        "timing_scope": "Public nirs4all JSON recipe with a native C++ operator",
+        "timing_scope": "Public nirs4all JSON recipe with a native C++ operator" + CPP_SUBPROCESS_SUFFIX,
         "sdk_execution": receipt["sdk_execution"],
     }
 
@@ -329,6 +330,8 @@ def evaluate(scope, fixtures, raw, builds):
                         "status": status,
                     }
                 )
+    for edge in edges:
+        edge["timing_paired"] = False
     return {"runs": runs, "comparisons": edges, "gaps": gaps}
 
 

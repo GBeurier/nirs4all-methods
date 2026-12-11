@@ -54,9 +54,12 @@
       <div id="method-fixture-settings"></div>
     </details>
     <div class="n4c-toolbar n4c-detail-filters" role="search" aria-label="Filter the runs">
-      <label>Fixture <select id="method-result-fixture"><option value="">All fixtures</option></select></label>
       <div class="n4c-type-filter" role="group" aria-label="Implementation type" id="method-result-types"></div>
-      <label>Verdict <select id="method-result-verdict"><option value="">All verdicts</option></select></label>
+      <div class="n4c-filters" role="group" aria-label="Verdict" id="method-result-verdict"></div>
+      <details class="n4c-fixture-filter">
+        <summary>Fixtures</summary>
+        <div class="n4c-filters" role="group" aria-label="Fixture" id="method-result-fixture"></div>
+      </details>
     </div>
     {% for key, label in (('cli', 'CLI'), ('sdk', 'n4a')) %}
     <section class="method-result-mode n4c-mode-section" data-mode="{{ key }}" aria-labelledby="mode-{{ key }}">

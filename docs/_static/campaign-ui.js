@@ -1,3 +1,28 @@
+/* A single active button per filter group. The empty value restores all results. */
+window.n4cButtonFilter = group => {
+    const buttons = [...group.querySelectorAll("button[data-value]")];
+    let active = "";
+    const control = {
+        get value() { return active; },
+        set value(value) {
+            active = buttons.some(button => button.dataset.value === value) ? value : "";
+            for (const button of buttons) {
+                button.setAttribute("aria-pressed", String(button.dataset.value === active));
+            }
+        },
+    };
+    group.addEventListener("click", event => {
+        const button = event.target.closest("button[data-value]");
+        if (!button || !buttons.includes(button)) return;
+        const value = button.dataset.value === active ? "" : button.dataset.value;
+        if (value === active) return;
+        control.value = value;
+        group.dispatchEvent(new Event("change"));
+    });
+    control.value = "";
+    return control;
+};
+
 /* Shared hover and focus tooltip for the campaign pages.
  * A trigger carries data-tip and aria-describedby pointing to hidden text, so assistive
  * technology reads the same description without the visual tooltip. */

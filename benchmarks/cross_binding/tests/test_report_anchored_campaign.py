@@ -77,6 +77,23 @@ def test_keeps_only_public_attestation_for_same_mode_cpp_comparisons():
     )
 
 
+@pytest.mark.parametrize(
+    "clock",
+    [
+        "C++ operation and ordered output capture",
+        "Calibration, including C++ subprocess startup and data transfer",
+    ],
+)
+def test_native_probe_wall_time_does_not_contribute_a_ratio(clock):
+    fixture = case()
+    fixture["runs"]["cli"][0]["timing_scope"] = clock
+    result = project_scope(fixture)
+    cli = [row for row in result["comparisons"] if row["mode"] == "cli"]
+    assert len(cli) == 3
+    assert all(not row["timing_paired"] and row["status"] == "pass" for row in cli)
+    assert all(row["timing_paired"] for row in result["comparisons"] if row["mode"] == "sdk")
+
+
 @pytest.mark.parametrize("operand", ["cli-reference", "sdk-native"])
 def test_binding_cannot_compare_to_a_reference_or_another_mode(operand):
     fixture = case()

@@ -14,6 +14,16 @@ VERSION = "nirs4all-methods.anchored-campaign.v1"
 R_REFERENCE_REQUIRED = (
     "The reference callable needs a direct R command and a pipeline in the R SDK."
 )
+UNVERIFIED_CPP_TIMINGS = {
+    "Calibration fit and held-out projection",
+    "C++ operation and ordered output capture",
+    "C++ splitter invocation and fold observation",
+    "Declared calibration folds, full refit and prediction",
+}
+UNPAIRED_TIMING_BOUNDARIES = (
+    "including C++ subprocess startup",
+    "matched timing boundary not attested",
+)
 
 
 def separate_aom_control(case):
@@ -1273,6 +1283,12 @@ def project_scope(case, *, validate_outputs=False):
                     "timing_scope",
                 )
             }
+            if (
+                mode == "cli"
+                and run["role"] in {"native", "variant"}
+                and run["timing_scope"] in UNVERIFIED_CPP_TIMINGS
+            ):
+                run["timing_scope"] += ", matched timing boundary not attested"
             for key in ("version", "build", "binding_route"):
                 if key in observation:
                     run[key] = observation[key]
@@ -1355,7 +1371,11 @@ def project_scope(case, *, validate_outputs=False):
                 "atol": edge.get("atol"),
                 "status": edge["status"],
                 "reason": edge.get("reason"),
-                "timing_paired": edge.get("timing_paired", True),
+                "timing_paired": edge.get("timing_paired", True) and not any(
+                    marker in run["timing_scope"]
+                    for run in (left, right)
+                    for marker in UNPAIRED_TIMING_BOUNDARIES
+                ),
                 **({"validation": edge["validation"]} if validate_outputs else {}),
             }
         )

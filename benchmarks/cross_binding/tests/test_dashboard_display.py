@@ -92,6 +92,13 @@ def check_campaign_pages(page, published):
     expect(primary.get_by_role("link", name="Matrix")).to_be_visible()
     expect(page.locator("#method-comparison .mcard")).to_have_count(method_count)
     expect(page.locator(".n4c-family h2").first).to_be_visible()
+    ratios = page.locator(".n4c-card .n4c-time").all_text_contents()
+    assert any(re.search(r"\b\d{4,}×", value) for value in ratios)
+    assert not any(re.search(r"\d[eE][+-]?\d+×", value) for value in ratios)
+    for method in ("models.ensembles.random_subspace_pls", "models.regularized.robust_pls"):
+        card = page.locator(f'[data-algo="{method}"]')
+        expect(card.locator(".n4c-time").nth(0)).to_contain_text("—")
+        expect(card.locator(".n4c-time").nth(1)).to_contain_text(re.compile(r"\d×"))
     for family in ("diagnostics", "utilities"):
         values = page.locator(f'.n4c-card[data-family="{family}"] .n4c-delta b').all_text_contents()
         assert values and all(value != "—" for value in values)
@@ -112,9 +119,22 @@ def check_campaign_pages(page, published):
         }""")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     page.set_viewport_size({"width": 1280, "height": 900})
-    page.get_by_role("combobox", name=re.compile(r"^Verdict")).select_option("warning")
+    verdicts = page.get_by_role("group", name="Verdict", exact=True)
+    warning_filter = verdicts.get_by_role("button", name="Warning 2")
+    warning_filter.focus()
+    page.keyboard.press("Space")
+    expect(warning_filter).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#method-comparison .mcard:visible")).to_have_count(2)
+    expect(page).to_have_url(re.compile(r"\?verdict=warning$"))
+    page.reload()
+    expect(warning_filter).to_have_attribute("aria-pressed", "true")
+    page.get_by_role("group", name="Reference", exact=True).get_by_role(
+        "button", name=re.compile(r"^External reference")
+    ).click()
     expect(page.locator("#method-comparison .mcard:visible")).to_have_count(2)
     page.locator("#catalog-reset").click()
+    expect(page.locator("#method-comparison .mcard:visible")).to_have_count(method_count)
+    assert page.get_by_role("combobox").count() == 1
     page.get_by_role("navigation", name="Method families").locator(
         'button[data-family="preprocessing"]'
     ).click()
@@ -144,9 +164,13 @@ def check_campaign_pages(page, published):
     page.goto(f"{published}/")
     card.get_by_role("link", name=re.compile("Run details")).click()
     expect(page.locator("#method-result-content")).to_be_visible()
-    page.get_by_role("combobox", name=re.compile(r"^Fixture")).select_option(
-        "authors-toolbox-gaussian"
+    page.locator(".n4c-fixture-filter summary").click()
+    fixture = page.get_by_role("group", name="Fixture", exact=True).get_by_role(
+        "button", name="authors-toolbox-gaussian"
     )
+    fixture.click()
+    expect(fixture).to_have_attribute("aria-pressed", "true")
+    assert page.get_by_role("combobox").count() == 0
     page.get_by_text("Method, reference and build settings", exact=True).click()
     settings = page.locator("#method-fixture-settings")
     expect(settings).to_contain_text("Portable C++")
@@ -181,6 +205,15 @@ def check_campaign_pages(page, published):
 
     primary.get_by_role("link", name="Matrix").click()
     expect(page.locator("tr[data-method]")).to_have_count(method_count)
+    assert page.get_by_role("combobox").count() == 0
+    matrix_verdicts = page.get_by_role("group", name="Method verdict")
+    matrix_verdicts.get_by_role("button", name="Warning", exact=True).click()
+    expect(page.locator("tr[data-method]:visible")).to_have_count(2)
+    matrix_verdicts.get_by_role("button", name="All verdicts").click()
+    builds = page.get_by_role("group", name="Build columns")
+    builds.get_by_role("button", name="Portable build").click()
+    expect(page.locator('thead th[data-group="cuda-on"]').first).to_be_hidden()
+    builds.get_by_role("button", name="All builds").click()
     page.locator("#validation-search").fill("beads")
     expect(page.locator("tr[data-method]:visible")).to_have_count(1)
     warning = page.locator('tr[data-method="preprocessing.baselines.beads"] .is-caveat').first

@@ -2,10 +2,14 @@
     const table = document.querySelector(".n4-validation-matrix");
     if (!table) return;
     const query = document.querySelector("#validation-search");
-    const category = document.querySelector("#validation-category");
-    const status = document.querySelector("#validation-status");
+    const categoryGroup = document.querySelector("#validation-category");
+    const statusGroup = document.querySelector("#validation-status");
     const counter = document.querySelector("#validation-count");
-    const columns = document.querySelector("#validation-columns");
+    const columnsGroup = document.querySelector("#validation-columns");
+    const control = group => group?.matches("select") ? group : group && window.n4cButtonFilter(group);
+    const category = control(categoryGroup);
+    const status = control(statusGroup);
+    const columns = control(columnsGroup);
     const groups = Array.from(table.tBodies, body => ({ body, rows: Array.from(body.querySelectorAll("tr[data-status]")) }));
     function showColumns() {
         if (!columns) return;
@@ -38,9 +42,9 @@
         table.dispatchEvent(new Event("filtered"));
     }
     query.addEventListener("input", filter);
-    category.addEventListener("change", filter);
-    status.addEventListener("change", filter);
-    columns?.addEventListener("change", showColumns);
+    categoryGroup.addEventListener("change", filter);
+    statusGroup.addEventListener("change", filter);
+    columnsGroup?.addEventListener("change", showColumns);
     // A link such as validation.html#method.id selects that method's row.
     function target() {
         const id = decodeURIComponent(location.hash.slice(1));
@@ -194,7 +198,7 @@
             if (current) current.tabIndex = 0;
         };
         table.addEventListener("filtered", resetRoving);
-        columns?.addEventListener("change", resetRoving);
+        columnsGroup?.addEventListener("change", resetRoving);
         table.addEventListener("click", event => {
             const mark = event.target.closest(".n4-validation-led");
             if (mark) mark.focus();

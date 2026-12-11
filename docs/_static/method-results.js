@@ -4,13 +4,14 @@
     const root = document.querySelector("#method-results");
     const status = root.querySelector("#method-result-status");
     const content = root.querySelector("#method-result-content");
-    const fixture = root.querySelector("#method-result-fixture");
-    const verdict = root.querySelector("#method-result-verdict");
-    const types = root.querySelector("#method-result-types");
+    const fixturesGroup = root.querySelector("#method-result-fixture");
+    const verdictGroup = root.querySelector("#method-result-verdict");
+    const typeGroup = root.querySelector("#method-result-types");
     const assets = root.dataset.assets;
     const query = new URL(location.href).searchParams;
     const method = query.get("method");
     const charts = new Map();
+    let fixture;
 
     const ROUTES = {
         python: ["Python", "python"], r: ["R", "r"], js_wasm: ["JavaScript / WASM", "wasm"],
@@ -48,9 +49,8 @@
         return String(Number(value.toPrecision(3)));
     }
     const milliseconds = value => value == null ? "—" : `${Number(value.toPrecision(3)).toLocaleString("en-US")} ms`;
-    function multiplier(value) {
-        return `${number(value)}×`;
-    }
+    const ratioFormat = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 3, useGrouping: false });
+    const multiplier = value => `${ratioFormat.format(value)}×`;
     const icon = (lang, label) => lang
         ? `<img class="n4mc-lang" src="${assets}method-languages/${escape(lang)}.svg" alt="${escape(label)}" width="15" height="15">` : "";
     const logo = () => `<img class="n4c-logo" src="${assets}brand/methods-icon.svg" alt="n4m" width="15" height="15">`;
@@ -58,6 +58,8 @@
         const [mark, label] = table[key] || ["·", key];
         return `<span class="n4c-badge is-${escape(key)}"><span aria-hidden="true">${mark}</span> ${escape(label)}</span>`;
     };
+    const filterButton = (value, label, style = "n4c-chip") =>
+        `<button type="button" class="${style}" data-value="${escape(value)}" aria-pressed="false">${label}</button>`;
     let tipCount = 0;
     function tip(text) {
         const id = `n4c-tip-${++tipCount}`;
@@ -81,37 +83,44 @@
         renderGaps(data.gaps);
 
         const fixtures = [...new Set([...rows, ...unpaired].map(item => item.fixture))].sort();
-        for (const value of fixtures) fixture.add(new Option(value, value));
+        fixturesGroup.innerHTML = filterButton("", "All fixtures") +
+            fixtures.map(value => filterButton(value, escape(value))).join("");
+        const fixturePanel = fixturesGroup.closest("details");
+        const fixtureSummary = fixturePanel.querySelector("summary");
+        fixturePanel.hidden = fixtures.length < 2;
+        fixture = window.n4cButtonFilter(fixturesGroup);
         const present = [...new Set([...rows, ...unpaired].map(item => item.type))]
             .sort((a, b) => TYPE_ORDER[a] - TYPE_ORDER[b]);
-        types.innerHTML = [["", "All", rows.length + unpaired.length],
+        typeGroup.innerHTML = [["", "All implementations", rows.length + unpaired.length],
             ...present.map(type => [type, TYPES[type], [...rows, ...unpaired].filter(item => item.type === type).length])]
-            .map(([type, label, count]) => `<button type="button" class="n4c-type-chip${type ? ` is-${type}` : ""}" data-type="${type}" aria-pressed="false">`
-                + `${escape(label)} <span class="n4mc-cat-count">${count}</span></button>`).join("");
+            .map(([type, label, count]) => filterButton(type,
+                `${escape(label)} <span class="n4mc-cat-count">${count}</span>`,
+                `n4c-type-chip${type ? ` is-${type}` : ""}`)).join("");
+        const types = window.n4cButtonFilter(typeGroup);
+        const verdictButtons = [filterButton("", "All verdicts")];
         for (const key of Object.keys(VERDICTS)) {
             const count = rows.filter(row => row.status === key).length;
-            if (count) verdict.add(new Option(`${VERDICTS[key][1]} (${count})`, key));
+            if (count) verdictButtons.push(filterButton(key, `${badge(key, VERDICTS)} <strong>${count}</strong>`));
         }
-        const pick = (select, value) => {
-            select.value = [...select.options].some(option => option.value === value) ? value : "";
-        };
-        pick(fixture, query.get("fixture") || "");
-        pick(verdict, query.get("verdict") || "");
-        let type = present.includes(query.get("type")) ? query.get("type") : "";
+        verdictGroup.innerHTML = verdictButtons.join("");
+        const verdict = window.n4cButtonFilter(verdictGroup);
+        fixture.value = query.get("fixture") || "";
+        verdict.value = query.get("verdict") || "";
+        types.value = query.get("type") || "";
 
         function remember() {
             const url = new URL(location.href);
-            for (const [key, value] of [["fixture", fixture.value], ["type", type], ["verdict", verdict.value]]) {
+            for (const [key, value] of [["fixture", fixture.value], ["type", types.value], ["verdict", verdict.value]]) {
                 if (value) url.searchParams.set(key, value);
                 else url.searchParams.delete(key);
             }
             if (url.href !== location.href) history.replaceState(null, "", url);
         }
         function render() {
-            for (const chip of types.querySelectorAll("[data-type]")) chip.setAttribute("aria-pressed", String(chip.dataset.type === type));
+            fixtureSummary.textContent = fixture.value ? `Fixture · ${fixture.value}` : `All fixtures (${fixtures.length})`;
             renderFixtureSettings(data.fixture_settings || {});
             renderSdkTimings(sdkTimings);
-            const keep = item => (!fixture.value || item.fixture === fixture.value) && (!type || item.type === type);
+            const keep = item => (!fixture.value || item.fixture === fixture.value) && (!types.value || item.type === types.value);
             const selected = rows.filter(row => keep(row) && (!verdict.value || row.status === verdict.value));
             const others = verdict.value ? [] : unpaired.filter(keep);
             const parts = [`${selected.length} comparison${selected.length === 1 ? "" : "s"} with portable C++`];
@@ -120,14 +129,7 @@
             for (const section of content.querySelectorAll("[data-mode]")) renderMode(section, selected, others);
             remember();
         }
-        fixture.addEventListener("change", render);
-        verdict.addEventListener("change", render);
-        types.addEventListener("click", event => {
-            const chip = event.target.closest("[data-type]");
-            if (!chip) return;
-            type = chip.dataset.type === type ? "" : chip.dataset.type;
-            render();
-        });
+        for (const group of [fixturesGroup, verdictGroup, typeGroup]) group.addEventListener("change", render);
         content.hidden = false;
         render();
         if (!rows.length && !unpaired.length) status.textContent = "Matched C++ runs are pending for this method.";
@@ -387,7 +389,7 @@
             }
             const timedImplementation = key === "sdk" ? "the n4m binding time in the same SDK" : "portable C++ time";
             lines.push(score.speed_display
-                ? `Time ${score.speed_precise}: reference time divided by ${timedImplementation}, geometric mean of ${score.timed} paired run${score.timed === 1 ? "" : "s"}. Above 1×, n4m took less time.`
+                ? `Time ${score.speed_display}: reference time divided by ${timedImplementation}, geometric mean of ${score.timed} paired run${score.timed === 1 ? "" : "s"}. Above 1×, n4m took less time.`
                 : card.original ? "No time ratio without a reference." : "No paired reference timing.");
             const description = tip(lines.join(" "));
             const modeIcon = key === "cli"

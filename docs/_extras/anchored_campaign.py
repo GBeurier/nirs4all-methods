@@ -7,6 +7,7 @@ import math
 import os
 import re
 from collections import Counter, defaultdict
+from decimal import Decimal
 from pathlib import Path
 from statistics import geometric_mean, mean
 from urllib.parse import urlencode
@@ -267,7 +268,7 @@ def _number(value):
 
 
 def multiplier(value):
-    return f"{_number(value)}×"
+    return f"{Decimal(f'{value:.3g}').normalize():f}×"
 
 
 def _reference(run, method):
@@ -349,7 +350,7 @@ def _stats(records, identifier, sdk_ratios=None):
             for name, values in sorted(deltas_by_metric.items())
         ] if len(deltas_by_metric) > 1 else [],
         "speed_display": multiplier(speed) if speed is not None else None,
-        "speed_precise": f"{speed:.3g}×" if speed is not None else None,
+        "speed_ratio": speed,
         "timed": len(paired),
         "worst_budget": _number(worst_budget) if worst_budget is not None else None,
     }

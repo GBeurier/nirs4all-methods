@@ -3,8 +3,10 @@
     const root = document.getElementById("method-comparison");
     if (!root) return;
     const search = document.getElementById("anchored-catalog-search");
-    const verdict = document.getElementById("catalog-verdict");
-    const reference = document.getElementById("catalog-reference");
+    const verdictGroup = document.getElementById("catalog-verdict");
+    const referenceGroup = document.getElementById("catalog-reference");
+    const verdict = window.n4cButtonFilter(verdictGroup);
+    const reference = window.n4cButtonFilter(referenceGroup);
     const sort = document.getElementById("catalog-sort");
     const reset = document.getElementById("catalog-reset");
     const counter = document.getElementById("anchored-catalog-count");
@@ -24,12 +26,9 @@
     function restore() {
         const query = params();
         search.value = query.get("q") || query.get("search") || "";
-        const pick = (select, value) => {
-            select.value = [...select.options].some(option => option.value === value) ? value : "";
-        };
-        pick(verdict, query.get("verdict") || "");
-        pick(reference, query.get("reference") || "");
-        pick(sort, query.get("sort") || "name");
+        verdict.value = query.get("verdict") || "";
+        reference.value = query.get("reference") || "";
+        sort.value = query.get("sort") || "name";
         if (!sort.value) sort.value = "name";
         family = chips.some(chip => chip.dataset.family === query.get("family")) ? query.get("family") : "";
     }
@@ -92,14 +91,17 @@
         render();
     }
     search.addEventListener("input", render);
-    for (const select of [verdict, reference, sort]) select.addEventListener("change", render);
+    for (const control of [verdictGroup, referenceGroup, sort]) control.addEventListener("change", render);
     for (const chip of chips) {
         chip.addEventListener("click", () => {
             family = family === chip.dataset.family ? "" : chip.dataset.family;
             render();
         });
     }
-    reset.addEventListener("click", clear);
+    reset.addEventListener("click", () => {
+        clear();
+        search.focus();
+    });
     empty.querySelector("[data-reset]").addEventListener("click", () => {
         clear();
         search.focus();
