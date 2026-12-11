@@ -792,6 +792,7 @@ def configure_comparison(app, docs):
     if anchor_details is not None:
         digest.update(campaign.read_bytes() if campaign.is_file() else b"")
         digest.update(Path(__file__).with_name("anchored_campaign.py").read_bytes())
+        digest.update((docs.parent / "scripts" / "campaign_reference_warning.py").read_bytes())
         for name in (FIXTURE_SETTINGS, SDK_TIMINGS, CLI_TIMINGS, *OPERATOR_TIMING_FILES):
             evidence_path = docs / "benchmarks" / name
             if evidence_path.is_file():

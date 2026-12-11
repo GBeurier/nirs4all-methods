@@ -2,9 +2,9 @@
 
 ## Verification runs
 
-All 66 comparisons that previously failed were executed again. The same fixture digests, sample identities, modes and output fields were checked with the same numerical budgets. Six methods now pass. Kernel PLS retains four failing comparisons for one sigmoid-kernel calibration fold against stock R. The [verification receipt](campaign-failure-replay.json) contains the run and build digests, the new deltas and scores, and 48 additional comparisons between the freshly executed operands.
+All 66 comparisons that previously failed were executed again. The same fixture digests, sample identities, modes and output fields were checked with the same numerical budgets. Six methods now pass. Kernel PLS carries a warning because stock R exceeds the budget on one sigmoid-kernel calibration fold and the n4m outputs agree with the 60-digit control. The [verification receipt](campaign-failure-replay.json) contains the run and build digests, the measured deltas and budget scores, and 48 additional comparisons between the freshly executed operands.
 
-| Method | Earlier failing comparisons | Pass | Fail | Largest current score among these comparisons |
+| Method | Earlier failing comparisons | Pass | Warning | Largest current score among these comparisons |
 | --- | ---: | ---: | ---: | ---: |
 | [AOM Linear Ridge Stack](#aom-linear-ridge-stack) | 20 | 20 | 0 | 0.0756 |
 | [Kernel PLS](#kernel-pls) | 8 | 4 | 4 | 25.59 |
@@ -48,7 +48,7 @@ The receipt includes a control that evaluates the declared operation exactly. It
 | Current n4m, C++ controller and R binding | 2.31e-4 | 1.19e-4 | 1.51e-3 |
 | R kernlab with pls (reproduced) | 0.862 | 0.300 | 25.59 |
 
-Against R, the current C++ controller passes the held-out prediction (score `0.862`) and fold 0 in both the `cli` and `sdk` modes. Fold 1 still fails with score `25.59`. That score is the distance of the R reference from the exact operation; n4m is within `1.5e-3` of it. The comparison against R keeps its failed verdict. The remaining discrepancy lies in the binary64 rounding of the saturated Gram matrix that the R reference centres, not in the Methods implementation. <a href="../method-results.html?method=models.pls.kernel&amp;verdict=fail">Run details</a>
+Against R, the current C++ controller passes the held-out prediction (score `0.862`) and fold 0 in both modes. The relative RMSE on fold 1 is `4.19e-11`, and the largest absolute prediction difference is `1.09e-9`. The worst elementwise budget score is `25.59`. Against the 60-digit operation, the R score is `25.59` and the n4m score is `0.00151`. Stock `kernlab::tanhdot` rounds the near-saturated entries before centring. Those rounding errors dominate the remaining discrepancy. The CLI and n4a output digests match for all three executed arms. The catalog marks this reference limitation **Warning** and retains the out-of-budget score. <a href="../method-results.html?method=models.pls.kernel&amp;verdict=warning">Run details</a>
 
 ## PLS GLM
 
@@ -66,7 +66,7 @@ Current Methods source refines the rational approximation against the normal tai
 
 The tall and wide fixtures compare held-out predictions with the Python Gaussian process reference over PLS scores. The worst score occurs on the wide Student-t fixture with one component, where the reference predicts about `-2.16449` and the absolute difference is `1.32e-9`.
 
-The PLS scores and RBF Gram matrices of both arms agree to rounding. The first differing intermediate is the dual weight vector of the covariance solve. Its relative difference equals `1e-10` divided by the noise level. The reference passed `WhiteKernel(noise_level)` to scikit-learn's `GaussianProcessRegressor`, which also adds its default `alpha = 1e-10` to the diagonal. The declared operation has a single noise term. A 50-digit mpmath evaluation of the declared operation agrees with n4m within a score of `0.011`; the earlier reference is up to `6.06` from it. The reference adapter now sets `alpha = 0.0`. In the verification the unchanged n4m arm reproduces its archived digests and all eight comparisons pass, with a worst score of `0.0112`. <a href="../method-results.html?method=models.specialized.gpr_pls">Run details</a>
+The PLS scores and RBF Gram matrices of both arms agree to rounding. The first differing intermediate is the dual weight vector of the covariance solve. Its relative difference equals `1e-10` divided by the noise level. The reference passed `WhiteKernel(noise_level)` to scikit-learn's `GaussianProcessRegressor`, which also adds its default `alpha = 1e-10` to the diagonal. The declared operation has a single noise term. A 50-digit mpmath evaluation of the declared operation gives n4m a score of `0.011` and the earlier reference a score up to `6.06`. The reference adapter now sets `alpha = 0.0`. n4m reproduces its output digests and all 16 comparisons pass with a worst score of `0.0112`. <a href="../method-results.html?method=models.specialized.gpr_pls">Run details</a>
 
 ## OnPLS
 

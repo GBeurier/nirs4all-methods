@@ -11,6 +11,11 @@ from decimal import Decimal
 from pathlib import Path
 from statistics import geometric_mean, mean
 
+if __package__:
+    from .campaign_reference_warning import reviewed_recheck
+else:
+    from campaign_reference_warning import reviewed_recheck
+
 SCHEMA = "nirs4all-methods.anchored-campaign.v1"
 CLI_TIMINGS = "reference-cli-timings.json.gz"
 SDK_TIMINGS = "reference-sdk-timings.json.gz"
@@ -53,7 +58,7 @@ def check(site: Path, expected_digest: str) -> None:
                 result = row["candidate"]
                 if identity in rechecks or result["status"] not in {"pass", "fail"}:
                     raise ValueError(f"Duplicate or unfinished numerical recheck for {identity}")
-                rechecks[identity] = row
+                rechecks[identity] = {**row, "published": reviewed_recheck(scope, row)}
     timing_path = report.with_name(CLI_TIMINGS)
     if timing_path.is_file():
         timings = json.loads(gzip.decompress(timing_path.read_bytes()))
@@ -122,11 +127,11 @@ def check(site: Path, expected_digest: str) -> None:
                 replay = rechecks[identity]
                 result = replay["candidate"]
                 validation = result["validation"]
-                current = result["status"]
+                current = replay["published"]["status"]
                 if (
                     replay["archived"] != {"status": status, "score": check["score"]}
                     or status not in {"pass", "fail"}
-                    or validation["within_budget"] != (current == "pass")
+                    or validation["within_budget"] != (result["status"] == "pass")
                     or any(validation.get(field) != check.get(field)
                            for field in ("rule", "atol", "rtol"))
                     or (check["rule"] == "absolute-relative"
@@ -250,8 +255,11 @@ def check(site: Path, expected_digest: str) -> None:
             if bool(initial) != bool(replay):
                 raise ValueError(f"The details disagree with the rechecked comparison for {identity}")
             if replay:
-                result = replay["candidate"]
-                if any(row[field] != result[field] for field in ("status", "delta", "validation")):
+                result = replay["published"]
+                if (
+                    any(row[field] != result[field] for field in ("status", "delta", "validation"))
+                    or row["reason"] != result.get("reason")
+                ):
                     raise ValueError(f"The details disagree with the current numerical result for {identity}")
             measured = initial or row
             key = (

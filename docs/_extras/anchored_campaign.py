@@ -21,6 +21,7 @@ from benchmarks.cross_binding.qualification_validation import (
     POLICY as VALIDATION_POLICY,
 )
 from benchmarks.cross_binding.report_anchored_campaign import VERSION
+from scripts.campaign_reference_warning import STOCK_SIGMOID_WARNING, reviewed_recheck
 
 VALIDATION_STUDIES = {
     "preprocessing.baselines.airpls": ("AirPLS precision study", "airpls_stopping"),
@@ -36,11 +37,7 @@ DIVERGENCE_SECTIONS = {
     "models.ensembles.moment_stack": "momentstack",
 }
 VERDICT_SUMMARIES = {
-    "models.pls.kernel": (
-        "R kernlab rounds kernel values close to sigmoid saturation. Centering magnifies that "
-        "rounding and makes the predictions on one calibration fold exceed the parity tolerance. "
-        "n4m agrees with the 60-digit control."
-    ),
+    "models.pls.kernel": STOCK_SIGMOID_WARNING,
     "preprocessing.baselines.airpls": (
         "In pybaselines, rounding moved two residuals just below zero. The reference ran an extra "
         "iteration and produced a slightly different baseline. n4m agreed with the high-precision check."
@@ -481,7 +478,7 @@ def _load_candidate_replay(docs, campaign, groups):
                     ))
             ):
                 raise ValueError(f"Invalid numerical recheck for {identity}")
-            results[identity] = result
+            results[identity] = reviewed_recheck(scope, row)
     missing = {identity for identity, row in initial.items() if row["status"] == "fail"} - results.keys()
     if missing:
         raise ValueError(f"Missing {len(missing)} failed comparison rechecks, including {min(missing)}")
@@ -963,7 +960,7 @@ def build_catalog(docs, methods):
             status == "fail" or any("initial" in row for row in rows)
         ):
             card["study"] = {
-                "label": "Divergence analysis",
+                "label": "Kernel PLS rounding study" if identifier == "models.pls.kernel" else "Divergence analysis",
                 "url": f"parity/campaign_divergences.html#{section}",
             }
         if status in {"warning", "fail"}:

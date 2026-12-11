@@ -8,11 +8,14 @@ import os
 import re
 import threading
 from collections import Counter, defaultdict
+from copy import deepcopy
 from pathlib import Path
 from urllib.parse import urljoin
 from urllib.request import urlopen
 
 import pytest
+
+from scripts.campaign_reference_warning import reviewed_recheck
 
 ROOT = Path(__file__).resolve().parents[3]
 DOCS = ROOT / "docs"
@@ -290,6 +293,23 @@ def check_recipe_downloads(page, published):
     assert hashlib.sha256(downloaded.value.path().read_bytes()).hexdigest() == available[links.first.get_attribute("href")]
 
 
+def test_stock_kernel_warning_requires_independent_evidence():
+    receipt = json.loads((DOCS / "parity/campaign-failure-replay.json").read_bytes())
+    scope = next(scope for scope in receipt["scopes"] if scope["method"] == "models.pls.kernel")
+    row = next(row for row in scope["comparisons"] if row["candidate"]["status"] == "fail")
+    verdict = reviewed_recheck(scope, row)
+    assert verdict["status"] == "warning"
+    assert verdict["validation"]["within_budget"] is False
+    assert verdict["validation"]["score"] == row["candidate"]["validation"]["score"]
+
+    changed = deepcopy(scope)
+    changed["exact_control"]["candidate_cpp_controller"]["fold_scores"][1] = 2
+    assert reviewed_recheck(changed, row)["status"] == "fail"
+    changed = deepcopy(scope)
+    changed["exact_control"]["reference"]["fold_scores"] = [0, 0]
+    assert reviewed_recheck(changed, row)["status"] == "fail"
+
+
 def check_rechecked_verdicts(page, published):
     from urllib.error import HTTPError
 
@@ -312,11 +332,11 @@ def check_rechecked_verdicts(page, published):
         )
 
     updated = {
-        key(scope, row): row["candidate"]["status"]
+        key(scope, row): reviewed_recheck(scope, row)["status"]
         for scope in replay["scopes"]
         for row in scope["comparisons"]
     }
-    assert updated and set(updated.values()) <= {"pass", "fail"}
+    assert updated and set(updated.values()) <= {"pass", "warning", "fail"}
     methods = {identity[0] for identity in updated}
     by_method = defaultdict(Counter)
     for scope in json.loads(gzip.decompress(packed))["scopes"]:
@@ -335,6 +355,14 @@ def check_rechecked_verdicts(page, published):
         expect(card.locator(".n4c-card-verdict .n4c-badge")).to_have_text(
             re.compile(rf"^[✓!×]\s+{verdict.title()}$")
         )
+        if method == "models.pls.kernel" and verdict == "warning":
+            card.get_by_role("button", name=re.compile(r"^Explain the warning")).click()
+            dialog = page.get_by_role("dialog")
+            expect(dialog).to_contain_text("R kernlab rounds")
+            expect(dialog.get_by_role("link", name="Kernel PLS rounding study")).to_have_attribute(
+                "href", re.compile(r"parity/campaign_divergences\.html#kernel-pls$")
+            )
+            page.keyboard.press("Escape")
     expect(page.locator(".n4c-replay, .n4c-replay-overview")).to_have_count(0)
 
     page.goto(f"{published}/validation.html")
