@@ -1625,6 +1625,57 @@ void test_mb_pls_role_is_canonical(n4m_context_t* ctx) {
     }
 }
 
+// Saturated sigmoid kernel PLS: z = 0.6 <x, y> + 2 lies in [9.2, 27.2], so
+// every tanh(z) rounds to within a few ulps of 1 (or to 1) and centering
+// keeps only the differences between entries. The expected predictions were
+// computed from the same binary64 inputs with 60-digit decimal arithmetic
+// (exact Gram matrix, centering and two-component PLS1). Centering the
+// rounded tanh() values instead misses them by up to 3e-8.
+void test_kernel_pls_saturated_sigmoid(n4m_context_t* ctx) {
+    current_ = "models.pls.kernel/saturated_sigmoid";
+    std::vector<double> x = {3, 1, 2, 2, 4, 1, 1, 2, 5, 4, 3, 3,
+                             2, 2, 2, 5, 1, 4, 3, 5, 2, 1, 3, 3};
+    std::vector<double> y = {1.5, -0.5, 2.0, 0.25, -1.0, 3.0, 0.75, -2.0};
+    std::vector<double> query = {2, 3, 4, 4, 2, 1, 3, 3, 3};
+    const double expected_train[] = {1.634554582450419,  -1.013540894554777,  1.404167273271266,
+                                     1.4626702002563443, -1.3842072168382777, 1.4630783240673075,
+                                     1.460890270151328,  -1.0276125388036106};
+    const double expected_query[] = {1.4563532115753024, 1.6774014523902872,
+                                     1.4605801264998017};
+    auto X = view(x.data(), 8, 3);
+    auto Y = view(y.data(), 8, 1);
+    auto Q = view(query.data(), 3, 3);
+    int32_t index = -1;
+    CHECK(n4m_method_find("models.pls.kernel", &index) == N4M_OK);
+    n4m_params_t* params = nullptr;
+    CHECK(n4m_params_create(ctx, index, &params) == N4M_OK);
+    CHECK(n4m_params_set_int(params, "n_components", 2) == N4M_OK);
+    CHECK(n4m_params_set_enum(params, "kernel", "sigmoid") == N4M_OK);
+    CHECK(n4m_params_set_double(params, "gamma", 0.6) == N4M_OK);
+    CHECK(n4m_params_set_double(params, "coef0", 2.0) == N4M_OK);
+    n4m_estimator_t* est = nullptr;
+    const n4m_status_t created = n4m_estimator_create(ctx, "models.pls.kernel", params, &est);
+    n4m_params_destroy(params);
+    CHECK(created == N4M_OK);
+    n4m_fit_inputs_v1_t input{};
+    input.struct_size = sizeof input;
+    input.X = &X;
+    input.Y = &Y;
+    CHECK(n4m_estimator_fit(ctx, est, &input) == N4M_OK);
+    auto check = [&](n4m_matrix_view_t& rows, const double* expected, int64_t n) {
+        std::vector<double> out(static_cast<size_t>(n));
+        auto P = view(out.data(), n, 1);
+        CHECK(n4m_estimator_predict(ctx, est, &rows, &P) == N4M_OK);
+        for (int64_t i = 0; i < n; ++i) {
+            const double e = expected[i];
+            CHECK(std::fabs(out[static_cast<size_t>(i)] - e) <= 1e-12 + 1e-10 * std::fabs(e));
+        }
+    };
+    check(X, expected_train, 8);
+    check(Q, expected_query, 3);
+    n4m_estimator_destroy(est);
+}
+
 // MI32_ESTIMATOR_V1: public ABI only; no hidden conversion helper export.
 static void test_raw_i32_case(
     n4m_context_t* ctx, const char* id, const char* parameter, int64_t value, bool supervised) {
@@ -2693,6 +2744,7 @@ int main() {
     run([&] { test_param_descriptors(); });
     run([&] { test_bounded_parameters(ctx, in); });
     run([&] { test_mb_pls_role_is_canonical(ctx); });
+    run([&] { test_kernel_pls_saturated_sigmoid(ctx); });
     for (int64_t value :
          {int64_t{2147483648}, int64_t{4294967296}, std::numeric_limits<int64_t>::max()}) {
         run([&] {

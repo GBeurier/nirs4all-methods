@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep the precision of saturated sigmoid kernel PLS. When the mean Gram entry
+  is near +1 or -1, the entries are evaluated relative to that level, for
+  example `tanh(z) - 1 = -2 / (1 + exp(2 z))`; kernel centering removes the
+  constant. Centering the rounded `tanh(z)` values discarded most significant
+  digits of the centered Gram matrix. Other kernels and unsaturated sigmoid
+  Gram matrices give bitwise identical results.
+
 ## [1.6.1] - 2026-12-10
 
 ### Fixed

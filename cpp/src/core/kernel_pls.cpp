@@ -51,6 +51,7 @@ namespace {
     return N4M_OK;
 }
 
+// Linear, RBF and polynomial entries; compute_gram evaluates sigmoid entries.
 double kernel_value(KernelType kernel, double gamma, double coef0,
                     std::int32_t degree,
                     const double* a, const double* b, std::size_t p) {
@@ -67,30 +68,72 @@ double kernel_value(KernelType kernel, double gamma, double coef0,
         }
         return std::exp(-gamma * sumsq);
     }
-    if (kernel == KernelType::POLYNOMIAL) {
-        double dot_val = 0.0;
-        for (std::size_t i = 0; i < p; ++i) dot_val += a[i] * b[i];
-        return std::pow(gamma * dot_val + coef0,
-                        static_cast<double>(degree));
-    }
-    // SIGMOID
     double dot_val = 0.0;
     for (std::size_t i = 0; i < p; ++i) dot_val += a[i] * b[i];
-    return std::tanh(gamma * dot_val + coef0);
+    return std::pow(gamma * dot_val + coef0, static_cast<double>(degree));
 }
 
+// Sigmoid entries tanh(z) saturate at -1 or +1 for large |z|. Near
+// saturation, tanh(z) rounds to within a few ulps of +-1 and the centering
+// below cancels almost every remaining significant digit. Centering removes
+// any constant added to the whole training Gram matrix (fit) or to one row of
+// the test Gram matrix (prediction), so the entries are stored relative to
+// the saturation level they approach:
+//   tanh(z) - 1 = -2 / (1 + exp(2 z)),  tanh(z) + 1 = 2 / (1 + exp(-2 z)),
+// both evaluated with full relative precision. `level` is -1, 0 or +1.
+double sigmoid_entry(double z, int level) {
+    if (level > 0) return -2.0 / (1.0 + std::exp(2.0 * z));
+    if (level < 0) return 2.0 / (1.0 + std::exp(-2.0 * z));
+    return std::tanh(z);
+}
+
+// Saturation level nearest to the mean entry tanh(z) of a block of
+// arguments: the constant that centering removes from that block.
+int sigmoid_level(const double* z, std::size_t count) {
+    double sum = 0.0;
+    for (std::size_t i = 0; i < count; ++i) sum += std::tanh(z[i]);
+    const double mean = sum / static_cast<double>(count);
+    if (mean > 0.5) return 1;
+    if (mean < -0.5) return -1;
+    return 0;
+}
+
+// `per_row_level` selects one sigmoid saturation level per row (prediction
+// rows are centered independently) instead of one for the whole matrix (the
+// doubly centered training Gram matrix).
 void compute_gram(KernelType kernel, double gamma, double coef0,
                   std::int32_t degree,
                   const std::vector<double>& X1, std::size_t n1,
                   const std::vector<double>& X2, std::size_t n2,
-                  std::size_t p, std::vector<double>& K) {
+                  std::size_t p, bool per_row_level,
+                  std::vector<double>& K) {
     K.assign(n1 * n2, 0.0);
+    if (kernel != KernelType::SIGMOID) {
+        for (std::size_t i = 0; i < n1; ++i) {
+            for (std::size_t j = 0; j < n2; ++j) {
+                K[i * n2 + j] = kernel_value(kernel, gamma, coef0, degree,
+                                             X1.data() + i * p,
+                                             X2.data() + j * p, p);
+            }
+        }
+        return;
+    }
+    // Sigmoid arguments z = gamma <x1, x2> + coef0 first, then the entries.
     for (std::size_t i = 0; i < n1; ++i) {
         for (std::size_t j = 0; j < n2; ++j) {
-            K[i * n2 + j] = kernel_value(kernel, gamma, coef0, degree,
-                                         X1.data() + i * p,
-                                         X2.data() + j * p, p);
+            const double* a = X1.data() + i * p;
+            const double* b = X2.data() + j * p;
+            double dot_val = 0.0;
+            for (std::size_t f = 0; f < p; ++f) dot_val += a[f] * b[f];
+            K[i * n2 + j] = gamma * dot_val + coef0;
         }
+    }
+    const std::size_t blocks = per_row_level ? n1 : 1U;
+    const std::size_t width = per_row_level ? n2 : n1 * n2;
+    for (std::size_t block = 0; block < blocks; ++block) {
+        double* z = K.data() + block * width;
+        const int level = sigmoid_level(z, width);
+        for (std::size_t i = 0; i < width; ++i) z[i] = sigmoid_entry(z[i], level);
     }
 }
 
@@ -398,9 +441,11 @@ n4m_status_t fit_kernel_pls(Context& ctx,
 
     // Build Gram K_train.
     std::vector<double> K;
-    compute_gram(kernel, gamma, coef0, degree, X_buf, n, X_buf, n, p, K);
+    compute_gram(kernel, gamma, coef0, degree, X_buf, n, X_buf, n, p, false, K);
     // Centering of K: K_c = K - 1_n K - K 1_n + 1_n K 1_n  (== H K H with
-    // H = I - 11'/n). Row & column means of K_c are zero by construction.
+    // H = I - 11'/n). Row & column means of K_c are zero by construction, and
+    // K_c does not depend on a constant (the sigmoid saturation level) added
+    // to every entry of K.
     out.K_train_row_means.assign(n, 0.0);
     double K_global = 0.0;
     for (std::size_t i = 0; i < n; ++i) {
@@ -456,11 +501,14 @@ n4m_status_t predict_kernel_pls(Context& ctx,
 
     std::vector<double> K_test;
     compute_gram(model.kernel_type, model.gamma, model.coef0, model.degree,
-                 X_buf, n_test, model.x_train, n_train, p, K_test);
+                 X_buf, n_test, model.x_train, n_train, p, true, K_test);
     // Center K_test using training means:
     //   K_c[i,j] = K_test[i,j] - row_mean_test[i] - col_mean_train[j] +
     //              global_mean_train
-    // where row_mean_test[i] = mean_j K_test[i,j]
+    // where row_mean_test[i] = mean_j K_test[i,j]. A constant added to test
+    // row i cancels in its first two terms and a constant added to the
+    // training Gram matrix cancels in the last two, so each side may store
+    // its sigmoid entries relative to its own saturation level.
     std::vector<double> row_mean_test(n_test, 0.0);
     for (std::size_t i = 0; i < n_test; ++i) {
         double s = 0.0;

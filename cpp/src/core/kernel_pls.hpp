@@ -39,7 +39,9 @@ struct KernelPlsResult {
     std::vector<double> y_mean;           // q
     std::vector<double> alpha;            // n_train × q (dual coefficients)
 
-    // Cached for prediction-time Gram centering.
+    // Cached for prediction-time Gram centering. Sigmoid Gram entries may be
+    // stored relative to their saturation level (+-1); predictions do not
+    // depend on that constant.
     std::vector<double> K_train_row_means;   // n_train
     double               K_train_global_mean{0.0};
 };
