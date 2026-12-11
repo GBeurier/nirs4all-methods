@@ -274,10 +274,25 @@ body { background: var(--n4-color-bg, #faf7f0); }
 .n4c-reason { display: block; max-width: 40ch; margin-top: 4px; color: #78350f; font-size: 11.5px; line-height: 1.35; white-space: normal; }
 .n4c-anchor-note { color: #115e59; font-size: 12px; font-style: italic; }
 .n4c-executed { color: var(--c-faint); font: 650 11px var(--c-sans); text-transform: uppercase; letter-spacing: .05em; }
-.method-result-chart { margin: 6px 0 10px; }
-/* The surrounding run filters and comparison table serve the shared chart. */
-.method-result-chart .n4-replay-heading label:has(> select),
-.method-result-chart .n4-run-data { display: none; }
+.method-result-chart { margin: 6px 0 4px; }
+/* Show/hide chips: the chip toggles its value, the "only" button isolates it. */
+.n4c-filter-label { align-self: center; margin-right: 2px; color: var(--c-faint); font-size: 10.5px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
+.n4c-toggle { display: inline-flex; align-items: stretch; }
+.n4c-toggle .n4c-type-chip { min-height: 30px; border-radius: 999px 0 0 999px; }
+.n4c-type-chip[aria-pressed="false"] { border-style: dashed; color: var(--c-faint); }
+.n4c-type-chip[aria-pressed="false"]::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--t, #94a3b8); }
+.n4c-type-chip.is-empty:not([aria-pressed="true"]) { opacity: .7; }
+.n4c-type-chip .n4mc-lang { width: 14px; height: 14px; }
+.n4c-only { min-width: 30px; padding: 0 8px; border: 1px solid var(--c-border); border-left: 0; border-radius: 0 999px 999px 0; background: #fff; color: var(--c-faint); font: 650 11px var(--c-sans); cursor: pointer; }
+.n4c-only:hover, .n4c-only:focus-visible { background: #f1f5f9; color: var(--c-text); }
+.n4c-show-all { min-height: 30px; }
+.n4c-compare .n4c-row.is-selected :is(th, td) { background: #fff7d6; box-shadow: inset 0 2px 0 #f0c650, inset 0 -2px 0 #f0c650; }
+.n4c-compare .n4c-row.is-off-baseline :is(th, td) { opacity: .55; }
+#method-result-timings tbody.is-selected :is(th, td) { background: #fff7d6; }
+.n4c-compare .n4c-row[id], #method-result-timings tbody[id] { cursor: pointer; }
+.n4c-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 0; margin: 0 0 6px; color: var(--c-muted); font-size: 12.5px; }
+.n4c-selection:has(> [role=status]:empty) { margin: 0; }
+.n4c-selection-actions { display: inline-flex; gap: 6px; }
 
 @media (max-width: 900px) {
   .n4c-summary { grid-template-columns: 1fr; }

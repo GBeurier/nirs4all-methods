@@ -7,9 +7,13 @@
     const fixturesGroup = root.querySelector("#method-result-fixture");
     const verdictGroup = root.querySelector("#method-result-verdict");
     const typeGroup = root.querySelector("#method-result-types");
+    const routeGroup = root.querySelector("#method-result-routes");
+    const buildGroup = root.querySelector("#method-result-builds");
+    const baselineGroup = root.querySelector("#method-result-baseline");
     const modeGroup = root.querySelector("#method-result-mode");
     const metricGroup = root.querySelector("#method-result-metric");
     const runSection = root.querySelector("#method-result-runs");
+    const selectionBar = root.querySelector("#method-result-selection");
     const assets = root.dataset.assets;
     const query = new URL(location.href).searchParams;
     const method = query.get("method");
@@ -38,6 +42,14 @@
     };
     const PORTABLE = new Set(["dev-release", "analysis-all", "emscripten-analysis", undefined, null]);
     const GROUP_ORDER = ["portable", "blas-on", "omp-on", "blas-omp", "cuda-on"];
+    const BUILD_CHIPS = { portable: "Portable", "blas-on": "BLAS", "omp-on": "OpenMP", "blas-omp": "BLAS + OpenMP", "cuda-on": "CUDA build" };
+    const CUDA_NOTE = "CUDA build: compiled with CUDA. This campaign does not record whether work was dispatched to a GPU.";
+    const CLOCKS = {
+        "cli-paired": ["CLI paired run clocks", "Each run's own CLI clock, divided by the portable C++ clock of the same fixture where the campaign marks the two timing boundaries as paired."],
+        "cli-warm": ["CLI warm-call pair", "Dedicated paired measurement of warm direct calls of the reference and portable C++."],
+        "sdk-pipeline": ["n4a pipeline, end to end", "Both implementations timed inside the same SDK pipeline."],
+        "sdk-operator": ["n4a operator calls", "Only the tested operator calls inside the same SDK pipeline."],
+    };
     const TYPES = {
         anchor: "Portable C++ anchor", reference: "Canonical reference", third_party: "Third party",
         binding: "n4m binding", variant: "Native build", control: "Control",
@@ -69,6 +81,16 @@
     };
     const filterButton = (value, label, style = "n4c-chip") =>
         `<button type="button" class="${style}" data-value="${escape(value)}" aria-pressed="false">${label}</button>`;
+    /* Show/hide chips with an "only" shortcut. Entries: [value, label HTML, class, tooltip id, plain name]. */
+    function toggleChips(group, title, entries) {
+        group.innerHTML = `<span class="n4c-filter-label" aria-hidden="true">${escape(title)}</span>`
+            + entries.map(([value, label, style, tipId, name]) => `<span class="n4c-toggle">`
+                + `<button type="button" class="${style}" data-value="${escape(value)}" aria-pressed="true"`
+                + `${tipId ? ` data-tip aria-describedby="${tipId}"` : ""}>${label} <span class="n4mc-cat-count" data-count></span></button>`
+                + `<button type="button" class="n4c-only" data-only="${escape(value)}" aria-label="Show only ${escape(name || value)}">only</button></span>`).join("")
+            + '<button type="button" class="n4c-chip n4c-show-all" data-all hidden>Show all</button>';
+        return window.n4cToggleFilter(group);
+    }
     let tipCount = 0;
     function tip(text) {
         const id = `n4c-tip-${++tipCount}`;
@@ -93,11 +115,17 @@
             ...cliTimings.map(pair => ({ ...pair, mode: "cli" })),
             ...sdkTimings.map(pair => ({ ...pair, mode: "sdk" })),
         ];
-        const pairedRuns = new Set(timingPairs.map(pair =>
-            JSON.stringify([pair.mode, pair.fixture, pair.fixture_sha256, pair.reference])));
+        timingPairs.forEach((pair, index) => { pair.id = `timing-${pair.mode}-${index}`; });
+        const pairsByReference = new Map();
+        for (const pair of timingPairs) {
+            const key = JSON.stringify([pair.mode, pair.fixture, pair.fixture_sha256, pair.reference]);
+            if (!pairsByReference.has(key)) pairsByReference.set(key, []);
+            pairsByReference.get(key).push(pair);
+        }
         for (const row of rows) {
             if (row.type !== "reference") continue;
-            row.hasTimingPair = pairedRuns.has(JSON.stringify([row.mode, row.fixture, row.fixture_sha256, row.implementation.id]));
+            row.pairs = pairsByReference.get(JSON.stringify([row.mode, row.fixture, row.fixture_sha256, row.implementation.id])) || [];
+            row.hasTimingPair = row.pairs.length > 0;
         }
         renderSummary(card, rows, unpaired);
         renderSettings(card, rows, unpaired, labels);
@@ -105,6 +133,7 @@
 
         const runs = [...rows, ...unpaired];
         for (const item of runs) digests.set(item.fixture, item.fixture_sha256);
+        const byId = new Map(runs.map(item => [item.id, item]));
         const fixtures = [...new Set(runs.map(item => item.fixture))].sort();
         fixturesGroup.innerHTML = filterButton("", "All fixtures") + fixtures.map(fixtureChip).join("");
         const fixturePanel = fixturesGroup.closest("details");
@@ -121,14 +150,26 @@
             metrics.map(metric => filterButton(metric, escape(metric))).join("");
         metricGroup.hidden = metrics.length < 2;
         const metric = window.n4cButtonFilter(metricGroup);
-        const present = [...new Set(runs.map(item => item.type))]
-            .sort((a, b) => TYPE_ORDER[a] - TYPE_ORDER[b]);
-        typeGroup.innerHTML = [["", "All implementations", rows.length + unpaired.length],
-            ...present.map(type => [type, TYPES[type], runs.filter(item => item.type === type).length])]
-            .map(([type, label, count]) => filterButton(type,
-                `${escape(label)} <span class="n4mc-cat-count">${count}</span>`,
-                `n4c-type-chip${type ? ` is-${type}` : ""}`)).join("");
-        const types = window.n4cButtonFilter(typeGroup);
+        const presentTypes = [...new Set(runs.map(item => item.type))].sort((a, b) => TYPE_ORDER[a] - TYPE_ORDER[b]);
+        const types = toggleChips(typeGroup, "Implementations",
+            presentTypes.map(type => [type, escape(TYPES[type]), `n4c-type-chip is-${type}`, "", TYPES[type]]));
+        const presentRoutes = [...new Set(runs.map(item => item.route).filter(Boolean))]
+            .sort((a, b) => (ROUTE_ORDER.indexOf(a) + 1 || 99) - (ROUTE_ORDER.indexOf(b) + 1 || 99) || a.localeCompare(b));
+        const routes = toggleChips(routeGroup, "Bindings", presentRoutes.map(route => {
+            const [name, lang] = ROUTES[route] || [route];
+            return [route, `${icon(lang, "")}${escape(name)}`, "n4c-type-chip is-binding", "", name];
+        }));
+        routeGroup.hidden = presentRoutes.length < 2;
+        const presentBuilds = GROUP_ORDER.filter(key => runs.some(item => item.buildKey === key));
+        // A binding group counts builds unless two of its rows share a build (another entry point).
+        const routeUnits = new Map(presentRoutes.map(route => {
+            const members = new Map();
+            for (const item of rows) if (item.route === route) members.set(JSON.stringify([item.buildKey, item.label.detail || ""]), item.buildKey);
+            return [route, new Set(members.values()).size === members.size ? "builds" : "variants"];
+        }));
+        const builds = toggleChips(buildGroup, "n4m builds", presentBuilds.map(key =>
+            [key, escape(BUILD_CHIPS[key]), "n4c-type-chip is-variant", key === "cuda-on" ? "tip-cuda-build" : "", BUILD_CHIPS[key]]));
+        buildGroup.hidden = presentBuilds.length < 2;
         const verdictButtons = [filterButton("", "All verdicts")];
         for (const key of Object.keys(VERDICTS)) {
             const count = rows.filter(row => row.status === key).length;
@@ -136,45 +177,309 @@
         }
         verdictGroup.innerHTML = verdictButtons.join("");
         const verdict = window.n4cButtonFilter(verdictGroup);
+        const referenceRows = rows.filter(row => row.type === "reference");
+        const referenceFixtures = new Set(referenceRows.map(row => row.fixture)).size;
+        baselineGroup.innerHTML = '<span class="n4c-filter-label" aria-hidden="true">Chart baseline</span>'
+            + filterButton("", 'Portable C++ <span class="n4mc-cat-count">every comparison</span>')
+            + filterButton("reference", `Canonical reference <span class="n4mc-cat-count">${referenceFixtures} of ${fixtures.length} fixture${fixtures.length === 1 ? "" : "s"}</span>`);
+        baselineGroup.hidden = !referenceRows.length;
+        const baseline = window.n4cButtonFilter(baselineGroup);
         fixture.value = query.get("fixture") || "";
         verdict.value = query.get("verdict") || "";
         types.value = query.get("type") || "";
+        routes.value = query.get("route") || "";
+        builds.value = query.get("build") || "";
         mode.value = query.get("mode") || "";
         metric.value = query.get("metric") || "";
+        baseline.value = referenceRows.length ? query.get("baseline") || "" : "";
+        let picked = new Set((query.get("run") || "").split(",").filter(Boolean));
+        let chartProps;
 
         function remember() {
             const url = new URL(location.href);
-            for (const [key, filter] of Object.entries({ fixture, type: types, verdict, mode, metric })) {
+            const state = { fixture, type: types, route: routes, build: builds, verdict, mode, metric, baseline };
+            for (const [key, filter] of Object.entries(state)) {
                 if (filter.value) url.searchParams.set(key, filter.value);
                 else url.searchParams.delete(key);
             }
+            if (picked.size && picked.size <= 20) url.searchParams.set("run", [...picked].join(","));
+            else url.searchParams.delete("run");
             if (url.href !== location.href) history.replaceState(null, "", url);
+        }
+        /* One predicate for the table, the chart and the chip counts. `except` ignores one chip group. */
+        function passes(item, except) {
+            if (fixture.value && item.fixture !== fixture.value) return false;
+            if (mode.value && item.mode !== mode.value) return false;
+            if (except !== "type" && !types.has(item.type)) return false;
+            if (except !== "route" && item.route && !routes.has(item.route)) return false;
+            if (except !== "build" && item.buildKey && !builds.has(item.buildKey)) return false;
+            if (item.unpaired) return !verdict.value && !metric.value;
+            return (!verdict.value || item.status === verdict.value) && (!metric.value || item.metric === metric.value);
+        }
+        function countChips() {
+            for (const [group, name, key] of [[typeGroup, "type", "type"], [routeGroup, "route", "route"], [buildGroup, "build", "buildKey"]]) {
+                const counts = new Map();
+                for (const item of runs) if (passes(item, name)) counts.set(item[key], (counts.get(item[key]) || 0) + 1);
+                for (const button of group.querySelectorAll("button[data-value]")) {
+                    const count = counts.get(button.dataset.value) || 0;
+                    button.querySelector("[data-count]").textContent = count.toLocaleString("en-US");
+                    button.classList.toggle("is-empty", !count);
+                }
+            }
         }
         function render() {
             fixtureSummary.textContent = fixture.value ? `Fixture · ${fixtureName(fixture.value)}` : `All fixtures (${fixtures.length})`;
             renderFixtureSettings(data.fixture_settings || {});
-            const keep = item => (!fixture.value || item.fixture === fixture.value)
-                && (!types.value || item.type === types.value) && (!mode.value || item.mode === mode.value);
-            const selected = rows.filter(row => keep(row) && (!verdict.value || row.status === verdict.value)
-                && (!metric.value || row.metric === metric.value));
-            const others = verdict.value || metric.value ? [] : unpaired.filter(keep);
+            const selected = rows.filter(row => passes(row));
+            const others = unpaired.filter(item => passes(item));
+            const scope = row => (!fixture.value || row.fixture === fixture.value) && (!mode.value || row.mode === mode.value)
+                && (!verdict.value || row.status === verdict.value) && (!metric.value || row.metric === metric.value);
+            const pairs = baseline.value === "reference" || types.has("reference")
+                ? [...new Map(referenceRows.filter(scope).flatMap(row => row.pairs).map(pair => [pair.id, pair])).values()] : [];
+            const chart = baseline.value === "reference" ? referenceChart(selected, pairs, scope) : anchorChart(selected, others, pairs);
             const parts = [`${selected.length} of ${rows.length} comparisons`];
             if (unpaired.length) parts.push(`${others.length} of ${unpaired.length} other executed runs`);
+            if (chart.covered) parts.push(`${chart.covered.size} with a recorded comparison against the canonical reference`);
             status.textContent = parts.join(" · ");
-            renderRuns(selected, others);
-            renderTimingPairs(timingPairs, selected);
+            renderRuns(selected, others, chart.covered);
+            renderTimingPairs(pairs);
+            renderChart(chart);
+            countChips();
+            picked = new Set([...picked].filter(id => document.getElementById(id)));
+            applySelection();
             remember();
         }
-        for (const group of [fixturesGroup, verdictGroup, typeGroup, modeGroup, metricGroup]) group.addEventListener("change", render);
+        for (const group of [fixturesGroup, verdictGroup, typeGroup, routeGroup, buildGroup, modeGroup, metricGroup, baselineGroup]) {
+            group.addEventListener("change", render);
+        }
         content.addEventListener("click", event => {
             if (event.target.closest('a[href="#method-result-timings"]')) {
                 root.querySelector("#method-result-timings").open = true;
             }
+            const row = event.target.closest(".n4c-compare tr.n4c-row[id], #method-result-timings tbody[id]");
+            if (row && !event.target.closest("a, button")) select([row.id], false);
+        });
+        content.addEventListener("keydown", event => {
+            const line = event.key === "Enter" && event.target.closest(".n4c-compare .n4c-impl-line");
+            if (line) select([line.closest("tr").id], false);
+        });
+        selectionBar.addEventListener("click", event => {
+            const action = event.target.closest("button[data-action]")?.dataset.action;
+            if (action === "clear") select([], false);
+            if (action === "show") reveal(true);
         });
         content.hidden = false;
         render();
         if (!rows.length && !unpaired.length) status.textContent = "Matched C++ runs are pending for this method.";
         if (mode.value) runSection.scrollIntoView({ block: "start" });
+
+        function select(ids, fromChart) {
+            picked = new Set(ids);
+            applySelection();
+            if (chart && chartProps) chart.update({ ...chartProps, selected: [...picked] });
+            if (fromChart) reveal(false);
+            remember();
+        }
+        function applySelection() {
+            for (const element of content.querySelectorAll(".is-selected")) element.classList.remove("is-selected");
+            const found = [...picked].map(id => document.getElementById(id)).filter(Boolean);
+            for (const element of found) element.classList.add("is-selected");
+            const message = selectionBar.querySelector("[role=status]");
+            const actions = selectionBar.querySelector(".n4c-selection-actions");
+            actions.hidden = !found.length;
+            if (!found.length) {
+                message.textContent = "";
+                return;
+            }
+            const first = byId.get(found[0].id);
+            const timing = timingPairs.find(pair => pair.id === found[0].id);
+            const what = first ? [first.label.name, first.label.build && (BUILDS[first.label.build] || first.label.build), MODES[first.mode], fixtureName(first.fixture)]
+                : [timing && `${MODES[timing.mode]} paired reference timing`, timing && fixtureName(timing.fixture)];
+            message.textContent = `Selected ${found.length === 1 ? "" : `${found.length} runs, first `}${what.filter(Boolean).join(" · ")}.`;
+        }
+        function reveal(focus) {
+            const first = [...picked].map(id => document.getElementById(id)).find(Boolean);
+            if (!first) return;
+            const timings = first.closest("#method-result-timings");
+            if (timings) timings.open = true;
+            const scroller = first.closest(".n4c-table-scroll");
+            if (focus) {
+                first.scrollIntoView({ block: "center" });
+                (first.querySelector(".n4c-impl-line") || first).focus({ preventScroll: true });
+            } else if (scroller) {
+                const offset = first.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+                scroller.scrollTop += offset - scroller.clientHeight / 3;
+            }
+        }
+        function renderChart(props) {
+            const view = runSection.querySelector(".method-result-chart");
+            if (props.marks.length && window.Nirs4allUIBrowser?.mountMethodRunChart) {
+                chartProps = {
+                    ...props.chart,
+                    marks: props.chart.marks.map(mark => ({ ...mark, fixtureLabel: fixtureName(mark.fixture) })),
+                    onSelect: ids => select(ids, true),
+                };
+                const next = { ...chartProps, selected: [...picked] };
+                if (chart) chart.update(next);
+                else chart = Nirs4allUIBrowser.mountMethodRunChart(view, next);
+            } else if (chart) {
+                chart.unmount();
+                chart = undefined;
+                chartProps = undefined;
+            }
+            view.hidden = !chart;
+            selectionBar.hidden = !chart;
+        }
+
+        /* Chart rows: one per implementation, shared by its CLI and n4a runs. Builds of one binding form a group. */
+        function chartSeries(item) {
+            const { label, type } = item;
+            const iconSrc = label.icon ? `${assets}method-languages/${label.icon}.svg` : undefined;
+            const base = { role: type, roleLabel: TYPES[type], ...(iconSrc && { iconSrc }) };
+            if (type === "anchor") return { ...base, id: "anchor", label: "Portable n4m C++" };
+            if (type === "variant") {
+                return { ...base, id: `variant:${item.buildKey}`, label: "n4m C++", detail: BUILD_CHIPS[item.buildKey],
+                    group: { id: "variant", label: "n4m C++ builds", unit: "builds", ...(iconSrc && { iconSrc }) },
+                    ...(item.buildKey === "cuda-on" && { note: CUDA_NOTE }) };
+            }
+            if (type === "binding") {
+                return { ...base, id: JSON.stringify([type, item.route, item.buildKey, label.detail || ""]), label: label.name,
+                    detail: BUILD_CHIPS[item.buildKey] || item.buildKey,
+                    ...(label.detail && { roleLabel: `${TYPES.binding} · ${label.detail}` }),
+                    group: { id: `route:${item.route}`, label: label.name, unit: routeUnits.get(item.route), ...(iconSrc && { iconSrc }) },
+                    ...(item.buildKey === "cuda-on" && { note: CUDA_NOTE }) };
+            }
+            return { ...base, id: `${type}:${label.name}`, label: label.name };
+        }
+        function seriesOrder(a, b) {
+            return TYPE_ORDER[a.item.type] - TYPE_ORDER[b.item.type] || a.item.label.order - b.item.label.order
+                || GROUP_ORDER.indexOf(a.item.buildKey) - GROUP_ORDER.indexOf(b.item.buildKey)
+                || a.series.label.localeCompare(b.series.label);
+        }
+        function collectSeries(items, first) {
+            const found = new Map();
+            for (const item of items) {
+                const series = chartSeries(item);
+                if (!found.has(series.id)) found.set(series.id, { series, item });
+            }
+            return [...first, ...[...found.values()].sort(seriesOrder).map(entry => entry.series)];
+        }
+        function chartModes(items) {
+            return Object.entries(MODES).filter(([key]) => items.some(item => item.mode === key)).map(([id, label]) => ({ id, label }));
+        }
+        function commonMetric(items) {
+            if (metric.value) return metric.value;
+            const counts = new Map();
+            for (const item of items) if (item.metric) counts.set(item.metric, (counts.get(item.metric) || 0) + 1);
+            return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0];
+        }
+        function metricNote(items, shown) {
+            const others = new Set(items.map(item => item.metric).filter(value => value && value !== shown));
+            return others.size ? ` ${others.size} other metric${others.size === 1 ? " is" : "s are"} listed in the table; choose one under the metric filter to chart it.` : "";
+        }
+        function cudaNote(series) {
+            return series.some(item => item.note === CUDA_NOTE) ? [CUDA_NOTE] : [];
+        }
+        function anchorChart(selected, others, pairs) {
+            const items = selected.filter(row => row.type !== "anchor");
+            const shownMetric = commonMetric(items);
+            const marks = [];
+            for (const row of items) {
+                if (row.metric !== shownMetric || !Number.isFinite(row.delta)) continue;
+                marks.push({ id: row.id, series: chartSeries(row).id, mode: row.mode, fixture: row.fixture, panel: "difference",
+                    value: row.delta, outcome: VERDICTS[row.status] ? row.status : "measured" });
+            }
+            const timed = new Set();
+            let runsTimed = 0;
+            for (const row of items) {
+                const series = chartSeries(row).id;
+                const key = JSON.stringify([series, row.mode, row.fixture, row.fixture_sha256]);
+                if (timed.has(key)) continue;
+                timed.add(key);
+                const pair = row.pairs?.find(candidate => candidate.mode === "cli");
+                if (pair) {
+                    marks.push({ id: pair.id, series, mode: row.mode, fixture: row.fixture, panel: "time", value: pair.ratio,
+                        clock: "cli-warm", detail: `reference ${milliseconds(pair.reference_ms)} · C++ ${milliseconds(pair.native_ms)}` });
+                } else if (row.ratio != null && !row.hasTimingPair) {
+                    marks.push({ id: row.id, series, mode: row.mode, fixture: row.fixture, panel: "time", value: row.ratio,
+                        clock: "cli-paired", detail: `${milliseconds(row.implementation.elapsed_ms)} · C++ ${milliseconds(row.anchor.elapsed_ms)}` });
+                } else continue;
+                runsTimed++;
+            }
+            const series = collectSeries(items, [{ id: "anchor", label: "Portable n4m C++", iconSrc: `${assets}method-languages/cplusplus.svg`,
+                role: "anchor", roleLabel: TYPES.anchor, baseline: true }]);
+            const differences = marks.filter(mark => mark.panel === "difference").length;
+            const context = [
+                `Difference: ${differences} comparison${differences === 1 ? "" : "s"} recorded against the portable C++ anchor of the same mode and fixture.${metricNote(items, shownMetric)}`,
+                `Time: ${runsTimed} of ${timed.size} runs have a paired clock against portable C++.`
+                    + (items.some(row => row.mode === "sdk") ? " n4a runs are timed inside SDK pipelines without a paired C++ clock." : "")
+                    + (pairs.some(pair => pair.mode === "sdk") ? " n4a reference timings are paired with an n4m binding: choose the canonical reference baseline to chart them." : ""),
+                ...cudaNote(series),
+            ];
+            if (others.length) context.push(`${others.length} executed run${others.length === 1 ? " has" : "s have"} no recorded comparison and appear${others.length === 1 ? "s" : ""} in the table only.`);
+            return { marks, chart: { series, modes: chartModes(items), marks, baselineLabel: "portable C++", differenceLabel: shownMetric,
+                clocks: clocks(["cli-paired", "cli-warm"]), context } };
+        }
+        function referenceChart(selected, pairs, scope) {
+            const references = referenceRows.filter(scope);
+            const shownMetric = commonMetric(references);
+            const names = [...new Set(references.map(row => row.label.name))];
+            const baselineSeries = { id: "reference-baseline", label: names.join(" / ") || "Canonical reference", role: "reference",
+                roleLabel: TYPES.reference, baseline: true, ...(references[0]?.label.icon && { iconSrc: `${assets}method-languages/${references[0].label.icon}.svg` }) };
+            const anchorSeries = { id: "anchor", label: "Portable n4m C++", iconSrc: `${assets}method-languages/cplusplus.svg`,
+                role: "anchor", roleLabel: TYPES.anchor };
+            const marks = [];
+            const covered = new Set();
+            const owners = [];
+            for (const row of references) {
+                if (row.metric !== shownMetric || !Number.isFinite(row.delta)) continue;
+                covered.add(row.id);
+                marks.push({ id: row.id, series: "anchor", mode: row.mode, fixture: row.fixture, panel: "difference", value: row.delta,
+                    outcome: VERDICTS[row.status] ? row.status : "measured" });
+            }
+            for (const pair of pairs) {
+                const samples = pair.samples > 1 ? ` · median of ${pair.samples}` : "";
+                if (pair.mode === "cli") {
+                    marks.push({ id: pair.id, series: "anchor", mode: "cli", fixture: pair.fixture, panel: "time", value: 1 / pair.ratio,
+                        clock: "cli-warm", detail: `C++ ${milliseconds(pair.native_ms)} · reference ${milliseconds(pair.reference_ms)}${samples}` });
+                    continue;
+                }
+                const binding = rows.find(row => row.mode === "sdk" && row.implementation.id === pair.binding
+                    && row.fixture === pair.fixture && row.fixture_sha256 === pair.fixture_sha256);
+                if (!binding || !types.has(binding.type) || (binding.route && !routes.has(binding.route))
+                    || (binding.buildKey && !builds.has(binding.buildKey))) continue;
+                const series = chartSeries(binding);
+                owners.push(binding);
+                for (const other of rows) {
+                    if (other.mode === "sdk" && other.implementation.id === pair.binding && other.fixture === pair.fixture) covered.add(other.id);
+                }
+                marks.push({ id: pair.id, series: series.id, mode: "sdk", fixture: pair.fixture, panel: "time", value: 1 / pair.ratio,
+                    clock: "sdk-pipeline", detail: `n4m ${milliseconds(pair.binding_ms)} · reference ${milliseconds(pair.reference_ms)}${samples}` });
+                if (pair.operator) {
+                    marks.push({ id: pair.id, series: series.id, mode: "sdk", fixture: pair.fixture, panel: "time", value: 1 / pair.operator.ratio,
+                        clock: "sdk-operator", detail: `n4m ${milliseconds(pair.operator.binding_ms)} · reference ${milliseconds(pair.operator.reference_ms)} · median of ${pair.operator.samples}` });
+                }
+            }
+            const series = collectSeries(owners, [baselineSeries, anchorSeries]);
+            const fixturesWith = mark => new Set(marks.filter(mark).map(item => item.fixture)).size;
+            const coverage = [
+                `${fixturesWith(item => item.panel === "difference")} fixture${fixturesWith(item => item.panel === "difference") === 1 ? "" : "s"} with a portable C++ difference`,
+                fixturesWith(item => item.clock === "cli-warm") && `${fixturesWith(item => item.clock === "cli-warm")} with a CLI warm-call pair`,
+                fixturesWith(item => item.clock === "sdk-pipeline") && `${fixturesWith(item => item.clock === "sdk-pipeline")} with n4a pipeline pairs${fixturesWith(item => item.clock === "sdk-operator") ? " and operator clocks" : ""}`,
+            ].filter(Boolean);
+            const others = new Set(selected.filter(row => row.type !== "reference").map(row => chartSeries(row).id));
+            for (const item of series) others.delete(item.id);
+            const context = [
+                `Only direct comparisons with the canonical reference are charted: ${coverage.join(", ")}.${metricNote(references, shownMetric)}`,
+                ...(others.size ? [`${others.size} other implementation${others.size === 1 ? " has" : "s have"} no recorded comparison with the reference; differences to it are never derived from two distances to C++.`] : []),
+                "Time is the n4m time divided by the reference time of the same pair, so values below 1× mean n4m took less time.",
+            ];
+            return { marks, covered, chart: { series, modes: chartModes(marks), marks, baselineLabel: "the canonical reference",
+                differenceLabel: shownMetric, clocks: clocks(["cli-warm", "sdk-pipeline", "sdk-operator"]), context } };
+        }
+        function clocks(ids) {
+            return ids.map(id => ({ id, label: CLOCKS[id][0], description: CLOCKS[id][1] }));
+        }
     } catch (error) {
         status.textContent = error.message;
     }
@@ -188,9 +493,16 @@
         const group = type === "variant" ? build : type === "binding" && !PORTABLE.has(build) ? build : "portable";
         const paired = row.mode === "cli" && row.timing_paired !== false && implementation.elapsed_ms > 0 && anchor.elapsed_ms > 0;
         return {
-            ...row, index, type, group, implementation, anchor,
+            ...row, index, type, group, implementation, anchor, id: `${row.mode}-row-${index}`, ...facets(implementation, type),
             ratio: paired ? implementation.elapsed_ms / anchor.elapsed_ms : null,
             label: implementationLabel(implementation, type, labels),
+        };
+    }
+    /* Filter keys: the binding route and the n4m build. Other implementations carry neither. */
+    function facets(run, type) {
+        return {
+            ...(type === "binding" && { route: routeOf(run) || "other" }),
+            ...((type === "binding" || type === "variant") && { buildKey: PORTABLE.has(run.build) ? "portable" : run.build }),
         };
     }
     function describeRun(run, index, labels) {
@@ -198,7 +510,7 @@
             : run.role === "reference" ? "reference" : run.role === "third_party" ? "third_party" : "control";
         return {
             fixture: run.fixture, fixture_sha256: run.fixture_sha256, mode: run.mode,
-            type, index, implementation: run, hardware: run.hardware,
+            type, index, implementation: run, hardware: run.hardware, id: `${run.mode}-run-${index}`, ...facets(run, type),
             group: type === "variant" || (type === "binding" && !PORTABLE.has(run.build)) ? run.build : "portable",
             label: implementationLabel(run, type, labels), unpaired: true,
         };
@@ -269,7 +581,7 @@
             ? '<span class="n4c-executed">Outside parity scope</span>' : badge(row.status);
         return `<td class="n4c-verdict">${mark}${reason}</td>`;
     }
-    function renderRuns(selected, others) {
+    function renderRuns(selected, others, covered) {
         const table = runSection.querySelector(".n4c-compare");
         for (const body of [...table.tBodies]) body.remove();
         const byFixture = new Map();
@@ -278,7 +590,6 @@
             if (!byFixture.has(key)) byFixture.set(key, []);
             byFixture.get(key).push(item);
         }
-        const points = [];
         let fixtureIndex = 0;
         const groupsByFixture = [...byFixture.values()].sort(([a], [b]) =>
             a.fixture.localeCompare(b.fixture) || a.mode.localeCompare(b.mode));
@@ -304,7 +615,6 @@
                     + `<td class="n4c-anchor-note" colspan="2">Baseline for this mode and fixture</td>`
                     + `<td class="n4c-num n4c-ms"><b>${milliseconds(anchor.elapsed_ms)}</b></td><td class="n4c-num n4c-ratio is-baseline">baseline</td>`
                     + `<td class="n4c-verdict"><span class="n4c-executed">Executed</span></td></tr>`;
-                points.push(plotPoint({ ...label, fixture: name, mode, hardware }, id));
             }
             const groups = new Map();
             for (const item of items) {
@@ -334,12 +644,11 @@
                             + `<td class="n4c-anchor-note" colspan="2">No comparison recorded for this run</td>`
                             + `<td class="n4c-num n4c-ms">${milliseconds(first.implementation.elapsed_ms)}</td><td class="n4c-num n4c-ratio is-unpaired">—</td>`
                             + `<td class="n4c-verdict"><span class="n4c-executed">Executed</span></td></tr>`;
-                        points.push(plotPoint(first, id));
                         continue;
                     }
                     metrics.forEach((row, position) => {
-                        const rowId = `${mode}-row-${row.index}`;
-                        html += `<tr class="n4c-row is-${row.type}${position ? " is-continued" : ""}" id="${rowId}">`;
+                        const outside = covered && !covered.has(row.id) ? " is-off-baseline" : "";
+                        html += `<tr class="n4c-row is-${row.type}${position ? " is-continued" : ""}${outside}" id="${row.id}">`;
                         if (!position) html += implementationCell(row, metrics.length);
                         html += `<td class="n4c-num n4c-delta"><b>${number(row.delta)}</b><small>${escape(row.metric)}</small></td>`
                             + validationCell(row);
@@ -348,49 +657,13 @@
                                 + ratioCell(row, metrics.length);
                         }
                         html += `${verdictCell(row)}</tr>`;
-                        points.push(plotPoint(row, rowId, id));
                     });
                 }
             }
             body.innerHTML = html;
             table.append(body);
         }
-        const view = runSection.querySelector(".method-result-chart");
-        if (points.some(point => point.metric || point.milliseconds != null) && window.Nirs4allUIBrowser) {
-            points.sort((a, b) => TYPE_ORDER[a.role] - TYPE_ORDER[b.role]
-                || a.implementationName.localeCompare(b.implementationName) || a.mode.localeCompare(b.mode));
-            const props = {
-                runs: points, mode: "campaign", chartOnly: true, onSelect: run => {
-                    const target = document.getElementById(run.archive);
-                    target?.scrollIntoView({ block: "nearest" });
-                    document.getElementById(run.implementationRow)?.querySelector(".n4c-impl-line")
-                        ?.focus({ preventScroll: true });
-                },
-            };
-            if (chart) chart.update(props);
-            else chart = Nirs4allUIBrowser.mountPipelineRunOverview(view, props);
-        } else if (chart) {
-            chart.unmount();
-            chart = undefined;
-        }
-        view.hidden = !chart;
         runSection.hidden = !byFixture.size;
-    }
-
-    function plotPoint(item, archive, implementationRow = archive) {
-        const run = item.implementation;
-        const build = item.label.build && (BUILDS[item.label.build] || item.label.build);
-        const implementationName = [item.label.name, build].filter(Boolean).join(" · ");
-        return {
-            archive, implementationRow, scenario: fixtureName(item.fixture), dataset: fixtureName(item.fixture), mode: item.mode,
-            implementationName, implementation: `${MODES[item.mode]} · ${implementationName}`,
-            implementationId: `${item.mode}:${item.type}:${run.id}`, role: item.type,
-            language: run.language, version: run.version,
-            comparison: item.anchor ? `Portable n4m C++ · ${MODES[item.mode]}` : undefined,
-            metric: item.metric, difference: item.delta ?? undefined,
-            milliseconds: run.elapsed_ms ?? undefined, timingScope: run.timing_scope,
-            hardware: item.hardware, outcome: VERDICTS[item.status] ? item.status : undefined,
-        };
     }
 
     function renderHeader(card, rechecked) {
@@ -553,15 +826,13 @@
         const score = check.score == null ? "—" : number(check.score);
         return `<td class="n4c-num" title="${escape(rule)}"><b>${score}</b><small>${escape(rule)}</small></td>`;
     }
-    function renderTimingPairs(pairs, selected) {
+    function renderTimingPairs(pairs) {
         const table = root.querySelector("#method-result-timings");
-        const references = selected.filter(row => row.type === "reference");
-        const matching = pairs.filter(pair => references.some(row => row.mode === pair.mode
-            && row.fixture === pair.fixture && row.fixture_sha256 === pair.fixture_sha256
-            && row.implementation.id === pair.reference));
-        matching.sort((a, b) => a.fixture.localeCompare(b.fixture) || a.mode.localeCompare(b.mode));
+        const matching = [...pairs].sort((a, b) => a.fixture.localeCompare(b.fixture) || a.mode.localeCompare(b.mode));
         table.hidden = matching.length === 0;
-        table.querySelector("tbody").innerHTML = matching.map(pair => {
+        const element = table.querySelector("table");
+        for (const body of [...element.tBodies]) body.remove();
+        element.insertAdjacentHTML("beforeend", matching.map(pair => {
             const mode = `<td><span class="n4c-run-mode is-${pair.mode}">${MODES[pair.mode]}</span></td>`;
             const fixtureCell = `<th scope="row">${fixtureTitle(pair.fixture)}</th>`;
             const operator = pair.operator
@@ -571,10 +842,10 @@
                     + `<td>${multiplier(pair.operator.ratio)}</td></tr>`
                 : "";
             const scope = pair.scope || [pair.language, pair.entry_point, "end to end"].filter(Boolean).join(" · ");
-            return operator + `<tr>${fixtureCell}${mode}`
+            return `<tbody id="${pair.id}">${operator}<tr>${fixtureCell}${mode}`
                 + `<td>${escape(scope)}<small>${pair.samples > 1 ? `Median of ${pair.samples} runs` : "One paired run"}</small></td>`
                 + `<td>${milliseconds(pair.reference_ms)}</td><td>${milliseconds(pair.native_ms ?? pair.binding_ms)}${pair.native_route ? `<small>${escape(pair.native_route)}</small>` : ""}</td>`
-                + `<td>${multiplier(pair.ratio)}</td></tr>`;
-        }).join("");
+                + `<td>${multiplier(pair.ratio)}</td></tr></tbody>`;
+        }).join(""));
     }
 })();

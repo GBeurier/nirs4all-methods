@@ -23,6 +23,45 @@ window.n4cButtonFilter = group => {
     return control;
 };
 
+/* Independent show/hide buttons. `value` lists the shown values, or is empty when all are shown.
+ * A button[data-only] shows its value alone and button[data-all] shows every value again.
+ * Hiding the last shown value shows them all, so a group never empties the results by itself. */
+window.n4cToggleFilter = group => {
+    const buttons = [...group.querySelectorAll("button[data-value]")];
+    const values = buttons.map(button => button.dataset.value);
+    const reset = group.querySelector("button[data-all]");
+    let shown = new Set(values);
+    function sync() {
+        for (const button of buttons) button.setAttribute("aria-pressed", String(shown.has(button.dataset.value)));
+        if (reset) reset.hidden = shown.size === values.length;
+    }
+    const control = {
+        get value() { return shown.size === values.length ? "" : values.filter(value => shown.has(value)).join(","); },
+        set value(text) {
+            const wanted = String(text || "").split(",").filter(value => values.includes(value));
+            shown = new Set(wanted.length ? wanted : values);
+            sync();
+        },
+        has: value => shown.has(value),
+    };
+    group.addEventListener("click", event => {
+        const button = event.target.closest("button");
+        if (!button || !group.contains(button)) return;
+        if (button === reset) shown = new Set(values);
+        else if (button.dataset.only !== undefined) shown = new Set([button.dataset.only]);
+        else if (buttons.includes(button)) {
+            const value = button.dataset.value;
+            if (!shown.has(value)) shown.add(value);
+            else if (shown.size > 1) shown.delete(value);
+            else shown = new Set(values);
+        } else return;
+        sync();
+        group.dispatchEvent(new Event("change"));
+    });
+    sync();
+    return control;
+};
+
 /* Shared hover and focus tooltip for the campaign pages.
  * A trigger carries data-tip and aria-describedby pointing to hidden text, so assistive
  * technology reads the same description without the visual tooltip. */

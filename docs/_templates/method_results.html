@@ -57,7 +57,10 @@
     </details>
     <div class="n4c-toolbar n4c-detail-filters" role="search" aria-label="Filter the runs">
       <div class="n4c-filters" role="group" aria-label="Execution mode" id="method-result-mode"></div>
+      <div class="n4c-filters" role="group" aria-label="Chart baseline" id="method-result-baseline" hidden></div>
       <div class="n4c-type-filter" role="group" aria-label="Implementation type" id="method-result-types"></div>
+      <div class="n4c-type-filter" role="group" aria-label="Binding" id="method-result-routes" hidden></div>
+      <div class="n4c-type-filter" role="group" aria-label="n4m build" id="method-result-builds" hidden></div>
       <div class="n4c-filters" role="group" aria-label="Verdict" id="method-result-verdict"></div>
       <details class="n4c-fixture-filter" open>
         <summary>Fixtures</summary>
@@ -67,6 +70,7 @@
     </div>
     <section id="method-result-runs" aria-label="Run comparisons">
       <div class="method-result-chart"></div>
+      <div class="n4c-selection" id="method-result-selection"><span role="status"></span><span class="n4c-selection-actions" hidden><button type="button" class="n4c-chip" data-action="show">Show in table</button><button type="button" class="n4c-chip" data-action="clear">Clear selection</button></span></div>
       <div class="n4-validation-scroll n4c-table-scroll" role="region" aria-label="Run comparisons" tabindex="0">
       <table class="campaign-detail-table n4c-compare">
         <caption class="n4c-sr">CLI and n4a implementations compared with the portable C++ anchor of each mode and fixture</caption>
@@ -83,6 +87,7 @@
     </section>
     <span hidden id="tip-delta-head">Measured difference between this implementation and the portable C++ anchor, with its metric. The reference row compares the canonical reference with portable C++.</span>
     <span hidden id="tip-time-head">Recorded elapsed time of this run, in milliseconds, within the timing boundary named in the implementation details.</span>
+    <span hidden id="tip-cuda-build">Compiled with CUDA. This campaign does not record whether work was dispatched to a GPU.</span>
     <span hidden id="tip-ratio-head">For compatible CLI timings, this is the run time divided by the portable C++ time. Reference ratios from dedicated paired measurements appear under Paired reference timings.</span>
     <details id="method-result-gaps" class="n4c-definition" hidden><summary>Open fixture checks</summary><ul></ul></details>
   </div>

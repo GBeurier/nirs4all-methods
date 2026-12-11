@@ -207,11 +207,12 @@ def check_campaign_pages(page, published):
     panel = page.locator("#method-result-runs")
     table = panel.locator("table.n4c-compare")
     expect(table).to_have_count(1)
-    expect(panel.locator(".method-result-chart > *")).to_have_count(1)
+    chart = panel.locator(".method-result-chart")
     if os.getenv("N4M_UI_PACKAGE_DIR"):
+        expect(chart.locator("> *")).to_have_count(1)
         expect(panel.locator("table")).to_have_count(1)
-        expect(panel.get_by_role("region", name="Run comparison chart")).to_be_visible()
-        expect(panel.locator(".method-result-chart select")).to_have_count(0)
+        expect(panel.get_by_role("region", name="Runs against portable C++")).to_be_visible()
+        expect(chart.locator("select")).to_have_count(0)
     expect(page.locator("#method-result-scores [data-tip]")).to_have_count(0)
     for mode in ("cli", "sdk"):
         group = table.locator(f"tbody[data-mode={mode}]")
@@ -223,8 +224,9 @@ def check_campaign_pages(page, published):
         expect(group.locator(".is-binding .n4c-logo").first).to_be_visible()
     page.get_by_role("group", name="Execution mode").get_by_role("button", name="n4a").click()
     expect(table.locator("tbody[data-mode=cli]")).to_have_count(0)
-    expect(panel.locator(".n4-run-point[title^='CLI · ']")).to_have_count(0)
-    expect(panel.locator(".n4-run-point[title^='n4a · ']").first).to_be_visible()
+    if os.getenv("N4M_UI_PACKAGE_DIR"):
+        expect(chart.locator(".n4-mrc-mark[aria-label*=', CLI, ']")).to_have_count(0)
+        expect(chart.locator(".n4-mrc-mark[aria-label*=', n4a, ']").first).to_be_visible()
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     page.set_viewport_size({"width": 1280, "height": 900})
@@ -263,6 +265,75 @@ def check_campaign_pages(page, published):
     expect(warning).not_to_be_focused()
     check_rechecked_verdicts(page, published)
     check_recipe_downloads(page, published)
+    if os.getenv("N4M_UI_PACKAGE_DIR"):
+        check_method_run_chart(page, published)
+
+
+def check_method_run_chart(page, published):
+    """The run chart shares the run filters, selection and baseline with the single run table."""
+    from playwright.sync_api import expect
+
+    method = "preprocessing.alignment.dtw_align"
+    with urlopen(f"{published}/_static/anchored-campaign/{method}.json") as response:
+        details = json.load(response)
+    references = [row for row in details["rows"] if row["relation"] == "reference"]
+    page.set_viewport_size({"width": 1280, "height": 900})
+    page.goto(f"{published}/method-results.html?method={method}")
+    chart = page.get_by_role("region", name="Runs against portable C++")
+    expect(chart).to_be_visible()
+    # Build variants start collapsed per binding and expand on demand.
+    expand = chart.get_by_role("button", name="Python: show its 5 builds")
+    expect(expand).to_have_attribute("aria-expanded", "false")
+    # Exact repeats share one numbered mark instead of overlapping.
+    expect(chart.locator(".n4-mrc-count")).to_contain_text("repeated values share")
+    expand.click()
+    expect(chart.get_by_role("group", name="Python · CUDA build")).to_be_visible()
+
+    builds = page.get_by_role("group", name="n4m build")
+    builds.get_by_role("button", name="Show only CUDA build").click()
+    expect(page).to_have_url(re.compile(r"build=cuda-on"))
+    rows = page.locator(".n4c-compare tr.n4c-row:is(.is-binding, .is-variant)")
+    assert rows.count() and all("CUDA" in text for text in rows.locator(".n4c-build").all_inner_texts())
+    expect(page.locator("#tip-cuda-build")).to_have_text(re.compile("does not record whether work was dispatched to a GPU"))
+    builds.get_by_role("button", name="Show all").click()
+    expect(page).not_to_have_url(re.compile(r"build="))
+
+    marks = chart.locator(".n4-mrc-mark.is-difference")
+    expect(marks.and_(chart.locator("[tabindex='0']"))).to_have_count(1)
+    first = marks.first
+    label = first.get_attribute("aria-label")
+    first.focus()
+    page.keyboard.press("ArrowDown")
+    moved = page.evaluate("document.activeElement.getAttribute('aria-label')")
+    assert moved and moved != label
+    page.keyboard.press("Enter")
+    selected = page.locator(".n4c-compare tr.n4c-row.is-selected")
+    assert selected.count() >= 1
+    expect(page).to_have_url(re.compile(r"run="))
+    expect(chart.locator(".n4-mrc-mark[aria-pressed=true]").first).to_be_visible()
+    page.get_by_role("button", name="Clear selection").click()
+    expect(selected).to_have_count(0)
+
+    page.get_by_role("group", name="Chart baseline").get_by_role("button", name=re.compile("^Canonical reference")).click()
+    chart = page.get_by_role("region", name="Runs against the canonical reference")
+    expect(chart).to_contain_text("never derived from two distances to C++")
+    metric = Counter(row["metric"] for row in references).most_common(1)[0][0]
+    expect(chart.locator(".n4-mrc-mark.is-difference")).to_have_count(
+        len({(row["mode"], row["delta"]) for row in references if row["metric"] == metric})
+    )
+    expect(chart.locator(".n4-mrc-key").filter(has_text="n4a operator calls")).to_be_visible()
+    assert page.locator(".n4c-compare tr.is-off-baseline").count() > 0
+    chart.locator(".n4-mrc-mark.is-time").first.click()
+    expect(page.locator("#method-result-timings")).to_have_attribute("open", "")
+    expect(page.locator("#method-result-timings tbody.is-selected")).to_have_count(1)
+
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(f"{published}/method-results.html?method=models.pls.pls_regression")
+    chart = page.get_by_role("region", name="Runs against portable C++")
+    expect(chart.get_by_role("group", name="Measurement")).to_be_visible()
+    expect(chart.locator(".n4-mrc-mark.is-range").first).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    page.set_viewport_size({"width": 1280, "height": 900})
 
 
 def check_recipe_downloads(page, published):
