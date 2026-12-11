@@ -190,8 +190,8 @@ def check_campaign_pages(page, published):
     expect(page.get_by_role("link", name="BEADS solver study")).to_have_attribute(
         "href", "parity/beads_solver_sensitivity.html"
     )
-    fixture = page.get_by_role("group", name="Fixture", exact=True).get_by_role(
-        "button", name="authors-toolbox-gaussian"
+    fixture = page.get_by_role("group", name="Fixture", exact=True).locator(
+        'button[data-value="authors-toolbox-gaussian"]'
     )
     fixture.click()
     expect(fixture).to_have_attribute("aria-pressed", "true")
@@ -267,6 +267,51 @@ def check_campaign_pages(page, published):
     check_recipe_downloads(page, published)
     if os.getenv("N4M_UI_PACKAGE_DIR"):
         check_method_run_chart(page, published)
+    check_catalog_sort_and_scroll(page, published)
+
+
+def check_catalog_sort_and_scroll(page, published):
+    from playwright.sync_api import expect
+
+    page.goto(f"{published}/")
+    sort = page.get_by_label("Sort", exact=True)
+    expect(sort.locator("option")).to_have_text(["Name", "CLI time", "n4a time", "CLI diff", "n4a diff"])
+    direction = page.get_by_role("button", name="Descending order")
+    grouping = page.get_by_role("button", name="Group by method family")
+    original = page.locator('.mcard[data-reference="original"]').first
+    expect(original.locator(".n4c-ident.is-original")).to_have_text("Original n4m method")
+    expect(original.locator(".n4c-vs")).to_have_count(0)
+    pipeline = page.locator('[data-algo="utilities.signal_type_detector"] .n4c-mode').last
+    expect(pipeline.locator(".n4c-time")).to_have_text(re.compile(r"\d× pipeline"))
+
+    grouping.click()
+    expect(grouping).to_have_attribute("aria-pressed", "false")
+    cards = page.locator("#catalog-flat article[data-algo]")
+    names = cards.evaluate_all("cards => cards.map(card => card.dataset.name)")
+    assert len(names) == page.locator(".n4c-card").count()
+    assert page.evaluate("names => names.every((name,i) => !i || names[i-1].localeCompare(name) <= 0)", names)
+
+    sort.select_option("diff-cli")
+    direction.click()
+    scores = cards.evaluate_all("cards => cards.map(card => card.dataset.diffCli)")
+    measured = [float(score) for score in scores if score]
+    assert measured == sorted(measured, reverse=True)
+    assert scores[len(measured):] == [""] * (len(scores) - len(measured))
+    page.reload()
+    expect(sort).to_have_value("diff-cli")
+    expect(direction).to_have_attribute("aria-pressed", "true")
+    expect(grouping).to_have_attribute("aria-pressed", "false")
+    for width in (1280, 390, 320):
+        page.set_viewport_size({"width": width, "height": 844})
+        catalog = page.get_by_role("region", name="Method cards")
+        controls = page.locator(".n4c-catalog-controls")
+        top = controls.bounding_box()["y"]
+        assert catalog.bounding_box()["height"] > 350
+        catalog.evaluate("node => { node.scrollTop = 500; }")
+        assert catalog.evaluate("node => node.scrollTop") > 0
+        assert controls.bounding_box()["y"] == top
+        assert page.evaluate("scrollY === 0 && document.documentElement.scrollWidth <= innerWidth")
+    page.set_viewport_size({"width": 1280, "height": 900})
 
 
 def check_method_run_chart(page, published):
@@ -316,7 +361,7 @@ def check_method_run_chart(page, published):
 
     page.get_by_role("group", name="Chart baseline").get_by_role("button", name=re.compile("^Canonical reference")).click()
     chart = page.get_by_role("region", name="Runs against the canonical reference")
-    expect(chart).to_contain_text("never derived from two distances to C++")
+    expect(chart).to_contain_text("Measured comparisons with the canonical reference")
     metric = Counter(row["metric"] for row in references).most_common(1)[0][0]
     expect(chart.locator(".n4-mrc-mark.is-difference")).to_have_count(
         len({(row["mode"], row["delta"]) for row in references if row["metric"] == metric})

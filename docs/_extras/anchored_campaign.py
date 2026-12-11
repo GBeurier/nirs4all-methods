@@ -380,6 +380,7 @@ def _stats(records, identifier, paired, operators=()):
         "count": len({(row["fixture_sha256"], row["fixture"]) for row in records}),
         # Display forms of the same two values.
         "delta_display": _number(delta) if metric else None,
+        "delta_value": delta,
         "delta_samples": len(deltas_by_metric[metric]) if metric else 0,
         "delta_output": headline.replace("_", " ") if headline and metric and metric.split(" · ", 1)[0] == headline else None,
         "delta_by_metric": [

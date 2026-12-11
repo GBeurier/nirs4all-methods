@@ -70,6 +70,9 @@ def test_decomposition_of_other_outputs_is_refused(swapped):
         )
 
 
-def test_partial_decomposition_leaves_the_operator_ratio_out():
+def test_partial_decomposition_reports_operator_ratio_with_its_coverage():
     stats = anchored_campaign._stats([], "m", [1.4, 2.0], [anchored_campaign._operator_split(_decomposition())])
-    assert "operator_speed_display" not in stats
+    assert stats["operator_speed_display"] == "170×"
+    assert stats["operator_timed"] == 1
+    assert stats["timed"] == 2
+    assert stats["speed_display"] == "1.67×"

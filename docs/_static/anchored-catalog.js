@@ -8,6 +8,9 @@
     const verdict = window.n4cButtonFilter(verdictGroup);
     const reference = window.n4cButtonFilter(referenceGroup);
     const sort = document.getElementById("catalog-sort");
+    const direction = document.getElementById("catalog-sort-direction");
+    const grouping = document.getElementById("catalog-group");
+    const flat = document.getElementById("catalog-flat");
     const reset = document.getElementById("catalog-reset");
     const counter = document.getElementById("anchored-catalog-count");
     const empty = document.getElementById("catalog-empty");
@@ -18,9 +21,12 @@
         count: section.querySelector(".n4c-family-count"),
         cards: [...section.querySelectorAll("article[data-algo]")],
     }));
-    const total = sections.reduce((sum, entry) => sum + entry.cards.length, 0);
-    const order = { fail: 0, warning: 1, pass: 2 };
+    const cards = sections.flatMap(entry => entry.cards);
+    const total = cards.length;
+    const sortFields = { "speed-cli": "speedCli", "speed-sdk": "speedSdk", "diff-cli": "diffCli", "diff-sdk": "diffSdk" };
     let family = "";
+    let descending = false;
+    let grouped = true;
 
     const params = () => new URLSearchParams(location.search);
     function restore() {
@@ -30,12 +36,15 @@
         reference.value = query.get("reference") || "";
         sort.value = query.get("sort") || "name";
         if (!sort.value) sort.value = "name";
+        descending = query.get("direction") === "desc";
+        grouped = query.get("group") !== "flat";
         family = chips.some(chip => chip.dataset.family === query.get("family")) ? query.get("family") : "";
     }
     function remember() {
         const url = new URL(location.href);
         for (const [key, value] of [["q", search.value.trim()], ["family", family], ["verdict", verdict.value],
-            ["reference", reference.value], ["sort", sort.value === "name" ? "" : sort.value]]) {
+            ["reference", reference.value], ["sort", sort.value === "name" ? "" : sort.value],
+            ["direction", descending ? "desc" : ""], ["group", grouped ? "" : "flat"]]) {
             if (value) url.searchParams.set(key, value);
             else url.searchParams.delete(key);
         }
@@ -43,18 +52,19 @@
         if (url.href !== location.href) history.replaceState(null, "", url);
     }
     function compare(a, b) {
-        const key = sort.value;
-        if (key === "verdict") {
-            const difference = order[a.dataset.validation] - order[b.dataset.validation];
-            if (difference) return difference;
-        } else if (key === "speed-cli" || key === "speed-sdk") {
-            const field = key === "speed-cli" ? "speedCli" : "speedSdk";
-            const left = parseFloat(a.dataset[field]);
-            const right = parseFloat(b.dataset[field]);
-            const difference = (Number.isNaN(right) ? -Infinity : right) - (Number.isNaN(left) ? -Infinity : left);
-            if (difference) return difference;
+        const byName = a.dataset.name.localeCompare(b.dataset.name) || a.dataset.algo.localeCompare(b.dataset.algo);
+        const sign = descending ? -1 : 1;
+        const field = sortFields[sort.value];
+        if (!field) return sign * byName;
+        const left = parseFloat(a.dataset[field]);
+        const right = parseFloat(b.dataset[field]);
+        const hasLeft = Number.isFinite(left);
+        const hasRight = Number.isFinite(right);
+        if (hasLeft !== hasRight) return hasLeft ? -1 : 1;
+        if (hasLeft && sort.value === "speed-sdk" && a.dataset.sdkClock !== b.dataset.sdkClock) {
+            return a.dataset.sdkClock === "operator" ? -1 : 1;
         }
-        return a.dataset.name.localeCompare(b.dataset.name) || a.dataset.algo.localeCompare(b.dataset.algo);
+        return hasLeft && left !== right ? sign * (left - right) : byName;
     }
     function render() {
         const terms = search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
@@ -69,17 +79,22 @@
                     || !terms.every(term => card.dataset.search.includes(term));
                 if (!card.hidden) visible++;
             }
-            entry.list.append(...[...entry.cards].sort(compare));
-            entry.section.hidden = visible === 0;
+            if (grouped) entry.list.append(...[...entry.cards].sort(compare));
+            entry.section.hidden = !grouped || visible === 0;
             entry.count.textContent = visible === entry.cards.length
                 ? `${visible} ${visible === 1 ? "method" : "methods"}`
                 : `${visible} of ${entry.cards.length} methods`;
             shown += visible;
         }
+        flat.hidden = grouped;
+        if (!grouped) flat.append(...[...cards].sort(compare));
+        direction.setAttribute("aria-pressed", String(descending));
+        direction.title = descending ? "Descending order" : "Ascending order";
+        grouping.setAttribute("aria-pressed", String(grouped));
         for (const chip of chips) chip.setAttribute("aria-pressed", String(chip.dataset.family === family));
         counter.textContent = shown ? `${shown} of ${total} methods` : "No methods match the current filters";
         empty.hidden = shown > 0;
-        reset.hidden = !(search.value || family || verdict.value || reference.value || sort.value !== "name");
+        reset.hidden = !(search.value || family || verdict.value || reference.value || sort.value !== "name" || descending || !grouped);
         remember();
     }
     function clear() {
@@ -87,6 +102,8 @@
         verdict.value = "";
         reference.value = "";
         sort.value = "name";
+        descending = false;
+        grouped = true;
         family = "";
         render();
     }
@@ -96,6 +113,8 @@
         if (trigger) document.getElementById(trigger.dataset.verdictDialog).showModal();
     });
     for (const control of [verdictGroup, referenceGroup, sort]) control.addEventListener("change", render);
+    direction.addEventListener("click", () => { descending = !descending; render(); });
+    grouping.addEventListener("click", () => { grouped = !grouped; render(); });
     for (const chip of chips) {
         chip.addEventListener("click", () => {
             family = family === chip.dataset.family ? "" : chip.dataset.family;

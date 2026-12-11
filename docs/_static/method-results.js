@@ -43,7 +43,7 @@
     const PORTABLE = new Set(["dev-release", "analysis-all", "emscripten-analysis", undefined, null]);
     const GROUP_ORDER = ["portable", "blas-on", "omp-on", "blas-omp", "cuda-on"];
     const BUILD_CHIPS = { portable: "Portable", "blas-on": "BLAS", "omp-on": "OpenMP", "blas-omp": "BLAS + OpenMP", "cuda-on": "CUDA build" };
-    const CUDA_NOTE = "CUDA build: compiled with CUDA. This campaign does not record whether work was dispatched to a GPU.";
+    const CUDA_NOTE = "CUDA build. GPU execution requires a dispatch trace.";
     const CLOCKS = {
         "cli-paired": ["CLI paired run clocks", "Each run's own CLI clock, divided by the portable C++ clock of the same fixture where the campaign marks the two timing boundaries as paired."],
         "cli-warm": ["CLI warm-call pair", "Dedicated paired measurement of warm direct calls of the reference and portable C++."],
@@ -179,10 +179,18 @@
         const verdict = window.n4cButtonFilter(verdictGroup);
         const referenceRows = rows.filter(row => row.type === "reference");
         const referenceFixtures = new Set(referenceRows.map(row => row.fixture)).size;
+        const baselines = new Map();
+        for (const row of rows) {
+            if (row.type !== "third_party" || row.anchor.role !== "native" || !Number.isFinite(row.delta)) continue;
+            const key = `third-party:${row.implementation.language}:${row.implementation.implementation}`;
+            if (!baselines.has(key)) baselines.set(key, { name: row.label.name, rows: [] });
+            baselines.get(key).rows.push(row);
+        }
         baselineGroup.innerHTML = '<span class="n4c-filter-label" aria-hidden="true">Chart baseline</span>'
             + filterButton("", 'Portable C++ <span class="n4mc-cat-count">every comparison</span>')
-            + filterButton("reference", `Canonical reference <span class="n4mc-cat-count">${referenceFixtures} of ${fixtures.length} fixture${fixtures.length === 1 ? "" : "s"}</span>`);
-        baselineGroup.hidden = !referenceRows.length;
+            + (referenceRows.length ? filterButton("reference", `Canonical reference <span class="n4mc-cat-count">${referenceFixtures} of ${fixtures.length} fixture${fixtures.length === 1 ? "" : "s"}</span>`) : "")
+            + [...baselines].map(([key, entry]) => filterButton(key, escape(entry.name))).join("");
+        baselineGroup.hidden = !referenceRows.length && !baselines.size;
         const baseline = window.n4cButtonFilter(baselineGroup);
         fixture.value = query.get("fixture") || "";
         verdict.value = query.get("verdict") || "";
@@ -191,9 +199,10 @@
         builds.value = query.get("build") || "";
         mode.value = query.get("mode") || "";
         metric.value = query.get("metric") || "";
-        baseline.value = referenceRows.length ? query.get("baseline") || "" : "";
+        baseline.value = query.get("baseline") || "";
         let picked = new Set((query.get("run") || "").split(",").filter(Boolean));
         let chartProps;
+        const advancedChart = Boolean(window.Nirs4allUIBrowser?.mountMethodRunChart);
 
         function remember() {
             const url = new URL(location.href);
@@ -236,14 +245,16 @@
                 && (!verdict.value || row.status === verdict.value) && (!metric.value || row.metric === metric.value);
             const pairs = baseline.value === "reference" || types.has("reference")
                 ? [...new Map(referenceRows.filter(scope).flatMap(row => row.pairs).map(pair => [pair.id, pair])).values()] : [];
-            const chart = baseline.value === "reference" ? referenceChart(selected, pairs, scope) : anchorChart(selected, others, pairs);
+            const alternate = baselines.get(baseline.value);
+            const plot = baseline.value === "reference" ? referenceChart(selected, pairs, scope)
+                : alternate ? referenceChart(selected, [], scope, alternate) : anchorChart(selected, others, pairs);
             const parts = [`${selected.length} of ${rows.length} comparisons`];
             if (unpaired.length) parts.push(`${others.length} of ${unpaired.length} other executed runs`);
-            if (chart.covered) parts.push(`${chart.covered.size} with a recorded comparison against the canonical reference`);
+            if (plot.covered) parts.push(`${plot.covered.size} linked to the selected baseline`);
             status.textContent = parts.join(" · ");
-            renderRuns(selected, others, chart.covered);
+            renderRuns(selected, others, plot.covered);
             renderTimingPairs(pairs);
-            renderChart(chart);
+            renderChart(plot);
             countChips();
             picked = new Set([...picked].filter(id => document.getElementById(id)));
             applySelection();
@@ -276,7 +287,7 @@
         function select(ids, fromChart) {
             picked = new Set(ids);
             applySelection();
-            if (chart && chartProps) chart.update({ ...chartProps, selected: [...picked] });
+            if (chart && chartProps) chart.update({ ...chartProps, selected: advancedChart ? [...picked] : [...picked][0] });
             if (fromChart) reveal(false);
             remember();
         }
@@ -313,7 +324,7 @@
         }
         function renderChart(props) {
             const view = runSection.querySelector(".method-result-chart");
-            if (props.marks.length && window.Nirs4allUIBrowser?.mountMethodRunChart) {
+            if (props.marks.length && advancedChart) {
                 chartProps = {
                     ...props.chart,
                     marks: props.chart.marks.map(mark => ({ ...mark, fixtureLabel: fixtureName(mark.fixture) })),
@@ -322,6 +333,22 @@
                 const next = { ...chartProps, selected: [...picked] };
                 if (chart) chart.update(next);
                 else chart = Nirs4allUIBrowser.mountMethodRunChart(view, next);
+            } else if (props.marks.length && window.Nirs4allUIBrowser?.mountPipelineRunOverview) {
+                const series = new Map(props.chart.series.map(item => [item.id, item]));
+                const runs = props.marks.map(mark => {
+                    const item = series.get(mark.series);
+                    return {
+                        archive: mark.id, scenario: mark.fixture, dataset: fixtureName(mark.fixture),
+                        implementation: `${MODES[mark.mode]} · ${item.label}`, implementationId: item.id,
+                        role: item.role, comparison: props.chart.baselineLabel,
+                        ...(mark.panel === "time" ? { timeChange: (mark.value - 1) * 100 }
+                            : { difference: mark.value, metric: props.chart.differenceLabel, outcome: mark.outcome }),
+                    };
+                });
+                chartProps = { runs, mode: "campaign", chartOnly: true, onSelect: run => select([run.archive], true) };
+                const next = { ...chartProps, selected: [...picked][0] };
+                if (chart) chart.update(next);
+                else chart = Nirs4allUIBrowser.mountPipelineRunOverview(view, next);
             } else if (chart) {
                 chart.unmount();
                 chart = undefined;
@@ -345,7 +372,7 @@
             if (type === "binding") {
                 return { ...base, id: JSON.stringify([type, item.route, item.buildKey, label.detail || ""]), label: label.name,
                     detail: BUILD_CHIPS[item.buildKey] || item.buildKey,
-                    ...(label.detail && { roleLabel: `${TYPES.binding} · ${label.detail}` }),
+                    ...(label.detail && { subtitle: label.detail }),
                     group: { id: `route:${item.route}`, label: label.name, unit: routeUnits.get(item.route), ...(iconSrc && { iconSrc }) },
                     ...(item.buildKey === "cuda-on" && { note: CUDA_NOTE }) };
             }
@@ -375,7 +402,7 @@
         }
         function metricNote(items, shown) {
             const others = new Set(items.map(item => item.metric).filter(value => value && value !== shown));
-            return others.size ? ` ${others.size} other metric${others.size === 1 ? " is" : "s are"} listed in the table; choose one under the metric filter to chart it.` : "";
+            return others.size ? ` ${others.size} other metric${others.size === 1 ? " is" : "s are"} listed in the table. Use the metric filter to chart one.` : "";
         }
         function cudaNote(series) {
             return series.some(item => item.note === CUDA_NOTE) ? [CUDA_NOTE] : [];
@@ -420,10 +447,11 @@
             return { marks, chart: { series, modes: chartModes(items), marks, baselineLabel: "portable C++", differenceLabel: shownMetric,
                 clocks: clocks(["cli-paired", "cli-warm"]), context } };
         }
-        function referenceChart(selected, pairs, scope) {
-            const references = referenceRows.filter(scope);
+        function referenceChart(selected, pairs, scope, alternate) {
+            const references = (alternate?.rows || referenceRows).filter(scope);
             const shownMetric = commonMetric(references);
             const names = [...new Set(references.map(row => row.label.name))];
+            const baselineLabel = alternate?.name || "the canonical reference";
             const baselineSeries = { id: "reference-baseline", label: names.join(" / ") || "Canonical reference", role: "reference",
                 roleLabel: TYPES.reference, baseline: true, ...(references[0]?.label.icon && { iconSrc: `${assets}method-languages/${references[0].label.icon}.svg` }) };
             const anchorSeries = { id: "anchor", label: "Portable n4m C++", iconSrc: `${assets}method-languages/cplusplus.svg`,
@@ -470,11 +498,11 @@
             const others = new Set(selected.filter(row => row.type !== "reference").map(row => chartSeries(row).id));
             for (const item of series) others.delete(item.id);
             const context = [
-                `Only direct comparisons with the canonical reference are charted: ${coverage.join(", ")}.${metricNote(references, shownMetric)}`,
-                ...(others.size ? [`${others.size} other implementation${others.size === 1 ? " has" : "s have"} no recorded comparison with the reference; differences to it are never derived from two distances to C++.`] : []),
-                "Time is the n4m time divided by the reference time of the same pair, so values below 1× mean n4m took less time.",
+                `Measured comparisons with ${baselineLabel} · ${coverage.join(", ")}.${metricNote(references, shownMetric)}`,
+                ...(others.size ? [`${others.size} other implementation${others.size === 1 ? " has" : "s have"} comparisons with portable C++. Those rows are dimmed in the table.`] : []),
+                ...(pairs.length ? ["Time is n4m time divided by reference time for the same pair. Below 1×, n4m took less time."] : []),
             ];
-            return { marks, covered, chart: { series, modes: chartModes(marks), marks, baselineLabel: "the canonical reference",
+            return { marks, covered, chart: { series, modes: chartModes(marks), marks, baselineLabel,
                 differenceLabel: shownMetric, clocks: clocks(["cli-warm", "sdk-pipeline", "sdk-operator"]), context } };
         }
         function clocks(ids) {
@@ -842,7 +870,7 @@
                     + `<td>${multiplier(pair.operator.ratio)}</td></tr>`
                 : "";
             const scope = pair.scope || [pair.language, pair.entry_point, "end to end"].filter(Boolean).join(" · ");
-            return `<tbody id="${pair.id}">${operator}<tr>${fixtureCell}${mode}`
+            return `<tbody id="${pair.id}" tabindex="-1">${operator}<tr>${fixtureCell}${mode}`
                 + `<td>${escape(scope)}<small>${pair.samples > 1 ? `Median of ${pair.samples} runs` : "One paired run"}</small></td>`
                 + `<td>${milliseconds(pair.reference_ms)}</td><td>${milliseconds(pair.native_ms ?? pair.binding_ms)}${pair.native_route ? `<small>${escape(pair.native_route)}</small>` : ""}</td>`
                 + `<td>${multiplier(pair.ratio)}</td></tr></tbody>`;

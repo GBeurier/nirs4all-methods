@@ -168,9 +168,11 @@ def test_chart_runs_carry_short_names_and_unchanged_numbers(browser, published):
         configurable: true,
         get: () => ui,
         set: value => {
-          ui = { ...value, mountPipelineRunOverview: (el, props) => {
-            window.__chartRuns = props.runs.map(r => ({ scenario: r.scenario, dataset: r.dataset, metric: r.metric }));
-            return value.mountPipelineRunOverview(el, props);
+          ui = { ...value, mountMethodRunChart: (el, props) => {
+            window.__chartRuns = props.marks.map(mark => ({
+              scenario: mark.fixture, dataset: mark.fixtureLabel, value: mark.value,
+            }));
+            return value.mountMethodRunChart(el, props);
           } };
         },
       });
@@ -185,8 +187,8 @@ def test_chart_runs_carry_short_names_and_unchanged_numbers(browser, published):
         names = {c.inner_text().strip() for c in page.locator(CAPSULE).all()}
         raw = {c.get_attribute("data-value") for c in page.locator(CAPSULE).all()}
         runs = page.evaluate("window.__chartRuns")
-        assert {run["scenario"] for run in runs} <= names
+        assert {run["scenario"] for run in runs} <= raw
         assert {run["dataset"] for run in runs} <= names
-        assert not ({run["scenario"] for run in runs} & raw)
+        assert not ({run["dataset"] for run in runs} & raw)
     finally:
         page.close()

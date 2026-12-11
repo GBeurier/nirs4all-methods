@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="{{ pathto('_static/comparison.css', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}">
 {% if anchored_catalog %}<link rel="stylesheet" href="{{ pathto('_static/comparison-ui/nirs4all-default.css', 1) }}">
 <link rel="stylesheet" href="{{ pathto('_static/campaign.css', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}">{% endif %}{% endif %}
-</head><body>
+</head><body{% if anchored_catalog and not inline %} class="n4c-catalog-page"{% endif %}>
 <a class="skip" href="#method-comparison">Skip to method list</a>
 <header class="site-header"><div class="top shell">
 <a class="brand" href="{{ pathto('index') }}"><img src="{{ logo or pathto('_static/brand/horizontal.svg', 1) }}" alt="nirs4all Methods"></a>
