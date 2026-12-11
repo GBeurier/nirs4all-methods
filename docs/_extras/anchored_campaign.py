@@ -964,12 +964,9 @@ def campaign_summary(card, prefix="../"):
         else:
             note = "No common metric for a mean delta" if score["count"] else "No reference comparison"
         inside = ""
-        if score.get("operator_speed_display"):
-            inside = (
-                f'<small>Operator calls {escape(score["operator_speed_display"])} '
-                f'({escape(score["operator_reference_ms"])} vs {escape(score["operator_binding_ms"])} ms); '
-                f'shared pipeline ≈ {escape(score["shared_sdk_ms"])} ms per run</small>'
-            )
+        if key == "sdk" and score["speed_display"]:
+            inside = f"<small>{speed} pipeline</small>"
+            speed = f'{escape(score.get("operator_speed_display") or "—")} operator'
         modes.append(
             f'<tr><th scope="row">{mode}</th><td class="n4c-doc-delta">{delta}<small>{note}</small></td>'
             f'<td class="n4c-doc-delta"><span class="n4c-doc-time">{HOURGLASS} {speed}</span>{inside}</td></tr>'

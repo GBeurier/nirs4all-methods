@@ -110,7 +110,7 @@
         {% for field in score.delta_by_metric %}{{ field.metric | e }} · mean {{ field.delta }} over {{ field.samples }} comparison{{ 's' if field.samples != 1 }}.{% endfor %}
         {% if score.worst_budget is not none %}Largest error-to-budget score {{ score.worst_budget }}. A score above 1 exceeds the numerical budget.{% endif %}
         {% if score.speed_display %}{{ 'End-to-end pipeline' if key == 'sdk' else 'Time' }} {{ score.speed_display }}: reference time divided by {% if key == 'sdk' %}the n4m binding time in the same SDK{% else %}portable C++ time{% endif %}, geometric mean of {{ score.timed }} paired run{{ 's' if score.timed != 1 }}. Above 1×, n4m took less time.
-        {% if score.operator_speed_display %}Operator calls {{ score.operator_speed_display }}: measured within those same SDK runs, excluding SDK orchestration. Median {{ score.operator_reference_ms }} ms for the reference and {{ score.operator_binding_ms }} ms for n4m.
+        {% if score.operator_speed_display %}Operator calls {{ score.operator_speed_display }}: measured within those same SDK runs, excluding SDK orchestration. Median {{ score.operator_reference_ms }} ms for the reference and {{ score.operator_binding_ms }} ms for n4m. The surrounding pipeline work averaged about {{ score.shared_sdk_ms }} ms per arm on a typical pair.
         {% elif key == 'sdk' %}The paired operator measurement is unavailable across these fixtures.{% endif %}
         {% elif method.original %}No time ratio without a reference.
         {% elif key == 'sdk' and score.count %}No verified same-SDK timing pair for this reference.

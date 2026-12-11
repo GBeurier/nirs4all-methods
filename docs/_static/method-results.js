@@ -52,7 +52,8 @@
         if (magnitude < 1e-3 || magnitude >= 1e5) return value.toExponential(2).replace(/\.?0+e/, "e").replace("e+", "e");
         return String(Number(value.toPrecision(3)));
     }
-    const milliseconds = value => value == null ? "—" : `${Number(value.toPrecision(3)).toLocaleString("en-US")} ms`;
+    const timeFormat = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 3 });
+    const milliseconds = value => value == null ? "—" : `${timeFormat.format(value)} ms`;
     const ratioFormat = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 3, useGrouping: false });
     const multiplier = value => `${ratioFormat.format(value)}×`;
     const icon = (lang, label) => lang
@@ -451,7 +452,7 @@
                 ? `${key === "sdk" ? "End-to-end pipeline" : "Time"} ${score.speed_display}: reference time divided by ${timedImplementation}, geometric mean of ${score.timed} paired run${score.timed === 1 ? "" : "s"}. Above 1×, n4m took less time.`
                 : card.original ? "No time ratio without a reference." : "No paired reference timing.");
             if (score.operator_speed_display) {
-                lines.push(`Operator calls ${score.operator_speed_display}: measured within those same SDK runs, excluding SDK orchestration.`);
+                lines.push(`Operator calls ${score.operator_speed_display}: measured within those same SDK runs, excluding SDK orchestration. The surrounding pipeline work averaged about ${score.shared_sdk_ms} ms per arm on a typical pair.`);
             } else if (key === "sdk" && score.speed_display) {
                 lines.push("The paired operator measurement is unavailable across these fixtures.");
             }
