@@ -25,6 +25,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   constant. Centering the rounded `tanh(z)` values discarded most significant
   digits of the centered Gram matrix. Other kernels and unsaturated sigmoid
   Gram matrices give bitwise identical results.
+- Refine the normal quantile of the Q residual (Jackson–Mudholkar) control
+  limit against the normal tail. The rational approximation alone had a
+  relative error of about `1e-9`, which reached the limit.
+- The Python `LinearRidgeStackRegressor` and `MomentStack` delegate alpha grids,
+  base refits, base predictions and the Ridge meta-head to the Methods roles.
+  The binding previously recomputed these steps in NumPy and differed from the
+  C++ composition by up to about `1e-10`. Their predictions now equal it bitwise
+  on the campaign fixtures.
 
 ## [1.6.1] - 2026-12-10
 
