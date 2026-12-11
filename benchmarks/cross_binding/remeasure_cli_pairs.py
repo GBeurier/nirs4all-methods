@@ -559,7 +559,7 @@ def spectral_run(args, fixture):
 
 
 def timing_pair(scope, measurements, *, binding_language=None, operation=None):
-    """Pair warm clocks whose every trial reproduces the archived CLI outputs.
+    """Pair warm clocks against the archived outputs of the executed routes.
 
     The first trial of each arm warms it and is not timed. Every later trial is
     a sample; both arms must have the same number of samples.
@@ -595,14 +595,38 @@ def timing_pair(scope, measurements, *, binding_language=None, operation=None):
                 if isinstance(output, dict)
                 and output.get("axis_provenance") in ARCHIVED_AXIS_NOTES
             }
-            if arm != "native" or len(observed) != 1 or normalized != {expected}:
+            if arm == "native" and len(observed) == 1 and normalized == {expected}:
+                pair["native_observed_output"] = next(iter(observed))
+                pair["matched_axis_note"] = ARCHIVED_AXIS_NOTES[
+                    trials[0][0]["axis_provenance"]
+                ]
+            elif arm == "native" and binding_language and len(observed) == 1:
+                [observed_output] = observed
+                witnesses = [
+                    bound
+                    for bound in scope["runs"]
+                    if bound["mode"] == "cli"
+                    and bound["role"] == "binding"
+                    and bound["language"] == binding_language
+                    and bound.get("build") in (None, "dev-release")
+                    and bound["output_sha256"] == observed_output
+                ]
+                for bound in witnesses:
+                    comparisons = [
+                        row["status"] for row in scope["comparisons"]
+                        if row["mode"] == "cli" and row["left"] == bound["id"]
+                        and row["right"] == run["id"]
+                    ]
+                    if comparisons and set(comparisons) == {"pass"}:
+                        pair["native_binding"] = bound["id"]
+                        pair["native_observed_output"] = observed_output
+                        break
+                else:
+                    raise ValueError("The timed binding output has no passing native parity comparison")
+            else:
                 raise ValueError(
                     f"{arm} output differs from the archived CLI observation"
                 )
-            pair["native_observed_output"] = next(iter(observed))
-            pair["matched_axis_note"] = ARCHIVED_AXIS_NOTES[
-                trials[0][0]["axis_provenance"]
-            ]
         pair[arm] = run["id"]
         pair[f"{arm}_output"] = run["output_sha256"]
         pair[f"{arm}_ms"] = median(elapsed for _, elapsed in trials[1:])
@@ -957,6 +981,8 @@ def main():
                     pair = timing_pair(scope, measurements, binding_language="Python")
                     pair["scope"] = operator_clock.BOUNDARY
                     pair["operator_calls"] = calls
+                    if pair.get("native_binding") and key[1] == "model_agnostic-additive-permutation":
+                        pair["native_route"] = "Methods Python binding with scikit-learn Ridge"
                 else:
                     pair = timing_pair(
                         scope,

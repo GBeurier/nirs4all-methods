@@ -563,12 +563,24 @@ def _cli_timing_pairs(identifier, rows, timings):
         (row["left"], row["right"])
         for row in rows if row["mode"] == "cli" and row["relation"] == "reference"
     }
+    bindings = defaultdict(list)
+    for row in rows:
+        if row["mode"] == "cli" and row["relation"] == "binding":
+            key = row["fixture"], row["fixture_sha256"], row["left"]["id"], row["right"]["id"]
+            bindings[key].append(row)
     pairs = {}
     for pair in timings.get(identifier, ()):
         key = pair["fixture"], pair["fixture_sha256"], pair["native"], pair["reference"]
         if key in pairs or key not in references:
             raise ValueError(f"No unique reference comparison for {identifier}/{key}")
         native, reference = references[key]
+        if binding := pair.get("native_binding"):
+            proof = bindings.get((pair["fixture"], pair["fixture_sha256"], binding, pair["native"]), ())
+            if not proof or any(
+                row["status"] != "pass" or row["left"]["output_sha256"] != pair.get("native_observed_output")
+                for row in proof
+            ):
+                raise ValueError(f"Unqualified CLI timing binding for {identifier}/{key}")
         if (
             pair["native_output"] != native["output_sha256"]
             or pair["reference_output"] != reference["output_sha256"]

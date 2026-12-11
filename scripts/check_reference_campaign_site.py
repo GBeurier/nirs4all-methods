@@ -172,6 +172,7 @@ def check(site: Path, expected_digest: str) -> None:
             raise ValueError(f"Incorrect operator timing summary for {method}")
         cli_pairs = {}
         cli_operands = {}
+        binding_proofs = {}
         for row in details["rows"]:
             operands = row["left"], row["right"]
             if row["relation"] == "third_party" and row["left"]["role"] == "reference":
@@ -200,6 +201,9 @@ def check(site: Path, expected_digest: str) -> None:
                 native, reference = (elapsed for elapsed, _ in clocks)
                 if row["timing_paired"] and native > 0 and reference > 0:
                     cli_pairs[key] = reference / native
+            elif row["mode"] == "cli" and row["relation"] == "binding":
+                key = row["fixture"], row["fixture_sha256"], *endpoints
+                binding_proofs.setdefault(key, []).append(row)
         warmed = [
             {**pair, "ratio": pair["reference_ms"] / pair["native_ms"]}
             for pair in cli_timings.get(method, ())
@@ -213,6 +217,13 @@ def check(site: Path, expected_digest: str) -> None:
             native, reference = cli_operands[key]
             if native["output_sha256"] != pair["native_output"] or reference["output_sha256"] != pair["reference_output"]:
                 raise ValueError(f"The CLI clocks are not bound to the compared outputs for {method}/{key}")
+            if binding := pair.get("native_binding"):
+                proof = binding_proofs.get((pair["fixture"], pair["fixture_sha256"], binding, pair["native"]), ())
+                if not proof or any(
+                    row["status"] != "pass" or row["left"]["output_sha256"] != pair.get("native_observed_output")
+                    for row in proof
+                ):
+                    raise ValueError(f"The timed CLI binding has no passing comparison for {method}/{key}")
             cli_pairs[key] = pair["ratio"]
         for mode, paired in (("cli", cli_pairs.values()), ("sdk", ratios)):
             score = details["method"]["scores"][mode]

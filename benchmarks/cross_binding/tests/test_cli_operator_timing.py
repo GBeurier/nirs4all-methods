@@ -4,7 +4,7 @@
 import pytest
 
 from benchmarks.cross_binding.diagnostic_operator_clock import OperatorClock
-from benchmarks.cross_binding.remeasure_cli_pairs import SCHEMA, merge
+from benchmarks.cross_binding.remeasure_cli_pairs import SCHEMA, digest, merge, timing_pair
 
 
 def test_clock_keeps_only_the_requested_case_and_outermost_calls():
@@ -49,3 +49,26 @@ def test_merge_keeps_existing_pairs_and_binds_other_libraries():
     assert merged[1]["native_library_sha256"] == "b" * 64
     with pytest.raises(ValueError):
         merge(existing, {**added, "campaign_sha256": "d" * 64})
+
+
+def test_timed_binding_can_reproduce_its_own_qualified_output():
+    anchor, binding, reference = ({"values": [x]} for x in (1, 1 + 1e-15, 1.0))
+    scope = {
+        "scenario": "ridge-predictor",
+        "fixture_sha256": "f",
+        "runs": [
+            {"id": "cpp", "mode": "cli", "role": "native", "output_sha256": digest(anchor)},
+            {"id": "python", "mode": "cli", "role": "binding", "language": "Python", "output_sha256": digest(binding)},
+            {"id": "ref", "mode": "cli", "role": "reference", "output_sha256": digest(reference)},
+        ],
+        "comparisons": [{"mode": "cli", "left": "python", "right": "cpp", "status": "pass"}],
+    }
+    trials = {"native": [(binding, 1.0)] * 4, "reference": [(reference, 2.0)] * 4}
+    pair = timing_pair(scope, trials, binding_language="Python")
+    assert pair["native_output"] == digest(anchor)
+    assert pair["native_observed_output"] == digest(binding)
+    assert pair["native_binding"] == "python"
+
+    scope["comparisons"][0]["status"] = "fail"
+    with pytest.raises(ValueError, match="no passing native parity comparison"):
+        timing_pair(scope, trials, binding_language="Python")
