@@ -791,8 +791,10 @@ class NativeMomentSweepRegressor(_NativeLinearResultRegressor):
 class NativeMomentStackRegressor(RegressorMixin, BaseEstimator):
     """OOF linear stack over native moment-compatible base regressors.
 
-    The heavy base predictions are produced by native Ridge/PLS/PCR/continuum/
-    ECR/CPPLS paths. The meta-model is a small train-only Ridge solve over OOF
+    Base models and the meta-model are the Methods roles of the portable
+    composition: Ridge/PLS/PCR/continuum/ECR/CPPLS fitted and applied as role
+    pipelines (the native PLS cross-validation selects the PLS component
+    count), and a ``models.regularized.ridge`` meta-head fitted on the OOF
     predictions, so fitting never selects from test data or dataset identity.
     """
 
@@ -913,22 +915,40 @@ class NativeMomentStackRegressor(RegressorMixin, BaseEstimator):
         return np.arange(n_samples, dtype=np.int32) % int(cv)
 
     @staticmethod
-    def _fit_meta(Z: np.ndarray, y: np.ndarray, alpha: float) -> tuple[np.ndarray, np.ndarray]:
-        z_mean = np.mean(Z, axis=0)
-        y_mean = np.mean(y, axis=0)
-        Zc = Z - z_mean
-        yc = y - y_mean
-        penalty = max(float(alpha), 0.0)
-        lhs = Zc.T @ Zc
-        if penalty > 0.0:
-            lhs = lhs + penalty * np.eye(lhs.shape[0], dtype=np.float64)
-        rhs = Zc.T @ yc
-        try:
-            coef = np.linalg.solve(lhs, rhs)
-        except np.linalg.LinAlgError:
-            coef = np.linalg.lstsq(lhs, rhs, rcond=None)[0]
-        intercept = y_mean - z_mean @ coef
-        return np.ascontiguousarray(coef), np.asarray(intercept, dtype=np.float64).reshape(-1)
+    def _fit_role(steps, X: np.ndarray, y: np.ndarray):
+        from ..roles import RolePipeline
+
+        return RolePipeline.from_steps(steps).fit(X, y)
+
+    @staticmethod
+    def _base_role_steps(name: str, model) -> list:
+        """Methods role recipe of a configured base model (PLS after its selection)."""
+        method_id, keys = {
+            "ridge": (
+                "models.regularized.ridge",
+                ("alpha", "center_x", "scale_x", "center_y"),
+            ),
+            "pls": (
+                "models.pls.pls_regression",
+                ("center_x", "scale_x", "center_y", "scale_y"),
+            ),
+            "pcr": (
+                "models.pls.pcr",
+                ("n_components", "center_x", "scale_x", "center_y", "scale_y"),
+            ),
+            "continuum": (
+                "models.regularized.continuum_regression",
+                ("n_components", "tau"),
+            ),
+            "ecr": ("models.specialized.ecr", ("n_components", "alpha")),
+            "cppls": ("models.pls.cppls", ("n_components", "gamma")),
+        }[name]
+        params = {
+            key: getattr(model, key) for key in keys if getattr(model, key) is not None
+        }
+        if name == "pls":
+            params["n_components"] = int(model.result_["n_components"])
+        return [(method_id, params)]
 
     def _pls_component_grid(self, n_features: int, n_train: int) -> tuple[int, ...]:
         if self.pls_components is not None:
@@ -1024,6 +1044,23 @@ class NativeMomentStackRegressor(RegressorMixin, BaseEstimator):
                         row[key] = value
         return row
 
+    def _fit_base(self, name: str, X, y, *, phase: str, fold=None):
+        """Fit one base model as its Methods role; native CV selects PLS components."""
+        model = self._base_estimator(name, X.shape[1], X.shape[0])
+        if name == "pls":
+            model.fit(X, y)
+            row = self._base_diagnostic_row(model, name, phase=phase, fold=fold)
+        else:
+            row = {
+                "phase": phase,
+                "base_model": name,
+                "estimator": type(model).__name__,
+            }
+            if fold is not None:
+                row["fold"] = int(fold)
+            row["method"] = model._method_name
+        return self._fit_role(self._base_role_steps(name, model), X, y), row
+
     @staticmethod
     def _sum_base_diagnostic(rows, key: str) -> int:
         total = 0
@@ -1058,12 +1095,14 @@ class NativeMomentStackRegressor(RegressorMixin, BaseEstimator):
             X_valid = X_arr[valid]
             y_valid = y_arr[valid]
             for base_ix, name in enumerate(base_names):
-                model = self._base_estimator(name, X_train.shape[1], X_train.shape[0])
-                model.fit(X_train, y_train)
-                base_oof_diagnostics.append(
-                    self._base_diagnostic_row(model, name, phase="oof", fold=fold)
+                model, row = self._fit_base(
+                    name, X_train, y_train, phase="oof", fold=fold
                 )
-                pred = self._predict_2d(model, X_valid)
+                base_oof_diagnostics.append(row)
+                try:
+                    pred = self._predict_2d(model, X_valid)
+                finally:
+                    model.close()
                 if pred.shape != y_valid.shape:
                     raise ValueError(f"{name} prediction shape does not match y")
                 oof_blocks[base_ix][valid] = pred
@@ -1073,22 +1112,23 @@ class NativeMomentStackRegressor(RegressorMixin, BaseEstimator):
             raise ValueError("OOF splitter did not cover every sample")
 
         Z = np.column_stack(oof_blocks)
-        meta_coef, meta_intercept = self._fit_meta(Z, y_arr, self.meta_alpha)
-        oof_pred = Z @ meta_coef + meta_intercept.reshape(1, -1)
+        meta_steps = [
+            ("models.regularized.ridge", {"alpha": self.meta_alpha, "scale_x": False})
+        ]
+        meta = self._fit_role(meta_steps, Z, y_arr)
+        meta_coef, meta_intercept = meta.input_affine_coefficients()
+        oof_pred = self._predict_2d(meta, Z)
 
         final_models = []
         final_blocks = []
         base_final_diagnostics = []
         for name in base_names:
-            model = self._base_estimator(name, X_arr.shape[1], X_arr.shape[0])
-            model.fit(X_arr, y_arr)
-            base_final_diagnostics.append(
-                self._base_diagnostic_row(model, name, phase="final")
-            )
+            model, row = self._fit_base(name, X_arr, y_arr, phase="final")
+            base_final_diagnostics.append(row)
             final_models.append(model)
             final_blocks.append(self._predict_2d(model, X_arr))
         Z_train = np.column_stack(final_blocks)
-        train_pred = Z_train @ meta_coef + meta_intercept.reshape(1, -1)
+        train_pred = self._predict_2d(meta, Z_train)
 
         self.base_model_names_ = base_names
         self.fold_ids_ = folds.copy()
@@ -1106,6 +1146,7 @@ class NativeMomentStackRegressor(RegressorMixin, BaseEstimator):
             float(meta_intercept[0]) if meta_intercept.size == 1 else meta_intercept.copy()
         )
         self.base_models_ = final_models
+        self.meta_model_ = meta
         self.base_oof_diagnostics_ = tuple(dict(row) for row in base_oof_diagnostics)
         self.base_final_diagnostics_ = tuple(
             dict(row) for row in base_final_diagnostics
@@ -1124,8 +1165,7 @@ class NativeMomentStackRegressor(RegressorMixin, BaseEstimator):
         if X_arr.shape[1] != self.n_features_in_:
             raise ValueError("X has a different number of features than during fit")
         blocks = [self._predict_2d(model, X_arr) for model in self.base_models_]
-        Z = np.column_stack(blocks)
-        pred = Z @ self.meta_coefficients_ + np.asarray(self.intercept_).reshape(1, -1)
+        pred = self._predict_2d(self.meta_model_, np.column_stack(blocks))
         if self._y_was_1d_ and pred.shape[1] == 1:
             return pred.ravel()
         return pred

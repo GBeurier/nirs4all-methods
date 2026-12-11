@@ -14,7 +14,7 @@ from .._matrix import as_f64_2d, numpy_to_view
 from .._types import MatrixView
 from .._validation import _selector_fold_ids
 from .compat import BaseEstimator, RegressorMixin
-from .native import aom_chain_sweep_run
+from .native import _flatten_aom_chains, aom_chain_sweep_run
 
 
 @dataclass
@@ -63,6 +63,37 @@ def compress_linear_stack(
     return AffinePredictor(coef, intercept[0])
 
 
+def _view_ridge_steps(operator, alpha):
+    """Owner role recipe of one strict-linear view refitted at a selected strength."""
+    _, kinds, offsets, params = _flatten_aom_chains([operator])
+    return [
+        (
+            "aom_pop.aom_chain_fixed_fit",
+            {
+                "head": "ridge",
+                "op_kinds": kinds.tolist(),
+                "param_offsets": offsets.tolist(),
+                "chain_params": params.tolist(),
+                "center_x": True,
+                "center_y": True,
+                "scale_x": False,
+                "scale_y": False,
+                "param": float(alpha),
+            },
+        )
+    ]
+
+
+def _meta_ridge_steps(alpha):
+    return [("models.regularized.ridge", {"alpha": float(alpha), "scale_x": False})]
+
+
+def _fit_role(steps, X, y):
+    from ..roles import RolePipeline
+
+    return RolePipeline.from_steps(steps).fit(X, y)
+
+
 class LinearRidgeStackRegressor(RegressorMixin, BaseEstimator):
     """One native Ridge per strict-linear view, OOF Ridge meta-head, affine export.
 
@@ -71,6 +102,13 @@ class LinearRidgeStackRegressor(RegressorMixin, BaseEstimator):
     score is a tuning criterion, not an independent performance estimate.
     Evaluate accuracy on an untouched external test set. Compression changes
     deployment only: all base/OOF/meta training is still performed.
+
+    The native calibration sweep selects each strength. Default grids, the
+    selected-strength refits and every prediction use the same Methods roles
+    as the portable DAG-ML composition: ``aom_pop.linear_ridge_grid``,
+    ``aom_pop.aom_chain_fixed_fit`` per view and ``models.regularized.ridge``
+    for the meta-head. :meth:`predict` applies the retained base and meta
+    roles; :meth:`export_affine` is the compressed deployment.
     """
 
     def __init__(
@@ -96,6 +134,7 @@ class LinearRidgeStackRegressor(RegressorMixin, BaseEstimator):
         if len(y) != len(X):
             raise ValueError("X and y have incompatible lengths")
         from ..model_selection.aom_calibration import BANK
+        from ..roles import LinearRidgeGrid
 
         operators = (
             [descriptor for _, descriptor in BANK]
@@ -106,37 +145,38 @@ class LinearRidgeStackRegressor(RegressorMixin, BaseEstimator):
             raise ValueError("operators must be nonempty")
 
         def grid(value):
-            centered = value - value.mean(axis=0)
-            base = max(float(np.sum(centered * centered)) / len(value), 1e-12)
-            return base * np.logspace(-6, 6, 50)
+            return LinearRidgeGrid().run(np.ascontiguousarray(value))["alphas"].ravel()
 
         alphas = grid(X) if self.alphas is None else self.alphas
         folds = _selector_fold_ids(len(X), self.cv, self.fold_ids)
         oof = np.empty((len(X), len(operators)))
-        results = []
+        base_models = []
+        selected = []
         inner_choices = []
 
-        def sweep(x, y, op, grid, cv, fold_ids=None):
+        def select(x, y, op, grid, cv, fold_ids=None):
             # Near-square/wide folds benefit from factoring min(n_train, p).
             # Tall data retain the existing sufficient-statistics sweep.
             # This choice uses dimensions only, never validation/test outcomes.
             if x.shape[1] > len(x) // 2:
                 from ..model_selection.aom_calibration import _fit_single_view_ridge
 
-                return _fit_single_view_ridge(x, y, op, grid, cv, fold_ids)
-            return aom_chain_sweep_run(
-                x,
-                y,
-                [[op]],
-                heads=("ridge",),
-                ridge_lambdas=grid,
-                cv=cv,
-                fold_ids=fold_ids,
-                center_x=True,
-                scale_x=False,
-                center_y=True,
-                scale_y=False,
-            )
+                fitted = _fit_single_view_ridge(x, y, op, grid, cv, fold_ids)
+            else:
+                fitted = aom_chain_sweep_run(
+                    x,
+                    y,
+                    [[op]],
+                    heads=("ridge",),
+                    ridge_lambdas=grid,
+                    cv=cv,
+                    fold_ids=fold_ids,
+                    center_x=True,
+                    scale_x=False,
+                    center_y=True,
+                    scale_y=False,
+                )
+            return float(fitted["selected_param"])
 
         # Grid construction is configuration preparation, shared across views.
         fold_grids = [
@@ -151,23 +191,32 @@ class LinearRidgeStackRegressor(RegressorMixin, BaseEstimator):
                     raise ValueError(
                         "each fold needs validation rows and enough rows for inner CV"
                     )
-                fitted = sweep(
+                alpha = select(
                     X[train], y[train], operator, fold_grids[fold], self.inner_cv
                 )
-                oof[valid, j] = (
-                    X[valid] @ fitted["input_coefficients"] + fitted["intercept"]
-                ).ravel()
-                choices.append(float(fitted["selected_param"]))
-            results.append(sweep(X, y, operator, alphas, self.cv, folds))
+                model = _fit_role(
+                    _view_ridge_steps(operator, alpha), X[train], y[train]
+                )
+                try:
+                    oof[valid, j] = model.predict(X[valid])
+                finally:
+                    model.close()
+                choices.append(alpha)
+            alpha = select(X, y, operator, alphas, self.cv, folds)
+            base_models.append(_fit_role(_view_ridge_steps(operator, alpha), X, y))
+            selected.append(alpha)
             inner_choices.append(choices)
         meta_alphas = grid(oof) if self.meta_alphas is None else self.meta_alphas
-        meta = sweep(oof, y, "identity", meta_alphas, self.cv, folds)
-        self.base_coefficients_ = np.column_stack(
-            [r["input_coefficients"].ravel() for r in results]
-        )
-        self.base_intercepts_ = np.array([r["intercept"].item() for r in results])
-        self.meta_weights_ = meta["input_coefficients"].ravel().copy()
-        self.meta_intercept_ = float(meta["intercept"].item())
+        meta_alpha = select(oof, y, "identity", meta_alphas, self.cv, folds)
+        meta = _fit_role(_meta_ridge_steps(meta_alpha), oof, y)
+        affine = [model.input_affine_coefficients() for model in base_models]
+        weights, meta_intercept = meta.input_affine_coefficients()
+        self.base_models_ = base_models
+        self.meta_model_ = meta
+        self.base_coefficients_ = np.column_stack([c[:, 0] for c, _ in affine])
+        self.base_intercepts_ = np.array([b[0] for _, b in affine])
+        self.meta_weights_ = weights[:, 0].copy()
+        self.meta_intercept_ = float(meta_intercept[0])
         self.compressed_ = compress_linear_stack(
             self.base_coefficients_,
             self.base_intercepts_,
@@ -177,29 +226,23 @@ class LinearRidgeStackRegressor(RegressorMixin, BaseEstimator):
         self.coef_ = self.compressed_.coef_[:, 0].copy()
         self.intercept_ = float(self.compressed_.intercept_[0])
         self.n_features_in_ = X.shape[1]
-        self.selected_base_alphas_ = [float(r["selected_param"]) for r in results]
-        self.selected_meta_alpha_ = float(meta["selected_param"])
+        self.selected_base_alphas_ = selected
+        self.selected_meta_alpha_ = meta_alpha
         self.inner_base_alphas_ = inner_choices
         self.oof_predictions_ = oof
         return self
 
     def predict(self, X):
-        if not hasattr(self, "compressed_"):
-            raise RuntimeError("predict called before fit")
-        return self.compressed_.predict(X)
-
-    def predict_uncompressed(self, X):
-        """Audit the retained base models plus meta-model without compression."""
+        """Predict with the retained base roles feeding the meta-head role."""
         if not hasattr(self, "compressed_"):
             raise RuntimeError("predict called before fit")
         X = as_f64_2d(X)
-        views = np.column_stack(
-            [
-                X @ self.base_coefficients_[:, j] + self.base_intercepts_[j]
-                for j in range(self.base_coefficients_.shape[1])
-            ]
-        )
-        return views @ self.meta_weights_ + self.meta_intercept_
+        views = np.column_stack([model.predict(X) for model in self.base_models_])
+        return self.meta_model_.predict(views)
+
+    def predict_uncompressed(self, X):
+        """Audit the retained base models plus meta-model without compression."""
+        return self.predict(X)
 
     def export_affine(self):
         """Independent deployment object holding only one coefficient vector and bias."""
