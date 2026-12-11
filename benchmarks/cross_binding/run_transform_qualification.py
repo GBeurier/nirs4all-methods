@@ -1108,7 +1108,9 @@ def _sdk_transform(
             refit=False,
             verbose=0,
         )
-    elapsed_ms = (perf_counter() - started) * 1000
+        # Stop before the harness removes its temporary workspace, as the other
+        # public SDK drivers do: that cleanup is not part of the SDK run.
+        elapsed_ms = (perf_counter() - started) * 1000
     routes = [
         json.loads(str(warning.message))
         for warning in caught

@@ -9,7 +9,7 @@ import re
 from collections import Counter, defaultdict
 from decimal import Decimal
 from pathlib import Path
-from statistics import geometric_mean, mean
+from statistics import geometric_mean, mean, median
 from urllib.parse import urlencode
 
 from comparison_inventory import BINDING_VALIDATION_ROUTES
@@ -45,6 +45,10 @@ WARNING_EXPLANATIONS = {
 PUBLIC_DATA = "anchored-campaign.json.gz"
 FIXTURE_SETTINGS = "reference-fixture-settings.json.gz"
 SDK_TIMINGS = "reference-sdk-timings.json.gz"
+# Instrumented replays that split each same-SDK clock into the tested operator's
+# own calls and the pipeline work that both arms share.
+OPERATOR_TIMINGS = "reference-sdk-operator-timings.json.gz"
+OPERATOR_TIMING_SCHEMA = "nirs4all-methods.sdk-timing-decomposition.v1"
 CLI_TIMINGS = "reference-cli-timings.json.gz"
 STATUS = {
     "pass": "Pass",
@@ -321,7 +325,7 @@ def _reference(run, method):
     return ("Python" if language == "python" else language), implementation
 
 
-def _stats(records, identifier, paired):
+def _stats(records, identifier, paired, operators=()):
     deltas_by_metric = defaultdict(list)
     for row in records:
         if row["delta"] is not None:
@@ -363,6 +367,13 @@ def _stats(records, identifier, paired):
         "speed_display": multiplier(speed) if speed is not None else None,
         "speed_ratio": speed,
         "timed": len(paired),
+        # Only when every timed pair was decomposed, so both ratios cover the same fixtures.
+        **({
+            "operator_speed_display": multiplier(geometric_mean([split["ratio"] for split in operators])),
+            "operator_reference_ms": _number(median(split["reference_ms"] for split in operators)),
+            "operator_binding_ms": _number(median(split["binding_ms"] for split in operators)),
+            "shared_sdk_ms": _number(median(split["shared_ms"] for split in operators)),
+        } if paired and len(operators) == len(paired) else {}),
         "worst_budget": _number(worst_budget) if worst_budget is not None else None,
     }
 
@@ -396,7 +407,48 @@ def _load_sdk_timings(docs, campaign):
     return {(case["method"], case["fixture"], case["fixture_sha256"]): case["pairs"] for case in data["cases"]}
 
 
-def _sdk_timing_pairs(identifier, cases, canonical, timings):
+def _load_operator_timings(docs, campaign):
+    path = docs / "benchmarks" / OPERATOR_TIMINGS
+    sdk_path = docs / "benchmarks" / SDK_TIMINGS
+    if not path.is_file() or not campaign.is_file() or not sdk_path.is_file():
+        return {}
+    data = json.loads(gzip.decompress(path.read_bytes()))
+    if data["schema"] != OPERATOR_TIMING_SCHEMA:
+        raise ValueError(f"Unsupported SDK timing decomposition schema in {path}")
+    if (
+        data["campaign_sha256"] != hashlib.sha256(campaign.read_bytes()).hexdigest()
+        or data["sdk_timings_sha256"] != hashlib.sha256(sdk_path.read_bytes()).hexdigest()
+    ):
+        if os.environ.get("N4M_ANCHORED_CAMPAIGN"):
+            return {}
+        raise ValueError(f"The decomposition in {path} names other campaign or SDK timing receipts")
+    return {
+        (case["method"], case["fixture"], case["fixture_sha256"], case["binding"], case["reference"]): case
+        for case in data["cases"]
+    }
+
+
+def _operator_split(case):
+    """The operator-only clocks of one instrumented pair and the pipeline time the arms share."""
+    arms = case["arms"]
+    binding, reference = (arms[arm]["operator_ms"] for arm in ("binding", "reference"))
+    if not all(math.isfinite(value) and value > 0 for value in (binding, reference)):
+        raise ValueError(f"Invalid operator clocks for {case['method']}/{case['fixture']}")
+    shared = [arms[arm]["receipt_window_ms"] - arms[arm]["operator_ms"] for arm in arms]
+    return {
+        "reference_ms": reference,
+        "binding_ms": binding,
+        "ratio": reference / binding,
+        "shared_ms": mean(shared),
+        "calls": {
+            arm: {name: call["calls"] for name, call in arms[arm]["operator_calls"].items()}
+            for arm in arms
+        },
+        "samples": case["samples"],
+    }
+
+
+def _sdk_timing_pairs(identifier, cases, canonical, timings, operators=None):
     pairs = []
     for case in cases:
         runs = {run["id"]: run for run in case["runs"] if run["mode"] == "sdk"}
@@ -427,6 +479,13 @@ def _sdk_timing_pairs(identifier, cases, canonical, timings):
                 ):
                     raise ValueError(f"Invalid recovered SDK timings for {identifier}/{case['scenario']}")
             if _reference(reference, identifier) == canonical:
+                split = (operators or {}).get(
+                    (identifier, case["scenario"], case["fixture_sha256"], pair["binding"], pair["reference"])
+                )
+                if split and {
+                    split["arms"][arm]["output_sha256"] for arm in ("binding", "reference")
+                } != {binding["output_sha256"], reference["output_sha256"]}:
+                    raise ValueError(f"The decomposition replays other outputs for {identifier}/{case['scenario']}")
                 pairs.append({
                     "fixture": case["scenario"],
                     "language": language,
@@ -435,6 +494,7 @@ def _sdk_timing_pairs(identifier, cases, canonical, timings):
                     "binding_ms": binding_ms,
                     "ratio": reference_ms / binding_ms,
                     "samples": pair.get("samples", 1),
+                    **({"operator": _operator_split(split)} if split else {}),
                 })
     return pairs
 
@@ -632,6 +692,7 @@ def build_catalog(docs, methods):
 
     campaign = case_file(docs)
     timings = _load_sdk_timings(docs, campaign)
+    operator_timings = _load_operator_timings(docs, campaign)
     cli_timings = _load_cli_timings(docs, campaign)
     groups = defaultdict(list)
     for case in _load_cases(campaign):
@@ -700,7 +761,7 @@ def build_catalog(docs, methods):
                            if edge["status"] == "warning" and edge.get("reason") in WARNING_EXPLANATIONS else {}),
                     }
                 )
-        sdk_pairs = _sdk_timing_pairs(identifier, cases, canonical, timings)
+        sdk_pairs = _sdk_timing_pairs(identifier, cases, canonical, timings, operator_timings)
         cli_pairs = _cli_timing_pairs(identifier, rows, cli_timings)
         cli_ratios = {
             (row["fixture"], row["fixture_sha256"], row["left"]["id"], row["right"]["id"]):
@@ -720,6 +781,7 @@ def build_catalog(docs, methods):
                 ],
                 identifier,
                 [pair["ratio"] for pair in sdk_pairs] if mode == "sdk" else list(cli_ratios.values()),
+                [pair["operator"] for pair in sdk_pairs if "operator" in pair] if mode == "sdk" else (),
             )
             for mode in ("cli", "sdk")
         }
@@ -897,15 +959,24 @@ def campaign_summary(card, prefix="../"):
             note = "No external reference, so no delta"
         else:
             note = "No common metric for a mean delta" if score["count"] else "No reference comparison"
+        inside = ""
+        if score.get("operator_speed_display"):
+            inside = (
+                f'<small>Operator calls {escape(score["operator_speed_display"])} '
+                f'({escape(score["operator_reference_ms"])} vs {escape(score["operator_binding_ms"])} ms); '
+                f'shared pipeline ≈ {escape(score["shared_sdk_ms"])} ms per run</small>'
+            )
         modes.append(
             f'<tr><th scope="row">{mode}</th><td class="n4c-doc-delta">{delta}<small>{note}</small></td>'
-            f'<td><span class="n4c-doc-time">{HOURGLASS} {speed}</span></td></tr>'
+            f'<td class="n4c-doc-delta"><span class="n4c-doc-time">{HOURGLASS} {speed}</span>{inside}</td></tr>'
         )
     if reference:
         meaning = (
             "Δ is the arithmetic mean difference between portable n4m C++ and the reference, separately for "
             "CLI and n4a. The CLI time ratio compares the reference with portable C++. The n4a time ratio "
-            "compares the reference with the n4m binding in the same SDK. Above 1×, n4m took less time."
+            "compares the reference with the n4m binding in the same SDK, end to end: both clocks include the "
+            "pipeline work around the operator, so a fast operator ratio shrinks toward 1×. Where shown, the "
+            "operator ratio times only the tested operator's own calls inside those runs. Above 1×, n4m took less time."
         )
     else:
         meaning = escape(card.get("original_reason") or "No external reference comparison is recorded.")
