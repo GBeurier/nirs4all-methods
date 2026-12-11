@@ -632,8 +632,6 @@ def score_aom_candidates(data: dict, params: dict, reference: bool) -> dict:
 
 def evaluate(profile: Profile, data: dict, reference: bool) -> dict:
     from n4m import roles
-    from n4m._errors import N4MError
-    from n4m.component_analysis import normalize_loss
 
     if data.keys() != profile.inputs.keys():
         raise ValueError(f"{profile.method}: direct profile input fields differ")
@@ -645,12 +643,6 @@ def evaluate(profile: Profile, data: dict, reference: bool) -> dict:
         return sweep_outputs(profile, data, reference)
     if profile.method == AOM_SCORES:
         return score_aom_candidates(data, params, reference)
-    if profile.method == AOM_RIDGE_GRID:
-        if not reference:
-            result = roles.LinearRidgeGrid().run(x)
-            return {field: result[field] for field in ("scale", "alphas")}
-        scale = max(float(np.var(x, axis=0).sum()), 1e-12)
-        return {"scale": scale, "alphas": (scale * np.logspace(-6, 6, 50))[None, :]}
     if profile.method == COX:
         return cox_outputs(profile, data, reference)
     if profile.method == SHAP:
@@ -667,6 +659,23 @@ def evaluate(profile: Profile, data: dict, reference: bool) -> dict:
             confidence_threshold=params["confidence_threshold"]
         ).run(x, **({"axis": data["axis"]} if "axis" in data else {}))
         return {key: result[key] for key in ("signal_type", "confidence")}
+    return inline_operator(profile, data, reference)
+
+
+def inline_operator(profile: Profile, data: dict, reference: bool) -> dict:
+    """Evaluate the declared operator after the SDK has validated the fixture inputs."""
+    from n4m import roles
+    from n4m._errors import N4MError
+    from n4m.component_analysis import normalize_loss
+
+    params = profile.parameters
+    x = data["X"]
+    if profile.method == AOM_RIDGE_GRID:
+        if not reference:
+            result = roles.LinearRidgeGrid().run(x)
+            return {field: result[field] for field in ("scale", "alphas")}
+        scale = max(float(np.var(x, axis=0).sum()), 1e-12)
+        return {"scale": scale, "alphas": (scale * np.logspace(-6, 6, 50))[None, :]}
     if profile.method == QUANTILES:
         probabilities = params["probabilities"]
         if not reference:

@@ -37,6 +37,7 @@ import importlib
 import inspect
 import json
 import platform
+import subprocess
 import sys
 from collections import defaultdict
 from contextlib import contextmanager
@@ -69,6 +70,10 @@ ESTIMATOR_BOUNDARY = (
 FUNCTION_BOUNDARY = (
     "Declared callable computing the arm's result inside the SDK controller, "
     "excluding decoding, input checks, other generator scenarios and encoding"
+)
+SELECTOR_BOUNDARY = (
+    "MeasuredSelector fit and transform in both SDK arms, including the "
+    "calibration snapshot and selected column capture"
 )
 
 
@@ -252,6 +257,13 @@ def _classifier(recipe):
     return _estimator([kind], operator=step["operator"])
 
 
+def _selector(recipe):
+    from benchmarks.cross_binding import run_selector_qualification as selectors
+
+    step = recipe["pipeline"][0]
+    return _estimator([selectors.MeasuredSelector], operator=step["operator"])
+
+
 def _multiblock(recipe):
     from benchmarks.cross_binding import run_multiblock_observation_sdk as multiblock
 
@@ -268,8 +280,8 @@ def _diagnostic(recipe):
     entry, label, implementation = node["entry"], node["label"], node["implementation"]
     binding = implementation == diagnostics.BINDING
     live = diagnostics.sdk_diagnostic_profiles.live
-    if implementation in boundaries.BOUNDARY_CALLS:
-        raise Unsupported("stock boundary call profiles are not replayed by this tool")
+    if implementation in boundaries.BOUNDARY_CALLS and implementation in boundaries.PROFILES.get(entry, {}).get(label, ()):
+        return _function([(boundaries, "python_call", False)], operator=implementation)
     if entry in diagnostics.REF_GENERATORS:
         if binding:
             return _function([(diagnostics, "binding", False)], operator=implementation)
@@ -294,6 +306,9 @@ def _diagnostic(recipe):
             supplements.AOM_SCORES: "score_aom_candidates",
             supplements.COX: "cox_outputs",
             supplements.SWEEP: "sweep_outputs",
+            supplements.AOM_RIDGE_GRID: "inline_operator",
+            supplements.NORMALIZE: "inline_operator",
+            supplements.QUANTILES: "inline_operator",
         }
         if entry in outputs:
             return _function([(supplements, outputs[entry], False)], operator=implementation)
@@ -333,15 +348,11 @@ def driver_of(method, operation, recipe):
 def resolve(method, operation, scenario, inputs, recipe):
     """Name the driver and the operator boundary of one recipe arm."""
     driver = driver_of(method, operation, recipe)
-    if driver == "selection":
-        raise Unsupported(
-            "selector operands run inside one shared MeasuredSelector adapter; "
-            "the public replay dispatcher has no operator route for them"
-        )
     spec = {
         "prediction": lambda: _prediction(recipe),
         "diagnostics": lambda: _diagnostic(recipe),
         "retention": lambda: _filter(recipe),
+        "selection": lambda: _selector(recipe),
         "classification": lambda: _classifier(recipe),
         "folds": lambda: _splitter(inputs, recipe),
         "multiblock": lambda: _multiblock(recipe),
@@ -384,6 +395,7 @@ def instrumented(clock, spec):
                     continue
 
                 def entered(original):
+                    @wraps(original)
                     def call(*args, **kwargs):
                         clock.inside += 1
                         try:
@@ -597,7 +609,9 @@ def measure(key, fixture, pair, runs, repetitions):
         "reference": pair["reference"],
         "samples": repetitions,
         "driver": driver,
-        "boundary": ESTIMATOR_BOUNDARY if specs["binding"]["kind"] == "estimator" else FUNCTION_BOUNDARY,
+        "boundary": SELECTOR_BOUNDARY if driver == "selection" else (
+            ESTIMATOR_BOUNDARY if specs["binding"]["kind"] == "estimator" else FUNCTION_BOUNDARY
+        ),
         "effective_input_sha256": effective["binding"],
         "archived_receipt_ms": {arm: pair[f"{arm}_ms"] for arm in recipes},
         "arms": arms,
@@ -945,6 +959,35 @@ def _read(path):
     return json.loads(gzip.decompress(raw) if path.suffix == ".gz" else raw)
 
 
+def frozen_registry(commit):
+    """Load a trusted local Git revision of the independent reference adapters."""
+    root = Path(__file__).resolve().parents[2]
+    relative = "benchmarks/parity_timing/registry.py"
+    revision = subprocess.check_output(
+        ["git", "-C", str(root), "rev-parse", "--verify", "--end-of-options", f"{commit}^{{commit}}"],
+        text=True,
+    ).strip()
+    source = subprocess.check_output(["git", "-C", str(root), "show", f"{revision}:{relative}"])
+    name = "benchmarks.parity_timing.registry"
+    if name in sys.modules:
+        raise ValueError("Select the frozen registry before importing reference adapters")
+    spec = importlib.util.spec_from_file_location(name, root / relative)
+    if spec is None:
+        raise ValueError("The reference registry is unavailable")
+    registry = importlib.util.module_from_spec(spec)
+    sys.modules[name] = registry
+    exec(compile(source, spec.origin, "exec"), registry.__dict__)
+    if revision == "7f492895cea1d22ecf8340f562be9077df45247a":
+        # Older fits pass these options directly. Expose them for metadata capture.
+        registry._OnPlsPythonReference.options = property(
+            lambda self: {"max_iter": 1000, "eps": 1e-12}
+        )
+    return {
+        "reference_registry_revision": revision,
+        "reference_registry_sha256": sha256(source).hexdigest(),
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
@@ -958,6 +1001,9 @@ def main():
         help="Decomposition receipts whose pairs are already measured",
     )
     parser.add_argument("--repetitions", type=int, default=5)
+    parser.add_argument(
+        "--registry-commit", help="Trusted local Git revision of the sealed reference adapters",
+    )
     parser.add_argument("--merge", type=Path, action="append", default=[],
                         help="Only merge these receipts into --out")
     parser.add_argument("--r", action="store_true", help="Measure the paired R SDK reruns instead")
@@ -974,6 +1020,7 @@ def main():
         return
     if args.repetitions < 3:
         parser.error("Use at least three measured pairs after warming both operators")
+    reference_source = frozen_registry(args.registry_commit) if args.registry_commit else {}
     raw = args.campaign.read_bytes()
     timings = args.sdk_timings.read_bytes()
     bundle = json.loads(gzip.decompress(timings))
@@ -1036,6 +1083,7 @@ def main():
                 print(f"skip {key[0]}/{key[1]}: {reason}", flush=True)
                 continue
             results.append(case_result)
+            results[-1].update(reference_source)
             arms = results[-1]["arms"]
             print(
                 key[0], key[1], results[-1]["driver"],

@@ -53,7 +53,7 @@ def replay(scenario, method, operation, inputs, recipe):
         from benchmarks.cross_binding.run_diagnostic_qualification import sdk_run
 
         return sdk_run(inputs, recipe)
-    if method.startswith("filters."):
+    if method.startswith("filters.") and operation != "selection":
         from benchmarks.cross_binding.run_filter_qualification import sdk_filter
 
         return sdk_filter(scenario, inputs, recipe)
@@ -81,7 +81,7 @@ def replay(scenario, method, operation, inputs, recipe):
         )
 
         return sdk_augmentation(scenario, inputs, recipe)
-    if method.startswith("selection.") and "operand" in recipe["pipeline"][0]:
+    if operation == "selection":
         from benchmarks.cross_binding.run_selector_qualification import sdk_select
 
         return sdk_select(scenario, inputs, recipe)

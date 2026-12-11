@@ -221,41 +221,41 @@ def cases(make_case):
             {"groups": codes}, seed=seed, rtol=1e-11, atol=1e-12, packages=("numpy", "scipy"),
         )
 
+    def adjusted_probabilities(p, method):
+        order = np.argsort(p)
+        ranks = np.arange(1, len(p) + 1)
+        if method == "bh_adjust":
+            expected = np.minimum.accumulate((len(p) * p[order] / ranks)[::-1])[::-1]
+        else:
+            expected = np.maximum.accumulate((len(p) + 1 - ranks) * p[order])
+        return np.minimum(expected[np.argsort(order)], 1).reshape(-1, 1)
+
     for p_values in (
         [0.04, 0.01, 0.03, 0.005, 0.0, 1.0, 0.01],
         [0.88, 0.012, 0.08, 0.7, 0.012, 0.999],
     ):
         p = np.array(p_values)
-        order = np.argsort(p)
-        ranks = np.arange(1, len(p) + 1)
-        bh = np.minimum.accumulate((len(p) * p[order] / ranks)[::-1])[::-1]
-        holm = np.maximum.accumulate((len(p) + 1 - ranks) * p[order])
-        for method, expected, tolerance in (
-            ("bh_adjust", bh, 1e-16),
-            ("holm_adjust", holm, 1e-15),
-        ):
-            adjusted = np.minimum(expected[np.argsort(order)], 1).reshape(-1, 1)
+        for method, tolerance in (("bh_adjust", 1e-16), ("holm_adjust", 1e-15)):
             yield case(
                 method,
                 f"unsorted-{len(p)}",
                 p[:, None],
                 "NumPy sort and monotone cumulative adjustment",
-                lambda adjusted=adjusted: adjusted,
+                lambda p=p, method=method: adjusted_probabilities(p, method),
                 atol=tolerance,
             )
 
     for b in ([-1, 2**63 - 1, -1, 2**63 - 1], [2**63 - 1, 2**63 - 1, -1, -1]):
         a = [-(2**63), -(2**63), 9, 9]
-        expected = adjusted_rand_score(
-            [0, 0, 1, 1], np.unique(b, return_inverse=True)[1]
-        )
         variant = "crossing" if b[0] != b[1] else "aligned"
         yield case(
             "adjusted_rand_index",
             variant,
             np.arange(4, dtype=float)[:, None],
             "sklearn.metrics.adjusted_rand_score after dense relabeling",
-            lambda expected=expected: np.array([[expected]]),
+            lambda b=b: np.array(
+                [[adjusted_rand_score([0, 0, 1, 1], np.unique(b, return_inverse=True)[1])]]
+            ),
             {"labels_a": a, "labels_b": b},
             packages=("scikit-learn",),
         )
@@ -1173,15 +1173,16 @@ def cases(make_case):
 
     for pair in ((5.0, 8.0), (-7.0, 1.5)):
         y = np.array(pair)
-        # Each leave-one-out fit has one row and no estimable latent direction.
-        difference = y[1] - y[0]
-        expected = np.array([[2 * difference**2, abs(difference), 1]])
+        def singleton_press(y=y):
+            # Each leave-one-out fit has one row and no estimable latent direction.
+            difference = y[1] - y[0]
+            return np.array([[2 * difference**2, abs(difference), 1]])
         yield case(
             "approximate_press",
             f"two-observations-{pair[0]}",
             np.array([[1.0], [3.0]]),
             "Analytic leave-one-out training means with a singleton fit",
-            lambda expected=expected: expected,
+            singleton_press,
             {"max_components": 1},
             target=y,
             atol=1e-12,
