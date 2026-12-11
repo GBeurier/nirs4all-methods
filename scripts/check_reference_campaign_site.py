@@ -14,7 +14,11 @@ from statistics import geometric_mean, mean
 SCHEMA = "nirs4all-methods.anchored-campaign.v1"
 CLI_TIMINGS = "reference-cli-timings.json.gz"
 SDK_TIMINGS = "reference-sdk-timings.json.gz"
-OPERATOR_TIMINGS = "reference-sdk-operator-timings.json.gz"
+OPERATOR_TIMING_FILES = (
+    "reference-sdk-operator-timings.json.gz",
+    "reference-sdk-operator-timings-drivers.json.gz",
+    "reference-sdk-operator-timings-r.json.gz",
+)
 
 
 def check(site: Path, expected_digest: str) -> None:
@@ -41,9 +45,11 @@ def check(site: Path, expected_digest: str) -> None:
         cli_timings = timings["methods"]
     else:
         cli_timings = {}
-    timing_path = report.with_name(OPERATOR_TIMINGS)
     operators = {}
-    if timing_path.is_file():
+    for name in OPERATOR_TIMING_FILES:
+        timing_path = report.with_name(name)
+        if not timing_path.is_file():
+            continue
         timings = json.loads(gzip.decompress(timing_path.read_bytes()))
         sdk_payload = report.with_name(SDK_TIMINGS).read_bytes()
         if (

@@ -89,6 +89,8 @@ Run details retain the observed elapsed times and their scopes. A native predict
 
 A timed binding can reproduce its own recorded output and use its existing passing parity comparison against portable C++. For the additive permutation SHAP fixture, the timed Python route fits scikit-learn Ridge and then calls Methods for the permutation explanation. The portable C++ route fits Methods Ridge. Their predictions and attributions differ by at most `1.78e-15` on this fixture, and each route has its own output digest. The timing receipt names the Python route.
 
+A pipeline that reads precomputed reference values provides a pipeline clock only. A reference invoked in a separate process needs a clock inside that process to measure the operator. The operator receipts retain exclusions and their causes, and the details expose available clocks for individual fixtures.
+
 If the two pipelines each spend an additional time `c` around their operator calls, the pipeline ratio is `(T_ref + c) / (T_n4m + c)`. It approaches `1×` as `c` grows. The SDK profiler times the operator calls in each arm directly and checks their output digests. This avoids estimating one overhead constant to subtract from every receipt.
 
 For example, the archived width-5 DTW SDK pair took 34.35 ms for n4m and 40.12 ms for the exhaustive reference. In an instrumented replay, the n4m `fit` and `transform` together took about 0.13 ms and the reference calls took about 3.7 ms. Both arms fitted a 1 × 5 matrix and transformed a 5 × 5 matrix. The measured SDK setup, orchestration and capture explain most of the elapsed time in each arm. The operator clock still includes binding overhead, which is proportionally larger for a kernel that takes only a few microseconds in standalone C++.

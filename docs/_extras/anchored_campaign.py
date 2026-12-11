@@ -85,7 +85,11 @@ FIXTURE_SETTINGS = "reference-fixture-settings.json.gz"
 SDK_TIMINGS = "reference-sdk-timings.json.gz"
 # Instrumented replays that split each same-SDK clock into the tested operator's
 # own calls and the pipeline work that both arms share.
-OPERATOR_TIMINGS = "reference-sdk-operator-timings.json.gz"
+OPERATOR_TIMING_FILES = (
+    "reference-sdk-operator-timings.json.gz",
+    "reference-sdk-operator-timings-drivers.json.gz",
+    "reference-sdk-operator-timings-r.json.gz",
+)
 OPERATOR_TIMING_SCHEMA = "nirs4all-methods.sdk-timing-decomposition.v1"
 CLI_TIMINGS = "reference-cli-timings.json.gz"
 STATUS = {
@@ -448,24 +452,28 @@ def _load_sdk_timings(docs, campaign):
 
 
 def _load_operator_timings(docs, campaign):
-    path = docs / "benchmarks" / OPERATOR_TIMINGS
-    sdk_path = docs / "benchmarks" / SDK_TIMINGS
-    if not path.is_file() or not campaign.is_file() or not sdk_path.is_file():
+    evidence = docs / "benchmarks"
+    sdk_path = evidence / SDK_TIMINGS
+    paths = [evidence / name for name in OPERATOR_TIMING_FILES if (evidence / name).is_file()]
+    if not paths or not campaign.is_file() or not sdk_path.is_file():
         return {}
-    data = json.loads(gzip.decompress(path.read_bytes()))
-    if data["schema"] != OPERATOR_TIMING_SCHEMA:
-        raise ValueError(f"Unsupported SDK timing decomposition schema in {path}")
-    if (
-        data["campaign_sha256"] != hashlib.sha256(campaign.read_bytes()).hexdigest()
-        or data["sdk_timings_sha256"] != hashlib.sha256(sdk_path.read_bytes()).hexdigest()
-    ):
-        if os.environ.get("N4M_ANCHORED_CAMPAIGN"):
-            return {}
-        raise ValueError(f"The decomposition in {path} names other campaign or SDK timing receipts")
-    return {
-        (case["method"], case["fixture"], case["fixture_sha256"], case["binding"], case["reference"]): case
-        for case in data["cases"]
-    }
+    campaign_digest = hashlib.sha256(campaign.read_bytes()).hexdigest()
+    sdk_digest = hashlib.sha256(sdk_path.read_bytes()).hexdigest()
+    cases = {}
+    for path in paths:
+        data = json.loads(gzip.decompress(path.read_bytes()))
+        if data["schema"] != OPERATOR_TIMING_SCHEMA:
+            raise ValueError(f"Unsupported SDK timing decomposition schema in {path}")
+        if data["campaign_sha256"] != campaign_digest or data["sdk_timings_sha256"] != sdk_digest:
+            if os.environ.get("N4M_ANCHORED_CAMPAIGN"):
+                continue
+            raise ValueError(f"The decomposition in {path} names other campaign or SDK timing receipts")
+        for case in data["cases"]:
+            key = (case["method"], case["fixture"], case["fixture_sha256"], case["binding"], case["reference"])
+            if key in cases:
+                raise ValueError(f"Duplicate operator timing receipt for {key}")
+            cases[key] = case
+    return cases
 
 
 def _operator_split(case):
