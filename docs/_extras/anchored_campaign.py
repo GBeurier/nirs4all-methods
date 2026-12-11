@@ -367,10 +367,7 @@ def _stats(records, identifier, paired, operators=()):
         metric = next(iter(deltas_by_metric))
     delta = mean(deltas_by_metric[metric]) if metric else None
     speed = geometric_mean(paired) if paired else None
-    operator_speed = (
-        geometric_mean(split["ratio"] for split in operators)
-        if paired and len(operators) == len(paired) else None
-    )
+    operator_speed = geometric_mean(split["ratio"] for split in operators) if operators else None
     worst_budget = max(
         (score for row in records if (score := row.get("validation", {}).get("score")) is not None),
         default=None,
@@ -391,10 +388,10 @@ def _stats(records, identifier, paired, operators=()):
         "speed_display": multiplier(speed) if speed is not None else None,
         "speed_ratio": speed,
         "timed": len(paired),
-        # Only when every timed pair was decomposed, so both ratios cover the same fixtures.
         **({
             "operator_speed_display": multiplier(operator_speed),
             "operator_speed_ratio": operator_speed,
+            "operator_timed": len(operators),
         } if operator_speed is not None else {}),
         "worst_budget": _number(worst_budget) if worst_budget is not None else None,
     }
@@ -1085,8 +1082,13 @@ def campaign_summary(card, prefix="../"):
             note = "No common metric for a mean delta" if score["count"] else "No reference comparison"
         inside = ""
         if key == "sdk" and score["speed_display"]:
-            inside = f"<small>{speed} pipeline</small>"
-            speed = f'{escape(score.get("operator_speed_display") or "—")} operator'
+            if operator := score.get("operator_speed_display"):
+                inside = f"<small>{speed} pipeline</small>"
+                speed = f"{escape(operator)} operator"
+                if score["operator_timed"] < score["timed"]:
+                    speed += f' · {score["operator_timed"]}/{score["timed"]} pairs'
+            else:
+                speed += " pipeline"
         modes.append(
             f'<tr><th scope="row">{mode}</th><td class="n4c-doc-delta">{delta}<small>{note}</small></td>'
             f'<td class="n4c-doc-delta"><span class="n4c-doc-time">{HOURGLASS} {speed}</span>{inside}</td></tr>'

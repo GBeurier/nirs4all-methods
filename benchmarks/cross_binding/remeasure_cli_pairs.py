@@ -272,6 +272,46 @@ def diagnostic_operator_run(fixture, samples):
     return measurements, calls
 
 
+def diagnostic_profile_clocks(fixture, samples):
+    """Measure the same diagnostic callables as the SDK profiler, outside the SDK."""
+    from benchmarks.cross_binding.profile_sdk_operator_timing import (
+        Clock,
+        Unsupported,
+        _arm_specs,
+        instrumented,
+    )
+    from benchmarks.cross_binding.run_reference_typed_fixtures import (
+        direct_diagnostic,
+        operands,
+    )
+
+    root, case = fixture
+    inputs, recipes = operands(case, root)
+    operations = {"binding": recipes["methods"], "reference": recipes["reference"]}
+    _, specs = _arm_specs(case["method"], "diagnostics", case["scenario"], inputs, operations)
+    measurements = {"native": [], "reference": []}
+    calls = {}
+    for trial in range(samples + 1):
+        order = list(operations)
+        for arm in order[::-1] if trial % 2 else order:
+            clock = Clock()
+            with instrumented(clock, specs[arm]):
+                output = direct_diagnostic(inputs, operations[arm])
+            if clock.precomputed or clock.spawned:
+                raise Unsupported(f"{arm}: no isolated direct operator execution")
+            timings = [
+                elapsed
+                for name, records in clock.calls.items()
+                if name.startswith("operator.")
+                for elapsed, _ in records
+            ]
+            role = "native" if arm == "binding" else arm
+            if not timings or calls.setdefault(role, len(timings)) != len(timings):
+                raise ValueError(f"{arm}: no stable operator call pattern")
+            measurements[role].append((output, sum(timings)))
+    return measurements, calls
+
+
 def r_survival_pairs(args, scopes, library_digest):
     """Pair the R binding of PLS-Cox with the stock R reference in one R process."""
     from benchmarks.cross_binding.rerun_reference_sdk_timings import (
@@ -732,8 +772,8 @@ def r_typed_pairs(args, scopes, library_digest):
             print(key[:2], "unpaired R timing", error, flush=True)
 
 
-def merge(existing, added):
-    """Add new pairs to a receipt of the same campaign without replacing its pairs.
+def merge(existing, added, *, replace=False):
+    """Merge timing pairs of the same campaign, retaining old measurements by default.
 
     A pair measured on another native library than the receipt's names its own
     library, so every clock stays bound to the build that produced it.
@@ -748,17 +788,22 @@ def merge(existing, added):
     kept = 0
     for method, pairs in added["methods"].items():
         present = {
-            (pair["fixture"], pair["fixture_sha256"], pair["native"], pair["reference"])
-            for pair in methods.get(method, ())
+            (pair["fixture"], pair["fixture_sha256"], pair["native"], pair["reference"]): index
+            for index, pair in enumerate(methods.get(method, ()))
         }
         for pair in pairs:
             key = pair["fixture"], pair["fixture_sha256"], pair["native"], pair["reference"]
-            if key in present:
+            if key in present and not replace:
                 kept += 1
                 continue
             if added["native_library_sha256"] != existing["native_library_sha256"]:
                 pair = {**pair, "native_library_sha256": added["native_library_sha256"]}
-            methods.setdefault(method, []).append(pair)
+            if key in present:
+                methods[method][present[key]] = pair
+            else:
+                pairs_for_method = methods.setdefault(method, [])
+                present[key] = len(pairs_for_method)
+                pairs_for_method.append(pair)
     if kept:
         print(kept, "already paired fixtures kept their existing receipts")
     return {**existing, "methods": methods}
@@ -818,7 +863,20 @@ def main():
         type=Path,
         help="Existing paired CLI receipt of the same campaign; its pairs are kept",
     )
+    parser.add_argument(
+        "--refresh-diagnostic-clocks", action="store_true",
+        help="Replace CLI timing pairs that included the direct typed diagnostic driver",
+    )
     args = parser.parse_args()
+    if args.refresh_diagnostic_clocks and not (args.typed and args.merge):
+        parser.error("--refresh-diagnostic-clocks requires --typed and --merge")
+    previous = json.loads(gzip.decompress(args.merge.read_bytes())) if args.merge else None
+    refresh_keys = (
+        {(method, pair["fixture"], pair["fixture_sha256"])
+         for method, pairs in previous["methods"].items()
+         for pair in pairs if pair["scope"] == "Direct Python calls and typed output capture"}
+        if args.refresh_diagnostic_clocks else None
+    )
     if args.samples < SAMPLES:
         raise ValueError(f"Use at least {SAMPLES} timed samples")
     args.library = args.library.resolve()
@@ -908,6 +966,8 @@ def main():
         ):
             continue
         operation = fixture[1]["operation"]
+        if refresh_keys is not None and (operation != "diagnostics" or key not in refresh_keys):
+            continue
         if key[0] in args.python_method or (
             args.python_predictions and operation in (None, "prediction")
         ):
@@ -976,8 +1036,11 @@ def main():
             ):
                 continue
             try:
-                if operation == "diagnostics" and operator_clock.supported(key[0]):
-                    measurements, calls = diagnostic_operator_run(fixture, args.samples)
+                if operation == "diagnostics" and (
+                    args.refresh_diagnostic_clocks or operator_clock.supported(key[0])
+                ):
+                    measure = diagnostic_operator_run if operator_clock.supported(key[0]) else diagnostic_profile_clocks
+                    measurements, calls = measure(fixture, args.samples)
                     pair = timing_pair(scope, measurements, binding_language="Python")
                     pair["scope"] = operator_clock.BOUNDARY
                     pair["operator_calls"] = calls
@@ -1010,8 +1073,8 @@ def main():
     print(
         sum(map(len, result.values())), "paired fixtures across", len(result), "methods"
     )
-    if args.merge:
-        receipt = merge(json.loads(gzip.decompress(args.merge.read_bytes())), receipt)
+    if previous:
+        receipt = merge(previous, receipt, replace=args.refresh_diagnostic_clocks)
     args.out.write_bytes(
         gzip.compress(
             (json.dumps(receipt, sort_keys=True) + "\n").encode(),

@@ -40,7 +40,9 @@ The common set starts with SDK fixtures and adds independently designed CLI fixt
 (how-to-read-the-tables)=
 ### Read the results
 
-Each card reports one independent reference when available, a mean delta for each execution mode, and a time ratio when comparable measurements exist. The mean is over the recorded comparisons for the displayed metric. Open **Run details** to inspect individual fixtures, output fields, deltas, the worst error-to-budget score, run times and the actual comparator. The graph and run table share the mode, fixture, implementation, verdict and metric filters. The mode label identifies each run.
+Each card reports one independent reference when available, a mean delta for each execution mode, and a time ratio when comparable measurements exist. The mean is over the recorded comparisons for the displayed metric. Open **Run details** to inspect individual fixtures, output fields, deltas, the worst error-to-budget score, run times and the actual comparator.
+
+The chart and table share the run filters. Selecting a comparison anchor shows the measured comparisons for that anchor and keeps each comparison's recorded metric and budget. The fixture labels identify the data and input shape. Open their details for the recorded setup, the parameters and the property the fixture checks.
 
 Each method has one verdict. An unexplained result outside its budget makes the method **Fail**. A documented reference limitation gives **Warning** when an independent control isolates the discrepancy and the n4m output passes against that control. A warning keeps the measured discrepancy and identifies the affected fixture, options, versions and threshold. Incomplete coverage can also give **Warning**. A checked method whose comparisons pass is **Pass**. Where a package implements a distinct scientific operation, its difference is shown outside the parity scope. Original n4m methods use recorded equation checks, invariants or independent controls where applicable.
 
@@ -84,10 +86,12 @@ Each ratio divides the reference time by the n4m time for the same fixture and t
 | Clock | Timed work |
 | --- | --- |
 | **CLI** | Warm standalone operation. Depending on the profile, the n4m timer runs inside the C++ command or around the public C ABI binding call in the language of the reference. |
-| **n4a operator** | The tested operator calls inside matching SDK runs. This includes work inside the n4m binding call. The card reports this ratio when operator clocks cover every fixture in the pipeline ratio. |
+| **n4a operator** | The tested operator calls inside matching SDK runs. This includes work inside the n4m binding call. The card shows the measured operator ratio and its coverage when fewer pairs have an operator clock. When only the pipeline was timed, the card labels that ratio explicitly. |
 | **n4a pipeline** | End-to-end execution of the two recipes in the same SDK. This includes SDK setup, dispatch, data adaptation and result collection. |
 
 Run details retain the observed elapsed times and their scopes. A native prediction probe launched as a subprocess can include serialization, temporary-file I/O and process startup while the reference executes in-process. Such measurements still supply numerical evidence. A speed ratio requires a separate matched timer. The warm CLI profiles check recorded output digests and exclude package loading, process startup and export. When a method has warm CLI pairs, its CLI ratio uses those pairs exclusively. **Paired reference timings** lists the clocks, the absolute times and the sample counts. Repeated measurements warm both arms and report their median elapsed times. CLI and n4a summaries may cover different numbers of fixtures.
+
+The direct diagnostic operator clock starts on decoded inputs and stops when the declared callable returns. Diagnostic scenario generation and typed output capture occur outside that clock. On tiny fixtures, the n4m Python binding can take longer than a specialized reference call. For the 3 × 2 linear assignment fixture, the direct calls took about 0.087 ms in the n4m binding and 0.013 ms in SciPy. The same calls through the SDK measured about 0.103 ms and 0.015 ms respectively.
 
 A timed binding can reproduce its own recorded output and use its existing passing parity comparison against portable C++. For the additive permutation SHAP fixture, the timed Python route fits scikit-learn Ridge and then calls Methods for the permutation explanation. The portable C++ route fits Methods Ridge. Their predictions and attributions differ by at most `1.78e-15` on this fixture, and each route has its own output digest. The timing receipt names the Python route.
 

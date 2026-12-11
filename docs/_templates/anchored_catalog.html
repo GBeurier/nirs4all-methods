@@ -107,8 +107,14 @@
         <span class="n4c-mode-label">{{ mode_icon(key) }}{{ label }}</span>
         {% if method.original %}<span class="n4c-mode-none">No external reference</span>{% else %}<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Mean delta</span> <b>{{ score.delta_display if score.delta_display is not none else '—' }}</b></span>
         {% if score.delta_output %}<small class="n4c-mode-metric">{{ score.delta_output | e }}</small>{% endif %}
-        <span class="n4c-time">{{ hourglass() }}<span class="n4c-sr">Time ratio</span> {% if key == 'sdk' and score.speed_display %}{{ score.operator_speed_display or '—' }} operator{% else %}{{ score.speed_display or '—' }}{% endif %}</span>
-        {% if key == 'sdk' and score.speed_display %}<small class="n4c-mode-metric">{{ score.speed_display }} pipeline</small>{% endif %}
+        <span class="n4c-time">{{ hourglass() }}<span class="n4c-sr">Time ratio</span>
+          {% if key == 'sdk' and score.operator_speed_display %}
+            {{ score.operator_speed_display }} operator{% if score.operator_timed < score.timed %} · {{ score.operator_timed }}/{{ score.timed }} pairs{% endif %}
+          {% elif key == 'sdk' and score.speed_display %}
+            {{ score.speed_display }} pipeline
+          {% else %}{{ score.speed_display or '—' }}{% endif %}
+        </span>
+        {% if key == 'sdk' and score.operator_speed_display %}<small class="n4c-mode-metric">{{ score.speed_display }} pipeline</small>{% endif %}
         {% endif %}
       </div>
     {% endfor %}

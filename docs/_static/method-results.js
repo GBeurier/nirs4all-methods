@@ -445,14 +445,17 @@
                 ? '<svg class="n4c-mode-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="2" width="14" height="12" rx="2"/><path d="m4 6 2.5 2L4 10M8.5 10.5H12"/></svg>'
                 : `<img class="n4c-mode-icon" src="${assets}brand/nirs4all-icon.svg" alt="" width="13" height="13">`;
             const empty = score.delta_display == null && !score.speed_display ? " is-empty" : "";
-            const timingRatio = (key === "sdk" ? score.operator_speed_display : score.speed_display) || "—";
-            const timingLabel = key === "sdk" && score.speed_display ? " operator" : "";
+            const operator = key === "sdk" && score.operator_speed_display;
+            const timingRatio = operator || score.speed_display || "—";
+            const timingLabel = operator
+                ? (score.operator_timed < score.timed ? ` operator · ${score.operator_timed}/${score.timed} pairs` : " operator")
+                : key === "sdk" && score.speed_display ? " pipeline" : "";
             return `<div class="n4c-mode${empty}">`
                 + `<span class="n4c-mode-label">${modeIcon}${label}</span>`
                 + (card.original ? '<span class="n4c-mode-none">No external reference</span>'
                     : `<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Mean delta</span> <b>${escape(score.delta_display ?? "—")}</b></span>`
                     + `<span class="n4c-time">${HOURGLASS}<span class="n4c-sr">Time ratio</span> ${escape(timingRatio + timingLabel)}</span>`)
-                + (key === "sdk" && score.speed_display ? `<small class="n4c-mode-metric">${escape(score.speed_display)} pipeline</small>` : "")
+                + (operator ? `<small class="n4c-mode-metric">${escape(score.speed_display)} pipeline</small>` : "")
                 + (score.metric ? `<small class="n4c-mode-metric">${escape(score.metric)} · ${score.count} fixture${score.count === 1 ? "" : "s"}</small>` : "")
                 + "</div>";
         }).join("");
