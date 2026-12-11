@@ -191,6 +191,9 @@ def _transform(scenario, inputs, recipe):
         return _estimator(
             [_type_of(domain_estimator(node, node["controller"]))], operator=node["operator"]
         )
+    if node["operator"] == "specdal.operator.jump_correct":
+        specdal = importlib.import_module("specdal.operator")
+        return _function([(specdal, "jump_correct", False)], operator=node["operator"])
     kind = type(transforms.transform_estimator(node["operator"], node["params"]))
     # A generic scikit-learn operator is counted only through the binary64
     # adapter that wraps it, because the SDK also applies such transformers.
@@ -325,6 +328,9 @@ def _diagnostic(recipe):
     if entry == "diagnostics.pca_monitor":
         monitor = importlib.import_module("parity.generators.domain_shift_v1")
         return _function([(monitor, "monitor_values", False)], operator=implementation)
+    if entry == "diagnostics.adjusted_rand_index":
+        metrics = importlib.import_module("sklearn.metrics")
+        return _function([(metrics, "adjusted_rand_score", False)], operator=implementation)
     return _function(["live profile reference"], operator=implementation)
 
 

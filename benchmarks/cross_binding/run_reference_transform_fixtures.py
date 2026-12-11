@@ -57,7 +57,7 @@ def matrix(block: dict) -> np.ndarray:
     )
 
 
-def direct_transform(inputs: dict, recipe: dict) -> tuple[dict, float]:
+def direct_transform(inputs: dict, recipe: dict, *, clock_function=None) -> tuple[dict, float]:
     """Fit and transform directly with the declared implementation in the Python CLI."""
     transform, observer = recipe["pipeline"]
     fit, query = inputs["fit"], inputs["evaluate"]
@@ -66,6 +66,8 @@ def direct_transform(inputs: dict, recipe: dict) -> tuple[dict, float]:
     output_kind = observer.get("params", {}).get("output", True)
     started = perf_counter()
     estimator = transform_estimator(transform["operator"], transform["params"])
+    if clock_function is not None:
+        estimator.func = clock_function(estimator.func)
     if isinstance(estimator, MethodsResampler):
         estimator.fit(x_train, target, axis=np.asarray(fit["axis"]))
         values = estimator.transform(x_eval)

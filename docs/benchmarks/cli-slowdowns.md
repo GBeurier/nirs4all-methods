@@ -16,19 +16,27 @@ The campaign has 1,145 measured CLI pairs across 225 of the 236 methods with ind
 
 Variance Components now uses the single change of sign in the balanced REML profile to locate the same bisection bracket without scanning the grid. The three matched CLI fixtures went from 0.65× to 2.18× in geometric mean. The native times fell from 132–375 µs to 42–105 µs. A 720-case check against the previous library reproduced the public fit values, statuses and diagnostic counters bit for bit. The updated n4a operator ratio is 0.75×, with a pipeline ratio near 1.03×. The SDK calls still include the binding and result adaptation.
 
-The CLI aggregate can hide an individual slowdown. These fixtures remain below 0.8× on the matched clocks.
+The CLI aggregate can hide an individual slowdown. These methods have at least one matched pair where the reference is faster.
 
 | Method | CLI mean | Slowest pair | Fixture profile |
 | --- | ---: | ---: | --- |
-| PCR | 13× | 0.147× | Three heavy-tailed tall refits. |
-| Wavelet PCA | 1.70× | 0.357× | Tall db4/symmetric and Haar/periodization transforms. |
-| Continuum regression | 1.64× | 0.478× | Four wide Student-t refits with one or two components. |
-| Flexible PCA | 2.52× | 0.554× | Tall case with a 0.85 explained-variance target. |
-| Wavelet SVD | 3.09× | 0.566× | Tall db4/symmetric transform. |
+| PCR | 13.7× | 0.151× | Three heavy-tailed tall refits. |
+| Wavelet PCA | 1.89× | 0.378× | Tall db4/symmetric and Haar/periodization transforms. |
+| Wavelet SVD | 2.88× | 0.471× | Tall db4/symmetric transform. |
+| Continuum regression | 1.65× | 0.496× | Four wide Student-t refits with one or two components. |
+| Flexible PCA | 2.87× | 0.897× | Tall case with a 0.85 explained-variance target. |
+| Robust SNV | 10.7× | 0.933× | Tall normal case with centering and scaling disabled. |
 
-All 225 method-level means with CLI coverage are above 1× against the selected reference, across 1,145 timed pairs. Eleven fixtures favor the reference across five methods. An independent 25-sample rerun of PCR recovered all three slow cases, at 0.151–0.162×. The method mean gives equal weight to each matched fixture on this suite.
+All 225 method-level means with CLI coverage are above 1× against the selected reference, across 1,145 timed pairs. Twelve fixtures favor the reference across six methods, and nine are below 0.8×. An independent 25-sample rerun of PCR recovered all three slow cases, at 0.151–0.162×. The method mean gives equal weight to each matched fixture on this suite.
 
-Two reference clocks had included extra work. The 18 Kennard–Stone fixtures now time `prospectr::kenStone` with its explicit garbage collection measured separately. That call contributed about 21–26 ms per invocation. The corrected CLI mean is about 76×, down from about 9,156×. PCA Monitor now times the numerical oracle before it encodes its output. That oracle still uses exact `Fraction` arithmetic for centering and computes the monitoring statistics with NumPy SVD.
+### Timing screen
+
+The screen replayed a method's full paired CLI coverage if it had a fixture at or above 100× or below 0.8×, an aggregate CLI ratio at or above 20× with an n4a operator ratio below 1×, or a gap of at least 20× between the CLI and n4a operator ratios. It also replayed the full group of stateless spectral reference adapters after correcting their timing boundary. Including the targeted PCA Monitor and Kennard–Stone replays, this refreshed 779 CLI pairs and 61 n4a operator pairs. Fresh receipts reproduce both recorded output digests.
+
+- **Stateless reference adapters.** The CLI now clocks the numerical function without its scikit-learn `FunctionTransformer` dispatch or no-op fit. All 241 affected pairs were replayed. Crop dropped from 133× to 3.55×, differentiation from 69× to 8.59×, and area normalization from 124× to 28.5×.
+- **Reference-specific preparation.** Pandas Series construction and conversion to a list are outside Specdal's `jump_correct` clock. Adjusted Rand clocks the scikit-learn call on already relabeled inputs. PCA Monitor clocks its numerical oracle before encoding the outputs. The oracle uses exact `Fraction` arithmetic for centering and computes monitoring statistics with NumPy SVD.
+- **Forced collection.** The 18 Kennard–Stone fixtures time `prospectr::kenStone` with its explicit garbage collection measured separately. That call contributed about 21–26 ms per invocation. The corrected CLI mean is about 76×, down from about 9,156×.
+- **SDK binding cost.** For the two Cluster Jaccard fixtures the standalone native call took 0.079–0.109 µs. The n4a binding call took 107–118 µs on those fixtures. The Python reference took 34–40 µs in both settings. The 396× CLI and 0.303× n4a operator results follow from those measured call boundaries.
 
 The reference implementation affects the ratio even with identical timing boundaries. DTW uses exhaustive path enumeration to certify the optimum on small fixtures. Slope/Bias uses one scikit-learn regression fit per feature. An additional vectorized NumPy Slope/Bias check reproduced all three stored binary32 outputs. Its median took 45–60 µs across the three fixtures, compared with about 10–97 ms using the per-feature scikit-learn route. The CLI receipts name the reference actually timed.
 
@@ -71,6 +79,8 @@ The result-handling costs have a common cause. The Python binding walks each fie
 An absolute difference is expressed in the output's units. The acceptance score divides each difference by its budget at that coordinate, then takes the maximum. A raw difference of `0.0009765625` for the group-means fixture at scale `1e12` gives a worst score of about `0.00000446`. The float64 ridge-grid differences have the same scale explanation. Savitzky–Golay and several baseline or spectral transforms record binary32 outputs. A difference of `2.384185791015625e-7` can occur at that precision within the declared budget.
 
 The audit checked both `1e-8` and `10e-8` (`1e-7`). There are 77 passing rows above the first cutoff and 50 above the second. Of the 50, 18 use the binary32 budget, six are the large-scale binary64 examples, and 26 use the mixed-effects protocol. The highest score in those rows is about 0.384.
+
+The current canonical screen also checked every portable-to-reference comparison with the replayed verdicts applied. It found 52 passing rows with an absolute delta above `1e-7` or a score at least `0.5`. The largest passing budget score is 0.862 on the sigmoid Kernel PLS held-out predictions. The separate calibration-fold comparison remains a warning for the documented reference rounding. No passing canonical comparison had a relative output difference of 0.1% or more.
 
 The Gaussian mixed-effects protocol compares independent optimizations in the same model coordinates. The largest variance difference was `0.000689233470347772` on nested REML. Its statsmodels value is about `0.8834055`, so the field's budget is about `0.001797` and its score is about `0.384`. The validator now recomputes all 40 canonical mixed-effects scores from the recorded arrays and exposes each field's absolute and relative tolerances. The old display showed an absolute floor and a stored verdict. All 40 still pass.
 

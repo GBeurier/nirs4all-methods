@@ -744,18 +744,38 @@ def spectral_run(args, fixture):
     if len(times) != trial_count:
         raise ValueError("Missing portable C++ spectral operator samples")
     if warm_reference is None:
+        from sklearn.preprocessing import FunctionTransformer
+
+        from benchmarks.cross_binding.run_transform_qualification import (
+            transform_estimator,
+        )
+
         _, specs = _arm_specs(
             case["method"], "augmentation" if augmentation else "spectra", case["scenario"],
             inputs, {"binding": recipes["methods"], "reference": recipes["reference"]},
         )
+        step = recipes["reference"]["pipeline"][0]
+        stateless = not augmentation and isinstance(
+            transform_estimator(step["operator"], step["params"]), FunctionTransformer,
+        )
         warm_reference = []
         for _ in range(trial_count):
             clock = Clock()
-            with instrumented(clock, specs["reference"]):
-                if augmentation:
-                    output, _ = direct_augmentation(case["scenario"], inputs, recipes["reference"])
-                else:
-                    output, _ = direct_transform(inputs, recipes["reference"])
+            if stateless:
+                # The wrapper's no-op fit and scikit-learn dispatch sit outside
+                # the standalone function that computes the same output.
+                spec = {**specs["reference"], "kind": "function", "targets": ()}
+                with instrumented(clock, spec):
+                    output, _ = direct_transform(
+                        inputs, recipes["reference"],
+                        clock_function=lambda function, clock=clock: clock.wrap(function, "operator.transform"),
+                    )
+            else:
+                with instrumented(clock, specs["reference"]):
+                    if augmentation:
+                        output, _ = direct_augmentation(case["scenario"], inputs, recipes["reference"])
+                    else:
+                        output, _ = direct_transform(inputs, recipes["reference"])
             elapsed = sum(
                 duration for name, calls in clock.calls.items()
                 if name.startswith("operator.") for duration, _ in calls
