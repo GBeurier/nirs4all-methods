@@ -7,10 +7,14 @@
     const fixturesGroup = root.querySelector("#method-result-fixture");
     const verdictGroup = root.querySelector("#method-result-verdict");
     const typeGroup = root.querySelector("#method-result-types");
+    const modeGroup = root.querySelector("#method-result-mode");
+    const metricGroup = root.querySelector("#method-result-metric");
+    const runSection = root.querySelector("#method-result-runs");
     const assets = root.dataset.assets;
     const query = new URL(location.href).searchParams;
     const method = query.get("method");
-    const charts = new Map();
+    const MODES = { cli: "CLI", sdk: "n4a" };
+    let chart;
     let fixture;
 
     const ROUTES = {
@@ -79,6 +83,10 @@
         const unpaired = data.unpaired.map((run, index) => describeRun(run, index, labels));
         const sdkTimings = data.sdk_timing_pairs || [];
         const cliTimings = data.cli_timing_pairs || [];
+        const timingPairs = [
+            ...cliTimings.map(pair => ({ ...pair, mode: "cli" })),
+            ...sdkTimings.map(pair => ({ ...pair, mode: "sdk" })),
+        ];
         const pairedCLI = new Set(cliTimings.map(pair => `${pair.fixture_sha256}/${pair.fixture}/${pair.reference}`));
         for (const row of rows) {
             if (row.mode === "cli" && row.type === "reference"
@@ -90,17 +98,28 @@
         renderSettings(card, rows, unpaired, labels);
         renderGaps(data.gaps);
 
-        const fixtures = [...new Set([...rows, ...unpaired].map(item => item.fixture))].sort();
+        const runs = [...rows, ...unpaired];
+        const fixtures = [...new Set(runs.map(item => item.fixture))].sort();
         fixturesGroup.innerHTML = filterButton("", "All fixtures") +
             fixtures.map(value => filterButton(value, escape(value))).join("");
         const fixturePanel = fixturesGroup.closest("details");
         const fixtureSummary = fixturePanel.querySelector("summary");
         fixturePanel.hidden = fixtures.length < 2;
         fixture = window.n4cButtonFilter(fixturesGroup);
-        const present = [...new Set([...rows, ...unpaired].map(item => item.type))]
+        const modes = Object.entries(MODES).filter(([key]) => runs.some(item => item.mode === key));
+        modeGroup.innerHTML = filterButton("", "Both modes") +
+            modes.map(([key, label]) => filterButton(key, label)).join("");
+        modeGroup.hidden = modes.length < 2;
+        const mode = window.n4cButtonFilter(modeGroup);
+        const metrics = [...new Set(rows.map(row => row.metric).filter(Boolean))].sort();
+        metricGroup.innerHTML = filterButton("", "All metrics") +
+            metrics.map(metric => filterButton(metric, escape(metric))).join("");
+        metricGroup.hidden = metrics.length < 2;
+        const metric = window.n4cButtonFilter(metricGroup);
+        const present = [...new Set(runs.map(item => item.type))]
             .sort((a, b) => TYPE_ORDER[a] - TYPE_ORDER[b]);
         typeGroup.innerHTML = [["", "All implementations", rows.length + unpaired.length],
-            ...present.map(type => [type, TYPES[type], [...rows, ...unpaired].filter(item => item.type === type).length])]
+            ...present.map(type => [type, TYPES[type], runs.filter(item => item.type === type).length])]
             .map(([type, label, count]) => filterButton(type,
                 `${escape(label)} <span class="n4mc-cat-count">${count}</span>`,
                 `n4c-type-chip${type ? ` is-${type}` : ""}`)).join("");
@@ -115,11 +134,13 @@
         fixture.value = query.get("fixture") || "";
         verdict.value = query.get("verdict") || "";
         types.value = query.get("type") || "";
+        mode.value = query.get("mode") || "";
+        metric.value = query.get("metric") || "";
 
         function remember() {
             const url = new URL(location.href);
-            for (const [key, value] of [["fixture", fixture.value], ["type", types.value], ["verdict", verdict.value]]) {
-                if (value) url.searchParams.set(key, value);
+            for (const [key, filter] of Object.entries({ fixture, type: types, verdict, mode, metric })) {
+                if (filter.value) url.searchParams.set(key, filter.value);
                 else url.searchParams.delete(key);
             }
             if (url.href !== location.href) history.replaceState(null, "", url);
@@ -127,28 +148,28 @@
         function render() {
             fixtureSummary.textContent = fixture.value ? `Fixture · ${fixture.value}` : `All fixtures (${fixtures.length})`;
             renderFixtureSettings(data.fixture_settings || {});
-            renderTimingPairs("cli", cliTimings);
-            renderTimingPairs("sdk", sdkTimings);
-            const keep = item => (!fixture.value || item.fixture === fixture.value) && (!types.value || item.type === types.value);
-            const selected = rows.filter(row => keep(row) && (!verdict.value || row.status === verdict.value));
-            const others = verdict.value ? [] : unpaired.filter(keep);
-            const parts = [`${selected.length} comparison${selected.length === 1 ? "" : "s"} with portable C++`];
-            if (others.length) parts.push(`${others.length} other executed run${others.length === 1 ? "" : "s"}`);
+            const keep = item => (!fixture.value || item.fixture === fixture.value)
+                && (!types.value || item.type === types.value) && (!mode.value || item.mode === mode.value);
+            const selected = rows.filter(row => keep(row) && (!verdict.value || row.status === verdict.value)
+                && (!metric.value || row.metric === metric.value));
+            const others = verdict.value || metric.value ? [] : unpaired.filter(keep);
+            const parts = [`${selected.length} of ${rows.length} comparisons`];
+            if (unpaired.length) parts.push(`${others.length} of ${unpaired.length} other executed runs`);
             status.textContent = parts.join(" · ");
-            for (const section of content.querySelectorAll("[data-mode]")) renderMode(section, selected, others);
+            renderRuns(selected, others);
+            renderTimingPairs(timingPairs, selected);
             remember();
         }
-        for (const group of [fixturesGroup, verdictGroup, typeGroup]) group.addEventListener("change", render);
+        for (const group of [fixturesGroup, verdictGroup, typeGroup, modeGroup, metricGroup]) group.addEventListener("change", render);
         content.addEventListener("click", event => {
-            if (event.target.closest('a[href="#method-result-cli-timings"]')) {
-                root.querySelector("#method-result-cli-timings").open = true;
+            if (event.target.closest('a[href="#method-result-timings"]')) {
+                root.querySelector("#method-result-timings").open = true;
             }
         });
         content.hidden = false;
         render();
         if (!rows.length && !unpaired.length) status.textContent = "Matched C++ runs are pending for this method.";
-        const mode = query.get("mode");
-        if (mode === "cli" || mode === "sdk") content.querySelector(`[data-mode="${mode}"]`)?.scrollIntoView({ block: "start" });
+        if (mode.value) runSection.scrollIntoView({ block: "start" });
     } catch (error) {
         status.textContent = error.message;
     }
@@ -171,7 +192,8 @@
         const type = run.role === "native" ? "anchor" : run.role === "variant" ? "variant" : run.role === "binding" ? "binding"
             : run.role === "reference" ? "reference" : run.role === "third_party" ? "third_party" : "control";
         return {
-            fixture: run.fixture, mode: run.mode, type, index, implementation: run, hardware: run.hardware,
+            fixture: run.fixture, fixture_sha256: run.fixture_sha256, mode: run.mode,
+            type, index, implementation: run, hardware: run.hardware,
             group: type === "variant" || (type === "binding" && !PORTABLE.has(run.build)) ? run.build : "portable",
             label: implementationLabel(run, type, labels), unpaired: true,
         };
@@ -222,7 +244,7 @@
     function ratioCell(item, span) {
         const attributes = span > 1 ? ` rowspan="${span}"` : "";
         if (item.pairedCLI) {
-            return `<td class="n4c-num n4c-ratio"${attributes}><a href="#method-result-cli-timings">Paired CLI timings</a></td>`;
+            return `<td class="n4c-num n4c-ratio"${attributes}><a href="#method-result-timings">Paired timing</a></td>`;
         }
         if (item.ratio == null) {
             const note = item.mode === "sdk" ? "see same-SDK timings" : "different timing boundaries";
@@ -235,44 +257,42 @@
         const reason = explanation ? `<small class="n4c-reason">${escape(explanation)}</small>` : "";
         return `<td class="n4c-verdict">${badge(row.status, VERDICTS)}${reason}</td>`;
     }
-    function renderMode(section, selected, others) {
-        const mode = section.dataset.mode;
-        const scoped = selected.filter(row => row.mode === mode);
-        const extra = others.filter(run => run.mode === mode);
-        const table = section.querySelector("table");
+    function renderRuns(selected, others) {
+        const table = runSection.querySelector(".n4c-compare");
         for (const body of [...table.tBodies]) body.remove();
         const byFixture = new Map();
-        for (const item of [...scoped, ...extra]) {
-            if (!byFixture.has(item.fixture)) byFixture.set(item.fixture, []);
-            byFixture.get(item.fixture).push(item);
+        for (const item of [...selected, ...others]) {
+            const key = JSON.stringify([item.fixture, item.mode, item.fixture_sha256]);
+            if (!byFixture.has(key)) byFixture.set(key, []);
+            byFixture.get(key).push(item);
         }
         const points = [];
         let fixtureIndex = 0;
-        for (const [name, items] of [...byFixture.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+        const groupsByFixture = [...byFixture.values()].sort(([a], [b]) =>
+            a.fixture.localeCompare(b.fixture) || a.mode.localeCompare(b.mode));
+        for (const items of groupsByFixture) {
             fixtureIndex++;
+            const { fixture: name, mode } = items[0];
             const body = document.createElement("tbody");
             body.dataset.fixture = name;
+            body.dataset.mode = mode;
             const anchors = new Map();
             for (const item of items) if (item.anchor) anchors.set(item.anchor.id, item.anchor);
             for (const item of items) if (item.unpaired && item.type === "anchor") anchors.set(item.implementation.id, item.implementation);
             const counts = {};
             for (const item of items) if (!item.unpaired) counts[item.status] = (counts[item.status] || 0) + 1;
             const hardware = items.find(item => item.hardware)?.hardware;
-            let html = `<tr class="n4c-fixture-row"><th colspan="6" scope="rowgroup"><span class="n4c-fixture-label">Fixture</span> <b>${escape(name)}</b>`
+            let html = `<tr class="n4c-fixture-row"><th colspan="6" scope="rowgroup"><span class="n4c-run-mode is-${mode}">${MODES[mode]}</span> <b>${escape(name)}</b>`
                 + (hardware ? `<span class="n4c-fixture-meta">${escape(hardware)}</span>` : "")
                 + `<span class="n4c-fixture-counts">${Object.entries(counts).map(([key, count]) => `<span class="n4c-mini is-${key}"><span aria-hidden="true">${VERDICTS[key]?.[0] || ""}</span> ${count} ${escape((VERDICTS[key]?.[1] || key).toLowerCase())}</span>`).join("")}</span></th></tr>`;
             for (const anchor of anchors.values()) {
-                const id = `${mode}-anchor-${fixtureIndex}-${escape(anchor.id)}`;
+                const id = `${mode}-anchor-${fixtureIndex}-${anchor.id}`;
                 const label = { label: implementationLabel(anchor, "anchor", {}), type: "anchor", implementation: { ...anchor, hardware } };
-                html += `<tr class="n4c-row is-anchor" id="${id}">${implementationCell(label, 1, ["the baseline of every comparison in this fixture"])}`
-                    + `<td class="n4c-anchor-note" colspan="2">Baseline of every comparison below</td>`
+                html += `<tr class="n4c-row is-anchor" id="${escape(id)}">${implementationCell(label, 1, ["the baseline for this mode and fixture"])}`
+                    + `<td class="n4c-anchor-note" colspan="2">Baseline for this mode and fixture</td>`
                     + `<td class="n4c-num n4c-ms"><b>${milliseconds(anchor.elapsed_ms)}</b></td><td class="n4c-num n4c-ratio is-baseline">baseline</td>`
                     + `<td class="n4c-verdict"><span class="n4c-executed">Executed</span></td></tr>`;
-                points.push({
-                    archive: id, scenario: name, dataset: name, implementation: "Portable n4m C++ (anchor)", implementationId: `anchor:${anchor.id}`,
-                    role: "native", language: "C++", version: anchor.version, milliseconds: anchor.elapsed_ms,
-                    timingScope: anchor.timing_scope, hardware,
-                });
+                points.push(plotPoint({ ...label, fixture: name, mode, hardware }, id));
             }
             const groups = new Map();
             for (const item of items) {
@@ -302,10 +322,12 @@
                             + `<td class="n4c-anchor-note" colspan="2">No comparison recorded for this run</td>`
                             + `<td class="n4c-num n4c-ms">${milliseconds(first.implementation.elapsed_ms)}</td><td class="n4c-num n4c-ratio is-unpaired">—</td>`
                             + `<td class="n4c-verdict"><span class="n4c-executed">Executed</span></td></tr>`;
+                        points.push(plotPoint(first, id));
                         continue;
                     }
                     metrics.forEach((row, position) => {
-                        html += `<tr class="n4c-row is-${row.type}${position ? " is-continued" : ""}"${position ? "" : ` id="${id}"`}>`;
+                        const rowId = `${mode}-row-${row.index}`;
+                        html += `<tr class="n4c-row is-${row.type}${position ? " is-continued" : ""}" id="${rowId}">`;
                         if (!position) html += implementationCell(row, metrics.length);
                         html += `<td class="n4c-num n4c-delta"><b>${number(row.delta)}</b><small>${escape(row.metric)}</small></td>`
                             + validationCell(row);
@@ -314,35 +336,49 @@
                                 + ratioCell(row, metrics.length);
                         }
                         html += `${verdictCell(row)}</tr>`;
-                        points.push({
-                            archive: id, scenario: name, dataset: name,
-                            implementation: [row.label.name, row.label.build && (BUILDS[row.label.build] || row.label.build)].filter(Boolean).join(" · "),
-                            implementationId: `${row.type}:${row.implementation.id}`, role: row.type,
-                            language: row.implementation.language, version: row.implementation.version,
-                            comparison: "Portable n4m C++", metric: row.metric, difference: row.delta ?? undefined,
-                            milliseconds: row.implementation.elapsed_ms, timingScope: row.implementation.timing_scope,
-                            hardware: row.hardware, outcome: row.status,
-                        });
+                        points.push(plotPoint(row, rowId, id));
                     });
                 }
             }
             body.innerHTML = html;
             table.append(body);
         }
-        const view = section.querySelector(".method-result-chart");
-        charts.get(mode)?.unmount();
-        charts.delete(mode);
-        if (points.some(point => point.metric) && window.Nirs4allUIBrowser) {
-            charts.set(mode, Nirs4allUIBrowser.mountPipelineRunOverview(view, {
-                runs: points, mode: mode === "cli" ? "CLI" : "n4a pipeline", onSelect: run => {
+        const view = runSection.querySelector(".method-result-chart");
+        if (points.some(point => point.metric || point.milliseconds != null) && window.Nirs4allUIBrowser) {
+            points.sort((a, b) => TYPE_ORDER[a.role] - TYPE_ORDER[b.role]
+                || a.implementationName.localeCompare(b.implementationName) || a.mode.localeCompare(b.mode));
+            const props = {
+                runs: points, mode: "campaign", onSelect: run => {
                     const target = document.getElementById(run.archive);
                     target?.scrollIntoView({ block: "nearest" });
-                    target?.querySelector(".n4c-impl-line")?.focus({ preventScroll: true });
+                    document.getElementById(run.implementationRow)?.querySelector(".n4c-impl-line")
+                        ?.focus({ preventScroll: true });
                 },
-            }));
+            };
+            if (chart) chart.update(props);
+            else chart = Nirs4allUIBrowser.mountPipelineRunOverview(view, props);
+        } else if (chart) {
+            chart.unmount();
+            chart = undefined;
         }
-        view.hidden = !charts.has(mode);
-        section.hidden = !byFixture.size;
+        view.hidden = !chart;
+        runSection.hidden = !byFixture.size;
+    }
+
+    function plotPoint(item, archive, implementationRow = archive) {
+        const run = item.implementation;
+        const build = item.label.build && (BUILDS[item.label.build] || item.label.build);
+        const implementationName = [item.label.name, build].filter(Boolean).join(" · ");
+        return {
+            archive, implementationRow, scenario: item.fixture, dataset: item.fixture, mode: item.mode,
+            implementationName, implementation: `${MODES[item.mode]} · ${implementationName}`,
+            implementationId: `${item.mode}:${item.type}:${run.id}`, role: item.type,
+            language: run.language, version: run.version,
+            comparison: item.anchor ? `Portable n4m C++ · ${MODES[item.mode]}` : undefined,
+            metric: item.metric, difference: item.delta ?? undefined,
+            milliseconds: run.elapsed_ms ?? undefined, timingScope: run.timing_scope,
+            hardware: item.hardware, outcome: item.status,
+        };
     }
 
     function renderHeader(card) {
@@ -514,12 +550,17 @@
         const score = check.score == null ? "—" : number(check.score);
         return `<td class="n4c-num" title="${escape(rule)}"><b>${score}</b><small>${escape(rule)}</small></td>`;
     }
-    function renderTimingPairs(mode, pairs) {
-        const table = root.querySelector(`#method-result-${mode}-timings`);
-        const matching = pairs.filter(pair => !fixture.value || pair.fixture === fixture.value);
+    function renderTimingPairs(pairs, selected) {
+        const table = root.querySelector("#method-result-timings");
+        const references = selected.filter(row => row.type === "reference");
+        const matching = pairs.filter(pair => references.some(row => row.mode === pair.mode
+            && row.fixture === pair.fixture && (pair.mode === "sdk"
+                || row.fixture_sha256 === pair.fixture_sha256 && row.implementation.id === pair.reference)));
+        matching.sort((a, b) => a.fixture.localeCompare(b.fixture) || a.mode.localeCompare(b.mode));
         table.hidden = matching.length === 0;
         table.querySelector("tbody").innerHTML = matching.map(pair =>
-            `<tr><th scope="row">${escape(pair.fixture)}</th><td>${escape(pair.scope || pair.language)}<small>${pair.samples > 1 ? `Median of ${pair.samples} runs` : "One paired run"}</small></td>`
+            `<tr><th scope="row">${escape(pair.fixture)}</th><td><span class="n4c-run-mode is-${pair.mode}">${MODES[pair.mode]}</span></td>`
+            + `<td>${escape(pair.scope || [pair.language, pair.entry_point].filter(Boolean).join(" · "))}<small>${pair.samples > 1 ? `Median of ${pair.samples} runs` : "One paired run"}</small></td>`
             + `<td>${milliseconds(pair.reference_ms)}</td><td>${milliseconds(pair.native_ms ?? pair.binding_ms)}${pair.native_route ? `<small>${escape(pair.native_route)}</small>` : ""}</td>`
             + `<td>${multiplier(pair.ratio)}</td></tr>`
         ).join("");

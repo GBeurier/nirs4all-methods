@@ -38,22 +38,12 @@
       <div class="n4c-modes is-wide" id="method-result-scores"></div>
       <dl class="n4c-facts" id="method-result-facts"></dl>
     </section>
-    <details class="n4c-definition" id="method-result-cli-timings" hidden>
-      <summary>Paired CLI timings</summary>
-      <p>These times cover the direct calls on the matched fixtures after warm-up. Input transfer, process startup and output export are outside the clocks.</p>
-      <div class="n4-validation-scroll" role="region" aria-label="Paired CLI timing pairs" tabindex="0">
+    <details class="n4c-definition" id="method-result-timings" hidden>
+      <summary>Paired reference timings</summary>
+      <p>CLI measures warm direct calls. n4a measures both implementations inside the same SDK pipeline. Each ratio divides the reference time by the n4m time within that pair.</p>
+      <div class="n4-validation-scroll" role="region" aria-label="Paired reference timings" tabindex="0">
         <table class="campaign-detail-table">
-          <thead><tr><th scope="col">Fixture</th><th scope="col">Operation</th><th scope="col">Reference</th><th scope="col">Portable C++</th><th scope="col">Ratio</th></tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>
-    </details>
-    <details class="n4c-definition" id="method-result-sdk-timings" hidden>
-      <summary>Same-SDK timings</summary>
-      <p>Both clocks include the SDK work in the same pipeline and fixture. The ratio divides the reference time by the n4m binding time.</p>
-      <div class="n4-validation-scroll" role="region" aria-label="Same-SDK timing pairs" tabindex="0">
-        <table class="campaign-detail-table">
-          <thead><tr><th scope="col">Fixture</th><th scope="col">SDK</th><th scope="col">Reference</th><th scope="col">n4m binding</th><th scope="col">Ratio</th></tr></thead>
+          <thead><tr><th scope="col">Fixture</th><th scope="col">Mode</th><th scope="col">Timing boundary</th><th scope="col">Reference</th><th scope="col">n4m</th><th scope="col">Ratio</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
@@ -64,23 +54,20 @@
       <div id="method-fixture-settings"></div>
     </details>
     <div class="n4c-toolbar n4c-detail-filters" role="search" aria-label="Filter the runs">
+      <div class="n4c-filters" role="group" aria-label="Execution mode" id="method-result-mode"></div>
       <div class="n4c-type-filter" role="group" aria-label="Implementation type" id="method-result-types"></div>
       <div class="n4c-filters" role="group" aria-label="Verdict" id="method-result-verdict"></div>
-      <details class="n4c-fixture-filter">
+      <details class="n4c-fixture-filter" open>
         <summary>Fixtures</summary>
         <div class="n4c-filters" role="group" aria-label="Fixture" id="method-result-fixture"></div>
       </details>
+      <div class="n4c-filters" role="group" aria-label="Difference metric" id="method-result-metric"></div>
     </div>
-    {% for key, label in (('cli', 'CLI'), ('sdk', 'n4a')) %}
-    <section class="method-result-mode n4c-mode-section" data-mode="{{ key }}" aria-labelledby="mode-{{ key }}">
-      <div class="n4c-mode-head">
-        <h2 id="mode-{{ key }}">{% if key == 'cli' %}<svg class="n4c-mode-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="2" width="14" height="12" rx="2"/><path d="m4 6 2.5 2L4 10M8.5 10.5H12"/></svg>{% else %}<img class="n4c-mode-icon" src="{{ pathto('_static/comparison-ui/brand/nirs4all-icon.svg', 1) }}" alt="" width="16" height="16">{% endif %}{{ label }} runs</h2>
-        <p>{% if key == 'cli' %}Standalone runs of each implementation on the campaign fixtures.{% else %}Each implementation runs inside a nirs4all pipeline on the same fixtures.{% endif %} Every row compares with the portable C++ anchor of this mode and fixture.</p>
-      </div>
+    <section id="method-result-runs" aria-label="Run comparisons">
       <div class="method-result-chart"></div>
-      <div class="n4-validation-scroll n4c-table-scroll" role="region" aria-label="{{ label }} comparisons" tabindex="0">
+      <div class="n4-validation-scroll n4c-table-scroll" role="region" aria-label="Run comparisons" tabindex="0">
       <table class="campaign-detail-table n4c-compare">
-        <caption class="n4c-sr">{{ label }} implementations compared with portable n4m C++</caption>
+        <caption class="n4c-sr">CLI and n4a implementations compared with the portable C++ anchor of each mode and fixture</caption>
         <thead><tr>
           <th scope="col">Implementation</th>
           <th scope="col"><span tabindex="0" data-tip aria-describedby="tip-delta-head">Δ vs portable C++</span></th>
@@ -91,10 +78,10 @@
         </tr></thead>
       </table>
       </div>
-    </section>{% endfor %}
+    </section>
     <span hidden id="tip-delta-head">Measured difference between this implementation and the portable C++ anchor, with its metric. The reference row compares the canonical reference with portable C++.</span>
     <span hidden id="tip-time-head">Recorded elapsed time of this run, in milliseconds, within the timing boundary named in the implementation details.</span>
-    <span hidden id="tip-ratio-head">For compatible CLI timings, this is the run time divided by the portable C++ time. The n4a reference ratios appear under Same-SDK timings.</span>
+    <span hidden id="tip-ratio-head">For compatible CLI timings, this is the run time divided by the portable C++ time. Reference ratios from dedicated paired measurements appear under Paired reference timings.</span>
     <details id="method-result-gaps" class="n4c-definition" hidden><summary>Open fixture checks</summary><ul></ul></details>
   </div>
 </main>

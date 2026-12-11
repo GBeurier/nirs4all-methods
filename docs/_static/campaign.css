@@ -236,16 +236,15 @@ body { background: var(--n4-color-bg, #faf7f0); }
 .is-binding { --t: #0891b2; --t-text: #155e75; }
 .is-variant { --t: #475569; --t-text: #334155; }
 .is-control { --t: #94a3b8; --t-text: #475569; }
-.n4c-mode-section { margin: 22px 0 10px; scroll-margin-top: 80px; }
-.n4c-mode-head h2 { display: flex; align-items: center; gap: 8px; margin: 0; color: #0c2f3a; font: 700 19px/1.2 var(--c-display); }
-.n4c-mode-head p { margin: 4px 0 8px; color: var(--c-muted); font-size: 13px; }
+#method-result-runs { margin: 22px 0 10px; scroll-margin-top: 80px; }
 .n4c-table-scroll { position: relative; max-height: 78vh; }
 .n4c-compare { width: 100%; min-width: 900px; font-size: 12.5px; }
 .n4c-compare thead th { z-index: 2; padding: 8px; background: #edf5f4; color: #1e3a46; font-size: 11.5px; }
 .n4c-compare thead [data-tip] { border-bottom: 1px dotted #6b8f92; cursor: help; }
 .n4c-compare .n4c-fixture-row th { padding: 12px 8px 7px; border-top: 2px solid #cfe0e0; background: #f4f8f7; color: var(--c-text); font-weight: 500; }
 .n4c-compare tbody:first-of-type .n4c-fixture-row th { border-top: 0; }
-.n4c-fixture-label { color: var(--c-faint); font-size: 10.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+.n4c-run-mode { display: inline-block; padding: 1px 6px; border-radius: 4px; background: #e2e8f0; color: #334155; font: 750 11px/1.5 var(--c-sans); }
+.n4c-run-mode.is-sdk { background: #ccfbf1; color: #115e59; }
 .n4c-fixture-row b { font: 700 13px var(--c-mono); }
 .n4c-fixture-meta { margin-left: 12px; color: var(--c-faint); font-size: 11.5px; }
 .n4c-fixture-counts { display: inline-flex; flex-wrap: wrap; gap: 5px; margin-left: 12px; vertical-align: 1px; }
@@ -273,6 +272,9 @@ body { background: var(--n4-color-bg, #faf7f0); }
 .n4c-anchor-note { color: #115e59; font-size: 12px; font-style: italic; }
 .n4c-executed { color: var(--c-faint); font: 650 11px var(--c-sans); text-transform: uppercase; letter-spacing: .05em; }
 .method-result-chart { margin: 6px 0 10px; }
+/* The surrounding run filters and comparison table serve the shared chart. */
+.method-result-chart .n4-replay-heading label:has(> select),
+.method-result-chart .n4-run-data { display: none; }
 
 @media (max-width: 900px) {
   .n4c-summary { grid-template-columns: 1fr; }
