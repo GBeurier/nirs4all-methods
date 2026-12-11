@@ -148,9 +148,10 @@ def test_q_residuals_live_numpy_scipy(
     assert base > 0
     limit = theta1 * base ** (1 / h0)
     actual_score, actual_limit = q_residuals(spectra, components, alpha)
+    limit_tolerance = 1e-12 + 1e-10 * abs(limit)
     measures = [
         ("max. absolute Q residual error", np.max(np.abs(actual_score - score)), 1e-9),
-        ("absolute upper control limit error", abs(actual_limit - limit), 1e-6),
+        ("absolute upper control limit error", abs(actual_limit - limit), limit_tolerance),
     ]
     _receipt(
         record_property,
@@ -162,7 +163,7 @@ def test_q_residuals_live_numpy_scipy(
         measures,
     )
     np.testing.assert_allclose(actual_score, score, atol=1e-9, rtol=0)
-    assert abs(actual_limit - limit) <= 1e-6
+    assert abs(actual_limit - limit) <= limit_tolerance
 
 
 def _hex_floats(values):

@@ -397,8 +397,7 @@ std::vector<double> scaled_hadamard(int n, const std::vector<double>& scales) {
 // former |h0| A kept the upper one: columns 1..14 of H_16 times
 // [2, 1, 1/4 x 12], k = 1 (h0 = -0.06764684) gave UCL 0.365166 and flagged all
 // 16 observations (Q_i = 1.75). References: the Jackson-Mudholkar formula with
-// the signed h0 on the exact residual eigenvalues, mpmath at 40 digits; the
-// tolerance covers the 1.15e-9 normal-quantile approximation. The second scale
+// the signed h0 on the exact residual eigenvalues, mpmath at 40 digits. The second scale
 // c / 4 moves h0 through 0 (root near c = 4.5314): the limit is continuous on
 // both sides. With residual eigenvalues 3.25^2 and 22 times 1 (H_32, h0 =
 // -0.46), the base 1 + g is -0.0144 at alpha = 1e-6: no Jackson-Mudholkar
@@ -422,7 +421,7 @@ void test_q_residuals_negative_h0() {
         n4m_status_t st = N4M_ERR_INTERNAL;
         const auto r = ucl_of(16, astra, c.alpha, &st);
         N4M_TEST_REQUIRE(st == N4M_OK);
-        N4M_TEST_REQUIRE(rel_close(r.first, c.ref, 5e-9));
+        N4M_TEST_REQUIRE(rel_close(r.first, c.ref, 1e-10));
         for (double v : r.second) N4M_TEST_REQUIRE(rel_close(v, 1.75, 1e-14));
         if (c.alpha <= 0.05) for (double v : r.second) N4M_TEST_REQUIRE(v < r.first);
     }
@@ -981,9 +980,7 @@ void verify_q_residuals_parity() {
                                      /*abs_tol=*/1e-10,
                                      /*rel_tol=*/1e-11);
         const double ducl = std::fabs(ucl - c.ucl);
-        const double refu = std::max(std::fabs(ucl), std::fabs(c.ucl));
-        // UCL uses an inverse-normal approximation; tolerance ~1e-5 rel.
-        if (ducl > 1e-6 && (refu == 0.0 || ducl / refu > 1e-5)) {
+        if (ducl > 1e-12 + 1e-10 * std::fabs(c.ucl)) {
             throw std::runtime_error(
                 "q_residuals/" + c.name + " UCL mismatch: got=" +
                 std::to_string(ucl) + " want=" + std::to_string(c.ucl) +

@@ -3,9 +3,8 @@
  * Q-residuals (squared prediction error) on PCA-reduced X.
  *
  * The Jackson-Mudholkar UCL needs the upper standard-normal quantile at
- * alpha. We use Acklam's rational approximation (relative error about
- * 1.15e-9), more than sufficient for a limit that is itself an
- * approximation.
+ * alpha. Refine Acklam's rational starting value against the normal tail
+ * before using it in the limit.
  */
 
 #include "q_residuals.h"
@@ -24,7 +23,7 @@
 /* approximation (relative error about 1.15e-9). The tails take alpha and    */
 /* 1 - alpha directly, so a small alpha is not rounded through 1 - alpha.    */
 /* ------------------------------------------------------------------------- */
-static double inv_norm_upper_ref(double alpha) {
+static double inv_norm_upper_initial(double alpha) {
     static const double a[6] = {
         -3.969683028665376e+01,  2.209460984245205e+02,
         -2.759285104469687e+02,  1.383577518672690e+02,
@@ -60,6 +59,21 @@ static double inv_norm_upper_ref(double alpha) {
     q = sqrt(-2.0 * log(1.0 - alpha));
     return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
            ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1.0);
+}
+
+static double inv_norm_upper_ref(double alpha) {
+    const double initial = inv_norm_upper_initial(alpha);
+    const double z = fabs(initial);
+    const double tail = fmin(alpha, 1.0 - alpha);
+    if (tail < DBL_MIN) return initial;
+
+    const double scaled = z * 0.70710678118654752440;
+    const double probability_error = tail < 0.25
+        ? 0.5 * erfc(scaled) - tail
+        : (0.5 - tail) - 0.5 * erf(scaled);
+    const double density = 0.39894228040143267794 * exp(-0.5 * z * z);
+    const double step = probability_error / density;
+    return copysign(z + step / (1.0 - 0.5 * z * step), initial);
 }
 
 /* 2^e * v for a value of the scaled space: N4M_ERR_NUMERICAL_FAILURE when a

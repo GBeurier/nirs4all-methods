@@ -458,11 +458,8 @@ def cases(make_case):
             eig = singular[components:] ** 2 / (rows - 1)
             t1, t2, t3 = (np.sum(eig**k) for k in (1, 2, 3))
             h = 1 - 2 * t1 * t3 / (3 * t2**2)
-            normal_quantile = norm.isf(alpha) if h > 0 else norm.ppf(alpha)
-            base = 1 + h * (
-                normal_quantile * np.sqrt(2 * t2) / t1 + (h - 1) * t2 / t1**2
-            )
-            limit = t1 * base ** (1 / h)
+            correction = norm.isf(alpha) * np.sqrt(2 * t2) / t1 + (h - 1) * t2 / t1**2
+            limit = t1 * np.exp(correction) if h == 0 else t1 * (1 + h * correction) ** (1 / h)
         return np.r_[scores, limit][None, :]
 
     for hotelling, configurations in (
