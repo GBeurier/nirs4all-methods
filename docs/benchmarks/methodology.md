@@ -83,7 +83,7 @@ Adapters record settings that change the meaning of the call. For instance, [Kub
 
 Each ratio divides the reference time by the n4m time for the same fixture and timing boundary. A card reports the geometric mean over the paired fixtures. A ratio above `1×` favors n4m. At `0.8×`, n4m took 25% more time.
 
-The ratio describes the selected reference's callable on the declared fixtures. A scientific oracle can deliberately use a more expensive algorithm, such as exhaustive path enumeration for DTW. See the [CLI timing audit](cli-slowdowns.md#current-direct-measurements) for fixture-level slowdowns and reference-specific costs.
+The ratio describes the implementations timed on the declared fixtures. An exhaustive oracle or a convenience API can perform materially different work. **Reference call timings** gives the absolute times for those paths in the run details. When CLI uses a separate timing reference, the card names it and the receipt verifies its output against the numerical reference. For DTW, dynamic programming supplies the timing reference, and exhaustive path enumeration still qualifies the optimum. See the [CLI timing audit](cli-slowdowns.md#current-direct-measurements) for fixture-level slowdowns and reference-specific costs.
 
 | Clock | Timed work |
 | --- | --- |
@@ -91,7 +91,7 @@ The ratio describes the selected reference's callable on the declared fixtures. 
 | **n4a operator** | The tested operator calls inside matching SDK runs. This includes work inside the n4m binding call. The card shows the measured operator ratio and its coverage when fewer pairs have an operator clock. When only the pipeline was timed, the card labels that ratio explicitly. |
 | **n4a pipeline** | End-to-end execution of the two recipes in the same SDK. This includes SDK setup, dispatch, data adaptation and result collection. |
 
-Run details retain the observed elapsed times and their scopes. A native prediction probe launched as a subprocess can include serialization, temporary-file I/O and process startup while the reference executes in-process. Such measurements still supply numerical evidence. A speed ratio requires a separate matched timer. The warm CLI profiles check recorded output digests and exclude package loading, process startup and export. When a method has warm CLI pairs, its CLI ratio uses those pairs exclusively. **Paired reference timings** lists the clocks, the absolute times and the sample counts. Repeated measurements warm both arms and report their median elapsed times. CLI and n4a summaries may cover different numbers of fixtures.
+Run details retain the observed elapsed times and their scopes. A native prediction probe launched as a subprocess can include serialization, temporary-file I/O and process startup while the reference executes in-process. Such measurements still supply numerical evidence. A speed ratio requires a separate matched timer. The warm CLI profiles check recorded output digests and exclude package loading, process startup and export. **Paired reference timings** lists the clocks, the absolute times and the sample counts. Repeated measurements warm both arms and report their median elapsed times. CLI and n4a summaries may cover different numbers of fixtures.
 
 The direct diagnostic operator clock starts on decoded inputs and stops when the computation returns. Diagnostic scenario generation and typed output capture occur outside that clock. A pipeline timing may still reflect the cost of the SDK or its binding, which matters when a kernel takes only a few microseconds.
 

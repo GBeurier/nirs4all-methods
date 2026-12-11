@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import importlib
 from contextlib import contextmanager
-from functools import wraps
+from functools import partial, wraps
 from time import perf_counter
 
 BOUNDARY = (
@@ -100,7 +100,7 @@ class OperatorClock:
         return clocked
 
     @contextmanager
-    def patch(self, method: str, arm: str):
+    def patch(self, method: str, arm: str, *, timing_reference=None):
         """Clock the declared operator calls of one arm while the context is active."""
         declared = (NATIVE if arm == "native" else REFERENCE).get(method)
         if declared is None:
@@ -114,9 +114,11 @@ class OperatorClock:
             )
             original = profiles.make_profile
 
-            def make_profile(method, label, x, implementation, packages, reference, params, **options):
+            def make_profile(profile_method, label, x, implementation, packages, reference, params, **options):
+                if timing_reference is not None and profile_method == method:
+                    reference = partial(timing_reference, x.ravel(), options["target"], params)
                 return original(
-                    method, label, x, implementation, packages,
+                    profile_method, label, x, implementation, packages,
                     self.wrap(reference), params, **options,
                 )
 

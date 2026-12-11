@@ -98,8 +98,9 @@ def check_campaign_pages(page, published):
     expect(page.locator("#method-comparison .mcard")).to_have_count(method_count)
     expect(page.locator(".n4c-family h2").first).to_be_visible()
     ratios = page.locator(".n4c-card .n4c-time").all_text_contents()
-    assert any(re.search(r"\b\d{4,}×", value) for value in ratios)
     assert not any(re.search(r"\d[eE][+-]?\d+×", value) for value in ratios)
+    cow = page.locator('[data-algo="preprocessing.alignment.cow_align"]')
+    expect(cow.locator(".n4c-time").nth(0)).to_contain_text("Reference call timings")
     assert page.locator(".n4c-card [data-tip]").count() == 0
     for method in ("models.ensembles.random_subspace_pls", "models.regularized.robust_pls"):
         card = page.locator(f'[data-algo="{method}"]')

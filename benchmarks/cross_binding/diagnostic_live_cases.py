@@ -136,6 +136,36 @@ def reference_source_digests(repo, methods):
     }
 
 
+def correlation_summary(x, y, observed, permutations):
+    cutoff = abs(observed) - np.sqrt(np.finfo(np.float64).eps)
+    exceed = np.count_nonzero(np.abs(permutations) >= cutoff)
+    counts = [np.unique(v, return_counts=True)[1] for v in (x, y)]
+    bounds = [factorial(len(x)) // prod(map(factorial, sizes)) for sizes in counts]
+    draws = len(permutations)
+    return np.array([[observed, *map(len, counts), np.log10(min(bounds)),
+                      (1 + exceed) / (1 + draws), exceed, draws]])
+
+
+def correlation_timing_reference(x, y, options):
+    """Compute only the coefficients needed by the declared permutation test."""
+    from scipy.stats import rankdata
+
+    if options["method"] == "spearman":
+        x, y = rankdata(x, method="average"), rankdata(y, method="average")
+
+    def normalized(values):
+        centered = values - values.mean()
+        scale = np.max(np.abs(centered))
+        return centered / (scale * np.linalg.norm(centered / scale, axis=0))
+
+    a, b = normalized(x), normalized(y)
+    rng = np.random.default_rng(options["seed"])
+    permuted = rng.permuted(np.broadcast_to(b, (options["permutations"], b.size)), axis=1)
+    # Permuting the standardized vector preserves its centering and length.
+    observed = np.sum(a * b).clip(-1, 1)
+    return correlation_summary(x, y, observed, permuted @ a)
+
+
 def cases(make_case):
     from scipy.optimize import linear_sum_assignment
     from scipy.spatial.distance import cdist
@@ -291,29 +321,14 @@ def cases(make_case):
         if options["method"] == "spearman":
             x, y = rankdata(x, method="average"), rankdata(y, method="average")
         rng = np.random.default_rng(options["seed"])
-        observed = pearsonr(x, y).statistic
-        cutoff = abs(observed) - np.sqrt(np.finfo(np.float64).eps)
         draws = options["permutations"]
-        exceed = sum(
-            abs(pearsonr(x, rng.permutation(y)).statistic) >= cutoff for _ in range(draws)
-        )
-        multiplicities = [np.unique(v, return_counts=True)[1] for v in (x, y)]
-        bounds = [
-            factorial(len(x)) // prod(map(factorial, counts))
-            for counts in multiplicities
-        ]
-        return np.array(
-            [
-                [
-                    observed,
-                    *map(len, multiplicities),
-                    np.log10(min(bounds)),
-                    (1 + exceed) / (1 + draws),
-                    exceed,
-                    draws,
-                ]
-            ]
-        )
+        # Permute each row independently, in the same PCG64 order as repeated
+        # permutation calls. Batch the observed coefficient and all draws.
+        batch = np.empty((1 + draws, y.size), dtype=y.dtype)
+        batch[0] = y
+        batch[1:] = rng.permuted(np.broadcast_to(y, batch[1:].shape), axis=1)
+        correlations = pearsonr(x, batch, axis=1).statistic
+        return correlation_summary(x, y, correlations[0], correlations[1:])
 
     for name in ("pearson", "spearman"):
         for permutations, y in (

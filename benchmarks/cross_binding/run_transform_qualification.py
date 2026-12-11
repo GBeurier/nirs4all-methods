@@ -307,6 +307,23 @@ class SlopeBiasReference(TransformerMixin, BaseEstimator):
         return X * self.slopes_ + self.intercepts_
 
 
+class VectorizedSlopeBiasReference(SlopeBiasReference):
+    """Solve all independent one-feature least-squares problems together."""
+
+    def fit(self, X, y):
+        mean = X.mean(axis=0)
+        target = np.asarray(y, dtype=X.dtype).ravel()
+        target_mean = target.mean()
+        centered = X - mean
+        variance = np.einsum("ij,ij->j", centered, centered)
+        self.slopes_ = np.divide(
+            centered.T @ (target - target_mean), variance,
+            out=np.zeros_like(variance), where=variance != 0,
+        )
+        self.intercepts_ = target_mean - mean * self.slopes_
+        return self
+
+
 class Float64Transformer(TransformerMixin, BaseEstimator):
     """Run both transform alternatives in binary64 on identical SDK inputs."""
 
@@ -772,6 +789,36 @@ def dtw_reference(X, *, reference, axis):
     return exhaustive_dtw(np.asarray(reference), X)
 
 
+def dtw_dynamic_reference(X, *, reference, axis):
+    """Evaluate the same absolute-cost alignments with dynamic programming."""
+    reference = np.asarray(reference)
+    width = reference.size
+    aligned = np.empty_like(X)
+    for row_index, row in enumerate(X):
+        point_cost = np.abs(reference[:, None] - row)
+        cost = np.full((width + 1, width + 1), np.inf)
+        cost[0, 0] = 0
+        for i in range(1, width + 1):
+            for j in range(1, width + 1):
+                cost[i, j] = point_cost[i - 1, j - 1] + min(
+                    cost[i - 1, j - 1], cost[i - 1, j], cost[i, j - 1],
+                )
+        path = []
+        i = j = width
+        while i and j:
+            path.append((i - 1, j - 1))
+            diagonal, above, left = cost[i - 1, j - 1], cost[i - 1, j], cost[i, j - 1]
+            if diagonal <= min(above, left):
+                i, j = i - 1, j - 1
+            elif above <= left:
+                i -= 1
+            else:
+                j -= 1
+        source, target = np.asarray(path[::-1]).T
+        aligned[row_index] = np.bincount(source, weights=row[target]) / np.bincount(source)
+    return aligned
+
+
 def cow_reference(X, *, reference, interval_size, max_shift, axis):
     return exhaustive_cow(np.asarray(reference), X, interval_size, max_shift)
 
@@ -825,6 +872,11 @@ CLAIMED_REFERENCES = {
 }
 
 
+TIMING_SPECTRAL_REFERENCES = {
+    "preprocessing.alignment.dtw_align": "NumPy dynamic programming (DTW)",
+    "preprocessing.transfer.slope_bias": "NumPy vectorized per-feature least squares",
+}
+
 REFERENCE_FUNCTIONS = {
     "numpy.pad (hard/soft operator gate)": gate_reference,
     "numpy.concatenate (ordered interval slices)": intervals_reference,
@@ -836,6 +888,7 @@ REFERENCE_FUNCTIONS = {
     "pywt.dwt": wavelet_coefficients,
     "pywt.wavedec+scipy.stats.entropy": wavelet_statistics,
     "NumPy exhaustive monotone paths (DTW)": dtw_reference,
+    TIMING_SPECTRAL_REFERENCES["preprocessing.alignment.dtw_align"]: dtw_dynamic_reference,
     "NumPy exhaustive layouts (COW)": cow_reference,
     "BEADS toolbox.beads": beads_toolbox_reference,
     "numpy.digitize": digitize_reference,
@@ -974,6 +1027,7 @@ def transform_estimator(symbol: str, params: dict):
         "specdal.operator.jump_correct": SpecdalReference,
         "n4m.roles.SlopeBiasCorrection": SlopeBiasCorrection,
         "sklearn.linear_model.LinearRegression (per channel)": SlopeBiasReference,
+        TIMING_SPECTRAL_REFERENCES["preprocessing.transfer.slope_bias"]: VectorizedSlopeBiasReference,
         "n4m.roles.CropTransformer": CropTransformer,
         "n4m.roles.Derivate": Derivate,
         "n4m.roles.ResampleTransformer": ResampleTransformer,

@@ -37,6 +37,20 @@ ARCHIVED_AXIS_NOTES = {
     "Portable C++ output axis": "Declared held-out axis",
     "Declared calibration axis": "Recorded calibration axis",
 }
+# These qualification call paths expose useful absolute durations. They do not
+# support an operator speedup against a performance-matched reference.
+CLI_REFERENCE_LIMITS = {
+    "diagnostics.adjusted_rand_index": "The four-label fixture exposes scikit-learn's public pair-confusion call overhead.",
+    "diagnostics.permanova": "The oracle repeatedly solves least-squares problems during permutation.",
+    "diagnostics.regression_metrics": "The reference makes multiple general-purpose scikit-learn metrics calls with separate validation.",
+    "diagnostics.regression_scores": "The reference makes three separate scikit-learn metrics calls with separate validation.",
+    "models.heads.pls_glm": "The R reference fits general-purpose formula and GLM objects in every calibration fold.",
+    "models.transfer.pds": "The reference constructs and fits a separate scikit-learn regressor in each spectral window.",
+    "preprocessing.alignment.cow_align": "The oracle exhaustively enumerates layouts on the qualification fixtures.",
+    "preprocessing.resampling.axis_unit_conversion": "The physical reference uses Astropy's quantity and unit machinery.",
+    "preprocessing.signal_conversion.splice_correction": "Specdal executes pandas operations separately for every spectrum.",
+    "preprocessing.transfer.piecewise_direct_standardization": "The reference constructs and fits a separate scikit-learn regressor in each spectral window.",
+}
 
 
 def digest(output):
@@ -351,6 +365,13 @@ def native_diagnostic_pair(args, fixture, scope, library_digest):
         raise Unsupported("The standalone probe did not report all native operator samples")
     method = case["method"]
     declared = operator_clock.supported(method)
+    timing_reference = None
+    if method == "diagnostics.correlation_test":
+        from benchmarks.cross_binding.diagnostic_live_cases import (
+            correlation_timing_reference,
+        )
+
+        timing_reference = correlation_timing_reference
     if not declared:
         _, specs = _arm_specs(method, "diagnostics", case["scenario"], inputs, {
             "binding": recipes["methods"], "reference": recipes["reference"],
@@ -359,7 +380,7 @@ def native_diagnostic_pair(args, fixture, scope, library_digest):
     for _trial in range(args.samples + 1):
         if declared:
             clock = operator_clock.OperatorClock()
-            with clock.patch(method, "reference"):
+            with clock.patch(method, "reference", timing_reference=timing_reference):
                 result = direct_diagnostic(inputs, recipes["reference"])
             elapsed = clock.elapsed_ms
         else:
@@ -379,6 +400,8 @@ def native_diagnostic_pair(args, fixture, scope, library_digest):
         "native": [(native, elapsed) for elapsed in native_measurements],
         "reference": references,
     }, operation="Direct portable C++ and independent calls, excluding fixture preparation and output capture")
+    if timing_reference is not None:
+        result["reference_route"] = "NumPy batched correlation, SciPy average ranks"
     return {**result, "native_library_sha256": library_digest, "native_revision": args.revision}
 
 
@@ -396,9 +419,8 @@ def native_typed_pair(args, fixture, scope, library_digest):
     operation = case["operation"]
     method = case["method"]
     if operation in {"spectra", "augmentation"} and "controller" not in recipes["methods"]["pipeline"][0]:
-        observations = spectral_run(args, fixture)
-        paired = timing_pair(
-            scope, observations,
+        paired = spectral_timing_pair(
+            args, fixture, scope,
             operation="Direct portable C++ and independent calls, excluding fixture preparation and output capture",
         )
         return {**paired, "native_library_sha256": library_digest, "native_revision": args.revision}
@@ -680,7 +702,21 @@ def octave_pairs(args, scopes, library_digest):
             print(key[:2], "unpaired Octave timing", error, flush=True)
 
 
-def spectral_run(args, fixture):
+def spectral_timing_pair(args, fixture, scope, *, operation):
+    from benchmarks.cross_binding.run_transform_qualification import (
+        TIMING_SPECTRAL_REFERENCES,
+    )
+
+    reference_route = TIMING_SPECTRAL_REFERENCES.get(scope["method"])
+    pairs = timing_pair(
+        scope, spectral_run(args, fixture, reference_route), operation=operation,
+    )
+    if reference_route:
+        pairs["reference_route"] = reference_route
+    return pairs
+
+
+def spectral_run(args, fixture, reference_route):
     from benchmarks.cross_binding.profile_sdk_operator_timing import (
         Clock,
         _arm_specs,
@@ -724,6 +760,8 @@ def spectral_run(args, fixture):
             warm_reference.append((output, elapsed))
     else:
         inputs, recipes = operands(case, root)
+        if reference_route:
+            recipes["reference"]["pipeline"][0]["operator"] = reference_route
         warm_reference = None
     augmentation = recipes["methods"]["pipeline"][-1]["operator"] == CAPTURE
     native = native_augmentation if augmentation else native_transform
@@ -800,6 +838,8 @@ def timing_pair(scope, measurements, *, binding_language=None, operation=None):
         "fixture_sha256": scope["fixture_sha256"],
         "samples": counts.pop() - 1,
     }
+    if limit := CLI_REFERENCE_LIMITS.get(scope.get("method")):
+        pair["reference_limit"] = limit
     runs = {
         run["role"]: run
         for run in scope["runs"]
@@ -1300,7 +1340,7 @@ def main():
                     else "Calibration fit and held-out transform"
                 )
                 result[key[0]].append(
-                    timing_pair(scope, spectral_run(args, fixture), operation=label)
+                    spectral_timing_pair(args, fixture, scope, operation=label)
                 )
             except (
                 ArithmeticError,

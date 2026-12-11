@@ -217,13 +217,11 @@ class MeasuredSelector(TransformerMixin, BaseEstimator):
             x64 = X.astype(np.float64)
             target = y.astype(np.float64).ravel()
             threshold = self.params["threshold"]
-            support = np.array(
-                [
-                    np.ptp(column) > 0
-                    and abs(pearsonr(column, target).statistic) >= threshold
-                    for column in x64.T
-                ]
-            )
+            nonconstant = np.ptp(x64, axis=0) > 0
+            support = np.zeros(x64.shape[1], dtype=bool)
+            if np.any(nonconstant):
+                correlations = pearsonr(x64[:, nonconstant], target[:, None], axis=0).statistic
+                support[nonconstant] = np.abs(correlations) >= threshold
         elif self.role in {"reference", "third_party"}:
             x64 = X.astype(np.float64)
             spec = registry.get_method(self.registry_id)

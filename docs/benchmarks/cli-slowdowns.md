@@ -2,7 +2,7 @@
 
 ## Current direct measurements
 
-The CLI card uses warm portable C++ and reference operator clocks. Preparation, result retrieval and output encoding are outside both clocks. Standalone binding checks retain their observed elapsed times in the details. Only a matched native receipt contributes to the CLI ratio.
+The CLI card uses warm portable C++ and performance reference clocks. Preparation, result retrieval and output encoding are outside both clocks. Run details also retain the elapsed times of standalone binding checks and qualification references with materially different work.
 
 The campaign has 1,145 measured CLI pairs across 225 of the 236 methods with independent references. There is one missing Local Density pair for identical inputs. The following methods have no matched CLI timing yet.
 
@@ -27,7 +27,7 @@ The CLI aggregate can hide an individual slowdown. These methods have at least o
 | Flexible PCA | 2.87× | 0.897× | Tall case with a 0.85 explained-variance target. |
 | Robust SNV | 10.7× | 0.933× | Tall normal case with centering and scaling disabled. |
 
-All 225 method-level means with CLI coverage are above 1× against the selected reference, across 1,145 timed pairs. Twelve fixtures favor the reference across six methods, and nine are below 0.8×. An independent 25-sample rerun of PCR recovered all three slow cases, at 0.151–0.162×. The method mean gives equal weight to each matched fixture on this suite.
+The catalog has 1,110 performance pairs across 215 methods. Twelve fixtures favor the reference across six methods, and nine are below 0.8×. An independent 25-sample rerun of PCR recovered all three slow cases, at 0.151–0.162×. The method mean gives equal weight to each matched fixture on this suite.
 
 ### Timing screen
 
@@ -38,7 +38,20 @@ The screen replayed a method's full paired CLI coverage if it had a fixture at o
 - **Forced collection.** The 18 Kennard–Stone fixtures time `prospectr::kenStone` with its explicit garbage collection measured separately. The collection took about 21–26 ms in CLI and 38–55 ms in the n4a replay. The CLI mean drops from about 9,156× to 75.7× and the n4a operator mean from 277× to 2.56×. Pipeline timings include the actual collection.
 - **SDK binding cost.** For the two Cluster Jaccard fixtures the standalone native call took 0.079–0.109 µs. The n4a binding call took 107–118 µs on those fixtures. The Python reference took 34–40 µs in both settings. The 396× CLI and 0.303× n4a operator results follow from those measured call boundaries.
 
-The reference implementation affects the ratio even with identical timing boundaries. DTW uses exhaustive path enumeration to certify the optimum on small fixtures. Slope/Bias uses one scikit-learn regression fit per feature. An additional vectorized NumPy Slope/Bias check reproduced all three stored binary32 outputs. Its median took 45–60 µs across the three fixtures, compared with about 10–97 ms using the per-feature scikit-learn route. The CLI receipts name the reference actually timed.
+### Four-digit CLI ratios
+
+The previous results included 36 fixture ratios of at least 1,000× across 14 methods. Each reference path was reviewed. Thirteen pairs were rerun with the execution changes below. The reference and n4m outputs reproduced the recorded digests on every replay.
+
+| Method | Previous CLI mean | Current CLI mean | Reference operation timed |
+| --- | ---: | ---: | --- |
+| Correlation test | 12,830× | 149× | NumPy centers and normalizes both vectors once, then computes the 31 or 73 seeded draws as a batch of dot products. SciPy supplies the average ranks for Spearman. |
+| Correlation filter | 2,010× | 168× | One axis-wise SciPy call evaluates all nonconstant feature columns. |
+| DTW | 12,558× | 154× | The NumPy timing reference computes the alignment by dynamic programming. Exhaustive path enumeration still qualifies the optimum. |
+| Slope/Bias | 3,234× | 5.82× | The NumPy timing reference solves all per-feature least-squares problems together. The scikit-learn per-feature implementation still supplies numerical parity. |
+
+The other ten methods display **Reference call timings** in CLI. Their 35 pairs retain both absolute durations. COW enumerates layouts exhaustively. PERMANOVA repeatedly solves least-squares problems during permutation. Adjusted Rand and the two regression metric bundles measure public scikit-learn call overhead on small inputs or repeated validation across several calls. Both PDS routes fit separate scikit-learn models per spectral window. The PLS GLM reference uses R formula and model objects in every fold. Axis conversion uses Astropy's quantity machinery, and Specdal performs pandas operations on each spectrum. Run details state the applicable scope for each pair.
+
+The two correlation references were also replayed in n4a, where the permutation test uses SciPy's axis-wise `pearsonr` in one call. The n4a operator means are 5.17× for the test and 1.98× for the filter.
 
 ## Earlier binding-based screening below 0.8×
 

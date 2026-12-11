@@ -910,7 +910,7 @@ def build_catalog(docs, methods):
                 rows.append(row)
         sdk_pairs = _sdk_timing_pairs(identifier, cases, canonical, timings, operator_timings)
         cli_pairs = _cli_timing_pairs(identifier, rows, cli_timings)
-        cli_ratios = [pair["ratio"] for pair in cli_pairs.values()]
+        cli_ratios = [pair["ratio"] for pair in cli_pairs.values() if not pair.get("reference_limit")]
         modes = {
             mode: _stats(
                 [
@@ -924,6 +924,11 @@ def build_catalog(docs, methods):
             )
             for mode in ("cli", "sdk")
         }
+        timing_references = {pair["reference_route"] for pair in cli_pairs.values() if pair.get("reference_route")}
+        if timing_references:
+            modes["cli"]["timing_reference"] = " / ".join(sorted(timing_references))
+        if any(pair.get("reference_limit") for pair in cli_pairs.values()):
+            modes["cli"]["reference_calls_only"] = len(cli_pairs) - len(cli_ratios)
         qualification = declaration.get("parity", {}).get("qualification", {})
         original = canonical is None and qualification.get("category") == "original"
         original_reason = qualification.get("reason") if original else None

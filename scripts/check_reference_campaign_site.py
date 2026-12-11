@@ -306,7 +306,10 @@ def check(site: Path, expected_digest: str) -> None:
                 raise ValueError(f"The CLI clocks are not bound to the compared outputs for {method}/{key}")
             if pair.get("native_binding") or "binding" in pair.get("native_route", "").lower():
                 raise ValueError(f"The CLI clock timed a binding for {method}/{key}")
-            cli_pairs[key] = pair["ratio"]
+            if not pair.get("reference_limit"):
+                cli_pairs[key] = pair["ratio"]
+        if details["method"]["scores"]["cli"].get("reference_calls_only", 0) != len(warmed) - len(cli_pairs):
+            raise ValueError(f"Reference-only calls differ from the CLI summary for {method}")
         for mode, paired in (("cli", cli_pairs.values()), ("sdk", [ratio for ratio in ratios if ratio is not None])):
             score = details["method"]["scores"][mode]
             ratio = geometric_mean(paired) if paired else None

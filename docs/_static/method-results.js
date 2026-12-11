@@ -429,9 +429,9 @@
                 if (timed.has(key)) continue;
                 timed.add(key);
                 const pair = row.pairs?.find(candidate => candidate.mode === "cli");
-                if (pair) {
+                if (pair && !pair.reference_limit) {
                     marks.push({ id: pair.id, series, mode: row.mode, fixture: row.fixture, panel: "time", value: pair.ratio,
-                        clock: "cli-warm", detail: `reference ${milliseconds(pair.reference_ms)} · C++ ${milliseconds(pair.native_ms)}` });
+                        clock: "cli-warm", detail: `${pair.reference_route || "Reference"} ${milliseconds(pair.reference_ms)} · C++ ${milliseconds(pair.native_ms)}` });
                 } else if (row.type !== "reference" && row.ratio != null && !row.hasTimingPair) {
                     marks.push({ id: row.id, series, mode: row.mode, fixture: row.fixture, panel: "time", value: row.ratio,
                         clock: "cli-paired", detail: `${milliseconds(row.implementation.elapsed_ms)} · C++ ${milliseconds(row.anchor.elapsed_ms)}` });
@@ -471,11 +471,11 @@
                     outcome: VERDICTS[row.status] ? row.status : "measured" });
             }
             for (const pair of pairs) {
-                if (!Number.isFinite(pair.ratio)) continue;
+                if (!Number.isFinite(pair.ratio) || pair.reference_limit) continue;
                 const samples = pair.samples > 1 ? ` · median of ${pair.samples}` : "";
                 if (pair.mode === "cli") {
                     marks.push({ id: pair.id, series: "anchor", mode: "cli", fixture: pair.fixture, panel: "time", value: 1 / pair.ratio,
-                        clock: "cli-warm", detail: `C++ ${milliseconds(pair.native_ms)} · reference ${milliseconds(pair.reference_ms)}${samples}` });
+                        clock: "cli-warm", detail: `C++ ${milliseconds(pair.native_ms)} · ${pair.reference_route || "reference"} ${milliseconds(pair.reference_ms)}${samples}` });
                     continue;
                 }
                 const binding = rows.find(row => row.mode === "sdk" && row.implementation.id === pair.binding
@@ -763,7 +763,7 @@
                 : `<img class="n4c-mode-icon" src="${assets}brand/nirs4all-icon.svg" alt="" width="13" height="13">`;
             const empty = score.delta_display == null && !score.speed_display ? " is-empty" : "";
             const operator = key === "sdk" && score.operator_speed_display;
-            const timingRatio = operator || score.speed_display || "—";
+            const timingRatio = operator || score.speed_display || (score.reference_calls_only ? "Reference call timings" : "—");
             const timingLabel = operator
                 ? (score.operator_timed < score.timed ? ` operator · ${score.operator_timed}/${score.timed} pairs` : " operator")
                 : key === "sdk" && score.speed_display ? " pipeline" : "";
@@ -773,6 +773,7 @@
                     : `<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Mean delta</span> <b>${escape(score.relative_display ?? score.delta_display ?? "—")}</b></span>`
                     + `<span class="n4c-time">${HOURGLASS}<span class="n4c-sr">Time ratio</span> ${escape(timingRatio + timingLabel)}</span>`)
                 + (operator ? `<small class="n4c-mode-metric">${escape(score.speed_display)} pipeline</small>` : "")
+                + (score.timing_reference ? `<small class="n4c-mode-metric">Timed against ${escape(score.timing_reference)}</small>` : "")
                 + (score.metric ? `<small class="n4c-mode-metric">${escape(score.relative_metric ?? score.metric)} · ${score.count} fixture${score.count === 1 ? "" : "s"}</small>` : "")
                 + (score.relative_excluded ? `<small class="n4c-mode-metric">${score.relative_excluded} near-zero reference${score.relative_excluded === 1 ? "" : "s"}${score.relative_display ? " excluded" : ""}</small>` : "")
                 + "</div>";
@@ -885,9 +886,11 @@
                 : "";
             const scope = pair.scope || [pair.language, pair.entry_point, "end to end"].filter(Boolean).join(" · ");
             return `<tbody id="${pair.id}" tabindex="-1">${operator}<tr>${fixtureCell}${mode}`
-                + `<td>${escape(scope)}<small>${pair.samples > 1 ? `Median of ${pair.samples} runs` : "One paired run"}</small></td>`
+                + `<td>${escape(scope)}<small>${pair.samples > 1 ? `Median of ${pair.samples} runs` : "One paired run"}</small>`
+                + (pair.reference_route ? `<small>Timed against ${escape(pair.reference_route)}</small>` : "")
+                + (pair.reference_limit ? `<small>${escape(pair.reference_limit)}</small>` : "") + `</td>`
                 + `<td>${milliseconds(pair.reference_ms)}</td><td>${milliseconds(pair.native_ms ?? pair.binding_ms)}${pair.native_route ? `<small>${escape(pair.native_route)}</small>` : ""}</td>`
-                + `<td>${Number.isFinite(pair.ratio) ? multiplier(pair.ratio) : "—"}</td></tr></tbody>`;
+                + `<td>${Number.isFinite(pair.ratio) && !pair.reference_limit ? multiplier(pair.ratio) : "—"}</td></tr></tbody>`;
         }).join(""));
     }
 })();

@@ -131,8 +131,10 @@
             {{ score.operator_speed_display }} operator{% if score.operator_timed < score.timed %} · {{ score.operator_timed }}/{{ score.timed }} pairs{% endif %}
           {% elif key == 'sdk' and score.speed_display %}
             {{ score.speed_display }} pipeline
+          {% elif score.reference_calls_only and not score.speed_display %}Reference call timings
           {% else %}{{ score.speed_display or '—' }}{% endif %}
         </span>
+        {% if score.timing_reference %}<small class="n4c-mode-metric">Timed against {{ score.timing_reference | e }}</small>{% endif %}
         {% if key == 'sdk' and score.operator_speed_display %}<small class="n4c-mode-metric">{{ score.speed_display }} pipeline</small>{% endif %}
       </div>
     {% endfor %}
