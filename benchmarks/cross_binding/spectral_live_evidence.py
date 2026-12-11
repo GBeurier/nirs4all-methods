@@ -601,23 +601,25 @@ _OCTAVE_BEADS = """
 addpath(getenv('N4M_BEADS_REFERENCE_DIR'));
 x = dlmread('/dev/stdin', ',');
 [rows, cols] = size(x);
-corrected = zeros(rows, cols);
-started = tic();
-coordinate = -1 + (2 / (cols - 1)) * (0:cols-1);
-for i = 1:rows
-    signal = x(i, :);
-    ymin = min(signal);
-    left = signal(1) - ymin;
-    right = signal(end) - ymin;
-    c = 0.5 * (right + left);
-    b = c - left;
-    parabola = ymin + b * coordinate + (c * coordinate) .* coordinate;
-    [~, baseline] = beads(signal - parabola, 1, 0.005, 6, 0.15, 0.5, 0.5);
-    corrected(i, :) = signal - (baseline.' + parabola);
+for trial = 1:str2double(getenv('N4M_BEADS_REPETITIONS'))
+    corrected = zeros(rows, cols);
+    started = tic();
+    coordinate = -1 + (2 / (cols - 1)) * (0:cols-1);
+    for i = 1:rows
+        signal = x(i, :);
+        ymin = min(signal);
+        left = signal(1) - ymin;
+        right = signal(end) - ymin;
+        c = 0.5 * (right + left);
+        b = c - left;
+        parabola = ymin + b * coordinate + (c * coordinate) .* coordinate;
+        [~, baseline] = beads(signal - parabola, 1, 0.005, 6, 0.15, 0.5, 0.5);
+        corrected(i, :) = signal - (baseline.' + parabola);
+    end
+    printf('%.17g\\n', 1000 * toc(started));
+    disp(OCTAVE_VERSION);
+    dlmwrite(stdout, corrected, 'precision', '%.17g');
 end
-printf('%.17g\\n', 1000 * toc(started));
-disp(OCTAVE_VERSION);
-dlmwrite(stdout, corrected, 'precision', '%.17g');
 """
 
 _OCTAVE_BEADS_NORMAL_SOLVE = rb"    x = A * ((BTB + A'*M*A)\d);"
@@ -632,6 +634,17 @@ def octave_beads(
     x, *, iterations=30, solver: Literal["default", "no_banded", "qr"] = "default"
 ):
     """Run the author's source, optionally adapting it for a diagnostic."""
+    return octave_beads_trials(x, 1, iterations=iterations, solver=solver)[0]
+
+
+def octave_beads_trials(
+    x: np.ndarray,
+    repetitions: int,
+    *,
+    iterations: int = 30,
+    solver: Literal["default", "no_banded", "qr"] = "default",
+) -> list[tuple[np.ndarray, dict[str, str], float]]:
+    """Measure successive calls after loading the toolbox and inputs once."""
     archive_path = os.environ.get("N4M_BEADS_TOOLBOX")
     if not archive_path:
         raise ValueError("Set N4M_BEADS_TOOLBOX to the authors’ BEADS_toolbox.zip")
@@ -660,18 +673,31 @@ def octave_beads(
                 command,
             ],
             input=csv_matrix(x),
-            env={**os.environ, "N4M_BEADS_REFERENCE_DIR": work},
+            env={
+                **os.environ,
+                "N4M_BEADS_REFERENCE_DIR": work,
+                "N4M_BEADS_REPETITIONS": str(repetitions),
+            },
             check=True,
             text=True,
             capture_output=True,
             timeout=60,
         )
-    elapsed, runtime, *values = result.stdout.splitlines()
-    return (
-        np.loadtxt(values, delimiter=",", ndmin=2),
-        {"Octave": runtime, "BEADS toolbox": BEADS_TOOLBOX_VERSION},
-        float(elapsed),
-    )
+    lines = result.stdout.splitlines()
+    trial_lines = len(x) + 2
+    if len(lines) != trial_lines * repetitions:
+        raise ValueError("The BEADS command returned an incomplete set of trials")
+    trials = []
+    for offset in range(0, len(lines), trial_lines):
+        elapsed, runtime, *values = lines[offset : offset + trial_lines]
+        trials.append(
+            (
+                np.loadtxt(values, delimiter=",", ndmin=2),
+                {"Octave": runtime, "BEADS toolbox": BEADS_TOOLBOX_VERSION},
+                float(elapsed),
+            )
+        )
+    return trials
 
 
 def pybaselines_beads(x, params):

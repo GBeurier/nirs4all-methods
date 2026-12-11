@@ -26,6 +26,7 @@ from benchmarks.cross_binding.run_prediction_qualification import (
 )
 from benchmarks.cross_binding.run_reference_r_fixtures import DRIVER
 from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
+from benchmarks.cross_binding.validation_limits import BEADS_ID
 
 SCHEMA = "nirs4all-methods.reference-cli-timings.v1"
 SAMPLES = 3
@@ -497,11 +498,34 @@ def spectral_run(args, fixture):
     )
     from benchmarks.cross_binding.run_reference_transform_fixtures import (
         direct_transform,
+        matrix,
         operands,
     )
 
     root, case = fixture
-    inputs, recipes = operands(case, root)
+    if case["method"] == BEADS_ID:
+        from benchmarks.cross_binding.run_transform_qualification import spectra
+        from benchmarks.cross_binding.spectral_live_evidence import octave_beads_trials
+
+        routes = {route["route"]: route for route in case["routes"]}
+        if routes["methods"]["dataset"]["sha256"] != routes["reference"]["dataset"]["sha256"]:
+            raise ValueError("The BEADS arms declare different inputs")
+        inputs = read_record(root, routes["methods"]["dataset"])
+        recipes = {arm: read_record(root, routes[arm]["recipe"]) for arm in ("methods", "reference")}
+        if recipes["reference"]["pipeline"][0]["operator"] != "BEADS toolbox.beads":
+            raise ValueError("The recipe does not name the authors’ BEADS toolbox")
+        query = inputs["evaluate"]
+        warm_reference = []
+        for values, _, elapsed in octave_beads_trials(matrix(query), SAMPLES + 1):
+            output = spectra(
+                query["sample_ids"], query["axis"], values.astype(query["x_dtype"]),
+                "Declared fixture and transform output axis",
+            )
+            output["axis_unit"] = query["axis_unit"]
+            warm_reference.append((output, elapsed))
+    else:
+        inputs, recipes = operands(case, root)
+        warm_reference = None
     augmentation = recipes["methods"]["pipeline"][-1]["operator"] == CAPTURE
     native = native_augmentation if augmentation else native_transform
     build = {
@@ -524,11 +548,12 @@ def spectral_run(args, fixture):
     for trial in range(SAMPLES + 1):
         order = ["native", "reference"]
         for arm in order[::-1] if trial % 2 else order:
-            observed = (
-                native(case, inputs, recipes["methods"], build, direct_only=True)
-                if arm == "native"
-                else reference()
-            )
+            if arm == "native":
+                observed = native(case, inputs, recipes["methods"], build, direct_only=True)
+            elif warm_reference is not None:
+                observed = warm_reference[trial]
+            else:
+                observed = reference()
             measurements[arm].append(observed)
     return measurements
 
@@ -729,7 +754,7 @@ def main():
     parser.add_argument(
         "--python-spectra",
         action="store_true",
-        help="Time direct Python spectral and augmentation fixtures",
+        help="Time direct spectral and augmentation fixtures, including the BEADS toolbox",
     )
     parser.add_argument(
         "--python-predictions",
@@ -851,7 +876,10 @@ def main():
         ]
         if (
             len(references) != 1
-            or references[0]["language"].casefold() != "python"
+            or (
+                references[0]["language"].casefold() != "python"
+                and not (key[0] == BEADS_ID and args.python_spectra)
+            )
             or scope["revision"] != args.revision
         ):
             continue
@@ -888,6 +916,8 @@ def main():
                 label = (
                     "Calibration augmentation"
                     if key[0].startswith("augmentation.")
+                    else "Portable C++ estimator and authors’ BEADS command in GNU Octave"
+                    if key[0] == BEADS_ID
                     else "Calibration fit and held-out transform"
                 )
                 result[key[0]].append(
