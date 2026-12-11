@@ -482,12 +482,16 @@ def _sdk_timing_pairs(identifier, cases, canonical, timings, operators=None):
                 split = (operators or {}).get(
                     (identifier, case["scenario"], case["fixture_sha256"], pair["binding"], pair["reference"])
                 )
-                if split and {
-                    split["arms"][arm]["output_sha256"] for arm in ("binding", "reference")
-                } != {binding["output_sha256"], reference["output_sha256"]}:
+                if split and any(
+                    split["arms"][arm]["output_sha256"] != run["output_sha256"]
+                    for arm, run in (("binding", binding), ("reference", reference))
+                ):
                     raise ValueError(f"The decomposition replays other outputs for {identifier}/{case['scenario']}")
                 pairs.append({
                     "fixture": case["scenario"],
+                    "fixture_sha256": case["fixture_sha256"],
+                    "binding": binding["id"],
+                    "reference": reference["id"],
                     "language": language,
                     "entry_point": pair.get("entry_point", reference["entry_point"]),
                     "reference_ms": reference_ms,

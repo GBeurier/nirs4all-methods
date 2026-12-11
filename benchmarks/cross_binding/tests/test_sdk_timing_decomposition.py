@@ -54,9 +54,15 @@ def test_sdk_pairs_keep_the_end_to_end_ratio_and_attach_the_operator_scope():
     assert stats["shared_sdk_ms"] == "40"
 
 
-def test_decomposition_of_other_outputs_is_refused():
+@pytest.mark.parametrize("swapped", [False, True])
+def test_decomposition_of_other_outputs_is_refused(swapped):
     decomposition = _decomposition()
-    decomposition["arms"]["reference"]["output_sha256"] = "another-digest"
+    arms = decomposition["arms"]
+    if swapped:
+        arms["binding"]["output_sha256"] = "reference-digest"
+        arms["reference"]["output_sha256"] = "binding-digest"
+    else:
+        arms["reference"]["output_sha256"] = "another-digest"
     with pytest.raises(ValueError, match="other outputs"):
         anchored_campaign._sdk_timing_pairs(
             "m", [_case()], ("Python", "ref"), {("m", "f", "sha"): [_pair()]},

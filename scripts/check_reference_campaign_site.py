@@ -13,6 +13,8 @@ from statistics import geometric_mean, mean
 
 SCHEMA = "nirs4all-methods.anchored-campaign.v1"
 CLI_TIMINGS = "reference-cli-timings.json.gz"
+SDK_TIMINGS = "reference-sdk-timings.json.gz"
+OPERATOR_TIMINGS = "reference-sdk-operator-timings.json.gz"
 
 
 def check(site: Path, expected_digest: str) -> None:
@@ -39,6 +41,22 @@ def check(site: Path, expected_digest: str) -> None:
         cli_timings = timings["methods"]
     else:
         cli_timings = {}
+    timing_path = report.with_name(OPERATOR_TIMINGS)
+    operators = {}
+    if timing_path.is_file():
+        timings = json.loads(gzip.decompress(timing_path.read_bytes()))
+        sdk_payload = report.with_name(SDK_TIMINGS).read_bytes()
+        if (
+            timings.get("schema") != "nirs4all-methods.sdk-timing-decomposition.v1"
+            or timings.get("campaign_sha256") != expected_digest
+            or timings.get("sdk_timings_sha256") != hashlib.sha256(sdk_payload).hexdigest()
+        ):
+            raise ValueError("The published operator receipt names other campaign or SDK timings")
+        for case in timings["cases"]:
+            key = tuple(case[field] for field in ("method", "fixture", "fixture_sha256", "binding", "reference"))
+            if key in operators:
+                raise ValueError(f"Duplicate operator timing receipt for {key}")
+            operators[key] = case
     matrix = (site / "validation.html").read_text(encoding="utf-8")
     methods = re.findall(r'<tr data-status="([^"]+)" data-method="([^"]+)"', matrix)
     if not methods or len({method for _, method in methods}) != len(methods):
@@ -127,6 +145,27 @@ def check(site: Path, expected_digest: str) -> None:
             pair["ratio"] != ratio for pair, ratio in zip(pairs, ratios, strict=True)
         ):
             raise ValueError(f"Incorrect reference/binding ratio for {method}")
+        operator_ratios = []
+        for pair in pairs:
+            key = (method, *(pair[field] for field in ("fixture", "fixture_sha256", "binding", "reference")))
+            record = operators.get(key)
+            operator = pair.get("operator")
+            if bool(record) != bool(operator):
+                raise ValueError(f"The details differ from the operator timing coverage for {key}")
+            if not record:
+                continue
+            reference = record["arms"]["reference"]["operator_ms"]
+            binding = record["arms"]["binding"]["operator_ms"]
+            ratio = reference / binding
+            if (operator["reference_ms"], operator["binding_ms"], operator["ratio"], operator["samples"]) != (
+                reference, binding, ratio, record["samples"]
+            ):
+                raise ValueError(f"Incorrect paired operator timing for {key}")
+            operator_ratios.append(ratio)
+        operator_ratio = geometric_mean(operator_ratios) if pairs and len(operator_ratios) == len(pairs) else None
+        operator_display = f"{Decimal(f'{operator_ratio:.3g}').normalize():f}×" if operator_ratio is not None else None
+        if details["method"]["scores"]["sdk"].get("operator_speed_display") != operator_display:
+            raise ValueError(f"Incorrect operator timing summary for {method}")
         cli_pairs = {}
         cli_operands = {}
         for row in details["rows"]:

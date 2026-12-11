@@ -13,6 +13,7 @@ from urllib.parse import urlencode
 from anchored_campaign import (
     CLI_TIMINGS,
     FIXTURE_SETTINGS,
+    OPERATOR_TIMINGS,
     SDK_TIMINGS,
     VALIDATION_STUDIES,
     build_catalog,
@@ -761,7 +762,7 @@ def configure_comparison(app, docs):
     if anchor_details is not None:
         digest.update(campaign.read_bytes() if campaign.is_file() else b"")
         digest.update(Path(__file__).with_name("anchored_campaign.py").read_bytes())
-        for name in (FIXTURE_SETTINGS, SDK_TIMINGS, CLI_TIMINGS):
+        for name in (FIXTURE_SETTINGS, SDK_TIMINGS, CLI_TIMINGS, OPERATOR_TIMINGS):
             evidence_path = docs / "benchmarks" / name
             if evidence_path.is_file():
                 digest.update(evidence_path.read_bytes())
@@ -787,9 +788,10 @@ def configure_comparison(app, docs):
             publish_details(out, anchor_details)
             if campaign.is_file() and campaign.suffix == ".gz":
                 shutil.copyfile(campaign, out / "anchored-campaign" / "measurements.json.gz")
-            cli_timings = docs / "benchmarks" / CLI_TIMINGS
-            if cli_timings.is_file() and not os.environ.get("N4M_ANCHORED_CAMPAIGN"):
-                shutil.copyfile(cli_timings, out / "anchored-campaign" / CLI_TIMINGS)
+            for name in (CLI_TIMINGS, SDK_TIMINGS, OPERATOR_TIMINGS):
+                timing_path = docs / "benchmarks" / name
+                if timing_path.is_file() and not os.environ.get("N4M_ANCHORED_CAMPAIGN"):
+                    shutil.copyfile(timing_path, out / "anchored-campaign" / name)
         stage_pipeline_preview(pipeline_preview, pipeline_entries, docs.parent, out, methods)
         from scripts.stage_qualified_site import SITE_SOURCE_RECEIPT
 

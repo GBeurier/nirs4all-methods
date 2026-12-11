@@ -87,13 +87,11 @@
             ...cliTimings.map(pair => ({ ...pair, mode: "cli" })),
             ...sdkTimings.map(pair => ({ ...pair, mode: "sdk" })),
         ];
-        const pairedCLI = new Set(cliTimings.map(pair => `${pair.fixture_sha256}/${pair.fixture}/${pair.reference}`));
-        const pairedSDK = new Set(sdkTimings.map(pair => pair.fixture));
+        const pairedRuns = new Set(timingPairs.map(pair =>
+            JSON.stringify([pair.mode, pair.fixture, pair.fixture_sha256, pair.reference])));
         for (const row of rows) {
             if (row.type !== "reference") continue;
-            row.hasTimingPair = row.mode === "cli"
-                ? pairedCLI.has(`${row.fixture_sha256}/${row.fixture}/${row.implementation.id}`)
-                : pairedSDK.has(row.fixture);
+            row.hasTimingPair = pairedRuns.has(JSON.stringify([row.mode, row.fixture, row.fixture_sha256, row.implementation.id]));
         }
         renderSummary(card, rows, unpaired);
         renderSettings(card, rows, unpaired, labels);
@@ -563,8 +561,8 @@
         const table = root.querySelector("#method-result-timings");
         const references = selected.filter(row => row.type === "reference");
         const matching = pairs.filter(pair => references.some(row => row.mode === pair.mode
-            && row.fixture === pair.fixture && (pair.mode === "sdk"
-                || row.fixture_sha256 === pair.fixture_sha256 && row.implementation.id === pair.reference)));
+            && row.fixture === pair.fixture && row.fixture_sha256 === pair.fixture_sha256
+            && row.implementation.id === pair.reference));
         matching.sort((a, b) => a.fixture.localeCompare(b.fixture) || a.mode.localeCompare(b.mode));
         table.hidden = matching.length === 0;
         table.querySelector("tbody").innerHTML = matching.map(pair => {
