@@ -16,10 +16,10 @@ The published comparison fields, values and budgets were recomputed from the arc
 
 ## Candidate replay
 
-The table and the run details describe the archived campaign; its verdicts are unchanged. The [candidate replay receipt](campaign-failure-replay.json) executes again, on the same fixtures, sample identities and folds, every operand of the failed comparisons that runs locally. It uses source revision `46ad9b20` and the `dev-release` library with SHA-256 `65b47204…`:
+The table and the run details describe the archived campaign; its verdicts are unchanged. The [candidate replay receipt](campaign-failure-replay.json) executes again, on the same fixtures, sample identities and folds, every operand of the failed comparisons that runs locally. The candidate is an isolated `dev-release` build of source revision `5cea3903`: the library with SHA-256 `e5df0ff3…`, which embeds that revision, and the `n4m_standalone_role_runner` from the same build. The replay ran at source revision `414d9b13`, whose C++ sources are unchanged:
 
 - Python operands run through the public SDK fixture drivers.
-- R references run through the paired R driver in `cli` mode.
+- Each R scope runs its archived three-arm job in `cli` and `sdk` modes. The R binding arm (`n4m · R`) fits the role through the R package. The C++ controller arm (`n4m C++`) sends the same role from an R controller to the candidate role runner, which must report the candidate revision and library. The R reference arm is unchanged. The `sdk` mode loads the archived nirs4all R 0.8.0 package from `$campaign_root/r-sdk-local-lib`. The receipt keys every operand by its archived run id, and the R binding and the C++ controller produce identical digests in every R scope.
 - The Python stack estimators run both directly and through `nirs4all.run` on the DAG-ML engine.
 
 Every operand whose implementation did not change reproduces its archived output digest. Every changed operand produces a new digest. The campaign comparator scores each candidate pair under the archived metric.
@@ -27,25 +27,30 @@ Every operand whose implementation did not change reproduces its archived output
 | Method | Correction | Candidate comparisons | Worst candidate score |
 | --- | --- | ---: | ---: |
 | AOM Linear Ridge Stack | Python binding delegates to Methods roles | 4 pass | 0 |
-| Kernel PLS | Saturated sigmoid Gram precision in C++ | 2 pass, 2 fail | 25.59 |
-| PLS GLM | IRLS follows `glm.fit` as plsRglm runs it | 2 pass | 1.57e-5 |
+| Kernel PLS | Saturated sigmoid Gram precision in C++ | 4 pass, 4 fail | 25.59 |
+| PLS GLM | IRLS follows `glm.fit` as plsRglm runs it | 4 pass | 1.57e-5 |
 | Q Residuals | Refined normal quantile in C++ | 3 pass | 2.38e-5 |
 | GPR PLS | Reference without sklearn's default jitter | 8 pass | 0.0112 |
 | OnPLS | Reference PCA loops converge like n4m | 1 pass | 0.0966 |
 | MomentStack | Python binding delegates to Methods roles | 2 pass | 0 |
 
-The receipt lists the 42 comparisons that were not executed with the candidate. These are the CLI routes of the Python-reference methods, the R SDK routes, and the BLAS, OpenMP and CUDA Python builds. The stacks are compared with the archived C++ composition using the same Methods roles. A new cross-binding campaign must measure every route of the candidate.
+The receipt lists the 36 comparisons that were not executed with the candidate. These are the 12 CLI routes of GPR PLS, Q Residuals and OnPLS, and the 24 BLAS, OpenMP and CUDA Python builds of the stacks. The stacks are compared with the archived C++ composition using the same Methods roles. A new cross-binding campaign must measure every route of the candidate.
 
-Reproduce the receipt inside the pinned qualification environment. The pinned virtual environment lacks `six`, which the OnPLS reference imports. Its nirs4all package also needs the Core Python sources for the DAG-ML engine.
+Reproduce the receipt inside the pinned qualification environment. The pinned virtual environment lacks `six`, which the OnPLS reference imports. Its nirs4all package also needs the Core Python sources for the DAG-ML engine. Build the candidate in a separate directory so that the library embeds its source revision. The role runner is a benchmark target.
 
 ```bash
+cmake --preset dev-release -B "$BUILD" -DN4M_BUILD_BENCH=ON \
+  -DN4M_BUILD_GIT_REVISION="$(git rev-parse HEAD)"
+cmake --build "$BUILD" --target n4m_c n4m_standalone_role_runner
 source "$ARCHIVE/sdk-local/qualification-env.sh"
 b=$(cat "$S/measurements/full-reference-campaign.latest")
-export N4M_LIB_PATH=$PWD/build/dev-release/cpp/src/libn4m.so.2.28.0
+export R_LIBS="$b/r-sdk-local-lib:$R_LIBS"
+export N4M_LIB_PATH=$BUILD/cpp/src/libn4m.so.2.28.0
 export PYTHONPATH="$PWD/bindings/python/src:$PWD:$PYTHONPATH:$S/core/bindings/python/src:<directory with six.py>"
 python -m benchmarks.cross_binding.replay_failed_scopes \
   --campaign docs/benchmarks/anchored-campaign.json.gz --root "$b" \
-  --library "$N4M_LIB_PATH" --out docs/parity/campaign-failure-replay.json
+  --library "$N4M_LIB_PATH" --runner "$BUILD/bench/cpp/n4m_standalone_role_runner" \
+  --out docs/parity/campaign-failure-replay.json
 ```
 
 ## AOM Linear Ridge Stack
@@ -64,17 +69,17 @@ The receipt includes a control that evaluates the declared operation exactly. It
 
 | Arm | Held-out | Fold 0 | Fold 1 |
 | --- | ---: | ---: | ---: |
-| Archived n4m | 0.699 | 0.299 | 31.63 |
-| Candidate n4m | 2.31e-4 | 1.19e-4 | 1.51e-3 |
+| Archived n4m, C++ controller and R binding | 0.699 | 0.299 | 31.63 |
+| Candidate n4m, C++ controller and R binding | 2.31e-4 | 1.19e-4 | 1.51e-3 |
 | R kernlab with pls (archived, reproduced) | 0.862 | 0.300 | 25.59 |
 
-Against R, the candidate passes the held-out prediction (score `0.862`) and fold 0. Fold 1 still fails with score `25.59`. That score is the distance of the R reference from the exact operation; the candidate is within `1.5e-3` of it. The comparison against R keeps its failed verdict. The remaining discrepancy lies in the binary64 rounding of the saturated Gram matrix that the R reference centres, not in the Methods implementation. <a href="../method-results.html?method=models.pls.kernel&amp;verdict=fail">Archived run details</a>
+Against R, the candidate C++ controller passes the held-out prediction (score `0.862`) and fold 0 in both the `cli` and `sdk` modes. Fold 1 still fails with score `25.59`. That score is the distance of the R reference from the exact operation; the candidate is within `1.5e-3` of it. The comparison against R keeps its failed verdict. The remaining discrepancy lies in the binary64 rounding of the saturated Gram matrix that the R reference centres, not in the Methods implementation. <a href="../method-results.html?method=models.pls.kernel&amp;verdict=fail">Archived run details</a>
 
 ## PLS GLM
 
 The failure is confined to calibration predictions on the two Poisson fixtures compared with `plsRglm::plsRglm`. The held-out comparisons pass. In the 44 × 28 fixture the worst calibration coordinate has a reference prediction of `0.53540` and an absolute difference of `1.66e-9`.
 
-The declared method is PLS generalized linear regression as plsRglm runs it. plsRglm fits each component's GLM with `stats::glm.fit` and the default `glm.control`, which stops when the relative deviance change falls below `1e-8` or after 25 iterations. n4m iterated to full convergence. The first differing intermediates are the component weights, which inherit the GLM coefficients. n4m now runs the Poisson and binomial IRLS as `glm.fit` does. It uses the same starting means and link bounds and the relative-deviance stop, with defaults `max_iter = 25` and `tol = 1e-8`. As a control, plsRglm with every GLM fitted to convergence matches the archived n4m output within `1.5e-14`. The candidate passes both fixtures against the unchanged plsRglm reference, with a worst fold score of `1.57e-5`. Gaussian fits are unchanged. <a href="../method-results.html?method=models.heads.pls_glm&amp;verdict=fail">Archived run details</a>
+The declared method is PLS generalized linear regression as plsRglm runs it. plsRglm fits each component's GLM with `stats::glm.fit` and the default `glm.control`, which stops when the relative deviance change falls below `1e-8` or after 25 iterations. n4m iterated to full convergence. The first differing intermediates are the component weights, which inherit the GLM coefficients. n4m now runs the Poisson and binomial IRLS as `glm.fit` does. It uses the same starting means and link bounds and the relative-deviance stop, with defaults `max_iter = 25` and `tol = 1e-8`. As a control, plsRglm with every GLM fitted to convergence matches the archived n4m output within `1.5e-14`. In both the `cli` and `sdk` modes, the candidate C++ controller passes both fixtures against the unchanged plsRglm reference, with a worst fold score of `1.57e-5`. The R binding returns the same output. Gaussian fits are unchanged. <a href="../method-results.html?method=models.heads.pls_glm&amp;verdict=fail">Archived run details</a>
 
 ## Q Residuals
 

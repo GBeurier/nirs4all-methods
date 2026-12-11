@@ -2,8 +2,10 @@
  "archived_verdicts": "unchanged; this receipt does not alter the campaign",
  "campaign_sha256": "0715fe3fa362512d25f30f20d435a8a1c1264d77b12b15857d810a9b2c8477d0",
  "candidate": {
-  "native_library_sha256": "65b47204314445ba466f8d9ee0bf50d470359b86e3826694823e57156e7fa99f",
-  "source_revision": "46ad9b2030989d0339001becc59ec546797c7d5b",
+  "native_library_revision": "5cea3903a352e2444c2a0ee94bd5987880980dd9",
+  "native_library_sha256": "e5df0ff32fc025e1f78beb6043a3883c57a54baf3f97ef14efb34b03f2994e74",
+  "role_runner_sha256": "a40b8d4d988dcc4383097834b06980a1970f75017a0bd0d823b77e4db52edf3a",
+  "source_revision": "414d9b1380b281b5bb3d7ff27a920ff44ab6b001",
   "source_tree_clean": true
  },
  "schema": "nirs4all-methods.campaign-failure-replay.v1",
@@ -1498,7 +1500,11 @@
       "status": "fail"
      },
      "candidate": {
-      "status": "not executed"
+      "basis": "both operands executed with the candidate",
+      "rms_ratio": 4.917077605412163e-08,
+      "score": 1.125966141629548e-05,
+      "status": "pass",
+      "within_budget": true
      },
      "left": "sdk-cpp-dev-release",
      "metric": "Maximum fold relative RMSE",
@@ -1517,7 +1523,6 @@
     "cli-methods-blas-omp",
     "cli-methods-blas-on",
     "cli-methods-cuda-on",
-    "cli-methods-dev-release",
     "cli-methods-omp-on",
     "cli-regression-js-wasm-dev-release",
     "cli-regression-octave-blas-omp",
@@ -1549,14 +1554,11 @@
     "sdk-cpp-blas-omp",
     "sdk-cpp-blas-on",
     "sdk-cpp-cuda-on",
-    "sdk-cpp-dev-release",
     "sdk-cpp-omp-on",
     "sdk-methods-blas-omp",
     "sdk-methods-blas-on",
     "sdk-methods-cuda-on",
-    "sdk-methods-dev-release",
     "sdk-methods-omp-on",
-    "sdk-reference-dev-release",
     "sdk-regression-js-wasm-dev-release",
     "sdk-regression-octave-blas-omp",
     "sdk-regression-octave-blas-on",
@@ -1592,6 +1594,13 @@
      "reproduces_archive": false,
      "role": "native"
     },
+    "cli-methods-dev-release": {
+     "archived_output_sha256": "fce5c79ad80767e239b335d921347239e73c8b2307345e68397c1288a1bfbd0d",
+     "candidate_output_sha256": "ddbc5256662d1a13ecfd13d74f956a4d435217e315bd8c55e178034e72b7c7fe",
+     "implementation": "n4m \u00b7 R",
+     "reproduces_archive": false,
+     "role": "binding"
+    },
     "cli-reference-dev-release": {
      "archived_output_sha256": "cf07ed360ac04e0ea2986fef0a2411556f2667e7c09855b07c20f2567b506397",
      "candidate_output_sha256": "cf07ed360ac04e0ea2986fef0a2411556f2667e7c09855b07c20f2567b506397",
@@ -1601,19 +1610,29 @@
     },
     "sdk-cpp-dev-release": {
      "archived_output_sha256": "fce5c79ad80767e239b335d921347239e73c8b2307345e68397c1288a1bfbd0d",
-     "executed": false,
+     "candidate_output_sha256": "ddbc5256662d1a13ecfd13d74f956a4d435217e315bd8c55e178034e72b7c7fe",
      "implementation": "n4m C++",
+     "reproduces_archive": false,
      "role": "native"
+    },
+    "sdk-methods-dev-release": {
+     "archived_output_sha256": "fce5c79ad80767e239b335d921347239e73c8b2307345e68397c1288a1bfbd0d",
+     "candidate_output_sha256": "ddbc5256662d1a13ecfd13d74f956a4d435217e315bd8c55e178034e72b7c7fe",
+     "implementation": "n4m \u00b7 R",
+     "reproduces_archive": false,
+     "role": "binding"
     },
     "sdk-reference-dev-release": {
      "archived_output_sha256": "cf07ed360ac04e0ea2986fef0a2411556f2667e7c09855b07c20f2567b506397",
-     "executed": false,
+     "candidate_output_sha256": "cf07ed360ac04e0ea2986fef0a2411556f2667e7c09855b07c20f2567b506397",
      "implementation": "plsRglm::plsRglm",
+     "reproduces_archive": true,
      "role": "reference"
     }
    },
    "routes": {
-    "cli": "paired R regression driver (cli)"
+    "cli": "archived three-arm R job (cli)",
+    "sdk": "archived three-arm R job (sdk), nirs4all R 0.8.0 from $campaign_root/r-sdk-local-lib/nirs4all"
    },
    "scenario": "poisson_glm_holdout_v1-63x12"
   },
@@ -1642,7 +1661,11 @@
       "status": "fail"
      },
      "candidate": {
-      "status": "not executed"
+      "basis": "both operands executed with the candidate",
+      "rms_ratio": 5.423884856790826e-08,
+      "score": 1.572272028274686e-05,
+      "status": "pass",
+      "within_budget": true
      },
      "left": "sdk-cpp-dev-release",
      "metric": "Maximum fold relative RMSE",
@@ -1661,7 +1684,6 @@
     "cli-methods-blas-omp",
     "cli-methods-blas-on",
     "cli-methods-cuda-on",
-    "cli-methods-dev-release",
     "cli-methods-omp-on",
     "cli-regression-js-wasm-dev-release",
     "cli-regression-octave-blas-omp",
@@ -1693,14 +1715,11 @@
     "sdk-cpp-blas-omp",
     "sdk-cpp-blas-on",
     "sdk-cpp-cuda-on",
-    "sdk-cpp-dev-release",
     "sdk-cpp-omp-on",
     "sdk-methods-blas-omp",
     "sdk-methods-blas-on",
     "sdk-methods-cuda-on",
-    "sdk-methods-dev-release",
     "sdk-methods-omp-on",
-    "sdk-reference-dev-release",
     "sdk-regression-js-wasm-dev-release",
     "sdk-regression-octave-blas-omp",
     "sdk-regression-octave-blas-on",
@@ -1736,6 +1755,13 @@
      "reproduces_archive": false,
      "role": "native"
     },
+    "cli-methods-dev-release": {
+     "archived_output_sha256": "4887ce054baf0b84542d50fe15e8bda1608dd9b9e02fcd772d8211f8e4c0d706",
+     "candidate_output_sha256": "aef77ba1d77fc53f8a651958d2ce227890426d9f50222a5a8b732b3956febb5a",
+     "implementation": "n4m \u00b7 R",
+     "reproduces_archive": false,
+     "role": "binding"
+    },
     "cli-reference-dev-release": {
      "archived_output_sha256": "c9d2c834c7d0d78a17b77de5d2054be748af6e0c174ef7cc31c556f6967677a6",
      "candidate_output_sha256": "c9d2c834c7d0d78a17b77de5d2054be748af6e0c174ef7cc31c556f6967677a6",
@@ -1745,19 +1771,29 @@
     },
     "sdk-cpp-dev-release": {
      "archived_output_sha256": "4887ce054baf0b84542d50fe15e8bda1608dd9b9e02fcd772d8211f8e4c0d706",
-     "executed": false,
+     "candidate_output_sha256": "aef77ba1d77fc53f8a651958d2ce227890426d9f50222a5a8b732b3956febb5a",
      "implementation": "n4m C++",
+     "reproduces_archive": false,
      "role": "native"
+    },
+    "sdk-methods-dev-release": {
+     "archived_output_sha256": "4887ce054baf0b84542d50fe15e8bda1608dd9b9e02fcd772d8211f8e4c0d706",
+     "candidate_output_sha256": "aef77ba1d77fc53f8a651958d2ce227890426d9f50222a5a8b732b3956febb5a",
+     "implementation": "n4m \u00b7 R",
+     "reproduces_archive": false,
+     "role": "binding"
     },
     "sdk-reference-dev-release": {
      "archived_output_sha256": "c9d2c834c7d0d78a17b77de5d2054be748af6e0c174ef7cc31c556f6967677a6",
-     "executed": false,
+     "candidate_output_sha256": "c9d2c834c7d0d78a17b77de5d2054be748af6e0c174ef7cc31c556f6967677a6",
      "implementation": "plsRglm::plsRglm",
+     "reproduces_archive": true,
      "role": "reference"
     }
    },
    "routes": {
-    "cli": "paired R regression driver (cli)"
+    "cli": "archived three-arm R job (cli)",
+    "sdk": "archived three-arm R job (sdk), nirs4all R 0.8.0 from $campaign_root/r-sdk-local-lib/nirs4all"
    },
    "scenario": "poisson_glm_holdout_v1-44x28"
   },
@@ -1803,7 +1839,11 @@
       "status": "fail"
      },
      "candidate": {
-      "status": "not executed"
+      "basis": "both operands executed with the candidate",
+      "rms_ratio": 0.001767274701504371,
+      "score": 0.8620178979822432,
+      "status": "pass",
+      "within_budget": true
      },
      "left": "sdk-cpp-dev-release",
      "metric": "Relative RMSE",
@@ -1816,7 +1856,11 @@
       "status": "fail"
      },
      "candidate": {
-      "status": "not executed"
+      "basis": "both operands executed with the candidate",
+      "rms_ratio": 0.004193201268689884,
+      "score": 25.587967074488475,
+      "status": "fail",
+      "within_budget": false
      },
      "left": "sdk-cpp-dev-release",
      "metric": "Maximum fold relative RMSE",
@@ -1825,7 +1869,14 @@
     }
    ],
    "exact_control": {
-    "archived_methods": {
+    "archived_cpp_controller": {
+     "fold_scores": [
+      0.2989077593128152,
+      31.627970051580125
+     ],
+     "heldout_score": 0.6985917401385782
+    },
+    "archived_r_binding": {
      "fold_scores": [
       0.2989077593128152,
       31.627970051580125
@@ -1833,7 +1884,14 @@
      "heldout_score": 0.6985917401385782
     },
     "arithmetic": "60-digit decimal from the exact binary64 fixture values",
-    "candidate_methods": {
+    "candidate_cpp_controller": {
+     "fold_scores": [
+      0.0001186954229809005,
+      0.0015066016212582321
+     ],
+     "heldout_score": 0.0002312942256562978
+    },
+    "candidate_r_binding": {
      "fold_scores": [
       0.0001186954229809005,
       0.0015066016212582321
@@ -1860,7 +1918,6 @@
     "cli-methods-blas-omp",
     "cli-methods-blas-on",
     "cli-methods-cuda-on",
-    "cli-methods-dev-release",
     "cli-methods-omp-on",
     "cli-regression-js-wasm-dev-release",
     "cli-regression-octave-blas-omp",
@@ -1892,14 +1949,11 @@
     "sdk-cpp-blas-omp",
     "sdk-cpp-blas-on",
     "sdk-cpp-cuda-on",
-    "sdk-cpp-dev-release",
     "sdk-cpp-omp-on",
     "sdk-methods-blas-omp",
     "sdk-methods-blas-on",
     "sdk-methods-cuda-on",
-    "sdk-methods-dev-release",
     "sdk-methods-omp-on",
-    "sdk-reference-dev-release",
     "sdk-regression-js-wasm-dev-release",
     "sdk-regression-octave-blas-omp",
     "sdk-regression-octave-blas-on",
@@ -1935,6 +1989,13 @@
      "reproduces_archive": false,
      "role": "native"
     },
+    "cli-methods-dev-release": {
+     "archived_output_sha256": "67fb93b6c1e4f0586ea1b262a4db7fda10106748712f375859e8e1a0878e59fd",
+     "candidate_output_sha256": "7a7a0d56ca3d5f25f624cbdb3681b8902ea3df7b29f64db91e1e47b2e98f392d",
+     "implementation": "n4m \u00b7 R",
+     "reproduces_archive": false,
+     "role": "binding"
+    },
     "cli-reference-dev-release": {
      "archived_output_sha256": "b4a58396e0b72a71096c1b3abe19aa5ed3563a8042b5e4da1eeebee831936d7a",
      "candidate_output_sha256": "b4a58396e0b72a71096c1b3abe19aa5ed3563a8042b5e4da1eeebee831936d7a",
@@ -1944,19 +2005,29 @@
     },
     "sdk-cpp-dev-release": {
      "archived_output_sha256": "67fb93b6c1e4f0586ea1b262a4db7fda10106748712f375859e8e1a0878e59fd",
-     "executed": false,
+     "candidate_output_sha256": "7a7a0d56ca3d5f25f624cbdb3681b8902ea3df7b29f64db91e1e47b2e98f392d",
      "implementation": "n4m C++",
+     "reproduces_archive": false,
      "role": "native"
+    },
+    "sdk-methods-dev-release": {
+     "archived_output_sha256": "67fb93b6c1e4f0586ea1b262a4db7fda10106748712f375859e8e1a0878e59fd",
+     "candidate_output_sha256": "7a7a0d56ca3d5f25f624cbdb3681b8902ea3df7b29f64db91e1e47b2e98f392d",
+     "implementation": "n4m \u00b7 R",
+     "reproduces_archive": false,
+     "role": "binding"
     },
     "sdk-reference-dev-release": {
      "archived_output_sha256": "b4a58396e0b72a71096c1b3abe19aa5ed3563a8042b5e4da1eeebee831936d7a",
-     "executed": false,
+     "candidate_output_sha256": "b4a58396e0b72a71096c1b3abe19aa5ed3563a8042b5e4da1eeebee831936d7a",
      "implementation": "kernlab kernelMatrix and pls::plsr on the centered Gram design",
+     "reproduces_archive": true,
      "role": "reference"
     }
    },
    "routes": {
-    "cli": "paired R regression driver (cli)"
+    "cli": "archived three-arm R job (cli)",
+    "sdk": "archived three-arm R job (sdk), nirs4all R 0.8.0 from $campaign_root/r-sdk-local-lib/nirs4all"
    },
    "scenario": "kernel_pls-wide-sigmoid-v1"
   },
@@ -2002,7 +2073,11 @@
       "status": "fail"
      },
      "candidate": {
-      "status": "not executed"
+      "basis": "both operands executed with the candidate",
+      "rms_ratio": 0.001767274701504371,
+      "score": 0.8620178979822432,
+      "status": "pass",
+      "within_budget": true
      },
      "left": "sdk-cpp-dev-release",
      "metric": "Relative RMSE",
@@ -2015,7 +2090,11 @@
       "status": "fail"
      },
      "candidate": {
-      "status": "not executed"
+      "basis": "both operands executed with the candidate",
+      "rms_ratio": 0.004193201268689884,
+      "score": 25.587967074488475,
+      "status": "fail",
+      "within_budget": false
      },
      "left": "sdk-cpp-dev-release",
      "metric": "Maximum fold relative RMSE",
@@ -2024,7 +2103,14 @@
     }
    ],
    "exact_control": {
-    "archived_methods": {
+    "archived_cpp_controller": {
+     "fold_scores": [
+      0.2989077593128152,
+      31.627970051580125
+     ],
+     "heldout_score": 0.6985917401385782
+    },
+    "archived_r_binding": {
      "fold_scores": [
       0.2989077593128152,
       31.627970051580125
@@ -2032,7 +2118,14 @@
      "heldout_score": 0.6985917401385782
     },
     "arithmetic": "60-digit decimal from the exact binary64 fixture values",
-    "candidate_methods": {
+    "candidate_cpp_controller": {
+     "fold_scores": [
+      0.0001186954229809005,
+      0.0015066016212582321
+     ],
+     "heldout_score": 0.0002312942256562978
+    },
+    "candidate_r_binding": {
      "fold_scores": [
       0.0001186954229809005,
       0.0015066016212582321
@@ -2059,7 +2152,6 @@
     "cli-methods-blas-omp",
     "cli-methods-blas-on",
     "cli-methods-cuda-on",
-    "cli-methods-dev-release",
     "cli-methods-omp-on",
     "cli-regression-js-wasm-dev-release",
     "cli-regression-octave-blas-omp",
@@ -2091,14 +2183,11 @@
     "sdk-cpp-blas-omp",
     "sdk-cpp-blas-on",
     "sdk-cpp-cuda-on",
-    "sdk-cpp-dev-release",
     "sdk-cpp-omp-on",
     "sdk-methods-blas-omp",
     "sdk-methods-blas-on",
     "sdk-methods-cuda-on",
-    "sdk-methods-dev-release",
     "sdk-methods-omp-on",
-    "sdk-reference-dev-release",
     "sdk-regression-js-wasm-dev-release",
     "sdk-regression-octave-blas-omp",
     "sdk-regression-octave-blas-on",
@@ -2134,6 +2223,13 @@
      "reproduces_archive": false,
      "role": "native"
     },
+    "cli-methods-dev-release": {
+     "archived_output_sha256": "67fb93b6c1e4f0586ea1b262a4db7fda10106748712f375859e8e1a0878e59fd",
+     "candidate_output_sha256": "7a7a0d56ca3d5f25f624cbdb3681b8902ea3df7b29f64db91e1e47b2e98f392d",
+     "implementation": "n4m \u00b7 R",
+     "reproduces_archive": false,
+     "role": "binding"
+    },
     "cli-reference-dev-release": {
      "archived_output_sha256": "b4a58396e0b72a71096c1b3abe19aa5ed3563a8042b5e4da1eeebee831936d7a",
      "candidate_output_sha256": "b4a58396e0b72a71096c1b3abe19aa5ed3563a8042b5e4da1eeebee831936d7a",
@@ -2143,19 +2239,29 @@
     },
     "sdk-cpp-dev-release": {
      "archived_output_sha256": "67fb93b6c1e4f0586ea1b262a4db7fda10106748712f375859e8e1a0878e59fd",
-     "executed": false,
+     "candidate_output_sha256": "7a7a0d56ca3d5f25f624cbdb3681b8902ea3df7b29f64db91e1e47b2e98f392d",
      "implementation": "n4m C++",
+     "reproduces_archive": false,
      "role": "native"
+    },
+    "sdk-methods-dev-release": {
+     "archived_output_sha256": "67fb93b6c1e4f0586ea1b262a4db7fda10106748712f375859e8e1a0878e59fd",
+     "candidate_output_sha256": "7a7a0d56ca3d5f25f624cbdb3681b8902ea3df7b29f64db91e1e47b2e98f392d",
+     "implementation": "n4m \u00b7 R",
+     "reproduces_archive": false,
+     "role": "binding"
     },
     "sdk-reference-dev-release": {
      "archived_output_sha256": "b4a58396e0b72a71096c1b3abe19aa5ed3563a8042b5e4da1eeebee831936d7a",
-     "executed": false,
+     "candidate_output_sha256": "b4a58396e0b72a71096c1b3abe19aa5ed3563a8042b5e4da1eeebee831936d7a",
      "implementation": "kernlab kernelMatrix and pls::plsr on the centered Gram design",
+     "reproduces_archive": true,
      "role": "reference"
     }
    },
    "routes": {
-    "cli": "paired R regression driver (cli)"
+    "cli": "archived three-arm R job (cli)",
+    "sdk": "archived three-arm R job (sdk), nirs4all R 0.8.0 from $campaign_root/r-sdk-local-lib/nirs4all"
    },
    "scenario": "kernel_pls-wide-sigmoid-v1-matched-routes"
   },
