@@ -2539,19 +2539,19 @@ double glm_deviance(bool poisson, const double* y, const std::vector<double>& mu
 // Mean and d mu / d eta of the Poisson log and binomial logit links, with
 // the bounds of R's poisson()$linkinv / mu.eta and the logit C helpers.
 void glm_link(bool poisson, double eta, double& mu, double& mu_eta) {
-    constexpr double kEps = std::numeric_limits<double>::epsilon();
+    constexpr double kMachineEpsilon = std::numeric_limits<double>::epsilon();
     if (poisson) {
-        mu = std::max(std::exp(eta), kEps);
+        mu = std::max(std::exp(eta), kMachineEpsilon);
         mu_eta = mu;
         return;
     }
     constexpr double kThresh = 30.0;
     if (eta < -kThresh) {
-        mu = kEps;
-        mu_eta = kEps;
+        mu = kMachineEpsilon;
+        mu_eta = kMachineEpsilon;
     } else if (eta > kThresh) {
-        mu = 1.0 - kEps;
-        mu_eta = kEps;
+        mu = 1.0 - kMachineEpsilon;
+        mu_eta = kMachineEpsilon;
     } else {
         const double e = std::exp(eta);
         const double ope = 1.0 + e;
