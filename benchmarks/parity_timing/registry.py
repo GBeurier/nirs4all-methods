@@ -6649,6 +6649,13 @@ class _OnPlsPythonReference(ReferenceAdapter):
     notes = ("Vendored Python `OnPLS` (Löfstedt & Trygg 2011), with NumPy "
              "compatibility fixes. Both implementations return the "
              "joint-component reconstruction X̂_0.")
+    # Declared OnPLS constructor options passed with every fit.
+    eps = 1e-14
+    max_iter = 1000
+
+    @property
+    def options(self) -> dict:
+        return {"eps": self.eps, "max_iter": self.max_iter}
 
     def __init__(self, n_blocks: int, n_joint: int,
                   n_unique_per_block) -> None:
@@ -6701,11 +6708,13 @@ class _OnPlsPythonReference(ReferenceAdapter):
                 if i != j:
                     pc[i, j] = self._n_joint
         oc = self._n_unique[:self._n_blocks].astype(np.int32)
-        # Tightened eps / max_iter so the NIPALS-PCA and nPLS inner
-        # loops converge well below the 1e-6 parity gate. pls4all uses
-        # the same kOnPlsTol / kOnPlsMaxIter internally.
+        # `eps` and `max_iter` are declared OnPLS options. They bound the
+        # NIPALS-PCA loops (globally joint weights and orthogonal
+        # weights); nPLS keeps the package defaults. n4m stops the same
+        # PCA loops at ||p - p_old|| < 1e-14 (kOnPlsPcaEps), so the
+        # reference uses that tolerance to compute the same operation.
         est = self._estimator(pred_comp=pc, orth_comp=oc, verbose=0,
-                              max_iter=1000, eps=1e-12)
+                              **self.options)
         est.fit([Xi.copy() for Xi in blocks])
         # X̂_0 = OnPLS.predict(blocks)[0] — shape (n, p_0).
         self._xhat_block0 = np.asarray(

@@ -214,6 +214,7 @@ def run_case(
             "language": "Python",
             "version": model.library_version,
             "library_source_sha256": model.library_source_sha256,
+            "options": dict(model.options),
             "numpy": version("numpy"),
             "scipy": version("scipy"),
         }

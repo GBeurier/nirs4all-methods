@@ -171,6 +171,7 @@ def observe(
         return model.predict(x), {
             "OnPLS": model.library_version,
             "reference_source_sha256": model.library_source_sha256,
+            "reference_options": dict(model.options),
         }
     if operator == "pls4all.so_pls_fit":
         with (
