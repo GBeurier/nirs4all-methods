@@ -88,33 +88,75 @@ def check_campaign_pages(page, published):
     with urlopen(f"{published}/_static/comparison-catalog.json") as response:
         method_count = len(json.load(response)["methods"])
     page.goto(f"{published}/")
+    primary = page.get_by_role("navigation", name="Primary")
+    expect(primary.get_by_role("link", name="Matrix")).to_be_visible()
     expect(page.locator("#method-comparison .mcard")).to_have_count(method_count)
+    expect(page.locator(".n4c-family h2").first).to_be_visible()
+    page.get_by_role("combobox", name=re.compile(r"^Verdict")).select_option("warning")
+    expect(page.locator("#method-comparison .mcard:visible")).to_have_count(2)
+    page.locator("#catalog-reset").click()
+    page.get_by_role("navigation", name="Method families").locator(
+        'button[data-family="preprocessing"]'
+    ).click()
+    expect(page.locator(".n4c-family:visible")).to_have_count(1)
     card = page.locator('[data-algo="preprocessing.baselines.beads"]')
-    expect(card.locator(".anchored-signature")).to_be_visible()
-    expect(card.locator(".anchored-reference")).to_be_visible()
+    expect(card.locator(".n4c-ident.is-n4m .n4c-logo")).to_be_visible()
+    language = card.locator(".n4c-ident.is-ref img.n4mc-lang")
+    expect(language).to_be_visible()
+    assert language.evaluate("image => image.complete && image.naturalWidth > 0")
+    expect(card.locator(".n4c-ident.is-ref")).not_to_contain_text("lam0")
+    expect(card.locator(".n4c-badge")).to_have_text(re.compile("Warning"))
+    expect(card.locator(".n4c-delta b")).to_have_count(2)
+    expect(card.locator(".n4c-time .n4c-hourglass")).to_have_count(2)
     doc_link = card.locator(".method-link")
     doc = doc_link.get_attribute("href")
     doc_link.focus()
     page.keyboard.press("Enter")
     expect(page).to_have_url(urljoin(f"{published}/", doc))
-    comparison = page.locator("details").filter(has_text="comparison").last
+    expect(primary.get_by_role("link", name="Matrix")).to_be_visible()
+    comparison = page.locator("details.n4c-doc-campaign")
     expect(comparison).to_be_attached()
     assert comparison.get_attribute("open") is None
+    expect(comparison.get_by_role("table", include_hidden=True)).to_be_hidden()
+    comparison.locator("summary").click()
+    expect(comparison.get_by_role("table")).to_be_visible()
 
     page.goto(f"{published}/")
-    card.locator(".n4mc-check-action").click()
+    card.get_by_role("link", name=re.compile("Run details")).click()
     expect(page.locator("#method-result-content")).to_be_visible()
+    page.get_by_role("combobox", name=re.compile(r"^Fixture")).select_option(
+        "authors-toolbox-gaussian"
+    )
+    page.get_by_text("Method, reference and build settings", exact=True).click()
+    settings = page.locator("#method-fixture-settings")
+    expect(settings).to_contain_text("Portable C++")
+    expect(settings).to_contain_text("max_iter")
+    expect(settings).to_contain_text("0.005")
+    expect(page.locator("#method-result-content")).not_to_contain_text(
+        re.compile(r"\b[\da-f]{40,64}\b")
+    )
     for mode in ("cli", "sdk"):
         panel = page.locator(f"[data-mode={mode}]")
-        expect(panel.locator(".campaign-detail-table tbody tr").first).to_be_visible()
+        table = panel.locator(".campaign-detail-table")
+        expect(table.locator(".is-anchor .n4c-impl-name").first).to_have_text(
+            "Portable n4m C++"
+        )
+        expect(table.locator(".is-reference .n4mc-lang").first).to_be_visible()
+        expect(table.locator(".is-binding .n4c-logo").first).to_be_visible()
         expect(panel.locator(".method-result-chart > *").first).to_be_visible()
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    page.set_viewport_size({"width": 1280, "height": 900})
 
-    page.goto(f"{published}/validation.html")
+    primary.get_by_role("link", name="Matrix").click()
     expect(page.locator("tr[data-method]")).to_have_count(method_count)
-    page.locator('tr[data-method="preprocessing.baselines.beads"] .is-caveat').first.hover()
-    expect(page.locator("#validation-tooltip")).to_contain_text(re.compile(r"Δ.*ms", re.S))
     page.locator("#validation-search").fill("beads")
     expect(page.locator("tr[data-method]:visible")).to_have_count(1)
+    warning = page.locator('tr[data-method="preprocessing.baselines.beads"] .is-caveat').first
+    warning.focus()
+    expect(page.locator("#validation-tooltip")).to_contain_text(re.compile(r"Δ.*ms", re.S))
+    page.keyboard.press("ArrowRight")
+    expect(warning).not_to_be_focused()
 
 
 

@@ -5,7 +5,20 @@
     const category = document.querySelector("#validation-category");
     const status = document.querySelector("#validation-status");
     const counter = document.querySelector("#validation-count");
+    const columns = document.querySelector("#validation-columns");
     const groups = Array.from(table.tBodies, body => ({ body, rows: Array.from(body.querySelectorAll("tr[data-status]")) }));
+    function showColumns() {
+        if (!columns) return;
+        const span = table.querySelectorAll("thead tr:last-child th").length;
+        let shown = 0;
+        for (const cell of table.querySelectorAll("[data-group]")) {
+            cell.hidden = Boolean(columns.value) && cell.dataset.group !== columns.value;
+            if (!cell.hidden && cell.closest("thead tr:last-child")) shown++;
+        }
+        for (const header of table.querySelectorAll(".n4-validation-group th")) {
+            header.colSpan = 2 + (columns.value ? shown : span);
+        }
+    }
     function filter() {
         const terms = query.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
         let count = 0;
@@ -22,10 +35,28 @@
             count += shown;
         }
         counter.textContent = `${count} ${count === 1 ? "method" : "methods"}`;
+        table.dispatchEvent(new Event("filtered"));
     }
     query.addEventListener("input", filter);
     category.addEventListener("change", filter);
     status.addEventListener("change", filter);
+    columns?.addEventListener("change", showColumns);
+    // A link such as validation.html#method.id selects that method's row.
+    function target() {
+        const id = decodeURIComponent(location.hash.slice(1));
+        const row = id && Array.from(table.querySelectorAll("tr[data-method]")).find(tr => tr.dataset.method === id);
+        if (!row) return;
+        if (row.hidden) {
+            query.value = "";
+            category.value = "";
+            status.value = "";
+            filter();
+        }
+        row.scrollIntoView({ block: "center" });
+        row.querySelector("th a")?.focus({ preventScroll: true });
+    }
+    addEventListener("hashchange", target);
+    target();
 
     const tooltip = document.querySelector("#validation-tooltip");
     if (tooltip) {
@@ -45,15 +76,31 @@
             const top = below + tooltip.offsetHeight < innerHeight ? below : bounds.top - tooltip.offsetHeight - margin;
             tooltip.style.top = `${Math.max(margin, top)}px`;
         }
+        function plain(cell, text) {
+            hide();
+            active = cell;
+            const title = document.createElement("strong");
+            title.textContent = cell.getAttribute("aria-label");
+            const note = document.createElement("span");
+            note.textContent = text;
+            tooltip.replaceChildren(title, note);
+            tooltip.hidden = false;
+            cell.setAttribute("aria-describedby", tooltip.id);
+            position(cell);
+        }
         async function show(cell) {
             clearTimeout(dismiss);
             if (active === cell) return;
+            if (!cell.dataset.measurement) {
+                plain(cell, "No comparison is recorded for this column in this mode.");
+                return;
+            }
             hide();
             active = cell;
             const method = cell.closest("tr").dataset.method;
             const [mode, ...column] = cell.dataset.measurement.split("/");
             if (!methods.has(method)) {
-                const url = `${table.dataset.measurementRoot}/${encodeURIComponent(method)}.json`;
+                const url = `${table.dataset.measurementRoot}/${encodeURIComponent(method)}.json?v=${table.dataset.revision}`;
                 methods.set(method, fetch(url).then(response => {
                     if (!response.ok) throw new Error(`HTTP ${response.status}`);
                     return response.json();
@@ -70,28 +117,122 @@
                 description = "Open the method details to load the measurements.";
             }
             if (active !== cell || !description) return;
-            tooltip.textContent = `${cell.getAttribute("aria-label")}\n${description}`;
+            const [summary, ...lines] = description.split("\n");
+            const title = document.createElement("strong");
+            title.textContent = cell.getAttribute("aria-label");
+            const note = document.createElement("span");
+            note.textContent = summary;
+            const list = document.createElement("ul");
+            for (const line of lines) {
+                const item = document.createElement("li");
+                item.textContent = line;
+                list.append(item);
+            }
+            tooltip.replaceChildren(title, note, ...(lines.length ? [list] : []));
             tooltip.hidden = false;
             cell.setAttribute("aria-describedby", tooltip.id);
             position(cell);
         }
         const scheduleHide = () => { dismiss = setTimeout(hide, 180); };
+        const cellSelector = table.classList.contains("n4c-matrix") ? ".n4-validation-led" : "[data-measurement]";
         table.addEventListener("pointerover", event => {
-            const cell = event.target.closest("[data-measurement]");
+            const cell = event.target.closest(cellSelector);
             if (cell) show(cell);
         });
         table.addEventListener("pointerout", event => {
-            const cell = event.target.closest("[data-measurement]");
+            const cell = event.target.closest(cellSelector);
             if (cell && !cell.contains(event.relatedTarget)) scheduleHide();
+        });
+        table.addEventListener("focusin", event => {
+            const cell = event.target.closest(cellSelector);
+            if (cell) show(cell);
+        });
+        table.addEventListener("focusout", event => {
+            if (event.target === active) hide();
+        });
+        document.addEventListener("keydown", event => {
+            if (event.key === "Escape" && !tooltip.hidden) hide();
         });
         tooltip.addEventListener("pointerenter", () => clearTimeout(dismiss));
         tooltip.addEventListener("pointerleave", scheduleHide);
         table.closest(".n4-validation-scroll").addEventListener("scroll", () => {
             if (!active) return;
-            if (!active.matches(":hover")) hide();
+            if (!active.matches(":hover") && document.activeElement !== active) hide();
             else if (!tooltip.hidden) position(active);
         }, { passive: true });
         window.addEventListener("resize", hide);
+    }
+
+    // Arrow keys move between visible marks; one mark at a time is in the tab order.
+    if (table.classList.contains("n4c-matrix")) {
+        const marks = row => Array.from(row.querySelectorAll(".n4-validation-led")).filter(mark => !mark.closest("[hidden]"));
+        const visibleRows = () => Array.from(table.querySelectorAll("tbody tr[data-method]")).filter(row => !row.hidden && !row.closest("[hidden]"));
+        let current = table.querySelector("tbody tr[data-method] .n4-validation-led");
+        if (current) current.tabIndex = 0;
+        function move(next) {
+            if (!next) return;
+            if (current) current.tabIndex = -1;
+            current = next;
+            current.tabIndex = 0;
+            current.focus();
+            current.scrollIntoView({ block: "nearest", inline: "nearest" });
+        }
+        table.addEventListener("focusin", event => {
+            const mark = event.target.closest(".n4-validation-led");
+            if (mark && mark !== current) {
+                if (current) current.tabIndex = -1;
+                current = mark;
+                current.tabIndex = 0;
+            }
+        });
+        const resetRoving = () => {
+            if (current && !current.closest("[hidden]")) return;
+            const first = visibleRows()[0];
+            const next = first && marks(first)[0];
+            if (current) current.tabIndex = -1;
+            current = next;
+            if (current) current.tabIndex = 0;
+        };
+        table.addEventListener("filtered", resetRoving);
+        columns?.addEventListener("change", resetRoving);
+        table.addEventListener("click", event => {
+            const mark = event.target.closest(".n4-validation-led");
+            if (mark) mark.focus();
+        });
+        table.addEventListener("keydown", event => {
+            const mark = event.target.closest(".n4-validation-led");
+            if (!mark) return;
+            const row = mark.closest("tr");
+            const rowMarks = marks(row);
+            const index = rowMarks.indexOf(mark);
+            const rows = visibleRows();
+            const rowIndex = rows.indexOf(row);
+            const vertical = offset => {
+                const target = rows[Math.max(0, Math.min(rows.length - 1, rowIndex + offset))];
+                return target && marks(target)[Math.min(index, marks(target).length - 1)];
+            };
+            const moves = {
+                ArrowRight: () => rowMarks[index + 1],
+                ArrowLeft: () => rowMarks[index - 1],
+                ArrowDown: () => vertical(1),
+                ArrowUp: () => vertical(-1),
+                PageDown: () => vertical(10),
+                PageUp: () => vertical(-10),
+                Home: () => rowMarks[0],
+                End: () => rowMarks.at(-1),
+            };
+            if (moves[event.key]) {
+                event.preventDefault();
+                move(moves[event.key]());
+            } else if (event.key === "Enter") {
+                event.preventDefault();
+                const link = row.querySelector("th a");
+                const url = new URL(link.href);
+                const [mode] = (mark.dataset.measurement || "").split("/");
+                if (mode) url.searchParams.set("mode", mode);
+                location.href = url.href;
+            }
+        });
     }
 
     const dialog = document.querySelector("#campaign-measurements");

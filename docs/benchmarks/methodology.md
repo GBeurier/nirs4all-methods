@@ -47,7 +47,7 @@ The staged AOM drivers measure all three declared calibration folds and the held
 
 Each card identifies one native n4m C++ method and its chosen independent implementation, including the language, library and callable. An original algorithm such as an AOM method can record why an external implementation is unavailable. Equation checks, invariants and fixture replays provide scientific controls. A portable C++ run has no external delta in the absence of an independent run.
 
-The card shows separate CLI and n4a scores against the chosen reference. The details retain each measured implementation, version, comparator, case result and SDK recipe checksum. An absent matched run leaves the corresponding score pending.
+The card shows separate CLI and n4a scores against the chosen reference. The run details identify the measured implementations, versions, comparators and fixture results. The downloadable campaign report contains the recipe provenance. An absent matched run leaves the corresponding score pending.
 
 When a reference has a technical replay limit, the method page describes the limit and the observation that could be made, such as a statistic for a hidden random state. A reproducible mismatch fails its recorded test unless the method page documents a reproduced numerical limitation. Build and binding conformance checks retain their actual comparator in the run details.
 
@@ -55,7 +55,7 @@ Third-party packages, bindings and compute variants are compared with portable n
 
 Third-party coverage is scoped to the operation recorded in the fixture. The column L2 normalization profile freezes the calibration norms and applies them to held-out rows. The scikit-learn MinMaxScaler comparison applies to the separate affine scaling profile. Spectral encoding also has distinct operations, with NumPy SVD for LVSE and scikit-learn NMF for GCU. The SO-PLS NumPy control reproduces the rank-one held-out prediction recipe. The fitted calibration values have their own comparison with R multiblock.
 
-In the matrix, a check means agreement within tolerance. The C++ column shows the portable anchor's measured execution time. Each comparison marker's tooltip lists the metric, delta and paired elapsed times for its fixtures.
+In the matrix, each cell holds a CLI mark and an n4a mark, and a check means agreement within tolerance. The columns are grouped by build. The C++ column of the portable build shows the portable anchor's measured execution time. Each comparison marker's tooltip lists the metric, delta and paired elapsed times for its fixtures.
 
 A substitution candidate requires matched pipeline runs for the original and replacement nodes, with explicit parameter mappings, the same materialized input values and aligned output identities. A standalone scientific control can check the output of a pipeline. It supplies no execution evidence for a reference SDK route. The `.n4a` container records the recipe and results for a run. Execution provenance determines whether it qualifies for the SDK matrix.
 
@@ -80,7 +80,9 @@ The [Kubelka–Munk transform](../methods/pp_kubelka_munk.md) uses `mdatools::pr
 (how-to-read-the-tables)=
 ## Read a method's results
 
-Select **Details** on a catalog card to see the CLI and n4a tables and charts. The fixture filter shows the corresponding observations in both modes. Each row gives the two operands, the delta and its units, the tolerance, the two timings, the result and execution identity. Select a chart point to locate its row. The method documentation links to the same details from its folded comparison section.
+Select **Run details** on a catalog card to see the CLI and n4a tables and charts. The fixture filter shows the corresponding observations in both modes. Each fixture starts with the portable C++ timing. The following rows identify the implementation, delta and units, tolerance, elapsed time and verdict. Select a chart point to locate its row. The method documentation links to the same details from its folded comparison section.
+
+Open **Method, reference and build settings** for the public callable and available parameters from the fixture recipes. The fixture filter also selects those parameters. Catalog defaults and declared fixture values have separate labels.
 
 ## Execution times
 

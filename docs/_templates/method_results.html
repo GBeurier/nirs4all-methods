@@ -2,29 +2,78 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Method run details · nirs4all Methods</title>
+<link rel="icon" href="{{ pathto('_static/brand/favicon.ico', 1) }}">
 <link rel="stylesheet" href="{{ pathto('_static/comparison-ui/browser.css', 1) }}">
-<link rel="stylesheet" href="{{ pathto('_static/comparison.css', 1) }}">
+<link rel="stylesheet" href="{{ pathto('_static/comparison.css', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}">
 <link rel="stylesheet" href="{{ pathto('_static/validation-matrix.css', 1) }}">
+<link rel="stylesheet" href="{{ pathto('_static/comparison-ui/nirs4all-default.css', 1) }}">
+<link rel="stylesheet" href="{{ pathto('_static/campaign.css', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}">
 <script src="{{ pathto('_static/comparison-ui/nirs4all-ui-browser.iife.js', 1) }}" defer></script>
-<script src="{{ pathto('_static/method-results.js', 1) }}" defer></script>
+<script src="{{ pathto('_static/campaign-ui.js', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}" defer></script>
+<script src="{{ pathto('_static/method-results.js', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}" defer></script>
 </head><body>
+<a class="skip" href="#method-results">Skip to the run details</a>
 <header class="site-header"><div class="top shell">
 <a class="brand" href="{{ pathto('index') }}"><img src="{{ pathto('_static/brand/horizontal.svg', 1) }}" alt="nirs4all Methods"></a>
-{% include 'comparison_nav.html' %}
+{% set nav_active = 'details' %}{% include 'comparison_nav.html' %}
 </div></header>
-<main class="shell" id="method-results" data-root="{{ pathto('_static', 1) }}/anchored-campaign/">
-  <div class="intro"><div><h1>Method run details</h1><p id="method-result-reference"></p></div><a id="method-result-doc" hidden>Method documentation</a></div>
-  <p id="method-result-status" role="status">Loading measurements…</p>
+<main class="shell n4c-details" id="method-results" data-root="{{ pathto('_static', 1) }}/anchored-campaign/" data-revision="{{ anchored_cache_key }}" data-assets="{{ pathto('_static/comparison-ui', 1) }}/" data-catalog="{{ pathto('index') }}" data-matrix="{{ pathto('validation') }}"{% if anchored_download %} data-download="{{ pathto('_static/anchored-campaign/measurements.json.gz', 1) }}"{% endif %}>
+  <nav class="n4c-crumbs" aria-label="Breadcrumb"><a href="{{ pathto('index') }}">Catalog</a><span aria-hidden="true">›</span><a id="method-result-family" href="{{ pathto('index') }}">Method</a><span aria-hidden="true">›</span><span id="method-result-crumb" aria-current="page">Run details</span></nav>
+  <section class="n4c-hero n4c-method-hero" aria-labelledby="method-result-title">
+    <div class="n4c-method-main">
+      <div class="n4c-method-titleline"><h1 id="method-result-title">Method run details</h1><span id="method-result-badge"></span></div>
+      <p class="n4c-ident is-n4m" id="method-result-identity" hidden></p>
+      <p class="n4c-ident is-ref" id="method-result-reference"></p>
+      <p class="n4c-note" id="method-result-notes" hidden></p>
+    </div>
+    <div class="n4c-method-actions">
+      <a class="n4c-button" id="method-result-doc" hidden>Scientific documentation</a>
+      <a class="n4c-button is-quiet" id="method-result-matrix" hidden>Matrix row</a>
+      {% if anchored_download %}<a class="n4c-button is-quiet" href="{{ pathto('_static/anchored-campaign/measurements.json.gz', 1) }}" download>Measurements (JSON, gzip)</a>{% endif %}
+    </div>
+  </section>
+  <p id="method-result-status" class="n4c-count" role="status">Loading measurements…</p>
   <div id="method-result-content" hidden>
-    <div class="n4-validation-controls"><label>Fixture <select id="method-result-fixture"><option value="">All fixtures</option></select></label>
-    <a href="{{ pathto('benchmarks/methodology') }}#shared-fixtures">Benchmark methodology</a></div>
+    <section class="n4c-summary" aria-label="Campaign summary">
+      <div class="n4c-modes is-wide" id="method-result-scores"></div>
+      <dl class="n4c-facts" id="method-result-facts"></dl>
+    </section>
+    <details class="n4c-definition" id="method-result-definition">
+      <summary>Method, reference and build settings</summary>
+      <dl id="method-result-settings"></dl>
+      <div id="method-fixture-settings"></div>
+    </details>
+    <div class="n4c-toolbar n4c-detail-filters" role="search" aria-label="Filter the runs">
+      <label>Fixture <select id="method-result-fixture"><option value="">All fixtures</option></select></label>
+      <div class="n4c-type-filter" role="group" aria-label="Implementation type" id="method-result-types"></div>
+      <label>Verdict <select id="method-result-verdict"><option value="">All verdicts</option></select></label>
+    </div>
     {% for key, label in (('cli', 'CLI'), ('sdk', 'n4a')) %}
-    <section class="method-result-mode" data-mode="{{ key }}">
-      <h2>{{ label }} runs</h2><div class="method-result-chart"></div>
-      <div class="n4-validation-scroll" role="region" aria-label="{{ label }} runs" tabindex="0">
-      <table class="campaign-detail-table"><thead><tr>{% for header in ('Fixture', 'Implementation', 'Comparator', 'Delta', 'Tolerance', 'Implementation (ms)', 'Comparator (ms)', 'Verdict', 'Timing scope and provenance') %}<th scope="col">{{ header }}</th>{% endfor %}</tr></thead><tbody></tbody></table>
+    <section class="method-result-mode n4c-mode-section" data-mode="{{ key }}" aria-labelledby="mode-{{ key }}">
+      <div class="n4c-mode-head">
+        <h2 id="mode-{{ key }}">{% if key == 'cli' %}<svg class="n4c-mode-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="2" width="14" height="12" rx="2"/><path d="m4 6 2.5 2L4 10M8.5 10.5H12"/></svg>{% else %}<img class="n4c-mode-icon" src="{{ pathto('_static/comparison-ui/brand/nirs4all-icon.svg', 1) }}" alt="" width="16" height="16">{% endif %}{{ label }} runs</h2>
+        <p>{% if key == 'cli' %}Standalone runs of each implementation on the campaign fixtures.{% else %}Each implementation runs inside a nirs4all pipeline on the same fixtures.{% endif %} Every row compares with the portable C++ anchor of this mode and fixture.</p>
+      </div>
+      <div class="method-result-chart"></div>
+      <div class="n4-validation-scroll n4c-table-scroll" role="region" aria-label="{{ label }} comparisons" tabindex="0">
+      <table class="campaign-detail-table n4c-compare">
+        <caption class="n4c-sr">{{ label }} implementations compared with portable n4m C++</caption>
+        <thead><tr>
+          <th scope="col">Implementation</th>
+          <th scope="col"><span tabindex="0" data-tip aria-describedby="tip-delta-head">Δ vs portable C++</span></th>
+          <th scope="col">Tolerance</th>
+          <th scope="col"><span tabindex="0" data-tip aria-describedby="tip-time-head">Time</span></th>
+          <th scope="col"><span tabindex="0" data-tip aria-describedby="tip-ratio-head">× C++ time</span></th>
+          <th scope="col">Verdict</th>
+        </tr></thead>
+      </table>
       </div>
     </section>{% endfor %}
-    <details id="method-result-gaps" hidden><summary>Open fixture checks</summary><ul></ul></details>
+    <span hidden id="tip-delta-head">Measured difference between this implementation and the portable C++ anchor, with its metric. The reference row compares the canonical reference with portable C++.</span>
+    <span hidden id="tip-time-head">Recorded elapsed time of this run, in milliseconds, within the timing boundary named in the implementation details.</span>
+    <span hidden id="tip-ratio-head">This run's time divided by the portable C++ time on the same fixture and mode. Above 1×, portable C++ took less time. A dash means the two runs have different timing boundaries; compare the elapsed times instead.</span>
+    <details id="method-result-gaps" class="n4c-definition" hidden><summary>Open fixture checks</summary><ul></ul></details>
   </div>
-</main></body></html>
+</main>
+<div id="n4c-tip" class="n4c-tip" role="tooltip" hidden></div>
+</body></html>

@@ -1266,3 +1266,88 @@ div.body .admonition.error .admonition-title { color: var(--crimson-text); }
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%239BEFBA' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='1.5 1.5 6 6 10.5 1.5'/%3E%3C/svg%3E");
   }
 }
+
+/* ============================================================
+   SITE NAVIGATION and folded REFERENCE CAMPAIGN summary.
+   Shared destinations with the catalog, matrix and run details.
+   ============================================================ */
+nav.n4m-sitenav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 6px;
+  margin: 0;
+  padding: 8px 12px 7px;
+  border-bottom: 1px solid var(--line-2);
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  backdrop-filter: blur(6px);
+  font-family: var(--sans);
+  font-size: 13px;
+}
+nav.n4m-sitenav a {
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--ink-2);
+  font-weight: 600;
+  text-decoration: none;
+}
+nav.n4m-sitenav a:hover { background: var(--phosphor-softer); color: var(--phosphor-deep); border-bottom: 0; }
+nav.n4m-sitenav a[aria-current] { background: var(--phosphor-soft); color: var(--phosphor-deep); }
+nav.n4m-sitenav a:focus-visible { outline: 2px solid var(--phosphor-deep); outline-offset: 2px; }
+
+div.body a.reference.external { overflow-wrap: anywhere; }
+
+details.n4c-doc-campaign {
+  margin: 12px 0 18px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--paper-2);
+  font-family: var(--sans);
+}
+details.n4c-doc-campaign > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 10px 14px;
+  cursor: pointer;
+}
+.n4c-doc-title { color: var(--ink-0); font-weight: 650; }
+.n4c-doc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px 3px 5px;
+  border-radius: 999px;
+  background: #047857;
+  color: #fff;
+  font: 800 11px/1.2 var(--sans);
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+.n4c-doc-badge > span {
+  display: inline-grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / .24);
+}
+.n4c-doc-badge.is-warning { background: #b45309; }
+.n4c-doc-badge.is-fail { background: #be123c; }
+.n4c-doc-badge:is(.is-partial, .is-pending) { background: #fff; color: var(--ink-2); border: 1px dashed var(--ink-4); }
+.n4c-doc-ref { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-2); font-size: 13px; }
+.n4c-doc-ref code { font-size: 12px; }
+.n4c-doc-lang { width: 14px; height: 14px; }
+.n4c-doc-body { padding: 0 14px 12px; }
+.n4c-doc-modes { width: 100%; }
+.n4c-doc-delta { color: var(--ink-3); font-family: var(--mono); font-size: 13px; }
+.n4c-doc-delta b { color: var(--ink-0); font-size: 17px; }
+.n4c-doc-time { display: inline-flex; align-items: center; gap: 5px; color: var(--phosphor-deep); font: 600 13px var(--mono); }
+.n4c-doc-delta small { display: block; color: var(--ink-3); font: 11.5px var(--sans); }
+.n4c-doc-meaning { margin: 10px 0 4px; color: var(--ink-2); font-size: 13px; }
+.n4c-doc-notes { margin: 6px 0; padding-left: 18px; color: var(--amber-text); font-size: 13px; }

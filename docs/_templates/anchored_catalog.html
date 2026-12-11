@@ -1,35 +1,106 @@
-<div class="intro"><div><h1>Method catalog</h1></div></div>
-<div class="n4mc-filter-bar">
-  <label>Method <input type="search" id="anchored-catalog-search" placeholder="Name, n4m signature, or reference"></label>
-  <a href="{{ pathto('benchmarks/methodology') }}#shared-fixtures">Benchmark methodology</a>
+{% set badges = {'pass': ('✓', 'Pass'), 'warning': ('!', 'Warning'), 'fail': ('×', 'Fail'), 'partial': ('◐', 'Coverage incomplete'), 'pending': ('–', 'Comparison pending')} %}
+{% set statuses = anchored_catalog | map(attribute='status') | list %}
+{% set originals = anchored_catalog | selectattr('original') | list | length %}
+{% set referenced = anchored_catalog | selectattr('reference') | list | length %}
+{% set fixtures = anchored_catalog | sum(attribute='fixtures') %}
+{% set logo = pathto('_static/comparison-ui/brand/methods-icon.svg', 1) %}
+{% set n4a_logo = pathto('_static/comparison-ui/brand/nirs4all-icon.svg', 1) %}
+{% macro hourglass() %}<svg class="n4c-hourglass" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 1.5h9M3.5 14.5h9M4.5 1.5c0 3.5 3.5 4.5 3.5 6.5S4.5 11 4.5 14.5M11.5 1.5c0 3.5-3.5 4.5-3.5 6.5s3.5 3 3.5 6.5"/></svg>{% endmacro %}
+{% macro mode_icon(key) %}{% if key == 'cli' %}<svg class="n4c-mode-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="2" width="14" height="12" rx="2"/><path d="m4 6 2.5 2L4 10M8.5 10.5H12"/></svg>{% else %}<img class="n4c-mode-icon" src="{{ n4a_logo }}" alt="" width="13" height="13">{% endif %}{% endmacro %}
+
+<section class="n4c-hero" aria-labelledby="catalog-title">
+  <div>
+    <h1 id="catalog-title">Method catalog</h1>
+    <p class="n4c-lead">Every card compares portable n4m C++ with one canonical scientific reference, as standalone CLI runs and inside n4a pipelines. Bindings, builds and other packages are in the <a href="{{ pathto('validation') }}">matrix</a> and the run details.</p>
+  </div>
+  <ul class="n4c-stats" aria-label="Campaign totals">
+    <li><strong>{{ anchored_catalog | length }}</strong> methods</li>
+    {% for key in ('pass', 'warning', 'fail', 'partial', 'pending') %}{% set count = statuses | select('equalto', key) | list | length %}{% if count %}
+    <li class="n4c-stat-status"><span class="n4c-badge is-{{ key }}"><span aria-hidden="true">{{ badges[key][0] }}</span> {{ badges[key][1] }}</span> <strong>{{ count }}</strong></li>{% endif %}{% endfor %}
+    <li><strong>{{ referenced }}</strong> with an external reference</li>
+    {% if originals %}<li><strong>{{ originals }}</strong> original n4m methods</li>{% endif %}
+    <li><strong>{{ fixtures }}</strong> fixtures</li>
+  </ul>
+</section>
+
+<div class="n4c-toolbar" role="search" aria-label="Filter methods">
+  <label class="n4c-search"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="m10.6 10.6 3.9 3.9"/></svg><span class="n4c-sr">Search methods</span>
+    <input type="search" id="anchored-catalog-search" placeholder="Search {{ anchored_catalog | length }} methods, n4m names or references — press /" autocomplete="off"></label>
+  <label>Verdict <select id="catalog-verdict"><option value="">All verdicts</option>{% for key in ('pass', 'warning', 'fail', 'partial', 'pending') %}{% set count = statuses | select('equalto', key) | list | length %}{% if count %}<option value="{{ key }}">{{ badges[key][1] }} ({{ count }})</option>{% endif %}{% endfor %}</select></label>
+  <label>Reference <select id="catalog-reference"><option value="">Any reference</option><option value="external">External reference ({{ referenced }})</option>{% if originals %}<option value="original">Original n4m method ({{ originals }})</option>{% endif %}{% if anchored_catalog | length > referenced + originals %}<option value="pending">Reference pending ({{ anchored_catalog | length - referenced - originals }})</option>{% endif %}</select></label>
+  <label>Sort <select id="catalog-sort"><option value="name">Name</option><option value="verdict">Warnings first</option><option value="speed-cli">CLI time ratio, highest first</option><option value="speed-sdk">n4a time ratio, highest first</option></select></label>
+  <button type="button" class="n4c-reset" id="catalog-reset" hidden>Reset filters</button>
 </div>
-<p id="anchored-catalog-count" role="status">{{ anchored_catalog | length }} methods</p>
-<div class="n4mc-cards anchored-cards" id="method-comparison">
-{% set labels = {'fail': 'Fail', 'warning': 'Warning', 'partial': 'Coverage incomplete', 'pending': 'Comparison pending', 'pass': 'Pass'} %}
-{% for method in anchored_catalog %}
-<article class="n4mc-card mcard" data-algo="{{ method.id | e }}" data-validation="{{ method.status }}" style="--n4mc-accent:#0f766e">
-  <header class="n4mc-card-head"><div>
-    <h3 class="n4mc-card-name"><a class="n4mc-card-open method-link" href="{{ method.documentation | e }}">{{ method.name | e }}</a></h3>
-    <code class="anchored-signature" title="{{ method.signature | e }}">{{ method.signature | e }}</code>
-  </div></header>
-  <div class="n4mc-card-comparisons">
-    <div class="n4mc-reference-frame">
-    {% if method.reference %}<span class="n4mc-reference-caption">{{ method.reference[0] | e }}</span>
-    <code class="anchored-reference">{{ method.reference[1] | e }}</code>
-    {% elif method.original %}<span title="{{ method.original_reason | e }}">Original n4m implementation</span>
-    {% else %}<span>External reference comparison pending.</span>{% endif %}
-    </div>
-    {% if method.reference %}<div class="n4mc-mode-layout">
+<nav class="n4mc-cats n4c-families" aria-label="Method families">
+  <button type="button" class="n4mc-cat" aria-pressed="true" data-family="">All <span class="n4mc-cat-count">{{ anchored_catalog | length }}</span></button>
+  {% for family in anchored_families %}<button type="button" class="n4mc-cat" aria-pressed="false" data-family="{{ family.key | e }}" style="--n4mc-accent:{{ family.accent }}"><i class="n4mc-cat-dot" aria-hidden="true"></i>{{ family.label | e }} <span class="n4mc-cat-count">{{ family.methods | length }}</span></button>{% endfor %}
+</nav>
+<div class="n4c-legend" aria-label="How to read a card">
+  <span><b>Δ</b> mean difference, portable C++ versus the reference</span>
+  <span>{{ hourglass() }} reference time ÷ portable C++ time; above 1×, C++ took less time</span>
+  <span>{{ mode_icon('cli') }} <b>CLI</b> standalone runs</span>
+  <span>{{ mode_icon('sdk') }} <b>n4a</b> nirs4all pipeline runs</span>
+  <a href="{{ pathto('benchmarks/methodology') }}#how-to-read-the-tables">Methodology</a>
+</div>
+<p id="anchored-catalog-count" class="n4c-count" role="status">{{ anchored_catalog | length }} of {{ anchored_catalog | length }} methods</p>
+
+<div id="method-comparison" class="n4c-catalog">
+{% for family in anchored_families %}
+<section class="n4c-family" data-family="{{ family.key | e }}" style="--n4mc-accent:{{ family.accent }}" aria-labelledby="family-{{ family.key | e }}">
+  <div class="n4mc-section-head n4c-family-head"><i class="n4mc-cat-bar" aria-hidden="true"></i><h2 id="family-{{ family.key | e }}">{{ family.label | e }}</h2>
+    <span class="n4c-family-count" data-total="{{ family.methods | length }}">{{ family.methods | length }} methods</span>
+    <span class="n4c-family-status">{% for key in ('pass', 'warning', 'fail', 'partial', 'pending') %}{% if family.counts[key] %}<span class="n4c-mini is-{{ key }}"><span aria-hidden="true">{{ badges[key][0] }}</span> {{ family.counts[key] }} {{ badges[key][1] | lower }}</span>{% endif %}{% endfor %}</span></div>
+  <div class="n4c-cards">
+  {% for method in family.methods %}{% set uid = method.id | replace('.', '-') %}{% set ref = method.reference_display %}
+  <article class="n4c-card mcard" id="card-{{ uid }}" data-algo="{{ method.id | e }}" data-validation="{{ method.status }}" data-family="{{ method.family | e }}"
+    data-reference="{{ 'external' if method.reference else ('original' if method.original else 'pending') }}"
+    data-name="{{ method.name | lower | e }}" data-speed-cli="{{ method.scores.cli.speed_precise[:-1] if method.scores.cli.speed_precise else '' }}" data-speed-sdk="{{ method.scores.sdk.speed_precise[:-1] if method.scores.sdk.speed_precise else '' }}"
+    data-search="{{ (method.id ~ ' ' ~ method.name ~ ' ' ~ method.family_label ~ ' ' ~ method.identity.fq_name ~ ' ' ~ (ref.full if ref else 'original')) | lower | e }}">
+    <header class="n4c-card-head">
+      <h3 class="n4c-card-title"><a class="method-link" href="{{ method.documentation | e }}" title="Scientific documentation">{{ method.name | e }}</a></h3>
+      {% set badge = badges[method.status] %}
+      {% if method.notes %}<span class="n4c-badge is-{{ method.status }}" tabindex="0" data-tip aria-describedby="tip-status-{{ uid }}"><span aria-hidden="true">{{ badge[0] }}</span> {{ badge[1] }}</span>
+      <span hidden id="tip-status-{{ uid }}">{{ badge[1] }}: {{ method.notes | join(' ') | e }}</span>
+      {% else %}<span class="n4c-badge is-{{ method.status }}"><span aria-hidden="true">{{ badge[0] }}</span> {{ badge[1] }}</span>{% endif %}
+    </header>
+    <p class="n4c-ident is-n4m"><img class="n4c-logo" src="{{ logo }}" alt="n4m" width="16" height="16"><span class="n4c-ident-text">{% if method.identity.package %}<span class="n4c-pkg">{{ method.identity.package | e }}</span><span class="n4c-sep" aria-hidden="true">·</span>{% endif %}<b>{{ method.identity.name | e }}</b></span></p>
+    {% if ref %}
+    <p class="n4c-ident is-ref" tabindex="0" data-tip aria-describedby="tip-ref-{{ uid }}"><span class="n4c-vs">vs</span>{% if ref.icon %}<img class="n4mc-lang" src="{{ pathto('_static/comparison-ui/method-languages/' ~ ref.icon ~ '.svg', 1) }}" alt="{{ ref.language | e }}" width="15" height="15">{% else %}<span class="n4c-pkg">{{ ref.language | e }}</span>{% endif %}<span class="n4c-ident-text">{% if ref.library %}<span class="n4c-pkg">{{ ref.library | e }}</span><span class="n4c-sep" aria-hidden="true">·</span>{% endif %}{% if ref.callable %}<b>{{ ref.callable | e }}</b>{% else %}<span class="n4c-desc">{{ ref.description | e }}</span>{% endif %}</span></p>
+    <span hidden id="tip-ref-{{ uid }}">Canonical reference: {{ ref.full | e }}</span>
+    {% elif method.original %}
+    <p class="n4c-ident is-original" tabindex="0" data-tip aria-describedby="tip-ref-{{ uid }}"><span class="n4c-vs">vs</span><span class="n4c-desc">Original n4m method, no external reference</span></p>
+    <span hidden id="tip-ref-{{ uid }}">{{ (method.original_reason or 'This method has no independent external implementation; portable C++ is its own reference.') | e }}</span>
+    {% else %}
+    <p class="n4c-ident is-original"><span class="n4c-vs">vs</span><span class="n4c-desc">External reference pending</span></p>
+    {% endif %}
+    {% if method.notes %}<p class="n4c-note">{{ method.notes[0] | e }}</p>{% endif %}
+    <div class="n4c-modes">
     {% for key, label in (('cli', 'CLI'), ('sdk', 'n4a')) %}{% set score = method.scores[key] %}
-    <div class="n4mc-mode-panel"><h4 class="n4mc-mode-label">{{ label }}</h4>
-      {% if score.count %}<div class="anchored-score-values"><span title="{{ score.metric or 'No comparable mean delta' }}">Δ {{ score.delta or '—' }}</span>
-      <strong title="Geometric mean of reference elapsed time divided by C++ elapsed time">{{ score.speed or '—' }}</strong></div>
-      {% else %}<span>Pending</span>{% endif %}
-    </div>{% endfor %}</div>{% endif %}
+      <div class="n4c-mode{% if score.delta_display is none and not score.speed_display %} is-empty{% endif %}" tabindex="0" data-tip aria-describedby="tip-{{ key }}-{{ uid }}">
+        <span class="n4c-mode-label">{{ mode_icon(key) }}{{ label }}</span>
+        {% if method.original %}<span class="n4c-mode-none">No external reference</span>{% else %}<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Mean delta</span> <b>{{ score.delta_display if score.delta_display is not none else '—' }}</b></span>
+        <span class="n4c-time">{{ hourglass() }}<span class="n4c-sr">Time ratio</span> {{ score.speed_display or '—' }}</span>{% endif %}
+      </div>
+      <span hidden id="tip-{{ key }}-{{ uid }}">{% if key == 'cli' %}CLI: standalone runs of each implementation.{% else %}n4a: each implementation runs inside a nirs4all pipeline.{% endif %}
+        {% if score.delta_display is not none %}Δ {{ score.delta_display }}: arithmetic mean {{ score.metric | e }} between portable C++ and the reference, over {{ score.delta_samples }} comparison{{ 's' if score.delta_samples != 1 }} on {{ score.count }} fixture{{ 's' if score.count != 1 }}.
+        {% elif method.original %}No delta: an original method has no external reference.
+        {% elif score.count %}No mean delta: the reference comparisons have no common primary metric. The details list each metric.
+        {% else %}No delta: no portable C++ versus reference comparison is recorded in this mode.{% endif %}
+        {% if score.speed_display %}Time {{ score.speed_precise }}: reference time divided by portable C++ time, geometric mean of {{ score.timed }} paired run{{ 's' if score.timed != 1 }}. Above 1×, portable C++ took less time.
+        {% elif method.original %}No time ratio without a reference.
+        {% elif score.count %}No time ratio: the reference and C++ runs have different timing boundaries.
+        {% else %}No time ratio recorded.{% endif %}</span>
+    {% endfor %}
+    </div>
+    <footer class="n4c-card-foot">
+      <span class="n4c-foot-meta">{{ method.fixtures }} fixture{{ 's' if method.fixtures != 1 }}</span>
+      <a class="n4c-details-link" href="{{ method.details | e }}" aria-label="Run details for {{ method.name | e }}">Run details <span aria-hidden="true">→</span></a>
+    </footer>
+  </article>
+  {% endfor %}
   </div>
-  <div class="anchored-card-footer"><span class="n4mc-card-status{% if method.status == 'fail' %} n4q-sev-high{% elif method.status == 'warning' %} n4q-sev-warning{% endif %}">{{ labels[method.status] }}</span>
-    <a class="n4mc-check-action" href="{{ method.details | e }}" aria-label="{{ method.name | e }} run details">Details <span aria-hidden="true">›</span></a>
-  </div>
-</article>
+</section>
 {% endfor %}
+<div class="n4c-empty" id="catalog-empty" hidden><h2>No methods match</h2><p>Try a shorter search or reset the filters.</p><button type="button" class="n4c-reset" data-reset>Reset filters</button></div>
 </div>
+<div id="n4c-tip" class="n4c-tip" role="tooltip" hidden></div>

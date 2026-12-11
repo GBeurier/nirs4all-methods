@@ -10,7 +10,15 @@ from collections import Counter
 from pathlib import Path
 from urllib.parse import urlencode
 
-from anchored_campaign import build_catalog, case_file, matrix_columns, publish_details
+from anchored_campaign import (
+    FIXTURE_SETTINGS,
+    build_catalog,
+    campaign_summary,
+    catalog_families,
+    case_file,
+    matrix_columns,
+    publish_details,
+)
 from comparison_bindings import (
     DEDICATED,
     ROLES,
@@ -421,19 +429,10 @@ def _install_method_evidence(app, views, protocols, renderer, anchor_details=Non
         if docname not in by_page:
             return
         if anchor_details is not None:
-            links = []
-            for _, _, method in by_page[docname]:
-                entry = anchor_details[method["id"]]["method"]
-                href = html.escape(entry["details"], quote=True)
-                scores = entry["scores"]
-                rows = "".join(f"<tr><th scope='row'>{label}</th><td>{score['delta'] or '—'}</td>"
-                               f"<td>{score['speed'] or '—'}</td><td>{score['count']}</td></tr>"
-                               for label, score in (("CLI", scores["cli"]), ("n4a", scores["sdk"])))
-                links.append(_raw_html(
-                    f'<details><summary>Reference campaign</summary><table><thead><tr><th>Mode</th>'
-                    f'<th>Mean delta</th><th>Reference time / C++ time</th><th>Comparisons</th>'
-                    f'</tr></thead><tbody>{rows}</tbody></table><p><a href="../{href}">Run details</a></p></details>'
-                ))
+            links = [
+                _raw_html(campaign_summary(anchor_details[method["id"]]["method"]))
+                for _, _, method in by_page[docname]
+            ]
             block = "### Benchmarks\n\n" + "\n\n".join(links) + "\n"
             source[0] = (replace_benchmark_section(source[0], block) if "### Benchmarks" in source[0]
                          else source[0] + "\n" + block)
@@ -739,6 +738,7 @@ def configure_comparison(app, docs):
     if campaign.is_file() or not (predict_path or direct_path):
         cards, anchor_details = build_catalog(docs, views["catalog"]["methods"])
         app.config.html_context["anchored_catalog"] = cards
+        app.config.html_context["anchored_families"] = catalog_families(cards)
         app.config.html_context["anchored_columns"] = matrix_columns(cards)
         app.config.html_context["anchored_download"] = campaign.is_file() and campaign.suffix == ".gz"
     direct_binding_gaps = {row["id"]: missing for group in inventory for row in group["rows"]
@@ -762,6 +762,15 @@ def configure_comparison(app, docs):
     digest.update(Path(__file__).read_bytes())
     if anchor_details is not None:
         digest.update(campaign.read_bytes() if campaign.is_file() else b"")
+        digest.update(Path(__file__).with_name("anchored_campaign.py").read_bytes())
+        settings = docs / "benchmarks" / FIXTURE_SETTINGS
+        if settings.is_file():
+            digest.update(settings.read_bytes())
+        assets = digest.copy()
+        for name in ("anchored-catalog.js", "campaign.css", "campaign-ui.js",
+                     "comparison.css", "method-results.js", "validation-matrix.js"):
+            assets.update((docs / "_static" / name).read_bytes())
+        app.config.html_context["anchored_cache_key"] = assets.hexdigest()[:12]
     if renderer.is_file():
         digest.update(renderer.read_bytes())
     app.add_config_value("methods_evidence_digest", digest.hexdigest(), "env")
@@ -835,4 +844,10 @@ def _stage_ui(package, out):
                  package / "LICENSE", package / "LICENSING.md", package / "THIRD_PARTY_NOTICES.md"):
         shutil.copyfile(path, vendor / path.name)
     shutil.copytree(package / "assets/method-languages", vendor / "method-languages", dirs_exist_ok=True)
+    # Official marks for the campaign pages: Methods identifies n4m, nirs4all the n4a mode.
+    brand = vendor / "brand"
+    brand.mkdir(exist_ok=True)
+    shutil.copyfile(package / "assets/brands/nirs4all-methods/icon.svg", brand / "methods-icon.svg")
+    shutil.copyfile(package / "assets/brand/nirs4all/icon.svg", brand / "nirs4all-icon.svg")
+    shutil.copyfile(package / "assets/styles/nirs4all-default.css", vendor / "nirs4all-default.css")
     shutil.copytree(package / "LICENSES", vendor / "LICENSES", dirs_exist_ok=True)

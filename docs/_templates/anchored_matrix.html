@@ -1,31 +1,43 @@
-{% set labels = {'pass': 'Pass', 'warning': 'Warning', 'fail': 'Fail', 'partial': 'Coverage incomplete', 'measured': 'Outside parity scope', 'executed': 'C++ run recorded', 'pending': 'Pending'} %}
-{% set styles = {'pass': 'pass', 'warning': 'caveat', 'fail': 'fail', 'partial': 'partial', 'measured': 'partial', 'executed': 'partial', 'pending': 'na'} %}
-{% set marks = {'pass': '✓', 'warning': '≈', 'fail': '×', 'partial': '◐', 'measured': '◇', 'executed': '●', 'pending': '–'} %}
-{% set width = anchored_columns | length %}
-<div class="intro"><div><h1>Validation matrix</h1><p>External reference versus portable C++. Bindings, builds and third-party packages versus portable C++ in the same execution mode.</p></div></div>
-{% if anchored_download %}<p><a href="{{ pathto('_static/anchored-campaign/measurements.json.gz', 1) }}" download>Download the campaign measurements (JSON gzip)</a></p>{% endif %}
-<div class="n4-validation-controls">
-  <label>Method <input type="search" id="validation-search" placeholder="Name, path, or family"></label>
-  <label>Family <select id="validation-category"><option value="">All families</option>{% for group in anchored_catalog | groupby('family') %}<option>{{ group.grouper | e }}</option>{% endfor %}</select></label>
-  <label>Status <select id="validation-status"><option value="">All results</option><option value="pass">Pass</option><option value="warning">Warning</option><option value="fail">Fail</option><option value="partial">Coverage incomplete</option><option value="pending">Pending</option></select></label>
+{% set labels = {'pass': 'Pass', 'warning': 'Warning', 'fail': 'Fail', 'partial': 'Coverage incomplete', 'measured': 'Outside parity scope', 'executed': 'Portable C++ run recorded', 'pending': 'Not measured'} %}
+{% set styles = {'pass': 'pass', 'warning': 'caveat', 'fail': 'fail', 'partial': 'partial', 'measured': 'scope', 'executed': 'anchor', 'pending': 'na'} %}
+{% set marks = {'pass': '✓', 'warning': '!', 'fail': '×', 'partial': '◐', 'measured': '◇', 'executed': '●', 'pending': '·'} %}
+{% set badges = {'pass': ('✓', 'Pass'), 'warning': ('!', 'Warning'), 'fail': ('×', 'Fail'), 'partial': ('◐', 'Incomplete'), 'pending': ('–', 'Pending')} %}
+{% set width = anchored_columns | sum(attribute='columns', start=[]) | length %}
+{% set statuses = anchored_catalog | map(attribute='status') | list %}
+<section class="n4c-hero" aria-labelledby="matrix-title">
+  <div>
+    <h1 id="matrix-title">Validation matrix</h1>
+    <p class="n4c-lead">Each cell pairs two marks: <b>CLI</b> on the left, <b>n4a</b> on the right. <b>Ref</b> compares portable n4m C++ with the canonical reference. Every other column compares that implementation or build with portable C++ on the same fixture, in its own mode. Hover or focus a mark for its deltas and timings.</p>
+  </div>
+  <ul class="n4c-stats" aria-label="Campaign totals">
+    <li><strong>{{ anchored_catalog | length }}</strong> methods</li>
+    {% for key in ('pass', 'warning', 'fail', 'partial', 'pending') %}{% set count = statuses | select('equalto', key) | list | length %}{% if count %}
+    <li class="n4c-stat-status"><span class="n4c-badge is-{{ key }}"><span aria-hidden="true">{{ badges[key][0] }}</span> {{ badges[key][1] }}</span> <strong>{{ count }}</strong></li>{% endif %}{% endfor %}
+    <li><strong>{{ width }}</strong> comparison columns</li>
+    {% if anchored_download %}<li><a href="{{ pathto('_static/anchored-campaign/measurements.json.gz', 1) }}" download>Download measurements (JSON, gzip)</a></li>{% endif %}
+  </ul>
+</section>
+<div class="n4c-toolbar n4-validation-controls" role="search" aria-label="Filter the matrix">
+  <label class="n4c-search"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="m10.6 10.6 3.9 3.9"/></svg><span class="n4c-sr">Search methods</span><input type="search" id="validation-search" placeholder="Method name, n4m name or family" autocomplete="off"></label>
+  <label>Family <select id="validation-category"><option value="">All families</option>{% for family in anchored_families %}<option value="{{ family.key | e }}">{{ family.label | e }}</option>{% endfor %}</select></label>
+  <label>Verdict <select id="validation-status"><option value="">All verdicts</option>{% for key in ('pass', 'warning', 'fail', 'partial', 'pending') %}{% set count = statuses | select('equalto', key) | list | length %}{% if count %}<option value="{{ key }}">{{ badges[key][1] }} ({{ count }})</option>{% endif %}{% endfor %}</select></label>
+  <label>Columns <select id="validation-columns"><option value="">All builds</option>{% for group in anchored_columns %}<option value="{{ group.key }}">{{ group.label }}</option>{% endfor %}</select></label>
 </div>
-<p class="n4-validation-legend">{% for key, name in labels.items() %}{{ marks[key] }} {{ name }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
-<p id="validation-count" role="status">{{ anchored_catalog | length }} methods</p>
+<p class="n4c-legend n4-validation-legend" aria-label="Legend"><span class="n4c-pair-key"><span class="n4c-pair" aria-hidden="true"><span class="n4-validation-led is-pass">✓</span><span class="n4-validation-led is-pass">✓</span></span> left mark <b>CLI</b>, right mark <b>n4a</b></span>{% for key in ('pass', 'warning', 'fail', 'partial', 'measured', 'executed', 'pending') %}<span><span class="n4-validation-led is-{{ styles[key] }}" aria-hidden="true">{{ marks[key] }}</span> {{ labels[key] }}</span>{% endfor %}<span class="n4c-legend-keys">Arrow keys move between marks · Enter opens the run details</span></p>
+<p id="validation-count" class="n4c-count" role="status">{{ anchored_catalog | length }} methods</p>
 <div class="n4-validation-scroll" role="region" aria-label="Validation matrix" tabindex="0">
-<table class="n4-validation-matrix" aria-label="Method validation matrix" data-measurement-root="{{ pathto('_static/anchored-campaign', 1) }}">
-<colgroup span="1"></colgroup><colgroup span="{{ width }}"></colgroup><colgroup span="{{ width }}"></colgroup>
-<thead><tr><th scope="col" rowspan="2" class="n4-validation-method">Method</th>
-<th scope="colgroup" colspan="{{ width }}">CLI</th><th scope="colgroup" colspan="{{ width }}" class="n4-validation-mode-start">n4a</th></tr>
-<tr>{% for mode in ('cli', 'sdk') %}{% for key, short, name in anchored_columns %}<th scope="col"{% if mode == 'sdk' and loop.first %} class="n4-validation-mode-start"{% endif %}><abbr title="{{ name | e }}">{{ short }}</abbr></th>{% endfor %}{% endfor %}</tr></thead>
-{% for group in anchored_catalog | groupby('family') %}<tbody data-category="{{ group.grouper | e }}">
-<tr class="n4-validation-group"><th scope="rowgroup" colspan="{{ 1 + width * 2 }}">{{ group.grouper | e }}</th></tr>
-{% for row in group.list %}<tr data-status="{{ row.status }}" data-method="{{ row.id | e }}" data-search="{{ (row.id ~ ' ' ~ row.name ~ ' ' ~ row.family) | e }}">
-<th scope="row"><a href="{{ row.details | e }}">{{ row.name | e }}</a></th>
-{% for mode in ('cli', 'sdk') %}{% for key, _, name in anchored_columns %}{% set cell = row.matrix.get(mode, {}).get(key) %}{% set status = cell.status if cell else 'pending' %}
-{% set text = name ~ ' · ' ~ labels[status] %}
-<td{% if mode == 'sdk' and loop.first %} class="n4-validation-mode-start"{% endif %}>
-<span class="n4-validation-led is-{{ styles[status] }}" role="img" aria-label="{{ text | e }}"{% if cell %} data-measurement="{{ mode }}/{{ key | e }}"{% endif %}><span aria-hidden="true">{{ marks[status] }}</span></span>
-</td>{% endfor %}{% endfor %}
+<table class="n4-validation-matrix n4c-matrix" aria-label="Method validation matrix" data-revision="{{ anchored_cache_key }}" data-measurement-root="{{ pathto('_static/anchored-campaign', 1) }}">
+<thead>
+<tr><th scope="col" rowspan="2" class="n4-validation-method">Method</th><th scope="col" rowspan="2" class="n4c-verdict-col">Verdict</th>
+{% for group in anchored_columns %}<th scope="colgroup" colspan="{{ group.columns | length }}" class="n4c-group-start" data-group="{{ group.key }}">{{ group.label }}</th>{% endfor %}</tr>
+<tr>{% for group in anchored_columns %}{% for column in group.columns %}<th scope="col" data-group="{{ group.key }}"{% if loop.first %} class="n4c-group-start"{% endif %}><span class="n4c-colhead" title="{{ column.name | e }}">{% if column.icon %}<img class="n4mc-lang" src="{{ pathto('_static/comparison-ui/method-languages/' ~ column.icon ~ '.svg', 1) }}" alt="" width="13" height="13">{% endif %}<abbr title="{{ column.name | e }}">{{ column.short }}</abbr></span></th>{% endfor %}{% endfor %}</tr>
+</thead>
+{% for family in anchored_families %}<tbody data-category="{{ family.key | e }}">
+<tr class="n4-validation-group" style="--n4mc-accent:{{ family.accent }}"><th scope="rowgroup" colspan="{{ 2 + width }}"><i class="n4mc-cat-bar" aria-hidden="true"></i>{{ family.label | e }} <small>{{ family.methods | length }} methods</small></th></tr>
+{% for row in family.methods %}<tr data-status="{{ row.status }}" data-method="{{ row.id | e }}" id="{{ row.id | e }}" data-search="{{ (row.id ~ ' ' ~ row.name ~ ' ' ~ row.family ~ ' ' ~ row.family_label ~ ' ' ~ row.identity.fq_name) | lower | e }}">
+<th scope="row"><a href="{{ row.details | e }}">{{ row.name | e }}</a><small>{{ row.identity.package | e }}{% if row.identity.package %}.{% endif %}{{ row.identity.name | e }}</small></th>
+<td class="n4c-verdict-col"><span class="n4c-badge is-{{ row.status }} is-compact"><span aria-hidden="true">{{ badges[row.status][0] }}</span> {{ badges[row.status][1] }}</span></td>
+{% for group in anchored_columns %}{% for column in group.columns %}<td data-group="{{ group.key }}"{% if loop.first %} class="n4c-group-start"{% endif %}><span class="n4c-pair">{% for mode, mode_label in (('cli', 'CLI'), ('sdk', 'n4a')) %}{% set cell = row.matrix.get(mode, {}).get(column.key) %}{% set status = cell.status if cell else 'pending' %}<span class="n4-validation-led is-{{ styles[status] }}" role="img" tabindex="-1" aria-label="{{ mode_label }} · {{ column.name | e }} · {{ labels[status] }}"{% if cell %} data-measurement="{{ mode }}/{{ column.key | e }}"{% endif %}><span aria-hidden="true">{{ marks[status] }}</span></span>{% endfor %}</span></td>{% endfor %}{% endfor %}
 </tr>{% endfor %}</tbody>{% endfor %}
 </table></div>
-<div id="validation-tooltip" class="n4-validation-tooltip" role="tooltip" hidden></div>
+<div id="validation-tooltip" class="n4-validation-tooltip n4c-tip" role="tooltip" hidden></div>

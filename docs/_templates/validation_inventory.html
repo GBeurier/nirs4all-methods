@@ -2,9 +2,14 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Validation matrix · nirs4all Methods</title>
-<link rel="stylesheet" href="{{ pathto('_static/comparison.css', 1) }}">
+{% if anchored_catalog %}<link rel="stylesheet" href="{{ pathto('_static/comparison-ui/browser.css', 1) }}">{% endif %}
+<link rel="stylesheet" href="{{ pathto('_static/comparison.css', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}">
 <link rel="stylesheet" href="{{ pathto('_static/validation-matrix.css', 1) }}">
-<script src="{{ pathto('_static/validation-matrix.js', 1) }}" defer></script>
+{% if anchored_catalog %}<link rel="icon" href="{{ pathto('_static/brand/favicon.ico', 1) }}">
+<link rel="stylesheet" href="{{ pathto('_static/comparison-ui/nirs4all-default.css', 1) }}">
+<link rel="stylesheet" href="{{ pathto('_static/campaign.css', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}">{% endif %}
+{% if anchored_catalog %}<script src="{{ pathto('_static/campaign-ui.js', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}" defer></script>{% endif %}
+<script src="{{ pathto('_static/validation-matrix.js', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}" defer></script>
 </head><body>
 <header class="site-header"><div class="top shell">
 <a class="brand" href="{{ pathto('index') }}"><img src="{{ pathto('_static/brand/horizontal.svg', 1) }}" alt="nirs4all Methods"></a>

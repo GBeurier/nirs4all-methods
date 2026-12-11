@@ -7,7 +7,9 @@
 {% if inline %}<link rel="icon" href="{{ logo }}"><style>{{ inline.styles|safe }}</style>
 {% else %}<link rel="icon" href="{{ pathto('_static/brand/favicon.ico', 1) }}">
 <link rel="stylesheet" href="{{ pathto('_static/comparison-ui/browser.css', 1) }}">
-<link rel="stylesheet" href="{{ pathto('_static/comparison.css', 1) }}">{% endif %}
+<link rel="stylesheet" href="{{ pathto('_static/comparison.css', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}">
+{% if anchored_catalog %}<link rel="stylesheet" href="{{ pathto('_static/comparison-ui/nirs4all-default.css', 1) }}">
+<link rel="stylesheet" href="{{ pathto('_static/campaign.css', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}">{% endif %}{% endif %}
 </head><body>
 <a class="skip" href="#method-comparison">Skip to method list</a>
 <header class="site-header"><div class="top shell">
@@ -18,7 +20,8 @@
 {% if anchored_catalog and not inline %}
 {% include 'anchored_catalog.html' %}
 </main>
-<script src="{{ pathto('_static/anchored-catalog.js', 1) }}" defer></script>
+<script src="{{ pathto('_static/campaign-ui.js', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}" defer></script>
+<script src="{{ pathto('_static/anchored-catalog.js', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}" defer></script>
 </body></html>
 {% else %}
 <div class="intro">

@@ -6,3 +6,12 @@
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
 {% endif %}
 {% endblock %}
+{% block header %}
+{{ super() }}
+<nav class="n4m-sitenav" aria-label="Primary">
+  <a href="{{ pathto('index') }}">Catalog</a>
+  <a href="{{ pathto('validation') }}">Matrix</a>
+  <a href="{{ pathto('about') }}"{% if pagename == 'about' %} aria-current="page"{% elif pagename != 'benchmarks/methodology' %} aria-current="true"{% endif %}>Documentation</a>
+  <a href="{{ pathto('benchmarks/methodology') }}"{% if pagename == 'benchmarks/methodology' %} aria-current="page"{% endif %}>Methodology</a>
+</nav>
+{% endblock %}
