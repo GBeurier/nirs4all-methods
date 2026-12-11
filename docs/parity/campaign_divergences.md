@@ -38,7 +38,9 @@ The tall and wide fixtures compare held-out predictions with the Python Gaussian
 
 ## OnPLS
 
-The comparison uses reconstruction of the first **calibration** block. It uses the same block widths and sample IDs as the Python OnPLS reference. At the worst coordinate the reference is `-0.017628` and the absolute difference is `1.59e-11`. This is a continuous reconstruction difference in the measured block. The fixture measures calibration reconstruction exclusively. The archived results do not isolate the first divergent fitted quantity. <a href="../method-results.html?method=models.multiblock.on_pls&amp;verdict=fail">Run details</a>
+The comparison uses reconstruction of the first **calibration** block. It uses the same block widths and sample IDs as the Python OnPLS reference. At the worst coordinate the reference is `-0.017628` and the absolute difference is `1.59e-11`. The first divergent fitted quantity is the globally joint weight matrix. The archived reference stopped its NIPALS-PCA loops at `||p - p_old|| < 1e-12`. n4m stops the same loops at `1e-14`. At the looser tolerance, the reference weights lie up to `3.6e-13` from their converged values. The orthogonal loadings and joint scores carry this difference into the reconstruction. Iterating the reference to machine precision brings it within `2.5e-14` of the unchanged native output.
+
+The current reference adapter passes `eps=1e-14` to the same `OnPLS` constructor and records that option. Replaying the archived fixture with the archived native library gives a maximum absolute difference of `2.67e-13` and a score of `0.097`. The archived verdict records the earlier reference configuration. The corrected comparison awaits a new campaign. <a href="../method-results.html?method=models.multiblock.on_pls&amp;verdict=fail">Archived run details</a>
 
 ## MomentStack
 
