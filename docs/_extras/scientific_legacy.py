@@ -780,8 +780,10 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                 '[10.1214/aoms/1177732979](https://doi.org/10.1214/aoms/1177732979).'},
  'pls_glm': {'implementation': 'One model per response column, as plsRglm with scaleX = '
                                'FALSE: Gaussian weights use the closed-form partial regression, '
-                               'Poisson and binomial weights and the final score model use IRLS '
-                               '(at most `max_iter` steps, tolerance `tol`). Predictions are the '
+                               'Poisson and binomial weights and the final score model use IRLS as '
+                               'R stats::glm.fit runs it (start, at most `max_iter` steps, stop '
+                               'when the relative deviance change is below `tol`; defaults 25 and '
+                               '1e-8, the glm.control defaults). Predictions are the '
                                'mean response $g^{-1}(\\mathbf X\\mathbf B+b_0)$.',
              'paper': 'Bastien, P., Esposito Vinzi, V. & Tenenhaus, M. (2005). *PLS generalised '
                       'linear regression*. Computational Statistics & Data Analysis 48(1), '

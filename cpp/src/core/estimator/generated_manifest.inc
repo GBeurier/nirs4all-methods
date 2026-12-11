@@ -1180,8 +1180,8 @@ const ParamSpec kParams_models_heads_pls_cox[] = {
 const std::int64_t kDefault_models_heads_pls_glm_n_components[] = {2};
 const std::int64_t kDefault_models_heads_pls_glm_family[] = {0};
 const char* const kChoices_models_heads_pls_glm_family[] = {"gaussian", "poisson", "binomial"};
-const std::int64_t kDefault_models_heads_pls_glm_max_iter[] = {100};
-const double kDefault_models_heads_pls_glm_tol[] = {1e-10};
+const std::int64_t kDefault_models_heads_pls_glm_max_iter[] = {25};
+const double kDefault_models_heads_pls_glm_tol[] = {1e-08};
 const ParamSpec kParams_models_heads_pls_glm[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_heads_pls_glm_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"family", N4M_METHOD_PARAM_ENUM, true, kDefault_models_heads_pls_glm_family, nullptr, 1, kNaN, kNaN, kChoices_models_heads_pls_glm_family, 3, false, true},

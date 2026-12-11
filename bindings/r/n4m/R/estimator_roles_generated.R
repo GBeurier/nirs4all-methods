@@ -1120,7 +1120,7 @@ n4m_pls_cox <- function(n_components = 2L, max_iter = 50L, tol = 1e-10) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_pls_glm <- function(n_components = 2L, family = "gaussian", max_iter = 100L, tol = 1e-10) {
+n4m_pls_glm <- function(n_components = 2L, family = "gaussian", max_iter = 25L, tol = 1e-08) {
   .n4m_estimator("models.heads.pls_glm", c("regressor"), list(n_components = n_components, family = family, max_iter = max_iter, tol = tol))
 }
 

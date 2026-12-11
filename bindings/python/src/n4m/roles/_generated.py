@@ -3129,8 +3129,8 @@ class PLSGLM(NativeRegressor):
         *,
         n_components=2,
         family="gaussian",
-        max_iter=100,
-        tol=1e-10,
+        max_iter=25,
+        tol=1e-08,
     ) -> None:
         self.n_components = n_components
         self.family = family

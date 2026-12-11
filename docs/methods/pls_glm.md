@@ -36,7 +36,7 @@ Weights come from one GLM fit per column and component, so the Poisson and binom
 
 ### Implementation
 
-One model per response column, as plsRglm with scaleX = FALSE: Gaussian weights use the closed-form partial regression, Poisson and binomial weights and the final score model use IRLS (at most `max_iter` steps, tolerance `tol`). Predictions are the mean response $g^{-1}(\mathbf X\mathbf B+b_0)$.
+One model per response column, as plsRglm with scaleX = FALSE: Gaussian weights use the closed-form partial regression, Poisson and binomial weights and the final score model use IRLS as R stats::glm.fit runs it (start, at most `max_iter` steps, stop when the relative deviance change is below `tol`; defaults 25 and 1e-8, the glm.control defaults). Predictions are the mean response $g^{-1}(\mathbf X\mathbf B+b_0)$.
 
 ### Sources and provenance
 

@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+### Changed
+
+- `models.heads.pls_glm` and `n4m_estimators_pls_glm_fit` run the Poisson and
+  binomial IRLS fits as R `stats::glm.fit` does under plsRglm: start
+  `mu = y + 0.1` (Poisson) or `(y + 0.5) / 2` (binomial), and stop when the
+  relative deviance change falls below `tol`. The defaults of `max_iter` and
+  `tol` become 25 and `1e-8`, the `glm.control` values. Poisson and binomial
+  fits therefore reproduce plsRglm's early-stopped iterates instead of the fully
+  converged maximum likelihood estimate. Their predictions change by up to about
+  `1e-8` relative. Gaussian fits are unchanged.
+
 ### Fixed
 
 - Keep the precision of saturated sigmoid kernel PLS. When the mean Gram entry

@@ -298,9 +298,9 @@ N4M_API n4m_status_t n4m_estimators_pls_fit(
 /* PLS-GLM (§5): PLS generalized linear regression (Bastien, Esposito
  * Vinzi & Tenenhaus 2005, plsRglm with scaleX = FALSE), one model per Y
  * column: Gaussian identity link, or Poisson log link when `poisson` is
- * nonzero (Y >= 0). `cfg` supplies n_components; IRLS runs at most 100
- * steps with tolerance 1e-10 (the estimator role `models.heads.pls_glm`
- * also offers the binomial logit family and both settings). The result
+ * nonzero (Y >= 0). `cfg` supplies n_components; IRLS is R glm.fit as plsRglm runs it
+ * (at most 25 steps, relative deviance change 1e-8; the estimator role
+ * `models.heads.pls_glm` also offers the binomial logit family and both settings). The result
  * contains:
  *   "coefficients"  (n_features x n_targets) linear-predictor coefficients
  *   "intercept"     (1 x n_targets)

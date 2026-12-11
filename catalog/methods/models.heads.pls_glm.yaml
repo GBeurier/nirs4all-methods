@@ -49,11 +49,11 @@ estimator:
       recorded: true
     - name: "max_iter"
       type: "int"
-      default: 100
+      default: 25
       min: 1
     - name: "tol"
       type: "double"
-      default: 1e-10
+      default: 1e-8
       min: 0.0
 fq_name: "n4m.estimators.regression.glm.pls_glm"
 leaf: "pls_glm"

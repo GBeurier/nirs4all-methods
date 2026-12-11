@@ -3654,9 +3654,9 @@ export interface PLSGLMParams {
     n_components?: number;
     /** Default "gaussian". */
     family?: "gaussian" | "poisson" | "binomial";
-    /** Default 100. */
+    /** Default 25. */
     max_iter?: number;
-    /** Default 1e-10. */
+    /** Default 1e-08. */
     tol?: number;
 }
 

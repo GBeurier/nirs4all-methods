@@ -2521,10 +2521,52 @@ double glm_mean(GlmFamily family, double eta) {
     return eta;
 }
 
+// y log(y / mu), 0 at y = 0 (R's y_log_y).
+double y_log_y(double y, double mu) {
+    return y != 0.0 ? y * std::log(y / mu) : 0.0;
+}
+
+// Deviance of the Poisson / binomial mean `mu` (R's family dev.resids sum).
+double glm_deviance(bool poisson, const double* y, const std::vector<double>& mu) {
+    double dev = 0.0;
+    for (std::size_t i = 0; i < mu.size(); ++i) {
+        dev += poisson ? (y[i] > 0.0 ? y[i] * std::log(y[i] / mu[i]) - (y[i] - mu[i]) : mu[i])
+                       : y_log_y(y[i], mu[i]) + y_log_y(1.0 - y[i], 1.0 - mu[i]);
+    }
+    return 2.0 * dev;
+}
+
+// Mean and d mu / d eta of the Poisson log and binomial logit links, with
+// the bounds of R's poisson()$linkinv / mu.eta and the logit C helpers.
+void glm_link(bool poisson, double eta, double& mu, double& mu_eta) {
+    constexpr double kEps = std::numeric_limits<double>::epsilon();
+    if (poisson) {
+        mu = std::max(std::exp(eta), kEps);
+        mu_eta = mu;
+        return;
+    }
+    constexpr double kThresh = 30.0;
+    if (eta < -kThresh) {
+        mu = kEps;
+        mu_eta = kEps;
+    } else if (eta > kThresh) {
+        mu = 1.0 - kEps;
+        mu_eta = kEps;
+    } else {
+        const double e = std::exp(eta);
+        const double ope = 1.0 + e;
+        mu = e / ope;
+        mu_eta = e / (ope * ope);
+    }
+}
+
 // GLM coefficients of y on `design` (n x m row-major, intercept column
 // first): one least-squares solve for the Gaussian identity link, IRLS for
-// Poisson log and binomial logit, started as the n4m reference (Poisson) and
-// R glm (binomial) start. False when a weighted design is rank deficient.
+// Poisson log and binomial logit as R stats::glm.fit runs it, the fit plsRglm
+// uses: start mu = y + 0.1 (Poisson) or (y + 0.5) / 2 (binomial), at most
+// `max_iter` steps (glm.control maxit), stopping once the deviance changes by
+// less than `tol` relative to |deviance| + 0.1 (glm.control epsilon). False
+// when a weighted design is rank deficient.
 bool glm_fit(GlmFamily family, const std::vector<double>& design, std::size_t n, std::size_t m,
              const double* y, std::int32_t max_iter, double tol, std::vector<double>& beta) {
     if (family == GlmFamily::Gaussian) {
@@ -2532,38 +2574,32 @@ bool glm_fit(GlmFamily family, const std::vector<double>& design, std::size_t n,
         std::vector<double> b(y, y + n);
         return least_squares(A, n, m, b, beta);
     }
-    constexpr double kMuFloor = 1e-12;
     const bool poisson = family == GlmFamily::Poisson;
-    double y_mean = 0.0;
-    for (std::size_t i = 0; i < n; ++i) y_mean += y[i];
-    y_mean /= static_cast<double>(n);
-    std::vector<double> mu(n), eta(n);
+    std::vector<double> mu(n), mu_eta(n), eta(n);
     for (std::size_t i = 0; i < n; ++i) {
-        mu[i] = poisson ? std::max((std::max(y[i], 0.0) + y_mean) / 2.0, kMuFloor)
-                        : (y[i] + 0.5) / 2.0;
-        eta[i] = poisson ? std::log(mu[i]) : std::log(mu[i] / (1.0 - mu[i]));
+        const double start = poisson ? y[i] + 0.1 : (y[i] + 0.5) / 2.0;
+        eta[i] = poisson ? std::log(start) : std::log(start / (1.0 - start));
+        glm_link(poisson, eta[i], mu[i], mu_eta[i]);
     }
-    beta.assign(m, 0.0);
-    std::vector<double> A(n * m), z(n), next;
+    double dev_old = glm_deviance(poisson, y, mu);
+    std::vector<double> A(n * m), z(n);
     for (std::int32_t it = 0; it < max_iter; ++it) {
         for (std::size_t i = 0; i < n; ++i) {
-            const double w = poisson ? mu[i] : mu[i] * (1.0 - mu[i]);
-            const double sw = std::sqrt(w);
-            z[i] = (eta[i] + (y[i] - mu[i]) / w) * sw;
-            for (std::size_t c = 0; c < m; ++c) A[i * m + c] = design[i * m + c] * sw;
+            const double variance = poisson ? mu[i] : mu[i] * (1.0 - mu[i]);
+            const double w = std::sqrt(mu_eta[i] * mu_eta[i] / variance);
+            z[i] = (eta[i] + (y[i] - mu[i]) / mu_eta[i]) * w;
+            for (std::size_t c = 0; c < m; ++c) A[i * m + c] = design[i * m + c] * w;
         }
-        if (!least_squares(A, n, m, z, next)) return false;
-        double step = 0.0;
-        for (std::size_t c = 0; c < m; ++c) step = std::max(step, std::fabs(next[c] - beta[c]));
-        beta.swap(next);
-        if (step < tol) break;
+        if (!least_squares(A, n, m, z, beta)) return false;
         for (std::size_t i = 0; i < n; ++i) {
             double e = 0.0;
             for (std::size_t c = 0; c < m; ++c) e += design[i * m + c] * beta[c];
             eta[i] = e;
-            mu[i] = poisson ? std::max(glm_mean(family, e), kMuFloor)
-                            : std::min(std::max(glm_mean(family, e), kMuFloor), 1.0 - kMuFloor);
+            glm_link(poisson, e, mu[i], mu_eta[i]);
         }
+        const double dev = glm_deviance(poisson, y, mu);
+        if (std::fabs(dev - dev_old) / (std::fabs(dev) + 0.1) < tol) break;
+        dev_old = dev;
     }
     return true;
 }

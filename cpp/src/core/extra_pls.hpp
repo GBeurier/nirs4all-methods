@@ -160,8 +160,11 @@ struct PlsGlmResult {
 // X_j in the GLM of y on (1, t_1..t_{k-1}, X_j) (Gaussian: closed-form
 // partial regression; Poisson log / binomial logit: IRLS), normalized;
 // X is deflated on each score. The final GLM on (1, T) is folded back to
-// the input scale through W (P'W)^{-1}. IRLS stops after `max_iter` steps
-// or when no coefficient moves by `tol`.
+// the input scale through W (P'W)^{-1}. Every IRLS fit follows R
+// stats::glm.fit, which plsRglm calls with the default glm.control: start
+// mu = y + 0.1 (Poisson) or (y + 0.5) / 2 (binomial), stop after `max_iter`
+// steps (maxit, 25) or once |dev - dev_old| / (|dev| + 0.1) < `tol`
+// (epsilon, 1e-8).
 [[nodiscard]] n4m_status_t fit_pls_glm(
     Context& ctx,
     std::int32_t n_components,

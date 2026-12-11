@@ -2677,7 +2677,7 @@ N4M_API n4m_status_t n4m_estimators_pls_glm_fit(
             *as_core(ctx), as_core(cfg)->n_components,
             poisson != 0 ? ::n4m::core::GlmFamily::Poisson
                          : ::n4m::core::GlmFamily::Gaussian,
-            100, 1e-10, *X, *Y, res);
+            25, 1e-8, *X, *Y, res);
         if (status != N4M_OK) return status;
 
         auto handle = std::make_unique<n4m_method_result_s>();
