@@ -63,9 +63,24 @@
       <span hidden id="tip-status-{{ uid }}">{{ badge[1] }}: {{ method.notes | join(' ') | e }}</span>
       {% else %}<span class="n4c-badge is-{{ method.status }}"><span aria-hidden="true">{{ badge[0] }}</span> {{ badge[1] }}</span>{% endif %}
     </header>
-    <p class="n4c-ident is-n4m"><img class="n4c-logo" src="{{ logo }}" alt="n4m" width="16" height="16"><span class="n4c-ident-text">{% if method.identity.package %}<span class="n4c-pkg">{{ method.identity.package | e }}</span><span class="n4c-sep" aria-hidden="true">·</span>{% endif %}<b>{{ method.identity.name | e }}</b></span></p>
+    <p class="n4c-ident is-n4m">
+      <img class="n4c-logo" src="{{ logo }}" alt="n4m" width="16" height="16">
+      <span class="n4c-ident-text">
+        {% if method.identity.package %}<span class="n4c-pkg">{{ method.identity.package | e }}</span>{% endif %}
+        <b>{{ method.identity.name | e }}</b>
+      </span>
+    </p>
     {% if ref %}
-    <p class="n4c-ident is-ref" tabindex="0" data-tip aria-describedby="tip-ref-{{ uid }}"><span class="n4c-vs">vs</span>{% if ref.icon %}<img class="n4mc-lang" src="{{ pathto('_static/comparison-ui/method-languages/' ~ ref.icon ~ '.svg', 1) }}" alt="{{ ref.language | e }}" width="15" height="15">{% else %}<span class="n4c-pkg">{{ ref.language | e }}</span>{% endif %}<span class="n4c-ident-text">{% if ref.library %}<span class="n4c-pkg">{{ ref.library | e }}</span><span class="n4c-sep" aria-hidden="true">·</span>{% endif %}{% if ref.callable %}<b>{{ ref.callable | e }}</b>{% else %}<span class="n4c-desc">{{ ref.description | e }}</span>{% endif %}</span></p>
+    <p class="n4c-ident is-ref" tabindex="0" data-tip aria-describedby="tip-ref-{{ uid }}">
+      <span class="n4c-vs">vs</span>
+      {% if ref.icon %}<img class="n4mc-lang" src="{{ pathto('_static/comparison-ui/method-languages/' ~ ref.icon ~ '.svg', 1) }}" alt="{{ ref.language | e }}" width="15" height="15">{% endif %}
+      <span class="n4c-ident-text">
+        {% if ref.library or not ref.icon %}
+        <span class="n4c-pkg">{% if not ref.icon %}{{ ref.language | e }}{% if ref.library %} · {% endif %}{% endif %}{{ ref.library | default('', true) | e }}</span>
+        {% endif %}
+        {% if ref.callable %}<b>{{ ref.callable | e }}</b>{% else %}<span class="n4c-desc">{{ ref.description | e }}</span>{% endif %}
+      </span>
+    </p>
     <span hidden id="tip-ref-{{ uid }}">Canonical reference: {{ ref.full | e }}</span>
     {% elif method.original %}
     <p class="n4c-ident is-original" tabindex="0" data-tip aria-describedby="tip-ref-{{ uid }}"><span class="n4c-vs">vs</span><span class="n4c-desc">Original n4m method, no external reference</span></p>

@@ -86,19 +86,18 @@ body { background: var(--n4-color-bg, #faf7f0); }
 .n4c-card-title { margin: 0; min-width: 0; font: 650 14.5px/1.3 var(--c-display); letter-spacing: -.005em; }
 .n4c-card-title a { color: var(--c-text); text-decoration: none; }
 .n4c-card-title a:hover { color: var(--c-primary-deep); text-decoration: underline; text-decoration-thickness: 1px; }
-.n4c-ident { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0; color: var(--c-muted); font: 12.5px/1.35 var(--c-mono); }
-.n4c-ident-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.n4c-ident { display: flex; align-items: flex-start; gap: 6px; min-width: 0; margin: 0; color: var(--c-muted); font: 12.5px/1.35 var(--c-mono); overflow-wrap: anywhere; }
+.n4c-ident-text { display: grid; gap: 2px; min-width: 0; }
 .n4c-ident b { color: var(--c-text); font-weight: 680; }
 .n4c-pkg { color: var(--c-muted); }
-.n4c-sep { margin: 0 4px; color: #94a3b8; }
 .n4c-logo { flex: none; width: 16px; height: 16px; border-radius: 3px; }
-.n4c-ident .n4mc-lang { width: 15px; height: 15px; }
+.n4c-ident .n4mc-lang { flex: none; width: 15px; height: 15px; }
 .n4c-ident:is(.is-ref, .is-original) { width: fit-content; max-width: 100%; padding: 4px 9px 4px 6px; border-radius: 6px; background: var(--c-scope-soft); color: #4338ca; }
 .n4c-ident.is-ref b { color: #312e81; }
 .n4c-ident.is-ref .n4c-pkg { color: #4f46e5; }
 .n4c-ident.is-original { background: #f1f5f9; color: #475569; }
 .n4c-ident[data-tip] { cursor: help; }
-.n4c-vs { flex: none; color: #6366f1; font: 800 9.5px/1 var(--c-sans); letter-spacing: .07em; text-transform: uppercase; }
+.n4c-vs { flex: none; padding-top: 3px; color: #6366f1; font: 800 9.5px/1 var(--c-sans); letter-spacing: .07em; text-transform: uppercase; }
 .n4c-ident.is-original .n4c-vs { color: #64748b; }
 .n4c-desc { font-family: var(--c-sans); }
 .n4c-note { display: -webkit-box; margin: 0; overflow: hidden; padding: 6px 9px; border-left: 3px solid var(--c-warn); border-radius: 0 6px 6px 0; background: var(--c-warn-soft); color: #78350f; font-size: 12px; line-height: 1.4; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }

@@ -332,15 +332,17 @@
         root.querySelector("#method-result-badge").innerHTML = badge(card.status);
         if (card.identity) {
             const identity = root.querySelector("#method-result-identity");
-            identity.innerHTML = `${logo()}<span class="n4c-ident-text">${card.identity.package ? `<span class="n4c-pkg">${escape(card.identity.package)}</span><span class="n4c-sep" aria-hidden="true">·</span>` : ""}<b>${escape(card.identity.name)}</b></span>`;
+            const packageLabel = card.identity.package ? `<span class="n4c-pkg">${escape(card.identity.package)}</span>` : "";
+            identity.innerHTML = `${logo()}<span class="n4c-ident-text">${packageLabel}<b>${escape(card.identity.name)}</b></span>`;
             identity.hidden = false;
         }
         const reference = root.querySelector("#method-result-reference");
         const ref = card.reference_display;
         if (ref) {
             const description = tip(`Canonical reference: ${ref.full}`);
+            const library = [ref.icon ? null : ref.language, ref.library].filter(Boolean).join(" · ");
             reference.innerHTML = `<span class="n4c-vs">vs</span>${icon(ref.icon, ref.language)}<span class="n4c-ident-text">`
-                + (ref.library ? `<span class="n4c-pkg">${escape(ref.library)}</span><span class="n4c-sep" aria-hidden="true">·</span>` : "")
+                + (library ? `<span class="n4c-pkg">${escape(library)}</span>` : "")
                 + (ref.callable ? `<b>${escape(ref.callable)}</b>` : `<span class="n4c-desc">${escape(ref.description)}</span>`)
                 + `</span>${description.span}`;
             reference.tabIndex = 0;

@@ -92,6 +92,23 @@ def check_campaign_pages(page, published):
     expect(primary.get_by_role("link", name="Matrix")).to_be_visible()
     expect(page.locator("#method-comparison .mcard")).to_have_count(method_count)
     expect(page.locator(".n4c-family h2").first).to_be_visible()
+    page.set_viewport_size({"width": 320, "height": 844})
+    long_name = page.locator('[data-algo="preprocessing.orthogonalization.osc"]')
+    identities = long_name.locator(".n4c-ident-text")
+    expect(identities).to_have_count(2)
+    for identity in identities.all():
+        assert identity.evaluate("""element => {
+            const library = element.querySelector('.n4c-pkg').getBoundingClientRect();
+            const method = element.querySelector('b');
+            const text = document.createRange();
+            text.selectNodeContents(method);
+            const bounds = method.getBoundingClientRect();
+            return bounds.top >= library.bottom && [...text.getClientRects()].every(
+                line => line.left >= bounds.left - 1 && line.right <= bounds.right + 1
+            );
+        }""")
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    page.set_viewport_size({"width": 1280, "height": 900})
     page.get_by_role("combobox", name=re.compile(r"^Verdict")).select_option("warning")
     expect(page.locator("#method-comparison .mcard:visible")).to_have_count(2)
     page.locator("#catalog-reset").click()
