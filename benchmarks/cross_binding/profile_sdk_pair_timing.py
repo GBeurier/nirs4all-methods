@@ -48,11 +48,11 @@ def _wrap(owner, name, clock, label, shape_of=None, when=None):
     def wrapper(*args, **kwargs):
         if when is not None and not when():
             return original(*args, **kwargs)
+        shape = shape_of(args) if shape_of else None
         started = perf_counter()
         try:
             return original(*args, **kwargs)
         finally:
-            shape = shape_of(args) if shape_of else None
             clock.add(label, (perf_counter() - started) * 1000, shape)
 
     setattr(owner, name, wrapper)
