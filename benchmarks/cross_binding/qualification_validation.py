@@ -1,0 +1,259 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+"""Numerical acceptance from the arrays observed in a qualification run."""
+
+import math
+
+import numpy as np
+
+from benchmarks.parity_timing._comparator import rms
+
+POLICY = "nirs4all-methods.output-budgets.v1"
+COORDINATES = (
+    "sample_ids",
+    "axis",
+    "axis_unit",
+    "selected_axis",
+    "selected_axis_unit",
+    "selected_columns",
+)
+DISCRETE_METRICS = {
+    "membership differences",
+    "order differences",
+    "Selected column differences",
+    "Different class labels",
+    "Partition or condensed tree mismatches",
+    "Nonfinite output mismatches",
+}
+
+
+def budget(actual, expected, *, exact=False, single_precision=False, prediction=False):
+    """Return the worst elementwise error as a fraction of its allowed error."""
+    a, b = np.asarray(actual), np.asarray(expected)
+    if a.ndim == 1 and b.shape == (a.size, 1):
+        a = a[:, None]
+    if b.ndim == 1 and a.shape == (b.size, 1):
+        b = b[:, None]
+    if a.shape != b.shape:
+        raise ValueError(f"Different output shapes: {a.shape} and {b.shape}")
+    if a.dtype.kind in "biu" and b.dtype.kind in "biu":
+        return exact_budget(np.array_equal(a, b), "exact")
+    a, b = a.astype(np.float64), b.astype(np.float64)
+    finite = np.isfinite(b)
+    if not np.array_equal(np.isfinite(a), finite) or not np.array_equal(
+        a[~finite], b[~finite], equal_nan=True
+    ):
+        raise ValueError("Different missing or non-finite output values")
+    if exact:
+        word = np.uint32 if single_precision else np.uint64
+        storage = np.float32 if single_precision else np.float64
+        return exact_budget(
+            np.array_equal(
+                a[finite].astype(storage).view(word),
+                b[finite].astype(storage).view(word),
+            ),
+            "bitwise",
+        )
+    a, b = a[finite], b[finite]
+    atol, rtol = (5e-7, 1e-6) if single_precision else (1e-12, 1e-10)
+    with np.errstate(over="ignore", invalid="ignore"):
+        diff = np.abs(a - b)
+        ratio = float((diff / (atol + rtol * np.abs(b))).max(initial=0))
+    result = {"rule": "absolute-relative", "atol": atol, "rtol": rtol}
+    if prediction and b.size:
+        rms_rtol = max(1e-8, rtol)
+        rms_ratio = rms(diff) / (atol + rms_rtol * rms(b))
+        result.update(rms_rtol=rms_rtol, rms_ratio=finite_score(rms_ratio))
+        ratio = max(ratio, rms_ratio)
+    return {
+        **result,
+        "score": finite_score(ratio),
+        "within_budget": math.isfinite(ratio) and ratio <= 1,
+    }
+
+
+def finite_score(score):
+    return score if math.isfinite(score) else None
+
+
+def exact_budget(passed, rule):
+    return {
+        "rule": rule,
+        "score": 0.0 if passed else None,
+        "within_budget": bool(passed),
+    }
+
+
+def declared_budget(edge):
+    """Keep the original typed comparator for statistical or structural evidence."""
+    limit = edge.get("atol")
+    result = {
+        "rule": "declared",
+        "score": None,
+        "within_budget": edge["status"] == "pass",
+    }
+    if limit is not None:
+        result["atol"] = limit
+    return result
+
+
+def observation_fields(output):
+    if isinstance(output, list):
+        return {value["name"]: value for value in output}
+    if "fields" in output:
+        return {
+            name: {**value, "sample_ids": output.get("field_sample_ids", {}).get(name)}
+            for name, value in output["fields"].items()
+        }
+    if "linear_risk" in output:
+        return {"linear_risk": {**output, "values": output["linear_risk"]}}
+    return {output.get("name", "values"): output}
+
+
+def field_pair(left, right, metric):
+    if (
+        isinstance(left, dict)
+        and isinstance(right, dict)
+        and left.get("operation") == right.get("operation")
+        and left.get("operation")
+        in {"pca", "pca_resolved", "summary", "factor_association"}
+        and left.get("comparison_tolerance") is None
+        and right.get("comparison_tolerance") is None
+    ):
+        from benchmarks.cross_binding.diagnostics_live_evidence import comparison_fields
+        from benchmarks.cross_binding.pipeline_qualification import diagnostic_fields
+
+        arrays = comparison_fields(
+            left["operation"], diagnostic_fields(left), diagnostic_fields(right)
+        )
+        field = metric.split(" · ", 1)[0]
+        if all(field in block for block in arrays):
+            return [
+                {"values": block[field], "dtype": block[field].dtype.name}
+                for block in arrays
+            ]
+    fields = [observation_fields(output) for output in (left, right)]
+    if metric.startswith("Linear risk score"):
+        field = "linear_risk"
+    elif metric in ("Mixed target absolute error", "Parent weight absolute error"):
+        field = "y" if metric.startswith("Mixed target") else "parent_weights"
+        return [
+            {
+                **output,
+                "values": output[field],
+                "dtype": output.get("dtype") if field == "y" else "float64",
+            }
+            for output in (left, right)
+        ]
+    elif metric.startswith("Maximum absolute error · "):
+        field = metric.split(" · ", 1)[1]
+    else:
+        field = metric.split(" · ", 1)[0].removesuffix(" absolute error")
+    if all(field in block for block in fields):
+        return [block[field] for block in fields]
+    if all(len(block) == 1 for block in fields):
+        return [next(iter(block.values())) for block in fields]
+    return None
+
+
+def qualified_edge(edge, left, right, *, method=None):
+    """Score only like-for-like output. Use the reviewed comparator for structural controls."""
+    status = edge["status"]
+    if status == "measured":
+        return {**edge, "validation": {"rule": "measurement-only"}}
+    metric = edge.get("metric", "Maximum absolute error")
+    name = metric.split(" · ", 1)[0]
+    if (name in DISCRETE_METRICS or name == "degrees_and_label_counts") and edge.get(
+        "atol"
+    ) == 0:
+        result = exact_budget(edge.get("delta") == 0, "exact")
+    elif (
+        "hdbscan_structural_or_scaled_error" in metric
+        or "monte_carlo" in metric
+        or (method == "model_selection.mixed_effects" and right["role"] == "reference")
+        or status == "fail"
+    ):
+        result = declared_budget(edge)
+    else:
+        try:
+            result = score_output(edge, left, right, metric)
+        except ValueError as error:
+            result = {**exact_budget(False, "output-contract"), "reason": str(error)}
+    if status == "warning":
+        verdict = "warning"
+    else:
+        verdict = "pass" if result["within_budget"] else "fail"
+    reason = edge.get("reason")
+    if verdict == "fail":
+        reason = (
+            result.get("reason")
+            or reason
+            or "The output exceeds the declared numerical budget."
+        )
+    return {**edge, "status": verdict, "reason": reason, "validation": result}
+
+
+def score_output(edge, left, right, metric):
+    actual, expected = left["output"], right["output"]
+    if metric == "Maximum fold relative RMSE":
+        folds = [output.get("folds", ()) for output in (actual, expected)]
+        if not folds[0] or len(folds[0]) != len(folds[1]):
+            raise ValueError("Different calibration fold counts")
+        scores = []
+        for a, b in zip(*folds, strict=True):
+            if a["sample_ids"] != b["sample_ids"]:
+                raise ValueError("Different calibration fold identities")
+            scores.append(budget(a["values"], b["values"], prediction=True))
+        return max(
+            scores,
+            key=lambda score: math.inf if score["score"] is None else score["score"],
+        )
+    if not isinstance(actual, (dict, list)) or not isinstance(expected, (dict, list)):
+        return declared_budget(edge)
+    if isinstance(actual, dict) and isinstance(expected, dict):
+        for key in ("parent_ids", "origin_ids"):
+            if key in actual and key in expected and actual[key] != expected[key]:
+                raise ValueError(f"Different output coordinates: {key}")
+    pair = field_pair(actual, expected, metric)
+    if pair is None:
+        return declared_budget(edge)
+    a, b = pair
+    has_lineage = any(key in a and key in b for key in ("parent_ids", "origin_ids"))
+    for key in COORDINATES:
+        if key == "sample_ids" and has_lineage:
+            continue
+        if key in a and key in b and a[key] != b[key]:
+            raise ValueError(f"Different output coordinates: {key}")
+    if "values" not in a or "values" not in b:
+        return declared_budget(edge)
+    formats = [block.get("dtype") for block in pair]
+    single = any(fmt in {"float32", "<f4", "f32"} for fmt in formats)
+    left_binary, right_binary = map(library_digest, (left, right))
+    exact = (
+        left["role"] == "binding"
+        and left_binary is not None
+        and left_binary == right_binary
+        and formats[0] is not None
+        and formats[0] == formats[1]
+        and edge.get("atol") == 0
+    )
+    prediction = (
+        metric in {"Relative RMSE", "Maximum fold relative RMSE"}
+        or "prediction" in metric.casefold()
+        or "Linear risk score" in metric
+    )
+    return budget(
+        a["values"],
+        b["values"],
+        exact=exact,
+        single_precision=single,
+        prediction=prediction,
+    )
+
+
+def library_digest(run):
+    runtime = run.get("runtime", {})
+    return (
+        run.get("native_library_sha256")
+        or runtime.get("native_library_sha256")
+        or runtime.get("native_sha256")
+    )

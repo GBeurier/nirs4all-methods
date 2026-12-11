@@ -37,7 +37,15 @@ Each fixture has a portable n4m C++ run in each mode. The CLI anchor invokes the
 
 Compare the portable C++ output with the external reference output. Compare every other output with the portable C++ output from the same mode and fixture. A native-only control, including an original AOM method with no independent implementation, has no external-reference delta. A third-party package that implements a different operation has a measured difference with the difference in definition documented next to it.
 
-Use the tolerances of each fixture and comparison. A documented warning names the exact fixture, versions, options, threshold and magnitude of the observed discrepancy. Evidence with an absent run or an unverified SDK entry point remains incomplete. The catalog shows the arithmetic mean delta for the headline output. For methods with several measured outputs, the tooltip also gives the mean for each output and metric. CUDA build results carry that label until a dispatch trace identifies GPU execution for the fixture.
+Apply the acceptance rule to every output of every fixture. The catalog shows the arithmetic mean delta for the headline output. The tooltip also gives the mean for each measured output and the largest error-to-budget score. Evidence with an absent run or an unverified SDK entry point remains incomplete. CUDA build results carry that label until a dispatch trace identifies GPU execution for the fixture.
+
+## Numerical acceptance
+
+For continuous outputs the score is the largest elementwise error divided by `atol + rtol × abs(reference)`. A score up to one passes. The absolute floor is in the recorded units of that output. Qualification uses `atol=1e-12` and `rtol=1e-10` for binary64, and `atol=5e-7` and `rtol=1e-6` when the observed output uses binary32. Predictions also check the RMS error against `atol + rms_rtol × RMS(reference)`. The worst elementwise or RMS score determines the result. The same rule applies to each available calibration fold.
+
+Compare class labels, indices, memberships and other discrete outputs exactly under their declared structure. Augmented rows are aligned by their original sample or ordered parent identities. Bitwise floating-point tests require a deterministic fixture, matching native library digests and the same recorded storage type. Different implementations and builds are evaluated with the numerical budget.
+
+Protocols with a statistical or structural decision retain their reviewed output rules. Examples are Monte Carlo attribution uncertainty, HDBSCAN partition and tree equivalence, and covariance and likelihood agreement between independent mixed-effects optimizers. The details identify these rules. A documented numerical warning names the exact fixture, versions, options, threshold and discrepancy. A new violation fails the corresponding comparison and propagates to the method verdict.
 
 The staged AOM workflows and nested stacks compose public Methods roles. The CLI drivers execute their declared training and selection schedules directly. The n4a drivers execute the corresponding SDK recipe and record its receipt. The comparison checks the held-out prediction and each requested intermediate output on its recorded sample identities. MomentStack is an SDK recipe. Its constituent kernel checks and end-to-end SDK results are recorded separately.
 
@@ -90,7 +98,7 @@ The catalog divides the reference time by the n4m time. For CLI this uses the co
 
 **Same-SDK timings** lists the paired fixture times. The per-implementation tables retain the original absolute timings and identify their execution boundaries. Some recorded native C++ validation routes start an external probe inside the SDK. Their elapsed times include that process and its input and output transfer. Only the matched SDK pairs contribute to the n4a catalog ratio. A fixture without a qualified timing pair has no n4a time ratio.
 
-A pair can reuse an original observation when both executed recipes and the common timing boundary are verified. Reruns warm both arms, alternate their order and use the median of three executions for each arm. The wall time covers the public SDK execution and shared observation, with process setup and measurement export outside the timed interval.
+A pair can reuse an original observation when both executed recipes and the common timing boundary are verified. Reruns warm both arms, alternate their order and report the median of the measured executions for each arm. The wall time covers the public SDK execution and shared observation, with process setup and measurement export outside the timed interval. The paired Python rerun command is `python -m benchmarks.cross_binding.remeasure_python_sdk_pairs`. Use the campaign, its timing receipts, the frozen fixture manifests and the pinned reference environment for that method.
 
 ## Reproduce a comparison
 

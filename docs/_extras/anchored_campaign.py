@@ -331,6 +331,10 @@ def _stats(records, identifier, sdk_ratios=None):
     delta = mean(deltas_by_metric[metric]) if metric else None
     paired = ratios.values() if sdk_ratios is None else sdk_ratios
     speed = geometric_mean(paired) if paired else None
+    worst_budget = max(
+        (score for row in records if (score := row.get("validation", {}).get("score")) is not None),
+        default=None,
+    )
     return {
         "delta": f"{delta:.3g}" if metric else None,
         "metric": metric,
@@ -347,6 +351,7 @@ def _stats(records, identifier, sdk_ratios=None):
         "speed_display": multiplier(speed) if speed is not None else None,
         "speed_precise": f"{speed:.3g}×" if speed is not None else None,
         "timed": len(paired),
+        "worst_budget": _number(worst_budget) if worst_budget is not None else None,
     }
 
 

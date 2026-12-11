@@ -8,6 +8,8 @@ import math
 from collections import defaultdict
 from pathlib import Path
 
+from benchmarks.cross_binding.qualification_validation import POLICY, qualified_edge
+
 VERSION = "nirs4all-methods.anchored-campaign.v1"
 R_REFERENCE_REQUIRED = (
     "The reference callable needs a direct R command and a pipeline in the R SDK."
@@ -1241,7 +1243,7 @@ def merge_composed_workflows(cases, receipt):
         case["gaps"] = row["gaps"]
 
 
-def project_scope(case):
+def project_scope(case, *, validate_outputs=False):
     identify_r_selector_reference(case)
     scope = {
         key: case[key]
@@ -1316,6 +1318,9 @@ def project_scope(case):
             f"{scope['method']}/{scope['scenario']} used different reference callables"
         )
     scope["comparisons"] = []
+    observations = {
+        run["id"]: run for group in case["runs"].values() for run in group
+    } if validate_outputs else {}
     for edge in case["comparisons"]:
         mode = edge["mode"]
         left, right = (runs[edge[key]] for key in ("left", "right"))
@@ -1335,6 +1340,11 @@ def project_scope(case):
         delta = edge.get("delta", edge.get("max_abs_error"))
         if delta is not None and (not math.isfinite(delta) or delta < 0):
             raise ValueError("Invalid measured delta")
+        if validate_outputs:
+            edge = qualified_edge(
+                edge, observations[edge["left"]], observations[edge["right"]],
+                method=case["method"],
+            )
         scope["comparisons"].append(
             {
                 "mode": mode,
@@ -1346,6 +1356,7 @@ def project_scope(case):
                 "status": edge["status"],
                 "reason": edge.get("reason"),
                 "timing_paired": edge.get("timing_paired", True),
+                **({"validation": edge["validation"]} if validate_outputs else {}),
             }
         )
     scope["runs"] = list(runs.values())
@@ -1511,7 +1522,11 @@ def main():
         json.dumps(
             {
                 "schema": VERSION,
-                "scopes": [project_scope(case) for case in canonical_scopes(cases)],
+                "validation_policy": POLICY,
+                "scopes": [
+                    project_scope(case, validate_outputs=True)
+                    for case in canonical_scopes(cases)
+                ],
             },
             separators=(",", ":"),
         )

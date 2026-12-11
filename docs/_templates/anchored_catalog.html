@@ -103,6 +103,7 @@
         {% elif score.count %}No mean delta: the reference comparisons have no common primary metric. The details list each metric.
         {% else %}No delta: no portable C++ versus reference comparison is recorded in this mode.{% endif %}
         {% for field in score.delta_by_metric %}{{ field.metric | e }} · mean {{ field.delta }} over {{ field.samples }} comparison{{ 's' if field.samples != 1 }}.{% endfor %}
+        {% if score.worst_budget is not none %}Largest error-to-budget score {{ score.worst_budget }}. A score above 1 exceeds the numerical budget.{% endif %}
         {% if score.speed_display %}Time {{ score.speed_precise }}: reference time divided by {% if key == 'sdk' %}the n4m binding time in the same SDK{% else %}portable C++ time{% endif %}, geometric mean of {{ score.timed }} paired run{{ 's' if score.timed != 1 }}. Above 1×, n4m took less time.
         {% elif method.original %}No time ratio without a reference.
         {% elif key == 'sdk' and score.count %}No verified same-SDK timing pair for this reference.

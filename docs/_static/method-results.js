@@ -288,7 +288,7 @@
                         html += `<tr class="n4c-row is-${row.type}${position ? " is-continued" : ""}"${position ? "" : ` id="${id}"`}>`;
                         if (!position) html += implementationCell(row, metrics.length);
                         html += `<td class="n4c-num n4c-delta"><b>${number(row.delta)}</b><small>${escape(row.metric)}</small></td>`
-                            + `<td class="n4c-num">${row.atol == null ? "—" : number(row.atol)}</td>`;
+                            + validationCell(row);
                         if (!position) {
                             html += `<td class="n4c-num n4c-ms"${metrics.length > 1 ? ` rowspan="${metrics.length}"` : ""}>${milliseconds(row.implementation.elapsed_ms)}</td>`
                                 + ratioCell(row, metrics.length);
@@ -382,6 +382,9 @@
             for (const field of score.delta_by_metric || []) {
                 lines.push(`${field.metric} · mean ${field.delta} over ${field.samples} comparison${field.samples === 1 ? "" : "s"}.`);
             }
+            if (score.worst_budget != null) {
+                lines.push(`Largest error-to-budget score ${score.worst_budget}. A score above 1 exceeds the numerical budget.`);
+            }
             const timedImplementation = key === "sdk" ? "the n4m binding time in the same SDK" : "portable C++ time";
             lines.push(score.speed_display
                 ? `Time ${score.speed_precise}: reference time divided by ${timedImplementation}, geometric mean of ${score.timed} paired run${score.timed === 1 ? "" : "s"}. Above 1×, n4m took less time.`
@@ -474,6 +477,16 @@
         }).join("");
         container.innerHTML = `<h3>Declared fixture parameters</h3>${rows || "<p>No parameter values recorded for this selection.</p>"}`;
         container.dataset.fixture = fixture.value;
+    }
+    function validationCell(row) {
+        const check = row.validation;
+        if (!check) return `<td class="n4c-num">${row.atol == null ? "—" : number(row.atol)}</td>`;
+        if (check.rule === "measurement-only") return '<td class="n4c-num">—</td>';
+        const rule = check.rule === "absolute-relative"
+            ? `atol ${number(check.atol)} · rtol ${number(check.rtol)}`
+            : { exact: "Exact", bitwise: "Bitwise", "output-contract": "Output contract", declared: "Declared rule" }[check.rule];
+        const score = check.score == null ? "—" : number(check.score);
+        return `<td class="n4c-num" title="${escape(rule)}"><b>${score}</b><small>${escape(rule)}</small></td>`;
     }
     function renderSdkTimings(pairs) {
         const table = root.querySelector("#method-result-sdk-timings");

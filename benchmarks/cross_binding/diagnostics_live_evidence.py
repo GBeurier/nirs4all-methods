@@ -390,7 +390,8 @@ def tolerance(entry: str, field: str) -> tuple[float, float]:
     return 2e-12, 2e-12
 
 
-def compare(entry: str, native: dict, expected: dict) -> list[dict]:
+def comparison_fields(entry: str, native: dict, expected: dict) -> tuple[dict, dict]:
+    """Return observables in the same mathematical coordinates."""
     if set(native) != set(expected):
         raise ValueError(f"{entry}: native and reference fields differ")
     actual = {name: native[name].reshape(expected[name].shape) for name in expected}
@@ -411,6 +412,11 @@ def compare(entry: str, native: dict, expected: dict) -> list[dict]:
             statistics = fields["statistics"]
             fields["degrees_and_label_counts"] = statistics[2:6]
             fields["statistics"] = statistics[[0, 1, 6, 7]]
+    return actual, expected
+
+
+def compare(entry: str, native: dict, expected: dict) -> list[dict]:
+    actual, expected = comparison_fields(entry, native, expected)
     edges = []
     for field in sorted(actual):
         left, right = actual[field], expected[field]

@@ -174,6 +174,10 @@ def check_campaign_pages(page, published):
     expect(timings.get_by_role("table")).to_be_visible()
     expect(timings.get_by_role("columnheader", name="n4m binding")).to_be_visible()
     assert timings.locator("tbody tr").count() > 0
+    numeric = page.locator("[data-mode=sdk]").locator(".campaign-detail-table")
+    expect(numeric.get_by_role("columnheader", name="Error / budget")).to_be_visible()
+    if numeric.locator(".n4c-num[title^='atol']").count():
+        expect(numeric.locator(".n4c-num[title^='atol']").first).to_contain_text("rtol")
 
     primary.get_by_role("link", name="Matrix").click()
     expect(page.locator("tr[data-method]")).to_have_count(method_count)
