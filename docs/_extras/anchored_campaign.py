@@ -556,12 +556,14 @@ def _operator_split(case):
     binding, reference = (arms[arm]["operator_ms"] for arm in ("binding", "reference"))
     if not all(math.isfinite(value) and value > 0 for value in (binding, reference)):
         raise ValueError(f"Invalid operator clocks for {case['method']}/{case['fixture']}")
-    shared = [arms[arm]["receipt_window_ms"] - arms[arm]["operator_ms"] for arm in arms]
+    shared = [data["receipt_window_ms"] - data["operator_ms"] - data.get("forced_gc_ms", 0) for data in arms.values()]
     return {
         "reference_ms": reference,
         "binding_ms": binding,
         "ratio": reference / binding,
         "shared_ms": mean(shared),
+        **({"reference_forced_gc_ms": arms["reference"]["forced_gc_ms"]}
+           if "forced_gc_ms" in arms["reference"] else {}),
         "calls": {
             arm: {name: call["calls"] for name, call in arms[arm]["operator_calls"].items()}
             for arm in arms

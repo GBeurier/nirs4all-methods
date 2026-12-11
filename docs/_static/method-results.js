@@ -876,7 +876,10 @@
             const fixtureCell = `<th scope="row">${fixtureTitle(pair.fixture)}</th>`;
             const operator = pair.operator
                 ? `<tr>${fixtureCell}${mode}<td>Operator calls<small>Median of ${pair.operator.samples} runs</small>`
-                    + `<small>Surrounding SDK work averaged ${milliseconds(pair.operator.shared_ms)} per arm</small></td>`
+                    + `<small>Surrounding SDK work averaged ${milliseconds(pair.operator.shared_ms)} per arm</small>`
+                    + (pair.operator.reference_forced_gc_ms != null
+                        ? `<small>Reference forced garbage collection ${milliseconds(pair.operator.reference_forced_gc_ms)}</small>` : "")
+                    + `</td>`
                     + `<td>${milliseconds(pair.operator.reference_ms)}</td><td>${milliseconds(pair.operator.binding_ms)}</td>`
                     + `<td>${multiplier(pair.operator.ratio)}</td></tr>`
                 : "";

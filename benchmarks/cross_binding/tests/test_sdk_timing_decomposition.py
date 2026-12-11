@@ -41,6 +41,17 @@ def test_operator_clocks_separate_the_shared_pipeline_work():
     assert split["calls"]["reference"] == {"fit": 1, "transform": 1}
 
 
+def test_reference_collection_is_reported_separately_from_shared_work():
+    decomposition = _decomposition()
+    reference = decomposition["arms"]["reference"]
+    reference["receipt_window_ms"] += 25.0
+    reference["forced_gc_ms"] = 25.0
+    split = anchored_campaign._operator_split(decomposition)
+    assert split["ratio"] == pytest.approx(170.0)
+    assert split["shared_ms"] == pytest.approx(40.0)
+    assert split["reference_forced_gc_ms"] == 25.0
+
+
 def test_sdk_pairs_keep_the_end_to_end_ratio_and_attach_the_operator_scope():
     operators = {("m", "f", "sha", "b", "r"): _decomposition()}
     [pair] = anchored_campaign._sdk_timing_pairs(

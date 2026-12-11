@@ -182,15 +182,16 @@ measure <- function(job) {
         result
       }), parent = environment(f))
     }
-    clocked(f, "fit")(...)
+    if (direct_operator) clocked(f, "fit")(...) else f(...)
   }
   record <- function(arm, recipe, configuration, fit_fn, predict_fn) {
     if (operator_clock) {
       clock$ms <- list(fit = 0, predict = 0)
       clock$calls <- list(fit = 0L, predict = 0L)
       clock$forced_gc_ms <- 0
-      if (direct_operator && is_split) {
-        fit_fn <- function(x, y) stats::setNames(fold_rank(x, options, clock_split), rownames(x))
+      if (is_split && (direct_operator || (arm == "reference" && options$package == "prospectr"))) {
+        split_fit <- function(x, y) stats::setNames(fold_rank(x, options, clock_split), rownames(x))
+        fit_fn <- if (direct_operator) split_fit else clocked(split_fit, "fit")
       } else {
         fit_fn <- clocked(fit_fn, "fit")
       }
@@ -206,11 +207,11 @@ measure <- function(job) {
     }
     values <- execute(X, y, query, configuration, recipe, arm, fit_fn, predict_fn)
     elapsed <- (microbenchmark::get_nanotime() - started) / 1e6
-    if (direct_operator) clock$ms$fit <- clock$ms$fit - clock$forced_gc_ms
+    if (operator_clock) clock$ms$fit <- clock$ms$fit - clock$forced_gc_ms
     c(list(values = if (is_selection) values else unname(values), elapsed_ms = elapsed,
            recipe_sha256 = if (sdk) digest::digest(file = recipe, algo = "sha256") else NULL),
       if (operator_clock) list(operator_ms = clock$ms, operator_calls = clock$calls),
-      if (direct_operator && is_split && options$package == "prospectr") list(forced_gc_ms = clock$forced_gc_ms))
+      if (operator_clock && is_split && arm == "reference" && options$package == "prospectr") list(forced_gc_ms = clock$forced_gc_ms))
   }
   if (direct_operator) {
     if (is_selection && any(grepl("scores_path|plot[[:space:]]*=[[:space:]]*TRUE|write[.]table|read[.]table",

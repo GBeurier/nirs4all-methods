@@ -241,6 +241,8 @@ def check(site: Path, expected_digest: str) -> None:
                 reference, binding, ratio, record["samples"]
             ):
                 raise ValueError(f"Incorrect paired operator timing for {key}")
+            if operator.get("reference_forced_gc_ms") != record["arms"]["reference"].get("forced_gc_ms"):
+                raise ValueError(f"Incorrect forced garbage collection time for {key}")
             operator_ratios.append(ratio)
         operator_ratio = geometric_mean(operator_ratios) if operator_ratios else None
         operator_display = f"{Decimal(f'{operator_ratio:.3g}').normalize():f}×" if operator_ratio is not None else None

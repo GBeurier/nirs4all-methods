@@ -726,11 +726,14 @@ def r_cases(args, bundle, scopes):
                 for arm, rows in trials.items():
                     window = median(row["elapsed_ms"] for row in rows)
                     operator_ms = median(sum(row["operator_ms"].values()) for row in rows)
+                    forced_gc = [row["forced_gc_ms"] for row in rows if "forced_gc_ms" in row]
+                    gc_ms = median(forced_gc) if forced_gc else 0.0
                     arms[arm] = {
                         "receipt_window_ms": window,
                         "nirs4all_run_ms": window,
                         "operator_ms": operator_ms,
-                        "sdk_orchestration_ms": window - operator_ms,
+                        "sdk_orchestration_ms": window - operator_ms - gc_ms,
+                        **({"forced_gc_ms": gc_ms} if forced_gc else {}),
                         "after_run_ms": 0.0,
                         "operator_calls": {
                             name: {"calls": calls, "input_shapes": [],
