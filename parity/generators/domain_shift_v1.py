@@ -195,8 +195,9 @@ class Fit:
         return t2, float(r @ r), float(norm2)
 
 
-def monitor_case(name: str, R: np.ndarray, Mo: np.ndarray, kmax: int, folds: int,
-                 alpha: Fraction, rational: bool = False) -> dict:
+def monitor_values(R: np.ndarray, Mo: np.ndarray, kmax: int, folds: int,
+                   alpha: Fraction, rational: bool = False) -> dict:
+    """Compute the independent PCA monitoring outputs on decoded matrices."""
     nr, p = R.shape
     fits = []
     for f in range(folds):
@@ -244,15 +245,22 @@ def monitor_case(name: str, R: np.ndarray, Mo: np.ndarray, kmax: int, folds: int
     eig[:k] = full.lam[:k]
     f = lambda v: np.nan if v is None else float(v)
     return {
+        "effective_k": k, "counts": counts, "tau": [tau], "eigenvalues": eig,
+        "reference_t2": [f(r[0]) for r in rs], "reference_q": [f(r[1]) for r in rs],
+        "monitored_t2": [f(m[0]) for m in ms], "monitored_q": [f(m[1]) for m in ms],
+        "out": out,
+    }
+
+
+def monitor_case(name: str, R: np.ndarray, Mo: np.ndarray, kmax: int, folds: int,
+                 alpha: Fraction, rational: bool = False) -> dict:
+    values = monitor_values(R, Mo, kmax, folds, alpha, rational)
+    return {
         "name": name, "kind": "pca_monitor", "oracle": "rational" if rational else "numpy",
-        "rows": nr, "monitored_rows": Mo.shape[0], "cols": p, "k": kmax, "n_folds": folds,
-        "alpha_hex": hexd([float(alpha)]), "effective_k": k, "counts": counts,
-        "tau_hex": hexd([tau]), "input_hex": hexd(R), "monitored_hex": hexd(Mo),
-        "eigenvalues_hex": hexd(eig),
-        "reference_t2_hex": hexd([f(r[0]) for r in rs]),
-        "reference_q_hex": hexd([f(r[1]) for r in rs]),
-        "monitored_t2_hex": hexd([f(m[0]) for m in ms]),
-        "monitored_q_hex": hexd([f(m[1]) for m in ms]), "out_hex": hexd(out),
+        "rows": R.shape[0], "monitored_rows": Mo.shape[0], "cols": R.shape[1], "k": kmax, "n_folds": folds,
+        "alpha_hex": hexd([float(alpha)]), "effective_k": values.pop("effective_k"), "counts": values.pop("counts"),
+        "tau_hex": hexd(values.pop("tau")), "input_hex": hexd(R), "monitored_hex": hexd(Mo),
+        **{f"{name}_hex": hexd(output) for name, output in values.items()},
     }
 
 

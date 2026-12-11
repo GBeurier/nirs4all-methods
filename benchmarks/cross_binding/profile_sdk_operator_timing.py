@@ -322,6 +322,9 @@ def _diagnostic(recipe):
         return _function([(live, name, False)], operator=implementation)
     if binding:
         return _function([(live, "binding", False)], operator=implementation)
+    if entry == "diagnostics.pca_monitor":
+        monitor = importlib.import_module("parity.generators.domain_shift_v1")
+        return _function([(monitor, "monitor_values", False)], operator=implementation)
     return _function(["live profile reference"], operator=implementation)
 
 

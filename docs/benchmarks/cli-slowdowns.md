@@ -26,6 +26,12 @@ The CLI aggregate can hide an individual slowdown. These fixtures remain below 0
 | Flexible PCA | 2.52× | 0.554× | Tall case with a 0.85 explained-variance target. |
 | Wavelet SVD | 3.09× | 0.566× | Tall db4/symmetric transform. |
 
+All 225 method-level means with CLI coverage are above 1× against the selected reference, across 1,145 timed pairs. Eleven fixtures favor the reference across five methods. An independent 25-sample rerun of PCR recovered all three slow cases, at 0.151–0.162×. The method mean gives equal weight to each matched fixture on this suite.
+
+Two reference clocks had included extra work. The 18 Kennard–Stone fixtures now time `prospectr::kenStone` with its explicit garbage collection measured separately. That call contributed about 21–26 ms per invocation. The corrected CLI mean is about 76×, down from about 9,156×. PCA Monitor now times the numerical oracle before it encodes its output. That oracle still uses exact `Fraction` arithmetic for centering and computes the monitoring statistics with NumPy SVD.
+
+The reference implementation affects the ratio even with identical timing boundaries. DTW uses exhaustive path enumeration to certify the optimum on small fixtures. Slope/Bias uses one scikit-learn regression fit per feature. An additional vectorized NumPy Slope/Bias check reproduced all three stored binary32 outputs. Its median took 45–60 µs across the three fixtures, compared with about 10–97 ms using the per-feature scikit-learn route. The CLI receipts name the reference actually timed.
+
 ## Earlier binding-based screening below 0.8×
 
 The cutoff here describes the initial screening values. All 21 selected means used the Python binding on the n4m side. The campaign measured a standalone callable in those cases. The callable can include context creation, parameter conversion, and reading the output fields from a native result handle.
@@ -69,3 +75,5 @@ The audit checked both `1e-8` and `10e-8` (`1e-7`). There are 77 passing rows ab
 The Gaussian mixed-effects protocol compares independent optimizations in the same model coordinates. The largest variance difference was `0.000689233470347772` on nested REML. Its statsmodels value is about `0.8834055`, so the field's budget is about `0.001797` and its score is about `0.384`. The validator now recomputes all 40 canonical mixed-effects scores from the recorded arrays and exposes each field's absolute and relative tolerances. The old display showed an absolute floor and a stored verdict. All 40 still pass.
 
 The icoshift card previously included a deliberate opposite tie-break comparison in its mean. The four like-for-like CLI fixtures and four n4a fixtures agree exactly, so the parity delta is **0** in both modes. The exploratory difference of about `1.86` remains in the details under **Outside parity scope**. The rule applies to every card's parity delta.
+
+PCA Monitor retains all three components on the 36 × 3 fixture. The held-out Q residual is theoretically zero. Its largest observed absolute difference was `3.91e-31`, and both routes returned the same monitoring counts. Dividing by the reference Q at that scale gave a 66.4% fixture difference and inflated the former card mean to 22.1%. The card uses the two fixtures with a meaningful Q scale, and the details retain the absolute error on the full-rank fixture.

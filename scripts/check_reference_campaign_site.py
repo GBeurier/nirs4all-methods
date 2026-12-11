@@ -327,6 +327,15 @@ def check(site: Path, expected_digest: str) -> None:
                 f"{mean(deltas):.3g}" if deltas else None
             ):
                 raise ValueError(f"Incorrect {mode} reference delta for {method}")
+            exclusions = sum(
+                "relative_unavailable" in row["validation"]
+                for row in references if row["metric"] == score["metric"] and row["delta"] is not None
+            )
+            if score.get("relative_excluded") != exclusions:
+                raise ValueError(f"Incorrect {mode} relative scale exclusions for {method}")
+            percentage = score.get("relative_display")
+            if percentage not in (None, "0%") and not re.fullmatch(r"\d(?:\.\d+)?e-?\d+%", percentage):
+                raise ValueError(f"Incorrect {mode} relative notation for {method}")
             worst = max(
                 (value for row in references if (value := row["validation"].get("score")) is not None),
                 default=None,

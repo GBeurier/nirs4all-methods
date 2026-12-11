@@ -321,10 +321,10 @@ def multiplier(value):
 
 
 def percentage(value):
-    percent = 100 * value
-    if 0 < percent < 1e-6:
-        return "<0.000001%"
-    return f"{Decimal(f'{percent:.3g}').normalize():f}%"
+    if value == 0:
+        return "0%"
+    mantissa, exponent = f"{100 * value:.2e}".split("e")
+    return f"{mantissa.rstrip('0').rstrip('.')}e{int(exponent)}%"
 
 
 def _reference(run, method):
@@ -381,12 +381,14 @@ def _stats(records, identifier, paired, operators=()):
     ]
     relative = None
     relative_metric = None
-    if comparisons and all("relative_error" in check for check in comparisons):
-        labels = {check["relative_metric"] for check in comparisons if check["relative_error"]}
+    usable = [check for check in comparisons if "relative_error" in check]
+    relative_excluded = sum("relative_unavailable" in check for check in comparisons)
+    if usable and len(usable) + relative_excluded == len(comparisons):
+        labels = {check["relative_metric"] for check in usable if check["relative_error"]}
         if not labels:
-            labels = {comparisons[0]["relative_metric"]}
+            labels = {usable[0]["relative_metric"]}
         if len(labels) == 1:
-            relative = mean(check["relative_error"] for check in comparisons)
+            relative = mean(check["relative_error"] for check in usable)
             relative_metric = labels.pop()
     speed = geometric_mean(paired) if paired else None
     operator_speed = geometric_mean(split["ratio"] for split in operators) if operators else None
@@ -405,6 +407,7 @@ def _stats(records, identifier, paired, operators=()):
         "relative_value": relative,
         "relative_display": percentage(relative) if relative is not None else None,
         "relative_metric": relative_metric,
+        "relative_excluded": relative_excluded,
         "delta_samples": len(deltas_by_metric[metric]) if metric else 0,
         "delta_output": headline.replace("_", " ") if headline and metric and metric.split(" · ", 1)[0] == headline else None,
         "delta_by_metric": [

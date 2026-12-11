@@ -30,6 +30,7 @@ NATIVE = {
     "model_selection.relative_gain": [(_LIVE, "binding", False)],
     "diagnostics.explain.model_agnostic": [(_SUPPLEMENTS, "shap_outputs", False)],
     "diagnostics.hdbscan": [(_SUPPLEMENTS, "hdbscan_outputs", False)],
+    "diagnostics.pca_monitor": [(_LIVE, "binding", False)],
     "diagnostics.explain.tree_shap": [(_DIAGNOSTIC, "binding", False)],
     "model_selection.fanova": [(_DIAGNOSTIC, "binding", False)],
     "model_selection.mixed_effects": [(_DIAGNOSTIC, "binding", False)],
@@ -39,6 +40,7 @@ REFERENCE = {
     "model_selection.relative_gain": [(_LIVE, "relative_gain_array", False)],
     "diagnostics.explain.model_agnostic": [(_SUPPLEMENTS, "shap_outputs", False)],
     "diagnostics.hdbscan": [(_SUPPLEMENTS, "hdbscan_outputs", False)],
+    "diagnostics.pca_monitor": [("parity.generators.domain_shift_v1", "monitor_values", False)],
     "diagnostics.explain.tree_shap": "SHAP TreeExplainer",
     "model_selection.fanova": [("benchmarks.cross_binding.stock_fanova", "reference", False)],
     "model_selection.mixed_effects": [

@@ -68,6 +68,11 @@
         if (magnitude < 1e-3 || magnitude >= 1e5) return value.toExponential(2).replace(/\.?0+e/, "e").replace("e+", "e");
         return String(Number(value.toPrecision(3)));
     }
+    function percentage(value) {
+        if (value === 0) return "0%";
+        const [mantissa, exponent] = (100 * value).toExponential(2).split("e");
+        return `${Number(mantissa)}e${Number(exponent)}%`;
+    }
     const timeFormat = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 3 });
     const milliseconds = value => value == null ? "—" : `${timeFormat.format(value)} ms`;
     const ratioFormat = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 3, useGrouping: false });
@@ -681,7 +686,8 @@
                         if (!position) html += implementationCell(row, metrics.length);
                         const check = row.validation;
                         const relative = Number.isFinite(check?.relative_error)
-                            ? `<small>${number(check.relative_error * 100)}% ${escape(check.relative_metric)}</small>` : "";
+                            ? `<small>${percentage(check.relative_error)} ${escape(check.relative_metric)}</small>`
+                            : check?.relative_unavailable ? `<small>${escape(check.relative_unavailable)}</small>` : "";
                         html += `<td class="n4c-num n4c-delta"><b>${number(row.delta)}</b><small>${escape(row.metric)}</small>${relative}</td>`
                             + validationCell(row);
                         if (!position) {
@@ -768,6 +774,7 @@
                     + `<span class="n4c-time">${HOURGLASS}<span class="n4c-sr">Time ratio</span> ${escape(timingRatio + timingLabel)}</span>`)
                 + (operator ? `<small class="n4c-mode-metric">${escape(score.speed_display)} pipeline</small>` : "")
                 + (score.metric ? `<small class="n4c-mode-metric">${escape(score.relative_metric ?? score.metric)} · ${score.count} fixture${score.count === 1 ? "" : "s"}</small>` : "")
+                + (score.relative_excluded ? `<small class="n4c-mode-metric">${score.relative_excluded} near-zero reference${score.relative_excluded === 1 ? "" : "s"}${score.relative_display ? " excluded" : ""}</small>` : "")
                 + "</div>";
         }).join("");
         const fixtures = new Set([...rows, ...unpaired].map(item => item.fixture)).size;

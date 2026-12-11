@@ -28,6 +28,17 @@ def test_relative_error_uses_reference_energy_and_discrete_mismatches():
     assert "relative_error" not in budget([1e-14], [0.0])
 
 
+def test_roundoff_scale_reference_keeps_budget_and_has_no_percentage():
+    scaled = budget([1.66e-30], [1e-30])
+    assert scaled["within_budget"]
+    assert scaled["score"] == pytest.approx(6.6e-19, rel=1e-12, abs=0.0)
+    assert "relative_error" not in scaled
+    assert "relative_unavailable" in scaled
+    failed = budget([1e-5], [1e-30])
+    assert not failed["within_budget"]
+    assert budget([1e-30], [1e-30])["relative_error"] == 0.0
+
+
 def test_augmented_rows_are_paired_on_lineage_and_threshold_is_checked():
     common = {"origin_ids": ["original"], "dtype": "float64", "values": [[0.5]]}
     left = {"role": "native", "output": {**common, "sample_ids": ["native-id"]}}

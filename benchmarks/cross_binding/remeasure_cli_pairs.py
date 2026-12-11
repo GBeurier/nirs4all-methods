@@ -991,10 +991,14 @@ def r_typed_pairs(args, scopes, library_digest):
                     matrix = np.asarray(values)
                     output = class_output(inputs, field, matrix, np.argmax(matrix, axis=1))
                 reference.append((output, sum(observation["operator_ms"].values())))
-            yield key[0], timing_pair(
+            pair = timing_pair(
                 scopes[key], {"native": [(native, time) for time in native_times], "reference": reference},
                 operation="Direct portable C++ and R operator calls, excluding fixture preparation and output capture",
             )
+            gc = [trial["forced_gc_ms"] for trial in result["trials"][1:] if "forced_gc_ms" in trial]
+            if gc:
+                pair["reference_forced_gc_ms"] = median(gc)
+            yield key[0], pair
         except (ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
             print(key[:2], "unpaired R timing", error, flush=True)
 

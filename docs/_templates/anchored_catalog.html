@@ -125,6 +125,7 @@
         <span class="n4c-mode-label">{{ mode_icon(key) }}{{ label }}</span>
         <span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Mean delta</span> <b>{{ (score.relative_display or score.delta_display or '—') | e }}</b></span>
         {% if score.relative_metric or score.delta_output or score.metric %}<small class="n4c-mode-metric">{{ ([score.relative_metric, score.delta_output or (score.metric if not score.relative_metric else none)] | select | join(' · ')) | e }}</small>{% endif %}
+        {% if score.relative_excluded %}<small class="n4c-mode-metric">{{ score.relative_excluded }} near-zero reference{{ 's' if score.relative_excluded != 1 else '' }}{% if score.relative_display %} excluded{% endif %}</small>{% endif %}
         <span class="n4c-time">{{ hourglass() }}<span class="n4c-sr">Time ratio</span>
           {% if key == 'sdk' and score.operator_speed_display %}
             {{ score.operator_speed_display }} operator{% if score.operator_timed < score.timed %} · {{ score.operator_timed }}/{{ score.timed }} pairs{% endif %}

@@ -40,7 +40,7 @@ The common set starts with SDK fixtures and adds independently designed CLI fixt
 (how-to-read-the-tables)=
 ### Read the results
 
-Each card reports one independent reference when available, a mean relative difference for each execution mode, and a time ratio when comparable measurements exist. The mean uses the parity comparisons for the displayed output. The relative RMS difference is `100 × RMS(n4m − reference) / RMS(reference)`. For calibration folds the largest fold percentage is used. Discrete outputs use the percentage of differing entries when comparable counts are available. An exact match is shown as 0%. A nonzero difference against an all-zero reference has only an absolute delta. The percentage describes the output difference. The error-to-budget score still governs acceptance. Exploratory comparisons with a different operation or tie-break rule appear in the run details as **Outside parity scope**. Open **Run details** for the raw deltas, outputs, budgets, and clocks.
+Each card reports one independent reference when available, a mean relative difference for each execution mode, and a time ratio when comparable measurements exist. The relative RMS difference is `100 × RMS(n4m − reference) / RMS(reference)`. For a nonzero difference with `RMS(reference) ≤ atol`, the details show the absolute delta and the card excludes that percentage from the mean. This avoids inflating percentages by dividing by a residual at numerical noise scale. Calibration comparisons use the largest defined fold percentage. Discrete outputs use the percentage of differing entries when comparable counts are available. Percentages use scientific notation, with `0%` for an exact match. The error-to-budget score governs acceptance. Exploratory comparisons with a different operation or tie-break rule appear in the run details as **Outside parity scope**. Open **Run details** for the raw deltas, outputs, budgets, and clocks.
 
 The chart and table share the run filters. Selecting a comparison anchor shows the measured comparisons for that anchor and keeps each comparison's recorded metric and budget. The fixture labels identify the data and input shape. Open their details for the recorded setup, the parameters and the property the fixture checks.
 
@@ -83,6 +83,8 @@ Adapters record settings that change the meaning of the call. For instance, [Kub
 
 Each ratio divides the reference time by the n4m time for the same fixture and timing boundary. A card reports the geometric mean over the paired fixtures. A ratio above `1×` favors n4m. At `0.8×`, n4m took 25% more time.
 
+The ratio describes the selected reference's callable on the declared fixtures. A scientific oracle can deliberately use a more expensive algorithm, such as exhaustive path enumeration for DTW. See the [CLI timing audit](cli-slowdowns.md#current-direct-measurements) for fixture-level slowdowns and reference-specific costs.
+
 | Clock | Timed work |
 | --- | --- |
 | **CLI** | Warm standalone operation. The n4m timer runs inside the C++ executable. The reference timer covers the same declared computation on prepared inputs. Reading result handles, adapting output arrays, serialization and parity checks are outside both clocks. |
@@ -96,8 +98,6 @@ The direct diagnostic operator clock starts on decoded inputs and stops when the
 A timed binding can reproduce its own recorded output and use its existing passing parity comparison against portable C++. For the additive permutation SHAP fixture, the timed Python route fits scikit-learn Ridge and then calls Methods for the permutation explanation. The portable C++ route fits Methods Ridge. Their predictions and attributions differ by at most `1.78e-15` on this fixture, and each route has its own output digest. The timing receipt names the Python route.
 
 A pipeline that reads precomputed expected values provides elapsed times for inspection. Its comparison has no speed ratio because the two arms do different work. A reference invoked in a separate process needs a clock inside that process to measure the operator. The timing receipts retain available paired clocks, and the details expose their fixture coverage.
-
-The [CLI timing audit](cli-slowdowns.md#current-direct-measurements) lists the available operator coverage, remaining gaps, and fixture-specific slowdowns.
 
 The [CLI slowdown audit](cli-slowdowns.md) profiles the Methods C ABI calls separately from the standalone bindings, and checks the alternative R references on the matched diagnostic fixtures.
 

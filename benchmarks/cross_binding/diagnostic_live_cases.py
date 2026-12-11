@@ -11,7 +11,6 @@ from io import StringIO
 from itertools import combinations, pairwise, product
 from math import factorial, prod
 from pathlib import Path
-from struct import unpack
 
 import numpy as np
 
@@ -714,7 +713,7 @@ def cases(make_case):
 
     from fractions import Fraction
 
-    from parity.generators.domain_shift_v1 import monitor_case
+    from parity.generators.domain_shift_v1 import monitor_values
     from parity.generators.permanova_v1 import (
         PERMUTATIONS,
         decompose,
@@ -725,8 +724,8 @@ def cases(make_case):
     )
 
     def pca_monitor(train, monitored, components, folds):
-        result = monitor_case(
-            "live", train, monitored, components, folds, Fraction(1, 10)
+        result = monitor_values(
+            train, monitored, components, folds, Fraction(1, 10)
         )
         fields = (
             "eigenvalues",
@@ -736,11 +735,7 @@ def cases(make_case):
             "monitored_q",
             "out",
         )
-        values = [
-            unpack(">d", bytes.fromhex(value))[0]
-            for name in fields
-            for value in result[f"{name}_hex"]
-        ]
+        values = [value for name in fields for value in result[name]]
         return np.r_[values, result["counts"], result["effective_k"]][None, :]
 
     for seed, rows, cols, components, folds in (

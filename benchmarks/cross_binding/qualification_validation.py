@@ -70,7 +70,9 @@ def budget(
         ratio = float((diff / (atol + rtol * np.abs(b))).max(initial=0))
     result = {"rule": "absolute-relative", "atol": atol, "rtol": rtol}
     error, scale = (rms(diff), rms(b)) if b.size else (0.0, 0.0)
-    if error == 0 or scale > 0:
+    if error and scale <= atol:
+        result["relative_unavailable"] = "Reference RMS at or below absolute tolerance"
+    elif error == 0 or scale > 0:
         relative = finite_score(error / scale if error else 0.0)
         if relative is not None:
             result.update(relative_error=relative, relative_metric="relative RMS")
@@ -188,11 +190,7 @@ def qualified_edge(edge, left, right, *, method=None):
         result = declared_budget(edge)
         if "monte_carlo" in metric:
             relative = score_output(edge, left, right, metric)
-            if "relative_error" in relative:
-                result.update(
-                    relative_error=relative["relative_error"],
-                    relative_metric=relative["relative_metric"],
-                )
+            result.update({key: value for key, value in relative.items() if key.startswith("relative_")})
     else:
         try:
             if method == "model_selection.mixed_effects" and right["role"] == "reference":
@@ -214,7 +212,10 @@ def qualified_edge(edge, left, right, *, method=None):
             or reason
             or "The output exceeds the declared numerical budget."
         )
-    if "relative_error" not in result and result["within_budget"] and edge.get("delta") == 0:
+    if (
+        "relative_error" not in result and "relative_unavailable" not in result
+        and result["within_budget"] and edge.get("delta") == 0
+    ):
         result.update(
             relative_error=0.0,
             relative_metric="mismatch fraction" if result["rule"] in {"exact", "bitwise"} else "relative RMS",
@@ -251,11 +252,15 @@ def score_output(edge, left, right, metric):
             key=lambda score: math.inf if score["score"] is None else score["score"],
         )
         peak = {key: value for key, value in peak.items() if not key.startswith("relative_")}
-        if all("relative_error" in score for score in scores):
+        relative = [score["relative_error"] for score in scores if "relative_error" in score]
+        unavailable = [score for score in scores if "relative_unavailable" in score]
+        if relative and len(relative) + len(unavailable) == len(scores):
             peak.update(
-                relative_error=max(score["relative_error"] for score in scores),
+                relative_error=max(relative),
                 relative_metric="maximum fold relative RMS",
             )
+        elif len(unavailable) == len(scores):
+            peak["relative_unavailable"] = unavailable[0]["relative_unavailable"]
         return peak
     if not isinstance(actual, (dict, list)) or not isinstance(expected, (dict, list)):
         return declared_budget(edge)
