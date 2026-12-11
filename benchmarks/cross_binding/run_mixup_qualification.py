@@ -293,13 +293,8 @@ def compare_mixtures(left: dict, right: dict, tolerance: float) -> dict:
     }
 
 
-def collect_mixtures(out: Path, core: Path, node: str) -> None:
-    native, sdk = runtime_versions(Path(library_path()).resolve())
-    native["qualification_source_sha256"] = hashlib.sha256(
-        Path(__file__).read_bytes()
-    ).hexdigest()
-    out.mkdir(parents=True, exist_ok=False)
-    cases = defaultdict(list)
+def mixture_witnesses():
+    """Yield the frozen supervised augmentation fixtures and their two recipes."""
     for method, factory in METHODS.items():
         neighbors = (None,) if factory is roles.Mixup else (2, 5)
         for neighbor_count in neighbors:
@@ -358,37 +353,48 @@ def collect_mixtures(out: Path, core: Path, node: str) -> None:
                     )
                 ],
             )
-            runs = []
-            for run in alternatives:
-                observed, receipt, elapsed = sdk_mixture(
-                    scenario, inputs, run["recipe"]
-                )
-                versions = (
-                    native
-                    if run["role"] == "binding"
-                    else ({} if neighbor_count is None else {"scipy": version("scipy")})
-                )
-                runs.append(
-                    {
-                        **run,
-                        "mode": "in-n4a",
-                        "outputs": [observed],
-                        "runtime": {
-                            **sdk_run_runtime({**sdk, **versions}, receipt, elapsed),
-                            "qualification_controller": MIX,
-                        },
-                    }
-                )
-            check = compare_mixtures(
-                runs[1]["outputs"][0], runs[0]["outputs"][0], MIXTURE_VALUE_TOLERANCE
+            yield method, scenario, inputs, alternatives
+
+
+def collect_mixtures(out: Path, core: Path, node: str) -> None:
+    native, sdk = runtime_versions(Path(library_path()).resolve())
+    native["qualification_source_sha256"] = hashlib.sha256(
+        Path(__file__).read_bytes()
+    ).hexdigest()
+    out.mkdir(parents=True, exist_ok=False)
+    cases = defaultdict(list)
+    for method, scenario, inputs, alternatives in mixture_witnesses():
+        runs = []
+        for run in alternatives:
+            observed, receipt, elapsed = sdk_mixture(
+                scenario, inputs, run["recipe"]
             )
-            check["basis_note"] = (
-                "Compare each mixed calibration spectrum and its actual mixed target. "
-                "The archive records both parent sample IDs and convex weights."
+            versions = (
+                native
+                if run["role"] == "binding"
+                else ({} if method == "augmentation.mixup.mixup" else {"scipy": version("scipy")})
             )
-            cases[method].append(
-                {"id": scenario, "inputs": inputs, "runs": runs, "comparisons": [check]}
+            runs.append(
+                {
+                    **run,
+                    "mode": "in-n4a",
+                    "outputs": [observed],
+                    "runtime": {
+                        **sdk_run_runtime({**sdk, **versions}, receipt, elapsed),
+                        "qualification_controller": MIX,
+                    },
+                }
             )
+        check = compare_mixtures(
+            runs[1]["outputs"][0], runs[0]["outputs"][0], MIXTURE_VALUE_TOLERANCE
+        )
+        check["basis_note"] = (
+            "Compare each mixed calibration spectrum and its actual mixed target. "
+            "The archive records both parent sample IDs and convex weights."
+        )
+        cases[method].append(
+            {"id": scenario, "inputs": inputs, "runs": runs, "comparisons": [check]}
+        )
     for method, runs in cases.items():
         collect(
             {"method_id": method, "cases": runs}, "augmenter", out / method, core, node

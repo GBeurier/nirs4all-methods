@@ -274,6 +274,7 @@ def native_transform(scope, inputs, recipe, build, *, direct_only=False):
         threads=threads,
         operator_trials=build.get("operator_trials", 0),
         operator_measurements=build.get("operator_measurements"),
+        session=build.get("operator_session"),
     )
     values, output_axis = values if resampler else (values, query["axis"])
     values = np.asarray(values, dtype=query.get("x_dtype", "float32"))

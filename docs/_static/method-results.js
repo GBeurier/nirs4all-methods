@@ -1,5 +1,5 @@
 /* Method run details: every measured implementation against the portable C++ anchor of its mode and fixture.
- * The page only arranges recorded values; the time ratio is the quotient of the two recorded elapsed times. */
+ * The page displays speed ratios from dedicated timing receipts. */
 (async () => {
     const root = document.querySelector("#method-results");
     const status = root.querySelector("#method-result-status");
@@ -45,10 +45,9 @@
     const BUILD_CHIPS = { portable: "Portable", "blas-on": "BLAS", "omp-on": "OpenMP", "blas-omp": "BLAS + OpenMP", "cuda-on": "CUDA build" };
     const CUDA_NOTE = "CUDA build. GPU execution requires a dispatch trace.";
     const CLOCKS = {
-        "cli-paired": ["CLI paired run clocks", "Each run's own CLI clock, divided by the portable C++ clock of the same fixture where the campaign marks the two timing boundaries as paired."],
         "cli-warm": ["CLI warm-call pair", "Dedicated paired measurement of warm direct calls of the reference and portable C++."],
         "sdk-pipeline": ["n4a pipeline, end to end", "Both implementations timed inside the same SDK pipeline."],
-        "sdk-operator": ["n4a operator calls", "Only the tested operator calls inside the same SDK pipeline."],
+        "sdk-operator": ["n4a method", "Time spent in the tested method inside the same SDK pipeline."],
     };
     const TYPES = {
         anchor: "Portable C++ anchor", reference: "Canonical reference", third_party: "Third party",
@@ -104,10 +103,16 @@
 
     try {
         if (!method || !/^[a-z0-9_.-]+$/i.test(method)) throw new Error("Choose a method from the catalog.");
-        const response = await fetch(`${root.dataset.root}${encodeURIComponent(method)}.json?v=${root.dataset.revision}`);
+        const evidence = `${root.dataset.root}${encodeURIComponent(method)}.json?v=${root.dataset.revision}`;
+        const response = await fetch(evidence);
         if (!response.ok) throw new Error("No current campaign record was found for this method.");
         const data = await response.json();
         const card = data.method;
+        if (card.timing_review === "sampled") {
+            const download = root.querySelector("#method-result-timing-download");
+            download.href = evidence;
+            download.hidden = false;
+        }
         window.n4cFixtures?.register(data.fixture_labels);
         const labels = data.labels || {};
         renderHeader(card, data.rows.some(row => row.initial));
@@ -134,7 +139,7 @@
         }
         renderSummary(card, rows, unpaired);
         renderSettings(card, rows, unpaired, labels);
-        renderGaps(data.gaps);
+        renderGaps([...data.gaps, ...(data.timing_gaps || [])]);
 
         const runs = [...rows, ...unpaired];
         for (const item of runs) digests.set(item.fixture, item.fixture_sha256);
@@ -432,9 +437,6 @@
                 if (pair && !pair.reference_limit) {
                     marks.push({ id: pair.id, series, mode: row.mode, fixture: row.fixture, panel: "time", value: pair.ratio,
                         clock: "cli-warm", detail: `${pair.reference_route || "Reference"} ${milliseconds(pair.reference_ms)} · C++ ${milliseconds(pair.native_ms)}` });
-                } else if (row.type !== "reference" && row.ratio != null && !row.hasTimingPair) {
-                    marks.push({ id: row.id, series, mode: row.mode, fixture: row.fixture, panel: "time", value: row.ratio,
-                        clock: "cli-paired", detail: `${milliseconds(row.implementation.elapsed_ms)} · C++ ${milliseconds(row.anchor.elapsed_ms)}` });
                 } else continue;
                 runsTimed++;
             }
@@ -450,7 +452,7 @@
             ];
             if (others.length) context.push(`${others.length} executed run${others.length === 1 ? " has" : "s have"} no recorded comparison and appear${others.length === 1 ? "s" : ""} in the table only.`);
             return { marks, chart: { series, modes: chartModes(items), marks, baselineLabel: "portable C++", differenceLabel: shownMetric,
-                clocks: clocks(["cli-paired", "cli-warm"]), context } };
+                clocks: clocks(["cli-warm"]), context } };
         }
         function referenceChart(selected, pairs, scope, alternate) {
             const references = (alternate?.rows || referenceRows).filter(scope);
@@ -471,7 +473,8 @@
                     outcome: VERDICTS[row.status] ? row.status : "measured" });
             }
             for (const pair of pairs) {
-                if (!Number.isFinite(pair.ratio) || pair.reference_limit) continue;
+                const hasRatio = Number.isFinite(pair.ratio) && !pair.reference_limit;
+                if (!hasRatio && !pair.operator) continue;
                 const samples = pair.samples > 1 ? ` · median of ${pair.samples}` : "";
                 if (pair.mode === "cli") {
                     marks.push({ id: pair.id, series: "anchor", mode: "cli", fixture: pair.fixture, panel: "time", value: 1 / pair.ratio,
@@ -487,8 +490,10 @@
                 for (const other of rows) {
                     if (other.mode === "sdk" && other.implementation.id === pair.binding && other.fixture === pair.fixture) covered.add(other.id);
                 }
-                marks.push({ id: pair.id, series: series.id, mode: "sdk", fixture: pair.fixture, panel: "time", value: 1 / pair.ratio,
-                    clock: "sdk-pipeline", detail: `n4m ${milliseconds(pair.binding_ms)} · reference ${milliseconds(pair.reference_ms)}${samples}` });
+                if (hasRatio) {
+                    marks.push({ id: pair.id, series: series.id, mode: "sdk", fixture: pair.fixture, panel: "time", value: 1 / pair.ratio,
+                        clock: "sdk-pipeline", detail: `n4m ${milliseconds(pair.binding_ms)} · reference ${milliseconds(pair.reference_ms)}${samples}` });
+                }
                 if (pair.operator) {
                     marks.push({ id: pair.id, series: series.id, mode: "sdk", fixture: pair.fixture, panel: "time", value: 1 / pair.operator.ratio,
                         clock: "sdk-operator", detail: `n4m ${milliseconds(pair.operator.binding_ms)} · reference ${milliseconds(pair.operator.reference_ms)} · median of ${pair.operator.samples}` });
@@ -499,7 +504,8 @@
             const coverage = [
                 `${fixturesWith(item => item.panel === "difference")} fixture${fixturesWith(item => item.panel === "difference") === 1 ? "" : "s"} with a portable C++ difference`,
                 fixturesWith(item => item.clock === "cli-warm") && `${fixturesWith(item => item.clock === "cli-warm")} with a CLI warm-call pair`,
-                fixturesWith(item => item.clock === "sdk-pipeline") && `${fixturesWith(item => item.clock === "sdk-pipeline")} with n4a pipeline pairs${fixturesWith(item => item.clock === "sdk-operator") ? " and operator clocks" : ""}`,
+                fixturesWith(item => item.clock === "sdk-pipeline") && `${fixturesWith(item => item.clock === "sdk-pipeline")} with n4a pipeline timings`,
+                fixturesWith(item => item.clock === "sdk-operator") && `${fixturesWith(item => item.clock === "sdk-operator")} with n4a method timings`,
             ].filter(Boolean);
             const others = new Set(selected.filter(row => row.type !== "reference").map(row => chartSeries(row).id));
             for (const item of series) others.delete(item.id);
@@ -525,10 +531,8 @@
         const type = row.relation === "reference" ? "reference" : row.relation;
         const build = implementation.build;
         const group = type === "variant" ? build : type === "binding" && !PORTABLE.has(build) ? build : "portable";
-        const paired = row.mode === "cli" && row.timing_paired !== false && implementation.elapsed_ms > 0 && anchor.elapsed_ms > 0;
         return {
             ...row, index, type, group, implementation, anchor, id: `${row.mode}-row-${index}`, ...facets(implementation, type),
-            ratio: paired ? implementation.elapsed_ms / anchor.elapsed_ms : null,
             label: implementationLabel(implementation, type, labels),
         };
     }
@@ -602,11 +606,7 @@
         if (item.hasTimingPair) {
             return `<td class="n4c-num n4c-ratio"${attributes}><a href="#method-result-timings">Paired timing</a></td>`;
         }
-        if (item.ratio == null) {
-            const note = item.mode === "sdk" ? "no paired timing for this comparison" : "different timing boundaries";
-            return `<td class="n4c-num n4c-ratio is-unpaired"${attributes}>—<span class="n4c-sr"> ${note}</span></td>`;
-        }
-        return `<td class="n4c-num n4c-ratio"${attributes}>${HOURGLASS}<span class="n4c-sr">time relative to portable C++ </span>${multiplier(item.ratio)}</td>`;
+        return `<td class="n4c-num n4c-ratio is-unpaired"${attributes}>—<span class="n4c-sr"> No matched timing</span></td>`;
     }
     function verdictCell(row) {
         const explanation = row.explanation || row.reason;
@@ -763,16 +763,19 @@
                 : `<img class="n4c-mode-icon" src="${assets}brand/nirs4all-icon.svg" alt="" width="13" height="13">`;
             const empty = score.delta_display == null && !score.speed_display ? " is-empty" : "";
             const operator = key === "sdk" && score.operator_speed_display;
+            const pipelineClocks = score.timed + (score.reference_calls_only || 0);
             const timingRatio = operator || score.speed_display || (score.reference_calls_only ? "Reference call timings" : "—");
             const timingLabel = operator
-                ? (score.operator_timed < score.timed ? ` operator · ${score.operator_timed}/${score.timed} pairs` : " operator")
+                ? (score.operator_timed < pipelineClocks ? ` · ${score.operator_timed}/${pipelineClocks} pairs` : "")
                 : key === "sdk" && score.speed_display ? " pipeline" : "";
             return `<div class="n4c-mode${empty}">`
                 + `<span class="n4c-mode-label">${modeIcon}${label}</span>`
                 + (card.original ? '<span class="n4c-mode-none">No external reference</span>'
                     : `<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Mean delta</span> <b>${escape(score.relative_display ?? score.delta_display ?? "—")}</b></span>`
                     + `<span class="n4c-time">${HOURGLASS}<span class="n4c-sr">Time ratio</span> ${escape(timingRatio + timingLabel)}</span>`)
-                + (operator ? `<small class="n4c-mode-metric">${escape(score.speed_display)} pipeline</small>` : "")
+                + (operator && score.speed_display ? `<small class="n4c-mode-metric">${escape(score.speed_display)} pipeline</small>` : "")
+                + (operator && !score.speed_display && score.reference_calls_only ? '<small class="n4c-mode-metric">Absolute pipeline times</small>' : "")
+                + (card.timing_review === "historical" && score.count ? '<small class="n4c-mode-metric">Timing review pending</small>' : "")
                 + (score.timing_reference ? `<small class="n4c-mode-metric">Timed against ${escape(score.timing_reference)}</small>` : "")
                 + (score.metric ? `<small class="n4c-mode-metric">${escape(score.relative_metric ?? score.metric)} · ${score.count} fixture${score.count === 1 ? "" : "s"}</small>` : "")
                 + (score.relative_excluded ? `<small class="n4c-mode-metric">${score.relative_excluded} near-zero reference${score.relative_excluded === 1 ? "" : "s"}${score.relative_display ? " excluded" : ""}</small>` : "")
@@ -875,21 +878,36 @@
         element.insertAdjacentHTML("beforeend", matching.map(pair => {
             const mode = `<td><span class="n4c-run-mode is-${pair.mode}">${MODES[pair.mode]}</span></td>`;
             const fixtureCell = `<th scope="row">${fixtureTitle(pair.fixture)}</th>`;
-            const operator = pair.operator
-                ? `<tr>${fixtureCell}${mode}<td>Operator calls<small>Median of ${pair.operator.samples} runs</small>`
-                    + `<small>Surrounding SDK work averaged ${milliseconds(pair.operator.shared_ms)} per arm</small>`
-                    + (pair.operator.reference_forced_gc_ms != null
-                        ? `<small>Reference forced garbage collection ${milliseconds(pair.operator.reference_forced_gc_ms)}</small>` : "")
+            const clockCell = (value, spread, route) => `<td>${milliseconds(value)}${Number.isFinite(spread)
+                ? `<small>MAD ${milliseconds(spread)}</small>` : ""}${route ? `<small>${escape(route)}</small>` : ""}</td>`;
+            const method = pair.operator || pair.absolute_operator;
+            const operator = method
+                ? `<tr>${fixtureCell}${mode}<td>${escape(method.scope || "Method")}<small>Median of ${method.samples} runs</small>`
+                    + `<small>Surrounding SDK work averaged ${milliseconds(method.shared_ms)} per arm</small>`
+                    + (method.reference_forced_gc_ms != null
+                        ? `<small>Reference forced garbage collection ${milliseconds(method.reference_forced_gc_ms)}</small>` : "")
                     + `</td>`
-                    + `<td>${milliseconds(pair.operator.reference_ms)}</td><td>${milliseconds(pair.operator.binding_ms)}</td>`
-                    + `<td>${multiplier(pair.operator.ratio)}</td></tr>`
+                    + clockCell(method.reference_ms, method.spread_ms?.reference)
+                    + clockCell(method.binding_ms, method.spread_ms?.binding)
+                    + `<td>${Number.isFinite(method.ratio) ? multiplier(method.ratio) : "—"}</td></tr>`
                 : "";
             const scope = pair.scope || [pair.language, pair.entry_point, "end to end"].filter(Boolean).join(" · ");
             return `<tbody id="${pair.id}" tabindex="-1">${operator}<tr>${fixtureCell}${mode}`
                 + `<td>${escape(scope)}<small>${pair.samples > 1 ? `Median of ${pair.samples} runs` : "One paired run"}</small>`
+                + (pair.calls_per_sample ? `<small>${pair.calls_per_sample} calls per sample</small>` : "")
+                + (pair.runtime?.nirs4all ? `<small>Python SDK ${escape(pair.runtime.nirs4all)}</small>` : "")
+                + (pair.reference_stock_call ? `<small>Stock reference call including forced collection ${milliseconds(pair.reference_stock_call.median_ms)}</small>` : "")
                 + (pair.reference_route ? `<small>Timed against ${escape(pair.reference_route)}</small>` : "")
-                + (pair.reference_limit ? `<small>${escape(pair.reference_limit)}</small>` : "") + `</td>`
-                + `<td>${milliseconds(pair.reference_ms)}</td><td>${milliseconds(pair.native_ms ?? pair.binding_ms)}${pair.native_route ? `<small>${escape(pair.native_route)}</small>` : ""}</td>`
+                + (pair.timing_reference
+                    ? `<small>${escape(pair.timing_reference.public_call_route)} took ${milliseconds(pair.timing_reference.public_call_ms)}`
+                        + (pair.timing_reference.max_relative_error
+                            ? ` · timed baseline within ${percentage(pair.timing_reference.max_relative_error)} of its output`
+                            : " · timed baseline reproduces its output") + `</small>`
+                    : "")
+                + (pair.reference_limit ? `<small>${escape(pair.reference_limit)}</small>` : "")
+                + (pair.operator_exclusion ? `<small>Method timing unavailable. ${escape(pair.operator_exclusion)}</small>` : "") + `</td>`
+                + clockCell(pair.reference_ms, pair.spread_ms?.reference)
+                + clockCell(pair.native_ms ?? pair.binding_ms, pair.spread_ms?.native ?? pair.spread_ms?.binding, pair.native_route)
                 + `<td>${Number.isFinite(pair.ratio) && !pair.reference_limit ? multiplier(pair.ratio) : "—"}</td></tr></tbody>`;
         }).join(""));
     }

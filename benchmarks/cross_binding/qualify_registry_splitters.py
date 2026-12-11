@@ -8,6 +8,7 @@ import io
 import json
 import subprocess
 from collections.abc import Callable, Iterator
+from contextlib import nullcontext
 from dataclasses import dataclass
 from itertools import product
 from pathlib import Path
@@ -154,7 +155,7 @@ def twinning(x: np.ndarray, ratio: float, start: int) -> tuple[np.ndarray, np.nd
 
 
 def sklearn_kmeans(
-    x: np.ndarray, count: int, seed: int
+    x: np.ndarray, count: int, seed: int, *, limit_threads: bool = True
 ) -> tuple[np.ndarray, np.ndarray]:
     draws = np.random.default_rng(seed).random(count)
     choices = [int(draws[0] * len(x))]
@@ -171,7 +172,7 @@ def sklearn_kmeans(
         tol=0.0,
         max_iter=100,
     )
-    with threadpool_limits(limits=1):
+    with threadpool_limits(limits=1) if limit_threads else nullcontext():
         model.fit(x)
     train = np.unique(
         cdist(model.cluster_centers_, x, metric="sqeuclidean").argmin(axis=1)

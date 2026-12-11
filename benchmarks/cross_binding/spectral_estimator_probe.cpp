@@ -34,6 +34,8 @@
 namespace {
 
 n4m_qualification::OperatorClock operator_clock;
+bool include_estimator_fit = true;
+bool excluded_estimator_fit = false;
 
 struct Unsupported : std::runtime_error {
     using std::runtime_error::runtime_error;
@@ -189,6 +191,9 @@ void write_result(const Matrix& output, std::chrono::steady_clock::time_point st
                   const double* axis_values = nullptr, std::size_t axis_size = 0) {
     if (operator_clock.enabled && operator_clock.calls == 0) {
         throw Unsupported("This probe route has no declared operator clock");
+    }
+    if (!include_estimator_fit && !excluded_estimator_fit) {
+        throw Unsupported("This probe route has no separable generic estimator fit");
     }
     const auto elapsed =
         operator_clock.enabled ? operator_clock.milliseconds() :
@@ -1511,8 +1516,16 @@ void run(const char* method_id, int threads, const std::string& role) {
           "n4m_estimator_create", context.get());
     const std::unique_ptr<n4m_estimator_t, decltype(&n4m_estimator_destroy)> estimator(
         raw_estimator, n4m_estimator_destroy);
-    check(operator_clock.call(n4m_estimator_fit, context.get(), estimator.get(), &fit), "n4m_estimator_fit",
-          context.get());
+    if (include_estimator_fit) {
+        check(operator_clock.call(n4m_estimator_fit, context.get(), estimator.get(), &fit),
+              "n4m_estimator_fit", context.get());
+    } else {
+        if (role != "transform") {
+            throw Unsupported("The application-only clock requires the transform role");
+        }
+        check(n4m_estimator_fit(context.get(), estimator.get(), &fit), "n4m_estimator_fit", context.get());
+        excluded_estimator_fit = true;
+    }
     verify_axis_unit(estimator.get(), declared_axis_unit);
     if (role == "predict_labels") {
         std::vector<int64_t> output(matrix_size(evaluation.rows, 1));
@@ -1562,6 +1575,57 @@ void run(const char* method_id, int threads, const std::string& role) {
     write_result(output, started, axis_values, matrix_size(axis_rows, axis_columns));
 }
 
+void run_operator_trials(const char* method, int threads, const std::string& role,
+                         const std::string& request, int trials, bool include_fit = true) {
+    include_estimator_fit = include_fit;
+    for (int trial = 0; trial < trials; ++trial) {
+        std::istringstream input(request);
+        auto* stdin_buffer = std::cin.rdbuf(input.rdbuf());
+        operator_clock = {true};
+        excluded_estimator_fit = false;
+        try {
+            run(method, threads, role);
+        } catch (...) {
+            std::cin.rdbuf(stdin_buffer);
+            throw;
+        }
+        std::cin.rdbuf(stdin_buffer);
+    }
+}
+
+void run_operator_session(const char* method, int threads, const std::string& role) {
+    if (threads != 1) {
+        throw std::runtime_error("Operator sessions require one native context thread");
+    }
+    for (std::string frame; std::getline(std::cin, frame);) {
+        std::istringstream header(frame);
+        int trials = 0;
+        int include_fit = 0;
+        std::size_t size = 0;
+        std::string extra;
+        if (!(header >> trials >> size >> include_fit) || trials < 1 || size == 0 || header >> extra ||
+            (include_fit != 0 && include_fit != 1) ||
+            size > static_cast<std::size_t>(std::numeric_limits<std::streamsize>::max())) {
+            throw std::runtime_error("Invalid operator request frame");
+        }
+        std::string request(size, '\0');
+        if (!std::cin.read(request.data(), static_cast<std::streamsize>(size))) {
+            throw std::runtime_error("Truncated operator request frame");
+        }
+        std::ostringstream response;
+        auto* stdout_buffer = std::cout.rdbuf(response.rdbuf());
+        try {
+            run_operator_trials(method, threads, role, request, trials, include_fit == 1);
+        } catch (...) {
+            std::cout.rdbuf(stdout_buffer);
+            throw;
+        }
+        std::cout.rdbuf(stdout_buffer);
+        const auto output = response.str();
+        std::cout << output.size() << '\n' << output << std::flush;
+    }
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -1580,6 +1644,10 @@ int main(int argc, char** argv) {
             throw std::runtime_error("Expected a positive context thread count");
         }
         const std::string role = argc == 4 ? argv[3] : "transform";
+        if (std::getenv("N4M_PROBE_OPERATOR_SESSION") != nullptr) {
+            run_operator_session(argv[1], threads, role);
+            return 0;
+        }
         const char* samples = std::getenv("N4M_PROBE_OPERATOR_TRIALS");
         if (samples == nullptr) {
             run(argv[1], threads, role);
@@ -1588,14 +1656,7 @@ int main(int argc, char** argv) {
             if (trials < 2) throw std::runtime_error("Operator timing needs warm trials");
             std::ostringstream saved;
             saved << std::cin.rdbuf();
-            const auto request = saved.str();
-            for (int trial = 0; trial < trials; ++trial) {
-                std::istringstream input(request);
-                auto* stdin_buffer = std::cin.rdbuf(input.rdbuf());
-                operator_clock = {true};
-                run(argv[1], threads, role);
-                std::cin.rdbuf(stdin_buffer);
-            }
+            run_operator_trials(argv[1], threads, role, saved.str(), trials);
         }
         return 0;
     } catch (const Unsupported& error) {

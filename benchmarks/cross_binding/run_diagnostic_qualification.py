@@ -438,8 +438,10 @@ def spectral_diagnostic(config: dict, profile, arrays: dict, params: dict) -> di
         Path(config["executable"]), Path(config["library"]), config["revision"], config["version"],
         profile.method, params, arrays["X"], arrays["X"], arrays.get("target"), None, False,
         target_domain=arrays.get("target_domain"),
+        threads=config.get("threads") if config.get("operator_session") is not None else None,
         operator_trials=config.get("operator_trials", 0),
         operator_measurements=config.get("operator_measurements"),
+        session=config.get("operator_session"),
     )
     return sdk_diagnostic_profiles.unpack(profile, values)
 
@@ -458,6 +460,8 @@ def runner_diagnostic(config: dict, entry: str, arrays: dict, params: dict) -> d
     if config.get("operator_trials"):
         runner["operator_trials"] = config["operator_trials"]
         runner["operator_measurements"] = config["operator_measurements"]
+    if "operator_worker" in config:
+        runner["operator_worker"] = config["operator_worker"]
     if entry in RAW_PROCEDURE_DIAGNOSTICS:
         if arrays.keys() != {"X"}:
             raise ValueError(f"{entry}: raw procedure expects only the archived spectra")

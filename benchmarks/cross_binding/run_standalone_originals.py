@@ -202,15 +202,19 @@ def run_role_request(
     if trials:
         request = {**request, "operator_clock": True}
     encoded = json.dumps(request, allow_nan=allow_non_finite) + "\n"
-    data = subprocess.check_output(
-        [runner["executable"]], input=encoded * (trials or 1),
-        text=True, timeout=60, env=runner.get("env"),
-    )
-    identity, *results = map(json.loads, data.splitlines())
+    if "operator_worker" in runner:
+        runtime, exchange = runner["operator_worker"]
+        results = [exchange(encoded.rstrip("\n")) for _ in range(trials or 1)]
+    else:
+        data = subprocess.check_output(
+            [runner["executable"]], input=encoded * (trials or 1),
+            text=True, timeout=60, env=runner.get("env"),
+        )
+        identity, *results = map(json.loads, data.splitlines())
+        runtime = identity["identity"]
     if len(results) != (trials or 1):
         raise ValueError("The C++ runner returned a different number of observations")
     result = results[0]
-    runtime = identity["identity"]
     method = request["method_id"]
     if (Path(runtime["library_path"]).resolve() != Path(runner["library"])
             or runtime["git_revision"] != runner["revision"] or runtime["version"] != runner["version"]):
@@ -222,6 +226,7 @@ def run_role_request(
         expected = None
         for observation in results:
             elapsed = observation.pop("operator_ms", None)
+            observation.pop("operator_calls", None)
             if elapsed is None or elapsed <= 0:
                 raise ValueError(f"{method}: no separable C++ operator clock")
             timings.append(elapsed)

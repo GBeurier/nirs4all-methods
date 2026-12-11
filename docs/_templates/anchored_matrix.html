@@ -13,6 +13,26 @@
     {% if anchored_download %}<li><a href="{{ pathto('_static/anchored-campaign/measurements.json.gz', 1) }}" download>Download measurements (JSON, gzip)</a></li>{% endif %}
   </ul>
 </section>
+{% if timing_review_progress %}
+<details class="n4c-definition" id="timing-review" open>
+  <summary>Timing review by category</summary>
+  <p>Sampled pairs reproduce the archived outputs and have recorded warm-up and measurement samples. Comparative ratios appear after review. Absolute clocks cover calls where the reference does different work.</p>
+  <div class="n4-validation-scroll" role="region" aria-label="Timing review" tabindex="0">
+    <table class="campaign-detail-table">
+      <thead><tr><th scope="col">Category</th><th scope="col">Scenarios</th><th scope="col">CLI pairs</th><th scope="col">n4a pipelines</th><th scope="col">n4a methods</th><th scope="col">Absolute clocks</th><th scope="col">Timing exclusions</th></tr></thead>
+      <tbody>{% for category, label, timing in timing_review_progress %}
+        <tr><th scope="row">
+          {% if timing.sampled and category == 'augmentation' %}<a href="{{ pathto('benchmarks/augmentation-timing-audit') }}">{{ label }}</a>
+          {% elif timing.sampled %}<a href="{{ pathto('_static/anchored-campaign/timing-reviews/' ~ category ~ '.json.gz', 1) }}" download>{{ label }}</a>
+          {% else %}{{ label }}{% endif %}
+        </th><td>{{ timing.fixtures }}</td>
+        {% if timing.sampled %}<td>{{ timing.cli }}</td><td>{{ timing.sdk }}</td><td>{{ timing.method }}</td><td>{% if timing.cli_reference_only or timing.sdk_reference_only %}{{ timing.cli_reference_only }} CLI · {{ timing.sdk_reference_only }} n4a{% else %}0{% endif %}</td><td>{{ timing.excluded }}{% if timing.pending %} · {{ timing.pending }} pending{% endif %}</td>
+        {% else %}<td colspan="5">Review pending</td>{% endif %}</tr>
+      {% endfor %}</tbody>
+    </table>
+  </div>
+</details>
+{% endif %}
 <div class="n4c-toolbar n4-validation-controls" role="search" aria-label="Filter the matrix">
   <label class="n4c-search"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="m10.6 10.6 3.9 3.9"/></svg><span class="n4c-sr">Search methods</span><input type="search" id="validation-search" placeholder="Method name, n4m name or family" autocomplete="off"></label>
 </div>

@@ -11,8 +11,10 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from anchored_campaign import (
+    AUGMENTATION_SDK_TIMINGS,
     CANDIDATE_REPLAY,
     CLI_TIMINGS,
+    FAMILY_LABELS,
     FIXTURE_LABELS,
     FIXTURE_SETTINGS,
     OPERATOR_TIMING_FILES,
@@ -20,8 +22,8 @@ from anchored_campaign import (
     VALIDATION_STUDIES,
     build_catalog,
     campaign_summary,
-    catalog_families,
     case_file,
+    catalog_families,
     matrix_columns,
     publish_details,
 )
@@ -93,6 +95,10 @@ from comparison_standalone import (
 )
 from method_parity_protocols import protocol_sections, sdk_protocol_section
 
+from benchmarks.cross_binding.category_timing_receipts import (
+    DIRECTORY as CATEGORY_TIMINGS,
+)
+from benchmarks.cross_binding.category_timing_receipts import read_reviews
 from benchmarks.cross_binding.qualify_compute_variants import (
     CUDA_ARTIFACT,
     verify_cuda_receipt,
@@ -759,18 +765,51 @@ def configure_comparison(app, docs):
     inventory = validation_inventory(views.get("predict", {"methods": []}), reports, matrix, routes)
     anchor_details = None
     campaign_recipes = {}
+    timing_reviews = {}
     recipe_root = os.environ.get("N4M_CAMPAIGN_RECIPE_DIR")
     campaign = case_file(docs)
     if os.environ.get("N4M_ANCHORED_CAMPAIGN") and not campaign.is_file():
         raise FileNotFoundError(f"Reference campaign does not exist: {campaign}")
     if campaign.is_file() or not (predict_path or direct_path):
-        cards, anchor_details = build_catalog(docs, views["catalog"]["methods"])
+        if campaign.is_file() and not os.environ.get("N4M_ANCHORED_CAMPAIGN"):
+            timing_reviews = read_reviews(docs / "benchmarks" / CATEGORY_TIMINGS)
+        cards, anchor_details = build_catalog(docs, views["catalog"]["methods"], timing_reviews)
         if recipe_root:
             campaign_recipes = _link_campaign_recipes(anchor_details, Path(recipe_root))
         app.config.html_context["anchored_catalog"] = cards
         app.config.html_context["anchored_families"] = catalog_families(cards)
         app.config.html_context["anchored_columns"] = matrix_columns(cards)
         app.config.html_context["anchored_download"] = campaign.is_file() and campaign.suffix == ".gz"
+        progress = {}
+        for card in cards:
+            category = card["id"].partition(".")[0]
+            row = progress.setdefault(category, Counter())
+            row["fixtures"] += card["fixtures"]
+            if card["timing_review"] == "sampled":
+                detail = anchor_details[card["id"]]
+                row["sampled"] += 1
+                row["cli"] += card["scores"]["cli"]["timed"]
+                row["cli_reference_only"] += card["scores"]["cli"].get("reference_calls_only", 0)
+                row["sdk"] += card["scores"]["sdk"]["timed"]
+                row["sdk_reference_only"] += card["scores"]["sdk"].get("reference_calls_only", 0)
+                row["method"] += card["scores"]["sdk"].get("operator_timed", 0)
+                row["excluded"] += len(detail["timing_gaps"])
+                expected = {
+                    (run["mode"], run["fixture"]) for run in detail["rows"] if run["relation"] == "reference"
+                }
+                reported = {
+                    (mode, pair["fixture"])
+                    for mode in ("cli", "sdk") for pair in detail[f"{mode}_timing_pairs"]
+                }
+                reported.update(
+                    ("cli" if gap["profile"] == "CLI timing" else "sdk", gap["fixture"])
+                    for gap in detail["timing_gaps"]
+                )
+                row["pending"] += len(expected - reported)
+        app.config.html_context["timing_review_progress"] = [
+            (category, FAMILY_LABELS.get(category, category.replace("_", " ").capitalize()), timing)
+            for category, timing in sorted(progress.items())
+        ]
     direct_binding_gaps = {row["id"]: missing for group in inventory for row in group["rows"]
                            if (missing := native_binding_gaps(row))}
     if public_revision and direct_binding_gaps:
@@ -794,10 +833,13 @@ def configure_comparison(app, docs):
         digest.update(campaign.read_bytes() if campaign.is_file() else b"")
         digest.update(Path(__file__).with_name("anchored_campaign.py").read_bytes())
         digest.update((docs.parent / "scripts" / "campaign_reference_warning.py").read_bytes())
-        for name in (FIXTURE_SETTINGS, FIXTURE_LABELS, SDK_TIMINGS, CLI_TIMINGS, *OPERATOR_TIMING_FILES):
+        for name in (FIXTURE_SETTINGS, FIXTURE_LABELS, SDK_TIMINGS, CLI_TIMINGS, AUGMENTATION_SDK_TIMINGS, *OPERATOR_TIMING_FILES):
             evidence_path = docs / "benchmarks" / name
             if evidence_path.is_file():
                 digest.update(evidence_path.read_bytes())
+        for name, receipt in timing_reviews.items():
+            digest.update(name.encode())
+            digest.update(receipt)
         replay_path = docs / CANDIDATE_REPLAY
         if replay_path.is_file():
             digest.update(replay_path.read_bytes())
@@ -834,10 +876,14 @@ def configure_comparison(app, docs):
                 shutil.copyfile(campaign, out / "anchored-campaign" / "measurements.json.gz")
             if replay_path.is_file() and not os.environ.get("N4M_ANCHORED_CAMPAIGN"):
                 shutil.copyfile(replay_path, out / "anchored-campaign" / replay_path.name)
-            for name in (CLI_TIMINGS, SDK_TIMINGS, *OPERATOR_TIMING_FILES):
+            for name in (CLI_TIMINGS, SDK_TIMINGS, AUGMENTATION_SDK_TIMINGS, *OPERATOR_TIMING_FILES):
                 timing_path = docs / "benchmarks" / name
                 if timing_path.is_file() and not os.environ.get("N4M_ANCHORED_CAMPAIGN"):
                     shutil.copyfile(timing_path, out / "anchored-campaign" / name)
+            for name, receipt in timing_reviews.items():
+                target = out / "anchored-campaign" / CATEGORY_TIMINGS / name
+                target.parent.mkdir(exist_ok=True)
+                target.write_bytes(receipt)
         stage_pipeline_preview(pipeline_preview, pipeline_entries, docs.parent, out, methods)
         from scripts.stage_qualified_site import SITE_SOURCE_RECEIPT
 

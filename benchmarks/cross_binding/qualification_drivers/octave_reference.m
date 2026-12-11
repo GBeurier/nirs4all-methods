@@ -1,5 +1,9 @@
 % SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 function octave_reference(mode, request_path, response_path)
+if strcmp(mode, 'beads-warm-session')
+    beads_warm_session(request_path);
+    return;
+end
 request = jsondecode(fileread(request_path), 'makeValidName', false);
 response = cell(numel(request), 1);
 for index = 1:numel(request)
@@ -278,5 +282,35 @@ for i = 1:row_count
     parabola = ymin + b * coordinate + (c * coordinate) .* coordinate;
     [~, baseline] = beads(signal - parabola, 1, 0.005, 6, 0.15, 0.5, 0.5);
     corrected(i, :) = signal - (baseline.' + parabola);
+end
+end
+
+function beads_warm_session(request_path)
+% Read the same prepared spectra once and keep Octave warm between paired requests.
+request = jsondecode(fileread(request_path));
+file = fopen(request.input_path, 'r', 'ieee-le');
+assert(file >= 0);
+unwind_protect
+    query = read_matrix(file, request.shape);
+unwind_protect_cleanup
+    fclose(file);
+end_unwind_protect
+while true
+    request = fread(stdin, 4, '*char').';
+    if isempty(request)
+        break;
+    end
+    assert(numel(request) == 4);
+    calls = str2double(request);
+    assert(isfinite(calls) && calls >= 1 && calls == fix(calls));
+    elapsed = zeros(calls, 1);
+    for i = 1:calls
+        started = tic();
+        values = beads_apply(query);
+        elapsed(i) = 1000 * toc(started);
+    end
+    fprintf(stdout, '%s\n', jsonencode(struct( ...
+        'values', values, 'clock_ms', elapsed, 'version', OCTAVE_VERSION)));
+    fflush(stdout);
 end
 end

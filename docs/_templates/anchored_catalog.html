@@ -128,14 +128,19 @@
         {% if score.relative_excluded %}<small class="n4c-mode-metric">{{ score.relative_excluded }} near-zero reference{{ 's' if score.relative_excluded != 1 else '' }}{% if score.relative_display %} excluded{% endif %}</small>{% endif %}
         <span class="n4c-time">{{ hourglass() }}<span class="n4c-sr">Time ratio</span>
           {% if key == 'sdk' and score.operator_speed_display %}
-            {{ score.operator_speed_display }} operator{% if score.operator_timed < score.timed %} · {{ score.operator_timed }}/{{ score.timed }} pairs{% endif %}
+            {% set pipeline_clocks = score.timed + score.reference_calls_only | default(0) %}
+            {{ score.operator_speed_display }}{% if score.operator_timed < pipeline_clocks %} · {{ score.operator_timed }}/{{ pipeline_clocks }} pairs{% endif %}
           {% elif key == 'sdk' and score.speed_display %}
             {{ score.speed_display }} pipeline
           {% elif score.reference_calls_only and not score.speed_display %}Reference call timings
           {% else %}{{ score.speed_display or '—' }}{% endif %}
         </span>
+        {% if method.timing_review == 'historical' and score.count %}<small class="n4c-mode-metric">Timing review pending</small>{% endif %}
         {% if score.timing_reference %}<small class="n4c-mode-metric">Timed against {{ score.timing_reference | e }}</small>{% endif %}
-        {% if key == 'sdk' and score.operator_speed_display %}<small class="n4c-mode-metric">{{ score.speed_display }} pipeline</small>{% endif %}
+        {% if key == 'sdk' and score.operator_speed_display %}
+          {% if score.speed_display %}<small class="n4c-mode-metric">{{ score.speed_display }} pipeline</small>
+          {% elif score.reference_calls_only %}<small class="n4c-mode-metric">Absolute pipeline times</small>{% endif %}
+        {% endif %}
       </div>
     {% endfor %}
     </div>{% endif %}

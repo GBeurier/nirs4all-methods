@@ -102,11 +102,10 @@ def check_campaign_pages(page, published):
     cow = page.locator('[data-algo="preprocessing.alignment.cow_align"]')
     expect(cow.locator(".n4c-time").nth(0)).to_contain_text("Reference call timings")
     assert page.locator(".n4c-card [data-tip]").count() == 0
-    for method in ("models.ensembles.random_subspace_pls", "models.regularized.robust_pls"):
-        card = page.locator(f'[data-algo="{method}"]')
-        expect(card.locator(".n4c-time").nth(0)).to_contain_text(re.compile(r"\d×"))
-        expect(card.locator(".n4c-time").nth(1)).to_contain_text("operator")
-        expect(card.locator(".n4c-mode-metric").filter(has_text=re.compile(r"\d× pipeline"))).to_be_visible()
+    variance = page.locator('[data-algo="filters.variance"]')
+    expect(variance.locator(".n4c-time").nth(0)).to_contain_text(re.compile(r"\d×"))
+    expect(variance.locator(".n4c-time").nth(1)).to_contain_text(re.compile(r"\d×"))
+    expect(variance.locator(".n4c-mode-metric").filter(has_text=re.compile(r"\d× pipeline"))).to_be_visible()
     for family in ("diagnostics", "utilities"):
         values = page.locator(f'.n4c-card[data-family="{family}"] .n4c-delta b').all_text_contents()
         assert values and all(value != "—" for value in values)
@@ -243,9 +242,14 @@ def check_campaign_pages(page, published):
     if numeric.locator(".n4c-num[title^='atol']").count():
         expect(numeric.locator(".n4c-num[title^='atol']").first).to_contain_text("rtol")
 
-    page.goto(f"{published}/method-results.html?method=models.ensembles.random_subspace_pls")
+    page.goto(f"{published}/method-results.html?method=filters.variance")
     page.locator("#method-result-timings summary").click()
     expect(page.locator("#method-result-timings tbody .n4c-run-mode.is-cli")).to_have_count(4)
+    sample_download = page.get_by_role("link", name=re.compile("raw timing samples"))
+    expect(sample_download).to_be_visible()
+    with urlopen(urljoin(page.url, sample_download.get_attribute("href"))) as response:
+        samples = json.load(response)["cli_timing_pairs"]
+    assert all(len(pair["clock_samples"]["native"]["samples_ms"]) == pair["samples"] for pair in samples)
     primary.get_by_role("link", name="Matrix").click()
     expect(page.locator("tr[data-method]")).to_have_count(method_count)
     assert page.get_by_role("combobox").count() == 0
@@ -369,7 +373,7 @@ def check_method_run_chart(page, published):
     expect(chart.locator(".n4-mrc-mark.is-difference")).to_have_count(
         len({(row["mode"], row["delta"]) for row in references if row["metric"] == metric})
     )
-    expect(chart.locator(".n4-mrc-key").filter(has_text="n4a operator calls")).to_be_visible()
+    expect(chart.locator(".n4-mrc-key").filter(has_text="n4a method")).to_be_visible()
     assert page.locator(".n4c-compare tr.is-off-baseline").count() > 0
     chart.locator(".n4-mrc-mark.is-time").first.click()
     expect(page.locator("#method-result-timings")).to_have_attribute("open", "")

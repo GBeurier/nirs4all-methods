@@ -98,9 +98,17 @@ class IndependentSplitter:
     def split(
         self, X: np.ndarray, y: np.ndarray, groups: np.ndarray | None = None
     ) -> Iterator[tuple]:
+        yield from self.split_prepared(
+            X.astype(np.float64, copy=False),
+            y.astype(np.float64, copy=False).reshape(len(X), -1),
+            groups,
+        )
+
+    def split_prepared(
+        self, X: np.ndarray, y: np.ndarray, groups: np.ndarray | None = None
+    ) -> Iterator[tuple]:
+        """Allocate complete folds from inputs already materialized in binary64."""
         params = self.params
-        X = X.astype(np.float64)
-        y = y.astype(np.float64).reshape(len(X), -1)
         if self.method == "kennard_stone":
             # Methods holds out ceil(test_size * n) rows when n_train is not given.
             count = params.get("n_train") or len(X) - int(

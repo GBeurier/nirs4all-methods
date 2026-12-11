@@ -6,6 +6,7 @@ import gzip
 import hashlib
 import json
 import re
+import sys
 from collections import Counter
 from decimal import Decimal
 from pathlib import Path
@@ -15,10 +16,25 @@ if __package__:
     from .campaign_reference_warning import reviewed_recheck
 else:
     from campaign_reference_warning import reviewed_recheck
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from benchmarks.cross_binding.category_timing_receipts import (
+    DIRECTORY as CATEGORY_TIMINGS,
+)
+from benchmarks.cross_binding.category_timing_receipts import (
+    cli_spread as reviewed_cli_spread,
+)
+from benchmarks.cross_binding.category_timing_receipts import load_reviews
+from benchmarks.cross_binding.paired_operator_timing import (
+    AUGMENTATION_SDK_SCHEMA,
+    augmentation_cli_spread,
+    sample_spread,
+)
 
 SCHEMA = "nirs4all-methods.anchored-campaign.v1"
 CLI_TIMINGS = "reference-cli-timings.json.gz"
 SDK_TIMINGS = "reference-sdk-timings.json.gz"
+AUGMENTATION_SDK_TIMINGS = "augmentation-sdk-timings.json.gz"
 RECHECKS = "campaign-failure-replay.json"
 OPERATOR_TIMING_FILES = (
     "reference-sdk-operator-timings.json.gz",
@@ -70,6 +86,28 @@ def check(site: Path, expected_digest: str) -> None:
         cli_timings = timings["methods"]
     else:
         cli_timings = {}
+    review_path = report.parent / CATEGORY_TIMINGS
+    reviewed, reviewed_cli, reviewed_sdk, review_gaps = set(), {}, {}, {}
+    if review_path.is_dir():
+        reviewed, reviewed_cli, reviewed_sdk, review_gaps = load_reviews(
+            review_path, payload, report.with_name(SDK_TIMINGS).read_bytes(),
+        )
+    augmentation_sdk_path = report.with_name(AUGMENTATION_SDK_TIMINGS)
+    augmentation_sdk, augmentation_skips = {}, {}
+    if augmentation_sdk_path.is_file():
+        timings = json.loads(gzip.decompress(augmentation_sdk_path.read_bytes()))
+        if (
+            timings.get("schema") != AUGMENTATION_SDK_SCHEMA
+            or timings.get("campaign_sha256") != expected_digest
+            or timings.get("sdk_timings_sha256") != hashlib.sha256(report.with_name(SDK_TIMINGS).read_bytes()).hexdigest()
+        ):
+            raise ValueError("The published augmentation timing receipt names other archived runs")
+        for records, destination in ((timings["cases"], augmentation_sdk), (timings["excluded"], augmentation_skips)):
+            for record in records:
+                key = tuple(record[field] for field in ("method", "fixture", "fixture_sha256", "binding", "reference"))
+                if key in augmentation_sdk or key in augmentation_skips:
+                    raise ValueError(f"Duplicate augmentation SDK timing fixture {key}")
+                destination[key] = record
     operators = {}
     for name in OPERATOR_TIMING_FILES:
         timing_path = report.with_name(name)
@@ -208,7 +246,26 @@ def check(site: Path, expected_digest: str) -> None:
             if row["mode"] == "sdk" and row["relation"] == "reference"
         }
         pairs = details["sdk_timing_pairs"]
-        if Counter(pair["fixture"] for pair in pairs) != Counter(sdk_references):
+        matched_review = method.partition(".")[0] in reviewed
+        is_augmentation = method.startswith("augmentation.")
+        if not (matched_review or is_augmentation) and pairs:
+            raise ValueError(f"The details expose unreviewed SDK ratios for {method}")
+        if matched_review:
+            expected_sdk = [
+                {"fixture": record["fixture"], "fixture_sha256": record["fixture_sha256"],
+                 "binding": record["binding"], "reference": record["reference"], **record["projection"]}
+                for record in reviewed_sdk.get(method, ())
+            ]
+            expected_gaps = [
+                {"fixture": record["fixture"], "profile": "CLI timing" if record["mode"] == "cli" else "n4a timing",
+                 "reason": record["reason"]}
+                for record in review_gaps.get(method, ())
+            ]
+            if pairs != expected_sdk or details["timing_gaps"] != expected_gaps:
+                raise ValueError(f"The details differ from the category timing review for {method}")
+        excluded_fixtures = {key[1] for key in augmentation_skips if key[0] == method}
+        wanted_references = [fixture for fixture in sdk_references if fixture not in excluded_fixtures]
+        if is_augmentation and Counter(pair["fixture"] for pair in pairs) != Counter(wanted_references):
             raise ValueError(f"Incomplete paired SDK timing coverage for {method}")
         fixed_references = {
             (row["fixture"], row["right"]["id"])
@@ -217,7 +274,9 @@ def check(site: Path, expected_digest: str) -> None:
             and "reads precomputed " in row["right"]["timing_scope"]
         }
         ratios = [
-            None if (pair["fixture"], pair["reference"]) in fixed_references
+            None if pair.get("reference_limit") or (
+                not matched_review and (pair["fixture"], pair["reference"]) in fixed_references
+            )
             else pair["reference_ms"] / pair["binding_ms"]
             for pair in pairs
         ]
@@ -228,25 +287,22 @@ def check(site: Path, expected_digest: str) -> None:
         operator_ratios = []
         for pair in pairs:
             key = (method, *(pair[field] for field in ("fixture", "fixture_sha256", "binding", "reference")))
-            record = operators.get(key)
-            operator = pair.get("operator")
-            if bool(record) != bool(operator):
-                raise ValueError(f"The details differ from the operator timing coverage for {key}")
-            if not record:
+            if matched_review:
+                if "operator" in pair:
+                    operator_ratios.append(pair["operator"]["ratio"])
                 continue
-            reference = record["arms"]["reference"]["operator_ms"]
-            binding = record["arms"]["binding"]["operator_ms"]
-            ratio = reference / binding
-            if (operator["reference_ms"], operator["binding_ms"], operator["ratio"], operator["samples"]) != (
-                reference, binding, ratio, record["samples"]
-            ):
-                raise ValueError(f"Incorrect paired operator timing for {key}")
-            if operator.get("reference_forced_gc_ms") != record["arms"]["reference"].get("forced_gc_ms"):
-                raise ValueError(f"Incorrect forced garbage collection time for {key}")
-            operator_ratios.append(ratio)
+            proof = augmentation_sdk[key]
+            for measured, clock in ((pair, proof["pipeline"]), (pair["operator"], proof["operator"])):
+                if measured["spread_ms"] != sample_spread(clock, ("binding", "reference")) or any(
+                    measured[field] != clock[field] for field in ("reference_ms", "binding_ms", "clock_samples")
+                ):
+                    raise ValueError(f"The displayed augmentation clocks disagree with the samples for {key}")
+            operator_ratios.append(pair["operator"]["ratio"])
         operator_ratio = geometric_mean(operator_ratios) if operator_ratios else None
         operator_display = f"{Decimal(f'{operator_ratio:.3g}').normalize():f}×" if operator_ratio is not None else None
         sdk_score = details["method"]["scores"]["sdk"]
+        if sdk_score.get("reference_calls_only", 0) != sum(bool(pair.get("reference_limit")) for pair in pairs):
+            raise ValueError(f"Reference-only calls differ from the SDK summary for {method}")
         if (
             sdk_score.get("operator_speed_display") != operator_display
             or sdk_score.get("operator_speed_ratio") != operator_ratio
@@ -293,10 +349,18 @@ def check(site: Path, expected_digest: str) -> None:
             if row["mode"] == "cli" and row["relation"] == "reference":
                 key = row["fixture"], row["fixture_sha256"], *endpoints
                 cli_operands[key] = operands
-        warmed = [
-            {**pair, "ratio": pair["reference_ms"] / pair["native_ms"]}
-            for pair in cli_timings.get(method, ())
-        ]
+        cli_source = reviewed_cli if matched_review else cli_timings if is_augmentation else {}
+        warmed = []
+        for pair in cli_source.get(method, ()):
+            spread = {}
+            if matched_review:
+                spread["spread_ms"] = reviewed_cli_spread(pair)
+            elif is_augmentation:
+                spread["spread_ms"] = augmentation_cli_spread(pair)
+            ratio = None if pair.get("reference_limit") else pair["reference_ms"] / pair["native_ms"]
+            warmed.append({**pair, **spread, "ratio": ratio})
+        if is_augmentation and len(warmed) != len(cli_operands):
+            raise ValueError(f"Incomplete paired augmentation CLI timing coverage for {method}")
         if details["cli_timing_pairs"] != warmed:
             raise ValueError(f"The details differ from the paired CLI receipts for {method}")
         for pair in warmed:

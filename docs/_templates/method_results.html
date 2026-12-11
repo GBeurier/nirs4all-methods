@@ -42,7 +42,8 @@
     </section>
     <details class="n4c-definition" id="method-result-timings" hidden>
       <summary>Paired reference timings</summary>
-      <p>CLI measures warm direct calls. n4a measures both implementations inside the same SDK pipeline. Where available, the operator clock measures the tested calls within that pipeline. Each ratio divides the reference time by the n4m time within that pair.</p>
+      <p>CLI measures warm direct calls. The n4a method clock measures the method inside the same SDK pipeline for both implementations. The pipeline clock covers the full run. Each ratio divides the reference time by the n4m time within that pair.</p>
+      <p><a id="method-result-timing-download" download hidden>Download method results and raw timing samples (JSON)</a></p>
       <div class="n4-validation-scroll" role="region" aria-label="Paired reference timings" tabindex="0">
         <table class="campaign-detail-table">
           <thead><tr><th scope="col">Fixture</th><th scope="col">Mode</th><th scope="col">Timing boundary</th><th scope="col">Reference</th><th scope="col">n4m</th><th scope="col">Ratio</th></tr></thead>
@@ -88,7 +89,7 @@
     <span hidden id="tip-delta-head">Measured difference between this implementation and the portable C++ anchor, with its metric. The reference row compares the canonical reference with portable C++.</span>
     <span hidden id="tip-time-head">Recorded elapsed time of this run, in milliseconds, within the timing boundary named in the implementation details.</span>
     <span hidden id="tip-cuda-build">Compiled with CUDA. This campaign does not record whether work was dispatched to a GPU.</span>
-    <span hidden id="tip-ratio-head">For compatible CLI timings, this is the run time divided by the portable C++ time. Reference ratios from dedicated paired measurements appear under Paired reference timings.</span>
+    <span hidden id="tip-ratio-head">Ratios come from Paired reference timings. Recorded elapsed times in this table describe the individual runs.</span>
     <details id="method-result-gaps" class="n4c-definition" hidden><summary>Open fixture checks</summary><ul></ul></details>
   </div>
 </main>

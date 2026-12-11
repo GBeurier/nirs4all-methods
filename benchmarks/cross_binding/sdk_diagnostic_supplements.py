@@ -595,11 +595,17 @@ def aom_score_fields(score_rows, score_only, fitted_elements) -> dict:
 def score_aom_candidates(data: dict, params: dict, reference: bool) -> dict:
     from n4m.roles import AomChainScores
 
+    if reference:
+        return score_aom_candidates_reference(data, params)
     x, y, folds = (data[key] for key in ("X", "Y", "fold_ids"))
-    if not reference:
-        result = AomChainScores(**params).run(x, y, fold_ids=folds)
-        return aom_score_fields(result["candidate_scores"], result["score_only"],
-                                sum(result[key].size for key in AOM_FITTED_FIELDS))
+    result = AomChainScores(**params).run(x, y, fold_ids=folds)
+    return aom_score_fields(result["candidate_scores"], result["score_only"],
+                            sum(result[key].size for key in AOM_FITTED_FIELDS))
+
+
+def score_aom_candidates_reference(data: dict, params: dict) -> dict:
+    """Score the identity and finite-difference ridge candidates in each fold."""
+    x, y, folds = (data[key] for key in ("X", "Y", "fold_ids"))
     lambdas = params["ridge_lambdas"]
     padded = np.pad(x, ((0, 0), (1, 1)))
     views = (x, (padded[:, 2:] - padded[:, :-2]) / 2.0)
@@ -662,6 +668,29 @@ def evaluate(profile: Profile, data: dict, reference: bool) -> dict:
     return inline_operator(profile, data, reference)
 
 
+def finite_column_quantile_reference(x: np.ndarray, probabilities: list[float]) -> dict:
+    """Compute finite-only Type-7 quantiles, preserving exact endpoints."""
+    quantiles = np.full((len(probabilities), x.shape[1]), np.nan)
+    for column, band in enumerate(x.T):
+        valid = band[np.isfinite(band)]
+        if len(valid):
+            quantiles[:, column] = [
+                valid.min()
+                if q == 0
+                else valid.max()
+                if q == 1
+                else np.quantile(valid, q, method="linear")
+                for q in probabilities
+            ]
+    return {"quantiles": quantiles, "finite_counts": np.isfinite(x).sum(axis=0)}
+
+
+def linear_ridge_grid_reference(x: np.ndarray) -> dict:
+    """Scale the 50 fixed ridge penalties by the floored population variance."""
+    scale = max(float(np.var(x, axis=0).sum()), 1e-12)
+    return {"scale": scale, "alphas": (scale * np.logspace(-6, 6, 50))[None, :]}
+
+
 def inline_operator(profile: Profile, data: dict, reference: bool) -> dict:
     """Evaluate the declared operator after the SDK has validated the fixture inputs."""
     from n4m import roles
@@ -674,26 +703,13 @@ def inline_operator(profile: Profile, data: dict, reference: bool) -> dict:
         if not reference:
             result = roles.LinearRidgeGrid().run(x)
             return {field: result[field] for field in ("scale", "alphas")}
-        scale = max(float(np.var(x, axis=0).sum()), 1e-12)
-        return {"scale": scale, "alphas": (scale * np.logspace(-6, 6, 50))[None, :]}
+        return linear_ridge_grid_reference(x)
     if profile.method == QUANTILES:
         probabilities = params["probabilities"]
         if not reference:
             result = roles.FiniteColumnQuantiles(probabilities=probabilities).run(x)
             return {key: result[key] for key in ("quantiles", "finite_counts")}
-        quantiles = np.full((len(probabilities), x.shape[1]), np.nan)
-        for column, band in enumerate(x.T):
-            valid = band[np.isfinite(band)]
-            if len(valid):
-                quantiles[:, column] = [
-                    valid.min()
-                    if q == 0
-                    else valid.max()
-                    if q == 1
-                    else np.quantile(valid, q, method="linear")
-                    for q in probabilities
-                ]
-        return {"quantiles": quantiles, "finite_counts": np.isfinite(x).sum(axis=0)}
+        return finite_column_quantile_reference(x, probabilities)
     if profile.method == NORMALIZE:
         if reference:
             baselines = data["baselines"]

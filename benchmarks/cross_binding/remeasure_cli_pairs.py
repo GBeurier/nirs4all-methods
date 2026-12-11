@@ -241,13 +241,6 @@ def typed_run(fixture, reference):
             return measure_observation(
                 "cli", case["scenario"], data, recipe, None, None
             )[0]
-    elif operation == "mixture":
-        from benchmarks.cross_binding.run_mixture_cli_pairs import direct as mix
-
-        def direct(data, recipe):
-            return mix(
-                case["scenario"], data, recipe, reference=recipe is recipes["reference"]
-            )[0]
     else:
         raise ValueError(f"No direct CLI timing route for {operation}")
     operations = {"native": recipes["methods"], "reference": recipes["reference"]}
@@ -418,7 +411,19 @@ def native_typed_pair(args, fixture, scope, library_digest):
     inputs, recipes = operands(case, root)
     operation = case["operation"]
     method = case["method"]
-    if operation in {"spectra", "augmentation"} and "controller" not in recipes["methods"]["pipeline"][0]:
+    if method.startswith("augmentation."):
+        from benchmarks.cross_binding.augmentation_timing import BOUNDARY, measure_cli
+        from benchmarks.cross_binding.paired_operator_timing import (
+            WARMUPS,
+            augmentation_cli_spread,
+        )
+
+        measured, evidence = measure_cli(args, case, inputs, recipes)
+        paired = timing_pair(scope, measured, operation=BOUNDARY, warmups=WARMUPS)
+        receipt = {**paired, **evidence, "native_library_sha256": library_digest, "native_revision": args.revision}
+        augmentation_cli_spread(receipt)
+        return receipt
+    if operation == "spectra" and "controller" not in recipes["methods"]["pipeline"][0]:
         paired = spectral_timing_pair(
             args, fixture, scope,
             operation="Direct portable C++ and independent calls, excluding fixture preparation and output capture",
@@ -432,61 +437,52 @@ def native_typed_pair(args, fixture, scope, library_digest):
         "library": str(args.library), "revision": args.revision, "version": args.version,
         "operator_trials": trials, "operator_measurements": native_measurements,
     }
-    if operation == "mixture":
-        from benchmarks.cross_binding.run_mixture_cli_pairs import direct as mix
+    _, specs = _arm_specs(method, operation, case["scenario"], inputs, {
+        "binding": recipes["methods"], "reference": recipes["reference"],
+    })
+    if operation == "spectra":
+        from copy import deepcopy
 
-        native, _ = mix(case["scenario"], inputs, recipes["methods"], reference=False, native_runner=runner)
-        references = [
-            mix(case["scenario"], inputs, recipes["reference"], reference=True)
-            for _ in range(trials)
-        ]
+        from benchmarks.cross_binding.pipeline_qualification import ENCODER_KINDS
+        from benchmarks.cross_binding.run_domain_cli_pairs import direct as domain
+        from benchmarks.cross_binding.run_domain_transform_qualification import (
+            CPP_REFERENCE_OPERATOR,
+            ENCODING,
+        )
+
+        native_recipe = deepcopy(recipes["methods"])
+        native_step = native_recipe["pipeline"][0]
+        if native_step["controller"] == ENCODING:
+            native_step["encoding_kind"] = ENCODER_KINDS[native_step["operator"]]
+        native_step["operator"] = CPP_REFERENCE_OPERATOR
+        probe = {key: value for key, value in runner.items() if key != "executable"} | {"probe": str(args.probe)}
+        native, _ = domain(inputs, native_recipe, native_probe=probe)
+
+        def reference():
+            return domain(inputs, recipes["reference"])[0]
     else:
-        _, specs = _arm_specs(method, operation, case["scenario"], inputs, {
-            "binding": recipes["methods"], "reference": recipes["reference"],
-        })
-        if operation == "spectra":
-            from copy import deepcopy
-
-            from benchmarks.cross_binding.pipeline_qualification import ENCODER_KINDS
-            from benchmarks.cross_binding.run_domain_cli_pairs import direct as domain
-            from benchmarks.cross_binding.run_domain_transform_qualification import (
-                CPP_REFERENCE_OPERATOR,
-                ENCODING,
-            )
-
-            native_recipe = deepcopy(recipes["methods"])
-            native_step = native_recipe["pipeline"][0]
-            if native_step["controller"] == ENCODING:
-                native_step["encoding_kind"] = ENCODER_KINDS[native_step["operator"]]
-            native_step["operator"] = CPP_REFERENCE_OPERATOR
-            probe = {key: value for key, value in runner.items() if key != "executable"} | {"probe": str(args.probe)}
-            native, _ = domain(inputs, native_recipe, native_probe=probe)
-
-            def reference():
-                return domain(inputs, recipes["reference"])[0]
+        direct = DIRECT[operation]
+        if operation == "classification":
+            native = native_classifier_trials(case, inputs, recipes["methods"], runner)
         else:
-            direct = DIRECT[operation]
-            if operation == "classification":
-                native = native_classifier_trials(case, inputs, recipes["methods"], runner)
-            else:
-                native = direct(inputs, recipes["methods"], native_runner=runner)
+            native = direct(inputs, recipes["methods"], native_runner=runner)
 
-            def reference():
-                return direct(inputs, recipes["reference"])
+        def reference():
+            return direct(inputs, recipes["reference"])
 
-        references = []
-        for _ in range(trials):
-            clock = Clock()
-            with instrumented(clock, specs["reference"]):
-                result = reference()
-            times = [
-                duration for name, calls in clock.calls.items()
-                if name.startswith("operator.") and (operation != "selection" or name == "operator.fit")
-                for duration, _ in calls
-            ]
-            if not times or clock.precomputed or clock.spawned:
-                raise ValueError(f"{method}: reference did not execute a standalone matched operator")
-            references.append((result, sum(times)))
+    references = []
+    for _ in range(trials):
+        clock = Clock()
+        with instrumented(clock, specs["reference"]):
+            result = reference()
+        times = [
+            duration for name, calls in clock.calls.items()
+            if name.startswith("operator.") and (operation != "selection" or name == "operator.fit")
+            for duration, _ in calls
+        ]
+        if not times or clock.precomputed or clock.spawned:
+            raise ValueError(f"{method}: reference did not execute a standalone matched operator")
+        references.append((result, sum(times)))
     if not native_measurements or len(native_measurements) % trials:
         raise ValueError(f"{method}: native operator clock did not measure complete trials")
     native_times = [sum(native_measurements[i::trials]) for i in range(trials)]
@@ -723,12 +719,7 @@ def spectral_run(args, fixture, reference_route):
         instrumented,
     )
     from benchmarks.cross_binding.run_anchored_spectral_fixtures import (
-        native_augmentation,
         native_transform,
-    )
-    from benchmarks.cross_binding.run_augmentation_qualification import (
-        CAPTURE,
-        direct_augmentation,
     )
     from benchmarks.cross_binding.run_reference_transform_fixtures import (
         direct_transform,
@@ -763,8 +754,6 @@ def spectral_run(args, fixture, reference_route):
         if reference_route:
             recipes["reference"]["pipeline"][0]["operator"] = reference_route
         warm_reference = None
-    augmentation = recipes["methods"]["pipeline"][-1]["operator"] == CAPTURE
-    native = native_augmentation if augmentation else native_transform
     build = {
         "probe": args.probe,
         "library_path": args.library,
@@ -778,7 +767,7 @@ def spectral_run(args, fixture, reference_route):
 
     times = []
     build.update(operator_trials=trial_count, operator_measurements=times)
-    observed, _ = native(case, inputs, recipes["methods"], build, direct_only=True)
+    observed, _ = native_transform(case, inputs, recipes["methods"], build, direct_only=True)
     if len(times) != trial_count:
         raise ValueError("Missing portable C++ spectral operator samples")
     if warm_reference is None:
@@ -789,11 +778,11 @@ def spectral_run(args, fixture, reference_route):
         )
 
         _, specs = _arm_specs(
-            case["method"], "augmentation" if augmentation else "spectra", case["scenario"],
+            case["method"], "spectra", case["scenario"],
             inputs, {"binding": recipes["methods"], "reference": recipes["reference"]},
         )
         step = recipes["reference"]["pipeline"][0]
-        stateless = not augmentation and isinstance(
+        stateless = isinstance(
             transform_estimator(step["operator"], step["params"]), FunctionTransformer,
         )
         warm_reference = []
@@ -810,10 +799,7 @@ def spectral_run(args, fixture, reference_route):
                     )
             else:
                 with instrumented(clock, specs["reference"]):
-                    if augmentation:
-                        output, _ = direct_augmentation(case["scenario"], inputs, recipes["reference"])
-                    else:
-                        output, _ = direct_transform(inputs, recipes["reference"])
+                    output, _ = direct_transform(inputs, recipes["reference"])
             elapsed = sum(
                 duration for name, calls in clock.calls.items()
                 if name.startswith("operator.") for duration, _ in calls
@@ -824,19 +810,18 @@ def spectral_run(args, fixture, reference_route):
     return {"native": [(observed, elapsed) for elapsed in times], "reference": warm_reference}
 
 
-def timing_pair(scope, measurements, *, binding_language=None, operation=None):
+def timing_pair(scope, measurements, *, binding_language=None, operation=None, warmups=1):
     """Pair warm clocks against the archived outputs of the executed routes.
 
-    The first trial of each arm warms it and is not timed. Every later trial is
-    a sample; both arms must have the same number of samples.
+    Both arms must have the same number of warm-up and measured trials.
     """
     counts = {len(trials) for trials in measurements.values()}
-    if len(counts) != 1 or min(counts) < SAMPLES + 1:
+    if len(counts) != 1 or min(counts) < SAMPLES + warmups:
         raise ValueError("The arms did not complete the same warm timing trials")
     pair = {
         "fixture": scope["scenario"],
         "fixture_sha256": scope["fixture_sha256"],
-        "samples": counts.pop() - 1,
+        "samples": counts.pop() - warmups,
     }
     if limit := CLI_REFERENCE_LIMITS.get(scope.get("method")):
         pair["reference_limit"] = limit
@@ -897,7 +882,7 @@ def timing_pair(scope, measurements, *, binding_language=None, operation=None):
                 )
         pair[arm] = run["id"]
         pair[f"{arm}_output"] = run["output_sha256"]
-        pair[f"{arm}_ms"] = median(elapsed for _, elapsed in trials[1:])
+        pair[f"{arm}_ms"] = median(elapsed for _, elapsed in trials[warmups:])
     if binding_language:
         pair["scope"] = f"Direct {binding_language} calls and typed output capture"
         pair["native_route"] = (
@@ -1072,9 +1057,8 @@ def merge(existing, added, *, replace=False):
     if (
         existing["schema"] != SCHEMA
         or existing["campaign_sha256"] != added["campaign_sha256"]
-        or existing["native_revision"] != added["native_revision"]
     ):
-        raise ValueError("The merged receipts name another campaign or revision")
+        raise ValueError("The merged receipts name another campaign")
     methods = {method: list(pairs) for method, pairs in existing["methods"].items()}
     kept = 0
     for method, pairs in added["methods"].items():
@@ -1089,6 +1073,8 @@ def merge(existing, added, *, replace=False):
                 continue
             if added["native_library_sha256"] != existing["native_library_sha256"]:
                 pair = {**pair, "native_library_sha256": added["native_library_sha256"]}
+            if added["native_revision"] != existing["native_revision"]:
+                pair = {**pair, "native_revision": added["native_revision"]}
             if key in present:
                 methods[method][present[key]] = pair
             else:
@@ -1128,6 +1114,7 @@ def main():
         "--native-diagnostics", action="store_true",
         help="Time direct C++ diagnostics and their independent reference calls",
     )
+    parser.add_argument("--augmentation", action="store_true", help="Refresh all augmentation timing fixtures")
     parser.add_argument(
         "--native-typed", action="store_true",
         help="Time direct C++ typed fixtures and their independent reference calls",
@@ -1181,6 +1168,8 @@ def main():
     args.library = args.library.resolve()
     raw = args.campaign.read_bytes()
     scopes = {scope_key(s): s for s in json.loads(gzip.decompress(raw))["scopes"]}
+    if args.augmentation:
+        scopes = {key: scope for key, scope in scopes.items() if key[0].startswith("augmentation.")}
     if args.method:
         scopes = {key: scope for key, scope in scopes.items() if key[0] in args.method}
     jobs = {
@@ -1248,7 +1237,13 @@ def main():
 
         if Path(library_path()).resolve() != args.library:
             raise ValueError("the Python binding loaded a different native library")
-    for key, fixture in dict(fixtures(args.manifest)).items():
+    if args.augmentation and not args.manifest:
+        from benchmarks.cross_binding.augmentation_timing import frozen_fixtures
+
+        candidates = frozen_fixtures(scopes)
+    else:
+        candidates = dict(fixtures(args.manifest)).items()
+    for key, fixture in candidates:
         if key not in scopes:
             continue
         scope = scopes[key]
@@ -1262,7 +1257,7 @@ def main():
                 and not (key[0] == BEADS_ID and (args.python_spectra or args.native_typed))
             )
             or (
-                not (args.native_diagnostics or args.native_typed or args.python_predictions)
+                not (args.native_diagnostics or args.native_typed or args.python_predictions or args.augmentation)
                 and scope["revision"] != args.revision
             )
         ):
@@ -1305,6 +1300,9 @@ def main():
                 subprocess.SubprocessError,
             ) as error:
                 print(key[:2], "unpaired native diagnostic timing", error, flush=True)
+        elif key[0].startswith("augmentation.") and (args.augmentation or args.native_typed or args.python_spectra or args.typed):
+            # Augmentation ratios require the same matched protocol for every fixture.
+            result[key[0]].append(native_typed_pair(args, fixture, scope, library_digest))
         elif args.native_typed and operation in {
             "augmentation", "classification", "folds", "mixture", "retention", "selection", "spectra",
         }:
@@ -1362,9 +1360,8 @@ def main():
             "selection",
             "spectra",
             "multiblock",
-            "mixture",
         }:
-            if operation in {"spectra", "multiblock", "mixture"} and all(
+            if operation in {"spectra", "multiblock"} and all(
                 row["timing_paired"]
                 for row in scope["comparisons"]
                 if row["mode"] == "cli" and row["right"] == references[0]["id"]
@@ -1405,6 +1402,12 @@ def main():
         "native_revision": args.revision,
         "methods": {method: pairs for method, pairs in result.items() if pairs},
     }
+    if args.augmentation:
+        expected = {key for key in scopes if key[0].startswith("augmentation.")}
+        measured = {(method, pair["fixture"], pair["fixture_sha256"])
+                    for method, pairs in result.items() if method.startswith("augmentation.") for pair in pairs}
+        if missing := expected - measured:
+            raise ValueError(f"Missing augmentation timing fixtures: {sorted(missing)}")
     print(
         sum(map(len, result.values())), "paired fixtures across", len(result), "methods"
     )
@@ -1412,7 +1415,7 @@ def main():
         receipt = merge(
             previous, receipt,
             replace=(args.refresh_diagnostic_clocks or args.native_diagnostics
-                     or args.native_typed or args.python_predictions),
+                     or args.native_typed or args.python_predictions or args.augmentation),
         )
     args.out.write_bytes(
         gzip.compress(

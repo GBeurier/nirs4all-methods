@@ -84,7 +84,10 @@ def physical_cases(X):
         lambda rng: detector_response(X, rng, axis, 1.3, 0.04),
     )
 
-    curve = np.abs((axis - axis[0]) / np.ptp(axis) - 0.5) ** 3.2
+    def curvature(rng):
+        curve = np.abs((axis - axis[0]) / np.ptp(axis) - 0.5) ** 3.2
+        return X + 0.4 * rng.normal(1, 0.1, (len(X), 1)) * curve
+
     yield case(
         "edge_artifacts.edge_curvature",
         {
@@ -92,7 +95,7 @@ def physical_cases(X):
             "curvature_type": "smile",
             "edge_focus": 0.6,
         },
-        lambda rng: X + 0.4 * rng.normal(1, 0.1, (len(X), 1)) * curve,
+        curvature,
     )
 
     yield case(

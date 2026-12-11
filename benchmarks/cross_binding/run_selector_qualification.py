@@ -138,6 +138,27 @@ SELECTORS = {
 }
 
 
+def variance_filter_support(x: np.ndarray, selector: VarianceThreshold) -> np.ndarray:
+    """Fit the prepared variance selector and return its input-order support."""
+    return selector.fit(x).get_support()
+
+
+def column_filter_support(
+    method: str, x: np.ndarray, y: np.ndarray, threshold: float
+) -> np.ndarray:
+    """Fit the independent column filter on prepared calibration values."""
+    if method == "filters.variance":
+        return variance_filter_support(x, VarianceThreshold(threshold=threshold))
+    if method != "filters.correlation":
+        raise ValueError(f"{method} is not a column filter")
+    nonconstant = np.ptp(x, axis=0) > 0
+    support = np.zeros(x.shape[1], dtype=bool)
+    if np.any(nonconstant):
+        correlations = pearsonr(x[:, nonconstant], y.reshape(-1, 1), axis=0).statistic
+        support[nonconstant] = np.abs(correlations) >= threshold
+    return support
+
+
 class MeasuredSelector(TransformerMixin, BaseEstimator):
     """Adapt both owner and reference selectors to the SDK's supervised transform protocol."""
 
@@ -207,21 +228,11 @@ class MeasuredSelector(TransformerMixin, BaseEstimator):
             target = None if selector.input_requirements()["y"] == "none" else y
             self.selector_ = selector.fit(X, target, **folds)
             support = self.selector_.get_support(indices=False)
-        elif self.method == "filters.variance":
-            support = (
-                VarianceThreshold(threshold=self.params["threshold"])
-                .fit(X)
-                .get_support()
+        elif self.method in COLUMN_REFERENCES:
+            support = column_filter_support(
+                self.method, X.astype(np.float64, copy=False),
+                y.astype(np.float64, copy=False), self.params["threshold"],
             )
-        elif self.method == "filters.correlation":
-            x64 = X.astype(np.float64)
-            target = y.astype(np.float64).ravel()
-            threshold = self.params["threshold"]
-            nonconstant = np.ptp(x64, axis=0) > 0
-            support = np.zeros(x64.shape[1], dtype=bool)
-            if np.any(nonconstant):
-                correlations = pearsonr(x64[:, nonconstant], target[:, None], axis=0).statistic
-                support[nonconstant] = np.abs(correlations) >= threshold
         elif self.role in {"reference", "third_party"}:
             x64 = X.astype(np.float64)
             spec = registry.get_method(self.registry_id)

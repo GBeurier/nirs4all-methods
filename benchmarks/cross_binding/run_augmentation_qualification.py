@@ -11,6 +11,7 @@ import warnings
 from collections import Counter, defaultdict
 from contextlib import redirect_stdout
 from dataclasses import dataclass
+from functools import partial
 from importlib.metadata import version
 from itertools import chain
 from pathlib import Path
@@ -31,6 +32,7 @@ from benchmarks.cross_binding.augmentation_physical_references import (
     PHYSICAL_METHODS,
     physical_cases,
 )
+from benchmarks.cross_binding.augmentation_spline_reference import spline_smoothing
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_AUGMENTATION_OPERATOR,
     collect,
@@ -101,7 +103,10 @@ class AugmentationReference(TransformerMixin, BaseEstimator):
         return self
 
     def transform(self, X):
-        X = np.asarray(X, dtype=np.float64)
+        return self.compute(np.asarray(X, dtype=np.float64))
+
+    def compute(self, X):
+        """Compute the selected equation on a prepared binary64 matrix."""
         rows, cols = X.shape
         params = dict(self.parameters)
         rng = np.random.Generator(np.random.PCG64(params.pop("seed")))
@@ -139,10 +144,7 @@ def spline_reference_in_process(x):
     """
     if any(version(name) != expected for name, expected in SPLINE_REFERENCE_PACKAGES.items()):
         raise RuntimeError("An in-process spline reference needs the NumPy 1.26.4 and SciPy 1.11.4 environment")
-    from scipy.interpolate import UnivariateSpline
-
-    channels = np.arange(x.shape[1])
-    return np.stack([UnivariateSpline(channels, row, k=3, s=1 / len(channels))(channels) for row in x])
+    return spline_smoothing(x)
 
 
 class SharedReference(TransformerMixin, BaseEstimator):
@@ -162,13 +164,16 @@ class SharedReference(TransformerMixin, BaseEstimator):
         return self
 
     def transform(self, X):
-        X = np.asarray(X, dtype=np.float64)
+        return self.compute(self.prepare(np.asarray(X, dtype=np.float64)))
+
+    def prepare(self, X, *, axis=None):
+        """Resolve the selected equation and verify the fixture before timing."""
         (oracle,) = (
             case
             for case in (
                 physical_cases(X)
                 if self.method in PHYSICAL_METHODS
-                else augmentation_cases(X)
+                else augmentation_cases(X, include_mixtures=False)
             )
             if (case.method, case.variant) == (self.method, self.variant)
         )
@@ -176,10 +181,17 @@ class SharedReference(TransformerMixin, BaseEstimator):
             raise ValueError(
                 f"{self.method}/{self.variant}: calibration or reference parameters changed"
             )
+        if axis is not None and oracle.axis is not None and not np.array_equal(oracle.axis, axis):
+            raise ValueError(f"{self.method}/{self.variant}: calibration axis changed")
         if self.in_process and self.method == SPLINE_SMOOTHING:
-            return spline_reference_in_process(oracle.x)
-        result = oracle.reference()
-        return result[0] if oracle.external_reference else result
+            return partial(spline_reference_in_process, oracle.x)
+        if oracle.external_reference:
+            return lambda: oracle.reference()[0]
+        return oracle.reference
+
+    def compute(self, operation):
+        """Evaluate the selected equation after preparing the fixture."""
+        return operation()
 
 
 def _calibration_digest(values):
@@ -340,11 +352,21 @@ def direct_augmentation(scenario: str, inputs: dict, recipe: dict) -> tuple[dict
         values = operator.fit(x, fit["y"]).transform(x)
     values = np.asarray(values, dtype=fit["x_dtype"])
     elapsed = (perf_counter() - started) * 1000
-    rows = len(x) + len(inputs["evaluate"]["x"])
-    output = spectra([f"sample:{rows + i}" for i in range(len(x))], axis, values, "Calibration input spectral axis")
+    return augmentation_output(inputs, values), elapsed
+
+
+def augmentation_output(inputs, values):
+    """Capture a single-parent augmentation in the archived output format."""
+    fit = inputs["fit"]
+    size = len(fit["x"])
+    rows = size + len(inputs["evaluate"]["x"])
+    output = spectra(
+        [f"sample:{rows + i}" for i in range(size)],
+        fit["axis"], np.asarray(values, dtype=fit["x_dtype"]), "Calibration input spectral axis",
+    )
     output.update(axis_unit=fit["axis_unit"], partition="generated_calibration", origin_ids=fit["sample_ids"],
-                  origin_sample_indices=list(range(len(x))), y=fit["y"])
-    return output, elapsed
+                  origin_sample_indices=list(range(size)), y=fit["y"])
+    return output
 
 
 def sdk_augmentation(

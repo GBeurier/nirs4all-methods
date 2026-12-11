@@ -1,6 +1,8 @@
 # CLI slowdown and parity audit
 
-## Current direct measurements
+The timing figures below record an earlier campaign screen. The <a href="../validation.html#timing-review">current timing review</a> shows the replayed measurements and timing exclusions for each category.
+
+## Earlier direct measurements
 
 The CLI card uses warm portable C++ and performance reference clocks. Preparation, result retrieval and output encoding are outside both clocks. Run details also retain the elapsed times of standalone binding checks and qualification references with materially different work.
 

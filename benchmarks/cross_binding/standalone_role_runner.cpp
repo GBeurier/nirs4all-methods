@@ -634,11 +634,19 @@ std::string handle(n4m_context_t* ctx, const json::Value& request) {
         auto params = build_params(ctx, method, member(request, "params"));
         FitData fit;
         read_fit(*member(request, "inputs"), fit);
-        n4m_method_result_t* raw = nullptr;
-        check(operator_clock.call(n4m_procedure_run, ctx, method.index, params.get(), &fit.inputs, &raw),
-              "n4m_procedure_run", ctx);
+        const auto* repeats = member(request, "operator_repetitions");
+        if (repeats != nullptr && (!operator_clock.enabled || !repeats->IsUint() || repeats->GetUint() == 0)) {
+            throw std::runtime_error("Operator repetitions require an enabled clock and a positive count");
+        }
+        const unsigned calls = repeats == nullptr ? 1 : repeats->GetUint();
         std::unique_ptr<n4m_method_result_t, decltype(&n4m_method_result_destroy)> result(
-            raw, n4m_method_result_destroy);
+            nullptr, n4m_method_result_destroy);
+        for (unsigned trial = 0; trial < calls; ++trial) {
+            n4m_method_result_t* raw = nullptr;
+            check(operator_clock.call(n4m_procedure_run, ctx, method.index, params.get(), &fit.inputs, &raw),
+                  "n4m_procedure_run", ctx);
+            result.reset(raw);
+        }
         outputs = "\"result\":" + result_entries(result.get());
         symbols = "\"n4m_procedure_run\",\"n4m_method_result_entry\"";
         if (method.info.roles & N4M_ROLE_SPLITTER) {
@@ -705,6 +713,14 @@ int main(int argc, char** argv) {
     n4m_context_t* raw = nullptr;
     if (n4m_context_create(&raw) != N4M_OK) return 1;
     std::unique_ptr<n4m_context_t, decltype(&n4m_context_destroy)> ctx(raw, n4m_context_destroy);
+    if (argc == 2 && std::string(argv[1]) == "--single-thread") {
+        int32_t threads = 0;
+        if (n4m_context_set_num_threads(ctx.get(), 1) != N4M_OK ||
+            n4m_context_get_num_threads(ctx.get(), &threads) != N4M_OK || threads != 1) {
+            std::cerr << "Cannot establish a single-threaded timing context\n";
+            return 1;
+        }
+    }
     for (std::string line; std::getline(std::cin, line);) {
         if (line.empty()) continue;
         json::Document request;
@@ -730,6 +746,7 @@ int main(int argc, char** argv) {
         }
         if (operator_clock.enabled && operator_clock.calls != 0) {
             body += ",\"operator_ms\":" + number(operator_clock.milliseconds());
+            body += ",\"operator_calls\":" + std::to_string(operator_clock.calls);
         }
         std::cout << "{\"id\":" << id << "," << body << "}" << std::endl;
     }

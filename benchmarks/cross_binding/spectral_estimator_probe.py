@@ -6,7 +6,9 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from select import select
 from statistics import median
+from tempfile import TemporaryFile
 
 import numpy as np
 
@@ -141,6 +143,72 @@ def _matrix(values: np.ndarray | None) -> str:
     return f"{rows} {cols} " + " ".join(map(str, values.ravel()))
 
 
+class OperatorProbeSession:
+    """Keep one probe process warm while alternating native and reference blocks."""
+
+    def __init__(self, *, env=None, include_fit=True):
+        self.env = env
+        self.include_fit = include_fit
+        self.process = None
+        self.command = None
+
+    def __enter__(self):
+        self.errors = TemporaryFile()
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        try:
+            if self.process is not None:
+                try:
+                    self.process.stdin.close()
+                    status = self.process.wait(timeout=10)
+                    if status and exc_type is None:
+                        self._failed_response()
+                except subprocess.TimeoutExpired:
+                    self.process.kill()
+                    self.process.wait()
+                    if exc_type is None:
+                        raise
+                finally:
+                    self.process.stdout.close()
+        finally:
+            self.errors.close()
+
+    def _failed_response(self):
+        status = self.process.wait(timeout=10)
+        self.errors.seek(0)
+        message = self.errors.read().decode(errors="replace").strip()
+        if status == 2:
+            raise UnsupportedProfile(message)
+        raise RuntimeError(f"The operator probe session returned {status}: {message}")
+
+    def request(self, command, payload, trials, env):
+        if trials < 1:
+            raise ValueError("An operator request needs at least one call")
+        if self.process is None:
+            child_env = dict(env if env is not None else (os.environ if self.env is None else self.env))
+            child_env["N4M_PROBE_OPERATOR_SESSION"] = "1"
+            self.process = subprocess.Popen(
+                command, env=child_env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.errors,
+            )
+            self.command = command
+        elif self.command != command:
+            raise ValueError("A probe session serves a single method, build and role")
+        data = payload.encode()
+        self.process.stdin.write(f"{trials} {len(data)} {int(self.include_fit)}\n".encode() + data)
+        self.process.stdin.flush()
+        if not select([self.process.stdout], [], [], 60)[0]:
+            raise TimeoutError("The operator probe session did not finish its timed request")
+        header = self.process.stdout.readline()
+        if not header:
+            self._failed_response()
+        size = int(header)
+        response = self.process.stdout.read(size)
+        if len(response) != size:
+            self._failed_response()
+        return response.decode()
+
+
 def probe_transform(
     probe: Path,
     library: Path,
@@ -167,6 +235,7 @@ def probe_transform(
     stderr: list[str] | None = None,
     operator_trials: int = 0,
     operator_measurements: list[float] | None = None,
+    session: OperatorProbeSession | None = None,
 ) -> tuple[np.ndarray | tuple[np.ndarray, np.ndarray], float]:
     """Return native outputs and elapsed milliseconds measured inside the process."""
     axis_values = () if axis is None else axis
@@ -219,23 +288,23 @@ def probe_transform(
         command.append(str(threads))
     if role != "transform":
         command.append(role)
-    if operator_trials:
-        env = dict(os.environ if env is None else env, N4M_PROBE_OPERATOR_TRIALS=str(operator_trials))
-    result = subprocess.run(
-        command,
-        env=env,
-        check=False,
-        input="\n".join(lines) + "\n",
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    if result.returncode == 2:
-        raise UnsupportedProfile(result.stderr.strip())
-    result.check_returncode()
-    if stderr is not None:
-        stderr.append(result.stderr)
-    report = result.stdout.splitlines()
+    request = "\n".join(lines) + "\n"
+    if session is not None:
+        if threads != 1 or stderr is not None:
+            raise ValueError("Operator sessions require one thread and use their own diagnostic capture")
+        report = session.request(command, request, operator_trials, env).splitlines()
+    else:
+        if operator_trials:
+            env = dict(os.environ if env is None else env, N4M_PROBE_OPERATOR_TRIALS=str(operator_trials))
+        result = subprocess.run(
+            command, env=env, check=False, input=request, capture_output=True, text=True, timeout=60,
+        )
+        if result.returncode == 2:
+            raise UnsupportedProfile(result.stderr.strip())
+        result.check_returncode()
+        if stderr is not None:
+            stderr.append(result.stderr)
+        report = result.stdout.splitlines()
     offset = 0
     timings = []
     previous = None
@@ -264,4 +333,4 @@ def probe_transform(
     output = np.asarray(values, dtype=np.float64)
     transformed = output[: output.size - count].reshape(int(rows), int(columns))
     data = (transformed, output[-count:]) if output_axis else transformed
-    return data, median(timings[1:] if operator_trials else timings)
+    return data, median(timings[1:] if operator_trials and session is None else timings)

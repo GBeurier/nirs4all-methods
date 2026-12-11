@@ -14,8 +14,17 @@ from urllib.parse import urlencode
 
 from comparison_inventory import BINDING_VALIDATION_ROUTES
 
+from benchmarks.cross_binding.category_timing_receipts import (
+    cli_spread as reviewed_cli_spread,
+)
+from benchmarks.cross_binding.category_timing_receipts import verify_reviews
 from benchmarks.cross_binding.pair_reference_sdk_timings import (
     SCHEMA as SDK_TIMING_SCHEMA,
+)
+from benchmarks.cross_binding.paired_operator_timing import (
+    AUGMENTATION_SDK_SCHEMA,
+    augmentation_cli_spread,
+    sample_spread,
 )
 from benchmarks.cross_binding.qualification_validation import (
     POLICY as VALIDATION_POLICY,
@@ -62,6 +71,7 @@ CANDIDATE_REPLAY = "parity/campaign-failure-replay.json"
 FIXTURE_SETTINGS = "reference-fixture-settings.json.gz"
 FIXTURE_LABELS = "reference-fixture-labels.json.gz"
 SDK_TIMINGS = "reference-sdk-timings.json.gz"
+AUGMENTATION_SDK_TIMINGS = "augmentation-sdk-timings.json.gz"
 # Instrumented replays that split each same-SDK clock into the tested operator's
 # own calls and the pipeline work that both arms share.
 OPERATOR_TIMING_FILES = (
@@ -572,7 +582,49 @@ def _operator_split(case):
     }
 
 
-def _sdk_timing_pairs(identifier, cases, canonical, timings, operators=None):
+def _load_augmentation_sdk_timings(docs, campaign):
+    evidence = docs / "benchmarks"
+    path = evidence / AUGMENTATION_SDK_TIMINGS
+    if not path.is_file() or not campaign.is_file():
+        return {}
+    data = json.loads(gzip.decompress(path.read_bytes()))
+    if (
+        data["schema"] != AUGMENTATION_SDK_SCHEMA
+        or data["campaign_sha256"] != hashlib.sha256(campaign.read_bytes()).hexdigest()
+        or data["sdk_timings_sha256"] != hashlib.sha256((evidence / SDK_TIMINGS).read_bytes()).hexdigest()
+    ):
+        if os.environ.get("N4M_ANCHORED_CAMPAIGN"):
+            return {}
+        raise ValueError(f"The augmentation timing evidence in {path} names other archive receipts")
+    keys = ("method", "fixture", "fixture_sha256", "binding", "reference")
+    records = {tuple(case[key] for key in keys): {**case, "runtime": data["runtime"]}
+               for case in (*data["cases"], *data["excluded"])}
+    if len(records) != len(data["cases"]) + len(data["excluded"]):
+        raise ValueError("Duplicate augmentation SDK timing fixture")
+    return records
+
+
+def _augmentation_sdk_pair(case, pair, runs):
+    if any(
+        case["executed"][arm]["output_sha256"] != runs[pair[arm]]["output_sha256"]
+        or case["executed"][arm]["recipe_sha256"] != runs[pair[arm]]["recipe_sha256"]
+        for arm in ("binding", "reference")
+    ):
+        raise ValueError(f"The augmentation timing replays other recipes or outputs for {case['method']}/{case['fixture']}")
+    pipeline, method = case["pipeline"], case["operator"]
+    return {
+        **pipeline, "ratio": pipeline["reference_ms"] / pipeline["binding_ms"],
+        "spread_ms": sample_spread(pipeline, ("binding", "reference")),
+        "runtime": case["runtime"],
+        "operator": {
+            **method, "ratio": method["reference_ms"] / method["binding_ms"],
+            "spread_ms": sample_spread(method, ("binding", "reference")),
+            "shared_ms": case["shared_ms"],
+        },
+    }
+
+
+def _sdk_timing_pairs(identifier, cases, canonical, timings, operators=None, augmentation=None):
     pairs = []
     for case in cases:
         runs = {run["id"]: run for run in case["runs"] if run["mode"] == "sdk"}
@@ -581,6 +633,16 @@ def _sdk_timing_pairs(identifier, cases, canonical, timings, operators=None):
             binding = runs[pair["binding"]]
             if reference["role"] != "reference" or binding["role"] != "binding":
                 raise ValueError(f"Invalid same-SDK timing pair for {identifier}/{case['scenario']}")
+            if identifier.startswith("augmentation."):
+                key = identifier, case["scenario"], case["fixture_sha256"], binding["id"], reference["id"]
+                proof = (augmentation or {}).get(key)
+                if proof and "reason" not in proof and _reference(reference, identifier) == canonical:
+                    pairs.append({
+                        "fixture": case["scenario"], "fixture_sha256": case["fixture_sha256"],
+                        "binding": binding["id"], "reference": reference["id"], "language": "Python",
+                        "entry_point": pair["entry_point"], **_augmentation_sdk_pair(proof, pair, runs),
+                    })
+                continue
             if "samples" in pair:
                 language = pair["sdk"]
                 reference_ms, binding_ms = pair["reference_ms"], pair["binding_ms"]
@@ -643,7 +705,30 @@ def _load_cli_timings(docs, campaign):
     return data["methods"]
 
 
-def _cli_timing_pairs(identifier, rows, timings):
+def _check_timing_reference(identifier, key, pair, timing):
+    """A faster timed baseline must reproduce the archived reference within its declared tolerance.
+
+    The archived reference digest stays bound to the compared output. The public
+    library call that produced it keeps its own measured clock.
+    """
+    errors = (timing["max_abs_error"], timing["max_relative_error"])
+    if (
+        timing["route"] != pair.get("reference_route")
+        or not timing.get("callable")
+        or not timing.get("metric")
+        or not all(math.isfinite(value) and value >= 0 for value in (*errors, timing["tolerance"]))
+        or not (math.isfinite(timing["public_call_ms"]) and timing["public_call_ms"] > 0)
+        or not timing.get("public_call_route")
+    ):
+        raise ValueError(f"Incomplete timing baseline for {identifier}/{key}")
+    identical = timing["output_sha256"] == pair["reference_output"]
+    if identical and any(errors):
+        raise ValueError(f"An identical timing baseline reports differences for {identifier}/{key}")
+    if not identical and timing["max_relative_error"] > timing["tolerance"]:
+        raise ValueError(f"The timing baseline for {identifier}/{key} is outside the reference tolerance")
+
+
+def _cli_timing_pairs(identifier, rows, timings, *, reviewed=False):
     references = {
         (row["fixture"], row["fixture_sha256"], row["left"]["id"], row["right"]["id"]):
         (row["left"], row["right"])
@@ -666,7 +751,35 @@ def _cli_timing_pairs(identifier, rows, timings):
                        for name in ("native_ms", "reference_ms"))
         ):
             raise ValueError(f"Invalid paired CLI timing for {identifier}/{key}")
-        pairs[key] = {**pair, "ratio": pair["reference_ms"] / pair["native_ms"]}
+        if timing := pair.get("timing_reference"):
+            _check_timing_reference(identifier, key, pair, timing)
+        spread = {}
+        if reviewed:
+            spread["spread_ms"] = reviewed_cli_spread(pair)
+        elif identifier.startswith("augmentation."):
+            spread["spread_ms"] = augmentation_cli_spread(pair)
+        ratio = None if pair.get("reference_limit") else pair["reference_ms"] / pair["native_ms"]
+        pairs[key] = {**pair, **spread, "ratio": ratio}
+    return pairs
+
+
+def _reviewed_sdk_pairs(identifier, cases, canonical, receipts):
+    runs_by_fixture = {
+        (case["scenario"], case["fixture_sha256"]): {
+            run["id"]: run for run in case["runs"] if run["mode"] == "sdk"
+        }
+        for case in cases
+    }
+    pairs = []
+    for record in receipts.get(identifier, ()):
+        fixture, digest = record["fixture"], record["fixture_sha256"]
+        reference = runs_by_fixture[fixture, digest][record["reference"]]
+        if _reference(reference, identifier) != canonical:
+            raise ValueError(f"The measured SDK pair names a different selected reference for {identifier}/{fixture}")
+        pairs.append({
+            "fixture": fixture, "fixture_sha256": digest,
+            "binding": record["binding"], "reference": record["reference"], **record["projection"],
+        })
     return pairs
 
 
@@ -730,11 +843,7 @@ def _measurement_line(row):
         (row["right"], row["left"]) if row["relation"] == "reference" else (row["left"], row["right"])
     )
     delta = f"Δ {_number(row['delta'])}" if row["delta"] is not None else "Δ unavailable"
-    timing = f"{_milliseconds(implementation['elapsed_ms'])} vs C++ {_milliseconds(anchor['elapsed_ms'])}"
-    if row["mode"] == "cli" and row.get("timing_paired", True) and implementation["elapsed_ms"] > 0 and anchor["elapsed_ms"] > 0:
-        timing += f" ({multiplier(implementation['elapsed_ms'] / anchor['elapsed_ms'])})"
-    elif row["mode"] == "cli":
-        timing += " (different timing boundaries)"
+    timing = f"Recorded run clocks {_milliseconds(implementation['elapsed_ms'])} and C++ {_milliseconds(anchor['elapsed_ms'])}"
     return f"{row['fixture']} · {row['metric']} {delta} · {timing} · {row['verdict']}"
 
 
@@ -817,13 +926,19 @@ def _coverage_gaps(rows, cases, original, method):
                 }
 
 
-def build_catalog(docs, methods):
+def build_catalog(docs, methods, timing_reviews):
     from catalog_loader import load_methods
 
     campaign = case_file(docs)
     timings = _load_sdk_timings(docs, campaign)
     operator_timings = _load_operator_timings(docs, campaign)
+    augmentation_timings = _load_augmentation_sdk_timings(docs, campaign)
     cli_timings = _load_cli_timings(docs, campaign)
+    reviewed, reviewed_cli, reviewed_sdk, review_gaps = set(), {}, {}, {}
+    if timing_reviews:
+        reviewed, reviewed_cli, reviewed_sdk, review_gaps = verify_reviews(
+            timing_reviews, campaign.read_bytes(), (docs / "benchmarks" / SDK_TIMINGS).read_bytes(),
+        )
     groups = defaultdict(list)
     for case in _load_cases(campaign):
         groups[case["method"]].append(case)
@@ -908,8 +1023,15 @@ def build_catalog(docs, methods):
                 if row["status"] == "warning" and row.get("reason") in WARNING_EXPLANATIONS:
                     row["explanation"] = WARNING_EXPLANATIONS[row["reason"]]
                 rows.append(row)
-        sdk_pairs = _sdk_timing_pairs(identifier, cases, canonical, timings, operator_timings)
-        cli_pairs = _cli_timing_pairs(identifier, rows, cli_timings)
+        matched_review = identifier.partition(".")[0] in reviewed
+        if matched_review:
+            sdk_pairs = _reviewed_sdk_pairs(identifier, cases, canonical, reviewed_sdk)
+            cli_pairs = _cli_timing_pairs(identifier, rows, reviewed_cli, reviewed=True)
+        elif identifier.startswith("augmentation."):
+            sdk_pairs = _sdk_timing_pairs(identifier, cases, canonical, timings, operator_timings, augmentation_timings)
+            cli_pairs = _cli_timing_pairs(identifier, rows, cli_timings)
+        else:
+            sdk_pairs, cli_pairs = [], {}
         cli_ratios = [pair["ratio"] for pair in cli_pairs.values() if not pair.get("reference_limit")]
         modes = {
             mode: _stats(
@@ -929,6 +1051,8 @@ def build_catalog(docs, methods):
             modes["cli"]["timing_reference"] = " / ".join(sorted(timing_references))
         if any(pair.get("reference_limit") for pair in cli_pairs.values()):
             modes["cli"]["reference_calls_only"] = len(cli_pairs) - len(cli_ratios)
+        if sdk_reference_only := sum(bool(pair.get("reference_limit")) for pair in sdk_pairs):
+            modes["sdk"]["reference_calls_only"] = sdk_reference_only
         qualification = declaration.get("parity", {}).get("qualification", {})
         original = canonical is None and qualification.get("category") == "original"
         original_reason = qualification.get("reason") if original else None
@@ -963,6 +1087,9 @@ def build_catalog(docs, methods):
                 method["family"], method["family"].replace("_", " ").capitalize()
             ),
             "fixtures": len(cases),
+            "timing_review": (
+                "sampled" if matched_review or identifier.startswith("augmentation.") else "historical"
+            ),
             "notes": list(dict.fromkeys(
                 row.get("explanation", row["reason"])
                 for row in rows if row["status"] in {"warning", "fail"} and row.get("reason")
@@ -1040,6 +1167,14 @@ def build_catalog(docs, methods):
             "rows": rows,
             "unpaired": unpaired,
             "gaps": gaps,
+            "timing_gaps": [
+                {"fixture": record["fixture"], "profile": "n4a timing", "reason": record["reason"]}
+                for key, record in augmentation_timings.items() if key[0] == identifier and "reason" in record
+            ] + [
+                {"fixture": record["fixture"], "profile": "CLI timing" if record["mode"] == "cli" else "n4a timing",
+                 "reason": record["reason"]}
+                for record in review_gaps.get(identifier, ())
+            ],
             "sdk_timing_pairs": sdk_pairs,
             "cli_timing_pairs": list(cli_pairs.values()),
             "fixture_settings": fixture_settings,
@@ -1112,13 +1247,17 @@ def campaign_summary(card, prefix="../"):
         else:
             note = "No common metric for a mean delta" if score["count"] else "No reference comparison"
         inside = ""
-        if key == "sdk" and score["speed_display"]:
+        if key == "sdk":
             if operator := score.get("operator_speed_display"):
-                inside = f"<small>{speed} pipeline</small>"
-                speed = f"{escape(operator)} operator"
-                if score["operator_timed"] < score["timed"]:
-                    speed += f' · {score["operator_timed"]}/{score["timed"]} pairs'
-            else:
+                if score["speed_display"]:
+                    inside = f"<small>{speed} pipeline</small>"
+                elif score.get("reference_calls_only"):
+                    inside = "<small>Absolute pipeline times</small>"
+                speed = escape(operator)
+                pipeline_clocks = score["timed"] + score.get("reference_calls_only", 0)
+                if score["operator_timed"] < pipeline_clocks:
+                    speed += f' · {score["operator_timed"]}/{pipeline_clocks} pairs'
+            elif score["speed_display"]:
                 speed += " pipeline"
         modes.append(
             f'<tr><th scope="row">{mode}</th><td class="n4c-doc-delta">{delta}<small>{note}</small></td>'
@@ -1128,9 +1267,9 @@ def campaign_summary(card, prefix="../"):
         meaning = (
             "Δ is the arithmetic mean difference between portable n4m C++ and the reference, separately for "
             "CLI and n4a. The CLI time ratio compares the reference with portable C++. The n4a time ratio "
-            "compares the reference with the n4m binding in the same SDK, end to end: both clocks include the "
-            "pipeline work around the operator, so a fast operator ratio shrinks toward 1×. Where shown, the "
-            "operator ratio times only the tested operator's own calls inside those runs. Above 1×, n4m took less time."
+            "compares the reference with the n4m binding in the same SDK. The main ratio measures the method "
+            "within those runs when that timing is available. The pipeline ratio covers the full runs. Above 1×, "
+            "n4m took less time."
         )
     else:
         meaning = escape(card.get("original_reason") or "No external reference comparison is recorded.")
