@@ -34,7 +34,7 @@ Every operand whose implementation did not change reproduces its archived output
 | OnPLS | Reference PCA loops converge like n4m | 1 pass | 0.0966 |
 | MomentStack | Python binding delegates to Methods roles | 2 pass | 0 |
 
-The receipt lists the 40 comparisons that were not executed with the candidate. It never scores them with archived outputs of a changed implementation. These are the CLI routes of the Python-reference methods, the R SDK routes, and the BLAS, OpenMP and CUDA Python builds. The stacks are compared with the archived C++ composition, whose Methods roles the candidate does not change. A new cross-binding campaign must measure every route of the candidate.
+The receipt lists the 42 comparisons that were not executed with the candidate. These are the CLI routes of the Python-reference methods, the R SDK routes, and the BLAS, OpenMP and CUDA Python builds. The stacks are compared with the archived C++ composition using the same Methods roles. A new cross-binding campaign must measure every route of the candidate.
 
 Reproduce the receipt inside the pinned qualification environment. The pinned virtual environment lacks `six`, which the OnPLS reference imports. Its nirs4all package also needs the Core Python sources for the DAG-ML engine.
 
