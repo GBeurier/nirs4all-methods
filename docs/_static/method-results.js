@@ -88,11 +88,12 @@
             ...sdkTimings.map(pair => ({ ...pair, mode: "sdk" })),
         ];
         const pairedCLI = new Set(cliTimings.map(pair => `${pair.fixture_sha256}/${pair.fixture}/${pair.reference}`));
+        const pairedSDK = new Set(sdkTimings.map(pair => pair.fixture));
         for (const row of rows) {
-            if (row.mode === "cli" && row.type === "reference"
-                && pairedCLI.has(`${row.fixture_sha256}/${row.fixture}/${row.implementation.id}`)) {
-                row.pairedCLI = true;
-            }
+            if (row.type !== "reference") continue;
+            row.hasTimingPair = row.mode === "cli"
+                ? pairedCLI.has(`${row.fixture_sha256}/${row.fixture}/${row.implementation.id}`)
+                : pairedSDK.has(row.fixture);
         }
         renderSummary(card, rows, unpaired);
         renderSettings(card, rows, unpaired, labels);
@@ -243,11 +244,11 @@
     }
     function ratioCell(item, span) {
         const attributes = span > 1 ? ` rowspan="${span}"` : "";
-        if (item.pairedCLI) {
+        if (item.hasTimingPair) {
             return `<td class="n4c-num n4c-ratio"${attributes}><a href="#method-result-timings">Paired timing</a></td>`;
         }
         if (item.ratio == null) {
-            const note = item.mode === "sdk" ? "see same-SDK timings" : "different timing boundaries";
+            const note = item.mode === "sdk" ? "no paired timing for this comparison" : "different timing boundaries";
             return `<td class="n4c-num n4c-ratio is-unpaired"${attributes}>—<span class="n4c-sr"> ${note}</span></td>`;
         }
         return `<td class="n4c-num n4c-ratio"${attributes}>${HOURGLASS}<span class="n4c-sr">time relative to portable C++ </span>${multiplier(item.ratio)}</td>`;
@@ -449,18 +450,26 @@
             }
             const timedImplementation = key === "sdk" ? "the n4m binding time in the same SDK" : "portable C++ time";
             lines.push(score.speed_display
-                ? `Time ${score.speed_display}: reference time divided by ${timedImplementation}, geometric mean of ${score.timed} paired run${score.timed === 1 ? "" : "s"}. Above 1×, n4m took less time.`
+                ? `${key === "sdk" ? "End-to-end pipeline" : "Time"} ${score.speed_display}: reference time divided by ${timedImplementation}, geometric mean of ${score.timed} paired run${score.timed === 1 ? "" : "s"}. Above 1×, n4m took less time.`
                 : card.original ? "No time ratio without a reference." : "No paired reference timing.");
+            if (score.operator_speed_display) {
+                lines.push(`Operator calls ${score.operator_speed_display}: measured within those same SDK runs, excluding SDK orchestration.`);
+            } else if (key === "sdk" && score.speed_display) {
+                lines.push("The paired operator measurement is unavailable across these fixtures.");
+            }
             const description = tip(lines.join(" "));
             const modeIcon = key === "cli"
                 ? '<svg class="n4c-mode-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="2" width="14" height="12" rx="2"/><path d="m4 6 2.5 2L4 10M8.5 10.5H12"/></svg>'
                 : `<img class="n4c-mode-icon" src="${assets}brand/nirs4all-icon.svg" alt="" width="13" height="13">`;
             const empty = score.delta_display == null && !score.speed_display ? " is-empty" : "";
+            const timingRatio = (key === "sdk" ? score.operator_speed_display : score.speed_display) || "—";
+            const timingLabel = key === "sdk" && score.speed_display ? " operator" : "";
             return `<div class="n4c-mode${empty}" tabindex="0" data-tip aria-describedby="${description.id}">`
                 + `<span class="n4c-mode-label">${modeIcon}${label}</span>`
                 + (card.original ? '<span class="n4c-mode-none">No external reference</span>'
                     : `<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Mean delta</span> <b>${escape(score.delta_display ?? "—")}</b></span>`
-                    + `<span class="n4c-time">${HOURGLASS}<span class="n4c-sr">Time ratio</span> ${escape(score.speed_display || "—")}</span>`)
+                    + `<span class="n4c-time">${HOURGLASS}<span class="n4c-sr">Time ratio</span> ${escape(timingRatio + timingLabel)}</span>`)
+                + (key === "sdk" && score.speed_display ? `<small class="n4c-mode-metric">${escape(score.speed_display)} pipeline</small>` : "")
                 + (score.metric ? `<small class="n4c-mode-metric">${escape(score.metric)} · ${score.count} fixture${score.count === 1 ? "" : "s"}</small>` : "")
                 + `</div>${description.span}`;
         }).join("");
@@ -558,11 +567,19 @@
                 || row.fixture_sha256 === pair.fixture_sha256 && row.implementation.id === pair.reference)));
         matching.sort((a, b) => a.fixture.localeCompare(b.fixture) || a.mode.localeCompare(b.mode));
         table.hidden = matching.length === 0;
-        table.querySelector("tbody").innerHTML = matching.map(pair =>
-            `<tr><th scope="row">${escape(pair.fixture)}</th><td><span class="n4c-run-mode is-${pair.mode}">${MODES[pair.mode]}</span></td>`
-            + `<td>${escape(pair.scope || [pair.language, pair.entry_point].filter(Boolean).join(" · "))}<small>${pair.samples > 1 ? `Median of ${pair.samples} runs` : "One paired run"}</small></td>`
-            + `<td>${milliseconds(pair.reference_ms)}</td><td>${milliseconds(pair.native_ms ?? pair.binding_ms)}${pair.native_route ? `<small>${escape(pair.native_route)}</small>` : ""}</td>`
-            + `<td>${multiplier(pair.ratio)}</td></tr>`
-        ).join("");
+        table.querySelector("tbody").innerHTML = matching.map(pair => {
+            const mode = `<td><span class="n4c-run-mode is-${pair.mode}">${MODES[pair.mode]}</span></td>`;
+            const fixtureCell = `<th scope="row">${escape(pair.fixture)}</th>`;
+            const operator = pair.operator
+                ? `<tr>${fixtureCell}${mode}<td>Operator calls<small>Median of ${pair.operator.samples} runs</small></td>`
+                    + `<td>${milliseconds(pair.operator.reference_ms)}</td><td>${milliseconds(pair.operator.binding_ms)}</td>`
+                    + `<td>${multiplier(pair.operator.ratio)}</td></tr>`
+                : "";
+            const scope = pair.scope || [pair.language, pair.entry_point, "end to end"].filter(Boolean).join(" · ");
+            return operator + `<tr>${fixtureCell}${mode}`
+                + `<td>${escape(scope)}<small>${pair.samples > 1 ? `Median of ${pair.samples} runs` : "One paired run"}</small></td>`
+                + `<td>${milliseconds(pair.reference_ms)}</td><td>${milliseconds(pair.native_ms ?? pair.binding_ms)}${pair.native_route ? `<small>${escape(pair.native_route)}</small>` : ""}</td>`
+                + `<td>${multiplier(pair.ratio)}</td></tr>`;
+        }).join("");
     }
 })();

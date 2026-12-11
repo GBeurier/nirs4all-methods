@@ -40,7 +40,7 @@ The common set starts with SDK fixtures and adds independently designed CLI fixt
 (how-to-read-the-tables)=
 ### Read the results
 
-Each card reports one independent reference when available, a mean delta for each execution mode, and a time ratio when comparable measurements exist. The mean is over the recorded comparisons for the displayed metric. Open **Run details** to inspect individual fixtures, output fields, deltas, the worst error-to-budget score, run times and the actual comparator. The fixture buttons select the same experiment in both modes and in the recorded parameters.
+Each card reports one independent reference when available, a mean delta for each execution mode, and a time ratio when comparable measurements exist. The mean is over the recorded comparisons for the displayed metric. Open **Run details** to inspect individual fixtures, output fields, deltas, the worst error-to-budget score, run times and the actual comparator. The graph and run table share the mode, fixture, implementation, verdict and metric filters. The mode label identifies each run.
 
 A failed comparison propagates to the method verdict. A documented warning keeps its measured discrepancy and identifies the fixture, options, versions and threshold. Incomplete coverage and unmeasured comparisons have their own statuses. Where a package implements a distinct scientific operation, its difference is shown outside the parity scope. Original n4m methods use recorded equation checks, invariants or independent controls where applicable.
 
@@ -77,11 +77,19 @@ Adapters record settings that change the meaning of the call. For instance, [Kub
 
 ### What the clocks measure
 
-The CLI time ratio is the reference time divided by the direct portable n4m time on a matched fixture. Depending on the profile, the clock runs inside the C++ command or around the public C ABI binding call in the same language as the reference. **Paired CLI timings** identifies that route, the operation timed and the absolute times. The n4a ratio uses the reference and the n4m binding running in the **same SDK**, with matched inputs, pipeline and timing boundary. Each card displays the geometric mean across eligible pairs. A ratio above `1×` favors n4m. At `0.8×`, n4m took 25% more time.
+Each ratio divides the reference time by the n4m time for the same fixture and timing boundary. A card reports the geometric mean over the paired fixtures. A ratio above `1×` favors n4m. At `0.8×`, n4m took 25% more time.
 
-Run details retain the observed elapsed times and their scopes. A native prediction probe launched as a subprocess can include serialization, temporary-file I/O and process startup while the reference executes in-process. Such measurements still supply numerical evidence. A speed ratio requires a separate matched timer. The warm CLI profiles require the same recorded output digests and exclude package loading, process startup and export. When a method has warm CLI pairs, its CLI ratio uses those pairs exclusively. **Same-SDK timings** lists the two clocks used for n4a and the sample count. Repeated measurements warm both arms and report their median elapsed times. CLI and n4a summaries may cover different numbers of fixtures.
+| Clock | Timed work |
+| --- | --- |
+| **CLI** | Warm standalone operation. Depending on the profile, the n4m timer runs inside the C++ command or around the public C ABI binding call in the language of the reference. |
+| **n4a operator** | The tested operator calls inside matching SDK runs. This includes work inside the n4m binding call. The card reports this ratio when operator clocks cover every fixture in the pipeline ratio. |
+| **n4a pipeline** | End-to-end execution of the two recipes in the same SDK. This includes SDK setup, dispatch, data adaptation and result collection. |
 
-The pipeline clock can include calibration folds, dispatch, data adaptation and result collection. On the width-5 DTW fixture, the direct clocks record about 0.011 ms for n4m and 3.09 ms for the exhaustive reference. The same Python SDK records 34.35 ms for n4m and 40.12 ms for the reference. Those are different work scopes, measured on the same fixture. The paired absolute times show where the pipeline compresses the ratio. An apparent speedup can also come from a cold reference. The DI-PLS warm CLI comparison excludes the reference's first-use initialization and replaces the archived one-shot timing.
+Run details retain the observed elapsed times and their scopes. A native prediction probe launched as a subprocess can include serialization, temporary-file I/O and process startup while the reference executes in-process. Such measurements still supply numerical evidence. A speed ratio requires a separate matched timer. The warm CLI profiles check recorded output digests and exclude package loading, process startup and export. When a method has warm CLI pairs, its CLI ratio uses those pairs exclusively. **Paired reference timings** lists the clocks, the absolute times and the sample counts. Repeated measurements warm both arms and report their median elapsed times. CLI and n4a summaries may cover different numbers of fixtures.
+
+If the two pipelines each spend an additional time `c` around their operator calls, the pipeline ratio is `(T_ref + c) / (T_n4m + c)`. It approaches `1×` as `c` grows. The SDK profiler times the operator calls in each arm directly and checks their output digests. This avoids estimating one overhead constant to subtract from every receipt.
+
+For example, the archived width-5 DTW SDK pair took 34.35 ms for n4m and 40.12 ms for the exhaustive reference. In an instrumented replay, the n4m `fit` and `transform` together took about 0.13 ms and the reference calls took about 3.7 ms. Both arms fitted a 1 × 5 matrix and transformed a 5 × 5 matrix. The measured SDK setup, orchestration and capture explain most of the elapsed time in each arm. The operator clock still includes binding overhead, which is proportionally larger for a kernel that takes only a few microseconds in standalone C++.
 
 ### Reproduce a comparison
 
