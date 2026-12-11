@@ -347,6 +347,7 @@ def _reference(run, method):
 
 
 def _stats(records, identifier, paired, operators=()):
+    records = [row for row in records if row["status"] != "measured"]
     deltas_by_metric = defaultdict(list)
     for row in records:
         if row["delta"] is not None:

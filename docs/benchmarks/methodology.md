@@ -40,7 +40,7 @@ The common set starts with SDK fixtures and adds independently designed CLI fixt
 (how-to-read-the-tables)=
 ### Read the results
 
-Each card reports one independent reference when available, a mean delta for each execution mode, and a time ratio when comparable measurements exist. The mean is over the recorded comparisons for the displayed metric. Open **Run details** to inspect individual fixtures, output fields, deltas, the worst error-to-budget score, run times and the actual comparator.
+Each card reports one independent reference when available, a mean delta for each execution mode, and a time ratio when comparable measurements exist. The mean uses the parity comparisons for the displayed metric. Exploratory comparisons with a different operation or tie-break rule appear in the run details as **Outside parity scope**. Open **Run details** to inspect individual fixtures, output fields, deltas, the worst error-to-budget score, run times and the actual comparator.
 
 The chart and table share the run filters. Selecting a comparison anchor shows the measured comparisons for that anchor and keeps each comparison's recorded metric and budget. The fixture labels identify the data and input shape. Open their details for the recorded setup, the parameters and the property the fixture checks.
 
@@ -96,6 +96,8 @@ The direct diagnostic operator clock starts on decoded inputs and stops when the
 A timed binding can reproduce its own recorded output and use its existing passing parity comparison against portable C++. For the additive permutation SHAP fixture, the timed Python route fits scikit-learn Ridge and then calls Methods for the permutation explanation. The portable C++ route fits Methods Ridge. Their predictions and attributions differ by at most `1.78e-15` on this fixture, and each route has its own output digest. The timing receipt names the Python route.
 
 A pipeline that reads precomputed reference values provides a pipeline clock only. A reference invoked in a separate process needs a clock inside that process to measure the operator. The operator receipts retain exclusions and their causes, and the details expose available clocks for individual fixtures.
+
+The [CLI slowdown audit](cli-slowdowns.md) profiles the Methods C ABI calls separately from the standalone bindings, and checks the alternative R references on the matched diagnostic fixtures.
 
 If the two pipelines each spend an additional time `c` around their operator calls, the pipeline ratio is `(T_ref + c) / (T_n4m + c)`. It approaches `1×` as `c` grows. The SDK profiler times the operator calls in each arm directly and checks their output digests. This avoids estimating one overhead constant to subtract from every receipt.
 

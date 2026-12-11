@@ -50,6 +50,7 @@ benchmarks/index
 benchmarks/overview
 benchmarks/local-qualification-1-6-1
 benchmarks/methodology
+benchmarks/cli-slowdowns
 benchmarks/representative_nirs_pca
 landing/dashboard
 dashboard_contract

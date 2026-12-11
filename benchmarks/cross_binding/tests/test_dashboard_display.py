@@ -283,6 +283,10 @@ def check_catalog_sort_and_scroll(page, published):
     expect(original.locator(".n4c-vs")).to_have_count(0)
     pipeline = page.locator('[data-algo="utilities.signal_type_detector"] .n4c-mode').last
     expect(pipeline.locator(".n4c-time")).to_have_text(re.compile(r"\d× pipeline"))
+    signal_cli = page.locator('[data-algo="utilities.signal_type_detector"] .n4c-mode').first
+    expect(signal_cli.locator(".n4c-time")).to_have_text("Time ratio —")
+    icoshift = page.locator('[data-algo="preprocessing.alignment.icoshift_align"] .n4c-delta b')
+    expect(icoshift).to_have_text(["0", "0"])
 
     grouping.click()
     expect(grouping).to_have_attribute("aria-pressed", "false")

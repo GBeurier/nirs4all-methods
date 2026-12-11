@@ -322,7 +322,7 @@ def check(site: Path, expected_digest: str) -> None:
                 raise ValueError(f"Incorrect paired {mode} timing summary for {method}")
             references = [
                 row for row in details["rows"]
-                if row["mode"] == mode and row["relation"] == "reference"
+                if row["mode"] == mode and row["relation"] == "reference" and row["status"] != "measured"
             ]
             deltas = [
                 row["delta"] for row in references

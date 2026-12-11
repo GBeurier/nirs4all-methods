@@ -4,7 +4,13 @@
 import pytest
 
 from benchmarks.cross_binding.diagnostic_operator_clock import OperatorClock
-from benchmarks.cross_binding.remeasure_cli_pairs import SCHEMA, digest, merge, timing_pair
+from benchmarks.cross_binding.remeasure_cli_pairs import (
+    SCHEMA,
+    digest,
+    merge,
+    timing_pair,
+    typed_run,
+)
 
 
 def test_clock_keeps_only_the_requested_case_and_outermost_calls():
@@ -49,6 +55,11 @@ def test_merge_keeps_existing_pairs_and_binds_other_libraries():
     assert merged[1]["native_library_sha256"] == "b" * 64
     with pytest.raises(ValueError):
         merge(existing, {**added, "campaign_sha256": "d" * 64})
+
+
+def test_typed_cli_timing_requires_a_reference_that_runs():
+    with pytest.raises(ValueError, match="precomputed signal type and confidence"):
+        typed_run((None, {"method": "utilities.signal_type_detector"}), {})
 
 
 def test_timed_binding_can_reproduce_its_own_qualified_output():

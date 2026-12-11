@@ -892,9 +892,9 @@ N4M_API n4m_status_t n4m_metrics_regression_metrics_nrmse(const double* y_true,
                                        const double* y_pred,
                                        int64_t n, double* out);
 
-/* Approximate-PRESS component selection (§29). For each component count
- * k in [1, max_components], fits SIMPLS, then approximates PRESS via
- * leverage-inflated in-sample residuals. The result contains:
+/* Leave-one-out PRESS component selection (§29). The default refits SIMPLS
+ * on each training fold. The approximate_press_legacy option selects the
+ * leverage-inflated training residual approximation. The result contains:
  *   "press_per_component" (1 x max_components)
  *   "rmse_per_component"  (1 x max_components)
  *   int "selected_n_components" — argmin of press_per_component

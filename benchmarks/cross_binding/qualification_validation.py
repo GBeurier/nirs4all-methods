@@ -26,7 +26,10 @@ DISCRETE_METRICS = {
 }
 
 
-def budget(actual, expected, *, exact=False, single_precision=False, prediction=False):
+def budget(
+    actual, expected, *, exact=False, single_precision=False, prediction=False,
+    tolerances=None,
+):
     """Return the worst elementwise error as a fraction of its allowed error."""
     a, b = np.asarray(actual), np.asarray(expected)
     if a.ndim == 1 and b.shape == (a.size, 1):
@@ -54,7 +57,9 @@ def budget(actual, expected, *, exact=False, single_precision=False, prediction=
             "bitwise",
         )
     a, b = a[finite], b[finite]
-    atol, rtol = (5e-7, 1e-6) if single_precision else (1e-12, 1e-10)
+    if tolerances is None:
+        tolerances = (5e-7, 1e-6) if single_precision else (1e-12, 1e-10)
+    atol, rtol = tolerances
     with np.errstate(over="ignore", invalid="ignore"):
         diff = np.abs(a - b)
         ratio = float((diff / (atol + rtol * np.abs(b))).max(initial=0))
@@ -169,13 +174,16 @@ def qualified_edge(edge, left, right, *, method=None):
     elif (
         "hdbscan_structural_or_scaled_error" in metric
         or "monte_carlo" in metric
-        or (method == "model_selection.mixed_effects" and right["role"] == "reference")
-        or status == "fail"
     ):
         result = declared_budget(edge)
     else:
         try:
-            result = score_output(edge, left, right, metric)
+            if method == "model_selection.mixed_effects" and right["role"] == "reference":
+                result = mixed_effects_budget(left, right, name)
+            elif status == "fail":
+                result = declared_budget(edge)
+            else:
+                result = score_output(edge, left, right, metric)
         except ValueError as error:
             result = {**exact_budget(False, "output-contract"), "reason": str(error)}
     if status == "warning":
@@ -190,6 +198,19 @@ def qualified_edge(edge, left, right, *, method=None):
             or "The output exceeds the declared numerical budget."
         )
     return {**edge, "status": verdict, "reason": reason, "validation": result}
+
+
+def mixed_effects_budget(left, right, field):
+    """Recheck the Gaussian mixed-effects protocol against the observed field."""
+    from benchmarks.cross_binding.diagnostics_live_evidence import tolerance
+
+    fields = [observation_fields(run["output"]).get(field, {}) for run in (left, right)]
+    if any("values" not in entry for entry in fields):
+        raise ValueError(f"Missing mixed-effects output field: {field}")
+    rtol, atol = tolerance("mixed", field)
+    return budget(
+        fields[0]["values"], fields[1]["values"], tolerances=(atol, rtol)
+    )
 
 
 def score_output(edge, left, right, metric):

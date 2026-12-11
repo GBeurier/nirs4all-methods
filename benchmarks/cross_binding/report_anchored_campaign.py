@@ -9,6 +9,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from benchmarks.cross_binding.qualification_validation import POLICY, qualified_edge
+from benchmarks.cross_binding.sdk_diagnostic_supplements import SIGNAL
 
 VERSION = "nirs4all-methods.anchored-campaign.v1"
 R_REFERENCE_REQUIRED = (
@@ -23,6 +24,7 @@ UNVERIFIED_CPP_TIMINGS = {
 UNPAIRED_TIMING_BOUNDARIES = (
     "including C++ subprocess startup",
     "matched timing boundary not attested",
+    "reads precomputed signal type and confidence values",
 )
 
 
@@ -1289,6 +1291,8 @@ def project_scope(case, *, validate_outputs=False):
                 and run["timing_scope"] in UNVERIFIED_CPP_TIMINGS
             ):
                 run["timing_scope"] += ", matched timing boundary not attested"
+            if case["method"] == SIGNAL and run["role"] == "reference":
+                run["timing_scope"] += ", reads precomputed signal type and confidence values"
             for key in ("version", "build", "binding_route"):
                 if key in observation:
                     run[key] = observation[key]

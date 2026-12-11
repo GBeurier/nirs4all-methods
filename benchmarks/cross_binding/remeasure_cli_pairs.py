@@ -25,6 +25,7 @@ from benchmarks.cross_binding.run_prediction_qualification import (
     sdk_model,
 )
 from benchmarks.cross_binding.run_reference_r_fixtures import DRIVER
+from benchmarks.cross_binding.sdk_diagnostic_supplements import SIGNAL
 from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
 from benchmarks.cross_binding.validation_limits import BEADS_ID
 
@@ -205,6 +206,8 @@ def typed_run(fixture, reference):
     from benchmarks.cross_binding.run_reference_typed_fixtures import DIRECT, operands
 
     root, case = fixture
+    if case["method"] == SIGNAL:
+        raise ValueError("The reference reads precomputed signal type and confidence values")
     inputs, recipes = operands(case, root)
     operation = case["operation"]
     if operation in DIRECT:
