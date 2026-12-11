@@ -1,0 +1,48 @@
+/* Fixture capsules and the fixture popover (see fixture-labels.js). Colours reuse the campaign tokens. */
+.n4c-fx-item { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; min-width: 0; }
+.n4c-fx-item .n4c-chip { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.n4c-fx-name { overflow-wrap: anywhere; }
+.n4c-fx-inline { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; }
+.n4c-compare .n4c-fixture-row b.n4c-fx-title, .n4c-fx-title { font: 700 13px var(--c-sans, system-ui); overflow-wrap: anywhere; }
+.n4c-fx-info { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; border: 1px solid #cbd5e1; border-radius: 50%; background: var(--c-surface, #fff); color: var(--c-primary-deep, #0f766e); font: italic 700 12px/1 Georgia, serif; cursor: pointer; }
+.n4c-fx-info:hover, .n4c-fx-info[aria-expanded="true"] { border-color: var(--c-primary-deep, #0f766e); background: #e6f5f2; }
+.n4c-fx-info:focus-visible { outline: 2px solid var(--c-primary-deep, #0f766e); outline-offset: 2px; }
+@media (pointer: coarse) { .n4c-fx-info { width: 32px; height: 32px; } }
+
+.n4c-fx-pop { position: fixed; z-index: 70; box-sizing: border-box; width: min(25rem, calc(100vw - 16px)); max-height: min(70vh, 32rem); overflow: auto; padding: 10px 12px 8px; border: 1px solid #1e3a44; border-radius: 10px; background: #0e2a33; color: #eef6f6; font: 12.5px/1.45 var(--c-sans, system-ui); box-shadow: 0 12px 30px rgb(15 23 42 / .28); }
+.n4c-fx-pop[hidden] { display: none; }
+.n4c-fx-pop.is-pinned { box-shadow: 0 0 0 2px #5eead4, 0 12px 30px rgb(15 23 42 / .35); }
+.n4c-fx-pop header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding-right: 22px; position: relative; }
+.n4c-fx-pop header strong { color: #fff; font-size: 13.5px; overflow-wrap: anywhere; }
+.n4c-fx-op { color: #99f6e4; font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; }
+.n4c-fx-close { position: absolute; top: -4px; right: -6px; width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: #eef6f6; font-size: 18px; cursor: pointer; }
+.n4c-fx-close:hover { background: rgb(255 255 255 / .12); }
+.n4c-fx-pop section { margin-top: 8px; padding-top: 6px; border-top: 1px solid rgb(255 255 255 / .14); }
+.n4c-fx-pop h4 { margin: 0 0 3px; color: #99f6e4; font: 700 10.5px var(--c-sans, system-ui); text-transform: uppercase; letter-spacing: .06em; }
+.n4c-fx-pop dl { display: grid; gap: 1px; margin: 0; }
+.n4c-fx-pop dl > div { display: grid; grid-template-columns: minmax(6.5rem, 38%) 1fr; gap: 8px; }
+.n4c-fx-pop dt { color: #b6cdd0; }
+.n4c-fx-pop dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.n4c-fx-pop ul { margin: 3px 0 0; padding-left: 16px; }
+.n4c-fx-pop li { margin: 1px 0; overflow-wrap: anywhere; }
+.n4c-fx-more { margin: 3px 0 0; color: #b6cdd0; font-size: 11.5px; }
+.n4c-fx-pop footer { display: grid; gap: 3px; margin-top: 8px; padding-top: 6px; border-top: 1px solid rgb(255 255 255 / .14); }
+.n4c-fx-pop footer > div { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.n4c-fx-pop footer span:not(.n4c-sr) { flex: none; width: 3.2rem; color: #b6cdd0; }
+.n4c-fx-pop code { min-width: 0; overflow-wrap: anywhere; color: #fff; font: 11.5px var(--c-mono, monospace); }
+.n4c-fx-pop footer button { flex: none; margin-left: auto; padding: 2px 8px; border: 1px solid rgb(255 255 255 / .35); border-radius: 6px; background: transparent; color: #eef6f6; font: 600 11px var(--c-sans, system-ui); cursor: pointer; }
+.n4c-fx-pop footer button:hover { background: rgb(255 255 255 / .12); }
+.n4c-fx-pop button:focus-visible { outline: 2px solid #5eead4; outline-offset: 1px; }
+
+/* Long fixture lists stay scrollable instead of pushing the runs table off the screen. */
+.n4c-fixture-filter .n4c-filters { max-height: 14rem; overflow-y: auto; padding: 2px; }
+.n4c-fixture-filter .n4c-filters:focus-within { overflow-y: auto; }
+
+@media (max-width: 600px) {
+  /* A bottom sheet on small screens: no anchoring maths, always inside the viewport. */
+  .n4c-fx-pop { left: 8px; right: 8px; bottom: 8px; top: auto; width: auto; max-height: 60vh; }
+  .n4c-fx-pop dl > div { grid-template-columns: 7.5rem 1fr; }
+  .n4c-fx-item { flex: 1 1 100%; }
+  .n4c-fx-item .n4c-chip { flex: 1 1 auto; }
+}
+.n4c-fx-raw { margin-left: 6px; color: var(--c-faint, #64748b); font: 11.5px var(--c-mono, monospace); overflow-wrap: anywhere; }

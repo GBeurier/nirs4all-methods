@@ -16,6 +16,11 @@
     const MODES = { cli: "CLI", sdk: "n4a" };
     let chart;
     let fixture;
+    // Display names for fixtures (fixture-labels.js). Identifiers, digests and filter values stay as recorded.
+    const digests = new Map();
+    const fixtureName = value => window.n4cFixtures ? window.n4cFixtures.nameOf(value, digests.get(value)) : value;
+    const fixtureTitle = value => window.n4cFixtures ? window.n4cFixtures.inline(value, digests.get(value)) : `<b>${escape(value)}</b>`;
+    const fixtureChip = value => window.n4cFixtures ? window.n4cFixtures.capsule(value, digests.get(value)) : filterButton(value, escape(value));
 
     const ROUTES = {
         python: ["Python", "python"], r: ["R", "r"], js_wasm: ["JavaScript / WASM", "wasm"],
@@ -76,6 +81,7 @@
         if (!response.ok) throw new Error("No current campaign record was found for this method.");
         const data = await response.json();
         const card = data.method;
+        window.n4cFixtures?.register(data.fixture_labels);
         const labels = data.labels || {};
         renderHeader(card, data.rows.some(row => row.initial));
 
@@ -98,9 +104,9 @@
         renderGaps(data.gaps);
 
         const runs = [...rows, ...unpaired];
+        for (const item of runs) digests.set(item.fixture, item.fixture_sha256);
         const fixtures = [...new Set(runs.map(item => item.fixture))].sort();
-        fixturesGroup.innerHTML = filterButton("", "All fixtures") +
-            fixtures.map(value => filterButton(value, escape(value))).join("");
+        fixturesGroup.innerHTML = filterButton("", "All fixtures") + fixtures.map(fixtureChip).join("");
         const fixturePanel = fixturesGroup.closest("details");
         const fixtureSummary = fixturePanel.querySelector("summary");
         fixturePanel.hidden = fixtures.length < 2;
@@ -145,7 +151,7 @@
             if (url.href !== location.href) history.replaceState(null, "", url);
         }
         function render() {
-            fixtureSummary.textContent = fixture.value ? `Fixture · ${fixture.value}` : `All fixtures (${fixtures.length})`;
+            fixtureSummary.textContent = fixture.value ? `Fixture · ${fixtureName(fixture.value)}` : `All fixtures (${fixtures.length})`;
             renderFixtureSettings(data.fixture_settings || {});
             const keep = item => (!fixture.value || item.fixture === fixture.value)
                 && (!types.value || item.type === types.value) && (!mode.value || item.mode === mode.value);
@@ -288,7 +294,7 @@
             const counts = {};
             for (const item of items) if (VERDICTS[item.status]) counts[item.status] = (counts[item.status] || 0) + 1;
             const hardware = items.find(item => item.hardware)?.hardware;
-            let html = `<tr class="n4c-fixture-row"><th colspan="6" scope="rowgroup"><span class="n4c-run-mode is-${mode}">${MODES[mode]}</span> <b>${escape(name)}</b>`
+            let html = `<tr class="n4c-fixture-row"><th colspan="6" scope="rowgroup"><span class="n4c-run-mode is-${mode}">${MODES[mode]}</span> ${fixtureTitle(name)}`
                 + (hardware ? `<span class="n4c-fixture-meta">${escape(hardware)}</span>` : "")
                 + `<span class="n4c-fixture-counts">${Object.entries(counts).map(([key, count]) => `<span class="n4c-mini is-${key}"><span aria-hidden="true">${VERDICTS[key][0]}</span> ${count} ${escape(VERDICTS[key][1].toLowerCase())}</span>`).join("")}</span></th></tr>`;
             for (const anchor of anchors.values()) {
@@ -376,7 +382,7 @@
         const build = item.label.build && (BUILDS[item.label.build] || item.label.build);
         const implementationName = [item.label.name, build].filter(Boolean).join(" · ");
         return {
-            archive, implementationRow, scenario: item.fixture, dataset: item.fixture, mode: item.mode,
+            archive, implementationRow, scenario: fixtureName(item.fixture), dataset: fixtureName(item.fixture), mode: item.mode,
             implementationName, implementation: `${MODES[item.mode]} · ${implementationName}`,
             implementationId: `${item.mode}:${item.type}:${run.id}`, role: item.type,
             language: run.language, version: run.version,
@@ -513,7 +519,7 @@
         element.querySelector("summary").textContent = `Open fixture checks (${gaps.length})`;
         element.querySelector("ul").replaceChildren(...gaps.map(gap => {
             const item = document.createElement("li");
-            item.textContent = [gap.fixture, gap.profile, gap.reason].filter(Boolean).join(" · ");
+            item.textContent = [gap.fixture && fixtureName(gap.fixture), gap.profile, gap.reason].filter(Boolean).join(" · ");
             return item;
         }));
     }
@@ -532,7 +538,7 @@
                 ).join("");
                 return `<section><h4>${escape(label)}</h4><dl>${values}</dl></section>`;
             }).join("");
-            return `<details${names.length === 1 ? " open" : ""}><summary>${escape(name)}</summary>${groups}</details>`;
+            return `<details${names.length === 1 ? " open" : ""}><summary>${escape(fixtureName(name))} <code class="n4c-fx-raw">${escape(name)}</code></summary>${groups}</details>`;
         }).join("");
         container.innerHTML = `<h3>Declared fixture parameters</h3>${rows || "<p>No parameter values recorded for this selection.</p>"}`;
         container.dataset.fixture = fixture.value;
@@ -557,7 +563,7 @@
         table.hidden = matching.length === 0;
         table.querySelector("tbody").innerHTML = matching.map(pair => {
             const mode = `<td><span class="n4c-run-mode is-${pair.mode}">${MODES[pair.mode]}</span></td>`;
-            const fixtureCell = `<th scope="row">${escape(pair.fixture)}</th>`;
+            const fixtureCell = `<th scope="row">${fixtureTitle(pair.fixture)}</th>`;
             const operator = pair.operator
                 ? `<tr>${fixtureCell}${mode}<td>Operator calls<small>Median of ${pair.operator.samples} runs</small>`
                     + `<small>Surrounding SDK work averaged ${milliseconds(pair.operator.shared_ms)} per arm</small></td>`

@@ -60,6 +60,7 @@ WARNING_EXPLANATIONS = {
 PUBLIC_DATA = "anchored-campaign.json.gz"
 CANDIDATE_REPLAY = "parity/campaign-failure-replay.json"
 FIXTURE_SETTINGS = "reference-fixture-settings.json.gz"
+FIXTURE_LABELS = "reference-fixture-labels.json.gz"
 SDK_TIMINGS = "reference-sdk-timings.json.gz"
 # Instrumented replays that split each same-SDK clock into the tested operator's
 # own calls and the pipeline work that both arms share.
@@ -812,6 +813,12 @@ def build_catalog(docs, methods):
         if settings_path.is_file()
         else {}
     )
+    labels_path = docs / "benchmarks" / FIXTURE_LABELS
+    all_labels = (
+        json.loads(gzip.decompress(labels_path.read_bytes())).get("methods", {})
+        if labels_path.is_file()
+        else {}
+    )
     declarations = {method["method_id"]: method for method in load_methods()}
     catalog, details = [], {}
     for method in methods:
@@ -1018,6 +1025,12 @@ def build_catalog(docs, methods):
             "sdk_timing_pairs": sdk_pairs,
             "cli_timing_pairs": list(cli_pairs.values()),
             "fixture_settings": fixture_settings,
+            # Display names and descriptions, keyed by the exact fixture identifier and checked by digest.
+            "fixture_labels": {
+                case["scenario"]: all_labels[identifier][case["scenario"]]
+                for case in cases
+                if all_labels.get(identifier, {}).get(case["scenario"], {}).get("sha256") == case["fixture_sha256"]
+            },
             # Display names for independent implementations; the rows keep the recorded identities.
             "labels": labels,
         }
