@@ -10,7 +10,9 @@ for index = 1:numel(request)
     end
     try
         if strcmp(mode, 'paired-sdk')
-            response{index} = measure_pair(job);
+            response{index} = measure_pair(job, 'sdk');
+        elseif strcmp(mode, 'paired-cli')
+            response{index} = measure_pair(job, 'cli');
         else
             response{index} = measure(job, mode);
         end
@@ -45,20 +47,25 @@ unwind_protect_cleanup
 end_unwind_protect
 end
 
-function output = measure_pair(job)
-measure(job, 'sdk', 'reference');
-measure(job, 'sdk', 'methods');
+function output = measure_pair(job, mode)
+% Warm both arms, then alternate their order. The direct command keeps the
+% warm-up pair first so its consumer can verify and discard it.
+warm_reference = measure(job, mode, 'reference');
+warm_binding = measure(job, mode, 'methods');
 pairs = cell(3, 1);
 for i = 1:numel(pairs)
     if mod(i, 2) == 1
-        reference = measure(job, 'sdk', 'reference');
-        binding = measure(job, 'sdk', 'methods');
+        reference = measure(job, mode, 'reference');
+        binding = measure(job, mode, 'methods');
     else
-        binding = measure(job, 'sdk', 'methods');
-        reference = measure(job, 'sdk', 'reference');
+        binding = measure(job, mode, 'methods');
+        reference = measure(job, mode, 'reference');
     end
     assert(strcmp(reference.matrix_sha256, binding.matrix_sha256));
     pairs{i} = struct('reference', reference.reference, 'binding', binding.methods);
+end
+if strcmp(mode, 'cli')
+    pairs = [{struct('reference', warm_reference.reference, 'binding', warm_binding.methods)}; pairs];
 end
 output = struct('pairs', {pairs}, 'octave', OCTAVE_VERSION, 'matrix_sha256', reference.matrix_sha256);
 end

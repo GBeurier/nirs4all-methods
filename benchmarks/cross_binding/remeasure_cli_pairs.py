@@ -6,7 +6,7 @@ import gzip
 import json
 import os
 import subprocess
-from collections import defaultdict
+from collections import Counter, defaultdict
 from hashlib import file_digest, sha256
 from pathlib import Path
 from statistics import median
@@ -15,9 +15,11 @@ from time import perf_counter
 
 import numpy as np
 
+from benchmarks.cross_binding import diagnostic_operator_clock as operator_clock
 from benchmarks.cross_binding.qualification_fixture_inventory import read_record
 from benchmarks.cross_binding.remeasure_python_sdk_pairs import fixtures
 from benchmarks.cross_binding.run_prediction_qualification import (
+    WEIGHT_POLICY,
     materialize_prediction_dataset,
     prediction_fit_arrays,
     sdk_model,
@@ -27,6 +29,8 @@ from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
 
 SCHEMA = "nirs4all-methods.reference-cli-timings.v1"
 SAMPLES = 3
+# The archived Octave binding run that shares the reference driver's boundary.
+OCTAVE_REFERENCE_SCOPE = "Declared calibration folds, full refit and prediction"
 ARCHIVED_AXIS_NOTES = {
     "Portable C++ output axis": "Declared held-out axis",
     "Declared calibration axis": "Recorded calibration axis",
@@ -139,7 +143,9 @@ def python_run(args, key, fixture):
     inputs = read_record(root, routes["methods"]["dataset"])
     binding = read_record(root, routes["methods"]["recipe"])
     reference = read_record(root, routes["reference"]["recipe"])
-    if binding.get("fit_influence") or case["operation"] not in (None, "prediction"):
+    if case["operation"] not in (None, "prediction") or binding.get(
+        "fit_influence", WEIGHT_POLICY
+    ) != WEIGHT_POLICY:
         raise ValueError("This timing profile requires a standalone prediction refit")
     native_learner, reference_learner = (
         recipe["pipeline"][-1] for recipe in (binding, reference)
@@ -155,10 +161,24 @@ def python_run(args, key, fixture):
     )
     ids = inputs["evaluate"]["sample_ids"]
     fit = {"X_target": target} if target is not None else {}
+    weights = None
+    if binding.get("fit_influence"):
+        # Equal influence per physical sample, as in the archived CLI fixture run.
+        groups = inputs["fit"]["physical_sample_ids"]
+        occurrences = Counter(groups)
+        weights = np.asarray([1.0 / occurrences[group] for group in groups])
+        fit["sample_weight"] = weights
 
     def native():
         return native_predict(
-            args, method, native_learner["params"], x, y, query, target_domain=target
+            args,
+            method,
+            native_learner["params"],
+            x,
+            y,
+            query,
+            target_domain=target,
+            sample_weights=weights,
         )
 
     def external():
@@ -224,6 +244,248 @@ def typed_run(fixture, reference):
     return measurements
 
 
+def diagnostic_operator_run(fixture, samples):
+    """Alternate both arms and clock only their declared operator calls."""
+    from benchmarks.cross_binding.diagnostic_operator_clock import OperatorClock
+    from benchmarks.cross_binding.run_reference_typed_fixtures import (
+        direct_diagnostic,
+        operands,
+    )
+
+    root, case = fixture
+    inputs, recipes = operands(case, root)
+    operations = {"native": recipes["methods"], "reference": recipes["reference"]}
+    measurements = {arm: [] for arm in operations}
+    calls = {}
+    for trial in range(samples + 1):
+        order = list(operations)
+        for arm in order[::-1] if trial % 2 else order:
+            clock = OperatorClock()
+            with clock.patch(case["method"], arm):
+                result = direct_diagnostic(inputs, operations[arm])
+            if not clock.calls:
+                raise ValueError(f"{arm}: no declared operator call was clocked")
+            if calls.setdefault(arm, clock.calls) != clock.calls:
+                raise ValueError(f"{arm}: the trials made different operator calls")
+            measurements[arm].append((result, clock.elapsed_ms))
+    return measurements, calls
+
+
+def r_survival_pairs(args, scopes, library_digest):
+    """Pair the R binding of PLS-Cox with the stock R reference in one R process."""
+    from benchmarks.cross_binding.rerun_reference_sdk_timings import (
+        cox_jobs,
+        fixture_records,
+    )
+    from benchmarks.cross_binding.run_reference_typed_fixtures import (
+        direct_diagnostic,
+        operands,
+    )
+
+    items = []
+    for key, scope in scopes.items():
+        references = [
+            run
+            for run in scope["runs"]
+            if run["mode"] == "sdk" and run["role"] == "reference"
+        ]
+        if (
+            key[0] == "models.heads.pls_cox"
+            and scope["revision"] == args.revision
+            and len(references) == 1
+            and references[0]["language"] == "R"
+        ):
+            items.append((key, references[0], None, "r"))
+    manifests = fixture_records(args.manifest)
+    cases = dict(fixtures(args.manifest))
+    with TemporaryDirectory(prefix="n4m-survival-cli-timing-") as directory:
+        root = Path(directory)
+        planned = list(cox_jobs(items, manifests, args.cox_recipe, root))
+        request, response = root / "jobs.json", root / "response.json"
+        request.write_text(json.dumps([job for _, job in planned]))
+        subprocess.run(
+            [
+                args.rscript,
+                "--vanilla",
+                str(DRIVER.with_name("r_split_class_reference.R")),
+                "paired-cli",
+                str(request),
+                str(response),
+            ],
+            check=True,
+            env={
+                **os.environ,
+                "LD_PRELOAD": str(args.library),
+                "N4M_ANCHORED_LIBRARY_SHA256": library_digest,
+            },
+        )
+        observed = json.loads(response.read_bytes())
+    for ((key, *_), job), result in zip(planned, observed, strict=True):
+        try:
+            if "error" in result:
+                raise ValueError(result["error"])
+            ids = result["sample_ids"]
+            if ids != job["query_ids"]:
+                raise ValueError("the R command used different sample identities")
+            # The archived C++ observation carries the typed diagnostic fields;
+            # the R binding values replace the risk values of that envelope.
+            root, case = cases[key]
+            inputs, recipes = operands(case, root)
+            template = direct_diagnostic(inputs, recipes["methods"])
+            trials = {"native": [], "reference": []}
+            for pair in result["pairs"]:
+                for arm, observation in pair.items():
+                    values = [float(value) for value in observation["values"]]
+                    if arm == "binding":
+                        output = {
+                            **template,
+                            "fields": {
+                                "linear_risk": {
+                                    **template["fields"]["linear_risk"],
+                                    "values": values,
+                                }
+                            },
+                        }
+                        trials["native"].append((output, observation["elapsed_ms"]))
+                    else:
+                        output = {"linear_risk": values, "sample_ids": ids}
+                        trials["reference"].append((output, observation["elapsed_ms"]))
+            pair = timing_pair(
+                scopes[key],
+                trials,
+                operation="R calibration fit and held-out risk prediction through direct R calls",
+            )
+            pair["native_route"] = "Portable C++ through the R C ABI binding"
+            yield key[0], pair
+        except (ValueError, KeyError) as error:
+            print(key[:2], "unpaired R survival timing", error, flush=True)
+
+
+def octave_operands(job):
+    """Read the exact binary64 operands the Octave command received."""
+    raw = np.fromfile(job["input_path"], dtype="<f8")
+    shapes = [job[name] for name in ("x_shape", "y_shape", "query_shape")]
+    arrays, cursor = [], 0
+    for rows, columns in shapes:
+        # Row-major matrices; Octave reads them as transposed column-major blocks.
+        arrays.append(raw[cursor : cursor + rows * columns].reshape(rows, columns))
+        cursor += rows * columns
+    return arrays
+
+
+def octave_pairs(args, scopes, library_digest):
+    """Pair the portable C++ estimator with the authored Octave reference.
+
+    Both arms fit every declared calibration fold and the full refit on the
+    same binary64 operands. The C++ arm is clocked inside the pinned estimator
+    probe, the Octave arm inside Octave, so process startup, operand transfer
+    and output encoding stay outside both clocks. The Octave Methods binding
+    runs beside the reference as a witness of the fold predictions.
+    """
+    jobs = [
+        job
+        for path in args.octave_request
+        for job in json.loads(path.read_bytes())
+        if (job["method"], job["scenario"], job["fixture_sha256"]) in scopes
+        and job.get("operation") == "prediction"
+    ]
+    if not jobs:
+        return
+    for job in jobs:
+        with open(job["input_path"], "rb") as stream:
+            if file_digest(stream, "sha256").hexdigest() != job["input_sha256"]:
+                raise ValueError(f"{job['scenario']}: the Octave operands changed")
+    with TemporaryDirectory(prefix="n4m-octave-cli-timing-") as directory:
+        request, response = (
+            Path(directory) / name for name in ("jobs.json", "response.json")
+        )
+        request.write_text(json.dumps(jobs))
+        subprocess.run(
+            [
+                args.octave,
+                "--quiet",
+                "--norc",
+                "--no-history",
+                "--eval",
+                'octave_reference("paired-cli", getenv("N4M_REQUEST"), getenv("N4M_RESPONSE"))',
+            ],
+            check=True,
+            env={
+                **os.environ,
+                "OCTAVE_PATH": os.pathsep.join(
+                    map(str, [DRIVER.parent, *args.octave_path])
+                ),
+                "LD_PRELOAD": str(args.library),
+                "N4M_ANCHORED_LIBRARY_SHA256": library_digest,
+                "N4M_REQUEST": str(request),
+                "N4M_RESPONSE": str(response),
+            },
+            stdout=subprocess.DEVNULL,
+        )
+        observed = json.loads(response.read_bytes())
+    for job, result in zip(jobs, observed, strict=True):
+        key = job["method"], job["scenario"], job["fixture_sha256"]
+        try:
+            if "error" in result:
+                raise ValueError(result["error"])
+            if result["matrix_sha256"] != job["input_sha256"]:
+                raise ValueError("Octave processed different operands")
+            scope = scopes[key]
+            [binding] = [
+                run
+                for run in scope["runs"]
+                if run["mode"] == "cli"
+                and run["role"] == "binding"
+                and run.get("binding_route") == "octave"
+                and run["timing_scope"] == OCTAVE_REFERENCE_SCOPE
+            ]
+            ids, count = job["query_ids"], len(job["query_ids"])
+            reference, witness = [], set()
+            for pair in result["pairs"]:
+                for arm, observation in pair.items():
+                    values = np.asarray(observation["values"]).reshape(count, -1).tolist()
+                    full = {"values": values, "sample_ids": ids, "folds": observation["folds"]}
+                    if arm == "binding":
+                        witness.add(digest(full))
+                        folds = observation["folds"]
+                    else:
+                        reference.append((full, observation["elapsed_ms"]))
+            if witness != {binding["output_sha256"]}:
+                raise ValueError("the Octave binding differs from its archived run")
+            x, y, query = octave_operands(job)
+            params = job["parameters"]["methods"]
+            native = []
+            for _ in range(len(reference)):
+                values, elapsed = native_predict(args, key[0], params, x, y[:, 0], query)
+                predicted = []
+                for fold in job["folds"]:
+                    train = np.asarray(fold["train"]) - 1
+                    validation = np.asarray(fold["validation"]) - 1
+                    scores, fold_ms = native_predict(
+                        args, key[0], params, x[train], y[train, 0], x[validation]
+                    )
+                    elapsed += fold_ms
+                    predicted.append(np.asarray(scores).ravel().tolist())
+                if predicted != [
+                    np.atleast_1d(fold["values"]).ravel().tolist() for fold in folds
+                ]:
+                    raise ValueError("the C++ fold predictions differ from the Octave binding")
+                output = {
+                    "values": np.asarray(values).reshape(count, -1).tolist(),
+                    "sample_ids": ids,
+                }
+                native.append((output, elapsed))
+            pair = timing_pair(
+                scope,
+                {"native": native, "reference": reference},
+                operation="Fit and predict for each declared calibration fold and the held-out refit",
+            )
+            pair["fold_witness"] = binding["id"]
+            yield key[0], pair
+        except (ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
+            print(key[:2], "unpaired Octave timing", error, flush=True)
+
+
 def spectral_run(args, fixture):
     from benchmarks.cross_binding.run_anchored_spectral_fixtures import (
         native_augmentation,
@@ -272,10 +534,18 @@ def spectral_run(args, fixture):
 
 
 def timing_pair(scope, measurements, *, binding_language=None, operation=None):
+    """Pair warm clocks whose every trial reproduces the archived CLI outputs.
+
+    The first trial of each arm warms it and is not timed. Every later trial is
+    a sample; both arms must have the same number of samples.
+    """
+    counts = {len(trials) for trials in measurements.values()}
+    if len(counts) != 1 or min(counts) < SAMPLES + 1:
+        raise ValueError("The arms did not complete the same warm timing trials")
     pair = {
         "fixture": scope["scenario"],
         "fixture_sha256": scope["fixture_sha256"],
-        "samples": SAMPLES,
+        "samples": counts.pop() - 1,
     }
     runs = {
         run["role"]: run
@@ -285,8 +555,6 @@ def timing_pair(scope, measurements, *, binding_language=None, operation=None):
     for arm, trials in measurements.items():
         run = runs[arm]
         expected = run["output_sha256"]
-        if len(trials) != SAMPLES + 1:
-            raise ValueError(f"{arm} did not complete all timing trials")
         observed = {digest(output) for output, _ in trials}
         if observed != {expected}:
             normalized = {
@@ -415,6 +683,38 @@ def r_typed_pairs(args, scopes, library_digest):
             print(key[:2], "unpaired R timing", error, flush=True)
 
 
+def merge(existing, added):
+    """Add new pairs to a receipt of the same campaign without replacing its pairs.
+
+    A pair measured on another native library than the receipt's names its own
+    library, so every clock stays bound to the build that produced it.
+    """
+    if (
+        existing["schema"] != SCHEMA
+        or existing["campaign_sha256"] != added["campaign_sha256"]
+        or existing["native_revision"] != added["native_revision"]
+    ):
+        raise ValueError("The merged receipts name another campaign or revision")
+    methods = {method: list(pairs) for method, pairs in existing["methods"].items()}
+    kept = 0
+    for method, pairs in added["methods"].items():
+        present = {
+            (pair["fixture"], pair["fixture_sha256"], pair["native"], pair["reference"])
+            for pair in methods.get(method, ())
+        }
+        for pair in pairs:
+            key = pair["fixture"], pair["fixture_sha256"], pair["native"], pair["reference"]
+            if key in present:
+                kept += 1
+                continue
+            if added["native_library_sha256"] != existing["native_library_sha256"]:
+                pair = {**pair, "native_library_sha256": added["native_library_sha256"]}
+            methods.setdefault(method, []).append(pair)
+    if kept:
+        print(kept, "already paired fixtures kept their existing receipts")
+    return {**existing, "methods": methods}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("campaign", "out", "probe", "library"):
@@ -439,10 +739,44 @@ def main():
     parser.add_argument(
         "--typed", action="store_true", help="Time direct typed Python observations"
     )
+    parser.add_argument(
+        "--method", action="append", default=[], help="Restrict every route to these methods"
+    )
+    parser.add_argument(
+        "--samples",
+        type=int,
+        default=SAMPLES,
+        help="Timed samples per arm of the operator-clocked diagnostics",
+    )
+    parser.add_argument(
+        "--cox-recipe",
+        type=Path,
+        action="append",
+        default=[],
+        help="Archived R PLS-Cox reference recipe to pair with the R binding",
+    )
+    parser.add_argument(
+        "--octave-request",
+        type=Path,
+        action="append",
+        default=[],
+        help="Archived Octave reference request to pair with the Octave binding",
+    )
+    parser.add_argument("--octave", default="octave-cli")
+    parser.add_argument("--octave-path", type=Path, action="append", default=[])
+    parser.add_argument(
+        "--merge",
+        type=Path,
+        help="Existing paired CLI receipt of the same campaign; its pairs are kept",
+    )
     args = parser.parse_args()
+    if args.samples < SAMPLES:
+        raise ValueError(f"Use at least {SAMPLES} timed samples")
     args.library = args.library.resolve()
     raw = args.campaign.read_bytes()
     scopes = {scope_key(s): s for s in json.loads(gzip.decompress(raw))["scopes"]}
+    if args.method:
+        scopes = {key: scope for key, scope in scopes.items() if key[0] in args.method}
     jobs = {
         scope_key(job): job
         for path in args.r_jobs
@@ -456,6 +790,11 @@ def main():
     if args.r_typed_request:
         for method, pair in r_typed_pairs(args, scopes, library_digest):
             result[method].append(pair)
+    if args.cox_recipe:
+        for method, pair in r_survival_pairs(args, scopes, library_digest):
+            result[method].append(pair)
+    for method, pair in octave_pairs(args, scopes, library_digest):
+        result[method].append(pair)
     for key, job in jobs.items():
         try:
             if (
@@ -583,13 +922,18 @@ def main():
             ):
                 continue
             try:
-                result[key[0]].append(
-                    timing_pair(
+                if operation == "diagnostics" and operator_clock.supported(key[0]):
+                    measurements, calls = diagnostic_operator_run(fixture, args.samples)
+                    pair = timing_pair(scope, measurements, binding_language="Python")
+                    pair["scope"] = operator_clock.BOUNDARY
+                    pair["operator_calls"] = calls
+                else:
+                    pair = timing_pair(
                         scope,
                         typed_run(fixture, references[0]),
                         binding_language="Python",
                     )
-                )
+                result[key[0]].append(pair)
             except (
                 ArithmeticError,
                 AttributeError,
@@ -600,28 +944,23 @@ def main():
                 ValueError,
             ) as error:
                 print(key[:2], "unpaired", error, flush=True)
-    args.out.write_bytes(
-        gzip.compress(
-            (
-                json.dumps(
-                    {
-                        "schema": SCHEMA,
-                        "campaign_sha256": sha256(raw).hexdigest(),
-                        "native_library_sha256": library_digest,
-                        "native_revision": args.revision,
-                        "methods": {
-                            method: pairs for method, pairs in result.items() if pairs
-                        },
-                    },
-                    sort_keys=True,
-                )
-                + "\n"
-            ).encode(),
-            mtime=0,
-        )
-    )
+    receipt = {
+        "schema": SCHEMA,
+        "campaign_sha256": sha256(raw).hexdigest(),
+        "native_library_sha256": library_digest,
+        "native_revision": args.revision,
+        "methods": {method: pairs for method, pairs in result.items() if pairs},
+    }
     print(
         sum(map(len, result.values())), "paired fixtures across", len(result), "methods"
+    )
+    if args.merge:
+        receipt = merge(json.loads(gzip.decompress(args.merge.read_bytes())), receipt)
+    args.out.write_bytes(
+        gzip.compress(
+            (json.dumps(receipt, sort_keys=True) + "\n").encode(),
+            mtime=0,
+        )
     )
 
 
