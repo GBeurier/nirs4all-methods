@@ -95,10 +95,12 @@ def check_campaign_pages(page, published):
     ratios = page.locator(".n4c-card .n4c-time").all_text_contents()
     assert any(re.search(r"\b\d{4,}×", value) for value in ratios)
     assert not any(re.search(r"\d[eE][+-]?\d+×", value) for value in ratios)
+    assert page.locator(".n4c-card [data-tip]").count() == 0
     for method in ("models.ensembles.random_subspace_pls", "models.regularized.robust_pls"):
         card = page.locator(f'[data-algo="{method}"]')
         expect(card.locator(".n4c-time").nth(0)).to_contain_text(re.compile(r"\d×"))
-        expect(card.locator(".n4c-time").nth(1)).to_contain_text(re.compile(r"\d×"))
+        expect(card.locator(".n4c-time").nth(1)).to_contain_text("operator")
+        expect(card.locator(".n4c-mode-metric").filter(has_text=re.compile(r"\d× pipeline"))).to_be_visible()
     for family in ("diagnostics", "utilities"):
         values = page.locator(f'.n4c-card[data-family="{family}"] .n4c-delta b').all_text_contents()
         assert values and all(value != "—" for value in values)
@@ -146,10 +148,18 @@ def check_campaign_pages(page, published):
     assert language.evaluate("image => image.complete && image.naturalWidth > 0")
     expect(card.locator(".n4c-ident.is-ref")).not_to_contain_text("lam0")
     expect(card.locator(".n4c-badge")).to_have_text(re.compile("Warning"))
-    expect(card.get_by_role("link", name="BEADS solver study")).to_have_attribute(
-        "href", "parity/beads_solver_sensitivity.html"
+    help_button = card.get_by_role("button", name=re.compile(r"^Explain the warning"))
+    help_button.hover()
+    dialog = page.get_by_role("dialog")
+    expect(dialog).to_be_hidden()
+    help_button.click()
+    expect(dialog).to_contain_text("MATLAB code run in GNU Octave")
+    expect(dialog.get_by_role("link", name="Run details")).to_have_attribute(
+        "href", "method-results.html?method=preprocessing.baselines.beads&verdict=warning"
     )
-    expect(card.locator(".n4c-note")).to_contain_text("MATLAB code, run in GNU Octave")
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+    expect(help_button).to_be_focused()
     expect(card.locator(".n4c-delta b")).to_have_count(2)
     expect(card.locator(".n4c-time .n4c-hourglass")).to_have_count(2)
     doc_link = card.locator(".method-link")
@@ -168,7 +178,9 @@ def check_campaign_pages(page, published):
     page.goto(f"{published}/")
     card.get_by_role("link", name=re.compile("Run details")).click()
     expect(page.locator("#method-result-content")).to_be_visible()
-    page.locator(".n4c-fixture-filter summary").click()
+    expect(page.get_by_role("link", name="BEADS solver study")).to_have_attribute(
+        "href", "parity/beads_solver_sensitivity.html"
+    )
     fixture = page.get_by_role("group", name="Fixture", exact=True).get_by_role(
         "button", name="authors-toolbox-gaussian"
     )
@@ -183,33 +195,41 @@ def check_campaign_pages(page, published):
     expect(page.locator("#method-result-content")).not_to_contain_text(
         re.compile(r"\b[\da-f]{40,64}\b")
     )
+    panel = page.locator("#method-result-runs")
+    table = panel.locator("table.n4c-compare")
+    expect(table).to_have_count(1)
+    expect(panel.locator(".method-result-chart > *")).to_have_count(1)
+    expect(page.locator("#method-result-scores [data-tip]")).to_have_count(0)
     for mode in ("cli", "sdk"):
-        panel = page.locator(f"[data-mode={mode}]")
-        table = panel.locator(".campaign-detail-table")
-        expect(table.locator(".is-anchor .n4c-impl-name").first).to_have_text(
+        group = table.locator(f"tbody[data-mode={mode}]")
+        expect(group).to_have_attribute("data-fixture", "authors-toolbox-gaussian")
+        expect(group.locator(".is-anchor .n4c-impl-name").first).to_have_text(
             "Portable n4m C++"
         )
-        expect(table.locator(".is-reference .n4mc-lang").first).to_be_visible()
-        expect(table.locator(".is-binding .n4c-logo").first).to_be_visible()
-        expect(panel.locator(".method-result-chart > *").first).to_be_visible()
+        expect(group.locator(".is-reference .n4mc-lang").first).to_be_visible()
+        expect(group.locator(".is-binding .n4c-logo").first).to_be_visible()
+    page.get_by_role("group", name="Execution mode").get_by_role("button", name="n4a").click()
+    expect(table.locator("tbody[data-mode=cli]")).to_have_count(0)
+    expect(panel.locator(".n4-run-point[title^='CLI · ']")).to_have_count(0)
+    expect(panel.locator(".n4-run-point[title^='n4a · ']").first).to_be_visible()
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     page.set_viewport_size({"width": 1280, "height": 900})
 
     page.goto(f"{published}/method-results.html?method=preprocessing.scatter.snv")
-    timings = page.locator("#method-result-sdk-timings")
+    timings = page.locator("#method-result-timings")
     timings.locator("summary").click()
     expect(timings.get_by_role("table")).to_be_visible()
-    expect(timings.get_by_role("columnheader", name="n4m binding")).to_be_visible()
+    expect(timings.get_by_role("columnheader", name="n4m", exact=True)).to_be_visible()
     assert timings.locator("tbody tr").count() > 0
-    numeric = page.locator("[data-mode=sdk]").locator(".campaign-detail-table")
+    numeric = page.locator("#method-result-runs .n4c-compare")
     expect(numeric.get_by_role("columnheader", name="Error / budget")).to_be_visible()
     if numeric.locator(".n4c-num[title^='atol']").count():
         expect(numeric.locator(".n4c-num[title^='atol']").first).to_contain_text("rtol")
 
     page.goto(f"{published}/method-results.html?method=models.ensembles.random_subspace_pls")
-    page.locator("#method-result-cli-timings summary").click()
-    expect(page.locator("#method-result-cli-timings tbody tr")).to_have_count(4)
+    page.locator("#method-result-timings summary").click()
+    expect(page.locator("#method-result-timings tbody .n4c-run-mode.is-cli")).to_have_count(4)
     primary.get_by_role("link", name="Matrix").click()
     expect(page.locator("tr[data-method]")).to_have_count(method_count)
     assert page.get_by_role("combobox").count() == 0
