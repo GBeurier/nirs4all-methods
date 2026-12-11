@@ -1603,7 +1603,8 @@ class GprPlsSklearnReference(ReferenceAdapter):
     """Independent PLS1 + GP oracle with unit-L2 training-score columns.
 
     Normalized univariate NIPALS scores match the SIMPLS scores up to column
-    signs, which leave the isotropic RBF kernel invariant.
+    signs, which leave the isotropic RBF kernel invariant. The Gaussian
+    process adds no diagonal term beyond ``WhiteKernel(noise_level)``.
     """
 
     library_name = "scikit-learn"
@@ -1633,7 +1634,12 @@ class GprPlsSklearnReference(ReferenceAdapter):
         self._y_mean = float(Y.mean())
         kernel = (RBF(length_scale=self._length_scale, length_scale_bounds="fixed") +
                   WhiteKernel(noise_level=self._noise_level, noise_level_bounds="fixed"))
-        self._gp = GaussianProcessRegressor(kernel=kernel, optimizer=None, normalize_y=False)
+        # The declared model solves (K + noise_level I) alpha = y. WhiteKernel
+        # already supplies the whole diagonal, so disable the regressor's
+        # default 1e-10 jitter, which would otherwise perturb alpha by about
+        # 1e-10 / noise_level relative.
+        self._gp = GaussianProcessRegressor(kernel=kernel, optimizer=None,
+                                            normalize_y=False, alpha=0.0)
         self._gp.fit(scores / self._norms, Y.ravel() - self._y_mean)
 
     def predict(self, X):

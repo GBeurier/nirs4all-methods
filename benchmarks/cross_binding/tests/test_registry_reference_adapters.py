@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from benchmarks.parity_timing.registry import (
+    GprPlsSklearnReference,
     PlsIkplsReference,
     PlsSklearnReference,
     SparsePlsDaRReference,
@@ -26,6 +27,27 @@ def test_ikpls_matches_unscaled_pls_on_held_out_rows(shape):
     ikpls.fit(calibration, y[:train_rows])
     np.testing.assert_allclose(ikpls.predict(prediction), skl.predict(prediction), rtol=1e-12, atol=1e-12)
 
+
+
+def test_gpr_pls_reference_solves_only_the_declared_white_noise_diagonal():
+    rng = np.random.default_rng(7007)
+    spectrum = rng.standard_t(4, size=(60, 64))
+    y = spectrum[:, :3] @ np.array([1.5, -2.0, 0.5]) + rng.normal(size=60)
+    calibration, prediction = spectrum[:48], spectrum[48:]
+    reference = GprPlsSklearnReference(1, length_scale=0.5, noise_level=0.02)
+    reference.fit(calibration, y[:48])
+
+    def scores(rows):
+        return reference._pls.transform(rows) / reference._norms
+
+    def rbf(left, right):
+        return np.exp(-((left[:, None, :] - right[None, :, :]) ** 2).sum(-1) / (2 * 0.5**2))
+
+    train = scores(calibration)
+    covariance = rbf(train, train) + 0.02 * np.eye(len(train))
+    weights = np.linalg.solve(covariance, y[:48] - y[:48].mean())
+    expected = rbf(scores(prediction), train) @ weights + y[:48].mean()
+    np.testing.assert_allclose(reference.predict(prediction).ravel(), expected, rtol=1e-11, atol=1e-12)
 
 
 def test_ikpls_refuses_components_past_the_numerical_rank():
