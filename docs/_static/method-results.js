@@ -412,9 +412,9 @@
             reference.innerHTML = `<span class="n4c-vs">vs</span><span class="n4c-desc">${card.original
                 ? "Original n4m method, no external reference" : "External reference comparison pending"}</span>`;
         }
-        if (card.notes?.length) {
+        if (card.verdict_summary || card.notes?.length) {
             const notes = root.querySelector("#method-result-notes");
-            notes.textContent = card.notes.join(" ");
+            notes.textContent = card.verdict_summary || card.notes.join(" ");
             if (card.study) {
                 const link = document.createElement("a");
                 link.textContent = card.study.label;
@@ -434,43 +434,20 @@
         const scores = root.querySelector("#method-result-scores");
         scores.innerHTML = [["cli", "CLI"], ["sdk", "n4a"]].map(([key, label]) => {
             const score = card.scores[key];
-            const lines = [`${label}: ${key === "cli" ? "standalone runs." : "runs inside a nirs4all pipeline."}`];
-            if (score.delta_display != null) {
-                lines.push(`Δ ${score.delta_display}: arithmetic mean ${score.metric} between portable C++ and the canonical reference, over ${score.delta_samples} comparison${score.delta_samples === 1 ? "" : "s"} on ${score.count} fixture${score.count === 1 ? "" : "s"}.`);
-            } else {
-                lines.push(card.original ? "No delta: an original method has no external reference."
-                    : score.count ? "No mean delta: the reference comparisons have no common primary metric." : "No reference comparison in this mode.");
-            }
-            for (const field of score.delta_by_metric || []) {
-                lines.push(`${field.metric} · mean ${field.delta} over ${field.samples} comparison${field.samples === 1 ? "" : "s"}.`);
-            }
-            if (score.worst_budget != null) {
-                lines.push(`Largest error-to-budget score ${score.worst_budget}. A score above 1 exceeds the numerical budget.`);
-            }
-            const timedImplementation = key === "sdk" ? "the n4m binding time in the same SDK" : "portable C++ time";
-            lines.push(score.speed_display
-                ? `${key === "sdk" ? "End-to-end pipeline" : "Time"} ${score.speed_display}: reference time divided by ${timedImplementation}, geometric mean of ${score.timed} paired run${score.timed === 1 ? "" : "s"}. Above 1×, n4m took less time.`
-                : card.original ? "No time ratio without a reference." : "No paired reference timing.");
-            if (score.operator_speed_display) {
-                lines.push(`Operator calls ${score.operator_speed_display}: measured within those same SDK runs, excluding SDK orchestration. The surrounding pipeline work averaged about ${score.shared_sdk_ms} ms per arm on a typical pair.`);
-            } else if (key === "sdk" && score.speed_display) {
-                lines.push("The paired operator measurement is unavailable across these fixtures.");
-            }
-            const description = tip(lines.join(" "));
             const modeIcon = key === "cli"
                 ? '<svg class="n4c-mode-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="2" width="14" height="12" rx="2"/><path d="m4 6 2.5 2L4 10M8.5 10.5H12"/></svg>'
                 : `<img class="n4c-mode-icon" src="${assets}brand/nirs4all-icon.svg" alt="" width="13" height="13">`;
             const empty = score.delta_display == null && !score.speed_display ? " is-empty" : "";
             const timingRatio = (key === "sdk" ? score.operator_speed_display : score.speed_display) || "—";
             const timingLabel = key === "sdk" && score.speed_display ? " operator" : "";
-            return `<div class="n4c-mode${empty}" tabindex="0" data-tip aria-describedby="${description.id}">`
+            return `<div class="n4c-mode${empty}">`
                 + `<span class="n4c-mode-label">${modeIcon}${label}</span>`
                 + (card.original ? '<span class="n4c-mode-none">No external reference</span>'
                     : `<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Mean delta</span> <b>${escape(score.delta_display ?? "—")}</b></span>`
                     + `<span class="n4c-time">${HOURGLASS}<span class="n4c-sr">Time ratio</span> ${escape(timingRatio + timingLabel)}</span>`)
                 + (key === "sdk" && score.speed_display ? `<small class="n4c-mode-metric">${escape(score.speed_display)} pipeline</small>` : "")
                 + (score.metric ? `<small class="n4c-mode-metric">${escape(score.metric)} · ${score.count} fixture${score.count === 1 ? "" : "s"}</small>` : "")
-                + `</div>${description.span}`;
+                + "</div>";
         }).join("");
         const fixtures = new Set([...rows, ...unpaired].map(item => item.fixture)).size;
         const implementations = new Set(rows.map(row => `${row.type}:${row.implementation.implementation}:${row.implementation.build || ""}:${routeOf(row.implementation) || ""}`)).size;
@@ -570,7 +547,8 @@
             const mode = `<td><span class="n4c-run-mode is-${pair.mode}">${MODES[pair.mode]}</span></td>`;
             const fixtureCell = `<th scope="row">${escape(pair.fixture)}</th>`;
             const operator = pair.operator
-                ? `<tr>${fixtureCell}${mode}<td>Operator calls<small>Median of ${pair.operator.samples} runs</small></td>`
+                ? `<tr>${fixtureCell}${mode}<td>Operator calls<small>Median of ${pair.operator.samples} runs</small>`
+                    + `<small>Surrounding SDK work averaged ${milliseconds(pair.operator.shared_ms)} per arm</small></td>`
                     + `<td>${milliseconds(pair.operator.reference_ms)}</td><td>${milliseconds(pair.operator.binding_ms)}</td>`
                     + `<td>${multiplier(pair.operator.ratio)}</td></tr>`
                 : "";

@@ -9,7 +9,7 @@ import re
 from collections import Counter, defaultdict
 from decimal import Decimal
 from pathlib import Path
-from statistics import geometric_mean, mean, median
+from statistics import geometric_mean, mean
 from urllib.parse import urlencode
 
 from comparison_inventory import BINDING_VALIDATION_ROUTES
@@ -31,6 +31,44 @@ FAILURE_SECTIONS = {
     "models.specialized.gpr_pls": "gpr-pls",
     "models.multiblock.on_pls": "onpls",
     "models.ensembles.moment_stack": "momentstack",
+}
+VERDICT_SUMMARIES = {
+    "aom_pop.linear_ridge_stack": (
+        "Some predictions for samples held out of calibration folds exceeded the parity tolerance. "
+        "The Python and C++ stacks used different ridge fitting and prediction paths."
+    ),
+    "models.pls.kernel": (
+        "On a wide dataset, the sigmoid kernel values were close to saturation. Rounding then "
+        "affected the centered kernel and moved some predictions outside the parity tolerance."
+    ),
+    "models.heads.pls_glm": (
+        "On two count datasets, some calibration predictions differed because the Poisson fits "
+        "stopped at different iterations. The held-out predictions passed the parity check."
+    ),
+    "utilities.q_residuals": (
+        "The archived n4m build used an approximate normal quantile that shifted the upper "
+        "Q-residual limit used to flag spectra. The updated calculation passes the affected fixtures."
+    ),
+    "models.specialized.gpr_pls": (
+        "The reference added a small extra noise term to its Gaussian process on the PLS scores. "
+        "That shifted some held-out predictions outside the parity tolerance."
+    ),
+    "models.multiblock.on_pls": (
+        "The Python reference stopped its iterations earlier, leaving a small difference in the "
+        "reconstruction of the first calibration block."
+    ),
+    "models.ensembles.moment_stack": (
+        "The Python and C++ stacks combined their base predictions through different ridge fitting "
+        "paths. Some out-of-fold predictions exceeded the parity tolerance."
+    ),
+    "preprocessing.baselines.airpls": (
+        "In pybaselines, rounding moved two residuals just below zero. The reference ran an extra "
+        "iteration and produced a slightly different baseline. n4m agreed with the high-precision check."
+    ),
+    "preprocessing.baselines.beads": (
+        "On uniform spectra, the authors’ MATLAB code run in GNU Octave amplified rounding during "
+        "baseline estimation. n4m agreed with the high-precision check."
+    ),
 }
 
 WARNING_EXPLANATIONS = {
@@ -347,6 +385,10 @@ def _stats(records, identifier, paired, operators=()):
         metric = next(iter(deltas_by_metric))
     delta = mean(deltas_by_metric[metric]) if metric else None
     speed = geometric_mean(paired) if paired else None
+    operator_speed = (
+        geometric_mean(split["ratio"] for split in operators)
+        if paired and len(operators) == len(paired) else None
+    )
     worst_budget = max(
         (score for row in records if (score := row.get("validation", {}).get("score")) is not None),
         default=None,
@@ -369,11 +411,9 @@ def _stats(records, identifier, paired, operators=()):
         "timed": len(paired),
         # Only when every timed pair was decomposed, so both ratios cover the same fixtures.
         **({
-            "operator_speed_display": multiplier(geometric_mean([split["ratio"] for split in operators])),
-            "operator_reference_ms": _number(median(split["reference_ms"] for split in operators)),
-            "operator_binding_ms": _number(median(split["binding_ms"] for split in operators)),
-            "shared_sdk_ms": _number(median(split["shared_ms"] for split in operators)),
-        } if paired and len(operators) == len(paired) else {}),
+            "operator_speed_display": multiplier(operator_speed),
+            "operator_speed_ratio": operator_speed,
+        } if operator_speed is not None else {}),
         "worst_budget": _number(worst_budget) if worst_budget is not None else None,
     }
 
@@ -847,6 +887,11 @@ def build_catalog(docs, methods):
                 "label": "Divergence analysis",
                 "url": f"parity/campaign_divergences.html#{section}",
             }
+        if status in {"warning", "fail"}:
+            card["verdict_summary"] = VERDICT_SUMMARIES.get(
+                identifier,
+                "A recorded comparison has a numerical discrepancy. Open the run details to see the affected outputs.",
+            )
         catalog.append(card)
         if len(counts) > 1 and canonical is None:
             gaps.append(

@@ -91,6 +91,10 @@
         render();
     }
     search.addEventListener("input", render);
+    root.addEventListener("click", event => {
+        const trigger = event.target.closest("button[data-verdict-dialog]");
+        if (trigger) document.getElementById(trigger.dataset.verdictDialog).showModal();
+    });
     for (const control of [verdictGroup, referenceGroup, sort]) control.addEventListener("change", render);
     for (const chip of chips) {
         chip.addEventListener("click", () => {

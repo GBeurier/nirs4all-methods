@@ -51,7 +51,7 @@ def test_sdk_pairs_keep_the_end_to_end_ratio_and_attach_the_operator_scope():
     stats = anchored_campaign._stats([], "m", [pair["ratio"]], [pair["operator"]])
     assert stats["speed_display"] == "1.47×"
     assert stats["operator_speed_display"] == "170×"
-    assert stats["shared_sdk_ms"] == "40"
+    assert stats["operator_speed_ratio"] == pytest.approx(170.0)
 
 
 @pytest.mark.parametrize("swapped", [False, True])

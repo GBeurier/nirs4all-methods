@@ -164,7 +164,11 @@ def check(site: Path, expected_digest: str) -> None:
             operator_ratios.append(ratio)
         operator_ratio = geometric_mean(operator_ratios) if pairs and len(operator_ratios) == len(pairs) else None
         operator_display = f"{Decimal(f'{operator_ratio:.3g}').normalize():f}×" if operator_ratio is not None else None
-        if details["method"]["scores"]["sdk"].get("operator_speed_display") != operator_display:
+        sdk_score = details["method"]["scores"]["sdk"]
+        if (
+            sdk_score.get("operator_speed_display") != operator_display
+            or sdk_score.get("operator_speed_ratio") != operator_ratio
+        ):
             raise ValueError(f"Incorrect operator timing summary for {method}")
         cli_pairs = {}
         cli_operands = {}
