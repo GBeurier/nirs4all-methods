@@ -608,23 +608,38 @@
   "diagnostics.bh_adjust": {
    "stochastic": false,
    "primary": {
-    "id": "python-numpy-sort-and-monotone-cumulative-adjustment",
-    "language": "Python",
-    "implementation": "NumPy sort and monotone cumulative adjustment",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-stats-p-adjust-method-bh",
+    "language": "R",
+    "implementation": "stats::p.adjust(method = \"BH\")",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "provenance": "R stats::p.adjust (R core); Benjamini and Hochberg 1995",
+    "match": [
+     "stats::p.adjust(method = \"BH\")"
+    ]
    },
    "secondaries": [
     {
-     "id": "r-stats-p-adjust-method-bh",
-     "language": "R",
-     "implementation": "stats::p.adjust(method = \"BH\")",
+     "id": "python-numpy-sort-and-monotone-cumulative-adjustment",
+     "language": "Python",
+     "implementation": "NumPy sort and monotone cumulative adjustment",
      "match": [
-      "stats::p.adjust(method = \"BH\")"
+      "NumPy sort and monotone cumulative adjustment"
      ],
      "evidence": "campaign",
      "status": "equivalent",
-     "draws": "deterministic"
+     "draws": "deterministic",
+     "note": "Former primary: an independent restatement kept as an analytic control."
+    },
+    {
+     "id": "python-statsmodels-multipletests-fdr-bh",
+     "language": "Python",
+     "implementation": "statsmodels.stats.multitest.multipletests(method='fdr_bh')",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent",
+     "draws": "deterministic",
+     "note": "Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10). Six p-value vectors (ties, 0 and 1, tiny values, n up to 500): max abs difference 1.1e-16."
     }
    ]
   },
@@ -756,23 +771,38 @@
   "diagnostics.holm_adjust": {
    "stochastic": false,
    "primary": {
-    "id": "python-numpy-sort-and-monotone-cumulative-adjustment",
-    "language": "Python",
-    "implementation": "NumPy sort and monotone cumulative adjustment",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-stats-p-adjust-method-holm",
+    "language": "R",
+    "implementation": "stats::p.adjust(method = \"holm\")",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "provenance": "R stats::p.adjust (R core); Holm 1979",
+    "match": [
+     "stats::p.adjust(method = \"holm\")"
+    ]
    },
    "secondaries": [
     {
-     "id": "r-stats-p-adjust-method-holm",
-     "language": "R",
-     "implementation": "stats::p.adjust(method = \"holm\")",
+     "id": "python-numpy-sort-and-monotone-cumulative-adjustment",
+     "language": "Python",
+     "implementation": "NumPy sort and monotone cumulative adjustment",
      "match": [
-      "stats::p.adjust(method = \"holm\")"
+      "NumPy sort and monotone cumulative adjustment"
      ],
      "evidence": "campaign",
      "status": "equivalent",
-     "draws": "deterministic"
+     "draws": "deterministic",
+     "note": "Former primary: an independent restatement kept as an analytic control."
+    },
+    {
+     "id": "python-statsmodels-multipletests-holm",
+     "language": "Python",
+     "implementation": "statsmodels.stats.multitest.multipletests(method='holm')",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent",
+     "draws": "deterministic",
+     "note": "Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10). Six p-value vectors (ties, 0 and 1, tiny values, n up to 500): max abs difference 1.1e-16."
     }
    ]
   },
@@ -1525,24 +1555,29 @@
   "models.pls.pcr": {
    "stochastic": false,
    "primary": {
-    "id": "python-sklearn-pipeline-pipeline",
-    "language": "Python",
-    "implementation": "sklearn.pipeline.Pipeline",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-pls-pcr",
+    "language": "R",
+    "implementation": "pls::pcr",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "provenance": "R pls 2.8-5 (Mevik, Wehrens, Liland), the most established principal component regression",
+    "match": [
+     "pls::pcr",
+     "r_reference.PairedPCR"
+    ]
    },
    "secondaries": [
     {
-     "id": "r-pls-pcr",
-     "language": "R",
-     "implementation": "pls::pcr",
+     "id": "python-sklearn-pipeline-pipeline",
+     "language": "Python",
+     "implementation": "sklearn.pipeline.Pipeline",
      "match": [
-      "pls::pcr",
-      "r_reference.PairedPCR"
+      "sklearn.pipeline.Pipeline"
      ],
      "evidence": "campaign",
      "status": "equivalent",
-     "draws": "deterministic"
+     "draws": "deterministic",
+     "note": "StandardScaler, PCA(svd_solver='full'), LinearRegression; former primary. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
     }
    ]
   },
@@ -1562,9 +1597,10 @@
      "implementation": "ikpls",
      "match": [],
      "evidence": "registry",
-     "status": "unqualified",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "note": "ikpls.numpy_ikpls.PLS algorithm 1 with centering and without feature or response scaling."
+     "domain": "One response. With several responses ikpls (NIPALS) differs from the native SIMPLS by 3e-2.",
+     "note": "ikpls.numpy.PLS(algorithm=1) with centred and standardised X and Y. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
     },
     {
      "id": "r-mixomics",
@@ -1572,9 +1608,10 @@
      "implementation": "mixOmics::pls",
      "match": [],
      "evidence": "registry",
-     "status": "unqualified",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "note": "Bioconductor mixOmics::pls(mode='regression', scale=FALSE)."
+     "domain": "One response. With several responses mixOmics regression mode (NIPALS) differs from the native SIMPLS by 3e-2.",
+     "note": "mixOmics::pls(mode='regression', scale=TRUE) 6.26.0. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
     },
     {
      "id": "r-pls",
@@ -1582,34 +1619,27 @@
      "implementation": "pls::plsr",
      "match": [],
      "evidence": "registry",
-     "status": "unqualified",
+     "status": "equivalent",
      "draws": "deterministic",
-     "note": "R pls::plsr(method='simpls', scale=FALSE)."
+     "note": "pls::plsr(method='simpls') on centred X and standardised X and Y (responses scaled outside the call): agrees for one and several responses. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
     }
    ]
   },
   "models.pls.pls_regression": {
    "stochastic": false,
    "primary": {
-    "id": "python-sklearn-cross-decomposition-plsregression",
-    "language": "Python",
-    "implementation": "sklearn.cross_decomposition.PLSRegression",
+    "id": "r-pls-plsr",
+    "language": "R",
+    "implementation": "pls::plsr",
     "basis": "established-package",
-    "draws": "deterministic"
+    "draws": "deterministic",
+    "provenance": "R pls 2.8-5 (Mevik, Wehrens, Liland): method simpls (de Jong's SIMPLS), oscorespls, kernelpls or widekernelpls according to the native solver; tol and maxit of oscorespls tightened for several responses",
+    "match": [
+     "pls::plsr",
+     "r_reference.PairedPLS"
+    ]
    },
    "secondaries": [
-    {
-     "id": "r-pls-plsr",
-     "language": "R",
-     "implementation": "pls::plsr",
-     "match": [
-      "pls::plsr",
-      "r_reference.PairedPLS"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent",
-     "draws": "deterministic"
-    },
     {
      "id": "r-mixomics-pls",
      "language": "R",
@@ -1621,6 +1651,29 @@
      "evidence": "campaign",
      "status": "equivalent",
      "draws": "deterministic"
+    },
+    {
+     "id": "python-sklearn-cross-decomposition-plsregression",
+     "language": "Python",
+     "implementation": "sklearn.cross_decomposition.PLSRegression",
+     "match": [
+      "sklearn.cross_decomposition.PLSRegression"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "NIPALS solver; one response at the scikit-learn defaults. With several responses it agrees only with tol and max_iter tightened (the defaults tol=1e-6 and max_iter=500 stop the PLS2 power iteration early: 4e-5 to 6e-4 off).",
+     "note": "Former primary. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+    },
+    {
+     "id": "python-ikpls",
+     "language": "Python",
+     "implementation": "ikpls.numpy.PLS(algorithm=1)",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent",
+     "draws": "deterministic",
+     "note": "ikpls 6.3.0, NIPALS solver, one or several responses, scale_X and scale_Y free. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
     }
    ]
   },

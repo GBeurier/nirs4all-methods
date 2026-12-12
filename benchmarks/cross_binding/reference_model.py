@@ -78,9 +78,12 @@ def classify_reference(method, run):
     secondary = declared_secondary(method, run)
     if secondary is not None:
         return SECONDARY, secondary["id"]
+    primary = declaration(method)["primary"]
+    if primary and run["implementation"] in primary.get("match", ()):
+        # A swapped primary: older campaign records of the published implementation.
+        return PRIMARY, primary["id"]
     if role == LEGACY_SECONDARY_ROLE or run.get("reference_role") == SECONDARY:
         return SECONDARY, slug(run["language"], run["implementation"])
-    primary = declaration(method)["primary"]
     return PRIMARY, primary["id"] if primary else slug(run["language"], run["implementation"])
 
 

@@ -28,8 +28,9 @@ def test_secondary_references_are_measured_without_a_verdict(published):
     cards, details = published
     card = next(card for card in cards if card["id"] == "models.pls.pls_regression")
     secondaries = {item["display"]["library"]: item for item in card["references"]["secondaries"]}
-    assert secondaries["pls"]["status"] == "equivalent"
-    assert secondaries["pls"]["measured"]["contradicted"] == 0
+    assert secondaries["mixOmics"]["status"] == "equivalent"
+    assert secondaries["mixOmics"]["measured"]["contradicted"] == 0
+    assert secondaries["sklearn"]["status"] == "equivalent-on-domain"
     rows = details[card["id"]]["rows"]
     assert {row["status"] for row in rows if row["relation"] == "secondary"} == {"measured"}
     assert not any(row["relation"] == "third_party" for row in rows)

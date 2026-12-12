@@ -37,7 +37,7 @@ def test_existing_evidence_migrates_into_secondary_statuses():
         for method, entry in methods.items()
         for item in entry["secondaries"]
     }
-    assert status["models.pls.pls_regression", "pls::plsr"] == "equivalent"
+    assert status["models.pls.pls_regression", "mixOmics::pls"] == "equivalent"
     assert status["models.multiblock.so_pls", "multiblock::sopls"] == "equivalent-on-domain"
     assert status["preprocessing.baselines.beads", "pybaselines.Baseline.beads"] == "known-divergence"
     assert status["selection.cars", "libPLS::carspls"] == "known-divergence"
@@ -69,15 +69,17 @@ def _v1_scope():
 
 
 def test_published_v1_scopes_upgrade_to_primary_secondary_relations():
+    # pls::plsr replaced scikit-learn as the primary: the older v1 runs follow the swap.
     scope = reference_model.upgrade_scope(_v1_scope())
     roles = {run["id"]: (run["role"], run.get("reference_role")) for run in scope["runs"]}
-    assert roles["cli-reference"] == ("reference", "primary")
-    assert roles["cli-r-pls"] == ("reference", "secondary")
+    assert roles["cli-reference"] == ("reference", "secondary")
+    assert roles["cli-r-pls"] == ("reference", "primary")
     edges = {(edge["left"], edge["right"]): edge for edge in scope["comparisons"]}
-    assert edges["cli-native", "cli-reference"]["relation"] == "primary"
-    secondary = edges["cli-r-pls", "cli-native"]
+    assert edges["cli-native", "cli-r-pls"]["relation"] == "primary"
+    secondary = edges["cli-reference", "cli-native"]
     assert secondary["relation"] == "secondary"
-    assert (secondary["equivalence"], secondary["consistency"]) == ("within", "consistent")
+    # scikit-learn is declared equivalent on a domain: no consistency verdict.
+    assert (secondary["equivalence"], secondary["consistency"]) == ("within", "unchecked")
     # A pass at a looser budget is not evidence of equivalence.
     assert edges["cli-r-mixomics", "cli-native"]["equivalence"] == "not-scored"
     # Byte-identical outputs give a reference-versus-reference row without raw arrays.

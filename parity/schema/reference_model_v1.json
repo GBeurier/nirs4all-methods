@@ -44,6 +44,7 @@
         "implementation": {"type": "string", "minLength": 1},
         "basis": {"enum": ["authors-code", "established-package", "composed-primitives", "analytic-witness"]},
         "provenance": {"type": "string"},
+        "match": {"description": "Recorded implementation strings of earlier campaign runs of this primary, for a primary swapped from a secondary.", "type": "array", "items": {"type": "string"}},
         "draws": {"$ref": "#/$defs/draws"}
       }
     },
