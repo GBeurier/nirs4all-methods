@@ -1,6 +1,7 @@
 # `wvc_select` — WVC — Weighted Variable Contribution
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
+ · _Parity reference_: **published reference** (plsVarSel 0.10.0 WVC_pls)
 
 ## Description
 
@@ -18,11 +19,13 @@ WVC weighted-variable-component top-k
 
 ### Bibliographic source
 
-Andries, J. P. M. & Vander Heyden, Y. (2011). *Improved variable reduction in partial least squares modelling based on predictive-property-ranked variables and adaptation of partial least squares complexity*. Analytica Chimica Acta 705(1–2), 292–305. Verified primary link: [https://doi.org/10.1016/j.aca.2011.06.037](https://doi.org/10.1016/j.aca.2011.06.037).
+Lin, W., Hang, H., Zhuang, Y. & Zhang, S. (2018). *Variable selection in partial least squares with the weighted variable contribution to the first singular value of the covariance matrix*. Chemometrics and Intelligent Laboratory Systems 183, 113–121. DOI [10.1016/j.chemolab.2018.11.003](https://doi.org/10.1016/j.chemolab.2018.11.003).
+
+Mehmood, T., Sæbø, S. & Liland, K. H. (2020). *Comparison of variable selection methods in partial least squares regression*. Journal of Chemometrics 34(6), e3226. DOI [10.1002/cem.3226](https://doi.org/10.1002/cem.3226).
 
 ### Mathematical principle
 
-The code runs sequential PLS1/NIPALS: for each component it normalizes $w=X^\top y$, forms $t=Xw$, estimates loadings, and accumulates score/residual energy terms. For feature $j$, WVC is $\sqrt{p\sum_a ee_a w_{ja}^2 ss_a / \sum_a ee_a ss_a}$, optionally normalized before returning the `top_k` scores. No singular-value decomposition or cross-validation occurs in this selector.
+|-
 
 ### Appropriate uses
 
@@ -34,7 +37,7 @@ The implementation uses PLS weights, score energy, and residual energy; it perfo
 
 ### Implementation
 
-`cpp/src/core/wvc_selection.cpp` implements the PLS1 weight/score/loading loop and its cumulative WVC formula. Treat the ranking as an implementation-specific component contribution; the threshold selector is a separate method with its own cutoff rule.
+The native implementation is in `cpp/src/core/wvc_selection.cpp`.
 
 ### Sources and provenance
 
@@ -66,9 +69,13 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::oscorespls.fit on standardized X. The squared loading weights are pooled with each component's score energy times its fourth-power Y loading.
+- 📐 **Primary** — plsVarSel 0.10.0 WVC_pls (R, established-package): R 4.3.3, pls 2.8-5. Threshold unset. Rank the final cumulative WVC2 score on sample-standardized X. The 62 single-response band fits cover one and two components with exact support and numeric parity after latent-sign alignment.. The native and published calls use the same calibration matrix.
 
-- 📐 **`ref.r_plsvarsel`** (R · plsvarsel) — `plsVarSel` 0.10.0 · diagnostic comparison — R `plsVarSel::WVC_pls` — weighted-variable-component scoring.
+- **Secondary** — pls 2.8-5 oscorespls.fit (_WvcScoresPlsReference) (R) · `equivalent-on-domain` · measured in the campaign: Exact selected mask in 62 single-response band cases with one and two components. This adapter emits only the mask.
+
+- **Secondary** — plsVarSel 0.10.0 WVC_pls with summed score columns (R) · `known-divergence` · measured in the campaign: The historical secondary adapter sums cumulative score columns before ranking. Native ranks only the final cumulative score column.
+
+- **Parity evidence** — Exact selected indices and elementwise atol=1e-12 + rtol=1e-10 on numeric fields. `benchmarks/cross_binding/tests/test_selector_deterministic_published.py:test_deterministic_published_primary`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

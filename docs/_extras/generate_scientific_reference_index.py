@@ -38,7 +38,11 @@ DOI_RE = re.compile(r"10\.\d{4,9}/[-._;()/:A-Z0-9%<>]+", re.IGNORECASE)
 URL_RE = re.compile(r"https?://[^\s<>\]]+", re.IGNORECASE)
 
 sys.path.insert(0, str(HERE))
-from build_methods import SCIENTIFIC_FIELDS, scientific_content  # noqa: E402
+from build_methods import (  # noqa: E402
+    _DETERMINISTIC_SELECTOR_PAGES,
+    SCIENTIFIC_FIELDS,
+    scientific_content,
+)
 
 
 def _trim(value: str) -> str:
@@ -95,6 +99,9 @@ def _source_digests() -> dict[str, str]:
         if path.exists():
             digests[f"docs/_extras/{name}"] = hashlib.sha256(
                 path.read_bytes()).hexdigest()
+    for method in set(_DETERMINISTIC_SELECTOR_PAGES.values()):
+        path = ROOT / "catalog" / "methods" / f"{method}.yaml"
+        digests[path.relative_to(ROOT).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
     return digests
 
 

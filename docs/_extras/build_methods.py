@@ -116,6 +116,34 @@ _SUPERSEDED_SCIENCE_RECORDS = {
     "aom_pop_ridge_mkl_superblock",
 }
 
+_DETERMINISTIC_SELECTOR_PAGES = {
+    "bipls_select": "selection.bipls",
+    "interval_select": "selection.interval_select",
+    "shaving_select": "selection.shaving",
+    "sipls_select": "selection.sipls",
+    "spa_select": "selection.spa",
+    "t2_select": "selection.t2",
+    "variable_select_coef": "selection.variable_select",
+    "variable_select_sr": "selection.variable_select",
+    "variable_select_vip": "selection.variable_select",
+    "vip_spa_select": "selection.vip_spa",
+    "wvc_select": "selection.wvc",
+    "wvc_threshold_select": "selection.wvc_threshold",
+}
+
+
+def _selector_science(record: dict, cat: dict) -> dict:
+    if not cat.get("publications"):
+        return record
+    principle, _, evidence = cat["notes"].partition("\n\n")
+    return {
+        **record,
+        "paper": "\n\n".join(cat["publications"]),
+        "principle": principle,
+        "limitations": f"{record['limitations']}\n\n{evidence.strip()}",
+        "implementation": f"The native implementation is in `{cat['tu'][0]}`.",
+    }
+
 
 def validate_scientific_records(
         records: dict[str, dict[str, str]]) -> dict[str, dict[str, str]]:
@@ -200,6 +228,9 @@ def scientific_content() -> dict[str, dict[str, str]]:
                 raise ValueError(
                     f"duplicate scientific record for {stem!r}: {source_name}")
             merged[stem] = record
+    methods = {cat["method_id"]: cat for cat in parse_methods_catalog(METHODS_CATALOG_DIR)}
+    for stem, method in _DETERMINISTIC_SELECTOR_PAGES.items():
+        merged[stem] = _selector_science(merged[stem], methods[method])
     return validate_scientific_records(merged)
 
 
@@ -777,15 +808,20 @@ def render_cross_binding_surfaces(cross_bindings: dict[str, dict[str, Any]]) -> 
 def published_reference(spec: dict, cat: dict | None) -> dict | None:
     """Reference-model declaration of a method qualified out of the registry lane.
 
-    The registry runs no reference for the stochastic selectors: their published
-    references are compared on recorded draws by
-    ``benchmarks/cross_binding/qualify_selector_published.py`` and timed in the
-    anchored campaign. Their pages render the declared primary and secondaries.
+    The published-selector harness measures stochastic references with draw
+    replay and deterministic references with direct fits. The page renders
+    the declaration for the qualified route.
     """
-    if not cat or not spec.get("paper_only"):
+    if not cat or not (spec.get("paper_only") or _stock_selector_profile(cat)):
         return None
     entry = _reference_model().get(cat.get("method_id"))
     return entry if entry and entry.get("primary") else None
+
+
+def _stock_selector_profile(cat: dict) -> bool:
+    return any(
+        p["id"] == "published_selector_v1" for p in (cat.get("parity") or {}).get("profiles", ())
+    )
 
 
 @functools.cache
@@ -797,11 +833,16 @@ def _reference_model() -> dict:
 def render_published_references(entry: dict, cat: dict) -> list[str]:
     """Primary and secondary references with their status and parity evidence."""
     primary = entry["primary"]
+    comparison = (
+        "The native and published calls use the same calibration matrix."
+        if primary["draws"] == "deterministic"
+        else "Native output compared with the recorded reference draws injected."
+    )
     lines = [
         (
             f"- {TRUTH_SOURCE_ICON} **Primary** — {primary['implementation']} "
             f"({primary['language']}, {primary['basis']}): {primary.get('provenance', '')}. "
-            "Native output compared with the recorded reference draws injected.\n"
+            f"{comparison}\n"
         )
     ]
     for secondary in entry.get("secondaries", []):
@@ -812,7 +853,11 @@ def render_published_references(entry: dict, cat: dict) -> list[str]:
             f"`{secondary['status']}` · {run}: {detail}\n"
         )
     for profile in (cat.get("parity") or {}).get("profiles") or []:
-        if profile.get("kind") == "independent_reference":
+        if _stock_selector_profile(cat):
+            qualified = profile["id"] == "published_selector_v1"
+        else:
+            qualified = profile.get("kind") == "independent_reference"
+        if qualified:
             lines.append(
                 f"- **Parity evidence** — {profile['metric']} "
                 f"`{profile['test']}`; protocol in "
@@ -887,7 +932,7 @@ def usage_section(method: str, spec: dict, cat: dict | None,
     elif spec.get("paper_only"):
         parts.append(f"- {PAPER_ONLY_ICON} **Paper-only** — no executable parity reference; "
                      "the paper citation is recorded in *Bibliographic source*.\n")
-    if truth_sources:
+    if truth_sources and not _stock_selector_profile(cat or {}):
         for cid in sorted(truth_sources):
             meta = truth_sources[cid]
             label = _truth_source_label(meta)
@@ -1015,6 +1060,8 @@ def render_method_page(spec: dict, cat: dict | None,
     truth_sources = truth_sources or {}
     old_to_new = old_to_new or {}
     bib = _legacy_science_record(name)
+    if name in _DETERMINISTIC_SELECTOR_PAGES and cat:
+        bib = _selector_science(bib, cat)
     title = bib.get("title") or spec.get("desc") or name
     grp = method_group(name)
     grp_label = GROUP_LABELS.get(grp, grp.capitalize())
@@ -1027,7 +1074,11 @@ def render_method_page(spec: dict, cat: dict | None,
     if original:
         parts.append(" · **Original Methods operation**")
     elif published_reference(spec, cat):
-        parts.append(" · _Parity reference_: **published reference, recorded draws** "
+        scope = (
+            "published reference" if _stock_selector_profile(cat)
+            else "published reference, recorded draws"
+        )
+        parts.append(f" · _Parity reference_: **{scope}** "
                      f"({published_reference(spec, cat)['primary']['implementation']})")
     elif spec.get("paper_only"):
         parts.append(f" · _Parity reference_: **paper-only** "
@@ -2247,10 +2298,14 @@ def main() -> None:
     # tier-2 catalog.  It provides the ABI-2 C surface, current public
     # binding metadata, and detailed parameter declarations.
     method_to_cat: dict[str, dict] = {}
+    catalog_by_id = {cat["method_id"]: cat for cat in catalog_methods}
     registry_source_pages = set(science) | {method["name"] for method in methods}
     registry_page_rename_map = _load_symbol_rename_map(RENAME_MAP_TSV)
     for m in methods:
         n = m["name"]
+        if n in _DETERMINISTIC_SELECTOR_PAGES:
+            method_to_cat[n] = catalog_by_id[_DETERMINISTIC_SELECTOR_PAGES[n]]
+            continue
         exact = [entry for entry in catalog_methods
                  if entry.get("leaf") == n
                  or n in {str(x).split(".")[-1]

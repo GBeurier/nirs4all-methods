@@ -125,12 +125,12 @@ auswahl.
 | BiPLS | `mdatools::ipls(method = "backward")` | Explicit one-based contiguous band limits, including a short tail. Native fold assignments and local centring. `int.niter` caps the deletion count at the native minimum interval count. PRIMARY FAIL. The package can choose fewer components and its final choice excludes the full model. |
 | Interval select | `mdatools::ipls(method = "forward")` | One forward iteration scans the native fixed-width windows, including overlap when appropriate. Both use the same explicit folds and local centring. PRIMARY FAIL. The package can choose fewer components per window. |
 | siPLS | mdatools 0.15.0 | No published implementation found in mdatools. The R pls exhaustive harness remains primary. MATLAB iToolbox publishes siPLS separately. |
-| Shaving | `plsVarSel::shaving` | Absolute coefficients, fixed maximum components per subset, unscaled SIMPLS and matched consecutive folds. PRIMARY FAIL. It rounds removals to nearest and sizes its path from `min.left`; native takes the ceiling and runs `n_steps`. |
+| Shaving | `plsVarSel::shaving` | Absolute coefficients, fixed maximum components per subset, unscaled SIMPLS and matched consecutive folds. PRIMARY FAIL. It rounds removals to nearest and sizes its path from `min.left`. Native takes the ceiling and runs `n_steps`. |
 | SPA | `plsVarSel::spa_pls` | The package samples sub-windows and applies a paired Wilcoxon test. PRIMARY FAIL on exact support against the native Successive Projections chain. |
 | T² | `plsVarSel::T2_pls` | Same alpha grid and five-variable minimum. The first native fold supplies test rows to the package. PRIMARY FAIL. Reference loading weights come from its calibration fit with an internally CV-selected component count, and the final supports are evaluated on a single test set. |
 | Variable select | `plsVarSel::RC`, `SR`, `VIP` | RC and SR use `pls::plsr(method = "simpls")`, with centred X sent to SR. VIP uses the equivalent one-response kernel PLS loading weights. The package exports `RC` under that name. PASS on all 186 score and support comparisons. |
 | WVC | `plsVarSel::WVC_pls` | Sample-standardized X, matched `ncomp` and normalization flag, threshold unset. Rank the final cumulative score column, canonicalizing the joint sign of W, P and Q. PASS on all 62 cases. |
-| WVC threshold | `plsVarSel::WVC_pls(threshold = ...)` | Absolute cutoff and factor zero. PRIMARY FAIL from component two. The package thresholds weights during component extraction and deflation; native thresholds the final ordinary WVC score. |
+| WVC threshold | `plsVarSel::WVC_pls(threshold = ...)` | Absolute cutoff and factor zero. PRIMARY FAIL from component two. The package thresholds weights during component extraction and deflation. Native thresholds the final ordinary WVC score. |
 | VIP-SPA | `auswahl.VIP_SPA` | One and two unscaled PLS components, `top_k` and the package's fixed 0.3 VIP mask. PRIMARY FAIL in SPA after the VIP scores and mask match. The package compares chains from every eligible starting column using PLS cross-validation. |
 
 The WVC comparison includes all scores the current C ABI returns. Its
@@ -146,7 +146,7 @@ that fails stays in the detailed qualification receipt with its original
 operands and differences. The anchored campaign gets the successful
 contributions and the existing primaries retain the verdict on other methods.
 
-Package documentation: [mdatools interval PLS](https://mda.tools/docs/ipls.html),
+Package documentation is available for [mdatools interval PLS](https://mda.tools/docs/ipls.html),
 [plsVarSel manual](https://cran.r-project.org/web/packages/plsVarSel/refman/plsVarSel.html),
 [auswahl wavelength selection](https://auswahl.readthedocs.io/en/latest/point_selection.html),
 [MATLAB iToolbox](https://github.com/ucph-chemometrics/iToolbox).

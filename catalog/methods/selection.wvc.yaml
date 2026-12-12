@@ -20,14 +20,28 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "published_selector_v1"
+      operation: "select"
+      kind: "independent_reference"
+      reference: "R plsVarSel 0.10.0 WVC_pls."
+      scenario: "62 single-response cases on the 31 seeded band designs, with one and two components."
+      output: "Exact selected indices, last-component scores, exposed cumulative scores, and sign-aligned W, P and Q."
+      metric: "Exact selected indices and elementwise atol=1e-12 + rtol=1e-10 on numeric fields."
+      test: "benchmarks/cross_binding/tests/test_selector_deterministic_published.py:test_deterministic_published_primary"
 bench:
   bench_id: "selection.wvc"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Lin, W., Hang, H., Zhuang, Y. & Zhang, S. (2018). *Variable selection in partial least squares with the weighted variable contribution to the first singular value of the covariance matrix*. Chemometrics and Intelligent Laboratory Systems 183, 113–121. DOI [10.1016/j.chemolab.2018.11.003](https://doi.org/10.1016/j.chemolab.2018.11.003)."
+  - "Mehmood, T., Sæbø, S. & Liland, K. H. (2020). *Comparison of variable selection methods in partial least squares regression*. Journal of Chemometrics 34(6), e3226. DOI [10.1002/cem.3226](https://doi.org/10.1002/cem.3226)."
+notes: |-
+  Centre and sample-standardize X. For the single response, normalize each residual cross-covariance vector into the next PLS weight and deflate X and y. Pool squared weights with the WVC2 component energy factors and optionally divide each component's score column by its maximum. Rank variables using the final component's cumulative WVC2 scores.
+
+  The primary is R `plsVarSel::WVC_pls` 0.10.0 with threshold unset. All 62 cases matched exact support, the final scores, the exposed cumulative score entries, and sign-aligned W, P and Q at atol 1e-12 + rtol 1e-10 (maximum absolute 6.67e-15, relative 7.25e-12). The current ABI exposes the first p entries of the row-major p-by-A cumulative score buffer. The former `pls` 2.8-5 `_WvcScoresPlsReference` remains an equivalent-on-domain secondary for the selected mask. The older plsVarSel-based registry comparison that sums the score columns has known divergence. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 c_surface:
   - "n4m_feature_selection_wvc_select"
 estimator:

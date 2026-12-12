@@ -1,6 +1,7 @@
 # `variable_select_coef` — Coefficient-magnitude selection
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
+ · _Parity reference_: **published reference** (plsVarSel 0.10.0 RC / SR / VIP)
 
 ## Description
 
@@ -10,22 +11,23 @@ _Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `n_components` | `int` | `4` | registry benchmark cell value |
-| `top_k` | `int` | `10` | registry benchmark cell value |
+| `top_k` | `int` | `required` | current public binding signature |
+| `n_components` | `int` | `2` | current public binding signature |
+| `rank_method` | `int` | `0` | current public binding signature |
 
 ## Explanations
 
 ### Bibliographic source
 
-Martens, H. & Næs, T. (1989). *Multivariate Calibration*, §5. — the simplest ranking baseline. Verified primary catalogue: [https://search.worldcat.org/title/Multivariate-calibration/oclc/19847282](https://search.worldcat.org/title/Multivariate-calibration/oclc/19847282).
+Mehmood, T., Sæbø, S. & Liland, K. H. (2020). *Comparison of variable selection methods in partial least squares regression*. Journal of Chemometrics 34(6), e3226. DOI [10.1002/cem.3226](https://doi.org/10.1002/cem.3226).
+
+Wold, S., Sjöström, M. & Eriksson, L. (2001). *PLS-regression: a basic tool of chemometrics*. Chemometrics and Intelligent Laboratory Systems 58(2), 109–130. DOI [10.1016/s0169-7439(01)00155-1](https://doi.org/10.1016/s0169-7439(01)00155-1).
+
+Rajalahti, T., Arneberg, R., Berven, F. S., Myhr, K. M., Ulvik, R. J. & Kvalheim, O. M. (2009). *Biomarker discovery in mass spectral profiles by means of selectivity ratio plot*. Chemometrics and Intelligent Laboratory Systems 95(1), 35–48. DOI [10.1016/j.chemolab.2008.08.004](https://doi.org/10.1016/j.chemolab.2008.08.004).
 
 ### Mathematical principle
 
-Rank features by the absolute magnitude of their PLS regression coefficient $|b_j|$ in the original feature scale. Pick the top-$k$ as the selected subset.
-
-This is the simplest possible PLS variable selector. It is biased — features with large variance get smaller coefficients for the same predictive effect — so it should usually be applied after autoscaling to remove the variance-induced bias. Once autoscaled, $|b_j|$ ranks features by their **standardised partial effect on $y$**, which is statistically meaningful.
-
-Useful as a sanity-check baseline against more sophisticated selectors. If a complex method does not beat coefficient-magnitude selection, it is probably over-engineered.
+|-
 
 ### Appropriate uses
 
@@ -37,7 +39,7 @@ Coefficient magnitude depends on variable scaling and is unstable among correlat
 
 ### Implementation
 
-`n4m_feature_selection_variable_select_rank` with metric=COEF.
+The native implementation is in `cpp/src/core/variable_selection.cpp`.
 
 ### Sources and provenance
 
@@ -48,7 +50,13 @@ Current implementation: [cpp/src/core/variable_selection.cpp](https://github.com
 
 **C ABI (ABI 2):** [`n4m_feature_selection_variable_select_rank`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L81). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
+**Python (verified public re-export):**
+
+```python
+from n4m.feature_selection.ranking import VariableSelect
+```
+
+Source signature: `VariableSelect(top_k: int, *, n_components: int = 2, rank_method: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L93)).
 
 **R:** no current source-verified entry point was found for this catalog method.
 
@@ -59,9 +67,11 @@ Current implementation: [cpp/src/core/variable_selection.cpp](https://github.com
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit; rank each feature by its largest absolute coefficient across the target columns.
+- 📐 **Primary** — plsVarSel 0.10.0 RC / SR / VIP (R, established-package): R 4.3.3, pls 2.8-5. Stock filter scores followed by top-k on single-response, centred and unscaled band designs. The 186 comparisons cover one and two components, with exact support and all scores within budget.. The native and published calls use the same calibration matrix.
 
-- 📐 **`ref.r_plsvarsel`** (R · plsvarsel) — `plsVarSel` 0.10.0 · diagnostic comparison — R `plsVarSel::RC` (absolute regression coefficient of the first response) on the matched `pls::simpls.fit` of the canonical coefficient ranking; top k and tie-break are shared harness code.
+- **Secondary** — pls 2.8-5 PLS coefficient, SR or VIP harness (R) · `equivalent-on-domain` · measured in the campaign: Exact selected mask in 186 single-response, centred, unscaled band cases with one and two components. This adapter emits only the mask.
+
+- **Parity evidence** — Exact selected indices and elementwise atol=1e-12 + rtol=1e-10 on numeric fields. `benchmarks/cross_binding/tests/test_selector_deterministic_published.py:test_deterministic_published_primary`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 
