@@ -2227,8 +2227,8 @@
    "paper_rule": "The documented returned subset minimizes prediction error among candidate models.",
    "implemented_rule": "The function chooses which.max(rowSums(population)), returning the first widest chromosome in the final population.",
    "native_compatibility": null,
-   "compatibility_status": "not-reproducible-yet",
-   "compatibility_requirement": "An exact package profile would need the genalg population and fitness route and the widest-chromosome return rule.",
+   "compatibility_status": "package-defect-not-reproduced",
+   "compatibility_requirement": "The installed implementation returns which.max(rowSums(population)), which ranks chromosome width instead of held-out fitness.",
    "magnitude": "The S10 standard package call returned eight features, versus the native three; the returned chromosome's fitness was not exposed.",
    "reproduction": "register-triage-s10-evidence/selector-stock.R and selector-r.log"
   }
