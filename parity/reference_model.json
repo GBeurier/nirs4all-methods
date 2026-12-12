@@ -2132,7 +2132,8 @@
     "language": "Python",
     "implementation": "pybaselines.Baseline.airpls",
     "basis": "established-package",
-    "draws": "deterministic"
+    "draws": "deterministic",
+    "provenance": "Python pybaselines 1.2.1 (D. Erb), Baseline.airpls with normalize_weights=False (the original weight rule of Zhang, Chen and Liang 2010; the authors' released code adds endpoint weights that neither the paper nor pybaselines nor the native uses); lam and max_iter map one-to-one, tol 1e-3, diff_order 2. Measured at lam 4000, 50 iterations: max abs difference 2.6e-10, 2.6e-12 and 3.8e-11 on the three campaign scenarios (budget ratios 35, 2.4 and 3.6); lam 1000 gives ratios 6, 0.56 and 0.52; at small penalties on noisy rows the iteration path flips and the baselines differ by 0.1 to 0.6. The authors' MATLAB and R code do not agree with the native either (see the airPLS Warning); R baseline has no airPLS."
    },
    "secondaries": []
   },
@@ -2143,7 +2144,8 @@
     "language": "Python",
     "implementation": "pybaselines.Baseline.arpls",
     "basis": "established-package",
-    "draws": "deterministic"
+    "draws": "deterministic",
+    "provenance": "Python pybaselines 1.2.1 (D. Erb), Baseline.arpls: Baek et al. 2015 logistic weights from the mean and standard deviation of the negative residuals, stop on the relative weight change; lam, max_iter and tol map one-to-one. Measured at lam 7000, 50 iterations, tol 1e-3: max abs difference 1.3e-12, 1.6e-12 and 6.0e-12 on the three campaign scenarios (budget ratios 0.47, 1.2 and 0.40); lam 100 and 1000 are within the budget, lam 1e5 reaches ratios 6 to 35 (conditioning of the penalty system). R baseline has no arPLS."
    },
    "secondaries": []
   },
@@ -2154,7 +2156,8 @@
     "language": "Python",
     "implementation": "pybaselines.Baseline.asls",
     "basis": "established-package",
-    "draws": "deterministic"
+    "draws": "deterministic",
+    "provenance": "Python pybaselines 1.2.1 (D. Erb), Baseline.asls: Eilers and Boelens 2005 weights (p above the baseline, 1 - p below), Whittaker solve with a second-difference penalty, stop on the relative weight change as in the native; lam, p, max_iter and tol map one-to-one. Measured at the campaign settings (lam 5e4, p 0.02, 50 iterations, tol 1e-3) on pls-normal-tall-v1, pls-reflectance-wide-v1 and pcr-heavy-square-v1: max abs difference 4.3e-10, 8.6e-11 and 1.6e-10 (budget ratios 54, 68 and 20, atol 1e-12 + rtol 1e-10); within the budget for lam <= 100 (ratio <= 0.38). An exact-arithmetic replay (60 digits) of one row's weight trajectory puts the native 2.3e-10, pybaselines 2.9e-10 and R baseline::als 1.3e-10 from the exact solution, so the strict budget is not attainable by an independent double-precision solver at that penalty (condition number of the penalty system)."
    },
    "secondaries": [
     {
@@ -2204,7 +2207,18 @@
     "basis": "established-package",
     "draws": "deterministic"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-pybaselines-baseline-poly",
+     "language": "Python",
+     "implementation": "pybaselines.Baseline.poly",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent",
+     "draws": "deterministic",
+     "note": "Measured by benchmarks/cross_binding/published_references (atol 1e-12, rtol 1e-10). pybaselines 1.2.1, poly_order = polyorder 0 to 3 on pls-normal-tall-v1, pls-reflectance-wide-v1 and pcr-heavy-square-v1: max abs difference 1.2e-14 (worst budget ratio 0.001)."
+    }
+   ]
   },
   "preprocessing.baselines.iasls": {
    "stochastic": false,
@@ -2213,7 +2227,8 @@
     "language": "Python",
     "implementation": "pybaselines.Baseline.iasls",
     "basis": "established-package",
-    "draws": "deterministic"
+    "draws": "deterministic",
+    "provenance": "Python pybaselines 1.2.1 (D. Erb), Baseline.iasls: He et al. 2014 IAsLS, initial weights from an order-2 polynomial fit, second-difference penalty lam plus first-difference fidelity penalty lam_1; lam, p, lam_1, max_iter and tol map one-to-one, and the initial polynomial order is fixed at 2 inside pybaselines (native polyorder other than 2 is not covered). Measured at lam 5000, p 0.02, lam_1 1e-4, 50 iterations, tol 1e-3: max abs difference 2.4e-9, 2.3e-10 and 4.7e-9 (budget ratios 35, 160 and 290); at lam 100: 7.3e-11, 1.2e-11 and 8.4e-11 (ratios 27, 5.0 and 5.4). An exact-arithmetic replay (60 digits) of the first normal-tall row (5 solves, system condition number 2e8) puts the native 1.7e-9 and pybaselines 4.1e-9 from the exact solution: both follow the same weight trajectory and differ by solver rounding, so no independent double-precision solver is within the strict budget. R baseline has no IAsLS (baseline::irls is a different method)."
    },
    "secondaries": []
   },
@@ -2224,7 +2239,8 @@
     "language": "Python",
     "implementation": "pybaselines.Baseline.imodpoly",
     "basis": "established-package",
-    "draws": "deterministic"
+    "draws": "deterministic",
+    "provenance": "Python pybaselines 1.2.1 (D. Erb), Baseline.imodpoly: Zhao, Lui, McLean and Zeng 2007 improved ModPoly with a residual-standard-deviation threshold (num_std 1.0, mask_initial_peaks False); polyorder, max_iter and tol map one-to-one. Measured at order 2, 250 iterations, tol 1e-3: max abs difference 3.6e-15, 3.8e-15 and 5.1e-15 on the three campaign scenarios (within the budget). R baseline has no IModPoly."
    },
    "secondaries": []
   },
@@ -2235,7 +2251,8 @@
     "language": "Python",
     "implementation": "pybaselines.Baseline.modpoly",
     "basis": "established-package",
-    "draws": "deterministic"
+    "draws": "deterministic",
+    "provenance": "Python pybaselines 1.2.1 (D. Erb), Baseline.modpoly with use_original=False (the default), which clips the working spectrum against the fitted polynomial at every iteration; its documentation attributes that rule to Gan, Ruan and Mo 2006 and the clip against the original spectrum (use_original=True) to Lieber and Mahadevan-Jansen 2003. polyorder, max_iter and tol map one-to-one (mask_initial_peaks False). Measured at order 2, 250 iterations, tol 1e-3: max abs difference 9.8e-14, 3.7e-14 and 5.0e-14 (budget ratio <= 0.012); at tol 1e-10: 3.5e-13, 3.8e-13 and 2.4e-13. use_original=True differs from the native by 0.43, 1.3e-3 and 0.40. The text of Lieber and Mahadevan-Jansen 2003 (Appl. Spectrosc. 57, 1363) could not be read here, so which clipping rule the paper states is not confirmed; Beier and Berger (Analyst 134, 1198, 2009), following Lieber, describe each iteration as keeping the minimum of the working spectrum and the fit, which is the previous-spectrum rule of the native."
    },
    "secondaries": [
     {
@@ -2246,8 +2263,8 @@
      "evidence": "registry",
      "status": "known-divergence",
      "draws": "deterministic",
-     "note": "Measured by benchmarks/cross_binding/published_references (atol 1e-12, rtol 1e-10). baseline 1.3-7, degree 2, tol 1e-3, rep 250: max abs difference 0.41 on pls-normal-tall-v1.",
-     "divergence": "baseline::modpolyfit clips the fit against the original spectrum at every iteration and stops on a summed relative change, where the native clips against the previous modified spectrum."
+     "note": "Measured by benchmarks/cross_binding/published_references (atol 1e-12, rtol 1e-10). baseline 1.3-7, degree 2, tol 1e-3, rep 250: max abs difference 0.41 on pls-normal-tall-v1. baseline::modpolyfit agrees with pybaselines use_original=True to 2.7e-13, 8.9e-14 and 1.0e-9 (three scenarios, tol 1e-10): both clip against the original spectrum, the rule pybaselines attributes to Lieber and Mahadevan-Jansen 2003.",
+     "divergence": "baseline::modpolyfit clips the fit against the original spectrum at every iteration (pmin(original, fit), refit on the previous iterate) and stops on a summed relative change, where the native clips against the previous modified spectrum like the pybaselines default."
     }
    ]
   },
@@ -2260,7 +2277,19 @@
     "basis": "composed-primitives",
     "draws": "deterministic"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-pybaselines-baseline-rolling-ball",
+     "language": "Python",
+     "implementation": "pybaselines.Baseline.rolling_ball",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "note": "Measured by benchmarks/cross_binding/published_references (atol 1e-12, rtol 1e-10). pybaselines 1.2.1, half_window and smooth_half_window: max abs difference 1.1e-15 on the interior channels, exactly equal everywhere when smooth_half_window is 0; with smoothing the first and last smooth_half_window channels differ by up to 9.4e-2 because the native averages the available window where pybaselines pads.",
+     "domain": "channels at least half_window + smooth_half_window from either end, or smooth_half_window = 0"
+    }
+   ]
   },
   "preprocessing.baselines.saps": {
    "stochastic": false,
@@ -2280,7 +2309,8 @@
     "language": "Python",
     "implementation": "pybaselines.Baseline.snip",
     "basis": "established-package",
-    "draws": "deterministic"
+    "draws": "deterministic",
+    "provenance": "Python pybaselines 1.2.1 (D. Erb), Baseline.snip (decreasing False, filter_order 2, smooth_half_window None, linear-extrapolation padding): Ryan et al. 1988 clipping as adapted by Morhac et al. (1997, 2008) according to the pybaselines documentation; the optional log-log-square transform of the data is a pre-step the caller applies, and neither the native nor this call applies it. max_half_window maps to max_half_window. Measured at 3 and 8: max abs difference <= 3.1e-15 on the three campaign scenarios (within the budget). R baseline has no SNIP."
    },
    "secondaries": []
   },
