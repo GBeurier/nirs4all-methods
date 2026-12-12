@@ -1932,12 +1932,12 @@
    "announced": true,
    "announcement": "plsVarSel ga_pls help, Usage, Arguments, Details and References (Hasegawa et al.). https://search.r-project.org/CRAN/refmans/plsVarSel/html/ga_pls.html",
    "paper_rule": "The Leardi profile uses a hybrid genetic search and backward stepwise refinement.",
-   "implemented_rule": "ga_pls calls genalg 0.2.1 with distinct population generation, fitness and stopping rules.",
+   "implemented_rule": "ga_pls calls genalg 0.2.1. Its binary-chromosome fitness uses pls::plsr with validation=CV, up to five components, and PRESS at the penultimate fitted component. It returns a preset fitness for fewer than two selected features.",
    "native_compatibility": null,
    "magnitude": "S10 seed-5351 design: R returned zero-based support [0,2,3,7,10,15,17,23], native [2,7,15], symmetric difference 5. The two seed streams are unmatched.",
    "reproduction": "register-triage-s10-evidence/selector-stock.R and selector-r.log",
    "reference_id": "r-plsvarsel-ga",
-   "compatibility_requirement": "Implement the package GA design and LOO-based fitness and record its sampling.",
+   "compatibility_requirement": "A distinct profile would need the genalg proposal and stopping rules, the pls cross-validation fitness and the package sampling stream.",
    "compatibility_status": "not-reproducible-yet"
   },
   {
