@@ -40,11 +40,21 @@ n4m_status_t n4m_split_splt_apply(const n4m_split_splt_state_t* state,
     if (!(state->test_size > 0.0) || !(state->test_size < 1.0)) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
-    const double ratio = floor(1.0 / state->test_size);
-    if (ratio < 2.0 || ratio > (double)(rows / 2)) {
+    /* Test size: ceil(test_size * n), the scikit-learn train_test_split /
+     * ShuffleSplit rule, evaluated as scikit-learn does (one product, one
+     * ceil). The test twin is the smaller twin: 2 <= n_test <= ceil(n / 2). */
+    const double n_test_real = ceil(state->test_size * (double)rows);
+    if (!(n_test_real >= 2.0) || n_test_real > (double)((rows + 1) / 2)) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
-    const int64_t r = (int64_t)ratio;
+    const int64_t n_test = (int64_t)n_test_real;
+    /* Largest group: r = ceil(n / n_test) >= 2. When ceil(n / r) == n_test
+     * the split is the twinning of Vakayil & Joseph with that integer r
+     * (groups of r, the remainder forming the last pick; R twinning::twin).
+     * Otherwise each pick takes ceil(m / k) rows, m the active rows and k the
+     * picks still due, so the groups have r or r - 1 rows. */
+    const int64_t r = (rows + n_test - 1) / n_test;
+    const int twinning_groups = ((rows + r - 1) / r) == n_test;
 
     /* Step 1: preprocess X — drop constant columns, z-score (population). */
     char* keep_col = (char*)malloc((size_t)cols * sizeof(char));
@@ -60,10 +70,9 @@ n4m_status_t n4m_split_splt_apply(const n4m_split_splt_state_t* state,
         if (!constant) ++kept;
     }
     if (kept == 0) {
-        /* All constant — twin = first ceil(N/r) indices in order (since all
+        /* All constant — twin = first n_test indices in order (since all
          * distances are zero, ties break to first occurrence everywhere). */
         free(keep_col);
-        const int64_t n_test = (rows + r - 1) / r;
         const int64_t n_train = rows - n_test;
         n4m_status_t st = n4m_split_result_alloc(out, n_train, n_test);
         if (st != N4M_OK) return st;
@@ -104,7 +113,7 @@ n4m_status_t n4m_split_splt_apply(const n4m_split_splt_state_t* state,
     if (current < 0) current = 0;
     if (current >= rows) current = rows - 1;
 
-    const int64_t n_twin = (rows + r - 1) / r;
+    const int64_t n_twin = n_test;
     int64_t* twin_idx = (int64_t*)malloc((size_t)n_twin * sizeof(int64_t));
     char*    active   = (char*)malloc((size_t)rows * sizeof(char));
     double*  sq_dists = (double*)malloc((size_t)rows * sizeof(double));
@@ -121,7 +130,15 @@ n4m_status_t n4m_split_splt_apply(const n4m_split_splt_state_t* state,
     int64_t n_active = rows;
     int64_t count = 0;
 
-    while (n_active >= r) {
+    while (count < n_twin) {
+        /* Group size of this pick (see the n_test comment above). */
+        int64_t g = r;
+        if (!twinning_groups) {
+            const int64_t due = n_twin - count;
+            g = (n_active + due - 1) / due;
+        } else if (n_active < r) {
+            break; /* remainder: the current row is the last pick */
+        }
         /* Collect active_list. */
         int64_t alen = 0;
         for (int64_t i = 0; i < rows; ++i) if (active[i]) active_list[alen++] = i;
@@ -137,19 +154,19 @@ n4m_status_t n4m_split_splt_apply(const n4m_split_splt_state_t* state,
             sq_dists[a] = s;
         }
 
-        /* Find the r nearest active samples, sorted by distance ascending.
+        /* Find the g nearest active samples, sorted by distance ascending.
          * For ties, NumPy's argpartition followed by argsort within the top
          * group resolves by underlying index (since stable sort breaks
-         * ties by position). Sort the first r entries via insertion sort
+         * ties by position). Sort the first g entries via insertion sort
          * on (sq_dist, active_index). */
-        /* Partial selection: find r smallest sq_dists. We do an O(r * alen)
-         * scan via a small heap kept as a sorted array of size r. */
-        for (int64_t k = 0; k < r; ++k) {
+        /* Partial selection: find g smallest sq_dists. We do an O(r * alen)
+         * scan via a small heap kept as a sorted array of size g. */
+        for (int64_t k = 0; k < g; ++k) {
             nearest[k] = active_list[k];
             near_d[k]  = sq_dists[k];
         }
-        /* Sort initial r ascending by (near_d, nearest). */
-        for (int64_t i = 1; i < r; ++i) {
+        /* Sort initial g ascending by (near_d, nearest). */
+        for (int64_t i = 1; i < g; ++i) {
             int64_t ni = nearest[i];
             double  di = near_d[i];
             int64_t k = i - 1;
@@ -162,16 +179,16 @@ n4m_status_t n4m_split_splt_apply(const n4m_split_splt_state_t* state,
             nearest[k + 1] = ni;
             near_d[k + 1]  = di;
         }
-        double worst = near_d[r - 1];
-        int64_t worst_idx = nearest[r - 1];
-        for (int64_t a = r; a < alen; ++a) {
+        double worst = near_d[g - 1];
+        int64_t worst_idx = nearest[g - 1];
+        for (int64_t a = g; a < alen; ++a) {
             const double  d = sq_dists[a];
             const int64_t j = active_list[a];
             if (d < worst || (d == worst && j < worst_idx)) {
                 /* Replace worst, then sift up. */
-                nearest[r - 1] = j;
-                near_d[r - 1]  = d;
-                int64_t k = r - 2;
+                nearest[g - 1] = j;
+                near_d[g - 1]  = d;
+                int64_t k = g - 2;
                 while (k >= 0 && (near_d[k] > near_d[k + 1] ||
                                   (near_d[k] == near_d[k + 1] &&
                                    nearest[k] > nearest[k + 1]))) {
@@ -183,18 +200,18 @@ n4m_status_t n4m_split_splt_apply(const n4m_split_splt_state_t* state,
                     near_d[k + 1]  = td;
                     --k;
                 }
-                worst = near_d[r - 1];
-                worst_idx = nearest[r - 1];
+                worst = near_d[g - 1];
+                worst_idx = nearest[g - 1];
             }
         }
 
         /* Closest neighbour goes into the twin. */
         twin_idx[count++] = nearest[0];
 
-        /* Deactivate all r nearest. */
-        for (int64_t k = 0; k < r; ++k) active[nearest[k]] = 0;
-        n_active -= r;
-        const int64_t farthest = nearest[r - 1];
+        /* Deactivate all g nearest. */
+        for (int64_t k = 0; k < g; ++k) active[nearest[k]] = 0;
+        n_active -= g;
+        const int64_t farthest = nearest[g - 1];
 
         /* Pick next current = nearest active to `farthest`. */
         if (n_active > 0) {
@@ -217,7 +234,7 @@ n4m_status_t n4m_split_splt_apply(const n4m_split_splt_state_t* state,
         }
     }
     free(nearest); free(near_d);
-    /* Handle remainder: when N not divisible by r, append current. */
+    /* Twinning remainder (fewer than r active rows): append current. */
     if (count < n_twin) {
         twin_idx[count++] = current;
     }

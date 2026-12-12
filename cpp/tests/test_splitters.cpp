@@ -348,11 +348,54 @@ void test_split_splitter_smoke() {
     n4m_split_result_t r{};
     N4M_TEST_REQUIRE(n4m_model_selection_data_twinning_split(h, Xv, &r) == N4M_OK);
     N4M_TEST_REQUIRE(r.n_train + r.n_test == 20);
-    // test_size 0.25 → r=4 → expected n_test = ceil(20/4) = 5.
+    // test_size 0.25 → n_test = ceil(0.25 * 20) = 5.
     N4M_TEST_REQUIRE(r.n_test == 5);
     N4M_TEST_REQUIRE(r.n_train == 15);
     n4m_split_result_destroy(&r);
     n4m_model_selection_data_twinning_destroy(h);
+}
+
+// The test size is ceil(test_size * n), as scikit-learn's train_test_split,
+// with the same single product and ceil (1/93 in binary64 gives
+// floor(1 / test_size) = 92, which the former group-size rule used); every
+// index appears once.
+void test_split_splitter_sizes() {
+    struct Case { int n; double test_size; int64_t n_test; };
+    const Case cases[] = {
+        {48, 0.2, 10}, {48, 0.25, 12}, {48, 0.3, 15}, {48, 0.34, 17}, {48, 0.4, 20},
+        {48, 0.45, 22}, {48, 0.5, 24}, {25, 0.25, 7}, {25, 0.4, 10}, {13, 0.25, 4},
+        {13, 0.4, 6}, {186, 1.0 / 93.0, 2}, {525, 1.0 / 75.0, 8}, {60, 0.2, 12},
+    };
+    for (const Case& c : cases) {
+        std::vector<double> X(static_cast<std::size_t>(c.n) * 2);
+        for (int i = 0; i < c.n; ++i) {
+            X[static_cast<std::size_t>(i) * 2] = std::sin(0.37 * i);
+            X[static_cast<std::size_t>(i) * 2 + 1] = std::cos(1.13 * i) + 0.01 * i;
+        }
+        n4m_split_split_splitter_handle_t* h = nullptr;
+        N4M_TEST_REQUIRE(n4m_model_selection_data_twinning_create(&h, c.test_size, 3) == N4M_OK);
+        n4m_matrix_view_t Xv = make_rowmajor_view(X.data(), c.n, 2);
+        n4m_split_result_t r{};
+        N4M_TEST_REQUIRE(n4m_model_selection_data_twinning_split(h, Xv, &r) == N4M_OK);
+        N4M_TEST_REQUIRE(r.n_test == c.n_test);
+        N4M_TEST_REQUIRE(r.n_train + r.n_test == c.n);
+        std::vector<int> seen(static_cast<std::size_t>(c.n), 0);
+        for (int64_t i = 0; i < r.n_test; ++i) ++seen[static_cast<std::size_t>(r.test_idx[i])];
+        for (int64_t i = 0; i < r.n_train; ++i) ++seen[static_cast<std::size_t>(r.train_idx[i])];
+        for (int v : seen) N4M_TEST_REQUIRE(v == 1);
+        n4m_split_result_destroy(&r);
+        n4m_model_selection_data_twinning_destroy(h);
+    }
+    // A test set of fewer than 2 rows, or more than half of them, is refused.
+    std::vector<double> X(20, 0.5);
+    n4m_matrix_view_t Xv = make_rowmajor_view(X.data(), 10, 2);
+    for (double ts : {0.1, 0.6}) {
+        n4m_split_split_splitter_handle_t* h = nullptr;
+        if (n4m_model_selection_data_twinning_create(&h, ts, 3) != N4M_OK) continue;
+        n4m_split_result_t r{};
+        N4M_TEST_REQUIRE(n4m_model_selection_data_twinning_split(h, Xv, &r) != N4M_OK);
+        n4m_model_selection_data_twinning_destroy(h);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -831,6 +874,7 @@ void register_splitters_tests(n4m_testing::Runner& r) {
     r.run("split_systematic_circular_smoke",   test_systematic_circular_smoke);
     r.run("split_systematic_circular_parity",  verify_systematic_circular_parity);
     r.run("split_split_splitter_smoke",        test_split_splitter_smoke);
+    r.run("split_split_splitter_sizes",        test_split_splitter_sizes);
     r.run("split_split_splitter_parity",       verify_split_splitter_parity);
     r.run("split_generic_all_kinds",           test_generic_splitter_all_kinds);
 }

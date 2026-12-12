@@ -12,15 +12,19 @@
  *   2. Pick starting index u1 via PCG64-drawn uniform * N (Python uses
  *      np.random.randint(N)). The fixture generator uses the same PCG64
  *      draw.
- *   3. While at least r active samples remain:
+ *   3. Test size n_test = ceil(test_size * N) (scikit-learn rule), with
+ *      2 <= n_test <= ceil(N / 2); r = ceil(N / n_test). Each pick:
  *        - Compute squared distance from current to all active samples.
- *        - Pick the r nearest active samples; the closest becomes the
+ *        - Take the g nearest active samples; the closest becomes the
  *          representative for the smaller (test) twin.
- *        - Deactivate the r nearest.
+ *        - Deactivate the g nearest.
  *        - The next 'current' is the active sample nearest to the
  *          farthest deactivated one.
- *   4. If the test twin has fewer than ceil(N/r) elements, append the
- *      current sample.
+ *      When ceil(N / r) == n_test, g = r while at least r samples remain
+ *      and the current sample is the last pick of the remainder (classic
+ *      twinning with integer r, R twinning::twin). Otherwise g =
+ *      ceil(m / k) with m active samples and k picks still due (groups of
+ *      r or r - 1 samples), so the twin has exactly n_test samples.
  *
  * Output: test = the twin indices in pick order; train = complement,
  * ordered by sample index ascending (matches np.delete(np.arange(N), twin)
@@ -39,7 +43,7 @@ extern "C" {
 #endif
 
 typedef struct n4m_split_splt_state_t {
-    double   test_size;   /* 0 < test_size < 1; r = int(1 / test_size). */
+    double   test_size;   /* 0 < test_size < 1; n_test = ceil(test_size * N). */
     uint64_t seed;
 } n4m_split_splt_state_t;
 

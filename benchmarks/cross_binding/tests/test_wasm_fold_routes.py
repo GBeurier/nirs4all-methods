@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+from math import ceil
 from pathlib import Path
 
 import pytest
@@ -47,15 +48,12 @@ def test_the_control_moves_one_fold_defining_parameter_and_leaves_the_case_untou
         routes.perturbed({"seed": 3})
 
 
-def test_a_quantizing_splitter_gets_a_move_that_leaves_its_quantization_class():
-    # Data Twinning rounds 1 / test_size to an integer r: +0.1 would turn 0.4 into 0.5 and keep r = 2 (an inert control).
-    def quantized(size):
-        return round(1 / size)
-
-    for size in (0.25, 0.4):
-        moved = routes.perturbed({"test_size": size, "seed": 0}, "splitters.split_splitter")["test_size"]
-        assert quantized(moved) != quantized(size)
-    assert quantized(routes.perturbed({"test_size": 0.4}, "splitters.spxy")["test_size"]) == quantized(0.5)
+@pytest.mark.parametrize("rows", [13, 25, 48])
+@pytest.mark.parametrize("size", [0.25, 0.4, 0.5])
+def test_twinning_control_changes_the_rounded_up_holdout_count(rows, size):
+    moved = routes.perturbed({"test_size": size, "seed": 0})["test_size"]
+    assert ceil(moved * rows) != ceil(size * rows)
+    assert 2 <= ceil(moved * rows) <= ceil(rows / 2)
 
 
 def test_a_sealed_run_records_the_signed_folds_recipe_seed_and_module_identity():

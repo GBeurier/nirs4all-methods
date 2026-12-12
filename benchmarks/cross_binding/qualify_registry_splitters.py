@@ -148,7 +148,7 @@ def twinning(x: np.ndarray, ratio: float, start: int) -> tuple[np.ndarray, np.nd
         x <- as.matrix(read.csv(file('stdin'), header=FALSE))
         cat(twinning::twin(x, r=args[1], u1=args[2]) - 1L, sep=' ')
         """,
-        int(1.0 / ratio),
+        round(1.0 / ratio),
         start + 1,
     )
     return np.setdiff1d(np.arange(len(x)), test), test
@@ -237,8 +237,10 @@ def cases() -> Iterator[Case]:
                 lambda x=x, count=count: kennard_stone(x, count),
             )
 
+    # twinning::twin takes an integer reciprocal r and selects ceil(n / r)
+    # rows; at these ratios that is the native ceil(test_size * n).
     for (n, p), ratio, seed in product(
-        [(48, 8), (25, 25), (13, 46)], (0.25, 0.4), (0, 1)
+        [(48, 8), (25, 25), (13, 46)], (0.25, 0.5), (0, 1)
     ):
         rng = np.random.default_rng(413 * n + p)
         shape = (n, p)
@@ -455,6 +457,61 @@ def input_refusals(
     return refusals
 
 
+SIZE_ROWS = (13, 25, 48, 186, 525)
+SIZE_RATIOS = (0.2, 0.25, 0.3, 1 / 3, 0.34, 0.4, 0.45, 0.49, 0.5, 1 / 93, 1 / 75)
+
+
+def split_splitter_sizes(
+    probe: Path, library: Path, revision: str, version: str, out: Path
+) -> list[dict]:
+    """SPlit holds ceil(test_size * n) test rows, as sklearn train_test_split."""
+    from sklearn.model_selection import train_test_split
+
+    checks = []
+    for rows, ratio in product(SIZE_ROWS, SIZE_RATIOS):
+        grid = np.arange(rows, dtype=float)
+        x = np.column_stack((np.sin(0.37 * grid), np.cos(1.13 * grid)))
+        _, expected = train_test_split(np.arange(rows), test_size=ratio, random_state=0)
+        if not 2 <= len(expected) <= (rows + 1) // 2:
+            continue  # outside the twinning domain: refused, checked below
+        try:
+            split, _ = probe_transform(
+                probe,
+                library,
+                revision,
+                version,
+                "splitters.split_splitter",
+                {"test_size": ratio, "seed": 0},
+                x,
+                None,
+                None,
+                None,
+                False,
+                threads=1,
+                role="split",
+            )
+            actual = split_output(split, rows)
+            n_test = rows - int(actual[0, 0])
+            reason = None
+        except subprocess.CalledProcessError as error:
+            n_test, reason = None, error.stderr.strip()
+        checks.append(
+            {
+                "method": "splitters.split_splitter",
+                "rows": rows,
+                "test_size": ratio,
+                "input": store_array(out, x),
+                "native_n_test": n_test,
+                "reference": f"sklearn.model_selection.train_test_split "
+                f"{REFERENCE_VERSIONS['scikit-learn']}",
+                "reference_n_test": len(expected),
+                **({"reason": reason} if reason else {}),
+                "status": "pass" if n_test == len(expected) else "divergence",
+            }
+        )
+    return checks
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--library", type=Path, required=True)
@@ -483,6 +540,7 @@ def main() -> int:
         for case in cases()
     ]
     refusals = input_refusals(probe, library, revision, version, args.out)
+    sizes = split_splitter_sizes(probe, library, revision, version, args.out)
     artifact = {
         "schema_version": 1,
         "profile": PROFILE,
@@ -500,6 +558,7 @@ def main() -> int:
         },
         "cells": rows,
         "input_refusals": refusals,
+        "test_size_checks": sizes,
     }
     path = args.out / ARTIFACT
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -507,7 +566,7 @@ def main() -> int:
         json.dumps(artifact, indent=2, allow_nan=False) + "\n", encoding="utf-8"
     )
     print(path)
-    return int(any(row["status"] != "pass" for row in [*rows, *refusals]))
+    return int(any(row["status"] != "pass" for row in [*rows, *refusals, *sizes]))
 
 
 if __name__ == "__main__":

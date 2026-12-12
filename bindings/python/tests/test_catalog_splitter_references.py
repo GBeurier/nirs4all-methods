@@ -3,6 +3,7 @@
 
 import io
 import json
+import math
 import shutil
 import subprocess
 from importlib.metadata import version as package_version
@@ -144,9 +145,11 @@ def _distance_inputs(n, p):
 
 
 @pytest.mark.parametrize("shape", [(48, 8), (25, 25), (13, 46)])
-@pytest.mark.parametrize("ratio", [0.25, 0.4])
+@pytest.mark.parametrize("ratio", [0.25, 0.5])
 @pytest.mark.parametrize("seed", [0, 1])
 def test_twinning_against_r_with_shared_start(shape, ratio, seed, check_split):
+    # twinning::twin takes an integer reciprocal r and selects ceil(n / r)
+    # rows; these ratios give the same count as ceil(ratio * n).
     rscript = shutil.which("Rscript")
     if not rscript:
         pytest.skip("Rscript is required for the live twinning comparison")
@@ -173,7 +176,7 @@ def test_twinning_against_r_with_shared_start(shape, ratio, seed, check_split):
     cat(twinning::twin(x, r=args[1], u1=args[2]) - 1L, sep=' ')
     """
     result = subprocess.run(
-        [rscript, "--vanilla", "-e", r_code, str(int(1.0 / ratio)), str(start + 1)],
+        [rscript, "--vanilla", "-e", r_code, str(round(1.0 / ratio)), str(start + 1)],
         input=stream.getvalue(),
         text=True,
         capture_output=True,
@@ -199,6 +202,28 @@ def test_twinning_against_r_with_shared_start(shape, ratio, seed, check_split):
         seed=seed,
         label=f"Starting row {start}, data seed {413 * rows + cols}",
     )
+
+
+@pytest.mark.parametrize("rows", [13, 25, 48, 186, 525])
+@pytest.mark.parametrize(
+    "ratio", [0.2, 0.25, 0.3, 1 / 3, 0.34, 0.4, 0.45, 0.49, 0.5, 1 / 93, 1 / 75]
+)
+def test_twinning_test_size_matches_scikit_learn(rows, ratio):
+    """The test set holds ceil(test_size * n) rows, as train_test_split."""
+    from sklearn.model_selection import train_test_split
+
+    n_test = math.ceil(ratio * rows)
+    x = np.column_stack(
+        (np.sin(0.37 * np.arange(rows)), np.cos(1.13 * np.arange(rows)))
+    )
+    if n_test < 2 or n_test > (rows + 1) // 2:
+        with pytest.raises(N4MError):
+            next(roles.SPlitSplitter(test_size=ratio, seed=0).split(x))
+        return
+    _, expected = train_test_split(np.arange(rows), test_size=ratio, random_state=0)
+    train, test = next(roles.SPlitSplitter(test_size=ratio, seed=0).split(x))
+    assert len(test) == len(expected) == n_test
+    assert sorted(np.concatenate((train, test)).tolist()) == list(range(rows))
 
 
 def test_twinning_refuses_unrepresentable_reciprocal():
