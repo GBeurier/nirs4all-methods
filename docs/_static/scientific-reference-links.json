@@ -587,8 +587,16 @@
     {
       "links": [
         {
+          "kind": "doi",
+          "value": "10.1371/journal.pone.0254841"
+        },
+        {
           "kind": "url",
           "value": "https://arxiv.org/abs/1710.01927"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1371/journal.pone.0254841"
         },
         {
           "kind": "url",
@@ -787,11 +795,11 @@
       "links": [
         {
           "kind": "doi",
-          "value": "10.1023/A:1018054314350"
+          "value": "10.1007/BF00058655"
         },
         {
           "kind": "url",
-          "value": "https://doi.org/10.1023/A:1018054314350"
+          "value": "https://doi.org/10.1007/BF00058655"
         },
         {
           "kind": "url",
@@ -4624,11 +4632,19 @@
       "links": [
         {
           "kind": "doi",
+          "value": "10.1002/sam.11574"
+        },
+        {
+          "kind": "doi",
           "value": "10.1080/00401706.2021.1921037"
         },
         {
           "kind": "url",
           "value": "https://cran.r-project.org/web/packages/twinning/refman/twinning.html"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1002/sam.11574"
         },
         {
           "kind": "url",
@@ -5148,8 +5164,8 @@
     "catalog/methods/selection.wvc_threshold.yaml": "0580a24cc9a34718b9c38bba7ec38b87053d6720b6db1e2a6fbbc31859be0f84",
     "docs/_extras/methods_bibliography.py": "6ee72c9328df6c35ab6230f8a0860b0e6fb0919335c9ae3d078c1b29e442e16b",
     "docs/_extras/scientific_aom.py": "1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf",
-    "docs/_extras/scientific_augmentation_filter_split.py": "6226825d94bf8e1bca081453aa6f91d2b8c8edb9b58f183936d7685f56ea5718",
-    "docs/_extras/scientific_legacy.py": "df1523c188508b8d6e7ec3ef4c2b1d69f9ae1b07e6876fcfb906b9adf01b10ba",
-    "docs/_extras/scientific_remaining.py": "b02bcc59c3571a76880b54713eaa98f2ecc6573e86385ddbf25e755b8118edf9"
+    "docs/_extras/scientific_augmentation_filter_split.py": "19695105a60fa5e2901a23f4587a56490afa22f033774950ca8645de24063603",
+    "docs/_extras/scientific_legacy.py": "262bd1bd0b13db1b0251be6be99bb0341d63ce02f81eb6e53b62067ce8bbe47a",
+    "docs/_extras/scientific_remaining.py": "7db30b6bcc4282ae792fcbb85cc38e955daad4c037a95806bf72d36630d9b055"
   }
 }

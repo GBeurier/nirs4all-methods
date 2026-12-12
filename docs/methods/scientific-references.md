@@ -20,9 +20,9 @@ This generated index covers the scientific records rendered in the method pages.
 - `catalog/methods/selection.wvc_threshold.yaml` — SHA-256 `0580a24cc9a34718b9c38bba7ec38b87053d6720b6db1e2a6fbbc31859be0f84`
 - `docs/_extras/methods_bibliography.py` — SHA-256 `6ee72c9328df6c35ab6230f8a0860b0e6fb0919335c9ae3d078c1b29e442e16b`
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
-- `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `6226825d94bf8e1bca081453aa6f91d2b8c8edb9b58f183936d7685f56ea5718`
-- `docs/_extras/scientific_legacy.py` — SHA-256 `df1523c188508b8d6e7ec3ef4c2b1d69f9ae1b07e6876fcfb906b9adf01b10ba`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `b02bcc59c3571a76880b54713eaa98f2ecc6573e86385ddbf25e755b8118edf9`
+- `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `19695105a60fa5e2901a23f4587a56490afa22f033774950ca8645de24063603`
+- `docs/_extras/scientific_legacy.py` — SHA-256 `262bd1bd0b13db1b0251be6be99bb0341d63ce02f81eb6e53b62067ce8bbe47a`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `7db30b6bcc4282ae792fcbb85cc38e955daad4c037a95806bf72d36630d9b055`
 
 ## References by documentation page
 
@@ -286,7 +286,7 @@ No canonical paper specifies this combined sigmoid/free-bound-water model. It is
 
 ### [`aug_multiplicative_noise`](aug_multiplicative_noise.md) — Per-spectrum multiplicative gain noise
 
-No publication uniquely defines this implementation. It belongs to the family of spectral offset/slope/gain augmentation discussed by Bjerrum et al. (2017), arXiv:1710.01927 (https://arxiv.org/abs/1710.01927).
+Iwana, B. K. & Uchida, S. (2021). *An empirical survey of data augmentation for time series classification with neural networks*. PLOS ONE 16(7), e0254841. https://doi.org/10.1371/journal.pone.0254841.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/noise/multiplicative_noise.h; https://arxiv.org/abs/1710.01927
 
@@ -400,7 +400,7 @@ No canonical publication specifies this augmenter; it is a wavelength-scale cali
 
 ### [`bagging_pls`](bagging_pls.md) — Bagging PLS
 
-Breiman, L. (1996). *Bagging predictors*. Machine Learning 24(2), 123–140. — adapted for PLS by various chemometric authors. Verified primary link: [https://doi.org/10.1023/A:1018054314350](https://doi.org/10.1023/A:1018054314350).
+Breiman, L. (1996). *Bagging predictors*. Machine Learning 24(2), 123–140. https://doi.org/10.1007/BF00058655.
 
 **Provenance:** Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
@@ -1392,7 +1392,7 @@ Li, H., Xu, Q. & Liang, Y. (2012). *Random frog: an efficient reversible jump Ma
 
 ### [`random_subspace_pls`](random_subspace_pls.md) — Random-subspace PLS
 
-Ho, T. K. (1998). *The random subspace method for constructing decision forests*. IEEE TPAMI 20(8), 832–844. — adapted for PLS regressors. Verified primary link: [https://doi.org/10.1109/34.709601](https://doi.org/10.1109/34.709601).
+Ho, T. K. (1998). *The random subspace method for constructing decision forests*. IEEE Transactions on Pattern Analysis and Machine Intelligence 20(8), 832–844. https://doi.org/10.1109/34.709601.
 
 **Provenance:** Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
@@ -1514,7 +1514,7 @@ Arthur & Vassilvitskii (2007), *k-means++: The Advantages of Careful Seeding*, S
 
 ### [`split_split_splitter`](split_split_splitter.md) — Sequential data-twinning split
 
-Vakayil & Joseph (2022), *Data Twinning*. The external reference is [R twinning::twin](https://cran.r-project.org/web/packages/twinning/refman/twinning.html) with the same starting row. The earlier support-points split was published separately as [SPlit](https://doi.org/10.1080/00401706.2021.1921037).
+Vakayil, A. & Joseph, V. R. (2022). *Data Twinning*. Statistical Analysis and Data Mining 15(5), 598–610. https://doi.org/10.1002/sam.11574. The external reference is [R twinning::twin](https://cran.r-project.org/web/packages/twinning/refman/twinning.html) with the same starting row. The earlier support-points split was published separately as [SPlit](https://doi.org/10.1080/00401706.2021.1921037).
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/split_splitter.h; https://doi.org/10.1080/00401706.2021.1921037
 
