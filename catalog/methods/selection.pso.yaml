@@ -19,24 +19,12 @@ parity:
   fixtures: []
   divergence_id: null
   references:
-    - library: "nirs4all-methods paper-derived reference"
-      version: "1.7.0"
-      function: "benchmarks/cross_binding/qualify_selector_published.py:run_pso_paper"
-      doi_or_url: "https://doi.org/10.1109/ICSMC.1997.637339"
     - library: "pyswarms"
       version: "1.3.0"
       function: "discrete.BinaryPSO"
       doi_or_url: "https://doi.org/10.21105/joss.00433"
   tolerances: []
   profiles:
-    - id: "paper_binary_pso_v1"
-      operation: "fit"
-      kind: "independent_reference"
-      reference: "Paper-derived synchronous binary PSO (Kennedy and Eberhart 1997) in NumPy with the declared minimum-size repair, sharing the recorded draws."
-      scenario: "Two swarms, one exercising the repair."
-      output: "Selected variables and the best RMSECV trace."
-      metric: "Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
-      test: "benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_pso_paper_reference"
     - id: "pyswarms_binary_pso_v1"
       operation: "fit"
       kind: "independent_reference"
@@ -53,7 +41,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Kennedy, J. & Eberhart, R. C. (1997). A discrete binary version of the particle swarm algorithm. IEEE International Conference on Systems, Man, and Cybernetics, vol. 5, 4104-4108. https://doi.org/10.1109/ICSMC.1997.637339"
-notes: "Synchronous global-best binary PSO, strict < for personal bests, sigmoid position update. Declared repair (outside the paper): a mask with fewer than n_components ones gets random zero positions turned on until it has n_components, drawn by the draw source; the count is the scalar n_repairs. Primary reference: the paper-derived shared-draw run_pso_paper with the same repair. Secondary: pyswarms 1.3.0 discrete.BinaryPSO, equivalent-on-domain (exact where the repair never triggers; pyswarms shares the position uniforms across particles). Exact against the primary reference with its recorded draws injected through the draws fit input (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md)."
+notes: "Synchronous global-best binary PSO, with a strict improvement rule for personal bests and sigmoid position updates. Primary: PySwarms 1.3.0 discrete.BinaryPSO with a ring neighbourhood spanning the swarm and recorded draws replayed through the draws input. PySwarms shares each position uniform across particles; the adapter broadcasts that uniform to the native draw slots. The qualification domain requires at least n_components active features in every evaluated mask. The n4m minimum-size repair extension fills short masks by sampling inactive variables without replacement and reports n_repairs. A separate deterministic test exercises both initialization and update repairs."
 c_surface:
   - "n4m_feature_selection_pso_select"
 estimator:

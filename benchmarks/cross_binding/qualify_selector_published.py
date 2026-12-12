@@ -484,10 +484,14 @@ def run_pyswarms(X, y, params: dict, seed: int) -> dict:
     folds = contiguous_folds(len(y), params["cv"])
     k = params["n_components"]
 
+    short_position = False
+
     def cost(particles):
+        nonlocal short_position
         out = np.empty(len(particles))
         for i, mask in enumerate(particles):
             idx = np.flatnonzero(mask)
+            short_position |= idx.size < k
             out[i] = 1e300 if idx.size < k else pls_cv_rmse(X[:, idx], y, folds, k)
         return out
 
@@ -530,7 +534,7 @@ def run_pyswarms(X, y, params: dict, seed: int) -> dict:
         r1, r2, u = (calls[2 + 3 * t + j][1] for j in range(3))
         records += [r1, r2, np.tile(u, n)]
     costs = np.asarray(opt.cost_history, float)
-    if np.any(costs >= 1e300):
+    if short_position:
         raise RuntimeError(
             "a pyswarms position fell below n_components (outside the domain)"
         )
@@ -543,63 +547,6 @@ def run_pyswarms(X, y, params: dict, seed: int) -> dict:
         "versions": {"pyswarms": pyswarms.__version__},
         "n_particles": n,
         "dimensions": d,
-    }
-
-
-def run_pso_paper(X, y, params: dict, seed: int) -> dict:
-    """Paper-derived binary PSO (Kennedy & Eberhart 1997) with the declared repair.
-
-    Synchronous global best, velocities clamped to +-v_max, positions
-    [u < sigmoid(v)]; a position with fewer than n_components variables gets
-    the missing ones uniformly without replacement among its unselected
-    variables. Shared draws come from numpy (seeded).
-    """
-    rng = np.random.default_rng(seed)
-    n, d, k = params["n_swarm"], X.shape[1], params["n_components"]
-    w, c1, c2, vmax = params["w"], params["c1"], params["c2"], params["v_max"]
-    folds = contiguous_folds(len(y), params["cv"])
-    records = []
-
-    def repair(pos):
-        for i in range(n):
-            zeros = np.flatnonzero(pos[i] == 0)
-            missing = k - (d - zeros.size)
-            if missing > 0:
-                pick = rng.permutation(zeros.size)[:missing]
-                records.append(pick.astype(float))
-                pos[i, zeros[pick]] = 1
-
-    bits = rng.integers(0, 2, size=(n, d))
-    records.append(bits.reshape(-1).astype(float))
-    pos = bits.copy()
-    repair(pos)
-    u = rng.random((n, d))
-    records.append(u.reshape(-1))
-    vel = 2 * vmax * u - vmax
-    pbest, pcost = pos.copy(), np.full(n, np.inf)
-    best = []
-    for t in range(params["n_iterations"] + 1):
-        for i in range(n):
-            c = pls_cv_rmse(X[:, np.flatnonzero(pos[i])], y, folds, k)
-            if c < pcost[i]:
-                pcost[i], pbest[i] = c, pos[i]
-        g = int(np.argmin(pcost))
-        best.append(pcost[g])
-        if t == params["n_iterations"]:
-            break
-        r1, r2 = rng.random((n, d)), rng.random((n, d))
-        records += [r1.reshape(-1), r2.reshape(-1)]
-        vel = np.clip(
-            w * vel + c1 * r1 * (pbest - pos) + c2 * r2 * (pbest[g] - pos), -vmax, vmax
-        )
-        u = rng.random((n, d))
-        records.append(u.reshape(-1))
-        pos = (u < 1 / (1 + np.exp(-vel))).astype(int)
-        repair(pos)
-    return {
-        "result": {"selected": np.flatnonzero(pbest[g]).tolist(), "best_rmse": best},
-        "records": records,
-        "versions": {"numpy": np.__version__},
     }
 
 
@@ -1003,31 +950,13 @@ def pso_cases():
     for i, shape in enumerate([(40, 30), (36, 24)]):
         yield Case(
             "selection.pso",
-            "pyswarms 1.3.0 BinaryPSO (secondary)",
+            "pyswarms 1.3.0 BinaryPSO (primary)",
             "PSO",
             base,
             base,
             run_pyswarms,
             [("best_rmse", "best_rmse_by_iteration")],
             300 + i,
-            shape,
-        )
-    # The declared repair only triggers with few variables per position.
-    for i, (prm, shape) in enumerate(
-        [
-            ({**base, "n_components": 4, "v_max": 6.0}, (30, 6)),
-            (base, (40, 30)),
-        ]
-    ):
-        yield Case(
-            "selection.pso",
-            "paper-derived binary PSO (primary)",
-            "PSO",
-            prm,
-            prm,
-            run_pso_paper,
-            [("best_rmse", "best_rmse_by_iteration")],
-            310 + i,
             shape,
         )
 

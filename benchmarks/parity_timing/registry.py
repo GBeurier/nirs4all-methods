@@ -6780,7 +6780,7 @@ METHODS: list[MethodSpec] = [
         python_reference=None,
         r_reference=None,
         paper_only=(
-            "Qualified out of band against the paper-derived binary PSO with its declared repair (secondary pyswarms 1.3.0) with recorded draws: "
+            "Qualified out of band against PySwarms 1.3.0 BinaryPSO with recorded draws on the domain without repair: "
             "benchmarks/cross_binding/qualify_selector_published.py; parity and timings in the anchored "
             "campaign through benchmarks/cross_binding/selector_published_campaign.py."
         ),

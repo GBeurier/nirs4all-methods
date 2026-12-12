@@ -16,6 +16,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from benchmarks.cross_binding import qualify_selector_published as q
@@ -124,13 +125,41 @@ def test_scars_paper_reference() -> None:
     _assert_pass("selection.scars")
 
 
-def test_pso_paper_reference() -> None:
-    _assert_pass("selection.pso", "paper-derived")
+def test_pso_minimum_size_repair():
+    X, y = q.band_data(310, 30, 6)
+    params = {
+        "n_components": 2,
+        "n_swarm": 2,
+        "n_iterations": 1,
+        "w": 0.0,
+        "c1": 0.0,
+        "c2": 0.0,
+    }
+    # Both particles start empty and both sigmoid updates produce an empty
+    # mask. Repair picks the same two distinct columns on each occasion.
+    records = [
+        np.zeros(12),
+        [1.0, 4.0],
+        [1.0, 4.0],
+        np.full(12, 0.5),
+        np.zeros(12),
+        np.zeros(12),
+        np.full(12, 0.75),
+        [1.0, 4.0],
+        [1.0, 4.0],
+    ]
+    selected, fit = q.native_fit("PSO", params, X, y, records)
+    np.testing.assert_array_equal(selected, [1, 4])
+    assert np.asarray(fit["n_repairs"]).item() == 4
 
 
 @needs_pyswarms
-def test_pso_pyswarms() -> None:
-    _assert_pass("selection.pso", "pyswarms")
+@pytest.mark.parametrize("case", list(q.pso_cases()), ids=lambda case: case.data_seed)
+def test_pso_pyswarms(case) -> None:
+    cell = q.run_case(case)
+    assert cell["status"] == "pass", cell
+    assert cell["n_draw_records"] > 0
+    assert cell["native_scalars"]["n_repairs"] == 0
 
 
 def test_uve_paper_reference() -> None:
