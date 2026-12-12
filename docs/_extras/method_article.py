@@ -17,7 +17,8 @@ IMPLEMENTATION_TEXT = re.compile(
     r"|(?:python3?|pytest|ctest)\s+(?:-m\s+|[\w./-]+/)|rerun command)\b"
 )
 PLACEHOLDER = re.compile(
-    r"\b(?:missing description|not documented|description pending|todo|tbd)\b", re.IGNORECASE
+    r"\b(?:missing description|not documented|description pending|todo|tbd)\b",
+    re.IGNORECASE,
 )
 
 
@@ -113,6 +114,12 @@ def _malformed_math(text: str) -> bool:
     outside = "\n".join(blocks[::2])
     if len(re.findall(r"(?<!\\)\$", outside)) % 2:
         return True
+    inline = re.findall(r"(?<!\\)\$([^\n$]+)(?<!\\)\$", outside)
+    if any(
+        re.fullmatch(r"(?:[=<>+*/|\-\s]|\\(?:leq?|geq?|approx|neq))+", part)
+        for part in inline
+    ):
+        return True
     environments = re.findall(r"\\(begin|end)\{([^}]+)\}", text)
     stack: list[str] = []
     for boundary, name in environments:
@@ -180,7 +187,9 @@ def quality_issues(method: dict, title: str, record: dict) -> list[str]:
                 ),
             ]
             for value in (
-                val.lower() for line in scoped for val in re.findall(claim, line, re.IGNORECASE)
+                val.lower()
+                for line in scoped
+                for val in re.findall(claim, line, re.IGNORECASE)
             ):
                 if isinstance(param["default"], (int, float, bool)) and (
                     (default_text(param["default"]) != value)

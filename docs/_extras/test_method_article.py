@@ -115,6 +115,10 @@ def test_quality_checks_detect_science_and_metadata_regressions():
         "tolerance contradicts its structured default",
         "scale has no scientific description",
     ]
+    record["mathematics"] = r"$\leq$"
+    assert "mathematics contains malformed mathematics" in quality_issues(
+        method, "Scaling", record
+    )
     record["mathematics"] = ""
     assert "missing quantitative mathematics" in quality_issues(
         method, "Scaling", record
