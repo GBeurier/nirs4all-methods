@@ -95,6 +95,14 @@ def _malformed_math(text: str) -> bool:
     blocks = re.split(r"(?m)^[ \t]*\$\$[ \t]*$", text)
     if len(blocks) % 2 == 0:
         return True
+    # MyST needs block separators to avoid treating a display as inline math.
+    lines = text.splitlines()
+    delimiters = [index for index, line in enumerate(lines) if line.strip() == "$$"]
+    for start, end in zip(delimiters[::2], delimiters[1::2], strict=True):
+        if (start > 0 and lines[start - 1].strip()) or (
+            end + 1 < len(lines) and lines[end + 1].strip()
+        ):
+            return True
     for equation in blocks[1::2]:
         body = equation.strip()
         if not body or re.fullmatch(

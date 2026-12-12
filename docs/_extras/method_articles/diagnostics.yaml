@@ -128,6 +128,7 @@ diagnostics.correlation_test:
     large as observed within the numerical comparison tolerance.
   mathematics: |-
     With $n$ paired observations, let $m_{x,a}$ and $m_{y,b}$ be the multiplicities of each distinct value in $x$ and $y$. The base-ten log of the upper bound on distinct arrangements is
+
     $$
     \log_{10}\min\!\left(\frac{n!}{\prod_a m_{x,a}!},\frac{n!}{\prod_b m_{y,b}!}\right).
     $$

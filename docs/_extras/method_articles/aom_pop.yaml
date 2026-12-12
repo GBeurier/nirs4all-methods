@@ -205,6 +205,7 @@ aom_pop.aom_preprocessing:
     on the spectrum being corrected.
   mathematics: |-
     For an $n$-spectrum matrix $X$ and a bank of $M$ square wavelength operators $A_b$, the two outputs are
+
     $$
     X_{\mathrm{soft}}=\frac{1}{M}\sum_{b=1}^{M}XA_b^\top,\qquad
     X_{\mathrm{hard}}=XA_1^\top.

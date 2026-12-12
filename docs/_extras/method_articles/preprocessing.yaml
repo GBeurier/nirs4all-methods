@@ -72,6 +72,8 @@ preprocessing.alignment.icoshift_align:
     reference: Spectrum defining the alignment target. An empty reference uses the calibration mean.
     max_shift: Maximum searched displacement from the original channel positions.
     interval_size: Nominal number of channels in one wavelength alignment region.
+    tail_mode: Align the final interval or leave it unchanged.
+    lag_bounds: Search the declared maximum shift or use half the current interval length as the lag bound.
   reference_notes: >-
     Methods releases before 1.7.0 scored the mean-centred, edge-replicated window with the opposite shift
     sign and differ from this definition.
@@ -270,6 +272,7 @@ preprocessing.baselines.imodpoly:
     the fit plus its residual standard deviation.
   mathematics: |-
     Let $y^{(0)}$ be the measured spectrum, $b_i$ the current polynomial, and $d_{ij}=y^{(i)}_j-b_i(j)$ the residual at channel $j$. For the deviation set $I_i$ with $n_i=|I_i|$, use
+
     $$
     D_i=\sqrt{\frac{1}{n_i}\sum_{j\in I_i}(d_{ij}-\bar d_i)^2},
     \qquad \bar d_i=\frac{1}{n_i}\sum_{j\in I_i}d_{ij}.
@@ -625,6 +628,7 @@ preprocessing.orthogonalization.osc:
     on their input scale.
   mathematics: |-
     Let $X$ and $y$ be the calibration predictor matrix and the univariate response, using column centring and sample standard deviations when scaling is enabled. Set $w=X^\top y/\|X^\top y\|_2$. At each step calculate
+
     $$
     \begin{aligned}
     t &= Xw, & p &= X^\top t/(t^\top t),\\

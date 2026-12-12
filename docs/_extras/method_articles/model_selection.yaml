@@ -84,10 +84,12 @@ model_selection.ranking:
     A paired result $s_{ij}$ is one for a win, zero for a loss and one half when the score difference is within the tie tolerance. For ratings $r_i,r_j$, Elo predicts $p_{ij}=1/(1+10^{(r_j-r_i)/D})$ with rating scale $D$, and adds $K(s_{ij}-p_{ij})$ to $r_i$ and subtracts it from $r_j$, with update size $K$.
 
     Bradley–Terry uses $p_{ij}=1/(1+e^{r_j-r_i})$. For $n_{ij}$ comparisons and wins plus half ties $w_{ij}$, maximize
+
     $$
     \sum_{i<j}\bigl[w_{ij}\log p_{ij}+(n_{ij}-w_{ij})\log(1-p_{ij})\bigr]
     -\frac{\lambda}{2}\sum_i r_i^2,
     $$
+
     where $\lambda$ penalizes rating magnitude. For Bayesian updates, first inflate each rating variance $v_i$ by the dynamic variance and set $c^2=v_i+v_j+2\beta^2$, with performance scale $\beta$. TrueSkill uses moments of the Gaussian performance difference truncated by the win, loss or draw interval. If its standardized mean shift and variance reduction are $m$ and $u$, then $r_i$ changes by $v_i m/c$ and $v_i$ is multiplied by $1-v_i u/c^2$, with an opposite mean change for $j$. Weng–Lin uses logistic residual and curvature at $(r_i-r_j)/c$.
 
     For $B$ complete blocks and $k$ candidates, let $R_i$ be the sum of within-block midranks and let $T$ sum $t^3-t$ over ties of size $t$. Friedman's statistic is $12\sum_i(R_i-B(k+1)/2)^2/[Bk(k+1)(1-T/(B(k^3-k)))]$ when its denominator is positive.

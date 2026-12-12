@@ -28,9 +28,11 @@ models.classification.pls_logistic:
     it does not recompute PLS directions from an IRLS working response.
   mathematics: |-
     For score row $t$ and class $c$ with coefficients $\beta_c$ and intercept $b_c$, compute
+
     $$
     p_c(t)=\frac{\exp(b_c+t^\top\beta_c)}{\sum_d\exp(b_d+t^\top\beta_d)}.
     $$
+
     Fit the head by minimizing $-\sum_i\log p_{y_i}(t_i)+(10^{-4}/2)\sum_c\|\beta_c\|_2^2$, where $y_i$ is the class of observation $i$. Predict the class with the highest probability.
   quantitative: true
   parameters:
@@ -49,9 +51,11 @@ models.classification.pls_qda:
     log class prior.
   mathematics: |-
     For score row $t$, class score mean $\mu_c$, prior $\pi_c$ and class covariance $\Sigma_c$, choose the class maximizing
+
     $$
     \log\pi_c-\tfrac12\log|\Sigma_c|-\tfrac12(t-\mu_c)^\top\Sigma_c^{-1}(t-\mu_c).
     $$
+
     Each class needs enough independent calibration observations to estimate covariance at the chosen score rank.
   quantitative: true
   parameters:
@@ -95,6 +99,7 @@ models.ensembles.boosting_pls:
     Each model sees the same calibration rows. Accumulate its coefficients with shrinkage.
   mathematics: |-
     Let $X_c$ and $Y_c$ be the centred calibration predictors and responses, with $R_0=Y_c$ and $B_0=0$. At stage $m$, fit a $k$-component SIMPLS model of $R_{m-1}$ on $X_c$ to obtain $C_m$. For shrinkage $0<\nu\leq1$, update
+
     $$
     B_m=B_{m-1}+\nu C_m,\qquad
     R_m=R_{m-1}-\nu X_c C_m.
@@ -835,11 +840,13 @@ models.pls.pls_regression:
     fits can differ between solver families.
   mathematics: |-
     With fitted standardized coefficient matrix $B_s$, diagonal scale matrices $D_X,D_Y$ and calibration means $\mu_X,\mu_Y$, the raw-scale predictor is
+
     $$
     B_{\rm raw}=D_X^{-1}B_sD_Y,\qquad
     b=\mu_Y-\mu_X B_{\rm raw},\qquad
     \hat y=xB_{\rm raw}+b.
     $$
+
     A disabled scale uses an identity matrix and a disabled centring operation uses a zero mean in this expression.
   quantitative: true
   parameters:
@@ -902,6 +909,7 @@ models.regularized.continuum_regression:
     n_components: Number of latent components extracted (k).
     alpha: >-
       Controls the balance between response covariance and predictor score variance in component extraction.
+    root_stop: Stop root refinement at numerical roundoff or use the JICO-compatible stopping convention.
   reference_notes: |-
     Primary reference: R `JICO::continuum` 0.1 (Wang, CRAN; the continuum-regression solver of Wang et al. 2024) with `lambda = 0` and `gam` $=\alpha/(1-\alpha)$, whose weights `C` are regressed by the package's own `C2beta`.
 
@@ -969,8 +977,8 @@ models.regularized.robust_pls:
     response, with optional MAD scaling. The residual control sets the Fair weight rather than a hard
     clipping boundary.
   mathematics: >-
-    For standardized residual $u$ and Fair tuning constant $c$, the Fair residual weight used in the fit is $1/(1+|u|/c)^2$.
-    Residual and leverage weights are combined when refitting PLS.
+    For standardized residual $u$ and Fair tuning constant $c$, the Fair residual weight used in the fit
+    is $1/(1+|u|/c)^2$. Residual and leverage weights are combined when refitting PLS.
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
@@ -1199,6 +1207,13 @@ models.specialized.missing_aware_nipals:
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
+    tol: Convergence tolerance for successive NIPALS score updates.
+    max_iter: Maximum number of NIPALS updates for one component.
+    on_exhaustion: >-
+      Report a convergence failure or retain the last iterate using the reference-compatible exhaustion
+      rule.
+    missing_response: >-
+      Use only complete response rows or use each observed response entry in the iterative response updates.
 
 models.specialized.recursive:
   purpose: Adapt a PLS calibration over time using a fixed window of recent labelled samples.
