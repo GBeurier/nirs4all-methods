@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from benchmarks.cross_binding.mcd_profiles import compare, sklearn_reference
 from benchmarks.cross_binding.stochastic_defect_references import (
     ATOL,
     RTOL,
@@ -38,20 +39,10 @@ def test_transfer_published():
         np.testing.assert_allclose(actual, expected, atol=ATOL, rtol=RTOL)
 
 
-def test_mcd_mask_published():
+def test_mcd_s3_recorded_starts():
     pytest.importorskip("sklearn")
-    from n4m.roles import XOutlierFilter
-    from scipy.stats import chi2
-
     data, starts = mcd_case()
-    model, h_sets = sklearn_mcd(data, starts)
-    assert h_sets.shape == (500, 32)
-    actual = (
-        XOutlierFilter(method="robust_mahalanobis")
-        .fit(data, draws=starts)
-        .get_mask(data)
-    )
-    np.testing.assert_array_equal(actual, model.dist_ <= chi2.ppf(0.975, 2))
+    compare(data, "sklearn_1_9", sklearn_reference(data, None, starts=starts))
 
 
 def test_robustbase_mcd_recorded_supports():

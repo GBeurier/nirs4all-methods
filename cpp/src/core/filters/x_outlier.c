@@ -34,7 +34,7 @@
 /* Default caps mirrored from nirs4all.operators.filters.XOutlierFilter. */
 #define N4M_X_OUTLIER_PCA_DEFAULT_K        10
 #define N4M_X_OUTLIER_MAHAL_DEFAULT_K      20
-#define N4M_X_OUTLIER_ROBUST_MAHAL_DEFAULT_K 20  /* MinCovDet O(n^3) cap */
+#define N4M_X_OUTLIER_ROBUST_MAHAL_DEFAULT_K 20
 #define N4M_X_OUTLIER_DEFAULT_N_ESTIMATORS 100
 #define N4M_X_OUTLIER_DEFAULT_MAX_SAMPLES  256
 
@@ -48,6 +48,7 @@ struct n4m_filter_x_outlier_state_t {
     uint64_t seed;
     int32_t  n_estimators;
     int64_t  max_samples;
+    n4m_mcd_options mcd_options;
 
     /* Fitted state. */
     int      fitted;
@@ -150,8 +151,19 @@ n4m_filter_x_outlier_state_t* n4m_filter_x_outlier_state_new(
     s->seed          = seed;
     s->n_estimators  = n_estimators;
     s->max_samples   = max_samples;
+    s->mcd_options = n4m_mcd_defaults();
     s->threshold_value = (double)NAN;
     return s;
+}
+
+void n4m_filter_x_outlier_state_set_mcd(n4m_filter_x_outlier_state_t* state,
+                                        n4m_mcd_options options) {
+    state->mcd_options = options;
+}
+
+const n4m_mcd_summary* n4m_filter_x_outlier_state_mcd_summary(
+    const n4m_filter_x_outlier_state_t* state) {
+    return n4m_mcd_get_summary(state->maha_mcd);
 }
 
 static void clear_fit(n4m_filter_x_outlier_state_t* s) {
@@ -314,7 +326,7 @@ static n4m_status_t fit_mahalanobis(n4m_filter_x_outlier_state_t* s,
             n4m_draws_init_pcg64(&seeded, s->seed);
             draws = &seeded;
         }
-        st = n4m_mcd_fit(s->maha_mcd, X_used, rows, cols_used, draws);
+        st = n4m_mcd_fit(s->maha_mcd, X_used, rows, cols_used, &s->mcd_options, draws);
         if (st != N4M_OK) { free(scores); return st; }
     } else {
         s->maha_mean   = (double*)malloc((size_t)cols_used * sizeof(double));
@@ -365,11 +377,13 @@ static n4m_status_t fit_mahalanobis(n4m_filter_x_outlier_state_t* s,
         if (st != N4M_OK) { free(scores); return st; }
     }
 
-    /* Threshold: sqrt(chi2_inv(0.975, eff_dim)) unless user-overridden. */
     if (s->use_threshold) {
         s->threshold_value = s->threshold;
     } else {
-        s->threshold_value = sqrt(chi2_inv_975(cols_used));
+        /* Compare automatic MCD scores and cutoffs in squared units, as in
+         * reweighting, to preserve the boundary through binary64 rounding. */
+        const double cutoff = chi2_inv_975(cols_used);
+        s->threshold_value = robust ? cutoff : sqrt(cutoff);
     }
     free(scores);
     return N4M_OK;
@@ -564,7 +578,7 @@ n4m_status_t n4m_filter_x_outlier_state_fit_draws(
 
 static n4m_status_t apply_mahalanobis(const n4m_filter_x_outlier_state_t* s,
                                         const double* X, int64_t rows,
-                                        int64_t cols, double* dist_out) {
+                                        int64_t cols, int squared, double* dist_out) {
     const double* X_used = X;
     double* scores = NULL;
     int64_t cols_used = cols;
@@ -578,15 +592,13 @@ static n4m_status_t apply_mahalanobis(const n4m_filter_x_outlier_state_t* s,
     }
     n4m_status_t st;
     if (s->maha_mcd != NULL) {
-        double* mahsq = (double*)malloc((size_t)rows * sizeof(double));
-        if (mahsq == NULL) { free(scores); return N4M_ERR_OUT_OF_MEMORY; }
-        st = n4m_mcd_mahalanobis_sq(s->maha_mcd, X_used, rows, cols_used, mahsq);
-        if (st != N4M_OK) { free(mahsq); free(scores); return st; }
-        for (int64_t i = 0; i < rows; ++i) {
-            const double v = mahsq[i];
-            dist_out[i] = (v > 0.0) ? sqrt(v) : 0.0;
+        st = n4m_mcd_mahalanobis_sq(s->maha_mcd, X_used, rows, cols_used, dist_out);
+        if (st == N4M_OK) {
+            for (int64_t i = 0; i < rows; ++i) {
+                if (dist_out[i] < 0.0) dist_out[i] = 0.0;
+                if (!squared) dist_out[i] = sqrt(dist_out[i]);
+            }
         }
-        free(mahsq);
     } else {
         if (s->maha_precision != NULL) {
             mahal_distances_precision(X_used, rows, cols_used, s->maha_mean,
@@ -599,6 +611,12 @@ static n4m_status_t apply_mahalanobis(const n4m_filter_x_outlier_state_t* s,
     }
     free(scores);
     return st;
+}
+
+n4m_status_t n4m_filter_x_outlier_state_distances(
+    const n4m_filter_x_outlier_state_t* state, const double* X, int64_t rows, int64_t cols,
+    double* out) {
+    return apply_mahalanobis(state, X, rows, cols, 0, out);
 }
 
 static n4m_status_t apply_pca_residual(const n4m_filter_x_outlier_state_t* s,
@@ -674,8 +692,10 @@ n4m_status_t n4m_filter_x_outlier_state_apply(
     n4m_status_t st = N4M_OK;
     switch (state->method) {
         case N4M_CORE_X_OUTLIER_MAHALANOBIS:
+            st = apply_mahalanobis(state, X, rows, cols, 0, scores);
+            break;
         case N4M_CORE_X_OUTLIER_ROBUST_MAHALANOBIS:
-            st = apply_mahalanobis(state, X, rows, cols, scores);
+            st = apply_mahalanobis(state, X, rows, cols, !state->use_threshold, scores);
             break;
         case N4M_CORE_X_OUTLIER_PCA_RESIDUAL:
             st = apply_pca_residual(state, X, rows, cols, scores);
@@ -697,7 +717,8 @@ n4m_status_t n4m_filter_x_outlier_state_apply(
     if (st != N4M_OK) { free(scores); return st; }
 
     /* Thresholding:
-     *   - mahalanobis/robust: keep iff score <= threshold
+     *   - Mahalanobis and paper MCD use an inclusive cutoff
+     *   - compatibility MCD uses a strict automatic cutoff
      *   - pca_residual:       keep iff score <= threshold
      *   - pca_leverage:       keep iff score <= threshold
      *   - iforest and LOF:    keep iff score < threshold
@@ -707,8 +728,13 @@ n4m_status_t n4m_filter_x_outlier_state_apply(
         uint8_t keep = 0;
         const double v = scores[i];
         switch (state->method) {
-            case N4M_CORE_X_OUTLIER_MAHALANOBIS:
             case N4M_CORE_X_OUTLIER_ROBUST_MAHALANOBIS:
+                if (isfinite(v)) {
+                    keep = !state->use_threshold && state->mcd_options.profile != MCD_PAPER_1999
+                        ? v < state->threshold_value : v <= state->threshold_value;
+                }
+                break;
+            case N4M_CORE_X_OUTLIER_MAHALANOBIS:
             case N4M_CORE_X_OUTLIER_PCA_RESIDUAL:
             case N4M_CORE_X_OUTLIER_PCA_LEVERAGE:
                 keep = (v <= state->threshold_value) ? 1 : 0;

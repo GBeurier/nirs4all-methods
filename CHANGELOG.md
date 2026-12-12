@@ -48,6 +48,13 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
 
 ### Changed
 
+- Robust Mahalanobis now defaults to the Rousseeuw–Van Driessen 1999
+  FAST-MCD profile, including nested extensions, exact fits and the
+  paper's reweighted sample covariance. The sample-filter role offers
+  `sklearn_1_9` and `robustbase_0_99` correction profiles, recorded starts
+  and raw support replay, plus diagnostics for both scatter estimates,
+  supports, correction factors and training distances.
+
 - The primary reference of `models.multiblock.mb_pls` is R
   `multiblock::mbpls` 0.8.10 with its defaults (2.9e-15 on 4 held-out cells),
   replacing the in-repository NumPy control, which becomes a secondary. The

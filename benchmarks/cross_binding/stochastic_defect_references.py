@@ -68,7 +68,7 @@ def mcd_case():
     return data, starts
 
 
-def sklearn_mcd(data, starts):
+def sklearn_mcd(data, starts, estimator=None):
     """Run MinCovDet with the native elemental starts and two initial C-steps."""
     from sklearn.covariance import MinCovDet, empirical_covariance
     from sklearn.covariance import _robust_covariance as sklearn_mcd_impl
@@ -94,7 +94,9 @@ def sklearn_mcd(data, starts):
         return candidates(x, h, n_trials, **kwargs)
 
     with patch.object(sklearn_mcd_impl, "select_candidates", recorded_candidates):
-        fitted = MinCovDet(random_state=0).fit(data)
+        fitted = (MinCovDet(random_state=0) if estimator is None else estimator).fit(
+            data
+        )
     return fitted, np.stack(h_sets)
 
 
@@ -182,31 +184,11 @@ def score_bracket(method, data, reference, *, draws=None, rows=(0, -1), **params
                 )
 
 
-def measure_mcd_distances(data, starts, upper=32.0):
-    """Read each mask decision boundary to binary64-scale precision."""
-    from n4m.roles import XOutlierFilter
-
-    scores = []
-    for row in data:
-        low, high = 0.0, upper
-        for _ in range(46):
-            mid = (low + high) / 2
-            fitted = XOutlierFilter(method="robust_mahalanobis", threshold=mid).fit(
-                data, draws=starts
-            )
-            if fitted.get_mask(row[None, :])[0]:
-                high = mid
-            else:
-                low = mid
-        scores.append((low + high) / 2)
-    return np.asarray(scores)
-
-
 def main():
     import sklearn
     from n4m.domain_adaptation.metrics import transfer_metrics
-    from n4m.roles import XOutlierFilter
-    from scipy.stats import chi2
+
+    from benchmarks.cross_binding.mcd_profiles import main as qualify_mcd
 
     notebook = os.environ.get("N4M_CKA_NOTEBOOK")
     linear_cka, digest = authors_linear_cka(Path(notebook) if notebook else None)
@@ -231,35 +213,10 @@ def main():
             f"{method}: reference scores {scores[[0, -1]].tolist()} bracketed at budget"
         )
 
-    data, starts = mcd_case()
-    sklearn_mcd_fit, h_sets = sklearn_mcd(data, starts)
-    distances = np.sqrt(sklearn_mcd_fit.dist_)
-    threshold = np.sqrt(chi2.ppf(0.975, data.shape[1]))
-    mask = (
-        XOutlierFilter(method="robust_mahalanobis")
-        .fit(data, draws=starts)
-        .get_mask(data)
-    )
-    np.testing.assert_array_equal(mask, distances <= threshold)
-    native_distances = measure_mcd_distances(data, starts)
-    difference = np.abs(native_distances - distances)
-    print(
-        f"FAST-MCD: {len(mask)} exact mask entries; sklearn score differences "
-        f"max abs={max(difference):.12g}, max rel={max(difference / distances):.12g}; "
-        f"row 0 native={native_distances[0]:.15g}, sklearn={distances[0]:.15g}"
-    )
-    rscript = os.environ.get("N4M_REFERENCE_RSCRIPT", "Rscript")
-    robust = robustbase_mcd(data, h_sets, rscript)
-    for correction in ("corrected", "uncorrected"):
-        difference = np.abs(np.asarray(robust[correction]) - native_distances)
-        print(
-            f"robustbase {robust['version']} {correction}: "
-            f"max abs={max(difference):.12g}, max rel={max(difference / native_distances):.12g}"
-        )
     ks = uniform_ks_distance(null_p_values())
     print(f"Randomization null KS={ks:.6f}")
     assert ks < 0.1
-    return 0 if np.allclose(native_distances, distances, atol=ATOL, rtol=RTOL) else 1
+    return qualify_mcd()
 
 
 if __name__ == "__main__":

@@ -131,6 +131,231 @@
    },
    "magnitude": "Deviation domain alone (tol 1e-3): max abs 9.7e-4 on pls-reflectance-wide-v1, 0.023 and 0.13 on the non-spectral scenarios. Native paper default against the pybaselines default: 0.010, 0.11 and 0.55. With the compatibility options: within the budget (max 1.2e-14).",
    "reproduction": "benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget"
+  },
+  {
+   "id": "mcd-sklearn-raw-consistency",
+   "method_id": "filters.x_outlier",
+   "implementation": {
+    "package": "scikit-learn",
+    "version": "1.9.1",
+    "function": "covariance.MinCovDet"
+   },
+   "cited_paper": "https://doi.org/10.1080/00401706.1999.10485670",
+   "aspect": "raw normal consistency",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "correct_covariance docstring and API https://scikit-learn.org/1.9/modules/generated/sklearn.covariance.MinCovDet.html#sklearn.covariance.MinCovDet.correct_covariance",
+   "paper_rule": "Scale raw scatter by the median squared distance divided by the chi-square median.",
+   "implemented_rule": "Scale by the asymptotic normal factor at h/n.",
+   "native_compatibility": {
+    "mcd_profile": "sklearn_1_9"
+   },
+   "magnitude": "The compatibility profile passes the elementwise 1e-12 + 1e-10*abs(reference) budget after raw support replay.",
+   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py"
+  },
+  {
+   "id": "mcd-sklearn-refit-consistency",
+   "method_id": "filters.x_outlier",
+   "implementation": {
+    "package": "scikit-learn",
+    "version": "1.9.1",
+    "function": "covariance.MinCovDet"
+   },
+   "cited_paper": "https://doi.org/10.1080/00401706.1999.10485670",
+   "aspect": "reweighted normal consistency",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "reweight_covariance docstring and API https://scikit-learn.org/1.9/modules/generated/sklearn.covariance.MinCovDet.html#sklearn.covariance.MinCovDet.reweight_covariance",
+   "paper_rule": "The unbiased reweighted scatter has no further scaling.",
+   "implemented_rule": "Scale the refitted scatter by the normal-consistency factor at .975.",
+   "native_compatibility": {
+    "mcd_profile": "sklearn_1_9"
+   },
+   "magnitude": "The compatibility profile passes the elementwise 1e-12 + 1e-10*abs(reference) budget after raw support replay.",
+   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py"
+  },
+  {
+   "id": "mcd-sklearn-refit-divisor",
+   "method_id": "filters.x_outlier",
+   "implementation": {
+    "package": "scikit-learn",
+    "version": "1.9.1",
+    "function": "covariance.MinCovDet"
+   },
+   "cited_paper": "https://doi.org/10.1080/00401706.1999.10485670",
+   "aspect": "reweighted scatter divisor",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The reweight_covariance API and user guide omit the divisor https://scikit-learn.org/1.9/modules/covariance.html#minimum-covariance-determinant",
+   "paper_rule": "Use m-1 for m reweighted observations.",
+   "implemented_rule": "Empirical covariance divides by m.",
+   "native_compatibility": {
+    "mcd_profile": "sklearn_1_9"
+   },
+   "magnitude": "The compatibility profile passes the elementwise 1e-12 + 1e-10*abs(reference) budget after raw support replay.",
+   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py"
+  },
+  {
+   "id": "mcd-sklearn-strict-cutoff",
+   "method_id": "filters.x_outlier",
+   "implementation": {
+    "package": "scikit-learn",
+    "version": "1.9.1",
+    "function": "covariance.MinCovDet"
+   },
+   "cited_paper": "https://doi.org/10.1080/00401706.1999.10485670",
+   "aspect": "reweighting boundary",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The reweight_covariance API omits boundary semantics https://scikit-learn.org/1.9/modules/generated/sklearn.covariance.MinCovDet.html#sklearn.covariance.MinCovDet.reweight_covariance",
+   "paper_rule": "Keep squared distances at or below the .975 quantile.",
+   "implemented_rule": "Keep squared distances strictly below the .975 quantile.",
+   "native_compatibility": {
+    "mcd_profile": "sklearn_1_9"
+   },
+   "magnitude": "The compatibility profile passes the elementwise 1e-12 + 1e-10*abs(reference) budget after raw support replay.",
+   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py"
+  },
+  {
+   "id": "mcd-sklearn-search-schedule",
+   "method_id": "filters.x_outlier",
+   "implementation": {
+    "package": "scikit-learn",
+    "version": "1.9.1",
+    "function": "covariance.MinCovDet"
+   },
+   "cited_paper": "https://doi.org/10.1080/00401706.1999.10485670",
+   "aspect": "support rounding and search",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "support_fraction API and user guide omit these departures https://scikit-learn.org/1.9/modules/covariance.html#minimum-covariance-determinant",
+   "paper_rule": "Floor h, use 500 elemental starts and partition above 600 rows.",
+   "implemented_rule": "Ceil default h; random h-subsets, 30 trials on small inputs, and a distinct partition schedule above 500 rows.",
+   "native_compatibility": null,
+   "magnitude": "Qualification replays the final raw support. Search differences have no search-equivalence verdict.",
+   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py"
+  },
+  {
+   "id": "mcd-robustbase-raw-consistency",
+   "method_id": "filters.x_outlier",
+   "implementation": {
+    "package": "robustbase (R)",
+    "version": "0.99-7",
+    "function": "covMcd"
+   },
+   "cited_paper": "https://doi.org/10.1080/00401706.1999.10485670",
+   "aspect": "raw normal consistency",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "covMcd.Rd documents raw.cnp2 https://github.com/cran/robustbase/blob/0.99-7/man/covMcd.Rd#L98-L112",
+   "paper_rule": "Scale raw scatter by the median squared distance divided by the chi-square median.",
+   "implemented_rule": "Scale by the asymptotic normal factor at h/n.",
+   "native_compatibility": {
+    "mcd_profile": "robustbase_0_99"
+   },
+   "magnitude": "The compatibility profile passes the elementwise 1e-12 + 1e-10*abs(reference) budget after raw support replay.",
+   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py"
+  },
+  {
+   "id": "mcd-robustbase-refit-consistency",
+   "method_id": "filters.x_outlier",
+   "implementation": {
+    "package": "robustbase (R)",
+    "version": "0.99-7",
+    "function": "covMcd"
+   },
+   "cited_paper": "https://doi.org/10.1080/00401706.1999.10485670",
+   "aspect": "reweighted normal consistency",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "covMcd.Rd documents cnp2 https://github.com/cran/robustbase/blob/0.99-7/man/covMcd.Rd#L118-L129 and installed NEWS.Rd lines 136–141 specify .975.",
+   "paper_rule": "The unbiased reweighted scatter has no further scaling.",
+   "implemented_rule": "Scale the refitted scatter by the normal-consistency factor at .975 when applied.",
+   "native_compatibility": {
+    "mcd_profile": "robustbase_0_99"
+   },
+   "magnitude": "The compatibility profile passes the elementwise 1e-12 + 1e-10*abs(reference) budget after raw support replay.",
+   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py"
+  },
+  {
+   "id": "mcd-robustbase-finite-sample",
+   "method_id": "filters.x_outlier",
+   "implementation": {
+    "package": "robustbase (R)",
+    "version": "0.99-7",
+    "function": "covMcd"
+   },
+   "cited_paper": "https://doi.org/10.1080/00401706.1999.10485670",
+   "aspect": "finite-sample correction",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "covMcd.Rd documents use.correction and the factor pairs https://github.com/cran/robustbase/blob/0.99-7/man/covMcd.Rd#L81-L129",
+   "paper_rule": "The raw and reweighted scatter use no finite-sample multiplier.",
+   "implemented_rule": "Apply separate simulation-based correction factors by default. use.correction disables both.",
+   "native_compatibility": {
+    "mcd_profile": "robustbase_0_99"
+   },
+   "magnitude": "The compatibility profile passes the elementwise 1e-12 + 1e-10*abs(reference) budget after raw support replay.",
+   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py"
+  },
+  {
+   "id": "mcd-robustbase-cutoff-and-conditional-refit",
+   "method_id": "filters.x_outlier",
+   "implementation": {
+    "package": "robustbase (R)",
+    "version": "0.99-7",
+    "function": "covMcd"
+   },
+   "cited_paper": "https://doi.org/10.1080/00401706.1999.10485670",
+   "aspect": "reweighting boundary and conditional factors",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "covMcd.Rd omits these cases https://github.com/cran/robustbase/blob/0.99-7/man/covMcd.Rd#L83-L89 and https://github.com/cran/robustbase/blob/0.99-7/man/covMcd.Rd#L118-L129",
+   "paper_rule": "Keep squared distances at or below the .975 quantile and use unbiased refit scatter.",
+   "implemented_rule": "Use a strict cutoff and omit reweighting factors when all weights are one or the refit covariance has a zero column.",
+   "native_compatibility": {
+    "mcd_profile": "robustbase_0_99"
+   },
+   "magnitude": "The compatibility profile passes the elementwise 1e-12 + 1e-10*abs(reference) budget after raw support replay.",
+   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py"
+  },
+  {
+   "id": "mcd-robustbase-search-options",
+   "method_id": "filters.x_outlier",
+   "implementation": {
+    "package": "robustbase (R)",
+    "version": "0.99-7",
+    "function": "covMcd"
+   },
+   "cited_paper": "https://doi.org/10.1080/00401706.1999.10485670",
+   "aspect": "deterministic search and partition configuration",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "covMcd.Rd documents nsamp, nmini and kmini https://github.com/cran/robustbase/blob/0.99-7/man/covMcd.Rd#L37-L70",
+   "paper_rule": "FAST-MCD screens elemental starts and merges disjoint random subproblems.",
+   "implemented_rule": "covMcd offers DetMCD as well as a configurable partition schedule in its Fortran FAST-MCD search.",
+   "native_compatibility": null,
+   "magnitude": "Qualification replays the final raw support. Search differences have no search-equivalence verdict.",
+   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py"
+  },
+  {
+   "id": "mcd-robustbase-inithsets-layout",
+   "method_id": "filters.x_outlier",
+   "implementation": {
+    "package": "robustbase (R)",
+    "version": "0.99-7",
+    "function": "covMcd"
+   },
+   "cited_paper": "https://doi.org/10.1080/00401706.1999.10485670",
+   "aspect": "initHsets matrix orientation",
+   "nature": "documentation-defect",
+   "announced": false,
+   "announcement": "Disagreement between https://github.com/cran/robustbase/blob/0.99-7/man/covMcd.Rd#L66-L68 and https://github.com/cran/robustbase/blob/0.99-7/R/detmcd.R#L87-L117",
+   "paper_rule": "FAST-MCD defines the search over h-subsets. The initHsets API is a robustbase extension.",
+   "implemented_rule": "The help page specifies K-by-h. DetMCD consumes K columns of one-based indices and accepts h or more rows.",
+   "native_compatibility": null,
+   "magnitude": "The adapter transposes its recorded K-by-h file into the h-by-K layout accepted by DetMCD.",
+   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py"
   }
  ]
 }

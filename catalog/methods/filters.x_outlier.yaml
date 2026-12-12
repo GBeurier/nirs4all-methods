@@ -25,24 +25,24 @@ parity:
   fixtures: []
   divergence_id: null
   references:
+    - library: "robustbase"
+      version: "0.99-7"
+      function: "covMcd"
+      doi_or_url: "https://CRAN.R-project.org/package=robustbase"
     - library: "scikit-learn"
       version: "1.9.1"
       function: "covariance.MinCovDet, ensemble.IsolationForest, neighbors.LocalOutlierFactor"
       doi_or_url: "https://scikit-learn.org/1.9/"
-    - library: "robustbase"
-      version: "0.99.7"
-      function: "covMcd"
-      doi_or_url: "https://CRAN.R-project.org/package=robustbase"
   tolerances: []
   profiles:
-    - id: "fast_mcd_recorded_starts_v1"
+    - id: "fast_mcd_package_raw_support_v2"
       operation: "get_mask"
       kind: "independent_reference"
-      reference: "scikit-learn 1.9.1 MinCovDet with recorded elemental starts; robustbase covMcd replays the first C-step supports."
-      scenario: "A 61-by-2 matrix with twelve contaminated rows and 500 recorded starting permutations."
-      output: "Default-cutoff mask and measured distance divergences."
-      metric: "Exact mask; distance divergence recorded separately."
-      test: "benchmarks/cross_binding/tests/test_stochastic_defect_references.py:test_mcd_mask_published"
+      reference: "Primary robustbase 0.99-7 covMcd; secondary scikit-learn 1.9.1 MinCovDet."
+      scenario: "Nonsingular multivariate fit on effective features; replay each package's final raw h-subset before consistency correction. Includes the 61-by-2 S3 scenario."
+      output: "Raw support, raw scatter, correction factors, reweighting support, final scatter, continuous distances, and final mask."
+      metric: "Exact supports and mask; elementwise atol 1e-12 + rtol 1e-10."
+      test: "benchmarks/cross_binding/tests/test_mcd_profiles.py"
     - id: "isolation_score_tree_domain_v1"
       operation: "get_mask"
       kind: "independent_reference"
@@ -84,11 +84,15 @@ bindings: {}
 publications:
   - "Rousseeuw, P. J. & Van Driessen, K. (1999). A Fast Algorithm for the Minimum Covariance Determinant Estimator. Technometrics 41(3), 212–223. https://doi.org/10.1080/00401706.1999.10485670"
   - "Croux, C. & Haesbroeck, G. (1999). Influence Function and Efficiency of the Minimum Covariance Determinant Scatter Matrix Estimator. Journal of Multivariate Analysis 71(2), 161–190. https://doi.org/10.1006/jmva.1999.1839"
+  - "Pison, G., Van Aelst, S. & Willems, G. (2002). Small Sample Corrections for LTS and MCD. Metrika 55(1–2), 111–123. https://doi.org/10.1007/s001840200191"
   - "Liu, F. T., Ting, K. M. & Zhou, Z.-H. (2008). Isolation Forest. IEEE ICDM, 413–422. https://doi.org/10.1109/ICDM.2008.17"
   - "Breunig, M. M., Kriegel, H.-P., Ng, R. T. & Sander, J. (2000). LOF: Identifying Density-Based Local Outliers. ACM SIGMOD, 93–104. https://doi.org/10.1145/342009.335388"
 notes: |
-  Robust Mahalanobis runs 500 elemental starts, two C-steps per start, then converges the ten lowest-determinant candidates. The native search operates on the full effective matrix, requires a nonsingular support, and uses the exact chi-square median, 97.5% reweighting, and asymptotic reweighted covariance scaling.
-  Robust Mahalanobis accepts 500 `draws` records in fit, each a zero-based permutation of all rows. scikit-learn 1.9.1 uses a support-fraction correction instead of the native median correction and robustbase applies additional finite-sample corrections by default. Published implementations also use different large-sample scheduling.
+  Robust Mahalanobis defaults to paper_1999. It uses floor((n+p+1)/2), raw scatter divided by h, the median squared-distance consistency factor, inclusive chi-square .975 reweighting, and scatter divided by m-1 with no further factors. It builds H1 from p+1 elemental observations (augmenting singular starts), takes two C-steps, and refines up to ten distinct finalists. Above 600 rows the default search screens disjoint random blocks, pools them, and extends the best merged solutions to all rows. Full support returns classical population scatter. The univariate case uses the exact minimum-variance window. As in section 4, those two cases return before correction and reweighting. In an exact fit the location and scatter use all points on the fitted affine subspace. The filter scores zero on that subspace and infinity off it.
+  sklearn_1_9 uses ceiling by default (or truncation of n times mcd_support_fraction), raw and refit divisors h and m, support-fraction and .975 normal-consistency factors, strict reweighting, and no finite-sample corrections. robustbase_0_99 uses h.alpha.n with mcd_alpha (default .5), divisors h-1 and m-1, strict reweighting, and support-fraction and .975 normal-consistency factors. Its finite-sample factors default on and can be disabled with mcd_finite_sample_correction. In robustbase_0_99 the reweighting factors are omitted when all rows receive weight one or the refit covariance has a zero column. Compatibility defaults also use a strict final mask cutoff. An explicit threshold keeps the existing inclusive filter rule.
+  Set mcd_h to override the default support size. The paper profile requires h at least its default. mcd_nsamp and mcd_max_c_steps control screening and final refinement. mcd_nmini and mcd_kmini control the native nested schedule. mcd_assume_centered applies the scikit-learn zero-centered refit convention. The existing dimension cap and PCA reduction apply before the covariance fit.
+  With mcd_input=permutations, draws supplies the full-data partition permutation first if partitioning, followed by one local permutation per start, in block order. The unpartitioned paper search consumes 500 full-data permutations by default. Exact fit can end the search early. With mcd_input=initial_supports, draws holds one zero-based, distinct h-subset per record. With initial_estimates, each record holds a location and row-major scatter in effective feature space. With raw_support, provide one final h-subset and skip the search. Package qualification uses raw_support, preserving differences in RNG, partitioning, convergence, ties and special cases. In robustbase, initHsets takes one-based indices in columns with at least h rows, although the help page describes the transpose.
+  Robust fits publish raw_support and reweight_support as zero-based row indices, raw_location and uncorrected raw_scatter, location and scatter, correction_factors ordered as raw consistency, raw finite sample, reweighted consistency, reweighted finite sample, distances on the training rows, and exact_fit. The package checks qualify nonsingular multivariate fits after search. robustbase 0.99-7 is primary because it shares floor rounding and the unbiased refit with the paper, and its finite-sample factors can be disabled. scikit-learn 1.9.1 is secondary on this domain. S3's historical continuous-distance failure reflects different reweighting support under the former native convention.
   Isolation Forest returns the positive paper anomaly score and keeps a sample when its score is strictly below the cutoff. The automatic cutoff preserves the historical contamination rank. Convert a supplied old cutoff t to 2^(-t). The reference profile forces identical partitions; different feature sampling, thresholds and the two-point leaf correction can affect unrestricted parity.
   LOF scores the full fitted matrix in original order transductively, excludes self by index, and uses novelty scoring on other matrices. The fixed neighbor count, stable index tie break and regularized density match the stated scikit-learn profile; the paper includes all ties at the k-distance.
 c_surface:
@@ -133,6 +137,50 @@ estimator:
       type: "int"
       default: 256
       min: 1
+    - name: "mcd_profile"
+      type: "enum"
+      choices: "[paper_1999, sklearn_1_9, robustbase_0_99]"
+      default: "paper_1999"
+    - name: "mcd_input"
+      type: "enum"
+      choices: "[permutations, initial_supports, raw_support, initial_estimates]"
+      default: "permutations"
+    - name: "mcd_h"
+      type: "int"
+      default: 0
+      min: 0
+    - name: "mcd_support_fraction"
+      type: "double"
+      default: nan
+      min: 0
+      max: 1
+    - name: "mcd_alpha"
+      type: "double"
+      default: 0.5
+      min: 0.5
+      max: 1
+    - name: "mcd_nsamp"
+      type: "int"
+      default: 0
+      min: 0
+    - name: "mcd_max_c_steps"
+      type: "int"
+      default: 0
+      min: 0
+    - name: "mcd_nmini"
+      type: "int"
+      default: 300
+      min: 2
+    - name: "mcd_kmini"
+      type: "int"
+      default: 5
+      min: 1
+    - name: "mcd_assume_centered"
+      type: "bool"
+      default: false
+    - name: "mcd_finite_sample_correction"
+      type: "bool"
+      default: true
 fq_name: "n4m.outlier_detection.x_outlier"
 leaf: "x_outlier"
 legacy_ids:

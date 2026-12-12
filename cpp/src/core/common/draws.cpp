@@ -172,6 +172,10 @@ void n4m_draws_set_context(n4m_draws* d, n4m_context_t* ctx) {
 
 int n4m_draws_is_external(const n4m_draws* d) { return d->kind == N4M_DRAWS_EXTERNAL ? 1 : 0; }
 
+int64_t n4m_draws_record_count(const n4m_draws* d) {
+    return n4m_draws_is_external(d) ? d->n_records : 0;
+}
+
 n4m_status_t n4m_draws_validate(n4m_draws* d) {
     if (d->kind != N4M_DRAWS_EXTERNAL) return N4M_OK;
     if (d->n_records < 0 || d->n_values < 0 || (d->n_records > 0 && d->lengths == nullptr) ||

@@ -35,6 +35,7 @@
 #include <stdint.h>
 
 #include "core/common/draws.h"
+#include "_vendored/min_cov_det.h"
 #include "n4m/n4m.h"
 
 #ifdef __cplusplus
@@ -88,6 +89,14 @@ n4m_filter_x_outlier_state_t* n4m_filter_x_outlier_state_new(
     uint64_t seed,
     int32_t n_estimators,
     int64_t max_samples);
+
+void n4m_filter_x_outlier_state_set_mcd(n4m_filter_x_outlier_state_t* state,
+                                        n4m_mcd_options options);
+const n4m_mcd_summary* n4m_filter_x_outlier_state_mcd_summary(
+    const n4m_filter_x_outlier_state_t* state);
+n4m_status_t n4m_filter_x_outlier_state_distances(
+    const n4m_filter_x_outlier_state_t* state, const double* X, int64_t rows, int64_t cols,
+    double* out);
 
 void n4m_filter_x_outlier_state_free(n4m_filter_x_outlier_state_t* state);
 

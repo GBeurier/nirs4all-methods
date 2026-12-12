@@ -24,6 +24,7 @@
 #include "core/filters/spectral_quality.h"
 #include "core/filters/x_outlier.h"
 #include "core/filters/y_outlier.h"
+#include "core/method_result.hpp"
 
 namespace n4m::estimator {
 
@@ -48,6 +49,7 @@ struct FilterKernel {
     n4m_status_t (*save)(const S*, n4m_state_writer_t*);  // nullptr: not serializable
     n4m_status_t (*load)(S*, n4m_state_reader_t*, std::int64_t n_features);
     n4m_status_t (*fit_draws)(S*, const Rows&, n4m_draws*) = nullptr;
+    n4m_status_t (*diagnostics)(const S*, const Rows&, n4m_method_result_t&) = nullptr;
 };
 
 template <typename S>
@@ -60,6 +62,7 @@ class SampleFilterAdapter final : public Adapter {
     }
     std::int64_t n_features_in() const noexcept override { return n_features_; }
     std::int64_t n_outputs() const noexcept override { return 0; }
+    const n4m_method_result_t* fit_result() const noexcept override { return result_.get(); }
 
     n4m_status_t fit(n4m_context_t* ctx, const Params& params, const FitInputs& in) override {
         reset();
@@ -78,6 +81,15 @@ class SampleFilterAdapter final : public Adapter {
         if (st != N4M_OK) {
             reset();
             return st;
+        }
+        if (kernel_.diagnostics != nullptr) {
+            auto result = std::make_unique<n4m_method_result_t>();
+            st = kernel_.diagnostics(state_.get(), rows, *result);
+            if (st == N4M_OK) result_ = std::move(result);
+            else if (st != N4M_ERR_UNSUPPORTED) {
+                reset();
+                return st;
+            }
         }
         n_features_ = in.X->cols;
         return N4M_OK;
@@ -161,6 +173,7 @@ class SampleFilterAdapter final : public Adapter {
 
     void reset() noexcept {
         state_.reset();
+        result_.reset();
         n_features_ = 0;
     }
 
@@ -170,6 +183,7 @@ class SampleFilterAdapter final : public Adapter {
     };
     FilterKernel<S> kernel_;
     std::unique_ptr<S, Destroy> state_{nullptr, Destroy{kernel_.destroy}};
+    std::unique_ptr<n4m_method_result_t> result_;
     std::int64_t n_features_ = 0;
 };
 
@@ -285,11 +299,23 @@ std::unique_ptr<Adapter> make_filter_x_outlier(const MethodSpec&) {
     return sample_filter<S>(
         {[](const Params& p) {
              const double threshold = p.get_double("threshold");
-             return n4m_filter_x_outlier_state_new(
+             S* state = n4m_filter_x_outlier_state_new(
                  to_i32(p.get_int("method")), is_set(threshold), or_zero(threshold),
                  to_i32(p.get_int("n_components")), p.get_double("contamination"),
                  static_cast<std::uint64_t>(p.get_int("seed")), to_i32(p.get_int("n_estimators")),
                  p.get_int("max_samples"));
+             if (state != nullptr) {
+                 const n4m_mcd_options options{
+                     static_cast<n4m_mcd_profile>(p.get_int("mcd_profile")),
+                     static_cast<n4m_mcd_input>(p.get_int("mcd_input")),
+                     p.get_int("mcd_h"), p.get_double("mcd_support_fraction"),
+                     p.get_double("mcd_alpha"), p.get_int("mcd_nsamp"),
+                     p.get_int("mcd_max_c_steps"), p.get_int("mcd_nmini"), p.get_int("mcd_kmini"),
+                     p.get_bool("mcd_assume_centered"),
+                     p.get_bool("mcd_finite_sample_correction")};
+                 n4m_filter_x_outlier_state_set_mcd(state, options);
+             }
+             return state;
          },
          n4m_filter_x_outlier_state_free, false,
          [](S* s, const Rows& r) { return n4m_filter_x_outlier_state_fit(s, r.data, r.rows, r.cols); },
@@ -299,6 +325,30 @@ std::unique_ptr<Adapter> make_filter_x_outlier(const MethodSpec&) {
          nullptr, nullptr,
          [](S* s, const Rows& r, n4m_draws* draws) {
              return n4m_filter_x_outlier_state_fit_draws(s, r.data, r.rows, r.cols, draws);
+         },
+         [](const S* s, const Rows& r, n4m_method_result_t& result) {
+             const n4m_mcd_summary* fit = n4m_filter_x_outlier_state_mcd_summary(s);
+             if (fit == nullptr) return N4M_ERR_UNSUPPORTED;
+             std::vector<double> distances(static_cast<std::size_t>(r.rows));
+             const auto st =
+                 n4m_filter_x_outlier_state_distances(s, r.data, r.rows, r.cols, distances.data());
+             if (st != N4M_OK) return st;
+             const auto p = fit->cols;
+             result.set_int64_vector("raw_support",
+                                     {fit->raw_support, fit->raw_support + fit->raw_count});
+             result.set_int64_vector("reweight_support",
+                                     {fit->reweight_support,
+                                      fit->reweight_support + fit->reweight_count});
+             result.set_double_matrix("raw_location", {fit->raw_location, fit->raw_location + p},
+                                      1, p);
+             result.set_double_matrix("raw_scatter", {fit->raw_scatter, fit->raw_scatter + p * p},
+                                      p, p);
+             result.set_double_matrix("location", {fit->location, fit->location + p}, 1, p);
+             result.set_double_matrix("scatter", {fit->scatter, fit->scatter + p * p}, p, p);
+             result.set_double_matrix("correction_factors", {fit->factors, fit->factors + 4}, 1, 4);
+             result.set_double_matrix("distances", std::move(distances), r.rows, 1);
+             result.set_scalar("exact_fit", fit->exact_fit);
+             return N4M_OK;
          }});
 }
 

@@ -3254,6 +3254,28 @@ export interface XOutlierFilterParams {
     n_estimators?: number;
     /** Default 256. */
     max_samples?: number;
+    /** Default "paper_1999". */
+    mcd_profile?: "paper_1999" | "sklearn_1_9" | "robustbase_0_99";
+    /** Default "permutations". */
+    mcd_input?: "permutations" | "initial_supports" | "raw_support" | "initial_estimates";
+    /** Default 0. */
+    mcd_h?: number;
+    /** Optional: unset by default. */
+    mcd_support_fraction?: number;
+    /** Default 0.5. */
+    mcd_alpha?: number;
+    /** Default 0. */
+    mcd_nsamp?: number;
+    /** Default 0. */
+    mcd_max_c_steps?: number;
+    /** Default 300. */
+    mcd_nmini?: number;
+    /** Default 5. */
+    mcd_kmini?: number;
+    /** Default false. */
+    mcd_assume_centered?: boolean;
+    /** Default true. */
+    mcd_finite_sample_correction?: boolean;
 }
 
 /** Native `filters.x_outlier` (sample_filter). */
@@ -3267,6 +3289,17 @@ export class XOutlierFilter extends NativeEstimator implements SampleFilter {
         seed: "int",
         n_estimators: "int",
         max_samples: "int",
+        mcd_profile: "enum",
+        mcd_input: "enum",
+        mcd_h: "int",
+        mcd_support_fraction: "double",
+        mcd_alpha: "double",
+        mcd_nsamp: "int",
+        mcd_max_c_steps: "int",
+        mcd_nmini: "int",
+        mcd_kmini: "int",
+        mcd_assume_centered: "bool",
+        mcd_finite_sample_correction: "bool",
     } as const;
 
     constructor(params: XOutlierFilterParams = {}) {

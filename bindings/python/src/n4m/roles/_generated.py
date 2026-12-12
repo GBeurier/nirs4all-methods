@@ -2809,6 +2809,17 @@ class XOutlierFilter(NativeSampleFilter):
         "seed": "int",
         "n_estimators": "int",
         "max_samples": "int",
+        "mcd_profile": "enum",
+        "mcd_input": "enum",
+        "mcd_h": "int",
+        "mcd_support_fraction": "double",
+        "mcd_alpha": "double",
+        "mcd_nsamp": "int",
+        "mcd_max_c_steps": "int",
+        "mcd_nmini": "int",
+        "mcd_kmini": "int",
+        "mcd_assume_centered": "bool",
+        "mcd_finite_sample_correction": "bool",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "method": (
@@ -2818,6 +2829,17 @@ class XOutlierFilter(NativeSampleFilter):
             "pca_leverage",
             "isolation_forest",
             "lof",
+        ),
+        "mcd_profile": (
+            "paper_1999",
+            "sklearn_1_9",
+            "robustbase_0_99",
+        ),
+        "mcd_input": (
+            "permutations",
+            "initial_supports",
+            "raw_support",
+            "initial_estimates",
         ),
     }
 
@@ -2831,6 +2853,17 @@ class XOutlierFilter(NativeSampleFilter):
         seed=None,
         n_estimators=100,
         max_samples=256,
+        mcd_profile="paper_1999",
+        mcd_input="permutations",
+        mcd_h=0,
+        mcd_support_fraction=None,
+        mcd_alpha=0.5,
+        mcd_nsamp=0,
+        mcd_max_c_steps=0,
+        mcd_nmini=300,
+        mcd_kmini=5,
+        mcd_assume_centered=False,
+        mcd_finite_sample_correction=True,
     ) -> None:
         self.method = method
         self.threshold = threshold
@@ -2839,6 +2872,17 @@ class XOutlierFilter(NativeSampleFilter):
         self.seed = seed
         self.n_estimators = n_estimators
         self.max_samples = max_samples
+        self.mcd_profile = mcd_profile
+        self.mcd_input = mcd_input
+        self.mcd_h = mcd_h
+        self.mcd_support_fraction = mcd_support_fraction
+        self.mcd_alpha = mcd_alpha
+        self.mcd_nsamp = mcd_nsamp
+        self.mcd_max_c_steps = mcd_max_c_steps
+        self.mcd_nmini = mcd_nmini
+        self.mcd_kmini = mcd_kmini
+        self.mcd_assume_centered = mcd_assume_centered
+        self.mcd_finite_sample_correction = mcd_finite_sample_correction
 
 
 class YOutlierFilter(NativeSampleFilter):

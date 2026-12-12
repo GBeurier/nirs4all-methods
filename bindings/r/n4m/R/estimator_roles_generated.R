@@ -1048,8 +1048,8 @@ n4m_variance <- function(threshold = 0.0, top_k = -1L) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_x_outlier <- function(method = "mahalanobis", threshold = NULL, n_components = 0L, contamination = 0.1, seed = NULL, n_estimators = 100L, max_samples = 256L) {
-  .n4m_estimator("filters.x_outlier", c("sample_filter"), list(method = method, threshold = threshold, n_components = n_components, contamination = contamination, seed = seed, n_estimators = n_estimators, max_samples = max_samples))
+n4m_x_outlier <- function(method = "mahalanobis", threshold = NULL, n_components = 0L, contamination = 0.1, seed = NULL, n_estimators = 100L, max_samples = 256L, mcd_profile = "paper_1999", mcd_input = "permutations", mcd_h = 0L, mcd_support_fraction = NULL, mcd_alpha = 0.5, mcd_nsamp = 0L, mcd_max_c_steps = 0L, mcd_nmini = 300L, mcd_kmini = 5L, mcd_assume_centered = FALSE, mcd_finite_sample_correction = TRUE) {
+  .n4m_estimator("filters.x_outlier", c("sample_filter"), list(method = method, threshold = threshold, n_components = n_components, contamination = contamination, seed = seed, n_estimators = n_estimators, max_samples = max_samples, mcd_profile = mcd_profile, mcd_input = mcd_input, mcd_h = mcd_h, mcd_support_fraction = mcd_support_fraction, mcd_alpha = mcd_alpha, mcd_nsamp = mcd_nsamp, mcd_max_c_steps = mcd_max_c_steps, mcd_nmini = mcd_nmini, mcd_kmini = mcd_kmini, mcd_assume_centered = mcd_assume_centered, mcd_finite_sample_correction = mcd_finite_sample_correction))
 }
 
 #' @rdname n4m_estimator_role_constructors

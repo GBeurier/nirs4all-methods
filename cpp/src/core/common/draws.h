@@ -97,6 +97,8 @@ void n4m_draws_init_external(n4m_draws* d, const double* values, int64_t n_value
 void n4m_draws_set_context(n4m_draws* d, n4m_context_t* ctx);
 
 int n4m_draws_is_external(const n4m_draws* d);
+/* Total recorded calls for external draws, zero for an internal stream. */
+int64_t n4m_draws_record_count(const n4m_draws* d);
 /* External sequences only: lengths are >= 0 and add up to n_values. */
 n4m_status_t n4m_draws_validate(n4m_draws* d);
 /* Refuses an external sequence with unconsumed records. */

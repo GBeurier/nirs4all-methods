@@ -24,6 +24,7 @@
 #include "core/common/context.hpp"
 #include "core/common/draws.hpp"
 #include "core/common/rng_pcg64.h"
+#include "core/filters/_vendored/min_cov_det.h"
 
 namespace {
 
@@ -295,6 +296,79 @@ void test_randomization_null_calibration() {
     DCHECK(ks < 0.10);
 }
 
+void test_mcd_paper_special_cases() {
+    auto* mcd = n4m_mcd_new();
+    auto options = n4m_mcd_defaults();
+    n4m_draws draws{};
+    n4m_draws_init_pcg64(&draws, 42);
+
+    const double univariate[] = {100, 1, 0, 3, 5, 7};
+    DCHECK(n4m_mcd_fit(mcd, univariate, 6, 1, &options, &draws) == N4M_OK);
+    auto* fit = n4m_mcd_get_summary(mcd);
+    DCHECK(fit != nullptr && fit->raw_count == 4 && fit->reweight_count == 4);
+    if (fit) {
+        DCHECK(fit->location[0] == 2.25);
+        DCHECK(fit->scatter[0] == 3.6875);
+        DCHECK(draws.calls == 0);
+    }
+
+    const double full[] = {0, 0, 3, 0, 0, 3};
+    DCHECK(n4m_mcd_fit(mcd, full, 3, 2, &options, &draws) == N4M_OK);
+    fit = n4m_mcd_get_summary(mcd);
+    DCHECK(fit != nullptr && fit->raw_count == 3 && fit->reweight_count == 3);
+    if (fit) {
+        DCHECK(fit->location[0] == 1 && fit->location[1] == 1);
+        DCHECK(fit->scatter[0] == 2 && fit->scatter[1] == -1);
+        DCHECK(draws.calls == 0);
+    }
+
+    const double plane[] = {0, 3, 1, 5, 2, 7, 3, 9, 4, 11, 5, 13, 1, 0, 3, 7};
+    DCHECK(n4m_mcd_fit(mcd, plane, 8, 2, &options, &draws) == N4M_OK);
+    fit = n4m_mcd_get_summary(mcd);
+    DCHECK(fit != nullptr && fit->exact_fit && fit->raw_count == 6);
+    double d[8]{};
+    DCHECK(n4m_mcd_mahalanobis_sq(mcd, plane, 8, 2, d) == N4M_OK);
+    DCHECK(d[0] == 0 && d[5] == 0 && std::isinf(d[6]) && std::isinf(d[7]));
+    n4m_mcd_free(mcd);
+}
+
+void test_mcd_nested_draw_order() {
+    std::mt19937_64 rng(42);
+    std::normal_distribution<double> normal;
+    auto* mcd = n4m_mcd_new();
+    auto options = n4m_mcd_defaults();
+    options.nsamp = 12;
+    for (const int n : {600, 601, 900, 901, 1499, 1500, 1700}) {
+        std::vector<double> x(static_cast<std::size_t>(n) * 2);
+        for (auto& value : x) value = normal(rng);
+        const int blocks = n <= 600 ? 1 : (n < 1500 ? (n - 1) / 300 : 5);
+        const int merged = std::min(n, 1500);
+        std::vector<double> records;
+        std::vector<std::int64_t> lengths;
+        auto permutation = [&](int size) {
+            lengths.push_back(size);
+            std::vector<double> order(static_cast<std::size_t>(size));
+            std::iota(order.begin(), order.end(), 0.0);
+            std::shuffle(order.begin(), order.end(), rng);
+            records.insert(records.end(), order.begin(), order.end());
+        };
+        if (blocks > 1) permutation(n);
+        for (int block = 0; block < blocks; ++block) {
+            const int size = merged / blocks + (block < merged % blocks);
+            for (int trial = 0; trial < 12 / blocks + (block < 12 % blocks); ++trial)
+                permutation(size);
+        }
+        n4m_draws draws{};
+        n4m_draws_init_external(&draws, records.data(), static_cast<std::int64_t>(records.size()),
+                                lengths.data(), static_cast<std::int64_t>(lengths.size()));
+        DCHECK(n4m_mcd_fit(mcd, x.data(), n, 2, &options, &draws) == N4M_OK);
+        DCHECK(n4m_draws_finish(&draws) == N4M_OK);
+        const auto* fit = n4m_mcd_get_summary(mcd);
+        DCHECK(fit && fit->raw_count == (n + 3) / 2 && !fit->exact_fit);
+    }
+    n4m_mcd_free(mcd);
+}
+
 }  // namespace
 
 int run_internal_draws_tests();
@@ -307,6 +381,8 @@ int run_internal_draws_tests() {
     test_external_accepts();
     test_external_refusals();
     test_randomization_null_calibration();
+    test_mcd_paper_special_cases();
+    test_mcd_nested_draw_order();
     std::printf("internal draws facade: %d failure(s)\n", g_failures - before);
     return g_failures - before;
 }
