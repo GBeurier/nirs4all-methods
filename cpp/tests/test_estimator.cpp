@@ -1397,7 +1397,7 @@ void test_bounded_parameters(n4m_context_t* ctx, Inputs& in) {
         {"preprocessing.orthogonalization.osc", "scale", nan, 0},
         {"filters.high_leverage", "absolute_threshold", 0.5, 0.25},
         {"filters.high_leverage", "center", nan, 0},
-        {"selection.vip_spa", "top_k", 4, 1},
+        {"selection.vip_spa", "m_min", 1, 1000},
         {"selection.random_frog", "top_k", 4, 3},
         {"selection.interval_select", "interval_width", 4, 5},
         {"preprocessing.alignment.xcorr_align", "reference", 1.0, 2.0},
@@ -2757,7 +2757,7 @@ int main() {
             test_raw_i32_case(ctx, "preprocessing.scatter.snv", "ddof", value, false);
         });
         run([&] {
-            test_raw_i32_case(ctx, "selection.vip_spa", "top_k", value, true);
+            test_raw_i32_case(ctx, "selection.vip_spa", "m_min", value, true);
         });
         run([&] {
             test_raw_i32_case(ctx, "models.regularized.robust_pls", "max_irls_iter", value, true);

@@ -63,21 +63,30 @@ selectivity_ratio_select <- function(model, X, top_k) {
 
 #' SPA — Successive Projections Algorithm.
 #'
-#' Fit-data selector: pass (X, Y) and the desired number of features.
+#' The algorithm of the authors' `spa.m` (Araujo et al. 2001, with the
+#' variable elimination of Galvao et al. 2008): projection chains from every
+#' start variable, chain prefix and start chosen by the leave-one-out PRESS of
+#' an MLR, then elimination of the least relevant variables while the PRESS
+#' stays below the F-test bound (alpha = 0.25).
 #'
-#' @inheritParams sparse_simpls_fit
-#' @param top_k Number of features to select.
-#' @return A list with `selected_indices` (1-based) and `best_rmse`.
-#' @param n_components Integer. Number of latent components.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
-#' @param Y Numeric matrix or vector of responses, with one row per sample.
+#' @param Y Numeric vector or one-column matrix of responses.
+#' @param m_min Integer >= 1. Smallest number of variables.
+#' @param m_max Integer >= 0. Largest number of variables; 0 selects
+#'   `min(nrow(X) - 2, ncol(X))`.
+#' @param autoscaling Logical. Divide each column by its standard deviation
+#'   before the projections (the columns are always centred).
+#' @param elimination Logical. Apply the elimination phase.
+#' @return A list with `press_scree`, `press_critical`, `n_selected` and
+#'   `selected_indices` (1-based, ascending).
 #' @export
-spa_select <- function(X, Y, n_components, top_k) {
+spa_select <- function(X, Y, m_min = 1L, m_max = 0L, autoscaling = FALSE,
+                       elimination = TRUE) {
   xy <- .coerce_xy(X, Y)
   res <- .Call("r_n4m_spa_select",
                 xy$X, xy$Y,
-                as.integer(n_components),
-                as.integer(top_k),
+                as.integer(m_min), as.integer(m_max),
+                as.logical(autoscaling), as.logical(elimination),
                 PACKAGE = "n4m")
   if (!is.null(res$selected_indices))
     res$selected_indices <- as.integer(res$selected_indices) + 1L

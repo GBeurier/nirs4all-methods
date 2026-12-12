@@ -40,9 +40,9 @@ res = n4m.mir_pls(X, y, 5);
 printf("  rmse = %.4f\n", res.rmse);
 
 printf("--- n4m.spa_select ---\n");
-res = n4m.spa_select(X, y, 5, 5);
-printf("  indices = %s, best_rmse = %.4f\n", ...
-       num2str(res.selected_indices), res.best_rmse);
+res = n4m.spa_select(X, y, 1, 5);
+printf("  indices = %s, press_critical = %.4f\n", ...
+       num2str(res.selected_indices), res.press_critical);
 
 printf("--- n4m.approximate_press ---\n");
 res = n4m.approximate_press(X, y, 10);

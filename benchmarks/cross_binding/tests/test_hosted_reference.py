@@ -379,10 +379,9 @@ def test_a_new_third_party_run_carries_the_real_shape_and_names_its_ambient_regi
         assert set(ambient) == set(spec.cell_params) - set(case.reference_parameters) - {"n_samples", "n_features"}
         assert all(params[key] == value for key, value in ambient.items())
         seen[case.registry_method] = ambient
-    # Only vip_spa leaves a registry default the case does not set: the auswahl VIP_SPA ``seed`` (7), which its
-    # adapter accepts but never uses (measured: no change from 7 to 0 or 123 on both scopes).
+    # irf leaves no registry default unset (SPA and VIP-SPA are qualified against spa.m elsewhere).
     assert {name: ambient for name, ambient in seen.items() if name in {"vip_spa_select", "irf_select"}} == {
-        "vip_spa_select": {"seed": 7}, "irf_select": {}}
+        "irf_select": {}}
 
 
 # --- the source proof the runner records ------------------------------------------------------------------------------

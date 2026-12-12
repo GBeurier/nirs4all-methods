@@ -25,7 +25,8 @@ SEXP r_n4m_mir_pls_fit(SEXP X, SEXP Y, SEXP n_components);
 
 /* r_methods.c — selectors */
 SEXP r_n4m_variable_select_rank(SEXP model_ptr, SEXP X, SEXP method, SEXP top_k);
-SEXP r_n4m_spa_select(SEXP X, SEXP Y, SEXP n_components, SEXP top_k);
+SEXP r_n4m_spa_select(SEXP X, SEXP Y, SEXP m_min, SEXP m_max, SEXP autoscaling,
+                      SEXP elimination);
 SEXP r_n4m_cars_select(SEXP X, SEXP Y, SEXP n_components, SEXP n_runs, SEXP seed);
 
 /* r_methods.c — diagnostics */
@@ -58,7 +59,7 @@ static const R_CallMethodDef callMethods[] = {
 
     /* selectors */
     {"r_n4m_variable_select_rank", (DL_FUNC)&r_n4m_variable_select_rank, 4},
-    {"r_n4m_spa_select",           (DL_FUNC)&r_n4m_spa_select,           4},
+    {"r_n4m_spa_select",           (DL_FUNC)&r_n4m_spa_select,           6},
     {"r_n4m_cars_select",          (DL_FUNC)&r_n4m_cars_select,          5},
 
     /* diagnostics */

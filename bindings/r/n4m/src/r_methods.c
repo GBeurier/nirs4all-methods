@@ -456,30 +456,37 @@ SEXP r_n4m_variable_select_rank(SEXP model_ptr, SEXP X, SEXP method_sexp,
     return pack_and_destroy(mr, keys, 1, NULL, "selected_indices");
 }
 
-SEXP r_n4m_spa_select(SEXP X, SEXP Y, SEXP n_components_sexp, SEXP top_k_sexp) {
-    const int nc = INTEGER(n_components_sexp)[0];
-    const int top_k = INTEGER(top_k_sexp)[0];
+/* SPA (Araujo et al. 2001, the authors' spa.m) with the elimination of
+ * Galvao et al. 2008; leave-one-out cross-validation scores the chains. */
+SEXP r_n4m_spa_select(SEXP X, SEXP Y, SEXP m_min_sexp, SEXP m_max_sexp,
+                      SEXP autoscaling_sexp, SEXP elimination_sexp) {
+    const int m_min = Rf_asInteger(m_min_sexp);
+    const int m_max = Rf_asInteger(m_max_sexp);
+    const int autoscaling = Rf_asLogical(autoscaling_sexp);
+    const int elimination = Rf_asLogical(elimination_sexp);
+    if (m_min == NA_INTEGER || m_max == NA_INTEGER || autoscaling == NA_LOGICAL ||
+        elimination == NA_LOGICAL)
+        Rf_error("m_min, m_max, autoscaling and elimination must not be NA");
     int64_t n_rows = 0, n_cols = 0, y_cols = 0;
     SEXP X_rm, Y_rm;
     grab_xy(X, Y, &n_rows, &n_cols, &y_cols, &X_rm, &Y_rm);
     n4m_context_t* ctx = NULL;
     n4m_status_t st = n4m_context_create(&ctx);
     if (st != N4M_OK) { UNPROTECT(2); Rf_error("n4m_context_create failed"); }
-    n4m_config_t* cfg = basic_cfg(nc);
     n4m_matrix_view_t Xv, Yv;
     n4m_matrix_view_init_rowmajor(&Xv, REAL(X_rm), n_rows, n_cols, N4M_DTYPE_F64);
     n4m_matrix_view_init_rowmajor(&Yv, REAL(Y_rm), n_rows, y_cols, N4M_DTYPE_F64);
     n4m_method_result_t* mr = NULL;
-    st = n4m_feature_selection_spa_select(ctx, cfg, &Xv, &Yv, top_k, &mr);
-    n4m_config_destroy(cfg);
+    st = n4m_feature_selection_spa_select_v2(ctx, &Xv, &Yv, NULL, NULL, m_min, m_max,
+                                             autoscaling, elimination, &mr);
     if (st != N4M_OK) {
         UNPROTECT(2);
-        r_throw("n4m_feature_selection_spa_select", st, ctx);
+        r_throw("n4m_feature_selection_spa_select_v2", st, ctx);
     }
     n4m_context_destroy(ctx);
     UNPROTECT(2);
-    const char* keys[] = {"best_rmse"};
-    return pack_and_destroy(mr, keys, 1, NULL, "selected_indices");
+    const char* keys[] = {"press_scree", "press_critical", "n_selected"};
+    return pack_and_destroy(mr, keys, 3, NULL, "selected_indices");
 }
 
 /* CARS (libPLS 1.95 carspls): n_runs sampling runs, catalog defaults for

@@ -63,9 +63,13 @@ def _build_selector(name: str):
                    backward_frequency=20, max_components=3)
     if name == "SCARSSelector":
         return cls(n_components=3, n_loops=10, n_monte_carlo=20)
+    # SPA scores every chain prefix by leave-one-out MLR: keep the chains short.
+    if name == "SPASelector":
+        return cls(m_max=5)
+    if name == "VIPSPASelector":
+        return cls(n_components=3, m_max=5)
     if name in ("VIPSelector", "CoefficientSelector", "SelectivityRatioSelector",
-                  "SPASelector", "StabilitySelector", "WVCSelector", "IRFSelector",
-                  "VIPSPASelector"):
+                  "StabilitySelector", "WVCSelector", "IRFSelector"):
         return cls(top_k=5, n_components=3)
     return cls(n_components=3)
 

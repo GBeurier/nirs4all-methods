@@ -5,6 +5,7 @@ category: "selection"
 subcategory: "wrapper"
 since_abi: "1.0.0"
 abi_symbols:
+  - "n4m_feature_selection_vip_spa_select_v2"
   - "n4m_feature_selection_vip_spa_select"
 tu:
   - "cpp/src/core/vip_spa_selection.cpp"
@@ -29,11 +30,13 @@ bindings: {}
 publications:
   - "Wold, S., Sjöström, M. & Eriksson, L. (2001). *PLS-regression: a basic tool of chemometrics*. Chemometrics and Intelligent Laboratory Systems 58(2), 109–130. DOI [10.1016/s0169-7439(01)00155-1](https://doi.org/10.1016/s0169-7439(01)00155-1)."
   - "Araújo, M. C. U., Saldanha, T. C. B., Galvão, R. K. H., Yoneyama, T., Chame, H. C. & Visani, V. (2001). *The successive projections algorithm for variable selection in spectroscopic multicomponent analysis*. Chemometrics and Intelligent Laboratory Systems 57(2), 65–73. DOI [10.1016/S0169-7439(01)00119-8](https://doi.org/10.1016/S0169-7439(01)00119-8)."
+  - "Galvão, R. K. H., Araújo, M. C. U., Fragoso, W. D., Silva, E. C., José, G. E., Soares, S. F. C. & Paiva, H. M. (2008). *A variable elimination method to improve the parsimony of MLR models using the successive projections algorithm*. Chemometrics and Intelligent Laboratory Systems 92(1), 83–91. DOI [10.1016/j.chemolab.2007.12.004](https://doi.org/10.1016/j.chemolab.2007.12.004)."
 notes: |
-  Fit centred, unscaled SIMPLS and retain columns with VIP strictly above `vip_threshold`, falling back to the highest VIP if the mask is empty. Seed the projection chain with the largest VIP, then add the masked raw X column with the greatest residual norm until `top_k` or the eligible count is reached.
+  A composition of VIP (Wold et al. 2001) and SPA (Araújo et al. 2001, Galvão et al. 2008). No paper defines a VIP-SPA procedure: auswahl's VIP_SPA carries no reference, and a literature search found none. The VIP scores of the `n_components` centred, unscaled PLS fit of the calibration rows keep the columns with VIP > `vip_threshold`, with a default of 1, the usual VIP cut. If no column passes, the column with the largest VIP is kept alone. The SPA of selection.spa (the authors' spa.m) then runs on those columns with the same calibration/validation rows and options. `m_max` is capped at the SPA limit on the candidates, because the candidate count depends on the data.
 
-  The current primary is R `pls` 2.8-5 (`_VipSpaPlsReference`, 8/8 archived exact masks). Python `auswahl::VIP_SPA` 0.9.0 with scikit-learn 1.4.2 remains a known-divergence secondary. At a cutoff of 0.3 its VIP scores and mask match, but its SPA starts chains at multiple columns and chooses by PLS CV. Support returned **PRIMARY FAIL**. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+  Primary: R `plsVarSel::VIP` 0.10.0 (kernel PLS) on the calibration rows, followed by the authors' spa.m (gui_spa.zip, same pins as selection.spa) in GNU Octave on the VIP-selected columns. Secondary, known-divergence and measured only: Python `auswahl::VIP_SPA` 0.9.0. It has no reference, a hard-coded VIP cut of 0.3 and a "shoulder detection" TODO, and it uses auswahl's fixed-length SPA scored by PLS cross-validation. Exact against the primary on the 62 deterministic lane cases, covering VIP scores and mask, selection, chains, PRESS, phase-2 support, PRESS scree and critical PRESS (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md).
 c_surface:
+  - "n4m_feature_selection_vip_spa_select_v2"
   - "n4m_feature_selection_vip_spa_select"
 estimator:
   kind: "estimator"
@@ -42,18 +45,34 @@ estimator:
   state: "selection"
   inputs:
     y: "required"
+    fold_ids: "optional"
   params:
-    - name: "top_k"
-      type: "int"
-      min: 1
     - name: "n_components"
       type: "int"
       default: 2
       min: 1
     - name: "vip_threshold"
       type: "double"
-      default: 0.3
+      default: 1.0
       min: 0.0
+    - name: "validation_fold"
+      type: "int"
+      default: -1
+      min: -1
+    - name: "m_min"
+      type: "int"
+      default: 1
+      min: 1
+    - name: "m_max"
+      type: "int"
+      default: 0
+      min: 0
+    - name: "autoscaling"
+      type: "bool"
+      default: false
+    - name: "elimination"
+      type: "bool"
+      default: true
 fq_name: "n4m.feature_selection.wrapper.vip_spa"
 leaf: "vip_spa"
 legacy_ids:
