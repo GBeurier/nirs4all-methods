@@ -26,7 +26,7 @@ def check(method, native, expected, version):
     assert all(value["within_tolerance"] for value in checks.values()), checks
 
 
-@pytest.mark.parametrize(("shape", "alpha"), [((13, 30), 0.3), ((28, 12), 1.5)])
+@pytest.mark.parametrize(("shape", "alpha"), [((13, 30), 0.3), ((28, 12), 0.8)])
 @pytest.mark.parametrize("per_batch", [False, True])
 def test_mixup_published_draws(shape, alpha, per_batch):
     if per_batch:

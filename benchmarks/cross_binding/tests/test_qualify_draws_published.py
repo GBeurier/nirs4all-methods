@@ -139,3 +139,24 @@ def test_pls_ensemble_replays_sklearn(native, method):
         )
         if cell["status"] == "pass":
             assert cell["n_draw_records"] == cell["parameters"]["n_estimators"]
+
+
+def test_multiresponse_bagging_replays_r_simpls(native):
+    from n4m.roles._base import method_class
+
+    x, y = q.band_data(21, 30, 12)
+    y = np.column_stack((y, x[:, 4] - x[:, 8]))
+    x_test, _ = q.band_data(22, 9, 12)
+    params = {"n_components": 3, "n_estimators": 10}
+    try:
+        # Draw generation is independent of the number of responses.
+        records = q.run_bagging_sklearn(x, y[:, 0], x_test, params, 41)["records"]
+        reference = q.run_bagging_r_simpls(x, y, x_test, params, records)
+    except q.SkipCell as exc:
+        pytest.skip(str(exc))
+    fit = method_class("models.ensembles.bagging_pls")(**params).fit(
+        x, y, draws=records
+    )
+    check = q.numeric_check(reference["result"]["predictions"], fit.predict(x_test))
+    print(json.dumps({"method": "bagging_pls", "responses": 2, "checks": check}))
+    assert check["within_tolerance"], check

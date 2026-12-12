@@ -311,7 +311,7 @@ writeLines(toJSON(list(predictions = as.numeric(t(out)), elapsed_ms = elapsed,
             json.dumps(
                 {
                     "X": X.reshape(-1).tolist(),
-                    "y": y.tolist(),
+                    "y": np.asarray(y).reshape(-1).tolist(),
                     "n": int(X.shape[0]),
                     "X_test": X_test.reshape(-1).tolist(),
                     "n_test": int(X_test.shape[0]),
