@@ -30,8 +30,12 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Selector role of n4m_feature_selection_interval_select, the supervised fixed-window scan whose C entry point and kernel remain declared by selection.interval together with the interval_generator transform. This id adds no symbol: the role adapter builds the validation plan (fold_ids when given, otherwise cv contiguous folds of n // cv rows with the last absorbing the remainder, as the legacy Selector does with min(3, n // 2) folds) and calls that entry point unchanged. Generator parameters (interval_size, step) and selector parameters (interval_width, interval_step) keep distinct names."
+publications:
+  - "Nørgaard, L., Saudland, A., Wagner, J., Nielsen, J. P., Munck, L. & Engelsen, S. B. (2000). *Interval Partial Least-Squares Regression (iPLS): A Comparative Chemometric Study with an Example from Near-Infrared Spectroscopy*. Applied Spectroscopy 54(3), 413–419. DOI [10.1366/0003702001949500](https://doi.org/10.1366/0003702001949500)."
+notes: |-
+  Score every complete contiguous window of `interval_width` columns at the specified `interval_step`. Return the first window with the lowest pooled held-out RMSE. The native role fits a fixed number of centred, unscaled SIMPLS components within each calibration fold.
+
+  The current primary is R `pls` 2.8-5 (`_FixedWindowPlsReference`, 8/8 archived exact masks). R `mdatools::ipls(method = 'forward')` 0.15.0 remains a known-divergence secondary. Explicit window limits, matched contiguous folds and one forward iteration gave **PRIMARY FAIL** because the package can select fewer components per window. The catalog also retains the independent exhaustive window profile. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 c_surface: "none"
 estimator:
   kind: "estimator"

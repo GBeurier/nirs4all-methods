@@ -20,15 +20,13 @@ siPLS synergistic interval selection
 
 ### Bibliographic source
 
-Nørgaard, L., Saudland, A., Wagner, J., Nielsen, J. P., Munck, L. & Engelsen, S. B. (2000). *Interval partial least-squares regression (iPLS): a comparative chemometric study with an example from near-infrared spectroscopy*. Applied Spectroscopy 54(3), 413–419 — same paper as `interval_select`; siPLS is the synergy-combinations extension proposed in §3. Verified primary link: [https://doi.org/10.1366/0003702001949500](https://doi.org/10.1366/0003702001949500).
+Munck, L., Pram Nielsen, J., Møller, B., Jacobsen, S., Søndergaard, I., Engelsen, S. B., Nørgaard, L. & Bro, R. (2001). *Exploring the phenotypic expression of a regulatory proteome-altering gene by spectroscopy and chemometrics*. Analytica Chimica Acta 446(1-2), 169–184. DOI [10.1016/S0003-2670(01)01056-X](https://doi.org/10.1016/S0003-2670(01)01056-X).
+
+Nørgaard, L., Saudland, A., Wagner, J., Nielsen, J. P., Munck, L. & Engelsen, S. B. (2000). *Interval Partial Least-Squares Regression (iPLS): A Comparative Chemometric Study with an Example from Near-Infrared Spectroscopy*. Applied Spectroscopy 54(3), 413–419. DOI [10.1366/0003702001949500](https://doi.org/10.1366/0003702001949500).
 
 ### Mathematical principle
 
-Exhaustively score every combination of $m$ fixed-size intervals (out of $I$ total) by CV-RMSE; return the best combination. This captures **synergy** — pairs (or triples) of intervals that work well together even if neither alone is the best single interval.
-
-Combinatorial cost is $\binom{I}{m}$ which is manageable only for small $m$ (typically $m \le 4$ with $I \le 20$, giving up to ~5000 combinations). For larger search spaces use biPLS or interval-GA.
-
-siPLS is the natural extension of iPLS when single-interval performance is unsatisfactory: it explicitly looks for complementary bands.
+|-
 
 ### Appropriate uses
 
@@ -40,7 +38,7 @@ Combination count grows rapidly and results depend on the initial interval grid 
 
 ### Implementation
 
-`n4m_feature_selection_sipls_select`. Reference: R `plsVarSel`.
+The native implementation is in `cpp/src/core/sipls_selection.cpp`.
 
 ### Sources and provenance
 

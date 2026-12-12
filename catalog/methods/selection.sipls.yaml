@@ -47,8 +47,13 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Munck, L., Pram Nielsen, J., Møller, B., Jacobsen, S., Søndergaard, I., Engelsen, S. B., Nørgaard, L. & Bro, R. (2001). *Exploring the phenotypic expression of a regulatory proteome-altering gene by spectroscopy and chemometrics*. Analytica Chimica Acta 446(1-2), 169–184. DOI [10.1016/S0003-2670(01)01056-X](https://doi.org/10.1016/S0003-2670(01)01056-X)."
+  - "Nørgaard, L., Saudland, A., Wagner, J., Nielsen, J. P., Munck, L. & Engelsen, S. B. (2000). *Interval Partial Least-Squares Regression (iPLS): A Comparative Chemometric Study with an Example from Near-Infrared Spectroscopy*. Applied Spectroscopy 54(3), 413–419. DOI [10.1366/0003702001949500](https://doi.org/10.1366/0003702001949500)."
+notes: |-
+  Partition the feature axis into disjoint width-limited intervals, including a shorter tail when needed. Enumerate every combination of exactly `combination_size` intervals and select the combination with the lowest pooled held-out RMSE from fixed-component PLS fits.
+
+  No published implementation found in R `mdatools` 0.15.0. Its `ipls` exports forward and backward greedy search. R `pls` 2.8-5 (`_SynergyPlsReference`, 8/8 archived exact masks) remains the primary witness alongside the exhaustive catalog profiles. MATLAB iToolbox publishes siPLS outside the requested mdatools comparison.
 c_surface:
   - "n4m_feature_selection_sipls_select"
 estimator:

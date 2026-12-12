@@ -20,15 +20,11 @@ Interval/iPLS forward selection
 
 ### Bibliographic source
 
-Nørgaard, L., Saudland, A., Wagner, J., Nielsen, J. P., Munck, L. & Engelsen, S. B. (2000). *Interval partial least-squares regression (iPLS): a comparative chemometric study with an example from near-infrared spectroscopy*. Applied Spectroscopy 54(3), 413–419. Verified primary link: [https://doi.org/10.1366/0003702001949500](https://doi.org/10.1366/0003702001949500).
+Nørgaard, L., Saudland, A., Wagner, J., Nielsen, J. P., Munck, L. & Engelsen, S. B. (2000). *Interval Partial Least-Squares Regression (iPLS): A Comparative Chemometric Study with an Example from Near-Infrared Spectroscopy*. Applied Spectroscopy 54(3), 413–419. DOI [10.1366/0003702001949500](https://doi.org/10.1366/0003702001949500).
 
 ### Mathematical principle
 
-Slide a fixed-width window of $w$ consecutive wavelengths across the spectrum, fit PLS on each window alone, evaluate by CV-RMSE. The window with the lowest CV-RMSE is returned as the selected interval.
-
-iPLS is the simplest **interval** selector — it returns a single contiguous band rather than scattered wavelengths. The output is therefore directly interpretable as a spectroscopic feature (functional group, electronic transition, …). For multi-band selection use biPLS or siPLS.
-
-The window width $w$ is the main tunable; cross-validating $w$ jointly with the window position is the standard extension.
+|-
 
 ### Appropriate uses
 
@@ -40,7 +36,7 @@ The answer depends on interval partition and width; coarse boundaries can split 
 
 ### Implementation
 
-`n4m_feature_selection_interval_select`. Reference: R `plsVarSel`.
+The native implementation is in `cpp/src/core/interval_selection.cpp`.
 
 ### Sources and provenance
 

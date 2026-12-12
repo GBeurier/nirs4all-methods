@@ -19,15 +19,11 @@ biPLS backward interval elimination
 
 ### Bibliographic source
 
-Leardi, R. & Nørgaard, L. (2004). *Sequential application of backward interval partial least squares and genetic algorithms for the selection of relevant spectral regions*. Journal of Chemometrics 18(11), 486–497. Verified primary link: [https://doi.org/10.1002/cem.893](https://doi.org/10.1002/cem.893).
+Leardi, R. & Nørgaard, L. (2004). *Sequential application of backward interval partial least squares and genetic algorithms for the selection of relevant spectral regions*. Journal of Chemometrics 18(11), 486–497. DOI [10.1002/cem.893](https://doi.org/10.1002/cem.893).
 
 ### Mathematical principle
 
-Start with the spectrum partitioned into $I$ equal intervals (typically 10–40). At each iteration, remove the interval whose removal **least** hurts CV-RMSE — i.e. the least informative interval. Iterate until removing any further interval materially worsens performance.
-
-Returns a multi-band subset with each band aligned to the original equal-partition grid. The discrete structure makes biPLS robust to noise (no fine-grained fishing) and easy to interpret (each retained interval is a spectroscopic region of contiguous wavelengths).
-
-Commonly chained with GA-PLS as a coarse-to-fine pipeline (Leardi & Nørgaard 2004): biPLS narrows the candidate intervals, GA-PLS does the within-interval feature selection.
+|-
 
 ### Appropriate uses
 
@@ -39,7 +35,7 @@ Greedy deletion cannot recover removed intervals and repeated CV comparison can 
 
 ### Implementation
 
-`n4m_feature_selection_bipls_select`. Reference: R `plsVarSel`.
+The native implementation is in `cpp/src/core/bipls_selection.cpp`.
 
 ### Sources and provenance
 
