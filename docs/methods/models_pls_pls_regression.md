@@ -18,7 +18,7 @@ Wold, Sjöström & Eriksson (2001), *PLS-regression: a basic tool of chemometric
 
 ### Mathematical principle
 
-PLS regression extracts $k$ latent components $t_a = X w_a$ whose weights maximize the covariance between the (centered, optionally scaled) predictors and responses, deflates, and regresses $Y$ on the scores. The fitted model is the affine predictor $\hat Y = \bar y + (X-\bar x) B$ with $B = W(P^T W)^{-1} Q^T$; NIPALS, SIMPLS, kernel, SVD and power solvers compute the same subspace up to numerical and single-response conventions.
+PLS regression extracts $k$ latent components $t_a = X w_a$ whose weights maximize the covariance between the (centered, optionally scaled) predictors and responses, deflates, and regresses $Y$ on the scores. The fitted model is the affine predictor $\hat Y = \bar y + (X-\bar x) B$ with $B = W(P^T W)^{-1} Q^T$; Multi-response fits use the converged leading direction for the selected solver's deflation scheme. The default scikit-learn NIPALS tolerance of `1e-6` can stop at an earlier iterate and yield different coefficients.
 
 ### Appropriate uses
 

@@ -22,7 +22,7 @@ SVD with integer component selection.
 from n4m.decomposition import FlexibleSVD
 ```
 
-Source signature: [`FlexibleSVD()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/feature_extraction.py#L164).
+Source signature: [`FlexibleSVD()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/feature_extraction.py#L203).
 
 **R:** no current source-verified entry point was found for this catalog method.
 

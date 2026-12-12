@@ -22,9 +22,7 @@ Wold, S., Sjöström, M. & Eriksson, L. (2001). *PLS-regression: a basic tool of
 
 ### Mathematical principle
 
-VIP scores quantify each feature's contribution across all $k$ latent components of a PLS model, weighted by how much each component explains of $\mathbf{y}$: $\mathrm{VIP}_j = \sqrt{\frac{p}{\mathrm{SSY}} \sum_{a=1}^{k} w_{ja}^2 \, \mathrm{SSY}_a}$, where $w_{ja}$ is the loading weight of feature $j$ in component $a$ and $\mathrm{SSY}_a$ is the explained sum of squares of $\mathbf{y}$ in component $a$.
-
-The normalisation guarantees $\sum_j \mathrm{VIP}_j^2 = p$, so the heuristic $\mathrm{VIP}_j > 1$ identifies features contributing more than their fair share. VIP is the workhorse of spectroscopic variable selection — simple, deterministic, fast, and well understood.
+Wold VIP weights the squared, normalized NIPALS loading weights by the response energy explained by each component. SIMPLS uses its projection weights orthonormalized in component order for the same calculation.
 
 ### Appropriate uses
 
@@ -45,7 +43,7 @@ Current implementation: [cpp/src/core/variable_selection.cpp](https://github.com
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_variable_select_rank`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L74). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_variable_select_rank`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L81). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 

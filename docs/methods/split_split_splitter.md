@@ -37,7 +37,7 @@ Vakayil & Joseph (2022), *Data Twinning*. The external reference is [R twinning:
 
 ### Mathematical principle
 
-Drop constant columns and z-score the rest. Let $r=\lfloor1/test\_size\rfloor$ and choose a seeded start. Repeatedly take the r nearest active samples to the current point, place the closest representative in the smaller twin (test), deactivate that neighborhood, and choose the next current point from the remaining set near the farthest deactivated member. Training is the ascending complement.
+Drop constant columns and z-score the rest. Set the test count to `ceil(test_size * n)` and choose a seeded start. Repeatedly take the nearest active samples to the current point, place the closest representative in the smaller twin (test), deactivate that neighborhood, and choose the next current point from the remaining set near the farthest deactivated member. Training is the ascending complement.
 
 ### Appropriate uses
 
@@ -45,7 +45,7 @@ Producing model-independent train/test twins intended to have similar multivaria
 
 ### Limits and validation
 
-The Python names are `SPlitSplitter` and `DataTwinning`. The reciprocal conversion quantizes `test_size` through integer r. The seed determines the starting row. The R parity protocol covers distinct rows across several distributions and geometries, including a final partial group.
+The Python names are `SPlitSplitter` and `DataTwinning`. The test twin needs at least two rows and at most `ceil(n / 2)`. The grouping schedule follows R twinning at compatible sizes and balances group sizes for other valid test counts.
 
 ### Implementation
 

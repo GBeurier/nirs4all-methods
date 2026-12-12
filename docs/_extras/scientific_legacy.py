@@ -228,7 +228,7 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     ),
     "missing_aware_nipals": (
         "Latent regression when predictor matrices contain scattered missing entries and complete-case deletion is undesirable.",
-        "Column-mean imputation captures predictor location. Matrix completion uses low-rank joint structure, and the two policies can give different held-out predictions.",
+        "Calibration needs at least two rows with complete responses. A component that reaches the iteration bound without convergence returns a convergence error.",
         _src("cpp/src/core/extra_pls.cpp"),
     ),
     "pls_diagnostic_t2": (
@@ -648,9 +648,8 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                  'applies the learned dual coefficients. RBF, polynomial, and '
                                  'sigmoid kernels are available through the kernel configuration.\n\n'
                                  'This is the estimator that R `kernlab::kernelMatrix` followed by '
-                                 '`pls::plsr` on the centred Gram matrix computes. It is not the '
-                                 'algorithm of Rosipal & Trejo (2001), cited above as related '
-                                 'scientific context. That algorithm scores with $t = K_c u$ and '
+                                 '`pls::plsr(method = "simpls")` on the centred Gram matrix computes. The '
+                                 'related algorithm of Rosipal & Trejo (2001) scores with $t = K_c u$ and '
                                  'deflates the Gram matrix on both sides, $K \\leftarrow (I - t t^T) '
                                  'K (I - t t^T)$, which is ordinary linear PLS on the predictors for a '
                                  'linear kernel. The estimators can agree when $K_c$ is a projector, as in the saturated '
@@ -664,25 +663,16 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                      'multiblock and hierarchical PCA and PLS models*. Journal of Chemometrics '
                      '12(5), 301–321. Verified primary link: '
                      '[https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S](https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S).',
-            'principle': 'Center the predictors and responses on calibration rows. For each '
-                         'component, normalize each block direction derived from covariance with '
-                         'the first residual response, then concatenate the directions. The '
-                         'normalized joint score determines the predictor and response loadings '
-                         'and deflates both residual matrices.',
-            'implementation': 'The generic `models.multiblock.mb_pls` role uses the equal-block-score '
-                              'profile of `n4m_estimators_mb_pls_fit`. Supply ordered block widths '
-                              'that sum to the feature count. The fitted affine predictor keeps '
-                              'the calibration intercept. An independent NumPy reconstruction '
-                              'checks the equations. The R comparison uses the unscaled SIMPLS '
-                              'profile of `multiblock::mbpls`. Its covariance-based block scores '
-                              'can differ from equal block scores. '
-                              '[Standardized MB-PLS](mb_pls_standardized_simpls.md)\n\n'
-                              'The SDK comparisons use the portable C++ prediction as their common basis. '
-                              'The R SDK runs unscaled `multiblock::mbpls`, `MBAnalysis::MBPLS` and '
-                              '`ade4::mbpls` on the same recorded calibration rows and held-out samples. '
-                              'Each archive contains the library call, version, block widths and component '
-                              'count. The differences measure alternative block weighting rules. The '
-                              'independent NumPy reconstruction remains a separate scientific check.'},
+            'principle': 'Westerhuis MB-PLS centres each predictor block on calibration rows and '
+                         'divides it by the square root of its width. It concatenates the transformed '
+                         'blocks and fits PLS regression jointly on all centred response columns.',
+            'implementation': 'The generic `models.multiblock.mb_pls` role uses the defaults of '
+                              'R `multiblock::mbpls` with kernel PLS2 and '
+                              '`blockScale="sqrtnvar"`. Supply ordered block widths that sum to the '
+                              'feature count. The fitted affine predictor preserves the training '
+                              'transformation for held-out rows. The '
+                              '[standardized SIMPLS profile](mb_pls_standardized_simpls.md) also '
+                              'standardizes predictor columns before weighting each block.'},
  'mir_pls': {'implementation': 'The pseudoinverse regularizer is fixed at $10^{-6}$. Treat this as '
                                'a compact library-specific variant and validate it directly rather '
                                'than attributing properties of unrelated MIR or OSC algorithms.',
@@ -694,7 +684,14 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                           'I)^{-1}$. The name does not denote a fixed mid-infrared absorbance '
                           'transform or OSC procedure.',
              'title': 'MIR-PLS inverse-regression variant'},
- 'missing_aware_nipals': {'paper': 'Walczak, B. & Massart, D. L. (2001). *Dealing with missing '
+ 'missing_aware_nipals': {
+     'principle': 'MixOmics-style regression NIPALS skips missing predictor entries when '
+                  'computing weights and scores. Calibration uses complete-case responses '
+                  'and centres each predictor using its observed entries on the retained rows.',
+     'implementation': 'The latent fit updates the observed predictor residuals component by '
+                       'component. Prediction uses the fitted affine coefficients and replaces '
+                       'a missing query value with its calibration column mean.',
+     'paper': 'Walczak, B. & Massart, D. L. (2001). *Dealing with missing '
                                    'data: Part I and Part II*. Chemometrics and Intelligent '
                                    'Laboratory Systems 58(1), 15--27 and 29--42. DOIs '
                                    '[10.1016/S0169-7439(01)00131-9](https://doi.org/10.1016/S0169-7439(01)00131-9) '
@@ -871,24 +868,27 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                             'Chemometrics and Intelligent Laboratory Systems 14(1--3), 129--137. '
                             'DOI '
                             '[10.1016/0169-7439(92)80098-O](https://doi.org/10.1016/0169-7439(92)80098-O).'},
- 'ridge_pls': {'implementation': 'This augmented-data construction is not equivalent to applying '
-                                 '$(\\mathbf T^T\\mathbf T+\\lambda\\mathbf I)^{-1}\\mathbf '
-                                 'T^T\\mathbf Y$ after an unchanged PLS score extraction. lambda '
-                                 'must be tuned for this implementation.',
+ 'ridge_pls': {'implementation': 'The fit honours the requested centring and scaling for X and Y '
+                                 'and the selected PLS solver. It fits the augmented matrices '
+                                 'without re-centring and maps coefficients back to the original units.',
                'paper': 'Hoerl, A. E. & Kennard, R. W. (1970). *Ridge regression: biased '
                         'estimation for nonorthogonal problems*. Technometrics 12(1), 55–67. — '
                         'combined with PLS via Tikhonov regularisation of the inner regression. '
                         'Verified primary link: '
                         '[https://doi.org/10.1080/00401706.1970.10488634](https://doi.org/10.1080/00401706.1970.10488634).',
-               'principle': 'The current method augments the centred training problem with '
+               'principle': 'The method augments the configured training design with '
                             '$\\sqrt{\\lambda}\\mathbf I_p$ rows in X and matching zero rows in Y, '
                             'then fits PLS to that augmented problem. Consequently the penalty can '
                             'alter the latent directions as well as shrink the final regression '
                             'coefficients.'},
- 'robust_pls': {'implementation': 'In the default path the public `huber_k` value is interpreted '
-                                  'as the Fair tuning constant for parity with the referenced '
-                                  'implementation. The separately gated legacy branch performs the '
-                                  'Huber IRLS algorithm described by older documentation.',
+ 'robust_pls': {'implementation': 'PRM centres each training column at its median by default, '
+                                  'matching the preprocessing of `chemometrics::prm(opt="median")`. '
+                                  'Both scale flags default to false. An enabled scale flag divides the '
+                                  'corresponding columns by their MAD, with R\'s factor 1.4826 and '
+                                  'unit scaling for zero MAD. Centre flags control the median '
+                                  'subtraction. The weighted latent fits reuse that preprocessing '
+                                  'without re-centring. The public `huber_k` is the Fair tuning constant '
+                                  'in PRM mode. The legacy branch performs Huber IRLS.',
                 'paper': 'Serneels, S., Croux, C., Filzmoser, P. & Van Espen, P. J. (2005). '
                          '*Partial robust M-regression*. Chemometrics and Intelligent Laboratory '
                          'Systems 79(1--2), 55--64. DOI '
@@ -929,17 +929,11 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                          'Chemometrics and Intelligent Laboratory Systems 57(2), 65–73. Verified '
                          'primary link: '
                          '[https://doi.org/10.1016/S0169-7439(01)00119-8](https://doi.org/10.1016/S0169-7439(01)00119-8).'},
- 'sparse_pls_da': {'implementation': 'The C result wrapper performs argmax over class scores and '
-                                     'emits zero/one entries. Probability calibration, softmax '
-                                     'conversion, and rejection thresholds are not part of this '
-                                     'method.\n\n'
-                                     'The direct comparison uses R 4.3.3 and `spls` 2.3-2 with SIMPLS, two '
-                                     'components, `eta = 0.25`, and the same argmax rule. On the 44 × 28 '
-                                     'and 63 × 12 designs, every held-out class matched portable C++. '
-                                     'The maximum absolute decision-score differences were `6.62e-3` '
-                                     'and `3.44e-3`, above the `1e-8` tolerance. The R comparison '
-                                     'qualifies the class labels. Portable C++ supplies the basis for '
-                                     'numeric score conformance.',
+ 'sparse_pls_da': {'implementation': 'The sparse fit uses an inner SIMPLS solver and the stock '
+                                     '`spls` defaults of `eps = 1e-4` and `maxstep = 100`. The '
+                                     'reference compares held-out decision scores with the same '
+                                     'dummy coding, component count and sparsity. Prediction takes '
+                                     'the argmax and returns one-hot labels.',
                    'paper': 'Lê Cao, K.-A., Rossouw, D., Robert-Granié, C. & Besse, P. (2008). *A '
                             'sparse PLS for variable selection when integrating omics data*. '
                             'Statistical Applications in Genetics and Molecular Biology 7(1). '
@@ -1014,13 +1008,21 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
  'variable_select_coef': {'paper': 'Martens, H. & Næs, T. (1989). *Multivariate Calibration*, §5. '
                                    '— the simplest ranking baseline. Verified primary catalogue: '
                                    '[https://search.worldcat.org/title/Multivariate-calibration/oclc/19847282](https://search.worldcat.org/title/Multivariate-calibration/oclc/19847282).'},
- 'variable_select_sr': {'paper': 'Rajalahti, T., Arneberg, R., Berven, F. S., Myhr, K.-M., Ulvik, '
+ 'variable_select_sr': {
+     'principle': 'Rajalahti target projection projects centred X onto the score from the '
+                  'normalized regression coefficient vector. Each variable is ranked by its '
+                  'explained energy divided by its residual energy in that projection.',
+     'paper': 'Rajalahti, T., Arneberg, R., Berven, F. S., Myhr, K.-M., Ulvik, '
                                  'R. J. & Kvalheim, O. M. (2009). *Biomarker discovery in mass '
                                  'spectral profiles by means of selectivity ratio plot*. '
                                  'Chemometrics and Intelligent Laboratory Systems 95(1), 35–48. '
                                  'Verified primary link: '
                                  '[https://doi.org/10.1016/j.chemolab.2008.08.004](https://doi.org/10.1016/j.chemolab.2008.08.004).'},
- 'variable_select_vip': {'paper': 'Wold, S., Sjöström, M. & Eriksson, L. (2001). *PLS-regression: '
+ 'variable_select_vip': {
+     'principle': 'Wold VIP weights the squared, normalized NIPALS loading weights by the '
+                  'response energy explained by each component. SIMPLS uses its projection '
+                  'weights orthonormalized in component order for the same calculation.',
+     'paper': 'Wold, S., Sjöström, M. & Eriksson, L. (2001). *PLS-regression: '
                                   'a basic tool of chemometrics*. Chemometrics and Intelligent '
                                   'Laboratory Systems 58(2), 109–130. Verified primary link: '
                                   '[https://doi.org/10.1016/S0169-7439(01)00155-1](https://doi.org/10.1016/S0169-7439(01)00155-1).'},
@@ -1028,11 +1030,11 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                            'strategy to prevent over-fitting in partial least squares models based '
                            'on model population analysis*. Analytica Chimica Acta 880, 32--41. DOI '
                            '[10.1016/j.aca.2015.04.045](https://doi.org/10.1016/j.aca.2015.04.045).'},
- 'weighted_pls': {'implementation': 'The fit returns a replayable $p\\times q$ global coefficient '
-                                    'matrix together with X and Y means, and the C API packs '
-                                    'coefficients, means, and predictions for ordinary '
-                                    'out-of-sample use. The historical statement that no global '
-                                    'coefficient export is available is incorrect.',
+ 'weighted_pls': {'implementation': 'The centring and scaling flags control weighted preprocessing '
+                                    'of X and Y. The fit multiplies the preprocessed rows by the '
+                                    'square roots of their weights and fits PLS without re-centring. '
+                                    'It exports a replayable affine coefficient matrix in the original '
+                                    'coordinates.',
                   'paper': 'Martens, H. & Næs, T. (1989). *Multivariate Calibration*. Wiley. §4.5 '
                            "'Weighted regression for non-i.i.d. errors'. Verified primary "
                            'catalogue: '

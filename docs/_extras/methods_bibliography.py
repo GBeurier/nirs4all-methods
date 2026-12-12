@@ -795,7 +795,8 @@ BIBLIOGRAPHY: dict[str, dict] = {
             "semantics. The standardized SIMPLS profile uses "
             "[R `multiblock::mbpls`](https://cran.r-project.org/web/packages/multiblock/refman/multiblock.html) "
             "with `scale=TRUE`, `blockScale='sqrtnvar'` and `method='simpls'`. "
-            "The equal-block-score profile uses an independent NumPy reconstruction. "
+            "The Westerhuis profile uses the default `multiblock::mbpls` fit with "
+            "centred blocks divided by the square root of each block's width. "
             "The other R and Python profiles report their measured differences in the benchmark table."
         ),
     },

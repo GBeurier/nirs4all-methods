@@ -41,7 +41,7 @@ Weights change the estimand and require substantive justification; zero or extre
 
 ### Implementation
 
-The fit returns a replayable $p\times q$ global coefficient matrix together with X and Y means, and the C API packs coefficients, means, and predictions for ordinary out-of-sample use. The historical statement that no global coefficient export is available is incorrect.
+The centring and scaling flags control weighted preprocessing of X and Y. The fit multiplies the preprocessed rows by the square roots of their weights and fits PLS without re-centring. It exports a replayable affine coefficient matrix in the original coordinates.
 
 ### Sources and provenance
 
@@ -74,7 +74,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_scikit_learn`** (python · python) — `scikit-learn` 1.4.2 · strict (rmse_rel ≤ 1e-08) — Weighted PLS computed via sklearn PLSRegression on the sqrt(w)-prescaled centered (X, Y). sklearn is the external PLS engine; the row-scaling is a standard preconditioning step that is mathematically equivalent to weighted PLS.
+- 📐 **`ref.python_scikit_learn`** (python · python) — `scikit-learn` 1.4.2 · strict (rmse_rel ≤ 1e-08) — Weighted PLS computed via sklearn PLSRegression on the sqrt(w)-prescaled weighted-centred (X, Y), mirrored so that sklearn does not re-centre the weighted design. sklearn is the external PLS engine.
 
 :::
 

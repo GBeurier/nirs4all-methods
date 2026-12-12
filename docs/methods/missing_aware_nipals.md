@@ -6,7 +6,7 @@ _Group_: **Missing data** · _Registry tolerance_: `1e-08`
 
 Missing-aware NIPALS PLS (§13)
 
-> **Registry note** — Centered, unscaled SIMPLS on complete inputs. The separate held-out profile qualifies mean imputation and records the external softImpute discrepancy.
+> **Registry note** — NIPALS that skips missing X cells (mixOmics pls, regression mode, unscaled); rows with a missing response are not used as targets. On complete inputs it is centred, unscaled PLS, so R pls::plsr is the reference here; the missing-value scenarios use mixOmics::pls 6.26.0.
 
 ### Parameters
 
@@ -22,7 +22,7 @@ Walczak, B. & Massart, D. L. (2001). *Dealing with missing data: Part I and Part
 
 ### Mathematical principle
 
-The finite calibration values define a mean for each predictor and response. An empty column uses zero. Missing entries contribute zero to the centered matrices used by SIMPLS. At prediction, missing predictors use the stored calibration means.
+MixOmics-style regression NIPALS skips missing predictor entries when computing weights and scores. Calibration uses complete-case responses and centres each predictor using its observed entries on the retained rows.
 
 ### Appropriate uses
 
@@ -30,11 +30,11 @@ Latent regression when predictor matrices contain scattered missing entries and 
 
 ### Limits and validation
 
-Column-mean imputation captures predictor location. Matrix completion uses low-rank joint structure, and the two policies can give different held-out predictions.
+Calibration needs at least two rows with complete responses. A component that reaches the iteration bound without convergence returns a convergence error.
 
 ### Implementation
 
-`n4m_estimators_missing_aware_nipals_fit` and the generic regressor role use the same kernel. The generic role defaults to two components. The held-out reference uses scikit-learn `SimpleImputer` and R `pls::plsr`. The [imputation comparison](../parity/missing_aware_nipals_imputation.md) gives the protocol and the measured effect of replacing calibration means with rank-two `softImpute` matrix completion.
+The latent fit updates the observed predictor residuals component by component. Prediction uses the fitted affine coefficients and replaces a missing query value with its calibration column mean.
 
 ### Sources and provenance
 
@@ -43,7 +43,7 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_missing_aware_nipals_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L326). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_estimators_missing_aware_nipals_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L327). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
 
@@ -60,7 +60,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · strict (rmse_rel ≤ 1e-08) — Centered, unscaled SIMPLS on complete inputs. The separate held-out profile qualifies mean imputation and records the external softImpute discrepancy.
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · strict (rmse_rel ≤ 1e-08) — NIPALS that skips missing X cells (mixOmics pls, regression mode, unscaled); rows with a missing response are not used as targets. On complete inputs it is centred, unscaled PLS, so R pls::plsr is the reference here; the missing-value scenarios use mixOmics::pls 6.26.0.
 
 :::
 

@@ -24,7 +24,7 @@ Static fractional convolutional kernel bank transformer.
 from n4m.transform.specialized import FCKStaticTransformer
 ```
 
-Source signature: [`FCKStaticTransformer(kernel_size: int, alphas: Sequence[float] | None = None, sigmas: Sequence[float] | None = None, *, filter_orders: Sequence[float] | None = None, filter_scales: Sequence[float] | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/feature_extraction.py#L170).
+Source signature: [`FCKStaticTransformer(kernel_size: int, alphas: Sequence[float] | None = None, sigmas: Sequence[float] | None = None, *, filter_orders: Sequence[float] | None = None, filter_scales: Sequence[float] | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/feature_extraction.py#L209).
 
 **R:** no current source-verified entry point was found for this catalog method.
 

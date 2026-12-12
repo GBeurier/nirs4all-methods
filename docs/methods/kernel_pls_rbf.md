@@ -28,7 +28,7 @@ Rosipal, R. & Trejo, L. J. (2001). *Kernel partial least squares regression in r
 
 Kernel PLS here is ordinary partial least squares fitted on the centred Gram matrix. With training rows $x_1, \dots, x_n$, $K_{ij} = k(x_i, x_j)$ and $J$ the all-ones matrix, the centred matrix $K_c = (I - J/n) K (I - J/n)$ is the $n \times n$ design matrix of a SIMPLS regression of the centred response: the cross-covariance is $K_c^T Y_c$, each score is $t = K_c r$, and the dual coefficients $\alpha$ are the regression coefficients on that design. For new rows the implementation evaluates their kernel against every stored training row, centres that cross-kernel with the saved training row and grand means, and applies the learned dual coefficients. RBF, polynomial, and sigmoid kernels are available through the kernel configuration.
 
-This is the estimator that R `kernlab::kernelMatrix` followed by `pls::plsr` on the centred Gram matrix computes. It is not the algorithm of Rosipal & Trejo (2001), cited above as related scientific context. That algorithm scores with $t = K_c u$ and deflates the Gram matrix on both sides, $K \leftarrow (I - t t^T) K (I - t t^T)$, which is ordinary linear PLS on the predictors for a linear kernel. The estimators can agree when $K_c$ is a projector, as in the saturated RBF limit. The benchmark controls show different predictions with a linear kernel too.
+This is the estimator that R `kernlab::kernelMatrix` followed by `pls::plsr(method = "simpls")` on the centred Gram matrix computes. The related algorithm of Rosipal & Trejo (2001) scores with $t = K_c u$ and deflates the Gram matrix on both sides, $K \leftarrow (I - t t^T) K (I - t t^T)$, which is ordinary linear PLS on the predictors for a linear kernel. The estimators can agree when $K_c$ is a projector, as in the saturated RBF limit. The benchmark controls show different predictions with a linear kernel too.
 
 ### Appropriate uses
 
@@ -51,7 +51,7 @@ Current implementation: [cpp/src/core/kernel_pls.cpp](https://github.com/GBeurie
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_kernel_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L193). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_estimators_kernel_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L194). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
 
@@ -68,7 +68,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_kernlab_pls`** (R · r) — `kernlab+pls` 0.9.33+2.8.5 · strict (rmse_rel ≤ 1e-08) — R `kernlab::kernelMatrix` (RBF/poly/sigmoid) + `pls::plsr` on the centered kernel matrix. A saturated identity Gram matrix has a single response Krylov direction for scalar Y.
+- 📐 **`ref.r_kernlab_pls`** (R · r) — `kernlab+pls` 0.9.33+2.8.5 · strict (rmse_rel ≤ 1e-08) — R `kernlab::kernelMatrix` (RBF/poly/sigmoid) + `pls::plsr(method='simpls')` on the centered kernel matrix. A saturated identity Gram matrix has a single response Krylov direction for scalar Y.
 
 :::
 

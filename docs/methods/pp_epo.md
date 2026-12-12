@@ -4,17 +4,34 @@ _Group_: **Feature extraction** · _C ABI_: `n4m_domain_adaptation_epo_*`
 
 ## Description
 
-External Parameter Orthogonalisation.
+External Parameter Orthogonalisation (Roger et al. 2003).
+
+<details>
+<summary>Full binding docstring</summary>
+
+```text
+External Parameter Orthogonalisation (Roger et al. 2003).
+
+``transform`` removes the ``n_components`` leading principal directions of
+a difference matrix D from every row; new rows need no external parameter.
+``fit(X, groups=...)`` builds D from rows of the same sample under several
+external conditions (X minus its group means), ``fit(X, differences=D)``
+takes D directly (rows of difference spectra); ``fit(X, d)`` uses the
+single regression direction of X on the measured parameter ``d``
+(``n_components`` must then be 1).
+```
+</details>
 
 ## Parameters
 
 | Name | Type | Default |
 |------|------|---------|
 | `scale` | `bool` | `True` |
+| `n_components` | `int` | `1` |
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_domain_adaptation_epo_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L13) · [`n4m_domain_adaptation_epo_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L14) · [`n4m_domain_adaptation_epo_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L15) · [`n4m_domain_adaptation_epo_inverse_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L26) · [`n4m_domain_adaptation_epo_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L29) · [`n4m_domain_adaptation_epo_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L18) · [`n4m_domain_adaptation_epo_transform_with_d`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L21). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_domain_adaptation_epo_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L32) · [`n4m_domain_adaptation_epo_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L33) · [`n4m_domain_adaptation_epo_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L34) · [`n4m_domain_adaptation_epo_fit_differences`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L55) · [`n4m_domain_adaptation_epo_fit_groups`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L50) · [`n4m_domain_adaptation_epo_inverse_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L45) · [`n4m_domain_adaptation_epo_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L48) · [`n4m_domain_adaptation_epo_n_components`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L59) · [`n4m_domain_adaptation_epo_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L37) · [`n4m_domain_adaptation_epo_transform_with_d`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L40). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -22,7 +39,7 @@ External Parameter Orthogonalisation.
 from n4m.domain_adaptation.orthogonalization import epo
 ```
 
-Source signature: [`epo(X, d, scale: bool = True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L9682).
+Source signature: [`epo(X, d = None, scale: bool = True, *, groups = None, n_components: int = 1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L9684).
 
 **R:** no current source-verified entry point was found for this catalog method.
 
@@ -36,7 +53,7 @@ Roger, Chauchard & Bellon-Maurel (2003), *EPO-PLS external parameter orthogonali
 
 ### Mathematical principle
 
-From nuisance-variation spectra, EPO estimates leading singular vectors $P$ of the external-parameter subspace and projects data with $I-PP^T$. Optional scaling is learned before the projection and reused at transform time.
+EPO estimates the leading right singular vectors $P$ of a nuisance difference matrix $D$ and applies $(X-m)(I-PP^T)+m$. Here $m$ is the calibration mean when `scale` is enabled and zero otherwise. Groups mode forms $D$ by subtracting each sample's group mean from its repeated spectra. Regression mode estimates a single direction from the regression of X on a measured external parameter.
 
 ### Appropriate uses
 
@@ -48,7 +65,7 @@ The nuisance experiment must span unwanted variation without confounding analyte
 
 ### Implementation
 
-`n4m.domain_adaptation.orthogonalization.EPO` wraps `n4m_domain_adaptation_epo_*`; SVD and projection are in `preprocessing/orthogonalization/epo.c`.
+The generic role accepts `differences='groups'` with group codes and optional `y`. Regression mode requires `y` and takes the measured values from `external_parameter` when supplied or a univariate `y` otherwise. The Python handle also accepts an explicit difference matrix. New rows use the fitted projection, including when a regression transform receives `external_parameter`.
 
 The ABI-2 implementation is the `n4m_domain_adaptation_epo_*` lifecycle in libn4m.
 

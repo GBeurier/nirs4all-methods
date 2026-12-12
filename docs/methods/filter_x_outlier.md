@@ -54,7 +54,7 @@ The facade combines distinct methods: Liu, Ting & Zhou (2008), Isolation Forest,
 
 ### Mathematical principle
 
-`method` selects empirical Mahalanobis distance, simplified FAST-MCD robust Mahalanobis, PCA residual $Q_i=\|x_i-\hat x_i\|^2$, PCA-score Hotelling-like $T_i^2$, isolation-forest mean path score, or LOF with $k=\min(20,n-1)$. Defaults use a chi-square-derived distance cutoff for Mahalanobis, training 95th percentiles for PCA scores, and the `contamination` quantile for forest/LOF.
+`method` selects empirical Mahalanobis distance, simplified FAST-MCD robust Mahalanobis, PCA residual $Q_i=\|x_i-\hat x_i\|^2$, PCA-score Hotelling-like $T_i^2$, isolation-forest mean path score, or LOF with $k=\min(20,n-1)$. Empirical Mahalanobis uses sample covariance (ddof 1, with a ridge of $10^{-10}$ times the mean variance) and defaults to the square root of the exact 0.975 chi-square quantile at the effective dimension $d$. With $c$ = `n_components` (0 means 20) and $k=\min(c,\max(2,\lfloor n/3\rfloor))$, a training X with more than $k$ columns is first projected on its first $k$ principal components (centred, unscaled), so $d=k$; otherwise $d$ is the column count. PCA scores use training 95th percentiles and forest/LOF use the `contamination` quantile.
 
 ### Appropriate uses
 

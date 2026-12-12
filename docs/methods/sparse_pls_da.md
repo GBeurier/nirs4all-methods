@@ -36,9 +36,7 @@ The prediction surface emits an argmax class and one-hot output, not calibrated 
 
 ### Implementation
 
-The C result wrapper performs argmax over class scores and emits zero/one entries. Probability calibration, softmax conversion, and rejection thresholds are not part of this method.
-
-The direct comparison uses R 4.3.3 and `spls` 2.3-2 with SIMPLS, two components, `eta = 0.25`, and the same argmax rule. On the 44 × 28 and 63 × 12 designs, every held-out class matched portable C++. The maximum absolute decision-score differences were `6.62e-3` and `3.44e-3`, above the `1e-8` tolerance. The R comparison qualifies the class labels. Portable C++ supplies the basis for numeric score conformance.
+The sparse fit uses an inner SIMPLS solver and the stock `spls` defaults of `eps = 1e-4` and `maxstep = 100`. The reference compares held-out decision scores with the same dummy coding, component count and sparsity. Prediction takes the argmax and returns one-hot labels.
 
 ### Sources and provenance
 
@@ -64,7 +62,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_chun_keles_splsda`** (python · python) — `chun_keles_splsda` 1.0 · strict (rmse_rel ≤ 1e-08) — Sparse SIMPLS (Chun & Keles 2010) on dummy-coded class labels, followed by argmax over decision scores. Mirrors pls4all's `n4m_estimators_sparse_pls_da_fit` (default, cfg.sparse_simpls_legacy = 0) bit-for-bit.
+- 📐 **`ref.python_chun_keles_splsda`** (python · python) — `chun_keles_splsda` 1.0 · strict (rmse_rel ≤ 1e-08) — Sparse PLS (Chun & Keles 2010) with the R `spls` defaults (SIMPLS inner regression, eta threshold, kappa 0.5) on dummy-coded class labels, followed by argmax over decision scores (`n4m_estimators_sparse_pls_da_fit`, cfg.sparse_simpls_legacy = 0).
 
 - 📐 **`ref.r_spls`** (R · r) — `spls` 2.3.2 · diagnostic comparison — R `spls::splsda` (Chun & Keles) fits an LDA classifier on sparse scores. The reported difference compares one-hot class labels.
 

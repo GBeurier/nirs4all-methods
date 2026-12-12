@@ -21,11 +21,7 @@ Rajalahti, T., Arneberg, R., Berven, F. S., Myhr, K.-M., Ulvik, R. J. & Kvalheim
 
 ### Mathematical principle
 
-Selectivity Ratio (SR) measures the relative explained-to-residual variance of each feature along the **target-projected** PLS direction: $\mathrm{SR}_j = \mathrm{Var}(\hat{x}_j) / \mathrm{Var}(x_j - \hat{x}_j)$, where $\hat{x}_j$ is the projection of feature $j$ onto the target-projected loading vector $\mathbf{p}_{\mathrm{tp}}$ (a single direction in $\mathbf{X}$ space that captures all $\mathbf{Y}$-correlated variation).
-
-High SR means a feature's variance is dominated by its $y$-correlated part; low SR means the feature's variance is mostly orthogonal to $y$ (noise / interferent / matrix). SR therefore separates predictive features from structurally-correlated nuisance features.
-
-Unlike VIP, SR works with a single direction (the target projection), which means it scales gracefully to very many components and is interpretable as a univariate diagnostic per feature.
+Rajalahti target projection projects centred X onto the score from the normalized regression coefficient vector. Each variable is ranked by its explained energy divided by its residual energy in that projection.
 
 ### Appropriate uses
 
@@ -46,7 +42,7 @@ Current implementation: [cpp/src/core/variable_selection.cpp](https://github.com
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_variable_select_rank`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L74). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_variable_select_rank`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L81). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
 
@@ -59,9 +55,9 @@ Current implementation: [cpp/src/core/variable_selection.cpp](https://github.com
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit scores and X loadings define the reconstruction selectivity ratio.
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit regression vector b: the centred X is projected on w = b / ||b||, and SR is the explained over the residual column energy of that one-component target projection (largest over target columns).
 
-- 📐 **`ref.r_plsvarsel`** (R · plsvarsel) — `plsVarSel` 0.10.0 · diagnostic comparison — R `plsVarSel::SR` selectivity ratio on a fitted `pls::plsr` model. Top-k indices.
+- 📐 **`ref.r_plsvarsel`** (R · plsvarsel) — `plsVarSel` 0.10.0 · diagnostic comparison — R `plsVarSel::SR` target-projection selectivity ratio (Rajalahti et al. 2009) on a fitted `pls::plsr` model and the column-centred X it was fitted on. Top-k indices.
 
 :::
 

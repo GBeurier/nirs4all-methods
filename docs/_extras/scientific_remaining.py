@@ -223,8 +223,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "maximize the covariance between the (centered, optionally scaled) predictors and "
         "responses, deflates, and regresses $Y$ on the scores. The fitted model is the "
         "affine predictor $\\hat Y = \\bar y + (X-\\bar x) B$ with $B = W(P^T W)^{-1} Q^T$; "
-        "NIPALS, SIMPLS, kernel, SVD and power solvers compute the same subspace up to "
-        "numerical and single-response conventions.",
+        "Multi-response fits use the converged leading direction for the selected solver's "
+        "deflation scheme. The default scikit-learn NIPALS tolerance of `1e-6` can stop "
+        "at an earlier iterate and yield different coefficients.",
         "General multivariate calibration of spectra to one or several responses, as the "
         "reference linear model and as a latent-score feature extractor ahead of another "
         "estimator.",
@@ -533,17 +534,21 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "orthogonalisation of PLS application to temperature-independent measurement of "
         "sugar content of intact fruits*, Chemometrics and Intelligent Laboratory Systems "
         "66, 191–204, https://doi.org/10.1016/S0169-7439(03)00051-0.",
-        "From nuisance-variation spectra, EPO estimates leading singular vectors $P$ of the "
-        "external-parameter subspace and projects data with $I-PP^T$. Optional scaling is "
-        "learned before the projection and reused at transform time.",
+        "EPO estimates the leading right singular vectors $P$ of a nuisance difference "
+        "matrix $D$ and applies $(X-m)(I-PP^T)+m$. Here $m$ is the calibration mean when "
+        "`scale` is enabled and zero otherwise. Groups mode forms $D$ by subtracting each "
+        "sample's group mean from its repeated spectra. Regression mode estimates a single "
+        "direction from the regression of X on a measured external parameter.",
         "Removing measured instrument, temperature, moisture, or batch variation before a "
         "calibration is fitted.",
         "The nuisance experiment must span unwanted variation without confounding analyte "
         "signal. Removing too many components deletes predictive information; EPO is "
         "stateful and must be fit within validation folds.",
-        "`n4m.domain_adaptation.orthogonalization.EPO` wraps "
-        "`n4m_domain_adaptation_epo_*`; SVD and projection are in "
-        "`preprocessing/orthogonalization/epo.c`.",
+        "The generic role accepts `differences='groups'` with group codes and optional "
+        "`y`. Regression mode requires `y` and takes the measured values from "
+        "`external_parameter` when supplied or a univariate `y` otherwise. The Python "
+        "handle also accepts an explicit difference matrix. New rows use the fitted "
+        "projection, including when a regression transform receives `external_parameter`.",
         "https://doi.org/10.1016/S0169-7439(03)00051-0; "
         + _REPO
         + "cpp/src/core/preprocessing/orthogonalization/epo.c",

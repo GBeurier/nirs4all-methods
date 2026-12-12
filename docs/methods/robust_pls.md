@@ -18,9 +18,9 @@ Robust PLS (Partial Robust M-regression, Serneels 2005)
 | `max_irls_iter` | `int` | `5` | current public binding signature |
 | `n_components` | `int` | `2` | current public binding signature |
 | `center_x` | `bool \| None` | `None` | current public binding signature |
-| `scale_x` | `bool \| None` | `None` | current public binding signature |
+| `scale_x` | `bool \| None` | `False` | current public binding signature |
 | `center_y` | `bool \| None` | `None` | current public binding signature |
-| `scale_y` | `bool \| None` | `None` | current public binding signature |
+| `scale_y` | `bool \| None` | `False` | current public binding signature |
 
 ## Explanations
 
@@ -42,7 +42,7 @@ The default PRM-style path uses Fair weights and reinterprets huber_k as its tun
 
 ### Implementation
 
-In the default path the public `huber_k` value is interpreted as the Fair tuning constant for parity with the referenced implementation. The separately gated legacy branch performs the Huber IRLS algorithm described by older documentation.
+PRM centres each training column at its median by default, matching the preprocessing of `chemometrics::prm(opt="median")`. Both scale flags default to false. An enabled scale flag divides the corresponding columns by their MAD, with R's factor 1.4826 and unit scaling for zero MAD. Centre flags control the median subtraction. The weighted latent fits reuse that preprocessing without re-centring. The public `huber_k` is the Fair tuning constant in PRM mode. The legacy branch performs Huber IRLS.
 
 ### Sources and provenance
 
@@ -51,7 +51,7 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_robust_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L97). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_estimators_robust_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L98). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -60,7 +60,7 @@ from n4m.estimators.regression.robust import robust_pls
 result = robust_pls(X, y)
 ```
 
-Source signature: `robust_pls(X, y, *, huber_k: float = 1.345, max_irls_iter: int = 5, n_components: int = 2, center_x: bool | None = None, scale_x: bool | None = None, center_y: bool | None = None, scale_y: bool | None = None)` ([`n4m/_impl/native.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8800)).
+Source signature: `robust_pls(X, y, *, huber_k: float = 1.345, max_irls_iter: int = 5, n_components: int = 2, center_x: bool | None = None, scale_x: bool | None = False, center_y: bool | None = None, scale_y: bool | None = False)` ([`n4m/_impl/native.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8800)).
 
 **R (source-verified):** [`robust_pls(formula, data, ncomp = 2L, huber_k = 1.345, max_irls_iter = 20L, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_extra.R).
 
@@ -75,7 +75,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_chemometrics`** (R · r) — `chemometrics` 1.4.4 · strict (rmse_rel ≤ 1e-08) — R `chemometrics::prm` (Partial Robust M-regression). pls4all uses Huber IRLS over weighted SIMPLS; this is an M-estimator variant from the same family. Predictions diverge by O(0.5).
+- 📐 **`ref.r_chemometrics`** (R · r) — `chemometrics` 1.4.4 · strict (rmse_rel ≤ 1e-08) — R `chemometrics::prm` (Partial Robust M-regression) with median centring.
 
 :::
 

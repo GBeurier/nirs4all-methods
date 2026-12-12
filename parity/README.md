@@ -116,7 +116,10 @@ For live R references and SDK runs, use the commands and version requirements in
 ## Current status
 
 CI verifies the committed regression fixtures. NIPALS fixtures are generated from
-scikit-learn `PLSRegression`; SIMPLS fixtures are generated from a deterministic
+scikit-learn `PLSRegression` with exact singular-pair extraction for multiple
+responses. Multi-response regression fixtures target the converged limit of the
+specified deflation, which can differ from scikit-learn's default `tol=1e-6`
+iterate. SIMPLS fixtures are generated from a deterministic
 NumPy port of the local `nirs4all`/AOM SIMPLS reference; SVD fixtures are
 generated from NumPy covariance-SVD directions with regression deflation.
 Kernel and wide-kernel fixtures are generated from a NumPy linear-kernel PLS
@@ -129,8 +132,9 @@ scikit-learn's direct cross-covariance SVD score model and gate the pls4all
 latent projection prediction convention. PLS-DA fixtures use dummy-coded class
 targets fitted through scikit-learn `PLSRegression`. PLS-LDA and PLS-logistic
 fixtures reuse those score spaces with deterministic NumPy classifier heads.
-MB-PLS fixtures use deterministic block autoscaling and weighting before
-fitting sklearn `PLSRegression(scale=False)`. LW-PLS fixtures use deterministic
+MB-PLS fixtures centre calibration blocks and divide each block by the square
+root of its width before fitting jointly on all responses. The standardized
+fixture also scales predictor columns. LW-PLS fixtures use deterministic
 global-autoscaled kNN windows and local sklearn `PLSRegression` refits. OPLS and
 OPLS-DA fixtures are generated from a deterministic NumPy OPLS NIPALS recurrence
 with one shared predictive score for multi-response targets.

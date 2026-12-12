@@ -29,7 +29,7 @@ Hoerl, A. E. & Kennard, R. W. (1970). *Ridge regression: biased estimation for n
 
 ### Mathematical principle
 
-The current method augments the centred training problem with $\sqrt{\lambda}\mathbf I_p$ rows in X and matching zero rows in Y, then fits PLS to that augmented problem. Consequently the penalty can alter the latent directions as well as shrink the final regression coefficients.
+The method augments the configured training design with $\sqrt{\lambda}\mathbf I_p$ rows in X and matching zero rows in Y, then fits PLS to that augmented problem. Consequently the penalty can alter the latent directions as well as shrink the final regression coefficients.
 
 ### Appropriate uses
 
@@ -41,7 +41,7 @@ The ridge penalty is applied by augmenting X and Y before PLS, so it changes lat
 
 ### Implementation
 
-This augmented-data construction is not equivalent to applying $(\mathbf T^T\mathbf T+\lambda\mathbf I)^{-1}\mathbf T^T\mathbf Y$ after an unchanged PLS score extraction. lambda must be tuned for this implementation.
+The fit honours the requested centring and scaling for X and Y and the selected PLS solver. It fits the augmented matrices without re-centring and maps coefficients back to the original units.
 
 ### Sources and provenance
 
@@ -50,7 +50,7 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_ridge_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L111). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_estimators_ridge_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L112). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -59,7 +59,7 @@ from n4m.estimators.regression.regularized import ridge_pls
 result = ridge_pls(X, y)
 ```
 
-Source signature: `ridge_pls(X, y, *, ridge_lambda: float = 0.1, n_components: int = 2, center_x: bool | None = None, scale_x: bool | None = None, center_y: bool | None = None, scale_y: bool | None = None)` ([`n4m/_impl/native.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8838)).
+Source signature: `ridge_pls(X, y, *, ridge_lambda: float = 0.1, n_components: int = 2, center_x: bool | None = None, scale_x: bool | None = None, center_y: bool | None = None, scale_y: bool | None = None)` ([`n4m/_impl/native.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8840)).
 
 **R (source-verified):** [`ridge_pls(formula, data, ncomp = 2L, ridge_lambda = 1.0, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_extra.R).
 
@@ -74,7 +74,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_scikit_learn`** (python · python) — `scikit-learn` 1.4.2 · strict (rmse_rel ≤ 1e-08) — Ridge-augmented PLS via sklearn PLSRegression on the (X aug, Y aug) matrices — standard data-augmentation trick to fold an L2 penalty into a least-squares-style algorithm.
+- 📐 **`ref.python_scikit_learn`** (python · python) — `scikit-learn` 1.4.2 · strict (rmse_rel ≤ 1e-08) — Ridge-augmented PLS via sklearn PLSRegression on the centred (X aug, Y aug) matrices, mirrored so that sklearn does not re-centre the augmented design.
 
 :::
 

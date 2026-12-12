@@ -61,7 +61,7 @@ Current implementation: [cpp/src/core/model.cpp](https://github.com/GBeurier/nir
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L290). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_estimators_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L291). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 

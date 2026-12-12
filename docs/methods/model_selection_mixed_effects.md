@@ -31,11 +31,11 @@ The source signature has additional required inputs, so no example call is fabri
 
 ### Bibliographic source
 
-Bates, Maechler, Bolker and Walker (2015), Fitting Linear Mixed-Effects Models Using lme4, Journal of Statistical Software 67(1): https://doi.org/10.18637/jss.v067.i01. Pinned independent Rust implementation: https://github.com/bbuchsbaum/mixeff-rs/tree/696e5e74623301280142e73cbb6bf7f2650647d7. Development oracle: https://www.statsmodels.org/stable/generated/statsmodels.regression.mixed_linear_model.MixedLM.html.
+Bates, Maechler, Bolker and Walker (2015), Fitting Linear Mixed-Effects Models Using lme4, Journal of Statistical Software 67(1): https://doi.org/10.18637/jss.v067.i01. Pinned independent Rust implementation: https://github.com/bbuchsbaum/mixeff-rs/tree/696e5e74623301280142e73cbb6bf7f2650647d7. The independent R reference uses `lme4::lmer` 2.0.1 with the `bobyqa` optimizer.
 
 ### Mathematical principle
 
-Fit y=X beta+sum_j Z_j b_j+epsilon with independent zero-mean Gaussian random intercepts b_j and IID residual. ML/REML profile the fixed effects and residual scale while the pinned native TrustBQ optimizer searches nonnegative relative covariance parameters under an explicit evaluation bound. Beta and conditional plug-in covariance preserve the caller's complete X order; variance components preserve group order, residual first. SVD checks fixed rank. A covariance trace Gram in the residual space orthogonal to X rejects structurally confounded variance directions without allocating an n-by-n covariance matrix.
+Fit y=X beta+sum_j Z_j b_j+epsilon with independent zero-mean Gaussian random intercepts b_j and IID residual. ML/REML profile the fixed effects and residual scale while the pinned native TrustBQ optimizer searches nonnegative relative covariance parameters under an explicit evaluation bound. A COBYLA refinement uses the remaining evaluations and applies `tolerance` to relative changes in the objective and parameters. Beta and conditional plug-in covariance preserve the caller's complete X order; variance components preserve group order, residual first. SVD checks fixed rank. A covariance trace Gram in the residual space orthogonal to X rejects structurally confounded variance directions without allocating an n-by-n covariance matrix.
 
 ### Appropriate uses
 
@@ -47,7 +47,7 @@ Only Gaussian identity-link random-intercept LMMs are exposed. The caller adds a
 
 ### Implementation
 
-Optional statically linked MIT mixeff-rs=1.0.0-rc.5 with defaults disabled, no NLopt/R/Python/formula-string runtime. Programmatic AST contains only explicit numeric fixed columns and intercept-only random terms. Stable caller-buffer C ABI preserves feature-off BACKEND_UNAVAILABLE behavior, technical-error atomicity and caught Rust panic/C++ exception boundaries. Real native checks include analytic balanced ML/REML variance/covariance targets, independent statsmodels0.14.6 crossed/nested fixtures, rank and variance-identifiability counterexamples, genuine boundary, budget exhaustion, repeated fits, arbitrary supported strides and output ownership. Actual optimized native/WASM/package size qualification belongs to aggregate gates, not to a successful standalone archive build.
+Optional statically linked MIT mixeff-rs=1.0.0-rc.5 with defaults disabled, no NLopt/R/Python/formula-string runtime. Programmatic AST contains only explicit numeric fixed columns and intercept-only random terms. Stable caller-buffer C ABI preserves feature-off BACKEND_UNAVAILABLE behavior, technical-error atomicity and caught Rust panic/C++ exception boundaries. Real native checks include analytic balanced ML/REML variance/covariance targets, independent lme4 crossed/nested fixtures, rank and variance-identifiability counterexamples, genuine boundary, budget exhaustion, repeated fits, arbitrary supported strides and output ownership. Actual optimized native/WASM/package size qualification belongs to aggregate gates, not to a successful standalone archive build.
 
 ### Sources and provenance
 

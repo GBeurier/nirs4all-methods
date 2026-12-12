@@ -192,11 +192,10 @@ The independent standardized SIMPLS reference is `multiblock::mbpls` with
 Prediction uses the fitted coefficients and calibration centering and
 scaling. The package's bulk prediction helper recenters the held-out batch.
 
-The equal-block-score profile uses n4m C++ as its scientific reference.
-The R recipe runs unscaled `multiblock::mbpls` on the same inputs to measure
-the effect of using a different block-weighting convention. Record that
-delta as an external warning. Its two locally executed routes must
-reproduce each other's predictions and both archives must replay exactly.
+The Westerhuis profile uses `multiblock::mbpls` defaults, with column
+centring, `blockScale = "sqrtnvar"` and the default `kernelpls` solver.
+The fit uses all response columns. The two R execution routes use the
+same fitted preprocessing and their archived predictions must replay.
 See [MB-PLS profiles](REFERENCES.md#mb-pls-profiles).
 
 ```sh
@@ -209,7 +208,7 @@ python -m benchmarks.cross_binding.run_r_prediction_qualification \
 ```
 
 With a pinned nirs4all R 0.7.4 snapshot, add `--r-sdk-version 0.7.4`.
-The standardized profile uses a relative RMSE tolerance of `1e-8`.
+Both matched `multiblock::mbpls` profiles use a relative RMSE tolerance of `1e-8`.
 Both profiles record ordered predictions and held-out RMSE and refit the
 two archived recipes in fresh R processes. Pass the output directory to
 `stage_spectral_sdk_preview --predictions` to validate and stage its
@@ -223,11 +222,11 @@ fits `multiblock`, `MBAnalysis` (2.1.1) or `ade4` (1.7.24) with the declared
 block widths, held-out rows, target scaling and input digests of the archived
 run, refits the archive in a fresh R process, and stages one library row per
 scope. Python `mbpls` runs through `run_prediction_library_slots.py` in the
-Python SDK. The standardized profile must pass for the three R libraries; the
-equal profile is recorded as `documented_external_difference` with the
-measured relative RMSE because no library implements equal block scores. The
-canonical n4m C++ SDK operand of the equal profile is produced with
-`run_cpp_pipeline_reference.py --relabel-native`.
+Python SDK. The standardized profile must pass for the three matched R
+libraries. The Westerhuis profile gates the `multiblock::mbpls` comparison.
+Its unscaled MBAnalysis and uniform-inertia ade4 comparisons carry the
+measured relative RMSE and an external-variant note. Python mbpls also has
+a documented scaling difference on unequal block widths.
 
 ```sh
 for library in multiblock MBAnalysis ade4; do
@@ -332,22 +331,13 @@ archived R recipe and must reproduce its outputs exactly. The Methods selector
 state keeps its native rank or pick order, and transform projects columns in
 ascending order. The comparison records both orders.
 
-Methods computes VIP from the weights stored by the fitted PLS model. The
-`variable_select_vip` registry cell fits kernel PLS, so its VIP uses the
-loading weights W. Its registry reference, `pls::kernelpls.fit`, uses the same
-definition. The `selection.variable_select` role fits SIMPLS, so its VIP uses
-the projection weights R. For this role the cohort compares the published
-`mdatools::vipscores` on `mdatools::pls(method = "simpls")` (mdatools 0.15.0).
-It also keeps the kernel loading-weight policy as the `r-third-party-pls-loading-weights`
-pipeline. That pipeline runs and is archived. Its comparisons carry
-`gate: third-party-discrepancy` and appear under `third_party_discrepancies`
-in `campaign.json`, not under `failed`. On the smooth wide design the two
-definitions disagree on the fifth selected feature. `plsVarSel::VIP` cannot
-replace either reference for SIMPLS: it reads `loading.weights`, which a `pls`
-SIMPLS fit does not return. Bioconductor `matter::vip` 2.4.1 computes
-`rowSums(ssy * w0^2)`, which recycles the per-component weights down the rows
-instead of across the components. Its ranking therefore differs from the VIP
-definition when there are two or more components.
+Methods computes Wold VIP from normalized NIPALS loading weights,
+weighted by explained response energy. SIMPLS uses its projection weights
+after orthonormalization in component order. The registry and selector
+cohort compare VIP with the matching loading-weight reference from
+`plsVarSel`. The selectivity-ratio reference projects centred predictors
+onto the score defined by the normalized regression vector and compares
+explained energy with residual energy, following Rajalahti.
 
 ```sh
 PYTHONPATH="$DAG_PYTHON:$PWD/bindings/python/src:$PWD" N4M_LIB_PATH="$METHODS_SO_2" \
@@ -857,8 +847,9 @@ requires exact agreement with the matched binding and exact replay of the
 new archive. When C++ itself is the reference, the binding must reproduce the
 ordered typed outputs exactly. The results preserve the field-level
 differences and tolerances.
-The mixed-effects reference uses Statsmodels 0.14.6 with SciPy 1.11.4.
-SciPy supplies the optimizer, so both versions are part of the protocol.
+The mixed-effects reference uses R lme4 2.0.1 with the bobyqa optimizer.
+The native fit refines TrustBQ with a budgeted COBYLA pass controlled by
+the requested relative objective and parameter tolerance.
 
 The PLS monitoring comparison runs `mdatools::pls` with SIMPLS in the R SDK
 on the stored centered and uncentered rank-one datasets. The stock run
@@ -1303,7 +1294,7 @@ of the operation, so no twin row is an independent implementation:
 |---|---|---|---|
 | MIR-PLS | `r_reference.MIRPLS` | `pls::simpls.fit` of X on Y, then a ridge `1e-6` pseudoinverse written in the harness | none installed |
 | Fused sparse PLS | `r_reference.FusedSparsePLS` | `pls::simpls.fit`, then a one-group soft threshold and four smoothing passes written in the harness | none; `penalized` fits a fused-lasso objective, a different estimator |
-| Kernel PLS | `kernlab_pls_reference.KernelPLS` | `kernlab::kernelMatrix` and `pls::plsr` on a Gram matrix centred in the harness | `bigPLSR::pls_fit(algorithm = "rkhs")` 0.7.2 computes Rosipal and Trejo (2001), a different estimator |
+| Kernel PLS | `kernlab_pls_reference.KernelPLS` | `kernlab::kernelMatrix` and `pls::plsr(method = "simpls")` on a Gram matrix centred in the harness | `bigPLSR::pls_fit(algorithm = "rkhs")` 0.7.2 computes Rosipal and Trejo (2001), a different estimator |
 
 Measured on the 12 twin scopes with the recorded portable build (R 4.3.3, `pls`
 2.8.5, `kernlab` 0.9.33): the standalone C++ operation agrees with the R program
@@ -1478,7 +1469,7 @@ predicts the ordered holdout. The test verifies the effective feature and
 target bytes used by both hosts, compares every response column, and checks
 prediction after an in-memory round trip of fitted state. Each results-only
 archive contains the R recipe, input rows and predictions.
-Missing-aware NIPALS preserves missing spectra as NaN. For weighted regressions,
+Missing-aware NIPALS skips missing predictor entries in the calibration updates and fits complete-case responses. For weighted regressions,
 the runner replays the archived Python SDK recipe with its recorded package
 and binary versions, captures the ordered weights passed to the final fit, and
 verifies that the R role received the same weights.
@@ -1558,10 +1549,10 @@ python -m benchmarks.cross_binding.run_r_matched_libraries stage \
 
 The MB-PLS prediction slot profile uses the same driver with `--prediction-slots`.
 Choose `--library multiblock`, `--library MBAnalysis` or `--library ade4` for
-the equal-block method. Use `MBAnalysis` or `ade4` for the standardized method,
-whose reference is `multiblock::mbpls`. The equal-block profile compares each
-R fit with its paired portable C++ archive. The standardized profile compares
-against the archived external reference. The runner verifies the block sizes,
+the Westerhuis method. Use `MBAnalysis` or `ade4` for the standardized method,
+whose reference is standardized `multiblock::mbpls`. The Westerhuis multiblock
+fit and the standardized profile compare against the archived external reference.
+Westerhuis variants compare with the paired portable C++ archive. The runner verifies the block sizes,
 effective inputs and result row identities, and repeats each R SDK fit in a
 fresh process. The direct R run is retained as a separate observation.
 
@@ -1619,7 +1610,7 @@ package versions, held-out prediction difference and local pipeline time.
 
 | Method | External library | Operation measured |
 | --- | --- | --- |
-| Missing-aware NIPALS | `softImpute::softImpute` 1.4.3 and `pls::plsr` 2.8.5 | Fill the calibration matrix with rank-two SVD completion with no shrinkage, then fit unscaled SIMPLS. Both recipes fill missing evaluation values with calibration column means. |
+| Missing-aware NIPALS | `softImpute::softImpute` 1.4.3 and `pls::plsr` 2.8.5 | Fill the calibration matrix with rank-two SVD completion with no shrinkage, then fit unscaled SIMPLS. Both recipes fill missing evaluation values with calibration column means. The direct masked-NIPALS reference uses mixOmics regression on complete-response calibration rows. |
 | Continuum regression | `JICO::continuum` 0.1 and `MASS::ginv` 7.3.60.0.1 | Pass the case's tau as JICO's gamma and fit the response on the returned scores. JICO uses a different parameterization of the continuum. |
 | Tensor PLS | `tensorly.decomposition.parafac` 0.9.0 | Fit unsupervised CP factors using seed zero. Recover sample scores by least-squares projection onto fixed spectral factors and predict with the fitted linear regression. N-PLS uses the response when choosing directions. |
 

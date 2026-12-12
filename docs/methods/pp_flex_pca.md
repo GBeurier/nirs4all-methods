@@ -22,7 +22,7 @@ PCA with integer or explained-variance component selection.
 from n4m.decomposition import FlexiblePCA
 ```
 
-Source signature: [`FlexiblePCA()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/feature_extraction.py#L158).
+Source signature: [`FlexiblePCA()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/feature_extraction.py#L197).
 
 **R:** no current source-verified entry point was found for this catalog method.
 

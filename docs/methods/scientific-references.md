@@ -8,11 +8,11 @@ This generated index covers the scientific records rendered in the method pages.
 
 ## Source inputs
 
-- `docs/_extras/methods_bibliography.py` — SHA-256 `f35977e281c1e6ef94892581c970d78eed13d2b80d369bde4fb1cea0620ccb51`
+- `docs/_extras/methods_bibliography.py` — SHA-256 `6fc3a3b4207c801af7d40aa03045c3c3c2319e9a61a549352f38db7704abe3b8`
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
-- `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `c89034fa5f96c86dfdcce01b69e7f0a70981f76be3a612d73a7717483545f144`
-- `docs/_extras/scientific_legacy.py` — SHA-256 `e247924ed0e8ed92fcbc329c76dff78ccf0edf84494c26bc2588eca5ae9b72a6`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `ac8d33a447ab91da2f2d510da4bae30a2455cf80882d66cfa79f03e8f96ae71e`
+- `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `62fb0f3110f067d2b9fb787afd81354fcfe968fda13076f56b1876f3b2e1735f`
+- `docs/_extras/scientific_legacy.py` — SHA-256 `273a18c7d45958cd99451635d2e745e0466a3707136136f7f038ff771bd69728`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `7682bb7910e2c37abfe0a7bd9766cb0613c16e65fd5838371fede6e8fbb1834a`
 
 ## References by documentation page
 
@@ -756,7 +756,7 @@ Hutter, Hoos and Leyton-Brown (2014), An Efficient Approach for Assessing Hyperp
 
 ### [`model_selection_mixed_effects`](model_selection_mixed_effects.md) — Gaussian ML/REML with explicit fixed designs and random-intercept factors
 
-Bates, Maechler, Bolker and Walker (2015), Fitting Linear Mixed-Effects Models Using lme4, Journal of Statistical Software 67(1): https://doi.org/10.18637/jss.v067.i01. Pinned independent Rust implementation: https://github.com/bbuchsbaum/mixeff-rs/tree/696e5e74623301280142e73cbb6bf7f2650647d7. Development oracle: https://www.statsmodels.org/stable/generated/statsmodels.regression.mixed_linear_model.MixedLM.html.
+Bates, Maechler, Bolker and Walker (2015), Fitting Linear Mixed-Effects Models Using lme4, Journal of Statistical Software 67(1): https://doi.org/10.18637/jss.v067.i01. Pinned independent Rust implementation: https://github.com/bbuchsbaum/mixeff-rs/tree/696e5e74623301280142e73cbb6bf7f2650647d7. The independent R reference uses `lme4::lmer` 2.0.1 with the `bobyqa` optimizer.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/backends/mixeff/src/lib.rs; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/backends/mixeff/Cargo.lock; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/mixed_effects.h; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_mixed_effects.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_mixed_effects.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/fixtures/mixed_effects_reference_v1.json; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/generate_mixed_effects_reference.py; https://github.com/GBeurier/nirs4all-methods/blob/main/docs/MIXED_EFFECTS.md
 

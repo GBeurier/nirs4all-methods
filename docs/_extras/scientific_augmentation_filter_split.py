@@ -1077,8 +1077,13 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "principle": (
             "`method` selects empirical Mahalanobis distance, simplified FAST-MCD robust Mahalanobis, PCA residual "
             "$Q_i=\\|x_i-\\hat x_i\\|^2$, PCA-score Hotelling-like $T_i^2$, isolation-forest mean path score, "
-            "or LOF with $k=\\min(20,n-1)$. Defaults use a chi-square-derived distance cutoff for Mahalanobis, "
-            "training 95th percentiles for PCA scores, and the `contamination` quantile for forest/LOF."
+            "or LOF with $k=\\min(20,n-1)$. Empirical Mahalanobis uses sample covariance (ddof 1, with a "
+            "ridge of $10^{-10}$ times the mean variance) and defaults to the square root of the exact 0.975 "
+            "chi-square quantile at the effective dimension $d$. With $c$ = `n_components` (0 means 20) and "
+            "$k=\\min(c,\\max(2,\\lfloor n/3\\rfloor))$, a training X with more than $k$ columns is first "
+            "projected on its first $k$ principal components (centred, unscaled), so $d=k$; otherwise $d$ is "
+            "the column count. "
+            "PCA scores use training 95th percentiles and forest/LOF use the `contamination` quantile."
         ),
         "use_cases": "Choosing a global, robust, subspace, isolation, or local-density detector under one mask API.",
         "limitations": (
@@ -1312,16 +1317,17 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             f"[SPlit]({_SPLIT})."
         ),
         "principle": (
-            "Drop constant columns and z-score the rest. Let $r=\\lfloor1/test\\_size\\rfloor$ and choose a seeded start. "
-            "Repeatedly take the r nearest active samples to the current point, place the closest representative in the "
+            "Drop constant columns and z-score the rest. Set the test count to "
+            "`ceil(test_size * n)` and choose a seeded start. "
+            "Repeatedly take the nearest active samples to the current point, place the closest representative in the "
             "smaller twin (test), deactivate that neighborhood, and choose the next current point from the remaining set "
             "near the farthest deactivated member. Training is the ascending complement."
         ),
         "use_cases": "Producing model-independent train/test twins intended to have similar multivariate distributions.",
         "limitations": (
-            "The Python names are `SPlitSplitter` and `DataTwinning`. The reciprocal conversion quantizes "
-            "`test_size` through integer r. The seed determines the starting row. The R parity protocol covers distinct "
-            "rows across several distributions and geometries, including a final partial group."
+            "The Python names are `SPlitSplitter` and `DataTwinning`. The test twin needs at least two "
+            "rows and at most `ceil(n / 2)`. The grouping schedule follows R twinning at compatible sizes "
+            "and balances group sizes for other valid test counts."
         ),
         "implementation": (
             "Python role API `n4m.model_selection.splitters.DataTwinning`; binding class `SPlitSplitter`; ABI 2 family "
