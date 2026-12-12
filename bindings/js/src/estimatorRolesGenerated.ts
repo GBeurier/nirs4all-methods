@@ -5181,7 +5181,7 @@ export interface RollingBallParams {
     /** Default "truncate". */
     edge_mode?: "truncate" | "linear_extrapolate";
     /** Default "fixed_width". */
-    profile?: "fixed_width" | "kneen_1996";
+    profile?: "fixed_width" | "kneen_1996" | "liland_2010";
     /** Default []. */
     channel_half_widths?: number[];
     /** Default true. */

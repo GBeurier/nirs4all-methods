@@ -2119,11 +2119,39 @@
    "announcement": "baseline baseline.rollingBall help, Arguments (wm and ws), Details and References. https://search.r-project.org/CRAN/refmans/baseline/html/baseline.rollingBall.html The cycling and indexing rules are in R/baseline.rollingBall.R.",
    "paper_rule": "Apply a fixed-radius minimum and maximum, then average the available opened channels at each channel's truncated smoothing window.",
    "implemented_rule": "Stock grows and shrinks endpoint windows using alternating widths. Its running extrema shortcut indexes the incoming sample and tests a prior sample. Its right-edge smoothing uses a separate running sum update.",
-   "native_compatibility": null,
-   "magnitude": "0/12 CLI and 0/10 in-n4a within budget. Maximum absolute 2.3037662933726666 in CLI and 2.450603485107422 in strict DAG-ML callbacks. R also errors in the tested wm=1 and ws=0 profiles.",
+   "native_compatibility": {
+    "profile": "liland_2010",
+    "half_window": "wm",
+    "smooth_half_window": "ws"
+   },
+   "magnitude": "12/12 CLI and 10/10 paired in-n4a comparisons exact with liland_2010. The fixed-radius default differs by up to 2.3037662933726666 in CLI and 2.450603485107422 in-n4a.",
    "reproduction": "benchmarks/cross_binding/model_references/rolling_ball.py::liland_case and rolling_ball_sdk.py",
-   "compatibility_requirement": "Resolve the primary failure with the maintainer. A package-compatibility profile would need the exact R recurrence and indexing, including its endpoint domain.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_status": "reproducible",
+   "compatibility_requirement": "Finite rows with both radii at least two and row width at least twice the larger radius plus two."
+  },
+  {
+   "id": "rolling-ball-kneen-printed-comparisons",
+   "method_id": "preprocessing.baselines.rolling_ball",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "Kneen and Annegarn published listing",
+    "version": "1996",
+    "function": "FitBack / SetWidth",
+    "language": "Pascal"
+   },
+   "reference_id": "pascal-kneen-annegarn-fitback",
+   "cited_paper": "https://doi.org/10.1016/0168-583X(95)00908-6",
+   "aspect": "Inverted extrema comparisons and empty low-channel widths",
+   "nature": "documentation-defect",
+   "announced": false,
+   "announcement": "Published listing on pp. 210-211. Section 2 gives the minimum-then-maximum operation.",
+   "paper_rule": "Apply the minimum, maximum and rounded local average over a width that varies with channel energy.",
+   "implemented_rule": "The printed comparisons preserve the extrema sentinels. Negative half-widths produce an empty smoothing window at channels 1 through 263.",
+   "native_compatibility": null,
+   "magnitude": "Free Pascal 3.2.2 in Turbo Pascal mode exits 207 with the printed calibration, even after reversing the comparisons. Applying only the width floor produces a zero background on all 1024 channels. Applying both changes yields exact corrected-spectrum agreement with the native kneen_1996 profile.",
+   "reproduction": "benchmarks/cross_binding/tests/test_kneen_pascal.py",
+   "compatibility_requirement": "Documentation defect. The separately declared corrected CLI secondary applies the width floor and the minimum-then-maximum comparisons.",
+   "compatibility_status": "documentation-only"
   },
   {
    "id": "wvc-plsvarsel-paper-notation",

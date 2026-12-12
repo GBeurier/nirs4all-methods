@@ -33,6 +33,7 @@ def baseline_rolling_ball(x, *, half_window, smooth_half_window, axis=1):
 
 def liland_case(scenario, x, query, half_window, smoothing):
     params = {"half_window": half_window, "smooth_half_window": smoothing}
+    options = {**params, "profile": "liland_2010"}
 
     def reference():
         corrected, versions = baseline_rolling_ball(query, **params)
@@ -45,10 +46,10 @@ def liland_case(scenario, x, query, half_window, smoothing):
         R_REFERENCE,
         f"{scenario}-m{half_window}-s{smoothing}",
         reference,
-        lambda: {"corrected": native_baseline("RollingBall", x, query, **params)},
+        lambda: {"corrected": native_baseline("RollingBall", x, query, **options)},
         {"corrected": "corrected"},
-        params,
-        "Map the native half-windows to wm and ws; compare all channels.",
+        options,
+        "Map the native half-windows to wm and ws and use the Liland recurrence.",
     )
 
 

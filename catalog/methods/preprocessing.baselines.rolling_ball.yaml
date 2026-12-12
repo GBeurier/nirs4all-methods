@@ -29,6 +29,10 @@ parity:
       version: "1.2.1"
       function: "Baseline.rolling_ball with default linear extrapolation"
       doi_or_url: "https://pybaselines.readthedocs.io/en/latest/generated/api/pybaselines.Baseline.rolling_ball.html"
+    - library: "Kneen and Annegarn Pascal listing"
+      version: "1996"
+      function: "FitBack / SetWidth, corrected comparisons and nonnegative half-widths"
+      doi_or_url: "https://doi.org/10.1016/0168-583X(95)00908-6"
   tolerances: []
   profiles:
     - id: "rolling_ball_pybaselines_v1"
@@ -42,11 +46,19 @@ parity:
     - id: "rolling_ball_r_baseline_v1"
       operation: "transform"
       kind: "independent_reference"
-      reference: "Primary R baseline 1.3-7 baseline.rollingBall, with wm and ws mapped to the native half-windows."
+      reference: "Primary R baseline 1.3-7 baseline.rollingBall, with profile=liland_2010 and wm and ws mapped to the native half-windows."
       scenario: "The three campaign spectra and four positive half-window pairs."
       output: "The complete baseline-corrected matrix."
-      metric: "12 of 12 CLI and 10 of 10 in-n4a comparisons outside atol 1e-12 + rtol 1e-10. Max absolute 2.3037662933726666 and 2.450603485107422, respectively."
+      metric: "12 of 12 CLI and 10 of 10 in-n4a comparisons within atol 1e-12 + rtol 1e-10, with zero absolute and relative differences."
       test: "benchmarks/cross_binding/model_references/rolling_ball.py:liland_case"
+    - id: "rolling_ball_kneen_pascal_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "Secondary Pascal FitBack / SetWidth under Free Pascal 3.2.2, with both comparisons corrected and negative radii clamped to zero."
+      scenario: "1024 nonnegative integer counts with all smoothing sums below 32768. CLI only."
+      output: "All 1024 baseline-corrected channels."
+      metric: "Zero absolute and relative differences."
+      test: "benchmarks/cross_binding/tests/test_kneen_pascal.py:test_corrected_pascal_matches_native"
 bench:
   bench_id: "preprocessing.baselines.rolling_ball"
   registry_entry: null
@@ -68,14 +80,20 @@ notes: >-
   half-width for all three passes, maps negative modeled radii to zero, and
   accepts an explicit nonnegative channel_half_widths vector. The background
   rounds to the nearest even integer at ties by default. Use
-  round_background=false for floating-point output. Published Pascal listing
-  qualification remains pending in CLI and is inapplicable in-n4a.
+  round_background=false for floating-point output. The printed Pascal
+  comparisons are inverted and its negative radii produce empty windows.
+  The corrected Pascal listing with a zero-radius floor matches the native
+  profile on the 1024-channel integer fixture in CLI. Pascal is inapplicable
+  in-n4a.
   The fixed morphology radius
   and separately configurable smoothing radius in the native variant are defined
   on channels. Zero disables smoothing. Select edge_mode=linear_extrapolate
   for pybaselines 1.2.1, which extends the opened envelope linearly before
-  smoothing. R baseline 1.3-7 is the primary reference and applies different
-  running-window rules. The full-spectrum comparison exceeds the parity budget.
+  smoothing. Select profile=liland_2010 for primary R baseline 1.3-7.
+  This profile uses the package's alternating edge spans, running extrema and
+  right-edge smoothing recurrence. It requires finite spectra and half-windows
+  of at least two channels, with at least two more channels than twice the
+  larger half-window.
 c_surface:
   - "n4m_transform_rolling_ball_create"
   - "n4m_transform_rolling_ball_destroy"
@@ -103,7 +121,7 @@ estimator:
       elided: true
     - name: "profile"
       type: "enum"
-      choices: "[fixed_width, kneen_1996]"
+      choices: "[fixed_width, kneen_1996, liland_2010]"
       default: "fixed_width"
       elided: true
     - name: "channel_half_widths"

@@ -3074,7 +3074,8 @@
     "version": "1.3-7",
     "basis": "established-package",
     "draws": "deterministic",
-    "provenance": "CRAN baseline 1.3-7 called directly. The fixed-width native default exceeds budget in all 12 CLI comparisons and all 10 strict DAG-ML callback comparisons. The discrepancy register records the running-window differences."
+    "provenance": "CRAN baseline 1.3-7 called directly. Set profile=liland_2010 and match half_window=wm and smooth_half_window=ws. All 12 CLI comparisons and ten strict DAG-ML callback comparisons are exact.",
+    "domain": "Finite rows, both half-windows at least two channels, and row width at least twice the larger half-window plus two."
    },
    "secondaries": [
     {
@@ -3104,15 +3105,37 @@
      "id": "pascal-kneen-annegarn-fitback",
      "language": "Pascal",
      "version": "1996",
-     "implementation": "Kneen and Annegarn FitBack / SetWidth (p. 211)",
+     "implementation": "Kneen and Annegarn FitBack / SetWidth as printed (pp. 210-211)",
      "match": [],
      "evidence": "registry",
-     "status": "unqualified",
+     "status": "known-divergence",
      "draws": "deterministic",
      "modes": [
       "cli"
      ],
-     "note": "Direct listing parity awaits a verifiable page image or transcription. In-n4a is not applicable because there is no Pascal SDK."
+     "register_ids": [
+      "rolling-ball-kneen-printed-comparisons"
+     ],
+     "divergence": "The printed extrema comparisons are inverted, and the supplied width formula gives empty windows on channels 1 through 263.",
+     "note": "The listing terminates with runtime error 207 at the first smoothing division under Free Pascal 3.2.2 in Turbo Pascal mode. Clamping widths alone gives a zero background. CLI only."
+    },
+    {
+     "id": "pascal-kneen-annegarn-fitback-corrected",
+     "language": "Pascal",
+     "version": "1996",
+     "implementation": "Kneen and Annegarn FitBack / SetWidth with corrected comparisons",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "modes": [
+      "cli"
+     ],
+     "native_compatibility": {
+      "profile": "kneen_1996"
+     },
+     "domain": "One 1024-channel nonnegative integer count fixture with 16-bit-safe sums, both printed comparisons corrected, and negative widths clamped to zero.",
+     "note": "Exact corrected spectrum agreement under Free Pascal 3.2.2 in Turbo Pascal mode. CLI only."
     }
    ]
   },

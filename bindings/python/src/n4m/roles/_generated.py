@@ -4400,6 +4400,7 @@ class RollingBall(NativeTransformer):
         "profile": (
             "fixed_width",
             "kneen_1996",
+            "liland_2010",
         ),
     }
 

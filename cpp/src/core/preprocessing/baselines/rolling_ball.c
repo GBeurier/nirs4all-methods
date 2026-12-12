@@ -16,6 +16,7 @@ struct n4m_pp_rolling_ball_state_t {
     int32_t smooth_half_window;
     int32_t extrapolate_edges;
     int32_t kneen_profile;
+    int32_t liland_profile;
     int32_t round_background;
     int64_t n_widths;
     int64_t widths[];
@@ -33,6 +34,7 @@ n4m_pp_rolling_ball_state_t* n4m_pp_rolling_ball_state_new(
     s->smooth_half_window = smooth_half_window;
     s->extrapolate_edges = extrapolate_edges;
     s->kneen_profile = 0;
+    s->liland_profile = 0;
     s->round_background = 0;
     s->n_widths = 0;
     return s;
@@ -51,14 +53,28 @@ n4m_pp_rolling_ball_state_t* n4m_pp_rolling_ball_state_new_kneen(
     s->smooth_half_window = 0;
     s->extrapolate_edges = 0;
     s->kneen_profile = 1;
+    s->liland_profile = 0;
     s->round_background = round_background;
     s->n_widths = n_widths;
     if (n_widths > 0) memcpy(s->widths, widths, width_bytes);
     return s;
 }
 
+n4m_pp_rolling_ball_state_t* n4m_pp_rolling_ball_state_new_liland(
+    int32_t half_window, int32_t smooth_half_window) {
+    n4m_pp_rolling_ball_state_t* state =
+        n4m_pp_rolling_ball_state_new(half_window, smooth_half_window, 0);
+    if (state) state->liland_profile = 1;
+    return state;
+}
+
 n4m_status_t n4m_pp_rolling_ball_check_width(
     const n4m_pp_rolling_ball_state_t* state, int64_t width) {
+    if (state->liland_profile &&
+        (width < 2 * (int64_t)state->half_window + 2 ||
+         width < 2 * (int64_t)state->smooth_half_window + 2)) {
+        return N4M_ERR_SHAPE_MISMATCH;
+    }
     return state->n_widths == 0 || state->n_widths == width ? N4M_OK : N4M_ERR_SHAPE_MISMATCH;
 }
 
@@ -168,6 +184,80 @@ static int64_t kneen_half_width(int64_t channel) {
     return width > 0.0 ? (int64_t)round_half_even(width) : 0;
 }
 
+static double extreme(double a, double b, int maximum) {
+    return maximum ? fmax(a, b) : fmin(a, b);
+}
+
+/* R baseline 1.3-7 uses alternating edge spans and tests a distinct
+ * outgoing index in the interior shortcut. Indices below are zero-based. */
+static void liland_extrema(const double* x, double* out, int64_t n, int64_t w, int maximum) {
+    int64_t end = (w + 2) / 2 + 1;
+    double previous = x[0];
+    for (int64_t j = 1; j < end; ++j) previous = extreme(previous, x[j], maximum);
+    out[0] = previous;
+    for (int64_t i = 1; i < w; ++i) {
+        const int64_t next = end + 1 + ((i + 1) % 2);
+        for (; end < next; ++end) previous = extreme(previous, x[end], maximum);
+        out[i] = previous;
+    }
+    for (int64_t i = w; i < n - w; ++i, ++end) {
+        const double incoming = x[end];
+        if (extreme(previous, incoming, maximum) == incoming && x[end - w - 1] != previous) {
+            previous = incoming;
+        } else {
+            previous = x[i - w];
+            for (int64_t j = i - w + 1; j <= i + w; ++j)
+                previous = extreme(previous, x[j], maximum);
+        }
+        out[i] = previous;
+    }
+    int64_t start = n - 2 * w - 2;
+    for (int64_t i = n - w; i < n; ++i) {
+        const int64_t next = start + 1 + (i % 2);
+        double removed = x[start];
+        for (; ++start < next;) removed = extreme(removed, x[start], maximum);
+        if (extreme(removed, previous, maximum) == removed) {
+            previous = x[start];
+            for (int64_t j = start + 1; j < n; ++j)
+                previous = extreme(previous, x[j], maximum);
+        }
+        out[i] = previous;
+    }
+}
+
+static double liland_sum(const double* x, int64_t begin, int64_t end) {
+    long double sum = 0.0L;
+    for (int64_t j = begin; j < end; ++j) sum += x[j];
+    return (double)sum;
+}
+
+static void liland_smooth(const double* x, double* out, int64_t n, int64_t w) {
+    int64_t end = (w + 1) / 2;
+    double sum = liland_sum(x, 0, end);
+    for (int64_t i = 0; i < w; ++i) {
+        const int64_t next = end + 1 + ((i + 1) % 2);
+        sum += liland_sum(x, end, next);
+        out[i] = sum / (double)next;
+        end = next;
+    }
+    const double full_count = (double)(2 * w + 1);
+    sum = liland_sum(x, 0, 2 * w + 1);
+    out[w] = sum / full_count;
+    for (int64_t i = w + 1; i < n - w; ++i) {
+        sum = sum - x[i - w - 1] + x[i + w];
+        out[i] = sum / full_count;
+    }
+    int64_t start = n - 2 * w;
+    sum -= x[start];
+    out[n - w] = sum / (double)(2 * w);
+    for (int64_t i = n - w + 1; i < n; ++i) {
+        const int64_t next = start + 1 + (i % 2);
+        sum -= liland_sum(x, start, next);
+        out[i] = sum / (double)(n - next);
+        start = next;
+    }
+}
+
 n4m_status_t n4m_pp_rolling_ball_state_apply(
     const n4m_pp_rolling_ball_state_t* state,
     const double* X,
@@ -188,6 +278,11 @@ n4m_status_t n4m_pp_rolling_ball_state_apply(
     const int32_t W = state->half_window;
     const int32_t S = state->smooth_half_window;
 
+    if (state->liland_profile) {
+        for (size_t i = 0; i < (size_t)rows * (size_t)cols; ++i)
+            if (!isfinite(X[i])) return N4M_ERR_INVALID_ARGUMENT;
+    }
+
     double* buf_a = (double*)malloc((size_t)cols * sizeof(double));
     double* buf_b = (double*)malloc((size_t)cols * sizeof(double));
     const int allocate_widths = state->kneen_profile && state->n_widths == 0;
@@ -204,16 +299,18 @@ n4m_status_t n4m_pp_rolling_ball_state_apply(
 
     for (int64_t r = 0; r < rows; ++r) {
         const double* y = X + (size_t)r * (size_t)cols;
-        /* erosion */
-        min_filter(y, buf_a, cols, W, widths);
-        /* dilation */
-        max_filter(buf_a, buf_b, cols, W, widths);
         const double* z;
-        if (S > 0 || widths) {
-            moving_avg(buf_b, buf_a, cols, S, state->extrapolate_edges, widths);
+        if (state->liland_profile) {
+            liland_extrema(y, buf_a, cols, W, 0);
+            liland_extrema(buf_a, buf_b, cols, W, 1);
+            liland_smooth(buf_b, buf_a, cols, S);
             z = buf_a;
         } else {
-            z = buf_b;
+            min_filter(y, buf_a, cols, W, widths);
+            max_filter(buf_a, buf_b, cols, W, widths);
+            if (S > 0 || widths)
+                moving_avg(buf_b, buf_a, cols, S, state->extrapolate_edges, widths);
+            z = S > 0 || widths ? buf_a : buf_b;
         }
         double* orow = out + (size_t)r * (size_t)cols;
         for (int64_t i = 0; i < cols; ++i) {

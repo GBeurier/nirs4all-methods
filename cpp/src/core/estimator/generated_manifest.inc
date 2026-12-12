@@ -1643,14 +1643,14 @@ const std::int64_t kDefault_preprocessing_baselines_rolling_ball_smooth_half_win
 const std::int64_t kDefault_preprocessing_baselines_rolling_ball_edge_mode[] = {0};
 const char* const kChoices_preprocessing_baselines_rolling_ball_edge_mode[] = {"truncate", "linear_extrapolate"};
 const std::int64_t kDefault_preprocessing_baselines_rolling_ball_profile[] = {0};
-const char* const kChoices_preprocessing_baselines_rolling_ball_profile[] = {"fixed_width", "kneen_1996"};
+const char* const kChoices_preprocessing_baselines_rolling_ball_profile[] = {"fixed_width", "kneen_1996", "liland_2010"};
 const std::int64_t kDefault_preprocessing_baselines_rolling_ball_channel_half_widths[] = {0};
 const std::int64_t kDefault_preprocessing_baselines_rolling_ball_round_background[] = {1};
 const ParamSpec kParams_preprocessing_baselines_rolling_ball[] = {
     {"half_window", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_baselines_rolling_ball_half_window, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"smooth_half_window", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_baselines_rolling_ball_smooth_half_window, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
     {"edge_mode", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_baselines_rolling_ball_edge_mode, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_baselines_rolling_ball_edge_mode, 2, false, false, true},
-    {"profile", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_baselines_rolling_ball_profile, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_baselines_rolling_ball_profile, 2, false, false, true},
+    {"profile", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_baselines_rolling_ball_profile, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_baselines_rolling_ball_profile, 3, false, false, true},
     {"channel_half_widths", N4M_METHOD_PARAM_INT_ARRAY, true, kDefault_preprocessing_baselines_rolling_ball_channel_half_widths, nullptr, 0, 0.0, 2147483647.0, nullptr, 0, false, false, true},
     {"round_background", N4M_METHOD_PARAM_BOOL, true, kDefault_preprocessing_baselines_rolling_ball_round_background, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false, true},
 };

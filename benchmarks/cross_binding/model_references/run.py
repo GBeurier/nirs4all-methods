@@ -36,6 +36,7 @@ FAMILIES = (
     "missing_nipals",
     "ari",
     "rolling_ball",
+    "kneen_pascal",
     "vip_spa",
 )
 ARTIFACT = "model-references-v1.json"
