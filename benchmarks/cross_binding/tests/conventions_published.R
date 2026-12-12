@@ -54,6 +54,9 @@ if (operation == "kernel") {
       fit <- mdatools::regres(array(p, c(length(p), 1L, 1L)), matrix(y, ncol = 1L))
       list(rpd = as.numeric(fit$rpd), sep = as.numeric(fit$sep), rmsep = as.numeric(fit$rmse))
     },
+    valmetrics = list(rpd = valmetrics::rpd(y, p)),
+    modelskill = list(rpd = modelskill::rpd(y, p), sep = modelskill::sep(y, p),
+                      rpiq = modelskill::rpiq(y, p)),
     caret = {
       values <- caret::postResample(p, y)
       list(rmsep = values[["RMSE"]], r2 = values[["Rsquared"]], mae = values[["MAE"]])

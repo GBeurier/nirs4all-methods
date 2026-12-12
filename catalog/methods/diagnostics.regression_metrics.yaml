@@ -32,7 +32,7 @@ parity:
     - id: "published_conventions"
       operation: "score"
       kind: "independent_reference"
-      reference: "R stats, yardstick 1.5.0, chillR 0.77, mdatools 0.15.0, rchemo 0.1.4 and caret 6.0-94."
+      reference: "R stats, yardstick 1.5.0, chillR 0.77, mdatools 0.15.0, rchemo 0.1.4, caret 6.0-94, valmetrics 1.0.0 and modelskill 0.1.1."
       scenario: "Five unweighted finite pairs with nonzero bias and nonconstant residuals."
       output: "Sample SD, sample SEP, RPD, population SEP and the named compatibility outputs."
       metric: "Absolute tolerance 1e-12 and relative tolerance 1e-10."

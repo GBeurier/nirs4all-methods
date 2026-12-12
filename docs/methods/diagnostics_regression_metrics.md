@@ -41,7 +41,7 @@ Exact predictions give positive infinite RPD and RPIQ. A constant nonzero bias a
 
 ### Implementation
 
-Use `conventions='extended'` for `sd`, `sd_population`, `sep_population`, `rpd_population`, `rpd_rmse` (yardstick 1.5.0 and chillR 0.77), `rpd_rmse_population` (rchemo 0.1.4), `rpd_sep_population` (mdatools 0.15.0), `rpiq_rmse` (yardstick and chillR), and `r2_correlation` (caret 6.0-94 and yardstick). The compatibility quotients retain IEEE zero-division semantics except the historical `rpd_population` output, which maps a zero SEP to positive infinity. Published package comparisons use finite, unweighted pairs and pass atol 1e-12 + rtol 1e-10.
+Use `conventions='extended'` for `sd`, `sd_population`, `sep_population`, `rpd_population`, `rpd_rmse` (yardstick 1.5.0, chillR 0.77, valmetrics 1.0.0 and modelskill 0.1.1), `rpd_rmse_population` (rchemo 0.1.4), `rpd_sep_population` (mdatools 0.15.0), `rpiq_rmse` (yardstick and chillR), and `r2_correlation` (caret 6.0-94 and yardstick). The compatibility quotients retain IEEE zero-division semantics except the historical `rpd_population` output, which maps a zero SEP to positive infinity. Published package comparisons use finite, unweighted pairs and pass atol 1e-12 + rtol 1e-10.
 
 ### Sources and provenance
 

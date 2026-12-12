@@ -125,6 +125,8 @@ def test_rosipal_trejo_against_published_packages(package, kernel, outputs, comp
             "mdatools",
             {"rpd_sep_population": "rpd", "sep_population": "sep", "rmse": "rmsep"},
         ),
+        ("valmetrics", {"rpd_rmse": "rpd"}),
+        ("modelskill", {"rpd_rmse": "rpd", "rpiq_rmse": "rpiq", "sep": "sep"}),
         ("caret", {"r2_correlation": "r2", "rmse": "rmsep", "mae": "mae"}),
     ],
 )

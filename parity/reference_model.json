@@ -1387,6 +1387,34 @@
      "status": "known-divergence",
      "draws": "deterministic",
      "divergence": "Rsquared is squared Pearson correlation. The extended r2_correlation output matches finite unweighted pairs."
+    },
+    {
+     "id": "r-valmetrics-rpd",
+     "language": "R",
+     "implementation": "valmetrics::rpd",
+     "version": "1.0.0",
+     "match": [
+      "valmetrics::rpd"
+     ],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "divergence": "Divides sample SD by RMSE. The extended rpd_rmse output matches finite unweighted pairs.",
+     "note": "Compatibility max abs 8.9e-16 on finite biased pairs. benchmarks/cross_binding/tests/test_conventions_published.py::test_regression_metrics_published_conventions"
+    },
+    {
+     "id": "r-modelskill-rpd",
+     "language": "R",
+     "implementation": "modelskill::rpd",
+     "version": "0.1.1",
+     "match": [
+      "modelskill::rpd"
+     ],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "divergence": "Divides sample SD by RMSE. The extended rpd_rmse output matches finite unweighted pairs.",
+     "note": "RPD compatibility max abs 8.9e-16. Sample SEP max abs 3.2e-15 on finite biased pairs. benchmarks/cross_binding/tests/test_conventions_published.py::test_regression_metrics_published_conventions"
     }
    ]
   },
@@ -2206,7 +2234,21 @@
     "draws": "deterministic",
     "provenance": "Centered-Gram SIMPLS, retaining the historical catalog ID. R kernlab 0.9-33 kernelMatrix and pls 2.8-5 plsr(method=\"simpls\")."
    },
-   "secondaries": [],
+   "secondaries": [
+    {
+     "id": "python-fastpls-gram-simpls",
+     "language": "Python",
+     "implementation": "fastpls.PLS(method='kernelpls')",
+     "version": "0.1.0",
+     "match": [
+      "fastpls.PLS(method='kernelpls')"
+     ],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "deterministic",
+     "note": "The PyPI source uses SIMPLS on the centered Gram design for nonlinear kernels. The linear branch fits SIMPLS directly on predictors. The Python 0.1.0 source build failed while compiling ambiguous reference_gemm overloads; no numerical comparison was executed."
+    }
+   ],
    "justified_warnings": [
     {
      "id": "kernlab-sigmoid-centering-rounding",

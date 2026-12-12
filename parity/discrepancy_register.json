@@ -1176,6 +1176,50 @@
    },
    "magnitude": "At two responses and three RBF components, max abs 0.02127924 and max rel 0.07247732 for the bilateral default. Compatibility profile passes all six cells.",
    "reproduction": "benchmarks/cross_binding/tests/test_conventions_published.py::test_rosipal_trejo_against_published_packages"
+  },
+  {
+   "id": "rpd-valmetrics-rmse",
+   "method_id": "diagnostics.regression_metrics",
+   "implementation": {
+    "package": "valmetrics (R)",
+    "version": "1.0.0",
+    "function": "rpd"
+   },
+   "cited_paper": "https://doi.org/10.1016/j.trac.2010.05.006",
+   "aspect": "RPD denominator",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The help names RPD and omits its formula. R/rpd.R computes stats::sd(o)/rmse(o,p). https://search.r-project.org/CRAN/refmans/valmetrics/html/rpd.html",
+   "paper_rule": "Sample SD of the references divided by the sample SD of bias-centered residuals.",
+   "implemented_rule": "Sample SD divided by RMSE.",
+   "native_compatibility": {
+    "conventions": "extended",
+    "output": "rpd_rmse"
+   },
+   "magnitude": "Compatibility max abs 8.9e-16 on finite biased pairs.",
+   "reproduction": "benchmarks/cross_binding/tests/test_conventions_published.py::test_regression_metrics_published_conventions"
+  },
+  {
+   "id": "rpd-modelskill-rmse",
+   "method_id": "diagnostics.regression_metrics",
+   "implementation": {
+    "package": "modelskill (R)",
+    "version": "0.1.1",
+    "function": "rpd"
+   },
+   "cited_paper": "https://doi.org/10.1016/j.trac.2010.05.006",
+   "aspect": "RPD denominator",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The prediction performance metrics vignette specifies sample observed SD/RMSE and sample bias-corrected SEP. https://cran.r-project.org/web/packages/modelskill/vignettes/performance-metrics.html",
+   "paper_rule": "Sample SD of the references divided by the sample SD of bias-centered residuals.",
+   "implemented_rule": "Sample SD divided by RMSE.",
+   "native_compatibility": {
+    "conventions": "extended",
+    "output": "rpd_rmse"
+   },
+   "magnitude": "RPD compatibility max abs 8.9e-16. Sample SEP max abs 3.2e-15 on finite biased pairs.",
+   "reproduction": "benchmarks/cross_binding/tests/test_conventions_published.py::test_regression_metrics_published_conventions"
   }
  ]
 }
