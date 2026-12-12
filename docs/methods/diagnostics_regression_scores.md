@@ -41,7 +41,7 @@ Scoring out-of-fold predictions and reference predictors (for example a fold-tra
 
 ### Limits and validation
 
-Declared numerical domain: finite values, every nonzero $|x|$ in $[2^{-256}, 2^{256}]$ and a spread $\max|x|/\min_{x\ne0}|x|\le 2^{32}$ per vector; outside it the kernel returns `N4M_ERR_UNSUPPORTED`. RMSE and MAE have relative errors of order $n\varepsilon$, $R^2$ an absolute error of order $n\varepsilon(1+SSE/SST)$. $R^2$ is published as a significand times a power of two, so a ratio $SSE/SST\ge 2^{999}$ (possible inside the domain) is reported scaled rather than as $-\infty$; it is NaN (undefined) when $y$ is constant.
+Declared numerical domain: finite values, every nonzero $|x|$ in $[2^{-256}, 2^{256}]$ and a spread $\max|x|/\min_{x\ne0}|x|\le 2^{32}$ per vector; outside it the kernel returns `N4M_ERR_UNSUPPORTED`. RMSE and MAE have relative errors of order $n\varepsilon$, $R^2$ an absolute error of order $n\varepsilon(1+SSE/SST)$. $R^2$ is published as a significand times a power of two, so a ratio $SSE/SST\ge 2^{999}$ (possible inside the domain) is reported scaled. For a constant response, the default gives 1 for exact predictions and 0 otherwise. The `ieee` option gives scikit-learn's `force_finite=False` convention including NaN for singleton scores. The `undefined` option preserves the historical constant-target NaN convention.
 
 ### Implementation
 
@@ -53,7 +53,7 @@ https://doi.org/10.1007/BF01975722; https://github.com/GBeurier/nirs4all-methods
 
 ## Catalog note
 
-RMSE, MAE and R2 from explicit residuals and deviations around a double-double mean, summed in double-double. Declared numerical domain (nonzero |x| in [2^-256, 2^256], spread <= 2^32), refused outside; R2 NaN when y is constant. Exact dyadic, sweep, offset and boundary checks in cpp/tests/test_group_means.cpp.
+RMSE, MAE and R2 from explicit residuals and deviations around a double-double mean, summed in double-double. Declared numerical domain (nonzero |x| in [2^-256, 2^256], spread <= 2^32), refused outside; R2 is 1 for a perfectly predicted constant target and 0 otherwise. Select ieee for the scikit-learn force_finite=False convention or undefined for the former NaN convention. Exact dyadic, sweep, offset and boundary checks in cpp/tests/test_group_means.cpp.
 
 
 _See also_: [methods index](index.md).

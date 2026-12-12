@@ -2488,20 +2488,45 @@ class RegressionMetrics(NativeProcedure):
     """Native ``diagnostics.regression_metrics`` (generic)."""
 
     _method_id = "diagnostics.regression_metrics"
-    _param_types: ClassVar[dict[str, str]] = {}
+    _param_types: ClassVar[dict[str, str]] = {
+        "conventions": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "conventions": (
+            "standard",
+            "extended",
+        ),
+    }
 
-    def __init__(self) -> None:
-        pass
+    def __init__(
+        self,
+        *,
+        conventions="standard",
+    ) -> None:
+        self.conventions = conventions
 
 
 class RegressionScores(NativeProcedure):
     """Native ``diagnostics.regression_scores`` (generic)."""
 
     _method_id = "diagnostics.regression_scores"
-    _param_types: ClassVar[dict[str, str]] = {}
+    _param_types: ClassVar[dict[str, str]] = {
+        "constant_target": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "constant_target": (
+            "finite",
+            "ieee",
+            "undefined",
+        ),
+    }
 
-    def __init__(self) -> None:
-        pass
+    def __init__(
+        self,
+        *,
+        constant_target="finite",
+    ) -> None:
+        self.constant_target = constant_target
 
 
 class SpectralEventsQc(NativeProcedure):
@@ -3472,6 +3497,48 @@ class KernelPLS(NativeRegressor):
         self.gamma = gamma
         self.coef0 = coef0
         self.degree = degree
+
+
+class KernelRosipalTrejo(NativeRegressor):
+    """Native ``models.pls.kernel_rosipal_trejo`` (regressor)."""
+
+    _method_id = "models.pls.kernel_rosipal_trejo"
+    _param_types: ClassVar[dict[str, str]] = {
+        "n_components": "int",
+        "kernel": "enum",
+        "gamma": "double",
+        "coef0": "double",
+        "degree": "int",
+        "deflation": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "kernel": (
+            "linear",
+            "rbf",
+            "polynomial",
+        ),
+        "deflation": (
+            "bilateral",
+            "response_only",
+        ),
+    }
+
+    def __init__(
+        self,
+        *,
+        n_components=2,
+        kernel="rbf",
+        gamma=0,
+        coef0=1,
+        degree=3,
+        deflation="bilateral",
+    ) -> None:
+        self.n_components = n_components
+        self.kernel = kernel
+        self.gamma = gamma
+        self.coef0 = coef0
+        self.degree = degree
+        self.deflation = deflation
 
 
 class OPLS(NativeRegressor, NativeTransformer):
@@ -7079,6 +7146,7 @@ __all__ = [
     "KMeans",
     "KennardStone",
     "KernelPLS",
+    "KernelRosipalTrejo",
     "KubelkaMunk",
     "LinearDrift",
     "LinearRidgeGrid",

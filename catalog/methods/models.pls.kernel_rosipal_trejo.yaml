@@ -1,0 +1,91 @@
+catalog_version: 1
+method_id: "models.pls.kernel_rosipal_trejo"
+family: "models.pls"
+category: "models"
+subcategory: "pls"
+since_abi: "2.29.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/kernel_pls.cpp"
+  - "cpp/src/core/estimator/model_adapters.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "rchemo"
+      version: "0.1.4"
+      function: "kplsr"
+      doi_or_url: "https://search.r-project.org/CRAN/refmans/rchemo/html/kplsr.html"
+    - library: "bigPLSR"
+      version: "0.7.2"
+      function: "pls_fit"
+      doi_or_url: "https://cran.r-project.org/web/packages/bigPLSR/refman/bigPLSR.html"
+  tolerances: []
+  profiles:
+    - id: "bigplsr_response_only"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "bigPLSR 0.7.2 pls_fit with algorithm=rkhs, backend=arma and tol=1e-13."
+      scenario: "Deflation is response_only, with the same six designs as the rchemo profile."
+      output: "Held-out predictions."
+      metric: "Absolute tolerance 1e-12 and relative tolerance 1e-10."
+      test: "benchmarks/cross_binding/tests/test_conventions_published.py:test_rosipal_trejo_against_published_packages"
+    - id: "rchemo_unweighted"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "rchemo 0.1.4 kplsr with uniform row weights, tol=1e-13 and maxit=500."
+      scenario: "Linear, RBF and polynomial kernels, one or several responses, one to three components."
+      output: "Held-out predictions."
+      metric: "Absolute tolerance 1e-12 and relative tolerance 1e-10."
+      test: "benchmarks/cross_binding/tests/test_conventions_published.py:test_rosipal_trejo_against_published_packages"
+bench:
+  bench_id: "models.pls.kernel_rosipal_trejo"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications:
+  - "https://www.jmlr.org/papers/v2/rosipal01a.html"
+notes: "Rosipal and Trejo (2001), JMLR 2, 97-123. Center the training Gram and responses, extract NIPALS scores, and deflate the Gram bilaterally after each component. Prediction uses the original training centering and dual coefficients. The fit can resolve fewer components when the centered rank is exhausted."
+c_surface: "none"
+estimator:
+  kind: "estimator"
+  adapter: "kernel_pls_rosipal_trejo"
+  roles: "[regressor]"
+  state: "kernel_pls"
+  inputs:
+    y: "required"
+  params:
+    - name: "n_components"
+      type: "int"
+      default: 2
+      min: 1
+    - name: "kernel"
+      type: "enum"
+      choices: "[linear, rbf, polynomial]"
+      default: "rbf"
+    - name: "gamma"
+      type: "double"
+      default: 0.0
+      min: 0.0
+      recorded: true
+    - name: "coef0"
+      type: "double"
+      default: 1.0
+      min: 0.0
+    - name: "degree"
+      type: "int"
+      default: 3
+      min: 1
+    - name: "deflation"
+      type: "enum"
+      choices: "[bilateral, response_only]"
+      default: "bilateral"
+      elided: true
+fq_name: "n4m.estimators.regression.kernel.kernel_pls_rosipal_trejo"
+leaf: "kernel_pls_rosipal_trejo"
+legacy_ids:
+  - "models.pls.kernel_rosipal_trejo"
+namespace: "estimators.regression.kernel"

@@ -860,13 +860,18 @@ N4M_API n4m_status_t n4m_stats_group_means(
  * significand * 2^exponent. The exponent is 0 whenever R^2 is computed as a
  * double; when SSE/SST >= 2^999 (possible inside D, e.g. SSE ~ 2^514 and
  * SST ~ 2^-511) R^2 = -SSE/SST is published scaled, significand in
- * (-1, -0.5], never as -Inf. The significand is NaN ("undefined") when
- * y_true is constant. */
+ * (-1, -0.5], never as -Inf. For a constant target, R^2 is 1 when
+ * the prediction is exact and 0 otherwise. */
 N4M_API n4m_status_t n4m_stats_regression_scores(
     n4m_context_t* ctx, const double* y_true, const double* y_pred, int64_t n,
     double* out_four);
 
-/* ---------- 20.2 NIRS regression metrics ------------------------------ */
+/* ---------- 20.2 NIRS regression metrics ------------------------------
+ * SEP is the bias-corrected residual standard deviation with divisor n - 1
+ * and is undefined for n = 1. RPD is sample target SD divided by SEP.
+ * A zero SEP (n >= 2), or an exact prediction, gives positive infinite RPD.
+ * RPIQ is target IQR divided by RMSE, with positive infinity at zero RMSE.
+ * Constant-target R^2 follows the finite convention above. */
 N4M_API n4m_status_t n4m_metrics_regression_metrics_rmse (const double* y_true,
                                        const double* y_pred,
                                        int64_t n, double* out);

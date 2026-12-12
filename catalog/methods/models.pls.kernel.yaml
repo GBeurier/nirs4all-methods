@@ -28,7 +28,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "https://doi.org/10.1016/0169-7439(93)85002-X"
-notes: "PLS with the centred kernel (Gram) matrix as the design: SIMPLS on K_c, as pls::plsr(Y ~ K_c, method='simpls'). For one response every plsr algorithm gives the same fit; for several responses the default kernelpls does not. This is not the Rosipal and Trejo (2001) kernel PLS, which deflates K_c on both sides."
+notes: "Centered-Gram SIMPLS. PLS with the centred kernel (Gram) matrix as the design: SIMPLS on K_c, as pls::plsr(Y ~ K_c, method='simpls'). For one response every plsr algorithm gives the same fit; for several responses the default kernelpls does not. This is not the Rosipal and Trejo (2001) kernel PLS, which deflates K_c on both sides."
 c_surface:
   - "n4m_estimators_kernel_pls_fit"
 estimator:

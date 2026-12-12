@@ -8,8 +8,10 @@
 #include <cstdint>
 #include <limits>
 #include <new>
+#include <numeric>
 #include <vector>
 
+#include "core/common/linalg.h"
 #include "core/common/linalg.hpp"
 #include "core/common/matrix_view.hpp"
 
@@ -370,6 +372,178 @@ double squared_norm(const std::vector<double>& v) {
     return N4M_OK;
 }
 
+// Least squares on the response-only scores, which need not be orthogonal.
+[[nodiscard]] n4m_status_t response_only_coefficients(
+    const std::vector<std::vector<double>>& scores,
+    const std::vector<std::vector<double>>& directions,
+    const std::vector<double>& response, std::size_t n, std::size_t q,
+    std::vector<double>& alpha) {
+    const std::size_t count = scores.size();
+    if (count == 0) return N4M_OK;
+    const auto rows = static_cast<std::int64_t>(n);
+    const auto cols = static_cast<std::int64_t>(count);
+    std::vector<double> qr(n * count), tau(count), target(n), coefficients(count);
+    for (std::size_t i = 0; i < n; ++i) {
+        for (std::size_t a = 0; a < count; ++a) qr[i * count + a] = scores[a][i];
+    }
+    auto status = n4m_householder_qr(qr.data(), rows, cols, tau.data());
+    if (status != N4M_OK) return status;
+    for (std::size_t j = 0; j < q; ++j) {
+        for (std::size_t i = 0; i < n; ++i) target[i] = response[i * q + j];
+        status = n4m_apply_qt(qr.data(), rows, cols, tau.data(), target.data());
+        if (status != N4M_OK) return status;
+        status = n4m_back_solve_R(qr.data(), rows, cols, target.data(), coefficients.data());
+        if (status != N4M_OK) return status;
+        for (std::size_t a = 0; a < count; ++a) {
+            for (std::size_t i = 0; i < n; ++i) {
+                alpha[i * q + j] += directions[a][i] * coefficients[a];
+            }
+        }
+    }
+    return N4M_OK;
+}
+
+// Rosipal and Trejo (2001), Section 4. Deflate the centered Gram matrix
+// on both sides and the centered responses on the left. Track the dual
+// directions that map the original Gram matrix to each deflated score.
+// This triangular orthogonalization evaluates Eq. (10) without an inverse.
+[[nodiscard]] n4m_status_t rosipal_trejo_coefficients(
+    Context& ctx, std::vector<double>& gram, std::vector<double>& response,
+    std::size_t n, std::size_t q, KernelPlsResult& out, bool response_only) {
+    constexpr double tolerance = 1e-13;
+    const int max_iter = response_only ? 1000 : 500;
+    const auto requested = static_cast<std::size_t>(out.n_components);
+    const auto limit = std::min(requested, n - 1);
+    const auto original_gram = response_only ? std::vector<double>{} : gram;
+    const auto original_response = response_only ? response : std::vector<double>{};
+    double gram_scale = 0.0;
+    for (double value : gram) gram_scale = std::max(gram_scale, std::abs(value));
+    const double eps = std::numeric_limits<double>::epsilon();
+    const double gram_floor = eps * gram_scale * static_cast<double>(n);
+
+    std::vector<double> t(n), u(n), next_u(n), previous_t(n), dual(n), gram_t(n), loading(q);
+    std::vector<std::vector<double>> scores, directions, original_gram_scores;
+    double response_scale = 0.0;
+    for (double value : response) response_scale = std::max(response_scale, std::abs(value));
+    const double response_floor = eps * response_scale * std::sqrt(static_cast<double>(n));
+    for (std::size_t component = 0; component < limit; ++component) {
+        // Start from the first non-null residual response column. A fixed
+        // seed direction makes the otherwise arbitrary NIPALS start repeatable.
+        double u_norm = 0.0;
+        for (std::size_t j = 0; j < q; ++j) {
+            for (std::size_t i = 0; i < n; ++i) next_u[i] = response[i * q + j];
+            const double norm = std::sqrt(squared_norm(next_u));
+            if (norm > u_norm) {
+                u_norm = norm;
+                u.swap(next_u);
+            }
+            if (!response_only && u_norm > response_floor) break;
+        }
+        if (u_norm <= response_floor) break;
+        if (!response_only) {
+            for (double& value : u) value /= u_norm;
+        }
+        std::fill(previous_t.begin(), previous_t.end(), 0.0);
+
+        double t_norm = 0.0;
+        bool converged = false;
+        for (int iteration = 0; iteration < max_iter; ++iteration) {
+            for (std::size_t i = 0; i < n; ++i) {
+                const auto* row = gram.data() + i * n;
+                t[i] = std::inner_product(row, row + n, u.begin(), 0.0);
+            }
+            t_norm = std::sqrt(squared_norm(t));
+            if (t_norm <= gram_floor) break;
+            for (double& value : t) value /= t_norm;
+
+            std::fill(loading.begin(), loading.end(), 0.0);
+            for (std::size_t i = 0; i < n; ++i) {
+                for (std::size_t j = 0; j < q; ++j) loading[j] += response[i * q + j] * t[i];
+            }
+
+            // The bilateral PLS1 direction converges in one pass.
+            if (q == 1 && !response_only) {
+                converged = true;
+                break;
+            }
+            for (std::size_t i = 0; i < n; ++i) {
+                next_u[i] = std::inner_product(loading.begin(), loading.end(),
+                                               response.data() + i * q, 0.0);
+            }
+            const double next_norm = response_only ? squared_norm(loading)
+                                                   : std::sqrt(squared_norm(next_u));
+            if (next_norm <= (response_only ? tolerance : 0.0)) break;
+            double change = 0.0;
+            for (std::size_t i = 0; i < n; ++i) {
+                next_u[i] /= next_norm;
+                const double difference = response_only ? t[i] - previous_t[i]
+                                                        : next_u[i] - u[i];
+                change += difference * difference;
+            }
+            if (response_only) previous_t = t;
+            if (change <= tolerance * tolerance) {
+                converged = true;
+                break;
+            }
+            u.swap(next_u);
+        }
+        if (t_norm <= gram_floor) break;
+        if (!converged) {
+            ctx.set_error("Rosipal-Trejo kernel PLS direction did not converge");
+            return N4M_ERR_CONVERGENCE_FAILED;
+        }
+
+        dual = u;
+        if (response_only) {
+            for (double& value : dual) value /= t_norm;
+            directions.push_back(dual);
+            scores.push_back(t);
+            for (std::size_t i = 0; i < n; ++i) {
+                for (std::size_t j = 0; j < q; ++j) response[i * q + j] -= t[i] * loading[j];
+            }
+            continue;
+        }
+        for (const auto& score : scores) {
+            const double projection = std::inner_product(score.begin(), score.end(),
+                                                         dual.begin(), 0.0);
+            for (std::size_t i = 0; i < n; ++i) dual[i] -= projection * score[i];
+        }
+        for (double& value : dual) value /= t_norm;
+        for (std::size_t k = 0; k < directions.size(); ++k) {
+            const auto& kt = original_gram_scores[k];
+            const double projection = std::inner_product(kt.begin(), kt.end(), dual.begin(), 0.0);
+            for (std::size_t i = 0; i < n; ++i) dual[i] -= projection * directions[k][i];
+        }
+        directions.push_back(dual);
+        scores.push_back(t);
+        auto& original_kt = original_gram_scores.emplace_back(n);
+        for (std::size_t i = 0; i < n; ++i) {
+            const auto* row = original_gram.data() + i * n;
+            original_kt[i] = std::inner_product(row, row + n, t.begin(), 0.0);
+            const auto* deflated_row = gram.data() + i * n;
+            gram_t[i] = std::inner_product(deflated_row, deflated_row + n, t.begin(), 0.0);
+            for (std::size_t j = 0; j < q; ++j) {
+                out.alpha[i * q + j] += dual[i] * loading[j];
+                response[i * q + j] -= t[i] * loading[j];
+            }
+        }
+        const double t_kt = std::inner_product(t.begin(), t.end(), gram_t.begin(), 0.0);
+        for (std::size_t i = 0; i < n; ++i) {
+            for (std::size_t j = 0; j < n; ++j) {
+                gram[i * n + j] += t[i] * t_kt * t[j] - t[i] * gram_t[j] - gram_t[i] * t[j];
+            }
+        }
+    }
+    out.n_components = static_cast<std::int32_t>(scores.size());
+    if (response_only) {
+        const auto status = response_only_coefficients(scores, directions, original_response,
+                                                       n, q, out.alpha);
+        if (status != N4M_OK) ctx.set_error("could not solve response-only kernel PLS scores");
+        return status;
+    }
+    return N4M_OK;
+}
+
 }  // namespace
 
 n4m_status_t fit_kernel_pls(Context& ctx,
@@ -380,7 +554,8 @@ n4m_status_t fit_kernel_pls(Context& ctx,
                              std::int32_t degree,
                              const n4m_matrix_view_t& X,
                              const n4m_matrix_view_t& Y,
-                             KernelPlsResult& out) {
+                             KernelPlsResult& out,
+                             KernelPlsFit fit) {
     out = KernelPlsResult{};
     if (X.rows != Y.rows) {
         ctx.set_error("X and Y must share row count");
@@ -472,7 +647,9 @@ n4m_status_t fit_kernel_pls(Context& ctx,
     //   y_hat = K_test_c @ alpha + y_mean.
     out.alpha.assign(n * q, 0.0);
     const std::size_t a_req = static_cast<std::size_t>(cfg.n_components);
-    status = simpls_kc_coefficients(ctx, K, Y_buf, n, q, a_req, out.alpha);
+    status = fit == KernelPlsFit::GramSimpls
+        ? simpls_kc_coefficients(ctx, K, Y_buf, n, q, a_req, out.alpha)
+        : rosipal_trejo_coefficients(ctx, K, Y_buf, n, q, out, fit == KernelPlsFit::ResponseOnly);
     if (status != N4M_OK) return status;
 
     ctx.clear_error();

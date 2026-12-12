@@ -1694,6 +1694,43 @@ void test_kernel_pls_saturated_sigmoid(n4m_context_t* ctx) {
     n4m_estimator_destroy(est);
 }
 
+void test_kernel_pls_rosipal_trejo(n4m_context_t* ctx) {
+    const char* id = "models.pls.kernel_rosipal_trejo";
+    current_ = id;
+    double x[] = {-1, 0, 0, 1, 1, -1, 2, 1, -1, 2, 1, 2};
+    double y[] = {1, -1, 1, -1, 0, 0, 5, 1, 3, -5, 3, -3};
+    double query[] = {0.2, -0.1, 0.8, 0.7};
+    // rchemo 0.1.4 kplsr, krbf(gamma=0.3), nlv=2, tol=1e-13, maxit=500.
+    const double expected[] = {0.34666601490979021, 0.03140983251230467,
+                               2.3633842387751205, -0.31478909328632154};
+    auto X = view(x, 6, 2);
+    auto Y = view(y, 6, 2);
+    auto Q = view(query, 2, 2);
+    int32_t index = -1;
+    CHECK(n4m_method_find(id, &index) == N4M_OK);
+    n4m_params_t* raw_params = nullptr;
+    CHECK(n4m_params_create(ctx, index, &raw_params) == N4M_OK);
+    std::unique_ptr<n4m_params_t, decltype(&n4m_params_destroy)>
+        params(raw_params, n4m_params_destroy);
+    CHECK(n4m_params_set_double(params.get(), "gamma", 0.3) == N4M_OK);
+
+    n4m_estimator_t* raw_estimator = nullptr;
+    CHECK(n4m_estimator_create(ctx, id, params.get(), &raw_estimator) == N4M_OK);
+    std::unique_ptr<n4m_estimator_t, decltype(&n4m_estimator_destroy)>
+        estimator(raw_estimator, n4m_estimator_destroy);
+    n4m_fit_inputs_v1_t inputs{};
+    inputs.struct_size = sizeof inputs;
+    inputs.X = &X;
+    inputs.Y = &Y;
+    CHECK(n4m_estimator_fit(ctx, estimator.get(), &inputs) == N4M_OK);
+    double predictions[4] = {};
+    auto P = view(predictions, 2, 2);
+    CHECK(n4m_estimator_predict(ctx, estimator.get(), &Q, &P) == N4M_OK);
+    for (std::size_t i = 0; i < 4; ++i) {
+        CHECK(std::abs(predictions[i] - expected[i]) <= 1e-12 + 1e-10 * std::abs(expected[i]));
+    }
+}
+
 // MI32_ESTIMATOR_V1: public ABI only; no hidden conversion helper export.
 static void test_raw_i32_case(
     n4m_context_t* ctx, const char* id, const char* parameter, int64_t value, bool supervised) {
@@ -2763,6 +2800,7 @@ int main() {
     run([&] { test_bounded_parameters(ctx, in); });
     run([&] { test_mb_pls_role_is_canonical(ctx); });
     run([&] { test_kernel_pls_saturated_sigmoid(ctx); });
+    run([&] { test_kernel_pls_rosipal_trejo(ctx); });
     for (int64_t value :
          {int64_t{2147483648}, int64_t{4294967296}, std::numeric_limits<int64_t>::max()}) {
         run([&] {

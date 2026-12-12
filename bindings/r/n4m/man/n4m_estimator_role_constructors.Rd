@@ -115,6 +115,7 @@
 \alias{n4m_multibranch_regressor}
 \alias{n4m_cppls}
 \alias{n4m_kernel}
+\alias{n4m_kernel_rosipal_trejo}
 \alias{n4m_opls}
 \alias{n4m_pcr}
 \alias{n4m_pls_fit_simple}
@@ -330,8 +331,8 @@ n4m_permanova(scheme = "unrestricted", n_permutations = 999L, seed = NULL)
 n4m_permdisp(n_permutations = 999L, seed = NULL)
 n4m_pls_diagnostics(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)
 n4m_pls_monitoring(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, alpha = 0.05)
-n4m_regression_metrics()
-n4m_regression_scores()
+n4m_regression_metrics(conventions = "standard")
+n4m_regression_scores(constant_target = "finite")
 n4m_spectral_events_qc(valid_mask = c(), axis_basis = "index", axis_values = c(), outlier_threshold = 8.0, clip_lower = NULL, clip_upper = NULL, clip_tolerance = 0.0)
 n4m_spectral_noise_proxy(valid_mask = c())
 n4m_spectral_population_events_qc(valid_mask = c(), axis_basis = "index", axis_values = c(), outlier_threshold = 8.0, min_spectra = 5L)
@@ -366,6 +367,7 @@ n4m_so_pls(n_components_per_block = NULL)
 n4m_multibranch_regressor(branch_kinds = c(), branch_shapes = c(), filters = 4L, kernel_size = 5L, pool_size = 2L, embedding_dim = 8L, head_hidden = 8L, epochs = 100L, batch_size = 16L, learning_rate = 0.01, weight_decay = 0.0001, seed = NULL)
 n4m_cppls(n_components = 2L, gamma = 0.5)
 n4m_kernel(n_components = 2L, kernel = "rbf", gamma = 0.0, coef0 = 1.0, degree = 3L)
+n4m_kernel_rosipal_trejo(n_components = 2L, kernel = "rbf", gamma = 0.0, coef0 = 1.0, degree = 3L, deflation = "bilateral")
 n4m_opls(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)
 n4m_pcr(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = FALSE)
 n4m_pls_fit_simple(n_components = 2L)
@@ -1057,6 +1059,7 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_multibranch_regressor}: \code{models.neural.multibranch_regressor} (transformer, regressor)
 \item \code{n4m_cppls}: \code{models.pls.cppls} (regressor)
 \item \code{n4m_kernel}: \code{models.pls.kernel} (regressor)
+\item \code{n4m_kernel_rosipal_trejo}: \code{models.pls.kernel_rosipal_trejo} (regressor)
 \item \code{n4m_opls}: \code{models.pls.opls} (transformer, regressor)
 \item \code{n4m_pcr}: \code{models.pls.pcr} (transformer, regressor)
 \item \code{n4m_pls_fit_simple}: \code{models.pls.pls_fit_simple} (transformer, regressor)

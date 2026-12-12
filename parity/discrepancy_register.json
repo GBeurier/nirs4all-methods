@@ -1018,6 +1018,164 @@
    "native_compatibility": null,
    "magnitude": "Previously measured maximum absolute difference 0.1305 on the 3 x 32 augmentation fixture. All three live SciPy 1.17.1 cases in this lane match exactly.",
    "reproduction": "bindings/python/tests/test_catalog_augmentation_references.py::test_spline_smoothing_scipy"
+  },
+  {
+   "id": "rpd-yardstick-rmse",
+   "method_id": "diagnostics.regression_metrics",
+   "implementation": {
+    "package": "yardstick (R)",
+    "version": "1.5.0",
+    "function": "rpd_vec"
+   },
+   "cited_paper": "https://doi.org/10.1255/jnirs.3",
+   "aspect": "RPD denominator",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The Details equation explicitly divides by RMSE. https://yardstick.tidymodels.org/reference/rpd.html",
+   "paper_rule": "Sample SD of the references divided by the sample SD of bias-centered residuals.",
+   "implemented_rule": "Sample SD/RMSE.",
+   "native_compatibility": {
+    "conventions": "extended",
+    "output": "rpd_rmse"
+   },
+   "magnitude": "Compatibility max abs 8.9e-16 on finite biased pairs.",
+   "reproduction": "benchmarks/cross_binding/tests/test_conventions_published.py::test_regression_metrics_published_conventions"
+  },
+  {
+   "id": "rpd-chillr-rmsep",
+   "method_id": "diagnostics.regression_metrics",
+   "implementation": {
+    "package": "chillR (R)",
+    "version": "0.77",
+    "function": "RPD"
+   },
+   "cited_paper": "https://doi.org/10.1255/jnirs.3",
+   "aspect": "RPD denominator",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The help page explicitly defines the denominator as RMSEP. https://search.r-project.org/CRAN/refmans/chillR/html/RPD.html",
+   "paper_rule": "Sample SD of the references divided by the sample SD of bias-centered residuals.",
+   "implemented_rule": "Sample SD/RMSEP.",
+   "native_compatibility": {
+    "conventions": "extended",
+    "output": "rpd_rmse"
+   },
+   "magnitude": "Compatibility max abs 8.9e-16 on finite biased pairs.",
+   "reproduction": "benchmarks/cross_binding/tests/test_conventions_published.py::test_regression_metrics_published_conventions"
+  },
+  {
+   "id": "rpd-rchemo-population",
+   "method_id": "diagnostics.regression_metrics",
+   "implementation": {
+    "package": "rchemo (R)",
+    "version": "0.1.4",
+    "function": "rpd, sep"
+   },
+   "cited_paper": "https://doi.org/10.1016/j.trac.2010.05.006",
+   "aspect": "RPD denominator and SD divisor",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The prediction error rates help defines RPD as the null RMSEP divided by prediction RMSEP. Its SEP equation shows population variance. https://search.r-project.org/CRAN/refmans/rchemo/html/scores.html",
+   "paper_rule": "Sample SD of the references divided by the sample SD of bias-centered residuals.",
+   "implemented_rule": "Population SD/RMSEP. SEP uses divisor n.",
+   "native_compatibility": {
+    "conventions": "extended",
+    "outputs": [
+     "rpd_rmse_population",
+     "sep_population"
+    ]
+   },
+   "magnitude": "Compatibility max abs 3.2e-15 on finite biased pairs.",
+   "reproduction": "benchmarks/cross_binding/tests/test_conventions_published.py::test_regression_metrics_published_conventions"
+  },
+  {
+   "id": "rpd-mdatools-population-sep",
+   "method_id": "diagnostics.regression_metrics",
+   "implementation": {
+    "package": "mdatools (R)",
+    "version": "0.15.0",
+    "function": "regres"
+   },
+   "cited_paper": "https://doi.org/10.1255/jnirs.3",
+   "aspect": "SEP divisor",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The regres help lists regression results and identifies RPD as SD/SEP. Source regres.getPerformanceStats computes sqrt(RMSE^2 - bias^2). https://rdrr.io/cran/mdatools/src/R/regres.R",
+   "paper_rule": "Sample SD of the references divided by the sample SD of bias-centered residuals.",
+   "implemented_rule": "Sample SD divided by population SEP.",
+   "native_compatibility": {
+    "conventions": "extended",
+    "outputs": [
+     "rpd_sep_population",
+     "sep_population"
+    ]
+   },
+   "magnitude": "Compatibility max abs 1.8e-15 on finite biased pairs.",
+   "reproduction": "benchmarks/cross_binding/tests/test_conventions_published.py::test_regression_metrics_published_conventions"
+  },
+  {
+   "id": "r2-caret-postresample",
+   "method_id": "diagnostics.regression_metrics",
+   "implementation": {
+    "package": "caret (R)",
+    "version": "6.0-94",
+    "function": "postResample"
+   },
+   "cited_paper": "https://search.r-project.org/CRAN/refmans/caret/html/postResample.html",
+   "aspect": "R squared estimator",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The postResample help explicitly describes squared correlation. https://search.r-project.org/CRAN/refmans/caret/html/postResample.html",
+   "paper_rule": "1 - SSE/SST.",
+   "implemented_rule": "Squared Pearson correlation. A constant reference or prediction yields NA.",
+   "native_compatibility": {
+    "conventions": "extended",
+    "output": "r2_correlation"
+   },
+   "magnitude": "Compatibility max abs 1.2e-16 on finite biased pairs.",
+   "reproduction": "benchmarks/cross_binding/tests/test_conventions_published.py::test_regression_metrics_published_conventions"
+  },
+  {
+   "id": "r2-sklearn-force-finite",
+   "method_id": "diagnostics.regression_scores",
+   "implementation": {
+    "package": "scikit-learn (Python)",
+    "version": "1.9.1",
+    "function": "r2_score"
+   },
+   "cited_paper": "https://scikit-learn.org/stable/modules/generated/sklearn.metrics.r2_score.html",
+   "aspect": "R squared constant and singleton conventions",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The force_finite parameter and Notes describe constant targets and singleton predictions. https://scikit-learn.org/stable/modules/generated/sklearn.metrics.r2_score.html",
+   "paper_rule": "Finite Methods default for a constant target is 1 on an exact prediction and 0 otherwise.",
+   "implemented_rule": "force_finite=False yields NaN for an exact constant target and -Inf for an inexact constant target. A singleton yields NaN for either setting.",
+   "native_compatibility": {
+    "constant_target": "ieee"
+   },
+   "magnitude": "Constant prediction cases agree with exact NaN or signed infinity for the IEEE profile.",
+   "reproduction": "bindings/python/tests/test_catalog_cluster_statistics.py::test_r2_constant_conventions_match_sklearn"
+  },
+  {
+   "id": "kernel-pls-bigplsr-response-deflation",
+   "method_id": "models.pls.kernel_rosipal_trejo",
+   "implementation": {
+    "package": "bigPLSR (R)",
+    "version": "0.7.2",
+    "function": "pls_fit(algorithm=\"rkhs\", backend=\"arma\")"
+   },
+   "cited_paper": "https://www.jmlr.org/papers/v2/rosipal01a.html",
+   "aspect": "Kernel deflation and coefficient solve",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The package reference attributes rkhs to Rosipal and Trejo and the v0.7.2 vignette describes deflation in the centered kernel metric. The archived cpp_kpls_from_gram implementation leaves the Gram fixed. https://cran.r-project.org/web/packages/bigPLSR/refman/bigPLSR.html",
+   "paper_rule": "Rosipal and Trejo (2001), Eq. 9 deflates the centered kernel on both sides.",
+   "implemented_rule": "The original centered kernel remains fixed. Deflation acts on Y only and the final coefficients solve least squares on the resulting scores.",
+   "native_compatibility": {
+    "deflation": "response_only"
+   },
+   "magnitude": "At two responses and three RBF components, max abs 0.02127924 and max rel 0.07247732 for the bilateral default. Compatibility profile passes all six cells.",
+   "reproduction": "benchmarks/cross_binding/tests/test_conventions_published.py::test_rosipal_trejo_against_published_packages"
   }
  ]
 }

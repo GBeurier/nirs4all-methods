@@ -2,9 +2,7 @@
 /*
  * NIRS regression metrics — pure closed-form arithmetic over (y_true, y_pred).
  *
- * Mirrors `nirs4all.core.metrics` semantics. The "std" used in SD-based
- * metrics is the population (ddof=0) standard deviation, matching NumPy's
- * default `np.std(y)` (the formula used by nirs4all).
+ * Default SD and SEP use the sample divisor (n - 1).
  *
  * All functions:
  *   - Return N4M_ERR_NULL_POINTER when any of y_true, y_pred, out is NULL.
@@ -36,11 +34,26 @@ n4m_status_t n4m_metric_mae_impl(const double* y_true, const double* y_pred,
 n4m_status_t n4m_metric_bias_impl(const double* y_true, const double* y_pred,
                                    int64_t n, double* out);
 
-/* SEP = std(y_pred - y_true), ddof=0. */
+typedef struct {
+    double sse;
+    double target_ss;
+    double residual_ss;
+} n4m_regression_sums;
+
+/* Inputs must already have been validated as finite and n must be positive. */
+n4m_regression_sums n4m_regression_sums_impl(const double* y_true, const double* y_pred,
+                                           int64_t n);
+double n4m_metric_sd_from_ss(double centered_ss, int64_t n, int ddof);
+double n4m_metric_rpd_from_sums(n4m_regression_sums sums, int64_t n);
+double n4m_metric_r2_from_sums(double sse, double sst);
+double n4m_metric_correlation_squared_impl(const double* y_true, const double* y_pred, int64_t n);
+
+/* SEP = sample SD(y_pred - y_true), undefined for one observation. */
 n4m_status_t n4m_metric_sep_impl(const double* y_true, const double* y_pred,
                                   int64_t n, double* out);
 
-/* RPD = std(y_true) / SEP. If SEP == 0 returns +inf (matches Python). */
+/* RPD = sample SD(y_true) / SEP, with zero SEP mapped to +infinity.
+ * A perfect singleton also returns +infinity. */
 n4m_status_t n4m_metric_rpd_impl(const double* y_true, const double* y_pred,
                                   int64_t n, double* out);
 

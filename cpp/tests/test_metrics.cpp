@@ -636,7 +636,10 @@ void verify_metrics_parity() {
         check_one(v, c.exp_bias,  c.name + "/bias");
         N4M_TEST_REQUIRE(n4m_metrics_regression_metrics_sep(c.y_true.data(), c.y_pred.data(),
                                          c.n, &v) == N4M_OK);
-        check_one(v, c.exp_sep,   c.name + "/sep");
+        // The archived fixture records population SEP from the former API.
+        const double sample_correction = std::sqrt(static_cast<double>(c.n)
+                                                   / static_cast<double>(c.n - 1));
+        check_one(v, c.exp_sep * sample_correction, c.name + "/sep");
         N4M_TEST_REQUIRE(n4m_metrics_regression_metrics_rpd(c.y_true.data(), c.y_pred.data(),
                                          c.n, &v) == N4M_OK);
         check_one(v, c.exp_rpd,   c.name + "/rpd");
@@ -798,7 +801,7 @@ void test_shared_scoring_contract() {
                     shared_close(scores[metric], want[column], abs_tol, rel_tol);
                 }
                 macro_rmse += scores[0] / static_cast<double>(width);
-                // Separate stats ABI: four outputs, with NaN for constant-target R2.
+                // Both ABIs use the shared finite convention for constant-target R2.
                 n4m_context_t* ctx = nullptr;
                 N4M_TEST_REQUIRE(n4m_context_create(&ctx) == N4M_OK);
                 double stats[4] = {};
@@ -808,8 +811,7 @@ void test_shared_scoring_contract() {
                 N4M_TEST_REQUIRE(status == N4M_OK);
                 shared_close(stats[0], scores[0], abs_tol, rel_tol);
                 shared_close(stats[1], scores[1], abs_tol, rel_tol);
-                const auto stats_r2 = shared_numbers(body, "stats_r2_per_output", lo, hi);
-                shared_close(stats[2], stats_r2[column], abs_tol, rel_tol);
+                shared_close(stats[2], scores[2], abs_tol, rel_tol);
                 N4M_TEST_REQUIRE(stats[3] == 0.0);
                 pooled_true.insert(pooled_true.end(), truth.begin(), truth.end());
                 pooled_pred.insert(pooled_pred.end(), pred.begin(), pred.end());

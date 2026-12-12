@@ -3532,7 +3532,7 @@ N4M_API n4m_status_t n4m_stats_regression_scores(
         // R^2 = 1 - SSE/SST as significand * 2^exponent. The ratio of two
         // finite sums can exceed the double range inside D (SSE ~ 2^514,
         // SST ~ 2^-511); it is then published scaled, never as -Inf.
-        out_four[2] = std::numeric_limits<double>::quiet_NaN();
+        out_four[2] = sse_v == 0.0 ? 1.0 : 0.0;
         out_four[3] = 0.0;
         if (sst_v > 0.0) {
             int es = 0, et = 0;

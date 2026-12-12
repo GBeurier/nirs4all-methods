@@ -355,15 +355,24 @@ void test_regression_scores(n4m_context_t* ctx) {
     CHECK(four[3] == 0.0 && o.result->scalars.size() == 4);
     check_repeatable(ctx, current_.c_str(), nullptr, in, predicted, n, 1, o);
     check_input_contract(ctx, current_.c_str(), nullptr, in, std::vector<int64_t>(n, 0));
-    // A constant reference has an undefined R^2 (NaN significand), not an error.
+    // Constant targets support the finite, IEEE and historical NaN conventions.
     const std::vector<double> flat(n, 0.75);
     const n4m_matrix_view_t Yf = rowmajor(flat, n, 1);
     n4m_fit_inputs_v1_t constant = in;
     constant.Y = &Yf;
     CHECK(n4m_stats_regression_scores(ctx, flat.data(), predicted.data(), n, four) == N4M_OK);
-    const Outcome undefined = run_role(ctx, current_.c_str(), nullptr, constant);
+    const Outcome finite = run_role(ctx, current_.c_str(), nullptr, constant);
+    CHECK(finite.status == N4M_OK && scalar_is(*finite.result, "r2_significand", 0.0));
+    CHECK(scalar_is(*finite.result, "rmse", four[0]));
+    ParamsHandle convention;
+    make_params(ctx, current_.c_str(), convention);
+    CHECK(n4m_params_set_enum(convention.p, "constant_target", "undefined") == N4M_OK);
+    const Outcome undefined = run_role(ctx, current_.c_str(), &convention, constant);
     CHECK(undefined.status == N4M_OK && std::isnan(undefined.result->scalars.at("r2_significand")));
-    CHECK(scalar_is(*undefined.result, "rmse", four[0]));
+    CHECK(n4m_params_set_enum(convention.p, "constant_target", "ieee") == N4M_OK);
+    const Outcome ieee = run_role(ctx, current_.c_str(), &convention, constant);
+    CHECK(ieee.status == N4M_OK &&
+          ieee.result->scalars.at("r2_significand") == -std::numeric_limits<double>::infinity());
     // Outside the numerical domain: the kernel's refusal.
     std::vector<double> huge = predicted;
     huge[3] = 1e300;

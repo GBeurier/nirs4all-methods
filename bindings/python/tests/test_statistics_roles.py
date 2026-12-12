@@ -66,7 +66,11 @@ def test_regression_scores():
     for key in out:
         assert out[key] == getattr(expected, key)
     flat = roles.RegressionScores().run(column(pred), np.full(17, 0.75))
-    assert np.isnan(flat["r2_significand"])
+    assert flat["r2_significand"] == 0.0
+    historical = roles.RegressionScores(constant_target="undefined").run(
+        column(pred), np.full(17, 0.75)
+    )
+    assert np.isnan(historical["r2_significand"])
     with pytest.raises(N4MError, match="y"):
         roles.RegressionScores().run(column(pred))
     far = pred.copy()

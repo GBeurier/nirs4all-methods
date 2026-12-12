@@ -502,7 +502,7 @@ def cases(make_case):
 
     def nirs(y, prediction):
         error = prediction - y
-        dispersion = error.std()
+        dispersion = error.std(ddof=1)
         rmse = np.sqrt(mean_squared_error(y, prediction))
         q1, q3 = np.quantile(y, [0.25, 0.75])
         return np.array(
@@ -512,7 +512,7 @@ def cases(make_case):
                     mean_absolute_error(y, prediction),
                     error.mean(),
                     dispersion,
-                    y.std() / dispersion if dispersion else -1,
+                    y.std(ddof=1) / dispersion if dispersion else -1,
                     (q3 - q1) / rmse if rmse else -1,
                     r2_score(y, prediction),
                     rmse / y.mean(),

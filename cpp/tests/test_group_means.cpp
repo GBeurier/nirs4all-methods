@@ -111,11 +111,11 @@ void regression_exact(n4m_context_t* ctx) {
     REQUIRE(out[0] == std::sqrt(5.0 / 4.0));
     REQUIRE(out[1] == 0.75);
     REQUIRE(out[2] == 0.0 && out[3] == 0.0);
-    // Perfect fit and constant target (R^2 undefined, documented NaN).
+    // Perfect fit and finite R^2 for an imperfect constant target.
     REQUIRE(scores(ctx, {1, 2, 3}, {1, 2, 3}, out) == N4M_OK);
     REQUIRE(out[0] == 0.0 && out[1] == 0.0 && out[2] == 1.0);
     REQUIRE(scores(ctx, {2, 2}, {1, 3}, out) == N4M_OK);
-    REQUIRE(out[0] == 1.0 && std::isnan(out[2]));
+    REQUIRE(out[0] == 1.0 && out[2] == 0.0);
 }
 
 void regression_sweep(n4m_context_t* ctx) {

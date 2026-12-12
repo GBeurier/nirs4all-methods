@@ -1,4 +1,4 @@
-# `kernel_pls_rbf` — Kernel PLS (Rosipal & Trejo 2001)
+# `kernel_pls_rbf` — Centered-Gram SIMPLS
 
 _Group_: **Nonlinear / local** · _Registry tolerance_: `1e-08`
 
@@ -22,7 +22,7 @@ Non-linear kernel PLS (RBF kernel)
 
 ### Bibliographic source
 
-Rosipal, R. & Trejo, L. J. (2001). *Kernel partial least squares regression in reproducing kernel Hilbert space*. Journal of Machine Learning Research 2, 97–123. Verified primary link: [https://www.jmlr.org/papers/v2/rosipal01a.html](https://www.jmlr.org/papers/v2/rosipal01a.html).
+Sijmen de Jong (1993). *SIMPLS: An alternative approach to partial least squares regression*. Chemometrics and Intelligent Laboratory Systems 18(3), 251–263. https://doi.org/10.1016/0169-7439(93)85002-X.
 
 ### Mathematical principle
 
@@ -38,7 +38,7 @@ Nonlinear calibration when similarity in a chosen kernel space is scientifically
 
 Prediction needs all training rows, costs O(n_train*n_new), and training stores an O(n_train^2) Gram matrix; kernel parameters require nested validation.
 
-The estimator is PLS on the Gram design, not the algorithm of Rosipal & Trejo (2001), so a result obtained with the latter (for example `bigPLSR::pls_fit(algorithm = "rkhs")` 0.7.2) is not a reference for this method. Scoped observation, kept apart from the SDK comparison table: on the four archived kernel scopes (72 × 12 and 48 × 64 calibration rows; RBF with 1 component, polynomial with 2 components) the predictions of the portable C++ operation and of `bigPLSR` differ by a relative RMSE of 0.136, 0.230, 2.2e-7 and 0.402. The 2.2e-7 case is a saturated RBF Gram matrix, where the two estimators coincide. A NumPy transcription of the Rosipal & Trejo algorithm reproduces `bigPLSR` to 3e-15, and one of ordinary PLS on the centred Gram design reproduces the C++ operation to 1.2e-15. These are standalone witnesses on fixed archived inputs, not SDK archives, and an agreement or a difference on those scenarios is not an algorithm-level claim. The scope, versions and controls are in [parity/SCIENTIFIC_QUALIFICATION.md](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md) (*MIR-PLS, fused sparse PLS and kernel PLS references*) and `benchmarks/cross_binding/kernel_pls_controls.py`.
+The stable catalog ID is `models.pls.kernel`. The separate bilateral-deflation fit follows Rosipal & Trejo (2001) as `models.pls.kernel_rosipal_trejo`. Results from it (for example `bigPLSR::pls_fit(algorithm = "rkhs")` 0.7.2) differ from the centered-Gram SIMPLS results. Scoped observation from the SDK comparison table: on the four archived kernel scopes (72 × 12 and 48 × 64 calibration rows; RBF with 1 component, polynomial with 2 components) the predictions of the portable C++ operation and of `bigPLSR` differ by a relative RMSE of 0.136, 0.230, 2.2e-7 and 0.402. The 2.2e-7 case is a saturated RBF Gram matrix, where the two estimators coincide. A NumPy transcription of the Rosipal & Trejo algorithm reproduces `bigPLSR` to 3e-15, and one of ordinary PLS on the centred Gram design reproduces the C++ operation to 1.2e-15. These are standalone witnesses on fixed archived inputs, not SDK archives, and an agreement or a difference on those scenarios is not an algorithm-level claim. The scope, versions and controls are in [parity/SCIENTIFIC_QUALIFICATION.md](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md) (*MIR-PLS, fused sparse PLS and kernel PLS references*) and `benchmarks/cross_binding/kernel_pls_controls.py`.
 
 ### Implementation
 

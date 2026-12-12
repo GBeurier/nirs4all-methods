@@ -1,4 +1,4 @@
-# `pp_vsn` — Variable-sorting normalization (VSN-style weighted SNV)
+# `transform_vsn` — Correlation-weighted SNV
 
 _Group_: **Signal transforms** · _C ABI_: `n4m_transform_vsn_*`
 
@@ -32,29 +32,29 @@ Source signature: [`VariableSortingNormalization(eps: float = 1e-12)`](https://g
 
 ### Bibliographic source
 
-Rabatel, Marini, Walczak & Roger (2020), *VSN: Variable sorting for normalization*, Journal of Chemometrics 34, e3164, https://doi.org/10.1002/cem.3164. The shipped correlation-weighted rule is a compact VSN-style implementation, not a claim of full paper parity.
+Original n4m weighting variant motivated by Gilles Rabatel, Federico Marini, Beata Walczak and Jean-Michel Roger (2020), *VSN: Variable sorting for normalization*, Journal of Chemometrics 34(2), e3164. https://doi.org/10.1002/cem.3164.
 
 ### Mathematical principle
 
-Fit computes each wavelength's absolute correlation across samples with the vector of per-spectrum means, floors correlations by `eps`, and normalizes them to weights. Transform uses those weights for each row's mean and variance before standardization.
+Fit computes each wavelength's absolute Pearson correlation across samples with the vector of per-spectrum means, floors the weights at `eps`, then normalizes them. Transform standardizes each row using the fitted weights.
 
 ### Appropriate uses
 
-Emphasizing wavelengths associated with global row-level scatter while performing SNV normalization.
+Weighting wavelengths associated with global row-level scatter during SNV.
 
 ### Limits and validation
 
-The learned weights can capture chemical or batch structure instead of scatter and must be fit within folds. This implementation should not be assumed equivalent to other algorithms also called VSN.
+Fit within each training fold. Correlations can also capture chemical or batch structure. The cited article uses a RANSAC-like procedure to learn weights.
 
 ### Implementation
 
-`n4m.transform.scatter.VariableSortingNormalization` wraps `n4m_transform_vsn_*`; weight learning and weighted standardization are in `cpp/src/c_api/c_api_advanced.cpp`.
+The historical ID `preprocessing.scatter.vsn` and `n4m_transform_vsn_*` still run correlation-weighted SNV. The published Rabatel procedure awaits the full specification or an independently replayable implementation.
 
 The ABI-2 implementation is the `n4m_transform_vsn_*` lifecycle in libn4m.
 
 ### Sources and provenance
 
-https://doi.org/10.1002/cem.3164; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L560-L635
+https://doi.org/10.1002/cem.3164; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
 
 ---

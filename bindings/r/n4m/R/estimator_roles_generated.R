@@ -117,6 +117,7 @@
   "models.neural.multibranch_regressor" = c("transformer", "regressor"),
   "models.pls.cppls" = c("regressor"),
   "models.pls.kernel" = c("regressor"),
+  "models.pls.kernel_rosipal_trejo" = c("regressor"),
   "models.pls.opls" = c("transformer", "regressor"),
   "models.pls.pcr" = c("transformer", "regressor"),
   "models.pls.pls_fit_simple" = c("transformer", "regressor"),
@@ -369,6 +370,7 @@
   "models.neural.multibranch_regressor" = "n4m_multibranch_regressor",
   "models.pls.cppls" = "n4m_cppls",
   "models.pls.kernel" = "n4m_kernel",
+  "models.pls.kernel_rosipal_trejo" = "n4m_kernel_rosipal_trejo",
   "models.pls.opls" = "n4m_opls",
   "models.pls.pcr" = "n4m_pcr",
   "models.pls.pls_fit_simple" = "n4m_pls_fit_simple",
@@ -976,14 +978,14 @@ n4m_pls_monitoring <- function(n_components = 2L, center_x = TRUE, scale_x = TRU
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_regression_metrics <- function() {
-  .n4m_estimator("diagnostics.regression_metrics", c("generic"), list())
+n4m_regression_metrics <- function(conventions = "standard") {
+  .n4m_estimator("diagnostics.regression_metrics", c("generic"), list(conventions = conventions))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_regression_scores <- function() {
-  .n4m_estimator("diagnostics.regression_scores", c("generic"), list())
+n4m_regression_scores <- function(constant_target = "finite") {
+  .n4m_estimator("diagnostics.regression_scores", c("generic"), list(constant_target = constant_target))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1188,6 +1190,12 @@ n4m_cppls <- function(n_components = 2L, gamma = 0.5) {
 #' @export
 n4m_kernel <- function(n_components = 2L, kernel = "rbf", gamma = 0.0, coef0 = 1.0, degree = 3L) {
   .n4m_estimator("models.pls.kernel", c("regressor"), list(n_components = n_components, kernel = kernel, gamma = gamma, coef0 = coef0, degree = degree))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_kernel_rosipal_trejo <- function(n_components = 2L, kernel = "rbf", gamma = 0.0, coef0 = 1.0, degree = 3L, deflation = "bilateral") {
+  .n4m_estimator("models.pls.kernel_rosipal_trejo", c("regressor"), list(n_components = n_components, kernel = kernel, gamma = gamma, coef0 = coef0, degree = degree, deflation = deflation))
 }
 
 #' @rdname n4m_estimator_role_constructors

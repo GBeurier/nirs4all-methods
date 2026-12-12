@@ -27,6 +27,7 @@
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/state_io.hpp"
 #include "core/method_result.hpp"
+#include "core/utilities/nirs_metrics.h"
 #include "core/splitters/kbins_stratified.h"
 #include "core/splitters/split_splitter.h"
 #include "core/splitters/kennard_stone.h"
@@ -875,6 +876,29 @@ n4m_status_t run_regression_metrics(n4m_context_t* ctx, const Params& params,
                   pred.rows, &value);
         if (st != N4M_OK) return failed(ctx, params, st);
         result->set_scalar(m.name, value);
+    }
+    if (params.get_int("conventions") == 1) {
+        const auto sums = n4m_regression_sums_impl(static_cast<const double*>(truth.data),
+                                                   static_cast<const double*>(pred.data), pred.rows);
+        const double rmse = std::sqrt(sums.sse / static_cast<double>(pred.rows));
+        const double sample_sd = n4m_metric_sd_from_ss(sums.target_ss, pred.rows, 1);
+        const double population_sd = n4m_metric_sd_from_ss(sums.target_ss, pred.rows, 0);
+        result->set_scalar("sd", sample_sd);
+        result->set_scalar("sd_population", population_sd);
+        const double population_sep = n4m_metric_sd_from_ss(sums.residual_ss, pred.rows, 0);
+        result->set_scalar("sep_population", population_sep);
+        result->set_scalar("rpd_sep_population", sample_sd / population_sep);
+        result->set_scalar("rpd_rmse", sample_sd / rmse);
+        result->set_scalar("rpd_rmse_population", population_sd / rmse);
+        result->set_scalar("rpd_population", population_sep == 0.0
+                               ? std::numeric_limits<double>::infinity()
+                               : population_sd / population_sep);
+        const double rpiq = sums.target_ss == 0.0 && rmse == 0.0
+            ? std::numeric_limits<double>::quiet_NaN()
+            : result->scalars.at("rpiq");
+        result->set_scalar("rpiq_rmse", rpiq);
+        result->set_scalar("r2_correlation", n4m_metric_correlation_squared_impl(
+            static_cast<const double*>(truth.data), static_cast<const double*>(pred.data), pred.rows));
     }
     return finish(std::move(result), out);
 }

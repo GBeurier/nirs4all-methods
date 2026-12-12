@@ -4,7 +4,7 @@ _Namespace_: **`n4m.metrics.scoring`** · _Fully-qualified_: `n4m.metrics.scorin
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_metrics_regression_metrics_bias`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L876) · [`n4m_metrics_regression_metrics_mae`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L873) · [`n4m_metrics_regression_metrics_nrmse`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L891) · [`n4m_metrics_regression_metrics_r2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L888) · [`n4m_metrics_regression_metrics_rmse`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L870) · [`n4m_metrics_regression_metrics_rpd`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L882) · [`n4m_metrics_regression_metrics_rpiq`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L885) · [`n4m_metrics_regression_metrics_sep`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L879). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_metrics_regression_metrics_bias`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L881) · [`n4m_metrics_regression_metrics_mae`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L878) · [`n4m_metrics_regression_metrics_nrmse`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L896) · [`n4m_metrics_regression_metrics_r2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L893) · [`n4m_metrics_regression_metrics_rmse`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L875) · [`n4m_metrics_regression_metrics_rpd`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L887) · [`n4m_metrics_regression_metrics_rpiq`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L890) · [`n4m_metrics_regression_metrics_sep`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L884). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):** `from n4m.metrics.scoring import nirs_metrics`
 
@@ -25,27 +25,31 @@ _Namespace_: **`n4m.metrics.scoring`** · _Fully-qualified_: `n4m.metrics.scorin
 
 ### Bibliographic source
 
-No single paper defines this API bundle. RPD usage in NIR calibration is reviewed by Williams & Sobering (1993); RPIQ by Bellon-Maurel et al. (2010), https://doi.org/10.1016/j.trac.2010.07.005. RMSE, MAE, bias, SEP, R², and NRMSE use the explicit formulas in the implementation.
+Phil C. Williams and Douglas C. Sobering (1993), *Comparison of Commercial Near Infrared Transmittance and Reflectance Instruments for Analysis of Whole Grains and Seeds*, Journal of Near Infrared Spectroscopy 1(1), 25–32. https://doi.org/10.1255/jnirs.3. RPIQ is described by Bellon-Maurel et al. (2010), https://doi.org/10.1016/j.trac.2010.05.006.
 
 ### Mathematical principle
 
-For residuals $e_i=\hat y_i-y_i$, the API computes RMSE, MAE, mean bias, and population SEP $=\mathrm{sd}(e)$. It also returns $RPD=\mathrm{sd}(y)/SEP$, $RPIQ=IQR(y)/RMSE$, $R^2=1-SSE/SST$, and $NRMSE=RMSE/\bar y$; quartiles use linear interpolation.
+RMSE, MAE and bias average over all residuals. SEP is the sample standard deviation of residuals about their mean, and RPD divides the sample target SD by SEP. Both sample SDs use n − 1. RPIQ is the target IQR divided by RMSE, using linear quartiles. R² is 1 − SSE/SST, with 1 for a perfectly predicted constant target and 0 otherwise.
 
 ### Appropriate uses
 
-Reporting predictive error, systematic bias, variance-normalized performance, and robust range-normalized performance for calibration/validation results.
+Reporting predictive error, systematic bias, and normalized performance in calibration and validation. Cross-validation scores use the same definitions.
 
 ### Limits and validation
 
-RPD/RPIQ depend on the response distribution and cannot be compared blindly across populations. NRMSE divides by the signed response mean: it can be negative when that mean is negative and its magnitude is unstable near zero (infinite only at exactly zero). RPD/RPIQ diverge for perfect predictions. This implementation uses population (`ddof=0`) SEP and SD.
+Exact predictions give positive infinite RPD and RPIQ. A constant nonzero bias also gives infinite RPD for n ≥ 2 because SEP removes bias. Sample SEP is undefined for one observation. NRMSE divides by the signed target mean.
 
 ### Implementation
 
-Python functions `n4m.metrics.scoring.rmse`, `mae`, `bias`, `sep`, `rpd`, `rpiq`, `r2`, and `nrmse` wrap the eight `n4m_metrics_regression_metrics_<name>` ABI-2 symbols; formulas are in `cpp/src/core/utilities/nirs_metrics.c`.
+Use `conventions='extended'` for `sd`, `sd_population`, `sep_population`, `rpd_population`, `rpd_rmse` (yardstick 1.5.0 and chillR 0.77), `rpd_rmse_population` (rchemo 0.1.4), `rpd_sep_population` (mdatools 0.15.0), `rpiq_rmse` (yardstick and chillR), and `r2_correlation` (caret 6.0-94 and yardstick). The compatibility quotients retain IEEE zero-division semantics except the historical `rpd_population` output, which maps a zero SEP to positive infinity. Published package comparisons use finite, unweighted pairs and pass atol 1e-12 + rtol 1e-10.
 
 ### Sources and provenance
 
-https://doi.org/10.1016/j.trac.2010.07.005; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/utilities/nirs_metrics.c
+https://doi.org/10.1255/jnirs.3; https://doi.org/10.1016/j.trac.2010.05.006; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/utilities/nirs_metrics.c
+
+## Catalog note
+
+Sample target SD and bias-corrected sample SEP use n - 1. RPD divides SD by SEP and is infinite at zero SEP for n >= 2 or on exact prediction. RMSE is uncorrected. The extended output names select explicit published conventions for alternate denominators or divisors.
 
 
 _See also_: [methods index](index.md).

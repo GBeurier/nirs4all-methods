@@ -227,8 +227,27 @@ def test_regression_scores_against_sklearn(count, scale, record_property):
             [0, 2.0 ** case["scaled_y_exponent"]], [large, large]
         )
         assert_array_equal(scaled[2:], case["scaled_r2"])
-        assert np.isnan(diagnostics.regression_scores([1, 1], [2, 2]).r2_significand)
+        assert diagnostics.regression_scores([1, 1], [2, 2]).r2_significand == 0.0
         print(f"N4M_DIAGNOSTIC_DELTA diagnostics.regression_scores {delta:.17g}")
+
+
+@pytest.mark.parametrize(
+    ("actual", "forecast"),
+    [([2.0, 2.0, 2.0], [2.0, 2.0, 2.0]), ([2.0, 2.0, 2.0], [2.0, 2.1, 2.0]),
+     ([2e-12, 3e-12, 4e-12], [2.5e-12, 3e-12, 3.5e-12])],
+)
+@pytest.mark.parametrize("force_finite", [False, True])
+def test_r2_constant_conventions_match_sklearn(actual, forecast, force_finite):
+    from n4m.roles import RegressionScores
+
+    profile = "finite" if force_finite else "ieee"
+    with np.errstate(divide="ignore", invalid="ignore"):
+        expected = r2_score(actual, forecast, force_finite=force_finite)
+    actual_score = RegressionScores(constant_target=profile).run(
+        np.asarray(forecast)[:, None], actual
+    )
+    assert_allclose(actual_score["r2_significand"], expected, atol=1e-12, rtol=1e-10)
+    assert actual_score["r2_exponent"] == 0
 
 
 @pytest.mark.parametrize("maximize", [False, True])

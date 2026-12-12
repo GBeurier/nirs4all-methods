@@ -38,7 +38,8 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
+publications:
+  - "https://doi.org/10.1016/0169-7439(93)85002-X"
 notes: "Original n4m heuristic. Apply whole-matrix coefficient shrinkage after SIMPLS, then four simultaneous neighbor-averaging passes on interior coefficients with fixed endpoints. This is post-fit smoothing; the method does not solve a published fused-penalty objective."
 c_surface:
   - "n4m_estimators_fused_sparse_pls_fit"

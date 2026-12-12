@@ -26,7 +26,7 @@ parity:
     - id: "independent_numeric_grid_v1"
       operation: "score"
       kind: "independent_reference"
-      reference: "scikit-learn 1.4.2 mean_squared_error, mean_absolute_error and r2_score(force_finite=False)."
+      reference: "scikit-learn 1.4.2 mean_squared_error, mean_absolute_error and r2_score(force_finite=True)."
       scenario: "Paired continuous vectors of lengths 3, 64 and 257 at magnitude factors 1e-12, 1 and 1e12."
       output: "RMSE, MAE and R² with the ordinary R² exponent equal to zero."
       metric: "Relative tolerance 2e-13, no absolute tolerance, and exact exponent."
@@ -38,7 +38,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "RMSE, MAE and R2 from explicit residuals and deviations around a double-double mean, summed in double-double. Declared numerical domain (nonzero |x| in [2^-256, 2^256], spread <= 2^32), refused outside; R2 NaN when y is constant. Exact dyadic, sweep, offset and boundary checks in cpp/tests/test_group_means.cpp."
+notes: "RMSE, MAE and R2 from explicit residuals and deviations around a double-double mean, summed in double-double. Declared numerical domain (nonzero |x| in [2^-256, 2^256], spread <= 2^32), refused outside; R2 is 1 for a perfectly predicted constant target and 0 otherwise. Select ieee for the scikit-learn force_finite=False convention or undefined for the former NaN convention. Exact dyadic, sweep, offset and boundary checks in cpp/tests/test_group_means.cpp."
 c_surface:
   - "n4m_stats_regression_scores"
 estimator:
@@ -47,6 +47,11 @@ estimator:
   roles: "[generic]"
   inputs:
     y: "required"
+  params:
+    - name: "constant_target"
+      type: "enum"
+      choices: "[finite, ieee, undefined]"
+      default: "finite"
 fq_name: "n4m.stats.regression_scores"
 leaf: "regression_scores"
 legacy_ids:

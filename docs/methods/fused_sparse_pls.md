@@ -19,11 +19,11 @@ Fused sparse PLS (§7)
 
 ### Bibliographic source
 
-Implementation-specific heuristic inspired by fused sparsity; no canonical fused-lasso solver is implemented.
+Original n4m post-fit heuristic built on Sijmen de Jong (1993), *SIMPLS: An alternative approach to partial least squares regression*, Chemometrics and Intelligent Laboratory Systems 18(3), 251–263. https://doi.org/10.1016/0169-7439(93)85002-X.
 
 ### Mathematical principle
 
-The routine delegates to the current group-sparse path with all variables in one group and then applies four fixed passes of neighbour averaging to adjacent coefficient rows. It neither minimizes an L1 plus total-variation objective nor calls the Condat fused-lasso algorithm described in the historical text.
+After SIMPLS and whole-matrix coefficient shrinkage, four fixed passes smooth adjacent coefficient rows. Each pass updates all interior coefficients from the preceding pass and fixes the endpoints. The qualification witness applies the fourth power of the smoothing matrix to the coefficients of R pls::simpls.fit 2.8-5.
 
 ### Appropriate uses
 
@@ -35,7 +35,7 @@ This is four fixed neighbour-averaging passes, not a fused-lasso/total-variation
 
 ### Implementation
 
-`l1_lambda` shrinks the full predictive coefficient matrix as one group before four neighbour-averaging passes. `fusion_lambda` controls a smoothing heuristic, not a converged fused-lasso solution.
+`l1_lambda` shrinks the full predictive coefficient matrix as one group before four neighbour-averaging passes. `fusion_lambda` controls the strength of the n4m smoothing heuristic.
 
 ### Sources and provenance
 

@@ -1319,9 +1319,76 @@
     "language": "Python",
     "implementation": "scikit-learn regression metrics and NumPy moments",
     "basis": "composed-primitives",
-    "draws": "deterministic"
+    "draws": "deterministic",
+    "provenance": "scikit-learn regression losses and NumPy sample moments. R stats::sd independently checks sample SD, sample SEP and their ratio in benchmarks/cross_binding/tests/test_conventions_published.py::test_regression_metrics_published_conventions."
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "r-yardstick-rpd",
+     "language": "R",
+     "implementation": "yardstick::rpd_vec",
+     "version": "1.5.0",
+     "match": [
+      "yardstick::rpd_vec"
+     ],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "divergence": "Divides sample SD by RMSE. The extended rpd_rmse output matches finite unweighted pairs."
+    },
+    {
+     "id": "r-chillr-rpd",
+     "language": "R",
+     "implementation": "chillR::RPD",
+     "version": "0.77",
+     "match": [
+      "chillR::RPD"
+     ],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "divergence": "Divides sample SD by RMSEP. The extended rpd_rmse output matches finite unweighted pairs."
+    },
+    {
+     "id": "r-rchemo-rpd",
+     "language": "R",
+     "implementation": "rchemo::rpd",
+     "version": "0.1.4",
+     "match": [
+      "rchemo::rpd"
+     ],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "divergence": "Divides population SD by RMSEP. The extended rpd_rmse_population output matches finite unweighted pairs."
+    },
+    {
+     "id": "r-mdatools-regres",
+     "language": "R",
+     "implementation": "mdatools::regres",
+     "version": "0.15.0",
+     "match": [
+      "mdatools::regres"
+     ],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "divergence": "Divides sample SD by population SEP. The extended rpd_sep_population output matches finite unweighted pairs."
+    },
+    {
+     "id": "r-caret-postresample",
+     "language": "R",
+     "implementation": "caret::postResample",
+     "version": "6.0-94",
+     "match": [
+      "caret::postResample"
+     ],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "divergence": "Rsquared is squared Pearson correlation. The extended r2_correlation output matches finite unweighted pairs."
+    }
+   ]
   },
   "diagnostics.regression_scores": {
    "stochastic": false,
@@ -1330,7 +1397,8 @@
     "language": "Python",
     "implementation": "sklearn.metrics RMSE, MAE and unmodified R²",
     "basis": "composed-primitives",
-    "draws": "deterministic"
+    "draws": "deterministic",
+    "provenance": "scikit-learn r2_score(force_finite=True) on n >= 2. The explicit IEEE profile reproduces force_finite=False in bindings/python/tests/test_catalog_cluster_statistics.py::test_r2_constant_conventions_match_sklearn."
    },
    "secondaries": [
     {
@@ -1341,8 +1409,9 @@
       "base R RMSE, MAE and unmodified R^2"
      ],
      "evidence": "campaign",
-     "status": "equivalent",
-     "draws": "deterministic"
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Nonconstant targets and finite unweighted paired vectors in the declared input domain."
     }
    ]
   },
@@ -2134,7 +2203,8 @@
     "language": "R",
     "implementation": "kernlab kernelMatrix and pls::plsr on the centered Gram design",
     "basis": "composed-primitives",
-    "draws": "deterministic"
+    "draws": "deterministic",
+    "provenance": "Centered-Gram SIMPLS, retaining the historical catalog ID. R kernlab 0.9-33 kernelMatrix and pls 2.8-5 plsr(method=\"simpls\")."
    },
    "secondaries": [],
    "justified_warnings": [
@@ -2150,6 +2220,35 @@
      ],
      "max_abs_diff": 1.1e-09,
      "evidence": "docs/parity/campaign_divergences.md#kernel-pls"
+    }
+   ]
+  },
+  "models.pls.kernel_rosipal_trejo": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-rchemo-kplsr",
+    "language": "R",
+    "implementation": "rchemo::kplsr",
+    "version": "0.1.4",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Unweighted linear, RBF and polynomial kernel regression with resolved components.",
+    "provenance": "Six held-out cells within budget, max abs 1.44e-13 and max rel 3.13e-13. benchmarks/cross_binding/tests/test_conventions_published.py::test_rosipal_trejo_against_published_packages."
+   },
+   "secondaries": [
+    {
+     "id": "r-bigplsr-rkhs",
+     "language": "R",
+     "implementation": "bigPLSR::pls_fit(algorithm=\"rkhs\", backend=\"arma\")",
+     "version": "0.7.2",
+     "match": [
+      "bigPLSR::pls_fit(algorithm=\"rkhs\", backend=\"arma\")"
+     ],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "divergence": "Keeps the centered Gram fixed and deflates only responses. The response_only compatibility profile reproduces the tested dense fits.",
+     "note": "Six held-out cells are within budget with deflation=response_only. benchmarks/cross_binding/tests/test_conventions_published.py::test_rosipal_trejo_against_published_packages."
     }
    ]
   },
@@ -2374,7 +2473,8 @@
     "language": "R",
     "implementation": "pls::simpls.fit and affine coefficient smoothing",
     "basis": "analytic-witness",
-    "draws": "deterministic"
+    "draws": "deterministic",
+    "provenance": "Original n4m post-fit heuristic. The witness uses pls 2.8-5 SIMPLS as the base fit. The cited Sijmen de Jong (1993) article describes SIMPLS, DOI 10.1016/0169-7439(93)85002-X."
    },
    "secondaries": []
   },
@@ -3428,7 +3528,8 @@
     "language": "Python",
     "implementation": "numpy.corrcoef+numpy.average (VSN)",
     "basis": "analytic-witness",
-    "draws": "deterministic"
+    "draws": "deterministic",
+    "provenance": "Correlation-weighted SNV is the original n4m profile under the historical VSN ID. The cited Rabatel et al. (2020) RANSAC-like method was not replayed. The existing NumPy witness only covers the n4m correlation profile."
    },
    "secondaries": []
   },

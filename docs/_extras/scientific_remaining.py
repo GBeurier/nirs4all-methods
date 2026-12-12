@@ -96,6 +96,30 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "provenance": "https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S; "
         "https://doi.org/10.1016/0169-7439(93)85002-X; " + _REPO + "cpp/src/core/mb_pls.cpp",
     },
+    "models_pls_kernel_rosipal_trejo": _entry(
+        "Rosipal–Trejo kernel PLS",
+        "Roman Rosipal and Leonard J. Trejo (2001), *Kernel Partial Least Squares Regression in "
+        "Reproducing Kernel Hilbert Space*, Journal of Machine Learning Research 2, 97–123. "
+        "https://www.jmlr.org/papers/v2/rosipal01a.html.",
+        "Center the training Gram matrix and targets. Extract a unit score t from the current "
+        "kernel and the iterated response score, deflate the kernel on both sides by I − ttᵀ, "
+        "and deflate the targets on the left. Predict with the training-centered cross-Gram "
+        "matrix, the fitted dual coefficients and the training response mean.",
+        "Nonlinear one- or multi-target calibration with linear, RBF or polynomial kernels.",
+        "Fit stores a dense Gram matrix and prediction needs the retained training rows. "
+        "Rank exhaustion can reduce the effective component count. The profile uses equal "
+        "observation weights and an explicit convergence failure after 500 updates.",
+        "The generic regressor `models.pls.kernel_rosipal_trejo` is exposed in Python as "
+        "`KernelRosipalTrejo` and R as `n4m_kernel_rosipal_trejo`. "
+        "Primary `rchemo::kplsr` 0.1.4 with uniform weights, tol=1e-13 and maxit=500 "
+        "agreed on all six held-out cells within atol 1e-12 + rtol 1e-10 "
+        "(largest absolute difference 1.44e-13). The dense bigPLSR 0.7.2 `rkhs` fit "
+        "keeps the centered Gram fixed. Use `deflation='response_only'` for that "
+        "implementation. It also passes all six held-out cells within the same budget.",
+        "https://www.jmlr.org/papers/v2/rosipal01a.html; "
+        "https://search.r-project.org/CRAN/refmans/rchemo/html/kplsr.html; "
+        + _REPO + "cpp/src/core/kernel_pls.cpp",
+    ),
     "preprocessing_scaling_block_rms": _entry(
         "Train-fitted block RMS scaling",
         "No single canonical paper is asserted for this elementary block scaling rule. "
@@ -1740,24 +1764,20 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         + "cpp/src/core/preprocessing/signal_conversion/to_absorbance.c",
     ),
     "pp_vsn": _entry(
-        "Variable-sorting normalization (VSN-style weighted SNV)",
-        "Rabatel, Marini, Walczak & Roger (2020), *VSN: Variable sorting for normalization*, "
-        "Journal of Chemometrics 34, e3164, https://doi.org/10.1002/cem.3164. The shipped "
-        "correlation-weighted rule is a compact VSN-style implementation, not a claim of full "
-        "paper parity.",
-        "Fit computes each wavelength's absolute correlation across samples with the vector of "
-        "per-spectrum means, floors correlations by `eps`, and normalizes them to weights. "
-        "Transform uses those weights for each row's mean and variance before standardization.",
-        "Emphasizing wavelengths associated with global row-level scatter while performing SNV "
-        "normalization.",
-        "The learned weights can capture chemical or batch structure instead of scatter and "
-        "must be fit within folds. This implementation should not be assumed equivalent to "
-        "other algorithms also called VSN.",
-        "`n4m.transform.scatter.VariableSortingNormalization` wraps `n4m_transform_vsn_*`; "
-        "weight learning and weighted standardization are in `cpp/src/c_api/c_api_advanced.cpp`.",
-        "https://doi.org/10.1002/cem.3164; "
-        + _REPO
-        + "cpp/src/c_api/c_api_advanced.cpp#L560-L635",
+        "Correlation-weighted SNV",
+        "Original n4m weighting variant motivated by Gilles Rabatel, Federico Marini, Beata "
+        "Walczak and Jean-Michel Roger (2020), *VSN: Variable sorting for normalization*, "
+        "Journal of Chemometrics 34(2), e3164. https://doi.org/10.1002/cem.3164.",
+        "Fit computes each wavelength's absolute Pearson correlation across samples with "
+        "the vector of per-spectrum means, floors the weights at `eps`, then normalizes "
+        "them. Transform standardizes each row using the fitted weights.",
+        "Weighting wavelengths associated with global row-level scatter during SNV.",
+        "Fit within each training fold. Correlations can also capture chemical or batch "
+        "structure. The cited article uses a RANSAC-like procedure to learn weights.",
+        "The historical ID `preprocessing.scatter.vsn` and "
+        "`n4m_transform_vsn_*` still run correlation-weighted SNV. The published Rabatel "
+        "procedure awaits the full specification or an independently replayable implementation.",
+        "https://doi.org/10.1002/cem.3164; " + _REPO + "cpp/src/c_api/c_api_advanced.cpp",
     ),
     "pp_wavelet": _entry(
         "Single-level discrete wavelet coefficient transform",
@@ -2056,27 +2076,28 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "diagnostics_regression_metrics": _entry(
         "Regression and NIR prediction metrics",
-        "No single paper defines this API bundle. RPD usage in NIR calibration is reviewed by "
-        "Williams & Sobering (1993); RPIQ by Bellon-Maurel et al. (2010), "
-        "https://doi.org/10.1016/j.trac.2010.07.005. RMSE, MAE, bias, SEP, R², and NRMSE use "
-        "the explicit formulas in the implementation.",
-        "For residuals $e_i=\\hat y_i-y_i$, the API computes RMSE, MAE, mean bias, and "
-        "population SEP $=\\mathrm{sd}(e)$. It also returns "
-        "$RPD=\\mathrm{sd}(y)/SEP$, $RPIQ=IQR(y)/RMSE$, "
-        "$R^2=1-SSE/SST$, and $NRMSE=RMSE/\\bar y$; quartiles use linear interpolation.",
-        "Reporting predictive error, systematic bias, variance-normalized performance, and "
-        "robust range-normalized performance for calibration/validation results.",
-        "RPD/RPIQ depend on the response distribution and cannot be compared blindly across "
-        "populations. NRMSE divides by the signed response mean: it can be negative when that mean is "
-        "negative and its magnitude is unstable near zero (infinite only at exactly zero). RPD/RPIQ "
-        "diverge for perfect predictions. This implementation uses population (`ddof=0`) SEP and SD.",
-        "Python functions `n4m.metrics.scoring.rmse`, `mae`, `bias`, `sep`, `rpd`, `rpiq`, "
-        "`r2`, and `nrmse` wrap the eight "
-        "`n4m_metrics_regression_metrics_<name>` ABI-2 symbols; formulas are in "
-        "`cpp/src/core/utilities/nirs_metrics.c`.",
-        "https://doi.org/10.1016/j.trac.2010.07.005; "
-        + _REPO
-        + "cpp/src/core/utilities/nirs_metrics.c",
+        "Phil C. Williams and Douglas C. Sobering (1993), *Comparison of Commercial Near "
+        "Infrared Transmittance and Reflectance Instruments for Analysis of Whole Grains and "
+        "Seeds*, Journal of Near Infrared Spectroscopy 1(1), 25–32. https://doi.org/10.1255/jnirs.3. "
+        "RPIQ is described by Bellon-Maurel et al. (2010), https://doi.org/10.1016/j.trac.2010.05.006.",
+        "RMSE, MAE and bias average over all residuals. SEP is the sample standard deviation "
+        "of residuals about their mean, and RPD divides the sample target SD by SEP. Both sample "
+        "SDs use n − 1. RPIQ is the target IQR divided by RMSE, using linear quartiles. "
+        "R² is 1 − SSE/SST, with 1 for a perfectly predicted constant target and 0 otherwise.",
+        "Reporting predictive error, systematic bias, and normalized performance in calibration "
+        "and validation. Cross-validation scores use the same definitions.",
+        "Exact predictions give positive infinite RPD and RPIQ. A constant nonzero bias also "
+        "gives infinite RPD for n ≥ 2 because SEP removes bias. Sample SEP is undefined "
+        "for one observation. NRMSE divides by the signed target mean.",
+        "Use `conventions='extended'` for `sd`, `sd_population`, `sep_population`, "
+        "`rpd_population`, `rpd_rmse` (yardstick 1.5.0 and chillR 0.77), `rpd_rmse_population` "
+        "(rchemo 0.1.4), `rpd_sep_population` (mdatools 0.15.0), `rpiq_rmse` (yardstick "
+        "and chillR), and `r2_correlation` (caret 6.0-94 and yardstick). The compatibility "
+        "quotients retain IEEE zero-division semantics except the historical `rpd_population` "
+        "output, which maps a zero SEP to positive infinity. Published package comparisons "
+        "use finite, unweighted pairs and pass atol 1e-12 + rtol 1e-10.",
+        "https://doi.org/10.1255/jnirs.3; https://doi.org/10.1016/j.trac.2010.05.006; "
+        + _REPO + "cpp/src/core/utilities/nirs_metrics.c",
     ),
     "diagnostics_preflight_qualification": _entry(
         "Preflight dataset-qualification diagnostics",
@@ -2521,8 +2542,10 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "returns `N4M_ERR_UNSUPPORTED`. RMSE and MAE have relative errors of order $n\\varepsilon$, "
         "$R^2$ an absolute error of order $n\\varepsilon(1+SSE/SST)$. $R^2$ is published as a "
         "significand times a power of two, so a ratio $SSE/SST\\ge 2^{999}$ (possible inside the "
-        "domain) is reported scaled rather than as $-\\infty$; it is NaN (undefined) when $y$ is "
-        "constant.",
+        "domain) is reported scaled. For a constant response, the default gives 1 for exact "
+        "predictions and 0 otherwise. The `ieee` option gives scikit-learn's `force_finite=False` "
+        "convention including NaN for singleton scores. The `undefined` option preserves "
+        "the historical constant-target NaN convention.",
         "The ABI-2 symbol `n4m_stats_regression_scores` in `n4m/metrics.h` is implemented in "
         "`cpp/src/c_api/c_api_preflight.cpp` and wrapped in JS/WASM by `statsRegressionScores`. "
         "`cpp/tests/test_group_means.cpp` checks exact dyadic scores, scale sweeps, a $2^{52}$ "

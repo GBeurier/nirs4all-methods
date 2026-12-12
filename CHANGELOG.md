@@ -21,6 +21,14 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
 
 ### Added
 
+- Rosipal–Trejo kernel PLS in `models.pls.kernel_rosipal_trejo`. Its NIPALS
+  fit deflates the centered Gram matrix on both sides. Select
+  `deflation="response_only"` for the dense bigPLSR 0.7.2 convention. The
+  existing `models.pls.kernel` ID continues to select centered-Gram SIMPLS.
+- An extended regression metric profile exposes population SD and SEP, RPD
+  using RMSE or population SEP, and squared-correlation R². Regression scores
+  offer explicit IEEE and historical NaN conventions for constant targets.
+
 - EPO from a difference matrix (Roger, Chauchard and Bellon-Maurel 2003),
   ABI 2.29: `n4m_domain_adaptation_epo_fit_groups`,
   `n4m_domain_adaptation_epo_fit_differences` and
@@ -53,6 +61,13 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
   `n4m_feature_selection_uve_select` and `n4m_feature_selection_emcuve_select`.
 
 ### Changed
+
+- Regression metrics and pooled cross-validation use sample SD and
+  bias-corrected sample SEP for RPD, without an epsilon floor. Perfect
+  prediction produces positive infinite RPD and RPIQ. Both diagnostic
+  entry points use finite constant-target R² by default.
+- Identify the historical VSN profile as correlation-weighted SNV and
+  cite the SIMPLS basis of the original n4m fused sparse PLS heuristic.
 
 - Robust Mahalanobis now defaults to the Rousseeuw–Van Driessen 1999
   FAST-MCD profile, including nested extensions, exact fits and the

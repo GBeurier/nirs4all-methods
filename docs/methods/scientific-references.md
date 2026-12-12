@@ -2,7 +2,7 @@
 
 This generated index covers the scientific records rendered in the method pages. It complements the [lossless historical bibliography](../bibliography.md): the records below retain their source text and DOI/URL provenance, but no new BibTeX is emitted without a separately reviewed structured source.
 
-- Curated records: **264**
+- Curated records: **265**
 - Required fields: bibliographic source, principle, uses, limits, implementation, and provenance.
 - Links are checked for offline DOI/URL syntax by this generator; they are not network-fetched.
 
@@ -21,8 +21,8 @@ This generated index covers the scientific records rendered in the method pages.
 - `docs/_extras/methods_bibliography.py` — SHA-256 `6ee72c9328df6c35ab6230f8a0860b0e6fb0919335c9ae3d078c1b29e442e16b`
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `19695105a60fa5e2901a23f4587a56490afa22f033774950ca8645de24063603`
-- `docs/_extras/scientific_legacy.py` — SHA-256 `262bd1bd0b13db1b0251be6be99bb0341d63ce02f81eb6e53b62067ce8bbe47a`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `7db30b6bcc4282ae792fcbb85cc38e955daad4c037a95806bf72d36630d9b055`
+- `docs/_extras/scientific_legacy.py` — SHA-256 `d0ae93ef1757806e4f22f24df80c616f6f689417c10b067183521d6599f792b0`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `c77b987b51e5bef6d4dfaef31eb873f88b13c31b914ea2d256023afc86a34781`
 
 ## References by documentation page
 
@@ -584,9 +584,9 @@ This kernel bundle has no single canonical paper. The noise proxy smooths with t
 
 ### [`diagnostics_regression_metrics`](diagnostics_regression_metrics.md) — Regression and NIR prediction metrics
 
-No single paper defines this API bundle. RPD usage in NIR calibration is reviewed by Williams & Sobering (1993); RPIQ by Bellon-Maurel et al. (2010), https://doi.org/10.1016/j.trac.2010.07.005. RMSE, MAE, bias, SEP, R², and NRMSE use the explicit formulas in the implementation.
+Phil C. Williams and Douglas C. Sobering (1993), *Comparison of Commercial Near Infrared Transmittance and Reflectance Instruments for Analysis of Whole Grains and Seeds*, Journal of Near Infrared Spectroscopy 1(1), 25–32. https://doi.org/10.1255/jnirs.3. RPIQ is described by Bellon-Maurel et al. (2010), https://doi.org/10.1016/j.trac.2010.05.006.
 
-**Provenance:** https://doi.org/10.1016/j.trac.2010.07.005; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/utilities/nirs_metrics.c
+**Provenance:** https://doi.org/10.1255/jnirs.3; https://doi.org/10.1016/j.trac.2010.05.006; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/utilities/nirs_metrics.c
 
 ### [`diagnostics_regression_scores`](diagnostics_regression_scores.md) — RMSE, MAE and R² from explicit residuals
 
@@ -688,7 +688,7 @@ No single paper defines this four-rule facade. IQR fences, z scores, percentiles
 
 ### [`fused_sparse_pls`](fused_sparse_pls.md) — Fused-sparse PLS
 
-Implementation-specific heuristic inspired by fused sparsity; no canonical fused-lasso solver is implemented.
+Original n4m post-fit heuristic built on Sijmen de Jong (1993), *SIMPLS: An alternative approach to partial least squares regression*, Chemometrics and Intelligent Laboratory Systems 18(3), 251–263. https://doi.org/10.1016/0169-7439(93)85002-X.
 
 **Provenance:** Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
@@ -742,9 +742,9 @@ Yun, Y. H., Wang, W. T., Tan, M. L., Liang, Y. Z., Li, H. D., Cao, D. S., Lu, H.
 
 **Provenance:** Current implementation: [cpp/src/core/iriv_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/iriv_selection.cpp).
 
-### [`kernel_pls_rbf`](kernel_pls_rbf.md) — Kernel PLS (Rosipal & Trejo 2001)
+### [`kernel_pls_rbf`](kernel_pls_rbf.md) — Centered-Gram SIMPLS
 
-Rosipal, R. & Trejo, L. J. (2001). *Kernel partial least squares regression in reproducing kernel Hilbert space*. Journal of Machine Learning Research 2, 97–123. Verified primary link: [https://www.jmlr.org/papers/v2/rosipal01a.html](https://www.jmlr.org/papers/v2/rosipal01a.html).
+Sijmen de Jong (1993). *SIMPLS: An alternative approach to partial least squares regression*. Chemometrics and Intelligent Laboratory Systems 18(3), 251–263. https://doi.org/10.1016/0169-7439(93)85002-X.
 
 **Provenance:** Current implementation: [cpp/src/core/kernel_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/kernel_pls.cpp).
 
@@ -825,6 +825,12 @@ No canonical paper defines this n4m moment-stack product route; its implementati
 Implementation-specific compact architecture; no single canonical paper is asserted. Its components follow standard references: LeCun, Bottou, Bengio & Haffner (1998), *Gradient-based learning applied to document recognition*, Proceedings of the IEEE 86, 2278-2324, https://doi.org/10.1109/5.726791 (convolution and backpropagation); Kingma & Ba (2015), *Adam: a method for stochastic optimization*, https://arxiv.org/abs/1412.6980; Loshchilov & Hutter (2019), *Decoupled weight decay regularization*, https://arxiv.org/abs/1711.05101. No deep-learning framework parity is claimed.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/neural/multibranch_network.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/neural_adapters.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/models.neural.multibranch_regressor.yaml; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_multibranch_regressor.cpp
+
+### [`models_pls_kernel_rosipal_trejo`](models_pls_kernel_rosipal_trejo.md) — Rosipal–Trejo kernel PLS
+
+Roman Rosipal and Leonard J. Trejo (2001), *Kernel Partial Least Squares Regression in Reproducing Kernel Hilbert Space*, Journal of Machine Learning Research 2, 97–123. https://www.jmlr.org/papers/v2/rosipal01a.html.
+
+**Provenance:** https://www.jmlr.org/papers/v2/rosipal01a.html; https://search.r-project.org/CRAN/refmans/rchemo/html/kplsr.html; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/kernel_pls.cpp
 
 ### [`models_pls_pls_regression`](models_pls_pls_regression.md) — PLS regression with a selectable solver
 
@@ -1282,11 +1288,11 @@ Beer (1852), *Bestimmung der Absorption des rothen Lichts in farbigen Flüssigke
 
 **Provenance:** https://doi.org/10.1002/andp.18521620505; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/signal_conversion/to_absorbance.c
 
-### [`pp_vsn`](pp_vsn.md) — Variable-sorting normalization (VSN-style weighted SNV)
+### [`pp_vsn`](pp_vsn.md) — Correlation-weighted SNV
 
-Rabatel, Marini, Walczak & Roger (2020), *VSN: Variable sorting for normalization*, Journal of Chemometrics 34, e3164, https://doi.org/10.1002/cem.3164. The shipped correlation-weighted rule is a compact VSN-style implementation, not a claim of full paper parity.
+Original n4m weighting variant motivated by Gilles Rabatel, Federico Marini, Beata Walczak and Jean-Michel Roger (2020), *VSN: Variable sorting for normalization*, Journal of Chemometrics 34(2), e3164. https://doi.org/10.1002/cem.3164.
 
-**Provenance:** https://doi.org/10.1002/cem.3164; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L560-L635
+**Provenance:** https://doi.org/10.1002/cem.3164; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
 ### [`pp_wavelet`](pp_wavelet.md) — Single-level discrete wavelet coefficient transform
 

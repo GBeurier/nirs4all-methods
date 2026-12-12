@@ -12,6 +12,7 @@
 
 #include "core/common/matrix_view.hpp"
 #include "core/common/status.hpp"
+#include "core/utilities/nirs_metrics.h"
 
 namespace {
 
@@ -86,22 +87,6 @@ constexpr double kEps = std::numeric_limits<double>::epsilon();
     return N4M_OK;
 }
 
-[[nodiscard]] double percentile_linear(std::vector<double> sorted,
-                                       double probability) {
-    std::sort(sorted.begin(), sorted.end());
-    if (sorted.empty()) {
-        return 0.0;
-    }
-    if (sorted.size() == 1U) {
-        return sorted[0];
-    }
-    const double position = probability * static_cast<double>(sorted.size() - 1U);
-    const std::size_t lo = static_cast<std::size_t>(std::floor(position));
-    const std::size_t hi = std::min(lo + 1U, sorted.size() - 1U);
-    const double frac = position - static_cast<double>(lo);
-    return sorted[lo] * (1.0 - frac) + sorted[hi] * frac;
-}
-
 }  // namespace
 
 namespace n4m::core {
@@ -146,41 +131,39 @@ n4m_status_t compute_regression_metrics(Context& ctx,
         double sum_pred = 0.0;
         double sum_error = 0.0;
         double sum_abs_error = 0.0;
-        double sum_squared_error = 0.0;
+        const auto count = static_cast<std::int64_t>(n);
+        const auto sums = n4m_regression_sums_impl(y_true.data(), y_pred.data(), count);
         for (std::size_t i = 0; i < n; ++i) {
             const double error = y_pred[i] - y_true[i];
             sum_true += y_true[i];
             sum_pred += y_pred[i];
             sum_error += error;
             sum_abs_error += std::fabs(error);
-            sum_squared_error += error * error;
         }
         const double mean_true = sum_true * inv_n;
         const double mean_pred = sum_pred * inv_n;
 
-        double tss = 0.0;
         double pred_ss = 0.0;
         double pred_true_cov = 0.0;
         for (std::size_t i = 0; i < n; ++i) {
             const double centered_true = y_true[i] - mean_true;
             const double centered_pred = y_pred[i] - mean_pred;
-            tss += centered_true * centered_true;
             pred_ss += centered_pred * centered_pred;
             pred_true_cov += centered_pred * centered_true;
         }
 
-        const double rmse = std::sqrt(sum_squared_error * inv_n);
+        const double rmse = std::sqrt(sums.sse / static_cast<double>(count));
         const double mae = sum_abs_error * inv_n;
         const double bias = sum_error * inv_n;
-        const double r2 = (tss <= kEps)
-            ? ((sum_squared_error <= kEps) ? 1.0 : 0.0)
-            : (1.0 - sum_squared_error / tss);
+        const double r2 = n4m_metric_r2_from_sums(sums.sse, sums.target_ss);
         const double slope = (pred_ss <= kEps) ? 0.0 : (pred_true_cov / pred_ss);
         const double intercept = mean_true - slope * mean_pred;
-        const double stddev = (n > 1U) ? std::sqrt(tss / static_cast<double>(n - 1U)) : 0.0;
-        const double q1 = percentile_linear(y_true, 0.25);
-        const double q3 = percentile_linear(y_true, 0.75);
-        const double ratio_denominator = std::max(rmse, kEps);
+        double rpiq = 0.0;
+        status = n4m_metric_rpiq_impl(y_true.data(), y_pred.data(), count, &rpiq);
+        if (status != N4M_OK) {
+            ctx.set_error("could not compute regression RPIQ");
+            return status;
+        }
 
         out.rows = observed.rows;
         out.cols = observed.cols;
@@ -192,8 +175,8 @@ n4m_status_t compute_regression_metrics(Context& ctx,
         out.q2 = r2;
         out.slope = slope;
         out.intercept = intercept;
-        out.rpd = stddev / ratio_denominator;
-        out.rpiq = (q3 - q1) / ratio_denominator;
+        out.rpd = n4m_metric_rpd_from_sums(sums, count);
+        out.rpiq = rpiq;
         return N4M_OK;
     } catch (const std::bad_alloc&) {
         ctx.set_error("out of memory while computing regression metrics");

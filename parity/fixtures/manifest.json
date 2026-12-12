@@ -96,19 +96,19 @@
       "sha256": "36c30750bf5c25155e59c60fbae47e8f7ff1aef616e674c81503d55c6f46698c"
     },
     "synthetic_component_cv_simpls_pls2_v1": {
-      "bytes": 6164,
+      "bytes": 6163,
       "path": "synthetic_component_cv_simpls_pls2_v1.json",
-      "sha256": "2348e13ca13082e948afda4df34832483efdd81db70a48ced41137421243fd4a"
+      "sha256": "ca0ca6c3f88dbd64d16d1d50d35733d886493aea1cb0cd3c69fdc4111f8024ca"
     },
     "synthetic_cv_kfold_nipals_pls1_v1": {
-      "bytes": 4307,
+      "bytes": 4306,
       "path": "synthetic_cv_kfold_nipals_pls1_v1.json",
-      "sha256": "47cf3f9a95034f2e5fe8ffc078a7b547d8eb373507ce67c557c35567dc5528d4"
+      "sha256": "b211bef59c8f204e83104da2f31134e4725816668891465001923d0efa8bef62"
     },
     "synthetic_cv_kfold_nipals_pls2_v1": {
       "bytes": 6582,
       "path": "synthetic_cv_kfold_nipals_pls2_v1.json",
-      "sha256": "a2ed7a471ebca9f6129bdab4756a47ae6f680f51b17ce17e31be6703a740509a"
+      "sha256": "d289107522ad8158375eb4a849db7676bc58bcd490b198ab2fc5602decf2370a"
     },
     "synthetic_emcuve_pls_ensemble_v1": {
       "bytes": 13591,
@@ -121,9 +121,9 @@
       "sha256": "eac94a7a067fa186f30620a15bf3aadab5ddc49a01c2dda7dda648e32417b398"
     },
     "synthetic_interval_selection_moving_window_v1": {
-      "bytes": 11170,
+      "bytes": 11174,
       "path": "synthetic_interval_selection_moving_window_v1.json",
-      "sha256": "6848668039c3f0b3d8f9ef96ab159f6844c345364377ea15c41eaff8a67479c1"
+      "sha256": "84d177b263901e84830b57c3601179e7d33eb79b84370545b482747687ba862d"
     },
     "synthetic_ipw_pls_reweighted_v1": {
       "bytes": 16818,
@@ -151,9 +151,9 @@
       "sha256": "30f1891a4be4297cb364204e0027d0741350d5fa270386d2908e765d6cedb5b8"
     },
     "synthetic_metrics_regression_v1": {
-      "bytes": 1871,
+      "bytes": 1870,
       "path": "synthetic_metrics_regression_v1.json",
-      "sha256": "ccbf602742a1f9b9df3f086aeb78ba4573fe4180b57d417c2bbc43a61975d9c7"
+      "sha256": "42f29ff6942a32fb61841007cf9966a2d7a873fd406f54d048ccd4ff31da4985"
     },
     "synthetic_opls_da_binary_v1": {
       "bytes": 11376,

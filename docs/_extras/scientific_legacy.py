@@ -817,7 +817,10 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
  'fused_sparse_pls': {'implementation': '`l1_lambda` shrinks the full predictive coefficient matrix '
                                         'as one group before four neighbour-averaging passes. '
                                         '`fusion_lambda` controls the strength of the n4m smoothing heuristic.',
-                      'paper': 'Original n4m post-fit heuristic inspired by fused sparsity.',
+                      'paper': 'Original n4m post-fit heuristic built on Sijmen de Jong (1993), '
+                               '*SIMPLS: An alternative approach to partial least squares regression*, '
+                               'Chemometrics and Intelligent Laboratory Systems 18(3), 251–263. '
+                               'https://doi.org/10.1016/0169-7439(93)85002-X.',
                       'principle': 'After SIMPLS and whole-matrix coefficient shrinkage, four fixed passes '
                                    'smooth adjacent coefficient rows. Each pass updates all interior '
                                    'coefficients from the preceding pass and fixes the endpoints. '
@@ -987,10 +990,10 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                     'limitations': 'Prediction needs all training rows, costs O(n_train*n_new), and '
                                    'training stores an O(n_train^2) Gram matrix; kernel parameters '
                                    'require nested validation.\n\n'
-                                   'The estimator is PLS on the Gram design, not the algorithm of '
-                                   'Rosipal & Trejo (2001), so a result obtained with the latter '
-                                   '(for example `bigPLSR::pls_fit(algorithm = "rkhs")` 0.7.2) is not a '
-                                   'reference for this method. Scoped observation, kept apart from the '
+                                   'The stable catalog ID is `models.pls.kernel`. The separate bilateral-deflation fit follows '
+                                   'Rosipal & Trejo (2001) as `models.pls.kernel_rosipal_trejo`. Results from it '
+                                   '(for example `bigPLSR::pls_fit(algorithm = "rkhs")` 0.7.2) differ from the '
+                                   'centered-Gram SIMPLS results. Scoped observation from the '
                                    'SDK comparison table: on the four archived kernel scopes '
                                    '(72 × 12 and 48 × 64 calibration rows; RBF with 1 component, '
                                    'polynomial with 2 components) the predictions of the portable C++ '
@@ -1007,10 +1010,10 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                    '(https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md) '
                                    '(*MIR-PLS, fused sparse PLS and kernel PLS references*) and '
                                    '`benchmarks/cross_binding/kernel_pls_controls.py`.',
-                    'paper': 'Rosipal, R. & Trejo, L. J. (2001). *Kernel partial least squares '
-                             'regression in reproducing kernel Hilbert space*. Journal of Machine '
-                             'Learning Research 2, 97–123. Verified primary link: '
-                             '[https://www.jmlr.org/papers/v2/rosipal01a.html](https://www.jmlr.org/papers/v2/rosipal01a.html).',
+                    'title': 'Centered-Gram SIMPLS',
+                    'paper': 'Sijmen de Jong (1993). *SIMPLS: An alternative approach to partial '
+                             'least squares regression*. Chemometrics and Intelligent Laboratory '
+                             'Systems 18(3), 251–263. https://doi.org/10.1016/0169-7439(93)85002-X.',
                     'principle': 'Kernel PLS here is ordinary partial least squares fitted on the '
                                  'centred Gram matrix. With training rows $x_1, \\dots, x_n$, '
                                  '$K_{ij} = k(x_i, x_j)$ and $J$ the all-ones matrix, the centred '

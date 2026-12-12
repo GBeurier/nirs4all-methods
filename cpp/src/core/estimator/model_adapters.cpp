@@ -153,11 +153,11 @@ class CoreRegressor : public Adapter {
     std::int64_t n_outputs_ = 0;
 };
 
-// Non-linear kernel PLS: SIMPLS on the centered training Gram matrix; new
-// rows are predicted from their kernel against the retained training rows.
+// Both kernel PLS fits predict with a centered kernel against the retained training rows.
 class KernelPlsRegressor final : public CoreRegressor {
   public:
-    KernelPlsRegressor() : CoreRegressor(N4M_CAP_RETAINS_TRAINING_ROWS) {}
+    explicit KernelPlsRegressor(bool rosipal_trejo)
+        : CoreRegressor(N4M_CAP_RETAINS_TRAINING_ROWS), rosipal_trejo_(rosipal_trejo) {}
 
   protected:
     n4m_status_t fit_kernel(core::Context& ctx, const Params& params,
@@ -167,7 +167,12 @@ class KernelPlsRegressor final : public CoreRegressor {
         return core::fit_kernel_pls(ctx, cfg,
                                     static_cast<core::KernelType>(params.get_int("kernel")),
                                     params.get_double("gamma"), params.get_double("coef0"),
-                                    to_i32(params.get_int("degree")), *in.X, *in.Y, model_);
+                                    to_i32(params.get_int("degree")), *in.X, *in.Y, model_,
+                                    rosipal_trejo_
+                                        ? (params.get_int("deflation") == 0
+                                               ? core::KernelPlsFit::Bilateral
+                                               : core::KernelPlsFit::ResponseOnly)
+                                        : core::KernelPlsFit::GramSimpls);
     }
     n4m_status_t predict_kernel(core::Context& ctx, const n4m_matrix_view_t& X,
                                 std::vector<double>& out) const override {
@@ -213,6 +218,7 @@ class KernelPlsRegressor final : public CoreRegressor {
     }
 
   private:
+    bool rosipal_trejo_;
     core::KernelPlsResult model_;
 };
 
@@ -615,7 +621,11 @@ FittedKernel<T> transfer_map(n4m_status_t (*apply)(const T&, const n4m_matrix_vi
 }  // namespace
 
 std::unique_ptr<Adapter> make_kernel_pls(const MethodSpec&) {
-    return std::make_unique<KernelPlsRegressor>();
+    return std::make_unique<KernelPlsRegressor>(false);
+}
+
+std::unique_ptr<Adapter> make_kernel_pls_rosipal_trejo(const MethodSpec&) {
+    return std::make_unique<KernelPlsRegressor>(true);
 }
 
 std::unique_ptr<Adapter> make_gpr_pls(const MethodSpec&) {

@@ -129,7 +129,7 @@ n4m_status_t run_holm_adjust(n4m_context_t* ctx, const Params&, const FitInputs&
 
 // X holds the predictions and y the reference values (as regression_metrics).
 // R^2 is published as the kernel returns it: significand * 2^exponent.
-n4m_status_t run_regression_scores(n4m_context_t* ctx, const Params&, const FitInputs& in,
+n4m_status_t run_regression_scores(n4m_context_t* ctx, const Params& params, const FitInputs& in,
                                    n4m_method_result_t** out) {
     std::vector<double> predicted, reference;
     n4m_status_t st = column_of(ctx, *in.X, "X", predicted);
@@ -142,6 +142,15 @@ n4m_status_t run_regression_scores(n4m_context_t* ctx, const Params&, const FitI
     auto result = std::make_unique<n4m_method_result_s>();
     result->set_scalar("rmse", four[0]);
     result->set_scalar("mae", four[1]);
+    const auto convention = params.get_int("constant_target");
+    if (convention != 0 &&
+        std::all_of(reference.begin(), reference.end(),
+                    [&](double value) { return value == reference.front(); })) {
+        const bool perfect = reference == predicted;
+        four[2] = (convention == 1 && reference.size() > 1 && !perfect)
+            ? -std::numeric_limits<double>::infinity()
+            : std::numeric_limits<double>::quiet_NaN();
+    }
     result->set_scalar("r2_significand", four[2]);
     result->set_scalar("r2_exponent", four[3]);
     return finish(std::move(result), out);

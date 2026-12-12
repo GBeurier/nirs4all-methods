@@ -52,7 +52,7 @@ def test_regression_metrics_live_sklearn_numpy(seed, rows, errors, record_proper
         prediction = truth.copy()
     rmse = root_mean_squared_error(truth, prediction)
     residual = prediction - truth
-    sep = residual.std()
+    sep = residual.std(ddof=1)
     q1, q3 = np.quantile(truth, [0.25, 0.75])
     expected = np.array(
         [
@@ -60,7 +60,7 @@ def test_regression_metrics_live_sklearn_numpy(seed, rows, errors, record_proper
             mean_absolute_error(truth, prediction),
             residual.mean(),
             sep,
-            truth.std() / sep if sep else np.inf,
+            truth.std(ddof=1) / sep if sep else np.inf,
             (q3 - q1) / rmse if rmse else np.inf,
             r2_score(truth, prediction),
             rmse / truth.mean(),

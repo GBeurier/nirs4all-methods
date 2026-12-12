@@ -28,7 +28,7 @@ parity:
   references: []
   tolerances: []
   profiles:
-    - id: "numerical_witness_v1"
+    - id: "correlation_weighted_snv"
       operation: "fit_transform"
       kind: "analytic_witness"
       reference: "Closed-form weights proportional to [1, 1, eps] from two perfectly correlated columns and one constant column."
@@ -51,7 +51,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "Added in Phase-B ABI reconciliation \u2014 exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md)."
+notes: "Correlation-weighted SNV is the n4m-original profile reached through this historical ID and the existing VSN ABI. The Rabatel et al. (2020) RANSAC-like weighting rule has DOI 10.1002/cem.3164 and requires its own implementation."
 c_surface:
   - "n4m_transform_vsn_create"
   - "n4m_transform_vsn_destroy"

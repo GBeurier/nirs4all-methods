@@ -2845,12 +2845,15 @@ NativeMethod.register("diagnostics.pls_monitoring", PLSMonitoring);
 
 /** Parameters of RegressionMetrics; unset values take the native defaults. */
 export interface RegressionMetricsParams {
+    /** Default "standard". */
+    conventions?: "standard" | "extended";
 }
 
 /** Native `diagnostics.regression_metrics` (generic). Required inputs: y. */
 export class RegressionMetrics extends NativeProcedure implements Procedure {
     readonly methodId = "diagnostics.regression_metrics";
     readonly paramTypes = {
+        conventions: "enum",
     } as const;
 
     constructor(params: RegressionMetricsParams = {}) {
@@ -2866,12 +2869,15 @@ NativeMethod.register("diagnostics.regression_metrics", RegressionMetrics);
 
 /** Parameters of RegressionScores; unset values take the native defaults. */
 export interface RegressionScoresParams {
+    /** Default "finite". */
+    constant_target?: "finite" | "ieee" | "undefined";
 }
 
 /** Native `diagnostics.regression_scores` (generic). Required inputs: y. */
 export class RegressionScores extends NativeProcedure implements Procedure {
     readonly methodId = "diagnostics.regression_scores";
     readonly paramTypes = {
+        constant_target: "enum",
     } as const;
 
     constructor(params: RegressionScoresParams = {}) {
@@ -4053,6 +4059,45 @@ export class KernelPLS extends NativeEstimator implements Regressor {
     }
 }
 NativeMethod.register("models.pls.kernel", KernelPLS);
+
+/** Parameters of KernelRosipalTrejo; unset values take the native defaults. */
+export interface KernelRosipalTrejoParams {
+    /** Default 2. */
+    n_components?: number;
+    /** Default "rbf". */
+    kernel?: "linear" | "rbf" | "polynomial";
+    /** Default 0. */
+    gamma?: number;
+    /** Default 1. */
+    coef0?: number;
+    /** Default 3. */
+    degree?: number;
+    /** Default "bilateral". */
+    deflation?: "bilateral" | "response_only";
+}
+
+/** Native `models.pls.kernel_rosipal_trejo` (regressor). */
+export class KernelRosipalTrejo extends NativeEstimator implements Regressor {
+    readonly methodId = "models.pls.kernel_rosipal_trejo";
+    readonly paramTypes = {
+        n_components: "int",
+        kernel: "enum",
+        gamma: "double",
+        coef0: "double",
+        degree: "int",
+        deflation: "enum",
+    } as const;
+
+    constructor(params: KernelRosipalTrejoParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    predict(X: Matrix): Matrix {
+        return this.predictMatrix(X);
+    }
+}
+NativeMethod.register("models.pls.kernel_rosipal_trejo", KernelRosipalTrejo);
 
 /** Parameters of OPLS; unset values take the native defaults. */
 export interface OPLSParams {

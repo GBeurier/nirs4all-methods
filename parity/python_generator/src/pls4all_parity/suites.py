@@ -817,13 +817,15 @@ def _regression_metrics_expected(Y_true: np.ndarray, Y_pred: np.ndarray) -> dict
     pred_ss = float(np.sum((flat_pred - mean_pred) ** 2))
     pred_true_cov = float(np.sum((flat_pred - mean_pred) * (flat_true - mean_true)))
     rmse = float(np.sqrt(sse / float(n)))
-    r2 = 1.0 if (tss <= eps and sse <= eps) else (0.0 if tss <= eps else 1.0 - sse / tss)
+    r2 = (1.0 if sse == 0.0 else 0.0) if tss == 0.0 else 1.0 - sse / tss
     slope = 0.0 if pred_ss <= eps else pred_true_cov / pred_ss
     intercept = mean_true - slope * mean_pred
-    stddev = float(np.sqrt(tss / float(n - 1))) if n > 1 else 0.0
+    sd = float(flat_true.std(ddof=1)) if n > 1 else math.nan
+    sep = float(flat_error.std(ddof=1)) if n > 1 else math.nan
+    rpd = math.inf if sep == 0.0 or sse == 0.0 else sd / sep
     q1 = _percentile_linear(flat_true, 0.25)
     q3 = _percentile_linear(flat_true, 0.75)
-    ratio_denominator = max(rmse, eps)
+    rpiq = math.inf if rmse == 0.0 else (q3 - q1) / rmse
     values = [
         rmse,
         float(np.mean(np.abs(flat_error))),
@@ -832,8 +834,8 @@ def _regression_metrics_expected(Y_true: np.ndarray, Y_pred: np.ndarray) -> dict
         r2,
         slope,
         intercept,
-        stddev / ratio_denominator,
-        (q3 - q1) / ratio_denominator,
+        rpd,
+        rpiq,
     ]
     return {
         "metrics": {

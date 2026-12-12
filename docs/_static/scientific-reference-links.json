@@ -1683,11 +1683,19 @@
       "links": [
         {
           "kind": "doi",
-          "value": "10.1016/j.trac.2010.07.005"
+          "value": "10.1016/j.trac.2010.05.006"
+        },
+        {
+          "kind": "doi",
+          "value": "10.1255/jnirs.3"
         },
         {
           "kind": "url",
-          "value": "https://doi.org/10.1016/j.trac.2010.07.005"
+          "value": "https://doi.org/10.1016/j.trac.2010.05.006"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1255/jnirs.3"
         },
         {
           "kind": "url",
@@ -2023,6 +2031,14 @@
     {
       "links": [
         {
+          "kind": "doi",
+          "value": "10.1016/0169-7439(93)85002-X"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1016/0169-7439(93)85002-X"
+        },
+        {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp"
         }
@@ -2172,12 +2188,16 @@
     {
       "links": [
         {
-          "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/kernel_pls.cpp"
+          "kind": "doi",
+          "value": "10.1016/0169-7439(93)85002-X"
         },
         {
           "kind": "url",
-          "value": "https://www.jmlr.org/papers/v2/rosipal01a.html"
+          "value": "https://doi.org/10.1016/0169-7439(93)85002-X"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/kernel_pls.cpp"
         }
       ],
       "page": "kernel_pls_rbf"
@@ -2565,6 +2585,23 @@
         }
       ],
       "page": "models_neural_multibranch_regressor"
+    },
+    {
+      "links": [
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/kernel_pls.cpp"
+        },
+        {
+          "kind": "url",
+          "value": "https://search.r-project.org/CRAN/refmans/rchemo/html/kplsr.html"
+        },
+        {
+          "kind": "url",
+          "value": "https://www.jmlr.org/papers/v2/rosipal01a.html"
+        }
+      ],
+      "page": "models_pls_kernel_rosipal_trejo"
     },
     {
       "links": [
@@ -3904,7 +3941,7 @@
         },
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L560-L635"
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp"
         }
       ],
       "page": "pp_vsn"
@@ -5165,7 +5202,7 @@
     "docs/_extras/methods_bibliography.py": "6ee72c9328df6c35ab6230f8a0860b0e6fb0919335c9ae3d078c1b29e442e16b",
     "docs/_extras/scientific_aom.py": "1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf",
     "docs/_extras/scientific_augmentation_filter_split.py": "19695105a60fa5e2901a23f4587a56490afa22f033774950ca8645de24063603",
-    "docs/_extras/scientific_legacy.py": "262bd1bd0b13db1b0251be6be99bb0341d63ce02f81eb6e53b62067ce8bbe47a",
-    "docs/_extras/scientific_remaining.py": "7db30b6bcc4282ae792fcbb85cc38e955daad4c037a95806bf72d36630d9b055"
+    "docs/_extras/scientific_legacy.py": "d0ae93ef1757806e4f22f24df80c616f6f689417c10b067183521d6599f792b0",
+    "docs/_extras/scientific_remaining.py": "c77b987b51e5bef6d4dfaef31eb873f88b13c31b914ea2d256023afc86a34781"
   }
 }

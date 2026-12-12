@@ -1,15 +1,4 @@
 /* SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later */
-/*
- * NIRS regression metrics. Mirror of nirs4all.core.metrics._eval_single.
- *
- * All accumulators are double precision. The reference Python implementation
- * uses NumPy reductions; we keep the same evaluation order (i.e. mean and
- * std are computed in one forward pass with two accumulators) so the floating
- * point shape matches.
- *
- * "std" is the population (ddof=0) standard deviation, matching np.std(...).
- */
-
 #include "nirs_metrics.h"
 
 #include <math.h>
@@ -72,32 +61,74 @@ n4m_status_t n4m_metric_bias_impl(const double* y_true, const double* y_pred,
     return N4M_OK;
 }
 
-static double compute_std(const double* y, int64_t n) {
-    double sum = 0.0;
-    for (int64_t i = 0; i < n; ++i) sum += y[i];
-    const double mean = sum / (double)n;
-    double sq_dev = 0.0;
+n4m_regression_sums n4m_regression_sums_impl(const double* y_true, const double* y_pred,
+                                           int64_t n) {
+    // Shift by the first value before accumulating either mean. An exactly
+    // constant target or residual then has exactly zero dispersion.
+    const double y0 = y_true[0];
+    const double e0 = y_pred[0] - y0;
+    double y_sum = 0.0;
+    double e_sum = 0.0;
+    n4m_regression_sums sums = {0.0, 0.0, 0.0};
     for (int64_t i = 0; i < n; ++i) {
-        const double d = y[i] - mean;
-        sq_dev += d * d;
+        const double e = y_pred[i] - y_true[i];
+        y_sum += y_true[i] - y0;
+        e_sum += e - e0;
+        sums.sse += e * e;
     }
-    return sqrt(sq_dev / (double)n);
+    const double mean_y = y_sum / (double)n;
+    const double mean_e = e_sum / (double)n;
+    for (int64_t i = 0; i < n; ++i) {
+        const double y = (y_true[i] - y0) - mean_y;
+        const double e = ((y_pred[i] - y_true[i]) - e0) - mean_e;
+        sums.target_ss += y * y;
+        sums.residual_ss += e * e;
+    }
+    return sums;
+}
+
+double n4m_metric_sd_from_ss(double centered_ss, int64_t n, int ddof) {
+    return n > ddof ? sqrt(centered_ss / (double)(n - ddof)) : nan("");
+}
+
+double n4m_metric_rpd_from_sums(n4m_regression_sums sums, int64_t n) {
+    if (sums.residual_ss == 0.0 && (n > 1 || sums.sse == 0.0)) return HUGE_VAL;
+    return n4m_metric_sd_from_ss(sums.target_ss, n, 1)
+        / n4m_metric_sd_from_ss(sums.residual_ss, n, 1);
+}
+
+double n4m_metric_r2_from_sums(double sse, double sst) {
+    if (sst == 0.0) return sse == 0.0 ? 1.0 : 0.0;
+    return 1.0 - sse / sst;
+}
+
+double n4m_metric_correlation_squared_impl(const double* y_true, const double* y_pred, int64_t n) {
+    double sum_true = 0.0, sum_pred = 0.0;
+    for (int64_t i = 0; i < n; ++i) {
+        sum_true += y_true[i] - y_true[0];
+        sum_pred += y_pred[i] - y_pred[0];
+    }
+    const double mean_true = sum_true / (double)n;
+    const double mean_pred = sum_pred / (double)n;
+    double ss_true = 0.0, ss_pred = 0.0, cov = 0.0;
+    for (int64_t i = 0; i < n; ++i) {
+        const double yt = (y_true[i] - y_true[0]) - mean_true;
+        const double yp = (y_pred[i] - y_pred[0]) - mean_pred;
+        ss_true += yt * yt;
+        ss_pred += yp * yp;
+        cov += yt * yp;
+    }
+    if (ss_true == 0.0 || ss_pred == 0.0) return nan("");
+    const double r = (cov / sqrt(ss_true)) / sqrt(ss_pred);
+    return fabs(r) > 1.0 ? 1.0 : r * r;
 }
 
 n4m_status_t n4m_metric_sep_impl(const double* y_true, const double* y_pred,
                                   int64_t n, double* out) {
     const n4m_status_t s = check_inputs(y_true, y_pred, n, out);
     if (s != N4M_OK) return s;
-    /* SEP = std(y_pred - y_true), ddof=0. */
-    double sum = 0.0;
-    for (int64_t i = 0; i < n; ++i) sum += y_pred[i] - y_true[i];
-    const double mean = sum / (double)n;
-    double sq_dev = 0.0;
-    for (int64_t i = 0; i < n; ++i) {
-        const double r = (y_pred[i] - y_true[i]) - mean;
-        sq_dev += r * r;
-    }
-    *out = sqrt(sq_dev / (double)n);
+    *out = n4m_metric_sd_from_ss(n4m_regression_sums_impl(y_true, y_pred, n).residual_ss,
+                                n, 1);
     return N4M_OK;
 }
 
@@ -105,23 +136,7 @@ n4m_status_t n4m_metric_rpd_impl(const double* y_true, const double* y_pred,
                                   int64_t n, double* out) {
     const n4m_status_t s = check_inputs(y_true, y_pred, n, out);
     if (s != N4M_OK) return s;
-    /* SEP = std(y_pred - y_true). */
-    double sum_res = 0.0;
-    for (int64_t i = 0; i < n; ++i) sum_res += y_pred[i] - y_true[i];
-    const double mean_res = sum_res / (double)n;
-    double sq_res = 0.0;
-    for (int64_t i = 0; i < n; ++i) {
-        const double r = (y_pred[i] - y_true[i]) - mean_res;
-        sq_res += r * r;
-    }
-    const double sep = sqrt(sq_res / (double)n);
-    /* SD = std(y_true). */
-    const double sd = compute_std(y_true, n);
-    if (sep == 0.0) {
-        *out = HUGE_VAL;
-    } else {
-        *out = sd / sep;
-    }
+    *out = n4m_metric_rpd_from_sums(n4m_regression_sums_impl(y_true, y_pred, n), n);
     return N4M_OK;
 }
 
@@ -176,24 +191,8 @@ n4m_status_t n4m_metric_r2_impl(const double* y_true, const double* y_pred,
                                  int64_t n, double* out) {
     const n4m_status_t s = check_inputs(y_true, y_pred, n, out);
     if (s != N4M_OK) return s;
-    double sum_y = 0.0;
-    for (int64_t i = 0; i < n; ++i) sum_y += y_true[i];
-    const double mean_y = sum_y / (double)n;
-    double sse = 0.0;
-    double sst = 0.0;
-    for (int64_t i = 0; i < n; ++i) {
-        const double e = y_true[i] - y_pred[i];
-        const double v = y_true[i] - mean_y;
-        sse += e * e;
-        sst += v * v;
-    }
-    if (sst == 0.0) {
-        /* sklearn convention: constant y -> R² = 1 if predictions are perfect
-         * (SSE == 0), else 0.0. */
-        *out = (sse == 0.0) ? 1.0 : 0.0;
-        return N4M_OK;
-    }
-    *out = 1.0 - (sse / sst);
+    const n4m_regression_sums sums = n4m_regression_sums_impl(y_true, y_pred, n);
+    *out = n4m_metric_r2_from_sums(sums.sse, sums.target_ss);
     return N4M_OK;
 }
 
