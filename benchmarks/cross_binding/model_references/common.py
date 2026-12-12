@@ -196,9 +196,20 @@ def run_case(case: Case) -> dict:
             value = sign_align(outputs[ref_key], value)
         checks[ref_key] = {"native_output": nat_key, **compare(outputs[ref_key], value)}
     ok = all(c["within_budget"] for c in checks.values())
+    status = "within" if ok else ("outside-domain" if case.domain_note else "outside")
+    # A mismatching cell can carry nan or inf differences; the artifact is strict
+    # JSON, so those are stored as null and flagged, and the worst values are the
+    # largest finite ones.
+    nonfinite = False
+    for check in checks.values():
+        for key in ("max_abs_diff", "max_rel_diff"):
+            if check.get(key) is not None and not np.isfinite(check[key]):
+                check[key] = None
+                nonfinite = True
     worst_abs = max((c["max_abs_diff"] or 0.0) for c in checks.values())
     worst_rel = max((c["max_rel_diff"] or 0.0) for c in checks.values())
-    status = "within" if ok else ("outside-domain" if case.domain_note else "outside")
+    if nonfinite:
+        cell["nonfinite_difference"] = True
     if case.domain_note:
         cell["domain_note"] = case.domain_note
     return {

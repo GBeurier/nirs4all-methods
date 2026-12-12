@@ -22,7 +22,7 @@ from pathlib import Path
 
 from benchmarks.cross_binding.model_references.common import ATOL, REPO, RTOL, run_case
 
-FAMILIES = ("multiplicity", "pls", "multiblock", "heads")
+FAMILIES = ("multiplicity", "pls", "multiblock", "heads", "diagnostics")
 ARTIFACT = "model-references-v1.json"
 
 

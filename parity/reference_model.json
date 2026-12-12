@@ -679,13 +679,30 @@
   "diagnostics.explain.linear_shap": {
    "stochastic": false,
    "primary": {
-    "id": "python-independent-affine-contributions-from-background-colu",
+    "id": "python-shap-linearexplainer",
     "language": "Python",
-    "implementation": "Independent affine contributions from background column means",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "implementation": "shap.LinearExplainer",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "provenance": "shap 0.51.0 (Lundberg and Lee 2017), the authors' linear explainer with feature_perturbation = 'interventional'",
+    "match": [
+     "shap.LinearExplainer"
+    ]
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-independent-affine-contributions-from-background-colu",
+     "language": "Python",
+     "implementation": "Independent affine contributions from background column means",
+     "match": [
+      "Independent affine contributions from background column means"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
+     "draws": "deterministic",
+     "note": "Former primary: an independent restatement kept as an analytic control. Measured against shap.LinearExplainer, see the primary."
+    }
+   ]
   },
   "diagnostics.explain.model_agnostic": {
    "stochastic": false,
@@ -766,7 +783,19 @@
     "basis": "composed-primitives",
     "draws": "deterministic"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-hdbscan",
+     "language": "Python",
+     "implementation": "hdbscan.HDBSCAN",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "algorithm = 'generic' (exact all-pairs minimum spanning tree), min_samples = native min_samples - 1, rows without tied mutual-reachability weights: labels, membership, GLOSH outlier scores, persistence and the condensed cluster tree agree to 6.7e-14 on three designs (EOM and leaf). With tied weights (a continuum, duplicated rows) the hierarchies differ; the default KD-tree algorithms already give a different partition on all three tie-free designs.",
+     "note": "hdbscan 0.8.44. The native min_samples counts the point itself in the core distance, the hdbscan parameter does not. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+    }
+   ]
   },
   "diagnostics.holm_adjust": {
    "stochastic": false,
@@ -826,7 +855,19 @@
     "basis": "established-package",
     "draws": "deterministic"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "r-dbscan-lof",
+     "language": "R",
+     "implementation": "dbscan::lof",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Training-set LOF on data without tied k-distances (n_neighbors = minPts - 1): three designs agree to 9e-16. With tied k-distances (a 9 x 9 lattice) the factors differ by up to 4e-2; dbscan::lof has no novelty mode, so novelty scoring is not covered.",
+     "note": "dbscan 1.3.0, lof(X, minPts = n_neighbors + 1), Euclidean. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+    }
+   ]
   },
   "diagnostics.model_selection": {
    "stochastic": false,
@@ -899,9 +940,10 @@
      "implementation": "mdatools::pls",
      "match": [],
      "evidence": "registry",
-     "status": "unqualified",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "note": "R `mdatools::pls` with `predict()$xdecomp$T2 / $Q`. DModX is derived locally from $Q + DOF. mdatools uses different SIMPLS deflation / normalization conventions than pls4all, so cross-implementation parity is qualitative."
+     "domain": "Centered X and y (any scaling, one to three components): Q, DModX and T2 agree to 1.4e-14. Without centering Q and DModX still agree (1.8e-15) but stock mdatools T2 differs by up to 35, because it divides the scores by the PLS score eigenvalue instead of their centered variance.",
+     "note": "mdatools 0.15.0 SIMPLS, centered data: T2 and Q from the package decomposition; DModX (not an mdatools output) is computed from the package Q. Native called with the same centering and scaling (the native defaults standardize). Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
     }
    ]
   },
@@ -921,9 +963,10 @@
      "implementation": "mdatools::pls",
      "match": [],
      "evidence": "registry",
-     "status": "unqualified",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "note": "R `mdatools::pls` uses its PLS score eigenvalues for T². The qualification compares this stock definition and a centered-variance, empirical-quantile profile."
+     "domain": "Centered X and y (any scaling, two or three components): T2 and Q of the monitored rows, the reference statistics, the empirical (1 - alpha) quantile limits and the alarms agree to 2.5e-14. The stock mdatools control limits are moment based and differ (up to 3.8 at alpha 0.05), and without centering stock T2 differs by up to 35.",
+     "note": "mdatools 0.15.0, monitored rows through predict(); the empirical limits are applied by stats::quantile (type 7) to the package statistics of the calibration rows. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
     }
    ]
   },
@@ -1036,6 +1079,17 @@
      "evidence": "campaign",
      "status": "equivalent",
      "draws": "deterministic"
+    },
+    {
+     "id": "r-lme4-lmer",
+     "language": "R",
+     "implementation": "lme4::lmer",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "divergence": "lme4 locates the REML optimum numerically (bobyqa, flat criterion), so its variance components stop 6e-10 relative from the optimum that the native method and the closed-form balanced REML give to 5e-16, while the log-likelihood agrees to 1e-15.",
+     "note": "lme4 2.0.1, lmer(x ~ 1 + (1 | group), REML = TRUE), bobyqa rhoend 1e-12; balanced 8 x 5 and unbalanced 10 groups: between up to 6.0e-10, within 1.3e-10, ICC 2.4e-10 relative. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
     }
    ]
   },
@@ -1137,7 +1191,19 @@
     "basis": "composed-primitives",
     "draws": "deterministic"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "r-lme4-lmer",
+     "language": "R",
+     "implementation": "lme4::lmer",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "divergence": "lme4 (bobyqa) and the native optimizer (tolerance 1e-15) both stop near a flat optimum of the profiled criterion: the variance components differ by 8e-8 relative (REML) and 6e-8 (ML), the fixed effects by 8e-10, the log-likelihood by 4e-16.",
+     "note": "lme4 2.0.1, lmer(y ~ 0 + x1 + x2 + x3 + (1 | group)), REML and ML, 55 rows in 10 unbalanced groups; native run on a libn4m built with the optional Rust mixed-effects backend. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+    }
+   ]
   },
   "model_selection.normalize_loss": {
    "stochastic": false,
