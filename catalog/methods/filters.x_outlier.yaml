@@ -42,7 +42,7 @@ parity:
       scenario: "Nonsingular multivariate fit on effective features; replay each package's final raw h-subset before consistency correction. Includes the 61-by-2 S3 scenario."
       output: "Raw support, raw scatter, correction factors, reweighting support, final scatter, continuous distances, and final mask."
       metric: "Exact supports and mask; elementwise atol 1e-12 + rtol 1e-10."
-      test: "benchmarks/cross_binding/tests/test_mcd_profiles.py"
+      test: "benchmarks/cross_binding/tests/test_mcd_profiles.py:test_robustbase_0_99_raw_support"
     - id: "isolation_score_tree_domain_v1"
       operation: "get_mask"
       kind: "independent_reference"

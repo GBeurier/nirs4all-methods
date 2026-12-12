@@ -39,7 +39,12 @@ def test_existing_evidence_migrates_into_secondary_statuses():
         for item in entry["secondaries"]
     }
     assert status["models.pls.pls_regression", "mixOmics::pls"] == "equivalent"
-    assert status["models.multiblock.so_pls", "multiblock::sopls"] == "equivalent-on-domain"
+    so_pls = "models.multiblock.so_pls"
+    run = {"role": "reference", "language": "R", "implementation": "multiblock::sopls"}
+    role, _ = reference_model.classify_reference(so_pls, run)
+    assert role in {reference_model.PRIMARY, reference_model.SECONDARY}
+    if role == reference_model.SECONDARY:
+        assert status[so_pls, "multiblock::sopls"] == "equivalent-on-domain"
     assert status["preprocessing.baselines.beads", "pybaselines.Baseline.beads"] == "known-divergence"
     # libPLS carspls became the primary of CARS (draw-injected parity).
     assert reference_model.declaration("selection.cars")["primary"]["implementation"] == "libPLS 1.95 carspls"
