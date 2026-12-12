@@ -302,7 +302,6 @@ std::unique_ptr<Adapter> make_tr_rolling_ball(const MethodSpec&) {
                  *h = n4m_pp_rolling_ball_state_new_kneen(
                      widths.data(), static_cast<std::int64_t>(widths.size()),
                      p.get_bool("round_background"));
-             } else {
              } else if (profile == 2) {
                  const auto half_window = i32(p.get_int("half_window"));
                  const auto smoothing = i32(p.get_int("smooth_half_window"));
@@ -310,6 +309,7 @@ std::unique_ptr<Adapter> make_tr_rolling_ball(const MethodSpec&) {
                      half_window < 2 || smoothing < 2)
                      return N4M_ERR_INVALID_ARGUMENT;
                  *h = n4m_pp_rolling_ball_state_new_liland(half_window, smoothing);
+             } else {
                  if (!widths.empty() || !p.get_bool("round_background"))
                      return N4M_ERR_INVALID_ARGUMENT;
                  *h = n4m_pp_rolling_ball_state_new(i32(p.get_int("half_window")),
