@@ -47,7 +47,7 @@ result <- msc_fit(X)
 
 ### Bibliographic source
 
-Geladi, MacDougall & Martens (1985), *Linearization and Scatter-Correction for Near-Infrared Reflectance Spectra of Meat*, Applied Spectroscopy 39, 491–500, https://doi.org/10.1366/0003702854248656.
+Geladi, MacDougall & Martens (1985), *Linearization and Scatter-Correction for Near-Infrared Reflectance Spectra of Meat*, Applied Spectroscopy 39(3), 491–500, https://doi.org/10.1366/0003702854248656.
 
 ### Mathematical principle
 
@@ -59,17 +59,17 @@ Diffuse-reflectance calibration where particle size or path length mainly change
 
 ### Limits and validation
 
-MSC assumes a linear relation to a representative reference and becomes unstable when the fitted slope is near zero. Training-reference estimation must stay within folds, and chemical variation correlated with scatter can be altered. The selected validation reference is NumPy's training mean with SciPy `lstsq` (LAPACK `gelsd`) and an intercept, in the CLI and in SDK pipelines. R `prospectr::msc` (0.2.8) with `ref_spectrum` set to the calibration mean is measured beside it as a secondary reference: its compiled `get_msc_coeff` regresses each row on the reference, then R subtracts the offset and divides by the slope. Under a large offset (+500, reference SD 0.19) it differs from a centred two-pass least-squares solve and from QR by 6.1e-8, where n4m differs by 2.3e-13 and 8.1e-11, so it is not the reference. n4m refuses a row with a numerically zero slope.
+MSC assumes a linear relation to a representative reference and becomes unstable when the fitted slope is near zero; n4m refuses a row with a numerically zero slope. Training-reference estimation must stay within folds, and chemical variation correlated with scatter can be altered. The primary reference, R `prospectr::msc` (0.2.8) with `ref_spectrum` set to the calibration mean, has a documented precision limit: its compiled `get_msc_coeff` regresses each row on the reference and R then subtracts the offset and divides by the slope, so under a large calibration offset (+500 on a reference with standard deviation 0.19, condition number about 1.4e6) it differs from a centred two-pass least-squares solve and from a QR solve by 6.1e-8, where n4m differs by 2.3e-13 and 8.1e-11. That offset case is outside the agreement domain below, and the tolerance is not widened for it.
 
 ### Implementation
 
-`n4m.transform.scatter.MSC` uses `n4m_transform_msc_*`; reference fitting and row-wise OLS correction are in `preprocessing/scatter/msc.c`.
+`n4m.transform.scatter.MSC` uses `n4m_transform_msc_*`; reference fitting and row-wise OLS correction are in `preprocessing/scatter/msc.c`. Primary reference: R `prospectr::msc` (prospectr 0.2.8, A. Stevens and L. Ramirez-Lopez, established package) with the calibration mean as reference spectrum: max abs difference 6.5e-12 (worst budget ratio 0.047, atol 1e-12 + rtol 1e-10) on the three campaign scenarios. Secondary references: R `pls::msc` (pls 2.8-5, K. H. Liland, B.-H. Mevik and R. Wehrens), `equivalent` (7.8e-12, ratio 0.057); NumPy mean with SciPy `lstsq` (LAPACK `gelsd`, the former primary), `equivalent`. Parity tests: `benchmarks/cross_binding/tests/test_published_references_scatter.py::test_msc_matches_prospectr_msc`, `benchmarks/cross_binding/tests/test_published_references_scatter.py::test_msc_matches_pls_msc` and `bindings/python/tests/test_catalog_preprocessing_references.py`.
 
 The ABI-2 implementation is the `n4m_transform_msc_*` lifecycle in libn4m.
 
 ### Sources and provenance
 
-https://doi.org/10.1366/0003702854248656; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/msc.c
+https://doi.org/10.1366/0003702854248656; https://CRAN.R-project.org/package=prospectr; https://CRAN.R-project.org/package=pls; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/msc.c
 
 
 ---

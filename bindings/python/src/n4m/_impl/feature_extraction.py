@@ -25,7 +25,15 @@ def _as_f64_1d(values, name: str) -> np.ndarray:
 
 
 class OSC(StatefulOperator):
-    """Orthogonal Signal Correction."""
+    """Orthogonal signal correction by the O-PLS orthogonal filter (Trygg and Wold, 2002).
+
+    Removes ``n_components`` directions of ``X`` that are orthogonal to the univariate response ``y``
+    (J. Chemometrics 16, 119-128, https://doi.org/10.1002/cem.695). With ``scale=True`` ``X`` and ``y``
+    are centred and scaled by their column mean and sample standard deviation for the fit and the corrected
+    spectra are returned on the input scale; with ``scale=False`` nothing is centred or scaled, so the filter
+    acts on the raw matrix. A centred ``X`` of rank one is returned unchanged. The outputs equal
+    ``pyopls.OPLS(scale=True)`` returned on the input scale.
+    """
 
     _C_PREFIX = "n4m_transform_osc"
 

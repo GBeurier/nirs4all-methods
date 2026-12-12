@@ -1,14 +1,13 @@
 /* SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later */
 /*
- * Orthogonal Signal Correction (Direct OSC / DOSC) reference engine.
+ * Orthogonal signal correction by the O-PLS orthogonal filter of Trygg and Wold
+ * (2002), J. Chemometrics 16, 119-128, https://doi.org/10.1002/cem.695.
  *
- * See osc.h for the algorithm sketch. The implementation mirrors
- * nirs4all.operators.transforms.orthogonalization.OSC with one engineered
- * difference (the Phase 1 design ban on embedded PLS): the "PLS weight"
- * step is implemented as the leading right-singular vector of the rank-1
- * matrix `yc x^T` after deflation, which for univariate y reduces
- * arithmetically to `X^T y / ||X^T y||` — the same direction nirs4all
- * computes. We document this equivalence in docs/algorithms/osc.md.
+ * See osc.h for the algorithm. The Y-predictive weight is the normalised
+ * X^T y of a univariate response (the leading right-singular vector of the
+ * rank-1 matrix y x^T), so no embedded PLS is needed; each orthogonal
+ * component removes the part of the PLS loading that is orthogonal to that
+ * weight, and the outputs equal pyopls.OPLS (see docs/methods/pp_osc.md).
  */
 
 #include "osc.h"

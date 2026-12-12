@@ -53,7 +53,7 @@ result = n4m.kennard_stone_split(X);
 
 ### Bibliographic source
 
-Kennard & Stone (1969), *Computer Aided Design of Experiments*, Technometrics 11, 137–148, DOI 10.1080/00401706.1969.10490666 (https://doi.org/10.1080/00401706.1969.10490666).
+Kennard & Stone (1969), *Computer Aided Design of Experiments*, Technometrics 11(1), 137–148, DOI 10.1080/00401706.1969.10490666 (https://doi.org/10.1080/00401706.1969.10490666). The secondary reference is described in Burns, Spiekermann, Bhattacharjee, Vlachos & Green (2023), *Machine Learning Validation via Rational Dataset Sampling with astartes*, Journal of Open Source Software 8(91), 5996, https://doi.org/10.21105/joss.05996.
 
 ### Mathematical principle
 
@@ -65,17 +65,17 @@ Constructing a calibration set that covers X-space while reserving the complemen
 
 ### Limits and validation
 
-It is deterministic, quadratic in memory/time for distances, sensitive to feature scaling, and ignores y. The test complement is not an IID random sample.
+It is deterministic, quadratic in memory/time for distances, sensitive to feature scaling, and ignores y. The test complement is not an IID random sample. Distances are Euclidean on the raw columns, and the first training pair is the first maximum of the distance matrix (NumPy `argmax` order).
 
 ### Implementation
 
-Python role API `n4m.model_selection.splitters.KennardStone`; binding class `KennardStoneSplitter`; ABI 2 family `n4m_model_selection_kennard_stone_{create,split,destroy}`.
+Python role API `n4m.model_selection.splitters.KennardStone`; binding class `KennardStoneSplitter`; ABI 2 family `n4m_model_selection_kennard_stone_{create,split,destroy}`. Primary reference: R `prospectr::kenStone` (prospectr 0.2.8, A. Stevens and L. Ramirez-Lopez) with Euclidean distance on raw columns and a canonicalised initial pair (`bindings/python/tests/test_catalog_splitter_references.py::test_kennard_stone_against_prospectr`). Secondary reference: Python `astartes` 1.3.3 `train_test_split(sampler='kennard_stone')`, `equivalent`: identical training rows in identical selection order and identical test sets on four shapes from 24x24 to 20x220 (`benchmarks/cross_binding/tests/test_published_references_splitters.py::test_kennard_stone_matches_astartes`).
 
 The ABI-2 implementation is the `n4m_model_selection_kennard_stone_*` lifecycle in libn4m.
 
 ### Sources and provenance
 
-https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/kennard_stone.h; https://doi.org/10.1080/00401706.1969.10490666
+https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/kennard_stone.h; https://doi.org/10.1080/00401706.1969.10490666; https://doi.org/10.21105/joss.05996; https://CRAN.R-project.org/package=prospectr
 
 
 ---

@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "asls_pybaselines_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "Primary reference: Python pybaselines 1.2.1 Baseline.asls (second-difference Whittaker penalty, p and 1 - p weights, relative weight-change stop); secondary R baseline 1.3-7 baseline::baseline(method = 'als'). Domain lam <= 100: at lam 5e4 all three double-precision solvers lie about 1e-10 from the exact-arithmetic solution, so the strict budget is not attainable there."
+      scenario: "lam 100, p 0.02, 50 iterations, tol 1e-3, on pls-normal-tall-v1, pls-reflectance-wide-v1 and pcr-heavy-square-v1 of benchmarks/cross_binding/published_references/scenarios.py."
+      output: "The complete baseline-corrected sample-by-feature matrix."
+      metric: "Per-element absolute tolerance 1e-12 plus relative tolerance 1e-10 (the published-reference budget)."
+      test: "benchmarks/cross_binding/tests/test_published_references_baselines.py:test_baselines_match_pybaselines_within_the_budget"
 bench:
   bench_id: "preprocessing.baselines.asls"
   registry_entry: null

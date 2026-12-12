@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-/* ---------- Orthogonal Signal Correction (Wold 1998) ------------------- */
+/* ---------- Orthogonal signal correction: O-PLS filter (Trygg & Wold 2002) ---- */
 typedef struct n4m_pp_osc_handle_t n4m_pp_osc_handle_t;
 N4M_API n4m_status_t n4m_transform_osc_create(n4m_pp_osc_handle_t** out,
                                         int32_t n_components, int scale);

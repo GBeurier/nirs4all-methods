@@ -38,11 +38,11 @@ Source signature: [`IAsLS(lam: float = 1000000.0, p: float = 0.01, lam_1: float 
 
 ### Bibliographic source
 
-He et al. (2014), *Baseline correction for Raman spectra using an improved asymmetric least squares method*, Analytical Methods 6, 4402–4407, https://doi.org/10.1039/C4AY00068D.
+He, Zhang, Liu, Huang, He, Xie, Wu & Du (2014), *Baseline correction for Raman spectra using an improved asymmetric least squares method*, Analytical Methods 6(12), 4402–4407, https://doi.org/10.1039/C4AY00068D.
 
 ### Mathematical principle
 
-IAsLS augments asymmetric Whittaker fitting with a derivative fidelity penalty controlled by `lam_1`; it estimates an initial polynomial background, then iterates asymmetric weights while penalizing the configured baseline difference order.
+IAsLS minimizes $\sum_i w_i^2(y_i-z_i)^2+\lambda\|D_2z\|^2+\lambda_1\|D_1(y-z)\|^2$, which adds a first-difference fidelity term controlled by `lam_1` to AsLS. The initial weights come from a polynomial fit of order `polyorder` ($w=p$ above it, $1-p$ below); each iteration solves $(\mathrm{diag}(w^2)+\lambda D_2^TD_2+\lambda_1D_1^TD_1)z=w^2y+\lambda_1D_1^TD_1y$, resets $w=p$ where $y>z$ and $1-p$ otherwise, and stops when the relative L2 change of the weights is below `tol` or after `max_iter + 1` solves. Only the second-difference order (`diff_order=2`) is implemented.
 
 ### Appropriate uses
 
@@ -50,17 +50,17 @@ Baseline correction when ordinary AsLS leaves peak-dependent distortion and a de
 
 ### Limits and validation
 
-The result is sensitive to two penalties, asymmetry, polynomial order, and stopping criteria. Published IAsLS variants differ, so this page describes the shipped kernel.
+The result is sensitive to two penalties, asymmetry, polynomial order, and stopping criteria. Published IAsLS variants differ, so this page describes the shipped kernel. For large $\lambda$ the penalty system is ill-conditioned (condition number up to 2e8 for the Whittaker systems measured): against the primary reference even lam 100 is 5 to 27 budget units apart, and the difference is solver rounding, not a different algorithm (see below).
 
 ### Implementation
 
-`n4m.transform.baseline.IAsLS` uses `n4m_transform_iasls_*`; the exact polynomial initialization and weighted solve are in `preprocessing/baselines/iasls.c`.
+`n4m.transform.baseline.IAsLS` uses `n4m_transform_iasls_*`; the polynomial initialization and weighted solve are in `preprocessing/baselines/iasls.c`. Primary reference: Python `pybaselines.Baseline.iasls` (pybaselines 1.2.1, D. Erb, established package; He et al. weights, `lam_1` first-difference term), with `lam`, `p`, `lam_1`, `max_iter` and `tol` mapped one-to-one; pybaselines fixes the initial polynomial order at 2, so a native `polyorder` other than 2 is not covered. R baseline has no IAsLS (`baseline::irls` is a different method). At lam 5000, p 0.02, lam_1 1e-4 the max abs difference is 2.4e-9, 2.3e-10 and 4.7e-9 on the three campaign scenarios (budget ratios 35, 160 and 290, atol 1e-12 + rtol 1e-10); at lam 100 it is 7.3e-11, 1.2e-11 and 8.4e-11 (ratios 27, 5 and 5.4). An exact-arithmetic replay (60 digits) of the first row of pls-normal-tall-v1 (5 solves, condition number 2e8) places the native 1.7e-9 and pybaselines 4.1e-9 from the exact solution: both follow the same weight trajectory and differ by rounding, so no independent double-precision solver meets the budget here. Parity test: `benchmarks/cross_binding/tests/test_published_references_baselines.py::test_whittaker_baselines_at_the_campaign_penalty_are_limited_by_conditioning`.
 
 The ABI-2 implementation is the `n4m_transform_iasls_*` lifecycle in libn4m.
 
 ### Sources and provenance
 
-https://doi.org/10.1039/C4AY00068D; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/iasls.c
+https://doi.org/10.1039/C4AY00068D; https://pypi.org/project/pybaselines/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/iasls.c
 
 
 ---

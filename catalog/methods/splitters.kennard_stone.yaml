@@ -31,6 +31,14 @@ parity:
       output: "Identical calibration and test memberships, and identical sequential choices after ordering the initial farthest pair by row ID."
       metric: "Exact index equality after normalizing only the order of the first pair."
       test: "bindings/python/tests/test_catalog_splitter_references.py:test_kennard_stone_against_prospectr"
+    - id: "kennard_stone_astartes_v1"
+      operation: "split"
+      kind: "independent_reference"
+      reference: "Secondary reference: Python astartes 1.3.3 train_test_split(sampler='kennard_stone'); the primary reference is R prospectr kenStone with a canonicalised initial pair."
+      scenario: "Four shapes from 24x24 to 20x220."
+      output: "Training rows in selection order and the test set."
+      metric: "Identical training row sequence and identical test set."
+      test: "benchmarks/cross_binding/tests/test_published_references_splitters.py:test_kennard_stone_matches_astartes"
 bench:
   bench_id: "splitters.kennard_stone"
   registry_entry: null

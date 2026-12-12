@@ -10,9 +10,9 @@ This generated index covers the scientific records rendered in the method pages.
 
 - `docs/_extras/methods_bibliography.py` — SHA-256 `9b39fe123d072fa871cb446b98caec599d678cd1c3dec7f660aa198243fe20ae`
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
-- `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `62fb0f3110f067d2b9fb787afd81354fcfe968fda13076f56b1876f3b2e1735f`
+- `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `8c2ce9253e62dfc5968dc961dd2bc3fc9fd532ace3c9333d3c7032a2c3029dff`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `fff26b312dc212e03486d4a5cd97fbbf3a07514802530b01561babe4217cce65`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `e219e5aa3b217d72bc07886c024c795dd4929542a31a71a0f82e1159f0f39bc4`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `65793931c3a1063038d86edd50369816a9afd4e46710898df72bd21194a3a5c6`
 
 ## References by documentation page
 
@@ -924,15 +924,15 @@ No single canonical paper: total-area normalization is a direct normalization ru
 
 ### [`pp_arpls`](pp_arpls.md) — Asymmetrically reweighted penalized least squares (arPLS)
 
-Baek et al. (2015), *Baseline correction using asymmetrically reweighted penalized least squares smoothing*, Analyst 140, 250–257, https://doi.org/10.1039/C4AN01061B.
+Baek, Park, Ahn & Choo (2015), *Baseline correction using asymmetrically reweighted penalized least squares smoothing*, The Analyst 140(1), 250–257, https://doi.org/10.1039/C4AN01061B.
 
-**Provenance:** https://doi.org/10.1039/C4AN01061B; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/arpls.c
+**Provenance:** https://doi.org/10.1039/C4AN01061B; https://pypi.org/project/pybaselines/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/arpls.c
 
 ### [`pp_asls`](pp_asls.md) — Asymmetric least-squares baseline correction (AsLS)
 
-Eilers & Boelens (2005), *Baseline correction with asymmetric least squares smoothing*, Leiden University Medical Centre technical report; algorithmic source also summarized at https://doi.org/10.1039/C4AN01061B.
+Eilers & Boelens (2005), *Baseline correction with asymmetric least squares smoothing*, technical report, Leiden University Medical Centre (no DOI). It builds on the Whittaker smoother of Eilers (2003), *A Perfect Smoother*, Analytical Chemistry 75(14), 3631–3636, https://doi.org/10.1021/ac034173t.
 
-**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/asls.c; https://doi.org/10.1039/C4AN01061B
+**Provenance:** https://doi.org/10.1021/ac034173t; https://pypi.org/project/pybaselines/; https://CRAN.R-project.org/package=baseline; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/asls.c
 
 ### [`pp_baseline`](pp_baseline.md) — Training-set column mean centering
 
@@ -948,9 +948,9 @@ Ning, Selesnick & Duval (2014), *Chromatogram baseline estimation and denoising 
 
 ### [`pp_cow_align`](pp_cow_align.md) — Correlation optimized warping (COW)
 
-Nielsen et al. (1998), *Alignment of single and multiple wavelength chromatographic profiles for chemometric data analysis using correlation optimised warping*, Journal of Chemometrics 12, 521–538, https://doi.org/10.1002/(SICI)1099-128X(199811/12)12:6%3C521::AID-CEM515%3E3.0.CO;2-Z.
+Nielsen, Carstensen & Smedsgaard (1998), *Aligning of single and multiple wavelength chromatographic profiles for chemometric data analysis using correlation optimised warping*, Journal of Chromatography A 805(1–2), 17–35, https://doi.org/10.1016/S0021-9673(98)00021-1. Tomasi, van den Berg & Andersson (2004), *Correlation optimized warping and dynamic time warping as preprocessing methods for chromatographic data*, Journal of Chemometrics 18(5), 231–241, https://doi.org/10.1002/cem.859, describe the MATLAB implementation used as the published reference.
 
-**Provenance:** https://doi.org/10.1002/(SICI)1099-128X(199811/12)12:6%3C521::AID-CEM515%3E3.0.CO;2-Z; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
+**Provenance:** https://doi.org/10.1016/S0021-9673(98)00021-1; https://doi.org/10.1002/cem.859; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
 ### [`pp_crop`](pp_crop.md) — Wavelength-column cropping
 
@@ -966,9 +966,9 @@ No unique canonical paper: this is repeated forward finite differencing. For the
 
 ### [`pp_detrend`](pp_detrend.md) — Polynomial spectral detrending
 
-Barnes, Dhanoa & Lister (1989), *Standard Normal Variate Transformation and De-trending of Near-Infrared Diffuse Reflectance Spectra*, Applied Spectroscopy 43, 772–777, https://doi.org/10.1366/0003702894202201.
+Barnes, Dhanoa & Lister (1989), *Standard Normal Variate Transformation and De-Trending of Near-Infrared Diffuse Reflectance Spectra*, Applied Spectroscopy 43(5), 772–777, https://doi.org/10.1366/0003702894202201.
 
-**Provenance:** https://doi.org/10.1366/0003702894202201; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/detrend.c
+**Provenance:** https://doi.org/10.1366/0003702894202201; https://pypi.org/project/pybaselines/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/detrend.c
 
 ### [`pp_direct_standardization`](pp_direct_standardization.md) — Direct standardization (DS)
 
@@ -978,9 +978,9 @@ Wang, Y., Veltkamp, D. J. & Kowalski, B. R. (1991), *Multivariate instrument sta
 
 ### [`pp_dtw_align`](pp_dtw_align.md) — Dynamic time warping spectral alignment
 
-Sakoe & Chiba (1978), *Dynamic programming algorithm optimization for spoken word recognition*, IEEE TASSP 26, 43–49, https://doi.org/10.1109/TASSP.1978.1163055.
+Sakoe & Chiba (1978), *Dynamic programming algorithm optimization for spoken word recognition*, IEEE Transactions on Acoustics, Speech, and Signal Processing 26(1), 43–49, https://doi.org/10.1109/TASSP.1978.1163055. The R implementation used as reference is described in Giorgino (2009), *Computing and Visualizing Dynamic Time Warping Alignments in R: The dtw Package*, Journal of Statistical Software 31(7), https://doi.org/10.18637/jss.v031.i07.
 
-**Provenance:** https://doi.org/10.1109/TASSP.1978.1163055; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
+**Provenance:** https://doi.org/10.1109/TASSP.1978.1163055; https://doi.org/10.18637/jss.v031.i07; https://CRAN.R-project.org/package=dtw; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
 ### [`pp_emsc`](pp_emsc.md) — Extended multiplicative scatter correction (EMSC)
 
@@ -990,9 +990,9 @@ Martens, H. & Stark, E. (1991), *Extended multiplicative signal correction and s
 
 ### [`pp_epo`](pp_epo.md) — External parameter orthogonalization (EPO)
 
-Roger, Chauchard & Bellon-Maurel (2003), *EPO-PLS external parameter orthogonalisation of PLS application to temperature-independent measurement of sugar content of intact fruits*, Chemometrics and Intelligent Laboratory Systems 66, 191–204, https://doi.org/10.1016/S0169-7439(03)00051-0.
+Roger, Chauchard & Bellon-Maurel (2003), *EPO–PLS external parameter orthogonalisation of PLS application to temperature-independent measurement of sugar content of intact fruits*, Chemometrics and Intelligent Laboratory Systems 66(2), 191–204, https://doi.org/10.1016/S0169-7439(03)00051-0.
 
-**Provenance:** https://doi.org/10.1016/S0169-7439(03)00051-0; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/orthogonalization/epo.c
+**Provenance:** https://doi.org/10.1016/S0169-7439(03)00051-0; https://CRAN.R-project.org/package=rchemo; https://pypi.org/project/pycaltransfer/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/orthogonalization/epo.c
 
 ### [`pp_fck_static`](pp_fck_static.md) — Static fractional convolutional-kernel bank
 
@@ -1044,9 +1044,9 @@ Haar (1910), *Zur Theorie der orthogonalen Funktionensysteme*, Mathematische Ann
 
 ### [`pp_iasls`](pp_iasls.md) — Improved asymmetric least-squares baseline correction (IAsLS)
 
-He et al. (2014), *Baseline correction for Raman spectra using an improved asymmetric least squares method*, Analytical Methods 6, 4402–4407, https://doi.org/10.1039/C4AY00068D.
+He, Zhang, Liu, Huang, He, Xie, Wu & Du (2014), *Baseline correction for Raman spectra using an improved asymmetric least squares method*, Analytical Methods 6(12), 4402–4407, https://doi.org/10.1039/C4AY00068D.
 
-**Provenance:** https://doi.org/10.1039/C4AY00068D; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/iasls.c
+**Provenance:** https://doi.org/10.1039/C4AY00068D; https://pypi.org/project/pybaselines/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/iasls.c
 
 ### [`pp_icoshift_align`](pp_icoshift_align.md) — Interval correlation optimized shifting (icoshift)
 
@@ -1056,9 +1056,9 @@ Savorani, F., Tomasi, G. & Engelsen, S. B. (2010), *icoshift: A versatile tool f
 
 ### [`pp_imodpoly`](pp_imodpoly.md) — Improved modified-polynomial baseline correction (IModPoly)
 
-Gan, Ruan & Mo (2006), *Baseline correction by improved iterative polynomial fitting with automatic threshold*, Chemometrics and Intelligent Laboratory Systems 82, 59–65, https://doi.org/10.1016/j.chemolab.2005.08.009.
+Zhao, Lui, McLean & Zeng (2007), *Automated Autofluorescence Background Subtraction Algorithm for Biomedical Raman Spectroscopy*, Applied Spectroscopy 61(11), 1225–1232, https://doi.org/10.1366/000370207782597003. It extends the modified polynomial fit of Lieber & Mahadevan-Jansen (2003) (see ModPoly); the improved iterative polynomial fitting with an automatic threshold of Gan, Ruan & Mo (2006), *Baseline correction by improved iterative polynomial fitting with automatic threshold*, Chemometrics and Intelligent Laboratory Systems 82(1–2), 59–65, https://doi.org/10.1016/j.chemolab.2005.08.009, is the related method.
 
-**Provenance:** https://doi.org/10.1016/j.chemolab.2005.08.009; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/imodpoly.c
+**Provenance:** https://doi.org/10.1366/000370207782597003; https://doi.org/10.1016/j.chemolab.2005.08.009; https://pypi.org/project/pybaselines/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/imodpoly.c
 
 ### [`pp_kbins_disc`](pp_kbins_disc.md) — Per-feature integer k-bin discretization
 
@@ -1098,15 +1098,15 @@ No single canonical paper defines this sliding-window variant. It locally applie
 
 ### [`pp_modpoly`](pp_modpoly.md) — Modified-polynomial baseline correction (ModPoly)
 
-Lieber & Mahadevan-Jansen (2003), *Automated method for subtraction of fluorescence from biological Raman spectra*, Applied Spectroscopy 57, 1363–1367, https://doi.org/10.1366/000370203322554518.
+Lieber & Mahadevan-Jansen (2003), *Automated Method for Subtraction of Fluorescence from Biological Raman Spectra*, Applied Spectroscopy 57(11), 1363–1367, https://doi.org/10.1366/000370203322554518. The previous-spectrum clipping rule implemented here is attributed by the pybaselines documentation to Gan, Ruan & Mo (2006), *Baseline correction by improved iterative polynomial fitting with automatic threshold*, Chemometrics and Intelligent Laboratory Systems 82(1–2), 59–65, https://doi.org/10.1016/j.chemolab.2005.08.009.
 
-**Provenance:** https://doi.org/10.1366/000370203322554518; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/modpoly.c
+**Provenance:** https://doi.org/10.1366/000370203322554518; https://doi.org/10.1016/j.chemolab.2005.08.009; https://doi.org/10.1039/b821856k; https://pypi.org/project/pybaselines/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/modpoly.c
 
 ### [`pp_msc`](pp_msc.md) — Multiplicative scatter correction (MSC)
 
-Geladi, MacDougall & Martens (1985), *Linearization and Scatter-Correction for Near-Infrared Reflectance Spectra of Meat*, Applied Spectroscopy 39, 491–500, https://doi.org/10.1366/0003702854248656.
+Geladi, MacDougall & Martens (1985), *Linearization and Scatter-Correction for Near-Infrared Reflectance Spectra of Meat*, Applied Spectroscopy 39(3), 491–500, https://doi.org/10.1366/0003702854248656.
 
-**Provenance:** https://doi.org/10.1366/0003702854248656; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/msc.c
+**Provenance:** https://doi.org/10.1366/0003702854248656; https://CRAN.R-project.org/package=prospectr; https://CRAN.R-project.org/package=pls; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/msc.c
 
 ### [`pp_normalize`](pp_normalize.md) — Column-wise normalization
 
@@ -1120,11 +1120,11 @@ Norris & Williams (1984), *Optimization of mathematical treatments of raw near-i
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/derivatives/norris_williams.c; https://www.cerealsgrains.org/publications/cc/backissues/1984/Documents/61_158.pdf
 
-### [`pp_osc`](pp_osc.md) — Orthogonal signal correction (OSC)
+### [`pp_osc`](pp_osc.md) — Orthogonal signal correction (O-PLS orthogonal filter)
 
-Wold et al. (1998), *Orthogonal signal correction of near-infrared spectra*, Chemometrics and Intelligent Laboratory Systems 44, 175–185, https://doi.org/10.1016/S0169-7439(98)00109-9.
+Trygg & Wold (2002), *Orthogonal projections to latent structures (O-PLS)*, Journal of Chemometrics 16(3), 119–128, https://doi.org/10.1002/cem.695. The earlier orthogonal signal correction of Wold, Antti, Lindgren & Öhman (1998), *Orthogonal signal correction of near-infrared spectra*, Chemometrics and Intelligent Laboratory Systems 44(1–2), 175–185, https://doi.org/10.1016/S0169-7439(98)00109-9, is the historical method; it is not the algorithm implemented here.
 
-**Provenance:** https://doi.org/10.1016/S0169-7439(98)00109-9; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/orthogonalization/osc.c
+**Provenance:** https://doi.org/10.1002/cem.695; https://doi.org/10.1016/S0169-7439(98)00109-9; https://github.com/BiRG/pyopls; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/orthogonalization/osc.c
 
 ### [`pp_pct_to_frac`](pp_pct_to_frac.md) — Percent-to-fraction signal conversion
 
@@ -1134,9 +1134,9 @@ No canonical paper: this is exactly the unit conversion $x=x_{\%}/100$.
 
 ### [`pp_piecewise_direct_standardization`](pp_piecewise_direct_standardization.md) — Piecewise direct standardization (PDS)
 
-Bouveresse & Massart (1996), *Improvement of the piecewise direct standardization procedure for the transfer of NIR spectra for multivariate calibration*, Chemometrics and Intelligent Laboratory Systems 32, 201–213, https://doi.org/10.1016/0169-7439(95)00074-7.
+Bouveresse & Massart (1996), *Improvement of the piecewise direct standardisation procedure for the transfer of NIR spectra for multivariate calibration*, Chemometrics and Intelligent Laboratory Systems 32(2), 201–213, https://doi.org/10.1016/0169-7439(95)00074-7. The direct standardization it extends is Wang, Veltkamp & Kowalski (1991), *Multivariate instrument standardization*, Analytical Chemistry 63(23), 2750–2756, https://doi.org/10.1021/ac00023a016; the piecewise variant applied to NIR spectrometers is described in Wang & Kowalski (1992), *Calibration Transfer and Measurement Stability of Near-Infrared Spectrometers*, Applied Spectroscopy 46(5), 764–771, https://doi.org/10.1366/0003702924124808.
 
-**Provenance:** https://doi.org/10.1016/0169-7439(95)00074-7; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
+**Provenance:** https://doi.org/10.1016/0169-7439(95)00074-7; https://pypi.org/project/pycaltransfer/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
 ### [`pp_piecewise_msc`](pp_piecewise_msc.md) — Piecewise multiplicative scatter correction
 
@@ -1182,9 +1182,9 @@ No single canonical paper defines this implementation. It robustifies direct sta
 
 ### [`pp_rolling_ball`](pp_rolling_ball.md) — Rolling-ball morphological baseline correction
 
-Kneen & Annegarn (1996), *Algorithm for fitting XRF, SEM and PIXE X-ray spectra backgrounds*, Nuclear Instruments and Methods in Physics Research B 109, 209–213, https://doi.org/10.1016/0168-583X(95)00908-6.
+Kneen & Annegarn (1996), *Algorithm for fitting XRF, SEM and PIXE X-ray spectra backgrounds*, Nuclear Instruments and Methods in Physics Research B 109–110, 209–213, https://doi.org/10.1016/0168-583X(95)00908-6.
 
-**Provenance:** https://doi.org/10.1016/0168-583X(95)00908-6; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/rolling_ball.c
+**Provenance:** https://doi.org/10.1016/0168-583X(95)00908-6; https://pypi.org/project/pybaselines/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/rolling_ball.c
 
 ### [`pp_saps`](pp_saps.md) — Score-augmented projection standardization (SAPS)
 
@@ -1218,21 +1218,21 @@ No single canonical paper defines this two-parameter post-calibration operation.
 
 ### [`pp_snip`](pp_snip.md) — Statistics-sensitive nonlinear iterative peak clipping (SNIP)
 
-Ryan et al. (1988), *SNIP, a statistics-sensitive background treatment for the quantitative analysis of PIXE spectra in geoscience applications*, Nuclear Instruments and Methods B 34, 396–402, https://doi.org/10.1016/0168-583X(88)90063-8.
+Ryan, Clayton, Griffin, Sie & Cousens (1988), *SNIP, a statistics-sensitive background treatment for the quantitative analysis of PIXE spectra in geoscience applications*, Nuclear Instruments and Methods in Physics Research B 34(3), 396–402, https://doi.org/10.1016/0168-583X(88)90063-8.
 
-**Provenance:** https://doi.org/10.1016/0168-583X(88)90063-8; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/snip.c
+**Provenance:** https://doi.org/10.1016/0168-583X(88)90063-8; https://pypi.org/project/pybaselines/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/snip.c
 
 ### [`pp_snv`](pp_snv.md) — Standard normal variate (SNV)
 
-Barnes, Dhanoa & Lister (1989), *Standard Normal Variate Transformation and De-trending of Near-Infrared Diffuse Reflectance Spectra*, Applied Spectroscopy 43, 772–777, https://doi.org/10.1366/0003702894202201.
+Barnes, Dhanoa & Lister (1989), *Standard Normal Variate Transformation and De-Trending of Near-Infrared Diffuse Reflectance Spectra*, Applied Spectroscopy 43(5), 772–777, https://doi.org/10.1366/0003702894202201.
 
-**Provenance:** https://doi.org/10.1366/0003702894202201; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/snv.c
+**Provenance:** https://doi.org/10.1366/0003702894202201; https://CRAN.R-project.org/package=prospectr; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/snv.c
 
 ### [`pp_to_absorbance`](pp_to_absorbance.md) — Reflectance/transmittance-to-absorbance conversion
 
-Beer (1852), *Bestimmung der Absorption des rothen Lichts in farbigen Flüssigkeiten*, Annalen der Physik 162, 78–88, https://doi.org/10.1002/andp.18521620505.
+Beer (1852), *Bestimmung der Absorption des rothen Lichts in farbigen Flüssigkeiten*, Annalen der Physik 162(5), 78–88, https://doi.org/10.1002/andp.18521620505.
 
-**Provenance:** https://doi.org/10.1002/andp.18521620505; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/signal_conversion/to_absorbance.c
+**Provenance:** https://doi.org/10.1002/andp.18521620505; https://pypi.org/project/astropy/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/signal_conversion/to_absorbance.c
 
 ### [`pp_vsn`](pp_vsn.md) — Variable-sorting normalization (VSN-style weighted SNV)
 
@@ -1440,15 +1440,15 @@ No single paper defines this composition of discretization and stratified shuffl
 
 ### [`split_kennard_stone`](split_kennard_stone.md) — Kennard–Stone maximin calibration split
 
-Kennard & Stone (1969), *Computer Aided Design of Experiments*, Technometrics 11, 137–148, DOI 10.1080/00401706.1969.10490666 (https://doi.org/10.1080/00401706.1969.10490666).
+Kennard & Stone (1969), *Computer Aided Design of Experiments*, Technometrics 11(1), 137–148, DOI 10.1080/00401706.1969.10490666 (https://doi.org/10.1080/00401706.1969.10490666). The secondary reference is described in Burns, Spiekermann, Bhattacharjee, Vlachos & Green (2023), *Machine Learning Validation via Rational Dataset Sampling with astartes*, Journal of Open Source Software 8(91), 5996, https://doi.org/10.21105/joss.05996.
 
-**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/kennard_stone.h; https://doi.org/10.1080/00401706.1969.10490666
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/kennard_stone.h; https://doi.org/10.1080/00401706.1969.10490666; https://doi.org/10.21105/joss.05996; https://CRAN.R-project.org/package=prospectr
 
 ### [`split_kmeans`](split_kmeans.md) — K-means++ representative-sample split
 
-Arthur & Vassilvitskii (2007), *k-means++: The Advantages of Careful Seeding*, SODA, 1027–1035 (https://dl.acm.org/doi/10.5555/1283383.1283494). The surrounding representative split is implementation-specific.
+Arthur & Vassilvitskii (2007), *k-means++: The Advantages of Careful Seeding*, SODA, 1027–1035 (https://dl.acm.org/doi/10.5555/1283383.1283494). Lloyd (1982), *Least squares quantization in PCM*, IEEE Transactions on Information Theory 28(2), 129–137, https://doi.org/10.1109/TIT.1982.1056489. The surrounding representative split is implementation-specific.
 
-**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/kmeans.h; https://dl.acm.org/doi/10.5555/1283383.1283494
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/kmeans.h; https://dl.acm.org/doi/10.5555/1283383.1283494; https://doi.org/10.1109/TIT.1982.1056489
 
 ### [`split_split_splitter`](split_split_splitter.md) — Sequential data-twinning split
 

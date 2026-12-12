@@ -1,11 +1,19 @@
 /* SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later */
 /*
- * Internal C engine for the Orthogonal Signal Correction (OSC / DOSC)
- * preprocessing operator. The public C ABI lives in n4m.h §13 and is
- * implemented in c_api/c_api_orthogonalization.cpp which wraps this engine.
+ * Internal C engine for the orthogonal signal correction (OSC) preprocessing
+ * operator, implemented as the O-PLS orthogonal filter of Trygg and Wold
+ * (2002), J. Chemometrics 16, 119-128, https://doi.org/10.1002/cem.695. The
+ * public C ABI lives in n4m.h and is implemented in
+ * c_api/c_api_orthogonalization.cpp, which wraps this engine. The earlier
+ * OSC of Wold et al. (1998, https://doi.org/10.1016/S0169-7439(98)00109-9)
+ * is the historical method; its iterative component search is not what this
+ * engine computes.
  *
- * Reference: nirs4all.operators.transforms.orthogonalization.OSC
- * (Direct OSC variant; Wold 1998 + Westerhuis 2001).
+ * Centring and scaling: scale != 0 centres and scales X and y by their column
+ * mean and ddof=1 standard deviation (a zero deviation is replaced by 1), runs
+ * the filter on the scaled data and returns the corrected spectra on the input
+ * scale. scale == 0 applies neither centring nor scaling, so the filter then
+ * acts on the raw, uncentred matrix (pyopls with scale=False still centres).
  *
  * Algorithm (univariate target):
  *
@@ -18,8 +26,8 @@
  *       Xc       = (X - X_mean) / X_std
  *       yc       = (y - y_mean) / y_std
  *
- *       # Y-predictive direction (SVD-fallback path: the leading right-singular
- *       # vector of (Xc, yc) reduces, for univariate y, to a normalised X^T y).
+ *       # Y-predictive direction (for univariate y the leading right-singular
+ *       # vector of the rank-1 matrix yc x^T is the normalised X^T y).
  *       w_pls    = Xc.T @ yc / ||Xc.T @ yc||
  *       X_res    = Xc.copy()
  *
@@ -27,7 +35,7 @@
  *           w        = X_res.T @ yc / ||X_res.T @ yc||      # PLS weight (univariate)
  *           t        = X_res @ w
  *           p        = X_res.T @ t / (t.T @ t)              # PLS loading
- *           # Gram-Schmidt: subtract w_pls projection from loading p
+ *           # O-PLS: remove the w_pls component of the loading p
  *           proj     = (p.T @ w_pls) * w_pls
  *           w_ortho  = (p - proj) / ||p - proj||
  *           t_ortho  = X_res @ w_ortho
@@ -47,9 +55,8 @@
  * (it lives in the row span of X_res after deflation). The public ABI returns
  * N4M_ERR_UNSUPPORTED from inverse_transform.
  *
- * SVD-fallback divergence: for the univariate y case, the SVD fallback path
- * (leading right-singular vector of the rank-1 matrix y x^T) is bit-equal to
- * the normalised X^T y direction. We document this in docs/algorithms/osc.md.
+ * Rank limit: at most min(cols - 1, rows - 2) components are fitted; a
+ * centred X of rank one has no orthogonal variation and is returned unchanged.
  */
 #ifndef N4M_CORE_PP_ORTHOG_OSC_H
 #define N4M_CORE_PP_ORTHOG_OSC_H

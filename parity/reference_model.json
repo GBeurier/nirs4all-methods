@@ -2972,7 +2972,7 @@
     "implementation": "pycaltransfer.caltransfer.pds_pls_transfer_fit",
     "basis": "established-package",
     "draws": "deterministic",
-    "provenance": "Python pycaltransfer 0.1.8 (GitLab chemsoftware/python/pycaltransfer), Wang and Kowalski 1991 PDS with a full-rank PLS per window (max_ncp = window width), ww = (window_size - 1) / 2. Measured for window_size 1, 3, 5, 7 on planted and noisy targets: max abs difference 1.4e-14. The package needs scikit-learn < 1.3 (it reads PLSRegression.coef_[:, 0])."
+    "provenance": "Python pycaltransfer 0.1.8 (GitLab chemsoftware/python/pycaltransfer), PDS as improved by Bouveresse and Massart 1996 (the paper pycaltransfer cites) with a full-rank PLS per window (max_ncp = window width), ww = (window_size - 1) / 2. Measured for window_size 1, 3, 5, 7 on planted and noisy targets: max abs difference 1.4e-14. The package needs scikit-learn < 1.3 (it reads PLSRegression.coef_[:, 0])."
    },
    "secondaries": [
     {

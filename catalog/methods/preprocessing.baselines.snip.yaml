@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "snip_pybaselines_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "Primary reference: Python pybaselines 1.2.1 Baseline.snip (filter_order 2, decreasing False, no smoothing, linear-extrapolation padding, no log-log-square transform). R baseline has no SNIP."
+      scenario: "max_half_window 3 and 8 on pls-normal-tall-v1, pls-reflectance-wide-v1 and pcr-heavy-square-v1 of benchmarks/cross_binding/published_references/scenarios.py."
+      output: "The complete baseline-corrected sample-by-feature matrix."
+      metric: "Per-element absolute tolerance 1e-12 plus relative tolerance 1e-10 (the published-reference budget)."
+      test: "benchmarks/cross_binding/tests/test_published_references_baselines.py:test_baselines_match_pybaselines_within_the_budget"
 bench:
   bench_id: "preprocessing.baselines.snip"
   registry_entry: null

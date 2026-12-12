@@ -46,6 +46,14 @@ parity:
       output: "Projected spectra of eight new rows."
       metric: "rtol 1e-10 and atol 1e-12."
       test: "bindings/python/tests/test_epo_roger.py:test_regression_projection_removes_the_parameter_direction"
+    - id: "epo_rchemo_eposvd_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "Primary reference: R 4.3.3 rchemo 0.1-4 eposvd (Roger et al. 2003, SVD of the difference matrix), corrected = X M, with the difference rows formed as in the native (rows minus their group means). Secondary: Python pycaltransfer 0.1.8 epo_fit on the same difference rows."
+      scenario: "differences='groups', one to three components, scale False and True (centred around the calibration mean), on pls-normal-tall-v1, pls-reflectance-wide-v1 and pcr-heavy-square-v1 of benchmarks/cross_binding/published_references/scenarios.py."
+      output: "The complete held-out sample-by-feature matrix."
+      metric: "Per-element absolute tolerance 1e-12 plus relative tolerance 1e-10 (the published-reference budget)."
+      test: "benchmarks/cross_binding/tests/test_published_references_orthogonalization.py:test_epo_matches_rchemo_eposvd"
 bench:
   bench_id: "preprocessing.orthogonalization.epo"
   registry_entry: null

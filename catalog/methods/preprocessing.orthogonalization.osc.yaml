@@ -25,6 +25,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "osc_pyopls_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "Primary reference: Python pyopls 20.3.post1 OPLS (the O-PLS orthogonal filter of Trygg and Wold 2002, equal to the libPLS MATLAB code), run with scale=True and returned on the input scale (x_std_ * transform + x_mean_). The native scale=False applies no centring while pyopls scale=False centres, and a centred X of rank one has no orthogonal variation (the native returns X unchanged, pyopls normalises rounding noise), so neither is compared."
+      scenario: "One to three orthogonal components on pls-normal-tall-v1, pls-reflectance-wide-v1 and pcr-heavy-square-v1 of benchmarks/cross_binding/published_references/scenarios.py."
+      output: "The complete held-out sample-by-feature matrix."
+      metric: "Per-element absolute tolerance 1e-12 plus relative tolerance 1e-10 (the published-reference budget)."
+      test: "benchmarks/cross_binding/tests/test_published_references_orthogonalization.py:test_osc_matches_pyopls"
 bench:
   bench_id: "preprocessing.orthogonalization.osc"
   registry_entry: null

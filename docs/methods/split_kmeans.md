@@ -34,7 +34,7 @@ Source signature: [`KMeans(test_size: float = 0.25, seed: int = 0, max_iter: int
 
 ### Bibliographic source
 
-Arthur & Vassilvitskii (2007), *k-means++: The Advantages of Careful Seeding*, SODA, 1027–1035 (https://dl.acm.org/doi/10.5555/1283383.1283494). The surrounding representative split is implementation-specific.
+Arthur & Vassilvitskii (2007), *k-means++: The Advantages of Careful Seeding*, SODA, 1027–1035 (https://dl.acm.org/doi/10.5555/1283383.1283494). Lloyd (1982), *Least squares quantization in PCM*, IEEE Transactions on Information Theory 28(2), 129–137, https://doi.org/10.1109/TIT.1982.1056489. The surrounding representative split is implementation-specific.
 
 ### Mathematical principle
 
@@ -46,17 +46,17 @@ Selecting observed spectra near cluster centers as a representative training sub
 
 ### Limits and validation
 
-Deduplication can yield fewer training samples than requested when centroids choose the same row. Results depend on scaling and seed; the native PCG64 implementation is not scikit-learn KMeans.
+Deduplication can yield fewer training samples than requested when centroids choose the same row. Results depend on scaling and seed; the native PCG64 implementation is not scikit-learn KMeans. With the same initial centres, R `stats::kmeans(algorithm = 'Lloyd')` selects the same rows when the number of clusters is at most half the rows; at 30 clusters of 40 rows the two Lloyd fits stop in different partitions.
 
 ### Implementation
 
-Python role API `n4m.model_selection.splitters.KMeans`; binding class `KMeansSplitter`; ABI 2 family `n4m_model_selection_kmeans_{create,split,destroy}`.
+Python role API `n4m.model_selection.splitters.KMeans`; binding class `KMeansSplitter`; ABI 2 family `n4m_model_selection_kmeans_{create,split,destroy}`. Primary reference: scikit-learn `KMeans` with explicit starting centres and one Lloyd fit (shared initialisation, `bindings/python/tests/test_catalog_splitter_references.py::test_kmeans_representatives_with_shared_initial_centroids`). Secondary reference: R `stats::kmeans(algorithm = 'Lloyd')` (R 4.3.3, `iter.max = 100`) with the native k-means++ centres passed as `centers` and the training rows taken as the observed row nearest to each fitted centre, `equivalent-on-domain` (clusters at most half the rows): identical row sets on the six clustered campaign cases and on unstructured data with 5 to 20 clusters of 40 to 200 rows (`benchmarks/cross_binding/tests/test_published_references_splitters.py::test_kmeans_matches_r_lloyd_on_clustered_rows`).
 
 The ABI-2 implementation is the `n4m_model_selection_kmeans_*` lifecycle in libn4m.
 
 ### Sources and provenance
 
-https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/kmeans.h; https://dl.acm.org/doi/10.5555/1283383.1283494
+https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/kmeans.h; https://dl.acm.org/doi/10.5555/1283383.1283494; https://doi.org/10.1109/TIT.1982.1056489
 
 
 ---

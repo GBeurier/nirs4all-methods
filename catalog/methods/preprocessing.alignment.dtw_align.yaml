@@ -41,6 +41,14 @@ parity:
       output: "Entire held-out transformed spectra."
       metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
       test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_dtw_exhaustive_absolute_distance"
+    - id: "dtw_r_dtw_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "Primary reference: R 4.3.3 dtw 1.23-3 (Giorgino 2009) dtw::dtw with the symmetric1 step pattern and absolute-difference cost; each reference index takes the mean of the row values the warping path maps to it."
+      scenario: "Random rows of widths 5, 6 and 30 and smooth shifted spectra against a fixed reference."
+      output: "The complete aligned sample-by-reference-index matrix."
+      metric: "Per-element absolute tolerance 1e-12 plus relative tolerance 1e-10 (the published-reference budget)."
+      test: "benchmarks/cross_binding/tests/test_published_references_alignment.py:test_dtw_matches_r_dtw_with_unit_steps"
 bench:
   bench_id: "preprocessing.alignment.dtw_align"
   registry_entry: null

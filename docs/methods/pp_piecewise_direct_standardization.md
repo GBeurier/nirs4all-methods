@@ -34,11 +34,11 @@ Source signature: [`piecewise_direct_standardization(X_source, X_target, X = Non
 
 ### Bibliographic source
 
-Bouveresse & Massart (1996), *Improvement of the piecewise direct standardization procedure for the transfer of NIR spectra for multivariate calibration*, Chemometrics and Intelligent Laboratory Systems 32, 201–213, https://doi.org/10.1016/0169-7439(95)00074-7.
+Bouveresse & Massart (1996), *Improvement of the piecewise direct standardisation procedure for the transfer of NIR spectra for multivariate calibration*, Chemometrics and Intelligent Laboratory Systems 32(2), 201–213, https://doi.org/10.1016/0169-7439(95)00074-7. The direct standardization it extends is Wang, Veltkamp & Kowalski (1991), *Multivariate instrument standardization*, Analytical Chemistry 63(23), 2750–2756, https://doi.org/10.1021/ac00023a016; the piecewise variant applied to NIR spectrometers is described in Wang & Kowalski (1992), *Calibration Transfer and Measurement Stability of Near-Infrared Spectrometers*, Applied Spectroscopy 46(5), 764–771, https://doi.org/10.1366/0003702924124808.
 
 ### Mathematical principle
 
-For target wavelength $j$, PDS fits a local affine regression from a source window around $j$ to the paired target value at $j$. The fitted local coefficients form a banded transfer map; optional ridge regularization stabilizes each window solve.
+For target channel $j$, the paired target values are regressed by least squares, with an intercept (`fit_intercept`) and optional `ridge`, on the source channels of the window $[j-h,\,j+h]$ with $h=\lfloor \mathrm{window\_size}/2\rfloor$, clipped at the spectrum ends. The local coefficients form a banded transfer map applied to new source spectra.
 
 ### Appropriate uses
 
@@ -46,17 +46,17 @@ Instrument transfer when wavelength-local response differences make one dense gl
 
 ### Limits and validation
 
-Requires aligned paired standards. Window width trades locality against conditioning; edge windows differ in size and local linear maps cannot correct nonlinear detector effects.
+Requires aligned paired standards. Window width trades locality against conditioning; edge windows differ in size and local linear maps cannot correct nonlinear detector effects. An even `window_size` spans `window_size + 1` channels. The agreement with the published implementation below holds for odd `window_size` and windows of at most n_pairs − 1 channels.
 
 ### Implementation
 
-`n4m.domain_adaptation.standardization.PiecewiseDirectStandardization` uses `n4m_domain_adaptation_piecewise_direct_standardization_*`; window regressions are implemented in `cpp/src/c_api/c_api_advanced.cpp`.
+`n4m.domain_adaptation.standardization.PiecewiseDirectStandardization` uses `n4m_domain_adaptation_piecewise_direct_standardization_*`; window regressions are implemented in `cpp/src/c_api/c_api_advanced.cpp`. Primary reference: Python `pycaltransfer.caltransfer.pds_pls_transfer_fit` (pycaltransfer 0.1.8, which cites Bouveresse and Massart 1996) with a full-rank PLS per window (`max_ncp` = window width, equal to least squares) and `ww = (window_size - 1) / 2`: max abs difference 1.4e-14 for `window_size` 1, 3, 5 and 7 on planted and noisy targets. The package needs scikit-learn < 1.3 and runs in its own environment (`.qualification-envs/pycaltransfer`). Secondary reference: scikit-learn ordinary least squares per window (the former primary), `equivalent`. Parity test: `benchmarks/cross_binding/tests/test_published_references_transfer.py::test_piecewise_matches_pycaltransfer`.
 
 The ABI-2 implementation is the `n4m_domain_adaptation_piecewise_direct_standardization_*` lifecycle in libn4m.
 
 ### Sources and provenance
 
-https://doi.org/10.1016/0169-7439(95)00074-7; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
+https://doi.org/10.1016/0169-7439(95)00074-7; https://pypi.org/project/pycaltransfer/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
 
 ---

@@ -1125,24 +1125,41 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     "split_kennard_stone": {
         "title": "Kennard–Stone maximin calibration split",
         "paper": (
-            f"Kennard & Stone (1969), *Computer Aided Design of Experiments*, Technometrics 11, 137–148, "
-            f"DOI 10.1080/00401706.1969.10490666 ({_KS})."
+            "Kennard & Stone (1969), *Computer Aided Design of Experiments*, Technometrics 11(1), 137–148, "
+            "DOI 10.1080/00401706.1969.10490666 (https://doi.org/10.1080/00401706.1969.10490666). The "
+            "secondary reference is described in Burns, Spiekermann, Bhattacharjee, Vlachos & Green (2023), "
+            "*Machine Learning Validation via Rational Dataset Sampling with astartes*, Journal of Open "
+            "Source Software 8(91), 5996, https://doi.org/10.21105/joss.05996."
         ),
         "principle": (
-            "Compute all Euclidean distances in X, initialize the training set with the globally farthest pair, then "
-            "repeatedly add the unselected sample maximizing its minimum distance to the selected set. For n samples, "
-            "`test_size` gives $n_{test}=\\lceil n\\,test\\_size\\rceil$ and the remaining maximin points are training."
+            "Compute all Euclidean distances in X, initialize the training set with the globally farthest "
+            "pair, then repeatedly add the unselected sample maximizing its minimum distance to the selected "
+            "set. For n samples, `test_size` gives $n_{test}=\\lceil n\\,test\\_size\\rceil$ and the remaining "
+            "maximin points are training."
         ),
         "use_cases": "Constructing a calibration set that covers X-space while reserving the complement for testing.",
         "limitations": (
-            "It is deterministic, quadratic in memory/time for distances, sensitive to feature scaling, and ignores y. "
-            "The test complement is not an IID random sample."
+            "It is deterministic, quadratic in memory/time for distances, sensitive to feature scaling, and "
+            "ignores y. The test complement is not an IID random sample. Distances are Euclidean on the raw "
+            "columns, and the first training pair is the first maximum of the distance matrix (NumPy `argmax` "
+            "order)."
         ),
         "implementation": (
-            "Python role API `n4m.model_selection.splitters.KennardStone`; binding class `KennardStoneSplitter`; "
-            "ABI 2 family `n4m_model_selection_kennard_stone_{create,split,destroy}`."
+            "Python role API `n4m.model_selection.splitters.KennardStone`; binding class "
+            "`KennardStoneSplitter`; ABI 2 family `n4m_model_selection_kennard_stone_{create,split,destroy}`. "
+            "Primary reference: R `prospectr::kenStone` (prospectr 0.2.8, A. Stevens and L. Ramirez-Lopez) "
+            "with Euclidean distance on raw columns and a canonicalised initial pair "
+            "(`bindings/python/tests/test_catalog_splitter_references.py::test_kennard_stone_against_prospectr`). "
+            "Secondary reference: Python `astartes` 1.3.3 `train_test_split(sampler='kennard_stone')`, "
+            "`equivalent`: identical training rows in identical selection order and identical test sets on "
+            "four shapes from 24x24 to 20x220 "
+            "(`benchmarks/cross_binding/tests/test_published_references_splitters.py::test_kennard_stone_matches_astartes`)."
         ),
-        "provenance": _SRC + "cpp/src/core/splitters/kennard_stone.h; " + _KS,
+        "provenance": (
+            "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/kennard_stone.h; "
+            "https://doi.org/10.1080/00401706.1969.10490666; https://doi.org/10.21105/joss.05996; "
+            "https://CRAN.R-project.org/package=prospectr"
+        ),
     },
     "split_spxy": {
         "title": "SPXY joint X–Y maximin split",
@@ -1217,24 +1234,41 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     "split_kmeans": {
         "title": "K-means++ representative-sample split",
         "paper": (
-            f"Arthur & Vassilvitskii (2007), *k-means++: The Advantages of Careful Seeding*, SODA, "
-            f"1027–1035 ({_KMEANS_PP}). The surrounding representative split is implementation-specific."
+            "Arthur & Vassilvitskii (2007), *k-means++: The Advantages of Careful Seeding*, SODA, 1027–1035 "
+            "(https://dl.acm.org/doi/10.5555/1283383.1283494). Lloyd (1982), *Least squares quantization in "
+            "PCM*, IEEE Transactions on Information Theory 28(2), 129–137, "
+            "https://doi.org/10.1109/TIT.1982.1056489. The surrounding representative split is "
+            "implementation-specific."
         ),
         "principle": (
-            "Set k to the requested training count, initialize k centroids with seeded k-means++, and run Lloyd iterations "
-            "up to `max_iter`. Select the nearest observed sample to each centroid, deduplicate those indices, and use the "
-            "sorted complement as test."
+            "Set k to the requested training count, initialize k centroids with seeded k-means++, and run "
+            "Lloyd iterations up to `max_iter`. Select the nearest observed sample to each centroid, "
+            "deduplicate those indices, and use the sorted complement as test."
         ),
         "use_cases": "Selecting observed spectra near cluster centers as a representative training subset.",
         "limitations": (
-            "Deduplication can yield fewer training samples than requested when centroids choose the same row. Results depend "
-            "on scaling and seed; the native PCG64 implementation is not scikit-learn KMeans."
+            "Deduplication can yield fewer training samples than requested when centroids choose the same "
+            "row. Results depend on scaling and seed; the native PCG64 implementation is not scikit-learn "
+            "KMeans. With the same initial centres, R `stats::kmeans(algorithm = 'Lloyd')` selects the same "
+            "rows when the number of clusters is at most half the rows; at 30 clusters of 40 rows the two "
+            "Lloyd fits stop in different partitions."
         ),
         "implementation": (
-            "Python role API `n4m.model_selection.splitters.KMeans`; binding class `KMeansSplitter`; ABI 2 family "
-            "`n4m_model_selection_kmeans_{create,split,destroy}`."
+            "Python role API `n4m.model_selection.splitters.KMeans`; binding class `KMeansSplitter`; ABI 2 "
+            "family `n4m_model_selection_kmeans_{create,split,destroy}`. Primary reference: scikit-learn "
+            "`KMeans` with explicit starting centres and one Lloyd fit (shared initialisation, "
+            "`bindings/python/tests/test_catalog_splitter_references.py::test_kmeans_representatives_with_shared_initial_centroids`). "
+            "Secondary reference: R `stats::kmeans(algorithm = 'Lloyd')` (R 4.3.3, `iter.max = 100`) with the "
+            "native k-means++ centres passed as `centers` and the training rows taken as the observed row "
+            "nearest to each fitted centre, `equivalent-on-domain` (clusters at most half the rows): "
+            "identical row sets on the six clustered campaign cases and on unstructured data with 5 to 20 "
+            "clusters of 40 to 200 rows "
+            "(`benchmarks/cross_binding/tests/test_published_references_splitters.py::test_kmeans_matches_r_lloyd_on_clustered_rows`)."
         ),
-        "provenance": _SRC + "cpp/src/core/splitters/kmeans.h; " + _KMEANS_PP,
+        "provenance": (
+            "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/kmeans.h; "
+            "https://dl.acm.org/doi/10.5555/1283383.1283494; https://doi.org/10.1109/TIT.1982.1056489"
+        ),
     },
     "split_kbins_stratified": {
         "title": "Continuous-target binned stratified split",

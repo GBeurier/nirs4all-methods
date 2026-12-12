@@ -49,7 +49,7 @@ Source signature: [`epo(X, d = None, scale: bool = True, *, groups = None, n_com
 
 ### Bibliographic source
 
-Roger, Chauchard & Bellon-Maurel (2003), *EPO-PLS external parameter orthogonalisation of PLS application to temperature-independent measurement of sugar content of intact fruits*, Chemometrics and Intelligent Laboratory Systems 66, 191–204, https://doi.org/10.1016/S0169-7439(03)00051-0.
+Roger, Chauchard & Bellon-Maurel (2003), *EPO–PLS external parameter orthogonalisation of PLS application to temperature-independent measurement of sugar content of intact fruits*, Chemometrics and Intelligent Laboratory Systems 66(2), 191–204, https://doi.org/10.1016/S0169-7439(03)00051-0.
 
 ### Mathematical principle
 
@@ -65,13 +65,13 @@ The nuisance experiment must span unwanted variation without confounding analyte
 
 ### Implementation
 
-The generic role accepts `differences='groups'` with group codes and optional `y`. Regression mode requires `y` and takes the measured values from `external_parameter` when supplied or a univariate `y` otherwise. The Python handle also accepts an explicit difference matrix. New rows use the fitted projection, including when a regression transform receives `external_parameter`.
+The generic role accepts `differences='groups'` with group codes and optional `y`. Regression mode requires `y` and takes the measured values from `external_parameter` when supplied or a univariate `y` otherwise. The Python handle also accepts an explicit difference matrix. New rows use the fitted projection, including when a regression transform receives `external_parameter`. Primary reference: R `rchemo::eposvd` (rchemo 0.1-4, M. Brandolini-Bunlon, B. Jaillais, J.-M. Roger and M. Lesnoff; EPO by SVD of the difference matrix, corrected = X M, as in Roger et al. 2003): max abs difference 2.5e-14 (atol 1e-12 + rtol 1e-10) for `differences='groups'`, one to three components, `scale` False and True (centred around the calibration mean), on the three campaign scenarios. Secondary references: Python `pycaltransfer.caltransfer.epo_fit` (pycaltransfer 0.1.8, which cites Roger et al. 2003 and Zeaiter et al. 2006) on the same difference rows, `equivalent` (2.5e-14); scikit-learn regression of the spectra on the measured external parameter (the former primary), `equivalent-on-domain` for `differences='regression'` with a measured external parameter and one component, a mode with no published function. A NumPy implementation written from Roger et al. 2003 is the paper-derived witness (`bindings/python/tests/test_epo_roger.py`). Parity tests: `benchmarks/cross_binding/tests/test_published_references_orthogonalization.py::test_epo_matches_rchemo_eposvd` and `benchmarks/cross_binding/tests/test_published_references_orthogonalization.py::test_epo_matches_pycaltransfer`.
 
 The ABI-2 implementation is the `n4m_domain_adaptation_epo_*` lifecycle in libn4m.
 
 ### Sources and provenance
 
-https://doi.org/10.1016/S0169-7439(03)00051-0; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/orthogonalization/epo.c
+https://doi.org/10.1016/S0169-7439(03)00051-0; https://CRAN.R-project.org/package=rchemo; https://pypi.org/project/pycaltransfer/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/orthogonalization/epo.c
 
 
 ---

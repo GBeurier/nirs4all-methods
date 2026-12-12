@@ -1,10 +1,25 @@
-# `pp_osc` — Orthogonal signal correction (OSC)
+# `pp_osc` — Orthogonal signal correction (O-PLS orthogonal filter)
 
 _Group_: **Feature extraction** · _C ABI_: `n4m_transform_osc_*`
 
 ## Description
 
-Orthogonal Signal Correction.
+Orthogonal signal correction by the O-PLS orthogonal filter (Trygg and Wold, 2002).
+
+<details>
+<summary>Full binding docstring</summary>
+
+```text
+Orthogonal signal correction by the O-PLS orthogonal filter (Trygg and Wold, 2002).
+
+Removes ``n_components`` directions of ``X`` that are orthogonal to the univariate response ``y``
+(J. Chemometrics 16, 119-128, https://doi.org/10.1002/cem.695). With ``scale=True`` ``X`` and ``y``
+are centred and scaled by their column mean and sample standard deviation for the fit and the corrected
+spectra are returned on the input scale; with ``scale=False`` nothing is centred or scaled, so the filter
+acts on the raw matrix. A centred ``X`` of rank one is returned unchanged. The outputs equal
+``pyopls.OPLS(scale=True)`` returned on the input scale.
+```
+</details>
 
 ## Parameters
 
@@ -33,11 +48,11 @@ Source signature: [`OSC(n_components: int = 1, scale: bool = True)`](https://git
 
 ### Bibliographic source
 
-Wold et al. (1998), *Orthogonal signal correction of near-infrared spectra*, Chemometrics and Intelligent Laboratory Systems 44, 175–185, https://doi.org/10.1016/S0169-7439(98)00109-9.
+Trygg & Wold (2002), *Orthogonal projections to latent structures (O-PLS)*, Journal of Chemometrics 16(3), 119–128, https://doi.org/10.1002/cem.695. The earlier orthogonal signal correction of Wold, Antti, Lindgren & Öhman (1998), *Orthogonal signal correction of near-infrared spectra*, Chemometrics and Intelligent Laboratory Systems 44(1–2), 175–185, https://doi.org/10.1016/S0169-7439(98)00109-9, is the historical method; it is not the algorithm implemented here.
 
 ### Mathematical principle
 
-OSC extracts directions in $X$ with high variance constrained to be orthogonal to the response $Y$, then removes their score-loading reconstructions from $X$. The native fit repeats this deflation for `n_components`, optionally after scaling.
+For a univariate response $y$, with $X$ and $y$ centred and scaled when `scale=True`, the predictive weight is $w=X^{T}y/\lVert X^{T}y\rVert$. Each orthogonal component takes the score $t=Xw$ and loading $p=X^{T}t/(t^{T}t)$, removes the part of $p$ along $w$ to give $w_\perp=(p-(p^{T}w)w)/\lVert\cdot\rVert$, then $t_\perp=Xw_\perp$, $p_\perp=X^{T}t_\perp/(t_\perp^{T}t_\perp)$, and deflates $X\leftarrow X-t_\perp p_\perp^{T}$. The weights and loadings of the retained components are stored; a new row is deflated by the same sequence ($t_\perp=xw_\perp$, $x\leftarrow x-t_\perp p_\perp$) and returned on the input scale. At most $\min(n_{features}-1,\,n_{samples}-2)$ components are fitted, and fitting stops early when a direction vanishes.
 
 ### Appropriate uses
 
@@ -45,17 +60,17 @@ Supervised removal of structured spectral variation known to be unrelated to the
 
 ### Limits and validation
 
-OSC uses the response and therefore must be fit inside every validation fold. If the calibration set is small or confounded, it can remove transferable analyte signal; component count needs validation.
+OSC uses the response and therefore must be fit inside every validation fold. If the calibration set is small or confounded, it can remove transferable analyte signal; component count needs validation. With `scale=True` the columns of $X$ and $y$ are centred and scaled by their sample standard deviation (a deviation below 1e-10 is replaced by 1) and the corrected spectra are returned on the input scale. With `scale=False` nothing is centred or scaled, so the filter acts on the raw, uncentred matrix; pyopls with `scale=False` still centres, so that setting has no published reference. A centred $X$ of rank one has no orthogonal variation: the native returns $X$ unchanged, where pyopls normalises rounding noise. The response must be univariate, a response with no covariance with $X$ is refused, and the operator is not invertible.
 
 ### Implementation
 
-`n4m.transform.orthogonalization.OSC` wraps `n4m_transform_osc_*`; supervised component extraction and deflation are in `preprocessing/orthogonalization/osc.c`.
+`n4m.transform.orthogonalization.OSC` wraps `n4m_transform_osc_*`; the O-PLS component extraction and deflation are in `preprocessing/orthogonalization/osc.c`. Primary reference: Python `pyopls.OPLS` (pyopls 20.3.post1, BiRG at Wright State University; the O-PLS orthogonal filter of Trygg and Wold, stated equal to the libPLS MATLAB code), `scale=True`, output returned on the input scale: max abs difference 1e-13 (budget ratio 0.014, atol 1e-12 + rtol 1e-10) for one to three components on the three campaign scenarios; domain `scale=True` and a centred rank above `n_components`. Secondary reference: scikit-learn PLS1 weights and loadings with least squares (the former primary), `equivalent`. R `mt::osc_wold` and `specProc::osc` implement other Wold variants and mdatools has no OSC, so none was used. Parity test: `benchmarks/cross_binding/tests/test_published_references_orthogonalization.py::test_osc_matches_pyopls`.
 
 The ABI-2 implementation is the `n4m_transform_osc_*` lifecycle in libn4m.
 
 ### Sources and provenance
 
-https://doi.org/10.1016/S0169-7439(98)00109-9; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/orthogonalization/osc.c
+https://doi.org/10.1002/cem.695; https://doi.org/10.1016/S0169-7439(98)00109-9; https://github.com/BiRG/pyopls; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/orthogonalization/osc.c
 
 
 ---

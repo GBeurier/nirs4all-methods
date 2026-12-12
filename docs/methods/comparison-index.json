@@ -1158,7 +1158,7 @@
     "id": "preprocessing.orthogonalization.osc",
     "family": "preprocessing",
     "page": "pp_osc",
-    "name": "Orthogonal signal correction (OSC)"
+    "name": "Orthogonal signal correction (O-PLS orthogonal filter)"
   },
   {
     "id": "preprocessing.resampling.axis_unit_conversion",
