@@ -1444,7 +1444,7 @@
      "evidence": "registry",
      "status": "equivalent",
      "draws": "deterministic",
-     "note": "mbpls 1.0.3, NIPALS, standardize=False on calibration-centred blocks and responses (superweights agree with the native for equal-width blocks): max abs difference 6e-15. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+     "note": "mbpls 1.0.4, NIPALS, standardize=False on calibration-centred blocks and responses (superweights agree with the native for equal-width blocks): max abs difference 6e-15. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
     },
     {
      "id": "r-ade4",
@@ -1499,7 +1499,7 @@
      "status": "equivalent-on-domain",
      "draws": "deterministic",
      "domain": "One response. With several responses mbpls standardizes the responses and deflates by NIPALS, the native centres them and uses SIMPLS (0.08 to 1.3 apart).",
-     "note": "mbpls 1.0.3, NIPALS, standardize=True. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+     "note": "mbpls 1.0.4, NIPALS, standardize=True. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
     },
     {
      "id": "r-ade4",
@@ -1619,7 +1619,7 @@
      "evidence": "campaign",
      "status": "equivalent-on-domain",
      "domain": "Calibration fit (in-sample fitted values) with one response: max abs difference 1.3e-14 for one to two components per block.",
-     "divergence": "Stock predict.sopls does not reproduce the fitted values of its own model (up to 1.0 apart on the calibration rows), so held-out predictions are outside the domain; with two responses the fitted values differ by 3e-10 to 6e-8 because the native dominant direction is a power iteration stopped at a squared change of 1e-12 while multiblock uses an exact singular value decomposition.",
+     "divergence": "Stock predict.sopls does not reproduce the fitted values of its own model (up to 1.0 apart on the calibration rows), so held-out predictions are outside the domain; with two responses the fitted values differ by 3e-10 to 6e-8 because the native inner NIPALS PLS2 loop (nipals_pls) stops at a squared score change of 1e-12 while multiblock converges to the exact singular vectors.",
      "draws": "deterministic"
     }
    ]
@@ -2106,13 +2106,39 @@
   "preprocessing.alignment.icoshift_align": {
    "stochastic": false,
    "primary": {
-    "id": "python-scipy-signal-correlate",
-    "language": "Python",
-    "implementation": "scipy.signal.correlate",
-    "basis": "established-package",
-    "draws": "deterministic"
+    "id": "octave-authors-icoshift-3-0",
+    "language": "GNU Octave",
+    "implementation": "authors' icoshift.m 3.0 (Savorani, Tomasi and Engelsen)",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "provenance": "icoshift 3.0 (University of Copenhagen, pinned SHA-256 6953fead) under GNU Octave 10.3.0: explicit equal intervals (remainder last), n = max_shift, options [0 1 0 NaN 0 0] (previous-point filling); Octave's ifft is given MATLAB's real result for conjugate-symmetric input (octave_ifft/ifft.m), as MATLAB documents. Measured on the campaign cases (reference N(0,1), Laplace rows, 115 and 17 channels, interval 7, max shift 2), Gaussian-peak spectra (64 channels, interval 16, max shift 3) and random-walk spectra (96 channels, interval 12, max shift 4; 40 random layouts with n 1-5, intervals 5-20): identical output (max abs difference 0). An interval of max_shift points or fewer is refused by both. Before Methods 1.7.0 the native scored the mean-centred, edge-replicated window with the opposite shift sign (max abs difference 7.06)."
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-scipy-signal-correlate-icoshift-3-0-interval-rule",
+     "language": "Python",
+     "implementation": "scipy.signal.correlate (icoshift 3.0 interval rule)",
+     "match": [
+      "scipy.signal.correlate (icoshift 3.0 interval rule)",
+      "scipy.signal.correlate"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
+     "draws": "deterministic",
+     "note": "Campaign composition: full cross-correlation of the raw interval with the reference interval, first maximum over shifts -max_shift..max_shift, previous-point filling; identical to the native on 24, 50 and 220 channels (Methods 1.7.0). The former rule (mean-centred, edge-padded) is the pre-1.7.0 native."
+    },
+    {
+     "id": "python-pyicoshift",
+     "language": "Python",
+     "implementation": "pyicoshift.Icoshift",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "note": "pyicoshift 0.0.3, end-exclusive explicit intervals, max_shift integer (manual), fill_mode 'adjacent', target = reference.",
+     "divergence": "pyicoshift reproduces the authors' shifts on the full-length campaign intervals but leaves a shorter last interval unshifted and selects other shifts on smooth random-walk spectra (max abs difference 2.5 to 7.1 against the authors' code and the native)."
+    }
+   ]
   },
   "preprocessing.alignment.xcorr_align": {
    "stochastic": false,
