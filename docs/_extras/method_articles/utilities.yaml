@@ -1,0 +1,170 @@
+# Scientific article records keyed by catalogue method ID.
+utilities.finite_column_quantiles:
+  purpose: ''
+  when_to_use: |-
+    Computing descriptive per-channel summaries of incomplete numerical matrices while reporting the finite sample count for each channel. If summaries inform a learned threshold or preprocessing choice, callers must restrict their inputs to the appropriate training scope.
+
+    X must be an F64 matrix with positive row and column counts.
+
+    The required probabilities parameter is a non-empty double array of finite values in [0,1]; the Python constructor's None default does not supply probabilities.
+
+    NaN and both infinities in X are excluded rather than imputed, so columns may summarize different populations.
+
+    No weighting, fitted state, uncertainty interval or statistical coverage guarantee is provided.
+  principle: >-
+    For each column of X, collect and sort only finite observations. With n finite values sorted as v[0],
+    ..., v[n-1], compute h=(n-1)*p, i=floor(h) and f=h-i for each requested probability p. Return v[i]+f*(v[i+1]-v[i])
+    when interpolation is needed; exact nodes use v[i] directly. Probabilities zero and one return the
+    minimum and maximum, respectively, and a singleton returns its sole finite value for every p. Preserve
+    caller probability order and duplicates. A column with no finite values returns NaN for every p.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+  validation: The existing C test exercises this contract; no external-reference parity is claimed.
+
+utilities.hotelling_t2:
+  purpose: ''
+  when_to_use: |-
+    Flagging multivariate score-space extremes directly from a calibration matrix when no PLS model object is involved.
+
+    The implementation requires `rows >= cols`, $k< n$, finite dense F64 data, and treats the same input as both PCA fit and scored set.
+
+    The finite-sample F limit assumes the classical approximately normal model.
+
+    The measured relative error of the UCL is below $10^{-12}$ against mpmath references ($n$ up to $10^6$, $\alpha$ from $10^{-300}$ to $1-2^{-53}$), not a proven bound and not uniform in the rank: columns 1–127 of $H_{128}$ with $k=127$ and $\alpha=10^{-100}$ give $7.2\times10^{-12}$.
+  principle: >-
+    The input matrix is column-centered with a corrected two-pass mean (constant columns centre to exact
+    zeros) and decomposed by compact SVD. Only resolved directions enter, $\sigma_j > 16\max(n,p)\,\varepsilon\,\sigma_1$;
+    with $r\le k$ of them, $T_i^2=\sum_{j=1}^r t_{ij}^2/\lambda_j=(n-1)\sum_{j=1}^r u_{ij}^2$, evaluated
+    in the second, scale-invariant form. The upper control limit is $r(n-1)(n+1)/[n(n-r)]\,F_{1-\alpha}(r,n-r)$,
+    solved directly in the UCL $G$: with $\kappa=(n^2-1)/n$, $G/(\kappa+G)$ follows a Beta$(r/2,(n-r)/2)$
+    law whose small tail (upper for $\alpha\le 0.5$, lower otherwise) is evaluated in logarithms from
+    $G/\kappa$ and inverted by bisection on the normal doubles; $r=0$ gives $T^2=0$ and UCL $0$.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+  reference_notes: >-
+    A UCL that is not a finite normal double (only for extreme $\alpha$, e.g. $n=3$, $r=1$, $\alpha<7.4\times10^{-309}$)
+    returns `N4M_ERR_NUMERICAL_FAILURE`.
+
+utilities.moments:
+  purpose: ''
+  when_to_use: |-
+    Auditable aggregation and replay of moment-compatible linear calibration calculations.
+
+    Moments do not retain row identities, nonlinear transformations, or arbitrary fold structure. Merging statistics is only valid for identically defined feature spaces and preprocessing; it cannot recover information discarded upstream.
+  principle: >-
+    Accumulate quantities such as sample count, feature sums, cross-products, and response cross-products
+    so compatible linear fits can be computed or updated without retaining every original row.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+
+utilities.q_residuals:
+  purpose: ''
+  when_to_use: |-
+    Detecting observations whose variation lies outside a retained PCA subspace, complementing score-space Hotelling T².
+
+    The implementation requires `rows >= cols` and fits/scores the same matrix.
+
+    When no residual direction is resolved ($k=p$, constant X, or numerical rank at most $k$), Q and the UCL are exactly 0, a documented state rather than a measurement; Q values at or below $(16\max(n,p)\,\varepsilon\,\sigma_1)^2$ are rounding noise.
+
+    The base is always positive when $h_0c_\alpha\ge0$, and when $h_0<0$ with $\alpha\ge1-\Phi(\sqrt2)\approx0.0786$; it can be non-positive for $h_0>0$ with $\alpha>0.5$, or for $h_0<0$ with a smaller $\alpha$ (uneven residual spectra, e.g. one residual eigenvalue 36.5 next to 159 equal to 1 at $\alpha=0.01$).
+
+    The normal quantile is refined against the normal tail after a rational starting approximation.
+
+    The Jackson–Mudholkar approximation can be poor for small samples, nonnormal residuals, or near-degenerate residual eigenvalues.
+  principle: >-
+    After column centering (the corrected two-pass mean shared with Hotelling T²) and compact SVD, the
+    first $k$ components reconstruct each row. $Q_i=\|x_i-\hat x_i\|_2^2$. The upper limit uses the Jackson–Mudholkar
+    moment approximation from residual eigenvalue sums $\theta_1,\theta_2,\theta_3$ and the upper standard-normal
+    quantile $c_\alpha$ at $\alpha$, with the signed $h_0=1-2\theta_1\theta_3/(3\theta_2^2)$: $\theta_1[1+c_\alpha
+    h_0\sqrt{2\theta_2}/\theta_1+\theta_2h_0(h_0-1)/\theta_1^2]^{1/h_0}$. For $h_0<0$, $(Q/\theta_1)^{h_0}$
+    decreases with Q, so the upper quantile of Q is the lower quantile of the approximating normal (Nomikos
+    & MacGregor 1995, appendix B); the limit is continuous through $h_0=0$. Everything runs at one power-of-two
+    scale and is rescaled at the end, so the moments cannot overflow or underflow, and scaling X by $2^s$
+    scales Q and the UCL by exactly $4^s$.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+  references: >-
+    Jackson & Mudholkar (1979), *Control Procedures for Residuals Associated With Principal Component
+    Analysis*, Technometrics 21, 341–349, https://doi.org/10.1080/00401706.1979.10489779.
+  reference_notes: |-
+    Values that are not representable, or a non-positive Jackson–Mudholkar base, return `N4M_ERR_NUMERICAL_FAILURE`: the approximation then has no $\alpha$-quantile.
+
+    [Catalogue declaration](https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/utilities.q_residuals.yaml) · [Methods 1.7.0 change log](https://github.com/GBeurier/nirs4all-methods/blob/main/CHANGELOG.md#170---2026-12-12).
+
+utilities.ragged_summary:
+  purpose: ''
+  when_to_use: |-
+    Creating a fixed-width tabular view of variable-duration, multichannel records before fold-scoped predictive fitting, while retaining source presence evidence.
+
+    Summaries discard detailed temporal ordering and cannot replace a sequence model. No resampling, padding or learned imputation occurs. Offsets must be integral and bound the packed rows; present sequences must be nonempty, absent sequences empty, and optional finite times strictly increasing per sequence. The shared procedure input contract requires at least one observed packed row. Nonfinite output is refused.
+  principle: >-
+    For each observed sequence and channel, emit the arithmetic mean, population standard deviation (ddof=0),
+    minimum and maximum. Append the sequence length, last-minus-first physical time (or index span when
+    times are absent), and presence indicator one. Explicitly absent sequences receive zeros and indicator
+    zero only under the opt-in zero_with_indicator policy; the default reject policy refuses absence.
+  mathematics: ''
+  parameters:
+    offsets: '| `presence` | `—` | `()`'
+    time_coordinates: '| `missing_policy` | `—` | `''reject''`'
+
+utilities.signal_type_detector:
+  purpose: ''
+  when_to_use: |-
+    Advisory detection of likely raw signal units before choosing absorbance or percentage conversion in an ingestion workflow.
+
+    Reflectance and transmittance ranges overlap, so classification is inherently ambiguous. Water-band cues assume wavelengths in nm and representative NIR coverage. The enum contains additional types that this heuristic does not currently score.
+  principle: >-
+    NaN-skipping global min, max, mean, and standard deviation first detect centered, standardized, or
+    derivative-like data and return `UNKNOWN`. Otherwise range/mean rules score absorbance, fractional/percent
+    reflectance, and fractional/percent transmittance. Optional wavelength cues near 1450, 1940, and 2500
+    nm adjust scores; confidence is the best score divided by the score sum and is thresholded.
+  mathematics: ''
+  parameters: {}
+
+utilities.sweep:
+  purpose: ''
+  when_to_use: |-
+    Small, explicit hyperparameter or method grids where the complete candidate record is needed for audit and comparison.
+
+    A sweep increases selection-induced optimism; use nested or held-out evaluation. It cannot make an under-specified grid represent an untested method family and should not be confused with Bayesian optimization.
+  principle: >-
+    Evaluate every configuration in a declared finite grid under the supplied validation plan, collect
+    scores and diagnostics, then expose a deterministic ranked table rather than silently choosing a configuration.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    cv: '| `fold_ids` | `—` | `None`'
+    ridge_lambdas: '| `pls_components` | `—` | `None`'
+    heads: '| `center_x` | `bool | None` | `None`'
+    center_x: Subtract the column mean of X before fitting.
+    scale_x: '| `center_y` | `bool | None` | `None`'
+    center_y: Subtract the column mean of y before fitting.
+    scale_y: '| `score_only` | `bool` | `False`'
+
+utilities.transfer_metrics:
+  purpose: ''
+  when_to_use: |-
+    Comparing source and target representations around calibration transfer.
+
+    Unpaired and constant representations yield NaN for CKA.
+
+    Native fits PCA separately.
+
+    Spread subsampling depends on `seed`.
+  principle: >-
+    Declare equal, corresponding row order with `paired=true`. Linear CKA then compares the centered input
+    representations. The separate-PCA covariance metric `covariance_similarity` also accepts unpaired
+    domains. Trustworthiness compares the common-length prefix of the separately fitted PCA scores and
+    requires `1 <= k_neighbors < min(n_source, n_target) / 2`.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: '| `k_neighbors` | `int` | `10`'
+    seed: Seed that makes random draws reproducible.
+  reference_notes: The SDK fits a common PCA space for several distances, including centroid distance.

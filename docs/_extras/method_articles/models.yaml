@@ -1,0 +1,1201 @@
+# Scientific article records keyed by catalogue method ID.
+models.classification.pls_lda:
+  purpose: PLS-LDA — LDA on PLS scores.
+  when_to_use: |-
+    Multiclass classification using supervised PLS scores followed by a shared-covariance Gaussian discriminant.
+
+    LDA covariance assumptions apply in score space; score extraction and class imbalance must be handled inside validation.
+  principle: |-
+    PLS-LDA is a two-stage classifier: first project $\mathbf{X}$ into the PLS latent space using one-hot encoded class labels as $\mathbf{Y}$, then fit Linear Discriminant Analysis on the resulting scores $\mathbf{T} = \mathbf{X}\mathbf{W}$.
+
+    LDA in the latent space is well-conditioned (the score matrix has $k \ll p$ columns by construction), and the PLS projection has already aligned the latent axes with the class separation direction. This is more robust than applying LDA directly to high-dimensional $\mathbf{X}$, where the within-class covariance is singular.
+
+    The decision boundary is **linear in the latent space** (and therefore also linear in the original feature space via $\mathbf{W}$). For non-linear class boundaries use PLS-QDA or PLS-logistic.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+
+models.classification.pls_logistic:
+  purpose: PLS-Logistic — Logistic regression on PLS scores.
+  when_to_use: |-
+    Multiclass probabilistic classification with a linear softmax model on a fixed PLS score representation.
+
+    The softmax head uses fixed PLS scores, free intercepts and a slope penalty of 1e-4. The component count needs validation.
+  principle: >-
+    The implementation extracts a fixed PLS score matrix, then fits a ridge-regularized multinomial logistic
+    model on those scores with Newton updates and a softmax likelihood. Unlike iterative PLS-GLR variants,
+    it does not recompute PLS directions from an IRLS working response.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+    max_iter: Maximum iterations for iterative solvers.
+
+models.classification.pls_qda:
+  purpose: PLS-QDA (§5) — quadratic discriminant on PLS scores.
+  when_to_use: |-
+    Classification on PLS scores when class-specific covariance matrices are supported by enough samples.
+
+    Class priors are empirical in the current implementation; class-specific covariance estimates can be singular or unstable for small classes.
+  principle: >-
+    PLS first supplies a low-dimensional supervised score space. QDA then estimates a separate mean and
+    sample covariance for each class and compares Gaussian discriminant scores including the empirical
+    log class prior.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+
+models.ensembles.bagging_pls:
+  purpose: Bagging PLS (§20).
+  when_to_use: |-
+    Reducing variance by averaging PLS models fitted to bootstrap samples.
+
+    Each SIMPLS member estimates the X and Y means on its bootstrap sample.
+
+    Predictions average the fitted intercepts and slopes.
+
+    R pls SIMPLS agreed within 5.4e-15.
+  principle: >-
+    Each member fits an unscaled, centered SIMPLS model on a full-size bootstrap sample. The ensemble
+    predicts the arithmetic mean of the member predictions, including the intercepts.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+    n_estimators: Number of base PLS sub-models in the ensemble.
+    seed: Seed that makes random draws reproducible.
+  reference_notes: |-
+    Single-response scikit-learn NIPALS predictions agreed within 2.7e-15 absolute on two designs with recorded bootstrap rows.
+
+    Multi-response SIMPLS can differ from scikit-learn multi-response NIPALS.
+
+models.ensembles.boosting_pls:
+  purpose: Boosting PLS (§20).
+  when_to_use: |-
+    Stagewise fitting of linear PLS base learners to residuals when shrinkage across stages gives a more stable calibration than choosing one number of PLS components.
+
+    The summed coefficient matrices define one linear predictor; the estimator cannot recover nonlinear X--Y relations. `n_estimators`, `learning_rate` and `n_components` must be tuned on validation data inside the training folds, since the number of stages and the learning rate regularize the fit. Every stage reuses all training rows (there is no resampling), and X and Y are centred but not scaled.
+
+    It is therefore a related method, not a reference for this estimator.
+
+    No open decision.
+  principle: |-
+    Centre $\mathbf X$ and $\mathbf Y$ by their column means. Set $\mathbf R_0=\mathbf Y_c$ and $\mathbf B_0=\mathbf 0$. At stage $m=1,\dots,M$ ($M$ = `n_estimators`) fit a SIMPLS regression with $k$ components (`n_components`) of $\mathbf R_{m-1}$ on $\mathbf X_c$, with coefficient matrix $\mathbf C_m$, then set $\mathbf B_m=\mathbf B_{m-1}+\nu\mathbf C_m$ and $\mathbf R_m=\mathbf R_{m-1}-\nu\mathbf X_c\mathbf C_m$, where $\nu\in(0,1]$ is the learning rate. The prediction is $(\mathbf x-\bar{\mathbf x})^\top\mathbf B_M+\bar{\mathbf y}$.
+
+    This is the stagewise refit of residuals with shrinkage of Zhang et al. (2005), whose base model has one PLS component ($k=1$); here the number of components per stage is a parameter. The sum of the base predictors is still one linear map from X to Y, so boosting changes the regularization path and not the model class.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+    n_estimators: Number of base PLS sub-models in the ensemble.
+    learning_rate: Boosting shrinkage applied to each successive base learner.
+  reference_notes: |-
+    Primary reference: R `pls::simpls.fit` 2.8.5 (Liland, Mevik and Wehrens) applied by the adapter to the centred successive residuals with the same shrinkage update; this is composed from a published SIMPLS primitive and no published boosting-PLS package was used.
+
+    Secondary reference: R `mboost::glmboost` 2.9.11 (Bühlmann and Hothorn, 2007; `family = Gaussian()`, `center = TRUE`, `mstop` = `n_estimators`, `nu` = `learning_rate`), status known divergence. `glmboost` boosts one predictor per step, whereas the native boosts a PLS regression of the residuals, and `n_components` has no counterpart: in 4 cells (50 rows, 14 columns, 15 held-out rows) held-out predictions differ by 0.41 to 0.73 absolute.
+  validation: |-
+    Reference implementations and parity.
+
+    The anchored campaign compared it with the SDK results in 8 scopes, all within the budget $|a-b|\le10^{-12}+10^{-10}|b|$, with a largest difference of 9.1e-16.
+
+    Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.ensembles.boosting_pls`.
+
+models.ensembles.moment_stack:
+  purpose: ''
+  when_to_use: |-
+    Combining a fixed, auditable set of linear/moment-compatible spectral predictors when complementary errors are expected.
+
+    The stack requires a valid OOF plan and can overfit when many highly correlated candidates are included.
+
+    It is a product composition rather than a claim of a new statistical estimator; assess it in an outer validation loop.
+  principle: >-
+    Build a candidate prediction matrix from the declared moment-compatible routes and fit a linear meta-level
+    combination using out-of-fold predictions, so the stack learns weights without reusing a candidate's
+    own fit rows.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+  reference_notes: >-
+    MomentStack runs as an SDK recipe, not as one native operation, so it has no canonical C++ reference.
+  validation: |-
+    See the [portable fixed Ridge and PLS recipe](../parity/portable_stack_recipes.md#fixed-ridge-and-pls-recipe) for the qualified fixed profile and its host routes.
+
+    Each of its scopes is qualified on its own against a control: the [SDK recipe qualification](../parity/portable_stack_recipes.md#sdk-recipe-qualification) lists them.
+
+models.ensembles.random_subspace_pls:
+  purpose: Random-subspace PLS (§20).
+  when_to_use: |-
+    Ensembling PLS fits across random wavelength subsets to reduce dependence on any one correlated region.
+
+    Members use all training rows, so training means can be computed once.
+
+    Multi-response SIMPLS and NIPALS can differ.
+  principle: >-
+    Each member fits SIMPLS on all training rows and a random subset of columns drawn without replacement.
+    X and Y are centered over the same rows for every member, and the full-width slopes are averaged.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+    n_estimators: Number of base PLS sub-models in the ensemble.
+    features_per_subspace: Number of features randomly drawn per random-subspace base learner.
+    seed: Seed that makes random draws reproducible.
+  reference_notes: >-
+    With the sampled columns recorded from scikit-learn, single-response predictions agreed within 1.8e-15
+    absolute.
+
+models.heads.pls_cox:
+  purpose: PLS-Cox (§5) — Cox PH on PLS scores.
+  when_to_use: |-
+    Risk scores for right-censored survival times from high-dimensional spectra, where a direct Cox model is not identifiable.
+
+    Predictions are linear risk scores, not survival times, and only right-censored data are handled (Y has the time and the event indicator; no weights, strata or time-dependent covariates).
+
+    Ties use the Breslow risk sets.
+
+    The Newton-Raphson iteration is undamped.
+
+    The number of components, chosen inside the training folds, is capped at $\min(n-1,p)$.
+
+    The adapter sets Breslow ties, `scaleY = FALSE` and the `coxph` tolerances `eps = 1e-12`, `iter.max = 200`.
+
+    Strictly separated risk sets are a refusal here and have no counterpart in these references.
+
+    No open decision.
+  principle: >-
+    Let $t_i$ be the follow-up times and $\delta_i$ the event indicators. The null Cox model (no covariate)
+    has the Breslow cumulative hazard $\hat H_0(t_i)=\sum_{s\le t_i}d_s/n_s$ ($d_s$ events and $n_s$ rows
+    at risk at each distinct time $s$), the martingale residual $m_i=\delta_i-\hat H_0(t_i)$ and the deviance
+    residual $d_i=\operatorname{sign}(m_i)\sqrt{-2\,[m_i+\delta_i\log(\delta_i-m_i)]}$. These residuals
+    summarize the censored response. After centring, NIPALS PLS1 extracts $k$ components $\mathbf T=\mathbf
+    X_s\mathbf W(\mathbf P^\top\mathbf W)^{-1}$ from the standardized predictors $\mathbf X_s$ against
+    the deviance residuals. A Cox model $\lambda(t\mid\mathbf t)=\lambda_0(t)\exp(\mathbf t^\top\boldsymbol\beta)$
+    is fitted on the scores by maximizing the Breslow partial likelihood. The risk score of a new row
+    is the linear predictor $(\mathbf x-\bar{\mathbf x})^\top\mathbf b$, with $\mathbf b$ the input-scale
+    coefficients $\mathbf W(\mathbf P^\top\mathbf W)^{-1}\boldsymbol\beta$ divided by the column standard
+    deviations.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+    max_iter: Maximum iterations for iterative solvers.
+    tol: Convergence tolerance for iterative solvers (NIPALS / power-iteration).
+  reference_notes: |-
+    When an event direction strictly orders every nontrivial risk set, the unpenalized likelihood has no finite optimum and the fit returns `N4M_ERR_CONVERGENCE_FAILED`.
+
+    Primary reference: R `plsRcox::coxplsDR` 1.8.2 (Bertrand and Maumy-Bertrand; established package) with `survival` 3.8.3 and `mixOmics` 6.26.0 on R 4.3.3.
+
+    It fits PLS to the deviance residuals of the null Cox model and then a Cox model on the components, the method documented here; the package function `plsRcox::plsRcox` is a different partial-Cox method and is not used.
+  validation: |-
+    Reference implementations and parity.
+
+    Status within the budget $|a-b|\le10^{-12}+10^{-10}|b|$: 6 cells (70 rows, 16 columns, continuous and tied event times, 1 to 3 components) agree on the calibration and held-out linear predictors to 2.3e-12 absolute and 2.5e-10 relative.
+
+    Secondary reference: `survival::coxph` (Breslow) on the scores of `pls::oscorespls.fit` applied to the null-model deviance residuals (`survival` 3.8.3, `pls` 2.8.5), the earlier registry reference, status equivalent; the anchored campaign compared it with the SDK results in 2 scopes, largest difference 5.4e-16.
+
+    Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.heads.pls_cox`.
+
+models.heads.pls_glm:
+  purpose: PLS-GLM (§5) — softmax/Poisson IRLS on PLS scores.
+  when_to_use: |-
+    Generalized linear regression of continuous (Gaussian), count (Poisson) or proportion (binomial) responses on many collinear spectral predictors.
+
+    Weights come from one GLM fit per column and component, so the Poisson and binomial fits cost p IRLS solves per component; X is not scaled (plsRglm scaleX = FALSE), and separable binomial data make the logit coefficients diverge.
+  principle: >-
+    Component $k$ weights column $j$ by the coefficient of the deflated $\mathbf X_j$ in the GLM of $y$
+    on $(1,\mathbf t_1,\dots,\mathbf t_{k-1},\mathbf X_j)$; the normalized weights give the score $\mathbf
+    t_k$ and $\mathbf X$ is deflated on it. A final GLM of $y$ on $(1,\mathbf T)$ with the identity, log
+    or logit link is folded back to the input scale through $\mathbf W(\mathbf P^\top\mathbf W)^{-1}$.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+    max_iter: Maximum iterations for iterative solvers.
+    tol: Convergence tolerance for iterative solvers (NIPALS / power-iteration).
+
+models.local.lw_pls:
+  purpose: LW-PLS — Locally-weighted PLS.
+  when_to_use: |-
+    Local nonlinear calibration where each query is well represented by nearby calibration samples.
+
+    Each query gets a separate weighted model, and the fitted state is the training set, so prediction cost grows with the number of training rows. Distance scaling, the bandwidth and poor neighbourhood coverage can dominate predictions. In `weighted` mode the distances use the rows as given, so the caller must scale the columns; `n_neighbors` only sets the bandwidth and has to lie between `n_components` + 1 and the number of training rows. If all weights are negligible the fit falls back to uniform weights. Several responses are fitted one at a time with the same weights.
+
+    The mapping is `num_comp = n_components`, `localization = max(1, n_neighbors / 2)`, `neighbors = NULL` (every calibration row), `similarity = euclidean`, `scale = FALSE`, `robust = FALSE`, `sparsity = 0`. 6 cells (50 calibration rows, 12 columns, one response, `n_neighbors` 4, 10 and 24, 1 to 3 components, 15 held-out rows) agree to 8.9e-15 absolute and 4.8e-13 relative.
+
+    The `knn` mode has no reference counterpart and is not qualified against an independent implementation.
+
+    The authors' code was not found.
+  principle: |-
+    For a query $\mathbf x_q$ and each of the $m$ training rows, the Euclidean distance $d_i=\lVert\mathbf x_i-\mathbf x_q\rVert$ is computed on the rows as given. The weights are $\omega_i=\exp\!\big(-d_i/(s_d\,\phi)\big)$, where $s_d$ is the sample standard deviation (divisor $m-1$) of the $m$ distances (taken as 1 if it is zero or not finite) and $\phi=\max(1,n_{\mathrm{nn}}/2)$ with $n_{\mathrm{nn}}$ = `n_neighbors`. If $\sum_i\omega_i\le10^{-10}$ the weights are replaced by $1/m$. A weighted PLS1 regression is then fitted per response on all rows: weighted means $\bar{\mathbf x}_\omega$ and $\bar y_\omega$ centre the data (and the query), and for $a=1,\dots,k$ $\mathbf w_a\propto\mathbf X_c^\top\mathrm{diag}(\omega)\mathbf y_c$, $\mathbf t_a=\mathbf X_c\mathbf w_a$, $\mathbf p_a=\mathbf X_c^\top\mathrm{diag}(\omega)\mathbf t_a/(\mathbf t_a^\top\mathrm{diag}(\omega)\mathbf t_a)$, $q_a=\mathbf y_c^\top\mathrm{diag}(\omega)\mathbf t_a/(\mathbf t_a^\top\mathrm{diag}(\omega)\mathbf t_a)$, followed by deflation of $\mathbf X_c$, $\mathbf y_c$ and the centred query. The prediction is $\bar y_\omega+\sum_a t_{q,a}\,q_a$ with $t_{q,a}=\mathbf x_{q,c}^\top\mathbf w_a$ at each deflation step. A model is fitted for every query, which is what makes the method local.
+
+    In `knn` mode the columns of X are standardized with the training means and sample standard deviations, the `n_neighbors` training rows nearest to the standardized query in squared Euclidean distance are selected, and an ordinary unweighted PLS regression with centred and scaled X and Y and `n_components` components is fitted to them and applied to the query. This mode follows no cited publication and has no independent reference.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+    n_neighbors: Number of training neighbours used for each local prediction (LW-PLS).
+  validation: |-
+    Reference implementations and parity.
+
+    Primary reference: R `lwpls::lwpls_fit` 0.3.0 (Goueguel, CRAN; its documentation cites Kim et al. 2011), an independent published implementation, weighted mode, status within the budget $|a-b|\le10^{-12}+10^{-10}|b|$.
+
+    Secondary reference: `sklearn_reference.WeightedLocalPLS`, the former primary, an in-repository adapter that applies query-local weighted centring and square-root row scaling and then scikit-learn `PLSRegression` for each response (composed from a published primitive, not an independent LW-PLS implementation), status equivalent: the anchored campaign compared it with the SDK results in 8 scopes, all within the budget, with a largest difference of 6.6e-16.
+
+    Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.local.lw_pls`. [Package reference](https://cran.r-project.org/web/packages/lwpls/refman/lwpls.html)
+
+models.multiblock.mb_pls:
+  purpose: MB-PLS (Westerhuis 1998, multiblock::mbpls defaults).
+  when_to_use: |-
+    Joint calibration from explicitly defined predictor blocks such as instruments, spectral ranges, or sensor families.
+
+    Block scaling determines influence: dividing a block by the square root of its width equalises the weight of blocks of different width only when their columns have comparable variance, and it does not use the block inertia. Because the model is PLS on the concatenated blocks, its outputs do not prove block-specific effects. At least two rows are required.
+
+    All package comparisons use three equal 8-column blocks, 40 calibration rows and 15 held-out rows, one and two responses, 2 and 3 components, and the calibration preprocessing applied to the held-out rows (4 cells each, tolerance atol 1e-12 + rtol 1e-10).
+
+    Python `mbpls` 1.0.4 (NIPALS, `standardize=False` on blocks and responses centred beforehand; Baum & Vermue 2019, J.
+
+    Open Source Softw. 4(34), 1190, DOI [10.21105/joss.01190](https://doi.org/10.21105/joss.01190)) is equivalent: 6.4e-15 and 3.0e-14.
+
+    Two comparisons are recorded as known divergences, not as failures of either side.
+
+    Stat.
+
+    Softw. 86(1), DOI [10.18637/jss.v086.i01](https://doi.org/10.18637/jss.v086.i01)) divides each block by the root of its own inertia whereas the native divides by the root of its width, so the two coincide only for standardized equal-width blocks and differ by 0.06 to 0.53 on three unscaled blocks (4 cells, none within tolerance).
+
+    The article and package records were checked against Crossref or the output of R `citation()`.
+  principle: >-
+    Westerhuis, Kourti and MacGregor show that block-scaled MB-PLS is PLS regression on the concatenation
+    of the scaled blocks: the super scores, super weights and regression coefficients are those of that
+    single-block PLS, and the block weights and block scores are by-products. The native fit centres every
+    predictor column on the calibration rows (the `mb_pls` profile does not standardize columns), divides
+    block $b$ of width $p_b$ by $\sqrt{p_b}$, so $\tilde{\mathbf X}_b=(\mathbf X_b-\bar{\mathbf x}_b)/\sqrt{p_b}$,
+    concatenates the blocks, centres the responses and fits a PLS2 regression with $k$ components (NIPALS
+    directions) on all response columns together, so the fit does not depend on the order of the responses.
+    The coefficients are mapped back to the original columns, $\mathbf B_{j\cdot}=p_{b(j)}^{-1/2}\tilde{\mathbf
+    B}_{j\cdot}$, and the intercept is $\bar{\mathbf y}-\bar{\mathbf x}\mathbf B$, so held-out rows receive
+    the calibration transformation.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+  reference_notes: |-
+    The primary reference is R `multiblock::mbpls` 0.8.10 (Liland, CRAN) with its defaults (`scale = FALSE`, `blockScale = "sqrtnvar"`, `pls::plsr` kernel PLS), with predictions from its fitted coefficients (`predict.mbpls` recentres a new batch): within, max abs 2.9e-15, max rel 2.1e-14.
+
+    R `MBAnalysis::MBPLS` 2.1.1 (`scale = FALSE`, `scale.block = FALSE`, `scale.Y = FALSE`; Mahieu, Tchandao Mangamana, Vigneau & Cariou 2025, R package, <https://CRAN.R-project.org/package=MBAnalysis>) is equivalent: 3.6e-15 and 1.6e-14.
+
+    R `ade4::mbpls` 1.7.24 (`option = "uniform"`; Bougeard & Dray 2018, J.
+
+    The earlier `multiblock::mbpls` covariance-weighting fit uses a different block weighting definition.
+  validation: |-
+    Reference implementations and parity.
+
+    The former primary, the NumPy `numpy_reference.EqualBlockMBPLS` (composed from primitives, an analytical control), is an equivalent secondary: the anchored campaign compared it with the SDK results, all within the budget.
+
+    Reproduce with `python -m benchmarks.cross_binding.model_references.run --only models.multiblock.mb_pls`.
+
+models.multiblock.mb_pls_standardized_simpls:
+  purpose: MB-PLS with standardized SIMPLS.
+  when_to_use: |-
+    Joint calibration with blocks of different widths and units, such as spectral ranges or different instruments. Use fixed, explicitly declared feature order and block widths.
+
+    Preserve the block partition and calibration fit scope; the block sizes must sum to the number of columns. The component count depends on calibration rank. A match with this profile does not establish equivalence to other MB-PLS weighting or deflation rules.
+
+    With two responses they differ by up to 1.3 (`mbpls`) and 0.057 (`ade4`, `MBAnalysis`), outside the budget: they deflate by NIPALS, and `mbpls` also standardizes the responses, while the native centers them and uses SIMPLS.
+
+    No decision is pending for this method.
+  principle: >-
+    On the calibration rows, center each predictor column and divide it by its sample standard deviation
+    (a constant column keeps scale one), divide each block by the square root of its column count, concatenate
+    the blocks, center the responses (they are not scaled) and fit SIMPLS on the concatenation. Super
+    scores, X weights and regression coefficients are then those of the single-block PLS; block weights
+    and block scores are by-products that this profile does not return. The model is stored as an affine
+    predictor in the original feature coordinates, and the same calibration transformation applies to
+    every prediction batch.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+  reference_notes: >-
+    Primary: R `multiblock::mbpls` 0.8.10 (R 4.3.3, authors' code, deterministic) with `scale=TRUE`, `blockScale='sqrtnvar'`
+    and `method='simpls'`, scaling fitted on the calibration rows only.
+  validation: |-
+    Reference implementations and parity.
+
+    Four cells (three equal blocks of 8 columns, one or two responses, two or three components, held-out predictions) agree with a maximum absolute difference of 1.1e-12 and a maximum relative difference of 1.6e-11, inside the budget |native − reference| ≤ 1e-12 + 1e-10 |reference|; the catalog profile compares held-out predictions on six calibration designs.
+
+    Secondaries, all equivalent-on-domain: Python `mbpls` 1.0.3 (package metadata 1.0.4; NIPALS, `standardize=True`), `ade4::mbpls(option='uniform', scale=TRUE)` 1.7.24 and `MBAnalysis::MBPLS(scale=TRUE, scale.block=TRUE, scale.Y=FALSE)` 2.1.1 agree for one response (1.8e-15, 2.7e-13 and 1.3e-15 maximum absolute difference).
+
+    Reproduce with `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.multiblock.mb_pls_standardized_simpls`.
+
+models.multiblock.mir_pls:
+  purpose: MIR-PLS — Inverse-regression PLS (§13).
+  when_to_use: |-
+    Experimental inverse-regression calibration in which a SIMPLS map from Y to X is algebraically inverted.
+
+    This is an implementation-specific regularized pseudoinverse, not a standard mid-infrared preprocessing method or canonical MIR-PLS algorithm.
+  principle: >-
+    This routine fits a SIMPLS mapping from Y to X and then converts that map into a predictor from X
+    to Y with the regularized right pseudoinverse $\mathbf A^T(\mathbf A\mathbf A^T+10^{-6}\mathbf I)^{-1}$.
+    The name does not denote a fixed mid-infrared absorbance transform or OSC procedure.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+
+models.multiblock.o2pls:
+  purpose: O2PLS — bi-directional OPLS (Trygg & Wold 2003).
+  when_to_use: |-
+    Two-block integration that separates joint predictive covariance from block-specific structured variation.
+
+    Choose joint and orthogonal ranks within the resolved singular subspaces.
+
+    The joint-SVD profile checks the requested dimensions and uses a relative singular-value cutoff of machine epsilon times the matrix dimension and largest singular value.
+
+    The blocks are used as given: the fit neither centres nor scales them.
+
+    Five configurations with 24 X columns, 40 calibration rows and 15 held-out rows, Y with 2, 3, 4, 6 and 6 columns and (joint, X-orthogonal, Y-orthogonal) counts (1,0,0), (1,1,1), (2,1,1), (2,2,2) and (2,1,2), are all within atol 1e-12 + rtol 1e-10 (max abs 6.5e-13, max rel 3.0e-11).
+
+    OmicsPLS forms its orthogonal residual by subtraction, which can lose precision near the predictive subspace, whereas the native works in the orthogonal complement.
+
+    Package citation: Bouhaddani et al. (2018), DOI [10.1186/s12859-018-2371-3](https://doi.org/10.1186/s12859-018-2371-3), checked against Crossref; [OmicsPLS on CRAN](https://cloud.r-project.org/web/packages/OmicsPLS/index.html).
+  principle: >-
+    The generic role fits the joint-SVD formulation of O2PLS used by the R package OmicsPLS, not the NIPALS
+    peel-and-fit recipe of the original article. It works on the blocks as given: nothing is centred or
+    scaled (the stored means are zero), so centre and scale them beforehand when the model assumes it.
+    For $n$ rows, $\mathbf X$ with $p$ columns, $\mathbf Y$ with $q$ columns, $k$ joint components and
+    $n_x$, $n_y$ orthogonal components: (1) when an orthogonal count is nonzero, the SVD of $\mathbf Y^\top\mathbf
+    X$ gives the leading $k+\max(n_x,n_y)$ weight vectors $\mathbf W$ (in $\mathbf X$) and $\mathbf C$
+    (in $\mathbf Y$); (2) the $n_x$ X-orthogonal weights $\mathbf W_\perp$ are the leading left singular
+    vectors of the covariance between the part of $\mathbf X$ outside the span of $\mathbf W$ and the
+    scores $\mathbf X\mathbf W$, computed in the orthogonal complement of $\mathbf W$ from a Householder
+    QR basis; their scores $\mathbf X\mathbf W_\perp$ are regressed back on $\mathbf X$ to give the loadings
+    $\mathbf P_\perp$ and $\mathbf X$ is replaced by $\mathbf X-\mathbf X\mathbf W_\perp\mathbf P_\perp^\top$;
+    $\mathbf Y$ is filtered in the same way with $n_y$ components; (3) the SVD of the filtered $\mathbf
+    Y^\top\mathbf X$ gives the final $k$ weight pairs $\mathbf W$, $\mathbf C$, the scores $\mathbf T=\mathbf
+    X\mathbf W$ and $\mathbf U=\mathbf Y\mathbf C$, and the inner regression $\mathbf B_T$ of $\mathbf
+    U$ on $\mathbf T$, solved from the SVD of $\mathbf T$. Prediction of Y uses the X side only, $\hat{\mathbf
+    y}=\mathbf x\,(\mathbf I-\mathbf W_\perp\mathbf P_\perp^\top)\,\mathbf W\mathbf B_T\mathbf C^\top$,
+    stored as one $p\times q$ coefficient matrix.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_predictive: Number of joint (predictive) components shared by X and Y in O2-PLS.
+    n_x_orthogonal: Number of X-orthogonal components (Y-irrelevant structure in X).
+    n_y_orthogonal: Number of Y-orthogonal components (X-irrelevant structure in Y).
+  reference_notes: |-
+    The native refuses an orthogonal count above min(c - s, s), where s is the joint count plus the larger orthogonal count and c the column count of the block; the comparison runs record that `OmicsPLS::o2m` accepts such configurations, so agreement with OmicsPLS is established only inside the native domain.
+
+    The primary is R `OmicsPLS::o2m` 2.1.0 (R 4.3.3; established package), called with `stripped = TRUE` on the uncentred blocks and `predict(XorY = "X")`.
+
+    The secondary is the NumPy `numpy_reference.O2PLS` (equivalent; the previous primary reference).
+
+    Registry qualification compares held-out predictions on identical tall Gaussian and wide Student-t fixtures with one or two joint components in the direct and R SDK modes; the R SDK controller passes the full calibration response matrix to `OmicsPLS::o2m`, and the [R qualification driver](https://github.com/GBeurier/nirs4all-methods/blob/main/benchmarks/cross_binding/qualification_drivers/omicspls_reference.R) runs either path on the recorded arrays.
+
+    Reproduce the cells with `python -m benchmarks.cross_binding.model_references.run --only models.multiblock.o2pls`.
+  validation: Reference implementations and parity.
+
+models.multiblock.on_pls:
+  purpose: OnPLS — Orthogonal multi-block decomposition (§18).
+  when_to_use: |-
+    Multi-block exploratory modelling that separates globally joint, locally joint, and unique variation.
+
+    Component interpretation is sensitive to block scaling and rank choices; predictive claims require external validation.
+  principle: |-
+    OnPLS generalises OPLS to multiple blocks: it decomposes the joint structure into a globally predictive component shared by all blocks plus block-unique orthogonal components per block. This separates 'integrated' biology / chemistry information from block-specific noise.
+
+    The procedure iteratively refines a joint component by alternating projections and orthogonalisations across blocks. Compared to SO-PLS — which is asymmetric in block order — OnPLS is **symmetric**: no causal directionality is implied between blocks. This is the right choice when blocks are observation modalities of the same underlying process (e.g. transcriptomics + metabolomics + proteomics on the same biological samples).
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+  reference_notes: >-
+    The CRAN `OnPLS` package was archived in 2024 so the Python implementation is vendored at `bindings/python/vendor/OnPLS/`
+    to remove the dependency.
+
+models.multiblock.rosa:
+  purpose: ROSA — Response-Oriented Sequential Alternation (§19).
+  when_to_use: |-
+    Response-oriented sequential extraction across blocks when each component should be assigned to a contributing block.
+
+    Greedy block selection and block scaling can change the extraction order and the resulting interpretation. The blocks are not scaled, so a block with larger variance or more columns can win the selection unless the caller scales the blocks beforehand. The selection is made on the calibration fit, so the number of components must be validated on rows not used for fitting.
+
+    With three 8-column blocks, 40 calibration rows, 15 held-out rows, one, two and three responses and 2, 3 and 4 components, all nine centered cases are within atol 1e-12 + rtol 1e-10 (max abs 2.0e-12, worst budget ratio 0.16).
+
+    The responses are centred by the caller: for several responses the package subtracts `rep(colMeans(y), nrow(y))` from the column-major response matrix, which cycles through the means within each column (a reference defect, not reproduced: the native centres each response by its own mean, and on centred responses the package step is the identity).
+
+    Two additional cases with distinct response means pass after the adapter centers and restores them per column (max absolute 1.53e-13).
+
+    Before Methods 1.7.0 the native used the PLS2 rule for several responses, 1.99, 2.11 and 0.24 (k = 2, 3, 4) from the default package fit on centred two-response data.
+
+    The article record was checked against Crossref.
+  principle: |-
+    The blocks are centred column-wise on the calibration rows and are neither scaled nor weighted; every response is centred by its own mean.
+
+    Components are added one at a time.
+
+    The block whose candidate maximises $\sum_j(\mathbf t_b^\top\mathbf r_j)^2/(\mathbf t_b^\top\mathbf t_b)$, the reduction of the residual sum of squares of Y, is selected (the lowest block index wins a tie).
+
+    The response loading $\mathbf q=\mathbf R^\top\mathbf t/(\mathbf t^\top\mathbf t)$ is added to the fit, $\mathbf R$ is updated, and only the selected block is deflated by $\mathbf t$ with the loading $\mathbf p=\mathbf X_b^\top\mathbf t/(\mathbf t^\top\mathbf t)$; the package does not deflate the blocks, which gives the same scores because every candidate score is orthogonalised against the earlier ones.
+
+    With one response both rules give the normalised $\mathbf X_b^\top\mathbf r$.
+
+    The number of components is an input and is not cross-validated by the native fit.
+
+    The maps of all components are accumulated into one affine predictor over the concatenated blocks, so held-out rows are centred with the calibration means, and the block selected for each component is returned as `selected_block_per_component`.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+  references: >-
+    Liland, K. H., Næs, T. & Indahl, U. G. (2016). *ROSA—a fast extension of partial least squares regression
+    for multiblock data analysis*. Journal of Chemometrics 30(11), 651–662. DOI [10.1002/cem.2824](https://doi.org/10.1002/cem.2824).
+    Reference package: Liland, K. H. (2025). *multiblock: Multiblock Data Fusion in Statistics and Machine
+    Learning*. R package version 0.8.10, <https://CRAN.R-project.org/package=multiblock>. Canonical weights
+    for several responses: Indahl, U. G., Liland, K. H. & Næs, T. (2009). *Canonical partial least squares—a
+    unified PLS approach to classification and regression problems*. Journal of Chemometrics 23(9), 495–504.
+    DOI [10.1002/cem.1243](https://doi.org/10.1002/cem.1243). The article records were checked against
+    Crossref; the package citation is the output of R `citation("multiblock")`.
+  implementation: >-
+    `n4m_estimators_rosa_fit_v2` (`fit_rosa` in `cpp/src/core/multiblock_extensions.cpp`; Python role
+    `n4m.roles.ROSA`). Parameters: `n_components` (default 2) and `weight_rule`. The fit input `blocks`
+    lists the ordered block widths, which sum to the number of columns. No block scaling or block weights
+    are applied. Parameter `weight_rule` (`canonical`, default, or `pls2`; `n4m_estimators_rosa_fit_v2`,
+    ABI 2.29). Singular vectors come from the one-sided Jacobi SVD. The result holds the coefficients
+    over the concatenated blocks, the per-block coefficient rows `block_coefficients_<b>`, `x_mean`, `y_mean`,
+    `selected_block_per_component` and the in-sample predictions.
+  reference_notes: |-
+    For component $a$ and each block $b$, with $\mathbf R$ the current response residual and $\mathbf X_b$ the block after the deflations so far, the candidate weight is $\mathbf w_b\propto\mathbf W_0\mathbf a$ with $\mathbf W_0=\mathbf X_b^\top\mathbf R$ and $\mathbf a$ the first canonical coefficient vector of the centred, undeflated $\mathbf X_b\mathbf W_0$ against $\mathbf R$ (the canonical PLS weight of `multiblock::rosa(canonical = TRUE)`, the default `weight_rule = "canonical"`); `weight_rule = "pls2"` takes the dominant left singular vector of $\mathbf W_0$ instead (`canonical = FALSE`), and the candidate score $\mathbf t_b=\mathbf X_b\mathbf w_b$ is orthogonalised against the scores already extracted.
+
+    The primary is R `multiblock::rosa(canonical = TRUE)` 0.8.10 (R 4.3.3; the authors' package, Liland 2025, citation above), called with `validation = "none"` and predictions made on held-out rows, against the default `weight_rule = "canonical"`.
+
+    The unadjusted package differs by up to 3.15. `multiblock::rosa(canonical = FALSE)` is an equivalent secondary for `weight_rule = "pls2"` (6 of 6 cells with two and three responses, max abs 3.6e-15).
+
+    The NumPy `numpy_reference.ROSA` (the previous primary reference) is equivalent on one response, where both rules coincide.
+
+    The registry qualification (direct and R SDK) covers one and two components on tall normal and wide Student-t designs with a single response; the R recipe preserves the binary32 calibration targets of the paired SDK fit, and the results table reports the relative RMSE of the held-out predictions.
+
+    Reproduce the cells with `python -m benchmarks.cross_binding.model_references.run --only models.multiblock.rosa`.
+
+    [Catalogue declaration](https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/models.multiblock.rosa.yaml) · [Methods 1.7.0 change log](https://github.com/GBeurier/nirs4all-methods/blob/main/CHANGELOG.md#170---2026-12-12).
+  validation: Reference implementations and parity.
+
+models.multiblock.so_pls:
+  purpose: SO-PLS — Sequential & Orthogonalized multi-block PLS (§17).
+  when_to_use: |-
+    Sequential modelling of ordered data blocks after orthogonalizing each new block against previous block scores.
+
+    Results depend on block order and component allocation; validation must repeat the complete sequential procedure (block order and every per-block component count) inside each training fold. The component allocation is an input; the native routine does not select it.
+
+    Eight cases with one or two responses and four block allocations pass (max absolute 3.1e-14).
+
+    Stock `predict.sopls` differs from its own calibration fit by up to 0.791 in the replay.
+  principle: >-
+    The blocks are processed in the order given. Y and every block are centred on the calibration rows;
+    there is no scaling and there are no block weights. Block $b$ is first orthogonalised against every
+    score vector $\mathbf t_a$ extracted from the previous blocks, $\mathbf X_b^{\perp}=\mathbf X_b-\sum_a\mathbf
+    t_a(\mathbf t_a^\top\mathbf X_b)/(\mathbf t_a^\top\mathbf t_a)$. A PLS2 regression with $k_b$ components,
+    fitted on all response columns together (NIPALS components whose weight is the dominant left singular
+    vector of the current $\mathbf X_b^{\perp\top}\mathbf Y$, computed exactly), then relates $\mathbf
+    X_b^{\perp}$ to the current response residual, and its fitted contribution $\mathbf T_b\operatorname{diag}(\mathbf
+    b)\mathbf Q^\top$ is subtracted from the residual before the next block. A block with $k_b=0$ contributes
+    nothing. The coefficients of each block are composed with its accumulated orthogonalisation map, so
+    the predictor is affine over the concatenated centred columns, $\hat{\mathbf y}=\bar{\mathbf y}+(\mathbf
+    x-\bar{\mathbf x})\mathbf B$. The allocation $(k_1,\dots,k_B)$ is an input, and the block order changes
+    the result because each block is judged only on what the previous blocks left unexplained.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components_per_block: Per-block latent-component budget (one int per block).
+  reference_notes: |-
+    Primary: R `multiblock::sopls` 0.8.10 on calibration fitted values.
+
+    Secondary R `rchemo::soplsr` 0.1.4 with centered blocks and the same allocations passes all eight held-out cases (max absolute 7.4e-15).
+
+    See the discrepancy register and `benchmarks/cross_binding/model_references/multiblock.py`.
+
+models.neural.multibranch_regressor:
+  purpose: ''
+  when_to_use: |-
+    Teaching and small-sample studies of intermediate (mid-level) fusion of several measurements of the same samples, for example spectra plus marker dosages or spectra plus small images, and per-source CNN baselines with a single branch.
+
+    Small fixed architecture without early stopping or internal validation: epochs and every other hyperparameter must be fixed a priori or chosen inside a training scope, never on a retained test set. Networks can overfit or underperform linear models on small or linear data. Marker order is not a physical convolution axis, so markers should use a dense branch. Fit refuses NaN or infinity (no imputation). Images are not resized; the declared H x W x C must match the block. Bounded to 2,000,000 parameters; CPU only, no pretrained backbone. Results are deterministic for a build without floating-point contraction; other builds agree to rounding.
+  principle: >-
+    X concatenates ordered blocks; each block feeds one branch. A dense branch maps its standardized block
+    to an embedding e_b = act(W_b x_b + c_b). A conv1d branch applies a valid convolution with F filters
+    of length K, a leaky ReLU act (slope 0.01), non-overlapping average pooling of width P and a dense
+    embedding. A conv2d branch does the same on an H x W x C block with F kernels C x K x K and P x P
+    pooling. Embeddings are concatenated in block order and a common head (optional hidden layer with
+    act, then a linear output) predicts the standardized targets. All kernels, embeddings and head weights
+    are trained jointly by backpropagation of the mean squared error with Adam and decoupled weight decay
+    for a fixed number of epochs; the model after the last epoch is returned.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    branch_kinds: '| `branch_shapes` | `—` | `()`'
+    filters: '| `kernel_size` | `—` | `5`'
+    pool_size: '| `embedding_dim` | `—` | `8`'
+    head_hidden: '| `epochs` | `—` | `100`'
+    batch_size: '| `learning_rate` | `—` | `0.01`'
+    learning_rate: Boosting shrinkage applied to each successive base learner.
+    weight_decay: '| `seed` | `—` | `None`'
+    seed: Seed that makes random draws reproducible.
+
+models.pls.cppls:
+  purpose: CPPLS (Canonical Powered PLS, Indahl Liland & Næs 2009).
+  when_to_use: |-
+    Classification or multivariate calibration where Canonical Powered PLS response weighting is useful.
+
+    In the default path gamma is recorded but does not alter the fit; only the legacy SIMPLS path applies a gamma-dependent column rescaling.
+  principle: |-
+    Canonical Powered PLS combines PLS covariance information with a canonical-correlation criterion so that multivariate or class-coded responses can guide a common latent space.
+
+    In the current default implementation, components are extracted from the centred X--Y cross-product and X is deflated after each score.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+    gamma: >-
+      Covariance/correlation mixing exponent (0 → covariance-maximizing PLS, 1 → correlation-maximizing).
+  reference_notes: >-
+    This is the CPPLS family implemented by R `pls::cppls`, rather than the unrelated 2005 $\operatorname{sign}(X^Ty)|X^Ty|^\gamma$
+    formula formerly shown here.
+
+models.pls.kernel:
+  purpose: Non-linear kernel PLS (RBF kernel).
+  when_to_use: |-
+    Nonlinear calibration when similarity in a chosen kernel space is scientifically plausible.
+
+    Prediction needs all training rows, costs O(n_train*n_new), and training stores an O(n_train^2) Gram matrix; kernel parameters require nested validation.
+
+    The stable catalog ID is `models.pls.kernel`.
+
+    The separate bilateral-deflation fit follows Rosipal & Trejo (2001) as `models.pls.kernel_rosipal_trejo`.
+
+    The 2.2e-7 case is a saturated RBF Gram matrix, where the two estimators coincide.
+  principle: |-
+    Kernel PLS here is ordinary partial least squares fitted on the centred Gram matrix. With training rows $x_1, \dots, x_n$, $K_{ij} = k(x_i, x_j)$ and $J$ the all-ones matrix, the centred matrix $K_c = (I - J/n) K (I - J/n)$ is the $n \times n$ design matrix of a SIMPLS regression of the centred response: the cross-covariance is $K_c^T Y_c$, each score is $t = K_c r$, and the dual coefficients $\alpha$ are the regression coefficients on that design. For new rows the implementation evaluates their kernel against every stored training row, centres that cross-kernel with the saved training row and grand means, and applies the learned dual coefficients. RBF, polynomial, and sigmoid kernels are available through the kernel configuration.
+
+    The related algorithm of Rosipal & Trejo (2001) scores with $t = K_c u$ and deflates the Gram matrix on both sides, $K \leftarrow (I - t t^T) K (I - t t^T)$, which is ordinary linear PLS on the predictors for a linear kernel.
+
+    The estimators can agree when $K_c$ is a projector, as in the saturated RBF limit.
+
+    With a saturated sigmoid kernel, the Gram entries are evaluated relative to their common limiting level, $+1$ or $-1$, before centering.
+
+    For example, $\tanh(z)-1=-2/(1+\exp(2z))$.
+
+    Centering removes the common level while preserving the small differences between entries.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+    gamma: RBF kernel bandwidth γ (with K(x, x') = exp(-γ‖x − x'‖²)).
+    coef0: Independent term in polynomial / sigmoid kernels.
+    degree: Degree of the polynomial kernel (ignored otherwise).
+  references: >-
+    Sijmen de Jong (1993). *SIMPLS: An alternative approach to partial least squares regression*. Chemometrics
+    and Intelligent Laboratory Systems 18(3), 251–263. https://doi.org/10.1016/0169-7439(93)85002-X.
+  reference_notes: |-
+    This is the estimator that R `kernlab::kernelMatrix` followed by `pls::plsr(method = "simpls")` on the centred Gram matrix computes.
+
+    Results from it (for example `bigPLSR::pls_fit(algorithm = "rkhs")` 0.7.2) differ from the centered-Gram SIMPLS results.
+
+    Scoped observation from the SDK comparison table: on the four archived kernel scopes (72 × 12 and 48 × 64 calibration rows; RBF with 1 component, polynomial with 2 components) the predictions of the portable C++ operation and of `bigPLSR` differ by a relative RMSE of 0.136, 0.230, 2.2e-7 and 0.402.
+
+    A NumPy transcription of the Rosipal & Trejo algorithm reproduces `bigPLSR` to 3e-15, and one of ordinary PLS on the centred Gram design reproduces the C++ operation to 1.2e-15.
+
+    These are standalone witnesses on fixed archived inputs, not SDK archives, and an agreement or a difference on those scenarios is not an algorithm-level claim.
+
+    [Catalogue declaration](https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/models.pls.kernel.yaml) · [Methods 1.7.0 change log](https://github.com/GBeurier/nirs4all-methods/blob/main/CHANGELOG.md#170---2026-12-12).
+  validation: |-
+    The benchmark controls show different predictions with a linear kernel too.
+
+    The scope, versions and controls are in [parity/SCIENTIFIC_QUALIFICATION.md](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md) (*MIR-PLS, fused sparse PLS and kernel PLS references*) and `benchmarks/cross_binding/kernel_pls_controls.py`.
+
+models.pls.kernel_rosipal_trejo:
+  purpose: ''
+  when_to_use: |-
+    Nonlinear one- or multi-target calibration with linear, RBF or polynomial kernels.
+
+    Fit stores a dense Gram matrix and prediction needs the retained training rows. Rank exhaustion can reduce the effective component count. The profile uses equal observation weights and an explicit convergence failure after 500 updates.
+  principle: >-
+    Center the training Gram matrix and targets. Extract a unit score t from the current kernel and the
+    iterated response score, deflate the kernel on both sides by I − ttᵀ, and deflate the targets on the
+    left. Predict with the training-centered cross-Gram matrix, the fitted dual coefficients and the training
+    response mean.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+    coef0: Independent term in polynomial / sigmoid kernels.
+    degree: Degree of the polynomial kernel (ignored otherwise).
+
+models.pls.opls:
+  purpose: Orthogonal PLS (Trygg & Wold 2002).
+  when_to_use: |-
+    Separating X variation correlated with Y from orthogonal spectral variation for interpretation and linear prediction.
+
+    Orthogonal filtering is supervised and must be fitted inside each validation fold; it does not make the final predictor nonlinear.
+  principle: |-
+    OPLS rotates the standard PLS latent space so that a single direction captures all $\mathbf{Y}$-correlated variation while the remaining components capture $\mathbf{Y}$-orthogonal structural variation in $\mathbf{X}$. The resulting decomposition $\mathbf{X} = \mathbf{t}_p\mathbf{p}_p^{\top} + \mathbf{T}_o\mathbf{P}_o^{\top} + \mathbf{E}$ separates the **predictive component** $\mathbf{t}_p$ from the orthogonal block $\mathbf{T}_o$, which absorbs spectroscopic baselines, scatter and other nuisance factors that confound interpretation of the predictive loading.
+
+    Numerically OPLS proceeds by NIPALS-deflating $\mathbf{X}$ against directions orthogonal to $\mathbf{X}^{\top}\mathbf{y}$ before each new predictive component is extracted. Predictions are identical to those of a one-component PLS on the orthogonal-corrected $\mathbf{X}$; the value is in **the interpretation of the loadings**, not in better predictions per se.
+
+    OPLS shines in metabolomics and process spectroscopy where the spectra carry strong systematic but non-predictive variation; in those settings the single-vector predictive loading is far easier to relate to biology / chemistry than a multi-component PLS loading matrix.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+    center_x: Subtract the column mean of X before fitting.
+    scale_x: Standardize X columns to unit variance before fitting.
+    center_y: Subtract the column mean of y before fitting.
+    scale_y: Standardize y columns to unit variance before fitting.
+
+models.pls.pcr:
+  purpose: Principal Components Regression.
+  when_to_use: |-
+    Baseline regression after unsupervised variance compression, especially when comparison with response-guided PLS is informative.
+
+    High-variance principal components need not predict Y, so PCR can discard low-variance predictive directions. The default `scale_x = true` standardizes the columns, which changes the components relative to an unscaled PCR; the number of components cannot exceed min(n, p), and components beyond the resolved rank of X are returned as null components.
+
+    Six held-out cells (tall 60x10 PLS1 with 3 components, wide 25x40 PLS1 with 4 components, 50x15 PLS2 with three responses and 3 components; `scale_x` false and true) are within atol 1e-12 + rtol 1e-10: max abs 3.6e-14, max rel 1.8e-12 over predictions and latent scores (scores compared after sign alignment).
+
+    Mach.
+
+    Learn.
+
+    Res. 12(85), 2825–2830, <https://jmlr.org/papers/v12/pedregosa11a.html>.
+  principle: >-
+    Preprocessing uses the calibration rows only: every column of X is centred and, by default, divided
+    by its sample standard deviation (divisor $n-1$), and every response is centred and, by default, not
+    scaled. The compact SVD of the preprocessed predictors, $\mathbf X_s=\mathbf U\boldsymbol\Sigma\mathbf
+    V^\top$, supplies the $k$ leading right singular vectors $\mathbf V_k$ and the orthogonal scores $\mathbf
+    T_k=\mathbf X_s\mathbf V_k=\mathbf U_k\boldsymbol\Sigma_k$. The response loadings are the least-squares
+    coefficients of the centred responses on these scores, $\mathbf Q=\mathbf Y_c^\top\mathbf T_k\boldsymbol\Sigma_k^{-2}$,
+    which gives the coefficient matrix $\mathbf B_s=\mathbf V_k\boldsymbol\Sigma_k^{-1}\mathbf U_k^\top\mathbf
+    Y_c=\mathbf V_k\boldsymbol\Sigma_k^{-2}\mathbf T_k^\top\mathbf Y_c$. The coefficients are mapped back
+    to the input units and predictions are $\hat{\mathbf y}=\bar{\mathbf y}+(\mathbf x-\bar{\mathbf x})\mathbf
+    B$. Components are ordered by predictor variance without using Y, which is the defining contrast with
+    PLS.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+    center_x: Subtract the column mean of X before fitting.
+    scale_x: Standardize X columns to unit variance before fitting.
+    center_y: Subtract the column mean of y before fitting.
+    scale_y: Standardize y columns to unit variance before fitting.
+  reference_notes: |-
+    The primary reference is R `pls::pcr` 2.8-5 (R 4.3.3; established package), called with `ncomp = n_components`, `center = TRUE` and `scale = scale_x`; `pls::pcr` has no response scaling, which corresponds to the native `scale_y = false`.
+
+    The secondary is scikit-learn 1.9.1 `Pipeline(StandardScaler, PCA(svd_solver='full'), LinearRegression)` (equivalent; the previous primary reference): the same six cells are within tolerance, max abs 3.6e-14, max rel 4.4e-13.
+
+    Package reference: Mevik & Wehrens (2007), as cited above; scikit-learn: Pedregosa et al. (2011), J.
+  validation: |-
+    Reference implementations and parity.
+
+    Reproduce with `python -m benchmarks.cross_binding.model_references.run --only models.pls.pcr`.
+
+models.pls.pls_fit_simple:
+  purpose: SIMPLS PLS regression baseline.
+  when_to_use: |-
+    Linear multivariate calibration when predictors are numerous, collinear, and response-linked latent directions are useful.
+
+    Predictions remain linear in X; component count and preprocessing must be validated without leaking validation samples.
+
+    Stat.
+
+    Softw. 18(2), DOI [10.18637/jss.v018.i02](https://doi.org/10.18637/jss.v018.i02)), fitted on centred X and standardised X and Y, the rule the native fixes: a tall 60x10 design with 3 components, a wide 25x40 design with 4 components and three responses (50x15, 3 components) agree on held-out rows within atol 1e-12 + rtol 1e-10 (3 cells, max abs 5.9e-14, max rel 2.0e-12).
+
+    Mach.
+
+    Learn.
+
+    Biol. 13(11), e1005752, DOI [10.1371/journal.pcbi.1005752](https://doi.org/10.1371/journal.pcbi.1005752)) are equivalent on the one-response domain (max abs 2.2e-15 and 3.6e-15) and differ by 3.2e-2 with three responses (NIPALS against SIMPLS).
+  principle: |-
+    Partial Least Squares regression seeks a set of latent directions in the predictor space that maximise the *covariance* with the response, in contrast to PCA which maximises only the variance of $\mathbf{X}$.
+
+    Given centred $\mathbf{X} \in \mathbb{R}^{n\times p}$ and $\mathbf{Y} \in \mathbb{R}^{n\times q}$, the first PLS component is the unit-norm direction $\mathbf{w}_1$ maximising $\operatorname{Cov}(\mathbf{X}\mathbf{w}_1, \mathbf{Y})$. Closed form: $\mathbf{w}_1 \propto \mathbf{X}^{\top}\mathbf{Y}$ (or its dominant left singular vector when $q>1$). Subsequent components are extracted from the deflated residual matrix so the resulting scores $\mathbf{T} = \mathbf{X}\mathbf{W}$ are orthogonal.
+
+    **SIMPLS** (de Jong 1993) is algebraically equivalent to NIPALS but computes the loading weights directly from the cross-product $\mathbf{S} = \mathbf{X}^{\top}\mathbf{Y}$ without re-deflating $\mathbf{X}$ at each step. This avoids accumulating floating-point error from iterative deflation and runs in roughly half the time of NIPALS for the same number of components. SIMPLS is the variant exposed by MATLAB's `plsregress`.
+
+    Once $k$ latent scores have been extracted the regression coefficients are reconstructed as $\mathbf{B} = \mathbf{W}(\mathbf{P}^{\top}\mathbf{W})^{-1}\mathbf{Q}^{\top}$, where $\mathbf{P}, \mathbf{Q}$ are the X- and Y-loadings. Predictions on new $\mathbf{X}^{\star}$ follow $\hat{\mathbf{Y}} = \mathbf{X}^{\star}\mathbf{B} + \bar{\mathbf{y}}$. The choice of $k$ trades bias and variance: use cross-validated PRESS or the one-SE rule of Hastie et al. (2009) to select it.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+  reference_notes: |-
+    The primary reference is R `pls::plsr(method = "simpls")` 2.8-5 (Mevik & Wehrens 2007, J.
+
+    Secondaries: scikit-learn 1.9.1 `PLSRegression(scale=True)` (the former primary; Pedregosa et al. 2011, J.
+
+    Res. 12(85), 2825–2830, <https://jmlr.org/papers/v12/pedregosa11a.html>) is equivalent on the one-response domain (max abs 5.3e-15, max rel 2.1e-14) and differs by 3.2e-2 with three responses: `PLSRegression` deflates by NIPALS PLS2 and the native fit is SIMPLS. `ikpls` 6.3.0 (`ikpls.numpy.PLS(algorithm=1)` on centred and standardised X and Y; Engstrøm et al. 2024, J.
+
+    Open Source Softw. 9(99), 6533, DOI [10.21105/joss.06533](https://doi.org/10.21105/joss.06533)) and R `mixOmics::pls(mode = "regression", scale = TRUE)` 6.26.0 (Rohart et al. 2017, PLoS Comput.
+
+    The catalog profile `scaled_pls1_held_out_v1` additionally compares scikit-learn 1.4.2 on independent Student-t rows at 2e-10.
+
+    Reproduce the cells with `python -m benchmarks.cross_binding.model_references.run --only models.pls.pls_fit_simple`.
+
+    All article records cited here were checked against Crossref (the scikit-learn page against the JMLR site).
+  validation: >-
+    Reference implementations and parity of `models.pls.pls_fit_simple` (scaled SIMPLS, see the implementation
+    section).
+
+models.pls.pls_regression:
+  purpose: ''
+  when_to_use: |-
+    General multivariate calibration of spectra to one or several responses, as the reference linear model and as a latent-score feature extractor ahead of another estimator.
+
+    The component count must be chosen by validation on held-out data; solvers can differ at the last digits and SIMPLS deflates only the cross-covariance, so multi-response scores are not identical across solvers. Scaling choices change the fitted subspace. The fit needs at least two rows and `n_components` at most min(rows, columns); a component whose cross-covariance does not exceed the numerical resolution is published as a flagged null component (zero columns, no contribution to the coefficients) and every later component is null as well.
+
+    No decision is pending for this method.
+  principle: >-
+    PLS regression centers and (optionally) scales $X$ and $Y$ to unit sample standard deviation on the
+    training rows, then extracts $k$ latent components $t_a = X_a w_a$ whose weights maximize the covariance
+    between predictors and responses, deflates, and regresses $Y$ on the scores. The fitted model is the
+    affine predictor $\hat Y = \bar y + (X-\bar x) B$ with $B = W(P^T W)^{-1} Q^T$. The `solver` selects
+    how each component is found. `nipals` and `orthogonal_scores` alternate between an X score and a Y
+    score and deflate $X$ by the score. `simpls` takes the dominant left singular vector of the deflated
+    cross-product $X^T Y$ and deflates only that cross-product. `kernel_algorithm` and `wide_kernel` run
+    the same alternation on the score kernel $X X^T u$, formed matrix-free as $X(X^T u)$. `svd`, `power`
+    and `randomized_svd` take the dominant singular pair of $X_a^T Y$ by exact SVD, power iteration or
+    a seeded random-start iteration, then deflate $X$. With several responses the iterated direction is
+    accepted only when it is certified against the dominant singular pair of the deflated cross-covariance,
+    which replaces it otherwise, so the result does not depend on an early stop of the inner iteration.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+    solver: >-
+      Inner algorithm: 'nipals', 'simpls', 'svd', 'kernel', 'orthogonal-scores', 'power', 'randomized-svd',
+      'wide-kernel'.
+    center_x: Subtract the column mean of X before fitting.
+    scale_x: Standardize X columns to unit variance before fitting.
+    center_y: Subtract the column mean of y before fitting.
+    scale_y: Standardize y columns to unit variance before fitting.
+  reference_notes: |-
+    Primary: R `pls::plsr` 2.8-5 (R 4.3.3, established package, deterministic), with the native solver mapped to the package method: `simpls` to `simpls`; `nipals` and `orthogonal_scores` to `oscorespls` (tolerance set to machine epsilon squared and 1e5 iterations, because its default tolerance limits several-response agreement to about 1e-10); `kernel_algorithm` to `kernelpls`; `wide_kernel` to `widekernelpls`. `pls::plsr` scales $X$ only, so the adapter divides the responses by their standard deviation before the fit and multiplies back.
+
+    Secondaries: mixOmics 6.26.0 `pls` (NIPALS, X and Y scaled together), equivalent, 5.3e-15 on 6 cells; ikpls 6.3.0 `ikpls.numpy.PLS(algorithm=1)` (NIPALS, one or several responses), equivalent, 6.7e-15 on 9 cells; scikit-learn 1.9.1 `PLSRegression`, equivalent-on-domain (NIPALS solver): with one response it agrees at the package defaults, and with several responses only when `tol` and `max_iter` are tightened (1e-30 and 1e5, 4.8e-14 on 6 cells), because at its defaults (`tol` 1e-6, `max_iter` 500) the power iteration stops early and the two results differ by 3.9e-5 to 6.0e-4 absolute (the two default-convergence cells, outside the budget).
+  validation: |-
+    Reference implementations and parity.
+
+    The `svd`, `power` and `randomized_svd` solvers have no counterpart in the package and no reference cell. 39 cells (tall and wide designs, one and several responses, `scale_x` and `scale_y` on and off, predictions and, where available, scores; `wide_kernel` only on the wide one-response design) agree with a maximum absolute difference of 1.0e-12 and a maximum relative difference of 1.0e-11, inside the budget |native − reference| ≤ 1e-12 + 1e-10 |reference|.
+
+    Reproduce with `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.pls.pls_regression`.
+
+models.regularized.continuum_regression:
+  purpose: Stone-Brooks continuum regression (OLS, PLS and PCR).
+  when_to_use: |-
+    Exploring the continuum between ordinary least squares, PLS and principal components regression with one criterion.
+
+    X and Y are centred but not scaled, so the result depends on the units of the columns. `alpha` is in $[0,1)$; $\alpha=1$ (PCR) is refused, and values close to 1 approach PCR with a slowly growing number of Newton steps. Each response column is fitted on its own, as in the univariate criterion of Stone and Brooks. Fewer than `n_components` components are returned when the criterion has no further direction (for example at $\alpha=0$, where the first component already gives the OLS fit). $\alpha$ and the number of components must be chosen inside the training folds.
+
+    With 45 calibration rows, 8 columns, 15 held-out rows, $\alpha\in\{0,0.1,0.25,0.4,0.5,0.6,0.75,0.9\}$ and 1 to 4 components (96 cells, three seeds), 93 cells are within atol 1e-12 + rtol 1e-10 and three are outside, by 6.4e-12 to 3.4e-10 (worst budget ratio 25).
+
+    JICO solves the fixed point $\rho=\mathbf z^\top\mathbf E\mathbf z$ with `nleqslv` (Newton, default tolerances $10^{-8}$), the native to rounding: a 50-digit `mpmath` replay of the same algorithm is 2e-15 to 5e-15 from the native and 6.4e-12 to 3.4e-10 from JICO on those cells, so they are a justified Warning (JICO's root tolerance), not a native difference.
+
+    Checks of the continuum: $\alpha=0.5$ gives PLS (SIMPLS on centred data) and $\alpha=0$ with one component OLS within 1e-10, and $\alpha=0.999999$ is within 1e-3 of PCR (test `test_continuum_regression_spans_ols_pls_and_pcr`).
+
+    Before Methods 1.7.0 the role fitted the family $(\mathbf X^\top\mathbf X)^{-\tau}\mathbf X^\top\mathbf y$ followed by SIMPLS, which is not the Stone-Brooks criterion for $0<\tau<1$ (it matched JICO only at $\tau=0$, PLS, and $\tau=1$, OLS; the earlier $\tau=0.5$ agreement compared JICO's auxiliary output `a`, which JICO itself does not use).
+  principle: >-
+    Centre $\mathbf X$ and $\mathbf y$. Component $k$ maximises the Stone-Brooks criterion $(\mathbf w^\top\mathbf
+    X^\top\mathbf y)^2(\mathbf w^\top\mathbf X^\top\mathbf X\mathbf w)^{\gamma-1}$, $\gamma=\alpha/(1-\alpha)$,
+    over unit $\mathbf w$ whose score $\mathbf X\mathbf w$ is orthogonal to the earlier scores. With $\mathbf
+    X=\mathbf U\mathbf D\mathbf V^\top$, $\mathbf E=\mathbf D^2$ and $\mathbf d=\mathbf V^\top\mathbf
+    X^\top\mathbf y$, the solution in the eigenbasis is $\mathbf z\propto\mathbf M\mathbf d$ with $\mathbf
+    A=\gamma\rho\mathbf I+(1-\gamma)\mathbf E$, $\mathbf B=\mathbf E\mathbf Z_{\text{prev}}$ and $\mathbf
+    M=\mathbf A^{-1}-\mathbf A^{-1}\mathbf B(\mathbf B^\top\mathbf A^{-1}\mathbf B)^{-1}\mathbf B^\top\mathbf
+    A^{-1}$, where $\rho$ solves the fixed point $\rho=\mathbf z^\top\mathbf E\mathbf z$ (the ridge-path
+    form of Sundberg; JICO `continuum` with `lambda = 0`). The weights are $\mathbf C=\mathbf V\mathbf
+    Z$ and the coefficients the least-squares fit of $\mathbf y$ on the scores, $\boldsymbol\beta=\mathbf
+    C(\mathbf C^\top\mathbf X^\top\mathbf X\mathbf C)^{-1}\mathbf C^\top\mathbf X^\top\mathbf y$ (JICO
+    `C2beta`). $\alpha=0$ gives OLS, $\alpha=1/2$ PLS and $\alpha\to1$ PCR. Each response column is fitted
+    on its own.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+  reference_notes: |-
+    Primary reference: R `JICO::continuum` 0.1 (Wang, CRAN; the continuum-regression solver of Wang et al. 2024) with `lambda = 0` and `gam` $=\alpha/(1-\alpha)$, whose weights `C` are regressed by the package's own `C2beta`.
+
+    The historical `n4m_estimators_continuum_regression_fit` returns `N4M_ERR_UNSUPPORTED`.
+
+    Direct bindings and the role share `n4m_estimators_continuum_regression_fit_v2` with `alpha`.
+  validation: |-
+    Reference implementations and parity.
+
+    Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.regularized.continuum_regression`.
+
+models.regularized.ridge:
+  purpose: ''
+  when_to_use: |-
+    A linear calibration baseline for strongly collinear spectra or as the head of a strict-linear AOM route.
+
+    The penalty changes with feature scale, so scaling belongs inside the fitting/CV protocol. Ridge retains all variables and its selected $\lambda$ requires outer validation for an unbiased performance estimate.
+  principle: >-
+    Estimate $\hat{\beta}_\lambda=(X^\top X+\lambda I)^{-1}X^\top y$. The positive L2 penalty makes the
+    normal equations invertible under collinearity and shrinks unstable coefficients toward zero without
+    selecting features.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    alpha: '| `center_x` | `bool | None` | `None`'
+    center_x: Subtract the column mean of X before fitting.
+    scale_x: '| `center_y` | `bool | None` | `None`'
+    center_y: Subtract the column mean of y before fitting.
+
+models.regularized.ridge_pls:
+  purpose: Ridge-augmented PLS.
+  when_to_use: |-
+    Stabilizing latent calibration when the predictor cross-product is ill-conditioned.
+
+    The ridge penalty is applied by augmenting X and Y before PLS, so it changes latent directions as well as coefficient shrinkage.
+  principle: >-
+    The method augments the configured training design with $\sqrt{\lambda}\mathbf I_p$ rows in X and
+    matching zero rows in Y, then fits PLS to that augmented problem. Consequently the penalty can alter
+    the latent directions as well as shrink the final regression coefficients.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+    ridge_lambda: L2 (ridge) penalty added to the SIMPLS augmented system.
+    center_x: Subtract the column mean of X before fitting.
+    scale_x: Standardize X columns to unit variance before fitting.
+    center_y: Subtract the column mean of y before fitting.
+    scale_y: Standardize y columns to unit variance before fitting.
+
+models.regularized.robust_pls:
+  purpose: Robust PLS (Partial Robust M-regression, Serneels 2005).
+  when_to_use: |-
+    Calibration containing moderate response or leverage contamination where robust residual weighting is justified.
+
+    The default PRM-style path uses Fair weights and reinterprets huber_k as its tuning constant; Huber IRLS is available only in legacy mode.
+  principle: >-
+    The default robust path follows a partial robust M-regression style iteration: residual and leverage
+    information update Fair robustness weights before weighted latent fits. Fair weights decay smoothly
+    rather than clipping residual influence at the Huber threshold.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+    huber_k: Huber threshold (in residual-stdev units) controlling IRLS reweighting; smaller = more robust.
+    max_irls_iter: Maximum IRLS reweighting iterations.
+    center_x: Subtract the column mean of X before fitting.
+    scale_x: Standardize X columns to unit variance before fitting.
+    center_y: Subtract the column mean of y before fitting.
+    scale_y: Standardize y columns to unit variance before fitting.
+
+models.regularized.weighted_pls:
+  purpose: Sample-weighted PLS (sqrt(w)-prescaled NIPALS).
+  when_to_use: |-
+    Calibration with known nonnegative sample reliabilities, frequency weights, or deliberate regime reweighting.
+
+    Weights change the estimand and require substantive justification; zero or extreme weights reduce effective sample size.
+  principle: >-
+    Weighted PLS applies nonnegative row weights when estimating centres and the latent regression. This
+    changes each observation's contribution while retaining one global linear coefficient matrix.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+    center_x: Subtract the column mean of X before fitting.
+    scale_x: Standardize X columns to unit variance before fitting.
+    center_y: Subtract the column mean of y before fitting.
+    scale_y: Standardize y columns to unit variance before fitting.
+
+models.sparse.fused_sparse_pls:
+  purpose: Fused sparse PLS (§7).
+  when_to_use: |-
+    Exploratory smoothing of adjacent regression coefficients for ordered spectral variables.
+
+    This is four fixed neighbour-averaging passes, not a fused-lasso/total-variation optimizer; l1_lambda uses post-SIMPLS group shrinkage.
+  principle: >-
+    After SIMPLS, the method shrinks the entire coefficient matrix as one group. Four passes smooth adjacent
+    interior coefficient rows. Each pass reads its complete input before updating any row, and keeps both
+    endpoints fixed.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+    l1_lambda: L1 sparsity penalty for fused-sparse PLS.
+    fusion_lambda: Fused-lasso penalty enforcing smoothness between adjacent coefficients.
+  references: >-
+    Original n4m post-fit heuristic built on Sijmen de Jong (1993), *SIMPLS: An alternative approach to
+    partial least squares regression*, Chemometrics and Intelligent Laboratory Systems 18(3), 251–263.
+    https://doi.org/10.1016/0169-7439(93)85002-X.
+  reference_notes: >-
+    [Catalogue declaration](https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/models.sparse.fused_sparse_pls.yaml)
+    · [Methods 1.7.0 change log](https://github.com/GBeurier/nirs4all-methods/blob/main/CHANGELOG.md#170---2026-12-12).
+
+models.sparse.group_sparse_pls:
+  purpose: Group PLS (gPLS).
+  when_to_use: |-
+    Group selection with predefined wavelength or variable groups, where whole groups enter or leave each latent component.
+
+    `keep_groups` fixes the number of X groups kept in each component, so it is a model-selection parameter: choose it, with `n_components`, inside the training folds.
+
+    A constant column cannot be scaled and is refused.
+
+    Groups whose score ties with the threshold are all removed, so fewer than `keep_groups` groups can remain; if every group is removed the fit is refused.
+
+    The groups of Y (`keepY`, `ind.block.y` of gPLS) are not exposed: every response is kept. `keep_groups` equal to the number of groups (or 0) gives NIPALS PLS2 on the scaled data, which equals SIMPLS for one response only.
+
+    No secondary reference is declared.
+
+    Before Methods 1.7.0 the role fitted SIMPLS and then shrank the coefficient groups once (`group_lambda`); with penalties it differed from gPLS by 0.35 to 0.74.
+  principle: >-
+    Centre $\mathbf X$ and $\mathbf Y$ and, by default, divide each column by its standard deviation.
+    For component $h$ let $\mathbf Z=\mathbf X_h^\top\mathbf Y_h$ and start from its leading singular
+    vectors $(\mathbf u,\mathbf v)$. Each step forms $\mathbf z=\mathbf Z\mathbf v$, scores every group
+    by $r_g=2\lVert\mathbf z_g\rVert/\sqrt{p_g}$ ($p_g$ its size), takes $\lambda$ as the $(G-k_h)$-th
+    smallest $r_g$ to keep $k_h$ of the $G$ groups ($\lambda=0$ when all are kept), soft-thresholds each
+    group, $\mathbf u_g=\big(1-\tfrac{\lambda}{2}\sqrt{p_g}/\lVert\mathbf z_g\rVert\big)_+\mathbf z_g$
+    (a factor below $\sqrt{\varepsilon}$ removes the group), and normalises $\mathbf u$; then $\mathbf
+    v=\mathbf Z^\top\mathbf u$ normalised. Steps repeat until $\mathbf u$ moves by at most `tol` (at most
+    `max_iter` steps). This is the group-lasso penalised rank-one approximation of $\mathbf Z$ of Liquet
+    et al. (2016). The score $\mathbf t=\mathbf X_h\mathbf u$ deflates $\mathbf X_{h+1}=\mathbf X_h-\mathbf
+    t\mathbf c^\top$ with $\mathbf c=\mathbf X_h^\top\mathbf t/\mathbf t^\top\mathbf t$; $\mathbf Y$ is
+    deflated by $\mathbf t$ (regression mode) or by its own score $\mathbf Y_h\mathbf v$ (canonical mode).
+    As in `predict.gPLS`, the coefficients are $\mathbf B=\mathbf A(\mathbf C^\top\mathbf A)^{-1}\boldsymbol\beta$
+    with $\mathbf A$ the weights, $\mathbf C$ the X loadings and $\boldsymbol\beta$ the least-squares
+    fit of the scaled $\mathbf Y$ on the scores, mapped back to the original units.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+    max_iter: Maximum iterations for iterative solvers.
+    tol: Convergence tolerance for iterative solvers (NIPALS / power-iteration).
+  reference_notes: |-
+    By default X and Y are centred and divided by their column standard deviation (divisor $n-1$), as in `sgPLS::gPLS`; with `scale = false` they are centred only and the selection depends on the units of the columns.
+
+    The historical `n4m_estimators_group_sparse_pls_fit` returns `N4M_ERR_UNSUPPORTED`.
+
+    Direct bindings and the role share `n4m_estimators_group_sparse_pls_fit_v2`.
+  validation: |-
+    Reference implementations and parity.
+
+    Primary reference: R `sgPLS::gPLS` 1.8.1 with `predict.gPLS` (Liquet, Lafaye de Micheaux and Broc; Liquet et al. 2016), status within the budget. 18 cells (two seeds; 40 calibration rows of raw spectra, 15 held-out rows; 12 features in 3 groups of 4 or 4 unequal groups of 2, 5, 2 and 3; 1 to 3 responses; 1 to 3 components with `keepX` from one group to all groups, varying by component; regression and canonical modes; `scale` true and false) agree to 1.2e-14 absolute and 1.5e-13 relative ($|a-b|\le10^{-12}+10^{-10}|b|$). `predict.gPLS` requires `scale = TRUE`; for the two `scale = FALSE` cells the harness applies its formula with unit scales to the package's own fit.
+
+    Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.sparse.group_sparse_pls`.
+
+models.sparse.sparse_pls_da:
+  purpose: Sparse PLS-DA (§7).
+  when_to_use: |-
+    Sparse multiclass discrimination with one-hot responses and an interpretable wavelength subset.
+
+    The prediction surface emits an argmax class and one-hot output, not calibrated probabilities.
+
+    The sparsity level $\eta$ and the number of components must be tuned on validation data; the active set grows with the component index and is not tied to one component.
+
+    Its stored sparse PLS fit (component `spls.fit`, `select = simpls`, `fit = simpls`, $\kappa=0.5$, `eps` $10^{-4}$, `maxstep` 100) is compared on the decision scores: 9 cells (60 rows, 20 columns, 2 to 4 classes, 1 to 3 components, $\eta$ 0.3 to 0.7, X standardized by the caller) agree to 2.2e-13 absolute, inside atol 1e-12 + rtol 1e-10. `splsda` codes two classes by one column (the second level); the native keeps one column per class, whose last column carries the same scores.
+
+    Before Methods 1.7.0 the native used the `pls2` rule.
+  principle: |-
+    Class labels $0,\dots,C-1$ are one-hot coded in $\mathbf Y\in\mathbb R^{n\times C}$ and $\mathbf Y$ is centred (not scaled); X is centred and divided by its sample standard deviation (divisor $n-1$).
+
+    For component $k=1,\dots,K$, let $\mathbf Z=\mathbf X_1^\top\mathbf Y_c$ divided by the median of $|\mathbf Z|$, where $\mathbf X_1$ is the current deflated predictor matrix ($\mathbf X_1=\mathbf X$ at the start).
+
+    The sparse direction $\mathbf c$ comes from the $\kappa=0.5$ power iteration $\mathbf a\propto\mathbf M\mathbf c$, $\mathbf c\leftarrow\operatorname{soft}_{\eta}(\mathbf M\mathbf a)$ with $\mathbf M=\mathbf Z\mathbf Z^\top$, where $\operatorname{soft}_\eta$ soft-thresholds at $\eta\max|\cdot|$.
+
+    The coefficients are mapped back to the input scale.
+
+    Prediction selects the class with the largest score; the scores are regression outputs, not probabilities.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+    sparsity_lambda: L1 soft-threshold magnitude applied to the PLS weight vectors.
+  reference_notes: |-
+    The sparse PLS of Chun and Keleş (2010) is run with the settings of `spls::splsda`.
+
+    The columns with a non-zero direction in any step so far form the active set; a SIMPLS regression of $\mathbf Y_c$ on the active columns with $\min(k,|\text{active}|)$ components gives $\hat{\mathbf B}$ and the SIMPLS projection $\mathbf R$; the next step uses $\mathbf X_1=\mathbf X$ with its active columns replaced by $\mathbf X_A-\mathbf X_A\mathbf R(\mathbf R^\top\mathbf R)^{-1}\mathbf R^\top$ (deflation of X, the `simpls` rule of `spls::splsda`; the response is not deflated).
+
+    `spls::splsda` also fits an LDA or logistic classifier on the sparse scores; the native returns the arg-max of the regression scores instead. `spls::spls` defaults to `select = pls2` (deflation of the response), which agrees with one component only.
+
+    The estimator follows the sparse PLS of `spls::splsda` (`select = simpls`) on the dummy-coded classes; the class is the largest decision score, not the LDA or logistic head that `splsda` fits on the sparse scores.
+
+    Primary reference: R `spls::splsda` 2.3.2 (Chung, Chun and Keleş; the package of Chun and Keleş 2010).
+
+    Secondary reference: R `spls::spls(select = 'pls2', fit = 'simpls')` 2.3.2 on the one-hot response, known divergence: it deflates the response instead of X, so it agrees with one component (3 cells, 1.4e-14) and differs by 0.13 to 0.49 for two or three components.
+
+    The in-repository NumPy Chun and Keleş control used by the registry qualification also implements the `pls2` rule (known divergence for two or more components).
+  validation: |-
+    Reference implementations and parity.
+
+    Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.sparse.sparse_pls_da`.
+
+models.sparse.sparse_simpls:
+  purpose: Sparse SIMPLS with soft-threshold lambda.
+  when_to_use: |-
+    Joint linear prediction and variable screening when a compact wavelength set is required.
+
+    The selected set depends on eta and component count; the default Chun--Keles-style path differs from the optional legacy thresholding path.
+  principle: >-
+    The default sparse path follows the Chun--Keles/R `spls` pattern. At each step a cross-covariance
+    direction Z is soft-thresholded at $\eta\max_j|Z_j|$; nonzero variables are accumulated, ordinary
+    SIMPLS is refitted on that active union, and Y is deflated for the next component. The final model
+    is therefore a SIMPLS refit on the selected columns, not merely a permanently thresholded weight vector.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+    sparsity_lambda: L1 soft-threshold magnitude applied to the PLS weight vectors.
+
+models.specialized.ecr:
+  purpose: Elastic Component Regression.
+  when_to_use: |-
+    Supervised dimension reduction that explicitly blends X variance and X--Y covariance before regression.
+
+    alpha changes the eigensystem and must be validated; endpoint interpretations assume the implemented scaling and sequential deflation.
+  principle: >-
+    For each component the implementation forms $\mathbf H=(1-\alpha)\mathbf X^T\mathbf X+\alpha(\mathbf
+    X^T\mathbf Y)(\mathbf X^T\mathbf Y)^T$, takes its dominant eigenvector, computes the corresponding
+    scores and loadings, and sequentially deflates X and Y. alpha therefore interpolates the implemented
+    variance and squared-covariance criteria.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+    alpha: Elastic-net mixing weight (0 = pure L2, 1 = pure L1) applied to the PLS coefficient path.
+
+models.specialized.gpr_pls:
+  purpose: GPR-on-PLS — RBF Gaussian Process on PLS scores (§47).
+  when_to_use: |-
+    Gaussian-process regression on a low-dimensional PLS representation when smooth nonlinear residual structure is expected.
+
+    length_scale and noise_level are fixed inputs, amplitude is one, and no marginal-likelihood optimizer is run; seed is currently unused.
+  principle: >-
+    The method first obtains PLS scores and performs Gaussian-process regression in that reduced space
+    with a unit-amplitude kernel, caller-supplied length scale, and caller-supplied diagonal noise level.
+    Posterior means follow the usual kernel solve for those fixed hyperparameters.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+
+models.specialized.missing_aware_nipals:
+  purpose: Missing-aware NIPALS PLS (§13).
+  when_to_use: |-
+    Latent regression when predictor matrices contain scattered missing entries and complete-case deletion is undesirable.
+
+    Calibration needs at least two rows with complete responses. A component that reaches the iteration bound without convergence returns a convergence error.
+  principle: >-
+    MixOmics-style regression NIPALS skips missing predictor entries when computing weights and scores.
+    Calibration uses complete-case responses and centres each predictor using its observed entries on
+    the retained rows.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+
+models.specialized.recursive:
+  purpose: Recursive (moving-window) PLS.
+  when_to_use: |-
+    Updating a linear calibration as new batches arrive without retaining and refitting the complete historical data set.
+
+    Forgetting-factor updates can drift or forget rare regimes; sample order and batch composition affect the result.
+  principle: |-
+    Process-analytical instruments produce streams of spectra under drifting conditions (changing humidity, instrument warm-up, fouling). Recursive PLS maintains a fitted model that **adapts as new samples arrive** by re-fitting on a sliding window of the most recent $w$ samples.
+
+    At time step $t$, the model is fit on $\{(\mathbf{x}_{t-w+1}, y_{t-w+1}), \ldots, (\mathbf{x}_t, y_t)\}$ and applied to incoming $\mathbf{x}_{t+1}$. Computational cost is $O(wpk)$ per step. The window width $w$ controls a stability/adaptability trade-off: short windows track drift aggressively but are noisier; long windows are stable but lag.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+    window_size: Length of the moving window for recursive / interval-random-frog models.
+  validation: >-
+    More sophisticated recursive variants (Qin 1998) use exponential forgetting factors instead of a hard
+    window. pls4all's variant uses the hard-window form for deterministic parity with R `pls` rolling
+    refits.
+
+models.specialized.tensor_pls:
+  purpose: N-PLS — supervised 3-way tensor partial least squares.
+  when_to_use: |-
+    Regression of multiway arrays while preserving tensor modes instead of unfolding all variables into one matrix.
+
+    Three-way arrays only (`mode_j` and `mode_k` give the two tensor modes of the flattened matrix). The number of components must be chosen inside the training folds; rank-one separable weights per component can underfit nonseparable structure. The scale flags are ignored: X is centred across samples and Y by its mean, and any scaling is the caller's choice. The toolbox comparison covers one response; the multi-response extraction is a two-step SVD that has not been compared with the toolbox.
+
+    Primary reference: `npls` and `npred` of the N-way Toolbox 3.5 (Bro and Andersson, University of Copenhagen; the authors' code), run in GNU Octave 10.3.0 (`OCTAVE_HOME` set to the conda prefix).
+
+    It is a related method, not a reference for this estimator.
+
+    CRAN `NPLStoolbox` 1.1.1 and `sNPLS` 1.0.41 were installed for the comparison but not used.
+
+    No open decision.
+  principle: |-
+    The predictor is a three-way array $\underline{\mathbf X}\in\mathbb R^{n\times J\times K}$ stored as an $n\times JK$ matrix (`mode_j` $=J$, `mode_k` $=K$, column index $jK+k$). After centring X across samples and Y by its mean, component $a$ is built from $\mathbf Z=\mathbf X_{a-1}^\top\mathbf Y_{a-1}$ ($JK\times q$): its dominant left singular vector is reshaped to a $J\times K$ matrix whose dominant singular pair gives the unit weights $\mathbf w^J$ and $\mathbf w^K$, and the scores are $t_i=\sum_{j,k}x_{ijk}\,w^J_j\,w^K_k$. The Y loading is $\mathbf q=\mathbf Y^\top\mathbf t/(\mathbf t^\top\mathbf t)$, the inner relation is $b=\mathbf u^\top\mathbf t/(\mathbf t^\top\mathbf t)$ with $\mathbf u=\mathbf Y\mathbf q/(\mathbf q^\top\mathbf q)$, and the X loading is $\mathbf p=\mathbf X^\top\mathbf t/(\mathbf t^\top\mathbf t)$. X is deflated by $\mathbf t\mathbf p^\top$ and Y by $b\,\mathbf t\mathbf q^\top$. The coefficients are $\mathbf W(\mathbf P^\top\mathbf W)^{-1}\mathrm{diag}(\mathbf b)\mathbf Q^\top$ with columns $\mathbf w^J\otimes\mathbf w^K$ in $\mathbf W$.
+
+    For one response, $\mathbf Z$ is the weight array $\sum_i y_i\mathbf X_i$ and the weights are its rank-one factors, as in the trilinear PLS of Bro (1996); held-out predictions equal those of the toolbox function `npls` followed by `npred` (`npls` deflates Y by the regression on the scores and leaves X undeflated, the native code deflates both; the two recursions gave the same predictions on every cell measured). For several responses the weights come from two successive SVDs, whereas the toolbox iterates the scores of X and Y jointly; that case was not compared with the toolbox.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+    mode_j: Length of the second mode (J) of the 3-way input tensor.
+    mode_k: Length of the third mode (K) of the 3-way input tensor.
+  reference_notes: |-
+    The toolbox is distributed under the GNU General Public License, version 2 or later, and is not stored in this repository: the archive `https://ucphchemometrics.com/wp-content/uploads/2023/09/Nway-Version-3.5.zip` (SHA-256 `ea55dfe017c94eabcaccb82256dac60b085a28209ae977be5953a8885bace2a7`) is fetched into `~/.cache/n4m-references` (override with `N4M_REFERENCE_CACHE`) and checked against that digest.
+
+    Secondary reference 2: TensorLy 0.10.0 (Kossaifi et al. 2019), PARAFAC of the centred calibration tensor followed by least squares on the sample factors, status known divergence: the PARAFAC factors ignore the response whereas the N-PLS components are supervised, and held-out predictions differ by 0.003 to 2.8 absolute in 6 cells.
+  validation: |-
+    Reference implementations and parity.
+
+    Status within the budget $|a-b|\le10^{-12}+10^{-10}|b|$: 6 cells (40 x 6 x 5 arrays from two seeds, 1 to 3 components, one response, 12 held-out rows, calibration centring of X across samples and of y restored after `npred`) agree to 1.8e-15 absolute and 3.0e-14 relative.
+
+    Secondary reference 1: the in-repository NumPy `numpy_reference.NPLS`, an analytical control with the same two-SVD construction (status equivalent; the anchored campaign compared it with the SDK results in 4 scopes, largest difference 1.4e-15).
+
+    Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.specialized.tensor_pls`.
+
+models.transfer.di_pls:
+  purpose: Domain-invariant PLS.
+  when_to_use: |-
+    Adapting a linear calibration across labelled source and target domains with different predictor distributions.
+
+    Domain-alignment penalties can remove predictive variation; target information and tuning must remain inside validation folds.
+  principle: |-
+    Calibration transfer methods reconcile spectra acquired on different instruments or under different environmental conditions. di-PLS does this by augmenting the PLS objective with a domain-discrepancy penalty: $\mathcal{L}(\mathbf{w}) = -\operatorname{Cov}(\mathbf{X}_s\mathbf{w}, \mathbf{y}_s)^2 + \lambda \,\mathrm{MMD}^2(\mathbf{X}_s\mathbf{w}, \mathbf{X}_t\mathbf{w})$, where $(\mathbf{X}_s, \mathbf{y}_s)$ is a labelled source domain, $\mathbf{X}_t$ is an unlabelled target domain and MMD is the maximum mean discrepancy.
+
+    Minimising $\mathcal{L}$ produces latent directions $\mathbf{w}$ that simultaneously **predict $y$ in the source** and have **matched distributions across domains**. The model is therefore robust to drift between calibration and prediction sets without requiring labels on the target domain.
+
+    Computational cost is dominated by the MMD term, which is $O((n_s + n_t)^2)$ in a naive implementation; pls4all uses a linear-kernel MMD which reduces this to $O((n_s + n_t) p)$.
+
+    $\lambda$ controls the bias–transferability trade-off: $\lambda = 0$ recovers vanilla PLS on the source, large $\lambda$ shrinks toward a domain-aligned but potentially under-predictive model.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+    di_lambda: Domain-invariance penalty weight balancing covariance alignment vs response fit.
+
+models.transfer.ds:
+  purpose: DS — Direct Standardization (§13).
+  when_to_use: |-
+    Transferring spectra from a secondary instrument to a reference instrument using paired standards.
+
+    Requires representative paired transfer samples and a stable linear relation between instruments.
+  principle: |-
+    Direct Standardisation (DS) learns a **single global transfer matrix** $\mathbf{F}$ that maps secondary-instrument spectra back onto the primary instrument: $\hat{\mathbf{X}}_{\mathrm{primary}} = \mathbf{X}_{\mathrm{secondary}} \mathbf{F}$. The matrix is fit by least squares on a small set of transfer-standard samples measured on both instruments, typically with a Tikhonov ridge for stability.
+
+    DS is the simplest member of the calibration-transfer family and works well when the inter-instrument response is approximately linear and stationary — i.e. when instrument differences amount to a constant linear transformation that is invariant across the spectrum. When the transformation varies across wavelength bands (common in dispersive vs FT spectrometers) the global transfer matrix produces band-mixing artefacts and PDS should be used instead.
+
+    A canonical workflow: fit DS on $\le 30$ transfer standards, apply $\mathbf{F}$ to all subsequent secondary-instrument spectra, then use a single PLS model fit only on primary data.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+
+models.transfer.pds:
+  purpose: PDS — Piecewise Direct Standardization (§13).
+  when_to_use: |-
+    Local-window instrument standardization when wavelength-specific transfer maps are more plausible than one global map.
+
+    Window width and paired-standard coverage control extrapolation; boundary wavelengths have less contextual support.
+  principle: |-
+    PDS generalises DS by allowing the transfer to vary across wavelength bands. For each wavelength $j$ on the primary instrument, a local regression maps a window of $\pm w$ wavelengths from the secondary instrument: $\hat{x}_{\mathrm{primary}, j} = \mathbf{x}_{\mathrm{secondary}, j-w:j+w} \cdot \mathbf{f}_j$. The full transfer matrix is then **banded**: only $\pm w$ off-diagonal columns per row are non-zero.
+
+    PDS handles wavelength-dependent inter-instrument behaviour — wavelength-axis drift, resolution differences, detector non-linearities — that DS cannot. The window half-width $w$ controls the locality: $w=0$ recovers a diagonal-only transfer, $w \to p/2$ recovers DS.
+
+    PDS is the de-facto standard in NIR / FT-IR calibration transfer; the `prospectr` R package's implementation is considered canonical.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    window_half_width: Half-width (in channels) of the PDS local regression window.

@@ -1,0 +1,1279 @@
+# Scientific article records keyed by catalogue method ID.
+preprocessing.alignment.cow_align:
+  purpose: Segment-wise correlation optimized warping approximation.
+  when_to_use: |-
+    Correcting local axis displacement while preserving a common output grid, for example aligning chromatographic or spectral profiles before multivariate calibration.
+
+    The slack is `max_shift` and the correlation power is 1; cow.m's band constraint, equal-segment option and per-segment lengths are not offered.
+
+    As in cow.m, a segment of w + 1 points longer than the spectrum and a slack with w ≤ `max_shift` + 2 are refused (`max_shift` = 0 returns the input unchanged).
+
+    Piecewise linear interpolation can smooth narrow peaks, and a poor reference can induce an incorrect path.
+  principle: >-
+    With n channels and `interval_size` w, the reference is cut into N = ⌊(n − 1)/w⌋ segments of w intervals
+    (w + 1 points) that share their boundary points; the remainder joins the last segment. The first and
+    last boundaries are fixed, and boundary i may move within `max_shift`·min(i, N − i) channels of its
+    reference position. A sample segment ending at a candidate boundary has L + k intervals, k = −`max_shift`
+    … `max_shift`, where L is the reference segment length; it is linearly interpolated to L + 1 points
+    and scored by its Pearson correlation with the reference segment (0 when undefined). A dynamic program
+    maximises the summed correlation over the boundary path (the first maximum, i.e. the shortest candidate
+    segment, wins a tie), and each warped sample segment is linearly interpolated back onto its reference
+    segment.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    reference: '| `interval_size` | `int` | `32`'
+  reference_notes: >-
+    Methods releases before 1.7.0 used disjoint segments with independent ends and a global-shift fallback,
+    and differ from this definition.
+
+preprocessing.alignment.dtw_align:
+  purpose: Dynamic-time-warping alignment to a fixed-length reference.
+  when_to_use: |-
+    Aligning spectra with nonlinear local wavelength shifts that cannot be represented by one global offset.
+
+    Unconstrained DTW can align unrelated bands and is quadratic in spectrum length. Amplitude differences affect the path, and the result depends on the reference. The reference and the rows must have the same number of channels. Exact ties between equal-cost paths are resolved by the order above; the comparison with R dtw uses real-valued random and smooth spectra without such ties.
+  principle: >-
+    With reference $r$ and a row $x$ of the same length, the cumulative cost is $D(i,j)=|r_i-x_j|+\min(D(i-1,j),D(i,j-1),D(i-1,j-1))$
+    over the full grid, with unit step weights and no band constraint (the `symmetric1` step pattern of
+    the R dtw package). The warping path is traced back from the last cell, preferring the diagonal step
+    on ties, then the reference step, then the row step. Each reference index receives the mean of the
+    row values the path maps to it, so the output has the reference's length.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+
+preprocessing.alignment.icoshift_align:
+  purpose: Interval correlation shifting with fixed-size intervals.
+  when_to_use: |-
+    Fast correction of piecewise-constant local channel shifts when peak order is stable.
+
+    This implements the authors' fixed-interval mode with a user-defined integer maximum shift and previous-point filling; the automatic shift search, coshift pre-alignment, NaN filling and reference-window options of icoshift 3.0 are not offered.
+
+    An interval of `max_shift` channels or fewer, the last one included, is refused, as in the authors' code.
+
+    Independent intervals may create seams and weak intervals yield unstable correlations.
+  principle: >-
+    The axis is cut into consecutive intervals of `interval_size` channels, the remainder forming a shorter
+    last interval. In each interval, every row x and the reference segment t are compared at the integer
+    shifts k = −`max_shift` … `max_shift` by the zero-padded cross-product Σ_j x[j+k]·t[j] over the indices
+    inside the interval (the FFT cross-correlation of the authors' code, whose division by the segment
+    norms does not change the maximiser). The first maximum is kept (the most negative shift on a tie;
+    an all-zero segment gives −`max_shift`), and the segment becomes y[j] = x[clamp(j+k)]: the content
+    moves by k channels and the vacated edge repeats the last point. Intervals and rows are independent
+    and the output keeps the input grid.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    reference: '| `interval_size` | `int` | `32`'
+  reference_notes: >-
+    Methods releases before 1.7.0 scored the mean-centred, edge-replicated window with the opposite shift
+    sign and differ from this definition.
+
+preprocessing.alignment.xcorr_align:
+  purpose: Whole-spectrum integer shift chosen by maximum correlation.
+  when_to_use: |-
+    Correcting one global channel offset per spectrum before comparison or calibration.
+
+    It cannot model local stretching, and amplitude/shape changes can move the correlation maximum. Edge replication affects shifted ends; weak or periodic spectra can have ambiguous lags.
+  principle: >-
+    For each row, every integer lag in `[-max_shift,max_shift]` is evaluated by the centered dot product
+    with the fitted reference. The best lag is applied to the whole spectrum using edge-replicated samples.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    reference: '| `max_shift` | `int` | `5`'
+
+preprocessing.baselines.airpls:
+  purpose: airPLS as the authors' airPLS.m (Zhang, Chen and Liang 2010).
+  when_to_use: |-
+    Removal of smooth fluorescence or background drift when peaks are expected to lie mainly above the baseline.
+
+    The result depends strongly on $\lambda$ and on stopping; on rows that do not converge the reweighting path is chaotic (the weights reach $e^{j}$), so solvers that differ only by rounding end on different baselines.
+
+    Broad, dense or negative bands can be mistaken for baseline.
+  principle: >-
+    As the authors' airPLS.m: for a spectrum $y$ of $n$ points, start from unit weights and solve at most
+    `max_iter` + 1 Whittaker problems $(W+\lambda D_2^\top D_2)z=Wy$ with a second-order difference penalty.
+    After solve $j$, with $d=y-z$ and $s=|\sum_{d_i<0} d_i|$, stop when $s<\mathrm{tol}\,\|y\|_1$; otherwise
+    the next weights are 0 where $d_i\ge 0$, `edge_weight` on the first $\lceil n\,\mathrm{edge\_fraction}\rceil$
+    and the last channels from $\lfloor n-n\,\mathrm{edge\_fraction}\rfloor$ (1-based) where $d_i\ge 0$,
+    and $\exp(j|d_i|/s)$ where $d_i<0$. The output is $y-z$.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    lam: '| `max_iter` | `int` | `50`'
+    max_iter: Maximum iterations for iterative solvers.
+    tol: '| `edge_fraction` | `float` | `0.1`'
+  reference_notes: |-
+    The defaults `edge_fraction` = 0.1 and `edge_weight` = 0.05 are the authors' edge weights (wep, p), which keep the baseline anchored at both ends; `edge_fraction` = `edge_weight` = 0 is Eq. 9 of the paper (as corrected by the authors) and the rule of pybaselines.
+
+    Without edge weights a single negative residual leaves one positive weight and a singular system: such rows are refused (`N4M_ERR_NUMERICAL_FAILURE`), never returned from a rounding-determined solve.
+
+    Methods releases before 1.7.0 used the pybaselines rule (no edge weights, weight exponent capped at 50, early exit with fewer than two negative residuals).
+
+preprocessing.baselines.arpls:
+  purpose: Asymmetrically reweighted penalized least squares.
+  when_to_use: |-
+    Automatic baseline removal for spectra with positive peaks and slowly varying backgrounds, especially when a fixed AsLS asymmetry is hard to choose.
+
+    The negative-residual distribution must represent baseline noise. Very broad bands, negative peaks, or an ill-chosen smoothness penalty bias the estimate. For large $\lambda$ the penalty system is ill-conditioned (condition number up to 2e8 for the Whittaker systems measured): against the primary reference lam 100 and 1000 are inside the budget, lam 7000 is at the budget limit and lam 1e5 reaches 6 to 35 budget units.
+  principle: >-
+    arPLS alternates a Whittaker smoothness solve $(W+\lambda D^2{}^{T}D^2)z=Wy$ with a logistic update
+    of the weights from the statistics of the negative residuals $d=y-z$: with $m$ and $s$ their mean
+    and sample standard deviation, $w_i=1/(1+\exp(2(d_i-(2s-m))/s))$. Positive peak residuals are progressively
+    downweighted without a fixed asymmetry parameter. Iteration stops when the relative L2 change of the
+    weights is below `tol`, when fewer than two residuals are negative, or after `max_iter + 1` solves.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    lam: '| `max_iter` | `int` | `50`'
+    max_iter: Maximum iterations for iterative solvers.
+    tol: Convergence tolerance for iterative solvers (NIPALS / power-iteration).
+
+preprocessing.baselines.asls:
+  purpose: Asymmetric Least Squares (Eilers & Boelens 2005).
+  when_to_use: |-
+    Baseline correction for Raman/NIR-like traces when the sign of analyte peaks is known and a controllable smoothness/asymmetry trade-off is wanted.
+
+    Both $\lambda$ and $p$ require tuning; broad peaks may enter the baseline and the binary residual weighting can converge slowly near ambiguous points. For large $\lambda$ the penalty system is ill-conditioned (condition number up to 2e8 for the Whittaker systems measured), so independent double-precision solvers agree with each other only to about 1e-10 (see the primary reference below), not to the 1e-12 budget used for well-conditioned operations.
+  principle: >-
+    AsLS alternates minimization of $\sum_j w_j(y_j-z_j)^2+\lambda\|D^2z\|^2$ with $w_j=p$ for positive
+    residuals and $w_j=1-p$ otherwise, starting from $w=1$. Each solve is a pentadiagonal system, and
+    iteration stops when the relative L2 change of the weights is below `tol` or after `max_iter + 1`
+    solves. The corrected spectrum is $y-z$, so narrow peaks are preserved while background curvature
+    is suppressed.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    lam: '| `p` | `float` | `0.01`'
+    max_iter: '| `tol` | `float` | `0.001`'
+    tol: Convergence tolerance for iterative solvers (NIPALS / power-iteration).
+
+preprocessing.baselines.beads:
+  purpose: Baseline estimation and denoising with sparsity.
+  when_to_use: |-
+    Spectra or chromatograms needing simultaneous smooth-background removal and sparse peak denoising.
+
+    Its sparsity assumptions suit isolated peaks better than broad overlapping bands; three penalties and the convergence budget need tuning.
+
+    The native solver applies banded QR to the stacked least-squares system.
+  principle: >-
+    BEADS decomposes a trace into a slowly varying baseline and a sparse signal by penalizing signal amplitude
+    and first/second differences while constraining the baseline through a high-pass filter model. The
+    native solver iterates this sparse penalized approximation with `lam_0`, `lam_1`, and `lam_2`.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    lam_0: '| `lam_1` | `float` | `0.5`'
+    lam_2: '| `max_iter` | `int` | `50`'
+    max_iter: Maximum iterations for iterative solvers.
+    tol: Convergence tolerance for iterative solvers (NIPALS / power-iteration).
+  validation: >-
+    See the [BEADS solver sensitivity study](../parity/beads_solver_sensitivity.md) for the Octave comparison,
+    independent controls and reproduction commands.
+
+preprocessing.baselines.detrend:
+  purpose: Polynomial baseline subtraction.
+  when_to_use: |-
+    Removing smooth per-spectrum baseline drift before calibration, often after or alongside scatter normalization.
+
+    A high polynomial degree can remove broad chemical bands or oscillate near edges; channel positions are treated as equally spaced unless the data were resampled.
+  principle: >-
+    For each row, least squares fits a polynomial of degree `polyorder` against the channel position (0,
+    1, …, n−1) by Householder QR on the descending-power Vandermonde matrix and subtracts the fitted curve.
+    Degree zero removes the row mean, degree one removes offset and slope, and higher degrees remove progressively
+    curved backgrounds.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+
+preprocessing.baselines.iasls:
+  purpose: Improved asymmetric least-squares baseline correction.
+  when_to_use: |-
+    Baseline correction when ordinary AsLS leaves peak-dependent distortion and a derivative-aware smoothness term is useful.
+
+    The result is sensitive to two penalties, asymmetry, polynomial order, and stopping criteria. Published IAsLS variants differ, so this page describes the shipped kernel. For large $\lambda$ the penalty system is ill-conditioned (condition number up to 2e8 for the Whittaker systems measured): against the primary reference even lam 100 is 5 to 27 budget units apart, and the difference is solver rounding, not a different algorithm (see below).
+  principle: >-
+    IAsLS minimizes $\sum_i w_i^2(y_i-z_i)^2+\lambda\|D_2z\|^2+\lambda_1\|D_1(y-z)\|^2$, which adds a
+    first-difference fidelity term controlled by `lam_1` to AsLS. The initial weights come from a polynomial
+    fit of order `polyorder` ($w=p$ above it, $1-p$ below); each iteration solves $(\mathrm{diag}(w^2)+\lambda
+    D_2^TD_2+\lambda_1D_1^TD_1)z=w^2y+\lambda_1D_1^TD_1y$, resets $w=p$ where $y>z$ and $1-p$ otherwise,
+    and stops when the relative L2 change of the weights is below `tol` or after `max_iter + 1` solves.
+    Only the second-difference order (`diff_order=2`) is implemented.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    lam: '| `p` | `float` | `0.01`'
+    lam_1: '| `polyorder` | `int` | `2`'
+    diff_order: '| `max_iter` | `int` | `50`'
+    max_iter: Maximum iterations for iterative solvers.
+    tol: Convergence tolerance for iterative solvers (NIPALS / power-iteration).
+
+preprocessing.baselines.imodpoly:
+  purpose: Improved modified polynomial baseline correction (Zhao, Lui, McLean and Zeng 2007).
+  when_to_use: |-
+    Automatic subtraction of smooth fluorescence backgrounds under positive Raman-like bands, including noisy spectra.
+
+    Polynomial order controls bias and edge behaviour; broad or negative peaks violate the clipping model.
+
+    To compare with it the native adapts to these choices through `deviation_points = "all"` and `tol = 1e-3`.
+
+    Its `use_original` and `num_std` options are not offered: their defaults are the paper's rules.
+  principle: >-
+    The defaults follow Zhao et al. (Fig. 2, Eqs. 1–3). With $O_0$ the input spectrum, a polynomial $P_i$
+    of order `polyorder` is fitted to $O_{i-1}$, the residual is $R_i=O_{i-1}-P_i$ and $\mathrm{DEV}_i=\sqrt{\sum(R_i-\bar
+    R_i)^2/n}$. In the first iteration only, the points with $O_0>P_1+\mathrm{DEV}_1$ are removed from
+    all following rounds of fitting (`mask_initial_peaks`; "peak removal is limited to the first iteration
+    only"); $\mathrm{DEV}_i$ is then taken over the retained points (`deviation_points = "retained"`).
+    Each iteration reconstructs $O_i=\min(O_{i-1},P_i+\mathrm{DEV}_i)$ and the loop stops when $|\mathrm{DEV}_i-\mathrm{DEV}_{i-1}|/\mathrm{DEV}_i<$
+    `tol`, 5 % in the paper (default 0.05), or after `max_iter` iterations. The output is $O_0$ minus
+    the final polynomial evaluated on every position.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    polyorder: '| `max_iter` | `int` | `250`'
+    max_iter: Maximum iterations for iterative solvers.
+    tol: '| `mask_initial_peaks` | `bool` | `True`'
+  reference_notes: |-
+    On the campaign scenarios the paper default differs from the pybaselines default by up to 0.010 on spectra (pls-reflectance-wide-v1) and 0.11 to 0.55 on the non-spectral scenarios.
+
+    Methods releases before 1.7.0 applied no peak removal and stopped at 1e-3 (the ABI 1.0 `n4m_transform_imodpoly_create`).
+  validation: >-
+    A peak removal that leaves fewer than `polyorder` + 1 points is refused. pybaselines `imodpoly` cites
+    Zhao et al. but departs from the paper without saying so (`parity/discrepancy_register.json`): its
+    default `tol` is 1e-3 instead of 5 %, and with `mask_initial_peaks` it takes DEV over every point,
+    the removed peak points included, while it fits only the retained points.
+
+preprocessing.baselines.modpoly:
+  purpose: Modified polynomial baseline correction.
+  when_to_use: |-
+    Subtracting smooth fluorescence from spectra containing mostly positive, relatively narrow peaks.
+
+    Broad peaks can be clipped into the baseline and high polynomial orders are unstable at edges.
+
+    Negative bands violate the one-sided clipping assumption.
+
+    The reference packages cite these papers but implement other stop rules; to compare with them the native adapts to their choices through compatibility options.
+  principle: >-
+    A least-squares polynomial of order `polyorder` is fitted to the working spectrum, the working spectrum
+    is clipped to the fit and fitted again. The defaults follow the papers. Lieber and Mahadevan-Jansen
+    (`original`): fit points higher than the input spectrum are "reassigned to the original intensity",
+    $s_k=\min(p_k,y_0)$, and $p_{k+1}$ is fitted to $s_k$; the paper stops "when there are no longer any
+    data points in the fit curve that require reassignment" and adds that "the filtering process can also
+    be halted if there is convergence in the number of data points affected by each iteration, as determined
+    by a standard root test for convergence" (p. 1364). With `stop_rule = "paper"` the native stops when
+    no fit point lies above $y_0$ or when the number $c_k$ of such points equals $c_{k-1}$. This is an
+    interpretation: the root test applied to the integer sequence $d_k=|c_k-c_{k-1}|$ passes, $d_k^{1/k}<1$,
+    only when $d_k=0$; `tol` is not used. Gan, Ruan and Mo (`previous`, Step 3 and Eq. 6): $b_k$ is fitted
+    to $y_{k-1}$, $y_k=\min(y_{k-1},b_k)$, and the loop stops when $\lVert b_k-b_{k-1}\rVert/\lVert b_{k-1}\rVert<$
+    `tol` (0.001 in the paper) with $b_0=y_0$. Each loop is capped at `max_iter` clippings; the output
+    is $y_0$ minus the last fit.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    polyorder: '| `max_iter` | `int` | `250`'
+    max_iter: Maximum iterations for iterative solvers.
+    tol: '| `reference_spectrum` | `str` | `''original''`'
+  reference_notes: |-
+    On the campaign scenarios the paper default differs from `modpolyfit` by up to 0.023 on spectra (pls-reflectance-wide-v1) and by about 2 on the non-spectral scenarios; the Gan rule equals the pybaselines default there.
+
+    Methods releases before 1.7.0 used the previous-spectrum clip with the pybaselines stop only (the ABI 1.0 `n4m_transform_modpoly_create`).
+  validation: >-
+    Divergences, none announced by the packages (`parity/discrepancy_register.json`): R `baseline::modpolyfit`
+    cites Lieber and Mahadevan-Jansen and clips like them, but stops when $\sum_i|s_{k,i}-s_{k-1,i}|/|s_{k-1,i}|<$
+    `tol` or after `rep` iterations and returns the fit of the previous working spectrum (native `stop_rule
+    = "spectrum_change"`); pybaselines `modpoly(use_original=True)`, attributed to Lieber and Mahadevan-Jansen,
+    stops on the relative change of the baseline from the first fit (native `stop_rule = "baseline_change"`);
+    the pybaselines default, attributed to Gan et al., starts its test at the second fit where Gan et
+    al. test the first fit against $b_0=y_0$; and the pybaselines notes describe Gan et al. as a slight
+    modification of Lieber and Mahadevan-Jansen, whereas Gan et al. do not cite that paper and clip against
+    the previous iterate.
+
+preprocessing.baselines.rolling_ball:
+  purpose: Rolling-ball morphological baseline correction.
+  when_to_use: |-
+    Removing slowly varying positive backgrounds without fitting a global polynomial.
+
+    The Liland et al. fixed-width variant works in floating point with separately configurable morphology and smoothing radii. In the 1996 Pascal FitBack listing, SetWidth derives the half-width from channel energy and a detector peak-width model. FitBack uses that width for all three passes, restricts all windows to channels inside the spectrum, divides the smoothing sum by the number of available channels and rounds the background to integer counts. The native default uses the same endpoint rule. Wide features can enter the envelope.
+  principle: >-
+    A lower morphological envelope is estimated with a structuring radius `half_window`: a minimum filter
+    followed by a maximum filter on centred windows clipped at the array ends. When `smooth_half_window`
+    is positive the envelope is smoothed by a centred moving average over the available window (0 disables
+    smoothing), and the result is subtracted from the spectrum.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    half_window: '| `smooth_half_window` | `int` | `0`'
+
+preprocessing.baselines.saps:
+  purpose: Score-augmented projection standardization inspired by SA-PBS.
+  when_to_use: |-
+    Paired-instrument transfer where a direct linear map benefits from explicit source latent coordinates.
+
+    Power iteration is fixed at 30 steps per deflated component and is not a full robust PCA solver. It requires paired equal-shape data; component count, score weight, and ridge penalty can overfit.
+  principle: >-
+    Fit approximates leading source covariance eigenvectors by power iteration, computes centered source
+    scores, appends `score_weight` times those scores to the original features, and fits a multi-output
+    affine/ridge map to paired target spectra. Transform recomputes scores using the stored source mean
+    and loadings before applying that map.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: '| `score_weight` | `float` | `1.0`'
+    fit_intercept: '| `ridge` | `float` | `0.0`'
+
+preprocessing.baselines.snip:
+  purpose: Statistics-sensitive nonlinear iterative peak-clipping baseline.
+  when_to_use: |-
+    Background removal for spectra dominated by positive peaks with a characteristic maximum peak width.
+
+    `max_half_window` sets which structures are treated as peaks; broad bands can be removed and boundaries rely on the linear extrapolation. Published SNIP variants differ in transform and window order; this is the second-order (`filter_order=2`) clipping on raw data.
+  principle: >-
+    Starting from the spectrum extended by $m=$`max_half_window` linearly extrapolated points at both
+    ends, for $w=1,\dots,m$ every point is replaced by $\min(b_i,(b_{i-w}+b_{i+w})/2)$ for the whole slice,
+    so peaks narrower than the window are clipped downward. The baseline is the unpadded result and is
+    subtracted from the original spectrum. No variance-stabilising transform is applied; the optional
+    log-log-square transform of the data is a pre-step the caller applies.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+
+preprocessing.derivatives.derivate:
+  purpose: Finite-difference derivative along the wavelength axis.
+  when_to_use: |-
+    Emphasizing slopes or narrow bands when a reduced-width difference representation is acceptable.
+
+    Differencing amplifies high-frequency noise, shortens the feature axis, and assumes uniform spacing represented by `delta`. It is distinct from the shape-preserving gradient operators.
+  principle: >-
+    The operator applies $d$ successive first differences along wavelength and divides by `delta` at each
+    pass, reducing the output width by `order`. A first difference removes constant offsets; a second
+    also suppresses linear trends.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    order: '| `delta` | `float` | `1.0`'
+
+preprocessing.derivatives.first_derivative:
+  purpose: '``np.gradient(X, delta, axis=1, edge_order=...)`` (shape-preserving).'
+  when_to_use: |-
+    Suppressing constant offsets and sharpening overlapping bands when retaining the original number of channels is useful.
+
+    It amplifies noise and assumes uniform channel spacing. Boundary samples use different stencils, and `edge_order=2` needs enough wavelengths.
+  principle: Output shape equals input shape.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    delta: '| `edge_order` | `int` | `2`'
+  reference_notes: >-
+    The operator reproduces a first `numpy.gradient` pass along each row: centered differences inside
+    and one-sided formulas of edge order one or two at boundaries, all divided by `delta`.
+
+preprocessing.derivatives.norris_williams:
+  purpose: Segment smoothing followed by gap finite differences.
+  when_to_use: |-
+    Traditional NIR pretreatment for attenuating noise while removing offsets or linear background and sharpening broad bands.
+
+    Segment and gap are channel counts and assume a uniform grid. The output loses edge positions, large gaps blur narrow bands, and differentiation still amplifies residual noise.
+  principle: >-
+    Each row is first averaged in non-overlapping or sliding segments of length `segment`; first or second
+    finite differences are then taken between segment means separated by `gap`, scaled by `delta`. Smoothing
+    precedes differentiation.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    segment: '| `gap` | `int` | `5`'
+    derivative_order: '| `delta` | `float` | `1.0`'
+
+preprocessing.derivatives.savitzky_golay:
+  purpose: scipy.signal.savgol_filter parity.
+  when_to_use: |-
+    Denoising while preserving polynomial peak shape, or estimating smoothed first and second derivatives.
+
+    Require `window_length >= 1`, `0 <= polyorder < window_length`, and `deriv >= 0`. Spacing must be nonzero for `deriv > 0`; `delta=0` is accepted when `deriv=0` because smoothing does not use spacing. Nonempty signals require at least `window_length` columns in every mode. Derivatives amplify noise, large windows merge narrow bands, and edge modes produce different boundary values.
+  principle: |-
+    In every positive odd or even window, a polynomial of degree `polyorder` is fit by least squares.
+
+    Coefficients use the center `(window_length - 1) / 2`, which is half-integer for even windows.
+
+    The `interp` mode fills the first and last `window_length // 2` outputs by polynomial edge fits; derivatives are scaled by `delta`.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    window_length: '| `polyorder` | `int` | `2`'
+    deriv: '| `delta` | `float` | `1.0`'
+    mode: '| `cval` | `float` | `0.0`'
+  reference_notes: All modes use SciPy's convolution alignment with integer offset `window_length // 2`.
+
+preprocessing.derivatives.second_derivative:
+  purpose: Two passes of ``np.gradient`` (shape-preserving).
+  when_to_use: |-
+    Suppressing constant and linear backgrounds and resolving overlapping absorption bands.
+
+    Second differentiation strongly amplifies high-frequency noise and assumes a uniform grid. Boundary estimates compound one-sided errors and smoothing is usually needed.
+  principle: >-
+    The implementation applies the shape-preserving first-gradient stencil twice along each row, using
+    `delta` and the requested boundary `edge_order` at both passes. It approximates $d^2x/d\lambda^2$
+    without dropping edge columns.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    delta: '| `edge_order` | `int` | `2`'
+
+preprocessing.feature_selection.flexible_pca:
+  purpose: PCA with integer or explained-variance component selection.
+  when_to_use: |-
+    Unsupervised compression, visualization, noise reduction, or a fixed latent feature stage before regression.
+
+    PCA maximizes variance rather than relevance to a response, is scale-sensitive, and requires fold-local fitting. A variance threshold may choose different dimensions across folds.
+  principle: >-
+    After column centering, compact SVD gives $X_c=U\Sigma V^T$ and scores $T=U_k\Sigma_k$. `n_components`
+    is interpreted either as an integer count or as a target cumulative explained-variance fraction.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+
+preprocessing.feature_selection.flexible_svd:
+  purpose: SVD with integer component selection.
+  when_to_use: |-
+    Low-rank compression when retaining the mean direction is intentional and rank should be chosen directly or from a variance target.
+
+    Uncentered SVD can devote its first direction to mean offset and is scale-sensitive. The fractional criterion is based on projected variance rather than simply squared singular-value energy, and fitting must remain inside validation folds.
+  principle: >-
+    Compact SVD factorizes the uncentered input as $X=U\Sigma V^T$ and emits the first $k$ coordinates
+    $XV_k$. A parameter at least one is truncated to an integer rank; a parameter in $(0,1)$ selects the
+    smallest rank reaching that fraction of total column variance using the projected-component variance
+    ratios.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+
+preprocessing.feature_selection.spectral_encoding:
+  purpose: ''
+  when_to_use: |-
+    Representing NIR spectra by local subspaces or global nonnegative factors before a downstream estimator, with encoder window, rank and overlap chosen inside training-fold validation.
+
+    Fitting an encoder before the data split leaks validation spectra.
+
+    Overlapping LVSE windows do not generally form one orthogonal projector; SNV-enabled LVSE and GCU are non-affine in raw inputs.
+  principle: >-
+    LVSE centers and optionally scales each channel on training rows, then uses exact local Gram SVD bases
+    over fixed or overlapping windows; small singular modes are zeroed and the retained coordinates form
+    a fitted spectral representation. GCU subtracts training channel minima, applies a global scale and
+    fits nonnegative factors with NNDSVDa initialization and cyclic coordinate descent. Query rows reuse
+    the fitted bases and scaling instead of refitting them.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    width: '| `rank` | `—` | `4`'
+    overlap: '| `standardize` | `—` | `True`'
+    max_iter: Maximum iterations for iterative solvers.
+    tol: Convergence tolerance for iterative solvers (NIPALS / power-iteration).
+  validation: >-
+    Exact SVD on all supplied rows does not promise bitwise parity with stochastic or subsampled research
+    prototypes.
+
+preprocessing.orthogonalization.epo:
+  purpose: External Parameter Orthogonalisation (Roger et al. 2003).
+  when_to_use: |-
+    Removing measured instrument, temperature, moisture, or batch variation before a calibration is fitted.
+
+    The nuisance experiment must span unwanted variation without confounding analyte signal. Removing too many components deletes predictive information; EPO is stateful and must be fit within validation folds.
+  principle: >-
+    EPO estimates the leading right singular vectors $P$ of a nuisance difference matrix $D$ and applies
+    $(X-m)(I-PP^T)+m$. Here $m$ is the calibration mean when `scale` is enabled and zero otherwise. Groups
+    mode forms $D$ by subtracting each sample's group mean from its repeated spectra. Regression mode
+    estimates a single direction from the regression of X on a measured external parameter.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    scale: '| `n_components` | `int` | `1`'
+    n_components: Number of latent components extracted (k).
+
+preprocessing.orthogonalization.osc:
+  purpose: Orthogonal signal correction by the O-PLS orthogonal filter (Trygg and Wold, 2002).
+  when_to_use: |-
+    Supervised removal of structured spectral variation known to be unrelated to the calibration target.
+
+    OSC uses the response and therefore must be fit inside every validation fold. If the calibration set is small or confounded, it can remove transferable analyte signal; component count needs validation. With `scale=True` the columns of $X$ and $y$ are centred and scaled by their sample standard deviation (a deviation below 1e-10 is replaced by 1) and the corrected spectra are returned on the input scale. With `scale=False` nothing is centred or scaled, so the filter acts on the raw, uncentred matrix; pyopls with `scale=False` still centres, so that setting has no published reference. A centred $X$ of rank one has no orthogonal variation: the native returns $X$ unchanged, where pyopls normalises rounding noise. The response must be univariate, a response with no covariance with $X$ is refused, and the operator is not invertible.
+  principle: >-
+    For a univariate response $y$, with $X$ and $y$ centred and scaled when `scale=True`, the predictive
+    weight is $w=X^{T}y/\lVert X^{T}y\rVert$. Each orthogonal component takes the score $t=Xw$ and loading
+    $p=X^{T}t/(t^{T}t)$, removes the part of $p$ along $w$ to give $w_\perp=(p-(p^{T}w)w)/\lVert\cdot\rVert$,
+    then $t_\perp=Xw_\perp$, $p_\perp=X^{T}t_\perp/(t_\perp^{T}t_\perp)$, and deflates $X\leftarrow X-t_\perp
+    p_\perp^{T}$. The weights and loadings of the retained components are stored; a new row is deflated
+    by the same sequence ($t_\perp=xw_\perp$, $x\leftarrow x-t_\perp p_\perp$) and returned on the input
+    scale. At most $\min(n_{features}-1,\,n_{samples}-2)$ components are fitted, and fitting stops early
+    when a direction vanishes.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: '| `scale` | `bool` | `True`'
+
+preprocessing.resampling.axis_unit_conversion:
+  purpose: ''
+  when_to_use: |-
+    Opening FT-NIR spectra recorded in cm⁻¹ in software that expects nm (or the reverse) before resampling to the target grid.
+
+    Wavelengths are taken as vacuum wavelengths: no air-to-vacuum correction is applied (about 0.03 %, 0.7 nm at 2500 nm). Absorbance, reflectance, transmittance and counts are per point and must not use `spectral_density`; radiance and irradiance per unit wavelength must. The converted grid is no longer evenly spaced. Axis values must be finite, positive and distinct.
+  principle: >-
+    Axis values are converted between nm, µm and cm⁻¹ with the exact constants $\tilde\nu[\mathrm{cm^{-1}}]=10^7/\lambda[\mathrm{nm}]=10^4/\lambda[\mu
+    m]$ and $\lambda[\mathrm{nm}]=1000\,\lambda[\mu m]$; columns are permuted so the converted axis is
+    strictly ascending. Values are unchanged unless `spectral_density`, which multiplies a density per
+    source unit by the Jacobian $|dx_{source}/dx_{target}|$ (for nm to cm⁻¹, $\lambda^2/10^7$).
+  mathematics: ''
+  quantitative: true
+  parameters:
+    source_unit: '| `target_unit` | `—` | `''cm-1''`'
+
+preprocessing.resampling.crop:
+  purpose: Slice wavelength columns in the half-open interval ``[start, end)``.
+  when_to_use: |-
+    Restricting a model to a known spectral region or removing detector edge bands.
+
+    Indices are positions, not physical wavelengths; grids must already be consistent. Cropping can discard predictive bands and changes downstream feature alignment.
+  principle: >-
+    For every row the transform copies columns $j$ satisfying $\mathrm{start}\le j<\mathrm{end}$. It changes
+    feature count without interpolation or wavelength-aware lookup.
+  mathematics: ''
+  parameters:
+    start: '| `end` | `int` | `—`'
+
+preprocessing.resampling.kbins_discretizer:
+  purpose: Per-column integer binning using uniform or quantile edges.
+  when_to_use: |-
+    Robust coarse encoding for threshold models or exploratory analyses where continuous amplitude resolution is unnecessary.
+
+    Quantization discards within-bin information; quantile edges can collapse with ties and all edges are training-data dependent. It is rarely appropriate before models that exploit smooth spectral geometry.
+  principle: >-
+    Fit computes `n_bins + 1` edges independently for every column, either equally spaced between its
+    extrema or at empirical quantiles. Transform replaces each value by the integer bin index selected
+    by those stored edges.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_bins: '| `strategy` | `str | int` | `0`'
+
+preprocessing.resampling.range_discretizer:
+  purpose: Integer binning against monotonic numeric edges.
+  when_to_use: |-
+    Applying domain-defined concentration or intensity bands consistently across datasets.
+
+    Discretization loses continuous information and results depend on edge inclusion semantics. The same edges are applied to all columns and may be unsuitable for wavelengths with different scales.
+  principle: >-
+    Every value is replaced by the integer index of the interval delimited by the stored monotonic numeric
+    edges. Unlike k-bin discretization, no distribution statistics are learned from $X$.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    edges: '| `edges_csv` | `str | None` | `None`'
+
+preprocessing.resampling.resample_transformer:
+  purpose: Resize spectra to a fixed column count.
+  when_to_use: |-
+    Making variable-width or differently sampled spectra a common feature length when physical wavelength coordinates are unavailable.
+
+    Normalized positions assume matching endpoints and uniform semantic coverage. The operator ignores actual wavelengths and linear interpolation can smooth narrow bands.
+  principle: >-
+    For an input of width $p$ and requested width $q$, source and destination coordinates are `linspace(0,1,p)`
+    and `linspace(0,1,q)`. Each row is linearly interpolated; equal width is an exact copy and `-1` is
+    identity.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+
+preprocessing.resampling.resampler:
+  purpose: Interpolate spectra from a fitted source wavelength grid to a target grid.
+  when_to_use: |-
+    Harmonizing spectra acquired on different physical wavelength grids before transfer or modeling.
+
+    Both grids must be ordered and represent the same physical coordinate. Extrapolation is poorly constrained; cubic interpolation can overshoot and resampling introduces correlated errors.
+  principle: >-
+    Fit stores a strictly increasing source wavelength grid, optional crop indices, and target bracketing.
+    Transform evaluates each row on configured target wavelengths by linear, nearest, or not-a-knot cubic
+    interpolation, with explicit fill/extrapolation rules.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    target_wavelengths: '| `method` | `int` | `0`'
+    crop_min: '| `crop_max` | `float` | `0.0`'
+    use_crop: '| `fill_value` | `float` | `0.0`'
+    bounds_error: '| `extrapolate` | `bool` | `False`'
+
+preprocessing.scaling.baseline:
+  purpose: Column-mean baseline centering.
+  when_to_use: |-
+    Preparing calibration matrices for covariance-based models and reproducing the training coordinate system on validation or prediction data.
+
+    It only removes a constant offset per feature and is stateful: fitting before a data split leaks validation information. It does not correct per-spectrum drift.
+  principle: >-
+    Fit stores $\mu_j=n^{-1}\sum_i X_{ij}$ for every wavelength; transform returns $X_{ij}-\mu_j$ and
+    inverse transform adds the same training mean. It is feature centering across samples, not row-wise
+    spectral baseline subtraction.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+
+preprocessing.scaling.block_rms:
+  purpose: ''
+  when_to_use: |-
+    Balancing source magnitudes before early feature fusion or a multiblock model when a single training-fitted scale per source is intended. Apply it after explicitly chosen source preprocessing and inside each training scope; holdout rows never contribute to the fitted scalar.
+
+    No centering, featurewise scaling or imputation occurs.
+
+    Input values must be finite, and an unrepresentable fitted scale or transformed value is refused.
+
+    This is not per-sample L2 normalization.
+
+    A downstream model's per-column autoscaling or internal branch normalization can absorb the source scalar, so it must not be presented as an effective intervention when that downstream normalization cancels it.
+  principle: >-
+    For a source block X with n training rows, fit one scalar s=sqrt(sum_ij X_ij^2/n), without implicit
+    centering, and transform new rows as X/s. An all-zero training block retains s=1. The native implementation
+    uses a scaled sum of squares to avoid forming overflowing X_ij^2. With population-standardized columns,
+    s=sqrt(p), so the block multiplier is 1/sqrt(p), where p is the block width.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+  validation: >-
+    The shared role fixture predates this addition; registration is not a cross-binding parity claim.
+
+preprocessing.scaling.log_transform:
+  purpose: Element-wise logarithm with optional fit-time auto-offset.
+  when_to_use: |-
+    Compressing right-skewed positive intensities or expressing multiplicative changes on an additive scale.
+
+    Nonpositive shifted values are invalid. A data-derived offset changes interpretation and must be fit without leakage; logs are not interchangeable with physical absorbance unless the correct sign and base are used.
+  principle: >-
+    Transform evaluates $\log_b(x+c)$, using the natural logarithm when `base=0`. With `auto_offset`,
+    fit chooses an offset that moves the training minimum to at least `min_value`; the same offset is
+    reused on later data.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    base: '| `offset` | `float` | `0.0`'
+    auto_offset: '| `min_value` | `float` | `1e-08`'
+
+preprocessing.scaling.normalize:
+  purpose: Column-wise normalisation.
+  when_to_use: |-
+    Equalizing feature magnitudes before algorithms sensitive to Euclidean scale, or mapping every wavelength to a prescribed numeric range.
+
+    The fitted estimator applies the calibration norms or extrema to held-out rows. The direct stateless transform computes statistics on the input matrix.
+  principle: >-
+    With the default range `(-1, 1)`, every column is divided by $\sqrt{\sum_i X_{ij}^2}$. If either range
+    endpoint is changed, each column is instead mapped affinely from its observed minimum and maximum
+    to the requested interval. In both modes, a denominator below $10\varepsilon$ for binary64 is replaced
+    by one. A zero calibration column stays zero in L2 mode. In explicit range mode a constant calibration
+    column maps to the lower bound.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    feature_min: '| `feature_max` | `float` | `1.0`'
+  references: >-
+    No canonical paper: the default is column L2 normalization; a non-default feature range selects column-wise
+    min–max scaling. The source defines this mode switch.
+  reference_notes: >-
+    [Catalogue declaration](https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/preprocessing.scaling.normalize.yaml)
+    · [Methods 1.7.0 change log](https://github.com/GBeurier/nirs4all-methods/blob/main/CHANGELOG.md#170---2026-12-12).
+
+preprocessing.scaling.row_l2_normalize:
+  purpose: ''
+  when_to_use: |-
+    Normalizing finite spectra to unit Euclidean length before similarity comparisons or native role pipelines when absolute spectral magnitude should be removed.
+
+    Only L2 normalization is supported; there are no order, L1 or axis parameters. Fit and transform refuse NaN and infinity rather than imputing or propagating them. Zero rows stay zero and have no unit direction. Fit retains input width only and transform requires that width; empty dimensions follow the shared native estimator boundary. Large and small finite rows require scaled arithmetic rather than naive sum-of-squares.
+  principle: >-
+    For each row x, return x/sqrt(sum_j x_j^2) when the row is nonzero; preserve a zero row unchanged.
+    Compute s=max_j abs(x_j), then u_j=x_j/s and return u_j/sqrt(sum_j u_j^2). The scaled calculation
+    avoids forming an overflowing or underflowing unscaled squared norm. Every row is independent of other
+    batch rows and of the rows used for fitting.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+
+preprocessing.scaling.simple_scale:
+  purpose: Column-wise min-max scaling to ``[0, 1]``.
+  when_to_use: |-
+    Putting wavelength variables on a common bounded numeric scale before distance- or regularization-sensitive procedures.
+
+    Extrema are sensitive to outliers.
+
+    The generic estimator and Python `n4m.roles.SimpleScale` retain the calibration extrema.
+
+    On a constant calibration column they subtract the calibration minimum from held-out values.
+
+    Held-out values can fall outside [0, 1].
+  principle: >-
+    For each column, the operation computes its minimum and maximum over the supplied rows and maps the
+    extrema to zero and one, respectively.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+  references: 'No canonical paper: this is the affine min–max transform $(x_j-\min x_j)/(\max x_j-\min
+    x_j)$.'
+  reference_notes: |-
+    A range strictly below $10\varepsilon$ for binary64 uses a unit denominator, as in scikit-learn MinMaxScaler.
+
+    The stateless C ABI and Python callable recompute them for every input and map constant columns to zero.
+
+    [Catalogue declaration](https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/preprocessing.scaling.simple_scale.yaml) · [Methods 1.7.0 change log](https://github.com/GBeurier/nirs4all-methods/blob/main/CHANGELOG.md#170---2026-12-12).
+
+preprocessing.scaling.standard_scale:
+  purpose: ''
+  when_to_use: |-
+    Standardizing heterogeneous numerical predictors before a fitted encoder or estimator, with a separate scaler fitted on each training fold.
+
+    Fitting on validation or Test rows leaks their distribution into training.
+
+    Standardization is sensitive to outliers and does not establish normality.
+  principle: >-
+    For each training column, the native fitter stores its mean and population standard deviation. Transform
+    applies (x-mean)/scale, with centering and scaling independently controlled by with_mean and with_std.
+    A zero-variance column receives scale one. Held-out rows reuse the learned vectors; they never update
+    training statistics.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    with_mean: '| `with_std` | `—` | `True`'
+  validation: >-
+    Population variance differs from sample variance; ddof=1 references require an explicit convention
+    adjustment before parity comparisons.
+
+preprocessing.scatter.area_normalization:
+  purpose: Per-row area normalisation.
+  when_to_use: |-
+    Comparing spectra on a common integrated-intensity scale when total signal varies but relative band shape is meaningful.
+
+    Signed sums can cancel and all modes couple every wavelength to one scalar. Normalization removes absolute concentration or path-length information.
+  principle: >-
+    Each spectrum $x_i$ is divided by a scalar area $a_i$: the signed sum, the sum of absolute values,
+    or the unit-spacing trapezoidal integral. The implementation uses $a_i=1$ when $|a_i|<10^{-10}$ to
+    avoid division by a near-zero area.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+
+preprocessing.scatter.emsc:
+  purpose: Extended Multiplicative Scatter Correction (polynomial).
+  when_to_use: |-
+    Correcting multiplicative scatter together with an additive offset and smooth baseline curvature while preserving the reference-shaped chemical contribution.
+
+    The polynomial basis can absorb broad analyte variation, and this implementation does not accept constituent or interferent spectra or channel weights.
+
+    Fit the reference on training data only.
+
+    A vanishing reference coefficient is refused.
+  principle: >-
+    Each spectrum x is regressed by least squares on the basis [r, 1, t, t², …, t^d], where r is the mean
+    of the calibration rows, t is the channel index scaled to [-1, 1] and d is `degree`. With coefficients
+    c, the corrected spectrum is (x − c₁ − Σ c_{k+1} t^k) / c₀: the constant and the polynomial terms
+    are subtracted and the reference coefficient is divided out. The constant term is always part of the
+    model, as in Martens and Stark.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    degree: Degree of the polynomial kernel (ignored otherwise).
+  reference_notes: Methods releases before 1.7.0 omitted the constant term and differ from this definition.
+
+preprocessing.scatter.local_centering:
+  purpose: Transfer by subtracting source mean and adding target mean.
+  when_to_use: |-
+    Correcting simple additive instrument or batch shifts when source and target samples share aligned wavelength columns.
+
+    Only mean shift is corrected. Target means estimated from few or nonrepresentative samples are noisy, and using evaluation target data during fit causes leakage.
+  principle: >-
+    Fit computes feature means $\mu_s$ and $\mu_t$ from source and target calibration sets. A source row
+    is transferred as $x-\mu_s+\mu_t$, matching first moments while leaving covariance and higher-order
+    structure unchanged.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+
+preprocessing.scatter.local_snv:
+  purpose: Sliding-window (local) SNV.
+  when_to_use: |-
+    Removing wavelength-dependent local offset and scale variation that one global SNV cannot represent.
+
+    It can suppress broad chemical bands and amplify noise where local variance is small. Window width and padding materially affect the output, especially near edges.
+  principle: >-
+    For each wavelength, LSNV computes the mean and standard deviation in a centered window of the same
+    spectrum and standardizes the center sample. Reflect, edge, or constant padding defines incomplete
+    boundary windows. Variance uses centered differences and the population divisor. A truly constant
+    window yields zero.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    window: '| `pad_mode` | `str` | `''reflect''`'
+  references: >-
+    No single canonical paper defines this sliding-window variant. It locally applies the SNV concept
+    of Barnes, Dhanoa & Lister (1989), https://doi.org/10.1366/0003702894202201.
+  reference_notes: >-
+    [Catalogue declaration](https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/preprocessing.scatter.local_snv.yaml)
+    · [Methods 1.7.0 change log](https://github.com/GBeurier/nirs4all-methods/blob/main/CHANGELOG.md#170---2026-12-12).
+
+preprocessing.scatter.localized_msc:
+  purpose: Feature-wise MSC using a moving local wavelength window.
+  when_to_use: |-
+    Correcting scatter whose offset or gain changes gradually across the wavelength axis.
+
+    Local regressions become unstable in flat windows or with small windows; `eps` only guards degeneracy. Moving coefficients can distort broad bands and require a stable reference.
+  principle: >-
+    At each wavelength, a local window is regressed on the corresponding reference window to obtain an
+    intercept and slope; the center value is corrected by those local coefficients. The fitted reference
+    is either supplied or learned from the training mean.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    window_size: '| `reference` | `—` | `None`'
+
+preprocessing.scatter.msc:
+  purpose: Multiplicative Scatter Correction.
+  when_to_use: |-
+    Diffuse-reflectance calibration where particle size or path length mainly changes offset and scale.
+
+    MSC assumes a linear relation to a representative reference and becomes unstable when the fitted slope is near zero; n4m refuses a row with a numerically zero slope.
+
+    Training-reference estimation must stay within folds, and chemical variation correlated with scatter can be altered.
+
+    That offset case is outside the agreement domain below, and the tolerance is not widened for it.
+  principle: >-
+    Fit stores the training mean reference $r$. Each row is fit as $x_i=a_i+b_i r+e_i$ by ordinary least
+    squares and corrected to $(x_i-a_i)/b_i$, removing row-wise additive and multiplicative scatter.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+  reference_notes: >-
+    The primary reference, R `prospectr::msc` (0.2.8) with `ref_spectrum` set to the calibration mean,
+    has a documented precision limit: its compiled `get_msc_coeff` regresses each row on the reference
+    and R then subtracts the offset and divides by the slope, so under a large calibration offset (+500
+    on a reference with standard deviation 0.19, condition number about 1.4e6) it differs from a centred
+    two-pass least-squares solve and from a QR solve by 6.1e-8, where n4m differs by 2.3e-13 and 8.1e-11.
+
+preprocessing.scatter.piecewise_msc:
+  purpose: Apply MSC independently inside fixed wavelength intervals.
+  when_to_use: |-
+    Scatter correction when gain and offset differ between broad spectral regions.
+
+    Independent windows can create discontinuities and short or flat segments make slopes unstable. The reference is training-dependent and the method can remove regional chemical amplitude differences.
+  principle: >-
+    The wavelength axis is partitioned into non-overlapping windows. Within each window and row, local
+    intercept and slope are estimated against the corresponding reference segment, and every value in
+    that window is corrected by $(x-a)/b$.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    window_size: '| `reference` | `—` | `None`'
+
+preprocessing.scatter.piecewise_snv:
+  purpose: Apply SNV independently inside fixed wavelength intervals.
+  when_to_use: |-
+    Removing region-dependent scatter while preserving separation between spectral regions better than a single global SNV statistic.
+
+    Window boundaries can cause jumps, and low-variance or narrow intervals amplify noise. Local normalization may erase broad analyte differences between regions.
+  principle: >-
+    The axis is partitioned into non-overlapping windows of `window_size`. Within each window, each row
+    is centered by its local mean and divided by its local standard deviation using `ddof`, with variance
+    floored by `eps`.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    window_size: '| `ddof` | `int` | `0`'
+
+preprocessing.scatter.robust_snv:
+  purpose: Robust SNV using median + k * MAD.
+  when_to_use: |-
+    Scatter normalization when isolated spikes or intense bands would destabilize the mean and standard deviation used by SNV.
+
+    MAD is zero for sufficiently flat or tied spectra, requiring guarded behaviour, and robust row scaling can still erase meaningful absolute intensity. It does not model wavelength-local scatter.
+  principle: >-
+    For each row, RNV subtracts its median and divides by `k` times its median absolute deviation, according
+    to the enabled centering/scaling flags. The default $k=1.4826$ makes MAD consistent for Gaussian scale.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    with_center: '| `with_scale` | `bool` | `True`'
+
+preprocessing.scatter.snv:
+  purpose: Standard Normal Variate normalisation.
+  when_to_use: |-
+    Reducing additive and multiplicative scatter caused by particle size or optical path variation in diffuse-reflectance spectra.
+
+    Near-constant spectra have unstable scale, and SNV removes absolute row amplitude that may contain analyte information.
+
+    It does not remove wavelength-dependent baselines.
+
+    For nonempty input, scaling requires `0 <= ddof < n_features`; an invalid denominator is refused before output or bound writes, even for constant or non-finite rows.
+
+    With `with_std=False`, variance is unused and any nonnegative C-int `ddof` remains valid.
+
+    With centering disabled but scaling enabled, SD is still computed about the row mean. prospectr has a single option set, centre and scale with the sample standard deviation (`ddof=1`).
+
+    Both use tall, wide, and square matrices with an isolated outlier.
+  principle: >-
+    Each spectrum is independently centered and scaled: $x'_i=(x_i-\bar{x}_i)/s_i$, with optional centering,
+    scaling, and configurable `ddof` (default 0, the population standard deviation). Row statistics make
+    the transform stateless across samples.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    with_mean: '| `with_std` | `bool` | `True`'
+  reference_notes: |-
+    A valid constant row keeps the zero-standard-deviation fallback and returns an exact zero row, where R `prospectr::standardNormalVariate` returns NaN (0 / 0).
+
+    SciPy `stats.zscore(axis=1, ddof=0)` covers the default on nonconstant rows and returns NaN on constant rows.
+
+    The NumPy control also covers center-only and scale-only modes.
+
+    The SDK suite separates the constant-row test from the nonconstant spectra used to compare `prospectr`.
+
+    The release matrix derives the applicability of `prospectr` from the archived parameters and input rows.
+
+    When a scenario uses options the R function cannot express, the matrix records the reason and the archive identity.
+
+preprocessing.scatter.vsn:
+  purpose: VSN-style data-derived weighted SNV.
+  when_to_use: |-
+    Weighting wavelengths associated with global row-level scatter during SNV.
+
+    Fit within each training fold. Correlations can also capture chemical or batch structure. The cited article uses a RANSAC-like procedure to learn weights.
+  principle: >-
+    Fit computes each wavelength's absolute Pearson correlation across samples with the vector of per-spectrum
+    means, floors the weights at `eps`, then normalizes them. Transform standardizes each row using the
+    fitted weights.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+  references: >-
+    Original n4m weighting variant motivated by Gilles Rabatel, Federico Marini, Beata Walczak and Jean-Michel
+    Roger (2020), *VSN: Variable sorting for normalization*, Journal of Chemometrics 34(2), e3164. https://doi.org/10.1002/cem.3164.
+  reference_notes: >-
+    [Catalogue declaration](https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/preprocessing.scatter.vsn.yaml)
+    · [Methods 1.7.0 change log](https://github.com/GBeurier/nirs4all-methods/blob/main/CHANGELOG.md#170---2026-12-12).
+
+preprocessing.scatter.weighted_snv:
+  purpose: Weighted standard normal variate normalization.
+  when_to_use: |-
+    Reducing scatter while making trusted or diagnostically useful wavelength regions dominate the normalization statistics.
+
+    Weights require scientific justification and can bias the whole row statistic toward a small band. Negative/zero-total weights are invalid, and normalization can remove absolute amplitude information.
+  principle: >-
+    Fit validates and normalizes supplied nonnegative wavelength weights, or uses uniform weights. For
+    every row it computes weighted mean and variance, applies the configured `ddof` correction, floors
+    variance by `eps`, and standardizes all wavelengths with that weighted location and scale.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    weights: '| `ddof` | `int` | `0`'
+
+preprocessing.signal_conversion.fraction_to_percent:
+  purpose: Convert fractional reflectance/transmittance to percent.
+  when_to_use: |-
+    Converting fractional reflectance or transmittance to percent units for interfaces or models that explicitly require that scale.
+
+    This operation does not infer the signal type and will silently produce wrong units if the input is already a percent or absorbance value.
+  principle: >-
+    Every matrix element is multiplied by 100; no statistics are learned and spectral shape is unchanged.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+
+preprocessing.signal_conversion.from_absorbance:
+  purpose: R = 10**(-A), optionally returned as percent.
+  when_to_use: |-
+    Returning log-transformed spectra to fractional or percent reflectance/transmittance units.
+
+    The formula cannot distinguish reflectance from transmittance and assumes base-10 absorbance. Large negative or positive values can overflow or underflow.
+  principle: >-
+    The inverse base-10 absorbance relation is applied element-wise: $R=10^{-A}$ (or $T=10^{-A}$). With
+    `is_percent`, the result is additionally multiplied by 100.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+
+preprocessing.signal_conversion.from_kubelka_munk:
+  purpose: ''
+  when_to_use: |-
+    Returning Kubelka–Munk spectra to diffuse reflectance, for example before computing apparent absorbance log(1/R) for software that expects it.
+
+    Only the infinite-layer two-flux model is inverted; its physical assumptions are those of the forward transform. Negative $F$ has no reflectance and gives NaN, NaN propagates and $F=+\infty$ gives $R=0$. A forward transform that clamped $R$ to $[\epsilon,1-\epsilon]$ is not undone.
+  principle: >-
+    The remission function $F=(1-R)^2/(2R)$ is inverted on $R\in(0,1]$: $R$ is the smaller root of $R^2-2(1+F)R+1=0$,
+    evaluated as $R=1/(1+F+\sqrt{F(F+2)})$, which avoids the cancellation of $1+F-\sqrt{F(F+2)}$ for large
+    $F$. `is_percent` scales the output by 100.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+
+preprocessing.signal_conversion.kubelka_munk:
+  purpose: KM = (1 - R)^2 / (2 R), with R guarded by epsilon.
+  when_to_use: |-
+    Linearizing diffuse-reflectance measurements of optically thick scattering samples under the Kubelka–Munk assumptions.
+
+    The two-flux, infinite-thickness, homogeneous-sample assumptions often fail. Values near zero explode, and specular reflection or finite thickness invalidates the physical interpretation.
+  principle: >-
+    Fractional reflectance $R$ is converted element-wise to the infinite-layer remission function $F(R)=(1-R)^2/(2R)$.
+    Percent input is divided by 100 first and the denominator is guarded by `epsilon`.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    is_percent: '| `epsilon` | `float` | `1e-10`'
+
+preprocessing.signal_conversion.percent_to_fraction:
+  purpose: Convert percent reflectance/transmittance to fraction.
+  when_to_use: |-
+    Converting percent reflectance or transmittance to the fractional scale required by absorbance and Kubelka–Munk transforms.
+
+    The operator does not detect current units; applying it to fractional or absorbance data silently creates an invalid scale.
+  principle: Every element is divided by 100 without estimating statistics or changing spectral shape.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+
+preprocessing.signal_conversion.reflectance_from_references:
+  purpose: ''
+  when_to_use: |-
+    Computing reflectance or transmittance from raw spectrometer counts when the file stores the sample, white and dark spectra (AvaSoft, OceanView, ASD, Spectral Evolution, SVC), for example before log(1/R) or Kubelka–Munk.
+
+    The counts must share integration time, averaging and gain, or be normalized (radiance, normalized DN); the method does not rescale them. Bands whose $W-D$ is not a finite positive number give NaN; bands with a reference at noise level give meaningless ratios. No panel calibration, nonlinearity, stray-light or detector splice correction is applied (see SpliceCorrection).
+  principle: >-
+    Per band, $R=s\,(X-D)/(W-D)$ with $X$ the sample signal, $W$ the white (or reference-panel radiance)
+    spectrum, $D$ the optional dark spectrum and $s=100$ when `as_percent`. The same ratio gives transmittance
+    against a blank reference. White and dark are parameters of the input width.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    white_reference: '| `dark_reference` | `—` | `()`'
+
+preprocessing.signal_conversion.splice_correction:
+  purpose: ''
+  when_to_use: |-
+    Removing interchannel steps of multi-detector field spectroradiometers (ASD, Spectral Evolution, SVC) after reflectance is computed from raw spectra.
+
+    An empirical level match: it does not model the temperature-dependent detector response that causes the steps, and it trusts the reference detector. Vendor software may blend overlapping detectors differently (Spectral Evolution DARWin output differs by up to a few percent reflectance near the splices). A segment whose factor is not finite, and the segments beyond it, are NaN.
+  principle: >-
+    The axis is cut into detector segments at `splices` (the first band of each following detector). Segments
+    are corrected outward from `reference_segment`: the mean level of the bands within `window` axis units
+    of the splice on the corrected neighbour's side is matched by the segment's own mean level, by their
+    ratio (multiplicative) or difference (additive); `window` 0 uses the two adjacent bands. With `taper`,
+    the correction decreases linearly with wavelength from full at the splice to none at the far end of
+    the segment.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    splices: '| `reference_segment` | `—` | `1`'
+    method: '| `window` | `—` | `0`'
+    taper: '| `axis_unit` | `—` | `None`'
+
+preprocessing.signal_conversion.to_absorbance:
+  purpose: A = -log10(max(R, epsilon)).
+  when_to_use: |-
+    Converting reflectance or transmittance into a log scale closer to additive optical density before calibration.
+
+    The transform assumes correct input units and positive signals. The floor hides invalid measurements: a zero or negative signal returns the finite absorbance of `epsilon`, not an error. Reflectance absorbance is an empirical pseudo-absorbance rather than a guaranteed Beer–Lambert quantity.
+  principle: >-
+    Percent inputs are first divided by 100. The operator then computes $A=-\log_{10}(\max(v,\epsilon))$
+    on the fraction $v$, flooring values below `epsilon` (negative values included) before the logarithm.
+    `clip_negative` is kept for compatibility and does not change the result, because the floor applies
+    in either setting.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    is_percent: '| `epsilon` | `float` | `1e-10`'
+
+preprocessing.smoothing.gaussian:
+  purpose: SciPy-compatible 1-D Gaussian filter along the wavelength axis.
+  when_to_use: |-
+    Low-pass denoising, or smoothed derivative estimation, with a continuously tunable spectral scale.
+
+    Smoothing broadens narrow bands and derivative orders amplify noise. `sigma` is in channel units, so unequal wavelength grids require resampling; boundary mode affects edge bands.
+  principle: >-
+    A truncated discrete Gaussian of standard deviation `sigma` is convolved along each spectrum; positive
+    `order` uses the corresponding derivative-of-Gaussian kernel. Boundary samples follow the selected
+    extension mode and `cval`.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    sigma: '| `order` | `int` | `0`'
+    mode: '| `cval` | `float` | `0.0`'
+
+preprocessing.specialized.fck_static:
+  purpose: Static fractional convolutional kernel bank transformer.
+  when_to_use: |-
+    Fixed multiscale, fractional-order feature expansion before a linear or sparse model.
+
+    Output dimensionality grows multiplicatively with the kernel bank. Edge clamping and the fixed kernel parameterization may not suit every wavelength grid; it is not a learned convolutional model.
+  principle: >-
+    At construction, one length-`kernel_size` kernel is generated for every Cartesian pair of fractional
+    order `alpha` and scale. Each row is convolved with all kernels using nearest-edge extension, and
+    the bands are concatenated into `n_kernels * n_features` outputs.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    kernel_size: '| `alphas` | `Sequence[float] | None` | `None`'
+
+preprocessing.transfer.direct_standardization:
+  purpose: Direct standardization transfer map between paired instruments.
+  when_to_use: |-
+    Transferring a calibration between instruments or measurement conditions when representative paired standards are available.
+
+    It requires paired samples and assumes one global linear relation.
+
+    With many wavelengths the map can overfit unless regularized; extrapolation beyond transfer standards is unsafe.
+  principle: |-
+    Using n paired source and target spectra, DS fits a global affine map $X_s F+\mathbf{1}a\approx X_t$.
+
+    With `fit_intercept=false` the rows are not centred.
+
+    With `ridge > 0` the normal equations are regularized, including the intercept coefficient.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    fit_intercept: '| `ridge` | `float` | `0.0`'
+  reference_notes: |-
+    Without ridge, F is the minimum-norm least-squares solution $F=X_{s,c}^{+}X_{t,c}$ on column-centred rows, with $a=\bar x_t-F^\top\bar x_s$; the pseudo-inverse keeps the singular values above max(n, p)·eps·s_max (the numpy.linalg.matrix_rank convention), so with n − 1 ≤ p channels the map is the minimum-norm one, as in the published DS.
+
+    Methods releases before 1.7.0 returned an arbitrary exact fit, not the minimum-norm map, when n − 1 ≤ p.
+
+preprocessing.transfer.piecewise_direct_standardization:
+  purpose: 'PDS: local regressions mapping source windows to target wavelengths.'
+  when_to_use: |-
+    Instrument transfer when wavelength-local response differences make one dense global DS map unnecessarily flexible.
+
+    Requires aligned paired standards. Window width trades locality against conditioning; edge windows differ in size and local linear maps cannot correct nonlinear detector effects. An even `window_size` spans `window_size + 1` channels. The agreement with the published implementation below holds for odd `window_size` and windows of at most n_pairs − 1 channels.
+  principle: >-
+    For target channel $j$, the paired target values are regressed by least squares, with an intercept
+    (`fit_intercept`) and optional `ridge`, on the source channels of the window $[j-h,\,j+h]$ with $h=\lfloor
+    \mathrm{window\_size}/2\rfloor$, clipped at the spectrum ends. The local coefficients form a banded
+    transfer map applied to new source spectra.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    window_size: '| `fit_intercept` | `bool` | `True`'
+
+preprocessing.transfer.robust_direct_standardization:
+  purpose: Direct standardization with iterative residual trimming.
+  when_to_use: |-
+    Instrument transfer with a small proportion of mismatched or corrupted paired standards.
+
+    Hard trimming can discard legitimate domain extremes and the method is not a formal high-breakdown estimator. It still assumes one global linear map and enough retained pairs to identify it.
+  principle: >-
+    A global affine DS map is fit on paired spectra. After each fit, row residual norms are computed and
+    only rows at or below `trim_quantile` are retained for the next fit, up to `max_iter`; optional ridge
+    regularization remains active.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    fit_intercept: '| `ridge` | `float` | `0.0`'
+    trim_quantile: '| `max_iter` | `int` | `3`'
+    max_iter: Maximum iterations for iterative solvers.
+
+preprocessing.transfer.slope_bias:
+  purpose: Linear slope/bias correction for transferred predictions.
+  when_to_use: |-
+    Correcting a stable linear bias and gain error after moving a calibration between instruments or populations.
+
+    A constant source prediction makes the slope unidentified. The correction cannot fix nonlinear, heteroscedastic, or wavelength-specific transfer errors and needs paired target values.
+  principle: >-
+    Given paired source predictions $x$ and target values $y$, fit estimates $y=ax+b$ by closed-form OLS.
+    Transform returns $ax+b$ for new source predictions; it acts on a one-dimensional prediction vector,
+    not on spectra.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+
+preprocessing.wavelets.haar:
+  purpose: Single-level Haar DWT coefficient transform.
+  when_to_use: |-
+    Compact separation of coarse spectral shape and one-channel-scale detail.
+
+    Haar is discontinuous and shift-sensitive; it can represent smooth bands less efficiently than longer wavelets. Odd-length boundary behaviour must be considered.
+  principle: >-
+    Adjacent sample pairs are projected onto the Haar scaling and wavelet filters, producing approximation
+    $(x_{2j}+x_{2j+1})/\sqrt2$ and detail $(x_{2j}-x_{2j+1})/\sqrt2$ coefficients under the configured
+    endpoint convention.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+
+preprocessing.wavelets.wavelet:
+  purpose: Single-level DWT coefficient transform.
+  when_to_use: |-
+    Separating coarse spectral shape from fine-scale detail or supplying wavelet-domain features to a model.
+
+    The coefficients are shift-sensitive and their length/order depend on wavelet family, boundary mode, and input width. They are not on the original wavelength grid.
+  principle: >-
+    A one-level analysis filter bank convolves each spectrum with the selected wavelet's low-pass and
+    high-pass filters and downsamples by two. Approximation coefficients are concatenated with detail
+    coefficients; the configured extension mode determines edge samples.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    family: '| `mode` | `str` | `''periodization''`'
+
+preprocessing.wavelets.wavelet_denoise:
+  purpose: Multi-level DWT VisuShrink denoising.
+  when_to_use: |-
+    Removing approximately independent high-frequency noise while retaining multiscale spectral structure.
+
+    Universal thresholding can oversmooth weak bands, assumes a noise model, and is shift-sensitive. Results depend on family, level, boundary mode, estimator, and hard/soft choice.
+  principle: >-
+    Each row is decomposed to the requested feasible level. Noise scale is estimated from the finest detail
+    by MAD/0.6745 or population standard deviation; the universal threshold $\sigma\sqrt{2\log p}$ is
+    applied by hard or soft shrinkage to every detail band before inverse reconstruction.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    family: '| `mode` | `str` | `''periodization''`'
+    level: '| `threshold_mode` | `str` | `''soft''`'
+
+preprocessing.wavelets.wavelet_features:
+  purpose: Multi-level DWT summary features.
+  when_to_use: |-
+    Producing compact, fixed-size multiscale descriptors for classification or regression.
+
+    Band summaries discard coefficient position and sign structure beyond the mean. Entropy definitions are implementation-specific and depend on family, mode, and feasible decomposition depth.
+  principle: >-
+    After multilevel DWT, every approximation/detail band contributes four values: mean, population standard
+    deviation, energy $\sum c_i^2$, and either normalized-energy entropy or ten-bin histogram entropy.
+    Output width is $4(L+1)$.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    family: '| `mode` | `str` | `''periodization''`'
+    max_level: '| `entropy` | `str` | `''energy''`'
+
+preprocessing.wavelets.wavelet_pca:
+  purpose: DWT coefficient projection through PCA scores.
+  when_to_use: |-
+    Joint multiscale denoising and dimensionality reduction when raw wavelet coefficients are too numerous for the downstream model.
+
+    Both DWT and PCA are scale/shift sensitive; interpretation mixes bands and fitting is training-dependent. A variance threshold can yield changing output dimension across folds.
+  principle: >-
+    Each row's multilevel DWT coefficients are packed into one vector. Fit centers that coefficient matrix,
+    performs compact SVD, and retains an integer component count or the smallest count reaching the requested
+    explained-variance fraction; transform projects centered coefficients onto those loadings.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    family: '| `mode` | `str` | `''periodization''`'
+    max_level: '| `n_components` | `float` | `5.0`'
+    n_components: Number of latent components extracted (k).
+
+preprocessing.wavelets.wavelet_svd:
+  purpose: DWT coefficient projection through SVD scores.
+  when_to_use: |-
+    Low-rank multiscale features when retaining the coefficient-matrix mean direction is intentional.
+
+    Uncentered SVD can spend its first direction on mean offset. The learned basis is training-dependent, shift-sensitive through the DWT, and output rank may vary for a fraction threshold.
+  principle: >-
+    Rows are mapped to packed multilevel DWT coefficients and compact SVD is fitted without the explicit
+    centering used by WaveletPCA. The operator keeps an integer rank or the smallest rank reaching the
+    requested singular-value energy fraction and emits right-singular-vector scores.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    family: '| `mode` | `str` | `''periodization''`'
+    max_level: '| `n_components` | `float` | `5.0`'
+    n_components: Number of latent components extracted (k).

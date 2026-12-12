@@ -1,0 +1,161 @@
+# Scientific article records keyed by catalogue method ID.
+splitters.binned_strat_group_kfold:
+  purpose: Stratified group k-fold splitter after binning continuous ``y``.
+  when_to_use: |-
+    Approximate target stratification when all rows from a group must stay in one fold.
+
+    This is not sklearn's constraint-aware `StratifiedGroupKFold`: a group's first sample alone determines its bin. Heterogeneous or unequal-size groups can produce poor class balance and sample-count imbalance. The current Python binding also requires y as `(n_samples, 1)`, not a 1-D vector.
+  principle: >-
+    Bin continuous y by uniform edges or equal-frequency stable ranks. Label each group using the bin
+    of its first encountered sample; optionally PCG64-shuffle groups within each bin, then assign them
+    round-robin across bins without restarting at bin boundaries. Every fold receives a group when the
+    number of groups is at least `n_splits`. Expand group fold labels to samples, guaranteeing group integrity.
+  mathematics: ''
+  parameters:
+    n_splits: '| `n_bins` | `int` | `5`'
+    strategy: '| `shuffle` | `bool` | `True`'
+    seed: Seed that makes random draws reproducible.
+  references: >-
+    No canonical paper defines this simplified grouped heuristic. It is inspired by binned stratification
+    and `StratifiedGroupKFold`, but the native source explicitly documents a different assignment algorithm.
+  reference_notes: >-
+    [Catalogue declaration](https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/splitters.binned_strat_group_kfold.yaml)
+    · [Methods 1.7.0 change log](https://github.com/GBeurier/nirs4all-methods/blob/main/CHANGELOG.md#170---2026-12-12).
+
+splitters.kbins_stratified:
+  purpose: Stratified split using K equal-width or quantile bins of ``y``.
+  when_to_use: |-
+    Preserving an approximate continuous-target distribution in one random train/test split.
+
+    Sparse or repeated y values can collapse bins or leave too few members for stratification.
+
+    Output index order is shuffled, not sorted, and only y drives the split.
+  principle: >-
+    Discretize y into `n_bins` by equal-width (`uniform`) or linearly interpolated equal-frequency (`quantile`)
+    edges. Allocate class-wise train/test counts with sklearn's approximate-mode rule, shuffle members
+    and final outputs with legacy MT19937 seeded by `seed`, and choose $n_{test}=\lceil n\,test\_size\rceil$.
+  mathematics: ''
+  parameters:
+    test_size: '| `seed` | `int` | `0`'
+    seed: Seed that makes random draws reproducible.
+    n_bins: '| `strategy` | `str | int` | `''uniform''`'
+  reference_notes: >-
+    The current Python binding requires y with shape `(n_samples, 1)`; its generic 1-D promotion produces
+    shape `(1, n_samples)` and the ABI rejects it.
+
+splitters.kennard_stone:
+  purpose: Kennard-Stone train/test split.
+  when_to_use: |-
+    Constructing a calibration set that covers X-space while reserving the complement for testing.
+
+    It is deterministic, quadratic in memory/time for distances, sensitive to feature scaling, and ignores y.
+
+    The test complement is not an IID random sample.
+  principle: >-
+    Compute all Euclidean distances in X, initialize the training set with the globally farthest pair,
+    then repeatedly add the unselected sample maximizing its minimum distance to the selected set. For
+    n samples, `test_size` gives $n_{test}=\lceil n\,test\_size\rceil$ and the remaining maximin points
+    are training.
+  mathematics: ''
+  parameters: {}
+  reference_notes: >-
+    Distances are Euclidean on the raw columns, and the first training pair is the first maximum of the
+    distance matrix (NumPy `argmax` order).
+
+splitters.kmeans:
+  purpose: K-means++ diversity splitter.
+  when_to_use: |-
+    Selecting observed spectra near cluster centers as a representative training subset.
+
+    Deduplication can yield fewer training samples than requested when centroids choose the same row.
+  principle: >-
+    Set k to the requested training count, initialize k centroids with seeded k-means++, and run Lloyd
+    iterations up to `max_iter`. Select the nearest observed sample to each centroid, deduplicate those
+    indices, and use the sorted complement as test.
+  mathematics: ''
+  parameters:
+    test_size: '| `seed` | `int` | `0`'
+    seed: Seed that makes random draws reproducible.
+    max_iter: Maximum iterations for iterative solvers.
+  reference_notes: |-
+    Results depend on scaling and seed; the native PCG64 implementation is not scikit-learn KMeans.
+
+    With the same initial centres, R `stats::kmeans(algorithm = 'Lloyd')` selects the same rows when the number of clusters is at most half the rows; at 30 clusters of 40 rows the two Lloyd fits stop in different partitions.
+
+splitters.split_splitter:
+  purpose: SPlit data-twinning splitter.
+  when_to_use: |-
+    Producing model-independent train/test twins intended to have similar multivariate distributions.
+
+    The Python names are `SPlitSplitter` and `DataTwinning`. The test twin needs at least two rows and at most `ceil(n / 2)`. The grouping schedule follows R twinning at compatible sizes and balances group sizes for other valid test counts.
+  principle: >-
+    Drop constant columns and z-score the rest. Set the test count to `ceil(test_size * n)` and choose
+    a seeded start. Repeatedly take the nearest active samples to the current point, place the closest
+    representative in the smaller twin (test), deactivate that neighborhood, and choose the next current
+    point from the remaining set near the farthest deactivated member. Training is the ascending complement.
+  mathematics: ''
+  parameters:
+    test_size: '| `seed` | `int` | `0`'
+    seed: Seed that makes random draws reproducible.
+
+splitters.spxy:
+  purpose: SPXY (Sample set Partitioning based on X and Y) train/test split.
+  when_to_use: |-
+    Calibration/validation partitioning that covers both spectra and reference-value space.
+
+    It uses all y values to design the split, so it is unsuitable for a final blind test and can be optimistic. Euclidean geometry remains scale-sensitive within multicolumn X or Y, and full distances are quadratic. In the current Python binding, univariate y must be passed explicitly as shape `(n_samples, 1)`; a 1-D array is promoted to one row and fails the X/Y row check.
+  principle: >-
+    Compute Euclidean pairwise matrices $D_X$ and $D_Y$, normalize each by its maximum, then form $D=D_X/\max
+    D_X+D_Y/\max D_Y$. Apply the Kennard–Stone farthest-pair then maximin sequence to D. Y may have one
+    or several columns.
+  mathematics: ''
+  parameters: {}
+
+splitters.spxy_fold:
+  purpose: SPXY k-fold splitter over paired ``X`` and ``y`` matrices.
+  when_to_use: |-
+    Deterministic folds intended to spread X/Y diversity across validation partitions.
+
+    The public string aliases `y_metric='euclidean'` and `'mahalanobis'` both map to the same Euclidean-Y code; the latter name does not invoke a Mahalanobis kernel. `x_only` is pure Kennard–Stone. Using y in fold design is supervised resampling and must remain inside the training data.
+  principle: >-
+    Build normalized X-plus-Y pairwise distances (or X alone). The engine seeds each fold with one of
+    the `n_splits` samples having the largest mean distance, in ascending order within that set, then
+    cycles through folds. Hamming adds one to the normalized X distance when any Y coordinate differs.
+    On each turn it assigns to that fold the remaining sample whose minimum distance to members already
+    in that same fold is largest, up to `ceil(n/n_splits)`. Each requested fold returns that assignment
+    as test and its complement as train.
+  mathematics: ''
+  parameters:
+    n_splits: '| `y_metric` | `str | int` | `''mahalanobis''`'
+
+splitters.spxy_g_fold:
+  purpose: Group-aware SPXY k-fold splitter.
+  when_to_use: |-
+    Preventing replicates, batches, subjects, or lots from crossing train/test folds while spreading representatives.
+
+    A mean or median representative can hide within-group heterogeneity; fold sample counts may be unbalanced.
+
+    As in SPXYFold, `'mahalanobis'` currently aliases Euclidean Y distance.
+  principle: >-
+    Aggregate every integer-labeled group in order of first appearance, columnwise by mean or median in
+    X and Y. Run the same alternating per-fold maximin SPXY assignment on group representatives, then
+    expand each group assignment back to all member rows.
+  mathematics: ''
+  parameters:
+    n_splits: '| `y_metric` | `str | int` | `''mahalanobis''`'
+  reference_notes: Only int64 group labels cross the C ABI.
+
+splitters.systematic_circular:
+  purpose: Systematic circular split over sorted or ordered targets.
+  when_to_use: |-
+    Spreading calibration samples across the ordered response range without bin boundaries.
+
+    It uses y and therefore is inappropriate for a blind final test. Periodic ordering and rounding can create structure; ties are resolved by sorting behavior, and multicolumn y is rejected. The current Python binding requires y as `(n_samples, 1)` because its generic 1-D promotion creates the wrong orientation.
+  principle: >-
+    Sort sample indices by y, draw a seeded circular offset, rotate that order, and choose `n_train` positions
+    at approximately equal spacing $step=n/n_{train}$ using rounded $step\,i$. The remaining rotated positions
+    form the test set. Both returned index arrays retain their order from the rotated sequence.
+  mathematics: ''
+  parameters:
+    test_size: '| `seed` | `int` | `0`'
+    seed: Seed that makes random draws reproducible.

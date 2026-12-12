@@ -1,0 +1,132 @@
+# Scientific article records keyed by catalogue method ID.
+filters.composite:
+  purpose: Boolean composition of leverage and quality filters.
+  when_to_use: |-
+    Combining independent leverage and spectral-quality policies into one reproducible decision.
+
+    The current Python wrapper accepts only `HighLeverageFilter` and `SpectralQualityFilter` children. “any” is permissive for keep masks, whereas “all” is restrictive; this is easy to invert mentally.
+  principle: >-
+    Each child filter computes a binary keep mask. Mode `all` keeps row i iff every child keeps it ($m_i=\bigwedge_km_{ki}$);
+    mode `any` keeps it iff at least one child does ($m_i=\bigvee_km_{ki}$). An empty child list keeps
+    every row.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    mode: '| `filters` | `—` | `()`'
+
+filters.correlation:
+  purpose: Model-agnostic feature filter by absolute correlation to ``y``.
+  when_to_use: |-
+    Fast supervised screening of wavelengths with a strong marginal linear relation to one target.
+
+    It is univariate, linear, and ignores redundancy between selected wavelengths. Absolute value removes sign information; constant y makes every score zero; using it before cross-validation would leak targets.
+  principle: >-
+    For each channel, compute the centered Pearson coefficient $r_j=\sum_i(x_{ij}-\bar x_j)(y_i-\bar y)/[\sqrt{\sum_i(x_{ij}-\bar
+    x_j)^2}\sqrt{\sum_i(y_i-\bar y)^2}]$ and score it by $|r_j|$. Zero-denominator features score zero.
+    Retain scores strictly above `threshold` or the `top_k` largest.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    threshold: '| `top_k` | `int | None` | `None`'
+    top_k: Number of features to retain.
+
+filters.high_leverage:
+  purpose: Hat-matrix or PCA score-space leverage filter.
+  when_to_use: |-
+    Detecting calibration samples geometrically remote from the fitted X design space.
+
+    When rows are not greater than columns, requested hat mode silently uses PCA. Leverage measures influence geometry, not spectral quality or response error, and thresholds are training-distribution dependent.
+  principle: >-
+    Hat mode computes $h_i=x_i^T(X^TX+10^{-10}I)^{-1}x_i$ after optional centering. PCA mode computes
+    leverage in retained score space; `n_components<=0` selects $\min(n-1,p,50)$. Unless `absolute_threshold`
+    in (0,1) is supplied, the cutoff is `threshold_multiplier` times mean training leverage. Rows at or
+    below the cutoff are kept.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    method: '| `threshold_multiplier` | `float` | `2.0`'
+    absolute_threshold: '| `n_components` | `int` | `0`'
+    n_components: Number of latent components extracted (k).
+
+filters.spectral_quality:
+  purpose: Stateless row-level spectrum quality filter.
+  when_to_use: |-
+    Rejecting empty, flat, non-finite, saturated, or out-of-range acquisitions before modeling.
+
+    Thresholds are scale- and representation-specific. NaNs count as nonzero for the zero-ratio rule, and a row can pass these syntactic checks while remaining chemically implausible.
+  principle: >-
+    A row is kept only if every enabled rule passes: NaN fraction $\le$ `max_nan_ratio`; no infinity when
+    `check_inf`; exact-zero fraction $\le$ `max_zero_ratio`; NaN-aware population variance $\ge$ `min_variance`;
+    and optional finite extrema within `min_value`/`max_value`. Fit is an idempotent no-op.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    max_nan_ratio: '| `max_zero_ratio` | `float` | `0.5`'
+    min_variance: '| `max_value` | `float | None` | `None`'
+    min_value: '| `check_inf` | `bool` | `True`'
+
+filters.variance:
+  purpose: Model-agnostic feature filter by variance.
+  when_to_use: |-
+    Removing constant or nearly constant wavelengths before modeling.
+
+    Variance depends on units and preprocessing and says nothing about association with y. The selector does not expose a Boolean support mask through the Python API, only transformed columns.
+  principle: >-
+    At fit time, score channel $j$ by the population variance $v_j=n^{-1}\sum_i(X_{ij}-\bar X_j)^2$. With
+    no `top_k`, retain channels satisfying $v_j>\text{threshold}$ (strict inequality). With `top_k`, retain
+    the k largest scores; stable ascending ranking makes original channel order the tie-break before the
+    retained indices are emitted.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    threshold: '| `top_k` | `int | None` | `None`'
+    top_k: Number of features to retain.
+
+filters.x_outlier:
+  purpose: Multivariate outlier filter on the design matrix ``X``.
+  when_to_use: |-
+    Empirical and robust Mahalanobis use the exact chi-square cutoff in the effective PCA dimension. PCA residual and leverage default to their training 95th percentiles. Isolation Forest and LOF keep scores strictly below the contamination order statistic or user cutoff. An old isolation depth cutoff t becomes 2^(-t).
+
+    The primary FAST-MCD reference is robustbase 0.99-7 `covMcd`. It shares floor support and the unbiased covariance refit with the paper. The `robustbase_0_99` profile uses an unbiased raw scatter, strict reweighting, and the package's support-fraction and .975 consistency factors. Its finite-sample corrections can be disabled. Both refit factors are one when the refit uses all rows or has a zero covariance column.
+
+    Both references pass the elementwise 1e-12 + 1e-10 × |reference| budget on nonsingular multivariate fits with their final uncorrected raw support injected.
+
+    Package RNGs, partitions, convergence and ties differ.
+
+    S3's historical distance failure came from different reweighting support.
+
+    LOF uses a fixed neighbor count and stable tie breaks; the paper includes all neighbors tied at the k-distance.
+  principle: |-
+    Robust Mahalanobis defaults to `paper_1999`. Its support rounds down. FAST-MCD constructs an initial support from an elemental start, takes two C-steps and refines up to ten distinct finalists. For more than 600 rows it screens disjoint random blocks, then expands candidates to the merged and full datasets. The raw covariance divides by h and uses the median squared-distance consistency factor. Reweighting includes the chi-square 97.5% boundary and divides the refit scatter by m−1. Full support returns population scatter and the univariate search minimizes variance over sorted windows. Both cases return before reweighting. Exact fits use all observations on the fitted subspace and score zero on it and infinity off it.
+
+    Isolation Forest uses the paper score: two to the negative normalized mean path length. LOF uses up to 20 neighbors. It excludes each fitted row by index when scoring the complete fitted matrix in row order.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    method: '| `use_threshold` | `bool` | `False`'
+    threshold: '| `n_components` | `int` | `0`'
+    n_components: Number of latent components extracted (k).
+    contamination: '| `seed` | `int` | `0`'
+    seed: Seed that makes random draws reproducible.
+    n_estimators: '| `max_samples` | `int` | `256`'
+  reference_notes: |-
+    The secondary FAST-MCD reference is scikit-learn 1.9.1 `MinCovDet`. `sklearn_1_9` uses ceiling support, strict reweighting, population scatter at both stages and both normal-consistency factors.
+
+    Isolation Forest matches scikit-learn on the identical-partition profile.
+
+filters.y_outlier:
+  purpose: Univariate outlier filter on the target vector ``y``.
+  when_to_use: |-
+    Auditable removal or flagging of extreme reference values before fitting a calibration model.
+
+    Filtering y narrows the calibration domain and can bias validation. Z score assumes a meaningful mean/scale; IQR and MAD can degenerate on tied values. Fit bounds only on the training partition.
+  principle: >-
+    Fit one interval on y: IQR uses $[Q_1-tIQR,Q_3+tIQR]$; z score uses $[\mu-t\sigma,\mu+t\sigma]$; percentile
+    uses configured quantiles; MAD uses $[m-t(1.4826\,MAD),m+t(1.4826\,MAD)]$. Apply keeps values inside
+    the learned bounds and returns mask plus counts. Quantiles use linear interpolation.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    method: '| `threshold` | `float` | `1.5`'
+    threshold: Inclusion-probability cut-off below which features are dropped.
+    lower_percentile: '| `upper_percentile` | `float` | `99.0`'

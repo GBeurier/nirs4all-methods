@@ -1,0 +1,782 @@
+# Scientific article records keyed by catalogue method ID.
+diagnostics.adjusted_rand_index:
+  purpose: ''
+  when_to_use: |-
+    Measuring the agreement of two clusterings of the same rows, for example HDBSCAN partitions on subsamples when assessing cluster stability.
+
+    Every label value, including -1, is an ordinary class: callers must filter noise first.
+
+    The result is NaN for fewer than two rows or for identical trivial partitions (one class or all singletons).
+
+    All matched comparisons are exact.
+
+    ARI can be negative.
+
+    The R numeric interface accepts integer labels from −2⁵³ to 2⁵³.
+
+    The binding agrees with C++ inside that range and rejects labels outside it before computing ARI.
+  principle: >-
+    From the contingency table $n_{ij}$ of two labelings with row sums $a_i$ and column sums $b_j$, $ARI=(\sum_{ij}\binom{n_{ij}}{2}-E)/(\tfrac12[\sum_i\binom{a_i}{2}+\sum_j\binom{b_j}{2}]-E)$,
+    with $E=\sum_i\binom{a_i}{2}\sum_j\binom{b_j}{2}/\binom{n}{2}$.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+  reference_notes: |-
+    It is computed from pair-confusion counts, as scikit-learn `adjusted_rand_score`.
+
+    The generic role's `trivial_partition='perfect_match'` option uses the scikit-learn 1.9.1 convention of returning 1.0.
+
+    The C ABI accepts the full signed 64-bit range.
+
+diagnostics.approximate_press:
+  purpose: Approximate-PRESS component selection (§29).
+  when_to_use: |-
+    Selecting PLS component count from leave-one-out prediction error on small data sets.
+
+    The default performs n refits for every component count and is expensive; legacy mode uses a constant k/n inflation, not individual hat diagonals.
+  principle: >-
+    The default path computes prediction residual error sums of squares by leaving out each observation,
+    refitting PLS, and predicting the held-out row for every requested component count. This is direct
+    LOO PRESS rather than a hat-matrix shortcut.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+
+diagnostics.bh_adjust:
+  purpose: ''
+  when_to_use: |-
+    Publishing an exploratory false-discovery-rate view of a hypothesis family next to a family-wise (Holm) decision rule.
+
+    BH controls the false discovery rate under independence or positive regression dependence (PRDS) of the test statistics, not the family-wise error rate.
+
+    The caller defines the family.
+
+    Six p-value vectors (ties, 0 and 1, tiny values, singleton, n up to 500) agree with the native result with maximum absolute and relative difference 0, inside the budget |native − reference| ≤ 1e-12 + 1e-10 |reference|.
+  principle: >-
+    For one family of $m$ p-values sorted ascending (stable sort) as $p_{(1)}\le\dots\le p_{(m)}$, the
+    adjusted value of rank $i$ is $\min(1,\min_{j\ge i} m\,p_{(j)}/j)$. The suffix minimum runs from the
+    largest rank down in binary64, so tied p-values receive the same adjusted value whatever their input
+    order, the adjusted values are monotone in the rank and p = 0 stays 0. The result is returned in the
+    input order; hypothesis $i$ is rejected at false discovery level $q$ when its adjusted value is at
+    most $q$.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+  reference_notes: |-
+    Inputs must lie in $[0,1]$ and $m\ge 1$ (otherwise `N4M_ERR_INVALID_ARGUMENT`); nonzero p-values below $2^{-1022}$ (subnormal) are refused with `N4M_ERR_UNSUPPORTED` rather than carried at reduced precision.
+
+    Primary: R `stats::p.adjust(method = "BH")` (R 4.3.3, established package, deterministic).
+
+    No divergence or domain restriction is declared.
+  validation: |-
+    Reference implementations and parity.
+
+    Secondaries: statsmodels 0.15.0 `multipletests(method="fdr_bh")`, equivalent, maximum absolute difference 1.1e-16 on the same six vectors; NumPy sort with a monotone cumulative adjustment, equivalent (campaign record, kept as an analytic control).
+
+    Reproduce with `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only diagnostics.bh_adjust`.
+
+diagnostics.cluster_jaccard_matrix:
+  purpose: ''
+  when_to_use: |-
+    Matching the clusters of a resampled or perturbed partition to a reference partition, for example to count how often each reference cluster reappears under subsampling.
+
+    The Jaccard index ignores unassigned elements and cluster shape; the caller restricts both labelings to the elements they share.
+
+    The matrix is limited to 100 million cells.
+  principle: >-
+    For two labelings of the same $n$ elements, unassigned (negative) labels belong to no cluster. The
+    kernel counts $|A_i|$, $|B_j|$ and $|A_i\cap B_j|$ and returns $J_{ij}=|A_i\cap B_j|/(|A_i|+|B_j|-|A_i\cap
+    B_j|)$ for every cluster pair, NaN when both clusters are empty.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_clusters_a: '| `n_clusters_b` | `int` | `required`'
+  reference_notes: Matching and thresholds are the caller's protocol (see `n4m_linear_sum_assignment`).
+
+diagnostics.correlation_test:
+  purpose: ''
+  when_to_use: |-
+    Testing a monotone or linear association between a continuous covariate (for example a measurement temperature) and a continuous target over exchangeable units, as in the Preflight metadata-target association protocol.
+
+    The test assumes exchangeable units and permutes $y$ as one unrestricted block; restricted or residual permutations need another protocol.
+
+    The p-value resolution is bounded by $1/(B+1)$ and by the number of distinct outcomes.
+
+    A constant vector gives NaN and runs no permutation.
+
+    Correlation is not causation.
+  principle: >-
+    Pearson $r=\sum_i(x_i-\bar x)(y_i-\bar y)/\sqrt{\sum_i(x_i-\bar x)^2\sum_i(y_i-\bar y)^2}$. Spearman
+    $\rho$ is Pearson's $r$ on average ranks (tied values share the mean of their ranks). The two-sided
+    Monte Carlo test permutes $y$ over all units with $B$ seeded draws and reports $(1+b)/(1+B)$, where
+    $b$ counts permuted $|r|\ge|r_{obs}|-\sqrt{\epsilon}$. The log10 bound $\min(n!/\prod m_x!,\,n!/\prod
+    m_y!)$ limits the distinct outcomes.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    method: '| `permutations` | `int` | `0`'
+    n_permutations: Number of Y-permutations used to build the null distribution.
+    seed: Seed that makes random draws reproducible.
+  reference_notes: Work above 250 million operations returns `N4M_ERR_UNSUPPORTED`.
+
+diagnostics.energy_distance:
+  purpose: ''
+  when_to_use: |-
+    Comparing the distributions of spectra (or of other coordinates) across instruments, campaigns or partitions without a bandwidth or kernel to choose.
+
+    Rows must be exchangeable under the null.
+
+    Euclidean distances weight every column equally and are scale dependent.
+
+    Distances come from local pairwise differences; sums and the combination are double-double and each $E$ carries a conservative rounding estimate (not a certified bound).
+
+    Budgets (20 million pairs, 50 million cells, 10 million group pairs, 2.5 billion operations) are checked before allocation.
+  principle: |-
+    With $M_{ab}$ the mean Euclidean distance over all ordered row pairs of groups $a$ and $b$ (a V-statistic, so within a group the zero self-pairs count), the energy distance between the empirical distributions is $E_{ab}=2M_{ab}-M_{aa}-M_{bb}\ge 0$.
+
+    The Monte Carlo test permutes the group labels and reports $(1+b)/(1+B)$ with $b$ the draws where $T_{perm}\ge T-\sqrt{\epsilon}|T|$; draws within the rounding estimate of that threshold are counted as undecidable, and a conservative p-value counts them as ties.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_permutations: Number of Y-permutations used to build the null distribution.
+    seed: Seed that makes random draws reproducible.
+  reference_notes: |-
+    The K-sample statistic is $T=\sum_{a<b}\frac{n_an_b}{n_a+n_b}E_{ab}$, as R `energy::eqdist.etest`.
+
+    Supported domain: finite values, nonzero $|x|$ in $[2^{-256}, 2^{256}]$ and a spread of at most $2^{32}$; other inputs return `N4M_ERR_UNSUPPORTED`.
+
+diagnostics.explain.linear_shap:
+  purpose: ''
+  when_to_use: |-
+    Exact, evaluation-free explanations of PLS, PCR, Ridge and any linear pipeline whose coefficients and intercept are expressed in the space being explained, per wavelength or over spectral groups, and as an oracle for sampled model-agnostic estimators.
+
+    Valid only when the supplied coefficients represent the explained function in the explained space; coefficients of a terminal estimator after preprocessing explain the transformed features, not raw spectra. Interventional attributions ignore feature correlation, so strongly collinear wavelengths can receive large opposing values. The reference is caller supplied; inputs, coefficients, intercept and reference must be finite.
+
+    Primary: `shap.LinearExplainer` 0.51.0 with `feature_perturbation='interventional'` (the authors' code, deterministic; multi-output coefficients passed as an (n_outputs, n_features) array).
+
+    The catalog profile `interventional_affine_shap_v1` compares Ridge and PLSRegression models with the installed shap at 1e-10.
+
+    No decision is pending for this method.
+  principle: |-
+    For an affine model $f(z)=z\cdot B+c$ with coefficients B (features by outputs) expressed in the explained space and a reference vector r of background column means, the attribution of group g to output o is $\sum_{j\in g}B_{jo}(x_j-r_j)$ and the expected value is $r\cdot B_{:,o}+c_o$.
+
+    Without a feature-to-group map every feature is its own group; the optional predictions output is $z\cdot B+c$ itself.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+  reference_notes: |-
+    Because the model is additive, this equals exact interventional SHAP against the background, and group sums are exact group Shapley values; attributions plus the expected value reproduce the prediction.
+
+    Secondary: independent affine contributions from background column means (NumPy), equivalent (campaign record, the former primary, kept as an analytic control).
+  validation: |-
+    Reference implementations and parity.
+
+    Three cells (one output, three outputs, a fitted scikit-learn Ridge model) agree with a maximum absolute difference of 8.9e-16 and a maximum relative difference of 7.5e-15, inside the budget |native - reference| <= 1e-12 + 1e-10 |reference|. `feature_perturbation='correlation_dependent'` is a different estimator and differs by up to 1.0 absolute on the one outside-domain cell (one output, 50 background rows); it is not claimed.
+
+    Reproduce with `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only diagnostics.explain.linear_shap`.
+
+diagnostics.explain.model_agnostic:
+  purpose: ''
+  when_to_use: |-
+    Explaining any fitted regressor or classifier output (prediction in original units, one class probability or a decision score) whose predictions the host can compute in batches with any backend, including Python, WebAssembly, ONNX or asynchronous workers. For NIR spectra, grouped explanations over contiguous wavelength windows or chemically informed bands with the interpolation baseline, exact SHAP for a handful of bands, and permutation SHAP with standard errors for larger group counts.
+
+    Sampled Kernel SHAP is consistent, not unbiased, and reports no standard error; LIME and occlusion are not additive and occlusion ignores interactions.
+
+    Absent groups take baseline values independently of present groups, so correlated spectral features can be evaluated off the data manifold; interpolation mitigates but does not remove this, and no conditional baseline is provided.
+
+    Attributions describe the model's response under the declared value function, not causal effects in the measured system.
+
+    Cost grows as 2^G for exact SHAP and linearly with the background size; inputs and predictions must be finite.
+
+    Local gradients are first-order, not additive except for affine models (where they equal linear SHAP with the mean reference), and meaningless for piecewise-constant models such as trees.
+  principle: |-
+    Feature groups partitioning the explained features are the players of a coalition game.
+
+    The value v(S) is the host model output when the groups in S keep the explained row's values and absent groups take baseline values: each background row averaged over the background (interventional), the background column mean, or a straight-line bridge across each maximal run of absent contiguous groups.
+
+    Exact SHAP enumerates all $2^G$ coalitions ($G\le 16$) with Shapley weights $|S|!(G-|S|-1)!/G!$.
+
+    Permutation SHAP draws uniform group orders and averages the marginal contributions of each forward chain and its antithetic reverse chain; each chain telescopes from v(empty) to v(full), so the estimate is additive by construction and its standard error is $\mathrm{sd}/\sqrt{P}$ over P draws.
+
+    Kernel SHAP solves the Shapley-kernel weighted least squares with the efficiency constraint eliminated exactly; it enumerates every proper coalition when the budget allows (then equal to exact SHAP) and otherwise samples coalition sizes proportionally to their kernel mass with complement pairing.
+
+    LIME fits a weighted ridge surrogate of v(z) on binary group masks with an exponential kernel of the cosine distance to the all-present mask.
+
+    Occlusion reports $f(x)-v(\text{all except } g)$.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+  reference_notes: >-
+    The local gradient method (ABI 2.24) is not a coalition game: it estimates each partial derivative
+    by a central difference $g_j=(f(x+h_je_j)-f(x-h_je_j))/(2h_j)$ with a step scaled by the background
+    spread, and reports $g_j(x_j-r_j)$ against the background mean r, summed within groups.
+  validation: >-
+    Status: exact SHAP, permutation SHAP and occlusion are implemented; Kernel SHAP and LIME are experimental,
+    validated for exactness under full enumeration, efficiency and linear recovery but not for parity
+    with the shap or lime packages on sampled budgets.
+
+diagnostics.explain.tree_shap:
+  purpose: ''
+  when_to_use: >-
+    Path-dependent values condition on the training distribution encoded by the covers; they are not interventional
+    SHAP against a background and differ from it when features are dependent. Grouped values are sums
+    of per-feature values, not group-game values. Covers must be finite and positive on reachable nodes,
+    thresholds and leaf values finite and nodes must form a tree; NaN inputs require default_left. Model
+    exporters are host responsibilities.
+  principle: >-
+    Path-dependent TreeSHAP computes exact Shapley values of the conditional expectation estimated by
+    each tree, where an absent feature follows both children weighted by their training covers. Algorithm
+    2 tracks, along each root-to-leaf path, the proportion of coalitions of each size that reach the node
+    (extend and unwind of the unique-feature path), giving polynomial cost in depth instead of exponential
+    cost in features. Zero fractions are cover[child]/(cover[left]+cover[right]) and the expected value
+    is the same recursive cover-weighted mean, so additivity is exact for every tree. The ensemble output
+    is base_offset plus tree_scale times the sum of leaf values; grouped values are sums of per-feature
+    values.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+  reference_notes: >-
+    Exact explanations of exported decision trees, random forests (tree_scale 1/n_trees) and gradient-boosted
+    ensembles (learning rate and base offset), with multi-output leaves, scikit-learn/LightGBM or XGBoost
+    split conventions and default-left handling of missing values.
+
+diagnostics.factor_association_exact:
+  purpose: ''
+  when_to_use: |-
+    Deciding whether a small permutation space can support a significance threshold after multiplicity correction: the minimal attainable p-value, not $1/N$, is the resolution of the test.
+
+    Exchangeability of the units is assumed, as one unrestricted block.
+  principle: >-
+    Under uniform permutation of the target over $n$ exchangeable units, each distinct arrangement of
+    a multiset with multiplicities $m_k$ has probability $1/N$, $N=n!/\prod_k m_k!$. The kernel enumerates
+    the side (factor levels or target values) with the smaller $N$ and evaluates eta² or Cramér's V² on
+    each arrangement. It returns $N$, the exact p-value $\#\{T\ge T_{obs}-\sqrt{\epsilon}\}/N$, the minimal
+    attainable exact p-value $\#\{T\ge T_{max}-\sqrt{\epsilon}\}/N$ and $T_{max}$.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    categorical: '| `max_arrangements` | `int` | `10000000`'
+  reference_notes: >-
+    Exhaustive enumeration is limited to $N\le 10^7$ and to 250 million operations; larger spaces return
+    `N4M_ERR_UNSUPPORTED`.
+
+diagnostics.group_means:
+  purpose: ''
+  when_to_use: |-
+    Aggregating homogeneous technical repeats of one physical sample (same instrument and campaign) into one row before fitting or validation, so repeats never weigh as independent samples.
+
+    Every group needs at least one row; nonfinite values are refused (no mask).
+
+    The mean is not a robust location estimate and does not reconcile repeats from different contexts.
+  principle: >-
+    For each group $g$ and column $j$ the kernel returns $\bar x_{gj}=\frac1{n_g}\sum_{i:g(i)=g}x_{ij}$,
+    with equal weight per row. The sum is a double-double (TwoSum) accumulation divided once by $n_g$
+    with a fused remainder: relative error of order $n\varepsilon$ for same-sign values, absolute error
+    of order $n\varepsilon\max|x|$ otherwise.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+  reference_notes: >-
+    Declared numerical domain: finite values and every nonzero $|x|$ in $[2^{-256}, 2^{256}]$ (a summary,
+    so no spread limit); outside it the kernel returns `N4M_ERR_UNSUPPORTED`.
+
+diagnostics.hdbscan:
+  purpose: ''
+  when_to_use: |-
+    Exploratory detection of dense sample groups and outliers in spectral or score spaces, without fixing the number of clusters in advance.
+
+    Results depend on `min_cluster_size`, `min_samples`, `selection_method` and `allow_single_cluster`, and on the metric, here Euclidean on the supplied features.
+
+    Membership is a relative strength, not a probability.
+
+    Cost is quadratic in rows, and workloads above 2.5e9 distance products are refused; finite inputs with nonzero |x| in [2^-256, 2^256] and spread at most 2^32 are required.
+
+    Secondary: Python `hdbscan` 0.8.44 `HDBSCAN`, equivalent-on-domain, with `algorithm='generic'` (exact all-pairs MST) and `min_samples` equal to the native value minus one (the native counts the row itself).
+
+    On designs without tied mutual-reachability weights (separated blobs, varying density with EOM and leaf selection, pure noise) labels, membership, GLOSH scores, persistence and the condensed tree agree to 6.7e-14 absolute (4 cells, inside the budget |native − reference| ≤ 1e-12 + 1e-10 |reference|).
+
+    With tied weights (a continuum, duplicated rows) the hierarchies differ by tie order (2 outside-domain cells), and the package's default KD-tree algorithms already give another partition on all three tie-free designs.
+
+    No decision is pending for this method.
+  principle: |-
+    The core distance of a row is the Euclidean distance to its `min_samples`-th nearest row, counting the row itself.
+
+    The mutual-reachability distance is $d_m(a,b)=\max(\mathrm{core}(a),\mathrm{core}(b),d(a,b))$.
+
+    A minimum spanning tree over $d_m$ (Prim on the implicit graph) gives a single-linkage hierarchy.
+
+    It is condensed with `min_cluster_size`, with density $\lambda=1/d$, and clusters are selected by excess of mass (EOM, a node is replaced by its children only when their summed stability is strictly larger) or as leaves.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    min_samples: '| `selection` | `str` | `''eom''`'
+  reference_notes: |-
+    The result has labels (-1 for noise, clusters numbered by increasing condensed-tree node), membership strengths (scikit-learn `probabilities_`), GLOSH outlier scores in $[0,1]$, cluster persistence and the condensed tree (parent, size, label, birth and death $\lambda$, stability).
+
+    Equal-weight MST edges keep Prim insertion order, which scikit-learn leaves unspecified, so designs with tied mutual-reachability weights have a hierarchy that depends on row order.
+
+    Primary: scikit-learn 1.9.1 stable minimum spanning tree and the `hdbscan` 0.8.44 condensed tree (composed primitives, deterministic; MST edges sorted stably because the scikit-learn order of equal weights is unspecified).
+  validation: |-
+    Reference implementations and parity.
+
+    The reference lane measured no new cell against it; the frozen fixture `parity/fixtures/hdbscan_v1.json` and the live test `test_hdbscan_live_pinned_c_abi` of the catalog profiles are its evidence.
+
+    Reproduce with `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only diagnostics.hdbscan`.
+
+diagnostics.holm_adjust:
+  purpose: ''
+  when_to_use: |-
+    Controlling the family-wise error rate when several Preflight factor-association tests are reported together, without assuming independence between the tests.
+
+    Holm controls the family-wise error rate, not the false discovery rate, and is conservative for many correlated tests.
+
+    The caller defines the family.
+
+    Six p-value vectors (ties, 0 and 1, tiny values, singleton, n up to 500) agree with the native result with maximum absolute and relative difference 0, inside the budget |native − reference| ≤ 1e-12 + 1e-10 |reference|.
+  principle: >-
+    For one family of $m$ p-values sorted ascending (stable sort) as $p_{(1)}\le\dots\le p_{(m)}$, the
+    adjusted value of the hypothesis of rank $i$ is $\min(1,\max_{j\le i}(m-j+1)p_{(j)})$: the running
+    maximum of the step-down multipliers, capped at one. Tied p-values receive the same adjusted value
+    whatever their input order, as in R `p.adjust(method = "holm")`. The result is returned in the input
+    order; hypothesis $i$ is rejected at family-wise level $\alpha$ when its adjusted value is at most
+    $\alpha$.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+  reference_notes: |-
+    Inputs must lie in $[0,1]$ and $m\ge 1$ (otherwise `N4M_ERR_INVALID_ARGUMENT`); nonzero p-values below $2^{-1022}$ (subnormal) are refused with `N4M_ERR_UNSUPPORTED`.
+
+    Primary: R `stats::p.adjust(method = "holm")` (R 4.3.3, established package, deterministic).
+
+    No divergence or domain restriction is declared.
+  validation: |-
+    Reference implementations and parity.
+
+    Secondaries: statsmodels 0.15.0 `multipletests(method="holm")`, equivalent, maximum absolute difference 0 on the same six vectors; NumPy sort with a monotone cumulative adjustment, equivalent (campaign record, kept as an analytic control).
+
+    Reproduce with `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only diagnostics.holm_adjust`.
+
+diagnostics.linear_sum_assignment:
+  purpose: ''
+  when_to_use: |-
+    Matching clusters across partitions by maximum total Jaccard overlap, and other one-to-one assignment problems.
+
+    Cost is $O(rc\min(r,c))$ exact-arithmetic operations and is limited to 1e8.
+  principle: >-
+    For a cost matrix $C$ with $r$ rows and $c$ columns, the kernel finds a one-to-one assignment of $\min(r,c)$
+    row/column pairs that minimizes (or maximizes) $\sum C_{i,\sigma(i)}$, by successive shortest augmenting
+    paths with dual variables. A $+\infty$ cost forbids a pair.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+  reference_notes: |-
+    Inside the declared numerical domain (nonzero |cost| in [2^-256, 2^256], spread at most 2^32; other inputs are refused) duals and path costs are exact 192-bit fixed-point integers, so the result is an exact optimum even where SciPy's double arithmetic loses small differences next to large costs.
+
+    Among optimal assignments, the returned one follows SciPy's tie order (columns scanned from last to first, unassigned columns first on equal reduced cost), so equal-cost solutions are reproducible but arbitrary.
+
+    NaN and $-\infty$ costs are invalid; a matrix without a feasible assignment returns `N4M_ERR_NUMERICAL_FAILURE`.
+
+diagnostics.local_density:
+  purpose: ''
+  when_to_use: |-
+    Comparing local density under an explicit representation, population and Euclidean distance protocol; exposing genuine LOF separately from kNN distance-ratio proxies.
+
+    Fixed-k tie breaking is not an all-distance-tie expansion. Duplicate or degenerate density neighborhoods can be undefined and are reported unavailable rather than clean. Complete data are required; distance over differing masked coordinate subsets is not inferred. LOF is neither a calibrated anomaly probability nor a physical cause label.
+
+    No decision is pending for this method.
+  principle: >-
+    Let $N_k(p)$ be the $k$ nearest reference rows of $p$ in Euclidean distance (ties broken by row index),
+    $d_k(o)$ the distance of $o$ to its $k$-th nearest reference row, $\mathrm{reach}_k(p,o)=\max(d_k(o),d(p,o))$
+    and $\mathrm{lrd}_k(p)=1/\mathrm{mean}_{o\in N_k(p)}\mathrm{reach}_k(p,o)$. The score is $\mathrm{LOF}_k(p)=\mathrm{mean}_{o\in
+    N_k(p)}\mathrm{lrd}_k(o)/\mathrm{lrd}_k(p)$, the mean neighbor reachability density divided by the
+    row density. Training mode scores the rows against their own neighborhoods and excludes the row itself;
+    novelty mode fits the reference on `X_target` and scores the query rows against it. The effective
+    $k$ is `n_neighbors` capped by the reference rows minus one, and fewer than two reference rows give
+    no score.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    valid_mask: '| `mode` | `—` | `''training''`'
+    n_neighbors: Number of training neighbours used for each local prediction (LW-PLS).
+  reference_notes: |-
+    Primary: scikit-learn 1.9.1 `LocalOutlierFactor` (established package, deterministic), compared on negated scores in training and novelty mode with an exact unavailability boundary for identical rows (absolute and relative tolerance 1e-9, catalog profile `independent_diagnostics_v1`); the reference lane measured no new cell against it.
+
+    Secondary: R `dbscan::lof` 1.3.0 (`minPts` equal to `n_neighbors` + 1, Euclidean), equivalent-on-domain: training-mode LOF on three designs without tied k-distances agrees to 8.9e-16 absolute (6.5e-16 relative, inside the budget |native − reference| ≤ 1e-12 + 1e-10 |reference|), and on a 9 x 9 lattice with tied k-distances the two differ by up to 4.4e-2. `dbscan::lof` has no novelty mode, so novelty scoring has no second reference.
+  validation: |-
+    Reference implementations and parity.
+
+    Reproduce with `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only diagnostics.local_density`.
+
+diagnostics.model_selection:
+  purpose: One-SE component selection rule (§10).
+  when_to_use: |-
+    Choosing a parsimonious component count whose cross-validation error is statistically indistinguishable from the minimum.
+
+    The result depends on fold construction and on how the standard error is computed across genuinely independent validation units.
+  principle: |-
+    Cross-validated RMSE as a function of $k$ is typically U-shaped with a relatively flat minimum. Picking the absolute minimum $k^{\star}$ can over-fit because it exploits sampling noise. The one-SE rule instead picks the **smallest** $k$ whose CV-RMSE is within one standard error of $\mathrm{RMSE}(k^{\star})$.
+
+    This yields a more parsimonious model with negligible predictive cost — the smaller-$k$ alternative is indistinguishable from the optimum within the noise of the CV estimate.
+
+    Inputs: a fold × component RMSE matrix from cross-validation. Output: an integer component count.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+  reference_notes: >-
+    The rule is non-parametric (no assumption about the CV-RMSE distribution) and is the standard practice
+    in regularised regression (`glmnet`, `pls::pls`).
+
+diagnostics.pca_monitor:
+  purpose: ''
+  when_to_use: |-
+    Measuring how much of a new domain (another instrument, campaign or a set of new samples) lies beyond the score and residual ranges of a reference domain, with limits that do not assume normal scores and are not computed on the rows used for the fit.
+
+    The tolerance is a conservative estimate, not a proven bound; rows within it are numerically undetermined and never reported as decisions.
+
+    Limits are empirical and coarse with few reference rows; a fraction beyond a limit is descriptive, not a probability of failure.
+  principle: >-
+    A PCA is fitted on the reference rows (each fit centred on its own mean), keeping the components above
+    the eigenvalue resolution $16\,m\,\epsilon\,\lambda_1$ in every fold and full fit. For a row, $T^2=\sum_a
+    t_a^2/\lambda_a$ and $Q$ is the squared norm of the explicit residual. Reference rows are evaluated
+    out of fold and the limits are type-7 $(1-\alpha)$ quantiles. A monitored row is counted beyond a
+    limit when it exceeds it by more than the tolerance $\tau=16\,m\,\epsilon\,\lambda_1/\lambda_k$ (relative
+    for $T^2$, times the largest squared row norm for $Q$), and as within tolerance otherwise near the
+    limit.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    max_components: '| `n_folds` | `int` | `required`'
+    n_folds: Number of cross-validation folds used inside the selector.
+  reference_notes: >-
+    Supported domain: finite values, nonzero $|x|$ in $[2^{-256}, 2^{256}]$, spread at most $2^{32}$ (`N4M_ERR_UNSUPPORTED`
+    otherwise); workloads above 10 billion operations or 50 million cells are refused.
+
+diagnostics.pca_reference_qc:
+  purpose: ''
+  when_to_use: |-
+    Train-only spectral-domain diagnostics on ordinary wide NIRS matrices, with means, loadings, eigenvalues and frozen query projection available independently of exact full moments.
+
+    No implicit scaling, imputation, confidence limit or causal calibration is provided. Unresolved components do not contribute to Q/T2; zero resolved rank makes T2 unavailable. Exact full-spectrum moments remain explicitly not requested, never replaced by truncated moments. Whole-computation and peak-buffer budgets may refuse a request before allocation.
+  principle: >-
+    Fit means and retained loading vectors on X_target only using the existing native exact Gram/Jacobi
+    solver. Project calibration and query rows through that same fitted state. Retained eigenvalues use
+    calibration score sums of squares divided by n_train-1. Q is squared resolved-subspace residual; T2
+    sums score squares divided by resolved eigenvalues.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    valid_mask: '| `n_components` | `—` | `5`'
+    n_components: Number of latent components extracted (k).
+
+diagnostics.permanova:
+  purpose: ''
+  when_to_use: |-
+    Exploratory variance partition of a multivariate structure (for example PCA scores of spectra) by categorical design factors such as instrument or campaign, with explicit detection of factors that cannot be separated from the others.
+
+    The test assumes exchangeable rows inside each stratum: it tests the term together with any interaction with the strata, and a stratum where the term is constant contributes nothing.
+
+    A significant result can reflect dispersion as well as location differences (see PERMDISP).
+
+    The Freedman–Lane test is approximate (exchangeable reduced-model residuals) and tests the main effect given the other main effects only.
+
+    Only the Euclidean metric on the supplied coordinates is offered.
+
+    A pseudo-F is undefined only when its residual SS is exactly zero; otherwise it is published with a resolution ratio (a conservative first-order error estimate of the residual SS divided by it) and flagged numerically unresolved when that ratio is at least 1.
+  principle: |-
+    With Euclidean distances the PERMANOVA sums of squares are traces of projections of the centered coordinates.
+
+    For a term given strata in the additive model strata + term, $SS_{term}=SS(strata+term)-SS(strata)$ is computed from the reduced normal equations $M_{ab}=\delta_{ab}n_a-\sum_s n_{as}n_{bs}/n_s$ after dropping one reference level per connected component of the level-stratum occupancy graph, whose count $c$ gives the identifiable df $=$ levels $-\,c$ (0 when the term is aliased with the strata). pseudo-$F=(SS_{term}/df_{term})/(SS_{res}/df_{res})$.
+
+    A second symbol tests the term given the additive main effects of condition factors by Freedman–Lane permutation: the residuals $E$ of the reduced model are permuted, $\hat Y_{red}+PE$ is refitted on both designs and the partial pseudo-F is compared in the same way.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_permutations: Number of Y-permutations used to build the null distribution.
+    seed: Seed that makes random draws reproducible.
+  reference_notes: |-
+    The Monte Carlo test permutes rows only inside their stratum, counts permuted $F\ge F_{obs}-\sqrt{\epsilon}$ as vegan `anova.cca`, and reports $(1+b)/(1+B)$.
+
+    Inputs outside the supported numerical domain (nonzero $|x|$ in $[2^{-256},2^{256}]$, max/min nonzero $|x|$ at most $2^{32}$) return `N4M_ERR_UNSUPPORTED` before any computation.
+
+    Terms above 2048 levels and workloads above 250 million operations return `N4M_ERR_UNSUPPORTED`.
+
+diagnostics.permdisp:
+  purpose: ''
+  when_to_use: |-
+    Reporting whether groups differ in spread, alongside a PERMANOVA whose location test is sensitive to dispersion differences.
+
+    The residual-permutation test is approximate.
+
+    Dispersion differences neither validate nor invalidate exchangeability or a PERMANOVA result.
+
+    Only centroids are offered (not the spatial median variant).
+
+    A pseudo-F is undefined only when its residual SS is exactly zero; otherwise it is published with a resolution ratio (a conservative first-order error estimate of the residual SS divided by it) and flagged numerically unresolved when that ratio is at least 1.
+  principle: >-
+    Each row's Euclidean distance $z_i$ to its group centroid is computed, then a one-way ANOVA $F$ compares
+    the groups' mean distances.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_permutations: Number of Y-permutations used to build the null distribution.
+    seed: Seed that makes random draws reproducible.
+  reference_notes: |-
+    As in vegan `betadisper(type = "centroid")` and `permutest`, the Monte Carlo test permutes the ANOVA residuals $z_i-\bar z_{g(i)}$ over all rows, refits and counts permuted $F\ge F_{obs}-\sqrt{\epsilon}$.
+
+    Inputs outside the supported numerical domain (nonzero $|x|$ in $[2^{-256},2^{256}]$, max/min nonzero $|x|$ at most $2^{32}$) return `N4M_ERR_UNSUPPORTED` before any computation.
+
+    Workloads above 250 million operations return `N4M_ERR_UNSUPPORTED`.
+
+diagnostics.pls_diagnostics:
+  purpose: ''
+  when_to_use: |-
+    Diagnosing extrapolation, leverage, and spectral lack of fit for observations evaluated against one fitted PLS model.
+
+    Statistics are model-relative and component-count dependent. $T^2$ needs a reference of at least two rows or stored training scores, and a nonzero score variance; DModX needs more features than latent directions and, with a reference, at least $k+2$ reference rows. The generic procedure uses the training rows as their own reference, so their $T^2$ and DModX are in-sample values. This is distinct from the standalone PCA utilities below.
+
+    Its Q is squared reconstruction distance.
+
+    The adapter converts it to the Methods DModX convention using the reference rows.
+
+    Five centered cells include independent held-out observations and agree to 1.07e-13 absolute.
+  principle: >-
+    The procedure fits a PLS regression on the supplied rows (`n_components`, default solver, stored scores)
+    and evaluates the diagnostics on those rows. A row is brought to the model's $X$ space (the fitted
+    SNV/Savitzky–Golay pipeline when the model owns one, then centering and scaling with the model's mean
+    and scale) and projected with the model rotations $R$, $t=xR$. $T^2_i=\sum_a t_{ia}^2/s_a^2$ runs
+    over the latent directions the model kept, with $s_a^2$ the centered sample variance ($n-1$) of the
+    scores of the reference rows; $Q_i=\|x_i-Pt_i\|^2$ is the squared residual after reconstruction with
+    the loadings $P$; $\mathrm{DModX}_i=\sqrt{Q_i/(p-k)}/\sigma$ with $p$ features and $k$ latent directions,
+    where $\sigma=1$ without reference rows and $\sigma=\sqrt{\sum Q_{ref}/((p-k)(n_{ref}-k-1))}$ with
+    them. When the reference residual norm does not exceed the numerical resolution, DModX is NaN and
+    a degenerate flag is set; $Q$ stays available. One call returns the three vectors plus model dimensions.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+    center_x: Subtract the column mean of X before fitting.
+    scale_x: Standardize X columns to unit variance before fitting.
+    center_y: Subtract the column mean of y before fitting.
+    scale_y: Standardize y columns to unit variance before fitting.
+  reference_notes: |-
+    Primary: R `mdatools::pls` and `predict.pls` 0.15.0 with matched centering and scaling.
+
+    Stock mdatools uncentered T² uses fitted eigenvalues; native T² uses centered score variance.
+
+    See the discrepancy register and `benchmarks/cross_binding/model_references/diagnostics.py`.
+
+diagnostics.pls_monitoring:
+  purpose: PLS process monitoring (T²/Q thresholds + alarms) (§19).
+  when_to_use: |-
+    Process or instrument monitoring with paired score-leverage and X-residual alarms from a PLS model of reference (phase-one) data.
+
+    Control limits are empirical reference quantiles, so a small reference set limits their resolution, and the reference statistics are in-sample for the PLS model fitted on the same rows. The PLS model needs the reference responses; at least two reference rows are required, a zero score variance is an error, and `alpha` must lie in $(0,1)$. The default flags standardize X and Y; the centring and scaling flags change $T^2$ and $Q$ and must follow the intended convention.
+
+    Four cells with one to three components and tail probabilities 0.01, 0.05 and 0.10 passed (max absolute 4.98e-13).
+
+    Stock moment-based limits differ by up to 3.82, and uncentered stock T² differs by up to 35.
+  principle: >-
+    A PLS model with $k$ components is fitted on the reference rows (phase one), with the centring and
+    scaling flags of the procedure. For a row in the model's X space the scores are $\mathbf t=\mathbf
+    R^\top\mathbf x$ and the two statistics are $T^2=\sum_a t_a^2/s_a^2$, where $s_a^2$ is the sample
+    variance (divisor $m-1$) of the reference scores of component $a$, and $Q=\lVert\mathbf x-\mathbf
+    P\mathbf t\rVert^2$, the squared residual of $\mathbf x$ after reconstruction by the loadings. Each
+    control limit is the empirical $(1-\alpha)$ quantile of the statistic over the $m$ reference rows,
+    with linear interpolation between order statistics at position $(1-\alpha)(m-1)$ (the type-7 rule
+    of R `quantile`). A monitored row raises a $T^2$ alarm, a $Q$ alarm, or a combined alarm when the
+    statistic is strictly greater than its limit. The reference statistics are in-sample for the PLS model.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    n_components: Number of latent components extracted (k).
+    center_x: Subtract the column mean of X before fitting.
+    scale_x: Standardize X columns to unit variance before fitting.
+    center_y: Subtract the column mean of y before fitting.
+    scale_y: Standardize y columns to unit variance before fitting.
+  reference_notes: |-
+    Primary: R `mdatools::pls` and `predict.pls` 0.15.0 supply the centered SIMPLS geometry on calibration and independent monitored rows.
+
+    The adapter applies `stats::quantile(type=7)` to the calibration distances.
+
+    See the discrepancy register and `benchmarks/cross_binding/model_references/diagnostics.py`.
+
+diagnostics.preflight_qualification:
+  purpose: ''
+  when_to_use: |-
+    Qualifying a spectral dataset before modelling: spectral rank and dominance, replicate repeatability, local target structure, a smoothing-based noise level, near-duplicate rows, and association between metadata factors and the target.
+
+    These are descriptive diagnostics, not model-validation scores.
+
+    The noise proxy assumes equally spaced features and a locally polynomial signal; it is not an SNR.
+
+    ICC is computed only for balanced complete groups and is NaN otherwise.
+
+    The association test assumes exchangeable units and permutes targets as one unrestricted block.
+  principle: >-
+    Eight caller-buffer kernels. PCA returns centered scores, loadings and $k$ eigenvalues (ddof=1) plus
+    the exact full-spectrum moments $\sum\lambda$ and $\sum\lambda^2$. Repeatability returns, per feature,
+    the pooled within-group SD and, for balanced groups of $r$ repeats, $ICC(1,1)=(MS_B-MS_W)/(MS_B+(r-1)MS_W)$.
+    The summary returns count, min, max, mean, sample SD and type-7 quartiles. Nearest neighbors are Euclidean
+    and can exclude rows of the same group. Local contrast compares target disagreement among neighbors
+    with the disagreement expected over all admissible rows. The noise proxy is the RMS of $x-\mathrm{SG}(x)$
+    over interior features divided by the white-noise residual gain $g=\sqrt{\sum_k(\delta_k-w_k)^2}$.
+    Tolerance pairs list row pairs whose RMS feature difference is at most a tolerance. Factor association
+    returns eta² and F, or Cramér's V and chi-square, with an optional seeded permutation p-value $(1+b)/(1+B)$.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+  reference_notes: |-
+    A PCA whose guaranteed work bound (QL iteration at its ceiling) exceeds 40 billion compensated product equivalents or whose live buffers exceed 1 GiB, and permutation tests above 250 million operations, return `N4M_ERR_UNSUPPORTED`; neighbor and pair searches are exhaustive and quadratic in rows.
+
+    The PCA limit is a working bound, not a browser performance qualification: the WebAssembly kernel alone (Methods 1.3.11, Node 24) took 0.51 s for 650 x 650, k = 10.
+
+diagnostics.regression_metrics:
+  purpose: ''
+  when_to_use: |-
+    Reporting predictive error, systematic bias, and normalized performance in calibration and validation. Cross-validation scores use the same definitions.
+
+    Exact predictions give positive infinite RPD and RPIQ. A constant nonzero bias also gives infinite RPD for n ≥ 2 because SEP removes bias. Sample SEP is undefined for one observation. NRMSE divides by the signed target mean.
+  principle: >-
+    RMSE, MAE and bias average over all residuals. SEP is the sample standard deviation of residuals about
+    their mean, and RPD divides the sample target SD by SEP. Both sample SDs use n − 1. RPIQ is the target
+    IQR divided by RMSE, using linear quartiles. R² is 1 − SSE/SST, with 1 for a perfectly predicted constant
+    target and 0 otherwise.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+
+diagnostics.regression_scores:
+  purpose: ''
+  when_to_use: |-
+    Scoring out-of-fold predictions and reference predictors (for example a fold-train mean) on identical rows.
+
+    RMSE and MAE have relative errors of order $n\varepsilon$, $R^2$ an absolute error of order $n\varepsilon(1+SSE/SST)$. $R^2$ is published as a significand times a power of two, so a ratio $SSE/SST\ge 2^{999}$ (possible inside the domain) is reported scaled.
+
+    For a constant response, the default gives 1 for exact predictions and 0 otherwise.
+
+    The `undefined` option preserves the historical constant-target NaN convention.
+  principle: >-
+    With residuals $e_i=y_i-\hat y_i$, $\mathrm{RMSE}=\sqrt{\sum e_i^2/n}$, $\mathrm{MAE}=\sum|e_i|/n$
+    and $R^2=1-\sum e_i^2/\sum (y_i-\bar y)^2$. The mean $\bar y$ is a double-double value and every deviation
+    is explicit; all sums are double-double, so no large nearly-equal accumulations are subtracted.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+  reference_notes: |-
+    Declared numerical domain: finite values, every nonzero $|x|$ in $[2^{-256}, 2^{256}]$ and a spread $\max|x|/\min_{x\ne0}|x|\le 2^{32}$ per vector; outside it the kernel returns `N4M_ERR_UNSUPPORTED`.
+
+    The `ieee` option gives scikit-learn's `force_finite=False` convention including NaN for singleton scores.
+
+diagnostics.spectral_events_qc:
+  purpose: ''
+  when_to_use: |-
+    Detecting narrow local irregularities and declared sensor-limit occupancy while preserving valid-band denominators and distinguishing observed-extrema occupancy.
+
+    A derivative event is not proof of detector splice or cosmic-ray causation. Fewer than three eligible differences cannot establish the row scale. Missing bands are not bridged. Unknown sensor bounds make clipping unavailable; observed extrema alone do not prove clipping.
+  principle: >-
+    An event exceeds threshold times row-local robust scale about the derivative median. Physical slopes
+    divide by signed axis spacing and second derivatives account for irregular spacing; index differences
+    are a separate mode. Native pooled counts divide only by eligible pairs/triples. Sensor clipping compares
+    valid values to declared bounds.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    valid_mask: '| `axis_basis` | `—` | `''index''`'
+    axis_values: '| `outlier_threshold` | `—` | `8`'
+    clip_lower: '| `clip_upper` | `—` | `None`'
+
+diagnostics.spectral_noise_proxy:
+  purpose: ''
+  when_to_use: |-
+    Describing high-frequency variation on an explicitly declared index-grid protocol and comparing that same protocol on identical populations and masks.
+
+    Smooth signal structure, correlated/heteroscedastic noise and nonuniform physical sampling can invalidate an instrumental interpretation. This is not instrument SNR and is distinct from the existing SG residual/noise-gain estimator. Zero estimated noise does not create an infinite or arbitrarily large finite ratio.
+  principle: >-
+    For each row, median absolute deviation of index-space second differences is multiplied by 1.4826/sqrt(6).
+    The sqrt(6) removes variance inflation for independent equal-variance white noise under differencing
+    twice. Native summaries expose mean absolute amplitude, amplitude/noise and 20log10 of that positive
+    finite ratio. Bandwise ratios divide each interior feature's absolute valid mean by its across-row
+    second-difference MAD scale; native outputs retain their finite minimum, median and first minimum
+    index.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+
+diagnostics.spectral_population_events_qc:
+  purpose: ''
+  when_to_use: |-
+    Flagging narrow spikes and steps that are atypical relative to the other spectra at the same band position, so that absorption features shared by the population are not reported as events, and locating events along the axis with per-band counts.
+
+    Atypicality is relative to the supplied population: a mixture of instruments, products or acquisition settings widens the per-position scale and hides events, while a feature present in only a few spectra can be flagged. An event is not proof of cosmic rays, detector splices or any physical cause. Positions with fewer than min_spectra eligible spectra are not evaluated, and zero population spread makes the derivative order undefined rather than clean. Missing bands are not bridged.
+  principle: >-
+    Use the same first and second derivatives as the row-local event protocol, including signed physical
+    slopes and the irregular-spacing second derivative. For each pair (j,j+1) or triple (j,j+1,j+2), take
+    the rows where all bands are valid; with at least min_spectra rows, center is their median and scale
+    is 1.4826 times their MAD. The scale floor is the median scale over evaluated positions of the same
+    derivative order; an event is abs(d-center) > threshold*max(scale,floor). Events are attributed to
+    band j+1. Row fractions divide by the row's evaluated positions.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    valid_mask: '| `axis_basis` | `—` | `''index''`'
+    axis_values: '| `outlier_threshold` | `—` | `8`'
+
+diagnostics.spectral_reference_qc:
+  purpose: ''
+  when_to_use: |-
+    Comparing spectra against a dataset mean or a supplied calibration-only frozen reference without silently changing the reference when an evaluation batch changes.
+
+    Zero norms make SAM unavailable; a constant reference makes affine coefficients unidentifiable. Pairwise-valid masks differ from column imputation. These distances do not identify a physical cause or calibrated anomaly probability.
+  principle: >-
+    Compute RMS difference and arccos of the normalized inner product on common valid bands. Regress each
+    spectrum against the reference with an intercept, then report offset, gain and residual RMS with denominator
+    equal to the eligible coordinate count. Median and type-7 p95 summaries, including absolute offset
+    and gain-minus-one, remain native.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    valid_mask: '| `reference_mode` | `—` | `''dataset_mean''`'
+
+diagnostics.variance_components:
+  purpose: ''
+  when_to_use: |-
+    Repeatability of spectral bands from technical replicates when samples carry unequal numbers of acquisitions, including unreplicated samples.
+
+    The model assumes normal, homoscedastic within-group errors and independent groups; the chi-square interval of the within SD needs only the first two.
+
+    The balanced exact interval is not truncated to [0, 1].
+
+    Bootstrap percentiles are unreliable with few resampling units; replicates without within-group degrees of freedom are counted as invalid.
+
+    Boundary estimates ($\sigma_b^2=0$ or $\sigma_w^2=0$) are flagged per feature.
+
+    With K distinct group sizes the score has the sign of a polynomial of degree at most 4K-3, so balanced designs are unimodal; for unbalanced designs a likelihood maximum lying inside one grid cell (1/8 decade of gamma) can be missed.
+
+    Supported domain: nonzero |x| in [2^-256, 2^256] with spread <= 2^32; outside it the call is refused.
+
+    On a balanced 8 x 5 design and an unbalanced 10-group design the between-group variance differs from lme4 by up to 6.0e-10 relative (3.4e-9 absolute), the within-group variance by 1.3e-10 and the ICC by 2.4e-10 relative, outside the budget |native − reference| ≤ 1e-12 + 1e-10 |reference|.
+
+    The native estimate equals the closed-form balanced REML to about 5e-16 and the restricted log-likelihoods agree to 1e-15, so the difference is lme4's numerical optimizer stopping about 1e-9 from the optimum of a flat criterion.
+
+    No decision is pending for this method.
+  principle: >-
+    For $x_{ij}=\mu+u_i+e_{ij}$ with $u_i\sim N(0,\sigma_b^2)$ and $e_{ij}\sim N(0,\sigma_w^2)$, REML
+    maximises the restricted likelihood. With $\gamma=\sigma_b^2/\sigma_w^2$ and $a_i=\gamma+1/r_i$, $\sigma_w^2$
+    profiles out as $(SSW+Q(\gamma))/(N-1)$, $Q$ the $1/a_i$-weighted sum of squares of the group means.
+    The one-dimensional criterion is gridded on $\gamma$ and its derivative bisected; $\gamma=0$ is kept
+    when the derivative there is non-negative. ICC(1) is $\sigma_b^2/(\sigma_b^2+\sigma_w^2)$. Intervals:
+    $\sqrt{SSW/\chi^2}$ on $N-g$ degrees of freedom for the within SD; for balanced groups, $F_L=F/F_{1-\alpha/2}(g-1,N-g)$,
+    $F_U=F\,F_{1-\alpha/2}(N-g,g-1)$ and $(F_*-1)/(F_*+r-1)$; otherwise percentiles of a cluster bootstrap.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+  reference_notes: |-
+    Primary: NumPy one-way balanced REML with `scipy.stats.chi2.ppf` for the intervals (composed primitives, deterministic, not a published package; the reference lane measured no new cell against it).
+
+    Secondaries: base R balanced one-way ANOVA with `stats::qchisq` (R 4.3.3), equivalent (campaign record); R `lme4::lmer(x ~ 1 + (1 | group), REML = TRUE)` 2.0.1 with `bobyqa` (`rhoend` 1e-12), known-divergence.
+  validation: |-
+    Measured percentile coverage at 95 % nominal is 0.86-0.94 for 20 to 60 groups (`parity/generators/variance_components_coverage.py`); the intervals are exploratory.
+
+    Reference implementations and parity.
+
+    Reproduce with `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only diagnostics.variance_components`.

@@ -35,7 +35,6 @@ def test_method_page_moves_existing_science_before_api():
         "# ModPoly",
         "## When to use",
         "## Principle",
-        "## Mathematics",
         "## Parameters",
         "## References and implementations",
         "## API",
@@ -47,7 +46,7 @@ def test_method_page_moves_existing_science_before_api():
         in page
     )
     assert '`stop_rule` | `enum` | `"paper"`' in page
-    assert r"$s_k=\min(p_k,y_0)$" in page
+    assert "fluorescence" in page.split("## Parameters")[0]
 
 
 def test_reference_chart_preserves_the_primary_verdict_and_hides_sdk_results():

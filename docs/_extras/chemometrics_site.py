@@ -11,6 +11,7 @@ from pathlib import Path
 
 from build_methods import parse_methods_catalog
 from comparison_data import comparison_index
+from method_article import article_path
 from method_page_layout import layout_method
 from sphinx.util import logging
 
@@ -330,8 +331,9 @@ def configure_site(app, docs: Path) -> None:
         elif entry := by_page.get(docname):
             identifier = entry["id"]
             method = methods[identifier]
-            for name in ("method_page_layout.py", "method_science_updates.py"):
+            for name in ("method_page_layout.py", "method_article.py"):
                 current_app.env.note_dependency(Path(__file__).with_name(name))
+            current_app.env.note_dependency(article_path(identifier))
             current_app.env.note_dependency(
                 docs.parent / "bindings/js/src/estimatorRolesGenerated.ts"
             )

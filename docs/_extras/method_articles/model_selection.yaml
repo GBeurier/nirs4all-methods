@@ -1,0 +1,103 @@
+# Scientific article records keyed by catalogue method ID.
+model_selection.fanova:
+  purpose: ''
+  when_to_use: |-
+    Descriptive surrogate attribution of observed pipeline, component or hyperparameter responses when the host can define valid finite continuous domains, category codes and a scientifically meaningful independent product measure.
+
+    Correlated or conditional parameters can make the product measure include unsupported combinations. Fractions describe the fitted surrogate and are not causal effects. Tree sample SD is variability across normalized trees, not an SE or confidence interval. Constant trees are excluded and counted; constant responses and noninformative forests withhold attribution. Training RMSE is descriptive; optional validation RMSE and R-squared do not confer a generalization guarantee. The host owns matching and dependence policy.
+  principle: >-
+    A fresh bootstrap regression forest provides a surrogate surface. Under the declared independent uniform
+    product measure, each tree's main variance is Var(E[f|x_j]); a pair variance is Var(E[f|x_j,x_k])
+    minus both main variances. Exact integration enumerates split intervals weighted by length and categorical
+    codes weighted by 1/K. Component fractions normalize each informative tree by its own total variance
+    before averaging. The remainder contains all unreported interaction orders.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+
+model_selection.mixed_effects:
+  purpose: ''
+  when_to_use: |-
+    Conditionally adjusted descriptive model/preprocessing parameter contrasts when the host supplies a defensible fixed design, metric scale, dataset and actual evaluation-block grouping. Crossed/nested intercept factors are supported; nested IDs must include parent context. Candidate comparisons require explicit reference coding and are not a universal causal component ranking.
+
+    Only Gaussian identity-link random-intercept LMMs are exposed. The caller adds any intercept and all contrasts. Rank-deficient, constant/perfectly explained, variance-confounded and nonconverged fits withhold all estimates with typed diagnostics. Fitted zero-variance boundaries remain flagged. Optimizer termination is not model adequacy. Conditional SEs omit variance-parameter uncertainty; no p-values, confidence intervals or Satterthwaite degrees of freedom are supplied. REML log likelihood is restricted and cannot support ordinary fixed-design ML comparisons. Hosts own matching, scale normalization and independence assumptions; repeated folds do not become independent groups merely through identifier encoding. Fixed resource caps are part of the contract.
+
+    On 55 rows in 10 unbalanced groups, REML and ML, with the native `tolerance` 1e-15 and 1e5 evaluations, the variance components differ by 8.4e-8 (REML) and 5.9e-8 (ML) relative, the fixed effects by 7.7e-10, the conditional standard errors by 4.0e-8 and the covariance by 8.1e-8 relative, while the log likelihood agrees to 3.9e-16.
+
+    These gaps are outside the budget |native − reference| ≤ 1e-12 + 1e-10 |reference| of the reference lane and inside the tolerances of the catalog profiles (fixed effects rtol 1e-5, variances rtol 5e-5): both optimizers stop near a flat optimum of the profiled criterion.
+
+    No decision is pending for this method.
+  principle: >-
+    Fit y=X beta+sum_j Z_j b_j+epsilon with independent zero-mean Gaussian random intercepts b_j and IID
+    residual. ML/REML profile the fixed effects and residual scale (the objective is the ML deviance or
+    the REML criterion, and the reported log likelihood is minus half of it) while the pinned native TrustBQ
+    optimizer searches nonnegative relative covariance parameters under an explicit evaluation bound.
+    A COBYLA refinement uses the remaining evaluations and applies `tolerance` to relative changes in
+    the objective and parameters. Beta and conditional plug-in covariance preserve the caller's complete
+    X order; variance components preserve group order, residual first. SVD checks fixed rank. A covariance
+    trace Gram in the residual space orthogonal to X rejects structurally confounded variance directions
+    without allocating an n-by-n covariance matrix.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+  reference_notes: |-
+    Primary: statsmodels 0.15.0 `MixedLM` with variance-component specifications and NumPy generalized least squares (composed primitives, deterministic, not the engine's own code); the reference lane measured no new cell against it.
+
+    Secondary: R `lme4::lmer(y ~ 0 + x1 + x2 + x3 + (1 | group))` 2.0.1 with `bobyqa` (`rhoend` 1e-12), known-divergence.
+
+    The native fit needs the optional Rust backend, which the default `build/dev-release` library omits; the adapter uses `build/analysis-all/cpp/src/libn4m.so` (override `N4M_MIXEFF_LIB`) and skips when it is absent.
+  validation: |-
+    Reference implementations and parity.
+
+    Reproduce with `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only model_selection.mixed_effects`.
+
+model_selection.normalize_loss:
+  purpose: ''
+  when_to_use: |-
+    Place losses with dataset-dependent units on a dimensionless relative-baseline scale before a separately specified component analysis.
+
+    Matching, baseline selection and dependence assumptions are host responsibilities. Ratios do not remove baseline uncertainty or establish comparable difficulty, causal effects or independent repeated folds.
+  principle: >-
+    For finite nonnegative loss L and finite strictly positive baseline B, return L/B. Zero loss is valid;
+    zero baseline and overflowing ratios are refused.
+  mathematics: ''
+  quantitative: true
+  parameters: {}
+
+model_selection.ranking:
+  purpose: ''
+  when_to_use: |-
+    Descriptive comparison of pipelines or host-defined model, preprocessing, parameter and split candidates. Shared candidates connect incomplete dataset panels: A/B on one dataset and B/C on another can support a transitive connected rating without a direct A/C row. The host retains identities, matching policy and dependence assumptions.
+
+    This is not a causal component attribution or a TrueSkill2, team or multiplayer factor-graph implementation. Replaying all pairs from a multi-candidate block creates correlated evidence; Bayesian posterior SDs do not account for those correlations or repeated folds. Online ratings depend on supplied row/pair order. Global ranks are unavailable for disconnected graphs or nonconverged Bradley-Terry fits. Mean ranks use every observed block while Friedman uses complete blocks only; its asymptotic p-value requires independent blocks and adequate sample size. Fewer than two complete blocks/candidates or all complete-block ties make it unavailable.
+  principle: >-
+    Rows are matched task/dataset/split comparison blocks; columns are arbitrary candidates. Only jointly
+    present columns produce a pair outcome, with ties inside an absolute metric tolerance. Elo updates
+    a rating by K times observed outcome minus its base-10 logistic win probability. Batch Bradley-Terry
+    maximizes the pairwise logistic log likelihood minus an L2 penalty, with ties counted as half wins.
+    TrueSkill1 applies the two-player truncated Gaussian mean/variance update; Weng-Lin applies Algorithm
+    1 to two singleton teams, with gamma_i=sigma_i/c. Available-case mean ranks average within-block tied
+    ranks. For k candidates and N complete blocks, the Friedman statistic is $12\sum_j(R_j-N(k+1)/2)^2/[Nk(k+1)C]$,
+    where R_j is a complete-block rank sum and $C=1-\sum(t^3-t)/[N(k^3-k)]$ is the tie correction. Its
+    reported p-value is the chi-square upper tail with k-1 degrees of freedom.
+  mathematics: ''
+  quantitative: true
+  parameters:
+    tie_tolerance: '| `method_options` | `Any` | `required`'
+
+model_selection.relative_gain:
+  purpose: ''
+  when_to_use: |-
+    Comparing a declared baseline and candidate through matched positive losses; optionally synthesizing independent study-level relative effects when their sampling variances, including paired covariance, are supplied in the same relative-effect units.
+
+    Losses must be finite and strictly positive on present rows. Raw-loss variances and fold spread are not valid substitutes for relative-effect sampling variances. Repeated or overlapping folds do not become independent studies by passing a variance vector. The sample SD is descriptive dispersion, not a standard error. Without variances or with fewer than two effects, pooled effect, SE, tau-squared, Q and I-squared are unavailable; no confidence interval is fabricated. Finite extremes outside representable intermediate or output ranges are explicitly refused rather than silently discarding positive weights.
+  principle: >-
+    For each explicitly present pair of strictly positive losses, define the relative improvement $e_i=(b_i-c_i)/b_i$.
+    The arithmetic mean and sample SD describe the paired effects. Optional caller-supplied sampling variances
+    v_i define fixed weights w_i=1/v_i and $Q=\sum_i w_i(e_i-\bar e_w)^2$. For m studies, the DerSimonian-Laird
+    estimate is $\tau^2=\max(0,(Q-m+1)/(\sum w_i-\sum w_i^2/\sum w_i))$. The pooled effect uses random-effects
+    weights $u_i=1/(v_i+\tau^2)$, with standard error $1/\sqrt{\sum u_i}$. I-squared is the nonnegative
+    fraction (Q-m+1)/Q when Q is positive, otherwise zero.
+  mathematics: ''
+  quantitative: true
+  parameters: {}

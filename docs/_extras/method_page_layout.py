@@ -10,8 +10,7 @@ from html import escape
 from pathlib import Path
 
 from markdown_it import MarkdownIt
-from method_param_docs import lookup
-from method_science_updates import current_science
+from method_article import article, parameter_notes, parameter_table
 
 REPO = Path(__file__).resolve().parents[2]
 SOURCE = "https://github.com/GBeurier/nirs4all-methods/blob/main/"
@@ -53,51 +52,6 @@ def _slug(title: str) -> str:
 
 def _aliases(*titles: str) -> str:
     return "\n".join(f'<span id="{_slug(title)}"></span>' for title in titles)
-
-
-def _parameter_table(method: dict, page: str, original: str) -> str:
-    role = method.get("estimator") or {}
-    params = role.get("params") or method.get("params") or []
-    if not params:
-        return original or "This operation has no declared tuning parameters."
-    existing = {}
-    for row in original.splitlines():
-        if match := re.match(r"^\|\s*`([^`]+)`\s*\|.*?\|.*?\|\s*(.*?)\s*\|$", row):
-            name, note = match.groups()
-            if note not in {
-                "current public binding signature",
-                "registry benchmark cell value",
-            }:
-                existing[name] = note
-    rows = ["| Parameter | Type | Default | Scientific meaning |", "|---|---|---|---|"]
-    for param in params:
-        name = param["name"]
-        default = (
-            json.dumps(param["default"], ensure_ascii=False)
-            if "default" in param
-            else ("optional" if param.get("optional") else "required")
-        )
-        note = (
-            param.get("description")
-            or param.get("notes")
-            or existing.get(name)
-            or lookup(page, name)
-        )
-        qualifiers = []
-        choices = param.get("choices") or param.get("values")
-        if isinstance(choices, str):
-            choices = [value.strip() for value in choices.strip("[]").split(",")]
-        if choices:
-            qualifiers.append("Values: " + ", ".join(f"`{value}`" for value in choices))
-        for key, label in (("min", "Minimum"), ("max", "Maximum")):
-            if key in param:
-                qualifiers.append(f"{label} `{param[key]}`")
-        meaning = " ".join(filter(None, (note, ". ".join(qualifiers))))
-        meaning = meaning.replace("\n", " ").replace("|", r"\|")
-        rows.append(
-            f"| `{name}` | `{param['type']}` | `{default}` | {meaning or '—'} |"
-        )
-    return "\n".join(rows)
 
 
 def _implementation_references(
@@ -268,42 +222,34 @@ def _api_additions(method: dict) -> str:
     return "\n".join(lines)
 
 
-def _principle_and_math(principle: str) -> tuple[str, str]:
-    """Move equation-bearing paragraphs or lift their inline formulas verbatim."""
-    if not principle:
-        return "", ""
-    split = re.search(r"\n\n(?=\$\$|\\begin\{)", principle)
-    if split:
-        start = split.start()
-        prefix = principle[:start]
-        if re.search(r"(?m)^[-*] ", prefix) or prefix.endswith((":", ",")):
-            start = principle.find("\n\n")
-        return principle[:start], principle[start:].lstrip()
-    equations = re.findall(r"(?<!\$)\$(?!\$)([^$\n]*[=\\][^$\n]*)\$(?!\$)", principle)
-    return principle, "\n\n".join(
-        f"$$\n{equation}\n$$" for equation in dict.fromkeys(equations)
-    )
-
-
 def layout_method(
     source: str, entry: dict, method: dict, declaration: dict, divergences: list[dict]
 ) -> tuple[str, list[str]]:
     sections = _sections(source)
-    release_source = current_science(method, sections)
-    raw_description = sections.pop("Description", "")
-    description = raw_description.split("\n\n", 1)[0]
-    description_details = raw_description[len(description) :].strip()
-    use = sections.pop("Appropriate uses", "")
-    purpose = description or re.split(r"(?<=\.)\s+(?=[A-Z])", use, maxsplit=1)[0]
-    if purpose and purpose[-1] not in ".!?":
-        purpose += "."
-    principle, mathematics = _principle_and_math(
-        sections.pop("Mathematical principle", "")
-    )
-    paper = sections.pop("Bibliographic source", "")
+    science = article(method["method_id"])
+    purpose = science["purpose"]
+    use = science["when_to_use"]
+    principle = science["principle"]
+    mathematics = science.get("mathematics", "")
+    paper = science.get("references") or sections.pop("Bibliographic source", "")
     if not paper:
         paper = "\n\n".join(method.get("publications") or [])
-    parameters = _parameter_table(method, entry["page"], sections.pop("Parameters", ""))
+    parameters = parameter_table(method, science.get("parameters", {}))
+    # Older checked-in Markdown retains these headings for as long as it is
+    # used as the input for binding and reference sections.
+    for heading in (
+        "Description",
+        "Appropriate uses",
+        "Mathematical principle",
+        "Limits and validation",
+        "Purpose",
+        "When to use",
+        "Principle",
+        "Mathematics",
+        "Parameters",
+        "Bibliographic source",
+    ):
+        sections.pop(heading, None)
     api = sections.pop("API and bindings", "") or sections.pop("API surface", "")
     api, _, registry = api.partition("**Registry parity references**")
     if registry:
@@ -312,9 +258,11 @@ def layout_method(
             + registry
         )
     qualification = sections.pop("Qualification", "")
-    limits = sections.pop("Limits and validation", "")
-    catalog_note = sections.pop("Catalog note", "")
-    implementation = sections.pop("Implementation", "")
+    catalog_note = sections.pop("Catalog note", "") or method.get("notes", "")
+    if catalog_note.startswith("Auto-discovered"):
+        catalog_note = ""
+    implementation = science.get("implementation") or sections.pop("Implementation", "")
+    sections.pop("Implementation", None)
     provenance = sections.pop("Sources and provenance", "")
     generic_api = sections.pop("Generated generic procedure bindings", "")
     for heading in ("Title", "Explanations", "Benchmarks"):
@@ -339,16 +287,12 @@ def layout_method(
                 "## When to use",
                 _aliases("Appropriate uses"),
                 use,
-                limits,
                 "## Principle",
                 _aliases("Explanations", "Mathematical principle"),
                 principle,
-                "## Mathematics",
-                mathematics
-                or "The mathematical procedure is described in the [principle](#principle).",
+                ("## Mathematics\n\n" + mathematics) if mathematics else "",
                 "## Parameters",
                 parameters,
-                catalog_note,
                 "## References and implementations",
                 _aliases(
                     "Bibliographic source", "Implementation", "Sources and provenance"
@@ -358,16 +302,19 @@ def layout_method(
                 _implementation_references(method, declaration, divergences),
                 implementation,
                 provenance,
-                release_source,
+                science.get("reference_notes", ""),
+                ("### Catalogue notes\n\n" + catalog_note) if catalog_note else "",
                 "## API",
                 _aliases("API and bindings", "API surface"),
                 api.strip(),
                 generic_api,
                 _api_additions(method),
-                description_details,
-                registry,
+                science.get("interface_notes", ""),
+                parameter_notes(method),
                 "## Validation",
                 _aliases("Benchmarks"),
+                science.get("validation", ""),
+                registry,
                 ("### Qualification\n\n" + qualification) if qualification else "",
                 *[
                     f"### {heading}\n\n{body}"
