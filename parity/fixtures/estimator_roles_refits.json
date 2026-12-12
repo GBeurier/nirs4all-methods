@@ -7,6 +7,10 @@
     "reference": "R 4.3.3 stats::mahalanobis with the sample covariance (cov, diagonal regularised by 1e-10 times its mean) and the qchisq(0.975, p) cutoff on the immutable estimator_roles_n4me.json training and evaluation arrays, libn4m 1.7.0+abi.2.29.0 fresh fit with default parameters. Identical mask.",
     "mask": [1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0]
   },
+  "models.ensembles.bagging_pls": {
+    "reference": "Per-member centered native SIMPLS bagging on the immutable estimator_roles_n4me.json operands and seeded profile. The historical serialized state still replays the original predictions.",
+    "predict": [0.3167489012555831, 1.9694173616104504, -1.0995134021037074, -3.2577123151189795, 1.8371790261264762, -2.581473265314232, 0.10811530066681074, 2.5226351127315043, 0.42212096469887594, 1.4055257519520787, 1.8810246143198783, 0.24102808794527708]
+  },
   "models.multiblock.o2pls": {
     "reference": "Balanced four-column orthogonal sign design, two joint directions, zero orthogonal components. The exact four-target map is (x0, 2*x1, x0+x1, x0-x1), including held-out probes outside training bounds.",
     "params": {"n_predictive": 2, "n_x_orthogonal": 0, "n_y_orthogonal": 0},
