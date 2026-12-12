@@ -103,7 +103,8 @@ n4m_status_t select_by_ipw(Context& ctx, const n4m_matrix_view_t& Xv, const n4m_
                 for (std::int64_t j = 0; j < p; ++j) Xi.at(i, j) *= z[static_cast<std::size_t>(j)];
             }
             std::vector<std::int64_t> perm;
-            st = draws.permutation(ctx, "CV segments (cvsegments sample(1:n))", n, perm);
+            st = draws.permutation(ctx, "CV segments (cvsegments sample(1:n))",
+                                   static_cast<std::size_t>(n), perm);
             if (st != N4M_OK) return st;
             const auto segs = selpls::random_segments(n, 10, perm);
             const selpls::MvrCv cv = selpls::mvr_cv(Xi, Y, params.n_components, segs);

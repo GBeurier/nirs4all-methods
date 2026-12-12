@@ -49,20 +49,6 @@ namespace {
     return intervals;
 }
 
-[[nodiscard]] std::size_t interval_length(const std::vector<std::int64_t>& intervals,
-                                          std::int64_t interval_index) noexcept {
-    return static_cast<std::size_t>(intervals[static_cast<std::size_t>(2 * interval_index + 1)]);
-}
-
-[[nodiscard]] std::size_t active_column_count(const std::vector<std::int64_t>& intervals,
-                                              const std::vector<std::int64_t>& active) noexcept {
-    std::size_t out = 0;
-    for (const std::int64_t interval_index : active) {
-        out += interval_length(intervals, interval_index);
-    }
-    return out;
-}
-
 [[nodiscard]] std::size_t minimum_column_count_for_combination(
     const std::vector<std::int64_t>& intervals,
     std::int32_t combination_size) {

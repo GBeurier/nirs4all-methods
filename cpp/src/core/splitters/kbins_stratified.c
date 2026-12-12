@@ -155,6 +155,7 @@ static double percentile_linear_sorted(const double* sorted, int64_t n,
 static n4m_status_t assign_bins(const double* y, int64_t rows,
                                  int32_t n_bins, int32_t strategy,
                                  int32_t* bin_of_sample) {
+    if (rows <= 0) return N4M_ERR_INVALID_ARGUMENT;
     if (strategy == N4M_SPLIT_KBINS_UNIFORM) {
         double ymin = y[0], ymax = y[0];
         for (int64_t i = 1; i < rows; ++i) {

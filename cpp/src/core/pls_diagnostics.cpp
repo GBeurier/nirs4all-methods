@@ -306,10 +306,10 @@ n4m_status_t pls_residual_eigenvalues(
     double norm = 0.0;
     const auto status = q_residuals_and_norm(ctx, model, X, q, norm, &residuals);
     if (status != N4M_OK) return status;
-    const auto rank = std::min(X.rows, X.cols);
+    const auto rank = static_cast<std::size_t>(std::min(X.rows, X.cols));
     std::vector<double> u(static_cast<std::size_t>(X.rows) * rank);
     std::vector<double> vt(static_cast<std::size_t>(X.cols) * rank);
-    eigenvalues.resize(static_cast<std::size_t>(rank));
+    eigenvalues.resize(rank);
     const auto svd = n4m_svd_compact(residuals.data(), X.rows, X.cols, u.data(),
                                     eigenvalues.data(), vt.data());
     if (svd != N4M_OK) {

@@ -71,7 +71,8 @@ n4m_status_t select_by_random_frog(Context& ctx, const n4m_matrix_view_t& Xv,
         for (Index i = 0; i < n; ++i) y[static_cast<std::size_t>(i)] = Y.at(i, 0);
         const Index A = params.n_components;
         std::vector<Index> perm;
-        st = draws.permutation(ctx, "initial subset (randperm(p))", p, perm);
+        st = draws.permutation(ctx, "initial subset (randperm(p))", static_cast<std::size_t>(p),
+                               perm);
         if (st != N4M_OK) return st;
         std::vector<Index> v0(perm.begin(), perm.begin() + Q0);
         Index Q = Q0;
@@ -99,7 +100,8 @@ n4m_status_t select_by_random_frog(Context& ctx, const n4m_matrix_view_t& Xv,
                 }
                 const auto k = static_cast<Index>(outside.size());
                 std::vector<Index> kperm;
-                st = draws.permutation(ctx, "candidate variables (randperm(k))", k, kperm);
+                st = draws.permutation(ctx, "candidate variables (randperm(k))", outside.size(),
+                                       kperm);
                 if (st != N4M_OK) return st;
                 std::vector<Index> temp = v0;
                 for (Index c = 0; c < std::min<Index>(3 * d, k); ++c) temp.push_back(outside[static_cast<std::size_t>(kperm[static_cast<std::size_t>(c)])]);

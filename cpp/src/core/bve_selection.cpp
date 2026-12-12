@@ -79,7 +79,8 @@ n4m_status_t vip_elimination_path(Context& ctx, const selpls::Matrix& X, const s
         return N4M_ERR_INVALID_ARGUMENT;
     }
     std::vector<std::int64_t> perm;
-    n4m_status_t st = draws.permutation(ctx, "calibration split (sample(n))", n, perm);
+    n4m_status_t st =
+        draws.permutation(ctx, "calibration split (sample(n))", static_cast<std::size_t>(n), perm);
     if (st != N4M_OK) return st;
     std::vector<std::int64_t> cal(perm.begin(), perm.begin() + K), test;
     {

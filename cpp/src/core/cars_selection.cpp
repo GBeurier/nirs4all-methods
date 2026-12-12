@@ -48,7 +48,8 @@ n4m_status_t select_by_cars(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
                           "in {0, 1, 2}, >= 2 variables and >= 4 rows");
             return N4M_ERR_INVALID_ARGUMENT;
         }
-        std::vector<double> y(static_cast<std::size_t>(m));
+        const auto n_rows = static_cast<std::size_t>(m);
+        std::vector<double> y(n_rows);
         for (Index i = 0; i < m; ++i) y[static_cast<std::size_t>(i)] = Y.at(i, 0);
         const Index A = std::min({m, p, static_cast<Index>(params.n_components)});
         const double b = std::log(1.0 / (2.0 / static_cast<double>(p))) / (params.n_runs - 1);
@@ -60,7 +61,7 @@ n4m_status_t select_by_cars(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
         std::vector<double> ratio(runs);
         for (std::size_t it = 0; it < runs; ++it) {
             std::vector<Index> perm;
-            st = draws.permutation(ctx, "Monte Carlo sampling (randperm(m))", m, perm);
+            st = draws.permutation(ctx, "Monte Carlo sampling (randperm(m))", n_rows, perm);
             if (st != N4M_OK) return st;
             std::vector<Index> cal(perm.begin(), perm.begin() + Q);
             const Matrix Xcal = selpls::select_columns(selpls::select_rows(X, cal), vsel);
@@ -104,7 +105,7 @@ n4m_status_t select_by_cars(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
             }
             std::vector<Index> perm;
             if (params.order == 1) {
-                st = draws.permutation(ctx, "plscv row order (randperm(m))", m, perm);
+                st = draws.permutation(ctx, "plscv row order (randperm(m))", n_rows, perm);
                 if (st != N4M_OK) return st;
             }
             const selpls::LibPlsCv cv = selpls::libpls_cv(selpls::select_columns(X, cols), y, A,

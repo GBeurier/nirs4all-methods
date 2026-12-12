@@ -497,9 +497,10 @@ void test_vip_sr_plsvarsel() {
             const std::string where = std::string(s.tag) + " A=" + std::to_string(a);
             std::vector<double> got;
             N4M_TEST_REQUIRE(variable_scores(f, x, 3, 0, got) == N4M_OK);
-            expect_close(where + " VIP vs plsVarSel", got, vip_want[a - 1], 1e-12);
+            const auto component_index = static_cast<std::size_t>(a - 1);
+            expect_close(where + " VIP vs plsVarSel", got, vip_want[component_index], 1e-12);
             N4M_TEST_REQUIRE(variable_scores(f, x, 3, 2, got) == N4M_OK);
-            expect_close(where + " SR vs plsVarSel", got, sr_want[a - 1], 1e-12);
+            expect_close(where + " SR vs plsVarSel", got, sr_want[component_index], 1e-12);
         }
     }
 }

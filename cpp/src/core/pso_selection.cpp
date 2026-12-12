@@ -189,18 +189,6 @@ namespace {
     return N4M_OK;
 }
 
-// Mask -> sorted index list (used to feed subset_rmse and the gbest export).
-void mask_to_indices(const std::vector<std::uint8_t>& mask,
-                     std::vector<std::int64_t>& out) {
-    out.clear();
-    out.reserve(mask.size());
-    for (std::size_t d = 0; d < mask.size(); ++d) {
-        if (mask[d] != 0U) {
-            out.push_back(static_cast<std::int64_t>(d));
-        }
-    }
-}
-
 // Declared repair (not part of the binary PSO of Kennedy & Eberhart 1997):
 // a position selecting fewer than `min_active` variables gets
 // min_active - count further variables, drawn uniformly without

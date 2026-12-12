@@ -212,7 +212,8 @@ double student_t_upper(double t, double df) noexcept {
     const double x = df / (df + t2), y = t2 / (df + t2);
     const double half =
         0.5 * beta_tail(0.5 * df, 0.5, x, y, std::log(df) - std::log(df + t2),
-                        t2 > 0.0 ? std::log(t2) - std::log(df + t2) : -INFINITY);
+                        t2 > 0.0 ? std::log(t2) - std::log(df + t2)
+                                 : -std::numeric_limits<double>::infinity());
     return t >= 0.0 ? half : 1.0 - half;
 }
 

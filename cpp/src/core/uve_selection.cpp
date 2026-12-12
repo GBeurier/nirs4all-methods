@@ -22,7 +22,6 @@
 
 namespace {
 
-constexpr std::uint64_t kSplitMixGolden = 0x9E3779B97F4A7C15ull;
 constexpr double kDoubleUnit = 1.0 / 9007199254740992.0;  // 2^-53.
 
 [[nodiscard]] std::size_t idx(std::size_t row, std::size_t cols, std::size_t col) noexcept {
@@ -144,14 +143,6 @@ constexpr double kDoubleUnit = 1.0 / 9007199254740992.0;  // 2^-53.
         return N4M_ERR_INVALID_ARGUMENT;
     }
     return N4M_OK;
-}
-
-[[nodiscard]] std::uint64_t splitmix64_next(std::uint64_t& state) noexcept {
-    state += kSplitMixGolden;
-    std::uint64_t z = state;
-    z = (z ^ (z >> 30U)) * UINT64_C(0xBF58476D1CE4E5B9);
-    z = (z ^ (z >> 27U)) * UINT64_C(0x94D049BB133111EB);
-    return z ^ (z >> 31U);
 }
 
 // Centner et al. (1996): the artificial variables are uniform on [0, 1]

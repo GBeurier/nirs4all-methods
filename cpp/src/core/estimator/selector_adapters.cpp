@@ -293,15 +293,6 @@ std::int32_t i32(std::int64_t v) {
     return static_cast<std::int32_t>(v);
 }
 
-// Size parameters whose 0 means "n_components" / "n_features".
-std::int32_t or_components(const Params& p, const char* name) {
-    const std::int64_t v = p.get_int(name);
-    return i32(v == 0 ? p.get_int("n_components") : v);
-}
-std::int32_t or_features(const Params& p, const char* name, const FitInputs& in) {
-    const std::int64_t v = p.get_int(name);
-    return i32(v == 0 ? in.X->cols : v);
-}
 std::uint64_t u64(const Params& p, const char* name) {
     return static_cast<std::uint64_t>(p.get_int(name));
 }

@@ -3312,9 +3312,8 @@ n4m_status_t n4m::core::pls_diagnostics_result(
         std::vector<double> dmodx;
         bool reference_degenerate = false;
         if (residual_scale == PlsResidualScale::orthogonal_distance) {
-            dmodx.resize(q.size());
-            std::transform(q.begin(), q.end(), dmodx.begin(),
-                           [](double value) { return std::sqrt(value); });
+            dmodx.reserve(q.size());
+            for (double value : q) dmodx.push_back(std::sqrt(value));
         } else {
             s = ::n4m::core::pls_dmodx(
                 *as_core(ctx), m, *X, X_reference, dmodx, reference_degenerate);

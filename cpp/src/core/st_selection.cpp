@@ -214,7 +214,8 @@ n4m_status_t select_by_st(Context& ctx, const n4m_matrix_view_t& Xv, const n4m_m
             return N4M_ERR_INVALID_ARGUMENT;
         }
         std::vector<std::int64_t> perm;
-        st = draws.permutation(ctx, "CV segments (cvsegments sample(1:n))", n, perm);
+        st = draws.permutation(ctx, "CV segments (cvsegments sample(1:n))",
+                               static_cast<std::size_t>(n), perm);
         if (st == N4M_OK) st = draws.finish(ctx);
         if (st != N4M_OK) return st;
         const auto segs = selpls::random_segments(n, params.n_segments, perm);

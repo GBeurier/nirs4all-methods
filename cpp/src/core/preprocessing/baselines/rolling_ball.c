@@ -159,7 +159,7 @@ static void moving_avg(const double* src, double* dst, int64_t n, int32_t fixed_
                 const double midpoint = (double)n + ((double)after - 1.0) / 2.0;
                 sum += (double)after * (right.mean + right.slope * (midpoint - right.midpoint));
             }
-            dst[i] = sum / (2.0 * w + 1.0);
+            dst[i] = sum / (2.0 * (double)w + 1.0);
         } else {
             dst[i] = sum / (double)(hi - lo + 1);
         }

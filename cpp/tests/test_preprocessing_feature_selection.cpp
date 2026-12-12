@@ -435,8 +435,8 @@ void test_iriv_select_v2() {
         y[static_cast<std::size_t>(i)] =
             2.0 * x[static_cast<std::size_t>(i * p + 1)] - x[static_cast<std::size_t>(i * p + 4)];
     }
-    n4m_matrix_view_t X{x.data(), n, p, p, 1, N4M_DTYPE_F64};
-    n4m_matrix_view_t Y{y.data(), n, 1, 1, 1, N4M_DTYPE_F64};
+    n4m_matrix_view_t X{x.data(), n, p, p, 1, N4M_DTYPE_F64, 0};
+    n4m_matrix_view_t Y{y.data(), n, 1, 1, 1, N4M_DTYPE_F64, 0};
     n4m_context_t* ctx = nullptr;
     N4M_TEST_REQUIRE(n4m_context_create(&ctx) == N4M_OK);
     n4m_method_result_t* mr = nullptr;
@@ -459,7 +459,7 @@ void test_iriv_select_v2() {
     N4M_TEST_REQUIRE(cols == total);
     n4m_method_result_destroy(mr);
     mr = nullptr;
-    n4m_matrix_view_t X4{x.data(), n, 4, p, 1, N4M_DTYPE_F64};
+    n4m_matrix_view_t X4{x.data(), n, 4, p, 1, N4M_DTYPE_F64, 0};
     N4M_TEST_REQUIRE(n4m_feature_selection_iriv_select_v2(ctx, &X4, &Y, 4, 4, 0, 11, &mr) ==
                      N4M_ERR_INVALID_ARGUMENT);
     N4M_TEST_REQUIRE(mr == nullptr);
@@ -484,12 +484,12 @@ void test_spa_selection_v2() {
                                          x[static_cast<std::size_t>(i * p + 5)] +
                                          0.02 * std::cos(static_cast<double>(3 * i));
     }
-    n4m_matrix_view_t X{x.data(), n, p, p, 1, N4M_DTYPE_F64};
-    n4m_matrix_view_t Y{y.data(), n, 1, 1, 1, N4M_DTYPE_F64};
-    n4m_matrix_view_t Xc{x.data(), 12, p, p, 1, N4M_DTYPE_F64};
-    n4m_matrix_view_t Yc{y.data(), 12, 1, 1, 1, N4M_DTYPE_F64};
-    n4m_matrix_view_t Xv{x.data() + 12 * p, 4, p, p, 1, N4M_DTYPE_F64};
-    n4m_matrix_view_t Yv{y.data() + 12, 4, 1, 1, 1, N4M_DTYPE_F64};
+    n4m_matrix_view_t X{x.data(), n, p, p, 1, N4M_DTYPE_F64, 0};
+    n4m_matrix_view_t Y{y.data(), n, 1, 1, 1, N4M_DTYPE_F64, 0};
+    n4m_matrix_view_t Xc{x.data(), 12, p, p, 1, N4M_DTYPE_F64, 0};
+    n4m_matrix_view_t Yc{y.data(), 12, 1, 1, 1, N4M_DTYPE_F64, 0};
+    n4m_matrix_view_t Xv{x.data() + 12 * p, 4, p, p, 1, N4M_DTYPE_F64, 0};
+    n4m_matrix_view_t Yv{y.data() + 12, 4, 1, 1, 1, N4M_DTYPE_F64, 0};
     n4m_context_t* ctx = nullptr;
     N4M_TEST_REQUIRE(n4m_context_create(&ctx) == N4M_OK);
     auto check = [&](n4m_method_result_t* mr, int64_t m_min, int64_t m_max) {
@@ -550,8 +550,8 @@ void test_itoolbox_interval_selectors() {
                                          x[static_cast<std::size_t>(i * p + 7)] +
                                          0.01 * std::cos(static_cast<double>(i));
     }
-    n4m_matrix_view_t X{x.data(), n, p, p, 1, N4M_DTYPE_F64};
-    n4m_matrix_view_t Y{y.data(), n, 1, 1, 1, N4M_DTYPE_F64};
+    n4m_matrix_view_t X{x.data(), n, p, p, 1, N4M_DTYPE_F64, 0};
+    n4m_matrix_view_t Y{y.data(), n, 1, 1, 1, N4M_DTYPE_F64, 0};
     n4m_context_t* ctx = nullptr;
     n4m_config_t* cfg = nullptr;
     n4m_validation_plan_t* plan = nullptr;
@@ -620,8 +620,8 @@ void test_plsvarsel_selectors_v2() {
         y[static_cast<std::size_t>(i)] = x[static_cast<std::size_t>(i * p + 2)] -
                                          0.5 * x[static_cast<std::size_t>(i * p + 9)];
     }
-    n4m_matrix_view_t X{x.data(), n, p, p, 1, N4M_DTYPE_F64};
-    n4m_matrix_view_t Y{y.data(), n, 1, 1, 1, N4M_DTYPE_F64};
+    n4m_matrix_view_t X{x.data(), n, p, p, 1, N4M_DTYPE_F64, 0};
+    n4m_matrix_view_t Y{y.data(), n, 1, 1, 1, N4M_DTYPE_F64, 0};
     n4m_context_t* ctx = nullptr;
     N4M_TEST_REQUIRE(n4m_context_create(&ctx) == N4M_OK);
     n4m_method_result_t* res = nullptr;

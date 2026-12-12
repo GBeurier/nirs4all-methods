@@ -69,7 +69,7 @@ n4m_status_t select_by_scars(Context& ctx, const n4m_matrix_view_t& Xv,
                 const Matrix Xcal = selpls::select_columns(selpls::select_rows(X, cal), vsel);
                 for (Index i = 0; i < n_sam; ++i) ycal[sz(i)] = y[sz(cal[sz(i)])];
                 const selpls::LibPls fit = selpls::libpls_fit(Xcal, ycal, A, params.pretreatment);
-                std::copy_n(fit.regcoef_original.begin(), q, B.begin() + s * q);
+                std::copy_n(fit.regcoef_original.begin(), q, B.data() + sz(s) * q);
             }
             double* c = stability.data() + it * sz(p);
             for (std::size_t k = 0; k < q; ++k) {

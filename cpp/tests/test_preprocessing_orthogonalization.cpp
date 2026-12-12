@@ -280,48 +280,48 @@ void verify_epo_parity() {
             // delta inline (matching the n4m engine bit-for-bit):
             //   B[j] = (dc · Xc[:, j]) / (dc · dc)
             //   out  = X - outer(dc, B)
-            const std::int64_t rows = fx.fit_rows;
-            const std::int64_t cols = fx.fit_cols;
+            const auto rows = static_cast<std::size_t>(fx.fit_rows);
+            const auto cols = static_cast<std::size_t>(fx.fit_cols);
             std::vector<double> X = fx.fit_input;
-            std::vector<double> X_mean(static_cast<std::size_t>(cols), 0.0);
+            std::vector<double> X_mean(cols, 0.0);
             double d_mean = 0.0;
             if (scale) {
-                for (std::int64_t j = 0; j < cols; ++j) {
+                for (std::size_t j = 0; j < cols; ++j) {
                     double s = 0.0;
-                    for (std::int64_t i = 0; i < rows; ++i) {
-                        s += X[static_cast<std::size_t>(i) * static_cast<std::size_t>(cols)
+                    for (std::size_t i = 0; i < rows; ++i) {
+                        s += X[static_cast<std::size_t>(i) * cols
                               + static_cast<std::size_t>(j)];
                     }
                     X_mean[static_cast<std::size_t>(j)] = s / static_cast<double>(rows);
                 }
-                for (std::int64_t i = 0; i < rows; ++i)
-                    d_mean += d_fit[static_cast<std::size_t>(i)];
+                for (std::size_t i = 0; i < rows; ++i)
+                    d_mean += d_fit[i];
                 d_mean /= static_cast<double>(rows);
             }
             double dd = 0.0;
-            for (std::int64_t i = 0; i < rows; ++i) {
-                const double e = d_fit[static_cast<std::size_t>(i)] - d_mean;
+            for (std::size_t i = 0; i < rows; ++i) {
+                const double e = d_fit[i] - d_mean;
                 dd += e * e;
             }
-            std::vector<double> B(static_cast<std::size_t>(cols), 0.0);
-            for (std::int64_t j = 0; j < cols; ++j) {
+            std::vector<double> B(cols, 0.0);
+            for (std::size_t j = 0; j < cols; ++j) {
                 double s = 0.0;
-                for (std::int64_t i = 0; i < rows; ++i) {
-                    const double xc = X[static_cast<std::size_t>(i) * static_cast<std::size_t>(cols)
+                for (std::size_t i = 0; i < rows; ++i) {
+                    const double xc = X[static_cast<std::size_t>(i) * cols
                                        + static_cast<std::size_t>(j)]
                                       - X_mean[static_cast<std::size_t>(j)];
-                    const double dc = d_fit[static_cast<std::size_t>(i)] - d_mean;
+                    const double dc = d_fit[i] - d_mean;
                     s += dc * xc;
                 }
                 B[static_cast<std::size_t>(j)] = s / dd;
             }
             std::vector<double> out(X.size(), 0.0);
-            for (std::int64_t i = 0; i < rows; ++i) {
-                const double dc = d_fit[static_cast<std::size_t>(i)] - d_mean;
-                for (std::int64_t j = 0; j < cols; ++j) {
-                    out[static_cast<std::size_t>(i) * static_cast<std::size_t>(cols)
+            for (std::size_t i = 0; i < rows; ++i) {
+                const double dc = d_fit[i] - d_mean;
+                for (std::size_t j = 0; j < cols; ++j) {
+                    out[static_cast<std::size_t>(i) * cols
                         + static_cast<std::size_t>(j)] =
-                        X[static_cast<std::size_t>(i) * static_cast<std::size_t>(cols)
+                        X[static_cast<std::size_t>(i) * cols
                           + static_cast<std::size_t>(j)]
                       - dc * B[static_cast<std::size_t>(j)];
                 }
@@ -332,38 +332,38 @@ void verify_epo_parity() {
             // with p = B / ||B|| the regression direction (nirs4all SDK EPO
             // since 1.4.1). The frozen 0.8.x fixture output was the identity;
             // the expectation is formed here from the fixture inputs.
-            const std::int64_t rows = fx.fit_rows;
-            const std::int64_t cols = fx.fit_cols;
-            const auto at = [cols](std::int64_t i, std::int64_t j) {
-                return static_cast<std::size_t>(i * cols + j);
+            const auto rows = static_cast<std::size_t>(fx.fit_rows);
+            const auto cols = static_cast<std::size_t>(fx.fit_cols);
+            const auto at = [cols](std::size_t i, std::size_t j) {
+                return i * cols + j;
             };
-            std::vector<double> m(static_cast<std::size_t>(cols), 0.0);
+            std::vector<double> m(cols, 0.0);
             double d_mean = 0.0;
             if (scale) {
-                for (std::int64_t i = 0; i < rows; ++i) {
-                    for (std::int64_t j = 0; j < cols; ++j) m[j] += fx.fit_input[at(i, j)];
-                    d_mean += d_fit[static_cast<std::size_t>(i)];
+                for (std::size_t i = 0; i < rows; ++i) {
+                    for (std::size_t j = 0; j < cols; ++j) m[j] += fx.fit_input[at(i, j)];
+                    d_mean += d_fit[i];
                 }
                 for (double& v : m) v /= static_cast<double>(rows);
                 d_mean /= static_cast<double>(rows);
             }
-            std::vector<double> b(static_cast<std::size_t>(cols), 0.0);
+            std::vector<double> b(cols, 0.0);
             double norm = 0.0;
-            for (std::int64_t j = 0; j < cols; ++j) {
-                for (std::int64_t i = 0; i < rows; ++i) {
-                    b[j] += (d_fit[static_cast<std::size_t>(i)] - d_mean) *
+            for (std::size_t j = 0; j < cols; ++j) {
+                for (std::size_t i = 0; i < rows; ++i) {
+                    b[j] += (d_fit[i] - d_mean) *
                             (fx.fit_input[at(i, j)] - m[j]);
                 }
                 norm += b[j] * b[j];
             }
             norm = std::sqrt(norm);
             std::vector<double> expected(fx.input.size(), 0.0);
-            for (std::int64_t i = 0; i < fx.rows; ++i) {
+            for (std::size_t i = 0; i < static_cast<std::size_t>(fx.rows); ++i) {
                 double score = 0.0;
-                for (std::int64_t j = 0; j < cols; ++j) {
+                for (std::size_t j = 0; j < cols; ++j) {
                     score += (fx.input[at(i, j)] - m[j]) * b[j] / norm;
                 }
-                for (std::int64_t j = 0; j < cols; ++j) {
+                for (std::size_t j = 0; j < cols; ++j) {
                     expected[at(i, j)] = fx.input[at(i, j)] - score * b[j] / norm;
                 }
             }

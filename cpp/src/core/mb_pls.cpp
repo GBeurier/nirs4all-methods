@@ -209,7 +209,8 @@ void resize_fill(std::vector<double>& values, std::size_t n, double fill) {
         if (weighting == MbBlockWeight::sqrt_width) divisor = std::sqrt(static_cast<double>(width));
         if (weighting == MbBlockWeight::sum_squares) divisor = block_sumsq;
         if (weighting == MbBlockWeight::uniform_inertia)
-            divisor = std::sqrt(block_sumsq * (static_cast<double>(n_blocks) / rows));
+            divisor = std::sqrt(
+                block_sumsq * (static_cast<double>(n_blocks) / static_cast<double>(rows)));
         if (!(divisor > 0.0) || !std::isfinite(divisor)) {
             ctx.set_errorf("MB-PLS block %zu has undefined scaling", block + 1);
             return N4M_ERR_NUMERICAL_FAILURE;
