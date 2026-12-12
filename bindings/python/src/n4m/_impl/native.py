@@ -8805,12 +8805,14 @@ def robust_pls(
     max_irls_iter: int = 5,
     n_components: int = 2,
     center_x: bool | None = None,
-    scale_x: bool | None = None,
+    scale_x: bool | None = False,
     center_y: bool | None = None,
-    scale_y: bool | None = None,
+    scale_y: bool | None = False,
 ) -> dict[str, np.ndarray | float]:
-    """Fit native robust PLS with integral int32 options.
+    """Fit partial robust M-regression with median centring and no scaling by default.
 
+    Each enabled scale flag divides the training columns by their R-compatible
+    MAD. The result includes the fitted scales and coefficients in input units.
     Boolean and nonintegral options raise TypeError; options outside signed
     int32 raise ValueError before native allocation. Representable option
     domains, including nonpositive iteration defaults, remain native-owned.
@@ -8825,13 +8827,13 @@ def robust_pls(
         y,
         ctypes.c_double(float(huber_k)),
         ctypes.c_int32(max_irls_iter),
-        matrices=("coefficients", "predictions", "x_mean", "y_mean"),
+        matrices=("coefficients", "predictions", "x_mean", "y_mean", "x_scale", "y_scale"),
         scalars=("rmse", "huber_k"),
         n_components=n_components,
         center_x=center_x,
-        scale_x=scale_x,
+        scale_x=False if scale_x is None else scale_x,
         center_y=center_y,
-        scale_y=scale_y,
+        scale_y=False if scale_y is None else scale_y,
     )
 
 

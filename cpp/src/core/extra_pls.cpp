@@ -1661,22 +1661,33 @@ n4m_status_t fit_partial_robust_m(Context& ctx,
         ctx.set_error("n_components must yield at least one latent direction");
         return N4M_ERR_INVALID_ARGUMENT;
     }
-    // Per-column median of X (mx) and scalar median of y (my).
+    // R's mad() always measures absolute deviations from the column median.
+    // The centring flags only control the offsets applied to the data.
+    auto mad = [](std::vector<double> values, double median) {
+        for (double& value : values) value = std::fabs(value - median);
+        return detail::guarded_scale(1.4826 * r_median(std::move(values)));
+    };
     std::vector<double> mx(p, 0.0);
-    std::vector<double> col_buf(n, 0.0);
+    std::vector<double> sx(p, 1.0);
+    std::vector<double> column(n, 0.0);
     for (std::size_t f = 0; f < p; ++f) {
-        for (std::size_t r = 0; r < n; ++r) col_buf[r] = X_buf[r * p + f];
-        mx[f] = r_median(col_buf);
+        for (std::size_t r = 0; r < n; ++r) column[r] = X_buf[r * p + f];
+        const double median = (cfg.center_x != 0 || cfg.scale_x != 0) ? r_median(column) : 0.0;
+        if (cfg.center_x != 0) mx[f] = median;
+        if (cfg.scale_x != 0) sx[f] = mad(column, median);
     }
     std::vector<double> y_vec(n);
     for (std::size_t r = 0; r < n; ++r) y_vec[r] = Y_buf[r];
-    const double my = r_median(y_vec);
-    // Xmc = X - mx ; ymc = y - my
+    const double y_median = (cfg.center_y != 0 || cfg.scale_y != 0) ? r_median(y_vec) : 0.0;
+    const double my = cfg.center_y != 0 ? y_median : 0.0;
+    const double sy = cfg.scale_y != 0 ? mad(y_vec, y_median) : 1.0;
+    for (double& v : y_vec) v -= my;
+    // Xmc = (X - mx) / sx ; ymc = (y - my) / sy
     std::vector<double> Xmc(n * p, 0.0);
     std::vector<double> ymc(n, 0.0);
     for (std::size_t r = 0; r < n; ++r) {
-        for (std::size_t f = 0; f < p; ++f) Xmc[r * p + f] = X_buf[r * p + f] - mx[f];
-        ymc[r] = Y_buf[r] - my;
+        for (std::size_t f = 0; f < p; ++f) Xmc[r * p + f] = (X_buf[r * p + f] - mx[f]) / sx[f];
+        ymc[r] = y_vec[r] / sy;
     }
     // Initial weights from leverage-on-Xmc and |ymc|.
     std::vector<double> wx(n, 0.0);
@@ -1769,8 +1780,8 @@ n4m_status_t fit_partial_robust_m(Context& ctx,
         }
         // mt := per-column median of T
         for (std::size_t k = 0; k < a; ++k) {
-            for (std::size_t r = 0; r < n; ++r) col_buf[r] = T_scores[r * a + k];
-            mt[k] = r_median(col_buf);
+            for (std::size_t r = 0; r < n; ++r) column[r] = T_scores[r * a + k];
+            mt[k] = r_median(column);
         }
         // dt := T - mt with R's column-major recycling broadcast bug:
         //   dt[i, j] = T[i, j] - mt[((i + j*n) mod a)]
@@ -1809,21 +1820,29 @@ n4m_status_t fit_partial_robust_m(Context& ctx,
         refresh_Xw_yw();
         ++loops;
     }
-    // Intercept = median(y - X @ coef).
-    std::vector<double> resid(n, 0.0);
-    for (std::size_t r = 0; r < n; ++r) {
-        double s = 0.0;
-        for (std::size_t f = 0; f < p; ++f) s += X_buf[r * p + f] * coef[f];
-        resid[r] = Y_buf[r] - s;
-    }
-    const double b0 = r_median(resid);
+    // Fold the training scales into the coefficients for affine prediction.
+    for (std::size_t f = 0; f < p; ++f) coef[f] *= sy / sx[f];
     // Pack results: predict_from_coefficients computes
-    //   pred = y_mean + (X - x_mean) @ coef
-    // PRM's prediction is `X @ coef + b0`, so set x_mean = 0 and y_mean = b0.
+    //   pred = y_mean + (X - x_mean) @ coef.
+    // With a centred response PRM predicts `X @ coef + b0`, b0 =
+    // median(y - X @ coef), so x_mean = 0 and y_mean = b0. Without one the
+    // model has no intercept: pred = (X - mx) @ coef.
     out.x_mean.assign(p, 0.0);
-    out.y_mean.assign(1, b0);
-    out.coefficients.assign(p, 0.0);
-    for (std::size_t f = 0; f < p; ++f) out.coefficients[f] = coef[f];
+    out.y_mean.assign(1, 0.0);
+    if (cfg.center_y != 0) {
+        std::vector<double> resid(n, 0.0);
+        for (std::size_t r = 0; r < n; ++r) {
+            double s = 0.0;
+            for (std::size_t f = 0; f < p; ++f) s += X_buf[r * p + f] * coef[f];
+            resid[r] = Y_buf[r] - s;
+        }
+        out.y_mean[0] = r_median(resid);
+    } else {
+        out.x_mean = mx;
+    }
+    out.coefficients = std::move(coef);
+    out.x_scale = std::move(sx);
+    out.y_scale = {sy};
     out.n_features = static_cast<std::int32_t>(p);
     out.n_targets = 1;
     out.n_components = static_cast<std::int32_t>(a);

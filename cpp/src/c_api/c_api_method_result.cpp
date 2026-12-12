@@ -1591,6 +1591,11 @@ N4M_API n4m_status_t n4m_estimators_robust_pls_fit(
         pack_weighted_result(*handle, res, *X, *Y);
         handle->set_scalar("huber_k", huber_k);
         handle->set_scalar("affine_predictor", 1.0);
+        if (!res.x_scale.empty()) {
+            handle->set_double_matrix("x_scale", std::move(res.x_scale), 1, res.n_features);
+            handle->set_double_matrix("y_scale", std::move(res.y_scale), 1, res.n_targets);
+            handle->preserve_affine_scales = true;
+        }
 
         *out_result = handle.release();
         return N4M_OK;

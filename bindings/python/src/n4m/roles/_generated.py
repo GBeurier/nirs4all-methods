@@ -3617,9 +3617,9 @@ class RobustPLS(NativeRegressor):
         huber_k=1.345,
         max_irls_iter=5,
         center_x=True,
-        scale_x=True,
+        scale_x=False,
         center_y=True,
-        scale_y=True,
+        scale_y=False,
     ) -> None:
         self.n_components = n_components
         self.huber_k = huber_k

@@ -212,6 +212,25 @@ def affine_reference(result: dict, X: np.ndarray) -> np.ndarray:
     ).ravel()
 
 
+def test_robust_pls_mad_scaling_survives_export(data):
+    X, y, X_test, _, _ = data
+    X = X.copy()
+    X[:-1, 0] = 3.0  # Zero MAD even though the column has nonzero variance.
+    x_scale = 1.4826 * np.median(np.abs(X - np.median(X, axis=0)), axis=0)
+    assert x_scale[0] == 0
+    x_scale[0] = 1.0
+    y_scale = 1.4826 * np.median(np.abs(y - np.median(y)))
+
+    reference = native.robust_pls(X / x_scale, y / y_scale)
+    expected = y_scale * affine_reference(reference, X_test / x_scale)
+    estimator = roles.RobustPLS(scale_x=True, scale_y=True).fit(X, y)
+    np.testing.assert_array_equal(estimator.fit_result_["x_scale"], x_scale[None, :])
+    np.testing.assert_array_equal(estimator.fit_result_["y_scale"], [[y_scale]])
+    np.testing.assert_allclose(estimator.predict(X_test), expected, atol=1e-12, rtol=1e-10)
+    restored = roles.RobustPLS.from_n4me(estimator.to_n4me())
+    np.testing.assert_array_equal(restored.predict(X_test), estimator.predict(X_test))
+
+
 # The generic estimators reproduce the existing n4m Python entry points with
 # the same (manifest) defaults.
 REFERENCES = [

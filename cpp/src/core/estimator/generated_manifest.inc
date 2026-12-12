@@ -1350,9 +1350,9 @@ const std::int64_t kDefault_models_regularized_robust_pls_n_components[] = {2};
 const double kDefault_models_regularized_robust_pls_huber_k[] = {1.345};
 const std::int64_t kDefault_models_regularized_robust_pls_max_irls_iter[] = {5};
 const std::int64_t kDefault_models_regularized_robust_pls_center_x[] = {1};
-const std::int64_t kDefault_models_regularized_robust_pls_scale_x[] = {1};
+const std::int64_t kDefault_models_regularized_robust_pls_scale_x[] = {0};
 const std::int64_t kDefault_models_regularized_robust_pls_center_y[] = {1};
-const std::int64_t kDefault_models_regularized_robust_pls_scale_y[] = {1};
+const std::int64_t kDefault_models_regularized_robust_pls_scale_y[] = {0};
 const ParamSpec kParams_models_regularized_robust_pls[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_regularized_robust_pls_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"huber_k", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_models_regularized_robust_pls_huber_k, 1, 0.0, kNaN, nullptr, 0, false, false},

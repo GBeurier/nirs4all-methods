@@ -30,8 +30,9 @@ bindings:
     module: "n4m.estimators.regression.robust"
     class: "robust_pls"
     legacy_aliases: []
-publications: []
-notes: "Added in Phase-B ABI reconciliation - exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md). Python binding refined during AOM/moment product integration as a function-only linear PLS variant."
+publications:
+  - "https://doi.org/10.1016/j.chemolab.2005.04.007"
+notes: "Partial robust M-regression (Serneels et al. 2005). The preprocessing defaults match chemometrics::prm(opt='median') with median centring and no scaling. When scale_* is set, each training column is divided by its MAD as defined by R mad(). The legacy option runs Huber IRLS over weighted PLS."
 c_surface:
   - "n4m_estimators_robust_pls_fit"
 estimator:
@@ -59,13 +60,13 @@ estimator:
       default: true
     - name: "scale_x"
       type: "bool"
-      default: true
+      default: false
     - name: "center_y"
       type: "bool"
       default: true
     - name: "scale_y"
       type: "bool"
-      default: true
+      default: false
 fq_name: "n4m.estimators.regression.robust.robust_pls"
 leaf: "robust_pls"
 legacy_ids:

@@ -38,6 +38,9 @@ struct MethodResult {
     // Named scalars (any double-valued metric / counter).
     std::unordered_map<std::string, double> scalars;
 
+    // These results retain training scales as metadata on affine promotion.
+    bool preserve_affine_scales{false};
+
     void set_double_matrix(const std::string& name,
                            std::vector<double> values,
                            std::int64_t rows, std::int64_t cols) {

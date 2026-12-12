@@ -581,7 +581,7 @@ class NativeWeightedPLSRegressor(_NativeDirectMomentRegressor):
 
 
 class NativeRobustPLSRegressor(_NativeDirectMomentRegressor):
-    """Sklearn-style wrapper for native robust PLS."""
+    """Partial robust M-regression with median centring and optional MAD scaling."""
 
     _method_name = "robust_pls"
     _diagnostic_scalar_keys = ("huber_k",)
@@ -593,9 +593,9 @@ class NativeRobustPLSRegressor(_NativeDirectMomentRegressor):
         max_irls_iter: int = 5,
         n_components: int = 2,
         center_x: bool | None = None,
-        scale_x: bool | None = None,
+        scale_x: bool | None = False,
         center_y: bool | None = None,
-        scale_y: bool | None = None,
+        scale_y: bool | None = False,
     ) -> None:
         self.huber_k = float(huber_k)
         self.max_irls_iter = max_irls_iter

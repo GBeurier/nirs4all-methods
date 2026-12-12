@@ -1174,6 +1174,9 @@ def _robust_pls_pls4all(ctx, cfg, X, Y, *, n_components, huber_k,
     cfg.n_components = n_components
     cfg.center_x = True
     cfg.center_y = True
+    # chemometrics::prm centres with medians and does not scale.
+    cfg.scale_x = False
+    cfg.scale_y = False
     # Default robust_pls now runs Partial Robust M-regression (Serneels et al.
     # 2005) matching R `chemometrics::prm(..., opt='median', usesvd=FALSE)`.
     # `huber_k` is reinterpreted as PRM's Fair-weight tuning constant
@@ -6290,31 +6293,44 @@ class RosaNumPyReference(ReferenceAdapter):
 # ---- Additional adapters for paper_only methods backed by installed libs ----
 
 class _RobustPlsChemometricsReference(RAdapter):
-    """R `chemometrics::prm` — Partial Robust M-regression (Serneels et al.
-    2005). pls4all's robust_pls uses Huber IRLS over weighted SIMPLS;
-    chemometrics::prm uses M-estimator weights on SIMPLS. Same family,
-    different weight function; tolerance loosened."""
+    """R `chemometrics::prm` (Serneels et al. 2005) with median centring."""
 
     library_name = "chemometrics"
     library_version = "1.4.4"
-    notes = ("R `chemometrics::prm` (Partial Robust M-regression). pls4all "
-             "uses Huber IRLS over weighted SIMPLS; this is an M-estimator "
-             "variant from the same family. Predictions diverge by O(0.5).")
+    notes = "R `chemometrics::prm` (Partial Robust M-regression) with median centring."
 
-    def __init__(self, n_components: int) -> None:
+    def __init__(
+        self, n_components: int, *, scale_x: bool = False, scale_y: bool = False,
+        include_coefficients: bool = False,
+    ) -> None:
         super().__init__()
         self._k = int(n_components)
+        self._scale_x = scale_x
+        self._scale_y = scale_y
+        self._include_coefficients = include_coefficients
 
     def _r_script(self, x_path, y_path, pred_path, x_predict_path, n, p, q):
+        x_scale = "apply(X, 2L, mad)" if self._scale_x else "rep(1, ncol(X))"
+        y_scale = "mad(Y)" if self._scale_y else "1"
+        append_coefficients = (
+            "output <- c(output, as.numeric(fit$coef) * sy / sx)"
+            if self._include_coefficients
+            else ""
+        )
         return f"""
 pdf(NULL)
 suppressPackageStartupMessages(library(chemometrics))
 X <- as.matrix(read.csv('{x_path}', header=FALSE))
 Y <- as.numeric(scan('{y_path}', quiet=TRUE))
 Xn <- as.matrix(read.csv('{x_predict_path}', header=FALSE))
-fit <- prm(X, Y, a={self._k}, opt='median', usesvd=FALSE)
-preds <- as.numeric(Xn %*% fit$coef + fit$intercept)
-write.table(matrix(preds, ncol=1), file='{pred_path}',
+sx <- {x_scale}
+sy <- {y_scale}
+sx[sx == 0] <- 1
+if (sy == 0) sy <- 1
+fit <- prm(sweep(X, 2L, sx, "/"), Y / sy, a={self._k}, opt='median', usesvd=FALSE)
+output <- as.numeric(sweep(Xn, 2L, sx, "/") %*% fit$coef + fit$intercept) * sy
+{append_coefficients}
+write.table(matrix(output, ncol=1), file='{pred_path}',
             sep=',', row.names=FALSE, col.names=FALSE)
 """
 

@@ -99,6 +99,8 @@ struct WeightedPlsResult {
     std::vector<double> coefficients;
     std::vector<double> x_mean;
     std::vector<double> y_mean;
+    std::vector<double> x_scale;  // Fitted PRM scales, when available.
+    std::vector<double> y_scale;
 };
 
 // Weighted PLS: each sample has a positive weight; centres and scales X and
@@ -112,7 +114,9 @@ struct WeightedPlsResult {
     const std::vector<double>& sample_weights,
     WeightedPlsResult& out);
 
-// Robust PLS: IRLS with Huber weights re-derived from residuals.
+// Robust PLS: partial robust M-regression (chemometrics::prm) on X and y
+// centred with medians and optionally scaled by R-compatible MAD.
+// The legacy option runs Huber IRLS over weighted PLS.
 [[nodiscard]] n4m_status_t fit_robust_pls(
     Context& ctx,
     const Config& cfg,

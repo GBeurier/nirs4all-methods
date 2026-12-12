@@ -4272,11 +4272,11 @@ export interface RobustPLSParams {
     max_irls_iter?: number;
     /** Default true. */
     center_x?: boolean;
-    /** Default true. */
+    /** Default false. */
     scale_x?: boolean;
     /** Default true. */
     center_y?: boolean;
-    /** Default true. */
+    /** Default false. */
     scale_y?: boolean;
 }
 

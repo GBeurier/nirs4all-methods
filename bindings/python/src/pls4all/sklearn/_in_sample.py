@@ -150,7 +150,7 @@ class WeightedPLSRegression(_InSampleOnlyRegressor):
 
 
 class RobustPLSRegression(_MethodResultRegressor):
-    """Robust PLS via Huber IRLS with held-out prediction."""
+    """Partial robust M-regression with median centring and no scaling."""
 
     _native_affine_model = True
 

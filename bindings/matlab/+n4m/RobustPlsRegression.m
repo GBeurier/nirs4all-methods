@@ -1,5 +1,5 @@
 classdef RobustPlsRegression < n4m.MethodResultRegression
-% n4m.RobustPlsRegression  Robust PLS via Huber IRLS.
+% n4m.RobustPlsRegression  Partial robust M-regression with median centring and no scaling.
     properties (SetAccess = private)
         HuberK = 1.345
         MaxIrlsIter = 20

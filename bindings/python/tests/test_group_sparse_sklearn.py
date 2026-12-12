@@ -186,6 +186,9 @@ def test_verified_affine_method_results_promote_to_native_model(data, fit_name, 
                 y_mean = result.matrix("y_mean").ravel()
                 expected = (X_test - x_mean) @ coefficients + y_mean
             training_predictions = result.matrix("predictions")
+            if fit_name == "robust_pls_fit":
+                x_scale = result.matrix("x_scale")
+                y_scale = result.matrix("y_scale")
             with result.to_affine_model(ctx) as model:
                 payload = model.to_bytes()
                 assert pls4all.inspect_n4mm(payload).training_samples == X.shape[0]
@@ -196,6 +199,13 @@ def test_verified_affine_method_results_promote_to_native_model(data, fit_name, 
             np.testing.assert_allclose(
                 restored.predict(ctx, X_test), expected, atol=1e-10,
             )
+            if fit_name == "robust_pls_fit":
+                np.testing.assert_array_equal(
+                    restored.get_array(ctx, pls4all.ModelArrayKind.X_SCALE), x_scale
+                )
+                np.testing.assert_array_equal(
+                    restored.get_array(ctx, pls4all.ModelArrayKind.Y_SCALE), y_scale
+                )
             if fit_name == "ridge_fit":
                 from sklearn.linear_model import Ridge
 

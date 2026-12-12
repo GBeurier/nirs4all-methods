@@ -1132,6 +1132,17 @@ N4M_API n4m_status_t n4m_model_from_method_result(
         spec.n_targets = static_cast<std::int32_t>(q);
         spec.coefficients = coefficients.data();
         spec.intercept = intercept.data();
+        if (result->preserve_affine_scales) {
+            // Copy before allocating the model so exceptions cannot leave an owned handle.
+            auto x_scale = result->double_arrays.at("x_scale");
+            auto y_scale = result->double_arrays.at("y_scale");
+            const auto status = n4m_model_import_linear_predictor(ctx, &spec, out_model);
+            if (status == N4M_OK) {
+                (*out_model)->x_scale = std::move(x_scale);
+                (*out_model)->y_scale = std::move(y_scale);
+            }
+            return status;
+        }
         return n4m_model_import_linear_predictor(ctx, &spec, out_model);
     } catch (const std::bad_alloc&) {
         set_error(ctx, "out of memory in n4m_model_from_method_result");

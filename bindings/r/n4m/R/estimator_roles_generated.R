@@ -1234,7 +1234,7 @@ n4m_ridge_pls <- function(n_components = 2L, ridge_lambda = 0.1, center_x = TRUE
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_robust_pls <- function(n_components = 2L, huber_k = 1.345, max_irls_iter = 5L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE) {
+n4m_robust_pls <- function(n_components = 2L, huber_k = 1.345, max_irls_iter = 5L, center_x = TRUE, scale_x = FALSE, center_y = TRUE, scale_y = FALSE) {
   .n4m_estimator("models.regularized.robust_pls", c("regressor"), list(n_components = n_components, huber_k = huber_k, max_irls_iter = max_irls_iter, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y))
 }
 
