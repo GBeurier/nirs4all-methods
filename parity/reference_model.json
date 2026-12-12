@@ -3562,24 +3562,27 @@
   "selection.variable_select": {
    "stochastic": false,
    "primary": {
-    "id": "r-select-features-x-y-coefficient-sr-or-vip",
-    "language": "R · pls",
-    "implementation": "select_features(X, Y) · coefficient, SR or VIP",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-plsvarsel-variable-select",
+    "language": "R",
+    "implementation": "plsVarSel 0.10.0 RC / SR / VIP",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "provenance": "R 4.3.3, pls 2.8-5. Stock filter scores followed by top-k on single-response, centred and unscaled band designs. The 186 comparisons cover one and two components, with exact support and all scores within budget."
    },
    "secondaries": [
     {
-     "id": "r-plsvarsel-variable-select",
+     "id": "r-select-features-x-y-coefficient-sr-or-vip",
      "language": "R",
-     "implementation": "plsVarSel · variable_select",
+     "implementation": "pls 2.8-5 PLS coefficient, SR or VIP harness",
      "match": [
-      "plsVarSel · variable_select"
+      "select_features(X, Y) · coefficient, SR or VIP",
+      "pls 2.8-5 PLS coefficient, SR or VIP harness"
      ],
      "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "The stock package uses its own variable-selection policy.",
-     "draws": "deterministic"
+     "status": "equivalent-on-domain",
+     "domain": "Exact selected mask in 186 single-response, centred, unscaled band cases with one and two components. This adapter emits only the mask.",
+     "draws": "deterministic",
+     "note": "Former primary using the registry R pls fit and ranking harness."
     }
    ]
   },
@@ -3636,23 +3639,38 @@
   "selection.wvc": {
    "stochastic": false,
    "primary": {
-    "id": "r-pls-oscorespls-fit-wvcscoresplsreference",
+    "id": "r-plsvarsel-wvc",
     "language": "R",
-    "implementation": "pls::oscorespls.fit (_WvcScoresPlsReference)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "implementation": "plsVarSel 0.10.0 WVC_pls",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "provenance": "R 4.3.3, pls 2.8-5. Threshold unset. Rank the final cumulative WVC2 score on sample-standardized X. The 62 single-response band fits cover one and two components with exact support and numeric parity after latent-sign alignment."
    },
    "secondaries": [
     {
-     "id": "r-plsvarsel-wvc",
+     "id": "r-pls-oscorespls-fit-wvcscoresplsreference",
      "language": "R",
-     "implementation": "plsVarSel · wvc",
+     "implementation": "pls 2.8-5 oscorespls.fit (_WvcScoresPlsReference)",
+     "match": [
+      "pls::oscorespls.fit (_WvcScoresPlsReference)",
+      "pls 2.8-5 oscorespls.fit (_WvcScoresPlsReference)"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent-on-domain",
+     "domain": "Exact selected mask in 62 single-response band cases with one and two components. This adapter emits only the mask.",
+     "draws": "deterministic",
+     "note": "Former primary using the registry R pls fit and ranking harness."
+    },
+    {
+     "id": "r-plsvarsel-wvc-summed-scores",
+     "language": "R",
+     "implementation": "plsVarSel 0.10.0 WVC_pls with summed score columns",
      "match": [
       "plsVarSel · wvc"
      ],
      "evidence": "campaign",
      "status": "known-divergence",
-     "divergence": "The stock package uses its own variable-selection policy.",
+     "divergence": "The historical secondary adapter sums cumulative score columns before ranking. Native ranks only the final cumulative score column.",
      "draws": "deterministic"
     }
    ]
