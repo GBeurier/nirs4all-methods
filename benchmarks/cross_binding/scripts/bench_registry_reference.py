@@ -367,7 +367,7 @@ def _reported_version(reference, r_packages: dict[str, str]) -> str:
         # These sources may be loaded directly, without wheel metadata.
         return _safe_version(library)
     if library in {"chun_keles_spls", "chun_keles_splsda", "iriv_numpy_port",
-                   "scars_numpy_port", "stone-brooks-1990-py"}:
+                   "stone-brooks-1990-py"}:
         return reference.library_version
     distribution = "scikit-learn" if library == "scikit-learn BaggingRegressor" else library
     try:

@@ -42,7 +42,7 @@ def test_profiles_are_deterministic_with_contiguous_validation_folds():
             cohort.THIRD_PARTY_DISCREPANCIES.get(name, ())
         )
     with pytest.raises(ValueError, match="external draws"):
-        cohort.selector_profile("ga_select")
+        cohort.selector_profile("irf_select")
 
 
 def test_vip_reference_uses_plsvarsel_with_nipals_weights():

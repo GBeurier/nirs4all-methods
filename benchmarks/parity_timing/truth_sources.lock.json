@@ -66,25 +66,19 @@
     },
     {
       "name": "bve_select",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
-      "extra_reference_roles": [
-        "plsvarsel"
-      ],
+      "has_r_reference": false,
+      "extra_reference_roles": [],
       "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
     {
       "name": "cars_select",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
-      "extra_reference_roles": [
-        "carsalgo",
-        "enpls",
-        "libpls"
-      ],
+      "has_r_reference": false,
+      "extra_reference_roles": [],
       "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
@@ -135,12 +129,10 @@
     },
     {
       "name": "emcuve_select",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
-      "extra_reference_roles": [
-        "plsvarsel"
-      ],
+      "has_r_reference": false,
+      "extra_reference_roles": [],
       "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
@@ -155,12 +147,10 @@
     },
     {
       "name": "ga_select",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
-      "extra_reference_roles": [
-        "plsvarsel"
-      ],
+      "has_r_reference": false,
+      "extra_reference_roles": [],
       "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
@@ -198,12 +188,10 @@
     },
     {
       "name": "ipw_select",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
-      "extra_reference_roles": [
-        "plsvarsel"
-      ],
+      "has_r_reference": false,
+      "extra_reference_roles": [],
       "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
@@ -470,24 +458,19 @@
     },
     {
       "name": "pso_select",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
-      "extra_reference_roles": [
-        "pyswarms"
-      ],
+      "has_r_reference": false,
+      "extra_reference_roles": [],
       "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
     {
       "name": "random_frog_select",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
-      "extra_reference_roles": [
-        "auswahl",
-        "libpls"
-      ],
+      "has_r_reference": false,
+      "extra_reference_roles": [],
       "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
@@ -524,12 +507,10 @@
     },
     {
       "name": "rep_select",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
-      "extra_reference_roles": [
-        "plsvarsel"
-      ],
+      "has_r_reference": false,
+      "extra_reference_roles": [],
       "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
@@ -562,12 +543,10 @@
     },
     {
       "name": "scars_select",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
-      "extra_reference_roles": [
-        "numpy"
-      ],
+      "has_r_reference": false,
+      "extra_reference_roles": [],
       "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
@@ -631,12 +610,10 @@
     },
     {
       "name": "st_select",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
-      "extra_reference_roles": [
-        "plsvarsel"
-      ],
+      "has_r_reference": false,
+      "extra_reference_roles": [],
       "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
@@ -664,12 +641,10 @@
     },
     {
       "name": "uve_select",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
-      "extra_reference_roles": [
-        "plsvarsel"
-      ],
+      "has_r_reference": false,
+      "extra_reference_roles": [],
       "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
@@ -719,12 +694,10 @@
     },
     {
       "name": "vissa_select",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
-      "extra_reference_roles": [
-        "auswahl"
-      ],
+      "has_r_reference": false,
+      "extra_reference_roles": [],
       "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },

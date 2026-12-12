@@ -8,7 +8,6 @@ binding entry points share native ownership and do not provide external parity.
 from __future__ import annotations
 
 import json
-import math
 import os
 import shutil
 import subprocess
@@ -1514,114 +1513,15 @@ def _bagging_pls_pls4all(ctx, cfg, X, Y, *, n_components, n_estimators,
                                     n_estimators=n_estimators, seed=seed)
 
 
-def _vissa_auswahl_indices(X: np.ndarray, Y: np.ndarray, *,
-                             n_components: int, n_iterations: int,
-                             n_submodels: int, ratio_kept: float,
-                             seed: int = 11) -> np.ndarray:
-    """Return 0-based feature indices from the independent AUSWAHL VISSA adapter."""
-    _ensure_auswahl()
-    from auswahl import VISSA
-    from sklearn.cross_decomposition import PLSRegression
-    X64 = np.ascontiguousarray(X, dtype=np.float64)
-    Y2 = np.asarray(Y, dtype=np.float64).reshape(X.shape[0], -1)[:, 0]
-    n_features = X64.shape[1]
-    n_select = max(int(n_components) + 1,
-                    int(round(float(ratio_kept) * n_features)))
-    sel = VISSA(
-        n_features_to_select=n_select,
-        n_submodels=int(n_submodels),
-        ratio_submodel_selection=float(ratio_kept),
-        max_iter=int(n_iterations),
-        pls=PLSRegression(n_components=int(n_components), scale=False),
-        n_cv_folds=3,
-        random_state=int(seed),
-        n_jobs=_sklearn_n_jobs(),
-    )
-    sel.fit(X64, Y2)
-    return np.where(sel.support_)[0].astype(np.int64)
-
-
-def _vissa_select_pls4all(ctx, cfg, X, Y, *, n_components, n_iterations,
-                            n_submodels, ratio_kept, threshold,
-                            floor_probability, seed=0,
-                            **_):
+def _vissa_select_pls4all(ctx, cfg, X, Y, *, n_components, n_folds, pretreatment,
+                          n_submodels, ratio, seed=0, **_):
     """Run the Methods C ABI implementation."""
     import pls4all
-    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-    cfg.solver = pls4all.Solver.SIMPLS
-    cfg.deflation = pls4all.Deflation.REGRESSION
-    cfg.n_components = n_components
-    cfg.center_x = True
-    cfg.center_y = True
-    plan = _build_default_plan(X.shape[0])
-    try:
-        inner = pls4all.vissa_select(ctx, cfg, X, Y, plan,
-                                      n_iterations=int(n_iterations),
-                                      n_submodels=int(n_submodels),
-                                      ratio_kept=float(ratio_kept),
-                                      threshold=float(threshold),
-                                      floor_probability=float(floor_probability),
-                                      seed=int(seed))
-    finally:
-        plan.close()
+    inner = pls4all.vissa_select(ctx, X, Y, n_components=int(n_components), n_folds=int(n_folds),
+                                  pretreatment=int(pretreatment),
+                                  n_submodels=int(n_submodels), ratio=float(ratio),
+                                  seed=int(seed))
     return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-
-def _pso_pyswarms_indices(X: np.ndarray, Y: np.ndarray, *,
-                            n_components: int, n_swarm: int,
-                            n_iterations: int, w: float, c1: float,
-                            c2: float, v_max: float,
-                            seed: int = 11) -> np.ndarray:
-    """Run BinaryPSO with a held-out, contiguous-fold PLS score."""
-    import pyswarms.discrete as _ps
-    from sklearn.cross_decomposition import PLSRegression
-    X = np.ascontiguousarray(X, dtype=np.float64)
-    Y = np.ascontiguousarray(Y, dtype=np.float64).reshape(X.shape[0], -1)
-    n_features = int(X.shape[1])
-    fold_size = max(1, X.shape[0] // 3)
-    splits = []
-    rows = np.arange(X.shape[0])
-    for fold in range(3):
-        start = fold * fold_size
-        end = (fold + 1) * fold_size if fold < 2 else X.shape[0]
-        test = rows[start:end]
-        train = np.concatenate((rows[:start], rows[end:]))
-        splits.append((train, test))
-
-    k = int(n_components)
-
-    def _fitness(particles):
-        costs = np.empty(particles.shape[0], dtype=np.float64)
-        for i, mask in enumerate(particles):
-            idx = np.where(mask > 0.5)[0]
-            if idx.size < k:
-                costs[i] = 1e6
-                continue
-            Xs = X[:, idx]
-            preds = np.zeros_like(Y)
-            for tr, te in splits:
-                est = PLSRegression(n_components=min(k, len(tr) - 1),
-                                     scale=False)
-                est.fit(Xs[tr], Y[tr])
-                preds[te] = est.predict(Xs[te]).reshape(-1, Y.shape[1])
-            costs[i] = float(np.sqrt(np.mean((preds - Y) ** 2)))
-        return costs
-
-    np.random.seed(int(seed))
-    options = {"c1": float(c1), "c2": float(c2), "w": float(w),
-                "k": min(3, int(n_swarm)), "p": 2}
-    opt = _ps.BinaryPSO(n_particles=int(n_swarm),
-                          dimensions=n_features,
-                          options=options,
-                          velocity_clamp=(-float(v_max), float(v_max)))
-    _cost, best_pos = opt.optimize(
-        _fitness, iters=int(n_iterations), verbose=False)
-    mask = np.asarray(best_pos, dtype=np.int64).reshape(-1)
-    if mask.shape[0] != n_features:
-        raise RuntimeError(
-            f"pyswarms returned best_pos shape {mask.shape}, "
-            f"expected ({n_features},)")
-    return np.where(mask > 0)[0].astype(np.int64)
 
 
 def _pso_select_pls4all(ctx, cfg, X, Y, *, n_components, n_swarm,
@@ -1662,48 +1562,6 @@ def _gpr_pls_pls4all(ctx, cfg, X, Y, *, n_components, length_scale,
                                 length_scale=length_scale,
                                 noise_level=noise_level,
                                 seed=seed)
-
-
-class PsoSelectPyswarmsReference(ReferenceAdapter):
-    """Independent pyswarms BinaryPSO with the cell's declared algorithm seed."""
-
-    library_name = "pyswarms"
-    library_version = "1.3.0"
-    language = "python"
-    notes = ("Python pyswarms.discrete.BinaryPSO and contiguous three-fold PLS-CV RMSE. "
-             "The seed and swarm budget match the cell. Draw sequences and swarm topology "
-             "can differ across implementations.")
-
-    def __init__(self, n_components: int, n_swarm: int, n_iterations: int,
-                  w: float, c1: float, c2: float, v_max: float,
-                  seed: int, **_) -> None:
-        self._k = int(n_components)
-        self._n_swarm = int(n_swarm)
-        self._n_iterations = int(n_iterations)
-        self._w = float(w)
-        self._c1 = float(c1)
-        self._c2 = float(c2)
-        self._v_max = float(v_max)
-        self._seed = int(seed)
-
-    def fit(self, X, Y, **_kwargs):
-        X = np.ascontiguousarray(X, dtype=np.float64)
-        Y = np.ascontiguousarray(Y, dtype=np.float64).reshape(X.shape[0], -1)
-        self._n_features = int(X.shape[1])
-        selected = _pso_pyswarms_indices(
-            X, Y,
-            n_components=self._k,
-            n_swarm=self._n_swarm,
-            n_iterations=self._n_iterations,
-            w=self._w, c1=self._c1, c2=self._c2, v_max=self._v_max,
-            seed=self._seed)
-        mask = np.zeros(self._n_features, dtype=np.float64)
-        if selected.size > 0:
-            mask[selected] = 1.0
-        self._best_mask = mask
-
-    def predict(self, X):
-        return self._best_mask.reshape(1, -1).astype(np.float64)
 
 
 class GprPlsSklearnReference(ReferenceAdapter):
@@ -2702,7 +2560,7 @@ def _stability_select_pls4all(ctx, cfg, X, Y, *, n_components, top_k,
 
 
 def _uve_select_pls4all(ctx, cfg, X, Y, *, n_components, noise_features,
-                         noise_seed=0, **_):
+                         noise_scale=1e-10, noise_seed=0, **_):
     """Run the Methods C ABI implementation."""
     import pls4all
     cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
@@ -2714,7 +2572,8 @@ def _uve_select_pls4all(ctx, cfg, X, Y, *, n_components, noise_features,
     plan = _build_default_plan(X.shape[0])
     try:
         inner = pls4all.uve_select(ctx, cfg, X, Y, plan,
-                                    int(noise_features),
+                                    noise_features=int(noise_features),
+                                    noise_scale=float(noise_scale),
                                     noise_seed=int(noise_seed))
     finally:
         plan.close()
@@ -2810,122 +2669,59 @@ def _cars_enpls_indices_via_r(X: np.ndarray, Y: np.ndarray, *,
     return (arr - 1).astype(np.int64)
 
 
-def _cars_select_pls4all(ctx, cfg, X, Y, *, n_components, n_iterations,
-                          min_features, top_k: int = 15,
-                          **_):
+def _cars_select_pls4all(ctx, cfg, X, Y, *, n_components, n_folds, pretreatment,
+                         n_runs, lv_rule, cv_order, seed=0, **_):
     """Run the Methods C ABI implementation."""
     import pls4all
-    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-    cfg.solver = pls4all.Solver.SIMPLS
-    cfg.deflation = pls4all.Deflation.REGRESSION
-    cfg.n_components = n_components
-    cfg.center_x = True
-    cfg.center_y = True
-    plan = _build_default_plan(X.shape[0])
-    try:
-        inner = pls4all.cars_select(ctx, cfg, X, Y, plan,
-                                     n_iterations=int(n_iterations),
-                                     min_features=int(min_features))
-    finally:
-        plan.close()
+    inner = pls4all.cars_select(ctx, X, Y, n_components=int(n_components), n_folds=int(n_folds),
+                                 pretreatment=int(pretreatment), n_runs=int(n_runs),
+                                 lv_rule=int(lv_rule), cv_order=int(cv_order),
+                                 seed=int(seed))
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
-def _random_frog_indices_via_auswahl(X: np.ndarray, Y: np.ndarray, *,
-                                       n_components: int, n_iterations: int,
-                                       initial_size: int, top_k: int,
-                                       seed: int = 11) -> np.ndarray:
-    """Return 0-based feature indices from AUSWAHL RandomFrog."""
-    _ensure_auswahl()
-    from auswahl import RandomFrog
-    from sklearn.cross_decomposition import PLSRegression
-    X64 = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y2 = np.asarray(Y, dtype=np.float64).reshape(X64.shape[0], -1)[:, 0]
-    sel = RandomFrog(
-        n_features_to_select=int(top_k),
-        n_iterations=int(n_iterations),
-        n_initial_features=int(initial_size),
-        pls=PLSRegression(n_components=int(n_components), scale=False),
-        n_cv_folds=3,
-        n_jobs=_sklearn_n_jobs(),
-        random_state=int(seed),
-    )
-    sel.fit(X64, Y2)
-    return np.where(sel.support_)[0].astype(np.int64)
-
-
-def _random_frog_select_pls4all(ctx, cfg, X, Y, *, n_components,
-                                 n_iterations, initial_size, min_size,
-                                 max_size, top_k, seed=11,
-                                 **_):
+def _random_frog_select_pls4all(ctx, cfg, X, Y, *, n_components, pretreatment,
+                                n_iterations, initial_size, top_k, seed=0, **_):
     """Run the Methods C ABI implementation."""
     import pls4all
-    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-    cfg.solver = pls4all.Solver.SIMPLS
-    cfg.deflation = pls4all.Deflation.REGRESSION
-    cfg.n_components = n_components
-    cfg.center_x = True
-    cfg.center_y = True
-    plan = _build_default_plan(X.shape[0])
-    try:
-        inner = pls4all.random_frog_select(ctx, cfg, X, Y, plan,
-                                            n_iterations=int(n_iterations),
-                                            initial_size=int(initial_size),
-                                            min_size=int(min_size),
-                                            max_size=int(max_size),
-                                            top_k=int(top_k),
-                                            seed=int(seed))
-    finally:
-        plan.close()
+    inner = pls4all.random_frog_select(ctx, X, Y, n_components=int(n_components),
+                                        pretreatment=int(pretreatment),
+                                        n_iterations=int(n_iterations),
+                                        initial_size=int(initial_size),
+                                        top_k=int(top_k), seed=int(seed))
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
-def _scars_select_pls4all(ctx, cfg, X, Y, *, n_components, n_iterations,
-                           min_features, sample_fraction, seed=11,
-                           **_):
+def _scars_select_pls4all(ctx, cfg, X, Y, *, n_components, n_folds, pretreatment,
+                          n_loops, n_monte_carlo,
+                           sample_ratio, lv_rule, cv_order, seed=0, **_):
     """Run the Methods C ABI implementation."""
     import pls4all
-    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-    cfg.solver = pls4all.Solver.SIMPLS
-    cfg.deflation = pls4all.Deflation.REGRESSION
-    cfg.n_components = n_components
-    cfg.center_x = True
-    cfg.center_y = True
-    plan = _build_default_plan(X.shape[0])
-    try:
-        inner = pls4all.scars_select(ctx, cfg, X, Y, plan,
-                                      n_iterations=int(n_iterations),
-                                      min_features=int(min_features),
-                                      sample_fraction=float(sample_fraction),
-                                      seed=int(seed))
-    finally:
-        plan.close()
+    inner = pls4all.scars_select(ctx, X, Y, n_components=int(n_components), n_folds=int(n_folds),
+                                  pretreatment=int(pretreatment), n_loops=int(n_loops),
+                                  n_monte_carlo=int(n_monte_carlo),
+                                  sample_ratio=float(sample_ratio),
+                                  lv_rule=int(lv_rule), cv_order=int(cv_order),
+                                  seed=int(seed))
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
-def _ga_select_pls4all(ctx, cfg, X, Y, *, n_components, n_generations,
-                        population_size, min_features, max_features,
-                        mutation_rate, seed=0,
-                        **_):
+def _ga_select_pls4all(ctx, cfg, X, Y, *, autoscaling, n_deletion_groups, population_size,
+                        initial_variables_mean, max_variables, mutation_probability,
+                        crossover_probability, backward_frequency, n_runs,
+                        max_components, n_evaluations, seed=0, **_):
     """Run the Methods C ABI implementation."""
     import pls4all
-    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-    cfg.solver = pls4all.Solver.SIMPLS
-    cfg.deflation = pls4all.Deflation.REGRESSION
-    cfg.n_components = n_components
-    cfg.center_x = True
-    cfg.center_y = True
-    plan = _build_default_plan(X.shape[0])
-    try:
-        inner = pls4all.ga_select(ctx, cfg, X, Y, plan,
-                                   n_generations=int(n_generations),
-                                   population_size=int(population_size),
-                                   min_features=int(min_features),
-                                   max_features=int(max_features),
-                                   mutation_rate=float(mutation_rate),
-                                   seed=int(seed))
-    finally:
-        plan.close()
+    inner = pls4all.ga_select(ctx, X, Y, autoscaling=int(autoscaling),
+                               n_deletion_groups=int(n_deletion_groups),
+                               population_size=int(population_size),
+                               initial_variables_mean=float(initial_variables_mean),
+                               max_variables=int(max_variables),
+                               mutation_probability=float(mutation_probability),
+                               crossover_probability=float(crossover_probability),
+                               backward_frequency=int(backward_frequency),
+                               n_runs=int(n_runs), max_components=int(max_components),
+                               n_evaluations=int(n_evaluations), seed=int(seed))
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
@@ -2952,23 +2748,11 @@ def _shaving_select_pls4all(ctx, cfg, X, Y, *, n_components, n_steps,
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
-def _bve_select_pls4all(ctx, cfg, X, Y, *, n_components, n_steps,
-                         min_features, **_):
+def _bve_select_pls4all(ctx, cfg, X, Y, *, n_components, ratio, vip_threshold, seed=0, **_):
     """Run the Methods C ABI implementation."""
     import pls4all
-    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-    cfg.solver = pls4all.Solver.SIMPLS
-    cfg.deflation = pls4all.Deflation.REGRESSION
-    cfg.n_components = n_components
-    cfg.center_x = True
-    cfg.center_y = True
-    plan = _build_default_plan(X.shape[0])
-    try:
-        inner = pls4all.bve_select(ctx, cfg, X, Y, plan,
-                                    n_steps=int(n_steps),
-                                    min_features=int(min_features))
-    finally:
-        plan.close()
+    inner = pls4all.bve_select(ctx, X, Y, n_components=int(n_components), ratio=float(ratio),
+                                vip_threshold=float(vip_threshold), seed=int(seed))
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
@@ -3124,7 +2908,7 @@ def _wvc_threshold_select_pls4all(ctx, cfg, X, Y, *, n_components,
 
 def _emcuve_select_pls4all(ctx, cfg, X, Y, *, n_components,
                             noise_features, n_ensembles, vote_threshold,
-                            noise_seed=0, **_):
+                            noise_scale=1e-10, noise_seed=0, **_):
     """Run the Methods C ABI implementation."""
     import pls4all
     cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
@@ -3137,6 +2921,7 @@ def _emcuve_select_pls4all(ctx, cfg, X, Y, *, n_components,
     try:
         inner = pls4all.emcuve_select(ctx, cfg, X, Y, plan,
                                        noise_features=int(noise_features),
+                                       noise_scale=float(noise_scale),
                                        noise_seed=int(noise_seed),
                                        n_ensembles=int(n_ensembles),
                                        vote_threshold=float(vote_threshold))
@@ -3166,72 +2951,33 @@ def _randomization_select_pls4all(ctx, cfg, X, Y, *, n_components,
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
-def _rep_select_pls4all(ctx, cfg, X, Y, *, n_components, n_steps,
-                         min_features, remove_count,
-                         rep_ratio: float = 0.75,
-                         rep_vip_threshold: float = 0.5,
-                         rep_repeats: int = 3,
-                         **_):
+def _rep_select_pls4all(ctx, cfg, X, Y, *, n_components, ratio, vip_threshold,
+                        n_repeats, seed=0, **_):
     """Run the Methods C ABI implementation."""
     import pls4all
-    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-    cfg.solver = pls4all.Solver.SIMPLS
-    cfg.deflation = pls4all.Deflation.REGRESSION
-    cfg.n_components = n_components
-    cfg.center_x = True
-    cfg.center_y = True
-    plan = _build_default_plan(X.shape[0])
-    try:
-        inner = pls4all.rep_select(ctx, cfg, X, Y, plan,
-                                    n_steps=int(n_steps),
-                                    min_features=int(min_features),
-                                    remove_count=int(remove_count))
-    finally:
-        plan.close()
+    inner = pls4all.rep_select(ctx, X, Y, n_components=int(n_components), ratio=float(ratio),
+                                vip_threshold=float(vip_threshold),
+                                n_repeats=int(n_repeats), seed=int(seed))
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
-def _ipw_select_pls4all(ctx, cfg, X, Y, *, n_components, n_iterations,
-                         top_k, damping, weight_floor,
-                         **_):
+def _ipw_select_pls4all(ctx, cfg, X, Y, *, n_components, n_iterations, threshold,
+                        scale, seed=0, **_):
     """Run the Methods C ABI implementation."""
     import pls4all
-    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-    cfg.solver = pls4all.Solver.SIMPLS
-    cfg.deflation = pls4all.Deflation.REGRESSION
-    cfg.n_components = n_components
-    cfg.center_x = True
-    cfg.center_y = True
-    plan = _build_default_plan(X.shape[0])
-    try:
-        inner = pls4all.ipw_select(ctx, cfg, X, Y, plan,
-                                    n_iterations=int(n_iterations),
-                                    top_k=int(top_k),
-                                    damping=float(damping),
-                                    weight_floor=float(weight_floor))
-    finally:
-        plan.close()
+    inner = pls4all.ipw_select(ctx, X, Y, n_components=int(n_components),
+                                n_iterations=int(n_iterations),
+                                threshold=float(threshold), scale=int(scale),
+                                seed=int(seed))
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
-def _st_select_pls4all(ctx, cfg, X, Y, *, n_components, thresholds,
-                        min_selected, **_):
+def _st_select_pls4all(ctx, cfg, X, Y, *, n_components, shrink, n_segments, seed=0, **_):
     """Run the Methods C ABI implementation."""
     import pls4all
-    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-    cfg.solver = pls4all.Solver.SIMPLS
-    cfg.deflation = pls4all.Deflation.REGRESSION
-    cfg.n_components = n_components
-    cfg.center_x = True
-    cfg.center_y = True
-    plan = _build_default_plan(X.shape[0])
-    try:
-        inner = pls4all.st_select(ctx, cfg, X, Y, plan,
-                                   thresholds=np.asarray(thresholds,
-                                                          dtype=np.float64),
-                                   min_selected=int(min_selected))
-    finally:
-        plan.close()
+    inner = pls4all.st_select(ctx, X, Y, n_components=int(n_components),
+                               shrink=np.asarray(shrink, dtype=np.float64),
+                               n_segments=int(n_segments), seed=int(seed))
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
@@ -4030,14 +3776,6 @@ def _randomization_draws(n: int, count: int, seed: int) -> np.ndarray:
     return draws
 
 
-def _uve_noise(n: int, count: int, seed: int) -> np.ndarray:
-    rng = _splitmix64_draws(seed)
-    return np.fromiter(
-        (2.0 * (next(rng) >> 11) * 2.0**-53 - 1.0 for _ in range(n * count)),
-        dtype=np.float64, count=n * count,
-    ).reshape(n, count)
-
-
 class _StabilityPlsReference(_PlsMaskReference):
     """Rank the foldwise R SIMPLS coefficients by absolute stability."""
 
@@ -4078,62 +3816,6 @@ apply(matrix(ratio, nrow=ncol(Z)), 1L, max)
 {self._r_preprocess()}
 score <- stability(Z)
 {self._r_rank()}
-"""
-
-
-class _UveNoisePlsReference(_StabilityPlsReference):
-    """Use independently calculated R coefficient stability with shared noise."""
-
-    notes = ("R pls::simpls.fit with common calibration folds and SplitMix64 noise. "
-             "Real variables must exceed the most stable sample-standardized noise column.")
-
-    def __init__(self, n_components: int, noise_features: int, noise_seed: int):
-        super().__init__(n_components, top_k=None)
-        self._noise_features = int(noise_features)
-        self._noise_seed = int(noise_seed)
-
-    def _r_inputs(self, directory: Path, n: int, p: int) -> str:
-        noise_path = directory / "noise.csv"
-        np.savetxt(noise_path, _uve_noise(n, self._noise_features, self._noise_seed), delimiter=",")
-        return f"noise <- as.matrix(read.csv('{noise_path}', header=FALSE))"
-
-    def _r_preprocess(self) -> str:
-        return "Z <- cbind(X, scale(noise))"
-
-    def _r_rank(self) -> str:
-        return "selected <- which(head(score, ncol(X)) > max(tail(score, ncol(noise))))"
-
-
-class _EmcuveNoisePlsReference(_UveNoisePlsReference):
-    """Vote on independently fitted UVE masks with common member noise."""
-
-    notes = ("R pls::simpls.fit with common calibration folds and SplitMix64 noise "
-             "for each UVE member. Features at or above the vote cutoff survive.")
-
-    def __init__(self, n_components: int, noise_features: int, noise_seed: int,
-                 n_ensembles: int, vote_threshold: float):
-        super().__init__(n_components, noise_features, noise_seed)
-        self._ensemble = int(n_ensembles)
-        self._threshold = float(vote_threshold)
-
-    def _r_inputs(self, directory: Path, n: int, p: int) -> str:
-        noise_path = directory / "member-noise.csv"
-        noise = np.column_stack([
-            _uve_noise(n, self._noise_features, self._noise_seed + i * _SPLITMIX64_INCREMENT)
-            for i in range(self._ensemble)
-        ])
-        np.savetxt(noise_path, noise, delimiter=",")
-        return f"noise <- as.matrix(read.csv('{noise_path}', header=FALSE))"
-
-    def _r_selection(self) -> str:
-        return f"""
-{self._r_stability()}
-votes <- vapply(seq_len({self._ensemble}), function(member) {{
-  cols <- (member - 1L) * {self._noise_features} + seq_len({self._noise_features})
-  score <- stability(cbind(X, scale(noise[, cols, drop=FALSE])))
-  head(score, ncol(X)) > max(tail(score, {self._noise_features}))
-}}, logical(ncol(X)))
-selected <- which(rowMeans(votes) >= {self._threshold})
 """
 
 
@@ -4306,272 +3988,6 @@ bounded <- function(upper) {{
   }}
   (limbs[1L] + limbs[2L]) %% upper + 1L
 }}
-"""
-
-
-class _PsoPathPlsReference(_SplitMixSearchPlsReference):
-    """Score the global-best sequential binary swarm with independent R PLS."""
-
-    notes = ("R pls::simpls.fit and a global-best binary swarm on common SplitMix64 "
-             "draws. Each particle updates and is evaluated before the next particle.")
-
-    def __init__(self, n_components: int, n_swarm: int, n_iterations: int,
-                 w: float, c1: float, c2: float, v_max: float, seed: int):
-        super().__init__(n_components, seed)
-        self._swarm = int(n_swarm)
-        self._iterations = int(n_iterations)
-        self._w = float(w)
-        self._c1 = float(c1)
-        self._c2 = float(c2)
-        self._v_max = float(v_max)
-
-    def _draw_count(self, p: int) -> int:
-        return self._swarm * (p + self._k + self._iterations * (3 * p + self._k))
-
-    def _r_search(self) -> str:
-        return f"""
-particles <- seq_len({self._swarm})
-features <- seq_len(ncol(X))
-repair <- function(mask) {{
-  zero <- which(!mask)
-  missing <- {self._k} - sum(mask)
-  if (missing > 0L) for (bit in seq_len(missing)) {{
-    pick <- bounded(length(zero))
-    mask[zero[pick]] <- TRUE
-    zero <- zero[-pick]
-  }}
-  mask
-}}
-position <- matrix(FALSE, nrow=length(particles), ncol=length(features))
-velocity <- matrix(0, nrow=length(particles), ncol=length(features))
-personal <- position
-personal_error <- rep(Inf, length(particles))
-best_error <- Inf
-evaluate <- function(particle, proposed) {{
-  mask <- repair(proposed)
-  position[particle, ] <<- mask
-  current <- candidate_sse(which(mask))
-  if (current < personal_error[particle]) {{
-    personal[particle, ] <<- mask
-    personal_error[particle] <<- current
-  }}
-  if (current < best_error) {{
-    best_error <<- current
-    global <<- mask
-  }}
-}}
-for (particle in particles) {{
-  proposed <- vapply(features, function(feature) unit() < 0.5, logical(1))
-  evaluate(particle, proposed)
-}}
-for (iteration in seq_len({self._iterations})) {{
-  for (particle in particles) {{
-    proposed <- vapply(features, function(feature) {{
-      bit <- position[particle, feature]
-      change <- {self._w} * velocity[particle, feature] +
-                {self._c1} * unit() * (personal[particle, feature] - bit) +
-                {self._c2} * unit() * (global[feature] - bit)
-      v <- max(-{self._v_max}, min({self._v_max}, change))
-      velocity[particle, feature] <<- v
-      unit() < plogis(v)
-    }}, logical(1))
-    evaluate(particle, proposed)
-  }}
-}}
-selected <- which(global)
-"""
-
-
-class _GaPathPlsReference(_SplitMixSearchPlsReference):
-    """Score coefficient-guided genetic subsets with independent R PLS."""
-
-    notes = ("R pls::simpls.fit and a coefficient-guided genetic search using common "
-             "SplitMix64 draws, fold membership, crossover and mutation rules.")
-
-    def __init__(self, n_components: int, n_generations: int, population_size: int,
-                 min_features: int, max_features: int, mutation_rate: float, seed: int):
-        super().__init__(n_components, seed)
-        self._generations = int(n_generations)
-        self._population = int(population_size)
-        self._minimum = int(min_features)
-        self._maximum = int(max_features)
-        self._mutation = float(mutation_rate)
-
-    def _draw_count(self, p: int) -> int:
-        return self._population * (p + self._generations * (p + 7))
-
-    def _r_search(self) -> str:
-        return f"""
-fit <- pls::simpls.fit(X, Y, ncomp={self._k}, center=TRUE, stripped=TRUE)
-magnitude <- apply(abs(matrix(fit$coefficients[, , {self._k}], nrow=ncol(X))), 1L, max)
-ranked <- order(-magnitude, seq_along(magnitude))
-min_count <- {self._minimum}
-max_count <- {self._maximum}
-pop_size <- {self._population}
-initial_individual <- function(member) {{
-  target <- min_count + (member - 1L) %% (max_count - min_count + 1L)
-  pool <- ranked
-  chosen <- integer(0)
-  for (remaining in seq.int(target, 1L)) {{
-    index <- bounded(max(remaining, ceiling(length(pool) / 2)))
-    chosen <- c(chosen, pool[index])
-    pool <- pool[-index]
-  }}
-  sort(chosen)
-}}
-pick_best_half <- function(pool) pool[bounded(ceiling(length(pool) / 2))]
-drop_weak <- function(chosen) {{
-  weakest <- chosen[order(magnitude[chosen], -chosen)]
-  setdiff(chosen, pick_best_half(weakest))
-}}
-add_strong <- function(chosen) {{
-  pool <- setdiff(ranked, chosen)
-  if (length(pool) == 0L) return(chosen)
-  c(chosen, pick_best_half(pool))
-}}
-breed <- function(parent_a, parent_b) {{
-  move <- bounded(3L) - 2L
-  want <- max(min_count, min(max_count, (length(parent_a) + length(parent_b)) %/% 2L + move))
-  child <- intersect(parent_a, parent_b)
-  child <- head(ranked[ranked %in% child], want)
-  parental <- ranked[ranked %in% union(parent_a, parent_b)]
-  while (length(child) < want) {{
-    pool <- setdiff(parental, child)
-    if (length(pool) == 0L) pool <- setdiff(ranked, child)
-    child <- c(child, pick_best_half(pool))
-  }}
-  if (unit() < {self._mutation}) {{
-    choice <- bounded(3L)
-    if (choice == 1L && length(child) > min_count) {{
-      child <- drop_weak(child)
-    }} else if (choice == 2L && length(child) < max_count) {{
-      child <- add_strong(child)
-    }} else if (length(child) > min_count && length(child) < ncol(X)) {{
-      child <- add_strong(drop_weak(child))
-    }}
-  }}
-  sort(child)
-}}
-population <- c(list(sort(head(ranked, max_count))),
-                lapply(seq_len(pop_size)[-1L], initial_individual))
-best <- Inf
-elite <- seq_len(min(2L, pop_size))
-parent_count <- max(length(elite), pop_size %/% 2L)
-for (generation in seq_len({self._generations})) {{
-  error <- vapply(population, candidate_sse, numeric(1L))
-  subset_key <- vapply(population, function(cols)
-    paste(sprintf("%010d", cols), collapse=","), character(1L))
-  ranking <- order(error, lengths(population), subset_key)
-  population <- population[ranking]
-  if (error[ranking[1L]] < best) {{
-    best <- error[ranking[1L]]
-    selected <- population[[1L]]
-  }}
-  if (generation == {self._generations}) break
-  population <- c(population[elite], lapply(seq_len(pop_size - length(elite)), function(i) {{
-    parent_a <- population[[bounded(parent_count)]]
-    parent_b <- population[[bounded(parent_count)]]
-    breed(parent_a, parent_b)
-  }}))
-}}
-"""
-
-
-class _VissaPathPlsReference(_SplitMixSearchPlsReference):
-    """Estimate the VISSA support probabilities with independent R PLS."""
-
-    notes = ("R pls::simpls.fit with common Bernoulli uniforms, contiguous folds and "
-             "a fixed iteration count. Selection uses the final probability cutoff.")
-
-    def __init__(self, n_components: int, n_iterations: int, n_submodels: int,
-                 ratio_kept: float, threshold: float, floor_probability: float, seed: int):
-        super().__init__(n_components, seed)
-        self._iterations = int(n_iterations)
-        self._models = int(n_submodels)
-        self._ratio = float(ratio_kept)
-        self._threshold = float(threshold)
-        self._floor = float(floor_probability)
-
-    def _draw_count(self, p: int) -> int:
-        return p * self._iterations * self._models
-
-    def _r_search(self) -> str:
-        return f"""
-features <- seq_len(ncol(X))
-n_models <- {self._models}
-keep <- max(1L, floor({self._ratio} * n_models + 0.5))
-weight <- rep(0.5, length(features))
-for (iteration in seq_len({self._iterations})) {{
-  random <- matrix(vapply(seq_len(n_models * length(features)), function(i) unit(), numeric(1L)),
-                   nrow=length(features))
-  masks <- random < weight
-  viable <- which(colSums(masks) >= {self._k})
-  stopifnot(length(viable) > 0L)
-  error <- vapply(viable, function(i) candidate_sse(which(masks[, i])), numeric(1L))
-  retained <- head(viable[order(error)], keep)
-  weight <- pmax({self._floor}, pmin(1 - {self._floor}, rowMeans(masks[, retained, drop=FALSE])))
-}}
-selected <- which(weight > {self._threshold})
-"""
-
-
-class _RandomFrogPathPlsReference(_SplitMixSearchPlsReference):
-    """Follow a bounded chain under the common coefficient and validation policy."""
-
-    notes = ("R pls::simpls.fit with common SplitMix64 draws, coefficient-ranked "
-             "proposals and validation loss. Features are ranked by chain inclusion frequency.")
-
-    def __init__(self, n_components: int, n_iterations: int, initial_size: int,
-                 min_size: int, max_size: int, top_k: int, seed: int):
-        super().__init__(n_components, seed)
-        self._iterations = int(n_iterations)
-        self._initial = int(initial_size)
-        self._min_size = int(min_size)
-        self._max_size = int(max_size)
-        self._top_k = int(top_k)
-
-    def _draw_count(self, p: int) -> int:
-        return 4 * self._iterations
-
-    def _r_search(self) -> str:
-        return f"""
-coefficient_magnitude <- function(columns) {{
-  fit <- pls::simpls.fit(X[, columns, drop=FALSE], Y, ncomp={self._k},
-                         center=TRUE, stripped=TRUE)
-  apply(abs(matrix(fit$coefficients[, , {self._k}], nrow=length(columns))), 1L, max)
-}}
-features <- seq_len(ncol(X))
-global <- coefficient_magnitude(features)
-ranked <- order(-global, features)
-current <- sort(head(ranked, {self._initial}))
-current_rmse <- sqrt(candidate_sse(current) / length(Y))
-frequency <- integer(length(features))
-pick_half <- function(pool) pool[bounded(ceiling(length(pool) / 2))]
-for (iteration in seq_len({self._iterations})) {{
-  local <- coefficient_magnitude(current)
-  weakest <- current[order(local, -current)]
-  available <- setdiff(ranked, current)
-  move <- bounded(3L) - 2L
-  want <- max({self._min_size}, min({self._max_size}, length(current) + move))
-  proposed <- current
-  if (want > length(current)) {{
-    proposed <- c(current, pick_half(available))
-  }} else if (want < length(current)) {{
-    proposed <- setdiff(current, pick_half(weakest))
-  }} else if (length(available) > 0L) {{
-    removed <- pick_half(weakest)
-    proposed <- c(setdiff(current, removed), pick_half(available))
-  }}
-  proposed <- sort(proposed)
-  proposed_rmse <- sqrt(candidate_sse(proposed) / length(Y))
-  temperature <- max(abs(current_rmse) * 0.05, 1e-12)
-  if (proposed_rmse <= current_rmse || unit() < exp((current_rmse - proposed_rmse) / temperature)) {{
-    current <- proposed
-    current_rmse <- proposed_rmse
-  }}
-  frequency[current] <- frequency[current] + 1L
-}}
-selected <- head(order(-frequency, -global, features), {self._top_k})
 """
 
 
@@ -4909,75 +4325,6 @@ class _ShavingPlsReference(_PruningPlsReference):
                          f"ceiling(length(active) * {float(shave_fraction)})")
 
 
-class _RepPathPlsReference(_PruningPlsReference):
-    """Use repeated fixed-count elimination with independent R PLS."""
-
-    notes = ("R SIMPLS coefficients rank the variables on the current subset. "
-             "The first minimum validation error along the fixed-count removal path wins.")
-
-    def __init__(self, n_components: int, n_steps: int, min_features: int, remove_count: int):
-        super().__init__(n_components, n_steps, min_features, str(int(remove_count)))
-
-
-class _IpwPathPlsReference(_ValidationPlsReference):
-    """Evaluate the damped normalized coefficient weighting path."""
-
-    notes = ("R SIMPLS coefficients drive damped weights with a common floor. "
-             "Contiguous-fold validation selects the first minimum-error top-k mask.")
-
-    def __init__(self, n_components: int, n_iterations: int, top_k: int,
-                 damping: float, weight_floor: float):
-        super().__init__(n_components)
-        self._iterations = int(n_iterations)
-        self._top_k = int(top_k)
-        self._damping = float(damping)
-        self._floor = float(weight_floor)
-
-    def _r_search(self) -> str:
-        return f"""
-fit <- pls::simpls.fit(X, Y, ncomp={self._k}, center=TRUE, stripped=TRUE)
-magnitude <- apply(abs(matrix(fit$coefficients[, , {self._k}], nrow=ncol(X))), 1L, max)
-weight <- rep(1, ncol(X))
-best <- Inf
-for (iteration in seq_len({self._iterations})) {{
-  score <- magnitude * weight
-  weight <- pmax({self._floor}, {self._damping} * weight + (1 - {self._damping}) * score / max(score))
-  weight <- weight / max(weight)
-  candidate <- sort(head(order(-weight, seq_along(weight)), {self._top_k}))
-  error <- candidate_sse(candidate)
-  if (error < best) {{
-    selected <- candidate
-    best <- error
-  }}
-}}
-"""
-
-
-class _StThresholdPlsReference(_ValidationPlsReference):
-    """Choose among explicit thresholds on normalized SIMPLS coefficients."""
-
-    notes = ("R SIMPLS coefficient magnitudes are normalized by their maximum. "
-             "The shared threshold grid and validation rule select the subset.")
-
-    def __init__(self, n_components: int, thresholds, min_selected: int):
-        super().__init__(n_components)
-        self._thresholds = ", ".join(str(float(value)) for value in thresholds)
-        self._minimum = int(min_selected)
-
-    def _r_search(self) -> str:
-        return f"""
-fit <- pls::simpls.fit(X, Y, ncomp={self._k}, center=TRUE, stripped=TRUE)
-magnitude <- apply(abs(matrix(fit$coefficients[, , {self._k}], nrow=ncol(X))), 1L, max)
-normalized <- magnitude / max(magnitude)
-fallback <- head(order(-normalized, seq_along(normalized)), {self._minimum})
-candidates <- lapply(c({self._thresholds}), function(cutoff) {{
-  cols <- which(normalized >= cutoff)
-  if (length(cols) < {self._minimum}) sort(fallback) else cols
-}})
-selected <- candidates[[which.min(vapply(candidates, candidate_sse, numeric(1L)))]]
-"""
-
-
 class _T2WeightPlsReference(_ValidationPlsReference):
     """Use R Hotelling weight distances, beta limits and held-out selection."""
 
@@ -5007,90 +4354,6 @@ candidates <- lapply(c({self._alphas}), function(alpha) {{
   if (length(cols) < {self._minimum}) fallback else cols
 }})
 selected <- candidates[[which.min(vapply(candidates, candidate_sse, numeric(1L)))]]
-"""
-
-
-class _CarsPathPlsReference(_ValidationPlsReference):
-    """Compare the deterministic exponentially pruned PLS path."""
-
-    notes = ("R pls::simpls.fit with exponential feature counts and coefficient-magnitude "
-             "pruning. The first minimum pooled validation error selects the subset.")
-
-    def __init__(self, n_components: int, n_iterations: int, min_features: int):
-        super().__init__(n_components)
-        self._iterations = int(n_iterations)
-        self._minimum = int(min_features)
-
-    def _r_search(self) -> str:
-        return f"""
-active <- seq_len(ncol(X))
-fraction <- seq(0, 1, length.out=max(2L, {self._iterations}))
-retained <- if ({self._iterations} == 1L) {self._minimum} else
-  pmax({self._minimum}, ceiling(ncol(X) * ({self._minimum} / ncol(X))^fraction))
-best <- Inf
-for (keep in retained) {{
-  fit <- pls::simpls.fit(X[, active, drop=FALSE], Y, ncomp={self._k}, center=TRUE, stripped=TRUE)
-  B <- matrix(fit$coefficients[, , {self._k}], nrow=length(active))
-  magnitude <- apply(abs(B), 1L, max)
-  active <- sort(head(active[order(-magnitude, active)], keep))
-  error <- candidate_sse(active)
-  if (error < best) {{
-    selected <- active
-    best <- error
-  }}
-}}
-"""
-
-
-class _ScarsPathPlsReference(_ValidationPlsReference):
-    """Validate the running normalized coefficient stability path."""
-
-    notes = ("R pls::simpls.fit on the shared SplitMix64-ranked row subsets. "
-             "Normalized coefficient magnitudes accumulate before exponential pruning.")
-
-    def __init__(self, n_components: int, n_iterations: int, min_features: int,
-                 sample_fraction: float, seed: int):
-        super().__init__(n_components)
-        self._iterations = int(n_iterations)
-        self._minimum = int(min_features)
-        self._fraction = float(sample_fraction)
-        self._seed = int(seed)
-
-    def _r_inputs(self, directory: Path, n: int, p: int) -> str:
-        count = min(n, max(2, self._k, math.ceil(n * self._fraction)))
-        rng = _splitmix64_draws(self._seed)
-        samples = []
-        for _ in range(self._iterations):
-            ranked = sorted(range(1, n + 1), key=lambda _: next(rng))
-            samples.append(sorted(ranked[:count]))
-        path = directory / "samples.csv"
-        np.savetxt(path, samples, fmt="%d", delimiter=",")
-        return f"samples <- as.matrix(read.csv('{path}', header=FALSE))"
-
-    def _r_search(self) -> str:
-        return f"""
-active <- seq_len(ncol(X))
-stability <- numeric(ncol(X))
-fraction <- seq(0, 1, length.out=max(2L, nrow(samples)))
-retained <- if (nrow(samples) == 1L) {self._minimum} else
-  pmax({self._minimum}, ceiling(ncol(X) * ({self._minimum} / ncol(X))^fraction))
-best <- Inf
-for (iteration in seq_len(nrow(samples))) {{
-  sample <- samples[iteration, ]
-  fit <- pls::simpls.fit(X[sample, active, drop=FALSE], Y[sample, , drop=FALSE],
-                         ncomp={self._k}, center=TRUE, stripped=TRUE)
-  B <- matrix(fit$coefficients[, , {self._k}], nrow=length(active))
-  magnitude <- apply(abs(B), 1L, max)
-  if (sum(magnitude) > .Machine$double.eps)
-    stability[active] <- stability[active] + magnitude / sum(magnitude)
-  ranked <- order(-stability[active], -magnitude, active)
-  active <- sort(head(active[ranked], retained[iteration]))
-  error <- candidate_sse(active)
-  if (error < best) {{
-    selected <- active
-    best <- error
-  }}
-}}
 """
 
 
@@ -5227,22 +4490,6 @@ class _StabilityMcuveReference(_PlsVarSelRReference):
         )
 
 
-class _UveThresholdReference(_PlsVarSelRReference):
-    notes = ("R `plsVarSel::mcuve_pls` with a noise threshold — UVE "
-             "elimination of low-stability features.")
-
-    def __init__(self, n_components: int) -> None:
-        super().__init__()
-        self._k = int(n_components)
-
-    def _r_call(self, n, p):
-        return (
-            f"set.seed(11)\n"
-            f"res <- mcuve_pls(y, X, ncomp={self._k}, N=3, ratio=0.75)\n"
-            f"selected <- as.integer(res$mcuve.selection)\n"
-        )
-
-
 class _SpaPlsReference(_PlsVarSelRReference):
     notes = "R `plsVarSel::spa_pls` — Successive Projections Algorithm."
 
@@ -5333,28 +4580,6 @@ class _CarsEnplsReference(_MaskReferenceAdapter):
         )
 
 
-class _GaPlsReference(_PlsVarSelRReference):
-    notes = ("R `plsVarSel::ga_pls` — genetic-algorithm variable "
-             "selection. RNG differs from pls4all's GA so set overlap "
-             "is loose.")
-
-    def __init__(self, n_generations: int, population_size: int, seed: int) -> None:
-        super().__init__()
-        self._generations = int(n_generations)
-        self._population = int(population_size)
-        self._seed = int(seed)
-
-    def _r_call(self, n, p):
-        # ga_pls's GA.threshold is the per-variable selection count
-        # threshold; iters and popSize match the GA loop.
-        return (
-            f"set.seed({self._seed})\n"
-            f"res <- ga_pls(y, X, GA.threshold=3, iters={self._generations},"
-            f" popSize={self._population})\n"
-            f"selected <- as.integer(res$ga.selection)\n"
-        )
-
-
 class _ShavingReference(_PlsVarSelRReference):
     notes = ("R `plsVarSel::shaving(method='SR')` — iterative SR-shaving "
              "of low-importance features. The R CV policy is separate from the "
@@ -5377,23 +4602,6 @@ class _ShavingReference(_PlsVarSelRReference):
             f"best <- which.min(res$error)\n"
             f"vars <- res$variables[[best]]\n"
             f"selected <- as.integer(vars)\n"
-        )
-
-
-class _BvePlsReference(_PlsVarSelRReference):
-    notes = ("R `plsVarSel::bve_pls` — backward variable elimination "
-             "with VIP filter.")
-
-    def __init__(self, n_components: int) -> None:
-        super().__init__()
-        self._k = int(n_components)
-
-    def _r_call(self, n, p):
-        return (
-            f"set.seed(11)\n"
-            f"res <- bve_pls(y, X, ncomp={self._k}, ratio=0.75,"
-            f" VIP.threshold=1)\n"
-            f"selected <- as.integer(res$bve.selection)\n"
         )
 
 
@@ -5453,88 +4661,6 @@ class _WvcThresholdRReference(_PlsVarSelRReference):
             f"scores <- rowSums(abs(wvc))\n"
             f"thr <- median(scores) * {self._factor}\n"
             f"selected <- sort(which(scores >= thr))\n"
-        )
-
-
-class _RepPlsReference(_PlsVarSelRReference):
-    notes = ("R `plsVarSel::rep_pls` — repeated VIP-thresholded "
-             "variable selection.")
-
-    def __init__(self, n_components: int, ratio: float = 0.75,
-                 vip_threshold: float = 0.5, n_repeats: int = 3) -> None:
-        super().__init__()
-        self._k = int(n_components)
-        self._ratio = float(ratio)
-        self._vip_threshold = float(vip_threshold)
-        self._n_repeats = int(n_repeats)
-
-    def _r_call(self, n, p):
-        return (
-            f"set.seed(11)\n"
-            f"res <- rep_pls(y, X, ncomp={self._k}, ratio={self._ratio},"
-            f" VIP.threshold={self._vip_threshold}, N={self._n_repeats})\n"
-            f"selected <- as.integer(res$rep.selection)\n"
-        )
-
-
-class _IpwPlsReference(_PlsVarSelRReference):
-    notes = ("R `plsVarSel::ipw_pls` — iterative predictor weighting "
-             "with the RC filter.")
-
-    def __init__(self, n_components: int, n_iterations: int) -> None:
-        super().__init__()
-        self._k = int(n_components)
-        self._iterations = int(n_iterations)
-
-    def _r_call(self, n, p):
-        return (
-            f"set.seed(11)\n"
-            f"res <- ipw_pls(y, X, ncomp={self._k}, no.iter={self._iterations},"
-            f" IPW.threshold=0.01, filter='RC', scale=TRUE)\n"
-            f"selected <- as.integer(res$ipw.selection)\n"
-        )
-
-
-class _StplsReference(_PlsVarSelRReference):
-    notes = ("R `plsVarSel::stpls` (Sæbø et al. 2008) — soft-threshold "
-             "PLS variable selection. We sweep the shrink parameter and "
-             "pick the most aggressive shrinkage that still keeps "
-             "≥ `min_selected` features non-zero (mirrors pls4all's "
-             "min-selected guard).")
-
-    def __init__(self, n_components: int, min_selected: int) -> None:
-        super().__init__()
-        self._k = int(n_components)
-        self._min_selected = int(min_selected)
-
-    def _r_call(self, n, p):
-        # Sweep a broad shrink ladder. stpls's `shrink` is a *relative*
-        # threshold (fraction of max abs loading subtracted), so picking
-        # a fixed shrink list across datasets is robust.
-        return (
-            "shrink_grid <- c(0.1, 0.3, 0.5, 0.7, 0.9)\n"
-            "df <- data.frame(y=y); df$X <- I(X)\n"
-            f"fit <- stpls(y ~ X, ncomp={self._k}, shrink=shrink_grid,\n"
-            "             data=df, validation='none')\n"
-            "co_arr <- fit$coefficients  # (p, q=1, ncomp, shrink)\n"
-            f"k <- {self._k}\n"
-            "# For each shrink level, count non-zero coefficients.\n"
-            "selected <- integer(0)\n"
-            "for (s in length(shrink_grid):1) {\n"
-            "  co_s <- as.numeric(co_arr[, 1, k, s])\n"
-            "  nz <- which(abs(co_s) > 1e-12)\n"
-            f"  if (length(nz) >= {self._min_selected}) {{\n"
-            "    selected <- sort(as.integer(nz))\n"
-            "    break\n"
-            "  }\n"
-            "}\n"
-            "if (length(selected) == 0) {\n"
-            "  # Fallback: every feature at the most-shrunk level was\n"
-            "  # below min_selected; take the largest-shrink result\n"
-            "  # without the threshold guard.\n"
-            "  co_s <- as.numeric(co_arr[, 1, k, 1])\n"
-            "  selected <- sort(as.integer(which(abs(co_s) > 1e-12)))\n"
-            "}\n"
         )
 
 
@@ -6837,32 +5963,6 @@ class _AuswahlReference(_MaskReferenceAdapter):
         super().fit(X, Y, **kwargs)
 
 
-class _VissaAuswahlReference(_AuswahlReference):
-    """AUSWAHL VISSA with weighted binary-matrix sampling (Deng et al. 2014)."""
-
-    notes = ("AUSWAHL chooses a fixed number of features and exposes its "
-             "submodel selection ratio. Methods uses a probability floor and threshold.")
-
-    def __init__(self, n_components: int, n_iterations: int,
-                  n_submodels: int, ratio_kept: float,
-                  seed: int) -> None:
-        super().__init__()
-        self._k = int(n_components)
-        self._max_iter = int(n_iterations)
-        self._n_submodels = int(n_submodels)
-        self._ratio = float(ratio_kept)
-        self._seed = int(seed)
-
-    def _compute_indices(self, X, Y, **kwargs):
-        return _vissa_auswahl_indices(
-            X, Y,
-            n_components=self._k,
-            n_iterations=self._max_iter,
-            n_submodels=self._n_submodels,
-            ratio_kept=self._ratio,
-            seed=self._seed)
-
-
 class _VipSpaAuswahlReference(_AuswahlReference):
     """Python `auswahl.VIP_SPA` (LSX-UniWue) — canonical VIP-then-SPA
     hybrid composing Favilla 2013 VIP scoring with Araujo 2001 Successive
@@ -6896,31 +5996,6 @@ class _VipSpaAuswahlReference(_AuswahlReference):
         return _vip_spa_indices_via_auswahl(
             X, Y,
             n_components=self._k,
-            top_k=self._top_k,
-            seed=self._seed,
-        )
-
-
-class _RandomFrogAuswahlReference(_AuswahlReference):
-    """AUSWAHL Random Frog (Li et al. 2012) for point selection."""
-
-    notes = "AUSWAHL provides its own random draw sequence and candidate-size policy."
-
-    def __init__(self, n_components: int, n_iterations: int,
-                  initial_size: int, top_k: int, seed: int) -> None:
-        super().__init__()
-        self._k = int(n_components)
-        self._n_iter = int(n_iterations)
-        self._initial = int(initial_size)
-        self._top_k = int(top_k)
-        self._seed = int(seed)
-
-    def _compute_indices(self, X, Y, **kwargs):
-        return _random_frog_indices_via_auswahl(
-            X, Y,
-            n_components=self._k,
-            n_iterations=self._n_iter,
-            initial_size=self._initial,
             top_k=self._top_k,
             seed=self._seed,
         )
@@ -7212,121 +6287,6 @@ class _IrivNumpyReference(_MaskReferenceAdapter):
         )
 
 
-def _scars_indices_numpy(X: np.ndarray, Y: np.ndarray, *,
-                          n_components: int, n_iterations: int,
-                          min_features: int, sample_fraction: float,
-                          seed: int = 11) -> np.ndarray:
-    """Stability CARS — NumPy port of the Zheng et al. 2014 hybrid.
-
-    Per iteration:
-      1. Resample ``sample_fraction * n`` rows without replacement.
-      2. Fit PLS on the active feature set and compute |coef|.
-      3. Update a stability score (mean/std of |coef| across iterations).
-      4. Apply CARS exponential shrinkage on the retained ratio, bounded
-         below by ``min_features``.
-
-    Returns the surviving feature indices (0-based, sorted ascending).
-    """
-    from sklearn.cross_decomposition import PLSRegression
-
-    rng = np.random.default_rng(int(seed))
-    n, p = X.shape
-    y = np.asarray(Y, dtype=np.float64).reshape(-1)
-    active = np.arange(p, dtype=np.int64)
-    n_iter = max(1, int(n_iterations))
-    min_feat = max(1, int(min_features))
-    frac = float(np.clip(sample_fraction, 1e-3, 1.0))
-
-    # CARS exponential shrinkage: r_i = a * exp(-b * i), with a, b chosen
-    # so r_0 = 1 (keep all p) and r_{N-1} = 2/p (keep 2 features).
-    if n_iter > 1 and p > 2:
-        a = (p / 2.0) ** (1.0 / (n_iter - 1))
-        b = float(np.log(a))
-    else:
-        b = 0.0
-
-    coef_history: list[tuple[np.ndarray, np.ndarray]] = []
-
-    for i in range(n_iter):
-        if active.size <= min_feat:
-            break
-        n_sub = max(2, int(round(frac * n)))
-        idx = rng.choice(n, size=n_sub, replace=False)
-        Xa = X[idx][:, active]
-        ya = y[idx]
-        ncomp = max(1, min(n_components, Xa.shape[1], Xa.shape[0] - 1))
-        try:
-            est = PLSRegression(n_components=ncomp, scale=False)
-            est.fit(Xa, ya)
-            coef = np.abs(est.coef_).reshape(-1)
-        except Exception:
-            coef = np.ones(active.size, dtype=np.float64)
-        coef_history.append((active.copy(), coef.copy()))
-
-        # Stability score: mean(|coef|) / std(|coef|) across iters.
-        score = np.zeros(p, dtype=np.float64)
-        denom = np.zeros(p, dtype=np.float64)
-        for _act, _c in coef_history:
-            score[_act] += _c
-            denom[_act] += 1.0
-        denom = np.where(denom > 0, denom, 1.0)
-        mean = score / denom
-        var = np.zeros(p, dtype=np.float64)
-        for _act, _c in coef_history:
-            var[_act] += (_c - mean[_act]) ** 2
-        std = np.sqrt(var / denom) + 1e-12
-        stability = mean / std
-
-        # CARS shrinkage: keep top r_i fraction by stability score.
-        if b > 0:
-            keep_count = max(min_feat, int(round(p * np.exp(-b * (i + 1)))))
-        else:
-            keep_count = max(min_feat, active.size // 2)
-        keep_count = min(keep_count, active.size)
-
-        active_stab = stability[active]
-        order = np.argsort(-active_stab)
-        active = np.sort(active[order[:keep_count]])
-
-    return active.astype(np.int64)
-
-
-class _ScarsNumpyReference(_MaskReferenceAdapter):
-    """NumPy port of Stability CARS (SCARS, Zheng et al. 2014). Combines
-    CARS exponential shrinkage with a per-iteration stability score
-    (mean/std of |coef| across Monte-Carlo subsamples). With a pinned
-    ``seed`` both sides of the parity gate run identical code so masks
-    are bit-exact."""
-
-    library_name = "scars_numpy_port"
-    library_version = "1.0.0"
-    language = "python"
-    notes = ("NumPy port of Stability CARS (Zheng 2014) — Monte-Carlo "
-             "subsampling + stability scoring + CARS exponential "
-             "shrinkage. Pinned `np.random.default_rng(seed)` for "
-             "bit-exact reproducibility.")
-
-    def __init__(self, n_components: int, n_iterations: int,
-                  min_features: int, sample_fraction: float,
-                  seed: int) -> None:
-        super().__init__()
-        self._k = int(n_components)
-        self._n_iter = int(n_iterations)
-        self._min_feat = int(min_features)
-        self._frac = float(sample_fraction)
-        self._seed = int(seed)
-
-    def _compute_indices(self, X, Y, **kwargs):
-        return _scars_indices_numpy(
-            X, Y,
-            n_components=self._k,
-            n_iterations=self._n_iter,
-            min_features=self._min_feat,
-            sample_fraction=self._frac,
-            seed=self._seed,
-        )
-
-
 def _patch_diplslib_sklearn_18():
     """diPLSlib 2.5.0 calls sklearn.utils.validation with the deprecated
     keyword `force_all_finite`. sklearn 1.6+ renamed it to
@@ -7536,41 +6496,6 @@ def _octave_has_statistics() -> bool:
 _OCTAVE_HAS_STATS: bool | None = None
 
 
-class _CarsLibPlsReference(_MaskReferenceAdapter):
-    """libPLS (Octave/MATLAB) `carspls` — canonical CARS (Li 2009). pls4all
-    uses splitmix64 RNG vs MATLAB rand; qualitative parity."""
-
-    library_name = "libPLS"
-    library_version = "1.95"
-    language = "matlab"
-    notes = ("Octave-bridged libPLS 1.95 `carspls(X, y, A, fold, "
-             "method, num)`, simplified mode with five folds and MT19937 seed 0. "
-             "Methods uses different elimination, validation and random draws.")
-
-    def __init__(self, n_components: int, n_iterations: int) -> None:
-        super().__init__()
-        self._k = int(n_components)
-        self._n_iter = int(n_iterations)
-
-    def _compute_indices(self, X, Y, **kwargs):
-        n, p = X.shape
-        Y2 = Y.reshape(n, -1)[:, :1]
-        # carspls(X, y, A, fold, method, num, selectLV, originalVersion, order)
-        out = _octave_run_libpls(
-            "rng(0, 'twister'); "
-            "res = carspls(X, Y, double(k), 5, 'center', double(num), 1, 0, 0); "
-            "vsel = res.vsel;",
-            {"X": np.ascontiguousarray(X, dtype=np.float64),
-             "Y": np.ascontiguousarray(Y2, dtype=np.float64),
-             "k": float(self._k), "num": float(self._n_iter)},
-            ["vsel"])
-        if out is None:
-            raise RuntimeError("octave/libPLS not available")
-        if "vsel" in out:
-            return np.asarray(out["vsel"]).reshape(-1).astype(np.int64) - 1
-        return np.empty(0, dtype=np.int64)
-
-
 class _LibPlsSelectorReference(_MaskReferenceAdapter):
     """Run a stock libPLS selector on Octave and expose its feature mask."""
 
@@ -7596,17 +6521,6 @@ class _LibPlsSelectorReference(_MaskReferenceAdapter):
         if output is None:
             raise RuntimeError("Octave/libPLS is unavailable")
         return np.asarray(output["selected"], dtype=np.int64).ravel() - 1
-
-
-def _random_frog_libpls(**kw):
-    return _LibPlsSelectorReference(
-        "res = randomfrog_pls(X, Y, k, 'center', runs, initial, 'regcoef'); "
-        "selected = res.Vrank(1:keep);",
-        {"k": kw["n_components"], "runs": kw["n_iterations"],
-         "initial": kw["initial_size"], "keep": kw["top_k"]},
-        kw["seed"],
-        "Stock libPLS randomfrog_pls with Gaussian proposals and its component-selection policy.",
-    )
 
 
 def _irf_libpls(**kw):
@@ -8762,20 +7676,15 @@ METHODS: list[MethodSpec] = [
         description="VISSA-PLS — Variable Iterative Space Shrinkage (§49)",
         pls4all_fn=_vissa_select_pls4all,
         cell_params={"n_samples": 80, "n_features": 25,
-                      "n_components": 3, "n_iterations": 10,
-                      "n_submodels": 60, "ratio_kept": 0.1,
-                      "threshold": 0.5, "floor_probability": 0.05,
-                      "seed": 42},
+                      "n_components": 3, "n_folds": 5,
+                      "pretreatment": 0, "n_submodels": 500,
+                      "ratio": 0.05, "seed": 42},
         python_reference=None,
-        r_reference=lambda **kw: _VissaPathPlsReference(
-            kw["n_components"], kw["n_iterations"], kw["n_submodels"], kw["ratio_kept"],
-            kw["threshold"], kw["floor_probability"], kw["seed"]),
-        extra_references=(("auswahl", lambda **kw: _VissaAuswahlReference(
-            n_components=kw["n_components"],
-            n_iterations=kw["n_iterations"],
-            n_submodels=kw["n_submodels"],
-            ratio_kept=kw["ratio_kept"],
-            seed=kw["seed"])),),
+        r_reference=None,
+        paper_only=(
+            "Qualified out of band against Deng et al. 2014 authors' vissa.m (Octave) with recorded draws: "
+            "benchmarks/cross_binding/qualify_selector_published.py."
+        ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -8789,15 +7698,11 @@ METHODS: list[MethodSpec] = [
                       "c1": 1.494, "c2": 1.494, "v_max": 4.0,
                       "seed": 42},
         python_reference=None,
-        r_reference=lambda **kw: _PsoPathPlsReference(
-            kw["n_components"], kw["n_swarm"], kw["n_iterations"],
-            kw["w"], kw["c1"], kw["c2"], kw["v_max"], kw["seed"]),
-        extra_references=(("pyswarms", lambda **kw: PsoSelectPyswarmsReference(
-            n_components=kw["n_components"],
-            n_swarm=kw["n_swarm"],
-            n_iterations=kw["n_iterations"],
-            w=kw["w"], c1=kw["c1"], c2=kw["c2"],
-            v_max=kw["v_max"], seed=kw["seed"])),),
+        r_reference=None,
+        paper_only=(
+            "Qualified out of band against the paper-derived binary PSO with its declared repair (secondary pyswarms 1.3.0) with recorded draws: "
+            "benchmarks/cross_binding/qualify_selector_published.py."
+        ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -9283,14 +8188,14 @@ METHODS: list[MethodSpec] = [
         description="UVE noise-thresholded selection",
         pls4all_fn=_uve_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
-                      "n_components": 4, "noise_features": 5,
-                      "noise_seed": 11},
+                      "n_components": 4, "noise_features": 0,
+                      "noise_scale": 1e-10, "noise_seed": 11},
         python_reference=None,
-        r_reference=lambda **kw: _UveNoisePlsReference(
-            kw["n_components"], kw["noise_features"], kw["noise_seed"]),
-        extra_references=(("plsvarsel", (lambda **kw: _UveThresholdReference(
-            n_components=kw["n_components"])
-            if _R_HAS.get("plsVarSel", False) else None)),),
+        r_reference=None,
+        paper_only=(
+            "Qualified out of band against the paper-derived Centner 1996 UVE with recorded draws: "
+            "benchmarks/cross_binding/qualify_selector_published.py."
+        ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -9313,20 +8218,14 @@ METHODS: list[MethodSpec] = [
         description="CARS competitive adaptive reweighted sampling",
         pls4all_fn=_cars_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
-                      "n_components": 4, "n_iterations": 8,
-                      "min_features": 5, "top_k": 15},
+                      "n_components": 4, "n_folds": 5,
+                      "pretreatment": 0, "n_runs": 50, "lv_rule": 0,
+                      "cv_order": 0, "seed": 11},
         python_reference=None,
-        r_reference=lambda **kw: _CarsPathPlsReference(
-            kw["n_components"], kw["n_iterations"], kw["min_features"]),
-        extra_references=(
-            ("enpls", lambda **kw: _CarsEnplsReference(
-                n_components=kw["n_components"], top_k=kw["top_k"])
-                if _R_HAS.get("enpls", False) else None),
-            ("libpls", lambda **kw: _CarsLibPlsReference(
-                n_components=kw["n_components"], n_iterations=kw["n_iterations"])),
-            ("carsalgo", lambda **kw: _CarsAlgoReference(
-                kw["n_components"], kw["n_iterations"], kw.get("cv", 3), kw.get("seed", 42), kw.get("monte_carlo_runs", 50))
-                if _R_HAS.get("carsAlgo", False) else None),
+        r_reference=None,
+        paper_only=(
+            "Qualified out of band against libPLS 1.95 carspls (Octave) with recorded draws: "
+            "benchmarks/cross_binding/qualify_selector_published.py."
         ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
@@ -9336,19 +8235,15 @@ METHODS: list[MethodSpec] = [
         description="Random Frog selection",
         pls4all_fn=_random_frog_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
-                      "n_components": 4, "n_iterations": 10,
-                      "initial_size": 10, "min_size": 5,
-                      "max_size": 20, "top_k": 10, "seed": 11},
+                      "n_components": 4, "pretreatment": 0,
+                      "n_iterations": 1000, "initial_size": 2,
+                      "top_k": 10, "seed": 11},
         python_reference=None,
-        r_reference=lambda **kw: _RandomFrogPathPlsReference(
-            kw["n_components"], kw["n_iterations"], kw["initial_size"], kw["min_size"],
-            kw["max_size"], kw["top_k"], kw["seed"]),
-        extra_references=(("auswahl", lambda **kw: _RandomFrogAuswahlReference(
-            n_components=kw["n_components"],
-            n_iterations=kw["n_iterations"],
-            initial_size=kw["initial_size"],
-            top_k=kw["top_k"],
-            seed=kw["seed"])), ("libpls", _random_frog_libpls)),
+        r_reference=None,
+        paper_only=(
+            "Qualified out of band against libPLS 1.95 randomfrog_pls (Octave) with recorded draws: "
+            "benchmarks/cross_binding/qualify_selector_published.py."
+        ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -9357,19 +8252,16 @@ METHODS: list[MethodSpec] = [
         description="SCARS stability + CARS",
         pls4all_fn=_scars_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
-                      "n_components": 4, "n_iterations": 8,
-                      "min_features": 5, "sample_fraction": 0.5,
-                      "seed": 11},
+                      "n_components": 4, "n_folds": 5,
+                      "pretreatment": 0, "n_loops": 50,
+                      "n_monte_carlo": 100, "sample_ratio": 0.7,
+                      "lv_rule": 0, "cv_order": 0, "seed": 11},
         python_reference=None,
-        r_reference=lambda **kw: _ScarsPathPlsReference(
-            kw["n_components"], kw["n_iterations"], kw["min_features"],
-            kw["sample_fraction"], kw["seed"]),
-        extra_references=(("numpy", lambda **kw: _ScarsNumpyReference(
-            n_components=kw["n_components"],
-            n_iterations=kw["n_iterations"],
-            min_features=kw["min_features"],
-            sample_fraction=kw["sample_fraction"],
-            seed=kw["seed"])),),
+        r_reference=None,
+        paper_only=(
+            "Qualified out of band against the paper-derived scars_ref.m on libPLS 1.95 (Octave) with recorded draws: "
+            "benchmarks/cross_binding/qualify_selector_published.py."
+        ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -9378,18 +8270,18 @@ METHODS: list[MethodSpec] = [
         description="GA-PLS genetic algorithm selection",
         pls4all_fn=_ga_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
-                      "n_components": 4, "n_generations": 5,
-                      "population_size": 12, "min_features": 5,
-                      "max_features": 20, "mutation_rate": 0.1,
-                      "seed": 11},
+                      "autoscaling": 2, "n_deletion_groups": 5,
+                      "population_size": 30, "initial_variables_mean": 5.0,
+                      "max_variables": 30, "mutation_probability": 0.01,
+                      "crossover_probability": 0.5, "backward_frequency": 100,
+                      "n_runs": 5, "max_components": 4,
+                      "n_evaluations": 200, "seed": 11},
         python_reference=None,
-        r_reference=lambda **kw: _GaPathPlsReference(
-            kw["n_components"], kw["n_generations"], kw["population_size"],
-            kw["min_features"], kw["max_features"], kw["mutation_rate"], kw["seed"]),
-        extra_references=(("plsvarsel", (lambda **kw: _GaPlsReference(
-            n_generations=kw["n_generations"], population_size=kw["population_size"],
-            seed=kw["seed"])
-            if _R_HAS.get("plsVarSel", False) else None)),),
+        r_reference=None,
+        paper_only=(
+            "Qualified out of band against Leardi's gapls.m (Octave) with recorded draws: "
+            "benchmarks/cross_binding/qualify_selector_published.py."
+        ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -9415,14 +8307,14 @@ METHODS: list[MethodSpec] = [
         description="Backward Variable Elimination",
         pls4all_fn=_bve_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
-                      "n_components": 4, "n_steps": 35,
-                      "min_features": 5},
+                      "n_components": 4, "ratio": 0.75,
+                      "vip_threshold": 1.0, "seed": 11},
         python_reference=None,
-        r_reference=lambda **kw: _BackwardPlsReference(
-            kw["n_components"], 1, kw["min_features"], n_steps=kw["n_steps"]),
-        extra_references=(("plsvarsel", lambda **kw: _BvePlsReference(
-            n_components=kw["n_components"])
-            if _R_HAS.get("plsVarSel", False) else None),),
+        r_reference=None,
+        paper_only=(
+            "Qualified out of band against R plsVarSel 0.10 bve_pls with recorded draws: "
+            "benchmarks/cross_binding/qualify_selector_published.py."
+        ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -9481,18 +8373,15 @@ METHODS: list[MethodSpec] = [
         description="EMCUVE ensemble MC-UVE",
         pls4all_fn=_emcuve_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
-                      "n_components": 4, "noise_features": 5,
-                      "n_ensembles": 5, "vote_threshold": 0.5,
-                      "noise_seed": 11},
+                      "n_components": 4, "noise_features": 0,
+                      "noise_scale": 1e-10, "n_ensembles": 5,
+                      "vote_threshold": 0.5, "noise_seed": 11},
         python_reference=None,
-        r_reference=lambda **kw: _EmcuveNoisePlsReference(
-            kw["n_components"], kw["noise_features"], kw["noise_seed"],
-            kw["n_ensembles"], kw["vote_threshold"]),
-        extra_references=(("plsvarsel", (lambda **kw: _EmcuvePlsVarSelReference(
-            n_components=kw["n_components"],
-            n_ensembles=kw["n_ensembles"],
-            vote_threshold=kw["vote_threshold"])
-            if _R_HAS.get("plsVarSel", False) else None)),),
+        r_reference=None,
+        paper_only=(
+            "Qualified out of band against the paper-derived EMCUVE with recorded draws: "
+            "benchmarks/cross_binding/qualify_selector_published.py."
+        ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -9519,19 +8408,14 @@ METHODS: list[MethodSpec] = [
         description="REP-PLS repeated coefficient pruning",
         pls4all_fn=_rep_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
-                      "n_components": 3, "n_steps": 9,
-                      "min_features": 6, "remove_count": 5,
-                      "rep_ratio": 0.5, "rep_vip_threshold": 0.5,
-                      "rep_repeats": 3},
+                      "n_components": 3, "ratio": 0.75,
+                      "vip_threshold": 1.0, "n_repeats": 3, "seed": 11},
         python_reference=None,
-        r_reference=lambda **kw: _RepPathPlsReference(
-            kw["n_components"], kw["n_steps"], kw["min_features"], kw["remove_count"]),
-        extra_references=(("plsvarsel", (lambda **kw: _RepPlsReference(
-            n_components=kw["n_components"],
-            ratio=kw["rep_ratio"],
-            vip_threshold=kw["rep_vip_threshold"],
-            n_repeats=kw["rep_repeats"])
-            if _R_HAS.get("plsVarSel", False) else None)),),
+        r_reference=None,
+        paper_only=(
+            "Qualified out of band against R plsVarSel 0.10 rep_pls with recorded draws: "
+            "benchmarks/cross_binding/qualify_selector_published.py."
+        ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -9540,15 +8424,14 @@ METHODS: list[MethodSpec] = [
         description="IPW-PLS iterative predictor weighting",
         pls4all_fn=_ipw_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
-                      "n_components": 4, "n_iterations": 5,
-                      "top_k": 4, "damping": 0.5,
-                      "weight_floor": 0.01},
+                      "n_components": 4, "n_iterations": 10,
+                      "threshold": 0.01, "scale": 1, "seed": 11},
         python_reference=None,
-        r_reference=lambda **kw: _IpwPathPlsReference(
-            kw["n_components"], kw["n_iterations"], kw["top_k"], kw["damping"], kw["weight_floor"]),
-        extra_references=(("plsvarsel", (lambda **kw: _IpwPlsReference(
-            n_components=kw["n_components"], n_iterations=kw["n_iterations"])
-            if _R_HAS.get("plsVarSel", False) else None)),),
+        r_reference=None,
+        paper_only=(
+            "Qualified out of band against R plsVarSel 0.10 ipw_pls with recorded draws: "
+            "benchmarks/cross_binding/qualify_selector_published.py."
+        ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -9558,15 +8441,14 @@ METHODS: list[MethodSpec] = [
         pls4all_fn=_st_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4,
-                      "thresholds": np.array([0.1, 0.05, 0.01]),
-                      "min_selected": 5},
+                      "shrink": np.arange(1, 10) / 10.0,
+                      "n_segments": 10, "seed": 11},
         python_reference=None,
-        r_reference=lambda **kw: _StThresholdPlsReference(
-            kw["n_components"], kw["thresholds"], kw["min_selected"]),
-        extra_references=(("plsvarsel", (lambda **kw: _StplsReference(
-            n_components=kw["n_components"],
-            min_selected=kw["min_selected"])
-            if _R_HAS.get("plsVarSel", False) else None)),),
+        r_reference=None,
+        paper_only=(
+            "Qualified out of band against R plsVarSel 0.10 stpls with recorded draws: "
+            "benchmarks/cross_binding/qualify_selector_published.py."
+        ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -9827,11 +8709,9 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
         elif method.name in {"continuum_regression", "sparse_pls_da"} and ref["role"] == "r":
             out[cid]["comparison"] = "diagnostic"
         elif method.name in {
-            "bipls_select", "bve_select", "shaving_select", "variable_select_sr", "wvc_select",
-            "wvc_threshold_select", "stability_select", "uve_select", "emcuve_select",
-            "randomization_select", "cars_select", "pso_select", "ga_select", "vissa_select",
-            "random_frog_select", "irf_select", "vip_spa_select", "scars_select", "iriv_select",
-            "spa_select", "rep_select", "ipw_select", "st_select", "t2_select",
+            "bipls_select", "shaving_select", "variable_select_sr", "wvc_select",
+            "wvc_threshold_select", "stability_select", "randomization_select", "irf_select",
+            "vip_spa_select", "iriv_select", "spa_select", "t2_select",
             "variable_select_coef", "variable_select_vip",
         }:
             out[cid]["comparison"] = "exact_mask" if ref["role"] == "r" else "diagnostic"

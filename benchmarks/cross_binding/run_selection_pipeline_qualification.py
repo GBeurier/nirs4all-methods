@@ -56,17 +56,13 @@ from benchmarks.cross_binding.run_r_prediction_qualification import (
 from benchmarks.parity_timing import registry
 
 # Selection policies without random draws; the stochastic selectors need a
-# shared-RNG protocol and are outside this cohort.
+# shared-RNG protocol and are outside this cohort (the selectors that follow a
+# published implementation are qualified by qualify_selector_published.py).
 DETERMINISTIC = (
     "bipls_select",
-    "bve_select",
-    "cars_select",
-    "ipw_select",
-    "rep_select",
     "shaving_select",
     "sipls_select",
     "spa_select",
-    "st_select",
     "stability_select",
     "t2_select",
     "variable_select_coef",

@@ -106,8 +106,8 @@ def test_a_declared_alternative_publishes_its_callable_language_and_difference()
     assert (identity["name"], identity["symbol"], identity["language"], identity["version"]) == (
         "plsVarSel", "plsVarSel::spa_pls", "R", "0.10.0")
     assert identity["note"].startswith("nirs4all 1.4.15 · R 4.3.3. Stock SPA uses Monte Carlo")
-    octave = recipe("libPLS::carspls", "third_party", "selection.cars", "cars_select", alternative="libpls")
-    identity = alternative_identity("selection.cars", octave, runtime(EXPECTED_VERSIONS["libpls"], alternative="libpls"))
+    octave = recipe("libPLS::iriv", "third_party", "selection.iriv", "iriv_select", alternative="libpls")
+    identity = alternative_identity("selection.iriv", octave, runtime(EXPECTED_VERSIONS["libpls"], alternative="libpls"))
     assert (identity["language"], identity["version"]) == ("Octave", "1.95")
 
 
@@ -316,10 +316,8 @@ def test_no_declared_alternative_is_qualified_as_the_canonical_selector():
                 assert "canonical" in difference
                 scopes.add(scope_of(method, alternative, registry_id))
     assert scopes == {WHOLE_METHOD, ADAPTED_PRIMITIVE}
-    # pyswarms supplies only the optimizer; the fitness is harness code (its row says so, see the pyswarms test below).
-    assert scope_of("selection.pso", "pyswarms") == ADAPTED_PRIMITIVE
     with pytest.raises(KeyError):
-        scope_of("selection.pso", "auswahl")
+        scope_of("selection.irf", "pyswarms")
 
 
 # --- Python-hosted alternatives (auswahl, pyswarms) --------------------------------------------------------------------
@@ -327,7 +325,6 @@ def test_no_declared_alternative_is_qualified_as_the_canonical_selector():
 AUSWAHL = PYTHON_SOURCES["auswahl"]
 AUSWAHL_PROOF = {"origin": AUSWAHL["origin"], "revision": AUSWAHL["revision"], "checkout_clean": True,
                  "source_sha256": "a" * 64, "dependencies": dict(PYTHON_DEPENDENCIES)}
-PYSWARMS_PROOF = {"record_verified": True, "files_verified": 80, "dependencies": dict(PYTHON_DEPENDENCIES)}
 
 
 def python_alternative(method, registry_id, operator, alternative, package, proof, **overrides):
@@ -338,10 +335,10 @@ def python_alternative(method, registry_id, operator, alternative, package, proo
 
 
 def test_an_auswahl_alternative_publishes_its_pinned_source_and_the_python_host():
-    bad, good = python_alternative("selection.vissa", "vissa_select", "auswahl::VISSA", "auswahl", "auswahl", AUSWAHL_PROOF)
-    identity = alternative_identity("selection.vissa", bad, good)
+    bad, good = python_alternative("selection.irf", "irf_select", "auswahl::IntervalRandomFrog", "auswahl", "auswahl", AUSWAHL_PROOF)
+    identity = alternative_identity("selection.irf", bad, good)
     assert (identity["name"], identity["language"], identity["version"], identity["symbol"]) == (
-        "auswahl", "Python", "0.9.0", "auswahl::VISSA")
+        "auswahl", "Python", "0.9.0", "auswahl::IntervalRandomFrog")
     assert "Python 3.11.14 · source ff7ad99e (withdrawn upstream; local git checkout, no installable release)" in identity["note"]
     assert identity["implementationScope"] == WHOLE_METHOD
 
@@ -355,27 +352,15 @@ def test_an_auswahl_alternative_publishes_its_pinned_source_and_the_python_host(
     ("no proof", None, "no source provenance"),
 ])
 def test_an_auswahl_alternative_is_refused_without_its_source_proof(name, proof, reason):
-    bad_recipe, bad_runtime = python_alternative("selection.vissa", "vissa_select", "auswahl::VISSA", "auswahl", "auswahl", proof)
-    assert reason in refusal(bad_recipe, bad_runtime, "third_party", "selection.vissa"), name
-    assert alternative_identity("selection.vissa", bad_recipe, bad_runtime) is None
+    bad_recipe, bad_runtime = python_alternative("selection.irf", "irf_select", "auswahl::IntervalRandomFrog", "auswahl", "auswahl", proof)
+    assert reason in refusal(bad_recipe, bad_runtime, "third_party", "selection.irf"), name
+    assert alternative_identity("selection.irf", bad_recipe, bad_runtime) is None
 
 
 def test_a_python_alternative_must_have_run_in_the_interpreter_the_receipt_names():
     bad_recipe, bad_runtime = python_alternative(
-        "selection.vissa", "vissa_select", "auswahl::VISSA", "auswahl", "auswahl", AUSWAHL_PROOF, python="3.11.15")
-    assert "is not the interpreter that ran the SDK" in refusal(bad_recipe, bad_runtime, "third_party", "selection.vissa")
-
-
-def test_pyswarms_is_an_adapted_primitive_whose_row_says_the_fitness_is_harness_code():
-    good_recipe, good_runtime = python_alternative(
-        "selection.pso", "pso_select", "pyswarms::BinaryPSO", "pyswarms", "pyswarms", PYSWARMS_PROOF)
-    identity = alternative_identity("selection.pso", good_recipe, good_runtime)
-    assert (identity["implementationScope"], identity["version"], identity["language"]) == (ADAPTED_PRIMITIVE, "1.3.0", "Python")
-    assert "the fitness and the selection policy are harness code, so this row is not a raw pyswarms implementation" in identity["note"]
-    for proof in ({**PYSWARMS_PROOF, "record_verified": False}, {**PYSWARMS_PROOF, "dependencies": {"numpy": "2.4.6"}}):
-        bad_recipe, bad_runtime = python_alternative(
-            "selection.pso", "pso_select", "pyswarms::BinaryPSO", "pyswarms", "pyswarms", proof)
-        assert alternative_identity("selection.pso", bad_recipe, bad_runtime) is None
+        "selection.irf", "irf_select", "auswahl::IntervalRandomFrog", "auswahl", "auswahl", AUSWAHL_PROOF, python="3.11.15")
+    assert "is not the interpreter that ran the SDK" in refusal(bad_recipe, bad_runtime, "third_party", "selection.irf")
 
 
 # --- a new run records its real shape and names the registry defaults it asserts ---------------------------------------
@@ -396,9 +381,8 @@ def test_a_new_third_party_run_carries_the_real_shape_and_names_its_ambient_regi
         seen[case.registry_method] = ambient
     # Only vip_spa leaves a registry default the case does not set: the auswahl VIP_SPA ``seed`` (7), which its
     # adapter accepts but never uses (measured: no change from 7 to 0 or 123 on both scopes).
-    assert {name: ambient for name, ambient in seen.items() if name in {
-        "vip_spa_select", "vissa_select", "irf_select", "random_frog_select", "pso_select"}} == {
-        "vip_spa_select": {"seed": 7}, "vissa_select": {}, "irf_select": {}, "random_frog_select": {}, "pso_select": {}}
+    assert {name: ambient for name, ambient in seen.items() if name in {"vip_spa_select", "irf_select"}} == {
+        "vip_spa_select": {"seed": 7}, "irf_select": {}}
 
 
 # --- the source proof the runner records ------------------------------------------------------------------------------

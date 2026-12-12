@@ -1407,8 +1407,8 @@ qualified runtime is the pinned reference interpreter (Python 3.11.14, NumPy 1.2
 1.4.2, `parity/environments/env-py-sklearn-1.4`) with the SDK's own dependencies overlaid by symlink, the pyswarms
 distribution symlinked beside it and the auswahl checkout on `PYTHONPATH`; nothing is installed.
 
-**Private ports are controls, not owed third parties.** `iriv_numpy_port` and `scars_numpy_port` are NumPy ports
-defined in `benchmarks/parity_timing/registry.py`: no installable package carries either name and their version is a
+**Private ports are controls, not owed third parties.** `iriv_numpy_port` is a NumPy port
+defined in `benchmarks/parity_timing/registry.py`: no installable package carries its name and its version is a
 literal of the registry class. The release matrix (`PRIVATE_PORTS` in `scripts/sdk_release_matrix.py`) therefore
 neither requires them nor credits them as a third party. Their rows stay in the composition and the matrix lists
 them under `private_ports` with their scope count. Only the ports named there are set apart, and a test confirms

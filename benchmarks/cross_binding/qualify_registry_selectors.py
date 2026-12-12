@@ -47,26 +47,10 @@ NO_FOLDS = {
     "wvc_threshold",
     "variable_select",
 }
+# The 12 stochastic selectors are qualified by qualify_selector_published.py.
 PROFILES = {
     "bipls_select": {"interval_width": 4, "min_intervals": 2},
-    "bve_select": {"n_steps": 8, "min_features": 4},
-    "cars_select": {"n_iterations": 8, "min_features": 4},
-    "emcuve_select": {
-        "noise_features": 5,
-        "n_ensembles": 5,
-        "vote_threshold": 0.6,
-        "noise_seed": 11,
-    },
-    "ga_select": {
-        "n_generations": 5,
-        "population_size": 10,
-        "min_features": 4,
-        "max_features": 12,
-        "mutation_rate": 0.1,
-        "seed": 11,
-    },
     "interval_select": {"interval_width": 4, "interval_step": 2},
-    "ipw_select": {"n_iterations": 5, "top_k": 5, "damping": 0.5, "weight_floor": 0.01},
     "irf_select": {
         "n_iterations": 15,
         "window_size": 4,
@@ -75,54 +59,20 @@ PROFILES = {
         "seed": 11,
     },
     "iriv_select": {"max_rounds": 2, "fold": 3, "seed": 11},
-    "pso_select": {
-        "n_swarm": 8,
-        "n_iterations": 8,
-        "w": 0.729,
-        "c1": 1.494,
-        "c2": 1.494,
-        "v_max": 4.0,
-        "seed": 42,
-    },
-    "random_frog_select": {
-        "n_iterations": 15,
-        "initial_size": 8,
-        "min_size": 4,
-        "max_size": 12,
-        "top_k": 5,
-        "seed": 11,
-    },
     "randomization_select": {
         "n_permutations": 31,
         "alpha": 0.1,
         "randomization_seed": 11,
     },
-    "rep_select": {"n_steps": 7, "min_features": 4, "remove_count": 2},
-    "scars_select": {
-        "n_iterations": 8,
-        "min_features": 4,
-        "sample_fraction": 0.5,
-        "seed": 11,
-    },
     "shaving_select": {"n_steps": 7, "min_features": 4, "shave_fraction": 0.2},
     "sipls_select": {"interval_width": 4, "combination_size": 2},
     "spa_select": {"top_k": 5},
-    "st_select": {"thresholds": [0.2, 0.1, 0.05], "min_selected": 4},
     "stability_select": {"top_k": 5},
     "t2_select": {"alpha_thresholds": [0.1, 0.05, 0.01], "min_selected": 4},
-    "uve_select": {"noise_features": 5, "noise_seed": 11},
     "variable_select_coef": {"top_k": 5},
     "variable_select_sr": {"top_k": 5},
     "variable_select_vip": {"top_k": 5},
     "vip_spa_select": {"vip_threshold": 0.3, "top_k": 5},
-    "vissa_select": {
-        "n_iterations": 5,
-        "n_submodels": 25,
-        "ratio_kept": 0.2,
-        "threshold": 0.5,
-        "floor_probability": 0.05,
-        "seed": 42,
-    },
     "wvc_select": {"top_k": 5, "normalize": True},
     "wvc_threshold_select": {
         "threshold_factor": 0.5,
@@ -222,9 +172,6 @@ def cases():
             params = {key: value for key, value in ref.items() if key != "fold"}
             if name in RANKS:
                 params["rank_method"] = RANKS[name]
-            if short == "uve":
-                # The reference threshold has no padding to a minimum selection.
-                params["min_features"] = 0
             inputs = {"X": x, "Y": y}
             if short not in NO_FOLDS:
                 if method != INTERVAL_SELECTOR_METHOD:

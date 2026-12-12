@@ -23,51 +23,16 @@ COLUMN_REFERENCES = {
     "filters.variance": ("sklearn.feature_selection.VarianceThreshold", "scikit-learn"),
 }
 
+# The stochastic selectors (BVE, REP, IPW, ST, CARS, Random Frog, GA, VISSA, SCARS,
+# PSO, UVE, EMCUVE) follow their published implementations and are qualified against
+# them with recorded draws by qualify_selector_published.py, not by this table.
 ALTERNATIVES = {
-    "selection.cars": {
-        "libpls": (
-            "libPLS",
-            "libPLS::carspls",
-            "Octave",
-            "Octave-bridged libPLS CARS uses simplified competitive elimination, five-fold validation, and MT19937 seed 0. The canonical R pls procedure differs in elimination, validation and random draws.",
-        ),
-        "enpls": (
-            "enpls",
-            "enpls::enpls.fs",
-            "R",
-            "Monte Carlo ensemble PLS ranks variables by importance and returns the top k without the canonical CARS elimination path.",
-        ),
-        "carsalgo": (
-            "carsAlgo",
-            "carsAlgo::fit",
-            "R",
-            (
-                "Stock carsAlgo uses weighted Monte Carlo sampling, a different exponential feature budget and its own "
-                "kernel-PLS cross-validation folds. Methods uses a coefficient-ranked elimination path with a minimum "
-                "feature count. Seeded runs of the two procedures can consequently select different columns."
-            ),
-        ),
-    },
     "selection.iriv": {
         "libpls": (
             "libPLS",
             "libPLS::iriv",
             "Octave",
             "Stock libPLS IRIV selects latent components by cross-validation and finishes with backward elimination. The canonical R pls procedure uses a fixed component count and a bounded number of refinement rounds.",
-        ),
-    },
-    "selection.random_frog": {
-        "libpls": (
-            "libPLS",
-            "libPLS::randomfrog_pls",
-            "Octave",
-            "Stock libPLS Random Frog uses Gaussian proposals and its component-selection policy. The canonical R pls procedure uses a bounded proposal size, fixed components and a different random stream.",
-        ),
-        "auswahl": (
-            "auswahl",
-            "auswahl::RandomFrog",
-            "Python",
-            "Stock auswahl RandomFrog draws its initial subset, proposal sizes and acceptance from a NumPy RandomState seeded with the case seed, scores candidates with three internal cross-validation folds and returns the features of highest selection frequency. The canonical R pls procedure proposes coefficient-ranked subsets scored by validation loss on common SplitMix64 draws.",
         ),
     },
     "selection.irf": {
@@ -100,68 +65,12 @@ ALTERNATIVES = {
             "Monte Carlo UVE uses three 75% calibration subsamples with seed 11, and caps the survivor list at five. The canonical three-fold R pls procedure ranks coefficient stability and always takes five columns.",
         ),
     },
-    "selection.uve": {
-        "plsvarsel": (
-            "plsVarSel",
-            "plsVarSel::mcuve_pls",
-            "R",
-            "Monte Carlo UVE uses three 75% calibration subsamples with seed 11 and its stock survival criterion. The canonical three-fold R pls procedure thresholds stability against five sample-standardized SplitMix64 noise columns.",
-        ),
-    },
-    "selection.emcuve": {
-        "plsvarsel": (
-            "plsVarSel",
-            "plsVarSel::mcuve_pls",
-            "R",
-            "Stock mcuve_pls is repeated once per ensemble member (three 75% subsamples, seed 11 plus the member index) and the survivors are vote-aggregated at the cutoff. The canonical R pls procedure votes UVE masks fitted on shared folds with SplitMix64 noise columns appended to every member.",
-        ),
-    },
-    "selection.bve": {
-        "plsvarsel": (
-            "plsVarSel",
-            "plsVarSel::bve_pls",
-            "R",
-            "Stock bve_pls eliminates variables by a VIP threshold of 1 over Monte Carlo calibration subsamples (ratio 0.75, seed 11). The canonical R pls procedure removes single features greedily along a fixed step budget and keeps the visited subset with the lowest pooled contiguous-fold validation error.",
-        ),
-    },
-    "selection.ga": {
-        "plsvarsel": (
-            "plsVarSel",
-            "plsVarSel::ga_pls",
-            "R",
-            "Stock ga_pls runs its own genetic search (selection-count threshold 3, the same generation and population counts, the case seed) with its own fitness and random stream. The canonical R pls procedure scores a coefficient-guided genetic search on shared SplitMix64 draws, fold membership, crossover and mutation rules.",
-        ),
-    },
-    "selection.ipw": {
-        "plsvarsel": (
-            "plsVarSel",
-            "plsVarSel::ipw_pls",
-            "R",
-            "Stock ipw_pls iterates predictor weights with the RC filter, an IPW threshold of 0.01 and scaled inputs. The canonical R pls procedure damps normalized SIMPLS coefficient weights with a common floor and takes the first minimum-error top-k mask on contiguous folds.",
-        ),
-    },
-    "selection.rep": {
-        "plsvarsel": (
-            "plsVarSel",
-            "plsVarSel::rep_pls",
-            "R",
-            "Stock rep_pls repeats VIP-thresholded elimination (ratio, VIP threshold and repeat count from the case parameters, seed 11). The canonical R pls procedure removes a fixed count of the smallest SIMPLS coefficients per step and takes the first minimum validation error along that path.",
-        ),
-    },
     "selection.shaving": {
         "plsvarsel": (
             "plsVarSel",
             "plsVarSel::shaving",
             "R",
             "Stock shaving(method='SR') shaves by selectivity ratio and takes the variable set with the lowest error of its own three-segment cross-validation. The canonical R pls procedure trims by coefficient magnitude and selects by pooled validation error on the shared contiguous folds.",
-        ),
-    },
-    "selection.st": {
-        "plsvarsel": (
-            "plsVarSel",
-            "plsVarSel::stpls",
-            "R",
-            "Stock stpls sweeps the shrink ladder 0.1 to 0.9 and keeps the most aggressive shrink that leaves at least the minimum number of non-zero coefficients, without validation. The canonical R pls procedure thresholds normalized SIMPLS coefficient magnitudes on the case's threshold grid and selects by validation error.",
         ),
     },
     "selection.t2": {
@@ -215,22 +124,6 @@ ALTERNATIVES["selection.vip_spa"] = {
         "auswahl::VIP_SPA",
         "Python",
         "Stock auswahl VIP_SPA masks the columns whose VIP score is not above a hard-coded 0.3 and runs its own successive-projections search over the rest, running its projection chain from every start column and keeping the chain with the best three-fold cross-validation score. The canonical R pls procedure starts only at the maximum VIP score and takes the largest raw residual projection norm.",
-    ),
-}
-ALTERNATIVES["selection.vissa"] = {
-    "auswahl": (
-        "auswahl",
-        "auswahl::VISSA",
-        "Python",
-        "Stock auswahl VISSA fixes the number of returned columns, weights binary submodel sampling by selection frequency of the best submodel fraction and stops when its cross-validation score stalls, with NumPy RandomState draws. The canonical R pls procedure uses common Bernoulli uniforms, contiguous folds, a fixed iteration count and a final probability cutoff.",
-    ),
-}
-ALTERNATIVES["selection.pso"] = {
-    "pyswarms": (
-        "pyswarms",
-        "pyswarms::BinaryPSO",
-        "Python",
-        "Stock pyswarms BinaryPSO is only the particle optimizer: its ring neighbourhood and velocity update draw from NumPy's global generator seeded with the case seed, and the fitness is harness code (contiguous three-fold PLS RMSE). The canonical R pls procedure runs a global-best binary swarm on common SplitMix64 draws and updates and evaluates one particle before the next, so neighbourhood topology, update order and draw sequence differ.",
     ),
 }
 
@@ -307,10 +200,8 @@ PYTHON_DEPENDENCIES = {"numpy": "1.26.4", "scikit-learn": "1.4.2", "scipy": "1.1
 
 # An alternative is a whole stock selector unless it is listed here: the adapter of a whole selector only sets the stock
 # function's parameters (a test checks that it calls the declared callable), while an adapted primitive is one stock
-# component (the pyswarms optimizer) whose fitness and selection policy are harness code.
-ALTERNATIVE_SCOPES = {
-    "selection.pso": {"pyswarms": ADAPTED_PRIMITIVE},
-}
+# component whose fitness and selection policy are harness code.
+ALTERNATIVE_SCOPES: dict[str, dict[str, str]] = {}
 # The same, per registry cell: plsVarSel::VIP, SR and RC return one score per column, and the top k taken from it is harness
 # code (``plsVarSel`` offers no selection rule for them), so each row is an adapted primitive, not a stock selector.
 CELL_ALTERNATIVE_SCOPES = {
@@ -321,7 +212,6 @@ CELL_ALTERNATIVE_SCOPES = {
 }
 # What the package supplies and what the harness supplies in an adapted primitive, as the row words it.
 ADAPTED_PARTS = {
-    "selection.pso": ("optimizer", "the fitness and the selection policy"),
     "selection.variable_select": ("score", "the top k and its tie-break"),
 }
 
@@ -340,30 +230,19 @@ def scope_of(method: str, alternative: str, registry_id: str | None = None) -> s
 # the registry, so a changed adapter cannot keep a stale entry.
 CANONICAL_CALLABLES = {
     "_BackwardPlsReference": "pls::simpls.fit",
-    "_CarsPathPlsReference": "pls::simpls.fit",
-    "_EmcuveNoisePlsReference": "pls::simpls.fit",
     "_FixedWindowPlsReference": "pls::simpls.fit",
-    "_GaPathPlsReference": "pls::simpls.fit",
-    "_IpwPathPlsReference": "pls::simpls.fit",
     "_IrfPathPlsReference": "pls::simpls.fit",
     "_IrivPathPlsReference": "pls::simpls.fit",
     "_PlsCoefRankReference": "pls::simpls.fit",
-    "_PsoPathPlsReference": "pls::simpls.fit",
-    "_RandomFrogPathPlsReference": "pls::simpls.fit",
-    "_RepPathPlsReference": "pls::simpls.fit",
-    "_ScarsPathPlsReference": "pls::simpls.fit",
     "_SelectivityRatioPlsReference": "pls::simpls.fit",
     "_SharedPermutationPlsReference": "pls::simpls.fit",
     "_ShavingPlsReference": "pls::simpls.fit",
     "_SpaPathPlsReference": "pls::simpls.fit",
-    "_StThresholdPlsReference": "pls::simpls.fit",
     "_StabilityPlsReference": "pls::simpls.fit",
     "_SynergyPlsReference": "pls::simpls.fit",
     "_T2WeightPlsReference": "pls::simpls.fit",
-    "_UveNoisePlsReference": "pls::simpls.fit",
     "_VipKernelRankReference": "pls::kernelpls.fit",
     "_VipSpaPlsReference": "pls::simpls.fit",
-    "_VissaPathPlsReference": "pls::simpls.fit",
     "_WvcScoresPlsReference": "pls::oscorespls.fit",
 }
 
