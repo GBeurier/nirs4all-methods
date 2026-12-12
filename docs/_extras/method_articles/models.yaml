@@ -969,7 +969,7 @@ models.regularized.robust_pls:
     response, with optional MAD scaling. The residual control sets the Fair weight rather than a hard
     clipping boundary.
   mathematics: >-
-    For standardized residual $u$ and Fair tuning constant $c$, the Fair residual weight is $1/(1+|u|/c)$.
+    For standardized residual $u$ and Fair tuning constant $c$, the Fair residual weight used in the fit is $1/(1+|u|/c)^2$.
     Residual and leverage weights are combined when refitting PLS.
   quantitative: true
   parameters:
