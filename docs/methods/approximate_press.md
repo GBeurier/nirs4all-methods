@@ -34,7 +34,7 @@ The default performs n refits for every component count and is expensive; legacy
 
 ### Implementation
 
-Cost scales with n refits per component count. The compatibility-only legacy branch avoids those refits with a constant k/n residual inflation; it does not calculate observation-specific leverage h_ii.
+Cost scales with n refits per component count. The compatibility-only legacy branch avoids those refits with a constant k/n residual inflation; it does not calculate observation-specific leverage h_ii. Primary: R `pls::plsr` 2.8-5 (LOO, unscaled SIMPLS), with PRESS pooled across responses. Four cases with one to five components pass, including duplicate channels (max absolute 7.4e-13).
 
 ### Sources and provenance
 

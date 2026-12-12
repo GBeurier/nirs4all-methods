@@ -41,7 +41,7 @@ Measuring the agreement of two clusterings of the same rows, for example HDBSCAN
 
 ### Limits and validation
 
-Every label value, including -1, is an ordinary class: callers must filter noise first. The result is NaN for fewer than two rows or for identical trivial partitions (one class or all singletons), where scikit-learn returns 1.0 by convention. ARI can be negative. The R numeric interface accepts integer labels from −2⁵³ to 2⁵³. The binding agrees with C++ inside that range and rejects labels outside it before computing ARI. The C ABI accepts the full signed 64-bit range.
+Every label value, including -1, is an ordinary class: callers must filter noise first. The result is NaN for fewer than two rows or for identical trivial partitions (one class or all singletons). The generic role's `trivial_partition='perfect_match'` option uses the scikit-learn 1.9.1 convention of returning 1.0. All matched comparisons are exact. ARI can be negative. The R numeric interface accepts integer labels from −2⁵³ to 2⁵³. The binding agrees with C++ inside that range and rejects labels outside it before computing ARI. The C ABI accepts the full signed 64-bit range.
 
 ### Implementation
 
@@ -53,7 +53,7 @@ https://doi.org/10.1007/BF01908075; https://github.com/GBeurier/nirs4all-methods
 
 ## Catalog note
 
-Hubert-Arabie adjusted Rand index between two int64 label vectors, computed like scikit-learn adjusted_rand_score from pair-confusion counts; NaN (not 1.0) for n < 2 or identical trivial partitions.
+Hubert-Arabie adjusted Rand index for int64 labels, computed using exact pair counts before division. Identical single-cluster and all-singleton partitions have a zero adjusted denominator. The native default returns NaN for these or fewer than two observations; trivial_partition=perfect_match uses the scikit-learn convention of returning 1. The dedicated C entry point uses the native convention.
 
 
 _See also_: [methods index](index.md).

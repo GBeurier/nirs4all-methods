@@ -34,7 +34,7 @@ Calibration needs at least two rows with complete responses. A component that re
 
 ### Implementation
 
-The latent fit updates the observed predictor residuals component by component. Prediction uses the fitted affine coefficients and replaces a missing query value with its calibration column mean.
+The latent fit updates the observed predictor residuals component by component. Prediction uses the fitted affine coefficients and replaces a missing query value with its calibration column mean. Primary: R `mixOmics::pls` 6.26.0, regression mode, unscaled, with matched iteration tolerance and cap. Across sixteen converged cases with one to three responses and components, max absolute 3.6e-15. Mean-imputed SIMPLS is a separate variant comparison.
 
 ### Sources and provenance
 

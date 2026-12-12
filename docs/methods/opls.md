@@ -38,7 +38,7 @@ Orthogonal filtering is supervised and must be fitted inside each validation fol
 
 ### Implementation
 
-`Algorithm.OPLS` + `Solver.NIPALS` + `Deflation.ORTHOGONAL`. Reference: Bioconductor `ropls::opls`. Note: orthogonal-component ordering and the criterion that stops orthogonal extraction differ between implementations — exact bit parity is not expected, but RMSE-rel parity within ~1e-3 is.
+`Algorithm.OPLS`, `Solver.NIPALS` and `Deflation.ORTHOGONAL`. Primary: R `ropls::opls` 1.34.0 for one response, one predictive and one orthogonal component. Centered-only and autoscaled profiles pass on held-out predictions, with max absolute 9.4e-15 at atol 1e-12 + rtol 1e-10.
 
 ### Sources and provenance
 

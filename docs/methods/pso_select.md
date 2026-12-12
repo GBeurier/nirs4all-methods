@@ -1,7 +1,7 @@
 # `pso_select` — PSO-PLS — Particle Swarm Optimisation
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference, recorded draws** (paper-derived binary PSO)
+ · _Parity reference_: **published reference, recorded draws** (pyswarms 1.3.0 BinaryPSO)
 
 ## Description
 
@@ -41,7 +41,7 @@ Binary PSO has no global-optimum guarantee and can overfit the queried folds; ma
 
 ### Implementation
 
-`cpp/src/core/pso_selection.cpp`. Primary reference: the paper-derived shared-draw binary PSO of the published-reference harness (`run_pso_paper`), with the same declared repair; the number of repaired positions is reported as the scalar `n_repairs`, and its draws come from the draw source like every other random call. Secondary reference: pyswarms 1.3.0 `discrete.BinaryPSO`, equivalent-on-domain: exact where the repair never triggers (pyswarms shares one vector of position uniforms across the particles). The native result is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
+`cpp/src/core/pso_selection.cpp`. Primary reference: PySwarms 1.3.0 `discrete.BinaryPSO` with a ring neighbourhood spanning the swarm. Its recorded draws are replayed through the `draws` fit input, broadcasting position uniforms across particles. Selected variables and RMSECV agree within the budget on masks that never trigger repair. The n4m repair extension reports `n_repairs` and has a separate test.
 
 ### Sources and provenance
 
@@ -73,11 +73,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **Primary** — paper-derived binary PSO (Python, composed-primitives): Kennedy and Eberhart 1997 synchronous binary PSO with the declared minimum-size repair (run_pso_paper), NumPy Generator draws recorded. Native output compared with the recorded reference draws injected.
-
-- **Secondary** — pyswarms 1.3.0 BinaryPSO (Python) · `equivalent-on-domain` · measured in the campaign: Positions that keep at least n_components variables, so that the declared repair never triggers: exact with the recorded pyswarms draws (its shared position uniforms repeated per particle).
-
-- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_pso_paper_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
+- 📐 **Primary** — pyswarms 1.3.0 BinaryPSO (Python, established-package): PySwarms 1.3.0 discrete.BinaryPSO (Ring neighbourhood spanning the swarm). Qualification covers masks with at least n_components active features throughout; the n4m minimum-size repair is tested separately. The package position uniforms are repeated per particle when replaying the recorded draws.. Native output compared with the recorded reference draws injected.
 
 - **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_pso_pyswarms`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 

@@ -223,17 +223,12 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
         "Sequential modelling of ordered data blocks after orthogonalizing each new block against previous block scores.",
         "Results depend on block order and component allocation; validation must repeat the complete sequential procedure (block order and every per-block component count) inside each training fold. "
         "The component allocation is an input; the native routine does not select it.\n\n"
-        "Reference implementations and parity. The primary is the NumPy holdout calculation `numpy.sopls_holdout`, composed from primitives (an analytical control, not an independent package). "
-        "The package comparison is R `multiblock::sopls` 0.8.10 (R 4.3.3; Liland 2025, package citation above), a secondary with status equivalent on a stated domain. "
-        "Domain: the calibration fit (`$fitted` values) with one or two responses, three 8-column blocks, 40 calibration rows and the allocations (1,1,1), (2,1,1), (1,2,0) and (2,2,2): "
-        "4 of 4 cells are within atol 1e-12 + rtol 1e-10 (max abs 1.3e-14, max rel 2.2e-13). "
-        "With two responses the same four allocations are also within (max abs 3.1e-14, max rel 2.8e-13): multiblock::sopls takes each PLS2 weight as the first right singular vector of Y'T, "
-        "which is the dominant left singular vector of X'Y that the native computes exactly (before Methods 1.7.0 the native inner NIPALS loop stopped at a squared score change of 1e-12, "
-        "3.1e-10 to 6.4e-8 away). "
-        "Outside the domain: held-out predictions. The stock `predict.sopls` does not reproduce the `$fitted` values of its own model on the calibration rows (up to 1.03 apart), "
-        "so the 8 held-out cells (differences 0.05 to 0.87) are not a valid agreement check; whether the published predict departs from the paper is an open question that these cells do not settle. "
-        "Reproduce with `python -m benchmarks.cross_binding.model_references.run --only models.multiblock.so_pls`. "
-        "The article record was checked against Crossref.",
+        "Primary: R `multiblock::sopls` 0.8.10 on calibration fitted values. "
+        "Eight cases with one or two responses and four block allocations pass (max absolute 3.1e-14). "
+        "Secondary R `rchemo::soplsr` 0.1.4 with centered blocks and the same allocations passes "
+        "all eight held-out cases (max absolute 7.4e-15). Stock `predict.sopls` differs from its "
+        "own calibration fit by up to 0.791 in the replay. See the discrepancy register and "
+        "`benchmarks/cross_binding/model_references/multiblock.py`.",
         _src("cpp/src/core/multiblock_extensions.cpp"),
     ),
     "on_pls": (
@@ -248,10 +243,13 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
         "The selection is made on the calibration fit, so the number of components must be validated on rows not used for fitting.\n\n"
         "Reference implementations and parity. The primary is R `multiblock::rosa(canonical = TRUE)` 0.8.10 (R 4.3.3; the authors' package, "
         "Liland 2025, citation above), called with `validation = \"none\"` and predictions made on held-out rows, against the default `weight_rule = \"canonical\"`. "
-        "With three 8-column blocks, 40 calibration rows, 15 held-out rows, one, two and three responses and 2, 3 and 4 components, 9 of 9 cells are within atol 1e-12 + rtol 1e-10 "
+        "With three 8-column blocks, 40 calibration rows, 15 held-out rows, one, two and three responses and 2, 3 and 4 components, all nine centered cases are within atol 1e-12 + rtol 1e-10 "
         "(max abs 2.0e-12, worst budget ratio 0.16). The responses are centred by the caller: for several responses the package subtracts `rep(colMeans(y), nrow(y))` "
         "from the column-major response matrix, which cycles through the means within each column (a reference defect, not reproduced: the native centres each response by its own mean, "
-        "and on centred responses the package step is the identity). `multiblock::rosa(canonical = FALSE)` is an equivalent secondary for `weight_rule = \"pls2\"` "
+        "and on centred responses the package step is the identity). Two additional cases with "
+        "distinct response means pass after the adapter centers and restores them per column "
+        "(max absolute 1.53e-13). The unadjusted package differs by up to 3.15. "
+        "`multiblock::rosa(canonical = FALSE)` is an equivalent secondary for `weight_rule = \"pls2\"` "
         "(6 of 6 cells with two and three responses, max abs 3.6e-15). Before Methods 1.7.0 the native used the PLS2 rule for several responses, "
         "1.99, 2.11 and 0.24 (k = 2, 3, 4) from the default package fit on centred two-response data. The NumPy `numpy_reference.ROSA` (the previous primary reference) is equivalent on one response, where both rules coincide. "
         "The registry qualification (direct and R SDK) covers one and two components on tall normal and wide Student-t designs with a single response; "
@@ -374,14 +372,12 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
         r"Control limits are empirical reference quantiles, so a small reference set limits their resolution, and the reference statistics are in-sample for the PLS model fitted on the same rows. "
         r"The PLS model needs the reference responses; at least two reference rows are required, a zero score variance is an error, and `alpha` must lie in $(0,1)$. "
         r"The default flags standardize X and Y; the centring and scaling flags change $T^2$ and $Q$ and must follow the intended convention." "\n\n"
-        r"Reference implementations and parity. Primary reference: an independent Python computation of the rank-one PLS geometry ($T^2$, $Q$ and the phase-one empirical quantile limits), composed from primitives. "
-        r"The anchored campaign compared it with the SDK results in 20 scopes, all within the budget $|a-b|\le10^{-12}+10^{-10}|b|$, with a largest difference of 1.4e-14. "
-        r"Secondary reference: R `mdatools::pls` 0.15.0 (Kucheryavskiy 2020), status equivalent on a domain. "
-        r"The adapter calls `pls(ncomp, center, scale, method = 'simpls', cv = NULL)` with the native flags set equal to the package's (`center_x` = `center_y` = `center`, `scale_x` = `scale_y` = `scale`), takes $T^2$ and $Q$ of the calibration rows from the model and those of the monitored rows from `predict`, and applies the type-7 empirical $(1-\alpha)$ quantile of `stats::quantile` to the package's reference statistics. "
-        r"On centred data (40 reference rows, 12 columns, 15 monitored rows; 2 components unscaled and 3 components standardized, plus an uncentred cell compared on $Q$ only) the monitored and reference statistics, the empirical limits and the alarms agree to 2.5e-14 absolute. "
-        r"Outside this domain: the stock mdatools limits are moment based (`lim.type = 'ddmoments'`) and differ from the empirical quantiles by up to 3.8 at $\alpha=0.05$; on uncentred data stock $T^2$ divides squared scores by its PLS score eigenvalue instead of the centred sample variance and differs by up to 35; with the native default (standardize X and Y) against a centring-only mdatools fit, $Q$ alone is off by up to 15.6, so the flags must be set equal. "
-        r"No open decision. Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only diagnostics.pls_monitoring`. "
-        r"[Scientific qualification protocol](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md#portable-c-executed-in-an-nirs4all-pipeline)",
+        "Primary: R `mdatools::pls` and `predict.pls` 0.15.0 supply the centered SIMPLS geometry "
+        "on calibration and independent monitored rows. The adapter applies `stats::quantile(type=7)` "
+        "to the calibration distances. Four cells with one to three components and tail probabilities "
+        "0.01, 0.05 and 0.10 passed (max absolute 4.98e-13). Stock moment-based limits differ by up "
+        "to 3.82, and uncentered stock T² differs by up to 35. See the discrepancy register "
+        "and `benchmarks/cross_binding/model_references/diagnostics.py`.",
         _src("cpp/src/core/pls_monitoring.cpp"),
     ),
     "approximate_press": (
@@ -546,7 +542,11 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     ),
     "vip_spa_select": (
         "Seeding a low-collinearity SPA wavelength sequence from a response-aware VIP ranking.",
-        "The hybrid is heuristic with no single canonical estimator; VIP and SPA tuning must be repeated within validation folds.",
+        "Apply VIP and SPA tuning inside each validation fold. The primary composes "
+        "R plsVarSel 0.10.0 VIP with the authors' SPA code in GNU Octave 10.3. "
+        "All 68 current campaign cases pass. auswahl 0.9.0 is a secondary with known "
+        "divergence: its fixed VIP threshold and PLS CV criterion produce different masks "
+        "and selected sets although matched scalar VIP scores agree.",
         _src("cpp/src/core/vip_spa_selection.cpp"),
     ),
 }
@@ -555,7 +555,11 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
 _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation': 'Cost scales with n refits per component count. The '
                                          'compatibility-only legacy branch avoids those refits '
                                          'with a constant k/n residual inflation; it does not '
-                                         'calculate observation-specific leverage h_ii.',
+                                         'calculate observation-specific leverage h_ii. '
+                                         'Primary: R `pls::plsr` 2.8-5 (LOO, unscaled SIMPLS), '
+                                         'with PRESS pooled across responses. Four cases with one '
+                                         'to five components pass, including duplicate channels '
+                                         '(max absolute 7.4e-13).',
                        'paper': 'Allen, D. M. (1974). *The relationship between variable selection '
                                 'and data augmentation and a method for prediction*. Technometrics '
                                 '16(1), 125–127. Verified primary link: '
@@ -1124,7 +1128,11 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                   'and centres each predictor using its observed entries on the retained rows.',
      'implementation': 'The latent fit updates the observed predictor residuals component by '
                        'component. Prediction uses the fitted affine coefficients and replaces '
-                       'a missing query value with its calibration column mean.',
+                       'a missing query value with its calibration column mean. Primary: '
+                       'R `mixOmics::pls` 6.26.0, regression mode, unscaled, with matched '
+                       'iteration tolerance and cap. Across sixteen converged cases with one '
+                       'to three responses and components, max absolute 3.6e-15. Mean-imputed '
+                       'SIMPLS is a separate variant comparison.',
      'paper': 'Walczak, B. & Massart, D. L. (2001). *Dealing with missing '
                                    'data: Part I and Part II*. Chemometrics and Intelligent '
                                    'Laboratory Systems 58(1), 15--27 and 29--42. DOIs '
@@ -1246,7 +1254,12 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
  'one_se_rule': {'paper': 'Hastie, T., Tibshirani, R. & Friedman, J. (2009). *The Elements of '
                           'Statistical Learning*, 2nd ed., Springer, §7.10. Verified primary link: '
                           '[https://doi.org/10.1007/978-0-387-84858-7](https://doi.org/10.1007/978-0-387-84858-7).'},
- 'opls': {'paper': 'Trygg, J. & Wold, S. (2002). *Orthogonal projections to latent structures '
+ 'opls': {'implementation': (
+              '`Algorithm.OPLS`, `Solver.NIPALS` and `Deflation.ORTHOGONAL`. Primary: R '
+              '`ropls::opls` 1.34.0 for one response, one predictive and one orthogonal component. '
+              'Centered-only and autoscaled profiles pass on held-out predictions, with max '
+              'absolute 9.4e-15 at atol 1e-12 + rtol 1e-10.'),
+          'paper': 'Trygg, J. & Wold, S. (2002). *Orthogonal projections to latent structures '
                    '(O-PLS)*. Journal of Chemometrics 16(3), 119--128. DOI '
                    '[10.1002/cem.695](https://doi.org/10.1002/cem.695).'},
  'pcr': {'implementation': ('`n4m_estimators_pcr_fit` (`fit_pcr_svd` in `cpp/src/core/model.cpp`; '

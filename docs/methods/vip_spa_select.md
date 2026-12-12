@@ -38,9 +38,9 @@ Seeding a low-collinearity SPA wavelength sequence from a response-aware VIP ran
 
 ### Limits and validation
 
-The hybrid is heuristic with no single canonical estimator; VIP and SPA tuning must be repeated within validation folds.
+Apply VIP and SPA tuning inside each validation fold. The primary composes R plsVarSel 0.10.0 VIP with the authors' SPA code in GNU Octave 10.3. All 68 current campaign cases pass. auswahl 0.9.0 is a secondary with known divergence: its fixed VIP threshold and PLS CV criterion produce different masks and selected sets although matched scalar VIP scores agree.
 
-Primary: R `plsVarSel::VIP` 0.10.0 (kernel PLS) on the calibration rows, followed by the authors' spa.m (gui_spa.zip, same pins as selection.spa) in GNU Octave on the VIP-selected columns. Secondary, known-divergence and measured only: Python `auswahl::VIP_SPA` 0.9.0. It has no reference, a hard-coded VIP cut of 0.3 and a "shoulder detection" TODO, and it uses auswahl's fixed-length SPA scored by PLS cross-validation. Exact against the primary on the 62 deterministic lane cases, covering VIP scores and mask, selection, chains, PRESS, phase-2 support, PRESS scree and critical PRESS (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md).
+Primary: R `plsVarSel::VIP` 0.10.0 (kernel PLS) on the calibration rows, followed by the authors' spa.m (gui_spa.zip, same pins as selection.spa) in GNU Octave on the VIP-selected columns. Secondary, known-divergence and measured only: Python `auswahl::VIP_SPA` 0.9.0. It has no paper citation and the public documentation omits the combined selector. Its fixed threshold of 0.3 and PLS CV scoring produce different selected sets in both fixed-cardinality designs even though the VIP scores agree to 1.78e-15. Exact against the primary on the 68 deterministic lane cases, covering VIP scores and mask, selection, chains, PRESS, phase-2 support, PRESS scree and critical PRESS (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md).
 
 ### Implementation
 

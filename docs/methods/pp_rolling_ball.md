@@ -45,11 +45,11 @@ Removing slowly varying positive backgrounds without fitting a global polynomial
 
 ### Limits and validation
 
-Features wider than the structuring element may enter the baseline, while too large a window underfits drift. Morphological operations can create edge artifacts and are not differentiable. At the first and last `smooth_half_window` channels the moving average uses the available window, where pybaselines pads the envelope, so those channels differ from it by up to 9.4e-2 on the campaign spectra.
+The fixed-width variant follows Liland et al. (2010), Applied Spectroscopy 64(9), 1007–1016, https://doi.org/10.1366/000370210792434350. Their R implementation shortens the windows at both ends. The available text of the original energy-variable method does not establish the exact endpoint formula. Wide features can enter the envelope.
 
 ### Implementation
 
-`n4m.transform.baseline.RollingBall` uses `n4m_transform_rolling_ball_*`; the 1-D morphological envelope is in `preprocessing/baselines/rolling_ball.c`. Primary reference: composed SciPy morphology (`scipy.ndimage.grey_opening` and `uniform_filter1d`, established primitives). Secondary reference: Python `pybaselines.Baseline.rolling_ball` (pybaselines 1.2.1, D. Erb, established package), `equivalent-on-domain` (channels at least `half_window + smooth_half_window` from either end, or `smooth_half_window=0`): max abs difference 1.1e-15 on the interior and exact equality everywhere without smoothing. Parity test: `benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget`.
+`n4m.roles.RollingBall` accepts `edge_mode='linear_extrapolate'` to match primary pybaselines 1.2.1: extrapolate the opened envelope before smoothing. Thirteen cases compare all channels (max absolute 2.67e-15 at atol 1e-12 + rtol 1e-10). The default truncates the averaging window. See the discrepancy register and `benchmarks/cross_binding/model_references/rolling_ball.py`.
 
 The ABI-2 implementation is the `n4m_transform_rolling_ball_*` lifecycle in libn4m.
 

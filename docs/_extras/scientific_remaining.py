@@ -1538,11 +1538,15 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "`half_window` (erosion followed by dilation/rolling-ball analogue), optionally "
         "smoothed, and subtracted from the spectrum.",
         "Removing slowly varying positive backgrounds without fitting a global polynomial.",
-        "Features wider than the structuring element may enter the baseline, while too large a "
-        "window underfits drift. Morphological operations can create edge artifacts and are "
-        "not differentiable.",
-        "`n4m.transform.baseline.RollingBall` uses `n4m_transform_rolling_ball_*`; the 1-D "
-        "morphological envelope is in `preprocessing/baselines/rolling_ball.c`.",
+        "The fixed-width variant follows Liland et al. (2010), Applied Spectroscopy 64(9), "
+        "1007–1016, https://doi.org/10.1366/000370210792434350. Their R implementation shortens "
+        "the windows at both ends. The available text of the original energy-variable method "
+        "does not establish the exact endpoint formula. Wide features can enter the envelope.",
+        "`n4m.roles.RollingBall` accepts `edge_mode='linear_extrapolate'` to match primary "
+        "pybaselines 1.2.1: extrapolate the opened envelope before smoothing. Thirteen cases "
+        "compare all channels (max absolute 2.67e-15 at atol 1e-12 + rtol 1e-10). The default "
+        "truncates the averaging window. See the discrepancy register and "
+        "`benchmarks/cross_binding/model_references/rolling_ball.py`.",
         "https://doi.org/10.1016/0168-583X(95)00908-6; "
         + _REPO
         + "cpp/src/core/preprocessing/baselines/rolling_ball.c",
@@ -1672,31 +1676,36 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Barnes, Dhanoa & Lister (1989), *Standard Normal Variate Transformation and "
         "De-trending of Near-Infrared Diffuse Reflectance Spectra*, Applied Spectroscopy "
         "43, 772–777, https://doi.org/10.1366/0003702894202201.",
-        "Each spectrum is independently centered and scaled: "
-        "$x'_i=(x_i-\\bar{x}_i)/s_i$, with optional centering, scaling, and configurable "
-        "`ddof`. Row statistics make the transform stateless across samples.",
+        "Each spectrum is independently centered and scaled: $x'_i=(x_i-\\bar{x}_i)/s_i$, with "
+        "optional centering, scaling, and configurable `ddof` (default 0, the population standard "
+        "deviation). Row statistics make the transform stateless across samples.",
         "Reducing additive and multiplicative scatter caused by particle size or optical path "
         "variation in diffuse-reflectance spectra.",
-        "Near-constant spectra have unstable scale, and SNV removes absolute row amplitude that "
-        "may contain analyte information. It does not remove wavelength-dependent baselines. "
-        "For nonempty input, scaling requires `0 <= ddof < n_features`; an invalid "
-        "denominator is refused before output or bound writes, even for constant or non-finite "
-        "rows. A valid constant row keeps the zero-standard-deviation fallback. With "
-        "`with_std=False`, variance is unused and any nonnegative C-int `ddof` remains valid. "
-        "With centering disabled but scaling enabled, SD is still computed about the row mean. "
-        "The validation reference is the NumPy row formula with the chosen `ddof`, in the CLI "
-        "and in SDK pipelines. R `prospectr::standardNormalVariate` (0.2.8) is measured beside "
-        "it as a secondary reference for the single option set it has: centre and scale with the "
-        "sample standard deviation (`ddof=1`). It has no `ddof=0`, centre-only or scale-only "
-        "form, so those option sets never carry a prospectr claim, and on an exactly "
-        "constant row it is NaN (0 / 0) where n4m returns an exact zero row.\n\n"
+        "Near-constant spectra have unstable scale, and SNV removes absolute row amplitude that may "
+        "contain analyte information. It does not remove wavelength-dependent baselines. For nonempty "
+        "input, scaling requires `0 <= ddof < n_features`; an invalid denominator is refused before "
+        "output or bound writes, even for constant or non-finite rows. A valid constant row keeps the "
+        "zero-standard-deviation fallback and returns an exact zero row, where R "
+        "`prospectr::standardNormalVariate` returns NaN (0 / 0). With `with_std=False`, variance is "
+        "unused and any nonnegative C-int `ddof` remains valid. With centering disabled but scaling "
+        "enabled, SD is still computed about the row mean. prospectr has a single option set, centre "
+        "and scale with the sample standard deviation (`ddof=1`). SciPy `stats.zscore(axis=1, ddof=0)` "
+        "covers the default on nonconstant rows and returns NaN on constant rows. The NumPy "
+        "control also covers center-only and scale-only modes.\n\n"
         "The SDK suite separates the constant-row test from the nonconstant spectra used to compare "
         "`prospectr`. Both use tall, wide, and square matrices with an isolated outlier. The release "
         "matrix derives the applicability of `prospectr` from the archived parameters and input rows. "
         "When a scenario uses options the R function cannot express, the matrix records the reason "
         "and the archive identity.",
-        "`n4m.transform.scatter.SNV` wraps `n4m_transform_snv_*`; row mean/variance and flags "
-        "are in `preprocessing/scatter/snv.c`.",
+        "`n4m.transform.scatter.SNV` wraps `n4m_transform_snv_*`; row mean/variance and flags are in "
+        "`preprocessing/scatter/snv.c`. Primary reference: R `prospectr::standardNormalVariate` "
+        "(prospectr 0.2.8, A. Stevens and L. Ramirez-Lopez, established package): max abs difference "
+        "1.3e-15 on the three campaign scenarios (tall, wide and square matrices), inside the budget "
+        "(atol 1e-12 + rtol 1e-10); domain `ddof=1`, centre and scale. Secondary SciPy 1.17.1 "
+        "qualifies the default `ddof=0` on nonconstant spectra (max abs 8.9e-16 at two widths). "
+        "See the discrepancy register for constant rows. Parity tests: "
+        "`benchmarks/cross_binding/tests/test_published_references_scatter.py::test_snv_matches_prospectr_standard_normal_variate` "
+        "and `bindings/python/tests/test_catalog_preprocessing_references.py`.",
         "https://doi.org/10.1366/0003702894202201; "
         + _REPO
         + "cpp/src/core/preprocessing/scatter/snv.c",
@@ -2016,21 +2025,12 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "reference rows. The generic procedure uses the training rows as their own reference, "
         "so their $T^2$ and DModX are in-sample values. This is distinct from the standalone "
         "PCA utilities below.\n\n"
-        "Reference implementations and parity. Primary: an independent rank-one PLS direction, "
-        "projection and normalized residual geometry (NumPy, one component, in "
-        "`benchmarks/cross_binding/diagnostic_live_cases.py`; composed primitives, "
-        "deterministic, not a published package); the reference lane measured no new cell "
-        "against it. Secondary: R `mdatools::pls` 0.15.0 (R 4.3.3, SIMPLS), equivalent-on-domain, "
-        "with the native centering and scaling flags set equal to mdatools' (the native "
-        "defaults standardize; $Q$ alone is then off by up to 15.6). On centered $X$ and $y$, "
-        "scaled or not, with one to three components, $Q$, DModX and $T^2$ agree to 1.4e-14 "
-        "(4 cells, within the budget |native − reference| ≤ 1e-12 + 1e-10 |reference|); "
-        "mdatools has no DModX, so it is computed from the package $Q$. Without centering $Q$ "
-        "and DModX still agree (1.8e-15), but stock mdatools $T^2$ divides the scores by the "
-        "PLS score eigenvalue instead of their centered variance and differs by up to 35 "
-        "(1 outside-domain cell). No decision is pending for this method. Reproduce with "
-        "`python -m benchmarks.cross_binding.model_references.run --library "
-        "build/dev-release/cpp/src/libn4m.so --out <dir> --only diagnostics.pls_diagnostics`.",
+        "Primary: R `mdatools::pls` and `predict.pls` 0.15.0 with matched centering and scaling. "
+        "Its Q is squared reconstruction distance. The adapter converts it to the Methods "
+        "DModX convention using the reference rows. Five centered cells include independent "
+        "held-out observations and agree to 1.07e-13 absolute. Stock mdatools uncentered T² "
+        "uses fitted eigenvalues; native T² uses centered score variance. See the discrepancy "
+        "register and `benchmarks/cross_binding/model_references/diagnostics.py`.",
         "The C ABI entry `n4m_metrics_pls_diagnostics_compute` (since ABI 1.0.0) takes a fitted "
         "model, the rows and optional reference rows and returns an `n4m_method_result_t` with "
         "`t2`, `q` and `dmodx` (one row of $n$ values), `n_components`, `n_latent_directions`, "
@@ -2375,7 +2375,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "partitions on subsamples when assessing cluster stability.",
         "Every label value, including -1, is an ordinary class: callers must filter noise first. "
         "The result is NaN for fewer than two rows or for identical trivial partitions (one class "
-        "or all singletons), where scikit-learn returns 1.0 by convention. ARI can be negative. "
+        "or all singletons). The generic role's `trivial_partition='perfect_match'` option uses "
+        "the scikit-learn 1.9.1 convention of returning 1.0. All matched comparisons are exact. "
+        "ARI can be negative. "
         "The R numeric interface accepts integer labels from −2⁵³ to 2⁵³. The binding agrees with "
         "C++ inside that range and rejects labels outside it before computing ARI. The C ABI "
         "accepts the full signed 64-bit range.",
