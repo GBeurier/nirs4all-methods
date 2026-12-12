@@ -607,6 +607,27 @@
    "native_compatibility": null,
    "magnitude": "VIP scores agree to max abs 1.78e-15, but VIP masks and selected sets differ on both fixed-cardinality designs.",
    "reproduction": "benchmarks/cross_binding/model_references/vip_spa.py::cases; scikit-learn 1.4.2 dependency overlay."
+  },
+  {
+   "id": "pso-pyswarms-shared-position-uniforms",
+   "method_id": "selection.pso",
+   "implementation": {
+    "package": "PySwarms",
+    "version": "1.3.0",
+    "function": "discrete.BinaryPSO"
+   },
+   "cited_paper": "https://doi.org/10.1109/ICSMC.1997.637339",
+   "aspect": "cross-particle coupling in position draws",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The PySwarms 1.3.0 BinaryPSO API describes the cutoff, sigmoid and topology, but does not state that the position-update draws are shared across particles. https://pyswarms.readthedocs.io/en/latest/api/pyswarms.discrete.html",
+   "paper_rule": "The binary PSO position update makes a random Bernoulli decision at each particle-coordinate; the native draw mode supplies one uniform per particle-coordinate.",
+   "implemented_rule": "BinaryPSO._compute_position draws one length-d vector and broadcasts it across all particles at each iteration.",
+   "native_compatibility": {
+    "draws": "Broadcast each recorded position uniform to the native slot for that coordinate of each particle."
+   },
+   "magnitude": "Identical selected sets and max absolute 8.33e-17 in the best RMSECV traces with replayed draws and no repairs.",
+   "reproduction": "benchmarks/cross_binding/qualify_selector_published.py::pso_cases"
   }
  ]
 }
