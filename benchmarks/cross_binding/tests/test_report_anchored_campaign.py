@@ -136,10 +136,10 @@ def test_composed_workflow_compares_held_out_values_and_preserves_partial_sdk(tm
 
 def test_typed_selector_names_the_r_callable_attested_by_the_r_sdk():
     fixture = case()
-    fixture["method"] = "selection.cars"
+    fixture["method"] = "selection.iriv"
     for mode in ("cli", "sdk"):
         fixture["runs"][mode][1].update(
-            implementation="_CarsPathPlsReference", language="python"
+            implementation="_IrivPathPlsReference", language="python"
         )
     fixture["runs"]["sdk"][1]["sdk_execution"]["entry_point"] = (
         "nirs4all_r_pipeline_from_recipe / nirs4all_fit / nirs4all_predict"
@@ -147,7 +147,7 @@ def test_typed_selector_names_the_r_callable_attested_by_the_r_sdk():
     refs = [row for row in project_scope(fixture)["runs"] if row.get("reference_role") == "primary"]
     assert {row["language"] for row in refs} == {"R"}
     assert {row["implementation"] for row in refs} == {
-        "pls::simpls.fit (_CarsPathPlsReference)"
+        "pls::simpls.fit (_IrivPathPlsReference)"
     }
 
 

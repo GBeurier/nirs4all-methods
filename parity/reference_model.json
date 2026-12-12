@@ -3057,9 +3057,10 @@
     {
      "id": "r-enpls-cars",
      "language": "R",
-     "implementation": "enpls · cars",
+     "implementation": "enpls 6.1.1 enpls.fs",
      "match": [
-      "enpls · cars"
+      "enpls · cars",
+      "enpls 6.1.1 enpls.fs"
      ],
      "evidence": "registry",
      "status": "known-divergence",
@@ -3069,9 +3070,10 @@
     {
      "id": "r-carsalgo-fit",
      "language": "R",
-     "implementation": "carsAlgo::fit",
+     "implementation": "carsAlgo 0.5.0 fit",
      "match": [
-      "carsAlgo::fit"
+      "carsAlgo::fit",
+      "carsAlgo 0.5.0 fit"
      ],
      "evidence": "registry",
      "status": "known-divergence",
@@ -3081,8 +3083,11 @@
     {
      "id": "python-auswahl-cars",
      "language": "Python",
-     "implementation": "auswahl::CARS",
-     "match": [],
+     "implementation": "auswahl CARS (version not pinned; not installed)",
+     "match": [
+      "auswahl::CARS",
+      "auswahl CARS (version not pinned; not installed)"
+     ],
      "evidence": "registry",
      "status": "known-divergence",
      "divergence": "auswahl CARS uses its own sampling and fold design; it is not run.",
@@ -3104,9 +3109,10 @@
     {
      "id": "r-plsvarsel-emcuve",
      "language": "R",
-     "implementation": "plsVarSel · emcuve",
+     "implementation": "plsVarSel 0.10.0 (no ensemble UVE)",
      "match": [
-      "plsVarSel · emcuve"
+      "plsVarSel · emcuve",
+      "plsVarSel 0.10.0 (no ensemble UVE)"
      ],
      "evidence": "registry",
      "status": "known-divergence",
@@ -3129,9 +3135,10 @@
     {
      "id": "r-plsvarsel-ga",
      "language": "R",
-     "implementation": "plsVarSel · ga",
+     "implementation": "plsVarSel 0.10.0 ga_pls (genalg 0.2.1)",
      "match": [
-      "plsVarSel · ga"
+      "plsVarSel · ga",
+      "plsVarSel 0.10.0 ga_pls (genalg 0.2.1)"
      ],
      "evidence": "registry",
      "status": "known-divergence",
@@ -3288,9 +3295,10 @@
     {
      "id": "python-auswahl-randomfrog",
      "language": "Python",
-     "implementation": "auswahl::RandomFrog",
+     "implementation": "auswahl RandomFrog (version not pinned; not installed)",
      "match": [
-      "auswahl::RandomFrog"
+      "auswahl::RandomFrog",
+      "auswahl RandomFrog (version not pinned; not installed)"
      ],
      "evidence": "registry",
      "status": "known-divergence",
@@ -3467,10 +3475,11 @@
     {
      "id": "r-plsvarsel-uve",
      "language": "R",
-     "implementation": "plsVarSel::mcuve_pls",
+     "implementation": "plsVarSel 0.10.0 mcuve_pls",
      "match": [
       "plsVarSel · uve",
-      "plsVarSel::mcuve_pls"
+      "plsVarSel::mcuve_pls",
+      "plsVarSel 0.10.0 mcuve_pls"
      ],
      "evidence": "campaign",
      "status": "known-divergence",
@@ -3542,9 +3551,10 @@
     {
      "id": "python-auswahl-vissa",
      "language": "Python",
-     "implementation": "auswahl::VISSA",
+     "implementation": "auswahl VISSA (version not pinned; not installed)",
      "match": [
-      "auswahl::VISSA"
+      "auswahl::VISSA",
+      "auswahl VISSA (version not pinned; not installed)"
      ],
      "evidence": "registry",
      "status": "known-divergence",
