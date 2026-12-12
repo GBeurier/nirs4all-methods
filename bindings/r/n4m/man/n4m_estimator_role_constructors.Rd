@@ -459,7 +459,7 @@ n4m_wavelet_denoise(family = "db4", mode = "periodization", level = 3L, threshol
 n4m_wavelet_features(family = "haar", mode = "periodization", max_level = 3L, entropy = "energy")
 n4m_wavelet_pca(family = "haar", mode = "periodization", max_level = 2L, n_components = 5.0)
 n4m_wavelet_svd(family = "haar", mode = "periodization", max_level = 2L, n_components = 5.0)
-n4m_bipls(n_components = 2L, n_intervals = 10L, min_intervals = 1L, cv = 3L)
+n4m_bipls(n_components = 2L, n_intervals = 10L, min_intervals = 1L, cv = 3L, profile = "itoolbox", component_selection = "minimum", max_steps = 30L, full_path = FALSE)
 n4m_bve(n_components = 10L, ratio = 0.75, vip_threshold = 1.0, seed = 0L)
 n4m_cars(n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L, lv_rule = "one_sd", cv_order = "sorted", seed = 0L)
 n4m_emcuve(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, n_ensembles = 10L, vote_threshold = 0.5, sample_size = 0L, n_runs = 100L, threshold_mode = "abs_max")
@@ -566,6 +566,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{coeff_min}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{combination_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{comp_type}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{component_selection}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{components}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{confidence_threshold}{Native parameter (double); defaults come from the n4m manifest.}
 \item{constant_value}{Native parameter (double); defaults come from the n4m manifest.}

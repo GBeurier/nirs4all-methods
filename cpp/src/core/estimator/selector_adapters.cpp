@@ -25,6 +25,7 @@
 #include "core/common/draws.hpp"
 #include "core/ga_selection.hpp"
 #include "core/ipw_selection.hpp"
+#include "core/interval_selection.hpp"
 #include "core/method_result.hpp"
 #include "core/pso_selection.hpp"
 #include "c_api/selection_draws.hpp"
@@ -881,6 +882,15 @@ std::unique_ptr<Adapter> make_select_t2(const MethodSpec&) {
 std::unique_ptr<Adapter> make_select_bipls(const MethodSpec&) {
     return with_plan([](auto ctx, auto cfg, auto plan, const Params& p, const FitInputs& in,
                         auto out) {
+        if (p.get_int("profile") == 1) {
+            const core::MdatoolsIntervalOptions options{
+                0, 0, i32(p.get_int("n_intervals")), i32(p.get_int("min_intervals")),
+                i32(p.get_int("max_steps")), true, p.get_bool("full_path"),
+                p.get_int("component_selection") == 1};
+            return core::select_mdatools_intervals(
+                *static_cast<core::Context*>(ctx), *static_cast<const core::Config*>(cfg),
+                *in.X, *in.Y, *static_cast<const core::ValidationPlan*>(plan), options, out);
+        }
         return n4m_feature_selection_bipls_select_v2(ctx, cfg, in.X, in.Y, plan,
                                                      i32(p.get_int("n_intervals")),
                                                      i32(p.get_int("min_intervals")), out);

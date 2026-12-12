@@ -2,16 +2,21 @@
 
 #include "core/interval_selection.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <new>
+#include <numeric>
 #include <utility>
 #include <vector>
 
 #include "core/cross_validation.hpp"
 #include "core/common/matrix_view.hpp"
 #include "core/common/status.hpp"
+#include "core/itoolbox_pls.hpp"
 
 namespace {
 
@@ -247,6 +252,178 @@ n4m_status_t cross_validate_intervals(Context& ctx,
         out = IntervalSelectionResult{};
         return N4M_ERR_INTERNAL;
     }
+}
+
+namespace {
+
+struct IntervalScore {
+    std::int32_t components{0};
+    double rmse{std::numeric_limits<double>::infinity()};
+    RegressionMetrics metrics;
+};
+
+n4m_status_t score_mdatools_interval(Context& ctx, Config cfg, const selpls::Matrix& x,
+    const n4m_matrix_view_t& y, const ValidationPlan& plan,
+    const std::vector<std::int64_t>& columns, bool wold, IntervalScore& out) {
+    auto model_x = selpls::select_columns(x, columns);
+    auto view = rowmajor_f64_view(model_x.v, x.rows, model_x.cols);
+    const auto shortest = std::min_element(
+        plan.folds.begin(), plan.folds.end(),
+        [](const auto& a, const auto& b) { return a.train_indices.size() < b.train_indices.size(); });
+    const auto max_components = std::min<std::int64_t>(
+        {cfg.n_components, model_x.cols,
+         static_cast<std::int64_t>(shortest->train_indices.size()) - 1});
+    if (max_components < 1) {
+        ctx.set_error("iPLS needs at least two calibration rows and one selected channel");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    cfg.algorithm = N4M_ALGO_PLS_REGRESSION;
+    cfg.solver = N4M_SOLVER_SIMPLS;
+    cfg.deflation = N4M_DEFLATION_REGRESSION;
+    cfg.center_x = cfg.center_y = 1;
+    cfg.scale_x = cfg.scale_y = 0;
+    std::vector<double> prev_rmse(static_cast<std::size_t>(y.cols));
+    for (std::int32_t k = 1; k <= max_components; ++k) {
+        cfg.n_components = k;
+        CrossValidationResult fit;
+        const auto status = cross_validate_regression(ctx, cfg, view, y, plan, fit);
+        if (status != N4M_OK) return status;
+        std::vector<double> rmse(static_cast<std::size_t>(y.cols));
+        for (std::int64_t j = 0; j < y.cols; ++j) {
+            double sse = 0.0;
+            for (std::int64_t i = 0; i < y.rows; ++i) {
+                const double error = fit.predictions[static_cast<std::size_t>(i * y.cols + j)] -
+                    read_value(y, static_cast<std::size_t>(i), static_cast<std::size_t>(j));
+                sse += error * error;
+            }
+            rmse[static_cast<std::size_t>(j)] = std::sqrt(sse / static_cast<double>(y.rows));
+        }
+        if (k > 1) {
+            const double required = wold && max_components > 2 ? std::sqrt(0.95) : 1.0;
+            for (std::size_t j = 0; j < rmse.size(); ++j)
+                if (rmse[j] > required * prev_rmse[j] ||
+                    (max_components == 2 && rmse[j] == prev_rmse[j])) return N4M_OK;
+        }
+        out = {k, rmse.front(), fit.metrics};
+        prev_rmse = std::move(rmse);
+    }
+    return N4M_OK;
+}
+
+}  // namespace
+
+n4m_status_t select_mdatools_intervals(
+    Context& ctx, const Config& cfg, const n4m_matrix_view_t& X,
+    const n4m_matrix_view_t& Y, const ValidationPlan& plan,
+    const MdatoolsIntervalOptions& options, n4m_method_result_t** out) {
+    *out = nullptr;
+    const auto inputs = validate_regression_cv_inputs(ctx, X, Y, plan);
+    if (inputs != N4M_OK) return inputs;
+    selpls::Matrix x;
+    const auto dense = selpls::read_dense(ctx, X, "X", x);
+    if (dense != N4M_OK) return dense;
+    std::vector<std::int64_t> intervals;
+    if (options.backward) {
+        if (options.n_intervals < 2 || options.n_intervals > X.cols ||
+            options.min_intervals >= options.n_intervals) {
+            ctx.set_error("mdatools backward iPLS requires at least one removal");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        intervals = itoolbox::equal_intervals(X.cols, options.n_intervals);
+    } else {
+        for (std::int64_t start = 0; start + options.width <= X.cols; start += options.step) {
+            intervals.push_back(start);
+            intervals.push_back(options.width);
+        }
+    }
+    const auto count = static_cast<std::int64_t>(intervals.size() / 2);
+    if (count < 2) {
+        ctx.set_error("mdatools iPLS requires at least two intervals");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    std::vector<std::int64_t> candidates(static_cast<std::size_t>(count)), active, best;
+    std::iota(candidates.begin(), candidates.end(), std::int64_t{0});
+    if (options.backward) active = candidates;
+    std::vector<std::int64_t> all_columns(static_cast<std::size_t>(X.cols));
+    std::iota(all_columns.begin(), all_columns.end(), std::int64_t{0});
+    IntervalScore global;
+    auto status = score_mdatools_interval(ctx, cfg, x, Y, plan, all_columns, options.wold, global);
+    if (status != N4M_OK) return status;
+    std::vector<double> path{global.rmse}, first_rmse, first_metrics, active_counts{
+        static_cast<double>(options.backward ? count : 0)};
+    std::vector<std::int64_t> components{global.components}, first_components, changes;
+    const auto max_steps = std::min<std::int64_t>(
+        options.max_steps, options.backward ? count - options.min_intervals : count);
+    std::int64_t best_step = 0;
+    double previous = std::numeric_limits<double>::infinity();
+    for (std::int64_t i = 0; i < max_steps; ++i) {
+        IntervalScore winner;
+        std::size_t change = 0;
+        for (std::size_t j = 0; j < candidates.size(); ++j) {
+            auto trial = active;
+            if (options.backward) {
+                trial.erase(trial.begin() + static_cast<std::ptrdiff_t>(j));
+            } else {
+                trial.push_back(candidates[j]);
+            }
+            const auto columns = itoolbox::interval_columns(intervals, trial);
+            IntervalScore fit;
+            status = score_mdatools_interval(ctx, cfg, x, Y, plan, columns, options.wold, fit);
+            if (status != N4M_OK) return status;
+            if (i == 0) {
+                first_rmse.push_back(fit.rmse);
+                first_components.push_back(fit.components);
+                append_metrics_row(fit.metrics, first_metrics);
+            }
+            if (fit.rmse < winner.rmse) {
+                winner = fit;
+                change = j;
+            }
+        }
+        if (!options.full_path && winner.rmse > previous) break;
+        previous = winner.rmse;
+        const auto id = candidates[change];
+        if (options.backward) {
+            active.erase(active.begin() + static_cast<std::ptrdiff_t>(change));
+        } else {
+            active.push_back(id);
+        }
+        changes.push_back(id);
+        candidates.erase(candidates.begin() + static_cast<std::ptrdiff_t>(change));
+        path.push_back(winner.rmse);
+        components.push_back(winner.components);
+        active_counts.push_back(static_cast<double>(active.size()));
+        // mdatools uses the full model as a diagnostic only, never as the winner.
+        if (best_step == 0 || winner.rmse < path[static_cast<std::size_t>(best_step)]) {
+            best_step = i + 1;
+            best = active;
+        }
+    }
+    auto selected = itoolbox::interval_columns(intervals, best);
+    std::sort(selected.begin(), selected.end());
+    selected.erase(std::unique(selected.begin(), selected.end()), selected.end());
+    auto result = std::make_unique<n4m_method_result_s>();
+    result->set_int64_vector("selected_indices", selected);
+    result->set_int64_vector("selected_feature_indices", selected);
+    result->set_int64_vector("selected_interval_indices", best);
+    result->set_int64_vector("intervals", std::move(intervals));
+    result->set_int64_vector(options.backward ? "removed_intervals" : "added_intervals", changes);
+    const auto path_length = static_cast<std::int64_t>(path.size());
+    result->set_scalar("best_rmse", path[static_cast<std::size_t>(best_step)]);
+    result->set_scalar("best_step", static_cast<double>(best_step));
+    result->set_scalar("best_interval_index", static_cast<double>(best.front()));
+    result->set_scalar("best_start", static_cast<double>(selected.front()));
+    result->set_scalar("best_length", static_cast<double>(selected.size()));
+    result->set_scalar("n_intervals", static_cast<double>(count));
+    result->set_double_matrix("rmse_path", std::move(path), 1, path_length);
+    result->set_double_matrix("active_counts", std::move(active_counts), 1, path_length);
+    result->set_int64_vector("components_path", std::move(components));
+    result->set_int64_vector("window_components", std::move(first_components));
+    result->set_double_matrix("rmse", std::move(first_rmse), 1, count);
+    result->set_double_matrix("metrics_matrix", std::move(first_metrics), count, 9);
+    *out = result.release();
+    ctx.clear_error();
+    return N4M_OK;
 }
 
 }  // namespace n4m::core

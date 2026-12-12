@@ -12,6 +12,7 @@
 #include "core/config.hpp"
 #include "core/common/context.hpp"
 #include "core/metrics.hpp"
+#include "core/method_result.hpp"
 #include "core/validation.hpp"
 
 namespace n4m::core {
@@ -42,5 +43,21 @@ struct IntervalSelectionResult {
     std::int32_t interval_width,
     std::int32_t step,
     IntervalSelectionResult& out);
+
+struct MdatoolsIntervalOptions {
+    std::int32_t width;
+    std::int32_t step;
+    std::int32_t n_intervals;
+    std::int32_t min_intervals;
+    std::int32_t max_steps;
+    bool backward;
+    bool full_path;
+    bool wold;
+};
+
+[[nodiscard]] n4m_status_t select_mdatools_intervals(
+    Context& ctx, const Config& cfg, const n4m_matrix_view_t& X,
+    const n4m_matrix_view_t& Y, const ValidationPlan& plan,
+    const MdatoolsIntervalOptions& options, n4m_method_result_t** out);
 
 }  // namespace n4m::core

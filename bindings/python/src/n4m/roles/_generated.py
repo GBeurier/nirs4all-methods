@@ -5856,6 +5856,20 @@ class BiPLS(NativeSelector):
         "n_intervals": "int",
         "min_intervals": "int",
         "cv": "int",
+        "profile": "enum",
+        "component_selection": "enum",
+        "max_steps": "int",
+        "full_path": "bool",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "profile": (
+            "itoolbox",
+            "mdatools",
+        ),
+        "component_selection": (
+            "minimum",
+            "wold",
+        ),
     }
 
     def __init__(
@@ -5865,11 +5879,19 @@ class BiPLS(NativeSelector):
         n_intervals=10,
         min_intervals=1,
         cv=3,
+        profile="itoolbox",
+        component_selection="minimum",
+        max_steps=30,
+        full_path=False,
     ) -> None:
         self.n_components = n_components
         self.n_intervals = n_intervals
         self.min_intervals = min_intervals
         self.cv = cv
+        self.profile = profile
+        self.component_selection = component_selection
+        self.max_steps = max_steps
+        self.full_path = full_path
 
 
 class BVE(NativeSelector):

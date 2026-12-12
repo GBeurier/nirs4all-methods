@@ -6883,6 +6883,14 @@ export interface BiPLSParams {
     min_intervals?: number;
     /** Default 3. */
     cv?: number;
+    /** Default "itoolbox". */
+    profile?: "itoolbox" | "mdatools";
+    /** Default "minimum". */
+    component_selection?: "minimum" | "wold";
+    /** Default 30. */
+    max_steps?: number;
+    /** Default false. */
+    full_path?: boolean;
 }
 
 /** Native `selection.bipls` (selector). */
@@ -6893,6 +6901,10 @@ export class BiPLS extends NativeEstimator implements Selector {
         n_intervals: "int",
         min_intervals: "int",
         cv: "int",
+        profile: "enum",
+        component_selection: "enum",
+        max_steps: "int",
+        full_path: "bool",
     } as const;
 
     constructor(params: BiPLSParams = {}) {

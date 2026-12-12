@@ -3999,12 +3999,17 @@
       "mdatools::ipls(backward) (secondary)"
      ],
      "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "mdatools selects components by its own criterion and starts the final minimum after the first deletion.",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
      "register_ids": [
       "bipls-mdatools-backward-path"
-     ]
+     ],
+     "version": "0.15.0",
+     "native_compatibility": {
+      "profile": "mdatools"
+     },
+     "domain": "Matched folds and explicit equal-interval limits; one response, component rules min and wold, with full traversal or early stopping.",
+     "note": "All 72 profile cells pass including selected support, removal order, components and RMSE path."
     }
    ],
    "selection_outputs": [

@@ -19,7 +19,8 @@ fit <- switch(method,
     mdatools::ipls(x, y, glob.ncomp = p$ncomp, int.ncomp = p$ncomp,
                   cv = p$folds, center = TRUE, scale = FALSE, cv.scope = "local",
                   int.limits = p$limits, int.niter = p$iterations, method = p$direction,
-                  ncomp.selcrit = "min", full = TRUE, silent = TRUE)
+                  ncomp.selcrit = if (is.null(p$criterion)) "min" else p$criterion,
+                  full = if (is.null(p$full)) TRUE else isTRUE(p$full), silent = TRUE)
   },
   spa = function() {
     plsVarSel::spa_pls(y, x, ncomp = p$ncomp, N = p$replicates,
@@ -82,7 +83,10 @@ if (package == "plsVarSel") versions$pls <- as.character(packageVersion("pls"))
 versions$R <- as.character(getRversion())
 details <- switch(method,
   bipls = list(path_components = r$int.stat$nComp),
-  interval_select = list(window_components = r$glob.stat$nComp[-1]),
+  interval_select = list(window_components = r$glob.stat$nComp[-1],
+                         path_components = r$int.stat$nComp,
+                         rmse_path = r$int.stat$RMSE,
+                         added_intervals = r$int.stat$n[-1] - 1L),
   NULL
 )
 jsonlite::write_json(list(result = fields, elapsed_ms = elapsed, versions = versions,

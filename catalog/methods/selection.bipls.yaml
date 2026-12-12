@@ -47,7 +47,7 @@ publications:
 notes: |
   Implements Nørgaard's iToolbox `bipls.m`. Split the columns into `n_intervals` equidistant intervals; when the width does not divide the column count, the first intervals take one extra column. Starting from the full model, remove at each step the interval whose exclusion gives the lowest RMSECV, the first one on ties, until `min_intervals` remain. Every model mean-centres X and autoscales Y within each calibration segment, fits NIPALS PLS with 1 to `n_components` components and scores the first local minimum of its pooled RMSECV. The result is the subset with the lowest RMSECV on the path, the full model included; `rmse_path`, `components_path` and `removed_intervals` give the whole elimination table that `bipls.m` prints. `n4m_feature_selection_bipls_select_v2` implements it; the ABI 2.28 symbol, with fixed components and width-based intervals, is refused.
 
-  The primary is the authors' iToolbox `bipls.m` in GNU Octave 10.3, files pinned by SHA-256 and never redistributed: all 62 lane cases match exact supports and every trace within atol 1e-12 + rtol 1e-10. R `mdatools::ipls(method = 'backward')` 0.15.0 is a known-divergence secondary: it picks components by its own rule and stops at the best model, which excludes the full model. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+  The primary is the authors' iToolbox `bipls.m` in GNU Octave 10.3. All 62 lane cases match exact supports and every trace within atol 1e-12 + rtol 1e-10. Select `profile=mdatools` for the secondary R `mdatools::ipls(method='backward')` 0.15.0. Set `component_selection` to match `ncomp.selcrit`, `full_path` to match `full` and `max_steps` to cap tested removals. The first removal is always eligible and the full model is a diagnostic only. All 72 tested supports and paths agree.
 c_surface:
   - "n4m_feature_selection_bipls_select_v2"
   - "n4m_feature_selection_bipls_select"
@@ -76,6 +76,25 @@ estimator:
       type: "int"
       default: 3
       min: 2
+    - name: "profile"
+      type: "enum"
+      choices: "[itoolbox, mdatools]"
+      default: "itoolbox"
+      elided: true
+    - name: "component_selection"
+      type: "enum"
+      choices: "[minimum, wold]"
+      default: "minimum"
+      elided: true
+    - name: "max_steps"
+      type: "int"
+      default: 30
+      min: 1
+      elided: true
+    - name: "full_path"
+      type: "bool"
+      default: false
+      elided: true
 fq_name: "n4m.feature_selection.wrapper.bipls"
 leaf: "bipls"
 legacy_ids:

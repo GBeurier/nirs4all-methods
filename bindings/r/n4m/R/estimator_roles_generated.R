@@ -1746,8 +1746,8 @@ n4m_wavelet_svd <- function(family = "haar", mode = "periodization", max_level =
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_bipls <- function(n_components = 2L, n_intervals = 10L, min_intervals = 1L, cv = 3L) {
-  .n4m_estimator("selection.bipls", c("selector"), list(n_components = n_components, n_intervals = n_intervals, min_intervals = min_intervals, cv = cv))
+n4m_bipls <- function(n_components = 2L, n_intervals = 10L, min_intervals = 1L, cv = 3L, profile = "itoolbox", component_selection = "minimum", max_steps = 30L, full_path = FALSE) {
+  .n4m_estimator("selection.bipls", c("selector"), list(n_components = n_components, n_intervals = n_intervals, min_intervals = min_intervals, cv = cv, profile = profile, component_selection = component_selection, max_steps = max_steps, full_path = full_path))
 }
 
 #' @rdname n4m_estimator_role_constructors

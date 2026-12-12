@@ -1829,12 +1829,16 @@
    "announcement": "mdatools ipls help, Arguments (method, ncomp.selcrit), Details and Value. https://search.r-project.org/CRAN/refmans/mdatools/html/ipls.html",
    "paper_rule": "The authors' bipls.m uses the first local RMSECV minimum in each candidate and includes the full model when choosing along the path.",
    "implemented_rule": "mdatools selects components by its own criterion and starts the final minimum after the first deletion.",
-   "native_compatibility": null,
-   "magnitude": "Seed 100, three folds: first two RMSEs agree to 1.67e-16, yet stock selects [0,1,2] and native keeps all six. With two components/four folds, stock starts at RMSE 0.462341 versus 0.507715.",
-   "reproduction": "reference-lane-c.md, selection.bipls; selector-fixes-lane-c.md",
+   "native_compatibility": {
+    "profile": "mdatools",
+    "component_selection": "minimum or wold",
+    "max_steps": "int.niter",
+    "full_path": "full"
+   },
+   "magnitude": "All 72 cells pass. Exact supports and component/removal paths; maximum absolute RMSE difference 5.88e-15 and relative 9.07e-14.",
+   "reproduction": "benchmarks/cross_binding/selector_references/mdatools_ipls.py",
    "reference_id": "r-mdatools-bipls",
-   "compatibility_requirement": "Add the mdatools model-size criterion and backward step/early-stop policy.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_status": "reproducible"
   },
   {
    "id": "ipls-mdatools-forward-component-path",
