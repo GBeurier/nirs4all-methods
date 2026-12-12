@@ -308,7 +308,7 @@ def pls_fit_simple_cases():
         yield Case(
             method,
             "python-sklearn-cross-decomposition-plsregression",
-            "primary",
+            "secondary",
             "sklearn.cross_decomposition.PLSRegression(scale=True)",
             scenario,
             lambda X=X, Y=Y, Xt=Xt, k=ncomp: sklearn_pls(X, Y, Xt, k, True),
@@ -347,7 +347,7 @@ def pls_fit_simple_cases():
         yield Case(
             method,
             "r-pls",
-            "secondary",
+            "primary",
             "R pls::plsr(method='simpls')",
             scenario,
             lambda X=X, Y=Y, Xt=Xt, k=ncomp: r_pls(

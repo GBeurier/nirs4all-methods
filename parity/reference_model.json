@@ -1713,13 +1713,25 @@
   "models.pls.pls_fit_simple": {
    "stochastic": false,
    "primary": {
-    "id": "python-sklearn-cross-decomposition-plsregression",
-    "language": "Python",
-    "implementation": "sklearn.cross_decomposition.PLSRegression",
+    "id": "r-pls",
+    "language": "R",
+    "implementation": "pls::plsr",
     "basis": "established-package",
-    "draws": "deterministic"
+    "draws": "deterministic",
+    "provenance": "R pls 2.8.5 plsr(method = 'simpls') on centred and standardised X and Y (responses scaled outside the call), the rule the native fixes: one and three responses (3 cells: 60 x 10 with 3 components, 25 x 40 with 4, 50 x 15 with three responses), all within atol 1e-12 + rtol 1e-10, max abs 5.9e-14, max rel 2.0e-12. sklearn PLSRegression is NIPALS and agrees for one response only."
    },
    "secondaries": [
+    {
+     "id": "python-sklearn-cross-decomposition-plsregression",
+     "language": "Python",
+     "implementation": "sklearn.cross_decomposition.PLSRegression",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "One response. With several responses sklearn PLSRegression (NIPALS deflation) differs from the native SIMPLS by 3.2e-2.",
+     "note": "Former primary. sklearn.cross_decomposition.PLSRegression(scale=True). Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+    },
     {
      "id": "python-ikpls",
      "language": "Python",
@@ -1741,16 +1753,6 @@
      "draws": "deterministic",
      "domain": "One response. With several responses mixOmics regression mode (NIPALS) differs from the native SIMPLS by 3e-2.",
      "note": "mixOmics::pls(mode='regression', scale=TRUE) 6.26.0. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
-    },
-    {
-     "id": "r-pls",
-     "language": "R",
-     "implementation": "pls::plsr",
-     "match": [],
-     "evidence": "registry",
-     "status": "equivalent",
-     "draws": "deterministic",
-     "note": "pls::plsr(method='simpls') on centred X and standardised X and Y (responses scaled outside the call): agrees for one and several responses. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
     }
    ]
   },

@@ -48,6 +48,11 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
 
 ### Changed
 
+- The primary reference of `models.pls.pls_fit_simple` is R
+  `pls::plsr(method = "simpls")` 2.8.5 on standardised X and Y, within the
+  budget for one and several responses (5.9e-14). scikit-learn PLSRegression,
+  NIPALS and so equal for one response only, becomes a secondary. The native
+  is unchanged.
 - The primary reference of `models.local.lw_pls` is CRAN `lwpls::lwpls_fit`
   0.3.0 in weighted mode (8.9e-15 on 6 cells), replacing the in-repository
   adapter built on scikit-learn PLSRegression, which becomes a secondary. The
