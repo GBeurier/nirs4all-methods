@@ -1863,7 +1863,7 @@
     "max_steps": "int.niter",
     "full_path": "full"
    },
-   "magnitude": "All 72 cells pass. Exact support, path and component choices, with maximum absolute RMSE difference 3.34e-15 and relative 1.39e-14.",
+   "magnitude": "All 62 archived stock cells and 16 additional Wold/window-combination cells pass. Exact support, path and component choices, with maximum absolute RMSE difference 3.34e-15 and relative 1.39e-14.",
    "reproduction": "benchmarks/cross_binding/selector_references/mdatools_ipls.py",
    "reference_id": "r-mdatools-ipls",
    "compatibility_status": "reproducible"
