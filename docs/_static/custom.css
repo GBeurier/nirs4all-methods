@@ -1339,7 +1339,6 @@ details.n4c-doc-campaign > summary {
 }
 .n4c-doc-badge.is-warning { background: #b45309; }
 .n4c-doc-badge.is-fail { background: #be123c; }
-.n4c-doc-badge.is-qualified { text-transform: none; letter-spacing: normal; }
 .n4c-doc-badge:is(.is-partial, .is-pending) { background: #fff; color: var(--ink-2); border: 1px dashed var(--ink-4); }
 .n4c-doc-ref { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-2); font-size: 13px; }
 .n4c-doc-ref code { font-size: 12px; }

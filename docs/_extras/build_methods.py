@@ -2131,7 +2131,7 @@ def render_operator_page(spec: dict, science: dict[str, str],
         record["paper"] = "\n".join(f"- {citation}" for citation in cat["publications"])
     _append_scientific_sections(p, record)
     if conditioning:
-        p.extend(["### Conditioning and parity\n", cat["notes"], ""])
+        p.extend(["### Agreement at large smoothing penalties\n", cat["notes"], ""])
 
     p.append("")
     p.append("---")

@@ -6,12 +6,14 @@ from pathlib import Path
 
 import pytest
 from anchored_campaign import (
-    CONDITIONING_PASS,
     PUBLIC_DATA,
     build_catalog,
     campaign_summary,
+    catalog_families,
+    matrix_columns,
 )
 from comparison_site import presentation
+from jinja2 import Environment, FileSystemLoader
 
 from benchmarks.cross_binding import reference_model
 from benchmarks.cross_binding.conditioning_budget import QUALIFIER
@@ -75,7 +77,9 @@ def test_a_pending_mode_has_no_verdict_and_no_coverage_gap(tmp_path, monkeypatch
     assert not any("n4a" in str(gap.get("profile", "")) for gap in details[card["id"]]["gaps"])
 
 
-def test_conditioning_qualifier_reaches_the_card_and_run_details(tmp_path, monkeypatch, methods):
+def test_scaled_tolerance_has_a_plain_pass_and_reaches_run_details(
+    tmp_path, monkeypatch, methods
+):
     identifier = "preprocessing.baselines.asls"
     data = json.loads(gzip.decompress((DOCS / "benchmarks" / PUBLIC_DATA).read_bytes()))
     scopes = [
@@ -84,17 +88,39 @@ def test_conditioning_qualifier_reaches_the_card_and_run_details(tmp_path, monke
         if scope["method"] == identifier
     ]
     edge = next(row for row in scopes[0]["comparisons"] if row["relation"] == "primary")
-    edge["validation"].update(qualifier=QUALIFIER, kappa=4e7, achievable_accuracy=4.4e-9)
+    edge["validation"].update(
+        qualifier=QUALIFIER, max_abs_diff=4.27e-10, tol_cond=7.189e-8
+    )
     campaign = tmp_path / "campaign.json"
     campaign.write_text(json.dumps({"schema": VERSION, "scopes": scopes}))
     monkeypatch.setenv("N4M_ANCHORED_CAMPAIGN", str(campaign))
     cards, details = build_catalog(DOCS, methods, {})
     card = next(card for card in cards if card["id"] == identifier)
     assert card["status"] == "pass"
-    assert CONDITIONING_PASS in campaign_summary(card)
-    [qualified] = [
-        row for row in details[identifier]["rows"]
+    assert "verdict_summary" not in card
+    plain_pass = '<span aria-hidden="true">✓</span> Pass</span>'
+    assert plain_pass in campaign_summary(card)
+    templates = Environment(
+        loader=FileSystemLoader(DOCS / "_templates"), autoescape=True
+    )
+    for template in ("anchored_catalog.html", "anchored_matrix.html"):
+        html = templates.get_template(template).render(
+            anchored_catalog=[card],
+            anchored_families=catalog_families([card]),
+            anchored_columns=matrix_columns([card]),
+            pathto=lambda path, *_: path,
+        )
+        assert plain_pass in html
+        assert "limited by conditioning" not in html
+    [scaled] = [
+        row
+        for row in details[identifier]["rows"]
         if row.get("validation", {}).get("qualifier") == QUALIFIER
     ]
-    assert qualified["verdict"] == card["verdict_label"] == CONDITIONING_PASS
-    assert qualified["validation"]["kappa"] == 4e7
+    assert scaled["verdict"] == "Pass"
+    assert scaled["validation"]["max_abs_diff"] == 4.27e-10
+    assert scaled["validation"]["tol_cond"] == 7.189e-8
+    assert (
+        "limited by conditioning"
+        not in card["matrix"][scaled["mode"]]["primary"]["description"]
+    )

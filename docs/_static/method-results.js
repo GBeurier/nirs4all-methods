@@ -65,11 +65,12 @@
     const escape = value => String(value ?? "").replace(/[&<>"']/g, character => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
     })[character]);
+    const scientific = value => value.toExponential(2).replace(/\.?0+e/, "e").replace("e+", "e");
     function number(value) {
         if (value == null) return "—";
         if (value === 0) return "0";
         const magnitude = Math.abs(value);
-        if (magnitude < 1e-3 || magnitude >= 1e5) return value.toExponential(2).replace(/\.?0+e/, "e").replace("e+", "e");
+        if (magnitude < 1e-3 || magnitude >= 1e5) return scientific(value);
         return String(Number(value.toPrecision(3)));
     }
     function percentage(value) {
@@ -84,10 +85,9 @@
     const icon = (lang, label) => lang
         ? `<img class="n4mc-lang" src="${assets}method-languages/${escape(lang)}.svg" alt="${escape(label)}" width="15" height="15">` : "";
     const logo = () => `<img class="n4c-logo" src="${assets}brand/methods-icon.svg" alt="n4m" width="15" height="15">`;
-    const badge = (key, label = VERDICTS[key][1]) => {
-        const [mark, plain] = VERDICTS[key];
-        const qualified = label === plain ? "" : " is-qualified";
-        return `<span class="n4c-badge is-${escape(key)}${qualified}"><span aria-hidden="true">${mark}</span> ${escape(label)}</span>`;
+    const badge = key => {
+        const [mark, label] = VERDICTS[key];
+        return `<span class="n4c-badge is-${escape(key)}"><span aria-hidden="true">${mark}</span> ${label}</span>`;
     };
     const filterButton = (value, label, style = "n4c-chip") =>
         `<button type="button" class="${style}" data-value="${escape(value)}" aria-pressed="false">${label}</button>`;
@@ -124,10 +124,6 @@
         renderHeader(card, data.rows.some(row => row.initial));
 
         const rows = data.rows.map((row, index) => describe(row, index, labels));
-        const conditioningColumns = rows.some(row => row.validation?.weights_source);
-        for (const header of runSection.querySelectorAll("[data-conditioning-column]")) {
-            header.hidden = !conditioningColumns;
-        }
         const unpaired = data.unpaired.map((run, index) => describeRun(run, index, labels));
         const sdkTimings = data.sdk_timing_pairs || [];
         const cliTimings = data.cli_timing_pairs || [];
@@ -273,7 +269,7 @@
             if (unpaired.length) parts.push(`${others.length} of ${unpaired.length} other executed runs`);
             if (plot.covered) parts.push(`${plot.covered.size} linked to the selected baseline`);
             status.textContent = parts.join(" · ");
-            renderRuns(selected, others, plot.covered, conditioningColumns);
+            renderRuns(selected, others, plot.covered);
             renderTimingPairs(pairs);
             renderChart(plot);
             countChips();
@@ -435,8 +431,7 @@
             for (const row of items) {
                 if (row.metric !== shownMetric || !Number.isFinite(row.delta)) continue;
                 marks.push({ id: row.id, series: chartSeries(row).id, mode: row.mode, fixture: row.fixture, panel: "difference",
-                    value: row.delta, outcome: VERDICTS[row.status] ? row.status : "measured",
-                    detail: row.validation?.qualifier ? row.verdict : undefined });
+                    value: row.delta, outcome: VERDICTS[row.status] ? row.status : "measured" });
             }
             const timed = new Set();
             let runsTimed = 0;
@@ -482,8 +477,7 @@
                 if (row.metric !== shownMetric || !Number.isFinite(row.delta)) continue;
                 covered.add(row.id);
                 marks.push({ id: row.id, series: "anchor", mode: row.mode, fixture: row.fixture, panel: "difference", value: row.delta,
-                    outcome: VERDICTS[row.status] ? row.status : "measured",
-                    detail: row.validation?.qualifier ? row.verdict : undefined });
+                    outcome: VERDICTS[row.status] ? row.status : "measured" });
             }
             for (const pair of pairs) {
                 const hasRatio = Number.isFinite(pair.ratio) && !pair.reference_limit;
@@ -631,12 +625,12 @@
         const reason = explanation ? `<small class="n4c-reason">${escape(explanation)}</small>` : "";
         const mark = row.relation === "secondary"
             ? `<span class="n4c-executed">No verdict · ${escape(EQUIVALENCE[row.equivalence] || "Measured")}</span>`
-            : row.status === "measured" ? '<span class="n4c-executed">Outside parity scope</span>' : badge(row.status, row.verdict);
+            : row.status === "measured" ? '<span class="n4c-executed">Outside parity scope</span>' : badge(row.status);
         return `<td class="n4c-verdict">${mark}${reason}</td>`;
     }
-    function renderRuns(selected, others, covered, conditioningColumns) {
+    function renderRuns(selected, others, covered) {
         const table = runSection.querySelector(".n4c-compare");
-        const columns = conditioningColumns ? 8 : 6;
+        const columns = 6;
         for (const body of [...table.tBodies]) body.remove();
         const byFixture = new Map();
         for (const item of [...selected, ...others]) {
@@ -705,14 +699,9 @@
                         html += `<tr class="n4c-row is-${row.type}${position ? " is-continued" : ""}${outside}" id="${row.id}">`;
                         if (!position) html += implementationCell(row, metrics.length);
                         const check = row.validation;
-                        const relative = Number.isFinite(check?.max_rel_diff)
-                            ? `<small>${percentage(check.max_rel_diff)} maximum relative difference</small>`
-                            : Number.isFinite(check?.relative_error)
-                            ? `<small>${percentage(check.relative_error)} ${escape(check.relative_metric)}</small>`
-                            : check?.relative_unavailable ? `<small>${escape(check.relative_unavailable)}</small>` : "";
-                        html += `<td class="n4c-num n4c-delta"><b>${number(check?.max_abs_diff ?? row.delta)}</b><small>${escape(row.metric)}</small>${relative}</td>`
-                            + (conditioningColumns ? conditioningCells(check) : "")
-                            + validationCell(row);
+                        const scaled = row.status === "pass" && check?.qualifier === "conditioning-limited"
+                            && Number.isFinite(check.max_abs_diff) && Number.isFinite(check.tol_cond);
+                        html += differenceCell(row, scaled) + validationCell(row, scaled);
                         if (!position) {
                             html += `<td class="n4c-num n4c-ms"${metrics.length > 1 ? ` rowspan="${metrics.length}"` : ""}>${sameClock(row) ? milliseconds(row.implementation.elapsed_ms) : `<span title="${escape(`Not comparable with the baseline clock: ${row.implementation.timing_scope || "unknown boundary"}`)}">—</span>`}</td>`
                                 + ratioCell(row, metrics.length);
@@ -734,7 +723,7 @@
         const family = root.querySelector("#method-result-family");
         family.textContent = card.family_label || card.family;
         family.href = `${root.dataset.catalog}?family=${encodeURIComponent(card.family)}`;
-        root.querySelector("#method-result-badge").innerHTML = badge(card.status, card.verdict_label);
+        root.querySelector("#method-result-badge").innerHTML = badge(card.status);
         if (card.identity) {
             const identity = root.querySelector("#method-result-identity");
             const packageLabel = card.identity.package ? `<span class="n4c-pkg">${escape(card.identity.package)}</span>` : "";
@@ -917,18 +906,21 @@
         container.innerHTML = `<h3>Declared fixture parameters</h3>${rows || "<p>No parameter values recorded for this selection.</p>"}`;
         container.dataset.fixture = fixture.value;
     }
-    function conditioningCells(check) {
-        const source = check?.kappa == null
-            ? (check?.weights_source ? "Finite bound unavailable" : "")
-            : check.kappa_method === "exact" ? "Exact"
-                : check.weights_source === "final" ? "Bound from final weights" : "Bound from parameter floor";
-        return `<td class="n4c-num"><b>${number(check?.kappa)}</b>${source ? `<small>${source}</small>` : ""}</td>`
-            + `<td class="n4c-num"><b>${number(check?.achievable_accuracy)}</b>`
-            + (check?.tol_cond == null ? "" : `<small>κ × u · absolute budget ${number(check.tol_cond)}</small>`)
-            + "</td>";
-    }
-    function validationCell(row) {
+    function differenceCell(row, scaled) {
         const check = row.validation;
+        if (scaled) {
+            return `<td class="n4c-num n4c-delta">difference <b>${scientific(check.max_abs_diff)}</b> · tolerance <b>${scientific(check.tol_cond)}</b> (scaled to the smoothing penalty)<small>Maximum absolute difference</small></td>`;
+        }
+        const relative = Number.isFinite(check?.max_rel_diff)
+            ? `<small>${percentage(check.max_rel_diff)} maximum relative difference</small>`
+            : Number.isFinite(check?.relative_error)
+            ? `<small>${percentage(check.relative_error)} ${escape(check.relative_metric)}</small>`
+            : check?.relative_unavailable ? `<small>${escape(check.relative_unavailable)}</small>` : "";
+        return `<td class="n4c-num n4c-delta"><b>${number(check?.max_abs_diff ?? row.delta)}</b><small>${escape(row.metric)}</small>${relative}</td>`;
+    }
+    function validationCell(row, scaled) {
+        const check = row.validation;
+        if (scaled) return `<td class="n4c-num"><b>${number(check.max_abs_diff / check.tol_cond)}</b></td>`;
         if (!check) return `<td class="n4c-num">${row.atol == null ? "—" : number(row.atol)}</td>`;
         if (check.rule === "measurement-only") return '<td class="n4c-num">—</td>';
         const rule = check.rule === "absolute-relative"

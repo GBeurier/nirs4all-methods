@@ -62,9 +62,9 @@ The ABI-2 implementation is the `n4m_transform_iasls_*` lifecycle in libn4m.
 
 https://doi.org/10.1039/C4AY00068D; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/iasls.c
 
-### Conditioning and parity
+### Agreement at large smoothing penalties
 
-IAsLS solves the Whittaker system with $W=\operatorname{diag}(w^2)$ and a first-difference fidelity term. Increasing $\lambda$ stiffens the curvature penalty in $(W+\lambda D_2^\top D_2+\lambda_1D_1^\top D_1)z =(W+\lambda_1D_1^\top D_1)y$ and raises the condition number $\kappa$. The attainable float64 relative accuracy for a backward-stable solve has scale $\kappa u$, where $u=2^{-53}$. At $\lambda=5{,}000$, $p=0.02$, and $\lambda_1=10^{-4}$, the three lane B differences from the primary reference pybaselines 1.2.1 range from $2.3\times10^{-10}$ to $4.7\times10^{-9}$. A 60-digit lane B replay of one row followed the same five solves and measured errors of $1.7\times10^{-9}$ for n4m and $4.1\times10^{-9}$ for pybaselines. On that row, the native is as accurate as the published implementation. For the declared Whittaker term, the squared final weights returned by pybaselines give $\kappa$ from $1.04\times10^8$ to $2.00\times10^8$. All three cells pass within the conditioning budget. The pybaselines reference uses a fixed quadratic initialization.
+Large smoothing penalties make IAsLS sensitive to floating-point rounding. At a penalty of 5,000, the largest differences from pybaselines 1.2.1 ranged from 2.3e-10 to 4.7e-9 across the test spectra. The comparison tolerance is scaled to the penalty as described in the [Protocol](../benchmarks/methodology.md#tolerance-for-large-smoothing-penalties).
 
 
 ---

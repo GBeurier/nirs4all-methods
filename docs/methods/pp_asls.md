@@ -60,9 +60,9 @@ The ABI-2 implementation is the `n4m_transform_asls_*` lifecycle in libn4m.
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/asls.c; https://doi.org/10.1039/C4AN01061B
 
-### Conditioning and parity
+### Agreement at large smoothing penalties
 
-AsLS solves $(W + \lambda D_2^\top D_2)z = Wy$ for the baseline $z$. Increasing $\lambda$ stiffens the curvature penalty while leaving the weight term to constrain constant and linear trends. This increases the condition number $\kappa$ and brings the attainable float64 relative accuracy to the scale of $\kappa u$, where $u=2^{-53}$. At $\lambda=50{,}000$ and $p=0.02$, the three lane B comparisons with pybaselines 1.2.1 differ by at most $8.6\times10^{-11}$ to $4.3\times10^{-10}$. The 60-digit lane B replay of the same weight trajectory measured errors of $2.3\times10^{-10}$ for n4m and $2.9\times10^{-10}$ for pybaselines, placing the native solver at the same accuracy as the primary reference on that replay. R baseline 1.3-7, equivalent on the declared domain $\lambda\le100$, differed from the replay by $1.3\times10^{-10}$. Using the final weights returned by pybaselines, the dense systems give $\kappa$ from $2.63\times10^7$ to $3.26\times10^7$. All three cells pass within the conditioning budget.
+Large smoothing penalties make AsLS sensitive to floating-point rounding. At a penalty of 50,000, the largest differences from pybaselines 1.2.1 ranged from 8.6e-11 to 4.3e-10 across the test spectra. The comparison tolerance is scaled to the penalty as described in the [Protocol](../benchmarks/methodology.md#tolerance-for-large-smoothing-penalties). The R baseline 1.3-7 reference is equivalent for penalties up to 100.
 
 
 ---

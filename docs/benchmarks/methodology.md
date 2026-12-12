@@ -23,16 +23,18 @@ Predictions also check `RMS(a − b) / (atol + rms_rtol × RMS(b))`, where `rms_
 
 Class labels, indices, memberships and other discrete results are compared exactly under their declared structure. Designated deterministic binding checks can require bitwise agreement when the native library digest and storage type match. Statistical and structural protocols retain their own rules, such as Monte Carlo attribution uncertainty, HDBSCAN partition and tree equivalence, or covariance and likelihood agreement between independent mixed-effects optimizers.
 
-### How verdicts are computed
+### Tolerance for large smoothing penalties
 
-[AsLS](../methods/pp_asls.md), [IAsLS](../methods/pp_iasls.md), [arPLS](../methods/pp_arpls.md) and [airPLS](../methods/pp_airpls.md) declare a conditioning budget for the primary reference comparison. For each fixture and mode, a difference within the standard elementwise budget earns **Pass**. Otherwise, a maximum absolute difference within the budget below earns **Pass — limited by conditioning**. An excess earns **Fail**, and a reviewed iteration-path or reference discrepancy retains its **Warning**.
+Large smoothing penalties can amplify floating-point rounding in [AsLS](../methods/pp_asls.md), [IAsLS](../methods/pp_iasls.md), [arPLS](../methods/pp_arpls.md) and [airPLS](../methods/pp_airpls.md). The primary comparison earns **Pass** if it meets the standard elementwise tolerance or its maximum absolute difference is within the scaled tolerance below. It earns **Fail** if it exceeds both applicable tolerances. Reviewed reference discrepancies retain their **Warning**.
 
 $$
 \mathrm{tol}_{\mathrm{cond}} = 4\kappa u\max(\|y\|_\infty,\|\mathrm{ref}\|_\infty),
 \qquad u=2^{-53}.
 $$
 
-The campaign uses the largest condition number across the fixture's spectra for the declared Whittaker system $W+\lambda D_d^\top D_d$. It uses the native final weights when available and falls back to the matched reference's final weights. With up to 4096 channels it computes the 2-norm condition number on the dense system. For wider systems it uses $(\max(w)+\lambda4^d)/\min(w)$. When only a positive parameter floor for the weights is available, the numerator uses $1+\lambda4^d$. A dense condition number that is infinite or greater than $1/u$ marks the cell singular. Singular cells and cells with an unavailable or unbounded estimate use the standard budget. Run details display the estimate, the scale of achievable relative accuracy $\kappa u$, the absolute conditioning budget and the measured difference. The standard budgets also govern bindings, build variants and reference equivalence.
+Here $y$ is the input, $\mathrm{ref}$ is the reference output, and $\kappa$ is the largest condition number of the Whittaker system $W+\lambda D_d^\top D_d$ across the fixture's spectra. The campaign uses native final weights when available and otherwise uses the matched reference's final weights. It computes the 2-norm condition number directly for up to 4096 channels and uses $(\max(w)+\lambda4^d)/\min(w)$ for wider systems. With only a positive weight floor from the parameters, the bound is $(1+\lambda4^d)$ divided by that floor. Singular systems and unavailable or unbounded estimates use the standard tolerance. The direct computation treats $\kappa>1/u$ as singular.
+
+When the scaled tolerance determines the result, the run details show it next to the measured difference. Bindings, build variants and reference equivalence use their standard tolerances.
 
 ### Shared fixtures
 
