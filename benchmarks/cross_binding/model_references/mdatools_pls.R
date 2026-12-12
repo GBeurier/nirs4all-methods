@@ -22,7 +22,8 @@ if (identical(job$params$mode, "diagnostics")) {
   q <- as.numeric(evaluated$Q[, ncomp])
   # Convert the package's squared orthogonal distance to the native
   # calibration-normalized DModX convention.
-  outputs <- list(q = q, dmodx = sqrt(q * (nrow(X) - ncomp - 1) / sum(cal_q)),
+  outputs <- list(q = q, orthogonal = sqrt(q),
+                  dmodx = sqrt(q * (nrow(X) - ncomp - 1) / sum(cal_q)),
                   t2 = as.numeric(evaluated$T2[, ncomp]))
 } else {
   alpha <- as.numeric(job$params$alpha)

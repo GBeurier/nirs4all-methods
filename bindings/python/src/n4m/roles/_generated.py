@@ -2432,6 +2432,18 @@ class PLSDiagnostics(NativeProcedure):
         "scale_x": "bool",
         "center_y": "bool",
         "scale_y": "bool",
+        "score_scale": "enum",
+        "residual_scale": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "score_scale": (
+            "centered_variance",
+            "uncentered_second_moment",
+        ),
+        "residual_scale": (
+            "calibration",
+            "orthogonal_distance",
+        ),
     }
 
     def __init__(
@@ -2442,12 +2454,16 @@ class PLSDiagnostics(NativeProcedure):
         scale_x=True,
         center_y=True,
         scale_y=True,
+        score_scale="centered_variance",
+        residual_scale="calibration",
     ) -> None:
         self.n_components = n_components
         self.center_x = center_x
         self.scale_x = scale_x
         self.center_y = center_y
         self.scale_y = scale_y
+        self.score_scale = score_scale
+        self.residual_scale = residual_scale
 
 
 class PLSMonitoring(NativeProcedure):

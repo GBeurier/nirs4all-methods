@@ -329,7 +329,7 @@ n4m_pca_monitor(max_components = 5L, n_folds = 5L, alpha = 0.05)
 n4m_pca_reference_qc(valid_mask = c(), n_components = 5L)
 n4m_permanova(scheme = "unrestricted", n_permutations = 999L, seed = NULL)
 n4m_permdisp(n_permutations = 999L, seed = NULL)
-n4m_pls_diagnostics(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)
+n4m_pls_diagnostics(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, score_scale = "centered_variance", residual_scale = "calibration")
 n4m_pls_monitoring(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, alpha = 0.05)
 n4m_regression_metrics(conventions = "standard")
 n4m_regression_scores(constant_target = "finite")
@@ -827,6 +827,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{region_specific}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{regularization}{Native parameter (double); defaults come from the n4m manifest.}
 \item{regularizer}{Native parameter (double); defaults come from the n4m manifest.}
+\item{residual_scale}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{return_lineage}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{per_batch}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{ridge}{Native parameter (double); defaults come from the n4m manifest.}
@@ -839,6 +840,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{scale_y}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{scheme}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{score_only}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{score_scale}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{score_weight}{Native parameter (double); defaults come from the n4m manifest.}
 \item{seed}{Native parameter (int); defaults come from the n4m manifest.}
 \item{segment}{Native parameter (int); defaults come from the n4m manifest.}

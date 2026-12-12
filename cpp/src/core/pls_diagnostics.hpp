@@ -16,6 +16,9 @@
 
 namespace n4m::core {
 
+enum class PlsScoreScale { centered_variance, uncentered_second_moment };
+enum class PlsResidualScale { calibration, orthogonal_distance };
+
 // Every statistic works on rows mapped into the model's X space exactly as
 // n4m_model_transform maps them (fitted SNV/Savitzky-Golay pipeline when the
 // model owns one, then x_mean / x_scale), so they hold for autoscaled models.
@@ -40,7 +43,8 @@ namespace n4m::core {
     const Model& model,
     const n4m_matrix_view_t& X,
     const n4m_matrix_view_t* X_reference,
-    std::vector<double>& out_t2);
+    std::vector<double>& out_t2,
+    PlsScoreScale scale = PlsScoreScale::centered_variance);
 
 // Squared prediction error of the X reconstruction from latent scores, in the
 // model's X space:
@@ -54,6 +58,10 @@ namespace n4m::core {
     const Model& model,
     const n4m_matrix_view_t& X,
     std::vector<double>& out_q);
+
+[[nodiscard]] n4m_status_t pls_residual_eigenvalues(
+    Context& ctx, const Model& model, const n4m_matrix_view_t& X,
+    std::vector<double>& eigenvalues);
 
 // Distance-to-model X (DModX), with k the number of latent directions:
 //
@@ -73,5 +81,10 @@ namespace n4m::core {
     const n4m_matrix_view_t* X_reference,
     std::vector<double>& out_dmodx,
     bool& out_reference_degenerate);
+
+[[nodiscard]] n4m_status_t pls_diagnostics_result(
+    n4m_context_t* ctx, const n4m_model_t* model, const n4m_matrix_view_t* x,
+    const n4m_matrix_view_t* reference, PlsScoreScale score_scale,
+    PlsResidualScale residual_scale, n4m_method_result_t** out);
 
 }  // namespace n4m::core

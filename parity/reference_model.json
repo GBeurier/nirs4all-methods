@@ -1275,8 +1275,16 @@
      "evidence": "registry",
      "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "domain": "Uncentered X and Y: Q and adapter-derived DModX agree; stock T2 uses eigenvalues and falls outside this domain.",
-     "note": "mdatools 0.15.0. See pls-diagnostics-mdatools-uncentered-t2 and pls-diagnostics-mdatools-dmodx in the discrepancy register."
+     "domain": "Uncentered SIMPLS score distances use the fitted score second moment divided by n-1. Set residual_scale=orthogonal_distance for the square root of Q on centered held-out rows.",
+     "note": "Uncentered T2 maximum absolute 6.22e-15. Both raw orthogonal-distance checks within the common budget.",
+     "version": "0.15.0",
+     "native_compatibility": {
+      "score_scale": "uncentered_second_moment"
+     },
+     "register_ids": [
+      "pls-diagnostics-mdatools-uncentered-t2",
+      "pls-diagnostics-mdatools-dmodx"
+     ]
     }
    ]
   },

@@ -3257,11 +3257,15 @@ N4M_API n4m_status_t n4m_estimators_missing_aware_nipals_fit(
     }
 }
 
-N4M_API n4m_status_t n4m_metrics_pls_diagnostics_compute(
+}  // extern "C"
+
+n4m_status_t n4m::core::pls_diagnostics_result(
     n4m_context_t* ctx,
     const n4m_model_t* model,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* X_reference,
+    PlsScoreScale score_scale,
+    PlsResidualScale residual_scale,
     n4m_method_result_t** out_result) {
     if (out_result == nullptr) return N4M_ERR_NULL_POINTER;
     *out_result = nullptr;
@@ -3273,7 +3277,7 @@ N4M_API n4m_status_t n4m_metrics_pls_diagnostics_compute(
         const auto& m = *as_core(model);
         std::vector<double> t2;
         n4m_status_t s = ::n4m::core::pls_hotelling_t2(
-            *as_core(ctx), m, *X, X_reference, t2);
+            *as_core(ctx), m, *X, X_reference, t2, score_scale);
         if (s != N4M_OK) return s;
         std::vector<double> q;
         s = ::n4m::core::pls_q_residuals(
@@ -3281,9 +3285,15 @@ N4M_API n4m_status_t n4m_metrics_pls_diagnostics_compute(
         if (s != N4M_OK) return s;
         std::vector<double> dmodx;
         bool reference_degenerate = false;
-        s = ::n4m::core::pls_dmodx(
-            *as_core(ctx), m, *X, X_reference, dmodx, reference_degenerate);
-        if (s != N4M_OK) return s;
+        if (residual_scale == PlsResidualScale::orthogonal_distance) {
+            dmodx.resize(q.size());
+            std::transform(q.begin(), q.end(), dmodx.begin(),
+                           [](double value) { return std::sqrt(value); });
+        } else {
+            s = ::n4m::core::pls_dmodx(
+                *as_core(ctx), m, *X, X_reference, dmodx, reference_degenerate);
+            if (s != N4M_OK) return s;
+        }
 
         auto handle = std::make_unique<n4m_method_result_s>();
         const auto n = static_cast<std::int64_t>(t2.size());
@@ -3306,6 +3316,16 @@ N4M_API n4m_status_t n4m_metrics_pls_diagnostics_compute(
         set_error(ctx, "internal error in n4m_metrics_pls_diagnostics_compute");
         return N4M_ERR_INTERNAL;
     }
+}
+
+extern "C" {
+
+N4M_API n4m_status_t n4m_metrics_pls_diagnostics_compute(
+    n4m_context_t* ctx, const n4m_model_t* model, const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* X_reference, n4m_method_result_t** out_result) {
+    return n4m::core::pls_diagnostics_result(
+        ctx, model, X, X_reference, n4m::core::PlsScoreScale::centered_variance,
+        n4m::core::PlsResidualScale::calibration, out_result);
 }
 
 N4M_API n4m_status_t n4m_metrics_approximate_press_compute(

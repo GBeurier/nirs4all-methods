@@ -966,8 +966,8 @@ n4m_permdisp <- function(n_permutations = 999L, seed = NULL) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_pls_diagnostics <- function(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE) {
-  .n4m_estimator("diagnostics.pls_diagnostics", c("generic"), list(n_components = n_components, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y))
+n4m_pls_diagnostics <- function(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, score_scale = "centered_variance", residual_scale = "calibration") {
+  .n4m_estimator("diagnostics.pls_diagnostics", c("generic"), list(n_components = n_components, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y, score_scale = score_scale, residual_scale = residual_scale))
 }
 
 #' @rdname n4m_estimator_role_constructors

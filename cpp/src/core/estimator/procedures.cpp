@@ -27,6 +27,8 @@
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/state_io.hpp"
 #include "core/method_result.hpp"
+#include "core/pls_diagnostics.hpp"
+#include "core/pls_monitoring.hpp"
 #include "core/utilities/nirs_metrics.h"
 #include "core/splitters/kbins_stratified.h"
 #include "core/splitters/split_splitter.h"
@@ -830,7 +832,10 @@ n4m_status_t run_pls_diagnostics(n4m_context_t* ctx, const Params& params, const
     ModelPtr model;
     const n4m_status_t st = fit_pls(ctx, params, in, model);
     if (st != N4M_OK) return st;
-    return n4m_metrics_pls_diagnostics_compute(ctx, model.get(), in.X, in.X, out);
+    return core::pls_diagnostics_result(
+        ctx, model.get(), in.X_target ? in.X_target : in.X, in.X,
+        static_cast<core::PlsScoreScale>(params.get_int("score_scale")),
+        static_cast<core::PlsResidualScale>(params.get_int("residual_scale")), out);
 }
 
 // Thresholds from the training rows (phase 1); the target-domain rows are

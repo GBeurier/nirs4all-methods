@@ -66,32 +66,19 @@ def pls_preprocessing(center: bool, scale: bool) -> dict:
 
 
 def pls_diagnostics_case(
-    scenario, n_components, center, scale, keys, domain_note="", *, holdout=False
+    scenario, n_components, center, scale, keys, *, holdout=False, orthogonal=False
 ) -> Case:
     X, y = pls_data()
     Xt = monitored_rows() if holdout else None
     params = {"n_components": n_components, **pls_preprocessing(center, scale)}
+    if not center:
+        params["score_scale"] = "uncentered_second_moment"
+    if orthogonal:
+        params["residual_scale"] = "orthogonal_distance"
 
     def native():
         from n4m import roles
-        from pls4all import Algorithm, Config, Context, Deflation, Model, Solver
-        from pls4all._methods import pls_diagnostics_compute
-
-        if Xt is None:
-            return roles.PLSDiagnostics(**params).run(X, y)
-        with Context() as ctx, Config() as cfg:
-            cfg.algorithm = Algorithm.PLS_REGRESSION
-            cfg.deflation = Deflation.REGRESSION
-            cfg.solver = Solver.SIMPLS
-            cfg.store_scores = True
-            for key, value in params.items():
-                setattr(cfg, key, value)
-            with Model.fit(ctx, cfg, X, y) as fitted:
-                result = pls_diagnostics_compute(ctx, fitted, Xt, X_reference=X)
-                try:
-                    return {key: result.matrix(key).ravel() for key in keys}
-                finally:
-                    result.close()
+        return roles.PLSDiagnostics(**params).run(X, y, X_target=Xt)
 
     return Case(
         method="diagnostics.pls_diagnostics",
@@ -112,16 +99,11 @@ def pls_diagnostics_case(
         native=native,
         compare_keys=keys,
         parameters={**params, "shape": list(X.shape)},
-        mapping=PLS_MAPPING,
-        domain_note=domain_note,
+        mapping=PLS_MAPPING + (
+            " Compare sqrt(Q) with residual_scale=orthogonal_distance."
+            if orthogonal else ""
+        ) + (" Uncentered fits use the mdatools uncentered score eigenvalues." if not center else ""),
     )
-
-
-STOCK_T2 = (
-    "Stock mdatools T2 normalizes each score by the PLS score eigenvalue (mean "
-    "square of the scores); the native diagnostic uses the centered sample "
-    "variance. The two agree only when the scores have zero mean."
-)
 
 
 def pls_diagnostics_cases():
@@ -131,11 +113,17 @@ def pls_diagnostics_cases():
     yield pls_diagnostics_case("standardized-nc3", 3, True, True, stat)
     yield pls_diagnostics_case("centered-nc2-holdout", 2, True, False, stat, holdout=True)
     yield pls_diagnostics_case("standardized-nc3-holdout", 3, True, True, stat, holdout=True)
+    for ncomp, scale in ((2, False), (3, True)):
+        yield pls_diagnostics_case(
+            f"orthogonal-nc{ncomp}-holdout", ncomp, True, scale,
+            {"q": "q", "orthogonal": "dmodx"},
+            holdout=True, orthogonal=True,
+        )
     yield pls_diagnostics_case(
         "uncentered-q-dmodx", 2, False, False, {"q": "q", "dmodx": "dmodx"}
     )
     yield pls_diagnostics_case(
-        "uncentered-stock-t2", 2, False, False, {"t2": "t2"}, STOCK_T2
+        "uncentered-stock-t2", 2, False, False, {"t2": "t2"}
     )
 
 

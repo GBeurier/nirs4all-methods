@@ -2780,6 +2780,10 @@ export interface PLSDiagnosticsParams {
     center_y?: boolean;
     /** Default true. */
     scale_y?: boolean;
+    /** Default "centered_variance". */
+    score_scale?: "centered_variance" | "uncentered_second_moment";
+    /** Default "calibration". */
+    residual_scale?: "calibration" | "orthogonal_distance";
 }
 
 /** Native `diagnostics.pls_diagnostics` (generic). Required inputs: y. */
@@ -2791,6 +2795,8 @@ export class PLSDiagnostics extends NativeProcedure implements Procedure {
         scale_x: "bool",
         center_y: "bool",
         scale_y: "bool",
+        score_scale: "enum",
+        residual_scale: "enum",
     } as const;
 
     constructor(params: PLSDiagnosticsParams = {}) {

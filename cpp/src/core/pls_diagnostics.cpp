@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 
 #include "core/pls_diagnostics.hpp"
+#include "core/common/svd.h"
 
 #include <algorithm>
 #include <cmath>
@@ -146,7 +147,8 @@ n4m_status_t pls_hotelling_t2(
     const Model& model,
     const n4m_matrix_view_t& X,
     const n4m_matrix_view_t* X_reference,
-    std::vector<double>& out_t2) {
+    std::vector<double>& out_t2,
+    PlsScoreScale scale) {
     out_t2.clear();
     if (model.rotations_r.empty()) {
         ctx.set_error("model is not fitted (rotations missing)");
@@ -192,10 +194,12 @@ n4m_status_t pls_hotelling_t2(
     for (std::size_t k = 0; k < kept.size(); ++k) {
         const std::size_t comp = kept[k];
         double mean = 0.0;
-        for (std::size_t row = 0; row < n_ref; ++row) {
-            mean += (*reference)[idx(row, a, comp)];
+        if (scale == PlsScoreScale::centered_variance) {
+            for (std::size_t row = 0; row < n_ref; ++row) {
+                mean += (*reference)[idx(row, a, comp)];
+            }
+            mean /= static_cast<double>(n_ref);
         }
-        mean /= static_cast<double>(n_ref);
         double sumsq = 0.0;
         for (std::size_t row = 0; row < n_ref; ++row) {
             const double centered = (*reference)[idx(row, a, comp)] - mean;
@@ -237,7 +241,8 @@ namespace {
                                                 const Model& model,
                                                 const n4m_matrix_view_t& X,
                                                 std::vector<double>& out_q,
-                                                double& out_norm) {
+                                                double& out_norm,
+                                                std::vector<double>* residuals = nullptr) {
     out_q.clear();
     out_norm = 0.0;
     if (model.loadings_p.empty() || model.rotations_r.empty()) {
@@ -254,6 +259,7 @@ namespace {
     std::vector<double> scores;
     project_to_scores(model, x_buf, n, scores);
 
+    if (residuals) residuals->resize(n * p);
     out_q.assign(n, 0.0);
     for (std::size_t row = 0; row < n; ++row) {
         double sumsq = 0.0;
@@ -264,6 +270,7 @@ namespace {
                                  model.loadings_p[idx(feature, a, comp)];
             }
             const double residual = x_buf[idx(row, p, feature)] - reconstructed;
+            if (residuals) (*residuals)[idx(row, p, feature)] = residual;
             sumsq += residual * residual;
         }
         out_q[row] = sumsq;
@@ -290,6 +297,27 @@ n4m_status_t pls_q_residuals(
     std::vector<double>& out_q) {
     double norm = 0.0;
     return q_residuals_and_norm(ctx, model, X, out_q, norm);
+}
+
+n4m_status_t pls_residual_eigenvalues(
+    Context& ctx, const Model& model, const n4m_matrix_view_t& X,
+    std::vector<double>& eigenvalues) {
+    std::vector<double> q, residuals;
+    double norm = 0.0;
+    const auto status = q_residuals_and_norm(ctx, model, X, q, norm, &residuals);
+    if (status != N4M_OK) return status;
+    const auto rank = std::min(X.rows, X.cols);
+    std::vector<double> u(static_cast<std::size_t>(X.rows) * rank);
+    std::vector<double> vt(static_cast<std::size_t>(X.cols) * rank);
+    eigenvalues.resize(static_cast<std::size_t>(rank));
+    const auto svd = n4m_svd_compact(residuals.data(), X.rows, X.cols, u.data(),
+                                    eigenvalues.data(), vt.data());
+    if (svd != N4M_OK) {
+        ctx.set_error("PLS residual SVD failed");
+        return svd;
+    }
+    for (double& value : eigenvalues) value = value * value / static_cast<double>(X.rows - 1);
+    return N4M_OK;
 }
 
 n4m_status_t pls_dmodx(

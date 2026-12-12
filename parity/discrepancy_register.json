@@ -655,12 +655,13 @@
    "announcement": "The mdatools manual describes squared-score normalization by the corresponding eigenvalue and links the PLS X distance to the PCA distance definition. https://mda.tools/docs/pca--distances-and-limits.html and https://mda.tools/docs/pls--distances-and-outliers.html",
    "paper_rule": "In the Methods diagnostic contract, T2 uses the sample variance of the centered calibration scores, even when model centering is disabled.",
    "implemented_rule": "mdatools computes score distance from the origin with the fitted PLS eigenvalues. The denominators agree for centered scores.",
-   "native_compatibility": null,
-   "magnitude": "Max absolute 35.0 on the uncentered diagnostic design, with Q still within budget.",
+   "native_compatibility": {
+    "score_scale": "uncentered_second_moment"
+   },
+   "magnitude": "Maximum absolute 6.22e-15 and relative 1.77e-15 on stock uncentered score distance.",
    "reproduction": "benchmarks/cross_binding/model_references/diagnostics.py::pls_diagnostics_cases, uncentered-stock-t2",
    "implementation_kind": "third-party",
-   "compatibility_requirement": "No native package-equivalence profile has been qualified for this behavior.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_status": "reproducible"
   },
   {
    "id": "pls-diagnostics-mdatools-dmodx",
@@ -678,12 +679,13 @@
    "announcement": "The mdatools PLS distances documentation refers to its explicit squared orthogonal Euclidean Q distance and does not report a separate DModX field. https://mda.tools/docs/pls--distances-and-outliers.html and https://mda.tools/docs/pca--distances-and-limits.html",
    "paper_rule": "The Methods DModX contract is the root residual Q normalized by the calibration residual standard deviation and residual degrees of freedom.",
    "implemented_rule": "mdatools exposes Q as squared orthogonal Euclidean distance. The adapter computes sqrt(Q_query * (n_cal - k - 1) / sum(Q_cal)).",
-   "native_compatibility": null,
-   "magnitude": "Within the elementwise budget after the explicit conversion, including held-out observations.",
-   "reproduction": "benchmarks/cross_binding/model_references/diagnostics.py::pls_diagnostics_cases, centered-nc2-holdout and standardized-nc3-holdout",
+   "native_compatibility": {
+    "residual_scale": "orthogonal_distance"
+   },
+   "magnitude": "Stock Q and its square root match on both held-out cases, maximum absolute 3.56e-15 and relative 1.53e-14. The calibration-normalized default also matches the explicit conversion of package Q.",
+   "reproduction": "benchmarks/cross_binding/model_references/diagnostics.py::pls_diagnostics_cases, orthogonal-nc2-holdout and orthogonal-nc3-holdout",
    "implementation_kind": "third-party",
-   "compatibility_requirement": "No native package-equivalence profile has been qualified for this behavior.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_status": "reproducible"
   },
   {
    "id": "pls-monitoring-mdatools-uncentered-t2",
