@@ -511,30 +511,36 @@ def shap_outputs(profile: Profile, data: dict, reference: bool, *, exact_referen
     return fields
 
 
+def check_hdbscan_reference_versions(profile: Profile) -> None:
+    """Check the pinned reference packages before, and outside, the clocked call."""
+    from importlib.metadata import version
+
+    pinned = profile.reference_versions
+    installed = {name: version(name) for name in pinned}
+    if installed != pinned:
+        raise ValueError(f"HDBSCAN reference versions differ: {installed}")
+
+
+def decode_hdbscan_reference(raw: dict) -> dict:
+    """Decode the stock reference result after the clocked call."""
+    return {
+        **{name: np.asarray(raw[name], dtype=np.int64) for name in ("labels", *TREE_FIELDS)},
+        **{name: decode(raw[f"{name}_hex"]) for name in FLOAT_FIELDS},
+    }
+
+
 def hdbscan_outputs(profile: Profile, x: np.ndarray, reference: bool) -> dict:
+    """Run one HDBSCAN arm; the reference returns the stock encoded result."""
     from n4m.metrics.diagnostics import hdbscan
 
     params = profile.parameters
     if reference:
-        from importlib.metadata import version
-
         from parity.generators.hdbscan_v1 import reference as stock_hdbscan
 
-        pinned = profile.reference_versions
-        installed = {name: version(name) for name in pinned}
-        if installed != pinned:
-            raise ValueError(f"HDBSCAN reference versions differ: {installed}")
-        raw = stock_hdbscan(
+        return stock_hdbscan(
             np.asarray(x, dtype=np.float64), params["min_cluster_size"], params["min_samples"],
             "leaf" if params["selection_method"] else "eom", bool(params["allow_single_cluster"]),
         )
-        return {
-            **{
-                name: np.asarray(raw[name], dtype=np.int64)
-                for name in ("labels", *TREE_FIELDS)
-            },
-            **{name: decode(raw[f"{name}_hex"]) for name in FLOAT_FIELDS},
-        }
     result = hdbscan(
         x,
         params["min_cluster_size"],
@@ -654,7 +660,10 @@ def evaluate(profile: Profile, data: dict, reference: bool) -> dict:
     if profile.method == SHAP:
         return shap_outputs(profile, data, reference)
     if profile.method == HDBSCAN:
-        return hdbscan_outputs(profile, x, reference)
+        if not reference:
+            return hdbscan_outputs(profile, x, reference)
+        check_hdbscan_reference_versions(profile)
+        return decode_hdbscan_reference(hdbscan_outputs(profile, x, reference))
     if profile.method == SIGNAL:
         if reference:
             return {

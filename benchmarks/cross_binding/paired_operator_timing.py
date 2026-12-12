@@ -3,6 +3,8 @@
 
 import math
 import re
+from contextlib import contextmanager
+from copy import deepcopy
 from statistics import median
 from time import perf_counter_ns
 
@@ -10,6 +12,9 @@ AUGMENTATION_PROTOCOL = "augmentation-calibration-operation-v2"
 AUGMENTATION_SDK_SCHEMA = "nirs4all-methods.augmentation-sdk-timings.v1"
 ORDER = "native-first then reference-first, alternating"
 WARMUPS = 3
+# The node boundary of a public SDK run: the binding or reference call, or the C ABI call.
+SDK_NODE_TIMING = "Operator node calls inside the public nirs4all JSON recipe"
+CPP_IN_PROCESS = "clocked inside the C++ process"
 
 
 def repeated_call(operation, repetitions):
@@ -22,6 +27,58 @@ def repeated_call(operation, repetitions):
         duration += perf_counter_ns() - started
         result = observed
     return result, duration / 1e6 / repetitions
+
+
+@contextmanager
+def sdk_node_clock(method, operation, scenario, inputs, recipe):
+    """Clock the tested node's own compute calls inside one public SDK run.
+
+    Yields a list that receives the node milliseconds after the block. It stays
+    empty when the arm has no separable node call, so the caller keeps the
+    pipeline clock under the pipeline scope.
+    """
+    from benchmarks.cross_binding.profile_sdk_operator_timing import (
+        Clock,
+        Unsupported,
+        instrumented,
+        resolve,
+    )
+
+    measured = []
+    try:
+        _, spec = resolve(method, operation, scenario, inputs, deepcopy(recipe))
+    except (Unsupported, KeyError, AttributeError, ImportError):
+        spec = None
+    if spec is None:
+        yield measured
+        return
+    clock = Clock()
+    with instrumented(clock, spec):
+        yield measured
+    node = sum(clock.total(label) for label in clock.calls if label.startswith("operator."))
+    if node > 0 and not clock.spawned and not clock.precomputed:
+        measured.append(node)
+
+
+def timing_reference(route, public_route, output_sha256, public_ms):
+    """Declare a faster timing baseline that reproduces the archived reference output bytes.
+
+    The pairing already requires the baseline output to equal the archived
+    reference digest, so both error bounds are zero.
+    """
+    if not (math.isfinite(public_ms) and public_ms > 0):
+        raise ValueError("The archived public reference call has no positive clock")
+    return {
+        "route": route,
+        "callable": route,
+        "metric": "Output SHA-256 equality with the archived reference",
+        "max_abs_error": 0.0,
+        "max_relative_error": 0.0,
+        "tolerance": 0.0,
+        "output_sha256": output_sha256,
+        "public_call_ms": public_ms,
+        "public_call_route": public_route,
+    }
 
 
 def paired_trials(operations, samples, *, warmups=WARMUPS):

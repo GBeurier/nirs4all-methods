@@ -14,6 +14,10 @@ from unittest.mock import patch
 import numpy as np
 
 from benchmarks.cross_binding.execution_host import execution_host
+from benchmarks.cross_binding.paired_operator_timing import (
+    CPP_IN_PROCESS,
+    SDK_NODE_TIMING,
+)
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_DIAGNOSTIC_OPERATOR,
     classification_check,
@@ -45,6 +49,7 @@ from benchmarks.cross_binding.run_reference_typed_fixtures import (
 )
 from benchmarks.cross_binding.run_selector_qualification import sdk_select
 from benchmarks.cross_binding.run_splitter_qualification import sdk_split
+from benchmarks.cross_binding.spectral_estimator_probe import native_clock
 
 DIRECT = {
     "folds": direct_folds,
@@ -55,6 +60,15 @@ DIRECT = {
 }
 SDK = {"folds": sdk_split, "retention": sdk_filter, "classification": sdk_classify}
 CPP_SUBPROCESS_SUFFIX = ", including C++ subprocess startup and data transfer"
+CLI_SCOPE = "C++ operation and ordered output capture"
+SDK_SCOPE = "Public nirs4all JSON recipe with a native C++ operator"
+
+
+def in_process(clocked, measurements):
+    """The C++ clocks reported by the probe or role runner, or None without one."""
+    values = [*clocked, *measurements]
+    measurements.clear()
+    return sum(values) if values else None
 
 
 def native_diagnostic_configuration(recipe, build, runner, observed):
@@ -93,6 +107,9 @@ def run_native(operation, scenario, inputs, recipe, profile, build, observed):
     }
     if operation == "diagnostics":
         recipe = native_diagnostic_configuration(recipe, build, runner, observed)
+    if operation in {"folds", "classification"} or runner.get("route") == "role_runner":
+        runner.update(operator_trials=1, operator_measurements=[])
+    measurements = runner.get("operator_measurements", [])
     env = {
         key: build["env"][key]
         for key in (
@@ -104,19 +121,23 @@ def run_native(operation, scenario, inputs, recipe, profile, build, observed):
         if key in build["env"]
     }
     with patch.dict(os.environ, env):
-        started = perf_counter()
-        direct = DIRECT[operation](inputs, recipe, native_runner=runner)
-        elapsed = (perf_counter() - started) * 1000
-        if operation == "diagnostics":
-            pipeline, receipt, sdk_ms = sdk_diagnostic(inputs, recipe, native=runner)
-        elif operation == "selection":
-            pipeline, receipt, sdk_ms = sdk_select(
-                scenario, inputs, recipe, native_probe=runner
-            )
-        else:
-            pipeline, receipt, sdk_ms = SDK[operation](
-                scenario, inputs, recipe, native_runner=runner
-            )
+        with native_clock() as clocked:
+            started = perf_counter()
+            direct = DIRECT[operation](inputs, recipe, native_runner=runner)
+            elapsed = (perf_counter() - started) * 1000
+        cli_clock = in_process(clocked, measurements)
+        with native_clock() as clocked:
+            if operation == "diagnostics":
+                pipeline, receipt, sdk_ms = sdk_diagnostic(inputs, recipe, native=runner)
+            elif operation == "selection":
+                pipeline, receipt, sdk_ms = sdk_select(
+                    scenario, inputs, recipe, native_probe=runner
+                )
+            else:
+                pipeline, receipt, sdk_ms = SDK[operation](
+                    scenario, inputs, recipe, native_runner=runner
+                )
+        sdk_clock = in_process(clocked, measurements)
     role = "native" if profile in {"dev-release", "analysis-all"} else "variant"
     common = {
         "role": role,
@@ -130,16 +151,21 @@ def run_native(operation, scenario, inputs, recipe, profile, build, observed):
         "mode": "cli",
         "id": f"cli-cpp-{profile}",
         "output": direct,
-        "elapsed_ms": elapsed,
-        "timing_scope": "C++ operation and ordered output capture" + CPP_SUBPROCESS_SUFFIX,
+        # Only routes without an in-process C++ clock keep the parent's wall clock.
+        "elapsed_ms": elapsed if cli_clock is None else cli_clock,
+        "timing_scope": CLI_SCOPE + CPP_SUBPROCESS_SUFFIX
+        if cli_clock is None
+        else f"C++ operation calls, {CPP_IN_PROCESS}",
     }
     yield {
         **common,
         "mode": "sdk",
         "id": f"sdk-cpp-{profile}",
         "output": pipeline,
-        "elapsed_ms": sdk_ms,
-        "timing_scope": "Public nirs4all JSON recipe with a native C++ operator" + CPP_SUBPROCESS_SUFFIX,
+        "elapsed_ms": sdk_ms if sdk_clock is None else sdk_clock,
+        "timing_scope": SDK_SCOPE + CPP_SUBPROCESS_SUFFIX
+        if sdk_clock is None
+        else SDK_NODE_TIMING,
         "sdk_execution": receipt["sdk_execution"],
     }
 
@@ -330,8 +356,9 @@ def evaluate(scope, fixtures, raw, builds):
                         "status": status,
                     }
                 )
+    scopes = {run["id"]: run["timing_scope"] for side in runs.values() for run in side}
     for edge in edges:
-        edge["timing_paired"] = False
+        edge["timing_paired"] = scopes[edge["left"]] == scopes[edge["right"]]
     return {"runs": runs, "comparisons": edges, "gaps": gaps}
 
 

@@ -6,6 +6,7 @@ import hashlib
 import json
 import subprocess
 import sys
+from contextlib import nullcontext
 from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -14,6 +15,11 @@ from time import perf_counter
 import numpy as np
 
 from benchmarks.cross_binding.execution_host import execution_host
+from benchmarks.cross_binding.paired_operator_timing import (
+    CPP_IN_PROCESS,
+    SDK_NODE_TIMING,
+    sdk_node_clock,
+)
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_AUGMENTATION_OPERATOR,
     CPP_MULTIBLOCK_OPERATOR,
@@ -49,10 +55,24 @@ from benchmarks.cross_binding.sdk_mixture_route import (
     sdk_mixture,
     standalone_mixture,
 )
+from benchmarks.cross_binding.spectral_estimator_probe import native_clock
 
 CLI_TIMING = "Calibration fit and held-out projection"
 SDK_TIMING = "Public nirs4all JSON recipe"
 CPP_SUBPROCESS_SUFFIX = ", including C++ subprocess startup and data transfer"
+CPP_CLI_TIMING = f"C ABI calibration fit and held-out projection calls, {CPP_IN_PROCESS}"
+
+
+def timed_runner(runner):
+    """A role-runner configuration that returns the in-process operator clock."""
+    return {**runner, "operator_trials": 1, "operator_measurements": []}
+
+
+def native_node_scope(calls):
+    """The C ABI node scope; the probe repeats the calibration fit for each transform call."""
+    if calls == 1:
+        return SDK_NODE_TIMING
+    return f"{SDK_NODE_TIMING}, with a C++ calibration fit in each of {calls} transform calls"
 
 
 def measure_mixture(mode, scenario, inputs, recipe, role, runner):
@@ -72,11 +92,11 @@ def measure_mixture(mode, scenario, inputs, recipe, role, runner):
             )
         return output, elapsed, {"sdk_execution": receipt["sdk_execution"]}
     if runner:
-        started = perf_counter()
+        timed = timed_runner(runner)
         output = standalone_mixture(
-            scenario, inputs, step["method"], step["params"], runner
+            scenario, inputs, step["method"], step["params"], timed
         )
-        return output, (perf_counter() - started) * 1000, {}
+        return output, sum(timed["operator_measurements"]), {}
     output, elapsed = direct_mixture(
         scenario, inputs, recipe, reference=role == "reference"
     )
@@ -108,14 +128,20 @@ def measure_observation(mode, scenario, inputs, recipe, probe, runner):
         if fit["y"] is None
         else np.asarray(fit["y"], dtype=np.float32)
     ).astype(np.float64)
-    started = perf_counter()
-    values, _ = observe(
-        x,
-        y.reshape(len(x), -1),
-        q,
-        {**step, "native_probe": probe, "native_runner": native_runner},
-    )
-    elapsed = (perf_counter() - started) * 1000
+    if native_runner:
+        native_runner = timed_runner(native_runner)
+    with native_clock() as clocked:
+        started = perf_counter()
+        values, _ = observe(
+            x,
+            y.reshape(len(x), -1),
+            q,
+            {**step, "native_probe": probe, "native_runner": native_runner},
+        )
+        elapsed = (perf_counter() - started) * 1000
+    if probe:
+        # The C++ arm reports its in-process clocks, never the parent's wall clock.
+        elapsed = sum(clocked) + sum(native_runner["operator_measurements"] if native_runner else ())
     output = spectra(
         query["sample_ids"],
         np.arange(values.shape[1]),
@@ -271,25 +297,51 @@ def run_mode(args):
                     else recipe["pipeline"][int(mixture)]["operator"]
                 )
                 r_reference = implementation == "multiblock.sopls"
+                first = recipe["pipeline"][0]
+                sdk_runner = bool(native_probe) and mode == "sdk" and (
+                    mixture
+                    or multiblock
+                    and (first.get("method"), first.get("operation")) in FIT_RESULT_OBSERVATIONS
+                )
+                node_clock = (
+                    sdk_node_clock(case["method"], case["operation"], case["scenario"], inputs, recipe)
+                    if mode == "sdk" and not native_probe and not r_reference
+                    else nullcontext([])
+                )
                 try:
-                    if mixture:
-                        output, elapsed, execution = measure_mixture(
-                            mode, case["scenario"], inputs, recipe, role, native_probe
-                        )
-                    elif multiblock:
-                        output, elapsed, execution = measure_observation(
-                            mode, case["scenario"], inputs, recipe, native_probe, runner
-                        )
-                    elif mode == "cli":
-                        output, elapsed = direct(
-                            inputs, recipe, native_probe=native_probe
-                        )
-                        execution = {}
+                    with native_clock() as clocked, node_clock as node:
+                        if mixture:
+                            output, elapsed, execution = measure_mixture(
+                                mode, case["scenario"], inputs, recipe, role, native_probe
+                            )
+                        elif multiblock:
+                            output, elapsed, execution = measure_observation(
+                                mode, case["scenario"], inputs, recipe, native_probe, runner
+                            )
+                        elif mode == "cli":
+                            output, elapsed = direct(
+                                inputs, recipe, native_probe=native_probe
+                            )
+                            execution = {}
+                        else:
+                            output, receipt, elapsed = sdk_run(
+                                case["scenario"], inputs, recipe, native_probe=native_probe
+                            )
+                            execution = {"sdk_execution": receipt["sdk_execution"]}
+                    if mode == "cli":
+                        scope = CPP_CLI_TIMING if native_probe else CLI_TIMING
+                        if native_probe and not (mixture or multiblock):
+                            elapsed = sum(clocked)
+                    elif native_probe and not sdk_runner:
+                        # The C ABI calls of the node, clocked by the probe inside the SDK run.
+                        elapsed, scope = sum(clocked), native_node_scope(len(clocked))
+                    elif native_probe:
+                        # The SDK serialises the runner configuration, so its clock stays in the child.
+                        scope = SDK_TIMING + CPP_SUBPROCESS_SUFFIX
+                    elif node:
+                        elapsed, scope = node[0], SDK_NODE_TIMING
                     else:
-                        output, receipt, elapsed = sdk_run(
-                            case["scenario"], inputs, recipe, native_probe=native_probe
-                        )
-                        execution = {"sdk_execution": receipt["sdk_execution"]}
+                        scope = SDK_TIMING
                     runs.append(
                         {
                             "id": identifier,
@@ -308,8 +360,7 @@ def run_mode(args):
                             else recipe["language"],
                             "output": output,
                             "elapsed_ms": elapsed,
-                            "timing_scope": (CLI_TIMING if mode == "cli" else SDK_TIMING)
-                            + (CPP_SUBPROCESS_SUFFIX if native_probe else ""),
+                            "timing_scope": scope,
                             **execution,
                             **(
                                 {
@@ -429,7 +480,7 @@ def main():
                     continue
                 if not case["mixture"]:
                     edge = match_mode(case, mode, anchor, run, False)
-                    edge["timing_paired"] = False
+                    edge["timing_paired"] = run["timing_scope"] == anchor["timing_scope"]
                     if run["implementation"] == "multiblock::predict.sopls":
                         edge.update(status="measured", atol=None, rtol=None,
                                     reason="Stock SO-PLS prediction uses a different held-out projection rule.")
@@ -469,7 +520,7 @@ def main():
                         "delta": result[field],
                         "atol": tolerance,
                         "status": result["status"],
-                        "timing_paired": False,
+                        "timing_paired": left["timing_scope"] == right["timing_scope"],
                     }
                     for field, metric in (
                         ("max_abs_error", "Maximum absolute error"),

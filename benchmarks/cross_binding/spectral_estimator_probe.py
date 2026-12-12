@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 from select import select
 from statistics import median
@@ -85,6 +86,24 @@ class UnsupportedProfile(RuntimeError):
     """The standalone probe does not implement this profile."""
 
 
+_native_clock: list[float] | None = None
+
+
+@contextmanager
+def native_clock():
+    """Collect the in-process milliseconds reported by every probe call in the block.
+
+    The probe clocks its own work after reading its request, so the collected
+    values exclude process startup and data transfer.
+    """
+    global _native_clock
+    previous, _native_clock = _native_clock, []
+    try:
+        yield _native_clock
+    finally:
+        _native_clock = previous
+
+
 def transform_symbol(method: str, inputs: dict) -> str:
     """Identify the native lifecycle used by the transform probe."""
     if method == EPO_METHOD and "y_eval" in inputs:
@@ -146,9 +165,10 @@ def _matrix(values: np.ndarray | None) -> str:
 class OperatorProbeSession:
     """Keep one probe process warm while alternating native and reference blocks."""
 
-    def __init__(self, *, env=None, include_fit=True):
+    def __init__(self, *, env=None, include_fit=True, warm_up=False):
         self.env = env
         self.include_fit = include_fit
+        self.warm_up = warm_up
         self.process = None
         self.command = None
 
@@ -192,8 +212,14 @@ class OperatorProbeSession:
                 command, env=child_env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.errors,
             )
             self.command = command
+            if self.warm_up:
+                # Keep library loading and device initialisation out of the first timed call.
+                self._exchange(payload, 1)
         elif self.command != command:
             raise ValueError("A probe session serves a single method, build and role")
+        return self._exchange(payload, trials)
+
+    def _exchange(self, payload, trials):
         data = payload.encode()
         self.process.stdin.write(f"{trials} {len(data)} {int(self.include_fit)}\n".encode() + data)
         self.process.stdin.flush()
@@ -290,8 +316,8 @@ def probe_transform(
         command.append(role)
     request = "\n".join(lines) + "\n"
     if session is not None:
-        if threads != 1 or stderr is not None:
-            raise ValueError("Operator sessions require one thread and use their own diagnostic capture")
+        if threads is None or stderr is not None:
+            raise ValueError("Operator sessions require an explicit thread count and use their own diagnostic capture")
         report = session.request(command, request, operator_trials, env).splitlines()
     else:
         if operator_trials:
@@ -333,4 +359,11 @@ def probe_transform(
     output = np.asarray(values, dtype=np.float64)
     transformed = output[: output.size - count].reshape(int(rows), int(columns))
     data = (transformed, output[-count:]) if output_axis else transformed
-    return data, median(timings[1:] if operator_trials and session is None else timings)
+    # A block of repeated calls reports the mean call time, the statistic of the reference arms.
+    elapsed = (
+        sum(timings) / len(timings) if session is not None
+        else median(timings[1:] if operator_trials else timings)
+    )
+    if _native_clock is not None:
+        _native_clock.append(elapsed)
+    return data, elapsed

@@ -237,7 +237,6 @@ def measure_category(args, root):
                 "--manifest", *manifests, "--mode", args.mode, "--sdk-operators", *source_build,
                 *(["--octave", args.octave] if args.octave else []),
                 *(["--beads-toolbox", args.beads_toolbox] if args.beads_toolbox else []),
-                *(["--sdk-pipeline-receipts", args.sdk_pipeline_receipts] if args.sdk_pipeline_receipts else []),
             ]
         elif driver == "diagnostic":
             options = [
@@ -421,7 +420,6 @@ def main():
     preprocessing = commands.add_parser("preprocessing", help="Rerun the matched spectral preprocessing timings")
     preprocessing.add_argument("--octave", help="Octave executable for the BEADS reference")
     preprocessing.add_argument("--beads-toolbox", type=Path)
-    preprocessing.add_argument("--sdk-pipeline-receipts", type=Path)
     selection = commands.add_parser("selection", help="Rerun interval and fitted variable selection timings")
     selection.add_argument("--source", type=Path, required=True, help="Root of the verified selector fixture archives")
     selection.add_argument("--rscript", help="Rscript executable for the qualified stock reference")

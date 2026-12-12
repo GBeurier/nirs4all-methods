@@ -1606,8 +1606,8 @@ void run_operator_trials(const char* method, int threads, const std::string& rol
 }
 
 void run_operator_session(const char* method, int threads, const std::string& role) {
-    if (threads != 1) {
-        throw std::runtime_error("Operator sessions require one native context thread");
+    if (threads < 1) {
+        throw std::runtime_error("Operator sessions require an explicit native context thread count");
     }
     for (std::string frame; std::getline(std::cin, frame);) {
         std::istringstream header(frame);

@@ -15,9 +15,10 @@ from time import perf_counter
 
 import numpy as np
 
-from benchmarks.cross_binding.category_timing_receipts import ABSOLUTE_QUALIFICATION_REFERENCES
-
 from benchmarks.cross_binding import diagnostic_operator_clock as operator_clock
+from benchmarks.cross_binding.category_timing_receipts import (
+    ABSOLUTE_QUALIFICATION_REFERENCES,
+)
 from benchmarks.cross_binding.qualification_fixture_inventory import read_record
 from benchmarks.cross_binding.remeasure_python_sdk_pairs import fixtures
 from benchmarks.cross_binding.run_prediction_qualification import (
@@ -1363,12 +1364,6 @@ def main():
             "spectra",
             "multiblock",
         }:
-            if operation in {"spectra", "multiblock"} and all(
-                row["timing_paired"]
-                for row in scope["comparisons"]
-                if row["mode"] == "cli" and row["right"] == references[0]["id"]
-            ):
-                continue
             try:
                 if operation == "diagnostics" and (
                     args.refresh_diagnostic_clocks or operator_clock.supported(key[0])

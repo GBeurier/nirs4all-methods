@@ -537,18 +537,16 @@ def _load_sdk_timings(docs, campaign):
 
 def _load_operator_timings(docs, campaign):
     evidence = docs / "benchmarks"
-    sdk_path = evidence / SDK_TIMINGS
     paths = [evidence / name for name in OPERATOR_TIMING_FILES if (evidence / name).is_file()]
-    if not paths or not campaign.is_file() or not sdk_path.is_file():
+    if not paths or not campaign.is_file():
         return {}
     campaign_digest = hashlib.sha256(campaign.read_bytes()).hexdigest()
-    sdk_digest = hashlib.sha256(sdk_path.read_bytes()).hexdigest()
     cases = {}
     for path in paths:
         data = json.loads(gzip.decompress(path.read_bytes()))
         if data["schema"] != OPERATOR_TIMING_SCHEMA:
             raise ValueError(f"Unsupported SDK timing decomposition schema in {path}")
-        if data["campaign_sha256"] != campaign_digest or data["sdk_timings_sha256"] != sdk_digest:
+        if data["campaign_sha256"] != campaign_digest:
             if os.environ.get("N4M_ANCHORED_CAMPAIGN"):
                 continue
             raise ValueError(f"The decomposition in {path} names other campaign or SDK timing receipts")
@@ -591,7 +589,6 @@ def _load_augmentation_sdk_timings(docs, campaign):
     if (
         data["schema"] != AUGMENTATION_SDK_SCHEMA
         or data["campaign_sha256"] != hashlib.sha256(campaign.read_bytes()).hexdigest()
-        or data["sdk_timings_sha256"] != hashlib.sha256((evidence / SDK_TIMINGS).read_bytes()).hexdigest()
     ):
         if os.environ.get("N4M_ANCHORED_CAMPAIGN"):
             return {}

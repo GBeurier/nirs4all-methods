@@ -75,6 +75,12 @@ def cli_spread(pair):
     return spread
 
 
+def entry_point_family(entry_point):
+    """The public SDK entry of a recipe run, such as ``nirs4all.run`` or the R recipe loader."""
+    first = re.split(r"[ /;(]", entry_point.strip(), maxsplit=1)[0]
+    return first.removeprefix("nirs4all::")
+
+
 def checked_sdk_pair(record, runs):
     """Project clocks backed by two named recipes that ran in the same SDK."""
     matches = {arm: runs[record[arm]] for arm in ("binding", "reference")}
@@ -82,6 +88,8 @@ def checked_sdk_pair(record, runs):
     if (
         matches["binding"]["role"] != "binding" or matches["reference"]["role"] != "reference"
         or matches["binding"]["language"].casefold() != matches["reference"]["language"].casefold()
+        or entry_point_family(matches["binding"].get("entry_point", ""))
+        != entry_point_family(matches["reference"].get("entry_point", ""))
         or not record["runtime"]
         or any(
             not run.get("recipe_sha256")
@@ -136,8 +144,10 @@ def verify_reviews(receipts, campaign_payload, sdk_payload):
     categories = set()
     if not receipts:
         return categories, cli, sdk, excluded
+    # The archived SDK pair table only names pair identities. Each SDK record is
+    # checked against the campaign below, so receipts do not pin that table.
+    del sdk_payload
     campaign_hash = sha256(campaign_payload).hexdigest()
-    sdk_hash = sha256(sdk_payload).hexdigest()
     scopes = {
         (case["method"], case["scenario"], case["fixture_sha256"]): case
         for case in json.loads(gzip.decompress(campaign_payload))["scopes"]
@@ -149,7 +159,6 @@ def verify_reviews(receipts, campaign_payload, sdk_payload):
         category = data["category"]
         if (
             data["schema"] != SCHEMA or data["campaign_sha256"] != campaign_hash
-            or data["sdk_timings_sha256"] != sdk_hash
             or name != f"{category}.json.gz" or category not in known_categories or category in categories
         ):
             raise ValueError(f"Timing review {name} names another campaign or category")

@@ -55,8 +55,11 @@ R_PIPELINE_MISMATCH = (
     "The alternate generated wrapper recipe has a different SHA-256 from the native archive."
 )
 R_DRIVER = Path(__file__).with_name("qualification_drivers") / "r_selection_timing.R"
-REFERENCE_FILES = re.compile(
-    r"\b(read\.(csv|table)|scan|file|write\.table|tempfile)\s*\("
+# Archived CSV operands are read once before the clock (r_selection_timing.R).
+REFERENCE_FILES = re.compile(r"\b(read\.table|scan|file|write\.table|tempfile)\s*\(")
+DRAWN_OPERANDS = (
+    " The R reference reads its archived random path, noise or permutation table before the clock;"
+    " the C++ fit generates the same SplitMix64 operands inside its clock."
 )
 
 
@@ -138,10 +141,7 @@ def checked_r_job(item, inputs, recipes):
         )
     source_code = source.read_text()
     if REFERENCE_FILES.search(source_code):
-        raise ValueError(
-            "The archived R selector reads an externally generated random path, noise or "
-            "permutation table. The C++ selector generates those operands inside its fit."
-        )
+        raise ValueError("The archived R selector performs other file operations")
     folds = fit.get("fold_ids")
     if (folds is None) != ("test_sets <-" not in source_code):
         raise ValueError("The archived selector validation folds differ between arms")
@@ -164,6 +164,7 @@ def checked_r_job(item, inputs, recipes):
         target,
         held_out,
         {
+            "drawn_operands": "read.csv(" in source_code,
             "x": job["x"],
             "y": job["y"],
             "fold_ids": folds,
@@ -191,6 +192,7 @@ def cli_case(args, scope, inputs, recipes, r_item, reference_runtime, request_r)
     )
     interval_generator = method == INTERVAL_GENERATOR
     extra = {}
+    drawn = False
     if interval_generator:
         if native["params"] != reference["params"]:
             raise ValueError(
@@ -223,6 +225,7 @@ def cli_case(args, scope, inputs, recipes, r_item, reference_runtime, request_r)
                 "The installed R and pls versions differ from the measured reference"
             )
         folds = request["fold_ids"]
+        drawn = request.pop("drawn_operands")
         if not r_result(request_r, request)["ready"]:
             raise ValueError("The archived R selector did not load")
         reference_runtime = {
@@ -239,6 +242,8 @@ def cli_case(args, scope, inputs, recipes, r_item, reference_runtime, request_r)
     boundary += (
         " on prepared operands. Excludes process startup, transport and output capture."
     )
+    if not interval_generator and drawn:
+        boundary += DRAWN_OPERANDS
     repeats = 1
 
     def gather(values):

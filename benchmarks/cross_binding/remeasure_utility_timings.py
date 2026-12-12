@@ -35,6 +35,7 @@ from benchmarks.cross_binding.profile_sdk_operator_timing import (
 )
 from benchmarks.cross_binding.qualification_fixture_inventory import read_record
 from benchmarks.cross_binding.remeasure_cli_pairs import digest, timing_pair
+from benchmarks.cross_binding.remeasure_diagnostic_timings import direct_case
 from benchmarks.cross_binding.remeasure_filter_timings import sample_receipt
 from benchmarks.cross_binding.remeasure_python_sdk_pairs import fixtures
 from benchmarks.cross_binding.run_reference_typed_fixtures import direct_diagnostic
@@ -342,6 +343,16 @@ def main():
         for case in sdk["cases"]
         if case["method"].startswith(f"{args.category}.")
     }
+    direct_args = argparse.Namespace(
+        role_runner=args.runner,
+        probe=args.runner.with_name("n4m_spectral_estimator_probe"),
+        library=args.library.resolve(),
+        library_sha256=sha256(args.library.read_bytes()).hexdigest(),
+        revision=args.runtime["methods_revision"],
+        version=args.runtime["methods_version"],
+        runtime=args.runtime,
+        samples=args.samples,
+    )
     receipt = {
         "schema": SCHEMA,
         "category": args.category,
@@ -389,9 +400,8 @@ def main():
                     elif key[0] in PROCEDURE_SCOPES:
                         result = procedure_pair(args, scope, inputs, recipes, request)
                     else:
-                        raise ValueError(
-                            "The archived standalone C++ clock ends before output packing. The current NumPy reference callable includes it; an equivalent bare clock has not been qualified."
-                        )
+                        # The C ABI call against the bare reference operation, as for diagnostics.
+                        result = direct_case(direct_args, scope, (root, case))
                 except (KeyError, RuntimeError, ValueError) as error:
                     receipt["excluded"].append(
                         {**identity, "mode": mode, "reason": str(error)}

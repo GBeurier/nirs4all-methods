@@ -25,6 +25,7 @@ from benchmarks.cross_binding.paired_operator_timing import (
     ORDER,
     WARMUPS,
     paired_trials,
+    timing_reference,
 )
 from benchmarks.cross_binding.profile_sdk_operator_timing import (
     Clock,
@@ -257,7 +258,25 @@ def direct_case(args, scope, fixture):
         )
         repeats = max(1, min(32, math.ceil(1 / fastest), math.floor(20 / slowest)))
         trials = paired_trials(operations, args.samples)
+        if faster:
+            # Clock the archived public reference once, as the swapped baseline's provenance.
+            clock = Clock()
+            with instrumented(clock, specs["reference"]):
+                public = direct_diagnostic(inputs, recipes["reference"])
+            public_ms = sum(
+                duration
+                for name, calls in clock.calls.items()
+                if name.startswith("operator.")
+                for duration, _ in calls
+            )
     pair = timing_pair(scope, trials, operation=CLI_SCOPE, warmups=WARMUPS)
+    if faster:
+        if digest(public) != pair["reference_output"]:
+            raise ValueError("The timing baseline does not reproduce the archived reference output")
+        pair["reference_route"] = reference_route
+        pair["timing_reference"] = timing_reference(
+            reference_route, node["implementation"], pair["reference_output"], public_ms
+        )
     if limit := reference_limit(method, node):
         pair["reference_limit"] = limit
     return {

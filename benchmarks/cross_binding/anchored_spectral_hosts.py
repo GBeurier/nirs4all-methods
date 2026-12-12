@@ -151,7 +151,8 @@ def octave_runs(root, expected_sha=None):
                 "values": np.asarray(native["values"]),
                 "elapsed_ms": native["elapsed_ms"],
                 "version": run["octave"],
-                "timing_scope": "Octave fit and held-out transform",
+                # The Octave host recipe also fits its terminal ridge regressor inside the clock.
+                "timing_scope": "Octave fit and held-out transform, including the terminal regressor fit",
             }
             if mode == "sdk":
                 observation["sdk_execution"] = {
@@ -268,6 +269,6 @@ def merge_hosts(scopes, cli, sdk, octave, variants=()):
             )
             case["runs"][mode].append(run)
             edge = match_mode(case, mode, native, run, False)
-            if "terminal regressor" in run["timing_scope"]:
-                edge["timing_paired"] = False
+            # Host clocks that add file I/O or a terminal regressor are not at the C++ boundary.
+            edge["timing_paired"] = run["timing_scope"] == native["timing_scope"]
             case["comparisons"].append(edge)

@@ -16,6 +16,11 @@ from pathlib import Path
 from statistics import median
 from tempfile import TemporaryDirectory
 
+from benchmarks.cross_binding.paired_operator_timing import (
+    ORDER,
+    WARMUPS,
+    paired_trials,
+)
 from benchmarks.cross_binding.pipeline_qualification import read_archives, write_json
 
 SCOPE = "Python SDK run on the recorded folds and held-out rows"
@@ -59,8 +64,8 @@ def same_measurement(prior, current, prior_row, current_row, before, now):
     )
 
 
-def measure_archive(record, repeats):
-    """Time the real SDK call after a warmup, requiring exact outputs on every call."""
+def archive_replay(record):
+    """Check the archived environment and return one timed SDK call with exact outputs."""
     from importlib.metadata import version
 
     from n4m._ffi import library_path
@@ -89,27 +94,39 @@ def measure_archive(record, repeats):
     if any(current[key] != archived.get(key) for key in fields):
         raise ValueError(f"{run['method']}/{run['scenario']}: SDK or reference environment differs from the archive")
 
-    samples = []
-    for repetition in range(repeats + 1):
+    def replay():
         fresh = sdk_predictions(run["scenario"], record["dataset"], recipe, record_refit_inputs=True)
         if (
             fresh["effective_input_sha256"] != archived["effective_input_sha256"]
             or any(fresh[key] != record["result"][key] for key in ("outputs", "metrics"))
         ):
             raise ValueError(f"{run['method']}/{run['scenario']}: timed replay changed inputs or outputs")
-        if repetition:
-            samples.append(fresh["elapsed_ms"])
-    return samples
+        return None, fresh["elapsed_ms"]
+
+    return replay
+
+
+def measure_archives(records, samples):
+    """Alternate the two SDK arms after the shared warm-ups and return their samples."""
+    trials = paired_trials(
+        {role: archive_replay(record) for role, record in zip(ROLES, records, strict=True)}, samples
+    )
+    return [[ms for _, ms in trials[role][WARMUPS:]] for role in ROLES]
 
 
 def verify_projected_timings(root, catalog):
-    """Check that the published measurements retain their archive and host provenance."""
+    """Check that the published measurements retain their archive and host provenance.
+
+    Receipts that predate the alternated protocol are not projected.
+    """
     location = root / RECEIPT
     if not location.is_file():
         return False
     receipt = json.loads(location.read_bytes())
     if receipt["schema_version"] != 1 or not receipt["records"]:
         raise ValueError(f"{location}: invalid prediction timing receipt")
+    if any(record.get("order") != ORDER for record in receipt["records"]):
+        return False
     seen = set()
     for record in receipt["records"]:
         method, identifier = record["method"], record["case"]
@@ -123,14 +140,14 @@ def verify_projected_timings(root, catalog):
         hardware = record["hardware"]
         if (case.get("kind") != "prediction" or scenario.get("hardware") != hardware
                 or hardware["source"] != "local" or hardware["threadsPerCell"] != 1
-                or hardware["concurrentCells"] != 1 or record["warmupRuns"] != 1):
+                or hardware["concurrentCells"] != 1 or record["warmupRuns"] != WARMUPS):
             raise ValueError(f"{method}/{identifier}: timing host or warmup differs from the receipt")
         for role in ROLES:
             operand = record["operands"][role]
             path = (root / operand["archive"]).resolve()
             samples = operand["samplesMs"]
             row = scenario[role]
-            statistic = "median" if len(samples) > 1 else "single run"
+            statistic = "median"
             if (
                 not path.is_relative_to(root) or case[role] != operand["archive"]
                 or hashlib.sha256(path.read_bytes()).hexdigest() != operand["archiveSha256"]
@@ -167,19 +184,20 @@ def campaign(args):
                     counts["different_observation"] += 1
                     continue
                 try:
-                    samples = [measure_archive(record, args.repeats) for record in archived[2:]]
+                    samples = measure_archives(archived[2:], args.samples)
                 except (ValueError, RuntimeError, subprocess.SubprocessError) as error:
                     errors.append({"method": method, "case": current["id"], "reason": str(error)})
                     continue
                 for role, elapsed in zip(ROLES, samples, strict=True):
                     current_row[role].update(milliseconds=median(elapsed), timingScope=SCOPE,
-                                             statistic="median" if args.repeats > 1 else "single run",
+                                             statistic="median",
                                              samples=len(elapsed), timingComparable=True)
                 current_row["hardware"] = hardware
                 retired.add(prior["id"])
                 records.append({
                     "method": method, "case": current["id"], "replaces": prior["id"],
-                    "hardware": hardware, "cpuId": args.cpu, "warmupRuns": 1, "scope": SCOPE,
+                    "hardware": hardware, "cpuId": args.cpu, "warmupRuns": WARMUPS, "order": ORDER,
+                    "scope": SCOPE,
                     "operands": {role: {"archive": current[role], "archiveSha256": record["sha256"],
                                         "samplesMs": elapsed}
                                  for role, record, elapsed in zip(ROLES, archived[2:], samples, strict=True)},
@@ -197,6 +215,8 @@ def campaign(args):
         write_json(pending, index)
         pending.replace(stage / "index.json")
         previous = json.loads((source / RECEIPT).read_bytes())["records"] if (source / RECEIPT).is_file() else []
+        # Earlier unalternated records are not kept beside the paired ones.
+        previous = [record for record in previous if record.get("order") == ORDER]
         pending = stage / "prediction-timing.tmp"
         write_json(pending, {"schema_version": 1, "records": [*previous, *records], "errors": errors})
         pending.replace(stage / RECEIPT)
@@ -213,12 +233,12 @@ def main():
     parser.add_argument("--node", default="node")
     parser.add_argument("--machine", required=True)
     parser.add_argument("--cpu", type=int, required=True)
-    parser.add_argument("--repeats", type=int, default=3)
+    parser.add_argument("--samples", type=int, default=5)
     parser.add_argument("--method", action="append")
     args = parser.parse_args()
     args.out = args.out.resolve()
-    if args.repeats < 1 or args.cpu not in os.sched_getaffinity(0):
-        parser.error("Choose a positive repeat count and a CPU available to the process")
+    if args.samples < 5 or args.cpu not in os.sched_getaffinity(0):
+        parser.error("Choose at least five samples and a CPU available to the process")
     if args.out.exists() or args.out.is_relative_to(args.preview.resolve()):
         parser.error("--out must be a new directory outside the matched preview")
     os.sched_setaffinity(0, {args.cpu})

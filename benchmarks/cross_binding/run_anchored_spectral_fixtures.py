@@ -24,6 +24,10 @@ from benchmarks.cross_binding.cpp_pipeline_spectral import (
 )
 from benchmarks.cross_binding.execution_host import execution_host
 from benchmarks.cross_binding.matched_typed_evidence import compare
+from benchmarks.cross_binding.paired_operator_timing import (
+    CPP_IN_PROCESS,
+    SDK_NODE_TIMING,
+)
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_AUGMENTATION_OPERATOR,
     write_json,
@@ -53,7 +57,10 @@ from benchmarks.cross_binding.run_transform_qualification import (
     spectra,
 )
 from benchmarks.cross_binding.run_transform_qualification import UNIT as RESAMPLER_UNIT
-from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
+from benchmarks.cross_binding.spectral_estimator_probe import (
+    native_clock,
+    probe_transform,
+)
 from benchmarks.cross_binding.spectral_replay_evidence import (
     POSITIONAL_OUTPUT_UNITS,
     positional_output,
@@ -221,10 +228,11 @@ def native_augmentation(scope, inputs, recipe, build, *, direct_only=False):
         "version": version,
         "threads": threads,
     }
-    sdk_output, route, sdk_elapsed = sdk_augmentation(
-        scenario, inputs, pipeline, native_probe=native_probe
-    )
-    return output, elapsed, sdk_output, route, sdk_elapsed
+    with native_clock() as clocked:
+        sdk_output, route, _ = sdk_augmentation(
+            scenario, inputs, pipeline, native_probe=native_probe
+        )
+    return output, elapsed, sdk_output, route, sum(clocked)
 
 
 def native_transform(scope, inputs, recipe, build, *, direct_only=False):
@@ -307,12 +315,13 @@ def native_transform(scope, inputs, recipe, build, *, direct_only=False):
         )
         return CppProbeSplice(transformer) if splice else transformer
 
-    sdk_output, route, sdk_elapsed = sdk_transform(
-        scenario, inputs, pipeline, estimator_factory=factory
-    )
+    with native_clock() as clocked:
+        sdk_output, route, _ = sdk_transform(
+            scenario, inputs, pipeline, estimator_factory=factory
+        )
     if sdk_output["sample_ids"] != query["sample_ids"]:
         raise ValueError(f"{method}/{scenario}: C++ SDK held-out rows did not match")
-    return *cli, sdk_output, route, sdk_elapsed
+    return *cli, sdk_output, route, sum(clocked)
 
 
 def native_runs(scope, inputs, recipe, profile, build):
@@ -363,7 +372,7 @@ def native_runs(scope, inputs, recipe, profile, build):
         "mode": "sdk",
         "output": sdk_output,
         "elapsed_ms": sdk_elapsed,
-        "timing_scope": "Public nirs4all JSON recipe including the C++ controller",
+        "timing_scope": f"{SDK_NODE_TIMING}, {CPP_IN_PROCESS}",
         "sdk_execution": execution,
     }
     return cli, sdk

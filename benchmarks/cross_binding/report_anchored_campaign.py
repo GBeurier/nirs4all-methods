@@ -1377,10 +1377,11 @@ def project_scope(case, *, validate_outputs=False):
                 "atol": edge.get("atol"),
                 "status": edge["status"],
                 "reason": edge.get("reason"),
-                "timing_paired": edge.get("timing_paired", True) and not any(
-                    marker in run["timing_scope"]
-                    for run in (left, right)
-                    for marker in UNPAIRED_TIMING_BOUNDARIES
+                # Clocks pair only at one declared boundary that no marker qualifies.
+                "timing_paired": edge.get("timing_paired", True)
+                and left["timing_scope"] == right["timing_scope"]
+                and not any(
+                    marker in left["timing_scope"] for marker in UNPAIRED_TIMING_BOUNDARIES
                 ),
                 **({"validation": edge["validation"]} if validate_outputs else {}),
             }

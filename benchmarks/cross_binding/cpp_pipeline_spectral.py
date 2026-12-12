@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 """Execute the standalone C ABI probe inside matched spectral SDK recipes."""
 
+import atexit
 import copy
 import hashlib
+import os
 from pathlib import Path
 
 import numpy as np
@@ -36,6 +38,7 @@ from benchmarks.cross_binding.run_transform_qualification import (
 from benchmarks.cross_binding.spectral_estimator_probe import (
     DIAGNOSTIC_SYMBOLS,
     ENCODER_SYMBOL,
+    OperatorProbeSession,
     probe_transform,
 )
 
@@ -48,6 +51,30 @@ RESAMPLER_OPTIONS = ("target_wavelengths", "method", "bounds_error", "axis_unit"
 def missing_resampler_options(params: dict) -> list[str]:
     """Name the resampler options an archived recipe leaves implicit."""
     return [name for name in RESAMPLER_OPTIONS if name not in params]
+
+
+_SESSIONS: dict = {}
+
+
+def _close_sessions():
+    while _SESSIONS:
+        _SESSIONS.popitem()[1].__exit__(RuntimeError, None, None)
+
+
+atexit.register(_close_sessions)
+
+
+def probe_session(probe, method, threads):
+    """A warm probe process for one method, build and environment.
+
+    The process start, library load and device initialisation happen once,
+    before the first timed call, as in the CLI operator lanes.
+    """
+    key = (str(probe), method, threads, tuple(sorted(os.environ.items())))
+    session = _SESSIONS.get(key)
+    if session is None:
+        session = _SESSIONS[key] = OperatorProbeSession(warm_up=True).__enter__()
+    return session
 
 
 class CppProbeTransformer(TransformerMixin, BaseEstimator):
@@ -97,13 +124,21 @@ class CppProbeTransformer(TransformerMixin, BaseEstimator):
             Float64Transformer._record("transform", X)
             if evaluation_target is not None:
                 Float64Transformer._record("transform-condition", evaluation_target)
-        values, _ = probe_transform(
-            Path(self.probe), Path(self.library), self.revision, self.version, self.method,
-            self.params, self.calibration_, X, self.target_, self.axis_, self.output_axis,
-            evaluation_target=evaluation_target, target_domain=self.domain_, threads=self.threads,
-            operator_trials=self.operator_trials,
-            operator_measurements=self.operator_measurements,
-        )
+        session = probe_session(self.probe, self.method, self.threads)
+        try:
+            values, _ = probe_transform(
+                Path(self.probe), Path(self.library), self.revision, self.version, self.method,
+                self.params, self.calibration_, X, self.target_, self.axis_, self.output_axis,
+                evaluation_target=evaluation_target, target_domain=self.domain_, threads=self.threads,
+                operator_trials=max(self.operator_trials, 1),
+                operator_measurements=self.operator_measurements,
+                session=session,
+            )
+        except BaseException:
+            # A refused or failed request ends the probe process; start a new one next time.
+            _SESSIONS.pop(next(k for k, v in _SESSIONS.items() if v is session), None)
+            session.__exit__(RuntimeError, None, None)
+            raise
         if self.output_axis:
             values, axis = values
             self.fit_result_ = {"axis": axis}

@@ -32,6 +32,7 @@ from benchmarks.cross_binding.paired_operator_timing import (
     ORDER,
     WARMUPS,
     paired_trials,
+    timing_reference,
 )
 from benchmarks.cross_binding.pipeline_qualification import ENCODER_KINDS
 from benchmarks.cross_binding.profile_sdk_operator_timing import (
@@ -98,10 +99,17 @@ SDK_OPERATOR_SCOPE = (
 FIT_SCOPE = "Fit the configured operator on calibration and transform held-out spectra"
 APPLICATION_SCOPE = "Transform held-out spectra with configured stateless operator"
 EXCLUSIONS = " on prepared inputs. Excludes estimator construction, transport and output capture."
+# One reference decision per method for both modes. A CLI timing baseline that
+# replaces the archived reference cannot replace the archived SDK recipe node.
 SDK_REFERENCE_LIMITS = {
     **CLI_REFERENCE_LIMITS,
-    "preprocessing.alignment.dtw_align": "The SDK reference enumerates and sorts all monotone alignment paths.",
-    "preprocessing.transfer.slope_bias": "The SDK reference fits a separate scikit-learn regressor in each channel.",
+    **{
+        method: (
+            "The SDK runs the archived qualification reference node. "
+            f"The CLI ratio uses the declared timing baseline {route}."
+        )
+        for method, route in TIMING_SPECTRAL_REFERENCES.items()
+    },
 }
 SPEC_DAL = "specdal.operator.jump_correct"
 WHITE_DARK = "sklearn.preprocessing.MinMaxScaler (white and dark reference rows)"
@@ -579,6 +587,7 @@ def cli_case(args, scope, fixture):
             args, scope, inputs, {"methods": binding, "reference": reference}
         )
     inputs, recipes = operands(case, root)
+    archived = deepcopy(recipes["reference"])
     node = recipes["reference"]["pipeline"][0]
     if reference_route := TIMING_SPECTRAL_REFERENCES.get(method):
         node["operator"] = reference_route
@@ -640,6 +649,14 @@ def cli_case(args, scope, fixture):
         )
     if reference_route:
         pair["reference_route"] = reference_route
+        # Clock the archived public call once on the same prepared inputs.
+        _, public_estimator, public_calculate, public_capture = prepared_spectral(inputs, archived)
+        public_output, public_ms = reference_trials(public_estimator, public_calculate, public_capture, 1)
+        if digest(public_output) != pair["reference_output"]:
+            raise ValueError("The timing baseline does not reproduce the archived reference output")
+        pair["timing_reference"] = timing_reference(
+            reference_route, archived["pipeline"][0]["operator"], pair["reference_output"], public_ms
+        )
     return pair
 
 
@@ -698,6 +715,11 @@ def sdk_operator_trials(scope, case, inputs, recipes, run, samples):
         )
     return {
         "operator": receipt(trials, SDK_OPERATOR_SCOPE),
+        # The pipeline clocks of the same SDK runs.
+        "pipeline": receipt(
+            {arm: [(None, wall) for wall, _ in rows] for arm, rows in trials.items()},
+            PIPELINE_SCOPE,
+        ),
         "shared_ms": mean(
             wall - elapsed
             for rows in trials.values()
@@ -723,7 +745,7 @@ def sdk_envelope(recipe):
     }
 
 
-def sdk_case(args, scope, fixture, pair, prior=None):
+def sdk_case(args, scope, fixture, pair):
     if not pair:
         raise ValueError(
             "No archived paired public SDK recipes for the canonical comparison"
@@ -799,19 +821,6 @@ def sdk_case(args, scope, fixture, pair, prior=None):
         executed[arm] = actual
         return None, elapsed
 
-    if prior is None:
-        trials = paired_trials(
-            {arm: lambda arm=arm: run(arm) for arm in recipes}, args.sdk_samples
-        )
-        pipeline = receipt(trials, PIPELINE_SCOPE)
-    else:
-        for arm in recipes:
-            run(arm)
-        if executed != prior["executed"]:
-            raise ValueError(
-                "The timed SDK pipeline receipt attests different recipes or outputs"
-            )
-        pipeline = {**prior["pipeline"], "runtime": prior["runtime"]}
     result = {
         "method": scope["method"],
         "fixture": scope["scenario"],
@@ -820,17 +829,22 @@ def sdk_case(args, scope, fixture, pair, prior=None):
         "reference": pair["reference"],
         "executed": executed,
         "runtime": args.sdk_runtime,
-        "pipeline": pipeline,
     }
-    if limit := SDK_REFERENCE_LIMITS.get(scope["method"]):
-        pipeline["reference_limit"] = limit
-    elif args.sdk_operators:
+    limit = SDK_REFERENCE_LIMITS.get(scope["method"])
+    if args.sdk_operators and not limit:
         try:
             result.update(
                 sdk_operator_trials(scope, case, inputs, recipes, run, args.sdk_samples)
             )
         except (ValueError, RuntimeError) as error:
             result["operator_exclusion"] = str(error)
+    if "pipeline" not in result:
+        trials = paired_trials(
+            {arm: lambda arm=arm: run(arm) for arm in recipes}, args.sdk_samples
+        )
+        result["pipeline"] = receipt(trials, PIPELINE_SCOPE)
+    if limit:
+        result["pipeline"]["reference_limit"] = limit
     return result
 
 
@@ -902,7 +916,6 @@ def main():
     parser.add_argument("--samples", type=int, default=7)
     parser.add_argument("--sdk-samples", type=int, default=5)
     parser.add_argument("--sdk-operators", action="store_true")
-    parser.add_argument("--sdk-pipeline-receipts", type=Path)
     parser.add_argument("--octave", default=shutil.which("octave-cli"))
     parser.add_argument("--beads-toolbox", type=Path)
     parser.add_argument("--method", action="append")
@@ -959,19 +972,6 @@ def main():
         (row["method"], row["fixture"], row["fixture_sha256"]): row["pairs"][0]
         for row in sdk_manifest["cases"]
     }
-    pipelines = {}
-    if args.sdk_pipeline_receipts:
-        existing = read(args.sdk_pipeline_receipts)
-        if (
-            existing["campaign_sha256"] != campaign_sha256
-            or existing["sdk_timings_sha256"]
-            != sha256(args.sdk_timings.read_bytes()).hexdigest()
-        ):
-            raise ValueError("The prior SDK timings name another campaign")
-        pipelines = {
-            (row["method"], row["fixture"], row["fixture_sha256"]): row
-            for row in existing["sdk"]
-        }
     result = {
         "schema": SCHEMA,
         "category": "preprocessing",
@@ -999,11 +999,7 @@ def main():
                 "sdk",
                 result,
                 lambda scope, fixture: sdk_case(
-                    args,
-                    scope,
-                    fixture,
-                    sdk_pairs.get(scope_key(scope)),
-                    pipelines.get(scope_key(scope)),
+                    args, scope, fixture, sdk_pairs.get(scope_key(scope))
                 ),
             )
     args.out.parent.mkdir(parents=True, exist_ok=True)

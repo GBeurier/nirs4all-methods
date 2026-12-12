@@ -19,6 +19,20 @@ configure <- function(request) {
   capture <- length(bindings)
   prepare <- integer()
   evaluation_environment <- environment
+  # Archived random paths, noise and permutation tables are read once, before any
+  # clock. Their CSV files are archived next to the relocated source.
+  environment$read.csv <- function(file, ...) {
+    if (!file.exists(file)) file <- file.path(dirname(request$source), basename(file))
+    utils::read.csv(file, ...)
+  }
+  reads_table <- function(expr) {
+    is.call(expr) && identical(expr[[1L]], as.name("<-")) && is.symbol(expr[[2L]]) &&
+      "read.csv" %in% all.names(expr[[3L]])
+  }
+  reads <- which(vapply(bindings, reads_table, logical(1)))
+  setup <- list2env(list(X = x), parent = environment)
+  for (assignment in bindings[reads]) eval(assignment, setup)
+  if (length(reads)) evaluation_environment <- setup
   if (!is.null(request$fold_ids)) {
     # Inspect the archived recipe's own test sets before timing. The fixed-window
     # ABI accepts a prepared plan, so its independent operand also reuses that plan.
@@ -28,7 +42,6 @@ configure <- function(request) {
     }
     plan <- which(vapply(bindings, defines, logical(1)))
     stopifnot(length(plan) >= 2L)
-    setup <- list2env(list(X = x), parent = environment)
     for (assignment in bindings[plan]) eval(assignment, setup)
     folds <- as.integer(unlist(request$fold_ids))
     stopifnot(identical(setup$test_sets, split(seq_along(folds), folds) |> unname()))
@@ -41,7 +54,7 @@ configure <- function(request) {
   # The archive sorts columns for the observer. The C ABI fit also publishes
   # support before its observer does any ordering or held-out projection.
   compute_support <- select
-  body(compute_support) <- as.call(c(bindings[-c(prepare, capture)], quote(selected)))
+  body(compute_support) <- as.call(c(bindings[-c(reads, prepare, capture)], quote(selected)))
   environment(compute_support) <- evaluation_environment
   stopifnot(identical(select(x, y), sort(unique(compute_support(x, y)))))
   function(repeats) {

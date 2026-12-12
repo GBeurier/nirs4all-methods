@@ -8,6 +8,7 @@ import math
 import platform
 import subprocess
 from collections import Counter
+from contextlib import nullcontext
 from copy import deepcopy
 from functools import partial
 from hashlib import file_digest, sha256
@@ -28,6 +29,12 @@ from benchmarks.cross_binding.paired_operator_timing import (
     ORDER,
     WARMUPS,
     paired_trials,
+)
+from benchmarks.cross_binding.profile_sdk_operator_timing import (
+    ESTIMATOR_BOUNDARY,
+    Clock,
+    instrumented,
+    resolve,
 )
 from benchmarks.cross_binding.qualification_fixture_inventory import read_record
 from benchmarks.cross_binding.remeasure_cli_pairs import (
@@ -184,17 +191,28 @@ def python_sdk(scope, inputs, recipes, runtime, samples):
     if recipes["binding"]["pipeline"][0] != recipes["reference"]["pipeline"][0]:
         raise ValueError("The SDK recipes declare different calibration folds")
 
-    def measure(arm, attest_inputs=False):
+    # The learner node of each arm, clocked around its fit and predict calls in the same run.
+    specs, unresolved = {}, None
+    try:
+        for arm in runs:
+            specs[arm] = resolve(method, "prediction", scenario, inputs, deepcopy(recipes[arm]))[1]
+    except (ValueError, KeyError, AttributeError) as error:
+        unresolved = f"No separable SDK learner node: {error}"
+    signature = {}
+
+    def measure(arm, attest_inputs=False, operators=False):
         recipe = deepcopy(recipes[arm])
         if not recipe.get("fit_influence"):
             recipe["engine"] = "dag-ml"
-        record = sdk_predictions(
-            scenario,
-            inputs,
-            recipe,
-            record_refit_inputs=attest_inputs,
-            require_recipe_file=True,
-        )
+        clock = Clock()
+        with instrumented(clock, specs[arm]) if operators else nullcontext():
+            record = sdk_predictions(
+                scenario,
+                inputs,
+                recipe,
+                record_refit_inputs=attest_inputs,
+                require_recipe_file=True,
+            )
         result = {key: record["outputs"][0][key] for key in ("sample_ids", "values")}
         execution = record["sdk_execution"]
         identity = {
@@ -211,7 +229,17 @@ def python_sdk(scope, inputs, recipes, runtime, samples):
         executed[arm] = identity
         if attest_inputs:
             effective[arm] = record["effective_input_sha256"]
-        return None, record["elapsed_ms"]
+        if not operators:
+            return None, record["elapsed_ms"]
+        operator = {
+            name: rows for name, rows in clock.calls.items() if name.startswith("operator.")
+        }
+        if not operator or clock.spawned or len(clock.calls["nirs4all.run"]) != 1:
+            raise ValueError(f"{arm}: the learner calls were not observable inside the SDK run")
+        calls = {name: [shape for _, shape in rows] for name, rows in operator.items()}
+        if signature.setdefault(arm, calls) != calls:
+            raise ValueError(f"{arm}: the SDK learner call pattern varies between trials")
+        return record["elapsed_ms"], sum(ms for rows in operator.values() for ms, _ in rows)
 
     for arm in runs:
         measure(arm, attest_inputs=True)
@@ -219,9 +247,16 @@ def python_sdk(scope, inputs, recipes, runtime, samples):
         raise ValueError(
             "The SDK arms used a different calibration refit or held-out cohort"
         )
-    trials = paired_trials({arm: partial(measure, arm) for arm in runs}, samples)
-    raw = clocks(trials)
-    return {
+    def summary(raw, scope):
+        return {
+            "scope": scope,
+            "samples": samples,
+            "clock_samples": raw,
+            "order": "binding-first then reference-first, alternating",
+            **{f"{arm}_ms": median(rows["samples_ms"]) for arm, rows in raw.items()},
+        }
+
+    result = {
         "method": method,
         "fixture": scenario,
         "fixture_sha256": fixture_sha256,
@@ -229,14 +264,29 @@ def python_sdk(scope, inputs, recipes, runtime, samples):
         "reference": runs["reference"]["id"],
         "executed": executed,
         "runtime": runtime,
-        "pipeline": {
-            "scope": SDK_SCOPE,
-            "samples": samples,
-            "clock_samples": raw,
-            "order": "binding-first then reference-first, alternating",
-            **{f"{arm}_ms": median(rows["samples_ms"]) for arm, rows in raw.items()},
-        },
     }
+    try:
+        if unresolved:
+            raise ValueError(unresolved)
+        trials = paired_trials(
+            {arm: partial(measure, arm, operators=True) for arm in runs}, samples
+        )
+        if signature["binding"] != signature["reference"]:
+            raise ValueError("The SDK learners made different fit and predict calls")
+    except (ValueError, RuntimeError) as error:
+        result["operator_exclusion"] = str(error)
+        trials = paired_trials({arm: partial(measure, arm) for arm in runs}, samples)
+        result["pipeline"] = summary(clocks(trials), SDK_SCOPE)
+        return result
+    # Pipeline and operator clocks of the same SDK runs.
+    walls = {arm: [(None, wall) for wall, _ in rows] for arm, rows in trials.items()}
+    result["pipeline"] = summary(clocks(walls), SDK_SCOPE)
+    result["operator"] = summary(clocks(trials), ESTIMATOR_BOUNDARY)
+    result["shared_ms"] = float(np.mean(
+        [wall - elapsed for rows in trials.values() for wall, elapsed in rows[WARMUPS:]]
+    ))
+    result["call_signature"] = signature["binding"]
+    return result
 
 
 def main():
@@ -442,7 +492,9 @@ def main():
             }
             try:
                 if sdk_projection:
-                    from benchmarks.cross_binding.remeasure_preprocessing_timings import sdk_case
+                    from benchmarks.cross_binding.remeasure_preprocessing_timings import (
+                        sdk_case,
+                    )
 
                     reference_operator = recipes["reference"]["pipeline"][0]["operator"]
                     if reference_operator.replace("/", ".") == "multiblock.sopls":
@@ -450,7 +502,7 @@ def main():
                             "The reference starts an R process inside the Python SDK observation."
                         )
                     record = sdk_case(
-                        argparse.Namespace(sdk_samples=args.samples, sdk_operators=False, sdk_runtime=runtime),
+                        argparse.Namespace(sdk_samples=args.samples, sdk_operators=True, sdk_runtime=runtime),
                         scope,
                         (root, entry),
                         {"binding": "sdk-binding-dev-release", "reference": "sdk-reference-dev-release"},

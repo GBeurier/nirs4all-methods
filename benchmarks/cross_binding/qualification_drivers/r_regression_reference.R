@@ -47,7 +47,8 @@ cpp_prediction <- function(runner, options, X, Y, query) {
   inputs <- c(list(X = mat(X), Y = mat(Y)), parameters[keys])
   parameters[keys] <- NULL
   request <- list(id = options$method, op = "fit", method_id = options$method, params = parameters,
-                  inputs = inputs, eval = list(X = mat(query)), roles = list("predict"))
+                  inputs = inputs, eval = list(X = mat(query)), roles = list("predict"),
+                  operator_clock = TRUE)
   file <- tempfile(fileext = ".jsonl")
   on.exit(unlink(file), add = TRUE)
   writeLines(jsonlite::toJSON(request, digits = I(17), auto_unbox = TRUE, na = "null"), file)
@@ -63,7 +64,8 @@ cpp_prediction <- function(runner, options, X, Y, query) {
     stop("C++ prediction refused the fixture: ", result$message, call. = FALSE)
   prediction <- result$outputs$predict
   stopifnot(prediction$rows == nrow(query), prediction$cols == ncol(Y))
-  matrix(as.numeric(unlist(prediction$data)), nrow = nrow(query), byrow = TRUE)
+  list(values = matrix(as.numeric(unlist(prediction$data)), nrow = nrow(query), byrow = TRUE),
+       operator_ns = result$operator_ms * 1e6)
 }
 
 fit_reference <- function(options, affine, X, Y, draws) {
@@ -222,13 +224,20 @@ measure <- function(job, prepare_only = FALSE) {
   runners <- lapply(arm_names, function(arm) {
     is_native <- identical(arm, "methods")
     is_cpp <- identical(arm, "cpp")
+    paired <- !is.null(job$cpp)
+    clock_operation <- !is_cpp && (timing || worker || (paired && !sdk))
     path <- job$recipes[[arm]]
     expected <- if (is_native || is_cpp) job$method_options else options$parameters
     draws <- NULL
     fit <- if (is_cpp) function(x, y) list(X = x, Y = as.matrix(y))
       else if (is_native) function(x, y) fit_native(job$method_options, x, as.matrix(y))
       else function(x, y) fit_reference(options, affine, x, if (timing) y else as.matrix(y), draws)
-    predict <- if (is_cpp) function(state, x) cpp_prediction(job$cpp, job$method_options, state$X, state$Y, x)
+    operation_ns <- 0
+    predict <- if (is_cpp) function(state, x) {
+        result <- cpp_prediction(job$cpp, job$method_options, state$X, state$Y, x)
+        operation_ns <<- operation_ns + result$operator_ns
+        result$values
+      }
       else if (is_native) function(state, x) stats::predict(state, x)
       else function(state, x) {
         values <- predict_reference(options, state, x)
@@ -244,7 +253,7 @@ measure <- function(job, prepare_only = FALSE) {
       clock$predict_shapes <- list()
     }
     reset_clock()
-    controller_fit <- if (!operator_timing) fit else function(x, y) {
+    controller_fit <- if (!operator_timing && (!paired || is_cpp)) fit else function(x, y) {
       started <- microbenchmark::get_nanotime()
       state <- fit(x, y)
       finished <- microbenchmark::get_nanotime()
@@ -252,7 +261,7 @@ measure <- function(job, prepare_only = FALSE) {
       clock$fit_shapes <- c(clock$fit_shapes, list(dim(as.matrix(x))))
       state
     }
-    controller_predict <- if (!operator_timing) predict else function(state, x) {
+    controller_predict <- if (!operator_timing && (!paired || is_cpp)) predict else function(state, x) {
       started <- microbenchmark::get_nanotime()
       values <- predict(state, x)
       finished <- microbenchmark::get_nanotime()
@@ -268,16 +277,19 @@ measure <- function(job, prepare_only = FALSE) {
       }
       pipeline <- nirs4all::nirs4all_r_pipeline_from_recipe(path, setNames(list(factory), paste0("r.qualification.", arm)))
     }
-    operation_ns <- 0
     execute <- function(x, y, test) {
-      if (timing || worker) started <- microbenchmark::get_nanotime()
+      # Subset the fold rows before the clock: the native arm receives sliced arrays.
+      force(x)
+      force(y)
+      force(test)
+      if (clock_operation) started <- microbenchmark::get_nanotime()
       if (sdk) {
         state <- nirs4all::nirs4all_fit(pipeline, x, y)
         values <- nirs4all::nirs4all_predict(state, test)
       } else {
         values <- predict(fit(x, y), test)
       }
-      if (timing || worker) operation_ns <<- operation_ns + microbenchmark::get_nanotime() - started
+      if (clock_operation) operation_ns <<- operation_ns + microbenchmark::get_nanotime() - started
       matrix(as.numeric(values), nrow = nrow(test))
     }
     function() {
@@ -296,9 +308,11 @@ measure <- function(job, prepare_only = FALSE) {
       draws <<- options$draws
       result <- execute(X, Y, query)
       elapsed <- (microbenchmark::get_nanotime() - start) / 1e6
+      if (paired && sdk && !is_cpp) elapsed <- sum(clock$fit, clock$predict) / 1e6
+      else if (is_cpp || clock_operation) elapsed <- operation_ns / 1e6
       stopifnot(all(is.finite(result)))
       c(list(values = lapply(seq_len(nrow(result)), function(i) as.list(result[i, ])), folds = fold_results,
-             elapsed_ms = if (timing || worker) operation_ns / 1e6 else elapsed,
+             elapsed_ms = elapsed,
              recipe_sha256 = if (sdk) digest::digest(file = path, algo = "sha256") else NULL),
         if (operator_timing) list(fit_ns = clock$fit, predict_ns = clock$predict,
                                   fit_shapes = clock$fit_shapes, predict_shapes = clock$predict_shapes))

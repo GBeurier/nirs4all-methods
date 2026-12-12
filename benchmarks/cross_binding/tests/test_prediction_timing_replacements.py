@@ -6,6 +6,7 @@ import json
 
 import pytest
 
+from benchmarks.cross_binding.paired_operator_timing import ORDER, WARMUPS
 from benchmarks.cross_binding.retime_matched_predictions import (
     replacement_pairs,
     same_measurement,
@@ -72,6 +73,10 @@ def test_published_timing_is_bound_to_the_measurements_and_archive(tmp_path):
     (tmp_path / "prediction-timing-replacements.json").write_text(json.dumps(receipt))
     catalog = {"test": {"cases": [case], "scenarios": [scenario]}}
 
+    # Receipts that predate the alternated protocol are not projected.
+    assert not verify_projected_timings(tmp_path, catalog)
+    receipt["records"][0].update(warmupRuns=WARMUPS, order=ORDER)
+    (tmp_path / "prediction-timing-replacements.json").write_text(json.dumps(receipt))
     assert verify_projected_timings(tmp_path, catalog)
     scenario["reference"]["milliseconds"] = 0.1
     with pytest.raises(ValueError, match="reference timing differs"):
