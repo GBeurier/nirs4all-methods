@@ -1194,42 +1194,24 @@
   "filters.x_outlier": {
    "stochastic": true,
    "primary": {
-    "id": "r-robustbase-covmcd",
-    "language": "R",
-    "implementation": "robustbase::covMcd",
-    "version": "0.99-7",
+    "id": "python-sklearn-x-outlier",
+    "language": "Python",
+    "implementation": "scikit-learn MinCovDet, IsolationForest and LocalOutlierFactor",
     "basis": "established-package",
-    "draws": "injection-required",
-    "domain": "Nonsingular multivariate robust Mahalanobis on the effective feature matrix; robustbase_0_99 replays the final raw support from covMcd.",
-    "provenance": "Closest estimator conventions to the 1999 paper: floor support at alpha=.5 and unbiased reweighted scatter. Finite-sample correction can be disabled. The raw divisor and consistency convention differ. benchmarks/cross_binding/tests/test_mcd_profiles.py"
+    "draws": "shared-draws",
+    "provenance": "scikit-learn 1.9.1; matched elemental starts for MinCovDet, identical partition domain for IsolationForest, transductive LOF with duplicate rows. FAST-MCD filter mask agrees on the tested fixture; continuous distances exceed budget due to the raw correction and reweighting support."
    },
    "secondaries": [
     {
-     "id": "python-sklearn-mincovdet",
-     "language": "Python",
-     "implementation": "scikit-learn covariance.MinCovDet",
-     "version": "1.9.1",
+     "id": "r-robustbase-covmcd",
+     "language": "R",
+     "implementation": "robustbase::covMcd 0.99.7",
      "match": [
-      "scikit-learn covariance.MinCovDet",
-      "MinCovDet"
+      "robustbase::covMcd"
      ],
      "evidence": "registry",
-     "status": "equivalent-on-domain",
-     "domain": "Nonsingular multivariate effective features with sklearn_1_9 and the final package raw support injected before correction.",
-     "note": "The package uses ceiling support, strict reweighting, population refit scatter and two normal-consistency factors. benchmarks/cross_binding/tests/test_mcd_profiles.py",
-     "draws": "injection-required"
-    },
-    {
-     "id": "python-sklearn-x-outlier",
-     "language": "Python",
-     "implementation": "scikit-learn IsolationForest and LocalOutlierFactor",
-     "version": "1.9.1",
-     "match": [
-      "scikit-learn IsolationForest and LocalOutlierFactor"
-     ],
-     "evidence": "registry",
-     "status": "equivalent-on-domain",
-     "domain": "Identical tree partitions for Isolation Forest; transductive duplicate training rows for LOF.",
+     "status": "known-divergence",
+     "divergence": "With the matched first C-step supports, robustbase uses a support-fraction correction and defaults to additional finite-sample corrections, producing different final distances.",
      "draws": "shared-draws"
     },
     {
