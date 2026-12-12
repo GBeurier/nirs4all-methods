@@ -17,15 +17,11 @@ SPA Successive Projections
 
 ### Bibliographic source
 
-Araújo, M. C. U., Saldanha, T. C. B., Galvão, R. K. H., Yoneyama, T., Chame, H. C. & Visani, V. (2001). *The successive projections algorithm for variable selection in spectroscopic multicomponent analysis*. Chemometrics and Intelligent Laboratory Systems 57(2), 65–73. Verified primary link: [https://doi.org/10.1016/S0169-7439(01)00119-8](https://doi.org/10.1016/S0169-7439(01)00119-8).
+Araújo, M. C. U., Saldanha, T. C. B., Galvão, R. K. H., Yoneyama, T., Chame, H. C. & Visani, V. (2001). *The successive projections algorithm for variable selection in spectroscopic multicomponent analysis*. Chemometrics and Intelligent Laboratory Systems 57(2), 65–73. DOI [10.1016/S0169-7439(01)00119-8](https://doi.org/10.1016/S0169-7439(01)00119-8).
 
 ### Mathematical principle
 
-SPA is a greedy forward selector that seeks **minimally collinear** features. Starting from the feature with largest coefficient (or user-supplied seed), at each step it adds the feature whose direction is **maximally orthogonal** to all previously-selected features. Formally, at step $m$ it picks $j^{\star} = \arg\max_j \| \mathbf{P}_{S_{m-1}}^{\perp} \mathbf{x}_j \|_2$, where $\mathbf{P}_{S}^{\perp}$ projects onto the orthogonal complement of the span of the already-selected features.
-
-This produces a feature subset that is well-conditioned for downstream regression: the inverse $(\mathbf{X}_S^{\top}\mathbf{X}_S)^{-1}$ has small condition number by construction. SPA is therefore particularly effective when followed by MLR (or PLS with very few components) on the selected subset.
-
-Stops at a user-specified top-$k$. Computational cost: $O(k\, n\, p)$.
+|-
 
 ### Appropriate uses
 
@@ -37,7 +33,7 @@ SPA's projection criterion is only indirectly response-aware and the starting va
 
 ### Implementation
 
-`n4m_feature_selection_spa_select`. Reference: R `plsVarSel`.
+The native implementation is in `cpp/src/core/spa_selection.cpp`.
 
 ### Sources and provenance
 

@@ -19,13 +19,13 @@ VIP_SPA — VIP-mask then SPA greedy
 
 ### Bibliographic source
 
-Hybrid heuristic combining VIP ranking and the Successive Projections Algorithm. See registry notes; no single canonical paper.
+Wold, S., Sjöström, M. & Eriksson, L. (2001). *PLS-regression: a basic tool of chemometrics*. Chemometrics and Intelligent Laboratory Systems 58(2), 109–130. DOI [10.1016/s0169-7439(01)00155-1](https://doi.org/10.1016/s0169-7439(01)00155-1).
+
+Araújo, M. C. U., Saldanha, T. C. B., Galvão, R. K. H., Yoneyama, T., Chame, H. C. & Visani, V. (2001). *The successive projections algorithm for variable selection in spectroscopic multicomponent analysis*. Chemometrics and Intelligent Laboratory Systems 57(2), 65–73. DOI [10.1016/S0169-7439(01)00119-8](https://doi.org/10.1016/S0169-7439(01)00119-8).
 
 ### Mathematical principle
 
-Use VIP scores to **seed** SPA's projection-orthogonal forward selection. SPA starts with the highest-VIP feature rather than the highest-coefficient one, then proceeds with the standard projection step. This biases SPA toward $y$-correlated seed features while preserving SPA's collinearity-minimising selection of subsequent features.
-
-In practice this tends to outperform plain SPA on datasets where the first SPA seed is well-known to be noise-dominated (some real-world NIR datasets) but VIP correctly flags a different region as predictive.
+|-
 
 ### Appropriate uses
 
@@ -37,7 +37,7 @@ The hybrid is heuristic with no single canonical estimator; VIP and SPA tuning m
 
 ### Implementation
 
-`n4m_feature_selection_vip_spa_select`.
+The native implementation is in `cpp/src/core/vip_spa_selection.cpp`.
 
 ### Sources and provenance
 
