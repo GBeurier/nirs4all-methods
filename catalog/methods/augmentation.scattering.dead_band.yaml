@@ -25,7 +25,7 @@ parity:
   profiles:
     - id: "seeded_numerical_reference_v1"
       operation: "augment"
-      kind: "independent_reference"
+      kind: "analytic_witness"
       reference: "NumPy PCG64 event, region, and normal draws define channel replacement with shared or per-spectrum locations."
       scenario: "Two random bands in each activated group, with batch and sample scopes and positive replacement noise. Seed 107 on 3x32 and 7x17 spectra."
       output: "Every augmented channel and unchanged input data."
@@ -38,7 +38,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+notes: "No published implementation verified. The nirs4all 1.7.0 `DeadBandAugmenter` operator is a secondary (unqualified). Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
 c_surface:
   - "n4m_augmentation_dead_band_apply"
   - "n4m_augmentation_dead_band_create"

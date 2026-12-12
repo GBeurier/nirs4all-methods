@@ -671,6 +671,272 @@
    },
    "magnitude": "With the compatibility profile, both support sets matched and the stability checks passed the equivalence budget.",
    "reproduction": "benchmarks/cross_binding/tests/test_uve_published_reference.py::test_plsvarsel_raw_and_completed_uve"
+  },
+  {
+   "id": "sdk-augmentation-mixup-mixup",
+   "method_id": "augmentation.mixup.mixup",
+   "implementation": {
+    "package": "nirs4all",
+    "version": "1.7.0",
+    "function": "MixupAugmenter"
+   },
+   "cited_paper": "https://arxiv.org/abs/1710.09412",
+   "aspect": "feature and target outputs",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The public API documents an X-to-X transform. https://gbeurier.github.io/nirs4all/reference/augmentations.html",
+   "paper_rule": "Uses the same permutation and beta weights for X and Y and can expose parent indices and weights.",
+   "implemented_rule": "The SDK transform accepts X and returns mixed spectra without targets or parent records.",
+   "native_compatibility": null,
+   "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
+   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/augmentation/spectral.py#L816"
+  },
+  {
+   "id": "sdk-augmentation-mixup-local-mixup",
+   "method_id": "augmentation.mixup.local_mixup",
+   "implementation": {
+    "package": "nirs4all",
+    "version": "1.7.0",
+    "function": "LocalMixupAugmenter"
+   },
+   "cited_paper": "https://arxiv.org/abs/1710.09412",
+   "aspect": "neighbour eligibility and returned values",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The augmentation reference describes local Mixup but does not state the index-based assumption or compare it with native lineage. https://gbeurier.github.io/nirs4all/reference/augmentations.html",
+   "paper_rule": "Explicitly excludes the query index while looking for partners within the batch, uses index tie-breaking and mixes numerical targets with optional lineage.",
+   "implemented_rule": "The SDK skips the first nearest neighbour by position, can query a separately fitted pool and returns only mixed X.",
+   "native_compatibility": null,
+   "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
+   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/augmentation/spectral.py#L850"
+  },
+  {
+   "id": "sdk-augmentation-spectral-magnitude-warp",
+   "method_id": "augmentation.spectral.magnitude_warp",
+   "implementation": {
+    "package": "nirs4all",
+    "version": "1.7.0",
+    "function": "SmoothMagnitudeWarp"
+   },
+   "cited_paper": null,
+   "aspect": "gain interpolation",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The user guide lists spline or linear interpolation without specifying the SDK switch at four control points. https://gbeurier.github.io/nirs4all/reference/augmentations.html",
+   "paper_rule": "Native gain control points are joined piecewise linearly.",
+   "implemented_rule": "The SDK uses cubic interpolation when more than three control points are supplied.",
+   "native_compatibility": null,
+   "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
+   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/augmentation/spectral.py#L386"
+  },
+  {
+   "id": "sdk-augmentation-wavelength-local-warp",
+   "method_id": "augmentation.wavelength.local_warp",
+   "implementation": {
+    "package": "nirs4all",
+    "version": "1.7.0",
+    "function": "LocalWavelengthWarp"
+   },
+   "cited_paper": null,
+   "aspect": "displacement interpolation",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The augmentation reference describes spline control points without specifying the SDK switch at four points. https://gbeurier.github.io/nirs4all/reference/augmentations.html",
+   "paper_rule": "The native displacement field is piecewise linear.",
+   "implemented_rule": "The SDK interpolates its displacement field with a cubic spline when more than three points are supplied.",
+   "native_compatibility": null,
+   "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
+   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/augmentation/spectral.py#L324"
+  },
+  {
+   "id": "sdk-augmentation-splines-spline-x-simplification",
+   "method_id": "augmentation.splines.spline_x_simplification",
+   "implementation": {
+    "package": "nirs4all",
+    "version": "1.7.0",
+    "function": "Spline_X_Simplification"
+   },
+   "cited_paper": null,
+   "aspect": "insufficient spline controls",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The API describes the cubic spline simplification and its parameters without documenting a short-control fallback. https://gbeurier.github.io/nirs4all/reference/augmentations.html",
+   "paper_rule": "Returns the original spectrum if there are too few usable controls for a cubic fit or the fit is impossible.",
+   "implemented_rule": "The SDK calls SciPy splrep without a fallback and may raise when no cubic fit is possible.",
+   "native_compatibility": null,
+   "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
+   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/augmentation/splines.py#L311"
+  },
+  {
+   "id": "sdk-augmentation-splines-spline-curve-simplification",
+   "method_id": "augmentation.splines.spline_curve_simplification",
+   "implementation": {
+    "package": "nirs4all",
+    "version": "1.7.0",
+    "function": "Spline_Curve_Simplification"
+   },
+   "cited_paper": null,
+   "aspect": "insufficient spline controls",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The API describes spline resampling without specifying the short-control behaviour. https://gbeurier.github.io/nirs4all/reference/augmentations.html",
+   "paper_rule": "Returns the original spectrum if there are too few usable controls for a cubic fit or the fit is impossible.",
+   "implemented_rule": "The SDK calls SciPy splrep without a fallback and may raise when no cubic fit is possible.",
+   "native_compatibility": null,
+   "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
+   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/augmentation/splines.py#L392"
+  },
+  {
+   "id": "sdk-splitters-systematic-circular",
+   "method_id": "splitters.systematic_circular",
+   "implementation": {
+    "package": "nirs4all",
+    "version": "1.7.0",
+    "function": "SystematicCircularSplitter"
+   },
+   "cited_paper": null,
+   "aspect": "rotation and tied sort keys",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The splitter reference describes ordering and regular intervals without the RNG and sort conventions. https://gbeurier.github.io/nirs4all/reference/splitters.html",
+   "paper_rule": "Uses PCG64 for a uniform rotation and sorts target ties stably.",
+   "implemented_rule": "The SDK uses random.Random.randint with an inclusive upper bound and NumPy argsort without a stable sort requirement.",
+   "native_compatibility": null,
+   "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
+   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/splitters/splitters.py#L188"
+  },
+  {
+   "id": "sdk-splitters-kmeans",
+   "method_id": "splitters.kmeans",
+   "implementation": {
+    "package": "nirs4all",
+    "version": "1.7.0",
+    "function": "KMeansSplitter"
+   },
+   "cited_paper": null,
+   "aspect": "centroid representative collisions",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The splitter reference describes centre-based sampling without its collision and initialization rules. https://gbeurier.github.io/nirs4all/reference/splitters.html",
+   "paper_rule": "Finds the nearest row independently for each centroid and deduplicates representatives afterward.",
+   "implemented_rule": "The SDK marks each representative as used before choosing the next one and uses multiple KMeans initializations.",
+   "native_compatibility": null,
+   "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
+   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/splitters/splitters.py#L444"
+  },
+  {
+   "id": "sdk-splitters-binned-strat-group-kfold",
+   "method_id": "splitters.binned_strat_group_kfold",
+   "implementation": {
+    "package": "nirs4all",
+    "version": "1.7.0",
+    "function": "BinnedStratifiedGroupKFold"
+   },
+   "cited_paper": null,
+   "aspect": "group-to-fold allocation",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The public SDK class docstring identifies StratifiedGroupKFold as the allocation algorithm. https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/splitters/splitters.py#L274",
+   "paper_rule": "Labels each group with its first row and rotates across occupied strata when assigning complete groups.",
+   "implemented_rule": "The SDK delegates discretized row labels and group identities to scikit-learn StratifiedGroupKFold.",
+   "native_compatibility": null,
+   "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
+   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/splitters/splitters.py#L274"
+  },
+  {
+   "id": "sdk-splitters-split-splitter",
+   "method_id": "splitters.split_splitter",
+   "implementation": {
+    "package": "nirs4all",
+    "version": "1.7.0",
+    "function": "SPlitSplitter"
+   },
+   "cited_paper": "https://doi.org/10.1002/sam.11574",
+   "aspect": "admissible test sizes",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The public SDK class docstring states the reciprocal-integer restriction. https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/splitters/splitters.py#L639",
+   "paper_rule": "Fits ceil(n * test_size) test rows, including sizes outside the integer twinning ratio.",
+   "implemented_rule": "The SDK accepts only the reciprocal of an integer r and selects ceil(n/r) rows.",
+   "native_compatibility": null,
+   "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
+   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/splitters/splitters.py#L639"
+  },
+  {
+   "id": "sdk-utilities-transfer-metrics",
+   "method_id": "utilities.transfer_metrics",
+   "implementation": {
+    "package": "nirs4all",
+    "version": "1.7.0",
+    "function": "TransferMetricsComputer"
+   },
+   "cited_paper": null,
+   "aspect": "PCA space for coordinate distances",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The public TransferMetricsComputer docstring summarizes per-dataset PCA without the joint projection used for distances. https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/analysis/transfer_metrics.py#L67",
+   "paper_rule": "The native distance calculations use separately centered and projected domain scores.",
+   "implemented_rule": "The SDK computes coordinate distances after joint PCA with a common centering origin and basis.",
+   "native_compatibility": null,
+   "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
+   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/analysis/transfer_metrics.py#L67"
+  },
+  {
+   "id": "sdk-augmentation-spectral-band-mask",
+   "method_id": "augmentation.spectral.band_mask",
+   "implementation": {
+    "package": "nirs4all",
+    "version": "1.7.0",
+    "function": "BandMasking"
+   },
+   "cited_paper": null,
+   "aspect": "seeded integer-block stream",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The public augmentation reference documents random band or region draws without their integer-buffer conventions. https://gbeurier.github.io/nirs4all/reference/augmentations.html",
+   "paper_rule": "Resets the buffered half-word for each native bulk 32-bit integer block.",
+   "implemented_rule": "The SDK shares the half-word cache across successive Generator.integers calls. An odd-sized block can shift the following block despite identical PCG64 seed and bounds.",
+   "native_compatibility": null,
+   "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
+   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/augmentation/spectral.py#L591"
+  },
+  {
+   "id": "sdk-augmentation-spectral-band-perturb",
+   "method_id": "augmentation.spectral.band_perturb",
+   "implementation": {
+    "package": "nirs4all",
+    "version": "1.7.0",
+    "function": "BandPerturbation"
+   },
+   "cited_paper": null,
+   "aspect": "seeded integer-block stream",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The public augmentation reference documents random band or region draws without their integer-buffer conventions. https://gbeurier.github.io/nirs4all/reference/augmentations.html",
+   "paper_rule": "Resets the buffered half-word for each native bulk 32-bit integer block.",
+   "implemented_rule": "The SDK shares the half-word cache across successive Generator.integers calls. An odd-sized block can shift the following block despite identical PCG64 seed and bounds.",
+   "native_compatibility": null,
+   "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
+   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/augmentation/spectral.py#L441"
+  },
+  {
+   "id": "sdk-augmentation-spectral-local-clip",
+   "method_id": "augmentation.spectral.local_clip",
+   "implementation": {
+    "package": "nirs4all",
+    "version": "1.7.0",
+    "function": "LocalClipping"
+   },
+   "cited_paper": null,
+   "aspect": "seeded integer-block stream",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The public augmentation reference documents random band or region draws without their integer-buffer conventions. https://gbeurier.github.io/nirs4all/reference/augmentations.html",
+   "paper_rule": "Resets the buffered half-word for each native bulk 32-bit integer block.",
+   "implemented_rule": "The SDK shares the half-word cache across successive Generator.integers calls. An odd-sized block can shift the following block despite identical PCG64 seed and bounds.",
+   "native_compatibility": null,
+   "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
+   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/augmentation/spectral.py#L762"
   }
  ]
 }

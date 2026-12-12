@@ -41,7 +41,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "Procedure input axis: wavelengths in nanometres, finite and strictly increasing (the kernel holds band positions or detector ranges in nm, as the n4m reference does)."
+notes: "No published implementation verified. The nirs4all 1.7.0 `DetectorRollOffAugmenter` operator is a secondary (unqualified). Procedure input axis: wavelengths in nanometres, finite and strictly increasing (the kernel holds band positions or detector ranges in nm, as the n4m reference does)."
 c_surface:
   - "n4m_augmentation_detector_rolloff_apply"
   - "n4m_augmentation_detector_rolloff_create"

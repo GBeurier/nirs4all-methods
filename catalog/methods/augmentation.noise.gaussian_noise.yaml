@@ -25,7 +25,7 @@ parity:
   profiles:
     - id: "seeded_numerical_reference_v1"
       operation: "augment"
-      kind: "independent_reference"
+      kind: "analytic_witness"
       reference: "NumPy PCG64 standard normals scaled by population row standard deviations."
       scenario: "Seed 107 on 3x32 Fortran-order and 7x17 C-order matrices with nonlinear, constant, signed and zero channels. Wavelength profiles use an irregular increasing axis."
       output: "Every augmented channel and unchanged input data."
@@ -46,7 +46,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "Additive Gaussian noise scaled per row: out[i, j] = X[i, j] + sigma * s_i * z[i, j], where s_i is the population standard deviation of row i and z is one row-major block of standard normals (one numpy Generator normal(0, 1, size=(rows, cols)) call on PCG64 seeded by seed). This is the sample-scope operator of the nirs4all Python package (GaussianAdditiveNoise with variation_scope = 'sample' and no smoothing), an equivalent secondary reference replayed on its recorded draws (an ecosystem implementation, so not an independent primary). The optional draws fit input replaces the seeded stream with one recorded record of rows x cols standard normals."
+notes: "No published implementation verified for per-row standard-deviation-scaled Gaussian noise with this profile. The nirs4all 1.7.0 `GaussianAdditiveNoise` operator is a secondary (equivalent-on-domain). Additive Gaussian noise scaled per row: out[i, j] = X[i, j] + sigma * s_i * z[i, j], where s_i is the population standard deviation of row i and z is one row-major block of standard normals (one numpy Generator normal(0, 1, size=(rows, cols)) call on PCG64 seeded by seed). This is the sample-scope operator of the nirs4all Python package (GaussianAdditiveNoise with variation_scope = 'sample' and no smoothing), an equivalent secondary reference replayed on its recorded draws (an ecosystem implementation, so not an independent primary). The optional draws fit input replaces the seeded stream with one recorded record of rows x cols standard normals."
 c_surface:
   - "n4m_augmentation_gaussian_noise_apply"
   - "n4m_augmentation_gaussian_noise_create"

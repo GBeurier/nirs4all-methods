@@ -156,124 +156,202 @@
   },
   "augmentation.drift.linear_drift": {
    "stochastic": true,
-   "primary": {
-    "id": "python-numpy-reference-lineardrift",
-    "language": "Python",
-    "implementation": "numpy_reference.LinearDrift",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-linearbaselinedrift",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.spectral.LinearBaselineDrift",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.drift.path_length": {
    "stochastic": true,
-   "primary": {
-    "id": "python-numpy-reference-pathlength",
-    "language": "Python",
-    "implementation": "numpy_reference.PathLength",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-pathlengthaugmenter",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.synthesis.PathLengthAugmenter",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.drift.poly_drift": {
    "stochastic": true,
-   "primary": {
-    "id": "python-numpy-reference-polydrift",
-    "language": "Python",
-    "implementation": "numpy_reference.PolyDrift",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-polynomialbaselinedrift",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.spectral.PolynomialBaselineDrift",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.edge_artifacts.detector_rolloff": {
    "stochastic": true,
-   "primary": {
-    "id": "python-numpy-reference-detectorrolloff",
-    "language": "Python",
-    "implementation": "numpy_reference.DetectorRolloff",
-    "basis": "analytic-witness",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-detectorrolloffaugmenter",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.edge_artifacts.DetectorRollOffAugmenter",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.edge_artifacts.edge_artifacts": {
    "stochastic": true,
-   "primary": {
-    "id": "python-scipy-reference-edgeartifacts",
-    "language": "Python",
-    "implementation": "scipy_reference.EdgeArtifacts",
-    "basis": "analytic-witness",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-edgeartifactsaugmenter",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.edge_artifacts.EdgeArtifactsAugmenter",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.edge_artifacts.edge_curvature": {
    "stochastic": true,
-   "primary": {
-    "id": "python-numpy-reference-edgecurvature",
-    "language": "Python",
-    "implementation": "numpy_reference.EdgeCurvature",
-    "basis": "analytic-witness",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-edgecurvatureaugmenter",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.edge_artifacts.EdgeCurvatureAugmenter",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.edge_artifacts.stray_light": {
    "stochastic": true,
-   "primary": {
-    "id": "python-scipy-reference-straylight",
-    "language": "Python",
-    "implementation": "scipy_reference.StrayLight",
-    "basis": "analytic-witness",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-straylightaugmenter",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.edge_artifacts.StrayLightAugmenter",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.edge_artifacts.truncated_peak": {
    "stochastic": true,
-   "primary": {
-    "id": "python-numpy-reference-truncatedpeak",
-    "language": "Python",
-    "implementation": "numpy_reference.TruncatedPeak",
-    "basis": "analytic-witness",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-truncatedpeakaugmenter",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.edge_artifacts.TruncatedPeakAugmenter",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.environmental.moisture": {
    "stochastic": true,
-   "primary": {
-    "id": "python-scipy-reference-moisture",
-    "language": "Python",
-    "implementation": "scipy_reference.Moisture",
-    "basis": "analytic-witness",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-moistureaugmenter",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.environmental.MoistureAugmenter",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.environmental.temperature": {
    "stochastic": true,
-   "primary": {
-    "id": "python-scipy-reference-temperature",
-    "language": "Python",
-    "implementation": "scipy_reference.Temperature",
-    "basis": "analytic-witness",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-temperatureaugmenter",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.environmental.TemperatureAugmenter",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.mixup.local_mixup": {
    "stochastic": true,
-   "primary": {
-    "id": "python-scipy-reference-pcg64mixup",
-    "language": "Python",
-    "implementation": "scipy_reference.PCG64Mixup",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-localmixupaugmenter",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.spectral.LocalMixupAugmenter",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "divergence": "The SDK skips the first nearest neighbour by position, can query a separately fitted pool and returns only mixed X."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.mixup.mixup": {
    "stochastic": true,
@@ -297,43 +375,57 @@
      "status": "equivalent-on-domain",
      "draws": "injection-required",
      "domain": "per_batch=true, torch 2.10.0+cpu, numeric labels mixed with the returned loss coefficient."
+    },
+    {
+     "id": "python-nirs4all-mixupaugmenter",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.spectral.MixupAugmenter",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "divergence": "The SDK transform accepts X and returns mixed spectra without targets or parent records."
     }
    ]
   },
   "augmentation.noise.gaussian_noise": {
    "stochastic": true,
-   "primary": {
-    "id": "python-numpy-reference-gaussiannoise",
-    "language": "Python",
-    "implementation": "numpy_reference.GaussianNoise",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
+   "primary": null,
    "secondaries": [
     {
      "id": "python-nirs4all-gaussianadditivenoise",
      "language": "Python",
-     "implementation": "nirs4all GaussianAdditiveNoise",
-     "match": [
-      "nirs4all GaussianAdditiveNoise"
-     ],
+     "implementation": "nirs4all.operators.augmentation.spectral.GaussianAdditiveNoise",
+     "version": "1.7.0",
+     "match": [],
      "evidence": "campaign",
-     "status": "equivalent",
+     "status": "equivalent-on-domain",
      "draws": "injection-required",
-     "note": "nirs4all 1.6.1 (PyPI) GaussianAdditiveNoise, variation_scope = 'sample', class source sha256 c33fdbb1; its numpy Generator normal call is recorded and replayed as the native draws (3 cells, max abs difference 1.1e-16). An ecosystem implementation, so not an independent primary."
+     "note": "The 1.7.0 runtime class is source-identical to the pinned 1.6.1 GaussianAdditiveNoise class tested by qualify_draws_published.py.",
+     "domain": "Sample scope without smoothing and shared standard-normal draw record."
     }
-   ]
+   ],
+   "no_reference": "No published implementation verified for per-row standard-deviation-scaled Gaussian noise with this profile."
   },
   "augmentation.noise.hetero_noise": {
    "stochastic": true,
-   "primary": {
-    "id": "python-numpy-reference-heteronoise",
-    "language": "Python",
-    "implementation": "numpy_reference.HeteroNoise",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-heteroscedasticnoiseaugmenter",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.synthesis.HeteroscedasticNoiseAugmenter",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.noise.multiplicative_noise": {
    "stochastic": true,
@@ -350,190 +442,314 @@
   },
   "augmentation.noise.spike_noise": {
    "stochastic": true,
-   "primary": {
-    "id": "python-numpy-reference-spikenoise",
-    "language": "Python",
-    "implementation": "numpy_reference.SpikeNoise",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-spikenoise",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.spectral.SpikeNoise",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.random.random_x_op": {
    "stochastic": true,
-   "primary": {
-    "id": "python-numpy-reference-randomxop",
-    "language": "Python",
-    "implementation": "numpy_reference.RandomXOp",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-random-x-operation",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.random.Random_X_Operation",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.random.rotate_translate": {
    "stochastic": true,
-   "primary": {
-    "id": "python-numpy-reference-rotatetranslate",
-    "language": "Python",
-    "implementation": "numpy_reference.RotateTranslate",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-rotate-translate",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.random.Rotate_Translate",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.scattering.batch_effect": {
    "stochastic": true,
-   "primary": {
-    "id": "python-numpy-reference-batcheffect",
-    "language": "Python",
-    "implementation": "numpy_reference.BatchEffect",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-batcheffectaugmenter",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.synthesis.BatchEffectAugmenter",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.scattering.dead_band": {
    "stochastic": true,
-   "primary": {
-    "id": "python-numpy-reference-deadband",
-    "language": "Python",
-    "implementation": "numpy_reference.DeadBand",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-deadbandaugmenter",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.synthesis.DeadBandAugmenter",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.scattering.emsc_distort": {
    "stochastic": true,
-   "primary": {
-    "id": "python-numpy-reference-emscdistort",
-    "language": "Python",
-    "implementation": "numpy_reference.EMSCDistort",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-emscdistortionaugmenter",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.scattering.EMSCDistortionAugmenter",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.scattering.instrument_broaden": {
    "stochastic": true,
-   "primary": {
-    "id": "python-scipy-reference-instrumentbroaden",
-    "language": "Python",
-    "implementation": "scipy_reference.InstrumentBroaden",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-instrumentalbroadeningaugmenter",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.synthesis.InstrumentalBroadeningAugmenter",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.scattering.particle_size": {
    "stochastic": true,
-   "primary": {
-    "id": "python-scipy-reference-particlesize",
-    "language": "Python",
-    "implementation": "scipy_reference.ParticleSize",
-    "basis": "analytic-witness",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-particlesizeaugmenter",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.scattering.ParticleSizeAugmenter",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.scattering.scatter_sim_msc": {
    "stochastic": true,
-   "primary": {
-    "id": "python-numpy-reference-scattersimmsc",
-    "language": "Python",
-    "implementation": "numpy_reference.ScatterSimMSC",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-scattersimulationmsc",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.spectral.ScatterSimulationMSC",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.spectral.band_mask": {
    "stochastic": true,
-   "primary": {
-    "id": "python-numpy-reference-bandmask",
-    "language": "Python",
-    "implementation": "numpy_reference.BandMask",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-bandmasking",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.spectral.BandMasking",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "divergence": "The SDK shares the half-word cache across successive Generator.integers calls. An odd-sized block can shift the following block despite identical PCG64 seed and bounds."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.spectral.band_perturb": {
    "stochastic": true,
-   "primary": {
-    "id": "python-numpy-reference-bandperturb",
-    "language": "Python",
-    "implementation": "numpy_reference.BandPerturb",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-bandperturbation",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.spectral.BandPerturbation",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "divergence": "The SDK shares the half-word cache across successive Generator.integers calls. An odd-sized block can shift the following block despite identical PCG64 seed and bounds."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.spectral.channel_dropout": {
    "stochastic": true,
-   "primary": {
-    "id": "python-numpy-reference-channeldropout",
-    "language": "Python",
-    "implementation": "numpy_reference.ChannelDropout",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-channeldropout",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.spectral.ChannelDropout",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.spectral.gauss_jitter": {
    "stochastic": true,
-   "primary": {
-    "id": "python-scipy-reference-gaussjitter",
-    "language": "Python",
-    "implementation": "scipy_reference.GaussJitter",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-gaussiansmoothingjitter",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.spectral.GaussianSmoothingJitter",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.spectral.local_clip": {
    "stochastic": true,
-   "primary": {
-    "id": "python-numpy-reference-localclip",
-    "language": "Python",
-    "implementation": "numpy_reference.LocalClip",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-localclipping",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.spectral.LocalClipping",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "divergence": "The SDK shares the half-word cache across successive Generator.integers calls. An odd-sized block can shift the following block despite identical PCG64 seed and bounds."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.spectral.magnitude_warp": {
    "stochastic": true,
-   "primary": {
-    "id": "python-numpy-reference-magnitudewarp",
-    "language": "Python",
-    "implementation": "numpy_reference.MagnitudeWarp",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-smoothmagnitudewarp",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.spectral.SmoothMagnitudeWarp",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "divergence": "The SDK uses cubic interpolation when more than three control points are supplied."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.spectral.unsharp_mask": {
    "stochastic": true,
-   "primary": {
-    "id": "python-scipy-reference-unsharpmask",
-    "language": "Python",
-    "implementation": "scipy_reference.UnsharpMask",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-unsharpspectralmask",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.spectral.UnsharpSpectralMask",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.splines.spline_curve_simplification": {
    "stochastic": true,
-   "primary": {
-    "id": "python-scipy-reference-splinecurvesimplification",
-    "language": "Python",
-    "implementation": "scipy_reference.SplineCurveSimplification",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-spline-curve-simplification",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.splines.Spline_Curve_Simplification",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "divergence": "The SDK calls SciPy splrep without a fallback and may raise when no cubic fit is possible."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.splines.spline_smoothing": {
    "stochastic": false,
@@ -550,69 +766,113 @@
   },
   "augmentation.splines.spline_x_perturbations": {
    "stochastic": true,
-   "primary": {
-    "id": "python-scipy-reference-splinexperturbations",
-    "language": "Python",
-    "implementation": "scipy_reference.SplineXPerturbations",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-spline-x-perturbations",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.splines.Spline_X_Perturbations",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.splines.spline_x_simplification": {
    "stochastic": true,
-   "primary": {
-    "id": "python-scipy-reference-splinexsimplification",
-    "language": "Python",
-    "implementation": "scipy_reference.SplineXSimplification",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-spline-x-simplification",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.splines.Spline_X_Simplification",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "divergence": "The SDK calls SciPy splrep without a fallback and may raise when no cubic fit is possible."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.splines.spline_y_perturbations": {
    "stochastic": true,
-   "primary": {
-    "id": "python-scipy-reference-splineyperturbations",
-    "language": "Python",
-    "implementation": "scipy_reference.SplineYPerturbations",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-spline-y-perturbations",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.splines.Spline_Y_Perturbations",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.wavelength.local_warp": {
    "stochastic": true,
-   "primary": {
-    "id": "python-numpy-reference-localwarp",
-    "language": "Python",
-    "implementation": "numpy_reference.LocalWarp",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-localwavelengthwarp",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.spectral.LocalWavelengthWarp",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "divergence": "The SDK interpolates its displacement field with a cubic spline when more than three points are supplied."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.wavelength.wavelength_shift": {
    "stochastic": true,
-   "primary": {
-    "id": "python-numpy-reference-wavelengthshift",
-    "language": "Python",
-    "implementation": "numpy_reference.WavelengthShift",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-wavelengthshift",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.spectral.WavelengthShift",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "augmentation.wavelength.wavelength_stretch": {
    "stochastic": true,
-   "primary": {
-    "id": "python-numpy-reference-wavelengthstretch",
-    "language": "Python",
-    "implementation": "numpy_reference.WavelengthStretch",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-wavelengthstretch",
+     "language": "Python",
+     "implementation": "nirs4all.operators.augmentation.spectral.WavelengthStretch",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "diagnostics.adjusted_rand_index": {
    "stochastic": false,
@@ -4197,14 +4457,22 @@
   },
   "splitters.binned_strat_group_kfold": {
    "stochastic": true,
-   "primary": {
-    "id": "python-numpy-seeded-group-allocation",
-    "language": "Python",
-    "implementation": "NumPy seeded group allocation",
-    "basis": "analytic-witness",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-binnedstratifiedgroupkfold",
+     "language": "Python",
+     "implementation": "nirs4all.operators.splitters.splitters.BinnedStratifiedGroupKFold",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "divergence": "The SDK delegates discretized row labels and group identities to scikit-learn StratifiedGroupKFold."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "splitters.kbins_stratified": {
    "stochastic": true,
@@ -4243,26 +4511,22 @@
   },
   "splitters.kmeans": {
    "stochastic": true,
-   "primary": {
-    "id": "python-sklearn-kmeans-lloyd-with-shared-starting-centroids",
-    "language": "Python",
-    "implementation": "sklearn KMeans Lloyd with shared starting centroids",
-    "basis": "established-package",
-    "draws": "shared-draws"
-   },
+   "primary": null,
    "secondaries": [
     {
-     "id": "r-stats-kmeans-lloyd",
-     "language": "R",
-     "implementation": "stats::kmeans(algorithm = 'Lloyd')",
+     "id": "python-nirs4all-kmeanssplitter",
+     "language": "Python",
+     "implementation": "nirs4all.operators.splitters.splitters.KMeansSplitter",
+     "version": "1.7.0",
      "match": [],
      "evidence": "registry",
-     "status": "equivalent-on-domain",
-     "draws": "shared-draws",
-     "note": "Measured by benchmarks/cross_binding/published_references (atol 1e-12, rtol 1e-10). R 4.3.3 stats, centers = the observed rows of the native k-means++ draws, iter.max = 100, training rows = nearest observed row of each fitted centre: identical row sets on the six clustered campaign cases and on unstructured data with 5 to 20 clusters of 40 to 200 rows; they differ at 30 clusters of 40 rows.",
-     "domain": "clusters at most half the rows"
+     "status": "known-divergence",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "divergence": "The SDK marks each representative as used before choosing the next one and uses multiple KMeans initializations."
     }
-   ]
+   ],
+   "no_reference": "No published implementation verified. The qualified scikit-learn Lloyd profile covers clustering with matched initial centers. The complete representative-selection splitter has no published implementation verified."
   },
   "splitters.split_splitter": {
    "stochastic": true,
@@ -4275,51 +4539,93 @@
     "draws": "injection-required",
     "domain": "At least one varying column and no ambiguous distance ties, with test count ceil(n/r) for the corresponding integer r."
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-nirs4all-splitsplitter",
+     "language": "Python",
+     "implementation": "nirs4all.operators.splitters.splitters.SPlitSplitter",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "divergence": "The SDK accepts only the reciprocal of an integer r and selects ceil(n/r) rows."
+    }
+   ]
   },
   "splitters.spxy": {
    "stochastic": false,
-   "primary": {
-    "id": "python-scipy-cdist-with-independent-greedy-maximin-allocatio",
-    "language": "Python",
-    "implementation": "SciPy cdist with independent greedy maximin allocation",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-spxysplitter",
+     "language": "Python",
+     "implementation": "nirs4all.operators.splitters.splitters.SPXYSplitter",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "deterministic",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified for this native split contract. The SPXY.py research script in MTL_Unet_PAofCoal uses rounded training counts and writes to fixed experiment paths."
   },
   "splitters.spxy_fold": {
    "stochastic": false,
-   "primary": {
-    "id": "python-scipy-distances-and-round-robin-maximin",
-    "language": "Python",
-    "implementation": "SciPy distances and round-robin maximin",
-    "basis": "analytic-witness",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-spxyfold",
+     "language": "Python",
+     "implementation": "nirs4all.operators.splitters.splitters.SPXYFold",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "deterministic",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "splitters.spxy_g_fold": {
    "stochastic": false,
-   "primary": {
-    "id": "python-scipy-distances-and-round-robin-maximin-group-represe",
-    "language": "Python",
-    "implementation": "SciPy distances and round-robin maximin group representatives",
-    "basis": "analytic-witness",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-spxygfold",
+     "language": "Python",
+     "implementation": "nirs4all.operators.splitters.splitters.SPXYGFold",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "deterministic",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "splitters.systematic_circular": {
    "stochastic": true,
-   "primary": {
-    "id": "python-numpy-circular-offset-and-evenly-spaced-ranks",
-    "language": "Python",
-    "implementation": "NumPy circular offset and evenly spaced ranks",
-    "basis": "analytic-witness",
-    "draws": "injection-required"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [
+    {
+     "id": "python-nirs4all-systematiccircularsplitter",
+     "language": "Python",
+     "implementation": "nirs4all.operators.splitters.splitters.SystematicCircularSplitter",
+     "version": "1.7.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "injection-required",
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "divergence": "The SDK uses random.Random.randint with an inclusive upper bound and NumPy argsort without a stable sort requirement."
+    }
+   ],
+   "no_reference": "No published implementation verified."
   },
   "utilities.finite_column_quantiles": {
    "stochastic": false,

@@ -25,7 +25,7 @@ parity:
   profiles:
     - id: "sklearn_lloyd_shared_initialization_v1"
       operation: "split"
-      kind: "independent_reference"
+      kind: "analytic_witness"
       reference: "Python scikit-learn 1.4.2 KMeans with explicit starting centers and one Lloyd fit. SciPy 1.11.4 computes squared Euclidean distances."
       scenario: "Three shapes and cluster counts, two PCG64 seeds, planted clusters with heavy-tailed within-cluster noise. Identical weighted initial centers are supplied to Lloyd in both implementations."
       output: "Same observed representative for every centroid, same sorted training set and exact test complement."
@@ -33,7 +33,7 @@ parity:
       test: "bindings/python/tests/test_catalog_splitter_references.py:test_kmeans_representatives_with_shared_initial_centroids"
     - id: "kmeans_r_lloyd_v1"
       operation: "split"
-      kind: "independent_reference"
+      kind: "analytic_witness"
       reference: "Secondary reference: R 4.3.3 stats::kmeans(algorithm = 'Lloyd') with the native k-means++ initial centres supplied through the centers argument and iter.max 100; the training rows are the observed row nearest to each fitted centre. Domain: at most half the rows as clusters (identical at 5 to 20 clusters of 40 to 200 rows, different at 30 clusters of 40 rows)."
       scenario: "Six clustered campaign cases and unstructured rows with 5 to 20 clusters."
       output: "Training row set and test row set."
@@ -46,7 +46,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "PCG64-seeded representative split. Qualification replays the initial centers and independently checks the Lloyd fit."
+notes: "No published implementation verified. The qualified scikit-learn Lloyd profile covers clustering with matched initial centers. The complete representative-selection splitter has no published implementation verified. The nirs4all 1.7.0 `KMeansSplitter` operator is a secondary (known-divergence). PCG64-seeded representative split. Qualification replays the initial centers and independently checks the Lloyd fit."
 c_surface:
   - "n4m_model_selection_kmeans_create"
   - "n4m_model_selection_kmeans_destroy"

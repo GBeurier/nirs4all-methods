@@ -25,7 +25,7 @@ parity:
   profiles:
     - id: "fixed_gaussian_impulse_v1"
       operation: "augment"
-      kind: "independent_reference"
+      kind: "analytic_witness"
       reference: "scipy.ndimage.gaussian_filter1d with standard FWHM-to-sigma conversion and four-sigma truncation."
       scenario: "Two isolated impulses away from boundaries on a 1 nm regular axis; fixed 4 nm FWHM."
       output: "Entire broadened responses and conservation of each impulse amplitude integral."
@@ -38,7 +38,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+notes: "No published implementation verified. The nirs4all 1.7.0 `InstrumentalBroadeningAugmenter` operator is a secondary (unqualified). Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
 c_surface:
   - "n4m_augmentation_instrument_broaden_apply"
   - "n4m_augmentation_instrument_broaden_create"

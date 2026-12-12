@@ -38,7 +38,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "Selects a smaller twin after dropping constant columns and standardizing the remaining features. A draw record gives the zero-based start row. The independent R comparison covers test counts compatible with an integer twinning ratio. The native extension accepts other admissible test counts."
+notes: "Secondary migration check: nirs4all 1.7.0 `SPlitSplitter` has a documented output or domain divergence. Selects a smaller twin after dropping constant columns and standardizing the remaining features. A draw record gives the zero-based start row. The independent R comparison covers test counts compatible with an integer twinning ratio. The native extension accepts other admissible test counts."
 c_surface:
   - "n4m_model_selection_data_twinning_create"
   - "n4m_model_selection_data_twinning_destroy"

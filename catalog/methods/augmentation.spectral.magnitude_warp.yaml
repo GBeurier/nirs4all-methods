@@ -25,7 +25,7 @@ parity:
   profiles:
     - id: "seeded_numerical_reference_v1"
       operation: "augment"
-      kind: "independent_reference"
+      kind: "analytic_witness"
       reference: "NumPy PCG64 random gain knots and numpy.interp piecewise-linear channel gains."
       scenario: "Seed 107 on 3x32 Fortran-order and 7x17 C-order matrices with nonlinear, constant, signed and zero channels. Wavelength profiles use an irregular increasing axis."
       output: "Every augmented channel and unchanged input data."
@@ -38,7 +38,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+notes: "No published implementation verified. The nirs4all 1.7.0 `SmoothMagnitudeWarp` operator is a secondary (known-divergence). Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
 c_surface:
   - "n4m_augmentation_magnitude_warp_apply"
   - "n4m_augmentation_magnitude_warp_create"

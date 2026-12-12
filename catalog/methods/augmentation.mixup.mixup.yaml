@@ -39,7 +39,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Zhang, H., Cisse, M., Dauphin, Y. N. & Lopez-Paz, D. (2018). mixup: Beyond Empirical Risk Minimization. International Conference on Learning Representations. https://doi.org/10.48550/arXiv.1710.09412"
-notes: "Runs Keras MixUp with per-row weights by default. Mixes features and numeric targets using the same weight. Per-row mode draws a partner permutation and a beta vector. The per_batch compatibility option follows the authors' training code, which draws one beta coefficient before the partner permutation."
+notes: "Secondary migration check: nirs4all 1.7.0 `MixupAugmenter` has a documented output or domain divergence. Runs Keras MixUp with per-row weights by default. Mixes features and numeric targets using the same weight. Per-row mode draws a partner permutation and a beta vector. The per_batch compatibility option follows the authors' training code, which draws one beta coefficient before the partner permutation."
 c_surface:
   - "n4m_augmentation_mixup_apply"
   - "n4m_augmentation_mixup_create"

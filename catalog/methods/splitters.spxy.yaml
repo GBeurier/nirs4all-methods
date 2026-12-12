@@ -25,7 +25,7 @@ parity:
   profiles:
     - id: "independent_split_v1"
       operation: "split"
-      kind: "independent_reference"
+      kind: "analytic_witness"
       reference: "SciPy 1.11.4 cdist for X and Y, combined by the maximum-distance normalization and farthest-pair maximin sequence specified by Galvão et al."
       scenario: "Tall, square and wide Student-t spectral matrices with offset 35 and feature scales from 0.01 to 100. Two target dimensions and two test fractions."
       output: "Exactly the same row indices in selection order and same test complement."
@@ -38,7 +38,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+notes: "No published implementation verified for this native split contract. The SPXY.py research script in MTL_Unet_PAofCoal uses rounded training counts and writes to fixed experiment paths. The nirs4all 1.7.0 `SPXYSplitter` operator is a secondary (unqualified). Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
 c_surface:
   - "n4m_model_selection_spxy_create"
   - "n4m_model_selection_spxy_destroy"

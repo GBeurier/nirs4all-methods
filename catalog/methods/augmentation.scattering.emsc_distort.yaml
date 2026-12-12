@@ -25,7 +25,7 @@ parity:
   profiles:
     - id: "seeded_numerical_reference_v1"
       operation: "augment"
-      kind: "independent_reference"
+      kind: "analytic_witness"
       reference: "NumPy PCG64 clipped normals for gain and correlated offset plus numpy.polynomial.polynomial.polyval for a wavelength-dependent baseline."
       scenario: "Nonzero gain and offset range, 0.55 correlation, and cubic baseline on the physical wavelength grid. Seed 107 on 3x32 and 7x17 spectra."
       output: "Every augmented channel and unchanged input data."
@@ -38,7 +38,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+notes: "No published implementation verified. The nirs4all 1.7.0 `EMSCDistortionAugmenter` operator is a secondary (unqualified). Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
 c_surface:
   - "n4m_augmentation_emsc_distort_apply"
   - "n4m_augmentation_emsc_distort_create"
