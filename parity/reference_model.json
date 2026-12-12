@@ -1257,7 +1257,8 @@
      "evidence": "registry",
      "status": "known-divergence",
      "draws": "deterministic",
-     "divergence": "R `mboost::glmboost(family=Gaussian())` uses univariate linear weak learners. Methods fits PLS weak learners."
+     "divergence": "glmboost(family=Gaussian(), center=TRUE) boosts one predictor per step, the native boosts a PLS regression of the residuals: held-out predictions differ by 0.41 to 0.73 (absolute) on 50 x 14 fixtures at mstop = n_estimators and nu = learning_rate.",
+     "note": "Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
     }
    ]
   },
@@ -1292,13 +1293,27 @@
   "models.heads.pls_cox": {
    "stochastic": false,
    "primary": {
-    "id": "r-survival-coxph-breslow-pls-oscorespls-fit",
+    "id": "r-plsrcox-coxplsdr",
     "language": "R",
-    "implementation": "survival::coxph (Breslow) + pls::oscorespls.fit",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "implementation": "plsRcox::coxplsDR",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "provenance": "R plsRcox 1.8.2 (Bertrand, Maumy), coxplsDR: deviance-residual PLS-Cox of Bastien (2008) on mixOmics PLS scores and survival::coxph with Breslow ties"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "r-survival-coxph-breslow-pls-oscorespls-fit",
+     "language": "R",
+     "implementation": "survival::coxph (Breslow) + pls::oscorespls.fit",
+     "match": [
+      "survival::coxph (Breslow) + pls::oscorespls.fit"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
+     "draws": "deterministic",
+     "note": "Former primary, composed from survival null deviance residuals, pls orthogonal scores and a Breslow coxph. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+    }
+   ]
   },
   "models.heads.pls_glm": {
    "stochastic": false,
