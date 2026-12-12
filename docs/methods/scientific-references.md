@@ -21,7 +21,7 @@ This generated index covers the scientific records rendered in the method pages.
 - `docs/_extras/methods_bibliography.py` — SHA-256 `9b39fe123d072fa871cb446b98caec599d678cd1c3dec7f660aa198243fe20ae`
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `8c2ce9253e62dfc5968dc961dd2bc3fc9fd532ace3c9333d3c7032a2c3029dff`
-- `docs/_extras/scientific_legacy.py` — SHA-256 `fee229b0bc99b17ecaaab5bcaa4da200efe32a614cbfb52f720740dcb2669af1`
+- `docs/_extras/scientific_legacy.py` — SHA-256 `addf2f861f205f7b6c47f6869b58c0d0f4554300e091452dede1ada529c07e88`
 - `docs/_extras/scientific_remaining.py` — SHA-256 `0d608896344569e56911ff46d55b4d0186cc803530aaa510b00f2a5ea3b47f0b`
 
 ## References by documentation page
@@ -1398,7 +1398,7 @@ Ho, T. K. (1998). *The random subspace method for constructing decision forests*
 
 ### [`randomization_select`](randomization_select.md) — Randomisation test (Y-permutation)
 
-Westad, F. & Martens, H. (2000). *Variable selection in near infrared spectroscopy based on significance testing in partial least squares regression*. JNIRS 8(2), 117–124. Verified primary link: [https://doi.org/10.1255/jnirs.271](https://doi.org/10.1255/jnirs.271).
+Phipson, B. & Smyth, G. K. (2010). *Permutation p-values should never be zero: calculating exact p-values when permutations are randomly drawn*. Statistical Applications in Genetics and Molecular Biology 9(1), article 39. Verified primary link: [https://doi.org/10.2202/1544-6115.1585](https://doi.org/10.2202/1544-6115.1585). Westad, F. & Martens, H. (2000), JNIRS 8(2), 117–124 ([https://doi.org/10.1255/jnirs.271](https://doi.org/10.1255/jnirs.271)), formerly cited here, describes a different method: jack-knife significance tests of PLS coefficients in cross-validation (R pls `jack.test`).
 
 **Provenance:** Current implementation: [cpp/src/core/randomization_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/randomization_selection.cpp).
 
