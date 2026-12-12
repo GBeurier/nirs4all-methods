@@ -101,8 +101,9 @@ struct WeightedPlsResult {
     std::vector<double> y_mean;
 };
 
-// Weighted PLS: each sample has a positive weight; pre-multiplies (X, Y)
-// rows by sqrt(weight) and runs SIMPLS.
+// Weighted PLS: each sample has a positive weight; centres and scales X and
+// Y with weighted statistics as the center_* / scale_* flags declare,
+// pre-multiplies the rows by sqrt(weight) and fits PLS (NIPALS or SIMPLS).
 [[nodiscard]] n4m_status_t fit_weighted_pls(
     Context& ctx,
     const Config& cfg,
@@ -121,8 +122,8 @@ struct WeightedPlsResult {
     std::int32_t max_irls_iter,
     WeightedPlsResult& out);
 
-// Ridge PLS: solves (X' X + lambda I) beta = X' Y via SVD; then orders
-// directions by Y-explained variance and keeps n_components.
+// Ridge PLS: PLS on X and Y centred and scaled as the flags declare, with
+// sqrt(lambda) I_p rows appended to X and zero rows to Y (no re-centring).
 [[nodiscard]] n4m_status_t fit_ridge_pls(
     Context& ctx,
     const Config& cfg,

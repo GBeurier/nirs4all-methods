@@ -149,11 +149,12 @@ double squared_norm(const std::vector<double>& v) {
 // `K_c` itself is the design matrix: the cross-covariance is K_c^T Y_c and
 // each score is t = K_c r, as in ordinary PLS on a predictor matrix of n
 // columns. This matches `pls::plsr(Y ~ K_c, ncomp=a, method="simpls",
-// scale=FALSE)` from the R `pls` package. The R `plsr` default (`kernelpls` =
-// Dayal & MacGregor 1997, where "kernel" names the X'X cross-product trick,
-// not a kernel method) is numerically equivalent to SIMPLS on the same input
-// (verified to ~1e-15 in R), so this single SIMPLS-on-K_c path matches both
-// `plsr` algorithms.
+// scale=FALSE)` from the R `pls` package. For one response the R `plsr`
+// default (`kernelpls`, Dayal & MacGregor 1997, where "kernel" names the X'X
+// cross-product trick, not a kernel method) gives the same coefficients. For
+// several responses it does not: `kernelpls` computes NIPALS PLS2 directions
+// and SIMPLS deflates the cross-covariance instead, so the reference for this
+// estimator is `method = "simpls"`.
 //
 // Rosipal & Trejo's (2001) kernel PLS instead scores with
 // t = K_c u and deflates the Gram matrix on both sides,

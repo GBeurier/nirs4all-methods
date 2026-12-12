@@ -12,6 +12,7 @@
 #include <random>
 #include <vector>
 
+#include "core/common/column_stats.hpp"
 #include "core/common/linalg.h"
 #include "core/common/matrix_view.hpp"
 #include "core/model.hpp"
@@ -100,6 +101,57 @@ void subtract_means(std::vector<double>& mat, std::size_t rows,
     for (std::size_t r = 0; r < rows; ++r) {
         for (std::size_t c = 0; c < cols; ++c) {
             mat[r * cols + c] -= means[c];
+        }
+    }
+}
+
+// Centres and scales the columns of `values` (rows x cols, row-major) as
+// the center_* / scale_* flags of the linear PLS variants declare. With row
+// weights (nullptr means unit weights) the centre is the weighted mean and
+// the scale the weighted standard deviation about that centre; without
+// centring both use the origin. The scale carries the rows / (rows - 1)
+// factor of the sample standard deviation, so unit weights reproduce the
+// standardisation of the PLS regression model (center_scale_in_place). A
+// factor common to all columns leaves PLS predictions unchanged.
+void center_scale_columns(std::vector<double>& values, std::size_t rows,
+                          std::size_t cols, const double* weights, bool center,
+                          bool scale, std::vector<double>& mean,
+                          std::vector<double>& spread) {
+    mean.assign(cols, 0.0);
+    spread.assign(cols, 1.0);
+    double total = 0.0;
+    for (std::size_t r = 0; r < rows; ++r) total += weights != nullptr ? weights[r] : 1.0;
+    if (center) {
+        for (std::size_t r = 0; r < rows; ++r) {
+            const double w = weights != nullptr ? weights[r] : 1.0;
+            for (std::size_t c = 0; c < cols; ++c) mean[c] += w * values[r * cols + c];
+        }
+        for (double& m : mean) m /= total;
+        for (std::size_t r = 0; r < rows; ++r) {
+            for (std::size_t c = 0; c < cols; ++c) values[r * cols + c] -= mean[c];
+        }
+    }
+    if (!scale || rows < 2) return;
+    const double correction = static_cast<double>(rows) / static_cast<double>(rows - 1U);
+    for (std::size_t c = 0; c < cols; ++c) {
+        double ss = 0.0;
+        for (std::size_t r = 0; r < rows; ++r) {
+            const double v = values[r * cols + c];
+            ss += (weights != nullptr ? weights[r] : 1.0) * v * v;
+        }
+        spread[c] = detail::guarded_scale(std::sqrt(ss / total * correction));
+        for (std::size_t r = 0; r < rows; ++r) values[r * cols + c] /= spread[c];
+    }
+}
+
+// Coefficients fitted on scaled columns, returned to the original units:
+// y = y_mean + (x - x_mean) B with B[f, t] = B_s[f, t] y_scale[t] / x_scale[f].
+void unscale_coefficients(std::vector<double>& coefficients, std::size_t p,
+                          std::size_t q, const std::vector<double>& x_scale,
+                          const std::vector<double>& y_scale) {
+    for (std::size_t f = 0; f < p; ++f) {
+        for (std::size_t t = 0; t < q; ++t) {
+            coefficients[f * q + t] *= y_scale[t] / x_scale[f];
         }
     }
 }
@@ -250,13 +302,14 @@ void splsda_spls_dv(const std::vector<double>& Z,
 //   R = W (P.T W)^{-1}      (x_rotations_)
 //   coef = R @ Q.T          (equivalent to W @ pinv(P.T W) @ Q.T in regression
 //                            deflation, since y_loadings = Q.T)
-void simple_nipals(std::vector<double> xk,
-                   std::vector<double> yk,
-                   std::size_t n, std::size_t p, std::size_t q,
-                   std::size_t a,
-                   std::vector<double>& coefficients) {
+[[nodiscard]] n4m_status_t simple_nipals(Context& ctx,
+                                       std::vector<double> xk,
+                                       std::vector<double> yk,
+                                       std::size_t n, std::size_t p, std::size_t q,
+                                       std::size_t a,
+                                       std::vector<double>& coefficients) {
     coefficients.assign(p * q, 0.0);
-    if (a == 0 || n == 0 || p == 0 || q == 0) return;
+    if (a == 0 || n == 0 || p == 0 || q == 0) return N4M_OK;
 
     const double eps = std::numeric_limits<double>::epsilon();
     const double y_eps = eps;  // matches np.finfo(yk.dtype).eps for float64
@@ -306,8 +359,30 @@ void simple_nipals(std::vector<double> xk,
         }
         if (!found_init) break;  // y residual constant — sklearn warns and breaks
 
+        if (q > 1) {
+            // The NIPALS iteration converges to the dominant left singular
+            // vector of X_k' Y_k; its step test (1e-6 on the squared weight
+            // change) stops about 1e-3 away from it, so the converged
+            // direction is computed directly.
+            std::vector<double> covariance(p * q, 0.0);
+            for (std::size_t f = 0; f < p; ++f) {
+                for (std::size_t c = 0; c < q; ++c) {
+                    double s = 0.0;
+                    for (std::size_t r = 0; r < n; ++r) s += xk[r * p + f] * yk[r * q + c];
+                    covariance[f * q + c] = s;
+                }
+            }
+            if (!(squared_norm(covariance) > 0.0)) break;
+            const n4m_status_t status =
+                simpls_leading_direction(ctx, covariance, p, q, k, x_weights);
+            if (status != N4M_OK) return status;
+            double xw_n2 = 0.0;
+            for (double v : x_weights) xw_n2 += v * v;
+            const double xw_norm = std::sqrt(xw_n2);
+            for (double& v : x_weights) v /= xw_norm;
+        }
         std::fill(x_weights_old.begin(), x_weights_old.end(), 100.0);
-        for (int it = 0; it < max_iter; ++it) {
+        for (int it = 0; q == 1 && it < max_iter; ++it) {
             // x_weights = X.T @ y_score / (y_score . y_score)
             double ys_ss = 0.0;
             for (double v : y_score) ys_ss += v * v;
@@ -477,6 +552,7 @@ void simple_nipals(std::vector<double> xk,
             coefficients[f * q + c] = s;
         }
     }
+    return N4M_OK;
 }
 
 // SIMPLS in centered space. Builds the regression
@@ -1389,71 +1465,34 @@ n4m_status_t fit_weighted_pls(Context& ctx,
     const std::size_t p = static_cast<std::size_t>(X.cols);
     const std::size_t q = static_cast<std::size_t>(Y.cols);
 
-    // Weighted means.
-    double total_w = 0.0;
-    for (double w : sample_weights) total_w += w;
-    out.x_mean.assign(p, 0.0);
-    out.y_mean.assign(q, 0.0);
-    for (std::size_t r = 0; r < n; ++r) {
-        const double w = sample_weights[r];
-        for (std::size_t f = 0; f < p; ++f)
-            out.x_mean[f] += w * X_buf[r * p + f];
-        for (std::size_t target = 0; target < q; ++target)
-            out.y_mean[target] += w * Y_buf[r * q + target];
-    }
-    for (double& v : out.x_mean) v /= total_w;
-    for (double& v : out.y_mean) v /= total_w;
-    // Scale rows by sqrt(w) after centering.
+    // Weighted PLS: centre with the weighted means (center_* flags), scale
+    // with the weighted standard deviations (scale_* flags), multiply each
+    // row by sqrt(w) and fit PLS to that design with no further centring.
+    // Predictions are y_mean + (x - x_mean) B. At full rank this is weighted
+    // least squares, and unit weights give the PLS regression model.
+    std::vector<double> x_scale, y_scale;
+    center_scale_columns(X_buf, n, p, sample_weights.data(), cfg.center_x != 0,
+                         cfg.scale_x != 0, out.x_mean, x_scale);
+    center_scale_columns(Y_buf, n, q, sample_weights.data(), cfg.center_y != 0,
+                         cfg.scale_y != 0, out.y_mean, y_scale);
     for (std::size_t r = 0; r < n; ++r) {
         const double sw = std::sqrt(sample_weights[r]);
-        for (std::size_t f = 0; f < p; ++f) {
-            X_buf[r * p + f] = sw * (X_buf[r * p + f] - out.x_mean[f]);
-        }
-        for (std::size_t target = 0; target < q; ++target) {
-            Y_buf[r * q + target] = sw * (Y_buf[r * q + target] -
-                                          out.y_mean[target]);
-        }
-    }
-    // Re-center the sqrt(w)-prescaled buffers so they have zero column
-    // mean. This mirrors what sklearn's PLSRegression(scale=False) does
-    // internally (it always re-centers before running the algorithm), so
-    // the regression coefficients produced here match those of the
-    // canonical Python reference (sklearn on sqrt(w)-prescaled centered
-    // data). The reported x_mean / y_mean stay as the weighted means so
-    // predictions = y_mean + (X - x_mean) @ coef remain unchanged.
-    {
-        std::vector<double> Xs_mean(p, 0.0);
-        std::vector<double> Ys_mean(q, 0.0);
-        const double inv_n = 1.0 / static_cast<double>(n);
-        for (std::size_t r = 0; r < n; ++r) {
-            for (std::size_t f = 0; f < p; ++f)
-                Xs_mean[f] += X_buf[r * p + f];
-            for (std::size_t target = 0; target < q; ++target)
-                Ys_mean[target] += Y_buf[r * q + target];
-        }
-        for (double& v : Xs_mean) v *= inv_n;
-        for (double& v : Ys_mean) v *= inv_n;
-        for (std::size_t r = 0; r < n; ++r) {
-            for (std::size_t f = 0; f < p; ++f)
-                X_buf[r * p + f] -= Xs_mean[f];
-            for (std::size_t target = 0; target < q; ++target)
-                Y_buf[r * q + target] -= Ys_mean[target];
-        }
+        for (std::size_t f = 0; f < p; ++f) X_buf[r * p + f] *= sw;
+        for (std::size_t target = 0; target < q; ++target) Y_buf[r * q + target] *= sw;
     }
     const std::size_t a = std::min<std::size_t>(
         static_cast<std::size_t>(cfg.n_components),
         std::min(n - 1, p));
     std::vector<double> coefs;
-    // Default solver for weighted PLS is NIPALS (matches sklearn's
-    // PLSRegression on the sqrt(w)-prescaled centered data, which is the
-    // canonical Python reference). SIMPLS remains available as an opt-in
-    // via cfg.solver = N4M_SOLVER_SIMPLS for users who prefer it.
+    // NIPALS (default) and SIMPLS coincide for one response; for several,
+    // NIPALS gives the exact NIPALS PLS2 directions.
     if (cfg.solver == N4M_SOLVER_SIMPLS) {
         status = simple_simpls(ctx, X_buf, Y_buf, n, p, q, a, coefs, nullptr);
-        if (status != N4M_OK) return status;
     } else {
-        simple_nipals(X_buf, Y_buf, n, p, q, a, coefs);
+        status = simple_nipals(ctx, X_buf, Y_buf, n, p, q, a, coefs);
     }
+    if (status != N4M_OK) return status;
+    unscale_coefficients(coefs, p, q, x_scale, y_scale);
     out.coefficients = std::move(coefs);
     out.n_features = static_cast<std::int32_t>(p);
     out.n_targets = static_cast<std::int32_t>(q);
@@ -1897,79 +1936,35 @@ n4m_status_t fit_ridge_pls(Context& ctx,
     const std::size_t n = static_cast<std::size_t>(X.rows);
     const std::size_t p = static_cast<std::size_t>(X.cols);
     const std::size_t q = static_cast<std::size_t>(Y.cols);
-    column_means(X_buf, n, p, out.x_mean);
-    subtract_means(X_buf, n, p, out.x_mean);
-    column_means(Y_buf, n, q, out.y_mean);
-    subtract_means(Y_buf, n, q, out.y_mean);
+    // Ridge PLS: centre and scale X and Y as the flags declare, append
+    // sqrt(lambda) I_p rows to X and zero rows to Y, and fit PLS to that
+    // augmented design as it stands (no further centring), so every solver
+    // computes the same estimator for one response. The penalty acts on the
+    // scaled predictors.
+    std::vector<double> x_scale, y_scale;
+    center_scale_columns(X_buf, n, p, nullptr, cfg.center_x != 0, cfg.scale_x != 0,
+                         out.x_mean, x_scale);
+    center_scale_columns(Y_buf, n, q, nullptr, cfg.center_y != 0, cfg.scale_y != 0,
+                         out.y_mean, y_scale);
     const std::size_t a = std::min<std::size_t>(
         static_cast<std::size_t>(cfg.n_components),
         std::min(n - 1, p));
-    // Honour cfg.solver: NIPALS replicates sklearn's PLSRegression on the
-    // augmented (X, Y) matrices (this is the canonical reference and is
-    // required for bit-exact parity); SIMPLS is the historical default.
-    const bool use_nipals = (cfg.solver == N4M_SOLVER_NIPALS);
+    const std::size_t rows = ridge_lambda > 0.0 ? n + p : n;
     if (ridge_lambda > 0.0) {
+        X_buf.resize(rows * p, 0.0);
+        Y_buf.resize(rows * q, 0.0);
         const double aug = std::sqrt(ridge_lambda);
-        std::vector<double> X_aug((n + p) * p, 0.0);
-        std::vector<double> Y_aug((n + p) * q, 0.0);
-        for (std::size_t r = 0; r < n; ++r) {
-            for (std::size_t f = 0; f < p; ++f) {
-                X_aug[r * p + f] = X_buf[r * p + f];
-            }
-            for (std::size_t target = 0; target < q; ++target) {
-                Y_aug[r * q + target] = Y_buf[r * q + target];
-            }
-        }
-        for (std::size_t f = 0; f < p; ++f) {
-            X_aug[(n + f) * p + f] = aug;
-        }
-        if (use_nipals) {
-            // Mirror sklearn's PLSRegression(scale=False).fit(Xc_aug, Yc_aug):
-            // it re-centers the augmented matrix before running NIPALS. We
-            // delegate to fit_pls_regression_nipals on the augmented data
-            // (which centers + fits) and then keep the original
-            // pre-augmentation means for the predict path so the reference
-            // formula y_mean + (X - x_mean) @ coef matches bit-for-bit.
-            n4m_matrix_view_t Xv{};
-            Xv.dtype = N4M_DTYPE_F64;
-            Xv.rows = static_cast<std::int64_t>(n + p);
-            Xv.cols = static_cast<std::int64_t>(p);
-            Xv.row_stride = static_cast<std::int64_t>(p);
-            Xv.col_stride = 1;
-            Xv.data = X_aug.data();
-            n4m_matrix_view_t Yv{};
-            Yv.dtype = N4M_DTYPE_F64;
-            Yv.rows = static_cast<std::int64_t>(n + p);
-            Yv.cols = static_cast<std::int64_t>(q);
-            Yv.row_stride = static_cast<std::int64_t>(q);
-            Yv.col_stride = 1;
-            Yv.data = Y_aug.data();
-            Config inner_cfg = cfg;
-            inner_cfg.algorithm = N4M_ALGO_PLS_REGRESSION;
-            inner_cfg.solver = N4M_SOLVER_NIPALS;
-            inner_cfg.deflation = N4M_DEFLATION_REGRESSION;
-            inner_cfg.n_components = static_cast<std::int32_t>(a);
-            inner_cfg.center_x = 1;
-            inner_cfg.scale_x = 0;
-            inner_cfg.center_y = 1;
-            inner_cfg.scale_y = 0;
-            inner_cfg.store_scores = 0;
-            std::unique_ptr<Model> inner_model;
-            status = fit_pls_regression_nipals(ctx, inner_cfg, Xv, Yv, inner_model);
-            if (status != N4M_OK) return status;
-            out.coefficients = std::move(inner_model->coefficients);
-        } else {
-            std::vector<double> coefs;
-            status = simple_simpls(ctx, X_aug, Y_aug, n + p, p, q, a, coefs, nullptr);
-            if (status != N4M_OK) return status;
-            out.coefficients = std::move(coefs);
-        }
-    } else {
-        std::vector<double> coefs;
-        status = simple_simpls(ctx, X_buf, Y_buf, n, p, q, a, coefs, nullptr);
-        if (status != N4M_OK) return status;
-        out.coefficients = std::move(coefs);
+        for (std::size_t f = 0; f < p; ++f) X_buf[(n + f) * p + f] = aug;
     }
+    std::vector<double> coefs;
+    if (cfg.solver == N4M_SOLVER_SIMPLS) {
+        status = simple_simpls(ctx, X_buf, Y_buf, rows, p, q, a, coefs, nullptr);
+    } else {
+        status = simple_nipals(ctx, X_buf, Y_buf, rows, p, q, a, coefs);
+    }
+    if (status != N4M_OK) return status;
+    unscale_coefficients(coefs, p, q, x_scale, y_scale);
+    out.coefficients = std::move(coefs);
     out.n_features = static_cast<std::int32_t>(p);
     out.n_targets = static_cast<std::int32_t>(q);
     out.n_components = static_cast<std::int32_t>(a);

@@ -14,9 +14,10 @@ What each R program is, read from its source and measured on the archived inputs
   Y (ridge 1e-6) is R code of the harness. ``pls::simpls.fit`` alone predicts 5 to 27 % differently.
 * ``FusedSparsePLS``: ``pls::simpls.fit`` fits Y on X. The one-group soft threshold and the four neighbour-averaging
   passes are R code of the harness. ``pls::simpls.fit`` alone predicts 17 to 57 % differently.
-* ``KernelPLS``: ``kernlab::kernelMatrix`` and ``pls::plsr``. The centring of the training and cross Gram matrices, the
-  unit RBF diagonal and the single-component rule for an identity Gram matrix are R code of the harness. The estimator is
-  ordinary PLS with the centred Gram matrix as the design, which is what Methods computes. It is not the Rosipal and
+* ``KernelPLS``: ``kernlab::kernelMatrix`` and ``pls::plsr(method = "simpls")``. The centring of the training and cross
+  Gram matrices, the unit RBF diagonal and the single-component rule for an identity Gram matrix are R code of the
+  harness. The estimator is SIMPLS with the centred Gram matrix as the design, which is what Methods computes (for one
+  response every ``plsr`` algorithm gives the same fit; for several responses the default ``kernelpls`` does not). It is not the Rosipal and
   Trejo (2001) algorithm, which the independent R implementation ``bigPLSR::pls_fit(algorithm = "rkhs")`` computes and
   which predicts 14 to 40 % differently on every scope whose Gram matrix is not saturated
   (``benchmarks/cross_binding/kernel_pls_controls.py`` reproduces both estimators).
@@ -129,8 +130,8 @@ SCOPES = {
         "models.pls.kernel", "kernlab_pls_reference.KernelPLS",
         "kernlab::kernelMatrix and pls::plsr are the primitives inside the Methods qualification policy "
         "kernlab_pls_reference.KernelPLS: the centring of the training and cross Gram matrices and the single-component "
-        "rule for an identity Gram matrix are R code of the harness. The policy fits ordinary PLS with the centred Gram "
-        "matrix as the design, the estimator Methods computes. It is not the Rosipal and Trejo (2001) algorithm, which "
+        "rule for an identity Gram matrix are R code of the harness. The policy fits SIMPLS (plsr method = \"simpls\") "
+        "with the centred Gram matrix as the design, the estimator Methods computes. It is not the Rosipal and Trejo (2001) algorithm, which "
         "the independent R implementation bigPLSR::pls_fit(algorithm = \"rkhs\") computes; the kernel PLS method page "
         "records that difference as a separate observation."),
 }

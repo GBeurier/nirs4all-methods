@@ -31,7 +31,7 @@ bindings:
     class: "ridge_pls"
     legacy_aliases: []
 publications: []
-notes: "Added in Phase-B ABI reconciliation - exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md). Python binding refined during AOM/moment product integration as a function-only linear PLS variant."
+notes: "Ridge PLS. X and Y are centred and scaled as the center_* / scale_* flags declare; sqrt(ridge_lambda) I rows are appended to X and zero rows to Y, and PLS is fitted on that augmented design without centring it again. NIPALS and SIMPLS give the same fit for one response."
 c_surface:
   - "n4m_estimators_ridge_pls_fit"
 estimator:

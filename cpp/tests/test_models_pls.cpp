@@ -340,7 +340,7 @@ void test_pcr_illconditioned() {
 // depending on the solver).
 //
 // References: scikit-learn 1.7.2 PLSRegression(n_components=3, scale=False)
-// (one target: every PLS solver; two targets: NIPALS) and PCA(n_components=3,
+// (one target: every PLS solver) and PCA(n_components=3,
 // svd_solver="full") + LinearRegression (PCR), NumPy 2.2.6, plus the analytic
 // two-target references below, all fitted on the base data and rescaled
 // analytically. scikit-learn itself is not used
@@ -367,10 +367,6 @@ constexpr double kScaleY2[kScaleN * 2] = {
 constexpr double kScalePlsCoefY1[kScaleP] = {
     0.4957614061724583, -1.381677405563282, 0.514726893875039,
     2.580185279507641, -1.2169935455968648, 2.4340614676208925};
-constexpr double kScalePlsCoefY2[kScaleP * 2] = {
-    0.4974189994656632, 2.5053049800839355, -1.280755699988794, 0.38069069715328074,
-    0.38849543933311187, -0.6375453772329983, 2.6515591799941225, -0.5923586761548153,
-    -1.2747648115664545, -0.13006086448726156, 2.4360684738591836, 0.3755339509000017};
 constexpr double kScalePcrCoefY1[kScaleP] = {
     -1.2920592892405545, -0.8219629954140479, 1.0849870020018448,
     1.2297408628741708, -1.3908828952499102, 1.37521377329476};
@@ -382,8 +378,9 @@ constexpr double kScalePcrCoefY2[kScaleP * 2] = {
 // Analytic two-target references (NumPy 2.2.6, p x q row-major): regression
 // deflation with exact dominant singular vectors of X'Y (the converged NIPALS
 // limit, shared by the kernel, orthogonal-scores, SVD, power and randomized
-// SVD solvers), and de Jong's (1993) SIMPLS. scikit-learn's default tol=1e-6
-// NIPALS stops ~5e-6 short of the former on this design.
+// SVD solvers, and of NIPALS at its default tolerance), and de Jong's (1993)
+// SIMPLS. scikit-learn's default tol=1e-6 NIPALS stops ~5e-6 short of the
+// former on this design.
 constexpr double kScaleExactCoefY2[kScaleP * 2] = {
     0.4973933947810975, 2.5052955832490746, -1.2807422950667673, 0.38070661558248864,
     0.3885082082101655, -0.6375563871303572, 2.6515308894065996, -0.59236011867862,
@@ -563,7 +560,7 @@ constexpr Units kWInv{-1, 0}, kP1{1, 0}, kQ1{0, 1}, kT0{0, 0}, kU0{0, 0};
 
 constexpr ScaleCase kScaleCases[] = {
     {"nipals y1", N4M_ALGO_PLS_REGRESSION, N4M_SOLVER_NIPALS, kScaleY1, 1, kScalePlsCoefY1, 0.0, kW0, kP0, kQ, kT1, kU1},
-    {"nipals y2", N4M_ALGO_PLS_REGRESSION, N4M_SOLVER_NIPALS, kScaleY2, 2, kScalePlsCoefY2, 0.0, kW0, kP0, kQ, kT1, kU1},
+    {"nipals y2", N4M_ALGO_PLS_REGRESSION, N4M_SOLVER_NIPALS, kScaleY2, 2, kScaleExactCoefY2, 0.0, kW0, kP0, kQ, kT1, kU1},
     {"pcr y1", N4M_ALGO_PCR, N4M_SOLVER_SVD, kScaleY1, 1, kScalePcrCoefY1, 0.0, kW0, kP0, kQ, kT1, kU1},
     {"pcr y2", N4M_ALGO_PCR, N4M_SOLVER_SVD, kScaleY2, 2, kScalePcrCoefY2, 0.0, kW0, kP0, kQ, kT1, kU1},
     {"simpls y1", N4M_ALGO_PLS_REGRESSION, N4M_SOLVER_SIMPLS, kScaleY1, 1, kScalePlsCoefY1, 0.0, kWInv, kP1, kQ1, kT0, kU0},

@@ -219,15 +219,30 @@ def test_chain_ridge_pls_external_fold_oracle(calibration):
     )
 
     def predict(train, ytrain, valid, components, penalty):
+        # Ridge PLS: PLS1 on the centred data with sqrt(penalty) I rows
+        # appended to X and zero rows to y. The augmented design is not
+        # centred again (scikit-learn would re-centre it), so the PLS1 is
+        # written out: NIPALS weights X'y, regression deflation.
         x_mean, y_mean = train.mean(axis=0), ytrain.mean()
-        augmented_x = np.vstack(
+        x_work = np.vstack(
             (train - x_mean, np.sqrt(penalty) * np.eye(train.shape[1]))
         )
-        augmented_y = np.r_[ytrain - y_mean, np.zeros(train.shape[1])]
-        model = PLSRegression(n_components=components, scale=False).fit(
-            augmented_x, augmented_y
-        )
-        return (valid - x_mean) @ model.coef_.ravel() + y_mean
+        y_work = np.r_[ytrain - y_mean, np.zeros(train.shape[1])]
+        weights, loadings, y_loadings = [], [], []
+        for _ in range(components):
+            w = x_work.T @ y_work
+            w /= np.linalg.norm(w)
+            t = x_work @ w
+            p = x_work.T @ t / (t @ t)
+            c = (y_work @ t) / (t @ t)
+            x_work = x_work - np.outer(t, p)
+            y_work = y_work - c * t
+            weights.append(w)
+            loadings.append(p)
+            y_loadings.append(c)
+        w_mat, p_mat = np.array(weights).T, np.array(loadings).T
+        coef = w_mat @ np.linalg.solve(p_mat.T @ w_mat, np.array(y_loadings))
+        return (valid - x_mean) @ coef + y_mean
 
     grid = list(product(range(2), count, penalties))
     all_oof = []

@@ -7,7 +7,8 @@ Two different estimators carry the name "kernel PLS" for a scalar response and a
   sides, ``Kc <- (I - t t') Kc (I - t t')``. It is ordinary PLS on the implicit feature matrix, so a linear kernel gives
   ordinary linear PLS. The independent R implementation ``bigPLSR::pls_fit(algorithm = "rkhs")`` computes it.
 * ``gram_design_pls1``: ordinary PLS with the ``n x n`` matrix ``Kc`` itself as the design matrix, ``t = Kc w``. This is what
-  ``pls::plsr(Y ~ Kc)`` and the Methods ``kernel_pls`` estimator compute. It is a different estimator: for one component
+  ``pls::plsr(Y ~ Kc, method = "simpls")`` and the Methods ``kernel_pls`` estimator (SIMPLS on ``Kc``) compute; for a
+  scalar response every ``plsr`` algorithm gives this fit. It is a different estimator: for one component
   its score is ``Kc^2 y`` where Rosipal and Trejo's is ``Kc y``.
 
 The two can agree when ``Kc`` is (numerically) a multiple of a projector, for example a saturated RBF Gram matrix.

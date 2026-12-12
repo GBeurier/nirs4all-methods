@@ -31,7 +31,7 @@ bindings:
     class: "weighted_pls"
     legacy_aliases: []
 publications: []
-notes: "Added in Phase-B ABI reconciliation - exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md). Python binding refined during AOM/moment product integration as a function-only linear PLS variant."
+notes: "Sample-weighted PLS. X and Y are centred with weighted means and, as the center_* / scale_* flags declare, scaled by weighted standard deviations; the rows are multiplied by sqrt(w) and PLS is fitted on that design (NIPALS by default, SIMPLS on request) without centring it again. Several responses use the exact dominant directions."
 c_surface:
   - "n4m_estimators_weighted_pls_fit"
 estimator:

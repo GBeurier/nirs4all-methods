@@ -1075,6 +1075,19 @@ enum class GramEigenSolver { kJacobi, kHouseholderQl };
 // distance of it.
 constexpr double kIterateAcceptanceFactor = 16.0;
 
+// The PLS regression solvers estimate the exact dominant direction, not the
+// point where their step test stops: a nominal tolerance such as the default
+// 1e-6 on the squared weight change leaves weights about 1e-3 away and moves
+// multi-response predictions by up to 1e-4 relative. Their accepted distance
+// is therefore capped at kConvergedDirectionAcceptance, so an iterate that
+// is not certified that close is replaced by the reference pair. The step
+// tolerance only decides when the iteration stops.
+constexpr double kConvergedDirectionAcceptance = 1e-13;
+
+[[nodiscard]] double converged_acceptance(double nominal) noexcept {
+    return std::min(nominal, kConvergedDirectionAcceptance);
+}
+
 // Dominant singular pair (unit left and right singular vectors) of a nonzero
 // cross-covariance from the Householder-QL decomposition of its smaller Gram
 // matrix (dominant_svd_pair, O(m^3) for m = min(features, targets)), on a copy
@@ -1385,7 +1398,8 @@ constexpr double kIterateAcceptanceFactor = 16.0;
             value /= right_norm;
         }
     }
-    const double acceptance = kIterateAcceptanceFactor * std::sqrt(tol);
+    const double acceptance =
+        converged_acceptance(kIterateAcceptanceFactor * std::sqrt(tol));
     if (!converged || !dominant_direction_certified(covariance, features, targets, right, false,
                                                     1.0, acceptance)) {
         std::vector<double> reference_left;
@@ -1546,7 +1560,8 @@ constexpr double kIterateAcceptanceFactor = 16.0;
             value /= right_norm;
         }
     }
-    const double acceptance = kIterateAcceptanceFactor * std::sqrt(tol);
+    const double acceptance =
+        converged_acceptance(kIterateAcceptanceFactor * std::sqrt(tol));
     if (!converged || !dominant_direction_certified(covariance, features, targets, right, false,
                                                     1.0, acceptance)) {
         std::vector<double> reference_left;
@@ -2480,7 +2495,8 @@ n4m_status_t fit_pls_regression_nipals(
             std::vector<double> reference_left;
             std::vector<double> reference_right;
             cross_covariance(xk, yk, n, p, q, covariance);
-            const double acceptance = kIterateAcceptanceFactor * std::sqrt(cfg.tol);
+            const double acceptance =
+                converged_acceptance(kIterateAcceptanceFactor * std::sqrt(cfg.tol));
             bool use_reference = false;
             if (!converged || !dominant_direction_certified(covariance, p, q, x_weights, true,
                                                             1.0, acceptance)) {
@@ -3354,7 +3370,8 @@ n4m_status_t fit_pls_regression_orthogonal_scores(
             std::vector<double> reference_right;
             std::vector<double> reference_score;
             cross_covariance(xk, yk, n, p, q, covariance);
-            const double acceptance = kIterateAcceptanceFactor * cfg.tol;
+            const double acceptance =
+                converged_acceptance(kIterateAcceptanceFactor * cfg.tol);
             bool use_reference = false;
             if (!converged ||
                 !dominant_direction_certified(covariance, p, q, x_weights, true,
@@ -3683,7 +3700,8 @@ n4m_status_t fit_pls_regression_kernel(
             std::vector<double> reference_right;
             std::vector<double> reference_score;
             cross_covariance(xk, yk, n, p, q, covariance);
-            const double acceptance = kIterateAcceptanceFactor * std::sqrt(cfg.tol);
+            const double acceptance =
+                converged_acceptance(kIterateAcceptanceFactor * std::sqrt(cfg.tol));
             bool use_reference = false;
             if (!converged ||
                 !dominant_direction_certified(covariance, p, q, x_weights, true,

@@ -505,27 +505,40 @@ class RecursivePlsSklearnReference(ReferenceAdapter):
         return out
 
 
-class WeightedPlsSklearnReference(ReferenceAdapter):
-    """Weighted PLS via sklearn on sqrt(w)-prescaled centered data.
+def _fit_uncentered_pls(X: np.ndarray, Y: np.ndarray, n_components: int):
+    """Fit scikit-learn PLS on (X, Y) without re-centring them.
 
-    Mathematically equivalent to weighted PLS: pre-multiplying centered
-    rows by sqrt(w) and running standard PLS produces the same regression
-    coefficients as weighted-least-squares PLS by construction.
+    PLSRegression always centres its input. Stacking the rows with their
+    negatives gives columns with exactly zero mean, so that centring is a
+    no-op, while X'X and X'Y only double and the coefficients are unchanged.
+    """
+    from sklearn.cross_decomposition import PLSRegression
+    est = PLSRegression(n_components=n_components, scale=False)
+    est.fit(np.vstack([X, -X]), np.vstack([Y, -Y]))
+    return est
+
+
+class WeightedPlsSklearnReference(ReferenceAdapter):
+    """Weighted PLS via sklearn on sqrt(w)-prescaled weighted-centred data.
+
+    Textbook weighted PLS: centre X and Y with the weighted means,
+    pre-multiply the rows by sqrt(w) and run PLS on that design without
+    centring it again (scikit-learn's own unweighted centring is neutralised
+    by mirrored rows, see `_fit_uncentered_pls`).
     """
 
     library_name = "scikit-learn"
     library_version = "1.4.2"
     language = "python"
     notes = ("Weighted PLS computed via sklearn PLSRegression on the "
-             "sqrt(w)-prescaled centered (X, Y). sklearn is the external "
-             "PLS engine; the row-scaling is a standard preconditioning "
-             "step that is mathematically equivalent to weighted PLS.")
+             "sqrt(w)-prescaled weighted-centred (X, Y), mirrored so that "
+             "sklearn does not re-centre the weighted design. sklearn is the "
+             "external PLS engine.")
 
     def __init__(self, n_components: int) -> None:
         self._k = n_components
 
     def fit(self, X, Y, *, sample_weights, **kwargs):
-        from sklearn.cross_decomposition import PLSRegression
         X = np.asarray(X, dtype=np.float64)
         Y = np.asarray(Y, dtype=np.float64).reshape(X.shape[0], -1)
         w = np.asarray(sample_weights, dtype=np.float64).reshape(-1)
@@ -535,8 +548,7 @@ class WeightedPlsSklearnReference(ReferenceAdapter):
         sw = np.sqrt(w)
         Xs = (X - self._x_mean) * sw[:, None]
         Ys = (Y - self._y_mean) * sw[:, None]
-        self._est = PLSRegression(n_components=self._k, scale=False)
-        self._est.fit(Xs, Ys)
+        self._est = _fit_uncentered_pls(Xs, Ys, self._k)
 
     def predict(self, X):
         X = np.asarray(X, dtype=np.float64)
@@ -546,24 +558,24 @@ class WeightedPlsSklearnReference(ReferenceAdapter):
 class RidgePlsSklearnReference(ReferenceAdapter):
     """Ridge-augmented PLS via sklearn on (X augmented with sqrt(λ)·I).
 
-    Standard data-augmentation trick: running PLS on the (n+p)×p
-    augmented X with zero-padded Y produces coefficients that minimize
-    ||Y - X·B||² + λ·||B||². sklearn provides the PLS engine.
+    Standard data-augmentation trick: PLS on the centred (n+p)×p augmented
+    X with zero-padded Y. The augmented design is not centred again
+    (scikit-learn's own centring is neutralised by mirrored rows, see
+    `_fit_uncentered_pls`). sklearn provides the PLS engine.
     """
 
     library_name = "scikit-learn"
     library_version = "1.4.2"
     language = "python"
-    notes = ("Ridge-augmented PLS via sklearn PLSRegression on the "
-             "(X aug, Y aug) matrices — standard data-augmentation trick "
-             "to fold an L2 penalty into a least-squares-style algorithm.")
+    notes = ("Ridge-augmented PLS via sklearn PLSRegression on the centred "
+             "(X aug, Y aug) matrices, mirrored so that sklearn does not "
+             "re-centre the augmented design.")
 
     def __init__(self, n_components: int, ridge_lambda: float) -> None:
         self._k = n_components
         self._lambda = ridge_lambda
 
     def fit(self, X, Y, **kwargs):
-        from sklearn.cross_decomposition import PLSRegression
         X = np.asarray(X, dtype=np.float64)
         Y = np.asarray(Y, dtype=np.float64).reshape(X.shape[0], -1)
         self._x_mean = X.mean(axis=0)
@@ -575,8 +587,7 @@ class RidgePlsSklearnReference(ReferenceAdapter):
             aug = np.sqrt(self._lambda)
             Xc = np.vstack([Xc, aug * np.eye(p)])
             Yc = np.vstack([Yc, np.zeros((p, Yc.shape[1]))])
-        self._est = PLSRegression(n_components=self._k, scale=False)
-        self._est.fit(Xc, Yc)
+        self._est = _fit_uncentered_pls(Xc, Yc, self._k)
 
     def predict(self, X):
         X = np.asarray(X, dtype=np.float64)
@@ -849,6 +860,84 @@ write.table(yhat, file='{pred_path}', sep=',', row.names=FALSE,
 """
 
 
+class PlsrRReference(RAdapter):
+    """R `pls::plsr` with an explicit algorithm and centring, unscaled.
+
+    The caller passes the design already transformed (standardised, weighted
+    or augmented); with ``center=False`` the design is used as given.
+    ``method`` is ``"kernelpls"`` (exact NIPALS PLS2 directions) or
+    ``"simpls"``.
+    """
+
+    library_name = "pls"
+    library_version = "2.8.5"
+
+    def __init__(self, n_components: int, method: str = "kernelpls",
+                 center: bool = True) -> None:
+        super().__init__()
+        if method not in ("kernelpls", "simpls"):
+            raise ValueError(f"unsupported pls::plsr method {method!r}")
+        self._k = int(n_components)
+        self._method = method
+        self._center = bool(center)
+        self.notes = (f"R pls::plsr(method='{method}', scale=FALSE, "
+                      f"center={'TRUE' if center else 'FALSE'}).")
+
+    def _r_script(self, x_path, y_path, pred_path, x_predict_path, n, p, q):
+        center = "TRUE" if self._center else "FALSE"
+        return f"""
+stopifnot(packageVersion('pls') == package_version('{self.library_version}'))
+suppressMessages(library(pls))
+X <- as.matrix(read.csv('{x_path}', header=FALSE))
+Y <- as.matrix(read.csv('{y_path}', header=FALSE))
+Xp <- as.matrix(read.csv('{x_predict_path}', header=FALSE))
+fit <- pls::plsr(Y ~ X, ncomp={self._k}, method='{self._method}', scale=FALSE,
+                 center={center}, validation='none')
+pred <- matrix(predict(fit, newdata=list(X=Xp), ncomp={self._k}), nrow=nrow(Xp))
+write.table(pred, file='{pred_path}', sep=',', row.names=FALSE, col.names=FALSE)
+"""
+
+
+class MissingAwareNipalsMixOmicsReference(RAdapter):
+    """R mixOmics::pls NIPALS that skips missing X cells.
+
+    Rows with a missing response are dropped before the fit (complete-case
+    responses); missing X cells stay missing and NIPALS skips them
+    (mixOmics `pls`, regression mode, unscaled, iterated to convergence).
+    """
+
+    library_name = "mixOmics"
+    library_version = "6.26.0"
+    notes = ("R mixOmics::pls(mode='regression', scale=FALSE, tol=1e-14, "
+             "max.iter=1000) on the rows with an observed response; NIPALS "
+             "skips the missing X cells.")
+
+    def __init__(self, n_components: int) -> None:
+        super().__init__()
+        self._k = int(n_components)
+
+    def fit(self, X, Y, **kwargs):
+        X = np.asarray(X, dtype=np.float64)
+        Y = np.asarray(Y, dtype=np.float64).reshape(X.shape[0], -1)
+        observed = np.all(np.isfinite(Y), axis=1)
+        super().fit(X[observed], Y[observed], **kwargs)
+
+    def _r_script(self, x_path, y_path, pred_path, x_predict_path, n, p, q):
+        return f"""
+stopifnot(packageVersion('mixOmics') == package_version('{self.library_version}'))
+suppressPackageStartupMessages(library(mixOmics))
+X <- as.matrix(read.csv('{x_path}', header=FALSE, na.strings='nan'))
+Y <- as.matrix(read.csv('{y_path}', header=FALSE))
+Xp <- as.matrix(read.csv('{x_predict_path}', header=FALSE, na.strings='nan'))
+colnames(X) <- colnames(Xp) <- paste0('x', seq_len(ncol(X)))
+colnames(Y) <- paste0('y', seq_len(ncol(Y)))
+fit <- mixOmics::pls(X, Y, ncomp={self._k}, mode='regression', scale=FALSE,
+                     max.iter=1000, tol=1e-14)
+pred <- matrix(predict(fit, newdata=Xp)$predict[, , {self._k}], nrow=nrow(Xp))
+write.table(pred, file='{pred_path}', sep=',', row.names=FALSE, col.names=FALSE)
+"""
+
+
 class SparsePlsDaRReference(RAdapter):
     """R `spls::splsda` — sparse PLS for discriminant analysis.
 
@@ -1069,6 +1158,9 @@ def _weighted_pls_pls4all(ctx, cfg, X, Y, *, n_components, **kwargs):
     cfg.n_components = n_components
     cfg.center_x = True
     cfg.center_y = True
+    # The reference is unscaled weighted PLS; the catalog default scales.
+    cfg.scale_x = False
+    cfg.scale_y = False
     weights = kwargs["sample_weights"]
     return pls4all.weighted_pls_fit(ctx, cfg, X, Y, weights)
 
@@ -1094,15 +1186,16 @@ def _robust_pls_pls4all(ctx, cfg, X, Y, *, n_components, huber_k,
 def _ridge_pls_pls4all(ctx, cfg, X, Y, *, n_components, ridge_lambda, **_):
     import pls4all
     cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-    # NIPALS matches sklearn's PLSRegression bit-for-bit on the
-    # (X, Y) augmentation trick used by the canonical reference; SIMPLS on the
-    # same augmented matrix accumulates a different FP reduction order and
-    # diverges by ~1e-3 on small matrices.
+    # PLS on the centred design augmented with sqrt(lambda) I rows, without
+    # re-centring it; NIPALS and SIMPLS give the same fit for one response.
     cfg.solver = pls4all.Solver.NIPALS
     cfg.deflation = pls4all.Deflation.REGRESSION
     cfg.n_components = n_components
     cfg.center_x = True
     cfg.center_y = True
+    # The reference is unscaled ridge PLS; the catalog default scales.
+    cfg.scale_x = False
+    cfg.scale_y = False
     return pls4all.ridge_pls_fit(ctx, cfg, X, Y, ridge_lambda=ridge_lambda)
 
 
@@ -5637,8 +5730,11 @@ class _KernelPlsKernlabReference(RAdapter):
     """Kernel PLS via `kernlab::kernelMatrix` + `pls::plsr` on the
     centered kernel matrix.
 
-    The Methods estimator is ordinary PLS (NIPALS / SIMPLS) with the
-    centred kernel matrix K = Φ(X)Φ(X)^T as the design. It is not the
+    The Methods estimator is SIMPLS with the centred kernel matrix
+    K = Φ(X)Φ(X)^T as the design, so the reference is
+    `plsr(method = "simpls")`. For one response every `plsr` algorithm gives
+    the same fit; for several responses the default `kernelpls` (NIPALS
+    PLS2 directions) differs from SIMPLS. It is not the
     kernel PLS of Rosipal & Trejo (2001), which scores with t = K u and
     deflates K on both sides. The two can agree when K is a projector.
     kernlab provides the kernel matrix; pls provides the latent
@@ -5649,7 +5745,7 @@ class _KernelPlsKernlabReference(RAdapter):
     library_name = "kernlab+pls"
     library_version = "0.9.33+2.8.5"
     notes = ("R `kernlab::kernelMatrix` (RBF/poly/sigmoid) + "
-             "`pls::plsr` on the centered kernel matrix. A saturated "
+             "`pls::plsr(method='simpls')` on the centered kernel matrix. A saturated "
              "identity Gram matrix has a single response Krylov direction "
              "for scalar Y.")
 
@@ -5711,7 +5807,7 @@ K_test_c <- K_test - matrix(1/n, nrow(K_test), n) %*% K_train -
 # from plsr would fit floating-point residuals with vanishing scores.
 k <- if (ncol(Y) == 1L && all(K_train == diag(n))) 1L else {self._k}
 df <- data.frame(Y=I(Y), K=I(K_c))
-fit <- plsr(Y ~ K, data=df, ncomp=k, scale=FALSE)
+fit <- plsr(Y ~ K, data=df, ncomp=k, scale=FALSE, method='simpls')
 pred <- predict(fit, ncomp=k,
                 newdata=data.frame(K=I(K_test_c)))
 if (is.null(dim(pred))) pred <- matrix(pred, ncol=1)

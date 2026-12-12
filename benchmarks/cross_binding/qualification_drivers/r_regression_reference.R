@@ -142,7 +142,8 @@ fit_reference <- function(options, affine, X, Y, draws) {
       J <- matrix(1 / n, n, n)
       K_c <- K - J %*% K - K %*% J + J %*% K %*% J
       k <- if (ncol(Y) == 1L && all(K == diag(n))) 1L else k
-      fit <- pls::plsr(y ~ x, data = data.frame(y = I(Y), x = I(K_c)), ncomp = k, scale = FALSE)
+      fit <- pls::plsr(y ~ x, data = data.frame(y = I(Y), x = I(K_c)), ncomp = k,
+                       scale = FALSE, method = "simpls")
       list(fit = fit, k = k, X = X, K = K, kernel = kernel, J = J)
     },
     stop("No R reference operation for ", options$symbol, call. = FALSE))

@@ -14,6 +14,44 @@ import numpy as np
 from scipy.signal import savgol_filter
 from scipy.special import betaincinv
 from sklearn.cross_decomposition import PLSRegression
+from sklearn.cross_decomposition import _pls as _sklearn_pls
+
+# Several-response NIPALS at its converged limit. scikit-learn stops the inner
+# power iteration once the squared weight change drops below `tol` (default
+# 1e-6), short of the exact dominant singular vectors of X'Y that libn4m
+# computes. The converged fixed point is the dominant left singular vector of
+# X'Y as X weights, with the NIPALS (mode A) Y weights Y't / t't. One response
+# keeps scikit-learn's own step, which is exact after one iteration.
+def _converged_power_method(
+    X: np.ndarray, Y: np.ndarray, mode: str = "A", max_iter: int = 500,
+    tol: float = 1e-06, norm_y_weights: bool = False,
+) -> tuple[np.ndarray, np.ndarray, int]:
+    if Y.shape[1] == 1 or mode != "A" or norm_y_weights:
+        return _sklearn_power_method(X, Y, mode, max_iter, tol, norm_y_weights)
+    left, _singular_values, _right = np.linalg.svd(X.T @ Y, full_matrices=False)
+    x_weights = left[:, 0].copy()
+    x_score = X @ x_weights
+    y_weights = (Y.T @ x_score) / float(x_score @ x_score)
+    return x_weights, y_weights, 1
+
+
+_sklearn_power_method = _sklearn_pls._get_first_singular_vectors_power_method
+
+
+def _converged_pls(**kwargs: Any) -> PLSRegression:
+    """Return a ``PLSRegression`` whose fit runs NIPALS to its converged limit."""
+    return _ConvergedPLSRegression(**kwargs)
+
+
+class _ConvergedPLSRegression(PLSRegression):
+    """``PLSRegression`` with converged several-response NIPALS directions."""
+
+    def fit(self, X: Any, Y: Any) -> "_ConvergedPLSRegression":  # type: ignore[override]
+        _sklearn_pls._get_first_singular_vectors_power_method = _converged_power_method
+        try:
+            return super().fit(X, Y)
+        finally:
+            _sklearn_pls._get_first_singular_vectors_power_method = _sklearn_power_method
 
 
 def _flatten_rowmajor(arr: np.ndarray) -> list[float]:
@@ -1002,7 +1040,7 @@ def _pls_lda_expected(
     y = np.asarray(labels, dtype=np.int32).reshape(-1)
     dummy = np.zeros((y.size, int(n_classes)), dtype=np.float64)
     dummy[np.arange(y.size), y] = 1.0
-    pls = PLSRegression(n_components=int(n_components), scale=True, max_iter=500, tol=1e-6)
+    pls = _converged_pls(n_components=int(n_components), scale=True)
     pls.fit(X, dummy)
     scores = pls._x_scores.astype(np.float64, copy=False)
 
@@ -1144,7 +1182,7 @@ def _pls_logistic_expected(
     y = np.asarray(labels, dtype=np.int32).reshape(-1)
     dummy = np.zeros((y.size, int(n_classes)), dtype=np.float64)
     dummy[np.arange(y.size), y] = 1.0
-    pls = PLSRegression(n_components=int(n_components), scale=True, max_iter=500, tol=1e-6)
+    pls = _converged_pls(n_components=int(n_components), scale=True)
     pls.fit(X, dummy)
     scores = pls._x_scores.astype(np.float64, copy=False)
     intercepts, coefficients, logits, probabilities, predictions = _fit_baseline_multinomial_logistic(
@@ -1227,7 +1265,7 @@ def _mb_pls_expected(
     if Y.ndim == 1:
         Y = Y.reshape(-1, 1)
     transformed, means, scales, feature_weights, block_weights = _mb_pls_transform(X, block_sizes)
-    model = PLSRegression(n_components=int(n_components), scale=False, max_iter=500, tol=1e-6)
+    model = _converged_pls(n_components=int(n_components), scale=False)
     model.fit(transformed, Y)
     coef = model.coef_.astype(np.float64, copy=False)
     if coef.shape == (Y.shape[1], X.shape[1]):
@@ -1393,7 +1431,7 @@ def _variable_importance_expected(
     Y = np.asarray(Y, dtype=np.float64)
     if Y.ndim == 1:
         Y = Y.reshape(-1, 1)
-    model = PLSRegression(n_components=n_components, scale=True, max_iter=500, tol=1e-6)
+    model = _converged_pls(n_components=n_components, scale=True)
     model.fit(X, Y)
 
     T = model._x_scores.astype(np.float64, copy=False)
@@ -1445,7 +1483,7 @@ def _variable_selection_expected(
     vip = np.asarray(base["vip"]["values"], dtype=np.float64)
     selectivity_ratio = np.asarray(base["selectivity_ratio"]["values"], dtype=np.float64)
 
-    model = PLSRegression(n_components=n_components, scale=True, max_iter=500, tol=1e-6)
+    model = _converged_pls(n_components=n_components, scale=True)
     model.fit(X, Y)
     W = model.x_weights_.astype(np.float64, copy=False)
     P = model.x_loadings_.astype(np.float64, copy=False)
@@ -1523,7 +1561,7 @@ def _interval_selection_expected(
         for train, test in folds:
             train_index = np.asarray(train, dtype=np.int64)
             test_index = np.asarray(test, dtype=np.int64)
-            model = PLSRegression(n_components=n_components, scale=True, max_iter=500, tol=1e-6)
+            model = _converged_pls(n_components=n_components, scale=True)
             model.fit(X[train_index, start:stop], Y[train_index])
             fold_predictions = model.predict(X[test_index, start:stop]).astype(np.float64, copy=False)
             if fold_predictions.ndim == 1:
@@ -1598,7 +1636,7 @@ def _bipls_cv_rmse(X: np.ndarray,
     for train, test in folds:
         train_index = np.asarray(train, dtype=np.int64)
         test_index = np.asarray(test, dtype=np.int64)
-        model = PLSRegression(n_components=n_components, scale=True, max_iter=500, tol=1e-6)
+        model = _converged_pls(n_components=n_components, scale=True)
         model.fit(X_active[train_index], Y[train_index])
         fold_predictions = model.predict(X_active[test_index]).astype(np.float64, copy=False)
         if fold_predictions.ndim == 1:
@@ -1801,7 +1839,7 @@ def _coefficient_stability_expected(
     coefficients: list[np.ndarray] = []
     for train, _test in folds:
         train_index = np.asarray(train, dtype=np.int64)
-        model = PLSRegression(n_components=n_components, scale=True, max_iter=500, tol=1e-6)
+        model = _converged_pls(n_components=n_components, scale=True)
         model.fit(X[train_index], Y[train_index])
         coefficients.append(_pls_original_scale_coefficients(model))
     coef_stack = np.stack(coefficients, axis=0)
@@ -2003,7 +2041,7 @@ def _emcuve_expected(
 def _pls_coefficient_scores(X: np.ndarray,
                             Y: np.ndarray,
                             n_components: int) -> np.ndarray:
-    model = PLSRegression(n_components=int(n_components), scale=True, max_iter=500, tol=1e-6)
+    model = _converged_pls(n_components=int(n_components), scale=True)
     model.fit(X, Y)
     coefficients = _pls_original_scale_coefficients(model)
     return np.max(np.abs(coefficients), axis=1).astype(np.float64)
@@ -2093,7 +2131,7 @@ def _spa_selection_expected(
     if Y.ndim == 1:
         Y = Y.reshape(-1, 1)
 
-    model = PLSRegression(n_components=n_components, scale=True, max_iter=500, tol=1e-6)
+    model = _converged_pls(n_components=n_components, scale=True)
     model.fit(X, Y)
     coefficients = _pls_original_scale_coefficients(model)
     coefficient_scores = np.max(np.abs(coefficients), axis=1)
@@ -2164,7 +2202,7 @@ def _pls_coefficient_scores(
     Y: np.ndarray,
     n_components: int,
 ) -> np.ndarray:
-    model = PLSRegression(n_components=int(n_components), scale=True, max_iter=500, tol=1e-6)
+    model = _converged_pls(n_components=int(n_components), scale=True)
     model.fit(np.asarray(X, dtype=np.float64), np.asarray(Y, dtype=np.float64))
     coefficients = _pls_original_scale_coefficients(model)
     return np.max(np.abs(coefficients), axis=1)
@@ -2184,7 +2222,7 @@ def _kfold_pls_rmse(
     for train, test in _validation_folds("kfold", X.shape[0], n_splits):
         train_index = np.asarray(train, dtype=np.int64)
         test_index = np.asarray(test, dtype=np.int64)
-        model = PLSRegression(n_components=int(n_components), scale=True, max_iter=500, tol=1e-6)
+        model = _converged_pls(n_components=int(n_components), scale=True)
         model.fit(X[train_index], Y[train_index])
         fold_predictions = model.predict(X[test_index]).astype(np.float64, copy=False)
         if fold_predictions.ndim == 1:
@@ -3278,7 +3316,7 @@ def _t2_selection_expected(
     Y = np.asarray(Y, dtype=np.float64)
     if Y.ndim == 1:
         Y = Y.reshape(-1, 1)
-    model = PLSRegression(n_components=n_components, scale=True, max_iter=500, tol=1e-6)
+    model = _converged_pls(n_components=n_components, scale=True)
     model.fit(X, Y)
     W = model.x_weights_.astype(np.float64, copy=False)
     p_features, p_components = W.shape
@@ -3523,7 +3561,7 @@ def _component_coefficients_expected(
     Y = np.asarray(Y, dtype=np.float64)
     if Y.ndim == 1:
         Y = Y.reshape(-1, 1)
-    model = PLSRegression(n_components=n_components, scale=True, max_iter=500, tol=1e-6)
+    model = _converged_pls(n_components=n_components, scale=True)
     model.fit(X, Y)
 
     W = model.x_weights_.astype(np.float64, copy=False)
@@ -3802,7 +3840,7 @@ def _cross_validation_expected(
     for train, test in folds:
         train_index = np.asarray(train, dtype=np.int64)
         test_index = np.asarray(test, dtype=np.int64)
-        model = PLSRegression(n_components=n_components, scale=True, max_iter=500, tol=1e-6)
+        model = _converged_pls(n_components=n_components, scale=True)
         model.fit(X[train_index], Y[train_index])
         fold_predictions = model.predict(X[test_index]).astype(np.float64, copy=False)
         if fold_predictions.ndim == 1:
@@ -3900,7 +3938,7 @@ def _component_cv_expected(
                                                    X[test_index],
                                                    n_components)
             elif solver == "nipals":
-                model = PLSRegression(n_components=n_components, scale=True, max_iter=500, tol=1e-6)
+                model = _converged_pls(n_components=n_components, scale=True)
                 model.fit(X[train_index], Y[train_index])
                 fold_predictions = model.predict(X[test_index]).astype(np.float64, copy=False)
             else:
@@ -3948,7 +3986,8 @@ def _power_pls_expected(X: np.ndarray, Y: np.ndarray, n_components: int) -> dict
     eps = np.finfo(np.float64).eps
 
     for comp in range(K):
-        x_weights, y_weights = _dominant_svd_pair_power(Xk.T @ Yk)
+        # The converged limit of singular-pair power iteration.
+        x_weights, y_weights = _dominant_svd_pair(Xk.T @ Yk)
         t = Xk @ x_weights
         t_ss = float(t @ t)
         if t_ss <= eps:
@@ -4013,9 +4052,9 @@ def _randomized_svd_pls_expected(
     eps = np.finfo(np.float64).eps
 
     for comp in range(K):
-        x_weights, y_weights = _dominant_svd_pair_randomized(
-            Xk.T @ Yk, seed=random_seed, component=comp
-        )
+        # The converged limit of the seeded singular-pair iteration, which
+        # does not depend on the start vector.
+        x_weights, y_weights = _dominant_svd_pair(Xk.T @ Yk)
         t = Xk @ x_weights
         t_ss = float(t @ t)
         if t_ss <= eps:
@@ -4255,6 +4294,15 @@ def _kernel_pls_expected(X: np.ndarray, Y: np.ndarray, n_components: int) -> dic
 
         if not converged:
             raise RuntimeError(f"kernel PLS iteration failed to converge at component {comp}")
+        if n_targets > 1:
+            # Converged limit: the dominant left singular vector of X'Y, with
+            # unit-norm X scores.
+            direction, _right = _dominant_svd_pair(Xk.T @ Yk)
+            raw_t = Xk @ direction
+            raw_norm = np.linalg.norm(raw_t)
+            t = raw_t / raw_norm
+            x_weights = direction / raw_norm
+            q_load = (Yk.T @ t) / float(t @ t)
 
         sign_idx = int(np.argmax(np.abs(x_weights)))
         if x_weights[sign_idx] < 0.0:
@@ -4361,6 +4409,12 @@ def _orthogonal_scores_expected(X: np.ndarray, Y: np.ndarray, n_components: int)
 
         if not converged:
             raise RuntimeError(f"orthogonal-scores iteration failed at component {comp}")
+        if q > 1:
+            # Converged limit: the dominant left singular vector of X'Y.
+            x_weights, _right = _dominant_svd_pair(Xk.T @ Yk)
+            x_score = Xk @ x_weights
+            y_load = Yk.T @ (x_score / float(x_score @ x_score))
+            y_score = (Yk @ y_load) / float(y_load @ y_load)
 
         t_ss = float(x_score @ x_score)
         p_load = Xk.T @ (x_score / t_ss)
@@ -4605,7 +4659,7 @@ def _fixture(
     n_components: int,
     tolerance_table_row: str,
 ) -> dict[str, Any]:
-    pls = PLSRegression(n_components=n_components, scale=True, max_iter=500, tol=1e-6)
+    pls = _converged_pls(n_components=n_components, scale=True)
     pls.fit(X, Y)
     return {
         "schema_version": 1,
@@ -7150,7 +7204,7 @@ def _pls_da_fixture(
     Y: np.ndarray,
     n_components: int,
 ) -> dict[str, Any]:
-    model = PLSRegression(n_components=n_components, scale=True)
+    model = _converged_pls(n_components=n_components, scale=True)
     model.fit(X, Y)
     return {
         "schema_version": 1,

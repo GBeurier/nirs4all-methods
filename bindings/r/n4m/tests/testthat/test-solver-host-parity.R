@@ -7,8 +7,10 @@ test_that("R MethodResult solver conventions match the native Python binding", {
     expected <- list(
         cppls = c(2.4782440961054117, 2.2890294509225764,
                   2.437026067885301),
-        ridge_pls = c(2.4892550678094483, 2.3107822329231467,
-                      2.4563965646520964),
+        # R pls::plsr(method = "simpls", center = FALSE) after centring
+        # the calibration data and appending the ridge and zero rows.
+        ridge_pls = c(2.4871402565440852, 2.3124032506664176,
+                      2.4566031841806821),
         continuum_regression = c(2.3604419059764936,
                                  2.250654439880409, 2.4400245161393572))
     for (method in names(expected)) {
