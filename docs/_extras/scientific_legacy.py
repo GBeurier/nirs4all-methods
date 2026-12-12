@@ -113,7 +113,12 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     ),
     "bagging_pls": (
         "Reducing variance by averaging PLS models fitted to bootstrap samples.",
-        "Bootstrap averaging does not correct systematic bias, and training cost grows with the number of estimators.",
+        r"Bootstrap averaging does not correct systematic bias, and training cost grows with the number of estimators. "
+        r"X and Y are centred once on the training means and the members are fitted on the bootstrap rows of the centred data without recentring, whereas Breiman's bagging refits the whole learner, centring included, on each bootstrap sample." "\n\n"
+        r"Reference implementations and parity. Primary reference: R `pls::simpls.fit` 2.8.5 applied to the globally centred bootstrap rows (composed from a published SIMPLS primitive). "
+        r"The bootstrap rows are recorded from scikit-learn `BaggingRegressor` (`RandomState.randint(0, n, n)` per member) and replayed through the `draws` input: 2 cells (30x12 with 10 members, 45x20 with 25 members, 9 held-out rows) agree to 6.9e-15 absolute, inside $|a-b|\le10^{-12}+10^{-10}|b|$. "
+        r"Secondary reference: scikit-learn 1.9.1 `BaggingRegressor(PLSRegression(scale=False))` on the same rows, status known divergence: it recentres every member on its bootstrap sample, and held-out predictions differ by up to 1.8e-2 (a per-member-centred PLS on the recorded rows reproduces it to 2.2e-16). "
+        r"Re-run: `python -m benchmarks.cross_binding.qualify_draws_published --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.ensembles.bagging_pls`.",
         _src("cpp/src/core/extra_pls.cpp"),
     ),
     "boosting_pls": (

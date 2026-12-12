@@ -37,7 +37,10 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "$X'_{ij}=X_{ij}+\\sigma s_i Z_{ij}$ with independent "
             "$Z_{ij}\\sim\\mathcal N(0,1)$. Thus `sigma` is a fraction of each spectrum's "
             "own spread; it is not an absolute noise standard deviation. `seed` or the "
-            "supplied PCG64 stream fixes the draw sequence."
+            "supplied PCG64 stream fixes the draw sequence: one row-major block of "
+            "standard normals, as `numpy.random.default_rng(seed).normal(0, 1, (n, p))`. "
+            "The optional `draws` input replaces it with one recorded record of $np$ "
+            "standard normals."
         ),
         "use_cases": (
             "Training-time robustness to approximately white detector or read noise when "
@@ -51,7 +54,15 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "implementation": (
             "Python role API `n4m.augmentation.noise.GaussianAdditiveNoise`; ABI 2 family "
             "`n4m_augmentation_gaussian_noise_{create,apply,destroy}`. The formula is in "
-            "`cpp/src/core/augmentation/noise/gaussian_noise.c`."
+            "`cpp/src/core/augmentation/noise/gaussian_noise.c`.\n\n"
+            "Equivalent secondary reference (an ecosystem implementation, so not an "
+            "independent primary): `GaussianAdditiveNoise` of the nirs4all Python package "
+            "1.6.1 (`variation_scope = 'sample'`, no smoothing), whose numpy `Generator.normal` "
+            "call is recorded and replayed through `draws`: 3 cells (20x50, 7x120, 40x31; "
+            "`sigma` 0.01 to 0.2) agree to 1.1e-16 absolute, inside atol 1e-12 + rtol 1e-10. "
+            "Re-run: `python -m benchmarks.cross_binding.qualify_draws_published --library "
+            "build/dev-release/cpp/src/libn4m.so --out <dir> --only "
+            "augmentation.noise.gaussian_noise`."
         ),
         "provenance": _SRC + "cpp/src/core/augmentation/noise/gaussian_noise.h; " + _BJERRUM,
     },

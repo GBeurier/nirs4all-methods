@@ -2531,7 +2531,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Statistical Computation and Simulation 73, 85–113, https://doi.org/10.1080/00949650215733; "
         "Anderson (2001), *Permutation tests for univariate or multivariate analysis of variance "
         "and regression*, Canadian Journal of Fisheries and Aquatic Sciences 58, 626–639, "
-        "https://doi.org/10.1139/f00-178.",
+        "https://doi.org/10.1139/f01-004.",
         "With Euclidean distances the PERMANOVA sums of squares are traces of projections of the "
         "centered coordinates. For a term given strata in the additive model strata + term, "
         "$SS_{term}=SS(strata+term)-SS(strata)$ is computed from the reduced normal equations "
@@ -2564,14 +2564,23 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "The ABI-2 symbols `n4m_stats_permanova` and `n4m_stats_permanova_freedman_lane` in "
         "`n4m/metrics.h` are implemented in `cpp/src/c_api/c_api_preflight.cpp` and wrapped in "
         "JS/WASM by `statsPermanova` and `statsPermanovaFreedmanLane`. Draws "
-        "reuse the PCG64 generator seeded like `numpy.random.default_rng`. "
+        "reuse the PCG64 generator seeded like `numpy.random.default_rng`; the optional "
+        "`draws` input replaces them with recorded permutations (one permutation of "
+        "$0..n-1$ per draw; within strata, one record per stratum in ascending stratum code "
+        "over the stratum's rows in ascending order). Primary reference: R vegan 2.7.3 "
+        "`adonis2` (Euclidean), whose permutation matrix is recorded and replayed: 4 cells "
+        "(unrestricted with 199 and 999 permutations, within-strata `by = 'margin'`, "
+        "Freedman–Lane `by = 'margin'`) agree on the sums of squares, R², pseudo-F, df and "
+        "p-value to 3.6e-13 absolute, inside atol 1e-12 + rtol 1e-10. Re-run: "
+        "`python -m benchmarks.cross_binding.qualify_draws_published --library "
+        "build/dev-release/cpp/src/libn4m.so --out <dir> --only diagnostics.permanova`. "
         "`parity/generators/permanova_v1.py` writes `parity/fixtures/permanova_v1.json` (NumPy "
         "least squares on full one-hot designs, scikit-bio `permanova`, NumPy permutation "
         "counts, a Freedman–Lane refit oracle), checked by `cpp/tests/test_permanova.cpp`.",
         "https://doi.org/10.1111/j.1442-9993.2001.01070.pp.x; "
         "https://doi.org/10.1890/0012-9658(2001)082[0290:FMMTCD]2.0.CO;2; "
         "https://doi.org/10.1080/00949650215733; "
-        "https://doi.org/10.1139/f00-178; "
+        "https://doi.org/10.1139/f01-004; "
         + _REPO
         + "cpp/src/c_api/c_api_preflight.cpp; "
         + _REPO

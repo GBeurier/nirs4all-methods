@@ -295,7 +295,20 @@
     "basis": "composed-primitives",
     "draws": "shared-draws"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-nirs4all-gaussianadditivenoise",
+     "language": "Python",
+     "implementation": "nirs4all GaussianAdditiveNoise",
+     "match": [
+      "nirs4all GaussianAdditiveNoise"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
+     "draws": "injection-required",
+     "note": "nirs4all 1.6.1 (PyPI) GaussianAdditiveNoise, variation_scope = 'sample', class source sha256 c33fdbb1; its numpy Generator normal call is recorded and replayed as the native draws (3 cells, max abs difference 1.1e-16). An ecosystem implementation, so not an independent primary."
+    }
+   ]
   },
   "augmentation.noise.hetero_noise": {
    "stochastic": true,
@@ -905,13 +918,30 @@
   "diagnostics.permanova": {
    "stochastic": true,
    "primary": {
-    "id": "python-numpy-least-squares-and-pcg64-permutations",
-    "language": "Python",
-    "implementation": "NumPy least squares and PCG64 permutations",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
+    "id": "r-vegan-adonis2",
+    "language": "R",
+    "implementation": "vegan::adonis2",
+    "basis": "established-package",
+    "draws": "injection-required",
+    "provenance": "R vegan 2.7.3 adonis2 (permute 0.9.10), Euclidean; the permutation matrix vegan draws for an integer permutations argument is recorded and replayed as the native draws (Anderson 2001)",
+    "match": [
+     "vegan::adonis2"
+    ]
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-numpy-least-squares-and-pcg64-permutations",
+     "language": "Python",
+     "implementation": "NumPy least squares and PCG64 permutations",
+     "match": [
+      "NumPy least squares and PCG64 permutations"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
+     "draws": "shared-draws",
+     "note": "Former primary: an independent restatement on the same seeded PCG64 permutations, kept as an analytic control."
+    }
+   ]
   },
   "diagnostics.permdisp": {
    "stochastic": true,
@@ -1298,10 +1328,10 @@
      "language": "Python",
      "implementation": "scikit-learn BaggingRegressor",
      "match": [],
-     "evidence": "registry",
+     "evidence": "campaign",
      "status": "known-divergence",
      "draws": "injection-required",
-     "divergence": "Stock BaggingRegressor with the library's bootstrap draws and per-member centering is a distinct diagnostic comparison."
+     "divergence": "On the same recorded bootstrap rows, scikit-learn 1.9.1 centers each member on its bootstrap sample, whereas the native method centers the training data once and fits every member on the globally centered rows (max prediction difference 1.8e-2)."
     }
    ]
   },

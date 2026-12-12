@@ -18,11 +18,11 @@ This generated index covers the scientific records rendered in the method pages.
 - `catalog/methods/selection.vip_spa.yaml` — SHA-256 `14c7f1c0516232a61fef621c4c0978279fe67dcf9391e757581880c8c6d85956`
 - `catalog/methods/selection.wvc.yaml` — SHA-256 `9887870ba6caf356dff5f5af8dcbabae00810482787d37777ad1b085dbdb1758`
 - `catalog/methods/selection.wvc_threshold.yaml` — SHA-256 `0580a24cc9a34718b9c38bba7ec38b87053d6720b6db1e2a6fbbc31859be0f84`
-- `docs/_extras/methods_bibliography.py` — SHA-256 `9b39fe123d072fa871cb446b98caec599d678cd1c3dec7f660aa198243fe20ae`
+- `docs/_extras/methods_bibliography.py` — SHA-256 `6ee72c9328df6c35ab6230f8a0860b0e6fb0919335c9ae3d078c1b29e442e16b`
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
-- `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `8c2ce9253e62dfc5968dc961dd2bc3fc9fd532ace3c9333d3c7032a2c3029dff`
-- `docs/_extras/scientific_legacy.py` — SHA-256 `addf2f861f205f7b6c47f6869b58c0d0f4554300e091452dede1ada529c07e88`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `0d608896344569e56911ff46d55b4d0186cc803530aaa510b00f2a5ea3b47f0b`
+- `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `6226825d94bf8e1bca081453aa6f91d2b8c8edb9b58f183936d7685f56ea5718`
+- `docs/_extras/scientific_legacy.py` — SHA-256 `df1523c188508b8d6e7ec3ef4c2b1d69f9ae1b07e6876fcfb906b9adf01b10ba`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `b02bcc59c3571a76880b54713eaa98f2ecc6573e86385ddbf25e755b8118edf9`
 
 ## References by documentation page
 
@@ -558,9 +558,9 @@ Principal-component projection under sample-covariance normalization (ddof1), wi
 
 ### [`diagnostics_permanova`](diagnostics_permanova.md) — PERMANOVA of one categorical term on Euclidean distances
 
-Anderson (2001), *A new method for non-parametric multivariate analysis of variance*, Austral Ecology 26, 32–46, https://doi.org/10.1111/j.1442-9993.2001.01070.pp.x; McArdle & Anderson (2001), *Fitting multivariate models to community data: a comment on distance-based redundancy analysis*, Ecology 82, 290–297, https://doi.org/10.1890/0012-9658(2001)082[0290:FMMTCD]2.0.CO;2; Anderson & ter Braak (2003), *Permutation tests for multi-factorial analysis of variance*, Journal of Statistical Computation and Simulation 73, 85–113, https://doi.org/10.1080/00949650215733; Anderson (2001), *Permutation tests for univariate or multivariate analysis of variance and regression*, Canadian Journal of Fisheries and Aquatic Sciences 58, 626–639, https://doi.org/10.1139/f00-178.
+Anderson (2001), *A new method for non-parametric multivariate analysis of variance*, Austral Ecology 26, 32–46, https://doi.org/10.1111/j.1442-9993.2001.01070.pp.x; McArdle & Anderson (2001), *Fitting multivariate models to community data: a comment on distance-based redundancy analysis*, Ecology 82, 290–297, https://doi.org/10.1890/0012-9658(2001)082[0290:FMMTCD]2.0.CO;2; Anderson & ter Braak (2003), *Permutation tests for multi-factorial analysis of variance*, Journal of Statistical Computation and Simulation 73, 85–113, https://doi.org/10.1080/00949650215733; Anderson (2001), *Permutation tests for univariate or multivariate analysis of variance and regression*, Canadian Journal of Fisheries and Aquatic Sciences 58, 626–639, https://doi.org/10.1139/f01-004.
 
-**Provenance:** https://doi.org/10.1111/j.1442-9993.2001.01070.pp.x; https://doi.org/10.1890/0012-9658(2001)082[0290:FMMTCD]2.0.CO;2; https://doi.org/10.1080/00949650215733; https://doi.org/10.1139/f00-178; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/fixtures/permanova_v1.json
+**Provenance:** https://doi.org/10.1111/j.1442-9993.2001.01070.pp.x; https://doi.org/10.1890/0012-9658(2001)082[0290:FMMTCD]2.0.CO;2; https://doi.org/10.1080/00949650215733; https://doi.org/10.1139/f01-004; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/fixtures/permanova_v1.json
 
 ### [`diagnostics_permdisp`](diagnostics_permdisp.md) — PERMDISP test of multivariate dispersion
 

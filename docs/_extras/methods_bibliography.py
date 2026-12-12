@@ -420,8 +420,11 @@ BIBLIOGRAPHY: dict[str, dict] = {
         ),
         "implementation": (
             "`n4m_bagging_pls_fit`. Centers the training data once, then fits "
-            "members on shared portable bootstrap draws. Independent scikit-learn "
-            "PLS1 and R SIMPLS compare the same draws."
+            "SIMPLS members on bootstrap rows of the centered data without "
+            "recentering. Seeded rows come from a portable mt19937_64 stream; the "
+            "optional `draws` input replaces them with one record of $n$ row "
+            "indices per member (the values of scikit-learn BaggingRegressor's "
+            "`RandomState.randint(0, n, n)`)."
         ),
     },
 

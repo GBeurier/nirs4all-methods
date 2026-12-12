@@ -34,6 +34,14 @@ parity:
       output: "Sum-of-squares decomposition, pseudo-F, rank or level counts, degrees of freedom, permutation draw/exceedance counts, distinct assignments and p-value."
       metric: "Atol=1e-10 for SS and pseudo-F; atol=1e-12 for log-distinct assignments and p-value; exact ranks, df and permutation counts."
       test: "bindings/python/tests/test_live_diagnostic_references.py:test_permanova_live_numpy_c_abi"
+    - id: "draws_published_reference_v1"
+      operation: "permutation_test"
+      kind: "independent_reference"
+      reference: "R vegan 2.7.3 adonis2 (permute 0.9.10), Euclidean; the permutation matrix it draws for an integer permutations argument is recorded and replayed as the draws fit input."
+      scenario: "Four seeded designs with a three-level term and a two-level group: unrestricted (199 and 999 permutations), within-strata (adonis2 by = 'margin', strata = group) and Freedman-Lane (adonis2 by = 'margin' with the group as condition)."
+      output: "Term, residual and total sums of squares, R2, pseudo-F, degrees of freedom and p-value."
+      metric: "atol 1e-12 + rtol 1e-10 (the reference-model equivalence budget)."
+      test: "benchmarks/cross_binding/tests/test_qualify_draws_published.py:test_permanova_replays_vegan_adonis2"
 bench:
   bench_id: "diagnostics.permanova"
   registry_entry: null
@@ -44,8 +52,10 @@ bindings:
     module: "n4m.metrics.diagnostics"
     class: "permanova"
     legacy_aliases: []
-publications: []
-notes: "PERMANOVA (Anderson 2001) of one categorical term on Euclidean distances between rows, optionally given strata (additive strata + term SS, the vegan adonis2 by='margin' SS for one other factor), with exact identifiable df from the connected components of the level-stratum graph a seeded within-strata Monte Carlo test (PCG64, numpy.random.default_rng parity), and n4m_stats_permanova_freedman_lane: the partial test given additive main effects of condition factors by Freedman-Lane permutation of reduced-model residuals. Reference gate: parity/generators/permanova_v1.py -> parity/fixtures/permanova_v1.json, cpp/tests/test_permanova.cpp."
+publications:
+  - "Anderson, M. J. (2001). A new method for non-parametric multivariate analysis of variance. Austral Ecology 26(1), 32-46. https://doi.org/10.1111/j.1442-9993.2001.01070.pp.x"
+  - "Anderson, M. J. (2001). Permutation tests for univariate or multivariate analysis of variance and regression. Canadian Journal of Fisheries and Aquatic Sciences 58(3), 626-639. https://doi.org/10.1139/f01-004"
+notes: "PERMANOVA (Anderson 2001) of one categorical term on Euclidean distances between rows, optionally given strata (additive strata + term SS, the vegan adonis2 by='margin' SS for one other factor), with exact identifiable df from the connected components of the level-stratum graph a seeded within-strata Monte Carlo test (PCG64, numpy.random.default_rng parity), and n4m_stats_permanova_freedman_lane: the partial test given additive main effects of condition factors by Freedman-Lane permutation of reduced-model residuals. The primary reference is R vegan adonis2: on its recorded permutation matrix the decomposition, pseudo-F and p-value agree within the equivalence budget. The optional draws fit input replaces the seeded permutations: one record per permutation (a permutation of 0..n-1; within strata, one record per stratum in ascending stratum code, permuting positions among the stratum's members in ascending row order). Reference gate: parity/generators/permanova_v1.py -> parity/fixtures/permanova_v1.json, cpp/tests/test_permanova.cpp."
 c_surface:
   - "n4m_stats_permanova"
   - "n4m_stats_permanova_freedman_lane"
@@ -56,6 +66,7 @@ estimator:
   inputs:
     labels: "required"
     groups: "optional"
+    draws: "optional"
   params:
     - name: "scheme"
       type: "enum"
@@ -66,7 +77,6 @@ estimator:
       default: 999
       min: 0
       max: 1000000
-    draws: "optional"
     - name: "seed"
       type: "int"
       default: 0

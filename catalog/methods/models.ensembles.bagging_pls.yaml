@@ -20,14 +20,24 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "draws_published_reference_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "R pls 2.8-5 simpls.fit members on the bootstrap rows recorded from scikit-learn BaggingRegressor (RandomState.randint(0, n, n) per member), replayed as the draws fit input; scikit-learn BaggingRegressor(PLSRegression(scale = False)) is measured as a known-divergence secondary."
+      scenario: "Two seeded band designs (30x12 with 2 components and 10 members, 45x20 with 3 components and 25 members) predicting 9 held-out rows."
+      output: "Predictions."
+      metric: "atol 1e-12 + rtol 1e-10 (the reference-model equivalence budget)."
+      test: "benchmarks/cross_binding/tests/test_qualify_draws_published.py:test_bagging_pls_primary_parity_and_sklearn_centering_divergence"
 bench:
   bench_id: "models.ensembles.bagging_pls"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Added in Phase-B ABI reconciliation \u2014 exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md)."
+publications:
+  - "Breiman, L. (1996). Bagging predictors. Machine Learning 24(2), 123-140. https://doi.org/10.1023/A:1018054314350"
+notes: "Bootstrap aggregation (Breiman 1996) of SIMPLS PLS regressions: X and Y are centered once on the training means, each of n_estimators members is fitted on n rows drawn with replacement from the centered data without recentering, and the prediction is the mean of the member predictions plus the training mean of Y. Unlike Breiman's bagging of the full learner (and scikit-learn BaggingRegressor), members are not recentered on their bootstrap sample. The primary reference is R pls::simpls.fit on the same bootstrap rows. Seeded draws come from a portable mt19937_64 stream; the optional draws fit input replaces them with one record of n row indices per member, in member order (the values of BaggingRegressor's RandomState.randint(0, n, n))."
 c_surface:
   - "n4m_ensemble_bagging_pls_fit"
 estimator:
@@ -37,6 +47,7 @@ estimator:
   state: "n4mm"
   inputs:
     y: "required"
+    draws: "optional"
   params:
     - name: "n_components"
       type: "int"
@@ -47,7 +58,6 @@ estimator:
       default: 50
       min: 1
     - name: "seed"
-    draws: "optional"
       type: "int"
       default: 0
       optional: true
