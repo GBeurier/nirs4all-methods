@@ -1065,10 +1065,21 @@ struct AlignState {
     std::vector<double> reference;
 };
 
+// The authors' icoshift refuses an interval of max_shift points or fewer
+// (the last, shorter interval included); so does the native.
+bool icoshift_layout_valid(const AlignState& s, std::int64_t cols) {
+    if (s.interval_size < 1 || s.max_shift < 0) return false;
+    for (const auto& band : intervals(cols, s.interval_size, s.interval_size)) {
+        if (band.second - band.first <= s.max_shift) return false;
+    }
+    return true;
+}
+
 n4m_status_t align_fit(AlignState& s, const n4m_matrix_view_t& x_v) {
     MatrixIn x;
     n4m_status_t st = require_f64_rowmajor(x_v, x);
     if (st != N4M_OK) return st;
+    if (s.interval_mode && !icoshift_layout_valid(s, x.cols)) return N4M_ERR_INVALID_ARGUMENT;
     if (!s.initial_reference.empty()) {
         if (static_cast<std::int64_t>(s.initial_reference.size()) != x.cols) {
             return N4M_ERR_SHAPE_MISMATCH;
@@ -1099,6 +1110,7 @@ n4m_status_t align_load(AlignState& s, n4m_state_reader_t* r, std::int64_t n_fea
         (!s.initial_reference.empty() && s.reference != s.initial_reference)) {
         return N4M_ERR_CORRUPT_BUFFER;
     }
+    if (s.interval_mode && !icoshift_layout_valid(s, n_features)) return N4M_ERR_INVALID_ARGUMENT;
     s.features = n_features;
     s.fitted = true;
     return N4M_OK;
@@ -1133,6 +1145,38 @@ void align_segment(const MatrixIn& x, MatrixOut& out, const AlignState& s,
     for (std::int64_t j = 0; j < hi - lo; ++j) {
         out.data[row_major(row_sz, out_cols, to_index(lo + j))] =
             shift_sample(row_ptr, hi - lo, j, best_shift);
+    }
+}
+
+// icoshift interval step (Savorani, Tomasi and Engelsen 2010; authors' icoshift
+// 3.0 with explicit intervals, integer max shift and previous-point filling).
+// For a candidate shift k in -max_shift..max_shift the score is the
+// zero-padded cross-product sum_j x[lo + j + k] * ref[lo + j] over the indices
+// inside the interval (the authors' FFT cross-correlation of the segments
+// divided by their norms, which does not change the maximiser). The first
+// maximum wins (the most negative shift on a tie; a zero segment gives
+// -max_shift). The output is y[j] = x[lo + clamp(j + k, 0, len - 1)]: the
+// content moves left for k > 0 and the vacated edge repeats the last point.
+void icoshift_segment(const MatrixIn& x, MatrixOut& out, const AlignState& s,
+                      std::int64_t row, std::int64_t lo, std::int64_t hi) {
+    const std::int64_t len = hi - lo;
+    const double* xr = x.data + row_major(to_index(row), to_index(x.cols), to_index(lo));
+    const double* ref = s.reference.data() + lo;
+    std::int64_t best_shift = -s.max_shift;
+    double best_score = -std::numeric_limits<double>::infinity();
+    for (std::int64_t k = -s.max_shift; k <= s.max_shift; ++k) {
+        double score = 0.0;
+        const std::int64_t j0 = std::max<std::int64_t>(0, -k);
+        const std::int64_t j1 = std::min<std::int64_t>(len, len - k);
+        for (std::int64_t j = j0; j < j1; ++j) score += xr[j + k] * ref[j];
+        if (score > best_score) {
+            best_score = score;
+            best_shift = k;
+        }
+    }
+    double* orow = out.data + row_major(to_index(row), to_index(out.cols), to_index(lo));
+    for (std::int64_t j = 0; j < len; ++j) {
+        orow[j] = xr[std::min<std::int64_t>(len - 1, std::max<std::int64_t>(0, j + best_shift))];
     }
 }
 
@@ -1395,7 +1439,7 @@ n4m_status_t align_transform(const AlignState& s, const n4m_matrix_view_t& x_v,
     } else if (s.interval_mode) {
         for (const auto& band : intervals(x.cols, s.interval_size, s.interval_size)) {
             for (std::int64_t row = 0; row < x.rows; ++row) {
-                align_segment(x, out, s, row, band.first, band.second);
+                icoshift_segment(x, out, s, row, band.first, band.second);
             }
         }
     } else {

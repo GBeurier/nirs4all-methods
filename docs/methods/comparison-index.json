@@ -1026,7 +1026,7 @@
     "id": "preprocessing.alignment.icoshift_align",
     "family": "preprocessing",
     "page": "pp_icoshift_align",
-    "name": "Interval correlation optimized shifting (icoshift-style)"
+    "name": "Interval correlation optimized shifting (icoshift)"
   },
   {
     "id": "preprocessing.alignment.xcorr_align",

@@ -12,7 +12,7 @@ This generated index covers the scientific records rendered in the method pages.
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `62fb0f3110f067d2b9fb787afd81354fcfe968fda13076f56b1876f3b2e1735f`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `fff26b312dc212e03486d4a5cd97fbbf3a07514802530b01561babe4217cce65`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `4bfe71f3c94700997463654fa4451e5631294caadf295056fb95b0bb0530b9b4`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `e219e5aa3b217d72bc07886c024c795dd4929542a31a71a0f82e1159f0f39bc4`
 
 ## References by documentation page
 
@@ -1048,11 +1048,11 @@ He et al. (2014), *Baseline correction for Raman spectra using an improved asymm
 
 **Provenance:** https://doi.org/10.1039/C4AY00068D; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/iasls.c
 
-### [`pp_icoshift_align`](pp_icoshift_align.md) — Interval correlation optimized shifting (icoshift-style)
+### [`pp_icoshift_align`](pp_icoshift_align.md) — Interval correlation optimized shifting (icoshift)
 
-Savorani, Tomasi & Engelsen (2010), *icoshift: A versatile tool for the rapid alignment of 1D NMR spectra*, Journal of Magnetic Resonance 202, 190–202, https://doi.org/10.1016/j.jmr.2009.11.012.
+Savorani, F., Tomasi, G. & Engelsen, S. B. (2010), *icoshift: A versatile tool for the rapid alignment of 1D NMR spectra*, Journal of Magnetic Resonance 202(2), 190–202, https://doi.org/10.1016/j.jmr.2009.11.012.
 
-**Provenance:** https://doi.org/10.1016/j.jmr.2009.11.012; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
+**Provenance:** https://doi.org/10.1016/j.jmr.2009.11.012; https://sid.erda.dk/share_redirect/ahniduE2Fz/icoshift%203.0.zip; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
 ### [`pp_imodpoly`](pp_imodpoly.md) — Improved modified-polynomial baseline correction (IModPoly)
 

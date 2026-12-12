@@ -27,7 +27,13 @@ ICOSHIFT_MAPPING = {
     "interval_size": "explicit interval list of that length (remainder as a last short interval)",
     "max_shift": "n",
     "edge filling": "options(2) = 1, previous point",
+    "Octave": "octave_ifft/ifft.m returns MATLAB's real ifft of conjugate-symmetric input",
 }
+PYICOSHIFT_DIVERGENCE = (
+    "pyicoshift 0.0.3 (end-exclusive intervals, fill 'adjacent') reproduces the authors' shifts on the full-length "
+    "campaign intervals but leaves a shorter last interval unshifted and selects other shifts on smooth random-walk "
+    "spectra (max abs difference 2.5 to 7.1)"
+)
 
 
 def native_alignment(
@@ -94,8 +100,9 @@ def icoshift_python(
         aligner.signals = [np.asarray(row, dtype=np.float64) for row in evaluate]
         aligner.target = np.asarray(reference, dtype=np.float64)
         width = evaluate.shape[1]
+        # pyicoshift interval tuples are end-exclusive.
         aligner.inter = [
-            (lo, min(lo + interval, width) - 1) for lo in range(0, width, interval)
+            (lo, min(lo + interval, width)) for lo in range(0, width, interval)
         ]
         aligner.max_shift = int(max_shift)
         aligner.fill_mode = "adjacent"

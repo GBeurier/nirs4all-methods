@@ -692,6 +692,21 @@ def align_reference(X, *, reference, max_shift, interval_size=None, axis, tie_br
     return np.hstack(bands)
 
 
+def icoshift_reference(X, *, reference, max_shift, interval_size, axis):
+    """icoshift 3.0 interval step: zero-padded raw cross-product, first maximum, previous-point filling."""
+    width = X.shape[axis]
+    reference = np.asarray(reference)
+    out = np.empty_like(X, dtype=np.float64)
+    for start in range(0, width, interval_size):
+        stop = min(start + interval_size, width)
+        target, size = reference[start:stop], stop - start
+        for i, row in enumerate(X[:, start:stop]):
+            full = correlate(row, target, mode="full", method="direct")
+            shift = int(np.argmax(full[size - 1 - max_shift : size + max_shift])) - max_shift
+            out[i, start:stop] = row[np.clip(np.arange(size) + shift, 0, size - 1)]
+    return out
+
+
 def gate_reference(X, *, gating_mode, axis):
     if gating_mode == "hard":
         return X.copy()
@@ -895,6 +910,7 @@ REFERENCE_FUNCTIONS = {
     "BEADS toolbox.beads": beads_toolbox_reference,
     "numpy.digitize": digitize_reference,
     "scipy.signal.correlate": align_reference,
+    "scipy.signal.correlate (icoshift 3.0 interval rule)": icoshift_reference,
     "numpy.average (weighted SNV)": weighted_snv_reference,
     "pywt.wavedec+pywt.threshold+pywt.waverec": wavelet_denoise_reference,
     "numpy.pad+numpy.lib.stride_tricks.sliding_window_view": local_snv_reference,
@@ -2472,7 +2488,7 @@ def collect_binning_alignment(output: Path, core_sdk: Path, node: str) -> None:
             profiles.append(
                 TransformProfile(
                     f"preprocessing.alignment.{leaf}",
-                    "scipy.signal.correlate",
+                    "scipy.signal.correlate (icoshift 3.0 interval rule)" if leaf == "icoshift_align" else "scipy.signal.correlate",
                     params,
                     f"n4m.roles.{cls}",
                     params,

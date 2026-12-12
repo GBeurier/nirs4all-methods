@@ -117,6 +117,16 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
 
 ### Fixed
 
+- icoshift (`preprocessing.alignment.icoshift_align`) implements the
+  interval step of the authors' icoshift 3.0 (Savorani, Tomasi and Engelsen
+  2010): zero-padded raw cross-product of the interval with the reference
+  interval, first maximum over -max_shift..max_shift, previous-point
+  filling. The native scored the mean-centred, edge-replicated window with
+  the opposite shift sign (max abs 7.06 from the authors' code on the
+  campaign case); it now matches icoshift 3.0 under Octave exactly. An
+  interval of `max_shift` channels or fewer, the last one included, is
+  refused (`N4M_ERR_INVALID_ARGUMENT` at fit and state import), as by the
+  authors' code.
 - Direct standardization (`preprocessing.transfer.direct_standardization`)
   without ridge fits the minimum-norm least-squares map F = pinv(Xs_c) Xt_c
   of Wang, Veltkamp and Kowalski (1991), with the numpy rank tolerance

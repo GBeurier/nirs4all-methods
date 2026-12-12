@@ -33,10 +33,26 @@ parity:
       output: "Exact reference peak positions and amplitudes."
       metric: "Exact binary64 spectrum."
       test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_icoshift_recovers_a_single_band_translation"
+    - id: "published_reference_icoshift3_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "Primary reference: the authors' icoshift.m 3.0 (Savorani, Tomasi and Engelsen; pinned SHA-256 6953fead) under GNU Octave 10.3.0, explicit equal intervals, n = max_shift, options [0 1 0 NaN 0 0]; octave_ifft/ifft.m gives MATLAB's documented real ifft of conjugate-symmetric input."
+      scenario: "Campaign cases (reference N(0,1), four Laplace rows, 115 and 17 channels, interval 7, max shift 2), Gaussian-peak spectra (64 channels, interval 16, max shift 3) and random-walk spectra (96 channels, interval 12, max shift 4)."
+      output: "Entire transformed spectra."
+      metric: "Per-element atol 1e-12 + rtol 1e-10; measured max abs difference 0."
+      test: "benchmarks/cross_binding/tests/test_published_references_alignment.py:test_icoshift_matches_the_authors_code"
+    - id: "interval_refusal_v1"
+      operation: "fit"
+      kind: "analytic_witness"
+      reference: "The authors' icoshift refuses an interval of max_shift points or fewer."
+      scenario: "23 channels, interval 7 (remainder 2), max shift 2."
+      output: "N4M_ERR_INVALID_ARGUMENT."
+      metric: "Exact status."
+      test: "benchmarks/cross_binding/tests/test_published_references_alignment.py:test_icoshift_refuses_an_interval_not_longer_than_the_shift"
     - id: "scoped_numerical_reference_v1"
       operation: "transform"
       kind: "independent_reference"
-      reference: "SciPy correlate implements the interval correlation objective of Savorani et al. (https://doi.org/10.1016/j.jmr.2009.11.012) with edge extension."
+      reference: "Secondary: SciPy correlate (full mode) composition of the icoshift 3.0 interval rule of Savorani et al. (https://doi.org/10.1016/j.jmr.2009.11.012): zero-padded raw cross-product, first maximum, previous-point filling."
       scenario: "Five 18-channel spectra with independent seven-channel intervals, a shorter tail interval, and shifts bounded to two channels."
       output: "Entire held-out transformed spectra."
       metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
@@ -47,8 +63,9 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Added in Phase-B ABI reconciliation \u2014 exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md)."
+publications:
+  - "Savorani, F., Tomasi, G. & Engelsen, S. B. (2010). icoshift: A versatile tool for the rapid alignment of 1D NMR spectra. Journal of Magnetic Resonance 202(2), 190-202. https://doi.org/10.1016/j.jmr.2009.11.012"
+notes: "icoshift 3.0 interval step: consecutive intervals of interval_size channels (remainder last), zero-padded raw cross-product over shifts -max_shift..max_shift, first maximum, previous-point filling; an interval of max_shift channels or fewer is refused. Primary reference: the authors' icoshift.m 3.0 under Octave (identical output). Secondaries: the SciPy correlate composition (equivalent) and pyicoshift 0.0.3 (known divergence). Methods 1.7.0 replaced the former mean-centred, edge-replicated score with the opposite shift sign."
 c_surface:
   - "n4m_transform_icoshift_align_create"
   - "n4m_transform_icoshift_align_destroy"

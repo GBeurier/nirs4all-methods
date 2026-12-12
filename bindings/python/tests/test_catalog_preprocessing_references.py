@@ -314,11 +314,11 @@ def test_vsn_correlation_weights_numpy(heldout, check):
     check(model.transform(x), centered / np.sqrt(np.maximum(variance, eps))[:, None])
 
 
-def _check_correlation_alignment_scipy(interval, check):
+def _check_correlation_alignment_scipy(check):
     rng = np.random.default_rng(662)
     reference = rng.normal(size=18) + 2.3
     data = rng.normal(size=(5, 18)) + 0.8
-    width = interval or reference.size
+    width = reference.size
     expected = np.empty_like(data)
     for start in range(0, len(reference), width):
         segment = slice(start, start + width)
@@ -331,12 +331,7 @@ def _check_correlation_alignment_scipy(interval, check):
             assert np.ptp(scores) > 0
             offset = np.argmax(scores)
             expected[i, segment] = padded[offset : offset + target.size]
-    if interval:
-        config = roles.IcoshiftAlignment(
-            reference=reference, interval_size=width, max_shift=2
-        )
-    else:
-        config = roles.CrossCorrelationAlignment(reference=reference, max_shift=2)
+    config = roles.CrossCorrelationAlignment(reference=reference, max_shift=2)
     check(
         config.fit(reference[None, :]).transform(data),
         expected,
@@ -346,11 +341,36 @@ def _check_correlation_alignment_scipy(interval, check):
 
 
 def test_global_correlation_alignment_scipy(check):
-    _check_correlation_alignment_scipy(None, check)
+    _check_correlation_alignment_scipy(check)
 
 
 def test_interval_correlation_alignment_scipy(check):
-    _check_correlation_alignment_scipy(7, check)
+    """icoshift 3.0 interval rule: zero-padded raw cross-product, first maximum, edge repetition."""
+    rng = np.random.default_rng(662)
+    reference = rng.normal(size=18) + 2.3
+    data = rng.normal(size=(5, 18)) + 0.8
+    max_shift = 2
+    expected = np.empty_like(data)
+    for start in range(0, len(reference), 7):
+        segment = slice(start, min(start + 7, len(reference)))
+        target = reference[segment]
+        size = target.size
+        for i, row in enumerate(data):
+            full = correlate(row[segment], target, mode="full", method="direct")
+            # full[size - 1 + k] = sum_j row[j + k] * target[j] over the overlap (shift k).
+            scores = full[size - 1 - max_shift : size + max_shift]
+            shift = int(np.argmax(scores)) - max_shift
+            index = np.clip(np.arange(size) + shift, 0, size - 1)
+            expected[i, segment] = row[segment][index]
+    config = roles.IcoshiftAlignment(
+        reference=reference, interval_size=7, max_shift=max_shift
+    )
+    check(
+        config.fit(reference[None, :]).transform(data),
+        expected,
+        scipy="scipy.signal.correlate",
+        seed=662,
+    )
 
 
 def _record_signal_comparison(
