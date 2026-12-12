@@ -47,7 +47,7 @@ Current implementation: [cpp/src/core/random_frog_selection.cpp](https://github.
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_random_frog_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L178) · [`n4m_feature_selection_random_frog_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L619). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_random_frog_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L186) · [`n4m_feature_selection_random_frog_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L645). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -55,7 +55,7 @@ Current implementation: [cpp/src/core/random_frog_selection.cpp](https://github.
 from n4m.feature_selection.wrapper import RandomFrog
 ```
 
-Source signature: `RandomFrog(top_k: int, *, n_components: int = 10, pretreatment: str = 'center', n_iterations: int = 10000, initial_size: int = 2, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L277)).
+Source signature: `RandomFrog(top_k: int, *, n_components: int = 10, pretreatment: str = 'center', n_iterations: int = 10000, initial_size: int = 2, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L282)).
 
 **R (source-verified):** [`random_frog_select(X, Y, n_components = 10L, top_k, pretreatment = c("center", "autoscaling"), n_iterations = 10000L, initial_size = 2L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 

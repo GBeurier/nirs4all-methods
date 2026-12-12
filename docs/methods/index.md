@@ -470,18 +470,18 @@ wvc_threshold_select
 | [`ga`](ga_select.md) | `n4m.feature_selection.wrapper.ga` | `n4m.feature_selection.wrapper` | C, ref |
 | [`interval_select`](interval_select.md) | `n4m.feature_selection.wrapper.interval_select` | `n4m.feature_selection.wrapper` | ref |
 | [`ipw`](ipw_select.md) | `n4m.feature_selection.wrapper.ipw` | `n4m.feature_selection.wrapper` | C, ref |
-| [`irf`](irf_select.md) | `n4m.feature_selection.wrapper.irf` | `n4m.feature_selection.wrapper` | C |
-| [`iriv`](iriv_select.md) | `n4m.feature_selection.wrapper.iriv` | `n4m.feature_selection.wrapper` | C |
+| [`irf`](irf_select.md) | `n4m.feature_selection.wrapper.irf` | `n4m.feature_selection.wrapper` | C, ref |
+| [`iriv`](iriv_select.md) | `n4m.feature_selection.wrapper.iriv` | `n4m.feature_selection.wrapper` | C, ref |
 | [`pso`](pso_select.md) | `n4m.feature_selection.wrapper.pso` | `n4m.feature_selection.wrapper` | C, ref |
 | [`random_frog`](random_frog_select.md) | `n4m.feature_selection.wrapper.random_frog` | `n4m.feature_selection.wrapper` | C, ref |
-| [`randomization`](randomization_select.md) | `n4m.feature_selection.wrapper.randomization` | `n4m.feature_selection.wrapper` | C |
+| [`randomization`](randomization_select.md) | `n4m.feature_selection.wrapper.randomization` | `n4m.feature_selection.wrapper` | C, ref |
 | [`rep`](rep_select.md) | `n4m.feature_selection.wrapper.rep` | `n4m.feature_selection.wrapper` | C, ref |
 | [`scars`](scars_select.md) | `n4m.feature_selection.wrapper.scars` | `n4m.feature_selection.wrapper` | C, ref |
 | [`shaving`](shaving_select.md) | `n4m.feature_selection.wrapper.shaving` | `n4m.feature_selection.wrapper` | C, ref |
 | [`sipls`](sipls_select.md) | `n4m.feature_selection.wrapper.sipls` | `n4m.feature_selection.wrapper` | C, ref |
 | [`spa`](spa_select.md) | `n4m.feature_selection.wrapper.spa` | `n4m.feature_selection.wrapper` | C, ref |
 | [`st`](st_select.md) | `n4m.feature_selection.wrapper.st` | `n4m.feature_selection.wrapper` | C, ref |
-| [`stability`](stability_select.md) | `n4m.feature_selection.wrapper.stability` | `n4m.feature_selection.wrapper` | C |
+| [`stability`](stability_select.md) | `n4m.feature_selection.wrapper.stability` | `n4m.feature_selection.wrapper` | C, ref |
 | [`t2`](t2_select.md) | `n4m.feature_selection.wrapper.t2` | `n4m.feature_selection.wrapper` | C, ref |
 | [`uve`](uve_select.md) | `n4m.feature_selection.wrapper.uve` | `n4m.feature_selection.wrapper` | C, ref |
 | [`vip_spa`](vip_spa_select.md) | `n4m.feature_selection.wrapper.vip_spa` | `n4m.feature_selection.wrapper` | C, ref |

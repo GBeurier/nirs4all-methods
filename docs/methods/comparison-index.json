@@ -1584,7 +1584,10 @@
     "id": "selection.stability",
     "family": "selection",
     "page": "stability_select",
-    "name": "MC-UVE (Monte-Carlo coefficient stability)"
+    "name": "MC-UVE (Monte-Carlo coefficient stability)",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "selection.t2",

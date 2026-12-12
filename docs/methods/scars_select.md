@@ -50,7 +50,7 @@ Current implementation: [cpp/src/core/scars_selection.cpp](https://github.com/GB
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_scars_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L197) · [`n4m_feature_selection_scars_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L661). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_scars_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L226) · [`n4m_feature_selection_scars_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L687). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -58,7 +58,7 @@ Current implementation: [cpp/src/core/scars_selection.cpp](https://github.com/GB
 from n4m.feature_selection.wrapper import SCARS
 ```
 
-Source signature: `SCARS(*, n_components: int = 2, n_folds: int = 5, pretreatment: str = 'center', n_loops: int = 50, n_monte_carlo: int = 100, sample_ratio: float = 0.7, lv_rule: str = 'one_sd', cv_order: str = 'sorted', seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L307)).
+Source signature: `SCARS(*, n_components: int = 2, n_folds: int = 5, pretreatment: str = 'center', n_loops: int = 50, n_monte_carlo: int = 100, sample_ratio: float = 0.7, lv_rule: str = 'one_sd', cv_order: str = 'sorted', seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L312)).
 
 **R (source-verified):** [`scars_select(X, Y, n_components = 2L, n_folds = 5L, pretreatment = c("center", "autoscaling"), n_loops = 50L, n_monte_carlo = 100L, sample_ratio = 0.7, lv_rule = c("one_sd", "minimum"), cv_order = c("sorted", "random", "original"), seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 

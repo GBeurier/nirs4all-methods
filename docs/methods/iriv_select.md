@@ -1,6 +1,7 @@
 # `iriv_select` — IRIV — Iteratively Retaining Informative Variables
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
+ · _Parity reference_: **published reference, recorded draws** (libPLS 1.95 iriv)
 
 ## Description
 
@@ -10,11 +11,10 @@ Iteratively Retains Informative Variables
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `n_components` | `int` | `2` | current public binding signature |
-| `max_rounds` | `int` | `5` | current public binding signature |
+| `n_components` | `int` | `10` | current public binding signature |
 | `n_folds` | `int` | `5` | current public binding signature |
+| `pretreatment` | `str` | `'center'` | current public binding signature |
 | `seed` | `int` | `0` | current public binding signature |
-| `fold` | `int` | `3` | registry benchmark cell value |
 
 ## Explanations
 
@@ -47,7 +47,7 @@ Current implementation: [cpp/src/core/iriv_selection.cpp](https://github.com/GBe
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_iriv_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L483). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_iriv_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L513) · [`n4m_feature_selection_iriv_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L525). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -55,13 +55,16 @@ Current implementation: [cpp/src/core/iriv_selection.cpp](https://github.com/GBe
 from n4m.feature_selection.wrapper import IRIV
 ```
 
-Source signature: `IRIV(*, n_components: int = 2, max_rounds: int = 5, n_folds: int = 5, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L806)).
+Source signature: `IRIV(*, n_components: int = 10, n_folds: int = 5, pretreatment: str = 'center', seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L811)).
 
-**R (source-verified):** [`iriv_select(X, Y, n_components, max_rounds = 20L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`iriv_select(X, Y, n_components = 10L, n_folds = 5L, pretreatment = c("center", "autoscaling"), seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```r
+library(n4m)
+result <- iriv_select(X, Y)
+```
 
-**MATLAB / Octave (source-verified):** [`iriv_select(X, Y, n_components, max_rounds, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/iriv_select.m).
+**MATLAB / Octave (source-verified):** [`iriv_select(X, Y, n_components, n_folds, pretreatment, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/iriv_select.m).
 
 The source signature has additional required inputs, so no example call is fabricated.
 
@@ -70,11 +73,13 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.matlab_libpls`** (matlab · libpls) — `libPLS` 1.95 · diagnostic comparison — Stock libPLS iriv chooses components by CV and finishes with backward elimination.
+- 📐 **Primary** — libPLS 1.95 iriv (GNU Octave, authors-code): libPLS 1.95 iriv.m (Y.-H. Yun, first author of Yun et al. 2014), GNU Octave 10.3 with statistics 1.7.7 ranksum; randperm recorded. Native output compared with the recorded reference draws injected.
 
-- 📐 **`ref.python_iriv_numpy_port`** (python · numpy) — `iriv_numpy_port` 1.0.0 · diagnostic comparison — NumPy port of libPLS `iriv` (Yun 2014). Mann-Whitney U test via `scipy.stats.mannwhitneyu`; binary-matrix sampler keyed to `np.random.default_rng(seed)` for bit-exact reproducibility.
+- **Secondary** — libPLS::iriv (GNU Octave) · `known-divergence` · measured in the campaign: The primary's own iriv.m on its own Octave random stream seeded from the case seed; its binary matrices are another realisation, not replayed on the native draws.
 
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit and tie-adjusted Mann–Whitney ranks on shared balanced masks. Each variable contrast compares pooled validation RMSE with and without that variable.
+- **Secondary** — pls::simpls.fit (_IrivPathPlsReference) (R) · `known-divergence` · measured in the campaign: Former primary, composed from pls::simpls.fit: it restated the pre-2.29 native (fixed component count, bounded rounds, at most eight binary-matrix redraws, no backward elimination), not iriv.m.
+
+- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_selector_iriv_published.py:test_iriv_libpls`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

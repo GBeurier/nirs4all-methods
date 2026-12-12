@@ -46,7 +46,7 @@ Current implementation: [cpp/src/core/ipw_selection.cpp](https://github.com/GBeu
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_ipw_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L443) · [`n4m_feature_selection_ipw_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L586). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_ipw_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L472) · [`n4m_feature_selection_ipw_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L612). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -54,7 +54,7 @@ Current implementation: [cpp/src/core/ipw_selection.cpp](https://github.com/GBeu
 from n4m.feature_selection.wrapper import IPW
 ```
 
-Source signature: `IPW(*, n_components: int = 10, n_iterations: int = 10, threshold: float = 0.01, scale: bool = True, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L546)).
+Source signature: `IPW(*, n_components: int = 10, n_iterations: int = 10, threshold: float = 0.01, scale: bool = True, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L551)).
 
 **R (source-verified):** [`ipw_select(X, Y, n_components = 10L, n_iterations = 10L, threshold = 0.01, scale = TRUE, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 

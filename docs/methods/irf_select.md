@@ -1,6 +1,7 @@
 # `irf_select` — Interval Random Frog (IRF) selection
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
+ · _Parity reference_: **published reference, recorded draws** (libPLS 1.95 irf)
 
 ## Description
 
@@ -10,11 +11,11 @@ Interval Random Frog
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `top_k` | `int` | `required` | current public binding signature |
-| `n_components` | `int` | `2` | current public binding signature |
-| `n_iterations` | `int` | `100` | current public binding signature |
-| `window_size` | `int` | `5` | current public binding signature |
-| `initial_intervals` | `int` | `5` | current public binding signature |
+| `n_components` | `int` | `10` | current public binding signature |
+| `pretreatment` | `str` | `'center'` | current public binding signature |
+| `n_iterations` | `int` | `1000` | current public binding signature |
+| `window_size` | `int` | `10` | current public binding signature |
+| `initial_intervals` | `int` | `20` | current public binding signature |
 | `seed` | `int` | `0` | current public binding signature |
 
 ## Explanations
@@ -46,7 +47,7 @@ Current implementation: [cpp/src/core/irf_selection.cpp](https://github.com/GBeu
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_irf_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L511). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_irf_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L207) · [`n4m_feature_selection_irf_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L537). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -54,13 +55,16 @@ Current implementation: [cpp/src/core/irf_selection.cpp](https://github.com/GBeu
 from n4m.feature_selection.wrapper import IRF
 ```
 
-Source signature: `IRF(top_k: int, *, n_components: int = 2, n_iterations: int = 100, window_size: int = 5, initial_intervals: int = 5, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L830)).
+Source signature: `IRF(*, n_components: int = 10, pretreatment: str = 'center', n_iterations: int = 1000, window_size: int = 10, initial_intervals: int = 20, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L836)).
 
-**R (source-verified):** [`irf_select(X, Y, n_components, n_iterations = 100L, window_size = 10L, initial_intervals = 10L, top_k = 5L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`irf_select(X, Y, n_components = 10L, pretreatment = c("center", "autoscaling"), n_iterations = 1000L, window_size = 10L, initial_intervals = 20L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```r
+library(n4m)
+result <- irf_select(X, Y)
+```
 
-**MATLAB / Octave (source-verified):** [`irf_select(X, Y, n_components, n_iterations, window_size, ... initial_intervals, top_k, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/irf_select.m).
+**MATLAB / Octave (source-verified):** [`irf_select(X, Y, n_components, pretreatment, n_iterations, window_size, ... initial_intervals, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/irf_select.m).
 
 The source signature has additional required inputs, so no example call is fabricated.
 
@@ -69,11 +73,15 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.matlab_libpls`** (matlab · libpls) — `libPLS` 1.95 · diagnostic comparison — Stock libPLS irf with the same window and iteration counts and its own CV and random stream.
+- 📐 **Primary** — libPLS 1.95 irf (GNU Octave, authors-code): libPLS 1.95 irf.m (Y.-H. Yun, first author of Yun et al. 2013), GNU Octave 10.3; randperm/randn/rand recorded. Native output compared with the recorded reference draws injected.
 
-- 📐 **`ref.python_auswahl`** (python · auswahl) — `auswahl` 0.9.0 · diagnostic comparison — AUSWAHL provides its own interval proposal and random draw sequence.
+- **Secondary** — libPLS::irf (GNU Octave) · `known-divergence` · measured in the campaign: The primary's own irf.m on its own Octave random stream seeded from the case seed, with the earlier fixed-width wrapper (union of the top_k ranked windows); its chain is another realisation, not replayed on the native draws.
 
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit and the same interval union, coefficient ranking, SplitMix64 proposals and validation-loss acceptance policy.
+- **Secondary** — auswahl::IntervalRandomFrog (Python) · `known-divergence` · measured in the campaign: auswahl IntervalRandomFrog selects a fixed number of intervals by selection frequency, scores its proposals by its own internal cross-validation and draws them from a NumPy RandomState; irf.m chooses the union by RMSECV.
+
+- **Secondary** — pls::simpls.fit (_IrfPathPlsReference) (R) · `known-divergence` · measured in the campaign: Former primary, composed from pls::simpls.fit: it restated the pre-2.29 native (fixed component count, three-fold plan, union of the top_k ranked windows), not irf.m.
+
+- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_selector_irf_published.py:test_irf_primary`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

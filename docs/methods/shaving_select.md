@@ -52,7 +52,7 @@ Current implementation: [cpp/src/core/shaving_selection.cpp](https://github.com/
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_shaving_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L295) · [`n4m_feature_selection_shaving_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L718). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_shaving_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L324) · [`n4m_feature_selection_shaving_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L755). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -60,7 +60,7 @@ Current implementation: [cpp/src/core/shaving_selection.cpp](https://github.com/
 from n4m.feature_selection.wrapper import Shaving
 ```
 
-Source signature: `Shaving(*, n_components: int = 10, method: str = 'SR', prop: float = 0.2, min_left: float = 2.0, comp_type: str = 'CV', n_segments: int = 10, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L456)).
+Source signature: `Shaving(*, n_components: int = 10, method: str = 'SR', prop: float = 0.2, min_left: float = 2.0, comp_type: str = 'CV', n_segments: int = 10, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L461)).
 
 **R (source-verified):** [`shaving_select(X, Y, n_components = 10L, method = 0L, prop = 0.2, min_left = 2.0, comp_type = 0L, n_segments = 10L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
