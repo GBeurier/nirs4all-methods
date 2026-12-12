@@ -96,6 +96,10 @@ double dot(const std::vector<double>& a, const std::vector<double>& b) {
     return s;
 }
 
+[[nodiscard]] bool dominant_direction(const std::vector<double>& M,
+                                       std::size_t rows, std::size_t cols,
+                                       std::vector<double>& out);
+
 // Standard NIPALS PLS1: returns weights W (p × k), x-scores T (n × k),
 // x-loadings P (p × k), regression coefficients (p × q) computed in
 // centered space. Y must be (n × q). Operates on already-centered xk/yk;
@@ -119,57 +123,57 @@ double dot(const std::vector<double>& a, const std::vector<double>& b) {
     std::vector<double> p_load(p, 0.0);
     std::vector<double> q_load(q, 0.0);
 
+    std::vector<double> S(p * q, 0.0);
     for (std::size_t comp = 0; comp < k; ++comp) {
-        // Use first column of Y for u initialization.
-        std::vector<double> u(n, 0.0);
-        for (std::size_t i = 0; i < n; ++i) u[i] = yk[i * q];
-
-        for (int iter = 0; iter < 100; ++iter) {
-            // w = X' u / |X' u|
-            std::fill(w.begin(), w.end(), 0.0);
+        // The converged NIPALS PLS2 weight is the leading left singular vector
+        // of X'Y (multiblock::sopls computes it exactly). Signed as the first
+        // NIPALS step from the first response, w ~ X'y1; one response needs no
+        // iteration.
+        std::fill(S.begin(), S.end(), 0.0);
+        for (std::size_t i = 0; i < n; ++i) {
             for (std::size_t f = 0; f < p; ++f) {
-                for (std::size_t i = 0; i < n; ++i) {
-                    w[f] += xk[i * p + f] * u[i];
+                const double x = xk[i * p + f];
+                for (std::size_t target = 0; target < q; ++target) {
+                    S[f * q + target] += x * yk[i * q + target];
                 }
             }
-            double w_norm = std::sqrt(squared_norm(w));
-            if (w_norm < kEps) break;
-            for (double& v : w) v /= w_norm;
-
-            // t = X w
-            std::fill(t.begin(), t.end(), 0.0);
-            for (std::size_t i = 0; i < n; ++i) {
-                for (std::size_t f = 0; f < p; ++f) {
-                    t[i] += xk[i * p + f] * w[f];
-                }
+        }
+        if (!dominant_direction(S, p, q, w)) {
+            std::fill(w.begin(), w.end(), 0.0);
+        } else {
+            double first = 0.0;
+            for (std::size_t f = 0; f < p; ++f) first += w[f] * S[f * q];
+            if (first < 0.0) {
+                for (double& v : w) v = -v;
             }
-            // c = Y' t / (t.t)
-            const double tt = squared_norm(t);
-            if (tt < kEps) break;
-            std::fill(q_load.begin(), q_load.end(), 0.0);
+        }
+        // t = X w
+        std::fill(t.begin(), t.end(), 0.0);
+        for (std::size_t i = 0; i < n; ++i) {
+            for (std::size_t f = 0; f < p; ++f) {
+                t[i] += xk[i * p + f] * w[f];
+            }
+        }
+        // c = Y' t / (t.t), u = Y c / (c.c)
+        std::vector<double> u(n, 0.0);
+        const double tt = squared_norm(t);
+        std::fill(q_load.begin(), q_load.end(), 0.0);
+        if (tt >= kEps) {
             for (std::size_t target = 0; target < q; ++target) {
                 for (std::size_t i = 0; i < n; ++i) {
                     q_load[target] += yk[i * q + target] * t[i];
                 }
                 q_load[target] /= tt;
             }
-            // u_new = Y c / (c.c)
             const double cc = squared_norm(q_load);
-            if (cc < kEps) break;
-            std::vector<double> u_new(n, 0.0);
-            for (std::size_t i = 0; i < n; ++i) {
-                for (std::size_t target = 0; target < q; ++target) {
-                    u_new[i] += yk[i * q + target] * q_load[target];
+            if (cc >= kEps) {
+                for (std::size_t i = 0; i < n; ++i) {
+                    for (std::size_t target = 0; target < q; ++target) {
+                        u[i] += yk[i * q + target] * q_load[target];
+                    }
+                    u[i] /= cc;
                 }
-                u_new[i] /= cc;
             }
-            double change = 0.0;
-            for (std::size_t i = 0; i < n; ++i) {
-                const double diff = u_new[i] - u[i];
-                change += diff * diff;
-            }
-            u = std::move(u_new);
-            if (change < 1e-12) break;
         }
 
         // p_load = X' t / (t.t)
@@ -648,9 +652,12 @@ void transpose(const std::vector<double>& A, std::size_t rows,
 [[nodiscard]] bool dominant_direction(const std::vector<double>& M,
                                        std::size_t rows, std::size_t cols,
                                        std::vector<double>& out) {
+    // The exact leading left singular vector of M (rows x cols), signed so
+    // that it correlates positively with the column of largest norm (the
+    // former power-iteration start). Multiblock and OmicsPLS compute it by
+    // SVD; the former 64-step power iteration stopped 1e-8 away from it.
     out.assign(rows, 0.0);
     if (rows == 0 || cols == 0) return false;
-    // Initialize with column of largest L2 norm.
     std::vector<double> col_norm(cols, 0.0);
     for (std::size_t c = 0; c < cols; ++c) {
         for (std::size_t r = 0; r < rows; ++r) {
@@ -663,38 +670,36 @@ void transpose(const std::vector<double>& A, std::size_t rows,
         if (col_norm[c] > col_norm[best_col]) best_col = c;
     }
     if (col_norm[best_col] < kEps) return false;
+    // n4m_svd_compact needs a tall operand: decompose M or M'.
+    const bool tall = rows >= cols;
+    const std::size_t m = tall ? rows : cols;
+    const std::size_t n = tall ? cols : rows;
+    std::vector<double> work(m * n, 0.0);
     for (std::size_t r = 0; r < rows; ++r) {
-        out[r] = M[r * cols + best_col];
+        for (std::size_t c = 0; c < cols; ++c) {
+            if (tall) work[r * cols + c] = M[r * cols + c];
+            else work[c * rows + r] = M[r * cols + c];
+        }
+    }
+    std::vector<double> U(m * n, 0.0), S(n, 0.0), Vt(n * n, 0.0);
+    if (n4m_svd_compact(work.data(), static_cast<std::int64_t>(m), static_cast<std::int64_t>(n),
+                        U.data(), S.data(), Vt.data()) != N4M_OK) {
+        return false;
+    }
+    std::size_t lead = 0;
+    for (std::size_t k = 1; k < n; ++k) {
+        if (S[k] > S[lead]) lead = k;
+    }
+    if (!(S[lead] > 0.0)) return false;
+    for (std::size_t r = 0; r < rows; ++r) {
+        out[r] = tall ? U[r * n + lead] : Vt[lead * n + r];
     }
     double norm = std::sqrt(squared_norm(out));
     if (norm < kEps) return false;
+    double orient = 0.0;
+    for (std::size_t r = 0; r < rows; ++r) orient += out[r] * M[r * cols + best_col];
+    if (orient < 0.0) norm = -norm;
     for (double& v : out) v /= norm;
-    // Power iterations on M M'.
-    std::vector<double> tmp(cols, 0.0);
-    for (int iter = 0; iter < 64; ++iter) {
-        std::fill(tmp.begin(), tmp.end(), 0.0);
-        for (std::size_t c = 0; c < cols; ++c) {
-            for (std::size_t r = 0; r < rows; ++r) {
-                tmp[c] += M[r * cols + c] * out[r];
-            }
-        }
-        std::vector<double> next(rows, 0.0);
-        for (std::size_t r = 0; r < rows; ++r) {
-            for (std::size_t c = 0; c < cols; ++c) {
-                next[r] += M[r * cols + c] * tmp[c];
-            }
-        }
-        const double next_norm = std::sqrt(squared_norm(next));
-        if (next_norm < kEps) return true;
-        for (double& v : next) v /= next_norm;
-        double diff = 0.0;
-        for (std::size_t r = 0; r < rows; ++r) {
-            const double d = next[r] - out[r];
-            diff += d * d;
-        }
-        out = std::move(next);
-        if (diff < 1e-12) break;
-    }
     return true;
 }
 

@@ -225,12 +225,12 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
         "The component allocation is an input; the native routine does not select it.\n\n"
         "Reference implementations and parity. The primary is the NumPy holdout calculation `numpy.sopls_holdout`, composed from primitives (an analytical control, not an independent package). "
         "The package comparison is R `multiblock::sopls` 0.8.10 (R 4.3.3; Liland 2025, package citation above), a secondary with status equivalent on a stated domain. "
-        "Domain: the calibration fit (`$fitted` values) with one response, three 8-column blocks, 40 calibration rows and the allocations (1,1,1), (2,1,1), (1,2,0) and (2,2,2): "
+        "Domain: the calibration fit (`$fitted` values) with one or two responses, three 8-column blocks, 40 calibration rows and the allocations (1,1,1), (2,1,1), (1,2,0) and (2,2,2): "
         "4 of 4 cells are within atol 1e-12 + rtol 1e-10 (max abs 1.3e-14, max rel 2.2e-13). "
-        "Outside the domain, two points are recorded and not relabelled. (1) With two responses the fitted values of the same four allocations differ by 3.1e-10, 6.6e-10, 4.3e-8 and 6.4e-8. "
-        "The native inner NIPALS loop stops when the squared change of the response score falls below 1e-12, and a direct check of the first component of the first block "
-        "already differs from an exact SVD-based PLS2 component by 8.0e-11. Whether to tighten that stopping rule is an open decision. "
-        "(2) Held-out predictions: the stock `predict.sopls` does not reproduce the `$fitted` values of its own model on the calibration rows (up to 1.03 apart), "
+        "With two responses the same four allocations are also within (max abs 3.1e-14, max rel 2.8e-13): multiblock::sopls takes each PLS2 weight as the first right singular vector of Y'T, "
+        "which is the dominant left singular vector of X'Y that the native computes exactly (before Methods 1.7.0 the native inner NIPALS loop stopped at a squared score change of 1e-12, "
+        "3.1e-10 to 6.4e-8 away). "
+        "Outside the domain: held-out predictions. The stock `predict.sopls` does not reproduce the `$fitted` values of its own model on the calibration rows (up to 1.03 apart), "
         "so the 8 held-out cells (differences 0.05 to 0.87) are not a valid agreement check; whether the published predict departs from the paper is an open question that these cells do not settle. "
         "Reproduce with `python -m benchmarks.cross_binding.model_references.run --only models.multiblock.so_pls`. "
         "The article record was checked against Crossref.",
@@ -1714,7 +1714,9 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                           r'vector $\mathbf t_a$ extracted from the previous blocks, '
                           r'$\mathbf X_b^{\perp}=\mathbf X_b-\sum_a\mathbf t_a(\mathbf t_a^\top'
                           r'\mathbf X_b)/(\mathbf t_a^\top\mathbf t_a)$. A PLS2 regression with '
-                          r'$k_b$ components, fitted on all response columns together by NIPALS, '
+                          r'$k_b$ components, fitted on all response columns together (NIPALS components whose '
+                          r'weight is the dominant left singular vector of the current '
+                          r'$\mathbf X_b^{\perp\top}\mathbf Y$, computed exactly), '
                           r'then relates $\mathbf X_b^{\perp}$ to the current response residual, '
                           r'and its fitted contribution $\mathbf T_b\operatorname{diag}(\mathbf b)'
                           r'\mathbf Q^\top$ is subtracted from the residual before the next block. '
@@ -1729,9 +1731,9 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                '`cpp/src/core/multiblock_extensions.cpp`; Python role '
                                '`n4m.roles.SOPLS`). Parameter: `n_components_per_block`, an '
                                'integer array with one non-negative entry per block, and the fit '
-                               'input `blocks` with the ordered block widths. The inner NIPALS '
-                               'loop of each block runs at most 100 iterations and stops when '
-                               'the squared change of the response score falls below 1e-12. The '
+                               'input `blocks` with the ordered block widths. Each component weight is '
+                               'the dominant left singular vector of the block cross-product '
+                               '(one-sided Jacobi SVD), the converged NIPALS PLS2 weight. The '
                                'result holds the coefficients over the concatenated blocks, the '
                                'per-block rows `block_coefficients_<b>`, `x_mean`, `y_mean` and '
                                'the in-sample predictions.')},

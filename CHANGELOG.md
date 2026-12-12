@@ -117,6 +117,13 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
 
 ### Fixed
 
+- SO-PLS (`models.multiblock.so_pls`) and the PLS2 weights of ROSA and
+  O2PLS take the dominant left singular vector of the cross-product exactly
+  (one-sided Jacobi SVD). The inner NIPALS loop stopped when the squared
+  change of the response score fell below 1e-12 (at most 100 iterations) and
+  the ROSA/O2PLS power iteration after 64 steps, which left two-response
+  SO-PLS fits 3.1e-10 to 6.4e-8 from R multiblock::sopls 0.8.10; they now
+  agree within 3.1e-14 (one response: unchanged, 1.2e-14).
 - airPLS (`preprocessing.baselines.airpls`) follows the authors' airPLS.m
   (Zhang, Chen and Liang 2010) instead of the pybaselines rule: no early
   exit with fewer than two negative residuals, no weight exponent cap at

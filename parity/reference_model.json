@@ -1618,8 +1618,8 @@
      ],
      "evidence": "campaign",
      "status": "equivalent-on-domain",
-     "domain": "Calibration fit (in-sample fitted values) with one response: max abs difference 1.3e-14 for one to two components per block.",
-     "divergence": "Stock predict.sopls does not reproduce the fitted values of its own model (up to 1.0 apart on the calibration rows), so held-out predictions are outside the domain; with two responses the fitted values differ by 3e-10 to 6e-8 because the native inner NIPALS PLS2 loop (nipals_pls) stops at a squared score change of 1e-12 while multiblock converges to the exact singular vectors.",
+     "domain": "Calibration fit (in-sample fitted values) with one or two responses: max abs difference 3.1e-14 for allocations (1,1,1), (2,1,1), (1,2,0) and (2,2,2).",
+     "divergence": "Stock predict.sopls does not reproduce the fitted values of its own model (up to 1.0 apart on the calibration rows), so held-out predictions are outside the domain. Before Methods 1.7.0 the native inner NIPALS PLS2 loop stopped at a squared score change of 1e-12 (3e-10 to 6e-8 from multiblock with two responses); the weight is now the exact dominant singular vector, as multiblock computes it.",
      "draws": "deterministic"
     }
    ]

@@ -25,7 +25,7 @@ parity:
       doi_or_url: "https://doi.org/10.1002/cem.1357"
     - library: "multiblock (R)"
       version: "0.8.10"
-      function: "sopls (fitted values on the calibration rows) and predict.sopls, R 4.3.3; equivalent on the one-response calibration domain"
+      function: "sopls (fitted values on the calibration rows) and predict.sopls, R 4.3.3; equivalent on the calibration domain (one or two responses)"
       doi_or_url: "https://doi.org/10.1002/cem.1357"
   tolerances: []
 bench:
@@ -37,7 +37,7 @@ bindings: {}
 publications:
   - "Naes, T., Tomic, O., Mevik, B.-H. and Martens, H. (2011). Path modelling by sequential PLS regression. Journal of Chemometrics 25(1), 28-40. https://doi.org/10.1002/cem.1357"
   - "Liland, K. H. (2025). multiblock: Multiblock Data Fusion in Statistics and Machine Learning. R package version 0.8.10. https://CRAN.R-project.org/package=multiblock"
-notes: "Sequential and orthogonalised PLS: blocks are centred and taken in the given order, each block is orthogonalised against the scores of the earlier blocks and a PLS2 fit (NIPALS, all responses together) with the requested components is applied to the current response residual. The primary stays the in-repository NumPy holdout control. R multiblock::sopls 0.8.10 is equivalent on the calibration fit with one response (max absolute 1.3e-14); with two responses the fitted values differ by up to 6.4e-8 (inner NIPALS stopping rule) and its held-out predict does not reproduce its own fitted values, so both are recorded outside the domain and left as open decisions."
+notes: "Sequential and orthogonalised PLS: blocks are centred and taken in the given order, each block is orthogonalised against the scores of the earlier blocks and a PLS2 fit (all responses together; each weight is the dominant left singular vector of the block cross-product, the converged NIPALS weight, computed exactly) with the requested components is applied to the current response residual. The primary stays the in-repository NumPy holdout control. R multiblock::sopls 0.8.10 is equivalent on the calibration fit with one or two responses (max absolute 3.1e-14 over 8 cells); its held-out predict does not reproduce its own fitted values, so the held-out cells are recorded outside the domain."
 c_surface:
   - "n4m_estimators_so_pls_fit"
 estimator:
