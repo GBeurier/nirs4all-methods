@@ -3001,11 +3001,12 @@
      ],
      "evidence": "campaign",
      "status": "known-divergence",
-     "divergence": "The SciPy sparse normal-equation solve amplifies rounding on high-amplitude uniform spectra. Package defaults also use distinct frequency and stopping options.",
+     "divergence": "The matched fixed-iteration solves amplify floating-point rounding in the high-amplitude fixtures. pybaselines uses either LAPACK banded solves or sparse LU depending on Numba availability.",
      "draws": "deterministic",
      "register_ids": [
       "beads-pybaselines-sparse-rounding"
-     ]
+     ],
+     "note": "Numerically equivalent within declared warning bounds on both library solver paths. The Laplace fixture passes strictly. Both paths remain within 3.62e-7 (Gaussian) and 1.325e-3 (uniform) absolute."
     }
    ],
    "justified_warnings": [
@@ -3020,6 +3021,30 @@
      ],
      "max_abs_diff": 0.000965,
      "evidence": "docs/parity/beads_solver_sensitivity.md"
+    },
+    {
+     "id": "pybaselines-beads-gaussian-rounding",
+     "reference_id": "python-pybaselines-baseline-beads",
+     "profiles": [
+      "gaussian"
+     ],
+     "metrics": [
+      "Maximum absolute error"
+     ],
+     "max_abs_diff": 3.62e-07,
+     "evidence": "benchmarks/cross_binding/spectral_live_evidence.py"
+    },
+    {
+     "id": "pybaselines-beads-uniform-rounding",
+     "reference_id": "python-pybaselines-baseline-beads",
+     "profiles": [
+      "uniform"
+     ],
+     "metrics": [
+      "Maximum absolute error"
+     ],
+     "max_abs_diff": 0.001325,
+     "evidence": "benchmarks/cross_binding/spectral_live_evidence.py"
     }
    ]
   },

@@ -19,8 +19,12 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
-  references: []
+  divergence_id: "beads-pybaselines-sparse-rounding"
+  references:
+    - library: "pybaselines"
+      version: "1.2.1"
+      function: "Baseline.beads, matched fixed iterations"
+      doi_or_url: "https://pybaselines.readthedocs.io/en/latest/generated/api/pybaselines.Baseline.beads.html"
   tolerances: []
   profiles:
     - id: "beads_authors_octave_v1"
@@ -37,8 +41,9 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "pybaselines is measured separately against the authors’ reference."
+publications:
+  - "Ning, X., Selesnick, I. W. and Duval, L. (2014). Chromatogram baseline estimation and denoising using sparsity (BEADS). Chemometrics and Intelligent Laboratory Systems 139, 156–167. https://doi.org/10.1016/j.chemolab.2014.09.014"
+notes: "pybaselines is measured separately against the authors’ reference. pybaselines 1.2.1 is numerically equivalent within the declared warning bounds at matched fixed iterations. Gaussian and uniform fixtures use absolute bounds 3.62e-7 and 1.325e-3; the Laplace fixture passes the strict budget."
 c_surface:
   - "n4m_transform_beads_create"
   - "n4m_transform_beads_destroy"

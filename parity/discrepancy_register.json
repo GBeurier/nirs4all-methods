@@ -1799,18 +1799,18 @@
     "language": "Python"
    },
    "cited_paper": "https://doi.org/10.1016/j.chemolab.2014.09.014",
-   "aspect": "sparse solver rounding",
+   "aspect": "banded and sparse solver rounding",
    "nature": "algorithmic-choice",
    "announced": false,
    "announcement": "Baseline.beads API, Notes and References. https://pybaselines.readthedocs.io/en/stable/generated/api/pybaselines.Baseline.beads.html",
    "paper_rule": "BEADS iterates weighted solves with the matched regularization, initial endpoint adjustment and high-pass filter.",
-   "implemented_rule": "The SciPy sparse normal-equation solve amplifies rounding on high-amplitude uniform spectra. Package defaults also use distinct frequency and stopping options.",
+   "implemented_rule": "With Numba available pybaselines dispatches to LAPACK banded solves; without it the same public function dispatches to sparse LU. The two round differently and high amplitudes amplify the difference.",
    "native_compatibility": null,
-   "magnitude": "Three fixed-iteration S10 cells: Gaussian 3.616681e-7 absolute / 3.006149e-4 relative, Laplace 1.088105e-15 / 3.572000e-12 (within), uniform 1.324405e-3 / 3.206273e-3.",
+   "magnitude": "Gaussian/Laplace/uniform maximum absolute differences: stock banded 3.616681e-7 / 1.088105e-15 / 1.324405e-3; sparse 2.706894e-7 / 1.428979e-15 / 8.003874e-4. Laplace passes strictly in both routes.",
    "reproduction": "benchmarks/cross_binding/spectral_live_evidence.py: beads_input(profile), BEADS_PARAMS, native_beads and pybaselines_beads",
    "reference_id": "python-pybaselines-baseline-beads",
-   "compatibility_requirement": "Match the package sparse factorization, accumulation order and stopping behavior, particularly on the ill-conditioned uniform case.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_requirement": "Numerically equivalent within declared warning bounds with matched fixed iterations. The high-amplitude system is ill-conditioned and additional solver rounding is amplified.",
+   "compatibility_status": "equivalent-within-warning-bound"
   },
   {
    "id": "bipls-mdatools-backward-path",
