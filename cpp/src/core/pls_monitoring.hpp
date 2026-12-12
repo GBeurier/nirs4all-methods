@@ -17,8 +17,11 @@
 
 #include "core/common/context.hpp"
 #include "core/model.hpp"
+#include "core/pls_diagnostics.hpp"
 
 namespace n4m::core {
+
+enum class PlsLimitType { empirical, ddmoments, chisq, ddrobust, jm };
 
 struct MonitoringThresholds {
     double alpha{0.05};                  // tail probability (e.g. 0.05 → 95%)
@@ -27,6 +30,7 @@ struct MonitoringThresholds {
     std::int64_t n_reference{0};
     std::vector<double> t2_reference;    // training T2 values
     std::vector<double> q_reference;     // training Q-residuals
+    PlsScoreScale score_scale{PlsScoreScale::centered_variance};
 };
 
 [[nodiscard]] n4m_status_t pls_monitoring_fit(
@@ -34,7 +38,9 @@ struct MonitoringThresholds {
     const Model& model,
     const n4m_matrix_view_t& X_reference,
     double alpha,
-    MonitoringThresholds& out);
+    MonitoringThresholds& out,
+    PlsScoreScale score_scale = PlsScoreScale::centered_variance,
+    PlsLimitType limit_type = PlsLimitType::empirical);
 
 struct MonitoringResult {
     std::vector<double> t2;
@@ -52,5 +58,10 @@ struct MonitoringResult {
     const MonitoringThresholds& thresholds,
     const n4m_matrix_view_t& X,
     MonitoringResult& out);
+
+[[nodiscard]] n4m_status_t pls_monitoring_result(
+    n4m_context_t* ctx, const n4m_model_t* model, const n4m_matrix_view_t* reference,
+    const n4m_matrix_view_t* monitor, double alpha, PlsScoreScale score_scale,
+    PlsLimitType limit_type, n4m_method_result_t** out);
 
 }  // namespace n4m::core

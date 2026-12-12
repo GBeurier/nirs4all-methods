@@ -330,7 +330,7 @@ n4m_pca_reference_qc(valid_mask = c(), n_components = 5L)
 n4m_permanova(scheme = "unrestricted", n_permutations = 999L, seed = NULL)
 n4m_permdisp(n_permutations = 999L, seed = NULL)
 n4m_pls_diagnostics(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, score_scale = "centered_variance", residual_scale = "calibration")
-n4m_pls_monitoring(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, alpha = 0.05)
+n4m_pls_monitoring(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, alpha = 0.05, score_scale = "centered_variance", limit_type = "empirical")
 n4m_regression_metrics(conventions = "standard")
 n4m_regression_scores(constant_target = "finite")
 n4m_spectral_events_qc(valid_mask = c(), axis_basis = "index", axis_values = c(), outlier_threshold = 8.0, clip_lower = NULL, clip_upper = NULL, clip_tolerance = 0.0)
@@ -676,6 +676,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{leverage_method}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{leverage_n_components}{Native parameter (int); defaults come from the n4m manifest.}
 \item{leverage_threshold_multiplier}{Native parameter (double); defaults come from the n4m manifest.}
+\item{limit_type}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{lower_percentile}{Native parameter (double); defaults come from the n4m manifest.}
 \item{lv_rule}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{m_max}{Native parameter (int); defaults come from the n4m manifest.}

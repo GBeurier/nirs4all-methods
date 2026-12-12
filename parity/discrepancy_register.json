@@ -703,12 +703,13 @@
    "announcement": "The mdatools manual links PLS X distance to PCA and specifies normalization of squared scores by fitted eigenvalues. https://mda.tools/docs/pls--distances-and-outliers.html and https://mda.tools/docs/pca--distances-and-limits.html",
    "paper_rule": "The Methods contract uses centered sample variance of reference scores for T2.",
    "implemented_rule": "mdatools uses the fitted score eigenvalue. Centering the fit makes the two denominators agree.",
-   "native_compatibility": null,
-   "magnitude": "Max absolute 35.0 on the uncentered monitoring design; Q stays within budget.",
+   "native_compatibility": {
+    "score_scale": "uncentered_second_moment"
+   },
+   "magnitude": "Maximum absolute 1.07e-14 and relative 1.77e-15 for uncentered calibration and monitored T2.",
    "reproduction": "benchmarks/cross_binding/model_references/diagnostics.py::pls_monitoring_cases, uncentered-stock-t2",
    "implementation_kind": "third-party",
-   "compatibility_requirement": "No native package-equivalence profile has been qualified for this behavior.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_status": "reproducible"
   },
   {
    "id": "pls-monitoring-mdatools-control-limits",
@@ -725,13 +726,14 @@
    "announced": true,
    "announcement": "mdatools help(pls) documents alpha and lim.type; the distance-limit help describes ddmoments and other supported parametric limits. https://mda.tools/docs/pls--distances-and-outliers.html",
    "paper_rule": "The native monitoring contract uses empirical type-7 calibration quantiles at 1 - alpha, alarming only for a strictly greater value.",
-   "implemented_rule": "Stock mdatools uses data-driven distributional moment estimates for the default limits. The parity adapter applies type-7 quantiles to the package calibration distances.",
-   "native_compatibility": null,
-   "magnitude": "Max absolute 3.82 on stock Q/T2 limits at alpha=0.05. Matched empirical limits and held-out alarms are within budget in four cells.",
+   "implemented_rule": "mdatools uses the selected parametric extremes limits. ddmoments is the default, with ddrobust, chisq and jm alternatives.",
+   "native_compatibility": {
+    "limit_type": "ddmoments, ddrobust, chisq or jm"
+   },
+   "magnitude": "All four stock extremes-limit cells passed for thresholds, distances and alarms, maximum absolute 2.49e-14 and relative 1.04e-14.",
    "reproduction": "benchmarks/cross_binding/model_references/diagnostics.py::pls_monitoring_cases, stock-limits",
    "implementation_kind": "third-party",
-   "compatibility_requirement": "No native package-equivalence profile has been qualified for this behavior.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_status": "reproducible"
   },
   {
    "id": "vip-spa-auswahl-threshold-selection",

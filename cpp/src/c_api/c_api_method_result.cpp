@@ -2321,12 +2321,16 @@ void pack_ensemble_result(n4m_method_result_s& handle,
 
 }  // namespace
 
-N4M_API n4m_status_t n4m_metrics_pls_monitoring_run(
+}  // extern "C"
+
+n4m_status_t n4m::core::pls_monitoring_result(
     n4m_context_t* ctx,
     const n4m_model_t* model,
     const n4m_matrix_view_t* X_reference,
     const n4m_matrix_view_t* X_monitor,
     double alpha,
+    PlsScoreScale score_scale,
+    PlsLimitType limit_type,
     n4m_method_result_t** out_result) {
     if (out_result == nullptr) return N4M_ERR_NULL_POINTER;
     *out_result = nullptr;
@@ -2339,7 +2343,7 @@ N4M_API n4m_status_t n4m_metrics_pls_monitoring_run(
         const auto& m = *as_core(model);
         ::n4m::core::MonitoringThresholds thresholds;
         n4m_status_t status = ::n4m::core::pls_monitoring_fit(
-            *as_core(ctx), m, *X_reference, alpha, thresholds);
+            *as_core(ctx), m, *X_reference, alpha, thresholds, score_scale, limit_type);
         if (status != N4M_OK) return status;
         ::n4m::core::MonitoringResult mon;
         status = ::n4m::core::pls_monitoring_evaluate(
@@ -2375,6 +2379,16 @@ N4M_API n4m_status_t n4m_metrics_pls_monitoring_run(
         set_error(ctx, "internal error in n4m_metrics_pls_monitoring_run");
         return N4M_ERR_INTERNAL;
     }
+}
+
+extern "C" {
+
+N4M_API n4m_status_t n4m_metrics_pls_monitoring_run(
+    n4m_context_t* ctx, const n4m_model_t* model, const n4m_matrix_view_t* X_reference,
+    const n4m_matrix_view_t* X_monitor, double alpha, n4m_method_result_t** out_result) {
+    return n4m::core::pls_monitoring_result(
+        ctx, model, X_reference, X_monitor, alpha, n4m::core::PlsScoreScale::centered_variance,
+        n4m::core::PlsLimitType::empirical, out_result);
 }
 
 N4M_API n4m_status_t n4m_metrics_one_se_rule_compute(

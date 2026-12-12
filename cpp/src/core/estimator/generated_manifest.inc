@@ -957,6 +957,10 @@ const std::int64_t kDefault_diagnostics_pls_monitoring_scale_x[] = {1};
 const std::int64_t kDefault_diagnostics_pls_monitoring_center_y[] = {1};
 const std::int64_t kDefault_diagnostics_pls_monitoring_scale_y[] = {1};
 const double kDefault_diagnostics_pls_monitoring_alpha[] = {0.05};
+const std::int64_t kDefault_diagnostics_pls_monitoring_score_scale[] = {0};
+const char* const kChoices_diagnostics_pls_monitoring_score_scale[] = {"centered_variance", "uncentered_second_moment"};
+const std::int64_t kDefault_diagnostics_pls_monitoring_limit_type[] = {0};
+const char* const kChoices_diagnostics_pls_monitoring_limit_type[] = {"empirical", "ddmoments", "chisq", "ddrobust", "jm"};
 const ParamSpec kParams_diagnostics_pls_monitoring[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_diagnostics_pls_monitoring_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"center_x", N4M_METHOD_PARAM_BOOL, true, kDefault_diagnostics_pls_monitoring_center_x, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
@@ -964,6 +968,8 @@ const ParamSpec kParams_diagnostics_pls_monitoring[] = {
     {"center_y", N4M_METHOD_PARAM_BOOL, true, kDefault_diagnostics_pls_monitoring_center_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
     {"scale_y", N4M_METHOD_PARAM_BOOL, true, kDefault_diagnostics_pls_monitoring_scale_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
     {"alpha", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_diagnostics_pls_monitoring_alpha, 1, 0.0, 1.0, nullptr, 0, false, false},
+    {"score_scale", N4M_METHOD_PARAM_ENUM, true, kDefault_diagnostics_pls_monitoring_score_scale, nullptr, 1, kNaN, kNaN, kChoices_diagnostics_pls_monitoring_score_scale, 2, false, false, true},
+    {"limit_type", N4M_METHOD_PARAM_ENUM, true, kDefault_diagnostics_pls_monitoring_limit_type, nullptr, 1, kNaN, kNaN, kChoices_diagnostics_pls_monitoring_limit_type, 5, false, false, true},
 };
 const std::int64_t kDefault_diagnostics_regression_metrics_conventions[] = {0};
 const char* const kChoices_diagnostics_regression_metrics_conventions[] = {"standard", "extended"};
@@ -2637,7 +2643,7 @@ const MethodSpec kMethods[] = {
     {"diagnostics.permanova", "n4m.stats.permanova", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_permanova, 3, {N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "", nullptr, &run_permanova},
     {"diagnostics.permdisp", "n4m.stats.permdisp", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_permdisp, 2, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "", nullptr, &run_permdisp},
     {"diagnostics.pls_diagnostics", "n4m.metrics.diagnostics.pls_diagnostics", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_pls_diagnostics, 7, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_pls_diagnostics},
-    {"diagnostics.pls_monitoring", "n4m.metrics.diagnostics.pls_monitoring", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_pls_monitoring, 6, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_pls_monitoring},
+    {"diagnostics.pls_monitoring", "n4m.metrics.diagnostics.pls_monitoring", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_pls_monitoring, 8, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_pls_monitoring},
     {"diagnostics.regression_metrics", "n4m.metrics.scoring.regression_metrics", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_regression_metrics, 1, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_regression_metrics},
     {"diagnostics.regression_scores", "n4m.stats.regression_scores", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_regression_scores, 1, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_regression_scores},
     {"diagnostics.spectral_events_qc", "n4m.diagnostics.spectral_events_qc", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_spectral_events_qc, 7, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_spectral_events_qc},

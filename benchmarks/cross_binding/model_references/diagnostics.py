@@ -128,8 +128,8 @@ def pls_diagnostics_cases():
 
 
 def pls_monitoring_case(
-    scenario, n_components, center, scale, keys, domain_note="", *, alpha=0.05,
-    shifted_design=False,
+    scenario, n_components, center, scale, keys, *, alpha=0.05,
+    shifted_design=False, limit_type="empirical",
 ) -> Case:
     if shifted_design:
         # New rows from the same population and two controlled shifts. One
@@ -143,12 +143,15 @@ def pls_monitoring_case(
     else:
         X, y = pls_data()
         Xt = monitored_rows()
-    primary = center and not domain_note
+    primary = center and limit_type == "empirical"
     params = {
         "n_components": n_components,
         "alpha": alpha,
+        "limit_type": limit_type,
         **pls_preprocessing(center, scale),
     }
+    if not center:
+        params["score_scale"] = "uncentered_second_moment"
 
     def native():
         from n4m import roles
@@ -170,6 +173,7 @@ def pls_monitoring_case(
                 "alpha": alpha,
                 "center": center,
                 "scale": scale,
+                "limit_type": "ddmoments" if limit_type == "empirical" else limit_type,
             },
         ),
         native=native,
@@ -177,23 +181,11 @@ def pls_monitoring_case(
         parameters={**params, "shape": list(X.shape), "monitored": list(Xt.shape)},
         mapping=(
             PLS_MAPPING.split(" DModX")[0]
-            + " T2 and Q of the calibration rows come from the package model and "
-            "those of the monitored rows from predict(model, Xt)$xdecomp. The "
-            "native control limit is the empirical type-7 (1 - alpha) quantile of "
-            "the reference statistics: it is applied by stats::quantile to the "
-            "mdatools reference statistics, because the package limits are "
-            "moment-based (lim.type = 'ddmoments'); those are compared in the "
-            "stock-limits cell."
+            + " T2 and Q come from the package model and predict(model, Xt)$xdecomp. "
+            + ("Use stats::quantile(type=7) on calibration statistics."
+               if limit_type == "empirical" else f"Match stock lim.type={limit_type} extremes.")
         ),
-        domain_note=domain_note,
     )
-
-
-STOCK_LIMITS = (
-    "mdatools derives its control limits from the moments of the reference "
-    "statistics (data-driven moments, Extremes limits); the native method uses "
-    "the empirical (1 - alpha) sample quantile. They are different definitions."
-)
 
 
 def pls_monitoring_cases():
@@ -218,14 +210,12 @@ def pls_monitoring_cases():
         "holdout-leverage-and-residual-nc3", 3, True, True, statistics,
         alpha=0.01, shifted_design=True,
     )
-    yield pls_monitoring_case(
-        "stock-limits",
-        2,
-        True,
-        False,
-        {"t2_threshold_stock": "t2_threshold", "q_threshold_stock": "q_threshold"},
-        STOCK_LIMITS,
-    )
+    stock = {
+        f"{key}_stock" if key.endswith(("threshold", "alarms")) else key: key
+        for key in statistics
+    }
+    for limit in ("ddmoments", "ddrobust", "chisq", "jm"):
+        yield pls_monitoring_case(f"stock-limits-{limit}", 2, True, False, stock, limit_type=limit)
     yield pls_monitoring_case(
         "uncentered-q",
         2,
@@ -239,7 +229,6 @@ def pls_monitoring_cases():
         False,
         False,
         {"t2": "t2", "t2_reference": "t2_reference"},
-        STOCK_T2,
     )
 
 

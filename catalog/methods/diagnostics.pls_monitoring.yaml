@@ -34,7 +34,7 @@ bindings: {}
 publications:
   - "Kourti, T. & MacGregor, J. F. (1996). Multivariate SPC methods for process and product monitoring. Journal of Quality Technology 28(4), 409-428. https://doi.org/10.1080/00224065.1996.11979699"
   - "Kucheryavskiy, S. (2020). mdatools - R package for chemometrics. Chemometrics and Intelligent Laboratory Systems 198, 103937. https://doi.org/10.1016/j.chemolab.2020.103937"
-notes: "PLS monitoring of phase-one reference rows: a PLS model with stored scores is fitted on the training rows; Hotelling T2 = sum_a t_a^2 / s_a^2 (s_a^2 the sample variance, divisor m - 1, of the reference scores) and Q = squared residual of the model-space X after reconstruction by the loadings; the control limits are the empirical (1 - alpha) quantiles (linear interpolation at position (1 - alpha)(m - 1), the type-7 rule) of the reference statistics, and a monitored row alarms when its statistic is strictly greater. No parametric F or Jackson-Mudholkar limit is used. Primary: mdatools::pls and predict.pls 0.15.0 supplies the centered geometry; stats::quantile(type = 7) gives the empirical Methods limits. Four cases use independent monitored spectra, including controlled leverage and orthogonal residual shifts, and tail probabilities of 0.01, 0.05 and 0.10. All statistics, limits and alarms passed the budget (max absolute 4.98e-13). Stock mdatools limits are moment based and stock uncentered T2 uses eigenvalues; both differences are recorded"
+notes: "PLS monitoring of phase-one reference rows: a PLS model with stored scores is fitted on the training rows; Hotelling T2 = sum_a t_a^2 / s_a^2 (s_a^2 the sample variance, divisor m - 1, of the reference scores) and Q = squared residual of the model-space X after reconstruction by the loadings; the control limits are the empirical (1 - alpha) quantiles (linear interpolation at position (1 - alpha)(m - 1), the type-7 rule) of the reference statistics, and a monitored row alarms when its statistic is strictly greater. No parametric F or Jackson-Mudholkar limit is used. Primary: mdatools::pls and predict.pls 0.15.0 supplies the centered geometry; stats::quantile(type = 7) gives the empirical Methods limits. Four cases use independent monitored spectra, including controlled leverage and orthogonal residual shifts, and tail probabilities of 0.01, 0.05 and 0.10. All statistics, limits and alarms passed the budget (max absolute 4.98e-13). Stock mdatools limits are moment based and stock uncentered T2 uses eigenvalues; both differences are recorded Use score_scale=uncentered_second_moment for stock mdatools 0.15.0 score distances and set limit_type to ddmoments, ddrobust, chisq or jm for its extremes thresholds. All four stock limit cells pass, including alarms, with maximum absolute 2.49e-14."
 c_surface:
   - "n4m_metrics_pls_monitoring_run"
 estimator:
@@ -66,6 +66,16 @@ estimator:
       default: 0.05
       min: 0.0
       max: 1.0
+    - name: "score_scale"
+      type: "enum"
+      choices: "[centered_variance, uncentered_second_moment]"
+      default: "centered_variance"
+      elided: true
+    - name: "limit_type"
+      type: "enum"
+      choices: "[empirical, ddmoments, chisq, ddrobust, jm]"
+      default: "empirical"
+      elided: true
 fq_name: "n4m.metrics.diagnostics.pls_monitoring"
 leaf: "pls_monitoring"
 legacy_ids:

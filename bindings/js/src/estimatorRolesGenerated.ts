@@ -2824,6 +2824,10 @@ export interface PLSMonitoringParams {
     scale_y?: boolean;
     /** Default 0.05. */
     alpha?: number;
+    /** Default "centered_variance". */
+    score_scale?: "centered_variance" | "uncentered_second_moment";
+    /** Default "empirical". */
+    limit_type?: "empirical" | "ddmoments" | "chisq" | "ddrobust" | "jm";
 }
 
 /** Native `diagnostics.pls_monitoring` (generic). Required inputs: y, target_domain. */
@@ -2836,6 +2840,8 @@ export class PLSMonitoring extends NativeProcedure implements Procedure {
         center_y: "bool",
         scale_y: "bool",
         alpha: "double",
+        score_scale: "enum",
+        limit_type: "enum",
     } as const;
 
     constructor(params: PLSMonitoringParams = {}) {

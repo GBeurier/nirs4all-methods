@@ -2480,6 +2480,21 @@ class PLSMonitoring(NativeProcedure):
         "center_y": "bool",
         "scale_y": "bool",
         "alpha": "double",
+        "score_scale": "enum",
+        "limit_type": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "score_scale": (
+            "centered_variance",
+            "uncentered_second_moment",
+        ),
+        "limit_type": (
+            "empirical",
+            "ddmoments",
+            "chisq",
+            "ddrobust",
+            "jm",
+        ),
     }
 
     def __init__(
@@ -2491,6 +2506,8 @@ class PLSMonitoring(NativeProcedure):
         center_y=True,
         scale_y=True,
         alpha=0.05,
+        score_scale="centered_variance",
+        limit_type="empirical",
     ) -> None:
         self.n_components = n_components
         self.center_x = center_x
@@ -2498,6 +2515,8 @@ class PLSMonitoring(NativeProcedure):
         self.center_y = center_y
         self.scale_y = scale_y
         self.alpha = alpha
+        self.score_scale = score_scale
+        self.limit_type = limit_type
 
 
 class RegressionMetrics(NativeProcedure):

@@ -1308,8 +1308,17 @@
      "evidence": "registry",
      "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "domain": "Stock package geometry is comparable on centered inputs; uncentered Q also agrees. The stock limits and uncentered score distance use other conventions.",
-     "note": "Use the primary empirical adapter for the native alarm contract. See the discrepancy register for stock limits and uncentered T2."
+     "domain": "Matched SIMPLS fits and stock extremes limits. The four limit types are qualified on the centered, unscaled two-component cell at alpha=0.05.",
+     "note": "Maximum absolute 2.49e-14 across stock limits and alarms. Uncentered T2 maximum absolute 1.07e-14.",
+     "version": "0.15.0",
+     "native_compatibility": {
+      "score_scale": "uncentered_second_moment",
+      "limit_type": "ddmoments, ddrobust, chisq or jm"
+     },
+     "register_ids": [
+      "pls-monitoring-mdatools-uncentered-t2",
+      "pls-monitoring-mdatools-control-limits"
+     ]
     }
    ]
   },

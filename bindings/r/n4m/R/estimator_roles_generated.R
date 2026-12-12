@@ -972,8 +972,8 @@ n4m_pls_diagnostics <- function(n_components = 2L, center_x = TRUE, scale_x = TR
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_pls_monitoring <- function(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, alpha = 0.05) {
-  .n4m_estimator("diagnostics.pls_monitoring", c("generic"), list(n_components = n_components, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y, alpha = alpha))
+n4m_pls_monitoring <- function(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, alpha = 0.05, score_scale = "centered_variance", limit_type = "empirical") {
+  .n4m_estimator("diagnostics.pls_monitoring", c("generic"), list(n_components = n_components, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y, alpha = alpha, score_scale = score_scale, limit_type = limit_type))
 }
 
 #' @rdname n4m_estimator_role_constructors

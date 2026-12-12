@@ -845,8 +845,10 @@ n4m_status_t run_pls_monitoring(n4m_context_t* ctx, const Params& params, const 
     ModelPtr model;
     const n4m_status_t st = fit_pls(ctx, params, in, model);
     if (st != N4M_OK) return st;
-    return n4m_metrics_pls_monitoring_run(ctx, model.get(), in.X, in.X_target,
-                                          params.get_double("alpha"), out);
+    return core::pls_monitoring_result(
+        ctx, model.get(), in.X, in.X_target, params.get_double("alpha"),
+        static_cast<core::PlsScoreScale>(params.get_int("score_scale")),
+        static_cast<core::PlsLimitType>(params.get_int("limit_type")), out);
 }
 
 // X holds the predictions and y the reference values, one column each.
