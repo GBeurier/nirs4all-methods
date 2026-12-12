@@ -3226,56 +3226,6 @@ def _st_select_pls4all(ctx, cfg, X, Y, *, n_components, thresholds,
 
 # ---- §17 Python reference adapters ---------------------------------------
 
-class MbPlsEqualBlockNumPyReference(ReferenceAdapter):
-    """Orthogonal projection reference for the equal-block-score MB-PLS variant."""
-
-    library_name = "numpy"
-    library_version = np.__version__
-    language = "python"
-    profile_label = "Equal block scores"
-    notes = ("An independent NumPy reconstruction using sequential orthogonal "
-             "projections and equally weighted, block-normalized score directions.")
-
-    def __init__(self, n_components: int, n_blocks: int) -> None:
-        self._k = int(n_components)
-        self._n_blocks = int(n_blocks)
-
-    def fit(self, X, Y, **kwargs):
-        X = np.asarray(X, dtype=np.float64)
-        Y = np.asarray(Y, dtype=np.float64).reshape(X.shape[0], -1)
-        self._x_mean = X.mean(axis=0)
-        self._y_mean = Y.mean(axis=0)
-        residual = X - self._x_mean
-        y_residual = Y - self._y_mean
-        self._components = []
-        for _ in range(self._k):
-            block_directions = []
-            for block in _split_into_blocks(residual, self._n_blocks):
-                direction = block.T @ y_residual[:, 0]
-                norm = np.linalg.norm(direction)
-                block_directions.append(direction / norm if norm else direction)
-            direction = np.concatenate(block_directions)
-            score = residual @ direction
-            norm = np.linalg.norm(score)
-            if norm == 0.0:
-                break
-            score /= norm
-            x_loading = score @ residual
-            y_loading = score @ y_residual
-            self._components.append((direction / norm, x_loading, y_loading))
-            residual -= np.outer(score, x_loading)
-            y_residual -= np.outer(score, y_loading)
-
-    def predict(self, X):
-        residual = np.asarray(X, dtype=np.float64) - self._x_mean
-        prediction = np.tile(self._y_mean, (residual.shape[0], 1))
-        for direction, x_loading, y_loading in self._components:
-            score = residual @ direction
-            prediction += np.outer(score, y_loading)
-            residual -= np.outer(score, x_loading)
-        return prediction
-
-
 def _mbpls_estimator():
     """Return ``mbpls.mbpls.MBPLS`` usable with the installed scikit-learn.
 
@@ -3314,9 +3264,9 @@ def mbpls_scikit_learn_compat() -> str:
 class MbPlsPackageReference(ReferenceAdapter):
     """Published mbpls with regression-derived superweights.
 
-    The unscaled profile keeps the calibration centering outside the library, as the equal-block-score operation
-    centers. The standardized profile lets the library standardize the raw blocks (column unit variance, no block
-    weight), which is the sqrt-of-variables block scaling only when every block has the same width.
+    The unscaled profile applies calibration centering before calling the library. The standardized profile lets
+    the library standardize each column. Both profiles match the relative sqrt-of-width block weights of
+    Westerhuis MB-PLS when all blocks have the same width.
     """
 
     library_name = "mbpls"
@@ -3396,24 +3346,28 @@ class MbPlsMultiblockRReference(_MbPlsRReference):
     def __init__(self, n_components: int, n_blocks: int, standardized: bool = False) -> None:
         super().__init__(n_components, n_blocks)
         self._standardized = standardized
-        self.profile_label = "SIMPLS · sqrtnvar block scaling" if standardized else "SIMPLS · no block scaling"
-        self.notes = ("R multiblock::mbpls with calibration-only centering and scaling. "
-                      "The fitted coefficients predict on the explicitly transformed query blocks.")
+        self.profile_label = ("SIMPLS · standardized · sqrtnvar block scaling" if standardized
+                              else "Westerhuis MB-PLS · package defaults")
+        self.notes = ("R multiblock::mbpls with calibration-only centering and scaling: blocks "
+                      "divided by sqrt(width) (blockScale='sqrtnvar'); the unscaled profile keeps "
+                      "the package defaults (scale=FALSE, pls::plsr kernelpls), the standardized "
+                      "profile uses scale=TRUE and method='simpls'. The fitted coefficients predict "
+                      "on the explicitly transformed query blocks.")
 
     def _r_fit_predict(self) -> str:
         standardize = "TRUE" if self._standardized else "FALSE"
-        block_scale = "sqrtnvar" if self._standardized else "none"
+        method = ", method='simpls'" if self._standardized else ""
         return f"""
 standardize <- {standardize}
 fit <- multiblock::mbpls(X=blocks, Y=Y, ncomp=components, scale=standardize,
-                        blockScale='{block_scale}', method='simpls')
+                        blockScale='sqrtnvar'{method})
 # The package's predict.mbpls recenters a new query batch. Apply the
 # calibration preprocessing and the package's fitted coefficients instead.
 transformed <- Map(function(training, heldout) {{
   calibrated <- scale(training, scale=standardize)
   heldout <- sweep(heldout, 2L, attr(calibrated, 'scaled:center'))
-  if (standardize) heldout <- sweep(heldout, 2L, attr(calibrated, 'scaled:scale'), '/') / sqrt(ncol(training))
-  heldout
+  if (standardize) heldout <- sweep(heldout, 2L, attr(calibrated, 'scaled:scale'), '/')
+  heldout / sqrt(ncol(training))
 }}, blocks, queries)
 coefficients <- matrix(fit$coefficients[, , components], nrow=ncol(X))
 prediction <- sweep(sweep(do.call(cbind, transformed), 2L, fit$Xmeans) %*% coefficients,
@@ -9062,21 +9016,18 @@ METHODS: list[MethodSpec] = [
     # ====================================================================
     MethodSpec(
         name="mb_pls",
-        description="MB-PLS with equal block scores",
+        description="MB-PLS (Westerhuis 1998, multiblock::mbpls defaults)",
         pls4all_fn=_mb_pls_pls4all,
         cell_params={"n_samples": 200, "n_features": 60,
                       "n_components": 3, "n_blocks": 3, "standardized": False},
-        python_reference=lambda **kw: MbPlsEqualBlockNumPyReference(
+        r_reference=lambda **kw: MbPlsMultiblockRReference(
             n_components=kw["n_components"], n_blocks=kw["n_blocks"]),
-        extra_references=(
-            ("multiblock_unscaled", lambda **kw: MbPlsMultiblockRReference(kw["n_components"], kw["n_blocks"])),
-            *_MB_PLS_DIAGNOSTIC_REFERENCES,
-        ),
+        extra_references=_MB_PLS_DIAGNOSTIC_REFERENCES,
         rmse_rel_tol=1e-8,
-        profile_label="Equal block scores",
-        notes=("The portable C++ implementation is the common baseline for the equal-block-score profile. "
-               "An independent NumPy reconstruction checks its equations. R multiblock::mbpls 0.8.10 "
-               "in unscaled SIMPLS mode uses different block weights and is reported as an external comparison."),
+        profile_label="Westerhuis MB-PLS",
+        notes=("Westerhuis, Kourti & MacGregor (1998) MB-PLS as R multiblock::mbpls 0.8.10 with its "
+               "defaults: centred blocks divided by sqrt(width), PLS2 on all responses (kernelpls). "
+               "The other packages fit their own profiles to the same inputs for comparison."),
     ),
     MethodSpec(
         name="mb_pls_standardized_simpls",
@@ -9839,9 +9790,7 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
             out[cid]["comparison"] = "diagnostic" if ref["role"] == "mdatools" else "exact_mask"
         elif method.name == "missing_aware_nipals" and ref["role"] == "r":
             out[cid]["notes"] = method.notes
-        elif method.name == "mb_pls" and ref["role"] != "python":
-            out[cid]["comparison"] = "diagnostic"
-        elif method.name == "mb_pls_standardized_simpls" and ref["role"] != "r":
+        elif method.name in {"mb_pls", "mb_pls_standardized_simpls"} and ref["role"] != "r":
             out[cid]["comparison"] = "diagnostic"
         elif method.name == "o2pls" and ref["role"] == "r":
             out[cid]["comparison"] = "diagnostic"

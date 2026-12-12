@@ -509,9 +509,10 @@ std::unique_ptr<Adapter> make_affine_mir_pls(const MethodSpec&) {
     });
 }
 
-// The original estimator ID retains the equal-block-score NIPALS profile
-// and its existing fitted-state parameter schema. The separate standardized
-// profile selects the block-scaled SIMPLS kernel on the same fit interface.
+// Westerhuis MB-PLS as `multiblock::mbpls`: PLS on the centred blocks, each
+// divided by sqrt(block width), with all responses. The original estimator
+// ID is the unscaled profile (`scale = FALSE`, NIPALS PLS2); the
+// standardized profile also standardizes columns and selects SIMPLS.
 std::unique_ptr<Adapter> make_affine_mb_pls(const MethodSpec& spec) {
     const bool standardized =
         std::strcmp(spec.method_id, "models.multiblock.mb_pls_standardized_simpls") == 0;

@@ -408,8 +408,11 @@ def test_mb_pls_unscaled_wrapper_matches_portable_native_heldout():
     heldout = X[[1, 7, 16], :] + 0.031
     fitted = MBPLSRegression(n_components=2, block_sizes=[4, 4, 4],
                              scale_x=False, scale_y=False).fit(X, y)
+    # Equal block widths share one sqrt(width) block scale, so Westerhuis
+    # MB-PLS (multiblock::mbpls) is PLS on the centred concatenated blocks:
+    # scikit-learn PLSRegression(n_components=2, scale=False) gives these values.
     np.testing.assert_allclose(
         fitted.predict(heldout),
-        [1.3614391588922699, 2.033212108151359, 0.7661914180346159],
+        [1.31809000686625, 2.0320860158822653, 0.7167127107358873],
         rtol=0, atol=1e-10,
     )

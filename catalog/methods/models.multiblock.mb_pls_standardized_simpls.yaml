@@ -39,7 +39,8 @@ bindings:
     class: "MBPLSStandardizedSIMPLS"
   r:
     function: "n4m_mb_pls_standardized_simpls"
-publications: []
+publications:
+  - "https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S"
 notes: "Standardized SIMPLS. Center and standardize each calibration block, divide by the square root of its width, and fit SIMPLS on the concatenated blocks. The fitted calibration transform is applied to held-out rows."
 c_surface: "none"
 estimator:

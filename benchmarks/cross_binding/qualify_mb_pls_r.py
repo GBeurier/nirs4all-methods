@@ -38,11 +38,7 @@ from benchmarks.parity_timing.registry import (
 
 ARTIFACT = "mb-pls-r-heldout-evidence-v1.json"
 EQUAL_BLOCK_METHOD = "models.multiblock.mb_pls"
-EQUAL_BLOCK_EXTERNAL_NOTE = (
-    "multiblock::mbpls uses unscaled SIMPLS. The equal-block-score Methods profile "
-    "averages the scores formed from separately normalized block weights at each component. "
-    "The measured difference is small for the single-block tests and pronounced for unequal blocks."
-)
+EQUAL_BLOCK_EXTERNAL_NOTE = "multiblock::mbpls defaults are the declared operation"
 CATALOG_IDS = {
     "mb_pls": "models.multiblock.mb_pls",
     "mb_pls_standardized_simpls": "models.multiblock.mb_pls_standardized_simpls",

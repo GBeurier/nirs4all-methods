@@ -27,7 +27,6 @@ SCHEMA = "nirs4all-methods.standalone-prediction-libraries.v1"
 R_DRIVER = Path(__file__).with_name("run_pipeline_qualification.R")
 ADAPTED_REFERENCES = {
     "models.pls.kernel": "kernlab_pls_reference.KernelPLS",
-    "models.multiblock.mb_pls": "numpy_reference.EqualBlockMBPLS",
 }
 
 
@@ -151,13 +150,9 @@ def adapted_declaration(method, archive, declaration):
     runtime = archive["run"]["runtime"]
     row = {**declaration, "canonicalEligible": False,
            "referenceDelta": {"metric": "Relative RMSE"}}
-    if method == "models.pls.kernel":
-        versions = runtime["r_kernel_reference"]
-        row.update(name="kernlab", language="R", symbol="kernlab::kernelMatrix + pls::plsr",
-                   version=versions["kernlab"], implementationScope="adapted-primitive")
-    else:
-        row.update(name="NumPy", language="Python", symbol="EqualBlockMBPLS",
-                   version=runtime["numpy"])
+    versions = runtime["r_kernel_reference"]
+    row.update(name="kernlab", language="R", symbol="kernlab::kernelMatrix + pls::plsr",
+               version=versions["kernlab"], implementationScope="adapted-primitive")
     return row
 
 

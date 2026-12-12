@@ -22,7 +22,7 @@ else:
 
 TOLERANCE = 1e-8
 MBPLS_PROFILES = {
-    "models.multiblock.mb_pls": ("mb_pls", False, "none"),
+    "models.multiblock.mb_pls": ("mb_pls", False, "sqrtnvar"),
     "models.multiblock.mb_pls_standardized_simpls": ("mb_pls_standardized_simpls", True, "sqrtnvar"),
 }
 PROFILES = {
@@ -163,7 +163,7 @@ def mbpls_cases(method):
             {"id": "r-reference", "role": "reference", "implementation": {
                 "call": "multiblock::mbpls", "library": "multiblock", "library_version": "0.8.10",
                 "params": {"ncomp": case.components, "blocks": blocks, "scale": scale,
-                           "blockScale": block_scale, "method": "simpls"}}},
+                           "blockScale": block_scale, "method": "simpls" if scale else "kernelpls"}}},
         ])
         yield case.seed, case.id, inputs, plan
 
@@ -297,9 +297,6 @@ def main():
                     comparison.update(rmse_relative=parity.rmse_rel, passed=parity.ok)
             cases.append({"id": label, "seed": seed, "inputs": inputs, "runs": runs,
                           "comparisons": comparisons})
-            # Equal-block scores and unscaled SIMPLS use different block weights.
-            # The measured discrepancy is preserved. Both routes must still
-            # reproduce their own direct and archived predictions exactly.
             outcomes.extend(comparisons[2:] if method in MBPLS_PROFILES
                             and not MBPLS_PROFILES[method][1] else comparisons)
         pipeline_qualification.write_json(args.out / f"{method}.observations.json", {"method_id": method, "cases": cases})

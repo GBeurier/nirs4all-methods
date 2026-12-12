@@ -110,19 +110,20 @@ fn ints(value: &Value) -> Vec<i64> {
 const REPLAY_TOL: f64 = 1e-9;
 
 /// Fresh canonical `models.multiblock.mb_pls` prediction on the fixture `x_test` (see its use below).
+/// Methods 1.7.0 Westerhuis MB-PLS; R multiblock 0.8.10 `mbpls` with its defaults agrees within 1.4e-15.
 const MBPLS_FRESH_CANONICAL_PREDICT: [f64; 12] = [
-    0.3144976403031756,
-    1.9788909719425392,
-    -1.1042990419433782,
-    -3.253677087496506,
-    1.835464307675744,
-    -2.573544819288882,
-    0.11036523745733073,
-    2.5287389502999544,
-    0.43517949136879674,
-    1.3895176523275472,
-    1.8873250016312832,
-    0.24191305385888362,
+    0.3188047872442812,
+    1.9709732563778952,
+    -1.0974421973267598,
+    -3.2579020409447264,
+    1.8392436009527648,
+    -2.5780590222663866,
+    0.10930332073476778,
+    2.5258236554359517,
+    0.4239700653850149,
+    1.4071116028609347,
+    1.8831249522228934,
+    0.2419769677052903,
 ];
 
 fn close(actual: &[f64], expected: &[f64], tol: f64, label: &str) {
@@ -714,10 +715,8 @@ fn replays_the_cross_language_fixture() {
             .fit(&ctx, &extra.add(base, &case["fit_inputs"], None))
             .unwrap_or_else(|e| panic!("{method_id} fit: {e}"));
         // Fresh MBPLS is the canonical scale_x = 0 configuration; the frozen `case["predict"]` is the
-        // LEGACY (scale_x = 1) expectation and stays only for the old-packet replay below. The fresh
-        // reference is the qualified fresh Python/libn4m 1.3.15 prediction (Root-approved frozen literal,
-        // packet mbpls-native-fresh-packet.json fit_count 1, same fixture inputs): same-engine
-        // cross-language interoperability, not independent math.
+        // LEGACY expectation and stays only for the old-packet replay below. The fresh reference is
+        // the Methods 1.7.0 Westerhuis MB-PLS prediction, checked against R `multiblock::mbpls`.
         let fresh_case;
         let fresh: &Value = if fresh_path.is_none() && method_id == "models.multiblock.mb_pls" {
             let mut with_literal = case.clone();

@@ -46,11 +46,8 @@ PROFILES = {
         "r_reference.CovarianceMBPLS",
         "multiblock",
         "0.8.10",
-        "multiblock::mbpls (SIMPLS)",
-        (
-            "R multiblock uses unscaled covariance-based SIMPLS. "
-            "The canonical control gives equal weight to normalized block scores."
-        ),
+        "multiblock::mbpls (Westerhuis MB-PLS defaults)",
+        None,
     ),
     "models.ensembles.bagging_pls": (
         BAGGING_SKLEARN, "scikit-learn", "1.9.1", "sklearn.ensemble.BaggingRegressor",
@@ -89,7 +86,7 @@ PROFILES = {
 }
 
 
-EQUAL_BLOCK_METHOD = "models.multiblock.mb_pls"
+MBPLS_METHOD = "models.multiblock.mb_pls"
 STANDARDIZED_BLOCK_METHOD = "models.multiblock.mb_pls_standardized_simpls"
 MBPLS_SYMBOL = "mbpls_reference.MBPLS"
 MBPLS_VERSION = "1.0.4"
@@ -97,28 +94,16 @@ MBPLS_CALL = "mbpls.MBPLS (NIPALS)"
 
 
 def mbpls_warning(standardized: bool):
-    """The external warning of Python mbpls for one MB-PLS profile, given the block widths of the scope.
-
-    mbpls has regression-derived superweights: with one response it is the PLS of the concatenated blocks.
-    That is not the equal-block-score operation. It is the standardized SIMPLS profile only while every block
-    has the same width, because its column standardization applies no block weight.
-    """
+    """Describe how Python mbpls differs from the R reference's block scaling."""
 
     def warning(widths):
-        if not standardized:
-            return (
-                "Python mbpls (NIPALS, unscaled) derives regression-derived superweights: with one response it fits "
-                "the PLS of the concatenated centered blocks instead of averaging the normalized per-block weights "
-                "of the equal-block-score operation. Its delta is a measured external variant, not a defect of "
-                "either implementation."
-            )
         if widths is not None and len(set(widths)) == 1:
             return None
+        preprocessing = "standardizes" if standardized else "centers"
+        scope = f"The block widths are {list(widths)}." if widths else "The block widths are unknown."
         return (
-            "Python mbpls standardizes every column but applies no 1/sqrt(variables) block weight. The blocks of "
-            f"this scope have unequal widths {list(widths) if widths else 'unknown'}, so the contributions differ "
-            "from the canonical block scaling (equal widths make the weight a common scalar). Its delta is a "
-            "measured external variant, not a defect of either implementation."
+            f"Python mbpls {preprocessing} every column. R multiblock also divides each block by the square root "
+            f"of its width. {scope} The scaling changes the relative contributions of blocks with unequal widths."
         )
 
     return warning
@@ -175,7 +160,7 @@ def library_profiles(method: str) -> dict:
     profiles = {"python-third-party": PROFILES[method]} if method in PROFILES else {}
     if method == PLS_METHOD:
         profiles.update(PLS_ALTERNATIVES)
-    if method == EQUAL_BLOCK_METHOD:
+    if method == MBPLS_METHOD:
         profiles.update(MBPLS_ALTERNATIVES[False])
     if method == STANDARDIZED_BLOCK_METHOD:
         profiles.update(MBPLS_ALTERNATIVES[True])
@@ -225,7 +210,7 @@ def library_implementation(
     expected = {
         "models.pls.pls_regression": "sklearn.cross_decomposition.PLSRegression",
         "models.pls.pcr": "sklearn.pipeline.Pipeline",
-        "models.multiblock.mb_pls": "numpy_reference.EqualBlockMBPLS",
+        MBPLS_METHOD: "r_reference.CovarianceMBPLS",
         STANDARDIZED_BLOCK_METHOD: "r_reference.StandardizedMBPLS",
     }
     if learner["id"] != "learner" or learner["operator"] != expected[method]:
@@ -246,19 +231,12 @@ def library_implementation(
                 "The matched R PCR profile requires centered PCA and least squares"
             )
         params = {"n_components": params["pca"]["n_components"]}
-    elif method == EQUAL_BLOCK_METHOD and set(params) != {
-        "n_components",
-        "n_blocks",
-    }:
-        raise ValueError(
-            "The equal-block reference requires a component count and block count"
-        )
-    elif method == STANDARDIZED_BLOCK_METHOD and (
+    elif method in (MBPLS_METHOD, STANDARDIZED_BLOCK_METHOD) and (
         set(params) != {"n_components", "n_blocks", "standardized"}
-        or params["standardized"] is not True
+        or params["standardized"] is not (method == STANDARDIZED_BLOCK_METHOD)
     ):
         raise ValueError(
-            "The standardized reference requires a component count, block count and standardization"
+            "The R MB-PLS reference requires a component count, block count and matching standardization"
         )
     else:
         params = {
@@ -266,7 +244,7 @@ def library_implementation(
             for name in (
                 "n_components",
                 "n_blocks",
-                *(("standardized",) if method == STANDARDIZED_BLOCK_METHOD else ()),
+                *(("standardized",) if method in (MBPLS_METHOD, STANDARDIZED_BLOCK_METHOD) else ()),
             )
             if name in params
         }

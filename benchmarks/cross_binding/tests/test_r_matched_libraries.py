@@ -8,7 +8,7 @@ import pytest
 
 from benchmarks.cross_binding.run_r_matched_libraries import (
     ADE4,
-    EQUAL_BLOCK_VARIANTS,
+    WESTERHUIS_VARIANTS,
     GROUP_SPARSE_METHOD,
     LWPLS,
     LWPLS_METHOD,
@@ -142,7 +142,7 @@ def test_mixomics_library_row_names_the_regression_deflation_mode():
         "mixOmics", "mixOmics::pls (regression)", "6.26.0", "R", "pass")
 
 
-EQUAL = "models.multiblock.mb_pls"
+WESTERHUIS = "models.multiblock.mb_pls"
 STANDARDIZED = "models.multiblock.mb_pls_standardized_simpls"
 
 
@@ -153,8 +153,9 @@ def sdk_baseline(operator, blocks, components=2):
     ]}
 
 
-def equal_reference(components=2, blocks=3):
-    return reference("numpy_reference.EqualBlockMBPLS", {"n_components": components, "n_blocks": blocks})
+def westerhuis_reference(components=2, blocks=3):
+    return reference("r_reference.CovarianceMBPLS",
+                     {"n_components": components, "n_blocks": blocks, "standardized": False})
 
 
 def standardized_reference(components=2, blocks=3):
@@ -163,35 +164,35 @@ def standardized_reference(components=2, blocks=3):
 
 
 def test_mbpls_libraries_take_their_block_widths_from_the_sdk_baseline_and_the_profile_scaling():
-    equal_native, standardized_native = sdk_baseline("n4m.roles.MBPLS", [21, 21, 22]), sdk_baseline(
+    westerhuis_native, standardized_native = sdk_baseline("n4m.roles.MBPLS", [21, 21, 22]), sdk_baseline(
         "n4m.roles.MBPLSStandardizedSIMPLS", [21, 21, 22])
     blocks = [21, 21, 22]
-    assert r_learner(EQUAL, equal_reference(), 1, MULTIBLOCK, equal_native) == (
-        "multiblock::mbpls", {"ncomp": 2, "blocks": blocks, "scale": False, "blockScale": "none", "method": "simpls"})
+    assert r_learner(WESTERHUIS, westerhuis_reference(), 1, MULTIBLOCK, westerhuis_native) == (
+        "multiblock::mbpls", {"ncomp": 2, "blocks": blocks, "scale": False, "blockScale": "sqrtnvar", "method": "kernelpls"})
     assert r_learner(STANDARDIZED, standardized_reference(), 1, MULTIBLOCK, standardized_native) == (
         "multiblock::mbpls", {"ncomp": 2, "blocks": blocks, "scale": True, "blockScale": "sqrtnvar", "method": "simpls"})
-    assert r_learner(EQUAL, equal_reference(), 1, MBANALYSIS, equal_native) == (
+    assert r_learner(WESTERHUIS, westerhuis_reference(), 1, MBANALYSIS, westerhuis_native) == (
         "MBAnalysis::MBPLS", {"ncomp": 2, "blocks": blocks, "scale": False, "scale_block": False, "scale_y": False})
     assert r_learner(STANDARDIZED, standardized_reference(), 1, MBANALYSIS, standardized_native)[1] == {
         "ncomp": 2, "blocks": blocks, "scale": True, "scale_block": True, "scale_y": False}
-    assert r_learner(EQUAL, equal_reference(), 1, ADE4, equal_native) == (
+    assert r_learner(WESTERHUIS, westerhuis_reference(), 1, ADE4, westerhuis_native) == (
         "ade4::mbpls", {"ncomp": 2, "blocks": blocks, "scale": False, "option": "uniform"})
     assert r_learner(STANDARDIZED, standardized_reference(), 1, ADE4, standardized_native)[1]["scale"] is True
 
 
 @pytest.mark.parametrize("method, recipe, native, responses", [
     # PLS2 scores depend on every response.
-    (EQUAL, equal_reference(), sdk_baseline("n4m.roles.MBPLS", [21, 21, 22]), 2),
+    (WESTERHUIS, westerhuis_reference(), sdk_baseline("n4m.roles.MBPLS", [21, 21, 22]), 2),
     # The reference alone states no block widths.
-    (EQUAL, equal_reference(), None, 1),
+    (WESTERHUIS, westerhuis_reference(), None, 1),
     # The SDK baseline of the other operation does not declare the widths of this one.
-    (EQUAL, equal_reference(), sdk_baseline("n4m.roles.MBPLSStandardizedSIMPLS", [21, 21, 22]), 1),
-    (EQUAL, equal_reference(), sdk_baseline("n4m.roles.MBPLS", [21, 21]), 1),
-    (EQUAL, equal_reference(), sdk_baseline("n4m.roles.MBPLS", [21, 21, 22], components=3), 1),
-    (EQUAL, equal_reference(), sdk_baseline("n4m.roles.MBPLS", [21, 0, 22]), 1),
-    (EQUAL, standardized_reference(), sdk_baseline("n4m.roles.MBPLS", [21, 21, 22]), 1),
-    (STANDARDIZED, equal_reference(), sdk_baseline("n4m.roles.MBPLSStandardizedSIMPLS", [21, 21, 22]), 1),
-    ("models.pls.pls_regression", equal_reference(), sdk_baseline("n4m.roles.MBPLS", [21, 21, 22]), 1),
+    (WESTERHUIS, westerhuis_reference(), sdk_baseline("n4m.roles.MBPLSStandardizedSIMPLS", [21, 21, 22]), 1),
+    (WESTERHUIS, westerhuis_reference(), sdk_baseline("n4m.roles.MBPLS", [21, 21]), 1),
+    (WESTERHUIS, westerhuis_reference(), sdk_baseline("n4m.roles.MBPLS", [21, 21, 22], components=3), 1),
+    (WESTERHUIS, westerhuis_reference(), sdk_baseline("n4m.roles.MBPLS", [21, 0, 22]), 1),
+    (WESTERHUIS, standardized_reference(), sdk_baseline("n4m.roles.MBPLS", [21, 21, 22]), 1),
+    (STANDARDIZED, westerhuis_reference(), sdk_baseline("n4m.roles.MBPLSStandardizedSIMPLS", [21, 21, 22]), 1),
+    ("models.pls.pls_regression", westerhuis_reference(), sdk_baseline("n4m.roles.MBPLS", [21, 21, 22]), 1),
 ])
 def test_mbpls_libraries_refuse_references_without_an_exact_counterpart(method, recipe, native, responses):
     for library in (MULTIBLOCK, MBANALYSIS, ADE4):
@@ -203,12 +204,12 @@ def test_mbpls_references_have_no_pls_or_mixomics_counterpart():
     native = sdk_baseline("n4m.roles.MBPLS", [21, 21, 22])
     for library in (PLS_LIBRARY, MIXOMICS):
         with pytest.raises(ValueError):
-            r_learner(EQUAL, equal_reference(), 1, library, native)
+            r_learner(WESTERHUIS, westerhuis_reference(), 1, library, native)
 
 
-def test_every_equal_block_variant_states_its_measured_status():
-    assert set(EQUAL_BLOCK_VARIANTS) == {"multiblock", "MBAnalysis", "ade4"}
-    assert all("measured external variant" in warning for warning in EQUAL_BLOCK_VARIANTS.values())
+def test_westerhuis_variants_state_their_measured_status():
+    assert set(WESTERHUIS_VARIANTS) == {"MBAnalysis", "ade4"}
+    assert all("measured external variant" in warning for warning in WESTERHUIS_VARIANTS.values())
 
 
 def test_mbpls_library_rows_name_the_call_and_the_ade4_inertia_option():
@@ -217,7 +218,7 @@ def test_mbpls_library_rows_name_the_call_and_the_ade4_inertia_option():
     comparison = {"metric": "rmse_rel", "value": 0.03, "tolerance": 1e-8, "status": "fail"}
     ade4 = {"run": {"runtime": runtime}, "recipe": {"language": "R", "pipeline": [{"id": "input"}, {
         "id": "learner", "call": "ade4::mbpls", "params": {"ncomp": 2, "option": "uniform"}}]}}
-    row = _library_row(ade4, {**comparison, "external_warning": EQUAL_BLOCK_VARIANTS["ade4"]})
+    row = _library_row(ade4, {**comparison, "external_warning": WESTERHUIS_VARIANTS["ade4"]})
     assert (row["symbol"], row["referenceCheck"], row["externalWarning"], row["referenceDelta"]["value"]) == (
         "ade4::mbpls (uniform)", "informational", True, 0.03)
     mbanalysis = {"run": {"runtime": {**runtime, "library": "MBAnalysis"}}, "recipe": {"language": "R", "pipeline": [
@@ -309,7 +310,7 @@ def test_the_direct_control_records_the_same_estimator_digests_as_the_sdk_run(mo
     monkeypatch.setattr(runner, "run_r", lambda *_, **__: [observe("in-n4a"), observe("out-n4a")])
     args = SimpleNamespace(rscript="Rscript", native_sha="n", sdk_hash="s", r_sdk_revision="r", r_sdk_version="0.8.0",
                            driver_sha="d")
-    plan = {"library": runner.MULTIBLOCK, "method": EQUAL, "case": "case", "recipe": recipe, "r_inputs": {},
+    plan = {"library": runner.MULTIBLOCK, "method": WESTERHUIS, "case": "case", "recipe": recipe, "r_inputs": {},
             "arrays": arrays, "effective": effective, "reference_id": "reference", "reference_sha256": "a" * 64,
             "reference": {"datasetSha256": "b" * 64, "result": {"outputs": outputs}}, "data": {}}
     case = runner.measured_case(args, {}, plan)

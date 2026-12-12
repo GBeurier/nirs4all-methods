@@ -108,7 +108,8 @@ def same_equal_blocks(binding, reference, method):
         return False
     params = estimator.get("params", {})
     if params.get("symbol") not in {
-        "numpy_reference.EqualBlockMBPLS",
+        "r_reference.CovarianceMBPLS",
+        "r_reference.StandardizedMBPLS",
         "numpy_reference.ROSA",
     }:
         return False

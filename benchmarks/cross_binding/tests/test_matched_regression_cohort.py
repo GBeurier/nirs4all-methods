@@ -18,7 +18,7 @@ from benchmarks.cross_binding.run_matched_pls_routes import (
 # Registry profiles that need a fit input, SDK row weights or missing values
 # that the Core role pipelines cannot carry.
 CORE_ROLE_EXCLUSIONS = {
-    "mb_pls_equal": "blocks",
+    "mb_pls": "blocks",
     "mb_pls_standardized": "blocks",
     "rosa": "blocks",
     "group_sparse_pls": "feature_groups",

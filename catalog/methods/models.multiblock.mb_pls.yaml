@@ -29,8 +29,9 @@ bindings:
   python:
     module: "n4m.roles"
     class: "MBPLS"
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S"
+notes: "Multi-block PLS (Westerhuis, Kourti and MacGregor 1998) as multiblock::mbpls with its defaults: each calibration block is centred and divided by the square root of its width (blockScale='sqrtnvar'), and PLS2 (NIPALS directions) is fitted on the concatenated blocks with all responses, so the fit does not depend on the response order. The fitted calibration transform is applied to held-out rows."
 c_surface:
   - "n4m_estimators_mb_pls_fit"
 estimator:

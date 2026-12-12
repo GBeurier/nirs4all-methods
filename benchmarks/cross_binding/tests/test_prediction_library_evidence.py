@@ -85,16 +85,17 @@ def test_r_pls_projection_checks_the_pair_and_declared_recipe():
         library_row(method, library, canonical)
 
 
-def test_distinct_multiblock_protocol_remains_informational():
-    method = "models.multiblock.mb_pls"
+def test_westerhuis_multiblock_reference_is_checked_against_the_gate():
     reference = {"name": "prediction", "sample_ids": ["one"], "values": [[1.0]]}
     library = {**reference, "values": [[2.0]]}
-    delta, status = compare_library(method, library, reference)
-    assert status == "informational"
-    assert delta == {"metric": "Relative RMSE", "value": 1.0}
+    delta, status = compare_library(WESTERHUIS, library, reference)
+    assert status == "fail"
+    assert delta["metric"] == "Relative RMSE"
+    assert delta["value"] == 1.0 > delta["tolerance"]
+    assert compare_library(WESTERHUIS, reference, reference)[1] == "pass"
     library["sample_ids"] = ["other"]
     with pytest.raises(ValueError, match="axes differ"):
-        compare_library(method, library, reference)
+        compare_library(WESTERHUIS, library, reference)
 
 
 def test_stock_ensemble_uses_the_archived_seed_and_reports_the_measured_delta():
@@ -171,14 +172,14 @@ def test_ikpls_rows_report_the_recorded_profile_only():
             library_row(method, library, canonical, IKPLS_SYMBOL)
 
 
-EQUAL = "models.multiblock.mb_pls"
+WESTERHUIS = "models.multiblock.mb_pls"
 STANDARDIZED = "models.multiblock.mb_pls_standardized_simpls"
 
 
 def mb_canonical(method, features, blocks=3):
     operator, params = (
-        ("numpy_reference.EqualBlockMBPLS", {"n_components": 2, "n_blocks": blocks})
-        if method == EQUAL
+        ("r_reference.CovarianceMBPLS", {"n_components": 2, "n_blocks": blocks, "standardized": False})
+        if method == WESTERHUIS
         else (
             "r_reference.StandardizedMBPLS",
             {"n_components": 2, "n_blocks": blocks, "standardized": True},
@@ -203,7 +204,7 @@ def mb_canonical(method, features, blocks=3):
 
 
 def test_mbpls_slots_are_declared_for_both_mb_pls_profiles_beside_the_r_slot():
-    assert set(library_profiles(EQUAL)) == {
+    assert set(library_profiles(WESTERHUIS)) == {
         "python-third-party",
         "python-third-party-mbpls",
     }
@@ -213,24 +214,24 @@ def test_mbpls_slots_are_declared_for_both_mb_pls_profiles_beside_the_r_slot():
         "1.0.4",
         "mbpls.MBPLS (NIPALS)",
     )
-    assert block_widths(mb_canonical(EQUAL, 64)["recipe"], mb_canonical(EQUAL, 64)["dataset"]) == [
+    assert block_widths(mb_canonical(WESTERHUIS, 64)["recipe"], mb_canonical(WESTERHUIS, 64)["dataset"]) == [
         21,
         21,
         22,
     ]
-    assert block_widths(mb_canonical(EQUAL, 12, 2)["recipe"], None) is None
+    assert block_widths(mb_canonical(WESTERHUIS, 12, 2)["recipe"], None) is None
 
 
 @pytest.mark.parametrize(
     "method, features, status, warned",
     [
-        (EQUAL, 12, "informational", True),
-        (EQUAL, 64, "informational", True),
+        (WESTERHUIS, 12, "pass", False),
+        (WESTERHUIS, 64, "informational", True),
         (STANDARDIZED, 12, "pass", False),
         (STANDARDIZED, 64, "informational", True),
     ],
 )
-def test_mbpls_is_an_exact_counterpart_only_for_the_standardized_profile_with_equal_widths(
+def test_python_mbpls_is_an_exact_counterpart_for_equal_widths(
     method, features, status, warned
 ):
     canonical = mb_canonical(method, features)
@@ -246,7 +247,7 @@ def test_mbpls_is_an_exact_counterpart_only_for_the_standardized_profile_with_eq
     row = library_row(method, library, canonical, MBPLS_SYMBOL)
     assert (row["referenceCheck"], row["externalWarning"], row["language"]) == (status, warned, "Python")
     assert ("tolerance" in row["referenceDelta"]) is (not warned)
-    assert library["recipe"]["pipeline"][-1]["params"].get("standardized") is (method == STANDARDIZED or None)
+    assert library["recipe"]["pipeline"][-1]["params"].get("standardized") is (method == STANDARDIZED)
     with pytest.raises(ValueError, match="expected mbpls 1.0.4"):
         library["run"]["runtime"] = {"mbpls": "1.0.3"}
         library_row(method, library, canonical, MBPLS_SYMBOL)

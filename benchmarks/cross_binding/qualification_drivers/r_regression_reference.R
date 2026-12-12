@@ -126,9 +126,12 @@ fit_reference <- function(options, affine, X, Y, draws) {
       names(blocks) <- paste0("block", seq_along(blocks))
       standardize <- isTRUE(p$standardized)
       fit <- multiblock::mbpls(X = blocks, Y = Y, ncomp = k, scale = standardize,
-                               blockScale = if (standardize) "sqrtnvar" else "none", method = "simpls")
+                               blockScale = "sqrtnvar", method = if (standardize) "simpls" else "kernelpls")
       centers <- lapply(blocks, colMeans)
-      scales <- lapply(blocks, function(block) if (standardize) apply(block, 2L, stats::sd) * sqrt(ncol(block)) else 1)
+      scales <- lapply(blocks, function(block) {
+        column_scale <- if (standardize) apply(block, 2L, stats::sd) else 1
+        column_scale * sqrt(ncol(block))
+      })
       list(fit = fit, widths = columns, centers = centers, scales = scales)
     },
     "kernlab_pls_reference.KernelPLS" = {

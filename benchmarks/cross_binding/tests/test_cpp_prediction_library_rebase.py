@@ -7,7 +7,7 @@ from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
 )
 from benchmarks.cross_binding.prediction_library_evidence import MBPLS_SYMBOL
 
-EQUAL = "models.multiblock.mb_pls"
+WESTERHUIS = "models.multiblock.mb_pls"
 STANDARDIZED = "models.multiblock.mb_pls_standardized_simpls"
 CASE = {"id": "scope"}
 
@@ -42,9 +42,9 @@ def row(warned):
     return {"name": "mbpls", "externalWarning": warned, "note": "kept", "referenceCheck": "informational"}
 
 
-def test_a_measured_variant_of_the_equal_block_operation_keeps_its_warning_and_gets_the_delta_to_cpp():
+def test_unequal_width_westerhuis_variant_keeps_its_warning_and_gets_the_delta_to_cpp():
     changed = row(True)
-    _rebase_prediction_library(EQUAL, CASE, changed, library(EQUAL, 12, [[2.0], [4.0]]), cpp([[1.0], [4.0]]))
+    _rebase_prediction_library(WESTERHUIS, CASE, changed, library(WESTERHUIS, 64, [[2.0], [4.0]]), cpp([[1.0], [4.0]]))
     assert changed["referenceCheck"] == "informational"
     assert changed["referenceDelta"]["metric"] == "Relative RMSE"
     assert changed["referenceDelta"]["value"] == pytest.approx((1 / 2) ** 0.5 / (17 / 2) ** 0.5)
@@ -65,25 +65,25 @@ def test_unequal_block_widths_turn_the_standardized_profile_into_a_variant():
     assert unequal["referenceCheck"] == "informational"
 
 
-def test_a_row_the_profile_does_not_warn_about_cannot_become_informational():
+def test_a_row_without_the_required_warning_cannot_become_informational():
     with pytest.raises(ValueError, match="profile warns"):
-        _rebase_prediction_library(EQUAL, CASE, row(False), library(EQUAL, 12, [[2.0], [4.0]]), cpp([[1.0], [4.0]]))
+        _rebase_prediction_library(WESTERHUIS, CASE, row(False), library(WESTERHUIS, 64, [[2.0], [4.0]]), cpp([[1.0], [4.0]]))
 
 
 def test_the_archive_must_be_a_run_of_the_same_dataset_and_method():
     with pytest.raises(ValueError, match="not a run of the C\\+\\+ scope's dataset"):
-        _rebase_prediction_library(EQUAL, CASE, row(True), library(EQUAL, 12, [[1.0], [4.0]], dataset="other"),
+        _rebase_prediction_library(WESTERHUIS, CASE, row(True), library(WESTERHUIS, 12, [[1.0], [4.0]], dataset="other"),
                                    cpp([[1.0], [4.0]]))
     with pytest.raises(ValueError, match="not a run of the C\\+\\+ scope's dataset"):
-        _rebase_prediction_library(STANDARDIZED, CASE, row(False), library(EQUAL, 12, [[1.0], [4.0]]), cpp([[1.0], [4.0]]))
+        _rebase_prediction_library(STANDARDIZED, CASE, row(False), library(WESTERHUIS, 12, [[1.0], [4.0]]), cpp([[1.0], [4.0]]))
 
 
 def test_an_r_library_archive_is_measured_against_cpp_with_the_warning_its_row_carries():
-    changed = row(True)
-    _rebase_prediction_library(EQUAL, CASE, changed, r_library(EQUAL, [[2.0], [4.0]]), cpp([[1.0], [4.0]]))
-    assert changed["referenceCheck"] == "informational"
+    changed = row(False)
+    _rebase_prediction_library(WESTERHUIS, CASE, changed, r_library(WESTERHUIS, [[2.0], [4.0]]), cpp([[1.0], [4.0]]))
+    assert changed["referenceCheck"] == "fail"
     assert changed["referenceDelta"]["value"] == pytest.approx((1 / 2) ** 0.5 / (17 / 2) ** 0.5)
-    assert "tolerance" not in changed["referenceDelta"]
+    assert "tolerance" in changed["referenceDelta"]
     exact = row(False)
     _rebase_prediction_library(STANDARDIZED, CASE, exact, r_library(STANDARDIZED, [[1.0], [4.0]]), cpp([[1.0], [4.0]]))
     assert exact["referenceCheck"] == "pass" and exact["referenceDelta"]["value"] == 0

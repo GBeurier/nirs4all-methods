@@ -91,7 +91,6 @@ from benchmarks.parity_timing.registry import (
     GprPlsSklearnReference,
     LwPlsSklearnReference,
     MatchedEnsemblePlsRReference,
-    MbPlsEqualBlockNumPyReference,
     MbPlsMultiblockRReference,
     MbPlsPackageReference,
     NPlsNumPyReference,
@@ -230,12 +229,15 @@ R_LATENT_MODELS = {
             {"n_estimators": 13, "learning_rate": 0.3},
         ),
     },
-    "mb_pls_equal": {
+    "mb_pls": {
         "id": "models.multiblock.mb_pls",
         "binding": "MBPLS",
-        "reference": "numpy_reference.EqualBlockMBPLS",
-        "reference_label": "NumPy calibrated orthogonal projection with equal block scores",
-        "settings": ({"n_blocks": 2}, {"n_blocks": 3}),
+        "reference": "r_reference.CovarianceMBPLS",
+        "reference_label": "R multiblock::mbpls defaults (Westerhuis MB-PLS)",
+        "settings": (
+            {"n_blocks": 2, "standardized": False},
+            {"n_blocks": 3, "standardized": False},
+        ),
     },
     "mb_pls_standardized": {
         "id": "models.multiblock.mb_pls_standardized_simpls",
@@ -546,8 +548,8 @@ THIRD_PARTY_WITNESSES = {
         "pls-normal-wide-v1",
         "pcr-heavy-tall-v1",
         "pcr-collinear-wide-v1",
-        "mb_pls_equal-tall-normal-seed7001-components1-v1",
-        "mb_pls_equal-wide-student_t-seed7007-components2-v1",
+        "mb_pls-tall-normal-seed7001-components1-v1",
+        "mb_pls-wide-student_t-seed7007-components2-v1",
     }
 }
 SDK_SCENARIOS += tuple(
@@ -732,7 +734,6 @@ class LatentReference(RegressorMixin, BaseEstimator):
                 BAGGING_SKLEARN: _BaggingPlsSklearnReference,
                 SUBSPACE_SKLEARN: _RandomSubspacePlsSklearnReference,
                 BOOSTING_MBOOST: _BoostingPlsMboostReference,
-                "numpy_reference.EqualBlockMBPLS": MbPlsEqualBlockNumPyReference,
                 "r_reference.StandardizedMBPLS": MbPlsMultiblockRReference,
                 MBPLS_SYMBOL: MbPlsPackageReference,
                 "numpy_reference.ROSA": RosaNumPyReference,

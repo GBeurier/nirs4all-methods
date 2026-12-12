@@ -32,9 +32,11 @@ profile <- switch(args[[3L]],
   "models.sparse.group_sparse_pls" = list(call = "sgPLS::gPLS", library = "sgPLS", fit_target_storage = "binary32"),
   "models.specialized.recursive" = list(call = "pls::plsr", method = "simpls", window = TRUE),
   "models.multiblock.mb_pls" = list(
-    call = "multiblock::mbpls", native = "n4m_mb_pls", scale = FALSE, block_scale = "none"),
+    call = "multiblock::mbpls", native = "n4m_mb_pls", scale = FALSE,
+    block_scale = "sqrtnvar", method = "kernelpls"),
   "models.multiblock.mb_pls_standardized_simpls" = list(
-    call = "multiblock::mbpls", native = "n4m_mb_pls_standardized_simpls", scale = TRUE, block_scale = "sqrtnvar"),
+    call = "multiblock::mbpls", native = "n4m_mb_pls_standardized_simpls", scale = TRUE,
+    block_scale = "sqrtnvar", method = "simpls"),
   "models.multiblock.rosa" = list(call = "multiblock::rosa", multiblock = TRUE, fit_target_storage = "binary32")
 )
 if (is.null(profile)) stop("Unsupported R learner profile.", call. = FALSE)
@@ -225,7 +227,7 @@ cpp_mbpls_operations <- function(params, sizes) {
 }
 
 # Stock MBAnalysis::MBPLS (covariance superposition) as a measured MB-PLS variant. The library is one scaling
-# profile per method: unscaled for the equal-block-score operation, column and block standardized (response
+# profile per method: unscaled for the Westerhuis profile, column and block standardized (response
 # unscaled) for the standardized SIMPLS profile.
 mbanalysis_call <- "MBAnalysis::MBPLS"
 mbanalysis_operations <- function(params, sizes) {
@@ -376,9 +378,9 @@ mbpls_operations <- function(params, native, cpp = FALSE, call = NULL) {
     ))
   }
   if (!setequal(names(params), c("ncomp", "blocks", "scale", "blockScale", "method")) ||
-      !identical(params$method, "simpls") || !identical(params$scale, profile$scale) ||
+      !identical(params$method, profile$method) || !identical(params$scale, profile$scale) ||
       !identical(params$blockScale, profile$block_scale)) {
-    stop("Expected the declared multiblock SIMPLS reference profile.", call. = FALSE)
+    stop("Expected the declared multiblock MB-PLS reference profile.", call. = FALSE)
   }
   columns <- split(seq_len(sum(sizes)), rep(seq_along(sizes), sizes))
   list(
@@ -395,16 +397,16 @@ mbpls_operations <- function(params, native, cpp = FALSE, call = NULL) {
       transformed <- Map(function(calibrated, indices) {
         heldout <- sweep(x[, indices, drop = FALSE], 2L, attr(calibrated, "scaled:center"))
         if (params$scale) {
-          heldout <- sweep(heldout, 2L, attr(calibrated, "scaled:scale"), "/") / sqrt(length(indices))
+          heldout <- sweep(heldout, 2L, attr(calibrated, "scaled:scale"), "/")
         }
-        heldout
+        heldout / sqrt(length(indices))
       }, state$calibration, columns)
       model <- state$model
       coefficients <- matrix(model$coefficients[, , params$ncomp], nrow = sum(sizes))
       sweep(sweep(do.call(cbind, transformed), 2L, model$Xmeans) %*% coefficients,
             2L, model$Ymeans, "+")
     },
-    name = "multiblock:simpls"
+    name = paste0("multiblock:", profile$method)
   )
 }
 

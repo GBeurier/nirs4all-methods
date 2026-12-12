@@ -91,24 +91,19 @@ SGPLS_VARIANT = (
 
 # method -> (archived reference learner, SDK learner carrying the declared block widths, standardized profile)
 MBPLS_PROFILES = {
-    "models.multiblock.mb_pls": ("numpy_reference.EqualBlockMBPLS", "n4m.roles.MBPLS", False),
+    "models.multiblock.mb_pls": ("r_reference.CovarianceMBPLS", "n4m.roles.MBPLS", False),
     "models.multiblock.mb_pls_standardized_simpls": (
         "r_reference.StandardizedMBPLS", "n4m.roles.MBPLSStandardizedSIMPLS", True),
 }
-# The equal-block-score operation has no demonstrated independent exact implementation: the stock MB-PLS packages
-# below solve other algorithms, so their rows are measured variants with their exact deltas, never a pass bound.
-EQUAL_BLOCK_VARIANTS = {
-    "multiblock": ("R multiblock::mbpls (unscaled SIMPLS) derives its block weights by regression on the response, "
-                   "so with one response it fits the PLS of the concatenated blocks instead of averaging the "
-                   "normalized per-block weights of the equal-block-score operation. Its delta is a measured "
-                   "external variant, not a defect of either implementation."),
-    "MBAnalysis": ("R MBAnalysis::MBPLS (covariance superposition, no scaling) superposes regression-derived block "
-                   "weights, so with one response it fits the PLS of the concatenated blocks instead of averaging the "
-                   "normalized per-block weights of the equal-block-score operation. Its delta is a measured "
-                   "external variant, not a defect of either implementation."),
-    "ade4": ("R ade4::mbpls (uniform block inertia, covariance-weighted block scores) is another multiblock "
-             "algorithm than the equal-block-score operation. Its delta is a measured external variant, not a "
-             "defect of either implementation."),
+WESTERHUIS_VARIANTS = {
+    "MBAnalysis": (
+        "R MBAnalysis::MBPLS uses covariance superposition with unscaled blocks in this profile. "
+        "Its delta against the sqrt-of-width Westerhuis fit is a measured external variant."
+    ),
+    "ade4": (
+        "R ade4::mbpls uses uniform block inertia and covariance-weighted block scores. "
+        "Its delta against the sqrt-of-width Westerhuis fit is a measured external variant."
+    ),
 }
 RUN_ID = PLS.run_id
 SCOPE = "final calibration refit and held-out predictions"
@@ -146,8 +141,8 @@ def mbpls_learner(method: str, recipe: dict, native: dict | None, responses: int
         raise ValueError(f"no declared {library.package} counterpart for {method}")
     reference_operator, native_operator, standardized = MBPLS_PROFILES[method]
     reference, params = recipe["pipeline"][-1]["operator"], recipe["pipeline"][-1]["params"]
-    expected = {"n_components", "n_blocks", *(("standardized",) if standardized else ())}
-    if (reference != reference_operator or set(params) != expected or (standardized and params["standardized"] is not True)
+    expected = {"n_components", "n_blocks", "standardized"}
+    if (reference != reference_operator or set(params) != expected or params["standardized"] is not standardized
             or not all(type(params[key]) is int for key in ("n_components", "n_blocks"))):
         raise ValueError(f"no exact {library.package} counterpart for {reference} {params}")
     if responses != 1:
@@ -163,7 +158,7 @@ def mbpls_learner(method: str, recipe: dict, native: dict | None, responses: int
     components = params["n_components"]
     if library is MULTIBLOCK:
         return "multiblock::mbpls", {"ncomp": components, "blocks": blocks, "scale": standardized,
-                                     "blockScale": "sqrtnvar" if standardized else "none", "method": "simpls"}
+                                     "blockScale": "sqrtnvar", "method": "simpls" if standardized else "kernelpls"}
     if library is MBANALYSIS:
         return "MBAnalysis::MBPLS", {"ncomp": components, "blocks": blocks, "scale": standardized,
                                      "scale_block": standardized, "scale_y": False}
@@ -322,7 +317,7 @@ def plan_slot(preview, method, item, core_sdk, node, native_sha, library):
         raise ValueError("A prediction slot requires the digest of its Methods library")
     if library not in slot_libraries(method):
         raise ValueError(f"{method}: no prediction slot for {library.package}")
-    independent = method in MBPLS_PROFILES and MBPLS_PROFILES[method][2]
+    independent = method in MBPLS_PROFILES and (MBPLS_PROFILES[method][2] or library is MULTIBLOCK)
     identifier = item.get("archiveScenario", item["id"])
     paths = [item["native"], item["reference"]]
     if not independent:
@@ -366,8 +361,8 @@ def slot_libraries(method):
 
 
 def variant_note(method, library):
-    if method in MBPLS_PROFILES and library in MBPLS_LIBRARIES and not MBPLS_PROFILES[method][2]:
-        return EQUAL_BLOCK_VARIANTS[library.package]
+    if method in MBPLS_PROFILES and not MBPLS_PROFILES[method][2]:
+        return WESTERHUIS_VARIANTS.get(library.package)
     if method == GROUP_SPARSE_METHOD and library is SGPLS:
         return SGPLS_VARIANT
     return None
