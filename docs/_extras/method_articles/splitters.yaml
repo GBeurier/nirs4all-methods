@@ -81,18 +81,17 @@ splitters.kennard_stone:
 
 splitters.kmeans:
   purpose: Partition spectra using clusters to represent the geometry of the predictor population.
-  when_to_use: |-
-    Selecting observed spectra near cluster centers as a representative training subset.
-
-    Deduplication can yield fewer training samples than requested when centroids choose the same row.
+  when_to_use: >-
+    Use to cover the predictor cloud without consulting labels. Distances depend on spectral preprocessing
+    and scaling. The selected calibration subset is sensitive to centroid initialization.
   principle: >-
     Set k to the requested training count, initialize k centroids with seeded k-means++, and run Lloyd
     iterations up to `max_iter`. Select the nearest observed sample to each centroid, deduplicate those
     indices, and use the sorted complement as test.
   mathematics: >-
-    In the predictor representation, seek centre vectors $c_g$ and allocations $g(i)$ with low within-cluster
-    sum of squares $\sum_i\|x_i-c_{g(i)}\|_2^2$. Allocate calibration and test observations using the
-    resulting grouping.
+    In the predictor representation, seek $k$ centres $c_g$ with small within-cluster sum of squares $\sum_i\min_g\|x_i-c_g\|_2^2$.
+    Use the nearest observed spectrum to each fitted centre for calibration, dropping duplicate selections,
+    then hold out the complement.
   parameters:
     seed: Seed that makes random draws reproducible.
     max_iter: Maximum iterations for iterative solvers.
@@ -106,10 +105,9 @@ splitters.split_splitter:
   purpose: >-
     Build calibration and test subsets of prescribed size while spreading selected specimens across the
     data geometry.
-  when_to_use: |-
-    Producing model-independent train/test twins intended to have similar multivariate distributions.
-
-    The Python names are `SPlitSplitter` and `DataTwinning`. The test twin needs at least two rows and at most `ceil(n / 2)`. The grouping schedule follows R twinning at compatible sizes and balances group sizes for other valid test counts.
+  when_to_use: >-
+    Use when calibration and test subsets should approximate the same predictor distribution. The test
+    twin needs at least two samples and at most half the observations rounded up.
   principle: >-
     Drop constant columns and z-score the rest. Set the test count to `ceil(test_size * n)` and choose
     a seeded start. Repeatedly take the nearest active samples to the current point, place the closest
@@ -122,6 +120,7 @@ splitters.split_splitter:
   parameters:
     seed: Seed that makes random draws reproducible.
     test_size: Fraction of observations assigned to the held-out partition.
+  interface_notes: The Python aliases are `SPlitSplitter` and `DataTwinning`.
 
 splitters.spxy:
   purpose: Select calibration samples that cover diversity in both spectra and reference responses.

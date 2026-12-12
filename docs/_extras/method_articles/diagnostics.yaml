@@ -634,19 +634,15 @@ diagnostics.pls_monitoring:
 
     Stock moment-based limits differ by up to 3.82, and uncentered stock T² differs by up to 35.
   principle: >-
-    A PLS model with $k$ components is fitted on the reference rows (phase one), with the centring and
-    scaling flags of the procedure. For a row in the model's X space the scores are $\mathbf t=\mathbf
-    R^\top\mathbf x$ and the two statistics are $T^2=\sum_a t_a^2/s_a^2$, where $s_a^2$ is the sample
-    variance (divisor $m-1$) of the reference scores of component $a$, and $Q=\lVert\mathbf x-\mathbf
-    P\mathbf t\rVert^2$, the squared residual of $\mathbf x$ after reconstruction by the loadings. Each
-    control limit is the empirical $(1-\alpha)$ quantile of the statistic over the $m$ reference rows,
-    with linear interpolation between order statistics at position $(1-\alpha)(m-1)$ (the type-7 rule
-    of R `quantile`). A monitored row raises a $T^2$ alarm, a $Q$ alarm, or a combined alarm when the
-    statistic is strictly greater than its limit. The reference statistics are in-sample for the PLS model.
+    Estimate a PLS score-space and residual-space reference on calibration spectra from the process operating
+    normally. Evaluate each new spectrum against the fitted model and flag it when its statistic exceeds
+    the corresponding limit.
   mathematics: >-
-    With fitted PLS scores $t$ and reconstruction loading matrix $P$, compare the score-space statistic
-    and residual distance $\|(x-\mu_X)-tP^\top\|_2^2$ for the appropriately scaled row with their calibration
-    limits.
+    In model space, for predictor row $x$, score row $t$ and loadings $P$, compute reconstruction error
+    $Q=\|x-tP^\top\|_2^2$. The score distance sums squared scores relative to their fitted scale. By default
+    compare both statistics with the empirical type-7 $1-\alpha$ quantiles from calibration. The optional
+    distribution-based limits estimate the cutoffs from moments, robust distance summaries or residual
+    eigenvalues, according to the selected convention.
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
@@ -655,6 +651,11 @@ diagnostics.pls_monitoring:
     center_y: Subtract the column mean of y before fitting.
     scale_y: Standardize y columns to unit variance before fitting.
     alpha: Upper-tail probability for each fitted monitoring limit.
+    score_scale: >-
+      Normalize each squared score by the centred calibration variance or by its uncentred second moment.
+    limit_type: >-
+      Choose empirical quantiles or the fitted moment, chi-square, robust-distance or Jackson–Mudholkar
+      limits.
   reference_notes: |-
     Primary: R `mdatools::pls` and `predict.pls` 0.15.0 supply the centered SIMPLS geometry on calibration and independent monitored rows.
 
