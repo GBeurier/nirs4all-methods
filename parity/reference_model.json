@@ -610,11 +610,13 @@
   "diagnostics.approximate_press": {
    "stochastic": false,
    "primary": {
-    "id": "python-analytic-leave-one-out-training-means-with-a-singleto",
-    "language": "Python",
-    "implementation": "Analytic leave-one-out training means with a singleton fit",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-pls-simpls-loo",
+    "language": "R",
+    "implementation": "pls::plsr(validation='LOO', method='simpls')",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Centered, unscaled SIMPLS where each calibration fold supports the requested ranks.",
+    "provenance": "R pls 2.8-5. Sum response-wise validation PRESS, convert to pooled RMSE and take the first minimum. Reproduce with benchmarks/cross_binding/model_references/press.py."
    },
    "secondaries": []
   },
