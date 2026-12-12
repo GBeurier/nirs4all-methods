@@ -1,0 +1,220 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+"""Write the stochastic selectors' published-reference evidence as anchored-campaign cases.
+
+    python -m benchmarks.cross_binding.selector_published_campaign \
+        <dir>/selector-published-reference-v1.json --out <campaign-dir>
+
+The input is the artifact of ``qualify_selector_published.py --time-repeats N``. One
+scope is one method, data set and native parameter set. Its runs, all in CLI mode:
+
+* ``cli-cpp-dev-release`` (native): the output of the native fit that replays the
+  primary reference's recorded draws (or, without a primary, those of a secondary
+  run with recorded draws);
+* ``cli-reference`` (primary) and ``cli-secondary-<id>`` (secondary): the outputs of
+  the published implementations.
+
+Every clock is the median of N in-process calls after one discarded warm-up, each
+side on its own random stream: the native fit through the C ABI without draws, the
+references without recording. Parity comes from the draw-replay outputs; timing
+needs none. A secondary on its own stream (``uses_draws`` false) is measured against
+the native output of its scope and never changes the verdict.
+
+Pass ``<campaign-dir>`` to ``report_anchored_campaign.py`` as one more campaign
+directory. The SDK mode of these scopes is empty (published as pending).
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+from statistics import median
+
+import numpy as np
+
+from benchmarks.cross_binding import reference_model
+from benchmarks.cross_binding.qualify_selector_published import band_data
+
+NATIVE_ID = "cli-cpp-dev-release"
+PRIMARY_ID = "cli-reference"
+# Harness reference labels of the secondaries; every other cell runs the primary.
+SECONDARIES = {
+    "pyswarms 1.3.0 BinaryPSO (secondary)": "python-pyswarms-binarypso",
+    "plsVarSel::mcuve_pls (secondary)": "r-plsvarsel-uve",
+}
+
+
+def timing_scope(repeats: int) -> str:
+    return (
+        "In-process selector call on its own random stream, "
+        f"median of {repeats} calls after one discarded warm-up"
+    )
+
+
+def fixture_sha256(seed: int, shape) -> str:
+    X, y = band_data(seed, *shape)
+    digest = hashlib.sha256()
+    for array in (X, y):
+        digest.update(np.ascontiguousarray(array, dtype="<f8").tobytes())
+    return digest.hexdigest()
+
+
+def output(fields: dict) -> list[dict]:
+    return [
+        {
+            "name": name,
+            "values": values,
+            "dtype": "int64" if name == "selected" else "float64",
+        }
+        for name, values in fields.items()
+    ]
+
+
+def reference_run(method: str, cell: dict, scope: str) -> dict:
+    declared = reference_model.declaration(method)
+    secondary_id = SECONDARIES.get(cell["reference"])
+    if secondary_id is None:
+        entry, identifier, role = declared["primary"], PRIMARY_ID, reference_model.PRIMARY
+    else:
+        entry = next(s for s in declared["secondaries"] if s["id"] == secondary_id)
+        identifier, role = f"cli-secondary-{secondary_id}", reference_model.SECONDARY
+    return {
+        "id": identifier,
+        "role": "reference",
+        "reference_role": role,
+        "reference_id": entry["id"],
+        "mode": "cli",
+        "implementation": entry["implementation"],
+        "language": entry["language"],
+        "elapsed_ms": median(cell["timing"]["reference_ms"]),
+        "timing_scope": scope,
+        "versions": cell.get("reference_versions", {}),
+        "output": output(cell["outputs"]["reference"]),
+    }
+
+
+def comparisons(native: dict, reference: dict, atol: float, rtol: float, divergence):
+    """Selection and trace rows between the native anchor and one reference."""
+    fields = {
+        name: {"n": n, "r": r}
+        for name, n, r in (
+            (block["name"], block["values"], other["values"])
+            for block in native["output"]
+            for other in reference["output"]
+            if other["name"] == block["name"]
+        )
+    }
+    secondary = reference["reference_role"] == reference_model.SECONDARY
+    left, right = (reference, native) if secondary else (native, reference)
+    rows = []
+    for name, pair in fields.items():
+        if name == "selected":
+            delta = len(set(pair["n"]) ^ set(pair["r"]))
+            row = {"metric": "Selected column differences", "delta": delta, "atol": 0,
+                   "status": "pass" if delta == 0 else "fail"}
+        else:
+            n, r = np.asarray(pair["n"], float), np.asarray(pair["r"], float)
+            if n.shape != r.shape:
+                delta, within = None, False
+            else:
+                diff = np.abs(n - r)
+                delta = float(diff.max(initial=0.0))
+                within = bool(np.all(diff <= atol + rtol * np.abs(r)))
+            row = {"metric": f"{name} absolute error", "delta": delta, "atol": atol,
+                   "status": "pass" if within else "fail"}
+        rows.append({
+            "mode": "cli",
+            "left": left["id"],
+            "right": right["id"],
+            **row,
+            "reason": divergence if row["status"] == "fail" and divergence else None,
+            "timing_paired": True,
+        })
+    return rows
+
+
+def scopes(artifact: dict):
+    """Group the measured cells by method, data set and native parameters."""
+    groups: dict[tuple, list[dict]] = {}
+    for cell in artifact["cells"]:
+        if cell["status"] not in ("pass", "fail", "measured"):
+            continue
+        if not cell.get("timing"):
+            raise ValueError(f"{cell['id']}: run the harness with --time-repeats")
+        key = (
+            cell["method"],
+            cell["data"]["seed"],
+            tuple(cell["data"]["shape"]),
+            json.dumps(cell["parameters"], sort_keys=True),
+        )
+        groups.setdefault(key, []).append(cell)
+    return groups
+
+
+def case(key, cells, artifact) -> dict:
+    method, seed, shape, parameters = key
+    anchor = next((c for c in cells if c["uses_draws"]), None)
+    if anchor is None:
+        raise ValueError(f"{method} {seed} {shape}: no cell with recorded draws for the native output")
+    if sum(c["uses_draws"] for c in cells) > 1:
+        raise ValueError(f"{method} {seed} {shape}: several draw-replay anchors")
+    repeats = artifact["time_repeats"]
+    scope = timing_scope(repeats)
+    native = {
+        "id": NATIVE_ID,
+        "role": "native",
+        "mode": "cli",
+        "implementation": "n4m C++",
+        "language": "C++",
+        "elapsed_ms": median(anchor["timing"]["native_ms"]),
+        "timing_scope": scope,
+        "version": artifact["native_version"],
+        "build": "dev-release",
+        "output": output(anchor["outputs"]["native"]),
+    }
+    budget = artifact["tolerance"]
+    runs, rows = [native], []
+    for cell in sorted(cells, key=lambda c: not c["uses_draws"]):
+        reference = reference_run(method, cell, scope)
+        declared = reference_model.declaration(method)
+        divergence = next(
+            (s.get("divergence") for s in declared["secondaries"]
+             if s["id"] == reference["reference_id"]),
+            None,
+        )
+        runs.append(reference)
+        rows += comparisons(native, reference, budget["atol"], budget["rtol"], divergence)
+    digest = hashlib.sha256(parameters.encode()).hexdigest()[:8]
+    short = method.removeprefix("selection.")
+    return {
+        "method": method,
+        "scenario": f"{short}_select-{shape[0]}x{shape[1]}-{seed}-{digest}",
+        "fixture_sha256": fixture_sha256(seed, shape),
+        "revision": artifact["source_revision"],
+        "host": artifact["host"],
+        "parameters": json.loads(parameters),
+        "gaps": [],
+        "comparisons": rows,
+        "runs": {"cli": runs, "sdk": []},
+    }
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("artifact", type=Path)
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args(argv)
+    artifact = json.loads(args.artifact.read_text())
+    args.out.mkdir(parents=True, exist_ok=True)
+    groups = scopes(artifact)
+    for index, (key, cells) in enumerate(sorted(groups.items())):
+        (args.out / f"{index:04d}.json").write_text(
+            json.dumps(case(key, cells, artifact), indent=1, allow_nan=False) + "\n"
+        )
+    print(f"wrote {len(groups)} selector scopes to {args.out}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

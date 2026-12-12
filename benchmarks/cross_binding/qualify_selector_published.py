@@ -38,11 +38,14 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
+
+from benchmarks.cross_binding.execution_host import execution_host
 
 REPO = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent / "selector_references"
@@ -162,6 +165,10 @@ def prepare_gapls(text: str) -> str:
 
 
 ATOL, RTOL = 1e-12, 1e-10
+# Timed repeats per run (--time-repeats); 0 measures parity only.
+TIME_REPEATS = 0
+# The recording shadows; a timing run leaves them off the Octave path.
+RNG_SHADOWS = ("rand.m", "randn.m", "randi.m", "randperm.m", "randsample.m")
 
 
 # --------------------------------------------------------------------------
@@ -201,6 +208,7 @@ def run_plsvarsel(method: str, X, y, params: dict, seed: int) -> dict:
                     "y": y.tolist(),
                     "params": params,
                     "seed": seed,
+                    "time_repeats": TIME_REPEATS,
                 }
             )
         )
@@ -215,9 +223,15 @@ def run_plsvarsel(method: str, X, y, params: dict, seed: int) -> dict:
     records = [
         np.asarray(c["value"], float) - 1 for c in out["calls"] if c["kind"] == "sample"
     ]
-    if len(records) != len(out["calls"]):
+    if method != "mcuve" and len(records) != len(out["calls"]):
+        # mcuve_pls is a secondary on its own stream: its draws are not replayed.
         raise RuntimeError(f"unexpected random calls in plsVarSel {method}")
-    return {"result": out["result"], "records": records, "versions": out["versions"]}
+    return {
+        "result": out["result"],
+        "records": records,
+        "versions": out["versions"],
+        "elapsed_ms": list(np.atleast_1d(out.get("elapsed_ms", []))),
+    }
 
 
 def _octave_hook_dir(tmp: Path) -> Path:
@@ -283,6 +297,26 @@ def run_octave(
             env=_octave_env(),
         )
         out = json.loads(dst.read_text())
+        if TIME_REPEATS:
+            # Same entry and sources without the recording shadows: builtin RNG.
+            timing = tmp / "timing"
+            shutil.copytree(
+                hooks, timing, ignore=shutil.ignore_patterns(*RNG_SHADOWS, "randsample_orig.m")
+            )
+            request = json.loads(src.read_text())
+            src.write_text(json.dumps({**request, "time_repeats": TIME_REPEATS}))
+            adds = "".join(f"addpath('{p}');" for p in (LIBPLS, *paths, timing))
+            subprocess.run(
+                [OCTAVE, "--no-gui", "--quiet", "--eval",
+                 f"pkg load statistics; {adds}{entry}('{src}', '{dst}');"],
+                check=True,
+                capture_output=True,
+                text=True,
+                env=_octave_env(),
+            )
+            out["elapsed_ms"] = json.loads(dst.read_text())["elapsed_ms"]
+        else:
+            out["elapsed_ms"] = []
     records = []
     for call in out["calls"] or []:
         value = np.atleast_1d(np.asarray(call["value"], float))
@@ -295,6 +329,7 @@ def run_octave(
         "records": records,
         "versions": {"octave": out.get("octave", "")},
         "rounds": out.get("rounds"),
+        "elapsed_ms": list(np.atleast_1d(out["elapsed_ms"])),
     }
 
 
@@ -632,6 +667,19 @@ def native_fit(role: str, params: dict, X, y, records):
     return np.asarray(model.get_support(indices=True)), model.fit_result_ or {}
 
 
+def native_timing(role: str, params: dict, X, y) -> list[float]:
+    """Milliseconds of TIME_REPEATS native fits with the role's own seeded stream."""
+    from n4m import roles
+
+    elapsed = []
+    for repeat in range(TIME_REPEATS + 1):
+        started = time.perf_counter()
+        getattr(roles, role)(**params).fit(X, y)
+        if repeat:  # the first fit warms the library up
+            elapsed.append(1000 * (time.perf_counter() - started))
+    return elapsed
+
+
 def compare(ref, nat) -> tuple[bool, float]:
     a = np.asarray(ref, float).reshape(-1)
     b = np.asarray(nat, float).reshape(-1)
@@ -658,6 +706,9 @@ class Case:
     shape: tuple[int, int] = (40, 30)
     select_ref: Callable[[dict], list] | None = None
     compare_selection: bool = True
+    # False: a secondary run on its own stream, measured against the native
+    # output of the primary cell with the same data and native parameters.
+    uses_draws: bool = True
 
     @property
     def id(self) -> str:
@@ -957,6 +1008,21 @@ def uve_cases():
             400 + i,
             shape,
         )
+        if i == 0:
+            # Secondary on its own R stream, in the scope of this primary cell:
+            # plsVarSel mcuve_pls (Monte Carlo resampling, unit-amplitude noise).
+            yield Case(
+                "selection.uve",
+                "plsVarSel::mcuve_pls (secondary)",
+                "UVE",
+                native,
+                {"n_components": prm["n_components"], "n_repeats": 3, "ratio": 0.75},
+                lambda X, y, p, s: run_plsvarsel("mcuve", X, y, p, s),
+                [],
+                400 + i,
+                shape,
+                uses_draws=False,
+            )
     prm = {
         "n_components": 2,
         "noise_features": 0,
@@ -1162,18 +1228,35 @@ def all_cases():
     yield from uve_cases()
 
 
+def _values(value) -> list:
+    return np.asarray(value, float).reshape(-1).tolist()
+
+
 def run_case(case: Case) -> dict:
     X, y = band_data(case.data_seed, *case.shape)
     cell = {
         "id": case.id,
         "method": case.method,
         "reference": case.reference,
+        "role": case.role,
+        "data": {"seed": case.data_seed, "shape": list(case.shape)},
         "parameters": case.params,
         "reference_parameters": case.reference_params,
+        "uses_draws": case.uses_draws,
     }
     try:
         ref = case.runner(X, y, case.reference_params, case.data_seed)
-        sel, fit = native_fit(case.role, case.params, X, y, ref["records"])
+        if case.uses_draws:
+            sel, fit = native_fit(case.role, case.params, X, y, ref["records"])
+        reference_ms = list(ref.get("elapsed_ms") or [])
+        if TIME_REPEATS and not reference_ms:
+            # In-process Python references: time the call itself (the recorded
+            # run above was the warm-up).
+            for _ in range(TIME_REPEATS):
+                started = time.perf_counter()
+                case.runner(X, y, case.reference_params, case.data_seed)
+                reference_ms.append(1000 * (time.perf_counter() - started))
+        native_ms = native_timing(case.role, case.params, X, y) if TIME_REPEATS else []
     except SkipCell as exc:
         return {**cell, "status": "skipped", "reason": str(exc)}
     except Exception as exc:  # noqa: BLE001 - any reference or native failure is a failed cell
@@ -1182,22 +1265,38 @@ def run_case(case: Case) -> dict:
             "status": "error",
             "error": f"{type(exc).__name__}: {exc}"[-800:],
         }
+    expected = sorted(
+        int(v)
+        for v in np.atleast_1d(
+            case.select_ref(ref["result"]) if case.select_ref else ref["result"].get("selected", [])
+        )
+    )
+    outputs = {"reference": {"selected": expected} if case.compare_selection else {}}
+    timing = (
+        {"repeats": TIME_REPEATS, "native_ms": native_ms, "reference_ms": reference_ms}
+        if TIME_REPEATS
+        else {}
+    )
+    if not case.uses_draws:
+        return {
+            **cell,
+            "status": "measured",
+            "reference_versions": ref.get("versions", {}),
+            "outputs": outputs,
+            "timing": timing,
+        }
     checks = {}
     ok = True
+    outputs["native"] = {"selected": sorted(int(v) for v in sel)} if case.compare_selection else {}
     if case.compare_selection:
-        expected = (
-            case.select_ref(ref["result"])
-            if case.select_ref
-            else ref["result"]["selected"]
-        )
-        same = sorted(int(v) for v in np.atleast_1d(expected)) == sorted(
-            int(v) for v in sel
-        )
+        same = expected == outputs["native"]["selected"]
         checks["selected"] = {"equal": same, "n_selected": len(sel)}
         ok &= same
     for ref_key, nat_key in case.traces:
         good, worst = compare(ref["result"][ref_key], fit.get(nat_key, []))
         checks[nat_key] = {"within_tolerance": good, "max_abs_diff": worst}
+        outputs["reference"][nat_key] = _values(ref["result"][ref_key])
+        outputs["native"][nat_key] = _values(fit.get(nat_key, []))
         ok &= good
     scalars = {
         k: float(np.asarray(fit[k]).reshape(-1)[0]) for k in ("n_repairs",) if k in fit
@@ -1209,6 +1308,8 @@ def run_case(case: Case) -> dict:
         "reference_versions": ref.get("versions", {}),
         "checks": checks,
         "native_scalars": scalars,
+        "outputs": outputs,
+        "timing": timing,
     }
 
 
@@ -1217,7 +1318,15 @@ def main() -> int:
     parser.add_argument("--library", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--only", default="", help="comma-separated method ids")
+    parser.add_argument(
+        "--time-repeats",
+        type=int,
+        default=0,
+        help="timed repeats of the native fit (own seed) and of each reference (unrecorded)",
+    )
     args = parser.parse_args()
+    global TIME_REPEATS
+    TIME_REPEATS = args.time_repeats
     os.environ["N4M_LIB_PATH"] = str(args.library.resolve())
     sys.path.insert(0, str(REPO / "bindings" / "python" / "src"))
     only = {m for m in args.only.split(",") if m}
@@ -1238,7 +1347,10 @@ def main() -> int:
         "profile": "selector-published-reference-v1",
         "source_revision": revision,
         "library": str(args.library.resolve()),
+        "native_version": __import__("n4m").version(),
+        "host": execution_host(),
         "tolerance": {"atol": ATOL, "rtol": RTOL},
+        "time_repeats": TIME_REPEATS,
         "cells": cells,
     }
     args.out.mkdir(parents=True, exist_ok=True)
@@ -1246,7 +1358,7 @@ def main() -> int:
         json.dumps(artifact, indent=2, allow_nan=False) + "\n"
     )
     print(args.out / ARTIFACT)
-    return int(any(c["status"] not in ("pass", "skipped") for c in cells))
+    return int(any(c["status"] not in ("pass", "skipped", "measured") for c in cells))
 
 
 if __name__ == "__main__":

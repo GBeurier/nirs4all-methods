@@ -7683,7 +7683,8 @@ METHODS: list[MethodSpec] = [
         r_reference=None,
         paper_only=(
             "Qualified out of band against Deng et al. 2014 authors' vissa.m (Octave) with recorded draws: "
-            "benchmarks/cross_binding/qualify_selector_published.py."
+            "benchmarks/cross_binding/qualify_selector_published.py; parity and timings in the anchored "
+            "campaign through benchmarks/cross_binding/selector_published_campaign.py."
         ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
@@ -7701,7 +7702,8 @@ METHODS: list[MethodSpec] = [
         r_reference=None,
         paper_only=(
             "Qualified out of band against the paper-derived binary PSO with its declared repair (secondary pyswarms 1.3.0) with recorded draws: "
-            "benchmarks/cross_binding/qualify_selector_published.py."
+            "benchmarks/cross_binding/qualify_selector_published.py; parity and timings in the anchored "
+            "campaign through benchmarks/cross_binding/selector_published_campaign.py."
         ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
@@ -8194,7 +8196,8 @@ METHODS: list[MethodSpec] = [
         r_reference=None,
         paper_only=(
             "Qualified out of band against the paper-derived Centner 1996 UVE with recorded draws: "
-            "benchmarks/cross_binding/qualify_selector_published.py."
+            "benchmarks/cross_binding/qualify_selector_published.py; parity and timings in the anchored "
+            "campaign through benchmarks/cross_binding/selector_published_campaign.py."
         ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
@@ -8225,7 +8228,8 @@ METHODS: list[MethodSpec] = [
         r_reference=None,
         paper_only=(
             "Qualified out of band against libPLS 1.95 carspls (Octave) with recorded draws: "
-            "benchmarks/cross_binding/qualify_selector_published.py."
+            "benchmarks/cross_binding/qualify_selector_published.py; parity and timings in the anchored "
+            "campaign through benchmarks/cross_binding/selector_published_campaign.py."
         ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
@@ -8242,7 +8246,8 @@ METHODS: list[MethodSpec] = [
         r_reference=None,
         paper_only=(
             "Qualified out of band against libPLS 1.95 randomfrog_pls (Octave) with recorded draws: "
-            "benchmarks/cross_binding/qualify_selector_published.py."
+            "benchmarks/cross_binding/qualify_selector_published.py; parity and timings in the anchored "
+            "campaign through benchmarks/cross_binding/selector_published_campaign.py."
         ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
@@ -8260,7 +8265,8 @@ METHODS: list[MethodSpec] = [
         r_reference=None,
         paper_only=(
             "Qualified out of band against the paper-derived scars_ref.m on libPLS 1.95 (Octave) with recorded draws: "
-            "benchmarks/cross_binding/qualify_selector_published.py."
+            "benchmarks/cross_binding/qualify_selector_published.py; parity and timings in the anchored "
+            "campaign through benchmarks/cross_binding/selector_published_campaign.py."
         ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
@@ -8280,7 +8286,8 @@ METHODS: list[MethodSpec] = [
         r_reference=None,
         paper_only=(
             "Qualified out of band against Leardi's gapls.m (Octave) with recorded draws: "
-            "benchmarks/cross_binding/qualify_selector_published.py."
+            "benchmarks/cross_binding/qualify_selector_published.py; parity and timings in the anchored "
+            "campaign through benchmarks/cross_binding/selector_published_campaign.py."
         ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
@@ -8313,7 +8320,8 @@ METHODS: list[MethodSpec] = [
         r_reference=None,
         paper_only=(
             "Qualified out of band against R plsVarSel 0.10 bve_pls with recorded draws: "
-            "benchmarks/cross_binding/qualify_selector_published.py."
+            "benchmarks/cross_binding/qualify_selector_published.py; parity and timings in the anchored "
+            "campaign through benchmarks/cross_binding/selector_published_campaign.py."
         ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
@@ -8380,7 +8388,8 @@ METHODS: list[MethodSpec] = [
         r_reference=None,
         paper_only=(
             "Qualified out of band against the paper-derived EMCUVE with recorded draws: "
-            "benchmarks/cross_binding/qualify_selector_published.py."
+            "benchmarks/cross_binding/qualify_selector_published.py; parity and timings in the anchored "
+            "campaign through benchmarks/cross_binding/selector_published_campaign.py."
         ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
@@ -8414,7 +8423,8 @@ METHODS: list[MethodSpec] = [
         r_reference=None,
         paper_only=(
             "Qualified out of band against R plsVarSel 0.10 rep_pls with recorded draws: "
-            "benchmarks/cross_binding/qualify_selector_published.py."
+            "benchmarks/cross_binding/qualify_selector_published.py; parity and timings in the anchored "
+            "campaign through benchmarks/cross_binding/selector_published_campaign.py."
         ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
@@ -8430,7 +8440,8 @@ METHODS: list[MethodSpec] = [
         r_reference=None,
         paper_only=(
             "Qualified out of band against R plsVarSel 0.10 ipw_pls with recorded draws: "
-            "benchmarks/cross_binding/qualify_selector_published.py."
+            "benchmarks/cross_binding/qualify_selector_published.py; parity and timings in the anchored "
+            "campaign through benchmarks/cross_binding/selector_published_campaign.py."
         ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
@@ -8447,7 +8458,8 @@ METHODS: list[MethodSpec] = [
         r_reference=None,
         paper_only=(
             "Qualified out of band against R plsVarSel 0.10 stpls with recorded draws: "
-            "benchmarks/cross_binding/qualify_selector_published.py."
+            "benchmarks/cross_binding/qualify_selector_published.py; parity and timings in the anchored "
+            "campaign through benchmarks/cross_binding/selector_published_campaign.py."
         ),
         prediction_key="mask",
         rmse_rel_tol=0.0,

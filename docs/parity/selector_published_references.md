@@ -67,6 +67,28 @@ parameter set: its status, the number of draw records, the reference versions, t
 variables and the largest absolute difference of every compared criterion. It exits non-zero when a cell fails or
 errors. A cell whose reference sources are missing locally is skipped.
 
+## Timings and the anchored campaign
+
+With `--time-repeats N` the harness also clocks each side on its own random stream: the native fit through the C
+ABI without `draws`, and the published call without recording (R before its traces are installed, GNU Octave in a
+separate run without the recording shadows, Python references in process). Each clock is the median of `N` calls
+after one discarded warm-up, inside the process that runs the method, so interpreter start-up and data exchange are
+excluded. Timing needs no parity: the compared outputs still come from the draw-replay runs.
+
+```bash
+.venv/bin/python -m benchmarks.cross_binding.qualify_selector_published \
+    --library build/dev-release/cpp/src/libn4m.so --out <dir> --time-repeats 5
+.venv/bin/python -m benchmarks.cross_binding.selector_published_campaign \
+    <dir>/selector-published-reference-v1.json --out <dir>/campaign
+```
+
+`selector_published_campaign.py` writes one anchored-campaign case per method, data set and native parameter set:
+the native C++ run (output of the draw-replay fit, own-stream clock), the primary reference (`relation: primary`,
+which alone gives the verdict) and the secondary references (`relation: secondary`, measured against the native
+output and never changing the verdict). Pass `<dir>/campaign` to `report_anchored_campaign.py` as one more campaign
+directory. `plsVarSel::mcuve_pls` runs as a secondary of UVE on its own R stream (known divergence); the other
+declared secondaries (auswahl, carsAlgo, enpls, plsVarSel `ga_pls`) are not run.
+
 Requirements:
 
 - R with plsVarSel 0.10 and pls 2.8-5 (`N4M_RSCRIPT` selects `Rscript`);

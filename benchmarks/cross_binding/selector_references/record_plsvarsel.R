@@ -2,7 +2,8 @@
 #
 #   Rscript record_plsvarsel.R <input.json> <output.json>
 #
-# The input holds method (bve, rep, ipw, st), X, y, params and seed. Every
+# The input holds method (bve, rep, ipw, st, or the secondary mcuve), X, y,
+# params, seed and optionally time_repeats (unrecorded timed runs first). Every
 # value returned by base::sample, stats::runif and stats::rnorm is recorded in
 # call order (outermost calls only), with the selector's internal criteria
 # captured at its exit: the caller converts the records into the `draws` fit
@@ -24,24 +25,13 @@ assign(".grab", function(...) {
   for (k in names(l)) assign(k, l[[k]], envir = .state)
 }, envir = globalenv())
 
-suppressMessages({
-  trace("sample", exit = quote(.rec_push("sample", returnValue())), print = FALSE,
-        where = baseenv())
-  trace("runif", exit = quote(.rec_push("runif", returnValue())), print = FALSE,
-        where = asNamespace("stats"))
-  trace("rnorm", exit = quote(.rec_push("rnorm", returnValue())), print = FALSE,
-        where = asNamespace("stats"))
-  trace("bve_pls", exit = quote(.grab(Pg = Pg)), print = FALSE)
-  trace("rep_pls", exit = quote(.grab(prob = selection.prob)), print = FALSE)
-})
 
 args <- commandArgs(TRUE)
 d <- fromJSON(args[1])
 X <- as.matrix(d$X)
 y <- as.numeric(d$y)
 p <- d$params
-set.seed(d$seed)
-res <- switch(d$method,
+run_once <- function() switch(d$method,
   bve = {
     r <- bve_pls(y, X, ncomp = p$n_components, ratio = p$ratio,
                  VIP.threshold = p$vip_threshold)
@@ -71,8 +61,39 @@ res <- switch(d$method,
     list(selected = which(apply(B != 0, 1, any)) - 1, press = as.numeric(press),
          coef = as.numeric(t(B)))
   },
+  mcuve = {
+    r <- mcuve_pls(y, X, ncomp = p$n_components, N = p$n_repeats, ratio = p$ratio)
+    list(selected = r$mcuve.selection - 1)
+  },
   stop("unknown method ", d$method))
-writeLines(toJSON(list(result = res, calls = .rec$calls,
+
+# Timing: the published call alone, in process, with its own seeded stream and
+# no recording (the traces below are installed afterwards).
+reps <- if (is.null(d$time_repeats)) 0L else as.integer(d$time_repeats)
+elapsed_ms <- numeric(0)
+for (rep in seq_len(reps + (reps > 0))) {  # the first call is a discarded warm-up
+  set.seed(d$seed)
+  started <- Sys.time()
+  invisible(run_once())
+  if (rep > 1L) {
+    elapsed_ms <- c(elapsed_ms, 1000 * as.numeric(difftime(Sys.time(), started, units = "secs")))
+  }
+}
+
+suppressMessages({
+  trace("sample", exit = quote(.rec_push("sample", returnValue())), print = FALSE,
+        where = baseenv())
+  trace("runif", exit = quote(.rec_push("runif", returnValue())), print = FALSE,
+        where = asNamespace("stats"))
+  trace("rnorm", exit = quote(.rec_push("rnorm", returnValue())), print = FALSE,
+        where = asNamespace("stats"))
+  trace("bve_pls", exit = quote(.grab(Pg = Pg)), print = FALSE)
+  trace("rep_pls", exit = quote(.grab(prob = selection.prob)), print = FALSE)
+})
+
+set.seed(d$seed)
+res <- run_once()
+writeLines(toJSON(list(result = res, calls = .rec$calls, elapsed_ms = I(elapsed_ms),
                        versions = list(plsVarSel = as.character(packageVersion("plsVarSel")),
                                        pls = as.character(packageVersion("pls")),
                                        R = as.character(getRversion()))),
