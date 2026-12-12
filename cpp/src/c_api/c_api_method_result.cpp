@@ -3809,57 +3809,29 @@ N4M_API n4m_status_t n4m_feature_selection_interval_select(
     }
 }
 
-N4M_API n4m_status_t n4m_feature_selection_stability_select(
+N4M_API n4m_status_t n4m_feature_selection_stability_select_v2(
     n4m_context_t* ctx,
-    const n4m_config_t* cfg,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
-    const n4m_validation_plan_t* plan,
+    int32_t n_components,
+    int32_t pretreatment,
+    int32_t n_runs,
+    double ratio,
     int32_t top_k,
+    uint64_t seed,
     n4m_method_result_t** out_result) {
-    if (out_result == nullptr) return N4M_ERR_NULL_POINTER;
-    *out_result = nullptr;
-    if (ctx == nullptr || cfg == nullptr || X == nullptr || Y == nullptr ||
-        plan == nullptr) {
-        set_error(ctx, "null pointer in n4m_feature_selection_stability_select");
-        return N4M_ERR_NULL_POINTER;
-    }
-    try {
-        ::n4m::core::StabilitySelectionResult res;
-        const n4m_status_t status =
-            ::n4m::core::select_by_coefficient_stability(
-                *as_core(ctx), *as_core(cfg), *X, *Y, *as_core(plan),
-                top_k, res);
-        if (status != N4M_OK) return status;
-
-        auto handle = std::make_unique<n4m_method_result_s>();
-        const auto p = static_cast<std::int64_t>(res.n_features);
-        const auto q = static_cast<std::int64_t>(res.n_targets);
-        handle->set_double_matrix("mean_coefficients",
-                                   std::move(res.mean_coefficients), p, q);
-        handle->set_double_matrix("std_coefficients",
-                                   std::move(res.std_coefficients), p, q);
-        handle->set_double_matrix("stability_scores",
-                                   std::move(res.stability_scores), 1, p);
-        handle->set_int64_vector("selected_indices",
-                                  std::move(res.selected_indices));
-        handle->set_scalar("n_features",
-                            static_cast<double>(res.n_features));
-        handle->set_scalar("n_targets",
-                            static_cast<double>(res.n_targets));
-        handle->set_scalar("n_repeats",
-                            static_cast<double>(res.n_repeats));
-        handle->set_scalar("top_k", static_cast<double>(res.top_k));
-
-        *out_result = handle.release();
-        return N4M_OK;
-    } catch (const std::bad_alloc&) {
-        set_error(ctx, "out of memory in n4m_feature_selection_stability_select");
-        return N4M_ERR_OUT_OF_MEMORY;
-    } catch (...) {
-        set_error(ctx, "internal error in n4m_feature_selection_stability_select");
-        return N4M_ERR_INTERNAL;
-    }
+    return run_draw_selector(ctx, X, Y, seed, out_result, "n4m_feature_selection_stability_select_v2",
+                             [&](::n4m::core::Context& core_ctx, ::n4m::core::DrawSource& draws,
+                                 n4m_method_result_s* handle) -> n4m_status_t {
+        ::n4m::core::McuveParams mp;
+        mp.n_components = n_components;
+        mp.pretreatment = pretreat(pretreatment);
+        mp.n_runs = n_runs;
+        mp.ratio = ratio;
+        mp.top_k = top_k;
+        if (pretreatment != 0 && pretreatment != 1) return bad(ctx, "pretreatment must be 0 or 1");
+        return ::n4m::core::select_by_mcuve(core_ctx, *X, *Y, mp, draws, *handle);
+    });
 }
 
 N4M_API n4m_status_t n4m_feature_selection_uve_select_v2(
@@ -3969,6 +3941,31 @@ N4M_API n4m_status_t n4m_feature_selection_random_frog_select_v2(
         rp.top_k = top_k;
         if (pretreatment != 0 && pretreatment != 1) return bad(ctx, "pretreatment must be 0 or 1");
         return ::n4m::core::select_by_random_frog(core_ctx, *X, *Y, rp, draws, *handle);
+    });
+}
+
+N4M_API n4m_status_t n4m_feature_selection_irf_select_v2(
+    n4m_context_t* ctx,
+    const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y,
+    int32_t n_components,
+    int32_t pretreatment,
+    int32_t n_iterations,
+    int32_t window_size,
+    int32_t initial_intervals,
+    uint64_t seed,
+    n4m_method_result_t** out_result) {
+    return run_draw_selector(ctx, X, Y, seed, out_result, "n4m_feature_selection_irf_select_v2",
+                             [&](::n4m::core::Context& core_ctx, ::n4m::core::DrawSource& draws,
+                                 n4m_method_result_s* handle) -> n4m_status_t {
+        ::n4m::core::IrfParams ip;
+        ip.n_components = n_components;
+        ip.pretreatment = pretreat(pretreatment);
+        ip.n_iterations = n_iterations;
+        ip.window_size = window_size;
+        ip.initial_intervals = initial_intervals;
+        if (pretreatment != 0 && pretreatment != 1) return bad(ctx, "pretreatment must be 0 or 1");
+        return ::n4m::core::select_by_irf(core_ctx, *X, *Y, ip, draws, *handle);
     });
 }
 
@@ -4613,140 +4610,25 @@ N4M_API n4m_status_t n4m_estimators_ecr_fit(
     }
 }
 
-N4M_API n4m_status_t n4m_feature_selection_iriv_select(
+N4M_API n4m_status_t n4m_feature_selection_iriv_select_v2(
     n4m_context_t* ctx,
-    const n4m_config_t* cfg,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
-    const n4m_validation_plan_t* plan,
-    int32_t max_rounds,
+    int32_t max_components,
+    int32_t n_folds,
+    int32_t pretreatment,
     uint64_t seed,
     n4m_method_result_t** out_result) {
-    if (out_result == nullptr) return N4M_ERR_NULL_POINTER;
-    *out_result = nullptr;
-    if (ctx == nullptr || cfg == nullptr || X == nullptr || Y == nullptr ||
-        plan == nullptr) {
-        set_error(ctx, "null pointer in n4m_feature_selection_iriv_select");
-        return N4M_ERR_NULL_POINTER;
-    }
-    try {
-        ::n4m::core::IrivSelectionResult res;
-        const n4m_status_t status = ::n4m::core::select_by_iriv(
-            *as_core(ctx), *as_core(cfg), *X, *Y, *as_core(plan),
-            max_rounds, seed, res);
-        if (status != N4M_OK) return status;
-
-        auto handle = std::make_unique<n4m_method_result_s>();
-        const std::int64_t n_rem =
-            static_cast<std::int64_t>(res.remaining_per_round.size());
-        const std::int64_t n_rmv =
-            static_cast<std::int64_t>(res.removed_per_round.size());
-        handle->set_double_matrix(
-            "remaining_per_round",
-            i64_to_double_vector(res.remaining_per_round), 1, n_rem);
-        handle->set_int64_vector("remaining_per_round_i64",
-                                  std::move(res.remaining_per_round));
-        handle->set_double_matrix(
-            "removed_per_round",
-            i64_to_double_vector(res.removed_per_round), 1, n_rmv);
-        handle->set_int64_vector("removed_per_round_i64",
-                                  std::move(res.removed_per_round));
-        handle->set_int64_vector("selected_indices",
-                                  std::move(res.selected_indices));
-        handle->set_scalar("n_features",
-                            static_cast<double>(res.n_features));
-        handle->set_scalar("n_targets",
-                            static_cast<double>(res.n_targets));
-        handle->set_scalar("n_components",
-                            static_cast<double>(res.n_components));
-        handle->set_scalar("n_rounds",
-                            static_cast<double>(res.n_rounds));
-        handle->set_scalar("binary_matrix_rows",
-                            static_cast<double>(res.binary_matrix_rows));
-        handle->set_scalar("seed", static_cast<double>(res.seed));
-
-        *out_result = handle.release();
-        return N4M_OK;
-    } catch (const std::bad_alloc&) {
-        set_error(ctx, "out of memory in n4m_feature_selection_iriv_select");
-        return N4M_ERR_OUT_OF_MEMORY;
-    } catch (...) {
-        set_error(ctx, "internal error in n4m_feature_selection_iriv_select");
-        return N4M_ERR_INTERNAL;
-    }
-}
-
-N4M_API n4m_status_t n4m_feature_selection_irf_select(
-    n4m_context_t* ctx,
-    const n4m_config_t* cfg,
-    const n4m_matrix_view_t* X,
-    const n4m_matrix_view_t* Y,
-    const n4m_validation_plan_t* plan,
-    int32_t n_iterations,
-    int32_t window_size,
-    int32_t initial_intervals,
-    int32_t top_k,
-    uint64_t seed,
-    n4m_method_result_t** out_result) {
-    if (out_result == nullptr) return N4M_ERR_NULL_POINTER;
-    *out_result = nullptr;
-    if (ctx == nullptr || cfg == nullptr || X == nullptr || Y == nullptr ||
-        plan == nullptr) {
-        set_error(ctx, "null pointer in n4m_feature_selection_irf_select");
-        return N4M_ERR_NULL_POINTER;
-    }
-    try {
-        ::n4m::core::IrfSelectionResult res;
-        const n4m_status_t status = ::n4m::core::select_by_irf(
-            *as_core(ctx), *as_core(cfg), *X, *Y, *as_core(plan),
-            n_iterations, window_size, initial_intervals, top_k, seed, res);
-        if (status != N4M_OK) return status;
-
-        auto handle = std::make_unique<n4m_method_result_s>();
-        const std::int64_t n_int =
-            static_cast<std::int64_t>(res.n_intervals);
-        const std::int64_t n_it =
-            static_cast<std::int64_t>(res.n_iterations);
-        handle->set_double_matrix("probability",
-                                   std::move(res.probability), 1, n_int);
-        handle->set_double_matrix("rmse_by_iteration",
-                                   std::move(res.rmse_by_iteration), 1, n_it);
-        handle->set_double_matrix(
-            "subset_sizes",
-            i64_to_double_vector(res.subset_sizes), 1, n_it);
-        handle->set_int64_vector("subset_sizes_i64",
-                                  std::move(res.subset_sizes));
-        handle->set_int64_vector("top_k_intervals",
-                                  std::move(res.top_k_intervals));
-        handle->set_int64_vector("selected_indices",
-                                  std::move(res.selected_indices));
-        handle->set_scalar("n_features",
-                            static_cast<double>(res.n_features));
-        handle->set_scalar("n_targets",
-                            static_cast<double>(res.n_targets));
-        handle->set_scalar("n_components",
-                            static_cast<double>(res.n_components));
-        handle->set_scalar("n_iterations",
-                            static_cast<double>(res.n_iterations));
-        handle->set_scalar("window_size",
-                            static_cast<double>(res.window_size));
-        handle->set_scalar("initial_intervals",
-                            static_cast<double>(res.initial_intervals));
-        handle->set_scalar("n_intervals",
-                            static_cast<double>(res.n_intervals));
-        handle->set_scalar("top_k", static_cast<double>(res.top_k));
-        handle->set_scalar("seed", static_cast<double>(res.seed));
-        handle->set_scalar("best_rmse", res.best_rmse);
-
-        *out_result = handle.release();
-        return N4M_OK;
-    } catch (const std::bad_alloc&) {
-        set_error(ctx, "out of memory in n4m_feature_selection_irf_select");
-        return N4M_ERR_OUT_OF_MEMORY;
-    } catch (...) {
-        set_error(ctx, "internal error in n4m_feature_selection_irf_select");
-        return N4M_ERR_INTERNAL;
-    }
+    return run_draw_selector(ctx, X, Y, seed, out_result, "n4m_feature_selection_iriv_select_v2",
+                             [&](::n4m::core::Context& core_ctx, ::n4m::core::DrawSource& draws,
+                                 n4m_method_result_s* handle) -> n4m_status_t {
+        if (pretreatment != 0 && pretreatment != 1) return bad(ctx, "pretreatment must be 0 or 1");
+        ::n4m::core::IrivParams ip;
+        ip.max_components = max_components;
+        ip.n_folds = n_folds;
+        ip.pretreatment = pretreat(pretreatment);
+        return ::n4m::core::select_by_iriv(core_ctx, *X, *Y, ip, draws, *handle);
+    });
 }
 
 N4M_API n4m_status_t n4m_feature_selection_vip_spa_select_v2(
@@ -4807,6 +4689,33 @@ N4M_API n4m_status_t n4m_feature_selection_bipls_select(
     int32_t,
     n4m_method_result_t**) {
     return refuse_superseded_selector(ctx, "n4m_feature_selection_bipls_select");
+}
+
+N4M_API n4m_status_t n4m_feature_selection_iriv_select(
+    n4m_context_t* ctx,
+    const n4m_config_t*,
+    const n4m_matrix_view_t*,
+    const n4m_matrix_view_t*,
+    const n4m_validation_plan_t*,
+    int32_t,
+    uint64_t,
+    n4m_method_result_t**) {
+    return refuse_superseded_selector(ctx, "n4m_feature_selection_iriv_select");
+}
+
+N4M_API n4m_status_t n4m_feature_selection_irf_select(
+    n4m_context_t* ctx,
+    const n4m_config_t*,
+    const n4m_matrix_view_t*,
+    const n4m_matrix_view_t*,
+    const n4m_validation_plan_t*,
+    int32_t,
+    int32_t,
+    int32_t,
+    int32_t,
+    uint64_t,
+    n4m_method_result_t**) {
+    return refuse_superseded_selector(ctx, "n4m_feature_selection_irf_select");
 }
 
 N4M_API n4m_status_t n4m_feature_selection_spa_select(
@@ -5007,6 +4916,17 @@ N4M_API n4m_status_t n4m_feature_selection_wvc_threshold_select(
     int32_t,
     n4m_method_result_t**) {
     return refuse_superseded_selector(ctx, "n4m_feature_selection_wvc_threshold_select");
+}
+
+N4M_API n4m_status_t n4m_feature_selection_stability_select(
+    n4m_context_t* ctx,
+    const n4m_config_t*,
+    const n4m_matrix_view_t*,
+    const n4m_matrix_view_t*,
+    const n4m_validation_plan_t*,
+    int32_t,
+    n4m_method_result_t**) {
+    return refuse_superseded_selector(ctx, "n4m_feature_selection_stability_select");
 }
 
 }  // extern "C"

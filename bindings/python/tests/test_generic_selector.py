@@ -14,7 +14,7 @@ from n4m.feature_selection import SELECTOR_METHODS, Selector
 CASES = {
     "spa_select": {"m_max": 5},
     "wvc_select": {"top_k": 5, "normalize": False},
-    "stability_select": {"top_k": 5},
+    "stability_select": {"top_k": 5, "n_runs": 50, "seed": 7},
     "interval_select": {"interval_width": 3, "step": 1},
     "cars_select": {"n_folds": 3, "n_runs": 5, "seed": 7},
     "uve_select": {"noise_features": 12, "noise_seed": 7},
@@ -56,12 +56,11 @@ CASES = {
     "rep_select": {"n_repeats": 2, "seed": 7},
     "ipw_select": {"n_iterations": 3, "seed": 7},
     "st_select": {"shrink": [0.1, 0.5], "n_segments": 4, "seed": 7},
-    "iriv_select": {"max_rounds": 4, "seed": 7},
+    "iriv_select": {"n_folds": 7, "seed": 7},
     "irf_select": {
         "n_iterations": 8,
         "window_size": 3,
         "initial_intervals": 3,
-        "top_k": 3,
         "seed": 7,
     },
     "vip_spa_select": {"vip_threshold": 1.0},
@@ -131,7 +130,7 @@ def test_generic_selector_refuses_nonportable_params(
             1,
             {
                 "interval_select": CASES["interval_select"],
-                "stability_select": {"top_k": 3},
+                "stability_select": {"top_k": 3, "n_runs": 50, "seed": 7},
             },
         ),
         (
@@ -139,7 +138,7 @@ def test_generic_selector_refuses_nonportable_params(
             1,
             {
                 "interval_select": CASES["interval_select"],
-                "stability_select": {"top_k": 3},
+                "stability_select": {"top_k": 3, "n_runs": 50, "seed": 7},
             },
         ),
     ],

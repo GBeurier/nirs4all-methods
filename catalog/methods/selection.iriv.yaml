@@ -5,6 +5,7 @@ category: "selection"
 subcategory: "wrapper"
 since_abi: "1.0.0"
 abi_symbols:
+  - "n4m_feature_selection_iriv_select_v2"
   - "n4m_feature_selection_iriv_select"
 tu:
   - "cpp/src/core/iriv_selection.cpp"
@@ -18,17 +19,35 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "libPLS"
+      version: "1.95"
+      function: "iriv, GNU Octave (statistics ranksum)"
+      doi_or_url: "https://doi.org/10.1016/j.chemolab.2018.03.003"
   tolerances: []
+  profiles:
+    - id: "libpls_iriv_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "libPLS 1.95 iriv.m (Yun et al., the paper's authors) in GNU Octave 10.3 with statistics 1.7.7 ranksum, with its randperm calls recorded through path-first shadows and replayed through the draws fit input."
+      scenario: "Three seeded designs of 36 to 40 rows and 10 to 20 variables: center and autoscaling pretreatment, four and five folds, A_max 4 to 6. iriv.m costs one plscv per binary-matrix row and variable, so the lane stays small."
+      output: "Selected variables, plscv component count, initial RMSECV, retained count per round, per-round variables, RMSECV of the binary rows and of every flipped row, Mann-Whitney P with the DMEAN offset, DMEAN, significance, binary-matrix row counts and attempts, backward-elimination RMSECV path and removed variables."
+      metric: "Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
+      test: "benchmarks/cross_binding/tests/test_selector_iriv_published.py:test_iriv_libpls"
 bench:
   bench_id: "selection.iriv"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Yun, Y.-H., Wang, W.-T., Tan, M.-L., Liang, Y.-Z., Li, H.-D., Cao, D.-S., Lu, H.-M. & Xu, Q.-S. (2014). A strategy that iteratively retains informative variables for selecting optimal variable subset in multivariate calibration. Analytica Chimica Acta 807, 36-43. https://doi.org/10.1016/j.aca.2013.11.032"
+notes: |
+  Iteratively Retaining Informative Variables as the authors' libPLS 1.95 iriv.m (Yun et al. 2014). The component count A is the global RMSECV minimum of the libPLS plscv over 1..n_components (rows sorted by y, the pretreatment), clamped to min(rows, variables). Each round draws a binary matrix of 500, 300, 200, 100, 50 or 20 rows for 500, 300, 100, 50, 10 or fewer retained variables: one permutation of the rows per variable, with ones above half the row count; the whole matrix is redrawn until every row keeps at least two variables, without a bound. Each row and each single-variable flip is scored by the centred plscv minimum RMSECV with A components. Per variable, the RMSECV of the rows without it and with it enter a two-sided Mann-Whitney test (normal approximation with tie correction, Octave statistics ranksum); P is p + 1 when the mean RMSECV without the variable is lower. Variables with P >= 1 are removed and rounds repeat until none is. A backward elimination then removes, while it does not raise the plscv minimum RMSECV with the pretreatment, the variable whose removal gives the first lowest RMSECV. The direct C signature is (X, Y, max_components, n_folds, pretreatment, seed).
+
+  The primary is libPLS 1.95 iriv.m, the code of the paper's authors, in GNU Octave. Exact against it on the three lane cells, with its recorded randperm draws injected through the draws fit input (atol 1e-12 + rtol 1e-10; maximum absolute 3.3e-16, maximum relative 1.8e-11). iriv.m cannot draw a binary matrix for three or fewer retained variables and almost never for four (probability 2.2e-8 per draw); the native refuses a round with fewer than five retained variables, and refuses a round that removes every variable, where iriv.m errors. The ABI 2.28 symbol refuses. See the [published selector protocol](../parity/selector_published_references.md).
 c_surface:
+  - "n4m_feature_selection_iriv_select_v2"
   - "n4m_feature_selection_iriv_select"
 estimator:
   kind: "estimator"
@@ -37,24 +56,23 @@ estimator:
   state: "selection"
   inputs:
     y: "required"
-    fold_ids: "optional"
+    draws: "optional"
   params:
     - name: "n_components"
       type: "int"
-      default: 2
+      default: 10
       min: 1
-    - name: "max_rounds"
-      type: "int"
-      default: 5
-      min: 1
-    - name: "cv"
+    - name: "n_folds"
       type: "int"
       default: 5
       min: 2
+    - name: "pretreatment"
+      type: "enum"
+      default: "center"
+      choices: "[center, autoscaling]"
     - name: "seed"
       type: "int"
       default: 0
-      optional: true
       min: 0
 fq_name: "n4m.feature_selection.wrapper.iriv"
 leaf: "iriv"

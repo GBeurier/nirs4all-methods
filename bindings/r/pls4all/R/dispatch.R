@@ -21,7 +21,7 @@
 #' @param center_x,scale_x,center_y,scale_y Boolean preprocessing flags
 #'   (default centering, no scaling — matches the Python tier-1 defaults).
 #' @return A named list with the MethodResult arrays + scalars. Index
-#'   fields (`selected_indices`, `top_k_intervals`, ...) are 1-based.
+#'   fields (`selected_indices`, `selected_intervals`, ...) are 1-based.
 #'
 #' @details Supported algorithm names:
 #'

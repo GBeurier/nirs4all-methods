@@ -84,7 +84,7 @@ testthat::test_that("targets and per-row inputs are never recycled", {
   testthat::expect_error(n4m_estimator_fit(lda, X, rep(c(0, NA), 20)), "must not be missing")
   testthat::expect_error(n4m_estimator_fit(lda, X, rep(c(0, Inf), 20)), "must be finite")
   testthat::expect_error(n4m_estimator_fit(lda, X, rep(c(0, 2^63), 20)), "must fit int64")
-  testthat::expect_error(n4m_estimator_fit(n4m_stability(top_k = 3), X, y, fold_ids = rep(0:1, 10)),
+  testthat::expect_error(n4m_estimator_fit(n4m_interval_select(interval_width = 3L), X, y, fold_ids = rep(0:1, 10)),
                          "fold_ids must have length 40")
   filt <- n4m_estimator_fit(n4m_y_outlier(), X, y)
   testthat::expect_error(n4m_sample_mask(filt, X, y[1:20]), "y must have length 40")

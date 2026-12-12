@@ -946,6 +946,48 @@ def libpls_cases():
         )
 
 
+def _abs_desc_nan_last(values) -> list[int]:
+    v = np.abs(np.asarray(values, float).ravel())
+    key = np.where(np.isnan(v), -np.inf, v)
+    # Stable descending order of |RI| (NaN last), the declared top_k rule.
+    order = sorted(range(v.size), key=lambda j: (np.isnan(v[j]), -key[j]))
+    return [int(j) for j in order]
+
+
+def mcuve_cases():
+    pre = {0: "center", 1: "autoscaling"}
+    for i, (prm, shape) in enumerate(
+        [
+            (
+                {"n_components": 2, "pretreatment": 0, "n_runs": 200, "ratio": 0.75, "top_k": 8},
+                (40, 30),
+            ),
+            (
+                {"n_components": 4, "pretreatment": 1, "n_runs": 300, "ratio": 0.8, "top_k": 10},
+                (50, 40),
+            ),
+        ]
+    ):
+        native = {**prm, "pretreatment": pre[prm["pretreatment"]]}
+        yield Case(
+            "selection.stability",
+            "libPLS 1.95 mcuvepls (primary)",
+            "Stability",
+            native,
+            prm,
+            lambda X, y, p, s: run_octave("run_mcuve", "mcuve", X, y, p, s),
+            [
+                ("RI", "reliability_index"),
+                ("MEAN", "mean_coefficients"),
+                ("SD", "std_coefficients"),
+                ("SortedVariable", "sorted_variables"),
+            ],
+            220 + i,
+            shape,
+            select_ref=lambda r, k=prm["top_k"]: _abs_desc_nan_last(r["RI"])[:k],
+        )
+
+
 def pso_cases():
     base = {
         "n_components": 2,
@@ -1235,6 +1277,10 @@ def all_cases():
     yield from plsvarsel_cases()
     yield from published_octave_cases()
     yield from libpls_cases()
+    yield from mcuve_cases()
+    from benchmarks.cross_binding.selector_references import libpls_iriv
+
+    yield from libpls_iriv.cases(sys.modules[__name__])
     yield from pso_cases()
     yield from uve_cases()
 
@@ -1376,6 +1422,7 @@ def main() -> int:
         from benchmarks.cross_binding.selector_references import (
             deterministic,
             itoolbox,
+            libpls_irf,
             plsvarsel_selectors,
             spa,
         )
@@ -1384,6 +1431,7 @@ def main() -> int:
         selected_cases = [
             *deterministic.cases(lane),
             *itoolbox.cases(lane),
+            *libpls_irf.cases(lane),
             *plsvarsel_selectors.cases(lane),
             *spa.cases(lane),
         ]

@@ -5,6 +5,7 @@ category: "selection"
 subcategory: "wrapper"
 since_abi: "1.0.0"
 abi_symbols:
+  - "n4m_feature_selection_irf_select_v2"
   - "n4m_feature_selection_irf_select"
 tu:
   - "cpp/src/core/irf_selection.cpp"
@@ -18,17 +19,35 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "libPLS"
+      version: "1.95"
+      function: "irf, GNU Octave"
+      doi_or_url: "https://doi.org/10.1016/j.chemolab.2018.03.003"
   tolerances: []
+  profiles:
+    - id: "libpls_irf_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "libPLS 1.95 irf.m (Yun et al., the paper's authors) in GNU Octave 10.3, with its rand, randn and randperm calls recorded through path-first shadows and replayed through the draws fit input."
+      scenario: "35 seeded band designs of the selector lane (the 30 x 6 design has fewer than the ten intervals irf.m needs), two profiles each: center and autoscaling pretreatment, two window widths."
+      output: "Selected variables, selection probability, RMSECV and interval count per iteration, interval rank, RMSECV per number of leading intervals."
+      metric: "Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
+      test: "benchmarks/cross_binding/tests/test_selector_irf_published.py:test_irf_primary"
 bench:
   bench_id: "selection.irf"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Yun, Y.-H., Li, H.-D., Wood, L. R. E., Fan, W., Wang, J.-J., Cao, D.-S., Xu, Q.-S. & Liang, Y.-Z. (2013). An efficient method of wavelength interval selection based on random frog for multivariate spectral calibration. Spectrochimica Acta Part A 111, 31-36. https://doi.org/10.1016/j.saa.2013.03.083"
+notes: |
+  Interval Random Frog as the authors' libPLS 1.95 irf.m (Yun et al. 2013). The candidate intervals are the n_features - window_size + 1 sliding windows. Random Frog runs over them: the proposal size is round(0.3 Q z + Q) clamped to [2, number of windows]. Each interval of the current subset is scored by the sum of the absolute regression coefficients of a libPLS PLS fit on the union of the subset, with n_components and the pretreatment. A growing proposal adds random windows and keeps those with the largest mean |coefficient|. A shrinking proposal keeps the best scores. The proposal is accepted against the 10-fold libPLS plscv minimum RMSECV over 1..n_components, with rows sorted by y: with probability 1 when better, otherwise 0.1 RMSECV0 / RMSECV*. Windows are ranked by their frequency in the chain. The selection is the union of the leading ranked windows whose plscv RMSECV, on centred X as irf.m does whatever the pretreatment, is the first minimum. The direct C signature is (X, Y, n_components, pretreatment, n_iterations, window_size, initial_intervals, seed).
+
+  The primary is libPLS 1.95 irf.m, the code of the paper's authors, in GNU Octave. Exact against it on all 70 lane cases (35 designs, two profiles), with its recorded randperm, randn and rand draws injected through the draws fit input: identical selections, frequencies, window ranks and accepted sizes, RMSECV traces within 6.2e-16 absolute (atol 1e-12 + rtol 1e-10). The ABI 2.28 symbol refuses. irf.m fails below ten windows (its top10 output); the native has no such limit. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 c_surface:
+  - "n4m_feature_selection_irf_select_v2"
   - "n4m_feature_selection_irf_select"
 estimator:
   kind: "estimator"
@@ -37,35 +56,31 @@ estimator:
   state: "selection"
   inputs:
     y: "required"
-    fold_ids: "optional"
+    draws: "optional"
   params:
-    - name: "top_k"
-      type: "int"
-      min: 1
     - name: "n_components"
       type: "int"
-      default: 2
+      default: 10
       min: 1
+    - name: "pretreatment"
+      type: "enum"
+      default: "center"
+      choices: "[center, autoscaling]"
     - name: "n_iterations"
       type: "int"
-      default: 100
+      default: 1000
       min: 1
     - name: "window_size"
       type: "int"
-      default: 5
+      default: 10
       min: 1
     - name: "initial_intervals"
       type: "int"
-      default: 5
+      default: 20
       min: 1
-    - name: "cv"
-      type: "int"
-      default: 3
-      min: 2
     - name: "seed"
       type: "int"
       default: 0
-      optional: true
       min: 0
 fq_name: "n4m.feature_selection.wrapper.irf"
 leaf: "irf"

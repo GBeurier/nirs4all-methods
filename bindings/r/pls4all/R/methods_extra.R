@@ -484,15 +484,29 @@ poppls <- pop_pls
 
 # ---- Selectors (no ValidationPlan or with default plan inside C) ----
 
-#' Stability selector (coefficient stability, MCUVE-style).
-#' @param n_components Integer. Number of latent components.
-#' @param top_k Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#' MC-UVE stability selector (Cai et al. 2008; libPLS 1.95 mcuvepls).
+#' @param n_components Integer. Number of PLS components.
+#' @param top_k Number of variables selected, by decreasing absolute
+#'   reliability |mean / sd| of the regression coefficients (required).
+#' @param pretreatment \code{"center"} or \code{"autoscaling"} of X (y is centred).
+#' @param n_runs Integer >= 2. Number of Monte Carlo PLS fits.
+#' @param ratio Fraction of the rows (floor) in each calibration subset.
+#' @param seed Non-negative integer seed of the SplitMix64 draws.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
-#' @param Y Numeric matrix or vector of responses, with one row per sample.
+#' @param Y Numeric vector of one response, with one value per sample.
+#' @return A named list of the native result entries; \code{selected_indices}
+#'   (1-based) is the selection.
 #' @export
-stability_select <- function(X, Y, n_components, top_k = 10L) {
+stability_select <- function(X, Y, n_components = 2L, top_k,
+                             pretreatment = c("center", "autoscaling"),
+                             n_runs = 1000L, ratio = 0.75, seed = 0L) {
     n4m_method("stability_select", X, Y, n_components,
-                   params = list(top_k = as.integer(top_k)))
+                   params = list(pretreatment = .n4m_select_code(
+                                     pretreatment, c("center", "autoscaling")),
+                                  n_runs = as.integer(n_runs),
+                                  ratio = as.numeric(ratio),
+                                  top_k = as.integer(top_k),
+                                  seed = as.numeric(seed)))
 }
 
 #' UVE — Uninformative Variable Elimination.
@@ -902,39 +916,54 @@ st_select <- function(X, Y, n_components = 5L,
                                   seed = as.numeric(seed)))
 }
 
-#' IRIV — Iteratively Retains Informative Variables.
-#' @param n_components Integer. Number of latent components.
-#' @param max_rounds Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param seed Integer. Random seed for reproducibility.
+#' IRIV — Iteratively Retaining Informative Variables (libPLS 1.95 iriv).
+#' @param n_components Integer. Maximum number of PLS components (A_max); the
+#'   number used is the plscv RMSECV minimum.
+#' @param n_folds Integer >= 2. Number of cross-validation folds.
+#' @param pretreatment \code{"center"} or \code{"autoscaling"} of X for the
+#'   initial and backward-elimination cross-validation (the round models are
+#'   centred, as in iriv.m).
+#' @param seed Non-negative integer seed of the SplitMix64 draws.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
+#' @return A named list of the native result entries; \code{selected_indices}
+#'   (1-based) is the selection.
 #' @export
-iriv_select <- function(X, Y, n_components, max_rounds = 20L, seed = 0L) {
+iriv_select <- function(X, Y, n_components = 10L, n_folds = 5L,
+                        pretreatment = c("center", "autoscaling"), seed = 0L) {
     n4m_method("iriv_select", X, Y, n_components,
-                   params = list(max_rounds = as.integer(max_rounds),
-                                  seed = as.integer(seed)))
+                   params = list(n_folds = as.integer(n_folds),
+                                  pretreatment = .n4m_select_code(
+                                      pretreatment, c("center", "autoscaling")),
+                                  seed = as.numeric(seed)))
 }
 
-#' IRF — Interval Random Frog.
-#' @param n_components Integer. Number of latent components.
-#' @param n_iterations Integer >= 1. Number of outer-loop iterations.
-#' @param window_size Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param initial_intervals Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param top_k Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param seed Integer. Random seed for reproducibility.
+#' IRF — Interval Random Frog (libPLS 1.95 irf).
+#' @param n_components Integer. Maximum number of PLS components.
+#' @param pretreatment \code{"center"} or \code{"autoscaling"} of X during the
+#'   chain (the final RMSECV curve always centres X, as irf.m).
+#' @param n_iterations Integer >= 1. Number of Random Frog iterations.
+#' @param window_size Integer >= 1. Width of the sliding windows.
+#' @param initial_intervals Integer >= 1. Size of the initial window subset.
+#' @param seed Non-negative integer seed of the SplitMix64 draws.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
+#' @return A named list of the native result entries; \code{selected_indices}
+#'   (1-based) is the selection, the union of the leading ranked windows with
+#'   the lowest RMSECV.
 #' @export
-irf_select <- function(X, Y, n_components,
-                        n_iterations = 100L, window_size = 10L,
-                        initial_intervals = 10L, top_k = 5L, seed = 0L) {
+irf_select <- function(X, Y, n_components = 10L,
+                       pretreatment = c("center", "autoscaling"),
+                       n_iterations = 1000L, window_size = 10L,
+                       initial_intervals = 20L, seed = 0L) {
     n4m_method("irf_select", X, Y, n_components,
-                   params = list(n_iterations = as.integer(n_iterations),
+                   params = list(pretreatment = .n4m_select_code(
+                                     pretreatment, c("center", "autoscaling")),
+                                  n_iterations = as.integer(n_iterations),
                                   window_size = as.integer(window_size),
                                   initial_intervals =
                                       as.integer(initial_intervals),
-                                  top_k = as.integer(top_k),
-                                  seed = as.integer(seed)))
+                                  seed = as.numeric(seed)))
 }
 
 #' VIP-SPA hybrid selector.

@@ -136,7 +136,6 @@ _REGISTRY_DATA_PARAMS = {
 
 _PARAM_ALIASES: dict[str, dict[str, str]] = {
     "interval_select": {"interval_step": "step"},
-    "iriv_select": {"fold": "n_folds"},
 }
 
 _REFERENCE_ONLY_PARAMS: dict[str, set[str]] = {

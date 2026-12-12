@@ -34,7 +34,9 @@ const SELECTORS: Record<string, SelectorSpec> = {
     cars_select: { config: false, params: [i("n_folds", 5), c("pretreatment", 0), i("n_runs", 50),
         c("lv_rule", 0), c("cv_order", 0), u("seed")] },
     interval_select: { plan: true, params: [i("interval_width", 10), i("step", 1)] },
-    stability_select: { plan: true, params: [i("top_k", 10)] },
+    // MC-UVE (libPLS mcuvepls): pretreatment 0 center / 1 autoscaling.
+    stability_select: { config: false, params: [c("pretreatment", 0), i("n_runs", 1000),
+        d("ratio", 0.75), i("top_k", 10), u("seed")] },
     uve_select: { plan: true, params: [i("noise_features", -1), d("noise_scale", 1e-10), u("noise_seed")] },
     random_frog_select: { config: false, params: [c("pretreatment", 0), i("n_iterations", 10000),
         i("initial_size", 2), i("top_k", 10), u("seed")] },
@@ -70,16 +72,17 @@ const SELECTORS: Record<string, SelectorSpec> = {
         u("seed")] },
     st_select: { config: false, params: [a("shrink", [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]),
         i("n_segments", 10), u("seed")] },
-    iriv_select: { plan: true, params: [i("max_rounds", 20), u("seed")] },
-    irf_select: { plan: true, params: [i("n_iterations", 100), i("window_size", 10),
-        i("initial_intervals", 10), i("top_k", 5), u("seed")] },
+    // libPLS iriv: n_components is A_max; pretreatment 0 center / 1 autoscaling.
+    iriv_select: { config: false, params: [i("n_folds", 5), c("pretreatment", 0), u("seed")] },
+    irf_select: { config: false, params: [c("pretreatment", 0), i("n_iterations", 1000),
+        i("window_size", 10), i("initial_intervals", 20), u("seed")] },
     vip_spa_select: { config: false, validation: true, params: [d("vip_threshold", 1), i("m_min", 1),
         c("m_max", 0), b("autoscaling", 0), b("elimination", 1)] },
 };
 
 /** Selectors whose ABI 2.29 entry point carries the suffix _v2 (the unsuffixed
  * ABI <= 2.28 symbol refuses). */
-const V2_SELECTORS = new Set(["bve_select", "rep_select", "ipw_select", "st_select", "cars_select", "random_frog_select", "ga_select", "vissa_select", "scars_select", "uve_select", "emcuve_select", "bipls_select", "spa_select", "vip_spa_select", "shaving_select", "t2_select", "wvc_threshold_select"]);
+const V2_SELECTORS = new Set(["bve_select", "rep_select", "ipw_select", "st_select", "cars_select", "random_frog_select", "stability_select", "irf_select", "iriv_select", "ga_select", "vissa_select", "scars_select", "uve_select", "emcuve_select", "bipls_select", "spa_select", "vip_spa_select", "shaving_select", "t2_select", "wvc_threshold_select"]);
 
 export const selectorMethods = Object.freeze(Object.keys(SELECTORS));
 

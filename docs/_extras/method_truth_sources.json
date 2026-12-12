@@ -207,76 +207,8 @@
       }
     },
     "ipw_select": {},
-    "irf_select": {
-      "ref.matlab_libpls": {
-        "comparison": "diagnostic",
-        "id": "matlab_libpls",
-        "language": "matlab",
-        "library": "libPLS",
-        "notes": "Stock libPLS irf with the same window and iteration counts and its own CV and random stream.",
-        "quality": "strict",
-        "role": "libpls",
-        "tolerance": 0.0,
-        "version": "1.95"
-      },
-      "ref.python_auswahl": {
-        "comparison": "diagnostic",
-        "id": "python_auswahl",
-        "language": "python",
-        "library": "auswahl",
-        "notes": "AUSWAHL provides its own interval proposal and random draw sequence.",
-        "quality": "strict",
-        "role": "auswahl",
-        "tolerance": 0.0,
-        "version": "0.9.0"
-      },
-      "ref.r_pls": {
-        "comparison": "exact_mask",
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R pls::simpls.fit and the same interval union, coefficient ranking, SplitMix64 proposals and validation-loss acceptance policy.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 0.0,
-        "version": "2.8.5"
-      }
-    },
-    "iriv_select": {
-      "ref.matlab_libpls": {
-        "comparison": "diagnostic",
-        "id": "matlab_libpls",
-        "language": "matlab",
-        "library": "libPLS",
-        "notes": "Stock libPLS iriv chooses components by CV and finishes with backward elimination.",
-        "quality": "strict",
-        "role": "libpls",
-        "tolerance": 0.0,
-        "version": "1.95"
-      },
-      "ref.python_iriv_numpy_port": {
-        "comparison": "diagnostic",
-        "id": "python_iriv_numpy_port",
-        "language": "python",
-        "library": "iriv_numpy_port",
-        "notes": "NumPy port of libPLS `iriv` (Yun 2014). Mann-Whitney U test via `scipy.stats.mannwhitneyu`; binary-matrix sampler keyed to `np.random.default_rng(seed)` for bit-exact reproducibility.",
-        "quality": "strict",
-        "role": "numpy",
-        "tolerance": 0.0,
-        "version": "1.0.0"
-      },
-      "ref.r_pls": {
-        "comparison": "exact_mask",
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R pls::simpls.fit and tie-adjusted Mann–Whitney ranks on shared balanced masks. Each variable contrast compares pooled validation RMSE with and without that variable.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 0.0,
-        "version": "2.8.5"
-      }
-    },
+    "irf_select": {},
+    "iriv_select": {},
     "kernel_pls_rbf": {
       "ref.r_kernlab_pls": {
         "id": "r_kernlab_pls",
@@ -928,30 +860,7 @@
       }
     },
     "st_select": {},
-    "stability_select": {
-      "ref.r_pls": {
-        "comparison": "exact_mask",
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R pls::simpls.fit on the shared three contiguous calibration folds. Scores are the maximum over responses of absolute mean divided by sample SD.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 0.0,
-        "version": "2.8.5"
-      },
-      "ref.r_plsvarsel": {
-        "comparison": "diagnostic",
-        "id": "r_plsvarsel",
-        "language": "R",
-        "library": "plsVarSel",
-        "notes": "R `plsVarSel::mcuve_pls` Monte-Carlo UVE. Returns the selected indices (no separate score buffer is exposed by the package; we just use the survivor list).",
-        "quality": "strict",
-        "role": "plsvarsel",
-        "tolerance": 0.0,
-        "version": "0.10.0"
-      }
-    },
+    "stability_select": {},
     "t2_select": {},
     "uve_select": {},
     "variable_select_coef": {
@@ -1072,6 +981,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "78f367601ae13826e8233906dab82ef211c172760c357a9008ebc5c6df1d7aa5"
+    "sha256": "e3a31febdb1d260f3a7a92c45f9201d0776a15e07a714bfa3f8f08f696abea7e"
   }
 }

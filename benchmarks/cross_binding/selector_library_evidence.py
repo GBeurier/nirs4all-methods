@@ -24,32 +24,10 @@ COLUMN_REFERENCES = {
 }
 
 # The stochastic selectors (BVE, REP, IPW, ST, CARS, Random Frog, GA, VISSA, SCARS,
-# PSO, UVE, EMCUVE), shaving, T2-PLS and thresholded WVC follow their published
+# PSO, UVE, EMCUVE, IRF, IRIV), shaving, T2-PLS and thresholded WVC follow their published
 # implementations and are qualified against them by qualify_selector_published.py,
 # not by this table.
 ALTERNATIVES = {
-    "selection.iriv": {
-        "libpls": (
-            "libPLS",
-            "libPLS::iriv",
-            "Octave",
-            "Stock libPLS IRIV selects latent components by cross-validation and finishes with backward elimination. The canonical R pls procedure uses a fixed component count and a bounded number of refinement rounds.",
-        ),
-    },
-    "selection.irf": {
-        "libpls": (
-            "libPLS",
-            "libPLS::irf",
-            "Octave",
-            "Stock libPLS irf takes the same window width, iteration count and initial interval count, with its own cross-validation and an MT19937 stream seeded from the case seed. The canonical R pls procedure scores the proposal chain on common SplitMix64 draws with a validation-loss acceptance policy.",
-        ),
-        "auswahl": (
-            "auswahl",
-            "auswahl::IntervalRandomFrog",
-            "Python",
-            "Stock auswahl IntervalRandomFrog takes the same window width, iteration count, initial interval count and interval budget, ranks intervals by selection frequency, and draws its proposals from a NumPy RandomState seeded with the case seed, scored by three internal cross-validation folds. The canonical R pls procedure scores the proposal chain on common SplitMix64 draws with a validation-loss acceptance policy.",
-        ),
-    },
     "selection.spa": {
         "plsvarsel": (
             "plsVarSel",
@@ -223,7 +201,15 @@ CANONICAL_CALLABLES = {
 # Adapters removed from the registry when their selectors adopted a published implementation
 # (qualify_selector_published.py). Their sealed receipts still stage under the entries above.
 RETIRED_CANONICAL = frozenset(
-    {"_BackwardPlsReference", "_SpaPathPlsReference", "_SynergyPlsReference", "_VipSpaPlsReference"}
+    {
+        "_BackwardPlsReference",
+        "_IrfPathPlsReference",
+        "_IrivPathPlsReference",
+        "_SpaPathPlsReference",
+        "_StabilityPlsReference",
+        "_SynergyPlsReference",
+        "_VipSpaPlsReference",
+    }
 )
 
 

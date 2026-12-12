@@ -5,6 +5,7 @@ category: "selection"
 subcategory: "wrapper"
 since_abi: "1.0.0"
 abi_symbols:
+  - "n4m_feature_selection_stability_select_v2"
   - "n4m_feature_selection_stability_select"
 tu:
   - "cpp/src/core/stability_selection.cpp"
@@ -18,17 +19,36 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "libPLS"
+      version: "1.95"
+      function: "mcuvepls, GNU Octave"
+      doi_or_url: "https://doi.org/10.1016/j.chemolab.2018.03.003"
   tolerances: []
+  profiles:
+    - id: "libpls_mcuvepls_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "libPLS 1.95 mcuvepls in GNU Octave, with its randperm calls recorded through path-first shadows."
+      scenario: "Two settings: center and autoscaling pretreatment, 2 and 4 components, 0.75 and 0.8 calibration ratios."
+      output: "Reliability index, mean and standard deviation of the coefficients, libPLS sorted variables, and the top-k variables of decreasing absolute reliability."
+      metric: "Selected variables and sorted variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
+      test: "benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_stability_libpls_mcuvepls"
 bench:
   bench_id: "selection.stability"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Cai, W., Li, Y. & Shao, X. (2008). A variable selection method based on uninformative variable elimination for multivariate calibration of near-infrared spectra. Chemometrics and Intelligent Laboratory Systems 90(2), 188-194. https://doi.org/10.1016/j.chemolab.2007.10.001"
+  - "Li, H.-D., Xu, Q.-S. & Liang, Y.-Z. (2018). libPLS: an integrated library for partial least squares regression and linear discriminant analysis. Chemometrics and Intelligent Laboratory Systems 176, 34-43. https://doi.org/10.1016/j.chemolab.2018.03.003"
+notes: |
+  MC-UVE (Cai, Li and Shao 2008) as implemented by libPLS 1.95 `mcuvepls`. Each of the `n_runs` runs fits libPLS PLS with `n_components` components (X centred or autoscaled, y centred) on floor(rows × `ratio`) rows drawn by a random permutation, and records the regression vector on the pretreated scale. The reliability index of each variable is the mean of its coefficients over the runs divided by their standard deviation (N − 1). `mcuvepls` returns the variables sorted by decreasing signed reliability and no cutoff; the selection is the `top_k` variables of decreasing absolute reliability. One response. The direct C signature is (X, Y, n_components, pretreatment, n_runs, ratio, top_k, seed).
+
+  The primary is libPLS 1.95 `mcuvepls` (Li, Xu and Liang, the libPLS authors; the paper's own code is not published), run in GNU Octave with its randperm calls recorded and injected through the `draws` fit input: reliability, means, standard deviations, the sorted variables and the selection agree within atol 1e-12 + rtol 1e-10. The paper's cutoff rule could not be read (the article is not openly accessible and secondary descriptions disagree), so `top_k` is a declared count and the reference proves the reliability ranking. R plsVarSel `mcuve_pls` is not this method: it is Centner UVE with artificial noise variables and iterative elimination (it cites Centner et al. 1996) and is the secondary of selection.uve. The ABI 2.28 symbol refuses. See the [published selector protocol](../parity/selector_published_references.md).
 c_surface:
+  - "n4m_feature_selection_stability_select_v2"
   - "n4m_feature_selection_stability_select"
 estimator:
   kind: "estimator"
@@ -37,7 +57,7 @@ estimator:
   state: "selection"
   inputs:
     y: "required"
-    fold_ids: "optional"
+    draws: "optional"
   params:
     - name: "top_k"
       type: "int"
@@ -47,10 +67,23 @@ estimator:
       type: "int"
       default: 2
       min: 1
-    - name: "cv"
+    - name: "pretreatment"
+      type: "enum"
+      default: "center"
+      choices: "[center, autoscaling]"
+    - name: "n_runs"
       type: "int"
-      default: 3
+      default: 1000
       min: 2
+    - name: "ratio"
+      type: "double"
+      default: 0.75
+      min: 0.0
+      max: 1.0
+    - name: "seed"
+      type: "int"
+      default: 0
+      min: 0
 fq_name: "n4m.feature_selection.wrapper.stability"
 leaf: "stability"
 legacy_ids:

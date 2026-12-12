@@ -27,11 +27,14 @@
 #include "core/method_result.hpp"
 #include "core/pso_selection.hpp"
 #include "c_api/selection_draws.hpp"
+#include "core/irf_selection.hpp"
+#include "core/iriv_selection.hpp"
 #include "core/random_frog_selection.hpp"
 #include "core/rep_selection.hpp"
 #include "core/scars_selection.hpp"
 #include "core/shaving_selection.hpp"
 #include "core/spa_selection.hpp"
+#include "core/stability_selection.hpp"
 #include "core/vip_spa_selection.hpp"
 #include "core/selection_pls.hpp"
 #include "core/st_selection.hpp"
@@ -476,16 +479,6 @@ SelectionRule interval_window() {
             }};
 }
 
-// IRF keeps the union of top_k distinct windows of window_size columns:
-// window_size + top_k - 1 <= k <= min(top_k window_size, p).
-SelectionRule irf_windows() {
-    return {"top_k, window_size", [](const Params& p, std::int64_t, const Selected& s) {
-                const std::int64_t k = p.get_int("top_k");
-                const std::int64_t w = p.get_int("window_size");
-                return count(s) - w >= k - 1 && (count(s) + w - 1) / w <= k;
-            }};
-}
-
 // Variance / correlation filters: top_k >= 1 keeps min(top_k, p) columns;
 // otherwise the threshold decides.
 SelectionRule filter_top_k() {
@@ -598,12 +591,18 @@ std::unique_ptr<Adapter> make_select_randomization(const MethodSpec&) {
 }
 
 std::unique_ptr<Adapter> make_select_stability(const MethodSpec&) {
-    return with_plan([](auto ctx, auto cfg, auto plan, const Params& p, const FitInputs& in,
-                        auto out) {
-        return n4m_feature_selection_stability_select(ctx, cfg, in.X, in.Y, plan,
-                                                      i32(p.get_int("top_k")), out);
-    },
-                     exactly_top_k());
+    return with_draws(
+        [](core::Context& ctx, const Params& p, const FitInputs& in, core::DrawSource& draws,
+           core::MethodResult& out) {
+            core::McuveParams mp;
+            mp.n_components = i32(p.get_int("n_components"));
+            mp.pretreatment = pretreatment(p);
+            mp.n_runs = i32(p.get_int("n_runs"));
+            mp.ratio = p.get_double("ratio");
+            mp.top_k = i32(p.get_int("top_k"));
+            return core::select_by_mcuve(ctx, *in.X, *in.Y, mp, draws, out);
+        },
+        exactly_top_k());
 }
 
 // When UVE keeps fewer than min_features columns (-1 means n_components, 0
@@ -885,23 +884,27 @@ std::unique_ptr<Adapter> make_select_emcuve(const MethodSpec&) {
 }
 
 std::unique_ptr<Adapter> make_select_iriv(const MethodSpec&) {
-    return with_plan([](auto ctx, auto cfg, auto plan, const Params& p, const FitInputs& in,
-                        auto out) {
-        return n4m_feature_selection_iriv_select(ctx, cfg, in.X, in.Y, plan,
-                                                 i32(p.get_int("max_rounds")), u64(p, "seed"),
-                                                 out);
+    return with_draws([](core::Context& ctx, const Params& p, const FitInputs& in,
+                         core::DrawSource& draws, core::MethodResult& out) {
+        core::IrivParams ip;
+        ip.max_components = i32(p.get_int("n_components"));
+        ip.n_folds = i32(p.get_int("n_folds"));
+        ip.pretreatment = pretreatment(p);
+        return core::select_by_iriv(ctx, *in.X, *in.Y, ip, draws, out);
     });
 }
 
 std::unique_ptr<Adapter> make_select_irf(const MethodSpec&) {
-    return with_plan([](auto ctx, auto cfg, auto plan, const Params& p, const FitInputs& in,
-                        auto out) {
-        return n4m_feature_selection_irf_select(
-            ctx, cfg, in.X, in.Y, plan, i32(p.get_int("n_iterations")),
-            i32(p.get_int("window_size")), i32(p.get_int("initial_intervals")),
-            i32(p.get_int("top_k")), u64(p, "seed"), out);
-    },
-                     irf_windows());
+    return with_draws([](core::Context& ctx, const Params& p, const FitInputs& in,
+                         core::DrawSource& draws, core::MethodResult& out) {
+        core::IrfParams ip;
+        ip.n_components = i32(p.get_int("n_components"));
+        ip.pretreatment = pretreatment(p);
+        ip.n_iterations = i32(p.get_int("n_iterations"));
+        ip.window_size = i32(p.get_int("window_size"));
+        ip.initial_intervals = i32(p.get_int("initial_intervals"));
+        return core::select_by_irf(ctx, *in.X, *in.Y, ip, draws, out);
+    });
 }
 
 // Weighted variable combination takes no config: n_components is explicit.

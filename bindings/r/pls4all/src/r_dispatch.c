@@ -170,7 +170,7 @@ static SEXP mr_int_vector(const n4m_method_result_t* mr, const char* name) {
 static int is_index_int64_name(const char* name) {
     static const char* nm[] = {
         "selected_indices", "neighbor_indices_i64",
-        "top_k_intervals",  "removed_indices",
+        "selected_intervals", "interval_rank", "removed_indices",
         NULL
     };
     for (int i = 0; nm[i]; ++i)
@@ -623,7 +623,6 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
      * need compound literals in its args (preprocessor would split on
      * the internal commas). */
     static const char* SEL_IDX[]    = {"selected_indices", NULL};
-    static const char* SEL_IDX_TKI[] = {"selected_indices", "top_k_intervals", NULL};
     static const char* SEL_RMSE[]   = {"best_rmse", NULL};
     static const char* PSO_DMAT[]   = {"inclusion_frequencies",
                                          "best_rmse_by_iteration",
@@ -633,11 +632,16 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
                                          "best_rmse_by_iteration",
                                          "mean_rmse_by_iteration",
                                          "top_k_per_iteration", NULL};
-    static const char* IRIV_DMAT[]  = {"remaining_per_round",
-                                         "removed_per_round", NULL};
-    static const char* IRIV_SC[]    = {"n_rounds", NULL};
-    static const char* IRF_DMAT[]   = {"probability", "rmse_by_iteration",
-                                         "subset_sizes", NULL};
+    static const char* IRIV_DMAT[]  = {"remaining_per_round", "initial_rmsecv",
+                                         "round_variables", "p_values", "dmean",
+                                         "backward_rmsecv", NULL};
+    static const char* IRIV_SC[]    = {"n_rounds", "n_components", NULL};
+    static const char* IRF_DMAT[]   = {"probability", "rmsecv_by_iteration",
+                                         "n_intervals_by_iteration", "rmsecv_by_size",
+                                         NULL};
+    static const char* IRF_IDX[]    = {"selected_indices", "selected_intervals",
+                                         "interval_rank", NULL};
+    static const char* IRF_SC[]     = {"best_rmse", "best_size", NULL};
     /* Result entries of the stochastic selectors that follow a published
      * implementation (Methods 1.7.0; selected_indices is the selection). */
     static const char* BVE_SC[]     = {"best_iteration", "best_test_error", NULL};
@@ -650,6 +654,8 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
                                          "ratio_by_run", NULL};
     static const char* CARS_SC[]    = {"best_run", "best_rmsecv", NULL};
     static const char* FROG_DMAT[]  = {"probability", NULL};
+    static const char* STAB_DMAT[]  = {"reliability_index", "mean_coefficients",
+                                      "std_coefficients", "stability_scores", NULL};
     static const char* SCARS_DMAT[] = {"rmsecv_by_loop", "n_components_by_loop",
                                          "n_variables_by_loop", NULL};
     static const char* SCARS_SC[]   = {"best_loop", "best_rmsecv", NULL};
@@ -1238,11 +1244,15 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
                              get_int(params, "step", 1), &mr),
         NULL, NULL, SEL_IDX,
         SEL_RMSE)
-    DISPATCH_PLAN_SELECT("stability_select",
-        n4m_feature_selection_stability_select(ctx, cfg, &Xv, &Yv, _plan,
-                              get_int(params, "top_k", 10), &mr),
-        NULL, NULL, SEL_IDX,
-        SEL_RMSE)
+    DISPATCH_SELECT("stability_select",
+        n4m_feature_selection_stability_select_v2(ctx, &Xv, &Yv, n_components,
+                              get_int(params, "pretreatment", 0),
+                              get_int(params, "n_runs", 1000),
+                              get_double(params, "ratio", 0.75),
+                              get_int(params, "top_k", 10),
+                              get_u64(params, "seed", 0), &mr),
+        STAB_DMAT, NULL, SEL_IDX,
+        NULL)
     DISPATCH_PLAN_SELECT("uve_select",
         n4m_feature_selection_uve_select_v2(ctx, cfg, &Xv, &Yv, _plan,
                         get_int(params, "noise_features", p),
@@ -1362,23 +1372,23 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
                         get_u64(params, "seed", 0), &mr),
         IPW_DMAT, NULL, SEL_IDX,
         NULL)
-    DISPATCH_PLAN_SELECT("iriv_select",
-        n4m_feature_selection_iriv_select(ctx, cfg, &Xv, &Yv, _plan,
-                         get_int(params, "max_rounds", 20),
+    DISPATCH_SELECT("iriv_select",
+        n4m_feature_selection_iriv_select_v2(ctx, &Xv, &Yv, n_components,
+                         get_int(params, "n_folds", 5),
+                         get_int(params, "pretreatment", 0),
                          get_u64(params, "seed", 0), &mr),
         IRIV_DMAT,
         NULL, SEL_IDX,
         IRIV_SC)
-    DISPATCH_PLAN_SELECT("irf_select",
-        n4m_feature_selection_irf_select(ctx, cfg, &Xv, &Yv, _plan,
-                        get_int(params, "n_iterations", 100),
+    DISPATCH_SELECT("irf_select",
+        n4m_feature_selection_irf_select_v2(ctx, &Xv, &Yv, n_components,
+                        get_int(params, "pretreatment", 0),
+                        get_int(params, "n_iterations", 1000),
                         get_int(params, "window_size", 10),
-                        get_int(params, "initial_intervals", 10),
-                        get_int(params, "top_k", 5),
+                        get_int(params, "initial_intervals", 20),
                         get_u64(params, "seed", 0), &mr),
-        IRF_DMAT,
-        NULL, SEL_IDX_TKI,
-        SEL_RMSE)
+        IRF_DMAT, NULL, IRF_IDX,
+        IRF_SC)
 
     /* Selectors with vector params (thresholds): plan + array. */
     else if (strcmp(algo, "t2_select") == 0) {

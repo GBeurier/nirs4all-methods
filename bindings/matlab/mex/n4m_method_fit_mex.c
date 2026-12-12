@@ -105,7 +105,8 @@ static int is_index_int64_name(const char *name) {
     static const char *idx_names[] = {
         "selected_indices",
         "neighbor_indices_i64",
-        "top_k_intervals",
+        "selected_intervals",
+        "interval_rank",
         "removed_indices",
         "variable_rank",
         "variable_order",
@@ -1127,16 +1128,19 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
             out = pack_result(mr, NULL, NULL, i64, sc);
         }
     } else if (strcmp(algo, "stability_select") == 0) {
-        int k = get_int_field(params, "top_k", 10);
-        { n4m_validation_plan_t *_plan = make_default_plan(n, 3);
-            if (!_plan) throw_status(N4M_ERR_OUT_OF_MEMORY, "stability_select", ctx, cfg, X, Y);
-            st = n4m_feature_selection_stability_select(ctx, cfg, &Xv, &Yv, _plan, k, &mr);
-            n4m_validation_plan_destroy(_plan);
-        }
+        int pre = get_int_field(params, "pretreatment", 0);
+        int runs = get_int_field(params, "n_runs", 1000);
+        double ratio = get_scalar_field(params, "ratio", 0.75);
+        int tk = get_int_field(params, "top_k", 10);
+        uint64_t seed = get_u64_field(params, "seed", 0);
+        st = n4m_feature_selection_stability_select_v2(ctx, &Xv, &Yv, n_components, pre, runs,
+                                                       ratio, tk, seed, &mr);
         if (st == N4M_OK) {
-            static const char *i64[] = {"selected_indices", NULL};
-            static const char *sc[] = {"best_rmse", NULL};
-            out = pack_result(mr, NULL, NULL, i64, sc);
+            static const char *dm[] = {"reliability_index", "mean_coefficients",
+                                          "std_coefficients", "stability_scores", NULL};
+            static const char *i64[] = {"selected_indices", "variable_rank",
+                                           "sorted_variables", NULL};
+            out = pack_result(mr, dm, NULL, i64, NULL);
         }
     } else if (strcmp(algo, "uve_select") == 0) {
         int nf = get_int_field(params, "noise_features", 0);
@@ -1397,36 +1401,34 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
             out = pack_result(mr, dm, NULL, i64, sc);
         }
     } else if (strcmp(algo, "iriv_select") == 0) {
-        int mr_rounds = get_int_field(params, "max_rounds", 20);
+        /* libPLS iriv: n_components is A_max; pretreatment 0 center / 1 autoscaling. */
+        int nfold = get_int_field(params, "n_folds", 5);
+        int pre = get_int_field(params, "pretreatment", 0);
         uint64_t seed = get_u64_field(params, "seed", 0);
-        { n4m_validation_plan_t *_plan = make_default_plan(n, 3);
-            if (!_plan) throw_status(N4M_ERR_OUT_OF_MEMORY, "iriv_select", ctx, cfg, X, Y);
-            st = n4m_feature_selection_iriv_select(ctx, cfg, &Xv, &Yv, _plan, mr_rounds, seed, &mr);
-            n4m_validation_plan_destroy(_plan);
-        }
+        st = n4m_feature_selection_iriv_select_v2(ctx, &Xv, &Yv, n_components, nfold, pre, seed,
+                                                  &mr);
         if (st == N4M_OK) {
-            static const char *dm[] = {"remaining_per_round",
-                                          "removed_per_round", NULL};
+            static const char *dm[] = {"remaining_per_round", "initial_rmsecv",
+                                          "round_variables", "p_values", "dmean",
+                                          "backward_rmsecv", NULL};
             static const char *i64[] = {"selected_indices", NULL};
-            static const char *sc[] = {"n_rounds", NULL};
+            static const char *sc[] = {"n_rounds", "n_components", NULL};
             out = pack_result(mr, dm, NULL, i64, sc);
         }
     } else if (strcmp(algo, "irf_select") == 0) {
-        int it = get_int_field(params, "n_iterations", 100);
+        int pre = get_int_field(params, "pretreatment", 0);
+        int it = get_int_field(params, "n_iterations", 1000);
         int ws = get_int_field(params, "window_size", 10);
-        int ii = get_int_field(params, "initial_intervals", 10);
-        int tk = get_int_field(params, "top_k", 5);
+        int ii = get_int_field(params, "initial_intervals", 20);
         uint64_t seed = get_u64_field(params, "seed", 0);
-        { n4m_validation_plan_t *_plan = make_default_plan(n, 3);
-            if (!_plan) throw_status(N4M_ERR_OUT_OF_MEMORY, "irf_select", ctx, cfg, X, Y);
-            st = n4m_feature_selection_irf_select(ctx, cfg, &Xv, &Yv, _plan, it, ws, ii, tk, seed, &mr);
-            n4m_validation_plan_destroy(_plan);
-        }
+        st = n4m_feature_selection_irf_select_v2(ctx, &Xv, &Yv, n_components, pre, it, ws, ii,
+                                                 seed, &mr);
         if (st == N4M_OK) {
-            static const char *dm[] = {"probability", "rmse_by_iteration",
-                                          "subset_sizes", NULL};
-            static const char *i64[] = {"selected_indices", "top_k_intervals", NULL};
-            static const char *sc[] = {"best_rmse", NULL};
+            static const char *dm[] = {"probability", "rmsecv_by_iteration",
+                                          "n_intervals_by_iteration", "rmsecv_by_size", NULL};
+            static const char *i64[] = {"selected_indices", "selected_intervals",
+                                           "interval_rank", NULL};
+            static const char *sc[] = {"best_rmse", "best_size", NULL};
             out = pack_result(mr, dm, NULL, i64, sc);
         }
     } else if (strcmp(algo, "vip_spa_select") == 0) {

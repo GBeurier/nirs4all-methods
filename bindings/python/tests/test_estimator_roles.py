@@ -376,7 +376,7 @@ def test_cross_language_fixture_states_replay():
         "selection.interval_select",
     }
     assert legacy_methods.isdisjoint(new_methods)
-    # Preserve every old fixture packet, except the 17 selectors rewritten to
+    # Preserve every old fixture packet, except the 20 selectors rewritten to
     # their published algorithms in Methods 1.7.0 (ABI 2.29): their 2.15 states
     # are refused (parameters changed), so those cases were regenerated and
     # carry their own `writer_abi`. siPLS kept its parameters and its packet. StandardScale has its actual native
@@ -467,6 +467,9 @@ def selector(cls):
     }
     if cls is roles.RandomFrog:
         params["initial_size"] = 6
+    if cls is roles.IRF:
+        # irf.m's windows of 10 and 20 initial windows exceed the 12 columns.
+        params.update(window_size=3, initial_intervals=4, n_iterations=20)
     return cls(**params)
 
 

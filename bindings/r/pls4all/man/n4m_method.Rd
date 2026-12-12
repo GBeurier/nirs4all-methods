@@ -36,7 +36,7 @@ y_labels, alpha_thresholds, ...).}
 }
 \value{
 A named list with the MethodResult arrays + scalars. Index
-  fields (`selected_indices`, `top_k_intervals`, ...) are 1-based.
+  fields (`selected_indices`, `selected_intervals`, ...) are 1-based.
 }
 \description{
 Low-level n4m method dispatcher.

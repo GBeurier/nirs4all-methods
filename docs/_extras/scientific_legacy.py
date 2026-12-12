@@ -425,8 +425,8 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
         _src("cpp/src/core/spa_selection.cpp"),
     ),
     "stability_select": (
-        "Retaining wavelengths repeatedly selected under subsampling to quantify selection reproducibility.",
-        "Frequency thresholds do not by themselves provide error control unless the formal stability-selection assumptions and sampling design hold.",
+        "Ranking wavelengths by the stability (mean / sd) of their PLS coefficient over Monte Carlo calibration subsets, as in MC-UVE.",
+        "No package implements the paper's elimination cutoff, so a declared top_k is kept; stochastic, single response, and to be refitted inside each validation fold.",
         _src("cpp/src/core/stability_selection.cpp"),
     ),
     "uve_select": (
@@ -1551,21 +1551,37 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                   'decision forests*. IEEE TPAMI 20(8), 832–844. — adapted for PLS '
                                   'regressors. Verified primary link: '
                                   '[https://doi.org/10.1109/34.709601](https://doi.org/10.1109/34.709601).'},
- 'randomization_select': {'implementation': 'The selector applies the unadjusted per-variable '
-                                            'cutoff `p <= alpha`. False-discovery-rate control '
-                                            'such as Benjamini--Hochberg is scientifically '
-                                            'advisable for many simultaneous tests but is not '
-                                            'implemented here.',
-                          'paper': 'Westad, F. & Martens, H. (2000). *Variable selection in near '
-                                   'infrared spectroscopy based on significance testing in partial '
-                                   'least squares regression*. JNIRS 8(2), 117–124. Verified '
+ 'randomization_select': {'implementation': '`cpp/src/core/randomization_selection.cpp` applies '
+                                            'the unadjusted per-variable cutoff `p <= alpha`. No '
+                                            'published implementation of this per-variable '
+                                            'response-permutation test of PLS coefficients was '
+                                            'found (plsVarSel, pls, mvdalab and auswahl were '
+                                            'checked). Primary reference: the paper-derived '
+                                            'procedure restated from R pls `simpls.fit` on the '
+                                            'native permutations (shared draws). Secondary '
+                                            'reference: the same test on base R `sample()` '
+                                            'permutations, known-divergence (another realisation '
+                                            'of the null distribution). False-discovery-rate '
+                                            'control such as Benjamini--Hochberg is advisable for '
+                                            'many simultaneous tests but is not implemented here.',
+                          'paper': 'Phipson, B. & Smyth, G. K. (2010). *Permutation p-values '
+                                   'should never be zero: calculating exact p-values when '
+                                   'permutations are randomly drawn*. Statistical Applications in '
+                                   'Genetics and Molecular Biology 9(1), article 39. Verified '
                                    'primary link: '
-                                   '[https://doi.org/10.1255/jnirs.271](https://doi.org/10.1255/jnirs.271).',
-                          'principle': 'For each variable, response permutations form a null '
-                                       'distribution of its association score. The Monte Carlo '
-                                       'p-value includes the usual finite-permutation correction, '
-                                       'and the implementation retains variables whose p-value is '
-                                       'less than or equal to alpha.'},
+                                   '[https://doi.org/10.2202/1544-6115.1585](https://doi.org/10.2202/1544-6115.1585). '
+                                   'Westad, F. & Martens, H. (2000), JNIRS 8(2), 117–124 '
+                                   '([https://doi.org/10.1255/jnirs.271](https://doi.org/10.1255/jnirs.271)), '
+                                   'formerly cited here, describes a different method: '
+                                   'jack-knife significance tests of PLS coefficients in '
+                                   'cross-validation (R pls `jack.test`).',
+                          'principle': 'The PLS model is fitted on the observed responses, and the '
+                                       'score of each variable is the largest absolute regression '
+                                       'coefficient over the responses. The responses are permuted '
+                                       '`n_permutations` times (B) and the model refitted each '
+                                       'time; with c the number of permutations whose score '
+                                       'reaches the observed one, the p-value is (c + 1) / (B + '
+                                       '1), and the variables with p <= alpha are retained.'},
  'recursive_pls': {'paper': 'Helland, K., Berntsen, H. E., Borgen, O. S. & Martens, H. (1992). '
                             '*Recursive algorithm for partial least squares regression*. '
                             'Chemometrics and Intelligent Laboratory Systems 14(1--3), 129--137. '
@@ -1870,32 +1886,45 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                             'over responses is refitted on all rows, and the variables with a '
                             'nonzero coefficient for some response are selected.',
                'title': 'ST-PLS — Soft-threshold PLS'},
- 'stability_select': {'implementation': '`cpp/src/core/stability_selection.cpp` computes sample '
-                                        'mean and sample standard deviation of each fitted '
-                                        'coefficient over `plan.folds`, takes the maximum '
-                                        'target-specific ratio, then stable-sorts it. It is not a '
-                                        'bootstrap stability-selection implementation.',
-                      'limitations': 'This routine returns exactly `top_k` features and supplies '
-                                     'no selection frequency or error-control threshold. '
-                                     'Correlated wavelengths can exchange signal across folds, '
-                                     'inflating coefficient variation and changing the rank; the '
-                                     'validation plan must be nested inside model assessment.',
+ 'stability_select': {'implementation': '`cpp/src/core/stability_selection.cpp`, the Monte Carlo '
+                                        'loop of libPLS 1.95 `mcuvepls`; `top_k` is required. '
+                                        'Primary reference: libPLS 1.95 `mcuvepls`, run in GNU '
+                                        'Octave. Secondary references: R plsVarSel `mcuve_pls`, '
+                                        "known-divergence (Centner's UVE with artificial noise "
+                                        'variables), and the former R pls fold restatement, '
+                                        'known-divergence. The native result is proven against '
+                                        'the primary reference with its recorded random draws '
+                                        'injected through the `draws` fit input: the reliability '
+                                        'index, coefficient means and standard deviations, the '
+                                        'signed ranking and the selected variables agree within '
+                                        'atol 1e-12 + rtol 1e-10 ([selector published '
+                                        'references](../parity/selector_published_references.md)).',
+                      'limitations': 'The paper eliminates low-stability variables, but no '
+                                     'published package implements its cutoff: libPLS returns a '
+                                     'ranking only, so the native method keeps a declared '
+                                     '`top_k` of the largest |mean/sd| rather than a threshold. '
+                                     'One response only. The Monte Carlo subsets are drawn from '
+                                     'the training rows, so the selector must be refitted inside '
+                                     'each outer validation fold.',
                       'paper': 'Cai, W., Li, Y. & Shao, X. (2008). *A variable selection method '
                                'based on uninformative variable elimination for multivariate '
                                'calibration of near-infrared spectra*. Chemometrics and '
                                'Intelligent Laboratory Systems 90(2), 188–194. Verified primary '
                                'link: '
                                '[https://doi.org/10.1016/j.chemolab.2007.10.001](https://doi.org/10.1016/j.chemolab.2007.10.001).',
-                      'principle': 'For every supplied validation fold, the routine fits the '
-                                   "configured model on that fold's training rows and stores its "
-                                   'coefficients. For each feature and target it calculates '
-                                   '$|\\bar b|/s_b$; the feature score is the largest of those '
-                                   'ratios across targets, and the `top_k` largest scores are '
-                                   'returned. The supplied folds, rather than bootstrap resampling '
-                                   'or a frequency threshold, define the repeats.',
-                      'use_cases': 'Ranking a fixed number of wavelengths by coefficient '
-                                   'signal-to-fold-variation when a validation plan is already '
-                                   'available.'},
+                      'principle': 'Each of `n_runs` Monte Carlo runs draws a random permutation '
+                                   'of the m rows and keeps the first floor(m * `ratio`) as a '
+                                   'calibration subset. A PLS model with min(m, p, '
+                                   '`n_components`) components is fitted on it after centering '
+                                   'or autoscaling, and its regression coefficients on the '
+                                   'pretreated scale are stored. The reliability index of '
+                                   'variable j is the mean of its coefficients divided by their '
+                                   'sample standard deviation; the `top_k` variables of largest '
+                                   '|reliability index| are selected, and the libPLS ranking by '
+                                   'decreasing signed index is returned as `sorted_variables`.',
+                      'use_cases': 'Ranking wavelengths by the stability of their PLS coefficient '
+                                   'over Monte Carlo calibration subsets (MC-UVE) and keeping a '
+                                   'fixed number of them.'},
  't2_select': {'implementation': 'This is not the F control-limit plus top-k procedure formerly '
                                  'documented. Beta-quantile parameter validity and the fallback '
                                  'selected count depend on p and a; alpha selection and its CV '

@@ -2541,21 +2541,13 @@ def _sipls_select_pls4all(ctx, cfg, X, Y, *, n_components,
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
-def _stability_select_pls4all(ctx, cfg, X, Y, *, n_components, top_k,
-                               **_):
+def _stability_select_pls4all(ctx, cfg, X, Y, *, n_components, pretreatment, n_runs, ratio,
+                              top_k, seed=0, **_):
     """Run the Methods C ABI implementation."""
     import pls4all
-    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-    cfg.solver = pls4all.Solver.SIMPLS
-    cfg.deflation = pls4all.Deflation.REGRESSION
-    cfg.n_components = n_components
-    cfg.center_x = True
-    cfg.center_y = True
-    plan = _build_default_plan(X.shape[0])
-    try:
-        inner = pls4all.stability_select(ctx, cfg, X, Y, plan, int(top_k))
-    finally:
-        plan.close()
+    inner = pls4all.stability_select(ctx, X, Y, n_components=int(n_components),
+                                      pretreatment=int(pretreatment), n_runs=int(n_runs),
+                                      ratio=float(ratio), top_k=int(top_k), seed=int(seed))
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
@@ -2737,47 +2729,27 @@ def _bve_select_pls4all(ctx, cfg, X, Y, *, n_components, ratio, vip_threshold, s
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
-def _iriv_select_pls4all(ctx, cfg, X, Y, *, n_components, max_rounds,
-                          fold, seed=11, **_):
+def _iriv_select_pls4all(ctx, cfg, X, Y, *, n_components, n_folds=5, pretreatment=0,
+                         seed=11, **_):
     """Run the Methods C ABI implementation."""
     import pls4all
-    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-    cfg.solver = pls4all.Solver.SIMPLS
-    cfg.deflation = pls4all.Deflation.REGRESSION
-    cfg.n_components = n_components
-    cfg.center_x = True
-    cfg.center_y = True
-    plan = _build_default_plan(X.shape[0], n_folds=int(fold))
-    try:
-        inner = pls4all.iriv_select(ctx, cfg, X, Y, plan,
-                                     max_rounds=int(max_rounds),
-                                     seed=int(seed))
-    finally:
-        plan.close()
+    inner = pls4all.iriv_select(ctx, X, Y, n_components=int(n_components),
+                                n_folds=int(n_folds), pretreatment=int(pretreatment),
+                                seed=int(seed))
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
-def _irf_select_pls4all(ctx, cfg, X, Y, *, n_components, n_iterations,
-                         window_size, initial_intervals, top_k, seed=11,
-                         **_):
+def _irf_select_pls4all(ctx, cfg, X, Y, *, n_components, pretreatment=0,
+                        n_iterations=1000, window_size=10, initial_intervals=20,
+                        seed=11, **_):
     """Run the Methods C ABI implementation."""
     import pls4all
-    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-    cfg.solver = pls4all.Solver.SIMPLS
-    cfg.deflation = pls4all.Deflation.REGRESSION
-    cfg.n_components = n_components
-    cfg.center_x = True
-    cfg.center_y = True
-    plan = _build_default_plan(X.shape[0])
-    try:
-        inner = pls4all.irf_select(ctx, cfg, X, Y, plan,
-                                    n_iterations=int(n_iterations),
-                                    window_size=int(window_size),
-                                    initial_intervals=int(initial_intervals),
-                                    top_k=int(top_k),
-                                    seed=int(seed))
-    finally:
-        plan.close()
+    inner = pls4all.irf_select(ctx, X, Y, n_components=int(n_components),
+                               pretreatment=int(pretreatment),
+                               n_iterations=int(n_iterations),
+                               window_size=int(window_size),
+                               initial_intervals=int(initial_intervals),
+                               seed=int(seed))
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
@@ -3868,188 +3840,6 @@ candidate_sse <- function(columns, components={self._k}) {{
         raise NotImplementedError
 
 
-class _SplitMixSearchPlsReference(_ValidationPlsReference):
-    """Supply shared random words to a selection policy with an R PLS objective."""
-
-    def __init__(self, n_components: int, seed: int):
-        super().__init__(n_components)
-        self._seed = int(seed)
-
-    def _draw_count(self, p: int) -> int:
-        raise NotImplementedError
-
-    def _r_inputs(self, directory: Path, n: int, p: int) -> str:
-        draw_path = directory / "splitmix64.csv"
-        rng = _splitmix64_draws(self._seed)
-        # R doubles represent each 32-bit limb exactly.
-        limbs = np.array([divmod(next(rng), 1 << 32) for _ in range(self._draw_count(p))])
-        np.savetxt(draw_path, limbs, fmt="%d", delimiter=",")
-        return f"""
-draws <- as.matrix(read.csv('{draw_path}', header=FALSE))
-cursor <- 0L
-next_word <- function() {{
-  cursor <<- cursor + 1L
-  stopifnot(cursor <= nrow(draws))
-  draws[cursor, ]
-}}
-unit <- function() {{
-  limbs <- next_word()
-  limbs[1L] * 2^-32 + floor(limbs[2L] / 2048) * 2^-53
-}}
-bounded <- function(upper) {{
-  limbs <- next_word()
-  for (power in c(2^16, 2^16)) {{
-    limbs[1L] <- ((limbs[1L] %% upper) * power) %% upper
-  }}
-  (limbs[1L] + limbs[2L]) %% upper + 1L
-}}
-"""
-
-
-class _IrfPathPlsReference(_SplitMixSearchPlsReference):
-    """Score the interval proposal chain on a common random stream."""
-
-    notes = ("R pls::simpls.fit and the same interval union, coefficient ranking, "
-             "SplitMix64 proposals and validation-loss acceptance policy.")
-
-    def __init__(self, n_components: int, n_iterations: int, window_size: int,
-                 initial_intervals: int, top_k: int, seed: int):
-        super().__init__(n_components, seed or 0xBF58476D1CE4E5B9)
-        self._iterations = int(n_iterations)
-        self._width = int(window_size)
-        self._initial = int(initial_intervals)
-        self._top_k = int(top_k)
-
-    def _draw_count(self, p: int) -> int:
-        return p + self._iterations * (p + 3)
-
-    def _r_search(self) -> str:
-        return f"""
-width <- {self._width}
-intervals <- lapply(seq_len(ncol(X) - width + 1L), function(i) seq.int(i, length.out=width))
-all_intervals <- seq_along(intervals)
-union_columns <- function(indices) sort(unique(unlist(intervals[indices])))
-interval_score <- function(indices, statistic) {{
-  cols <- union_columns(indices)
-  components <- min({self._k}, length(cols))
-  fit <- pls::simpls.fit(X[, cols, drop=FALSE], Y, ncomp=components, center=TRUE, stripped=TRUE)
-  coefficient <- apply(abs(matrix(fit$coefficients[, , components], nrow=length(cols))), 1L, max)
-  vapply(intervals[indices], function(band) statistic(coefficient[match(band, cols)]), numeric(1L))
-}}
-rmse <- function(indices) {{
-  cols <- union_columns(indices)
-  sqrt(candidate_sse(cols, min({self._k}, length(cols))) / length(Y))
-}}
-initial_order <- all_intervals
-for (upper in rev(all_intervals[-1L])) {{
-  swap <- bounded(upper)
-  initial_order[c(upper, swap)] <- initial_order[c(swap, upper)]
-}}
-current <- sort(head(initial_order, {self._initial}))
-current_rmse <- rmse(current)
-count <- integer(length(all_intervals))
-for (iteration in seq_len({self._iterations})) {{
-  gaussian <- sqrt(-2 * log(max(1e-12, unit()))) * cos(2 * pi * unit())
-  want <- min(length(all_intervals), max(2L, floor((1 + 0.3 * gaussian) * length(current) + 0.5)))
-  change <- want - length(current)
-  proposed <- current
-  if (change < 0L) {{
-    proposed <- head(current[order(-interval_score(current, sum))], want)
-  }} else if (change > 0L) {{
-    unused <- setdiff(all_intervals, current)
-    n_pick <- min(3L * change, length(unused))
-    for (i in seq_len(min(n_pick, length(unused) - 1L))) {{
-      swap <- i + floor(unit() * (length(unused) - i + 1L))
-      unused[c(i, swap)] <- unused[c(swap, i)]
-    }}
-    combined <- c(current, head(unused, n_pick))
-    proposed <- head(combined[order(-interval_score(combined, mean))], want)
-  }}
-  proposed <- sort(proposed)
-  proposed_rmse <- if (identical(union_columns(proposed), union_columns(current)))
-    current_rmse else rmse(proposed)
-  probability <- if (proposed_rmse < current_rmse) 1 else
-    if (proposed_rmse > 0) 0.1 * current_rmse / proposed_rmse else 0
-  if (unit() < probability) {{
-    current <- proposed
-    current_rmse <- proposed_rmse
-  }}
-  count[current] <- count[current] + 1L
-}}
-selected <- union_columns(head(order(-count, all_intervals), {self._top_k}))
-"""
-
-
-class _IrivPathPlsReference(_SplitMixSearchPlsReference):
-    """Use R SIMPLS and Mann–Whitney ranks on the same variable contrasts."""
-
-    notes = ("R pls::simpls.fit and tie-adjusted Mann–Whitney ranks on shared balanced masks. "
-             "Each variable contrast compares pooled validation RMSE with and without that variable.")
-
-    def __init__(self, n_components: int, max_rounds: int, fold: int, seed: int):
-        super().__init__(n_components, seed or 0xC2B2AE3D27D4EB4F)
-        self._rounds = int(max_rounds)
-        self._fold = int(fold)
-
-    def _draw_count(self, p: int) -> int:
-        mask_rows = [20, 50, 100, 200, 300, 500][sum(p >= x for x in (10, 50, 100, 300, 500))]
-        return 8 * self._rounds * p * (mask_rows - 1)
-
-    def _r_search(self) -> str:
-        return f"""
-active <- seq_len(ncol(X))
-rmse <- function(cols) {{
-  if (length(cols) == 0L) return(Inf)
-  sqrt(candidate_sse(cols, min({self._k}, length(cols))) / length(Y))
-}}
-balanced_masks <- function(p) {{
-  rows <- c(20L, 50L, 100L, 200L, 300L, 500L)[1L + sum(p >= c(10L, 50L, 100L, 300L, 500L))]
-  indices <- seq_len(rows)
-  for (attempt in seq_len(8L)) {{
-    masks <- vapply(seq_len(p), function(col) {{
-      perm <- indices
-      for (upper in rev(indices[-1L])) {{
-        swap <- bounded(upper)
-        perm[c(upper, swap)] <- perm[c(swap, upper)]
-      }}
-      perm > rows %/% 2L
-    }}, logical(rows))
-    if (all(rowSums(masks) >= 2L)) return(masks)
-  }}
-  masks[, 1:2] <- TRUE
-  masks
-}}
-for (round in seq_len({self._rounds})) {{
-  if (length(active) < 2L) break
-  masks <- balanced_masks(length(active))
-  baseline <- apply(masks, 1L, function(mask) rmse(active[mask]))
-  drop <- vapply(seq_along(active), function(col) {{
-    toggled <- apply(masks, 1L, function(mask) {{
-      mask[col] <- !mask[col]
-      rmse(active[mask])
-    }})
-    included <- ifelse(masks[, col], baseline, toggled)
-    excluded <- ifelse(masks[, col], toggled, baseline)
-    # Keep infinite error for an empty subset in the rank comparison.
-    # This profile applies a half-unit correction to the smaller U.
-    rank_values <- rank(c(excluded, included))
-    group <- length(excluded)
-    sizes <- as.numeric(table(rank_values))
-    total <- length(rank_values)
-    u <- sum(head(rank_values, group)) - group * (group + 1) / 2
-    centered <- min(u, group^2 - u) - group^2 / 2
-    variance <- group^2 / 12 * (total + 1 - sum(sizes^3 - sizes) / (total * (total - 1)))
-    p_value <- if (variance > 0) 2 * pnorm(-abs(centered + 0.5) / sqrt(variance)) else 1
-    if (isTRUE(mean(excluded) < mean(included))) p_value <- p_value + 1
-    p_value >= 1
-  }}, logical(1L))
-  if (!any(drop)) break
-  active <- active[!drop]
-}}
-selected <- active
-"""
-
-
 class _IntervalPlsReference(_ValidationPlsReference):
     """Score explicitly enumerated interval feature sets."""
 
@@ -4083,7 +3873,6 @@ class _FixedWindowPlsReference(_IntervalPlsReference):
 starts <- seq.int(1L, ncol(X) - {self._w} + 1L, by={self._step})
 candidates <- lapply(starts, function(start) seq.int(start, length.out={self._w}))
 """
-
 
 
 class _IplsForwardReference(_MaskReferenceAdapter):
@@ -5659,292 +5448,6 @@ class _AuswahlReference(_MaskReferenceAdapter):
         super().fit(X, Y, **kwargs)
 
 
-def _irf_indices_via_auswahl(X: np.ndarray, Y: np.ndarray, *,
-                               n_components: int, n_iterations: int,
-                               window_size: int, initial_intervals: int,
-                               top_k: int, seed: int = 11) -> np.ndarray:
-    """Return 0-based feature indices from AUSWAHL IntervalRandomFrog."""
-    _ensure_auswahl()
-    from auswahl import IntervalRandomFrog
-    from sklearn.cross_decomposition import PLSRegression
-    X64 = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y2 = np.asarray(Y, dtype=np.float64).reshape(X64.shape[0], -1)[:, 0]
-    sel = IntervalRandomFrog(
-        n_intervals_to_select=int(top_k),
-        interval_width=int(window_size),
-        n_iterations=int(n_iterations),
-        n_initial_intervals=int(initial_intervals),
-        pls=PLSRegression(n_components=int(n_components), scale=False),
-        n_cv_folds=3,
-        n_jobs=_sklearn_n_jobs(),
-        random_state=int(seed),
-    )
-    sel.fit(X64, Y2)
-    return np.where(sel.support_)[0].astype(np.int64)
-
-
-class _IrfAuswahlReference(_AuswahlReference):
-    """AUSWAHL Interval Random Frog (Yun 2013) for interval selection."""
-
-    notes = "AUSWAHL provides its own interval proposal and random draw sequence."
-
-    def __init__(self, n_iterations: int, window_size: int,
-                  initial_intervals: int, n_components: int,
-                  top_k: int, seed: int) -> None:
-        super().__init__()
-        self._n_iter = int(n_iterations)
-        self._w = int(window_size)
-        self._initial = int(initial_intervals)
-        self._k = int(n_components)
-        self._top_k = int(top_k)
-        self._seed = int(seed)
-
-    def _compute_indices(self, X, Y, **kwargs):
-        return _irf_indices_via_auswahl(
-            X, Y,
-            n_components=self._k,
-            n_iterations=self._n_iter,
-            window_size=self._w,
-            initial_intervals=self._initial,
-            top_k=self._top_k,
-            seed=self._seed,
-        )
-
-
-def _fast_simpls_coef(Xc: np.ndarray, yc: np.ndarray,
-                        ncomp: int) -> np.ndarray:
-    """Fast SIMPLS in centered space — returns the regression coefficient
-    vector B such that y_hat = Xc @ B + y_mean.
-
-    Bit-exact to sklearn ``PLSRegression(scale=False)`` for centered
-    inputs; used inside ``_iriv_indices_numpy`` to keep per-fit cost
-    under 0.3 ms for moderate (n, p) so the binary-matrix sampling loop
-    is feasible at the 500x500 parity cell.
-    """
-    p = Xc.shape[1]
-    S = Xc.T @ yc
-    R = np.zeros((p, ncomp))
-    Q = np.zeros(ncomp)
-    V = np.zeros((p, ncomp))
-    last = 0
-    for a in range(ncomp):
-        qn = float(np.linalg.norm(S))
-        if qn < 1e-12:
-            break
-        ra = S / qn
-        ta = Xc @ ra
-        tn = float(np.linalg.norm(ta))
-        if tn < 1e-12:
-            break
-        ta = ta / tn
-        ra = ra / tn
-        pa = Xc.T @ ta
-        qa = float(yc @ ta)
-        R[:, a] = ra
-        Q[a] = qa
-        v = pa
-        if a > 0:
-            v = v - V[:, :a] @ (V[:, :a].T @ pa)
-        vn = float(np.linalg.norm(v))
-        if vn < 1e-12:
-            break
-        V[:, a] = v / vn
-        S = S - V[:, a] * float(V[:, a] @ S)
-        last = a + 1
-    if last == 0:
-        return np.zeros(p, dtype=np.float64)
-    return R[:, :last] @ Q[:last]
-
-
-def _iriv_indices_numpy(X: np.ndarray, Y: np.ndarray, *,
-                         n_components: int, max_rounds: int, fold: int,
-                         seed: int = 11) -> np.ndarray:
-    """Iteratively Retains Informative Variables (Yun 2014) — NumPy port.
-
-    Faithful translation of libPLS ``iriv.m``: per round, build a binary
-    sampling matrix, run K-fold PLS on each sub-selection, then for each
-    variable compare RMSECV when the variable is included vs excluded
-    (Mann-Whitney U via ``scipy.stats.mannwhitneyu``). Variables with
-    non-significant U and negative DMEAN are dropped. Repeat for up to
-    ``max_rounds`` rounds (or until no variable is dropped).
-
-    A pinned ``seed`` for the binary-matrix sampler guarantees identical
-    runs on both sides of the parity gate.
-
-    Returns 0-based survivor variable indices (sorted ascending).
-    """
-    from scipy.stats import mannwhitneyu
-    from sklearn.model_selection import KFold
-
-    rng = np.random.default_rng(int(seed))
-    n, p = X.shape
-    y = np.asarray(Y, dtype=np.float64).reshape(-1)
-    var_index = np.arange(p, dtype=np.int64)
-    X_cur = X.copy()
-
-    def _row_count(nv: int) -> int:
-        if nv >= 500:
-            return 500
-        if nv >= 300:
-            return 300
-        if nv >= 100:
-            return 200
-        if nv >= 50:
-            return 100
-        if nv >= 10:
-            return 50
-        return 20
-
-    def _generate_binary_matrix(nv: int, row: int) -> np.ndarray:
-        """Each column is a random permutation of 1..row; values <= row/2
-        become 0, rest become 1 (libPLS heuristic). Every sub-model (row)
-        must select at least 2 variables.
-
-        Each column is ~half ones, so ``P(all rows select > 1)`` collapses
-        toward zero as ``nv`` shrinks (it is exactly 0 in the limit for
-        ``nv == 2``). Unbounded rejection sampling therefore hangs once a
-        round drops to very few candidate variables. We keep the exact
-        rejection-sampling output for the common case (a valid matrix is
-        almost always drawn on the first attempt) but cap the attempts and
-        then deterministically repair any deficient row, which guarantees
-        termination without changing the typical large-``nv`` behaviour.
-        """
-        max_attempts = 10000
-        mat = np.zeros((row, nv), dtype=np.int8)
-        for _attempt in range(max_attempts):
-            mat = np.zeros((row, nv), dtype=np.int8)
-            for j in range(nv):
-                perm = rng.permutation(row) + 1
-                mat[:, j] = (perm > row / 2).astype(np.int8)
-            if np.all(mat.sum(axis=1) > 1):
-                return mat
-        # Deterministic repair for the pathological small-``nv`` regime:
-        # force the lowest-index excluded variables into any sub-model that
-        # selected fewer than two, so every row keeps at least two variables.
-        for r in np.nonzero(mat.sum(axis=1) <= 1)[0]:
-            zeros = np.nonzero(mat[r] == 0)[0]
-            deficit = 2 - int(mat[r].sum())
-            mat[r, zeros[:deficit]] = 1
-        return mat
-
-    # Pre-compute K-fold splits once per round (independent of variable
-    # mask), reuses the same train/test arrays for every PLS fit.
-    def _make_folds(nrow: int) -> list[tuple[np.ndarray, np.ndarray]]:
-        kf = KFold(n_splits=int(fold), shuffle=False)
-        return [(np.asarray(tr), np.asarray(te))
-                for tr, te in kf.split(np.zeros(nrow))]
-
-    def _kfold_rmsecv(Xs: np.ndarray, A: int,
-                       folds: list[tuple[np.ndarray, np.ndarray]]) -> float:
-        if Xs.shape[1] == 0:
-            return float("inf")
-        ncomp = max(1, min(A, Xs.shape[1], Xs.shape[0] - 1))
-        ss = 0.0
-        cnt = 0
-        for tr, te in folds:
-            Xtr = Xs[tr]
-            ytr = y[tr]
-            Xte = Xs[te]
-            yte = y[te]
-            x_mean = Xtr.mean(axis=0)
-            y_mean = float(ytr.mean())
-            Xc = Xtr - x_mean
-            yc = ytr - y_mean
-            try:
-                B = _fast_simpls_coef(Xc, yc, ncomp)
-                pr = (Xte - x_mean) @ B + y_mean
-            except Exception:
-                pr = np.full(te.shape[0], y_mean)
-            ss += float(np.sum((pr - yte) ** 2))
-            cnt += te.shape[0]
-        return float(np.sqrt(ss / max(1, cnt)))
-
-    folds = _make_folds(n)
-
-    for _round in range(int(max_rounds)):
-        nv = X_cur.shape[1]
-        if nv <= 1:
-            break
-        row = _row_count(nv)
-        binmat = _generate_binary_matrix(nv, row)
-
-        rmsecv = np.zeros(row, dtype=np.float64)
-        for r in range(row):
-            mask = binmat[r] == 1
-            rmsecv[r] = _kfold_rmsecv(X_cur[:, mask], n_components, folds)
-
-        rmsecv_replace = np.zeros((row, nv), dtype=np.float64)
-        for j in range(nv):
-            col = binmat[:, j].copy()
-            binmat[:, j] = 1 - binmat[:, j]
-            for r in range(row):
-                mask = binmat[r] == 1
-                rmsecv_replace[r, j] = _kfold_rmsecv(
-                    X_cur[:, mask], n_components, folds)
-            binmat[:, j] = col
-
-        rmsecv_origin = np.repeat(rmsecv.reshape(-1, 1), nv, axis=1)
-        rmsecv_exclude = rmsecv_replace.copy()
-        rmsecv_include = rmsecv_replace.copy()
-        rmsecv_exclude[binmat == 0] = rmsecv_origin[binmat == 0]
-        rmsecv_include[binmat == 1] = rmsecv_origin[binmat == 1]
-
-        pvalue = np.zeros(nv, dtype=np.float64)
-        for j in range(nv):
-            try:
-                stat = mannwhitneyu(rmsecv_exclude[:, j],
-                                     rmsecv_include[:, j],
-                                     alternative="two-sided")
-                p_j = float(stat.pvalue)
-            except Exception:
-                p_j = 1.0
-            dmean = float(np.mean(rmsecv_exclude[:, j])
-                            - np.mean(rmsecv_include[:, j]))
-            if dmean < 0:
-                p_j = p_j + 1.0
-            pvalue[j] = p_j
-
-        keep = pvalue < 1.0
-        if keep.sum() == nv:
-            break
-        var_index = var_index[keep]
-        X_cur = X_cur[:, keep]
-
-    return np.sort(var_index).astype(np.int64)
-
-
-class _IrivNumpyReference(_MaskReferenceAdapter):
-    """NumPy port of libPLS ``iriv.m`` (Yun 2014). Both sides of the
-    parity gate call ``_iriv_indices_numpy`` with the same seed, so masks
-    are bit-exact. Octave Forge ``statistics`` (for ``ranksum``) is not
-    required; the equivalent Mann-Whitney U test ships in ``scipy.stats``.
-    """
-
-    library_name = "iriv_numpy_port"
-    library_version = "1.0.0"
-    language = "python"
-    notes = ("NumPy port of libPLS `iriv` (Yun 2014). Mann-Whitney U test "
-             "via `scipy.stats.mannwhitneyu`; binary-matrix sampler keyed "
-             "to `np.random.default_rng(seed)` for bit-exact reproducibility.")
-
-    def __init__(self, n_components: int, max_rounds: int, fold: int,
-                  seed: int) -> None:
-        super().__init__()
-        self._k = int(n_components)
-        self._max_rounds = int(max_rounds)
-        self._fold = int(fold)
-        self._seed = int(seed)
-
-    def _compute_indices(self, X, Y, **kwargs):
-        return _iriv_indices_numpy(
-            X, Y,
-            n_components=self._k,
-            max_rounds=self._max_rounds,
-            fold=self._fold,
-            seed=self._seed,
-        )
-
-
 def _patch_diplslib_sklearn_18():
     """diPLSlib 2.5.0 calls sklearn.utils.validation with the deprecated
     keyword `force_all_finite`. sklearn 1.6+ renamed it to
@@ -6133,79 +5636,6 @@ def _octave_run_libpls(body: str, inputs: dict, out_names, *,
         return sio.loadmat(str(out_mat))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-
-
-def _octave_has_statistics() -> bool:
-    """Whether Octave's `statistics` package (needed for `ranksum`) is loadable;
-    some libPLS routines (iriv) require it. One-shot eval (no oct2py)."""
-    octave, env = _resolve_octave()
-    if octave is None:
-        return False
-    try:
-        proc = subprocess.run(
-            [octave, "--norc", "--quiet", "--eval",
-             "pkg load statistics; printf('%d', exist('ranksum','file')>0);"],
-            capture_output=True, text=True, env=env, timeout=60)
-        return proc.returncode == 0 and proc.stdout.strip().endswith("1")
-    except Exception:
-        return False
-
-
-_OCTAVE_HAS_STATS: bool | None = None
-
-
-class _LibPlsSelectorReference(_MaskReferenceAdapter):
-    """Run a stock libPLS selector on Octave and expose its feature mask."""
-
-    library_name = "libPLS"
-    library_version = "1.95"
-    language = "matlab"
-
-    def __init__(self, expression: str, inputs: dict, seed: int, notes: str):
-        super().__init__()
-        self._expression = expression
-        self._inputs = inputs
-        self._seed = int(seed) % 2**32
-        self.notes = notes
-
-    def _compute_indices(self, X, Y, **kwargs):
-        output = _octave_run_libpls(
-            f"rng({self._seed}, 'twister'); {self._expression}",
-            {"X": np.asarray(X, dtype=np.float64),
-             "Y": np.asarray(Y[:, :1], dtype=np.float64),
-             **self._inputs},
-            ["selected"],
-        )
-        if output is None:
-            raise RuntimeError("Octave/libPLS is unavailable")
-        return np.asarray(output["selected"], dtype=np.int64).ravel() - 1
-
-
-def _irf_libpls(**kw):
-    return _LibPlsSelectorReference(
-        "res = irf(X, Y, runs, width, initial, k, 'center'); "
-        "ranking = res.Intervalsrank(1:keep); "
-        "selected = unique(bsxfun(@plus, ranking(:), 0:(width-1)));",
-        {"k": kw["n_components"], "runs": kw["n_iterations"], "width": kw["window_size"],
-         "initial": kw["initial_intervals"], "keep": kw["top_k"]},
-        kw["seed"],
-        "Stock libPLS irf with the same window and iteration counts and its own CV and random stream.",
-    )
-
-
-def _iriv_libpls(**kw):
-    global _OCTAVE_HAS_STATS
-    if _OCTAVE_HAS_STATS is None:
-        _OCTAVE_HAS_STATS = _octave_has_statistics()
-    if not _OCTAVE_HAS_STATS:
-        return None
-    return _LibPlsSelectorReference(
-        "pkg load statistics; res = iriv(X, Y, k, folds, 'center'); "
-        "selected = res.SelectedVariables;",
-        {"k": kw["n_components"], "folds": kw["fold"]},
-        kw["seed"],
-        "Stock libPLS iriv chooses components by CV and finishes with backward elimination.",
-    )
 
 
 class _EcrLibPlsReference(ReferenceAdapter):
@@ -7820,15 +7250,18 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="stability_select",
-        description="Stability/MCUVE selection",
+        description="MC-UVE coefficient-stability selection",
         pls4all_fn=_stability_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
-                      "n_components": 4, "top_k": 10},
+                      "n_components": 4, "pretreatment": 0, "n_runs": 200,
+                      "ratio": 0.75, "top_k": 10, "seed": 11},
         python_reference=None,
-        r_reference=lambda **kw: _StabilityPlsReference(kw["n_components"], kw["top_k"]),
-        extra_references=(("plsvarsel", (lambda **kw: _StabilityMcuveReference(
-            n_components=kw["n_components"], top_k=kw["top_k"])
-            if _R_HAS.get("plsVarSel", False) else None)),),
+        r_reference=None,
+        paper_only=(
+            "Qualified out of band against libPLS 1.95 mcuvepls (Octave) with recorded draws: "
+            "benchmarks/cross_binding/qualify_selector_published.py; parity and timings in the anchored "
+            "campaign through benchmarks/cross_binding/selector_published_campaign.py."
+        ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -8136,16 +7569,15 @@ METHODS: list[MethodSpec] = [
         description="Iteratively Retains Informative Variables",
         pls4all_fn=_iriv_select_pls4all,
         cell_params={"n_samples": 80, "n_features": 25,
-                      "n_components": 4, "max_rounds": 3,
-                      "fold": 3, "seed": 11},
+                      "n_components": 4, "n_folds": 5,
+                      "pretreatment": 0, "seed": 11},
         python_reference=None,
-        r_reference=lambda **kw: _IrivPathPlsReference(
-            kw["n_components"], kw["max_rounds"], kw["fold"], kw["seed"]),
-        extra_references=(("numpy", lambda **kw: _IrivNumpyReference(
-            n_components=kw["n_components"],
-            max_rounds=kw["max_rounds"],
-            fold=kw["fold"],
-            seed=kw["seed"])), ("libpls", _iriv_libpls)),
+        r_reference=None,
+        paper_only=(
+            "Qualified out of band against libPLS 1.95 iriv (Octave) with recorded draws: "
+            "benchmarks/cross_binding/qualify_selector_published.py; parity and timings in the anchored "
+            "campaign through benchmarks/cross_binding/selector_published_campaign.py."
+        ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -8154,19 +7586,15 @@ METHODS: list[MethodSpec] = [
         description="Interval Random Frog",
         pls4all_fn=_irf_select_pls4all,
         cell_params={"n_samples": 120, "n_features": 30,
-                      "n_components": 3, "n_iterations": 30,
-                      "window_size": 4, "initial_intervals": 5,
-                      "top_k": 5, "seed": 11},
+                      "n_components": 3, "pretreatment": 0, "n_iterations": 30,
+                      "window_size": 4, "initial_intervals": 5, "seed": 11},
         python_reference=None,
-        r_reference=lambda **kw: _IrfPathPlsReference(
-            kw["n_components"], kw["n_iterations"], kw["window_size"],
-            kw["initial_intervals"], kw["top_k"], kw["seed"]),
-        extra_references=(("auswahl", lambda **kw: _IrfAuswahlReference(
-            n_iterations=kw["n_iterations"], window_size=kw["window_size"],
-            initial_intervals=kw["initial_intervals"],
-            n_components=kw["n_components"],
-            top_k=kw["top_k"],
-            seed=kw["seed"])), ("libpls", _irf_libpls)),
+        r_reference=None,
+        paper_only=(
+            "Qualified out of band against libPLS 1.95 irf (Octave) with recorded draws: "
+            "benchmarks/cross_binding/selector_references/libpls_irf.py; parity and timings in the "
+            "anchored campaign through benchmarks/cross_binding/selector_published_campaign.py."
+        ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -8280,7 +7708,6 @@ def reference_kind(method: MethodSpec) -> str:
     if not any(iter_reference_factories(method)):
         return "paper_only" if method.paper_only else "reference_unavailable"
     return "external" if resolved_references_for_method(method) else "reference_unavailable"
-
 
 
 # ---- Parity-gate truth-source surface (📐 icon source data) --------------

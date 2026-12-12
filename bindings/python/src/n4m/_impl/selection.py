@@ -153,24 +153,29 @@ class SPA(_BaseSelector):
 
 
 class Stability(_BaseSelector):
-    """MCUVE-style stability selector via Monte-Carlo subsampling."""
+    """MC-UVE (Cai et al. 2008), libPLS ``mcuvepls``: top_k variables of largest |mean/sd|."""
 
-    def __init__(self, top_k: int, *, n_components: int = 2,
-                 n_iterations: int = 50, seed: int = 0, n_folds: int = 3) -> None:
+    def __init__(self, top_k: int, *, n_components: int = 2, pretreatment: str = "center",
+                 n_runs: int = 1000, ratio: float = 0.75, seed: int = 0) -> None:
         self.top_k = top_k
         self.n_components = n_components
-        self.n_iterations = n_iterations
+        self.pretreatment = pretreatment
+        self.n_runs = n_runs
+        self.ratio = ratio
         self.seed = seed
-        self.n_folds = n_folds
 
     def fit(self, X, y):
         import ctypes
         X_arr, y_arr = _check_X_y(self, X, y)
         fields = _native._run_select(
-            "n4m_feature_selection_stability_select", X_arr, y_arr,
+            "n4m_feature_selection_stability_select_v2", X_arr, y_arr,
+            ctypes.c_int32(int(self.n_components)),
+            ctypes.c_int32(_code("pretreatment", self.pretreatment, _PRETREATMENT)),
+            ctypes.c_int32(int(self.n_runs)),
+            ctypes.c_double(float(self.ratio)),
             ctypes.c_int32(int(self.top_k)),
-            n_components=int(self.n_components),
-            plan_folds=int(self.n_folds), plan_seed=int(self.seed),
+            ctypes.c_uint64(int(self.seed)),
+            n_components=int(self.n_components), with_config=False,
         )
         self._commit_fit(indices=_native._selected_indices(fields),
                          scores=fields.get("stability_scores"))
@@ -804,36 +809,39 @@ class Randomization(_BaseSelector):
 
 
 class IRIV(_BaseSelector):
-    """IRIV — Iteratively Retains Informative Variables (Yun 2014)."""
+    """IRIV — Iteratively Retaining Informative Variables (Yun 2014), libPLS ``iriv``."""
 
-    def __init__(self, *, n_components: int = 2, max_rounds: int = 5,
-                 n_folds: int = 5, seed: int = 0) -> None:
+    def __init__(self, *, n_components: int = 10, n_folds: int = 5,
+                 pretreatment: str = "center", seed: int = 0) -> None:
         self.n_components = n_components
-        self.max_rounds = max_rounds
         self.n_folds = n_folds
+        self.pretreatment = pretreatment
         self.seed = seed
 
     def fit(self, X, y):
         import ctypes
         X_arr, y_arr = _check_X_y(self, X, y)
         fields = _native._run_select(
-            "n4m_feature_selection_iriv_select", X_arr, y_arr,
-            ctypes.c_int32(int(self.max_rounds)),
+            "n4m_feature_selection_iriv_select_v2", X_arr, y_arr,
+            ctypes.c_int32(int(self.n_components)),
+            ctypes.c_int32(int(self.n_folds)),
+            ctypes.c_int32(_code("pretreatment", self.pretreatment, _PRETREATMENT)),
             ctypes.c_uint64(int(self.seed)),
-            n_components=int(self.n_components),
-            plan_folds=int(self.n_folds), plan_seed=int(self.seed),
+            n_components=int(self.n_components), with_config=False,
         )
         self._commit_fit(indices=_native._selected_indices(fields), scores=None)
         return self
 
 
 class IRF(_BaseSelector):
-    """IRF — Interval Random Frog (Yun 2013)."""
+    """Interval Random Frog (Yun 2013), libPLS ``irf``: the selection is the union of the
+    leading ranked windows with the lowest RMSECV."""
 
-    def __init__(self, top_k: int, *, n_components: int = 2, n_iterations: int = 100,
-                 window_size: int = 5, initial_intervals: int = 5, seed: int = 0) -> None:
-        self.top_k = top_k
+    def __init__(self, *, n_components: int = 10, pretreatment: str = "center",
+                 n_iterations: int = 1000, window_size: int = 10, initial_intervals: int = 20,
+                 seed: int = 0) -> None:
         self.n_components = n_components
+        self.pretreatment = pretreatment
         self.n_iterations = n_iterations
         self.window_size = window_size
         self.initial_intervals = initial_intervals
@@ -843,14 +851,14 @@ class IRF(_BaseSelector):
         import ctypes
         X_arr, y_arr = _check_X_y(self, X, y)
         fields = _native._run_select(
-            "n4m_feature_selection_irf_select", X_arr, y_arr,
+            "n4m_feature_selection_irf_select_v2", X_arr, y_arr,
+            ctypes.c_int32(int(self.n_components)),
+            ctypes.c_int32(_code("pretreatment", self.pretreatment, _PRETREATMENT)),
             ctypes.c_int32(int(self.n_iterations)),
             ctypes.c_int32(int(self.window_size)),
             ctypes.c_int32(int(self.initial_intervals)),
-            ctypes.c_int32(int(self.top_k)),
             ctypes.c_uint64(int(self.seed)),
-            n_components=int(self.n_components),
-            plan_folds=3, plan_seed=int(self.seed),
+            n_components=int(self.n_components), with_config=False,
         )
         self._commit_fit(indices=_native._selected_indices(fields), scores=None)
         probability = fields.get("probability")

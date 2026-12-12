@@ -90,7 +90,6 @@ NATIVE_WITNESS_STATUSES = {"Executed witness"}
 # A port stays in the composition as an analytical control with its provenance (``private_ports``); it is neither an
 # obligation nor a covered third party. Add a package here only after checking that it is defined in this repository.
 PRIVATE_PORTS = {
-    "python:iriv_numpy_port": "registry NumPy port of libPLS iriv.m (Yun 2014); libPLS iriv stays the independent counterpart",
     "python:chun_keles_splsda": "registry NumPy port of sparse SIMPLS on dummy-coded labels with class argmax "
                                 "(Chun and Keles 2010); R spls stays the independent counterpart",
     "python:chun_keles_spls": "registry NumPy port of R spls::spls with SIMPLS; the stock R package is measured separately",

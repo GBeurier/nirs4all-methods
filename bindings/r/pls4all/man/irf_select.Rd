@@ -3,16 +3,16 @@
 \name{irf_select}
 \alias{irf_select}
 \alias{n4m_feature_select_irf}
-\title{IRF — Interval Random Frog.}
+\title{IRF — Interval Random Frog (libPLS 1.95 irf).}
 \usage{
 irf_select(
   X,
   Y,
-  n_components,
-  n_iterations = 100L,
+  n_components = 10L,
+  pretreatment = c("center", "autoscaling"),
+  n_iterations = 1000L,
   window_size = 10L,
-  initial_intervals = 10L,
-  top_k = 5L,
+  initial_intervals = 20L,
   seed = 0L
 )
 }
@@ -21,18 +21,24 @@ irf_select(
 
 \item{Y}{Numeric matrix or vector of responses, with one row per sample.}
 
-\item{n_components}{Integer. Number of latent components.}
+\item{n_components}{Integer. Maximum number of PLS components.}
 
-\item{n_iterations}{Integer >= 1. Number of outer-loop iterations.}
+\item{pretreatment}{\code{"center"} or \code{"autoscaling"} of X during the
+chain (the final RMSECV curve always centres X, as irf.m).}
 
-\item{window_size}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{n_iterations}{Integer >= 1. Number of Random Frog iterations.}
 
-\item{initial_intervals}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{window_size}{Integer >= 1. Width of the sliding windows.}
 
-\item{top_k}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{initial_intervals}{Integer >= 1. Size of the initial window subset.}
 
-\item{seed}{Integer. Random seed for reproducibility.}
+\item{seed}{Non-negative integer seed of the SplitMix64 draws.}
+}
+\value{
+A named list of the native result entries; \code{selected_indices}
+  (1-based) is the selection, the union of the leading ranked windows with
+  the lowest RMSECV.
 }
 \description{
-IRF — Interval Random Frog.
+IRF — Interval Random Frog (libPLS 1.95 irf).
 }

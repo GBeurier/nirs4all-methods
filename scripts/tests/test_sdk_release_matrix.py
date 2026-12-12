@@ -1543,7 +1543,6 @@ def test_a_private_port_is_an_analytical_control_not_an_owed_third_party(evidenc
     sdk, native, composition, catalog = evidence
     scenario = composition["methods"][0]["scenarios"][0]
     scenario["libraries"] += [
-        {"name": "iriv_numpy_port", "language": "Python", "version": "1.0.0", "status": "measured"},
         {"name": "chun_keles_splsda", "language": "Python", "version": "1.0", "status": "measured"},
         {"name": "chun_keles_spls", "language": "Python", "version": "1.0", "status": "measured"},
         {"name": "sgpls_numpy_port", "language": "Python", "version": "in-tree", "status": "measured"},
@@ -1597,12 +1596,6 @@ def test_every_private_port_is_defined_in_this_repository_and_is_no_installable_
 
     registry = pytest.importorskip("benchmarks.parity_timing.registry")
     found = {}
-    for spec in registry.METHODS:
-        for _, factory in spec.extra_references:
-            adapter = factory(**{**spec.cell_params, "n_components": 2, "max_rounds": 2, "fold": 3, "seed": 11}) \
-                if spec.name == "iriv_select" else None
-            if adapter is not None and f"python:{adapter.library_name}" in PRIVATE_PORTS:
-                found[f"python:{adapter.library_name}"] = adapter
     # The sparse PLS-DA reference class of the registry (n_components, sparsity_lambda, n_classes).
     sparse = registry.SparsePlsDaPythonReference(2, 0.25, 3)
     found[f"python:{sparse.library_name}"] = sparse
@@ -1624,7 +1617,6 @@ def test_every_private_port_is_defined_in_this_repository_and_is_no_installable_
         algorithm, version = {
             "chun_keles_splsda": (registry.SparseSimplsPythonReference, "1.0"),
             "chun_keles_spls": (registry.SparseSimplsPythonReference, "1.0"),
-            "iriv_numpy_port": (registry._iriv_indices_numpy, "1.0.0"),
             "sgpls_numpy_port": (registry._group_sparse_pls_python, registry.np.__version__),
             "stone-brooks-1990-py": (registry.ContinuumPyReference, "1.0"),
         }[name]

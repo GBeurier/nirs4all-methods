@@ -88,8 +88,10 @@ check("sipls_select",         @() n4m.sipls_select(X, y, 3, 5, 2));
 check("rep_select",           @() n4m.rep_select(X, y, 3));
 check("ipw_select",           @() n4m.ipw_select(X, y, 3));
 check("st_select",            @() n4m.st_select(X, y, 3, [0.1, 0.2, 0.3], 5));
-check("iriv_select",          @() n4m.iriv_select(X, y, 3, 10));
-check("irf_select",           @() n4m.irf_select(X, y, 3, 20, 5, 5, 2));
+% IRIV refuses a round with 4 or fewer retained variables (iriv.m cannot draw
+% its binary matrix); every column of this design carries the response.
+check("iriv_select",          @() n4m.iriv_select(X(:, 1:12), X(:, 1:12) * linspace(1, 2, 12)', 3, 5));
+check("irf_select",           @() n4m.irf_select(X, y, 3, 0, 20, 5, 5, 2));
 check("vip_spa_select",       @() n4m.vip_spa_select(X, y, 3));
 
 printf("\n=== Diagnostics ===\n");

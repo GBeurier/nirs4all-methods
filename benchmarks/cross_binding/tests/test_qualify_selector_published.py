@@ -105,6 +105,11 @@ def test_random_frog_libpls() -> None:
 
 
 @needs_octave
+def test_stability_libpls_mcuvepls() -> None:
+    _assert_pass("selection.stability")
+
+
+@needs_octave
 def test_ga_leardi_gapls() -> None:
     _assert_pass("selection.ga")
 

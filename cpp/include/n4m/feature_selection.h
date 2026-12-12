@@ -97,14 +97,22 @@ N4M_API n4m_status_t n4m_feature_selection_interval_select(
     int32_t step,
     n4m_method_result_t** out_result);
 
-/* MCUVE / coefficient-stability selector (Phase 5c). */
-N4M_API n4m_status_t n4m_feature_selection_stability_select(
+/* MC-UVE (Cai, Li and Shao 2008), the libPLS 1.95 mcuvepls algorithm:
+ * n_runs PLS fits (n_components, pretreatment 0 centres, 1 autoscales) on
+ * floor(rows * ratio) rows drawn by a random permutation; reliability index
+ * RI = mean / sd of each regression coefficient (pretreated scale) over the
+ * runs. The selection is the top_k variables of decreasing |RI|. One
+ * response. */
+N4M_API n4m_status_t n4m_feature_selection_stability_select_v2(
     n4m_context_t* ctx,
-    const n4m_config_t* cfg,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
-    const n4m_validation_plan_t* plan,
+    int32_t n_components,
+    int32_t pretreatment,
+    int32_t n_runs,
+    double ratio,
     int32_t top_k,
+    uint64_t seed,
     n4m_method_result_t** out_result);
 
 /* UVE (Centner et al. 1996): coefficient stability over the plan's training
@@ -184,6 +192,27 @@ N4M_API n4m_status_t n4m_feature_selection_random_frog_select_v2(
     int32_t n_iterations,
     int32_t initial_size,
     int32_t top_k,
+    uint64_t seed,
+    n4m_method_result_t** out_result);
+
+/* IRF — Interval Random Frog (Yun et al. 2013), the authors' libPLS 1.95
+ * irf.m: Random Frog over the n_features - window_size + 1 sliding windows,
+ * interval scores from the |regression coefficients| of libPLS pls with
+ * n_components, chains scored by the minimum 10-fold plscv RMSECV over 1..
+ * n_components; the selection is the union of the leading ranked windows
+ * with the lowest RMSECV (plscv on centred X). pretreatment 0 centres, 1
+ * autoscales. Result: probability, rmsecv_by_iteration,
+ * n_intervals_by_iteration, interval_rank, rmsecv_by_size,
+ * selected_intervals, selected_indices. */
+N4M_API n4m_status_t n4m_feature_selection_irf_select_v2(
+    n4m_context_t* ctx,
+    const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y,
+    int32_t n_components,
+    int32_t pretreatment,
+    int32_t n_iterations,
+    int32_t window_size,
+    int32_t initial_intervals,
     uint64_t seed,
     n4m_method_result_t** out_result);
 
@@ -466,20 +495,33 @@ N4M_API n4m_status_t n4m_feature_selection_st_select_v2(
     uint64_t seed,
     n4m_method_result_t** out_result);
 
-/* IRIV — Iteratively Retains Informative Variables (Phase 51). Yun 2014.
- * Iterative backward variable selection driven by a Mann-Whitney U test
- * on permuted-replacement CV-RMSE values.
- *   cfg.n_components — capped per round to surviving feature count.
- *   max_rounds       — hard cap on IRIV iterations (the algorithm stops
- *                      earlier if no variables are flagged uninformative).
- *   seed             — splitmix64 seed driving the binary-mask generator.
- * The result contains:
- *   "remaining_per_round" (1 x (n_rounds+1)) — features alive after each round
- *   "removed_per_round"   (1 x n_rounds)
- *   int64 "selected_indices"
- *   scalars: n_features, n_targets, n_components, n_rounds,
- *            binary_matrix_rows, seed
- */
+/* IRIV — Iteratively Retaining Informative Variables (Yun et al. 2014), the
+ * libPLS 1.95 iriv(X, y, A_max, fold, method) algorithm: A is the
+ * plscv-optimal number of components up to max_components; each round draws
+ * a binary matrix (per variable a half permutation of its rows, drawn again
+ * until every row holds two variables), compares by Mann-Whitney U test the
+ * RMSECV of the models with and without each variable and removes the
+ * variables whose exclusion lowers the mean RMSECV; the rounds end when none
+ * is removed, then a backward elimination on plscv RMSECV follows.
+ * pretreatment 0 centres, 1 autoscales (initial and backward plscv; the
+ * round models are centred, as in iriv.m). A round with 4 or fewer retained
+ * variables is refused (iriv.m cannot draw its binary matrix). Result:
+ * selected_indices, initial_rmsecv, remaining_per_round, round_variables,
+ * p_values, dmean, significant, rmsecv_origin, rmsecv_replace,
+ * binary_matrix_rows, binary_matrix_attempts, backward_rmsecv,
+ * backward_removed. */
+N4M_API n4m_status_t n4m_feature_selection_iriv_select_v2(
+    n4m_context_t* ctx,
+    const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y,
+    int32_t max_components,
+    int32_t n_folds,
+    int32_t pretreatment,
+    uint64_t seed,
+    n4m_method_result_t** out_result);
+
+/* IRIV before ABI 2.29 (fixed components, bounded rounds, no backward
+ * elimination): refused; call n4m_feature_selection_iriv_select_v2. */
 N4M_API n4m_status_t n4m_feature_selection_iriv_select(
     n4m_context_t* ctx,
     const n4m_config_t* cfg,
@@ -490,24 +532,8 @@ N4M_API n4m_status_t n4m_feature_selection_iriv_select(
     uint64_t seed,
     n4m_method_result_t** out_result);
 
-/* IRF — Interval Random Frog (Phase 52). Yun 2013. Random Frog applied to
- * fixed-width sliding spectral intervals (window of `window_size` features
- * each). Final selection is the union of features under the top-K
- * inclusion-frequency intervals.
- *   window_size       — interval width (1 <= w <= n_features)
- *   initial_intervals — Q in the libPLS paper (initial subset size)
- *   top_k             — number of best intervals to union into the
- *                       returned feature set
- *   seed              — splitmix64 seed
- * Result contains:
- *   "probability"        (1 x n_intervals)
- *   "rmse_by_iteration"  (1 x n_iterations)
- *   "subset_sizes"       (1 x n_iterations)
- *   int64 "top_k_intervals"
- *   int64 "selected_indices"  (union of top-K intervals)
- *   scalars: n_features, n_targets, n_components, n_iterations, window_size,
- *            initial_intervals, n_intervals, top_k, seed, best_rmse
- */
+/* IRF before ABI 2.29 (fixed components, 3-fold plan, union of the top_k
+ * windows): refused; call n4m_feature_selection_irf_select_v2. */
 N4M_API n4m_status_t n4m_feature_selection_irf_select(
     n4m_context_t* ctx,
     const n4m_config_t* cfg,
@@ -709,6 +735,17 @@ N4M_API n4m_status_t n4m_feature_selection_vip_spa_select(
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
     double vip_threshold,
+    int32_t top_k,
+    n4m_method_result_t** out_result);
+
+/* Coefficient stability before ABI 2.29 (mean / sd over the plan's folds,
+ * several responses): refused; call n4m_feature_selection_stability_select_v2. */
+N4M_API n4m_status_t n4m_feature_selection_stability_select(
+    n4m_context_t* ctx,
+    const n4m_config_t* cfg,
+    const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y,
+    const n4m_validation_plan_t* plan,
     int32_t top_k,
     n4m_method_result_t** out_result);
 

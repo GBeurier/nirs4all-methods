@@ -2,11 +2,12 @@
 
 ## 2026-12-12 — ABI 2.29.0: EPO from a difference matrix, recorded draws and the published selector algorithms (unreleased)
 
-Twenty-seven exported symbols, one new descriptor struct and one appended fit
+Thirty exported symbols, one new descriptor struct and one appended fit
 input. `N4M_ABI_VERSION_MINOR` is 29; the Python, JavaScript and Rust bindings
-require 2.29. Seventeen of the new symbols are the `_v2` entry points of PLS
+require 2.29. Twenty of the new symbols are the `_v2` entry points of PLS
 selectors that now implement their published algorithm: eleven stochastic
-ones and biPLS, shaving, T2, thresholded WVC, SPA and VIP-SPA. Their
+ones and biPLS, shaving, T2, thresholded WVC, SPA, VIP-SPA, IRF, IRIV and
+MC-UVE stability. Their
 ABI 2.28 entry points keep their exact 2.28 signatures and refuse, so a caller
 built on the 2.28 header gets a clean error instead of a call with the wrong
 argument list.
@@ -149,6 +150,43 @@ argument list.
 - `n4m_feature_selection_bipls_select`, `shaving_select`, `t2_select`,
   `wvc_threshold_select`, `spa_select` and `vip_spa_select` keep their 2.28
   signatures and refuse with `N4M_ERR_UNSUPPORTED` like the selectors above.
+- `n4m_feature_selection_irf_select_v2(ctx, X, Y, n_components, pretreatment,
+  n_iterations, window_size, initial_intervals, seed, out)` follows libPLS
+  1.95 `irf.m` (Yun et al. 2013): sliding windows of `window_size` columns, a
+  reversible-jump chain over window sets scored by the minimum 10-fold RMSECV
+  over 1 to `n_components` components, and the union of the top-ranked
+  windows with the lowest centred RMSECV. Draws come from `seed` or recorded
+  draws. The result reports `rmsecv_by_iteration`, `n_intervals_by_iteration`,
+  `rmsecv_by_size`, `interval_rank`, `selected_intervals` and `best_size`
+  instead of `rmse_by_iteration`, `subset_sizes`, `top_k_intervals`, `top_k`,
+  `seed`, `algorithm` and `n_targets`. The ABI 2.28
+  `n4m_feature_selection_irf_select` (fixed components, three-fold plan, union
+  of the `top_k` windows) keeps its signature and refuses like the selectors
+  above.
+- `n4m_feature_selection_stability_select_v2(ctx, X, Y, n_components,
+  pretreatment, n_runs, ratio, top_k, seed, out)` follows libPLS 1.95
+  `mcuvepls` (MC-UVE, Cai et al. 2008): `n_runs` calibration subsets of the
+  first floor(m * `ratio`) rows of a random permutation, PLS regression
+  coefficients on the pretreated scale, reliability index mean/sd, and the
+  `top_k` variables of largest |index|. Single response. Draws come from
+  `seed` or recorded draws. The result reports `reliability_index`,
+  `mean_coefficients`, `std_coefficients`, `stability_scores`,
+  `sorted_variables`, `variable_rank` and `selected_indices`. The ABI 2.28
+  `n4m_feature_selection_stability_select` (mean/sd over the plan's folds)
+  keeps its signature and refuses like the selectors above.
+- `n4m_feature_selection_iriv_select_v2(ctx, X, Y, max_components, n_folds,
+  pretreatment, seed, out)` follows libPLS 1.95 `iriv.m` (Yun et al. 2014):
+  plscv component choice up to `max_components`, binary matrices redrawn
+  until every row keeps two variables, Mann-Whitney P (Octave `ranksum`) with
+  the DMEAN offset, rounds until no variable is removed, then backward
+  elimination. Single response; a round with fewer than five retained
+  variables is refused with `N4M_ERR_INVALID_ARGUMENT`. Draws come from `seed`
+  or recorded draws. The result reports `initial_rmsecv`, `round_variables`,
+  `p_values`, `dmean`, `significant`, `rmsecv_origin`, `rmsecv_replace`,
+  `binary_matrix_rows`, `binary_matrix_attempts`, `backward_rmsecv`,
+  `backward_removed` and `n_components` instead of `removed_per_round`. The
+  ABI 2.28 `n4m_feature_selection_iriv_select` (fixed components, plan folds,
+  `max_rounds`) keeps its signature and refuses like the selectors above.
 
 - `n4m_domain_adaptation_epo_fit_groups(h, X, groups, groups_len,
   n_components)` builds the difference matrix D of Roger, Chauchard and

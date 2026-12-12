@@ -144,11 +144,13 @@ def test_typed_selector_names_the_r_callable_attested_by_the_r_sdk():
     fixture["runs"]["sdk"][1]["sdk_execution"]["entry_point"] = (
         "nirs4all_r_pipeline_from_recipe / nirs4all_fit / nirs4all_predict"
     )
-    refs = [row for row in project_scope(fixture)["runs"] if row.get("reference_role") == "primary"]
+    # The retired composed adapter stays readable in sealed archives as a declared secondary.
+    refs = [row for row in project_scope(fixture)["runs"] if row["id"].endswith("-reference")]
     assert {row["language"] for row in refs} == {"R"}
     assert {row["implementation"] for row in refs} == {
         "pls::simpls.fit (_IrivPathPlsReference)"
     }
+    assert {row["reference_id"] for row in refs} == {"r-pls-simpls-fit-irivpathplsreference"}
 
 
 @pytest.mark.parametrize(

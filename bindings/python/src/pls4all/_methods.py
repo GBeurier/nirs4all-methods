@@ -389,12 +389,12 @@ lib.n4m_feature_selection_interval_select.argtypes = [
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
-lib.n4m_feature_selection_stability_select.restype = ctypes.c_int
-lib.n4m_feature_selection_stability_select.argtypes = [
-    ctypes.c_void_p, ctypes.c_void_p,
-    ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
+lib.n4m_feature_selection_stability_select_v2.restype = ctypes.c_int
+lib.n4m_feature_selection_stability_select_v2.argtypes = [
     ctypes.c_void_p,
-    ctypes.c_int32,
+    ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
+    ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_double, ctypes.c_int32,
+    ctypes.c_uint64,
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
@@ -524,21 +524,19 @@ lib.n4m_feature_selection_bve_select_v2.argtypes = [
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
-lib.n4m_feature_selection_iriv_select.restype = ctypes.c_int
-lib.n4m_feature_selection_iriv_select.argtypes = [
-    ctypes.c_void_p, ctypes.c_void_p,
-    ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
+lib.n4m_feature_selection_iriv_select_v2.restype = ctypes.c_int
+lib.n4m_feature_selection_iriv_select_v2.argtypes = [
     ctypes.c_void_p,
-    ctypes.c_int32, ctypes.c_uint64,
+    ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
+    ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_uint64,
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
-lib.n4m_feature_selection_irf_select.restype = ctypes.c_int
-lib.n4m_feature_selection_irf_select.argtypes = [
-    ctypes.c_void_p, ctypes.c_void_p,
-    ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
+lib.n4m_feature_selection_irf_select_v2.restype = ctypes.c_int
+lib.n4m_feature_selection_irf_select_v2.argtypes = [
     ctypes.c_void_p,
-    ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32,
+    ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
+    ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32,
     ctypes.c_uint64,
     ctypes.POINTER(ctypes.c_void_p),
 ]
@@ -1628,25 +1626,32 @@ def interval_select(ctx: Context, cfg: Config,
     return _resolve_handle(out, ctx, "n4m_feature_selection_interval_select")
 
 
-def stability_select(ctx: Context, cfg: Config,
-                      X: Any, Y: Any,
-                      plan: Any,
-                      top_k: int) -> MethodResult:
+def stability_select(ctx: Context, X: Any, Y: Any,
+                     *, n_components: int = 2,
+                     pretreatment: int = 0,
+                     n_runs: int = 1000,
+                     ratio: float = 0.75,
+                     top_k: int,
+                     seed: int = 0) -> MethodResult:
+    """MC-UVE (libPLS mcuvepls); selects the ``top_k`` variables of largest |mean/sd|."""
     X_arr = _as_float64_contiguous(X)
     Y_arr = _as_float64_contiguous(Y)
     x_view = _matrix_view(X_arr)
     y_view = _matrix_view(Y_arr)
-    plan_handle = getattr(plan, "handle", plan)
     out = ctypes.c_void_p(0)
-    status = lib.n4m_feature_selection_stability_select(
-        ctx.handle, cfg.handle,
+    status = lib.n4m_feature_selection_stability_select_v2(
+        ctx.handle,
         ctypes.byref(x_view), ctypes.byref(y_view),
-        plan_handle,
+        ctypes.c_int32(int(n_components)),
+        ctypes.c_int32(int(pretreatment)),
+        ctypes.c_int32(int(n_runs)),
+        ctypes.c_double(float(ratio)),
         ctypes.c_int32(int(top_k)),
+        ctypes.c_uint64(int(seed)),
         ctypes.byref(out),
     )
     _check(status, ctx)
-    return _resolve_handle(out, ctx, "n4m_feature_selection_stability_select")
+    return _resolve_handle(out, ctx, "n4m_feature_selection_stability_select_v2")
 
 
 def uve_select(ctx: Context, cfg: Config, X: Any, Y: Any, plan: Any,
@@ -2226,70 +2231,61 @@ def ecr_fit(ctx: Context, cfg: Config,
     return _resolve_handle(out, ctx, "n4m_estimators_ecr_fit")
 
 
-def iriv_select(ctx: Context, cfg: Config,
-                 X: Any, Y: Any,
-                 plan: Any,
-                 *, max_rounds: int,
-                 seed: int = 0) -> MethodResult:
-    """IRIV — Iteratively Retains Informative Variables (Phase 51).
-
-    Yun et al. (2014). Each round samples a binary mask matrix, runs
-    PLS-CV on each row and on per-variable bit-flipped variants, then
-    drops variables flagged uninformative by a Mann-Whitney U test on
-    the include/exclude RMSECV populations. Iterates until no variable
-    is flagged or ``max_rounds`` is reached.
-    """
+def iriv_select(ctx: Context, X: Any, Y: Any,
+                *, n_components: int = 10,
+                n_folds: int = 5,
+                pretreatment: int = 0,
+                seed: int = 0) -> MethodResult:
+    """IRIV (libPLS iriv, Yun et al. 2014). ``n_components`` is A_max; ``pretreatment`` 0 centres, 1 autoscales."""
     X_arr = _as_float64_contiguous(X)
     Y_arr = _as_float64_contiguous(Y)
     x_view = _matrix_view(X_arr)
     y_view = _matrix_view(Y_arr)
-    plan_handle = getattr(plan, "handle", plan)
     out = ctypes.c_void_p(0)
-    status = lib.n4m_feature_selection_iriv_select(
-        ctx.handle, cfg.handle,
+    status = lib.n4m_feature_selection_iriv_select_v2(
+        ctx.handle,
         ctypes.byref(x_view), ctypes.byref(y_view),
-        plan_handle,
-        ctypes.c_int32(int(max_rounds)),
+        ctypes.c_int32(int(n_components)),
+        ctypes.c_int32(int(n_folds)),
+        ctypes.c_int32(int(pretreatment)),
         ctypes.c_uint64(int(seed)),
         ctypes.byref(out),
     )
     _check(status, ctx)
-    return _resolve_handle(out, ctx, "n4m_feature_selection_iriv_select")
+    return _resolve_handle(out, ctx, "n4m_feature_selection_iriv_select_v2")
 
 
-def irf_select(ctx: Context, cfg: Config,
-                X: Any, Y: Any,
-                plan: Any,
-                *, n_iterations: int,
-                window_size: int,
-                initial_intervals: int,
-                top_k: int,
-                seed: int = 0) -> MethodResult:
-    """IRF — Interval Random Frog (Phase 52).
+def irf_select(ctx: Context, X: Any, Y: Any,
+               *, n_components: int = 10,
+               pretreatment: int = 0,
+               n_iterations: int = 1000,
+               window_size: int = 10,
+               initial_intervals: int = 20,
+               seed: int = 0) -> MethodResult:
+    """Interval Random Frog (Yun et al. 2013), libPLS ``irf``.
 
-    Yun et al. (2013). Random Frog applied to fixed-width sliding
-    spectral intervals; the final feature selection is the union of the
-    features under the top-K inclusion-frequency intervals.
+    Random Frog over the sliding windows of ``window_size`` columns; the
+    selection is the union of the leading ranked windows with the lowest
+    10-fold RMSECV.
     """
     X_arr = _as_float64_contiguous(X)
     Y_arr = _as_float64_contiguous(Y)
     x_view = _matrix_view(X_arr)
     y_view = _matrix_view(Y_arr)
-    plan_handle = getattr(plan, "handle", plan)
     out = ctypes.c_void_p(0)
-    status = lib.n4m_feature_selection_irf_select(
-        ctx.handle, cfg.handle,
+    status = lib.n4m_feature_selection_irf_select_v2(
+        ctx.handle,
         ctypes.byref(x_view), ctypes.byref(y_view),
-        plan_handle,
+        ctypes.c_int32(int(n_components)),
+        ctypes.c_int32(int(pretreatment)),
         ctypes.c_int32(int(n_iterations)),
         ctypes.c_int32(int(window_size)),
         ctypes.c_int32(int(initial_intervals)),
-        ctypes.c_int32(int(top_k)),
         ctypes.c_uint64(int(seed)),
         ctypes.byref(out),
     )
     _check(status, ctx)
-    return _resolve_handle(out, ctx, "n4m_feature_selection_irf_select")
+    return _resolve_handle(out, ctx, "n4m_feature_selection_irf_select_v2")
 
 
 def vip_spa_select(ctx: Context, X: Any, Y: Any, X_val: Any = None, Y_val: Any = None,

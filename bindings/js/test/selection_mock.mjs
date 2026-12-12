@@ -75,7 +75,8 @@ test('all 25 selector ABI entries marshal ranked int64 and three signature group
   // Selectors without n4m_config_t; all but GA take n_components after X and Y.
   const configless = ['wvc_select', 'wvc_threshold_select', 'bve_select', 'rep_select',
     'ipw_select', 'st_select', 'cars_select', 'random_frog_select', 'scars_select', 'ga_select',
-    'vissa_select', 'spa_select', 'vip_spa_select', 'shaving_select', 't2_select'];
+    'vissa_select', 'spa_select', 'vip_spa_select', 'shaving_select', 't2_select', 'irf_select',
+    'stability_select', 'iriv_select'];
   for (const name of api.selectorMethods) {
     const start = calls.length;
     const selected = api.selectVariables(name, X, Y, 2, vectorParams[name] ?? {});
@@ -84,7 +85,8 @@ test('all 25 selector ABI entries marshal ranked int64 and three signature group
     const v2 = ['bve_select', 'rep_select', 'ipw_select', 'st_select', 'cars_select',
       'random_frog_select', 'ga_select', 'vissa_select', 'scars_select', 'uve_select',
       'emcuve_select', 'spa_select', 'vip_spa_select', 'shaving_select', 't2_select',
-      'wvc_threshold_select', 'bipls_select'].includes(name);
+      'wvc_threshold_select', 'bipls_select', 'irf_select', 'stability_select',
+      'iriv_select'].includes(name);
     const invoke = own.find((call) => call.name === `n4m_feature_selection_${name}${v2 ? '_v2' : ''}`);
     assert.ok(invoke, name);
     assert.equal(invoke.args[0], 111);

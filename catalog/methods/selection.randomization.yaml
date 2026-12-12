@@ -18,16 +18,34 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "pls"
+      version: "2.8.5"
+      function: "simpls.fit, R (paper-derived permutation test on shared draws)"
+      doi_or_url: "https://CRAN.R-project.org/package=pls"
   tolerances: []
+  profiles:
+    - id: "shared_permutation_pls_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "Paper-derived response-permutation test restated from R pls 2.8.5 simpls.fit on the native permutations; no published implementation of this selector exists."
+      scenario: "Two student-t designs (57x17 single response, 3 components, 19 permutations, alpha 0.05; 41x29 two responses, 2 components, 29 permutations, alpha 0.1)."
+      output: "Selected-variable mask."
+      metric: "Exact mask equality."
+      test: "benchmarks/cross_binding/tests/test_matched_r_selection.py:test_r_selection_masks_on_matched_policies"
 bench:
   bench_id: "selection.randomization"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Phipson, B. & Smyth, G. K. (2010). Permutation p-values should never be zero: calculating exact p-values when permutations are randomly drawn. Statistical Applications in Genetics and Molecular Biology 9(1), article 39. https://doi.org/10.2202/1544-6115.1585"
+  - "Westad, F. & Martens, H. (2000). Variable selection in near infrared spectroscopy based on significance testing in partial least squares regression. Journal of Near Infrared Spectroscopy 8(2), 117-124. https://doi.org/10.1255/jnirs.271 (context: a jack-knife test, not this permutation test)"
+notes: |
+  Fit PLS with `n_components` components on the observed responses; the score of each variable is its largest absolute regression coefficient over the responses. Permute the responses `n_permutations` times (B) with the native generator seeded by `randomization_seed`, refit, and count the permutations c whose score reaches the observed one. The p-value is (c + 1) / (B + 1) (Phipson & Smyth 2010) and the variables with p <= alpha are selected, without multiplicity correction.
+
+  No published implementation of this per-variable response-permutation selector was found: plsVarSel, pls, mvdalab (its permutation test is for components) and auswahl were checked. The primary is therefore the paper-derived procedure restated from R pls 2.8.5 `simpls.fit` on the native permutations, which matches the native mask exactly; the same test on base R `sample()` permutations is a known-divergence secondary (another realisation of the null). Westad & Martens (2000), cited here before, describes jack-knife significance tests of PLS coefficients in cross-validation (R `pls::jack.test`), a different method; it is kept as context only. See the [published selector protocol](../parity/selector_published_references.md).
 c_surface:
   - "n4m_feature_selection_randomization_select"
 estimator:

@@ -41,7 +41,8 @@ def test_profiles_are_deterministic_with_contiguous_validation_folds():
         assert [row[1] for row in third_party] == [cohort.DISCREPANCY] * len(
             cohort.THIRD_PARTY_DISCREPANCIES.get(name, ())
         )
-    with pytest.raises(ValueError, match="external draws"):
+    # IRF is qualified against libPLS irf.m on recorded draws, not in this cohort.
+    with pytest.raises(KeyError):
         cohort.selector_profile("irf_select")
 
 

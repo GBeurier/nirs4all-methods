@@ -1,511 +1,270 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 //
-// IRIV — Iteratively Retains Informative Variables. Mirrors libPLS 1.95
-// `iriv.m` minus the trailing backward-elimination pass (BVE is already
-// available as a standalone selector via `select_by_bve`).
+// libPLS 1.95 iriv(X, y, A_max, fold, method) (Yun et al. 2014):
+//   A = plscv(X, y, A_max, fold, method, 0).optLV (global RMSECV minimum).
+//   Round loop over the retained variables (Nx of them):
+//     row = 500, 300, 200, 100, 50 or 20 for Nx >= 500, 300, 100, 50, 10
+//     or below; the binary matrix (row x Nx) takes, per variable,
+//     randperm(row) and sets 0 where the value is <= row / 2, and is drawn
+//     again until every row holds at least two variables;
+//     RMSECV(m) = plscv(X(:, row m), y, A, fold, 'center', 0).RMSECV_min
+//     and RMSECV_replace(m, i) the same with variable i of row m flipped;
+//     per variable, the exclude / include columns take the RMSECV of the
+//     models without / with it; P = ranksum(exclude, include, 'alpha',
+//     0.05) (Octave statistics 1.7.7: normal approximation with tie and
+//     continuity corrections) plus 1 when mean(exclude) < mean(include);
+//     the variables with P >= 1 are removed; the loop ends when none is.
+//   Backward elimination of the retained variables with plscv(.., A, fold,
+//   method, 0).RMSECV_min: while more than one variable remains, the
+//   variable whose removal gives the least RMSECV (first minimum) is removed
+//   if that RMSECV is <= the current one.
+// iriv.m draws its binary matrix until every row holds two variables, which
+// cannot happen with 3 or fewer retained variables and has probability
+// 2.2e-8 per draw with 4: such a round is refused, as is a round removing
+// every variable (iriv.m then fails).
 
 #include "core/iriv_selection.hpp"
 
 #include <algorithm>
 #include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <limits>
 #include <new>
-#include <utility>
+#include <numeric>
 #include <vector>
 
-#include "core/cross_validation.hpp"
-#include "core/common/matrix_view.hpp"
-#include "core/common/status.hpp"
+namespace n4m::core {
 
 namespace {
 
-constexpr std::uint64_t kSplitMixGolden = 0x9E3779B97F4A7C15ull;
+using selpls::Matrix;
+using Index = std::int64_t;
 
-[[nodiscard]] std::uint64_t splitmix64_next(std::uint64_t& state) noexcept {
-    state += kSplitMixGolden;
-    std::uint64_t z = state;
-    z = (z ^ (z >> 30U)) * UINT64_C(0xBF58476D1CE4E5B9);
-    z = (z ^ (z >> 27U)) * UINT64_C(0x94D049BB133111EB);
-    return z ^ (z >> 31U);
-}
+std::size_t sz(Index v) { return static_cast<std::size_t>(v); }
 
-[[nodiscard]] bool checked_matrix_size(std::int64_t rows,
-                                       std::int64_t cols,
-                                       std::size_t& out) noexcept {
-    if (rows < 0 || cols < 0) return false;
-    const auto urows = static_cast<std::size_t>(rows);
-    const auto ucols = static_cast<std::size_t>(cols);
-    if (ucols != 0U &&
-        urows > std::numeric_limits<std::size_t>::max() / ucols) {
-        return false;
-    }
-    out = urows * ucols;
-    return true;
-}
-
-[[nodiscard]] double read_value(const n4m_matrix_view_t& view,
-                                std::size_t row,
-                                std::size_t col) noexcept {
-    const std::int64_t off =
-        static_cast<std::int64_t>(row) * view.row_stride +
-        static_cast<std::int64_t>(col) * view.col_stride;
-    const auto uoff = static_cast<std::size_t>(off);
-    if (view.dtype == N4M_DTYPE_F64) {
-        return static_cast<const double*>(view.data)[uoff];
-    }
-    return static_cast<double>(static_cast<const float*>(view.data)[uoff]);
-}
-
-[[nodiscard]] n4m_matrix_view_t rowmajor_f64_view(std::vector<double>& values,
-                                                  std::int64_t rows,
-                                                  std::int64_t cols) noexcept {
-    n4m_matrix_view_t view{};
-    view.data = values.data();
-    view.rows = rows;
-    view.cols = cols;
-    view.row_stride = cols > 0 ? cols : 1;
-    view.col_stride = 1;
-    view.dtype = N4M_DTYPE_F64;
-    return view;
-}
-
-[[nodiscard]] n4m_status_t validate_float_view(::n4m::core::Context& ctx,
-                                               const n4m_matrix_view_t& view,
-                                               const char* name) noexcept {
-    const n4m_status_t status = ::n4m::core::validate_nonnull_view(view);
-    if (status != N4M_OK) {
-        ctx.set_errorf("%s matrix view is invalid: %s",
-                       name,
-                       ::n4m::core::status_to_string(status));
-        return status;
-    }
-    if (view.dtype != N4M_DTYPE_F64 && view.dtype != N4M_DTYPE_F32) {
-        ctx.set_errorf("%s dtype must be f64 or f32", name);
-        return N4M_ERR_DTYPE_MISMATCH;
-    }
-    return N4M_OK;
-}
-
-[[nodiscard]] n4m_status_t copy_columns(::n4m::core::Context& ctx,
-                                        const n4m_matrix_view_t& X,
-                                        const std::vector<std::int64_t>& columns,
-                                        std::vector<double>& out) {
-    if (columns.empty()) {
-        ctx.set_error("IRIV column selection must not be empty");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    std::size_t n_values = 0;
-    if (!checked_matrix_size(X.rows, static_cast<std::int64_t>(columns.size()),
-                              n_values)) {
-        ctx.set_error("IRIV subset matrix shape is too large");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    out.assign(n_values, 0.0);
-    const auto rows = static_cast<std::size_t>(X.rows);
-    const auto cols = columns.size();
-    for (std::size_t local_col = 0; local_col < cols; ++local_col) {
-        const std::int64_t original_col = columns[local_col];
-        if (original_col < 0 || original_col >= X.cols) {
-            ctx.set_error("IRIV column index out of range");
-            return N4M_ERR_INVALID_ARGUMENT;
-        }
-        const auto src_col = static_cast<std::size_t>(original_col);
-        for (std::size_t row = 0; row < rows; ++row) {
-            const double value = read_value(X, row, src_col);
-            if (!std::isfinite(value)) {
-                ctx.set_error("IRIV X contains NaN or Inf");
-                return N4M_ERR_INVALID_ARGUMENT;
-            }
-            out[row * cols + local_col] = value;
-        }
-    }
-    return N4M_OK;
-}
-
-[[nodiscard]] n4m_status_t mask_rmse(::n4m::core::Context& ctx,
-                                     ::n4m::core::Config cfg,
-                                     const n4m_matrix_view_t& X,
-                                     const n4m_matrix_view_t& Y,
-                                     const ::n4m::core::ValidationPlan& plan,
-                                     const std::vector<unsigned char>& mask,
-                                     double& out) {
-    std::vector<std::int64_t> cols;
-    cols.reserve(mask.size());
-    for (std::size_t j = 0; j < mask.size(); ++j) {
-        if (mask[j] != 0U) cols.push_back(static_cast<std::int64_t>(j));
-    }
-    if (cols.empty()) {
-        out = std::numeric_limits<double>::infinity();
-        return N4M_OK;
-    }
-    std::vector<double> subset_x;
-    n4m_status_t status = copy_columns(ctx, X, cols, subset_x);
-    if (status != N4M_OK) return status;
-    n4m_matrix_view_t subset_view =
-        rowmajor_f64_view(subset_x, X.rows, static_cast<std::int64_t>(cols.size()));
-    // Cap n_components to the mask size.
-    if (cfg.n_components > static_cast<std::int32_t>(cols.size())) {
-        cfg.n_components = static_cast<std::int32_t>(cols.size());
-    }
-    if (cfg.n_components < 1) cfg.n_components = 1;
-    ::n4m::core::CrossValidationResult cv;
-    status = ::n4m::core::cross_validate_regression(ctx, cfg, subset_view, Y,
-                                                        plan, cv);
-    if (status != N4M_OK) return status;
-    out = cv.metrics.rmse;
-    return N4M_OK;
-}
-
-// Choose the row count for the binary matrix the way libPLS does.
-[[nodiscard]] std::int32_t binary_matrix_rows(std::int32_t n_features) noexcept {
-    if (n_features >= 500) return 500;
-    if (n_features >= 300) return 300;
-    if (n_features >= 100) return 200;
-    if (n_features >= 50)  return 100;
-    if (n_features >= 10)  return 50;
+Index binary_rows(Index nx) {
+    if (nx >= 500) return 500;
+    if (nx >= 300) return 300;
+    if (nx >= 100) return 200;
+    if (nx >= 50) return 100;
+    if (nx >= 10) return 50;
     return 20;
 }
 
-// Generate a (rows × cols) binary matrix where each column has ~rows/2
-// ones (Fisher-Yates partition) AND each row has at least 2 ones (so we
-// can always fit a 2-component PLS). Uses splitmix64.
-void generate_binary_matrix(std::int32_t rows, std::int32_t cols,
-                            std::uint64_t& state,
-                            std::vector<unsigned char>& out) {
-    out.assign(static_cast<std::size_t>(rows) * static_cast<std::size_t>(cols),
-               0U);
-    bool ok = false;
-    constexpr std::int32_t kMaxRetries = 8;
-    const auto urows = static_cast<std::size_t>(rows);
-    const auto ucols = static_cast<std::size_t>(cols);
-    const std::int32_t half = rows / 2;
-    std::vector<std::int32_t> perm(urows, 0);
-    for (std::int32_t attempt = 0; attempt < kMaxRetries && !ok; ++attempt) {
-        for (std::size_t j = 0; j < ucols; ++j) {
-            for (std::size_t r = 0; r < urows; ++r) {
-                perm[r] = static_cast<std::int32_t>(r);
-            }
-            // Fisher-Yates shuffle.
-            for (std::size_t r = urows; r > 1; --r) {
-                const std::uint64_t bits = splitmix64_next(state);
-                const std::size_t k =
-                    static_cast<std::size_t>(bits %
-                        static_cast<std::uint64_t>(r));
-                std::swap(perm[r - 1U], perm[k]);
-            }
-            // First `half` entries get 0, the rest get 1 (matches the
-            // libPLS rule `rand_row<=length/2 -> 0`).
-            for (std::size_t r = 0; r < urows; ++r) {
-                const std::int32_t rank = perm[r];
-                out[r * ucols + j] = (rank < half) ? 0U : 1U;
-            }
-        }
-        // Validate: each row must have >= 2 ones.
-        ok = true;
-        for (std::size_t r = 0; r < urows && ok; ++r) {
-            std::int32_t row_sum = 0;
-            for (std::size_t j = 0; j < ucols; ++j) {
-                row_sum += out[r * ucols + j];
-            }
-            if (row_sum < 2) ok = false;
-        }
-    }
-    if (!ok) {
-        // Last-resort: force the first two columns of every row to 1.
-        const std::size_t fill_cols =
-            std::min<std::size_t>(static_cast<std::size_t>(2), ucols);
-        for (std::size_t r = 0; r < urows; ++r) {
-            for (std::size_t j = 0; j < fill_cols; ++j) {
-                out[r * ucols + j] = 1U;
-            }
-        }
-    }
+double rmsecv_min(const Matrix& X, const std::vector<double>& y, Index A, Index K,
+                  selpls::Pretreat method) {
+    return selpls::libpls_cv(X, y, A, K, method, 0, {}).rmsecv_min;
 }
 
-// Mann-Whitney U test (two-tailed). Returns the asymptotic p-value via
-// normal approximation. The libPLS code calls MATLAB's `ranksum(...,
-// 'alpha', 0.05)`; the asymptotic formula matches MATLAB's default for
-// n + m >= 20 and stays a perfectly defensible approximation for smaller
-// samples (the only thing the IRIV loop reads is the p < 0.05 decision).
-double mann_whitney_u_pvalue(const std::vector<double>& a,
-                              const std::vector<double>& b) {
-    const std::size_t na = a.size();
-    const std::size_t nb = b.size();
-    if (na == 0 || nb == 0) return 1.0;
-    std::vector<std::pair<double, int>> all;
-    all.reserve(na + nb);
-    for (double v : a) all.emplace_back(v, 0);
-    for (double v : b) all.emplace_back(v, 1);
-    std::stable_sort(all.begin(), all.end(),
-                     [](const auto& lhs, const auto& rhs) {
-                         return lhs.first < rhs.first;
-                     });
-
-    // Assign average ranks for ties.
-    std::vector<double> ranks(all.size(), 0.0);
-    std::size_t i = 0;
-    double tie_correction = 0.0;
-    while (i < all.size()) {
+// Octave statistics 1.7.7 ranksum(x, y, 'alpha', 0.05) for equal sizes of at
+// least 10: tiedrank of [x; y], normal approximation with the tie and
+// continuity corrections, two-sided p = 2 normcdf(-|z|), h = p <= 0.05.
+void ranksum(const std::vector<double>& x, const std::vector<double>& yv, double& p, bool& h) {
+    const std::size_t nx = x.size(), ny = yv.size(), n = nx + ny;
+    std::vector<double> all(x);
+    all.insert(all.end(), yv.begin(), yv.end());
+    std::vector<std::size_t> idx(n);
+    std::iota(idx.begin(), idx.end(), std::size_t{0});
+    std::stable_sort(idx.begin(), idx.end(), [&](std::size_t a, std::size_t b) { return all[a] < all[b]; });
+    std::vector<double> ranks(n);
+    double tieadj = 0.0;
+    for (std::size_t i = 0; i < n;) {
         std::size_t j = i + 1;
-        while (j < all.size() && all[j].first == all[i].first) ++j;
-        const std::size_t tie_n = j - i;
-        const double avg_rank =
-            (static_cast<double>(i + 1) + static_cast<double>(j)) * 0.5;
-        for (std::size_t k = i; k < j; ++k) ranks[k] = avg_rank;
-        if (tie_n > 1) {
-            const double t = static_cast<double>(tie_n);
-            tie_correction += t * t * t - t;
-        }
+        while (j < n && all[idx[j]] == all[idx[i]]) ++j;
+        const auto ntied = static_cast<double>(j - i);
+        double sum = 0.0;
+        for (std::size_t k = i; k < j; ++k) sum += static_cast<double>(k + 1);
+        if (j - i > 1) tieadj += ntied * (ntied - 1.0) * (ntied + 1.0) / 2.0;
+        for (std::size_t k = i; k < j; ++k) ranks[idx[k]] = j - i > 1 ? sum / ntied : sum;
         i = j;
     }
-    double r1 = 0.0;
-    for (std::size_t k = 0; k < all.size(); ++k) {
-        if (all[k].second == 0) r1 += ranks[k];
-    }
-    const double n1 = static_cast<double>(na);
-    const double n2 = static_cast<double>(nb);
-    const double u1 = r1 - n1 * (n1 + 1.0) * 0.5;
-    const double u2 = n1 * n2 - u1;
-    const double u = std::min(u1, u2);
-
-    const double n = n1 + n2;
-    if (n < 2.0) return 1.0;
-    const double mean_u = n1 * n2 * 0.5;
-    const double tie_term = tie_correction / (n * (n - 1.0));
-    const double var_u = n1 * n2 / 12.0 * ((n + 1.0) - tie_term);
-    if (var_u <= 0.0) return 1.0;
-    const double z = (u - mean_u + 0.5) / std::sqrt(var_u);  // continuity correction
-    // Two-tailed normal CDF.
-    const double abs_z = std::fabs(z);
-    // erfc(x / sqrt(2)) gives 2 * (1 - Phi(x)).
-    const double p = std::erfc(abs_z / std::sqrt(2.0));
-    return std::max(0.0, std::min(1.0, p));
+    double stat = 0.0;
+    for (std::size_t k = 0; k < std::min(nx, ny); ++k) stat += ranks[k];
+    const auto dn = static_cast<double>(n), dx = static_cast<double>(nx), dy = static_cast<double>(ny);
+    const double wmean = static_cast<double>(std::min(nx, ny)) * (dn + 1.0) / 2.0;
+    const double tiescores = 2.0 * tieadj / (dn * (dn - 1.0));
+    const double wvar = dx * dy * ((dn + 1.0) - tiescores) / 12.0;
+    const double wc = stat - wmean;
+    const double sign = wc > 0.0 ? 1.0 : (wc < 0.0 ? -1.0 : 0.0);
+    const double z = (wc - 0.5 * sign) / std::sqrt(wvar);
+    p = 2.0 * (0.5 * std::erfc(std::abs(z) / std::sqrt(2.0)));
+    h = p <= 0.05;
 }
 
 }  // namespace
 
-namespace n4m::core {
-
-n4m_status_t select_by_iriv(Context& ctx,
-                            const Config& cfg,
-                            const n4m_matrix_view_t& X,
-                            const n4m_matrix_view_t& Y,
-                            const ValidationPlan& plan,
-                            std::int32_t max_rounds,
-                            std::uint64_t seed,
-                            IrivSelectionResult& out) {
+n4m_status_t select_by_iriv(Context& ctx, const n4m_matrix_view_t& Xv, const n4m_matrix_view_t& Yv,
+                            const IrivParams& params, DrawSource& draws, MethodResult& out) {
     try {
-        out = IrivSelectionResult{};
-        n4m_status_t status = validate_float_view(ctx, X, "X");
-        if (status != N4M_OK) return status;
-        status = validate_float_view(ctx, Y, "Y");
-        if (status != N4M_OK) return status;
-        if (X.rows == 0 || X.cols == 0 || Y.cols == 0) {
-            ctx.set_error("IRIV matrices must be non-empty");
-            return N4M_ERR_INVALID_ARGUMENT;
-        }
-        if (X.rows != Y.rows) {
-            ctx.set_errorf("X rows (%lld) must match Y rows (%lld)",
-                           static_cast<long long>(X.rows),
-                           static_cast<long long>(Y.rows));
+        Matrix X, Y;
+        n4m_status_t st = selpls::read_dense(ctx, Xv, "X", X);
+        if (st == N4M_OK) st = selpls::read_dense(ctx, Yv, "Y", Y);
+        if (st != N4M_OK) return st;
+        const Index m = X.rows, p = X.cols;
+        if (Y.rows != m || Y.cols != 1) {
+            ctx.set_error("IRIV (libPLS iriv) takes one response with one value per row of X");
             return N4M_ERR_SHAPE_MISMATCH;
         }
-        if (plan.n_samples != X.rows) {
-            ctx.set_errorf("validation plan n_samples (%lld) must match X rows (%lld)",
-                           static_cast<long long>(plan.n_samples),
-                           static_cast<long long>(X.rows));
-            return N4M_ERR_SHAPE_MISMATCH;
-        }
-        if (plan.folds.empty()) {
-            ctx.set_error("IRIV requires at least one validation fold");
+        if (params.max_components < 1 || params.n_folds < 2 || params.n_folds > m) {
+            ctx.set_error("IRIV needs max_components >= 1 and n_folds in [2, n]");
             return N4M_ERR_INVALID_ARGUMENT;
         }
-        if (cfg.n_components < 1 ||
-            static_cast<std::int64_t>(cfg.n_components) > X.cols) {
-            ctx.set_errorf("n_components must be in [1, %lld]; got %d",
-                           static_cast<long long>(X.cols),
-                           static_cast<int>(cfg.n_components));
+        const Index K = params.n_folds;
+        if (m - (m + K - 1) / K < 2) {
+            ctx.set_error("IRIV needs at least two calibration rows in every cross-validation fold");
             return N4M_ERR_INVALID_ARGUMENT;
         }
-        if (max_rounds <= 0) {
-            ctx.set_errorf("max_rounds must be >= 1; got %d",
-                           static_cast<int>(max_rounds));
-            return N4M_ERR_INVALID_ARGUMENT;
+        std::vector<double> y(sz(m));
+        for (Index i = 0; i < m; ++i) y[sz(i)] = Y.at(i, 0);
+
+        const selpls::LibPlsCv cv0 = selpls::libpls_cv(X, y, params.max_components, K,
+                                                       params.pretreatment, 0, {});
+        const Index A = cv0.opt_lv;
+
+        std::vector<Index> varnumber(sz(p));
+        std::iota(varnumber.begin(), varnumber.end(), Index{0});
+        std::vector<double> remaining{static_cast<double>(p)};
+        std::vector<double> round_vars, pvalues, dmeans, significant, rows_by_round, attempts;
+        std::vector<double> rmsecv_origin, rmsecv_replace;
+        for (;;) {
+            const Index nx = static_cast<Index>(varnumber.size());
+            if (nx < 5) {
+                ctx.set_errorf("IRIV round with %lld retained variables: libPLS iriv draws its binary "
+                               "matrix until every row holds at least two variables, which cannot "
+                               "happen with 3 or fewer and has probability 2.2e-8 per draw with 4",
+                               static_cast<long long>(nx));
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
+            const Index row = binary_rows(nx);
+            const Matrix Xr = selpls::select_columns(X, varnumber);
+            std::vector<unsigned char> B(sz(row * nx));  // row-major row x nx
+            double tries = 0.0;
+            for (bool accepted = false; !accepted;) {
+                tries += 1.0;
+                for (Index n = 0; n < nx; ++n) {
+                    std::vector<Index> perm;
+                    st = draws.permutation(ctx, "IRIV binary matrix column (randperm(row))", sz(row), perm);
+                    if (st != N4M_OK) return st;
+                    for (Index i = 0; i < row; ++i) {
+                        B[sz(i * nx + n)] = static_cast<double>(perm[sz(i)] + 1) <=
+                                                    static_cast<double>(row) / 2.0
+                                                ? 0
+                                                : 1;
+                    }
+                }
+                accepted = true;
+                for (Index i = 0; i < row && accepted; ++i) {
+                    Index ones = 0;
+                    for (Index n = 0; n < nx; ++n) ones += B[sz(i * nx + n)];
+                    accepted = ones > 1;
+                }
+            }
+            auto row_rmsecv = [&](Index i, Index flip) {
+                std::vector<Index> cols;
+                for (Index n = 0; n < nx; ++n) {
+                    const bool on = (B[sz(i * nx + n)] != 0) != (n == flip);
+                    if (on) cols.push_back(n);
+                }
+                return rmsecv_min(selpls::select_columns(Xr, cols), y, A, K, selpls::Pretreat::center);
+            };
+            std::vector<double> origin(sz(row));
+            for (Index i = 0; i < row; ++i) origin[sz(i)] = row_rmsecv(i, -1);
+            std::vector<double> replace(sz(row * nx));  // column-major, as RMSECV_replace(:)
+            for (Index n = 0; n < nx; ++n) {
+                for (Index i = 0; i < row; ++i) replace[sz(n * row + i)] = row_rmsecv(i, n);
+            }
+            std::vector<double> P(sz(nx));
+            std::vector<Index> kept;
+            for (Index n = 0; n < nx; ++n) {
+                std::vector<double> exclude(sz(row)), include(sz(row));
+                for (Index i = 0; i < row; ++i) {
+                    const bool on = B[sz(i * nx + n)] != 0;
+                    exclude[sz(i)] = on ? replace[sz(n * row + i)] : origin[sz(i)];
+                    include[sz(i)] = on ? origin[sz(i)] : replace[sz(n * row + i)];
+                }
+                double pv = 0.0;
+                bool h = false;
+                ranksum(exclude, include, pv, h);
+                double se = 0.0, si = 0.0;
+                for (Index i = 0; i < row; ++i) {
+                    se += exclude[sz(i)];
+                    si += include[sz(i)];
+                }
+                const double dmean = se / static_cast<double>(row) - si / static_cast<double>(row);
+                if (dmean < 0.0) pv += 1.0;
+                P[sz(n)] = pv;
+                if (pv < 1.0) kept.push_back(varnumber[sz(n)]);
+                round_vars.push_back(static_cast<double>(varnumber[sz(n)]));
+                pvalues.push_back(pv);
+                dmeans.push_back(dmean);
+                significant.push_back(h ? 1.0 : 0.0);
+            }
+            rows_by_round.push_back(static_cast<double>(row));
+            attempts.push_back(tries);
+            rmsecv_origin.insert(rmsecv_origin.end(), origin.begin(), origin.end());
+            rmsecv_replace.insert(rmsecv_replace.end(), replace.begin(), replace.end());
+            remaining.push_back(static_cast<double>(kept.size()));
+            if (static_cast<Index>(kept.size()) == nx) break;
+            if (kept.empty()) {
+                ctx.set_error("IRIV removed every variable in a round (libPLS iriv then fails)");
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
+            varnumber = std::move(kept);
         }
-        if (X.cols > static_cast<std::int64_t>(std::numeric_limits<std::int32_t>::max())) {
-            ctx.set_error("IRIV matrix dimensions exceed int32 result storage");
-            return N4M_ERR_INVALID_ARGUMENT;
-        }
+        st = draws.finish(ctx);
+        if (st != N4M_OK) return st;
 
-        const auto p = static_cast<std::int32_t>(X.cols);
-        std::vector<std::int64_t> active(static_cast<std::size_t>(p), 0);
-        for (std::int32_t j = 0; j < p; ++j) {
-            active[static_cast<std::size_t>(j)] = j;
-        }
-
-        out.n_features = p;
-        out.n_targets = static_cast<std::int32_t>(Y.cols);
-        out.n_components = cfg.n_components;
-        out.seed = seed;
-        out.binary_matrix_rows = binary_matrix_rows(p);
-        out.remaining_per_round.push_back(static_cast<std::int64_t>(p));
-
-        std::uint64_t state = seed == 0 ? UINT64_C(0xC2B2AE3D27D4EB4F) : seed;
-
-        for (std::int32_t round = 0; round < max_rounds; ++round) {
-            const auto nx = static_cast<std::int32_t>(active.size());
-            if (nx < 2) break;
-            const std::int32_t rows = binary_matrix_rows(nx);
-            std::vector<unsigned char> bmat;
-            generate_binary_matrix(rows, nx, state, bmat);
-
-            // RMSECV_origin: one CV run per row.
-            std::vector<double> rmse_origin(static_cast<std::size_t>(rows), 0.0);
-            for (std::int32_t r = 0; r < rows; ++r) {
-                // Build the full (mask over the original-X column space).
-                std::vector<unsigned char> mask(static_cast<std::size_t>(p), 0U);
-                for (std::int32_t local = 0; local < nx; ++local) {
-                    if (bmat[static_cast<std::size_t>(r) *
-                              static_cast<std::size_t>(nx) +
-                              static_cast<std::size_t>(local)] != 0U) {
-                        mask[static_cast<std::size_t>(active[
-                            static_cast<std::size_t>(local)])] = 1U;
-                    }
+        // Backward elimination of the retained variables.
+        Matrix Xb = selpls::select_columns(X, varnumber);
+        double rmsecv0 = rmsecv_min(Xb, y, A, K, params.pretreatment);
+        std::vector<double> backward{rmsecv0}, removed;
+        while (Xb.cols > 1) {
+            const Index parc = Xb.cols;
+            std::vector<double> temp(sz(parc));
+            for (Index k = 0; k < parc; ++k) {
+                std::vector<Index> cols;
+                for (Index j = 0; j < parc; ++j) {
+                    if (j != k) cols.push_back(j);
                 }
-                double rmse = 0.0;
-                n4m_status_t s = mask_rmse(ctx, cfg, X, Y, plan, mask, rmse);
-                if (s != N4M_OK) {
-                    out = IrivSelectionResult{};
-                    return s;
-                }
-                rmse_origin[static_cast<std::size_t>(r)] = rmse;
+                temp[sz(k)] = rmsecv_min(selpls::select_columns(Xb, cols), y, A, K, params.pretreatment);
             }
-
-            // For each active variable j: flip its bit on every row, run
-            // CV. Cost is O(nx × rows × CV) — heavy but matches libPLS.
-            std::vector<double> rmse_replace(
-                static_cast<std::size_t>(rows) *
-                static_cast<std::size_t>(nx), 0.0);
-            for (std::int32_t j = 0; j < nx; ++j) {
-                const auto orig_col = active[static_cast<std::size_t>(j)];
-                for (std::int32_t r = 0; r < rows; ++r) {
-                    std::vector<unsigned char> mask(static_cast<std::size_t>(p), 0U);
-                    for (std::int32_t local = 0; local < nx; ++local) {
-                        if (bmat[static_cast<std::size_t>(r) *
-                                  static_cast<std::size_t>(nx) +
-                                  static_cast<std::size_t>(local)] != 0U) {
-                            mask[static_cast<std::size_t>(active[
-                                static_cast<std::size_t>(local)])] = 1U;
-                        }
-                    }
-                    // Flip j on this row.
-                    const auto orig_bit =
-                        bmat[static_cast<std::size_t>(r) *
-                             static_cast<std::size_t>(nx) +
-                             static_cast<std::size_t>(j)];
-                    if (orig_bit != 0U) {
-                        mask[static_cast<std::size_t>(orig_col)] = 0U;
-                    } else {
-                        mask[static_cast<std::size_t>(orig_col)] = 1U;
-                    }
-                    double rmse = 0.0;
-                    n4m_status_t s = mask_rmse(ctx, cfg, X, Y, plan, mask, rmse);
-                    if (s != N4M_OK) {
-                        out = IrivSelectionResult{};
-                        return s;
-                    }
-                    rmse_replace[static_cast<std::size_t>(r) *
-                                  static_cast<std::size_t>(nx) +
-                                  static_cast<std::size_t>(j)] = rmse;
-                }
+            const Index best = selpls::which_min(temp);
+            if (!(temp[sz(best)] <= rmsecv0)) break;
+            removed.push_back(static_cast<double>(varnumber[sz(best)]));
+            varnumber.erase(varnumber.begin() + best);
+            std::vector<Index> cols;
+            for (Index j = 0; j < parc; ++j) {
+                if (j != best) cols.push_back(j);
             }
-
-            // Per-variable Mann-Whitney U + DMEAN-based P-value adjustment.
-            std::vector<std::int64_t> to_remove;
-            for (std::int32_t j = 0; j < nx; ++j) {
-                std::vector<double> exclude;
-                std::vector<double> include;
-                exclude.reserve(static_cast<std::size_t>(rows));
-                include.reserve(static_cast<std::size_t>(rows));
-                // libPLS:
-                //   RMSECV_exclude = RMSECV_replace; exclude[bmat==0] = origin;
-                //   RMSECV_include = RMSECV_replace; include[bmat==1] = origin;
-                for (std::int32_t r = 0; r < rows; ++r) {
-                    const auto bit =
-                        bmat[static_cast<std::size_t>(r) *
-                             static_cast<std::size_t>(nx) +
-                             static_cast<std::size_t>(j)];
-                    const double rep = rmse_replace[
-                        static_cast<std::size_t>(r) *
-                        static_cast<std::size_t>(nx) +
-                        static_cast<std::size_t>(j)];
-                    const double origin = rmse_origin[
-                        static_cast<std::size_t>(r)];
-                    if (bit == 0U) {
-                        // origin: variable NOT included; replace: it IS.
-                        exclude.push_back(origin);
-                        include.push_back(rep);
-                    } else {
-                        // origin: variable IS included; replace: it is NOT.
-                        exclude.push_back(rep);
-                        include.push_back(origin);
-                    }
-                }
-                double p_value = mann_whitney_u_pvalue(exclude, include);
-                double mean_excl = 0.0;
-                double mean_incl = 0.0;
-                for (double v : exclude) mean_excl += v;
-                for (double v : include) mean_incl += v;
-                mean_excl /= static_cast<double>(exclude.size());
-                mean_incl /= static_cast<double>(include.size());
-                const double dmean = mean_excl - mean_incl;
-                if (dmean < 0.0) p_value += 1.0;
-                if (p_value >= 1.0) {
-                    to_remove.push_back(active[static_cast<std::size_t>(j)]);
-                }
-            }
-
-            out.removed_per_round.push_back(
-                static_cast<std::int64_t>(to_remove.size()));
-            if (to_remove.empty()) {
-                out.n_rounds = round + 1;
-                out.remaining_per_round.push_back(
-                    static_cast<std::int64_t>(active.size()));
-                break;
-            }
-            // Drop the to-remove variables from active (sorted union diff).
-            std::vector<unsigned char> drop_mask(static_cast<std::size_t>(p), 0U);
-            for (std::int64_t v : to_remove) {
-                drop_mask[static_cast<std::size_t>(v)] = 1U;
-            }
-            std::vector<std::int64_t> next_active;
-            next_active.reserve(active.size() - to_remove.size());
-            for (std::int64_t v : active) {
-                if (drop_mask[static_cast<std::size_t>(v)] == 0U) {
-                    next_active.push_back(v);
-                }
-            }
-            active = std::move(next_active);
-            out.remaining_per_round.push_back(
-                static_cast<std::int64_t>(active.size()));
-            out.n_rounds = round + 1;
-            if (active.size() < 2) break;
+            Xb = selpls::select_columns(Xb, cols);
+            rmsecv0 = temp[sz(best)];
+            backward.push_back(rmsecv0);
         }
 
-        out.selected_indices = active;
-        std::sort(out.selected_indices.begin(), out.selected_indices.end());
+        const auto n_rounds = static_cast<std::int64_t>(rows_by_round.size());
+        const auto total = static_cast<std::int64_t>(round_vars.size());
+        out = MethodResult{};
+        out.set_int64_vector("selected_indices", std::vector<std::int64_t>(varnumber.begin(), varnumber.end()));
+        out.set_double_matrix("initial_rmsecv", cv0.rmsecv, 1, static_cast<std::int64_t>(cv0.rmsecv.size()));
+        out.set_double_matrix("remaining_per_round", remaining, 1, n_rounds + 1);
+        out.set_double_matrix("binary_matrix_rows", rows_by_round, 1, n_rounds);
+        out.set_double_matrix("binary_matrix_attempts", attempts, 1, n_rounds);
+        out.set_double_matrix("round_variables", round_vars, 1, total);
+        out.set_double_matrix("p_values", pvalues, 1, total);
+        out.set_double_matrix("dmean", dmeans, 1, total);
+        out.set_double_matrix("significant", significant, 1, total);
+        out.set_double_matrix("rmsecv_origin", rmsecv_origin, 1,
+                              static_cast<std::int64_t>(rmsecv_origin.size()));
+        out.set_double_matrix("rmsecv_replace", rmsecv_replace, 1,
+                              static_cast<std::int64_t>(rmsecv_replace.size()));
+        out.set_double_matrix("backward_rmsecv", backward, 1, static_cast<std::int64_t>(backward.size()));
+        out.set_double_matrix("backward_removed", removed, 1, static_cast<std::int64_t>(removed.size()));
+        out.set_scalar("n_features", static_cast<double>(p));
+        out.set_scalar("n_components", static_cast<double>(A));
+        out.set_scalar("n_rounds", static_cast<double>(n_rounds));
         ctx.clear_error();
         return N4M_OK;
     } catch (const std::bad_alloc&) {
         ctx.set_error("out of memory while running IRIV selection");
-        out = IrivSelectionResult{};
         return N4M_ERR_OUT_OF_MEMORY;
-    } catch (...) {
-        ctx.set_error("unexpected exception while running IRIV selection");
-        out = IrivSelectionResult{};
-        return N4M_ERR_INTERNAL;
     }
 }
 

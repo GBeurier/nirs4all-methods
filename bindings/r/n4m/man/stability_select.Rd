@@ -3,19 +3,41 @@
 \name{stability_select}
 \alias{stability_select}
 \alias{n4m_feature_select_stability}
-\title{Stability selector (coefficient stability, MCUVE-style).}
+\title{MC-UVE stability selector (Cai et al. 2008; libPLS 1.95 mcuvepls).}
 \usage{
-stability_select(X, Y, n_components, top_k = 10L)
+stability_select(
+  X,
+  Y,
+  n_components = 2L,
+  top_k,
+  pretreatment = c("center", "autoscaling"),
+  n_runs = 1000L,
+  ratio = 0.75,
+  seed = 0L
+)
 }
 \arguments{
 \item{X}{Numeric matrix of predictors (rows = samples, cols = features).}
 
-\item{Y}{Numeric matrix or vector of responses, with one row per sample.}
+\item{Y}{Numeric vector of one response, with one value per sample.}
 
-\item{n_components}{Integer. Number of latent components.}
+\item{n_components}{Integer. Number of PLS components.}
 
-\item{top_k}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{top_k}{Number of variables selected, by decreasing absolute
+reliability |mean / sd| of the regression coefficients (required).}
+
+\item{pretreatment}{\code{"center"} or \code{"autoscaling"} of X (y is centred).}
+
+\item{n_runs}{Integer >= 2. Number of Monte Carlo PLS fits.}
+
+\item{ratio}{Fraction of the rows (floor) in each calibration subset.}
+
+\item{seed}{Non-negative integer seed of the SplitMix64 draws.}
+}
+\value{
+A named list of the native result entries; \code{selected_indices}
+  (1-based) is the selection.
 }
 \description{
-Stability selector (coefficient stability, MCUVE-style).
+MC-UVE stability selector (Cai et al. 2008; libPLS 1.95 mcuvepls).
 }

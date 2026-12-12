@@ -304,3 +304,114 @@ n4m_status_t select_by_coefficient_stability(Context& ctx,
 }
 
 }  // namespace n4m::core
+
+namespace n4m::core {
+
+namespace {
+
+// Stable descending order of `key`; NaN keys go last (Octave sort).
+std::vector<std::int64_t> order_desc_nan_last(const std::vector<double>& key) {
+    std::vector<std::int64_t> order(key.size());
+    std::iota(order.begin(), order.end(), std::int64_t{0});
+    std::stable_sort(order.begin(), order.end(), [&](std::int64_t a, std::int64_t b) {
+        const double ka = key[static_cast<std::size_t>(a)];
+        const double kb = key[static_cast<std::size_t>(b)];
+        if (std::isnan(kb)) return !std::isnan(ka);
+        if (std::isnan(ka)) return false;
+        return ka > kb;
+    });
+    return order;
+}
+
+}  // namespace
+
+n4m_status_t select_by_mcuve(Context& ctx, const n4m_matrix_view_t& Xv,
+                             const n4m_matrix_view_t& Yv, const McuveParams& params,
+                             DrawSource& draws, MethodResult& out) {
+    using Index = std::int64_t;
+    try {
+        selpls::Matrix X, Y;
+        n4m_status_t st = selpls::read_dense(ctx, Xv, "X", X);
+        if (st == N4M_OK) st = selpls::read_dense(ctx, Yv, "Y", Y);
+        if (st != N4M_OK) return st;
+        const Index m = X.rows, p = X.cols;
+        if (Y.rows != m || Y.cols != 1) {
+            ctx.set_error("MC-UVE (libPLS mcuvepls) takes one response with one value per row "
+                          "of X");
+            return N4M_ERR_SHAPE_MISMATCH;
+        }
+        if (!(params.ratio > 0.0 && params.ratio <= 1.0)) {
+            ctx.set_error("MC-UVE ratio must be in (0, 1]");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        const auto K = static_cast<Index>(std::floor(static_cast<double>(m) * params.ratio));
+        if (params.n_components < 1 || params.n_runs < 2 || params.top_k < 1 ||
+            params.top_k > p || K < 2) {
+            ctx.set_error("MC-UVE needs n_components >= 1, n_runs >= 2, top_k in [1, p] and "
+                          "floor(rows * ratio) >= 2");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        const Index A = std::min<Index>({m, p, params.n_components});
+        std::vector<double> y(static_cast<std::size_t>(m));
+        for (Index i = 0; i < m; ++i) y[static_cast<std::size_t>(i)] = Y.at(i, 0);
+        const auto N = static_cast<std::size_t>(params.n_runs);
+        const auto P = static_cast<std::size_t>(p);
+        std::vector<double> C(N * P, 0.0);
+        std::vector<Index> perm;
+        for (std::size_t g = 0; g < N; ++g) {
+            st = draws.permutation(ctx, "calibration rows (randperm(m))",
+                                   static_cast<std::size_t>(m), perm);
+            if (st != N4M_OK) return st;
+            const std::vector<Index> cal(perm.begin(), perm.begin() + K);
+            std::vector<double> ycal(static_cast<std::size_t>(K));
+            for (Index i = 0; i < K; ++i) {
+                ycal[static_cast<std::size_t>(i)] =
+                    y[static_cast<std::size_t>(cal[static_cast<std::size_t>(i)])];
+            }
+            const selpls::LibPls fit =
+                selpls::libpls_fit(selpls::select_rows(X, cal), ycal, A, params.pretreatment);
+            std::copy(fit.regcoef_pretreat.begin(), fit.regcoef_pretreat.end(),
+                      C.begin() + static_cast<std::ptrdiff_t>(g * P));
+        }
+        st = draws.finish(ctx);
+        if (st != N4M_OK) return st;
+        std::vector<double> mean(P, 0.0), sd(P, 0.0), ri(P, 0.0), magnitude(P, 0.0);
+        for (std::size_t j = 0; j < P; ++j) {
+            double s = 0.0;
+            for (std::size_t g = 0; g < N; ++g) s += C[g * P + j];
+            mean[j] = s / static_cast<double>(N);
+            double ss = 0.0;
+            for (std::size_t g = 0; g < N; ++g) {
+                const double d = C[g * P + j] - mean[j];
+                ss += d * d;
+            }
+            sd[j] = std::sqrt(ss / static_cast<double>(N - 1));
+            ri[j] = mean[j] / sd[j];
+            magnitude[j] = std::fabs(ri[j]);
+        }
+        const std::vector<Index> sorted = order_desc_nan_last(ri);
+        const std::vector<Index> rank = order_desc_nan_last(magnitude);
+        std::vector<std::int64_t> selected(rank.begin(), rank.begin() + params.top_k);
+        out = MethodResult{};
+        out.set_double_matrix("reliability_index", ri, 1, p);
+        out.set_double_matrix("mean_coefficients", mean, 1, p);
+        out.set_double_matrix("std_coefficients", sd, 1, p);
+        out.set_double_matrix("stability_scores", magnitude, 1, p);
+        out.set_int64_vector("sorted_variables", sorted);
+        out.set_int64_vector("variable_rank", rank);
+        out.set_int64_vector("selected_indices", std::move(selected));
+        out.set_scalar("n_features", static_cast<double>(p));
+        out.set_scalar("n_components", static_cast<double>(A));
+        out.set_scalar("n_runs", static_cast<double>(params.n_runs));
+        out.set_scalar("n_calibration", static_cast<double>(K));
+        out.set_scalar("ratio", params.ratio);
+        out.set_scalar("top_k", static_cast<double>(params.top_k));
+        ctx.clear_error();
+        return N4M_OK;
+    } catch (const std::bad_alloc&) {
+        ctx.set_error("out of memory while running MC-UVE selection");
+        return N4M_ERR_OUT_OF_MEMORY;
+    }
+}
+
+}  // namespace n4m::core

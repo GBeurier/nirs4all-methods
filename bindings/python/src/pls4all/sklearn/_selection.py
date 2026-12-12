@@ -275,39 +275,35 @@ class SPASelector(_BasePls4allSelector):
 
 
 class StabilitySelector(_BasePls4allSelector):
-    """MCUVE-style stability selector via Monte-Carlo subsampling."""
+    """MC-UVE (Cai et al. 2008), libPLS ``mcuvepls``: top_k variables of largest |mean/sd|."""
 
     def __init__(
         self,
         top_k: int,
         *,
         n_components: int = 2,
-        n_iterations: int = 50,
+        pretreatment: str = "center",
+        n_runs: int = 1000,
+        ratio: float = 0.75,
         seed: int = 0,
-        n_folds: int = 3,
     ) -> None:
         self.top_k = top_k
         self.n_components = n_components
-        self.n_iterations = n_iterations
+        self.pretreatment = pretreatment
+        self.n_runs = n_runs
+        self.ratio = ratio
         self.seed = seed
-        self.n_folds = n_folds
 
     def fit(self, X, y):
-        X_arr, y_arr, _ = _check_X_y_p4a(self, X, y)
-        ctx = Context()
-        cfg = self._make_config()
-        plan = _open_plan(X_arr.shape[0], int(self.n_folds), int(self.seed))
-        try:
-            res = _methods.stability_select(
-                ctx, cfg, X_arr, y_arr, plan, top_k=int(self.top_k)
-            )
-            scores = res.matrix("stability_scores").ravel()
-            indices = np.asarray(res.vector_int64("selected_indices"), dtype=np.int64)
-        finally:
-            cfg.close()
-            plan.close()
-        self._commit_fit(indices=indices, scores=scores)
-        return self
+        return _fit_direct(
+            self, X, y, _methods.stability_select, "stability_scores",
+            n_components=int(self.n_components),
+            pretreatment=_code("pretreatment", self.pretreatment, _PRETREATMENT),
+            n_runs=int(self.n_runs),
+            ratio=float(self.ratio),
+            top_k=int(self.top_k),
+            seed=int(self.seed),
+        )
 
 
 class UVESelector(_BasePls4allSelector):
@@ -1115,59 +1111,46 @@ class RandomizationSelector(_BasePls4allSelector):
 
 
 class IRIVSelector(_BasePls4allSelector):
-    """IRIV — Iteratively Retains Informative Variables (Yun 2014)."""
+    """IRIV — Iteratively Retaining Informative Variables (Yun 2014), libPLS ``iriv``."""
 
     def __init__(
         self,
         *,
-        n_components: int = 2,
-        max_rounds: int = 5,
+        n_components: int = 10,
         n_folds: int = 5,
+        pretreatment: str = "center",
         seed: int = 0,
     ) -> None:
         self.n_components = n_components
-        self.max_rounds = max_rounds
         self.n_folds = n_folds
+        self.pretreatment = pretreatment
         self.seed = seed
 
     def fit(self, X, y):
-        X_arr, y_arr, _ = _check_X_y_p4a(self, X, y)
-        ctx = Context()
-        cfg = self._make_config()
-        plan = _open_plan(X_arr.shape[0], int(self.n_folds), int(self.seed))
-        try:
-            res = _methods.iriv_select(
-                ctx,
-                cfg,
-                X_arr,
-                y_arr,
-                plan,
-                max_rounds=int(self.max_rounds),
-                seed=int(self.seed),
-            )
-            indices = np.asarray(res.vector_int64("selected_indices"), dtype=np.int64)
-        finally:
-            cfg.close()
-            plan.close()
-        self._commit_fit(indices=indices, scores=None)
-        return self
+        return _fit_direct(
+            self, X, y, _methods.iriv_select,
+            n_components=int(self.n_components),
+            n_folds=int(self.n_folds),
+            pretreatment=_code("pretreatment", self.pretreatment, _PRETREATMENT),
+            seed=int(self.seed),
+        )
 
 
 class IRFSelector(_BasePls4allSelector):
-    """IRF — Interval Random Frog (Yun 2013)."""
+    """Interval Random Frog (Yun 2013), libPLS ``irf``."""
 
     def __init__(
         self,
-        top_k: int,
         *,
-        n_components: int = 2,
-        n_iterations: int = 100,
-        window_size: int = 5,
-        initial_intervals: int = 5,
+        n_components: int = 10,
+        pretreatment: str = "center",
+        n_iterations: int = 1000,
+        window_size: int = 10,
+        initial_intervals: int = 20,
         seed: int = 0,
     ) -> None:
-        self.top_k = top_k
         self.n_components = n_components
+        self.pretreatment = pretreatment
         self.n_iterations = n_iterations
         self.window_size = window_size
         self.initial_intervals = initial_intervals
@@ -1175,35 +1158,21 @@ class IRFSelector(_BasePls4allSelector):
 
     def fit(self, X, y):
         X_arr, y_arr, _ = _check_X_y_p4a(self, X, y)
-        ctx = Context()
-        cfg = self._make_config()
-        plan = _open_plan(X_arr.shape[0], 3, int(self.seed))
-        try:
-            res = _methods.irf_select(
-                ctx,
-                cfg,
-                X_arr,
-                y_arr,
-                plan,
-                n_iterations=int(self.n_iterations),
-                window_size=int(self.window_size),
-                initial_intervals=int(self.initial_intervals),
-                top_k=int(self.top_k),
-                seed=int(self.seed),
-            )
-            indices = np.asarray(res.vector_int64("selected_indices"), dtype=np.int64)
-            try:
-                scores = res.matrix("probability").ravel()
-            except Exception:
-                scores = None
-        finally:
-            cfg.close()
-            plan.close()
-        # IRF scores are per-interval; expand to per-feature is non-trivial,
-        # so we leave scores_ as-is (NaN-fill).
+        res = _methods.irf_select(
+            Context(),
+            X_arr,
+            y_arr,
+            n_components=int(self.n_components),
+            pretreatment=_code("pretreatment", self.pretreatment, _PRETREATMENT),
+            n_iterations=int(self.n_iterations),
+            window_size=int(self.window_size),
+            initial_intervals=int(self.initial_intervals),
+            seed=int(self.seed),
+        )
+        indices = np.asarray(res.vector_int64("selected_indices"), dtype=np.int64)
+        # IRF probabilities are per interval, not per feature: scores_ stays unset.
         self._commit_fit(indices=indices, scores=None)
-        if scores is not None:
-            self.interval_probability_ = scores
+        self.interval_probability_ = res.matrix("probability").ravel()
         return self
 
 

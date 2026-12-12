@@ -3,21 +3,37 @@
 \name{iriv_select}
 \alias{iriv_select}
 \alias{n4m_feature_select_iriv}
-\title{IRIV — Iteratively Retains Informative Variables.}
+\title{IRIV — Iteratively Retaining Informative Variables (libPLS 1.95 iriv).}
 \usage{
-iriv_select(X, Y, n_components, max_rounds = 20L, seed = 0L)
+iriv_select(
+  X,
+  Y,
+  n_components = 10L,
+  n_folds = 5L,
+  pretreatment = c("center", "autoscaling"),
+  seed = 0L
+)
 }
 \arguments{
 \item{X}{Numeric matrix of predictors (rows = samples, cols = features).}
 
 \item{Y}{Numeric matrix or vector of responses, with one row per sample.}
 
-\item{n_components}{Integer. Number of latent components.}
+\item{n_components}{Integer. Maximum number of PLS components (A_max); the
+number used is the plscv RMSECV minimum.}
 
-\item{max_rounds}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{n_folds}{Integer >= 2. Number of cross-validation folds.}
 
-\item{seed}{Integer. Random seed for reproducibility.}
+\item{pretreatment}{\code{"center"} or \code{"autoscaling"} of X for the
+initial and backward-elimination cross-validation (the round models are
+centred, as in iriv.m).}
+
+\item{seed}{Non-negative integer seed of the SplitMix64 draws.}
+}
+\value{
+A named list of the native result entries; \code{selected_indices}
+  (1-based) is the selection.
 }
 \description{
-IRIV — Iteratively Retains Informative Variables.
+IRIV — Iteratively Retaining Informative Variables (libPLS 1.95 iriv).
 }

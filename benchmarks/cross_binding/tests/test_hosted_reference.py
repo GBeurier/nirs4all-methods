@@ -107,9 +107,6 @@ def test_a_declared_alternative_publishes_its_callable_language_and_difference()
     assert (identity["name"], identity["symbol"], identity["language"], identity["version"]) == (
         "plsVarSel", "plsVarSel::spa_pls", "R", "0.10.0")
     assert identity["note"].startswith("nirs4all 1.4.15 · R 4.3.3. Stock SPA uses Monte Carlo")
-    octave = recipe("libPLS::iriv", "third_party", "selection.iriv", "iriv_select", alternative="libpls")
-    identity = alternative_identity("selection.iriv", octave, runtime(EXPECTED_VERSIONS["libpls"], alternative="libpls"))
-    assert (identity["language"], identity["version"]) == ("Octave", "1.95")
 
 
 @pytest.mark.parametrize("name,bad_recipe,bad_runtime,reason", [
@@ -318,7 +315,7 @@ def test_no_declared_alternative_is_qualified_as_the_canonical_selector():
                 scopes.add(scope_of(method, alternative, registry_id))
     assert scopes == {WHOLE_METHOD, ADAPTED_PRIMITIVE}
     with pytest.raises(KeyError):
-        scope_of("selection.irf", "pyswarms")
+        scope_of("selection.vip_spa", "pyswarms")
 
 
 # --- Python-hosted alternatives (auswahl, pyswarms) --------------------------------------------------------------------
@@ -336,10 +333,10 @@ def python_alternative(method, registry_id, operator, alternative, package, proo
 
 
 def test_an_auswahl_alternative_publishes_its_pinned_source_and_the_python_host():
-    bad, good = python_alternative("selection.irf", "irf_select", "auswahl::IntervalRandomFrog", "auswahl", "auswahl", AUSWAHL_PROOF)
-    identity = alternative_identity("selection.irf", bad, good)
+    bad, good = python_alternative("selection.vip_spa", "vip_spa_select", "auswahl::VIP_SPA", "auswahl", "auswahl", AUSWAHL_PROOF)
+    identity = alternative_identity("selection.vip_spa", bad, good)
     assert (identity["name"], identity["language"], identity["version"], identity["symbol"]) == (
-        "auswahl", "Python", "0.9.0", "auswahl::IntervalRandomFrog")
+        "auswahl", "Python", "0.9.0", "auswahl::VIP_SPA")
     assert "Python 3.11.14 · source ff7ad99e (withdrawn upstream; local git checkout, no installable release)" in identity["note"]
     assert identity["implementationScope"] == WHOLE_METHOD
 
@@ -353,15 +350,15 @@ def test_an_auswahl_alternative_publishes_its_pinned_source_and_the_python_host(
     ("no proof", None, "no source provenance"),
 ])
 def test_an_auswahl_alternative_is_refused_without_its_source_proof(name, proof, reason):
-    bad_recipe, bad_runtime = python_alternative("selection.irf", "irf_select", "auswahl::IntervalRandomFrog", "auswahl", "auswahl", proof)
-    assert reason in refusal(bad_recipe, bad_runtime, "third_party", "selection.irf"), name
-    assert alternative_identity("selection.irf", bad_recipe, bad_runtime) is None
+    bad_recipe, bad_runtime = python_alternative("selection.vip_spa", "vip_spa_select", "auswahl::VIP_SPA", "auswahl", "auswahl", proof)
+    assert reason in refusal(bad_recipe, bad_runtime, "third_party", "selection.vip_spa"), name
+    assert alternative_identity("selection.vip_spa", bad_recipe, bad_runtime) is None
 
 
 def test_a_python_alternative_must_have_run_in_the_interpreter_the_receipt_names():
     bad_recipe, bad_runtime = python_alternative(
-        "selection.irf", "irf_select", "auswahl::IntervalRandomFrog", "auswahl", "auswahl", AUSWAHL_PROOF, python="3.11.15")
-    assert "is not the interpreter that ran the SDK" in refusal(bad_recipe, bad_runtime, "third_party", "selection.irf")
+        "selection.vip_spa", "vip_spa_select", "auswahl::VIP_SPA", "auswahl", "auswahl", AUSWAHL_PROOF, python="3.11.15")
+    assert "is not the interpreter that ran the SDK" in refusal(bad_recipe, bad_runtime, "third_party", "selection.vip_spa")
 
 
 # --- a new run records its real shape and names the registry defaults it asserts ---------------------------------------
@@ -380,9 +377,8 @@ def test_a_new_third_party_run_carries_the_real_shape_and_names_its_ambient_regi
         assert set(ambient) == set(spec.cell_params) - set(case.reference_parameters) - {"n_samples", "n_features"}
         assert all(params[key] == value for key, value in ambient.items())
         seen[case.registry_method] = ambient
-    # irf leaves no registry default unset (SPA and VIP-SPA are qualified against spa.m elsewhere).
-    assert {name: ambient for name, ambient in seen.items() if name in {"vip_spa_select", "irf_select"}} == {
-        "irf_select": {}}
+    # SPA, VIP-SPA and IRF are qualified against their authors' code elsewhere.
+    assert not {"vip_spa_select", "irf_select"} & set(seen)
 
 
 # --- the source proof the runner records ------------------------------------------------------------------------------

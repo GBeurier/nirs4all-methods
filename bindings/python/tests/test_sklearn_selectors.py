@@ -56,6 +56,8 @@ def _build_selector(name: str):
     # The published selectors default to their authors' long runs.
     if name == "RandomFrogSelector":
         return cls(top_k=5, n_components=3, n_iterations=200)
+    if name == "IRFSelector":
+        return cls(n_components=3, n_iterations=50, window_size=3, initial_intervals=4)
     if name == "VISSASelector":
         return cls(n_components=3, n_submodels=200, ratio=0.1)
     if name == "GASelector":
@@ -69,7 +71,7 @@ def _build_selector(name: str):
     if name == "VIPSPASelector":
         return cls(n_components=3, m_max=5)
     if name in ("VIPSelector", "CoefficientSelector", "SelectivityRatioSelector",
-                  "StabilitySelector", "WVCSelector", "IRFSelector"):
+                  "StabilitySelector", "WVCSelector"):
         return cls(top_k=5, n_components=3)
     return cls(n_components=3)
 

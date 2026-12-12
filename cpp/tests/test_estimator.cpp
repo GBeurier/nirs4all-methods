@@ -215,6 +215,13 @@ void fill_required(int32_t index, n4m_params_t* params) {
     if (std::strcmp(info.method_id, "selection.bipls") == 0) {
         CHECK(n4m_params_set_int(params, "n_intervals", 4) == N4M_OK);
     }
+    // irf.m defaults (windows of 10, 20 initial windows, 1000 iterations) exceed
+    // the 12 test columns.
+    if (std::strcmp(info.method_id, "selection.irf") == 0) {
+        CHECK(n4m_params_set_int(params, "window_size", 3) == N4M_OK);
+        CHECK(n4m_params_set_int(params, "initial_intervals", 4) == N4M_OK);
+        CHECK(n4m_params_set_int(params, "n_iterations", 20) == N4M_OK);
+    }
 }
 
 // States that retain training rows export only when the caller allows it.

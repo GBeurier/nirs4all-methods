@@ -31,15 +31,22 @@ traces, stabilities) must then agree within **atol 1e-12 + rtol 1e-10**, element
 | `selection.st` | Sæbø et al. 2008 | R plsVarSel 0.10 `stpls` | none |
 | `selection.cars` | Li et al. 2009 | libPLS 1.95 `carspls` (originalVersion 1), GNU Octave | auswahl CARS (known-divergence: different sampling and fold design; not run); R carsAlgo 0.5.0 (known-divergence: own feature budget and weighted draws); R enpls 6.1.1 (known-divergence: ensemble importance, no CARS elimination) |
 | `selection.random_frog` | Li, Xu and Liang 2012 | libPLS 1.95 `randomfrog_pls`, GNU Octave | auswahl RandomFrog (known-divergence: own proposal chain) |
+| `selection.irf` | Yun et al. 2013 | libPLS 1.95 `irf` (the authors' code), GNU Octave; 70 lane cases in the deterministic lane, recorded draws injected (`selector_references/libpls_irf.py`) | stock `irf` on its own Octave stream (known-divergence: another chain); auswahl IntervalRandomFrog (known-divergence: fixed interval count, own CV and draws); former R `pls::simpls.fit` composition (known-divergence: fixed components, three-fold plan, top-k union) |
 | `selection.ga` | Leardi 2000; Leardi and Lupiáñez González 1998 | Leardi's `gapls.m` (genpls.zip), GNU Octave | R plsVarSel `ga_pls` via genalg (known-divergence: different GA design) |
 | `selection.vissa` | Deng et al. 2014, Analyst 139:4836 | Authors' MATLAB code of 3 April 2014 (SourceForge VISSA.rar, the version the paper links), GNU Octave | auswahl VISSA (known-divergence: fixed `n_features_to_select`, scikit-learn PLS without component optimisation, integer-truncated frequencies) |
 | `selection.scars` | Zheng et al. 2012 | Paper-derived `selector_references/octave/scars_ref.m`, a sibling of libPLS `carspls` | none |
 | `selection.pso` | Kennedy and Eberhart 1997 | Paper-derived shared-draw binary PSO (`run_pso_paper`) with the declared repair | pyswarms 1.3.0 `discrete.BinaryPSO` (equivalent-on-domain: exact where the repair never triggers) |
 | `selection.uve` | Centner et al. 1996 | Paper-derived shared-draw UVE (`run_uve_paper`) | R plsVarSel `mcuve_pls` (known-divergence: Monte Carlo resampling and unit-amplitude noise) |
 | `selection.emcuve` | Han et al. 2008 | Paper-derived ensemble of the UVE above, one noise record per member | none |
+| `selection.stability` | Cai, Li and Shao 2008 (MC-UVE) | libPLS 1.95 `mcuvepls`, GNU Octave, with the declared top-k of the absolute reliability index | R plsVarSel `mcuve_pls` (known-divergence: Centner's UVE with artificial noise variables); R pls `simpls.fit` fold restatement (known-divergence: the former native rule) |
+| `selection.iriv` | Yun et al. 2014 | libPLS 1.95 `iriv`, GNU Octave (statistics 1.7.7 `ranksum`) | libPLS `iriv` on its own Octave stream (known-divergence: another realisation); R pls `simpls.fit` composition (known-divergence: the former native rule) |
+| `selection.randomization` | Phipson and Smyth 2010 (permutation p-value) | Paper-derived response-permutation test on the native permutations, restated from R pls 2.8.5 `simpls.fit` (`_SharedPermutationPlsReference`); no published implementation exists | Base R `sample()` permutations (known-divergence: another realisation of the null) |
 
 Notes on individual selectors:
 
+- **IRF.** `irf.m` returns its first ten ranked windows and fails below ten windows; the lane profiles narrow the
+  window so every design keeps ten, and skip the 30 × 6 design. The native has no such limit. The final RMSECV
+  scan over the top-j unions always centres X, as `irf.m` does whatever the pretreatment.
 - **VISSA.** The later File Exchange version of VISSA (BSD-2, August 2014) is a different procedure, not a
   correction of the code the paper links, and is not ported.
 - **SCARS.** No implementation of the paper was published. H. D. Li's `scarspls.m` is a simplified CARS, a different
@@ -54,6 +61,23 @@ Notes on individual selectors:
   `noise_scale` 1e-10 follows Centner et al.; `noise_features = 0` adds as many artificial variables as X has
   columns, and `cv = 0` uses leave-one-out. The opt-in `N4M_RNG_MT_R` path still reproduces plsVarSel `mcuve_pls`
   and is checked by the ctest `test_uve_r_exact`.
+- **MC-UVE (stability).** Cai et al. (2008) eliminate the variables of low reliability, but no published package
+  implements that cutoff: libPLS `mcuvepls` returns the reliability index and a ranking by the signed index. The
+  native method therefore keeps a declared `top_k` of the largest absolute index and returns the libPLS ranking as
+  `sorted_variables`. The paper's text could not be retrieved; the algorithm is taken from `mcuvepls` and
+  secondary descriptions of the paper.
+- **IRIV.** `iriv.m` redraws its binary matrix until every row keeps at least two variables, without a bound: it
+  cannot terminate with three or fewer retained variables and almost never with four (probability 2.2e-8 per draw).
+  The native refuses a round with fewer than five retained variables, and a round that removes every variable
+  (`iriv.m` errors there), with `N4M_ERR_INVALID_ARGUMENT`. The reference is driven by its own runner
+  `selector_references/octave/run_iriv.m` over a traced copy of `iriv.m` that only adds trace statements and that
+  refusal. Octave `jsonencode` writes magnitudes below about 1e-15 as 0, so a p-value of 1.9e-16 arrives as 0; the
+  absolute tolerance covers it. One `iriv.m` call costs about 1.3 to 3.9 s on the 36 x 10 to 40 x 20 lane cells
+  against 7 to 26 ms natively.
+- **Randomization.** Westad and Martens (2000), formerly cited, describe jack-knife significance tests of PLS
+  coefficients in cross-validation (R `pls::jack.test`), not a response-permutation test. No package implements the
+  native per-variable permutation selector (plsVarSel, pls, mvdalab and auswahl were checked), so its reference
+  stays the paper-derived shared-draw procedure.
 
 ## Running the harness
 

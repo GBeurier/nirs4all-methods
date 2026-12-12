@@ -44,24 +44,16 @@ NO_FOLDS = {
     "wvc",
     "variable_select",
 }
-# The 12 stochastic selectors, biPLS, siPLS, SPA, VIP-SPA, shaving, T2-PLS and
-# thresholded WVC are qualified by qualify_selector_published.py.
+# The 12 stochastic selectors, biPLS, siPLS, SPA, VIP-SPA, shaving, T2-PLS,
+# thresholded WVC, IRF, IRIV and MC-UVE stability are qualified by
+# qualify_selector_published.py.
 PROFILES = {
     "interval_select": {"interval_width": 4, "interval_step": 2},
-    "irf_select": {
-        "n_iterations": 15,
-        "window_size": 4,
-        "initial_intervals": 4,
-        "top_k": 3,
-        "seed": 11,
-    },
-    "iriv_select": {"max_rounds": 2, "fold": 3, "seed": 11},
     "randomization_select": {
         "n_permutations": 31,
         "alpha": 0.1,
         "randomization_seed": 11,
     },
-    "stability_select": {"top_k": 5},
     "variable_select_coef": {"top_k": 5},
     "variable_select_sr": {"top_k": 5},
     "variable_select_vip": {"top_k": 5},

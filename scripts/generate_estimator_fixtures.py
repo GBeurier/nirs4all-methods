@@ -134,6 +134,9 @@ def explicit_params(cls) -> dict:
         params["initial_size"] = 6
     if cls is roles.RecursivePLS:
         params["window_size"] = 20  # IRF also has a window_size
+    if cls is roles.IRF:
+        # irf.m's windows of 10 and 20 initial windows exceed the 12 columns.
+        params.update(window_size=3, initial_intervals=4, n_iterations=20)
     if cls is roles.EMCUVE:
         params["noise_features"] = 12  # 50 noise columns swamp 12 real ones
     if cls is roles.CorrelationOptimizedWarping:

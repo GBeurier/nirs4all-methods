@@ -407,7 +407,62 @@ void test_superseded_selector_symbols_refuse() {
         n4m_feature_selection_spa_select(ctx, nullptr, nullptr, nullptr, 5, &out));
     add("n4m_feature_selection_vip_spa_select",
         n4m_feature_selection_vip_spa_select(ctx, nullptr, nullptr, nullptr, 1.0, 5, &out));
+    add("n4m_feature_selection_iriv_select",
+        n4m_feature_selection_iriv_select(ctx, nullptr, nullptr, nullptr, nullptr, 5, 1, &out));
+    add("n4m_feature_selection_irf_select",
+        n4m_feature_selection_irf_select(ctx, nullptr, nullptr, nullptr, nullptr, 10, 5, 5, 3, 1,
+                                         &out));
+    add("n4m_feature_selection_stability_select",
+        n4m_feature_selection_stability_select(ctx, nullptr, nullptr, nullptr, nullptr, 5, &out));
     for (const Call& call : calls) N4M_TEST_REQUIRE(call.status == N4M_ERR_UNSUPPORTED);
+    n4m_context_destroy(ctx);
+}
+
+// IRIV (libPLS iriv.m): rounds until no variable is removed, then backward
+// elimination; the traces have one entry per round variable, and a design
+// with 4 or fewer variables is refused (iriv.m cannot draw its matrix).
+void test_iriv_select_v2() {
+    constexpr int64_t n = 24;
+    constexpr int64_t p = 12;
+    std::vector<double> x(static_cast<std::size_t>(n * p));
+    std::vector<double> y(static_cast<std::size_t>(n));
+    for (int64_t i = 0; i < n; ++i) {
+        for (int64_t j = 0; j < p; ++j) {
+            x[static_cast<std::size_t>(i * p + j)] =
+                std::sin(0.7 * static_cast<double>(i + 1) * static_cast<double>(j + 1)) +
+                0.03 * static_cast<double>((i * j) % 7);
+        }
+        y[static_cast<std::size_t>(i)] =
+            2.0 * x[static_cast<std::size_t>(i * p + 1)] - x[static_cast<std::size_t>(i * p + 4)];
+    }
+    n4m_matrix_view_t X{x.data(), n, p, p, 1, N4M_DTYPE_F64};
+    n4m_matrix_view_t Y{y.data(), n, 1, 1, 1, N4M_DTYPE_F64};
+    n4m_context_t* ctx = nullptr;
+    N4M_TEST_REQUIRE(n4m_context_create(&ctx) == N4M_OK);
+    n4m_method_result_t* mr = nullptr;
+    N4M_TEST_REQUIRE(n4m_feature_selection_iriv_select_v2(ctx, &X, &Y, 4, 4, 0, 11, &mr) == N4M_OK);
+    const int64_t* sel = nullptr;
+    int64_t n_sel = 0;
+    N4M_TEST_REQUIRE(n4m_method_result_get_int64_vector(mr, "selected_indices", &sel, &n_sel) ==
+                     N4M_OK);
+    N4M_TEST_REQUIRE(n_sel >= 1 && n_sel <= p);
+    const double* remaining = nullptr;
+    int64_t rows = 0, cols = 0;
+    N4M_TEST_REQUIRE(n4m_method_result_get_double_matrix(mr, "remaining_per_round", &remaining,
+                                                         &rows, &cols) == N4M_OK);
+    N4M_TEST_REQUIRE(rows == 1 && cols >= 2 && remaining[0] == static_cast<double>(p));
+    int64_t total = 0;
+    for (int64_t k = 0; k + 1 < cols; ++k) total += static_cast<int64_t>(remaining[k]);
+    const double* pv = nullptr;
+    N4M_TEST_REQUIRE(n4m_method_result_get_double_matrix(mr, "p_values", &pv, &rows, &cols) ==
+                     N4M_OK);
+    N4M_TEST_REQUIRE(cols == total);
+    n4m_method_result_destroy(mr);
+    mr = nullptr;
+    n4m_matrix_view_t X4{x.data(), n, 4, p, 1, N4M_DTYPE_F64};
+    N4M_TEST_REQUIRE(n4m_feature_selection_iriv_select_v2(ctx, &X4, &Y, 4, 4, 0, 11, &mr) ==
+                     N4M_ERR_INVALID_ARGUMENT);
+    N4M_TEST_REQUIRE(mr == nullptr);
     n4m_context_destroy(ctx);
 }
 
@@ -635,6 +690,7 @@ void register_preprocessing_feature_selection_tests(n4m_testing::Runner& r) {
     r.run("pp_flex_svd_parity", verify_flex_svd_parity);
     r.run("pp_flex_svd_refit",  test_flex_svd_refit_replaces_state);
     r.run("superseded_selector_symbols_refuse", test_superseded_selector_symbols_refuse);
+    r.run("iriv_select_v2", test_iriv_select_v2);
     r.run("spa_selection_v2", test_spa_selection_v2);
     r.run("itoolbox_interval_selectors", test_itoolbox_interval_selectors);
     r.run("plsvarsel_selectors_v2", test_plsvarsel_selectors_v2);

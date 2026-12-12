@@ -1407,15 +1407,14 @@ qualified runtime is the pinned reference interpreter (Python 3.11.14, NumPy 1.2
 1.4.2, `parity/environments/env-py-sklearn-1.4`) with the SDK's own dependencies overlaid by symlink, the pyswarms
 distribution symlinked beside it and the auswahl checkout on `PYTHONPATH`; nothing is installed.
 
-**Private ports are controls, not owed third parties.** `iriv_numpy_port` is a NumPy port
-defined in `benchmarks/parity_timing/registry.py`: no installable package carries its name and its version is a
-literal of the registry class. The release matrix (`PRIVATE_PORTS` in `scripts/sdk_release_matrix.py`) therefore
-neither requires them nor credits them as a third party. Their rows stay in the composition and the matrix lists
-them under `private_ports` with their scope count. Only the ports named there are set apart, and a test confirms
-from the code that each is defined in this repository. The class docstrings say both sides of the parity gate call
-the same function; the code does not support that, and on the four SDK scopes the ports select different columns
-from the binding, the canonical policy and stock libPLS. The set-aside rests on the port being private, not on
-circular agreement.
+**Private ports are controls, not owed third parties.** A private port (for example `sgpls_numpy_port`) is a
+NumPy implementation defined in `benchmarks/parity_timing/registry.py`: no installable package carries its name and
+its version is a literal of the registry class. The release matrix (`PRIVATE_PORTS` in
+`scripts/sdk_release_matrix.py`) therefore neither requires them nor credits them as a third party. Their rows stay
+in the composition and the matrix lists them under `private_ports` with their scope count. Only the ports named
+there are set apart, and a test confirms from the code that each is defined in this repository. The set-aside rests
+on the port being private, not on agreement with the binding. The former `iriv_numpy_port` was retired when
+`selection.iriv` adopted libPLS 1.95 `iriv.m`, which is now its primary reference.
 
 **Run parameters.** Archives written before this protocol carry the registry cell's `n_samples` and `n_features`
 (for example 200 and 40) in third-party recipes. No adapter reads them and the sealed bytes are replayed
