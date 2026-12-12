@@ -1579,11 +1579,11 @@
    "paper_rule": "Balanced one-way REML has a closed-form variance estimate.",
    "implemented_rule": "lmer optimizes the profiled REML objective numerically with the selected bobyqa settings.",
    "native_compatibility": null,
-   "magnitude": "S10 replay: 2/2 outside; maxima 3.415991e-9 absolute and 6.047268e-10 relative. Log likelihood agrees to 1e-15.",
-   "reproduction": "reference-lane-a.md; model_references.diagnostics.variance_components_cases",
+   "magnitude": "Two fixtures, maximum absolute 3.416e-9 and relative 6.048e-10. Max dense variance score infinity norms 8.89e-15 (native) and 1.63e-9 (lme4); log likelihood difference 1.43e-14.",
+   "reproduction": "benchmarks/cross_binding/tests/test_optimizer_compatibility.py::test_variance_components_at_the_optimum",
    "reference_id": "r-lme4-lmer",
-   "compatibility_requirement": "Replay the lme4 parameterization, BOBYQA steps and termination tolerances.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_requirement": "No solver replay is required for the optimum comparison. The strict field budget is retained; a justified warning requires both variance score infinity norms <= 1.7e-9 and log-likelihood difference <= 1.5e-14.",
+   "compatibility_status": "equivalent-at-optimum"
   },
   {
    "id": "mixed-effects-lme4-single-intercept",

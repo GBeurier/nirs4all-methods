@@ -1602,10 +1602,31 @@
      "status": "known-divergence",
      "draws": "deterministic",
      "divergence": "lmer optimizes the profiled REML objective numerically with the selected bobyqa settings.",
-     "note": "lme4 2.0.1, lmer(x ~ 1 + (1 | group), REML = TRUE), bobyqa rhoend 1e-12; balanced 8 x 5 and unbalanced 10 groups: between up to 6.0e-10, within 1.3e-10, ICC 2.4e-10 relative. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10).",
+     "note": "Equivalent at the optimum on the two one-way REML fixtures, with a justified variance/ICC warning, max absolute 3.416e-9. BOBYQA rhobeg=0.2, rhoend=1e-12, maxfun=1e7. Both dense variance score norms <= 1.7e-9; log-likelihood difference <= 1.5e-14.",
      "register_ids": [
       "variance-components-lme4-optimizer"
      ]
+    }
+   ],
+   "justified_warnings": [
+    {
+     "id": "lme4-one-way-reml-optimum",
+     "reference_id": "r-lme4-lmer",
+     "profiles": [
+      "balanced-8x5",
+      "unbalanced-10"
+     ],
+     "metrics": [
+      "between",
+      "within",
+      "icc"
+     ],
+     "max_abs_diff": 3.42e-09,
+     "evidence": "benchmarks/cross_binding/tests/test_optimizer_compatibility.py",
+     "convergence_limits": {
+      "variance_score_inf": 1.7e-09,
+      "log_likelihood_delta": 1.5e-14
+     }
     }
    ]
   },

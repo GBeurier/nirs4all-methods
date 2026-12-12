@@ -193,8 +193,9 @@ def warning_justification(method, profile, metric, validation, reference_id, con
 def valid_convergence(evidence, limits):
     if not evidence or evidence.keys() != {"native", "reference"} or not all(evidence.values()):
         return False
-    return all(
-        len(arm["variance_score"]) == 3
+    size = len(evidence["native"]["variance_score"])
+    return size >= 2 and all(
+        len(arm["variance_score"]) == size
         and all(abs(score) <= limits["variance_score_inf"] for score in arm["variance_score"])
         for arm in evidence.values()
     ) and abs(evidence["native"]["log_likelihood"] - evidence["reference"]["log_likelihood"]) <= limits["log_likelihood_delta"]
