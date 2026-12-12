@@ -213,7 +213,7 @@ def main() -> int:
                 if not np.allclose(axis, output["axis"], rtol=5e-12, atol=0):
                     rows.append({**row, "status": "error", "reason": "The fitted coordinates differ"})
                     continue
-            actual = actual.astype(output["dtype"]).astype(np.float64)
+            actual = actual.astype(np.float64)
             if actual.shape != wanted.shape:
                 rows.append(
                     {

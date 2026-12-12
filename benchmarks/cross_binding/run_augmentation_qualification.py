@@ -351,7 +351,7 @@ def direct_augmentation(scenario: str, inputs: dict, recipe: dict) -> tuple[dict
         values = operator.transform(x)
     else:
         values = operator.fit(x, fit["y"]).transform(x)
-    values = np.asarray(values, dtype=fit["x_dtype"])
+    values = np.asarray(values, dtype=np.float64)
     elapsed = (perf_counter() - started) * 1000
     return augmentation_output(inputs, values), elapsed
 
@@ -363,7 +363,7 @@ def augmentation_output(inputs, values):
     rows = size + len(inputs["evaluate"]["x"])
     output = spectra(
         [f"sample:{rows + i}" for i in range(size)],
-        fit["axis"], np.asarray(values, dtype=fit["x_dtype"]), "Calibration input spectral axis",
+        fit["axis"], np.asarray(values, dtype=np.float64), "Calibration input spectral axis",
     )
     output.update(axis_unit=fit["axis_unit"], partition="generated_calibration", origin_ids=fit["sample_ids"],
                   origin_sample_indices=list(range(size)), y=fit["y"])

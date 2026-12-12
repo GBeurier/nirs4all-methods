@@ -230,7 +230,7 @@ def prepared_spectral(inputs, recipe):
                 np.argmax(np.abs(scores), axis=0), np.arange(scores.shape[1])
             ]
             values = values * np.copysign(1, peaks)
-        values = np.asarray(values, dtype=query.get("x_dtype", "float32"))
+        values = np.asarray(values, dtype=np.float64)
         if kind in POSITIONAL_OUTPUT_UNITS:
             return positional_output(kind, query["sample_ids"], values)
         axis = node["params"].get("target_wavelengths", query["axis"])
@@ -494,7 +494,7 @@ def octave_beads_clock(args, query):
                         "The reference BEADS operation did not report every repeated clock"
                     )
                 runtime["Octave"] = observed["version"]
-                values = np.asarray(observed["values"], dtype=query["x_dtype"])
+                values = np.asarray(observed["values"], dtype=np.float64)
                 output = spectra(
                     query["sample_ids"],
                     query["axis"],

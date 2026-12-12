@@ -207,7 +207,7 @@ def native_augmentation(scope, inputs, recipe, build, *, direct_only=False):
     output = spectra(
         [f"sample:{start + i}" for i in range(len(x))],
         wavelengths,
-        np.asarray(values, dtype=fit["x_dtype"]),
+        np.asarray(values, dtype=np.float64),
         "Calibration input spectral axis",
     )
     output.update(
@@ -285,7 +285,7 @@ def native_transform(scope, inputs, recipe, build, *, direct_only=False):
         session=build.get("operator_session"),
     )
     values, output_axis = values if resampler else (values, query["axis"])
-    values = np.asarray(values, dtype=query.get("x_dtype", "float32"))
+    values = np.asarray(values, dtype=np.float64)
     if output_kind in POSITIONAL_OUTPUT_UNITS:
         output = positional_output(output_kind, query["sample_ids"], values)
     else:

@@ -250,7 +250,7 @@ def cli_case(args, scope, inputs, recipes, r_item, reference_runtime, request_r)
         return positional_output(
             "positional_features",
             query["sample_ids"],
-            np.asarray(values, dtype=query["x_dtype"]),
+            np.asarray(values, dtype=np.float64),
         )
 
     def project(columns):

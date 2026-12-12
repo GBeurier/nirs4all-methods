@@ -85,7 +85,7 @@ def direct_transform(inputs: dict, recipe: dict, *, clock_function=None) -> tupl
         )
         values = estimator.fit(x_train, target).transform(x_eval)
     elapsed_ms = (perf_counter() - started) * 1000
-    values = np.asarray(values, dtype=query.get("x_dtype", "float32"))
+    values = np.asarray(values, dtype=np.float64)
     if output_kind in POSITIONAL_OUTPUT_UNITS:
         return positional_output(output_kind, query["sample_ids"], values), elapsed_ms
     axis = transform["params"].get("target_wavelengths", query["axis"])

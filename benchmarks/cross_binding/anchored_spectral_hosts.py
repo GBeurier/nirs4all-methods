@@ -243,17 +243,17 @@ def merge_hosts(scopes, cli, sdk, octave, variants=()):
             if not native or not ("axis" in native["output"] or family == "python"):
                 continue
             anchor = native["output"]
-            dtype = anchor.get("dtype", "float64")
             if "output" not in run:
                 values = (
                     run.pop("values")
-                    .astype(dtype)
+                    .astype(np.float64)
                     .reshape(np.asarray(anchor["values"]).shape)
                 )
-                run["output"] = {**anchor, "values": values.tolist()}
+                run["output"] = {**anchor, "values": values.tolist(), "dtype": "float64"}
             elif "axis" in anchor:
                 output = run["output"]
-                output["values"] = np.asarray(output["values"], dtype=dtype).tolist()
+                output["values"] = np.asarray(output["values"], dtype=np.float64).tolist()
+                output["dtype"] = "float64"
                 if case["method"] == "preprocessing.resampling.axis_unit_conversion":
                     # The campaign records physical coordinates to twelve significant digits.
                     axis, expected = (np.asarray(item["axis"]) for item in (output, anchor))
