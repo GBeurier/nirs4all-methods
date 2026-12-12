@@ -66,10 +66,4 @@ No published implementation verified for this native split contract. The SPXY.py
 
 ---
 
----
-
----
-
----
-
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

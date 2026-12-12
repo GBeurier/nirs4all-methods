@@ -71,10 +71,4 @@ No published implementation verified.
 
 ---
 
----
-
----
-
----
-
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

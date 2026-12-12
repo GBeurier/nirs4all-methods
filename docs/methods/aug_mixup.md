@@ -74,10 +74,4 @@ atol 1e-12 + rtol 1e-10 elementwise; row indices compare exactly.
 
 ---
 
----
-
----
-
----
-
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

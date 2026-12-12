@@ -73,10 +73,4 @@ atol 1e-12 + rtol 1e-10 (the reference-model equivalence budget).
 
 ---
 
----
-
----
-
----
-
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)
