@@ -133,6 +133,7 @@ void resize_fill(std::vector<double>& values, std::size_t n, double fill) {
     ::n4m::core::Context& ctx,
     const n4m_matrix_view_t& X,
     bool standardize,
+    ::n4m::core::MbBlockWeight weighting,
     const std::int64_t* block_sizes,
     std::size_t n_blocks,
     std::vector<double>& transformed,
@@ -171,11 +172,11 @@ void resize_fill(std::vector<double>& values, std::size_t n, double fill) {
     resize_fill(block_weights, n_blocks, 1.0);
 
     std::size_t start = 0;
+    using ::n4m::core::MbBlockWeight;
     for (std::size_t block = 0; block < n_blocks; ++block) {
         const auto width = static_cast<std::size_t>(block_sizes[block]);
         const std::size_t stop = start + width;
-        const double block_weight = 1.0 / std::sqrt(static_cast<double>(width));
-        block_weights[block] = block_weight;
+        double block_sumsq = 0.0;
         for (std::size_t col = start; col < stop; ++col) {
             double sum = 0.0;
             for (std::size_t row = 0; row < rows; ++row) {
@@ -198,11 +199,27 @@ void resize_fill(std::vector<double>& values, std::size_t n, double fill) {
                                   std::sqrt(sumsq / static_cast<double>(rows - 1U)))
                             : 1.0;
             x_scale[col] = scale;
-            feature_weights[col] = block_weight;
+            block_sumsq += sumsq / (scale * scale);
             for (std::size_t row = 0; row < rows; ++row) {
                 transformed[idx(row, cols, col)] =
-                    (read_float(X, row, col) - mean) / scale * block_weight;
+                    (read_float(X, row, col) - mean) / scale;
             }
+        }
+        double divisor = 1.0;
+        if (weighting == MbBlockWeight::sqrt_width) divisor = std::sqrt(static_cast<double>(width));
+        if (weighting == MbBlockWeight::sum_squares) divisor = block_sumsq;
+        if (weighting == MbBlockWeight::uniform_inertia)
+            divisor = std::sqrt(block_sumsq * (static_cast<double>(n_blocks) / rows));
+        if (!(divisor > 0.0) || !std::isfinite(divisor)) {
+            ctx.set_errorf("MB-PLS block %zu has undefined scaling", block + 1);
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
+        const double block_weight = 1.0 / divisor;
+        block_weights[block] = block_weight;
+        for (std::size_t col = start; col < stop; ++col) {
+            feature_weights[col] = block_weight;
+            for (std::size_t row = 0; row < rows; ++row)
+                transformed[idx(row, cols, col)] *= block_weight;
         }
         start = stop;
     }
@@ -220,11 +237,12 @@ void resize_fill(std::vector<double>& values, std::size_t n, double fill) {
     const n4m_matrix_view_t& Y,
     const std::int64_t* block_sizes,
     std::size_t n_blocks,
-    ::n4m::core::MbPlsResult& out) {
+    ::n4m::core::MbPlsResult& out,
+    ::n4m::core::MbBlockWeight weighting) {
     std::vector<double> transformed;
     std::vector<double> feature_weights;
     n4m_status_t status = transform_blocks(
-        ctx, X, cfg.scale_x != 0, block_sizes, n_blocks,
+        ctx, X, cfg.scale_x != 0, weighting, block_sizes, n_blocks,
         transformed, out.x_mean, out.x_scale,
         feature_weights, out.block_weights);
     if (status != N4M_OK) {
@@ -308,7 +326,8 @@ n4m_status_t fit_predict_mb_pls(Context& ctx,
                                 const n4m_matrix_view_t& Y,
                                 const std::int64_t* block_sizes,
                                 std::size_t n_blocks,
-                                MbPlsResult& out) {
+                                MbPlsResult& out,
+                                MbBlockWeight weighting) {
     try {
         out = MbPlsResult{};
         if (block_sizes == nullptr || n_blocks == 0) {
@@ -346,7 +365,7 @@ n4m_status_t fit_predict_mb_pls(Context& ctx,
             return N4M_ERR_INVALID_ARGUMENT;
         }
 
-        status = fit_predict_block_scaled(ctx, cfg, X, Y, block_sizes, n_blocks, out);
+        status = fit_predict_block_scaled(ctx, cfg, X, Y, block_sizes, n_blocks, out, weighting);
         if (status != N4M_OK) {
             out = MbPlsResult{};
             return status;

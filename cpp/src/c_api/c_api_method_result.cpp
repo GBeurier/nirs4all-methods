@@ -3448,13 +3448,16 @@ N4M_API n4m_status_t n4m_estimators_kernel_pls_fit(
  * §17 — ABI shims for internal-only core algos closing the parity-gate gap
  * ==========================================================================*/
 
-N4M_API n4m_status_t n4m_estimators_mb_pls_fit(
+}  // extern "C"
+
+n4m_status_t n4m::core::mb_pls_result(
     n4m_context_t* ctx,
     const n4m_config_t* cfg,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
     const int64_t* block_sizes,
     int64_t n_blocks,
+    MbBlockWeight weighting,
     n4m_method_result_t** out_result) {
     if (out_result == nullptr) return N4M_ERR_NULL_POINTER;
     *out_result = nullptr;
@@ -3471,7 +3474,7 @@ N4M_API n4m_status_t n4m_estimators_mb_pls_fit(
         ::n4m::core::MbPlsResult res;
         const n4m_status_t status = ::n4m::core::fit_predict_mb_pls(
             *as_core(ctx), *as_core(cfg), *X, *Y,
-            block_sizes, static_cast<std::size_t>(n_blocks), res);
+            block_sizes, static_cast<std::size_t>(n_blocks), res, weighting);
         if (status != N4M_OK) return status;
 
         auto handle = std::make_unique<n4m_method_result_s>();
@@ -3509,6 +3512,16 @@ N4M_API n4m_status_t n4m_estimators_mb_pls_fit(
         set_error(ctx, "internal error in n4m_estimators_mb_pls_fit");
         return N4M_ERR_INTERNAL;
     }
+}
+
+extern "C" {
+
+N4M_API n4m_status_t n4m_estimators_mb_pls_fit(
+    n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y, const int64_t* block_sizes, int64_t n_blocks,
+    n4m_method_result_t** out_result) {
+    return n4m::core::mb_pls_result(
+        ctx, cfg, X, Y, block_sizes, n_blocks, n4m::core::MbBlockWeight::sqrt_width, out_result);
 }
 
 N4M_API n4m_status_t n4m_estimators_lw_pls_fit(

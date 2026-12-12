@@ -357,7 +357,7 @@ n4m_random_subspace_pls(n_components = 2L, n_estimators = 50L, features_per_subs
 n4m_pls_cox(n_components = 2L, max_iter = 50L, tol = 1e-10)
 n4m_pls_glm(n_components = 2L, family = "gaussian", max_iter = 25L, tol = 1e-08)
 n4m_lw_pls(n_components = 2L, n_neighbors = NULL, mode = "weighted")
-n4m_mb_pls(n_components = 2L)
+n4m_mb_pls(n_components = 2L, block_weighting = "sqrt_width", solver = "nipals")
 n4m_mb_pls_standardized_simpls(n_components = 2L)
 n4m_mir_pls(n_components = 2L)
 n4m_o2pls(n_predictive = 2L, n_x_orthogonal = 1L, n_y_orthogonal = 1L)
@@ -540,6 +540,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{batch_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{beta}{Native parameter (double); defaults come from the n4m manifest.}
 \item{block_scaling}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{block_weighting}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{bound_water_shift}{Native parameter (double); defaults come from the n4m manifest.}
 \item{bounds_error}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{branch_kinds}{Native parameter (int_array); defaults come from the n4m manifest.}

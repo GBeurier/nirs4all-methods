@@ -3772,6 +3772,10 @@ NativeMethod.register("models.local.lw_pls", LWPLS);
 export interface MBPLSParams {
     /** Default 2. */
     n_components?: number;
+    /** Default "sqrt_width". */
+    block_weighting?: "sqrt_width" | "none" | "sum_squares" | "uniform_inertia";
+    /** Default "nipals". */
+    solver?: "nipals" | "simpls";
 }
 
 /** Native `models.multiblock.mb_pls` (regressor). Required fit inputs: blocks. */
@@ -3779,6 +3783,8 @@ export class MBPLS extends NativeEstimator implements Regressor {
     readonly methodId = "models.multiblock.mb_pls";
     readonly paramTypes = {
         n_components: "int",
+        block_weighting: "enum",
+        solver: "enum",
     } as const;
 
     constructor(params: MBPLSParams = {}) {

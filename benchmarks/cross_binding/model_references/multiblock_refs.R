@@ -30,17 +30,18 @@ if (p$kind %in% c("mbpls", "rosa", "sopls")) {
 
 if (p$kind == "mbpls") {
   standardized <- isTRUE(p$standardized)
+  block_scale <- if (is.null(p$block_scale)) "sqrtnvar" else p$block_scale
   # The package default for the unscaled profile is blockScale = "sqrtnvar" and
   # pls::plsr's kernelpls; the standardized profile uses scale = TRUE and simpls.
   fit <- if (standardized) {
     multiblock::mbpls(X = split_blocks(X), Y = Y, ncomp = ncomp, scale = TRUE,
-                      blockScale = "sqrtnvar", method = "simpls")
+                      blockScale = block_scale, method = "simpls")
   } else if (!is.null(p$method)) {
     multiblock::mbpls(X = split_blocks(X), Y = Y, ncomp = ncomp, scale = FALSE,
-                      blockScale = "sqrtnvar", method = p$method)
+                      blockScale = block_scale, method = p$method)
   } else {
     multiblock::mbpls(X = split_blocks(X), Y = Y, ncomp = ncomp, scale = FALSE,
-                      blockScale = "sqrtnvar")
+                      blockScale = block_scale)
   }
   # predict.mbpls recentres a new batch; apply the calibration preprocessing and
   # the fitted coefficients instead.
@@ -48,7 +49,9 @@ if (p$kind == "mbpls") {
     calibrated <- scale(training, scale = standardized)
     heldout <- sweep(heldout, 2L, attr(calibrated, "scaled:center"))
     if (standardized) heldout <- sweep(heldout, 2L, attr(calibrated, "scaled:scale"), "/")
-    heldout / sqrt(ncol(training))
+    divisor <- switch(block_scale, sqrtnvar = sqrt(ncol(training)),
+                      ssq = sum(calibrated^2), none = 1)
+    heldout / divisor
   }, split_blocks(X), split_blocks(Xt))
   coefficients <- matrix(fit$coefficients[, , ncomp], nrow = ncol(X))
   prediction <- sweep(sweep(do.call(cbind, transformed), 2L, fit$Xmeans) %*% coefficients,

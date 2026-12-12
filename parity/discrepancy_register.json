@@ -1525,13 +1525,15 @@
    "announced": true,
    "announcement": "multiblock mbpls help, Arguments (blockScale) and Details. https://search.r-project.org/CRAN/refmans/multiblock/html/mbpls.html",
    "paper_rule": "The qualified hierarchical PLS fit scales each block by the square root of its column count.",
-   "implemented_rule": "The historical covariance adapter uses a distinct multiblock weighting and score map. The package's sqrtnvar calibration-centered profile is already primary.",
-   "native_compatibility": null,
-   "magnitude": "Published campaign relative RMSE: 0.00562768 on tall seed 7001 with one component and 0.08656730 on wide seed 7007 with two components, in both modes. Raw absolute extrema are unavailable in that sealed campaign.",
-   "reproduction": "docs/benchmarks/anchored-campaign.json.gz: mb_pls_equal-tall-normal-seed7001-components1-libraries-v1 and mb_pls_equal-wide-student_t-seed7007-components2-libraries-v1",
+   "implemented_rule": "The historical adapter uses scale=FALSE, blockScale=none and method=simpls with held-out coefficients evaluated after calibration centering. The package defaults use sqrt-width weighting and kernel PLS.",
+   "native_compatibility": {
+    "block_weighting": "none",
+    "solver": "simpls"
+   },
+   "magnitude": "The two historical seed/shape fixtures pass. Four total cells including the stock ssq option pass with maximum absolute 1.78e-14 and relative 5.01e-13.",
+   "reproduction": "benchmarks/cross_binding/model_references/multiblock.py::mb_pls_block_weight_cases",
    "reference_id": "r-multiblock-mbpls-covariance",
-   "compatibility_requirement": "Record the original adapter's full option map and replay its block-weighting and prediction policy.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_status": "reproducible"
   },
   {
    "id": "mbpls-ade4-uniform-inertia",
@@ -1550,12 +1552,14 @@
    "announcement": "ade4 mbpls help, Arguments (option and scale) and Details. https://search.r-project.org/CRAN/refmans/ade4/html/mbpls.html",
    "paper_rule": "The equal-width native role divides each block by the root of its number of columns.",
    "implemented_rule": "The uniform option divides each block by the root of its inertia and uses its covariance block formulation.",
-   "native_compatibility": null,
-   "magnitude": "S10 unscaled held-out replay: 4/4 outside; maxima 0.530164 absolute and 2.592518 relative. Standardized one-response shared domain max 2.7e-13 in the separate standardized role.",
+   "native_compatibility": {
+    "block_weighting": "uniform_inertia",
+    "solver": "nipals"
+   },
+   "magnitude": "All four unscaled, one- and two-response held-out cells pass with maximum absolute 8.10e-13 and relative 4.32e-12.",
    "reproduction": "benchmarks/cross_binding/model_references/multiblock.py::mb_pls_cases; reference-lane-a.md",
    "reference_id": "r-ade4",
-   "compatibility_requirement": "Add an inertia-weighted block fit and qualify held-out covariance block predictions, including multiple responses.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_status": "reproducible"
   },
   {
    "id": "variance-components-lme4-optimizer",

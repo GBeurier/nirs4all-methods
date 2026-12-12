@@ -2072,12 +2072,18 @@
       "multiblock::mbpls (covariance)"
      ],
      "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "The historical covariance adapter uses a distinct multiblock weighting and score map. The package's sqrtnvar calibration-centered profile is already primary.",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
      "register_ids": [
       "mbpls-multiblock-covariance-scaling"
-     ]
+     ],
+     "version": "0.8.10",
+     "native_compatibility": {
+      "block_weighting": "none or sum_squares",
+      "solver": "simpls"
+     },
+     "domain": "Calibration-centered predictions with scale=FALSE and stock blockScale=none or ssq. The native profile matches held-out predictions from fitted coefficients.",
+     "note": "Both archived seed and shape pairs pass with both weighting options, max absolute 1.78e-14."
     },
     {
      "id": "python-mbpls",
@@ -2095,13 +2101,17 @@
      "implementation": "ade4::mbpls",
      "match": [],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "divergence": "The uniform option divides each block by the root of its inertia and uses its covariance block formulation.",
-     "note": "Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10).",
+     "note": "Four strict cells pass; maximum absolute 8.10e-13, relative 4.32e-12.",
      "register_ids": [
       "mbpls-ade4-uniform-inertia"
-     ]
+     ],
+     "version": "1.7-24",
+     "native_compatibility": {
+      "block_weighting": "uniform_inertia"
+     },
+     "domain": "Unscaled columns and uniform row weights, matched block inertia and held-out predictions from coefficients. Measured on one and two responses."
     },
     {
      "id": "r-mbanalysis",

@@ -18,6 +18,7 @@ from benchmarks.cross_binding.model_references.common import (
     run_r,
     spectra,
 )
+from benchmarks.cross_binding.qualification_scenarios import Scenario, generate
 
 BLOCKS = [8, 8, 8]
 STANDARDIZED_PRIMARY = "r-r-multiblock-mbpls-with-calibration-only-scaling-and-sqrtn"
@@ -165,9 +166,13 @@ def mb_pls_cases():
                     lambda X=X, Y=Y, Xt=Xt, j=job, s=standardized: r_multiblock(
                         X, Y, Xt, kind="ade4", standardized=s, **j
                     ),
-                    native,
+                    native if standardized else (
+                        lambda p=params, X=X, Y=Y, Xt=Xt: native_predict(
+                            "MBPLS", {**p, "block_weighting": "uniform_inertia"}, X, Y, Xt
+                        )
+                    ),
                     keys,
-                    params,
+                    params if standardized else {**params, "block_weighting": "uniform_inertia"},
                     note
                     + f"option='uniform', scale={standardized}; held-out rows centred (and scaled) on "
                     "the calibration columns and divided by the block inertia root",
@@ -188,6 +193,39 @@ def mb_pls_cases():
                     + f"scale=scale.block={standardized} (columns to unit variance, blocks to unit "
                     "inertia), scale.Y=FALSE",
                 )
+
+
+def mb_pls_block_weight_cases():
+    method = "models.multiblock.mb_pls"
+    for shape, rows, features, distribution, seed, ncomp, nblocks in (
+        ("tall", 72, 12, "normal", 7001, 1, 2),
+        ("wide", 48, 64, "student_t", 7007, 2, 3),
+    ):
+        scenario = f"mb_pls_equal-{shape}-{distribution}-seed{seed}-components{ncomp}-libraries-v1"
+        data = generate(Scenario(scenario, "mb_pls", rows, features, 1, ncomp, distribution, seed))
+        x, y, query = (data[key].astype(np.float32).astype(np.float64)
+                       for key in ("x_train", "y_train", "x_eval"))
+        width, tail = divmod(features, nblocks)
+        sizes = [width] * (nblocks - 1) + [width + tail]
+        for weight, stock in (("none", "none"), ("sum_squares", "ssq")):
+            options = {"n_components": ncomp, "block_weighting": weight, "solver": "simpls"}
+            yield Case(
+                method,
+                "r-multiblock-mbpls-covariance",
+                "secondary",
+                f"R multiblock::mbpls (blockScale='{stock}', method='simpls')",
+                f"{scenario}-{weight}",
+                lambda x=x, y=y, query=query, k=ncomp, sizes=sizes, stock=stock: r_multiblock(
+                    x, y, query, kind="mbpls", standardized=False, ncomp=k,
+                    blocks=sizes, block_scale=stock, method="simpls",
+                ),
+                lambda x=x, y=y, query=query, sizes=sizes, p=options: native_predict(
+                    "MBPLS", p, x, y, query, sizes=sizes,
+                ),
+                {"predictions": "predictions"},
+                {**options, "blocks": sizes},
+                "Calibrate block centering and weighting and apply fitted stock coefficients to the query.",
+            )
 
 
 def rosa_cases():
@@ -377,6 +415,7 @@ def o2pls_cases():
 
 def cases():
     yield from mb_pls_cases()
+    yield from mb_pls_block_weight_cases()
     yield from rosa_cases()
     yield from sopls_cases()
     yield from o2pls_cases()

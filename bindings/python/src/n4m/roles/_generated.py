@@ -3294,14 +3294,32 @@ class MBPLS(NativeRegressor):
     _method_id = "models.multiblock.mb_pls"
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
+        "block_weighting": "enum",
+        "solver": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "block_weighting": (
+            "sqrt_width",
+            "none",
+            "sum_squares",
+            "uniform_inertia",
+        ),
+        "solver": (
+            "nipals",
+            "simpls",
+        ),
     }
 
     def __init__(
         self,
         *,
         n_components=2,
+        block_weighting="sqrt_width",
+        solver="nipals",
     ) -> None:
         self.n_components = n_components
+        self.block_weighting = block_weighting
+        self.solver = solver
 
 
 class MBPLSStandardizedSIMPLS(NativeRegressor):

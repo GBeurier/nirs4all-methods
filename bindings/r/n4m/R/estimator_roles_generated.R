@@ -1134,8 +1134,8 @@ n4m_lw_pls <- function(n_components = 2L, n_neighbors = NULL, mode = "weighted")
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_mb_pls <- function(n_components = 2L) {
-  .n4m_estimator("models.multiblock.mb_pls", c("regressor"), list(n_components = n_components))
+n4m_mb_pls <- function(n_components = 2L, block_weighting = "sqrt_width", solver = "nipals") {
+  .n4m_estimator("models.multiblock.mb_pls", c("regressor"), list(n_components = n_components, block_weighting = block_weighting, solver = solver))
 }
 
 #' @rdname n4m_estimator_role_constructors

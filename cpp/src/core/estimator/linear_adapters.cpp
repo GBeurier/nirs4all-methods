@@ -19,6 +19,8 @@
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/spec.hpp"
 #include "core/estimator/state_io.hpp"
+#include "core/extra_pls.hpp"
+#include "core/mb_pls.hpp"
 #include "core/model.hpp"
 
 namespace n4m::estimator {
@@ -519,14 +521,17 @@ std::unique_ptr<Adapter> make_affine_mb_pls(const MethodSpec& spec) {
     const bool standardized =
         std::strcmp(spec.method_id, "models.multiblock.mb_pls_standardized_simpls") == 0;
     return affine(
-        [](auto ctx, auto cfg, const Params&, const FitInputs& in, auto out) {
-            return n4m_estimators_mb_pls_fit(ctx, cfg, in.X, in.Y, in.block_sizes, in.n_blocks,
-                                             out);
+        [standardized](auto ctx, auto cfg, const Params& p, const FitInputs& in, auto out) {
+            const auto weight = standardized ? core::MbBlockWeight::sqrt_width
+                : static_cast<core::MbBlockWeight>(p.get_int("block_weighting"));
+            return core::mb_pls_result(
+                ctx, cfg, in.X, in.Y, in.block_sizes, in.n_blocks, weight, out);
         },
-        [standardized](const Params&, n4m_config_t* cfg) {
+        [standardized](const Params& p, n4m_config_t* cfg) {
             const n4m_status_t st = n4m_config_set_scale_x(cfg, standardized ? 1 : 0);
-            if (st != N4M_OK || !standardized) return st;
-            return n4m_config_set_solver(cfg, N4M_SOLVER_SIMPLS);
+            if (st != N4M_OK) return st;
+            return n4m_config_set_solver(
+                cfg, standardized || p.get_int("solver") == 1 ? N4M_SOLVER_SIMPLS : N4M_SOLVER_NIPALS);
         });
 }
 

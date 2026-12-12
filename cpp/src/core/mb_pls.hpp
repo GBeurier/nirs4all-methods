@@ -15,6 +15,8 @@
 
 namespace n4m::core {
 
+enum class MbBlockWeight { sqrt_width, none, sum_squares, uniform_inertia };
+
 struct MbPlsResult {
     std::int64_t n_samples{0};
     std::int32_t n_features{0};
@@ -37,6 +39,12 @@ struct MbPlsResult {
     const n4m_matrix_view_t& Y,
     const std::int64_t* block_sizes,
     std::size_t n_blocks,
-    MbPlsResult& out);
+    MbPlsResult& out,
+    MbBlockWeight weighting = MbBlockWeight::sqrt_width);
+
+[[nodiscard]] n4m_status_t mb_pls_result(
+    n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y, const std::int64_t* block_sizes, std::int64_t n_blocks,
+    MbBlockWeight weighting, n4m_method_result_t** out);
 
 }  // namespace n4m::core
