@@ -1,6 +1,5 @@
 """The native scatter corrections against their published implementations (R prospectr, pls, EMSC)."""
 
-import numpy as np
 import pytest
 
 from benchmarks.cross_binding.published_references import runtime, scatter
@@ -53,33 +52,12 @@ def test_msc_matches_pls_msc(scenario):
 
 
 @_requires("EMSC", "jsonlite")
-@pytest.mark.xfail(
-    strict=True,
-    reason="The native EMSC basis is [reference, lambda..lambda^d] without a constant term; EMSC::EMSC_model always "
-    "includes the constant (Martens and Stark 1991). Reproduction: pls-normal-tall-v1, degree 2, max abs difference 39.6.",
-)
-def test_emsc_matches_the_emsc_package():
-    fit, evaluate = scenario_data("pls-normal-tall-v1")
+@pytest.mark.parametrize("degree", [1, 2, 3, 4, 5])
+@pytest.mark.parametrize("scenario", SCENARIO_IDS)
+def test_emsc_matches_the_emsc_package(scenario, degree):
+    fit, evaluate = scenario_data(scenario)
     agreement = runtime.compare(
-        scatter.native_emsc(fit, evaluate),
-        scatter.emsc_package(fit, evaluate).outputs["corrected"],
+        scatter.native_emsc(fit, evaluate, degree=degree),
+        scatter.emsc_package(fit, evaluate, degree=degree).outputs["corrected"],
     )
     assert agreement.within_budget, agreement
-
-
-@_requires("EMSC", "jsonlite")
-def test_emsc_difference_is_the_constant_term():
-    """A least-squares replica with the constant reproduces the package; without it, the native."""
-    fit, evaluate = scenario_data("pls-reflectance-wide-v1")
-    reference = fit.mean(axis=0)
-    axis = np.arange(fit.shape[1], dtype=np.float64)
-
-    def emsc(extra):
-        design = np.column_stack([reference, *extra, axis, axis**2])
-        coefficients = np.linalg.lstsq(design, evaluate.T, rcond=None)[0]
-        nuisance = design[:, 1:] @ coefficients[1:]
-        return ((evaluate.T - nuisance) / coefficients[0]).T
-
-    package = scatter.emsc_package(fit, evaluate).outputs["corrected"]
-    assert runtime.compare(emsc([np.ones_like(axis)]), package).max_abs < 1e-8
-    assert runtime.compare(emsc([]), scatter.native_emsc(fit, evaluate)).max_abs < 1e-8

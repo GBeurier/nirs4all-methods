@@ -148,21 +148,23 @@ void test_msc_reference_roundtrip() {
 }
 
 void test_emsc_smoke() {
-    double X[12] = {
-        1.0, 2.0, 3.0, 4.0,
-        1.5, 2.5, 3.5, 4.5,
-        2.0, 3.0, 4.0, 5.0,
+    /* The mean spectrum must not be a quadratic in the channel index, or the
+     * EMSC basis [reference, 1, t, t^2] is rank deficient. */
+    double X[15] = {
+        1.0, 2.0, 1.5, 4.0, 3.0,
+        1.5, 2.5, 2.0, 4.5, 3.4,
+        2.0, 3.2, 2.4, 5.0, 4.1,
     };
-    double Y[12] = {0};
+    double Y[15] = {0};
     n4m_pp_emsc_handle_t* h = nullptr;
     N4M_TEST_REQUIRE(n4m_transform_emsc_create(&h, /*degree=*/2) == N4M_OK);
     N4M_TEST_REQUIRE(h != nullptr);
 
-    n4m_matrix_view_t Xv = make_rowmajor_view(X, 3, 4);
+    n4m_matrix_view_t Xv = make_rowmajor_view(X, 3, 5);
     N4M_TEST_REQUIRE(n4m_transform_emsc_fit(h, Xv) == N4M_OK);
-    n4m_matrix_view_t Yv = make_rowmajor_view(Y, 3, 4);
+    n4m_matrix_view_t Yv = make_rowmajor_view(Y, 3, 5);
     N4M_TEST_REQUIRE(n4m_transform_emsc_transform(h, Xv, Yv) == N4M_OK);
-    for (int k = 0; k < 12; ++k) {
+    for (int k = 0; k < 15; ++k) {
         N4M_TEST_REQUIRE(std::isfinite(Y[k]));
     }
     n4m_transform_emsc_destroy(h);
@@ -386,16 +388,11 @@ void verify_emsc_parity() {
         n4m_matrix_view_t Yv = make_rowmajor_view(out.data(),
                                                    fx.rows, fx.cols);
         N4M_TEST_REQUIRE(n4m_transform_emsc_transform(h, Xv, Yv) == N4M_OK);
-        /* EMSC parity is bounded by the LAPACK gelsd (SVD-based) vs our
-         * Householder QR difference on the ill-conditioned raw-integer
-         * wavelength basis (1, w, w^2, …, w^degree with w in [0, p-1]).
-         * For degree=3 and p=200 the wavelength column ranges 0..7.9e6;
-         * the resulting condition number of B costs roughly 8 decimal
-         * digits regardless of solver choice. We allow 5e-10 abs / 5e-10
-         * rel, well within the "couple-of-ULPs of gelsd" budget the
-         * Phase 3 brief allotted to least-squares ops. */
+        /* Expected outputs: R EMSC 0.9.4 EMSC::EMSC on the same inputs
+         * (reference, constant and powers of the channel index). The
+         * campaign budget is atol 1e-12 + rtol 1e-10. */
         assert_close(out, c.expected_output, "emsc/" + c.name,
-                     /*abs=*/5e-10, /*rel=*/5e-10);
+                     /*abs=*/1e-12, /*rel=*/1e-10);
         n4m_transform_emsc_destroy(h);
     }
 }
@@ -547,25 +544,25 @@ void test_align_refit_relearns_reference() {
 void test_emsc_refit_replaces_state() {
     n4m_pp_emsc_handle_t* h = nullptr;
     N4M_TEST_REQUIRE(n4m_transform_emsc_create(&h, 2) == N4M_OK);
-    double X1[8] = {1.0, 2.0, 3.0, 4.0,
-                    2.0, 3.0, 4.0, 5.0};
-    double X2[8] = {10.0,  5.0, 20.0, 15.0,
-                    -1.0, -2.0, -3.0, -4.0};
-    double X3[8] = {3.0, 4.0, 5.0, 6.0,
-                    2.5, 3.5, 4.5, 5.5};
-    double outA[8], outB[8];
+    double X1[10] = {1.0, 2.0, 1.5, 4.0, 3.0,
+                     2.0, 3.0, 2.2, 5.0, 4.4};
+    double X2[10] = {10.0,  5.0, 20.0, 15.0, 2.0,
+                     -1.0, -2.0, -3.0, -4.0, 1.0};
+    double X3[10] = {3.0, 4.0, 5.5, 6.0, 4.0,
+                     2.5, 3.5, 4.0, 5.5, 3.0};
+    double outA[10], outB[10];
     n4m_matrix_view_t vX1, vX2, vX3, voutA, voutB;
-    n4m_matrix_view_init_rowmajor(&vX1, X1, 2, 4, N4M_DTYPE_F64);
-    n4m_matrix_view_init_rowmajor(&vX2, X2, 2, 4, N4M_DTYPE_F64);
-    n4m_matrix_view_init_rowmajor(&vX3, X3, 2, 4, N4M_DTYPE_F64);
-    n4m_matrix_view_init_rowmajor(&voutA, outA, 2, 4, N4M_DTYPE_F64);
-    n4m_matrix_view_init_rowmajor(&voutB, outB, 2, 4, N4M_DTYPE_F64);
+    n4m_matrix_view_init_rowmajor(&vX1, X1, 2, 5, N4M_DTYPE_F64);
+    n4m_matrix_view_init_rowmajor(&vX2, X2, 2, 5, N4M_DTYPE_F64);
+    n4m_matrix_view_init_rowmajor(&vX3, X3, 2, 5, N4M_DTYPE_F64);
+    n4m_matrix_view_init_rowmajor(&voutA, outA, 2, 5, N4M_DTYPE_F64);
+    n4m_matrix_view_init_rowmajor(&voutB, outB, 2, 5, N4M_DTYPE_F64);
     N4M_TEST_REQUIRE(n4m_transform_emsc_fit(h, vX1) == N4M_OK);
     N4M_TEST_REQUIRE(n4m_transform_emsc_transform(h, vX3, voutA) == N4M_OK);
     N4M_TEST_REQUIRE(n4m_transform_emsc_fit(h, vX2) == N4M_OK);
     N4M_TEST_REQUIRE(n4m_transform_emsc_transform(h, vX3, voutB) == N4M_OK);
     bool any_diff = false;
-    for (int i = 0; i < 8; ++i) {
+    for (int i = 0; i < 10; ++i) {
         if (std::fabs(outA[i] - outB[i]) > 1e-9) { any_diff = true; break; }
     }
     N4M_TEST_REQUIRE(any_diff);

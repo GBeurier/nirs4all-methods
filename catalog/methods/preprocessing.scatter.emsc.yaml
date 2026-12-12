@@ -28,12 +28,20 @@ parity:
   references: []
   tolerances: []
   profiles:
+    - id: "published_reference_r_emsc_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "Primary reference: R EMSC 0.9.4 (Liland), EMSC::EMSC(X, model = EMSC::EMSC_model(calibration rows, degree)); reference = calibration mean, constant and polynomial terms on the channel index 1..p."
+      scenario: "Campaign scenarios pls-normal-tall-v1, pls-reflectance-wide-v1 and pcr-heavy-square-v1, fitted on the calibration rows and applied to the held-out rows, degrees 1 to 5."
+      output: "Whole corrected held-out spectra."
+      metric: "Per-element atol 1e-12 + rtol 1e-10; measured max abs difference 6.5e-11, worst budget ratio 0.021."
+      test: "benchmarks/cross_binding/tests/test_published_references_scatter.py:test_emsc_matches_the_emsc_package"
     - id: "scoped_independent_reference_v1"
       operation: "transform"
       kind: "independent_reference"
-      reference: "NumPy 1.26.4 polynomial Vandermonde design and SciPy 1.11.4 LAPACK SVD least squares (gelsd)."
-      scenario: "Two widths, polynomial degrees 1 through 3, training mean reference, and distinct held-out spectra with known drift, positive and negative scales, and residual structure."
-      output: "Whole held-out spectra with fitted drift removed and multiplication inverted, using polynomial powers 1 through degree on the zero-based unit grid."
+      reference: "Secondary: NumPy 1.26.4 polynomial Vandermonde design and SciPy 1.11.4 LAPACK SVD least squares (gelsd)."
+      scenario: "Two widths, polynomial degrees 1 through 3, training mean reference, and distinct held-out spectra with known offset and drift, positive and negative scales, and residual structure."
+      output: "Whole held-out spectra with the fitted constant and drift removed and multiplication inverted, using polynomial powers 0 through degree on the zero-based unit grid."
       metric: "Per-element absolute tolerance 2e-12 and relative tolerance 2e-11."
       test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_emsc_scipy_numpy"
 bench:
@@ -42,8 +50,9 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Martens, H. & Stark, E. (1991). Extended multiplicative signal correction and spectral interference subtraction: new preprocessing methods for near infrared spectroscopy. Journal of Pharmaceutical and Biomedical Analysis 9(8), 625-635. https://doi.org/10.1016/0731-7085(91)80188-F"
+notes: "EMSC basis [reference, 1, t, ..., t^degree] with the calibration mean as reference and t the channel index scaled to [-1, 1]; corrected = (x - additive terms) / reference coefficient. Primary reference: R EMSC::EMSC 0.9.4 (equivalent, degrees 1-5 on the three campaign scenarios, max abs 6.5e-11). Secondary: the SciPy gelsd composition (equivalent). Methods 1.7.0 added the constant term, which earlier releases omitted."
 c_surface:
   - "n4m_transform_emsc_create"
   - "n4m_transform_emsc_destroy"

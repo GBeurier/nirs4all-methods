@@ -117,6 +117,13 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
 
 ### Fixed
 
+- EMSC (`preprocessing.scatter.emsc`, `n4m_transform_emsc_*`) includes the
+  constant term of the Martens and Stark (1991) model: the basis is the
+  calibration-mean reference, a constant and powers 1..degree of the channel
+  index scaled to [-1, 1]. The native basis had no constant, with differences
+  up to 190 against R `EMSC::EMSC` (degree 3); it now matches EMSC 0.9.4 on
+  the campaign scenarios for degrees 1 to 5 (max abs 6.5e-11). Corrected
+  spectra change for every degree.
 - Weighted PLS and ridge PLS honour the X and Y centring and scaling flags.
   Weighted PLS fits the square-root-weighted rows without re-centring. Ridge
   PLS fits the ridge-augmented design without re-centring and uses the selected

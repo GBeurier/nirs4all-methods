@@ -822,11 +822,12 @@ def test_emsc_scipy_numpy(heldout, degree, check):
     train, x = heldout
     reference = train.mean(axis=0)
     wavelengths = np.arange(reference.size, dtype=np.float64)
-    drift = np.polynomial.polynomial.polyvander(wavelengths, degree)[:, 1:]
+    # The EMSC model of Martens and Stark: constant plus powers 1..degree of the channel index.
+    drift = np.polynomial.polynomial.polyvander(wavelengths, degree)
     design = np.column_stack((reference, drift))
     slope = np.array([0.6, 1.25, 2.4, -0.8])
     drift_weights = np.outer(
-        np.arange(1, 5), (0.2 / wavelengths[-1]) ** np.arange(1, degree + 1)
+        np.arange(1, 5), (0.2 / wavelengths[-1]) ** np.arange(0, degree + 1)
     )
     x = slope[:, None] * reference + drift_weights @ drift.T + 0.05 * x
     fitted = lstsq(design, x.T, lapack_driver="gelsd")[0]

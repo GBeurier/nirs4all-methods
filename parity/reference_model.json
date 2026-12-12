@@ -2590,13 +2590,27 @@
   "preprocessing.scatter.emsc": {
    "stochastic": false,
    "primary": {
-    "id": "python-scipy-linalg-lstsq-emsc",
-    "language": "Python",
-    "implementation": "scipy.linalg.lstsq (EMSC)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-emsc-emsc",
+    "language": "R",
+    "implementation": "EMSC::EMSC (EMSC_model reference = calibration mean)",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "provenance": "R EMSC 0.9.4 (Liland), EMSC::EMSC(X, model = EMSC::EMSC_model(calibration rows, degree)): reference, constant and polynomial terms (Martens and Stark 1991). Measured on pls-normal-tall-v1, pls-reflectance-wide-v1 and pcr-heavy-square-v1, degrees 1 to 5: max abs difference 6.5e-11 (worst budget ratio 0.021). Before Methods 1.7.0 the native basis had no constant term (difference up to 190)."
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-scipy-linalg-lstsq-emsc",
+     "language": "Python",
+     "implementation": "scipy.linalg.lstsq (EMSC)",
+     "match": [
+      "scipy.linalg.lstsq (EMSC)"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
+     "draws": "deterministic",
+     "note": "Former primary: SciPy gelsd least squares on the reference, constant and power basis (constant added in Methods 1.7.0); measured within 1.3e-11 of the native on the three campaign scenarios, degrees 1 to 3."
+    }
+   ]
   },
   "preprocessing.scatter.local_centering": {
    "stochastic": false,

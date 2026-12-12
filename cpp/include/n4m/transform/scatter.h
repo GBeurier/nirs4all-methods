@@ -113,17 +113,16 @@ N4M_API n4m_status_t n4m_transform_msc_set_reference(
 
 /* ---------- EMSC (Extended Multiplicative Scatter Correction) ------------ */
 /*
- * Per-sample scatter correction with polynomial wavelength terms. For each
- * row x_i, solve the least-squares system
- *     x_i ≈ c[0] * ref + sum_{d=1..degree} c[d] * wavelengths^d
- * then subtract the polynomial portion and divide by the reference
- * coefficient:
- *     x'_i = (x_i - sum_{d=1..degree} c[d] * wavelengths^d) / c[0]
+ * Per-sample scatter correction (Martens and Stark 1991). For each row x_i,
+ * solve the least-squares system
+ *     x_i ≈ c[0] * ref + c[1] + sum_{d=1..degree} c[d+1] * t^d
+ * then subtract the additive terms and divide by the reference coefficient:
+ *     x'_i = (x_i - c[1] - sum_{d=1..degree} c[d+1] * t^d) / c[0]
  *
  * `ref` is the per-column mean of the training matrix (length n_features).
- * `wavelengths` is the integer index 0, 1, …, n_features - 1 (matching the
- * nirs4all convention; rescaling the axis to [-1, 1] would change the
- * polynomial coefficients but not the result after subtraction-and-divide).
+ * `t` is the channel index scaled to [-1, 1]; any affine image of the index
+ * spans the same polynomial space and gives the same corrected spectra. The
+ * constant term is always part of the model, as in R EMSC::EMSC.
  *
  * No inverse transform: the polynomial subtraction is per-row data-driven
  * and discards the row-specific coefficients, so inversion would require
@@ -131,10 +130,7 @@ N4M_API n4m_status_t n4m_transform_msc_set_reference(
  *
  * `_create` requires `degree >= 1`.
  * `_fit`    requires `X.rows >= 1` and `X.cols >= degree + 2` (basis
- *           dimensionality + reference).
- *
- * Matches `nirs4all.operators.transforms.nirs.ExtendedMultiplicativeScatterCorrection`
- * with `scale=False`.
+ *           dimensionality: reference, constant and `degree` powers).
  */
 typedef struct n4m_pp_emsc_handle_t n4m_pp_emsc_handle_t;
 N4M_API n4m_status_t n4m_transform_emsc_create(n4m_pp_emsc_handle_t** out,

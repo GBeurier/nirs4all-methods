@@ -511,20 +511,28 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "pp_emsc": _entry(
         "Extended multiplicative scatter correction (EMSC)",
-        "Martens & Stark (1991), *Extended multiplicative signal correction and spectral "
-        "interference subtraction*, Journal of Pharmaceutical and Biomedical Analysis 9, "
-        "625–635, https://doi.org/10.1016/0731-7085(91)80188-F.",
-        "Each spectrum is regressed on the fitted mean reference plus polynomial channel "
-        "terms through the requested degree. Subtracting polynomial contributions and "
-        "dividing by the reference coefficient extends MSC to smooth additive backgrounds.",
-        "Correcting multiplicative scatter together with smooth baseline curvature while "
-        "preserving the reference-shaped chemical contribution.",
+        "Martens, H. & Stark, E. (1991), *Extended multiplicative signal correction and spectral "
+        "interference subtraction: new preprocessing methods for near infrared spectroscopy*, "
+        "Journal of Pharmaceutical and Biomedical Analysis 9(8), 625–635, "
+        "https://doi.org/10.1016/0731-7085(91)80188-F.",
+        "Each spectrum x is regressed by least squares on the basis [r, 1, t, t², …, t^d], where r "
+        "is the mean of the calibration rows, t is the channel index scaled to [-1, 1] and d is "
+        "`degree`. With coefficients c, the corrected spectrum is (x − c₁ − Σ c_{k+1} t^k) / c₀: "
+        "the constant and the polynomial terms are subtracted and the reference coefficient is "
+        "divided out. The constant term is always part of the model, as in Martens and Stark.",
+        "Correcting multiplicative scatter together with an additive offset and smooth baseline "
+        "curvature while preserving the reference-shaped chemical contribution.",
         "The polynomial basis can absorb broad analyte variation, and this implementation "
-        "does not accept arbitrary constituent/interferent spectra. Fit the reference on "
-        "training data only.",
-        "`n4m.transform.scatter.EMSC` uses `n4m_transform_emsc_*`; the training reference and "
-        "per-row least-squares correction are in `preprocessing/scatter/emsc.c`.",
-        "https://doi.org/10.1016/0731-7085(91)80188-F; "
+        "does not accept constituent or interferent spectra or channel weights. Fit the reference "
+        "on training data only. A vanishing reference coefficient is refused. Methods releases "
+        "before 1.7.0 omitted the constant term and differ from this definition.",
+        "`n4m.transform.scatter.EMSC` and the generic role use `n4m_transform_emsc_*`; the basis is "
+        "factored once by Householder QR at fit time in `preprocessing/scatter/emsc.c`. Primary "
+        "reference: R EMSC 0.9.4 (Liland), `EMSC::EMSC` with `EMSC::EMSC_model(calibration rows, "
+        "degree)`, equivalent on the three campaign scenarios for degrees 1 to 5 (max abs "
+        "difference 6.5e-11 within atol 1e-12 + rtol 1e-10). Secondary: the SciPy gelsd "
+        "least-squares composition of the same basis (equivalent).",
+        "https://doi.org/10.1016/0731-7085(91)80188-F; https://CRAN.R-project.org/package=EMSC; "
         + _REPO
         + "cpp/src/core/preprocessing/scatter/emsc.c",
     ),

@@ -24,7 +24,8 @@ SNV_DOMAIN = (
 MSC_MAPPING = {"reference": "mean of the calibration rows", "intercept": True}
 EMSC_MAPPING = {
     "reference": "mean of the calibration rows",
-    "abscissa": "column index 1..p (EMSC_model default)",
+    "degree": "degree (the constant term is part of both models)",
+    "abscissa": "column index 1..p (EMSC_model default); the native index scaled to [-1, 1] spans the same space",
 }
 
 

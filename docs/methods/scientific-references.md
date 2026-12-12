@@ -12,7 +12,7 @@ This generated index covers the scientific records rendered in the method pages.
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `62fb0f3110f067d2b9fb787afd81354fcfe968fda13076f56b1876f3b2e1735f`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `fff26b312dc212e03486d4a5cd97fbbf3a07514802530b01561babe4217cce65`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `35f7da0b57c0d0b9e8c65900079b2e8a2f4da5c2c35ec5a45769b29c923f086b`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `cbab62bada3a07b3f30d3ce6969b51300a9cd84f0b77852977600cf455b59058`
 
 ## References by documentation page
 
@@ -984,9 +984,9 @@ Sakoe & Chiba (1978), *Dynamic programming algorithm optimization for spoken wor
 
 ### [`pp_emsc`](pp_emsc.md) — Extended multiplicative scatter correction (EMSC)
 
-Martens & Stark (1991), *Extended multiplicative signal correction and spectral interference subtraction*, Journal of Pharmaceutical and Biomedical Analysis 9, 625–635, https://doi.org/10.1016/0731-7085(91)80188-F.
+Martens, H. & Stark, E. (1991), *Extended multiplicative signal correction and spectral interference subtraction: new preprocessing methods for near infrared spectroscopy*, Journal of Pharmaceutical and Biomedical Analysis 9(8), 625–635, https://doi.org/10.1016/0731-7085(91)80188-F.
 
-**Provenance:** https://doi.org/10.1016/0731-7085(91)80188-F; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/emsc.c
+**Provenance:** https://doi.org/10.1016/0731-7085(91)80188-F; https://CRAN.R-project.org/package=EMSC; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/emsc.c
 
 ### [`pp_epo`](pp_epo.md) — External parameter orthogonalization (EPO)
 

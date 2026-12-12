@@ -14,7 +14,7 @@ Extended Multiplicative Scatter Correction (polynomial).
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_emsc_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L140) · [`n4m_transform_emsc_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L142) · [`n4m_transform_emsc_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L143) · [`n4m_transform_emsc_get_reference`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L152) · [`n4m_transform_emsc_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L148) · [`n4m_transform_emsc_reference_size`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L150) · [`n4m_transform_emsc_set_reference`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L154) · [`n4m_transform_emsc_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L145). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_transform_emsc_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L136) · [`n4m_transform_emsc_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L138) · [`n4m_transform_emsc_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L139) · [`n4m_transform_emsc_get_reference`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L148) · [`n4m_transform_emsc_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L144) · [`n4m_transform_emsc_reference_size`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L146) · [`n4m_transform_emsc_set_reference`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L150) · [`n4m_transform_emsc_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L141). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -37,29 +37,29 @@ result <- emsc_fit(X)
 
 ### Bibliographic source
 
-Martens & Stark (1991), *Extended multiplicative signal correction and spectral interference subtraction*, Journal of Pharmaceutical and Biomedical Analysis 9, 625–635, https://doi.org/10.1016/0731-7085(91)80188-F.
+Martens, H. & Stark, E. (1991), *Extended multiplicative signal correction and spectral interference subtraction: new preprocessing methods for near infrared spectroscopy*, Journal of Pharmaceutical and Biomedical Analysis 9(8), 625–635, https://doi.org/10.1016/0731-7085(91)80188-F.
 
 ### Mathematical principle
 
-Each spectrum is regressed on the fitted mean reference plus polynomial channel terms through the requested degree. Subtracting polynomial contributions and dividing by the reference coefficient extends MSC to smooth additive backgrounds.
+Each spectrum x is regressed by least squares on the basis [r, 1, t, t², …, t^d], where r is the mean of the calibration rows, t is the channel index scaled to [-1, 1] and d is `degree`. With coefficients c, the corrected spectrum is (x − c₁ − Σ c_{k+1} t^k) / c₀: the constant and the polynomial terms are subtracted and the reference coefficient is divided out. The constant term is always part of the model, as in Martens and Stark.
 
 ### Appropriate uses
 
-Correcting multiplicative scatter together with smooth baseline curvature while preserving the reference-shaped chemical contribution.
+Correcting multiplicative scatter together with an additive offset and smooth baseline curvature while preserving the reference-shaped chemical contribution.
 
 ### Limits and validation
 
-The polynomial basis can absorb broad analyte variation, and this implementation does not accept arbitrary constituent/interferent spectra. Fit the reference on training data only.
+The polynomial basis can absorb broad analyte variation, and this implementation does not accept constituent or interferent spectra or channel weights. Fit the reference on training data only. A vanishing reference coefficient is refused. Methods releases before 1.7.0 omitted the constant term and differ from this definition.
 
 ### Implementation
 
-`n4m.transform.scatter.EMSC` uses `n4m_transform_emsc_*`; the training reference and per-row least-squares correction are in `preprocessing/scatter/emsc.c`.
+`n4m.transform.scatter.EMSC` and the generic role use `n4m_transform_emsc_*`; the basis is factored once by Householder QR at fit time in `preprocessing/scatter/emsc.c`. Primary reference: R EMSC 0.9.4 (Liland), `EMSC::EMSC` with `EMSC::EMSC_model(calibration rows, degree)`, equivalent on the three campaign scenarios for degrees 1 to 5 (max abs difference 6.5e-11 within atol 1e-12 + rtol 1e-10). Secondary: the SciPy gelsd least-squares composition of the same basis (equivalent).
 
 The ABI-2 implementation is the `n4m_transform_emsc_*` lifecycle in libn4m.
 
 ### Sources and provenance
 
-https://doi.org/10.1016/0731-7085(91)80188-F; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/emsc.c
+https://doi.org/10.1016/0731-7085(91)80188-F; https://CRAN.R-project.org/package=EMSC; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/emsc.c
 
 
 ---

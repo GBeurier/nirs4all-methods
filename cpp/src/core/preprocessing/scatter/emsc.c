@@ -1,16 +1,21 @@
 /* SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later */
 /*
- * Extended Multiplicative Scatter Correction reference implementation.
+ * Extended Multiplicative Scatter Correction (Martens and Stark 1991).
  *
  * `_fit` learns:
- *   reference[j]   = mean(X[:, j])     # per-column mean, length p (= cols)
- *   wavelengths[j] = (double)j         # integer wavelength axis matching
- *                                       # nirs4all's `np.arange(p)`
+ *   reference[j] = mean(X[:, j])          # per-column mean, length p (= cols)
+ *   t[j]         = -1 + 2 j / (p - 1)     # abscissa scaled to [-1, 1]
  *
- * `_transform` solves a (p x m) least-squares per row with the basis
- *   B = [reference, wavelengths^1, ..., wavelengths^degree]
- * to get coefficients c (length m). m = degree + 1. The output row is
- *   x'_i = (x_i - sum_{d=1..degree} c[d] * wavelengths^d) / c[0]
+ * `_transform` solves a (p x m) least-squares problem per row with the basis
+ *   B = [reference, 1, t, t^2, ..., t^degree]
+ * to get coefficients c (length m = degree + 2). The output row is
+ *   x'_i = (x_i - c[1] - sum_{d=1..degree} c[d+1] * t^d) / c[0]
+ *
+ * The constant column is the additive baseline of the EMSC model; it is
+ * always present, as in R EMSC::EMSC_model (Liland). The scaled abscissa
+ * spans the same space as any affine image of the channel index, so the
+ * corrected spectra equal those of the package's basis; it only keeps the
+ * powers bounded.
  *
  * Numerical strategy: we factor B = Q R using Householder reflections once
  * at fit time. Q is implicitly represented by the unit vectors v_k stored
@@ -19,12 +24,6 @@
  * in-place. At transform time, each row's coefficient solve is
  *   y = Q^T x_i        # length p, only the first m entries matter
  *   c = R^{-1} y[0:m]  # back-substitution
- *
- * QR is numerically much more stable than the normal-equations + Cholesky
- * shortcut: condition(R) ≈ condition(B), whereas condition(B^T B) ≈
- * condition(B)^2. For our raw-integer wavelengths up to ~200 and
- * polynomial degree 2-3 the Gram matrix conditioning would otherwise cost
- * 8-10 decimal digits.
  */
 
 #include "emsc.h"
@@ -39,12 +38,12 @@ struct n4m_pp_emsc_state_t {
     int32_t  degree;
     int      fitted;
     int64_t  cols;
-    int32_t  m;             /* basis dimensionality = degree + 1 */
+    int32_t  m;             /* basis dimensionality = degree + 2 */
     double*  basis_qr;      /* p * m, row-major: in-place Householder factor */
     double*  tau;           /* m, Householder scaling factors */
     double*  reference;     /* p, fitted training-column mean */
-    double*  poly_basis;    /* p * degree, row-major: cached wavelengths^d
-                             * columns for the subtraction step. */
+    double*  poly_basis;    /* p * (degree + 1), row-major: cached [1, t, ...,
+                             * t^degree] columns for the subtraction step. */
 };
 
 n4m_pp_emsc_state_t* n4m_pp_emsc_state_new(int32_t degree) {
@@ -58,7 +57,7 @@ n4m_pp_emsc_state_t* n4m_pp_emsc_state_new(int32_t degree) {
     s->degree     = degree;
     s->fitted     = 0;
     s->cols       = 0;
-    s->m          = degree + 1;
+    s->m          = degree + 2;
     s->basis_qr   = NULL;
     s->tau        = NULL;
     s->reference  = NULL;
@@ -119,7 +118,8 @@ n4m_status_t n4m_pp_emsc_state_fit(n4m_pp_emsc_state_t* state,
     if (basis == NULL) {
         return N4M_ERR_OUT_OF_MEMORY;
     }
-    double* poly = (double*)malloc((size_t)p * (size_t)degree * sizeof(double));
+    const int32_t nuisance = degree + 1;
+    double* poly = (double*)malloc((size_t)p * (size_t)nuisance * sizeof(double));
     if (poly == NULL) {
         free(basis);
         return N4M_ERR_OUT_OF_MEMORY;
@@ -155,15 +155,15 @@ n4m_status_t n4m_pp_emsc_state_fit(n4m_pp_emsc_state_t* state,
         }
         basis[(size_t)j * (size_t)m + 0u] = reference[j];
     }
-    /* Columns 1..degree = wavelengths^d, wavelengths = 0, 1, ..., p-1. */
+    /* Columns 1..degree+1 = t^0, t^1, ..., t^degree with t scaled to [-1, 1]. */
     for (int64_t j = 0; j < p; ++j) {
-        const double w = (double)j;
+        const double t = -1.0 + 2.0 * (double)j / (double)(p - 1);
         double power = 1.0;
-        for (int32_t d = 1; d <= degree; ++d) {
-            power *= w;
-            basis[(size_t)j * (size_t)m + (size_t)d] = power;
+        for (int32_t d = 0; d <= degree; ++d) {
+            basis[(size_t)j * (size_t)m + (size_t)(d + 1)] = power;
             /* Cache for the subtraction step. */
-            poly[(size_t)j * (size_t)degree + (size_t)(d - 1)] = power;
+            poly[(size_t)j * (size_t)nuisance + (size_t)d] = power;
+            power *= t;
         }
     }
 
@@ -214,7 +214,7 @@ n4m_status_t n4m_pp_emsc_state_apply(const n4m_pp_emsc_state_t* state,
     }
 
     const int32_t m = state->m;
-    const int32_t degree = state->degree;
+    const int32_t nuisance = state->degree + 1;
 
     /* Working buffers. The Q^T application overwrites a copy of x_i;
      * coefficients c live in a separate length-m buffer. */
@@ -261,9 +261,9 @@ n4m_status_t n4m_pp_emsc_state_apply(const n4m_pp_emsc_state_t* state,
 
         for (int64_t j = 0; j < cols; ++j) {
             const double* prow = state->poly_basis +
-                                  (size_t)j * (size_t)degree;
+                                  (size_t)j * (size_t)nuisance;
             double poly_val = 0.0;
-            for (int32_t d = 0; d < degree; ++d) {
+            for (int32_t d = 0; d < nuisance; ++d) {
                 poly_val += c[d + 1] * prow[d];
             }
             orow[j] = (xrow[j] - poly_val) / c0;

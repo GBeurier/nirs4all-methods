@@ -4,25 +4,19 @@
  * (EMSC) preprocessing operator. The public C ABI lives in n4m.h and is
  * implemented in c_api/c_api_preprocessing.cpp which wraps this engine.
  *
- * Reference: nirs4all.operators.transforms.nirs.ExtendedMultiplicativeScatterCorrection
- * with `scale=False`.
+ * Reference: Martens and Stark (1991); primary implementation R EMSC::EMSC
+ * (Liland), whose model always contains the constant term.
  *
  * Algorithm:
  *   fit(X):
  *       reference[j] = mean(X[:, j])              # per-column mean, length p
- *       wavelengths  = 0, 1, 2, ..., p-1
+ *       t[j]         = -1 + 2 j / (p - 1)         # scaled abscissa
  *
  *   transform(X):
  *       for each row x_i:
- *           B = [reference, wavelengths^1, wavelengths^2, ..., wavelengths^degree]
- *           c, _, _, _ = numpy.linalg.lstsq(B, x_i)
- *           poly_part = sum_{d=1..degree} c[d] * wavelengths^d
- *           x'_i = (x_i - poly_part) / c[0]
- *
- * Internally we solve the (p x m) least-squares system via the normal
- * equations B^T B @ c = B^T y, using Cholesky on the small (m x m) Gram
- * matrix. m = degree + 1 (one ref column + `degree` polynomial columns),
- * so the system is well-conditioned for small degree and large p.
+ *           B = [reference, 1, t, t^2, ..., t^degree]
+ *           c = argmin ||B c - x_i||               # Householder QR of B
+ *           x'_i = (x_i - B[:, 1:] c[1:]) / c[0]
  */
 #ifndef N4M_CORE_PP_SCATTER_EMSC_H
 #define N4M_CORE_PP_SCATTER_EMSC_H

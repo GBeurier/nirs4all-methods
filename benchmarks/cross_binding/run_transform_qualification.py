@@ -544,15 +544,15 @@ class WindowedMSCReference(TransformerMixin, BaseEstimator):
 
 
 class EMSCReference(TransformerMixin, BaseEstimator):
-    """Solve the mean-spectrum and polynomial basis by SVD."""
+    """Solve the mean-spectrum, constant and polynomial basis (Martens and Stark) by SVD."""
 
     def __init__(self, degree):
         self.degree = degree
 
     def fit(self, X, y=None):
         self.polynomials_ = np.vander(
-            np.arange(X.shape[1], dtype=float), N=self.degree + 1, increasing=True
-        )[:, 1:]
+            np.linspace(-1.0, 1.0, X.shape[1]), N=self.degree + 1, increasing=True
+        )
         self.design_ = np.column_stack((X.mean(axis=0), self.polynomials_))
         return self
 
