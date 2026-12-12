@@ -918,8 +918,8 @@ class MissingAwareNipalsMixOmicsReference(RAdapter):
 
     library_name = "mixOmics"
     library_version = "6.26.0"
-    notes = ("R mixOmics::pls(mode='regression', scale=FALSE, tol=1e-14, "
-             "max.iter=1000) on the rows with an observed response; NIPALS "
+    notes = ("R mixOmics::pls(mode='regression', scale=FALSE, tol=1e-26, "
+             "max.iter=10000) on the rows with an observed response; NIPALS "
              "skips the missing X cells.")
 
     def __init__(self, n_components: int) -> None:
@@ -942,7 +942,8 @@ Xp <- as.matrix(read.csv('{x_predict_path}', header=FALSE, na.strings='nan'))
 colnames(X) <- colnames(Xp) <- paste0('x', seq_len(ncol(X)))
 colnames(Y) <- paste0('y', seq_len(ncol(Y)))
 fit <- mixOmics::pls(X, Y, ncomp={self._k}, mode='regression', scale=FALSE,
-                     max.iter=1000, tol=1e-14)
+                     max.iter=10000, tol=1e-26)
+stopifnot(all(fit$iter <= 10000L))
 pred <- matrix(predict(fit, newdata=Xp)$predict[, , {self._k}], nrow=nrow(Xp))
 write.table(pred, file='{pred_path}', sep=',', row.names=FALSE, col.names=FALSE)
 """

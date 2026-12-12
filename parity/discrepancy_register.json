@@ -432,6 +432,44 @@
    "native_compatibility": null,
    "magnitude": "Zero versus NaN on a 1 by 7 row of 3.25; no finite numerical difference is defined.",
    "reproduction": "benchmarks/cross_binding/model_references/snv.py::snv_case, constant=True"
+  },
+  {
+   "id": "missing-nipals-mixomics-iteration-defaults",
+   "method_id": "models.specialized.missing_aware_nipals",
+   "implementation": {
+    "package": "mixOmics (R)",
+    "version": "6.26.0",
+    "function": "pls"
+   },
+   "cited_paper": "https://doi.org/10.1371/journal.pcbi.1005752",
+   "aspect": "convergence settings and iteration exhaustion",
+   "nature": "default",
+   "announced": true,
+   "announcement": "mixOmics 6.26.0 help(pls), Arguments, documents tol = 1e-6 and max.iter = 100. The help does not describe the returned unconverged iterate; the installed sparse.mint.block_iteration warns when the cap is passed.",
+   "paper_rule": "The common observed-entry regression profile is iterative and qualifications compare converged weights.",
+   "implemented_rule": "Package defaults use squared loading-change tolerance 1e-6 and 100 iterations. Methods uses 1e-26 and 10000 and refuses unconverged components; the package returns its last iterate with a warning.",
+   "native_compatibility": null,
+   "magnitude": "Up to 2.65e-4 absolute versus stock default on the initial stress cells; maximum 3.56e-15 absolute after passing tol=1e-26 and max.iter=10000 to the reference on converged cases.",
+   "reproduction": "benchmarks/cross_binding/model_references/missing_nipals.py::nipals_case, plus mixomics(..., tight=False) for stock stopping defaults"
+  },
+  {
+   "id": "missing-nipals-mixomics-missing-responses",
+   "method_id": "models.specialized.missing_aware_nipals",
+   "implementation": {
+    "package": "mixOmics (R)",
+    "version": "6.26.0",
+    "function": "pls"
+   },
+   "cited_paper": "https://doi.org/10.1371/journal.pcbi.1005752",
+   "aspect": "missing response rows",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "mixOmics 6.26.0 help(pls), Arguments and missing values section, explicitly permits missing Y and states that element-wise deletion is used.",
+   "paper_rule": "The qualified Methods profile uses rows with all responses observed; the observed-entry treatment is applied to X.",
+   "implemented_rule": "mixOmics permits missing Y cells in the regression and uses element-wise deletion. Comparisons with missing Y require complete-case filtering before the package fit.",
+   "native_compatibility": null,
+   "magnitude": "Outside the missing-X-only qualification domain.",
+   "reproduction": "benchmarks/parity_timing/registry.py::MissingAwareNipalsMixOmicsReference.fit applies the same complete-case response filter."
   }
  ]
 }

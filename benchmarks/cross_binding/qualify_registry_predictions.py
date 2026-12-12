@@ -896,7 +896,7 @@ def extended_parity_cases():
             seed,
             {"n_components": 2},
             x, query, y, mixomics,
-            "mixOmics::pls NIPALS with missing X, complete-case responses",
+            "mixOmics::pls(mode='regression', scale=FALSE)",
             "mixOmics",
             **budget,
         )

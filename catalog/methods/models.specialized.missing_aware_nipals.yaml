@@ -17,8 +17,12 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
-  references: []
+  divergence_id: "missing-nipals-mixomics-iteration-defaults"
+  references:
+    - library: "mixOmics (R)"
+      version: "6.26.0"
+      function: "pls(mode = regression, scale = FALSE, tol = 1e-26, max.iter = 10000) and predict"
+      doi_or_url: "https://doi.org/10.1371/journal.pcbi.1005752"
   tolerances: []
 bench:
   bench_id: "models.specialized.missing_aware_nipals"
@@ -27,8 +31,8 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications:
-  - "https://doi.org/10.1371/journal.pcbi.1005752"
-notes: "NIPALS PLS regression that skips missing X cells, as mixOmics::pls (regression mode, unscaled, iterated to convergence). Rows with a missing response are not used as targets (complete-case responses). At prediction a missing X value contributes its training mean."
+  - "Rohart, F., Gautier, B., Singh, A. and Lê Cao, K.-A. (2017). mixOmics: An R package for 'omics feature selection and multiple data integration. PLOS Computational Biology 13(11), e1005752. https://doi.org/10.1371/journal.pcbi.1005752"
+notes: "NIPALS PLS regression that skips missing X cells, as mixOmics::pls (regression mode, unscaled, iterated to convergence). Rows with a missing response are not used as targets (complete-case responses). At prediction a missing X value contributes its training mean. Primary mixOmics 6.26.0 takes matched iterative settings. Across sixteen converged cases with one to three components and responses the maximum absolute difference is 3.6e-15. An entirely missing query returns the training response means. Mean-imputed SIMPLS is a variant comparison (max absolute difference 0.279) and does not determine parity."
 c_surface:
   - "n4m_estimators_missing_aware_nipals_fit"
 estimator:

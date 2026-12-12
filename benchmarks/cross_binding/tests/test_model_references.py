@@ -67,6 +67,9 @@ def test_adapter_matches_its_declared_status(case):
         pytest.skip(cell["reason"])
     assert cell["status"] != "error", cell.get("error")
     declaration = reference_model.declaration(case.method)
+    if case.role == "variant":
+        assert cell["status"] == "outside", cell
+        return
     if case.role == "candidate":
         assert cell["status"] in {"within", "outside-domain"}, cell
         return
