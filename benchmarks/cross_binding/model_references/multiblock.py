@@ -225,6 +225,31 @@ def rosa_cases():
                     "blocks=equal widths; validation='none'; responses centred by the caller",
                 )
 
+    for responses in (2, 3):
+        X, Y, Xt = block_data(50 + responses, responses)
+        Y = Y - Y.mean(axis=0) + np.arange(1, responses + 1) * 5
+        for center in (True, False):
+            params = {"n_components": 3, "weight_rule": "canonical"}
+            yield Case(
+                method,
+                "r-multiblock-rosa" if center else "r-multiblock-rosa-cycled-means",
+                "primary" if center else "secondary",
+                "multiblock::rosa(canonical = TRUE)",
+                f"3x8-q{responses}-k3-distinct-means-{'adapted' if center else 'stock'}",
+                lambda X=X, Y=Y, Xt=Xt, center=center: r_multiblock(
+                    X, Y, Xt, kind="rosa", ncomp=3, blocks=BLOCKS,
+                    canonical=True, center_response=center
+                ),
+                lambda p=params, X=X, Y=Y, Xt=Xt: native_predict("ROSA", p, X, Y, Xt),
+                {"predictions": "predictions"},
+                params,
+                "Use the same response matrix; for the adapted profile, subtract each response "
+                "column mean in the reference fit and restore it in prediction.",
+                domain_note=(
+                    "" if center else "Stock rosa recycles distinct response means across rows."
+                ),
+            )
+
 
 def sopls_cases():
     """SO-PLS calibration fit and two external prediction implementations."""

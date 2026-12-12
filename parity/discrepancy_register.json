@@ -375,6 +375,25 @@
    "native_compatibility": null,
    "magnitude": "0.791 max absolute difference in calibration replay (one response; 40 x 24, allocation 1,2,0), and 0.875 on held-out rows. Native calibration fit and rchemo held-out prediction are within the budget.",
    "reproduction": "benchmarks/cross_binding/model_references/multiblock.py::sopls_cases, 3x8-q1-comps=1-2-0-calibration-replay"
+  },
+  {
+   "id": "rosa-multiblock-response-mean-recycling",
+   "method_id": "models.multiblock.rosa",
+   "implementation": {
+    "package": "multiblock (R)",
+    "version": "0.8.10",
+    "function": "rosa.fit"
+   },
+   "cited_paper": "https://doi.org/10.1002/cem.2824",
+   "aspect": "multi-response centering",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "Checked multiblock 0.8.10 help(rosa), Description, Details and Arguments. It describes the formula-based multiblock model and does not document response mean recycling.",
+   "paper_rule": "Center each response column by its own mean before fitting.",
+   "implemented_rule": "rosa.fit subtracts rep(Ymeans, nobj), which repeats the entire mean vector down rows. Fitted values and predictions add back a mean repeated per column, so the two operations do not cancel.",
+   "native_compatibility": null,
+   "magnitude": "Max absolute 3.15 with two response means 5 and 10; 0.758 with three means 5, 10 and 15. Centering Y per column before the stock fit and restoring its column means at prediction reduces these differences to 7.11e-15 and 1.53e-13.",
+   "reproduction": "benchmarks/cross_binding/model_references/multiblock.py::rosa_cases, distinct-means cases"
   }
  ]
 }

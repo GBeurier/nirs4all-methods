@@ -54,10 +54,12 @@ if (p$kind == "mbpls") {
   prediction <- sweep(sweep(do.call(cbind, transformed), 2L, fit$Xmeans) %*% coefficients,
                       2L, fit$Ymeans, "+")
 } else if (p$kind == "rosa") {
+  response_offset <- if (isTRUE(p$center_response)) colMeans(Y) else rep(0, ncol(Y))
+  if (isTRUE(p$center_response)) train$Y <- I(sweep(Y, 2L, response_offset))
   fit <- multiblock::rosa(formula, data = train, ncomp = ncomp, validation = "none",
                           canonical = isTRUE(p$canonical))
   prediction <- stats::predict(fit, newdata = query, ncomp = ncomp)
-  prediction <- matrix(prediction, nrow = nrow(Xt))
+  prediction <- sweep(matrix(prediction, nrow = nrow(Xt)), 2L, response_offset, "+")
 } else if (p$kind == "sopls") {
   fit <- multiblock::sopls(formula, ncomp = as.integer(unlist(p$ncomp_blocks)), data = train,
                            validation = "none")

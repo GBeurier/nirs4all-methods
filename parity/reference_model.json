@@ -1750,7 +1750,7 @@
     "implementation": "multiblock::rosa(canonical = TRUE)",
     "basis": "authors-code",
     "draws": "deterministic",
-    "provenance": "R multiblock 0.8.10 (Liland, Naes and Indahl 2016), rosa(canonical = TRUE), against the default weight_rule = canonical, on responses centred by the caller: 9 cells (one to three responses, 2 to 4 components) within the budget, max abs 2.0e-12. Reference defect: for several responses the package centres with rep(colMeans(y), nrow(y)) (cycled means, docs/methods/rosa.md); it is the identity on centred responses and is not copied by the native."
+    "provenance": "R multiblock 0.8.10 rosa(canonical = TRUE) matches native weight_rule = canonical. The adapter centers each response column before the fit and restores its mean after prediction for nonzero distinct offsets. 11 primary cells within budget; maximum absolute 2.0e-12."
    },
    "secondaries": [
     {
@@ -1778,6 +1778,16 @@
      "domain": "One response, where the canonical and PLS2 weight rules coincide (registry qualification designs).",
      "divergence": "For several responses the control implements the PLS2 rule, which is weight_rule = pls2, not the default canonical rule.",
      "note": "Former primary: an independent restatement that centres each response by its own mean."
+    },
+    {
+     "id": "r-multiblock-rosa-cycled-means",
+     "language": "R",
+     "implementation": "multiblock::rosa with stock response centering",
+     "match": [],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "divergence": "For multiple responses with distinct offsets, stock rosa.fit cycles column means across rows; see rosa-multiblock-response-mean-recycling."
     }
    ]
   },
