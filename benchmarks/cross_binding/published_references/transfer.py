@@ -31,7 +31,7 @@ PDS_MAPPING = {
     "ridge=0": "max_ncp = window width (a full-rank PLS, equal to ordinary least squares on the window)",
 }
 DS_DOMAIN = (
-    "paired standards with full column rank after centring (n_pairs - 1 >= n_channels)"
+    "paired standards with n_pairs - 1 > n_channels (at equality the agreement is limited by conditioning)"
 )
 PDS_DOMAIN = "odd window_size, windows of at most n_pairs - 1 channels"
 
