@@ -3987,14 +3987,36 @@ class MissingAwareNIPALS(NativeRegressor):
     _method_id = "models.specialized.missing_aware_nipals"
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
+        "tol": "double",
+        "max_iter": "int",
+        "on_exhaustion": "enum",
+        "missing_response": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "on_exhaustion": (
+            "error",
+            "mixomics",
+        ),
+        "missing_response": (
+            "drop_rows",
+            "observed_entries",
+        ),
     }
 
     def __init__(
         self,
         *,
         n_components=2,
+        tol=1e-26,
+        max_iter=10000,
+        on_exhaustion="error",
+        missing_response="drop_rows",
     ) -> None:
         self.n_components = n_components
+        self.tol = tol
+        self.max_iter = max_iter
+        self.on_exhaustion = on_exhaustion
+        self.missing_response = missing_response
 
 
 class RecursivePLS(NativeRegressor, NativeTransformer):

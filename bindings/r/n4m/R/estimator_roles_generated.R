@@ -1290,8 +1290,8 @@ n4m_gpr_pls <- function(n_components = 2L, length_scale = 1.0, noise_level = 0.0
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_missing_aware_nipals <- function(n_components = 2L) {
-  .n4m_estimator("models.specialized.missing_aware_nipals", c("regressor"), list(n_components = n_components))
+n4m_missing_aware_nipals <- function(n_components = 2L, tol = 1e-26, max_iter = 10000L, on_exhaustion = "error", missing_response = "drop_rows") {
+  .n4m_estimator("models.specialized.missing_aware_nipals", c("regressor"), list(n_components = n_components, tol = tol, max_iter = max_iter, on_exhaustion = on_exhaustion, missing_response = missing_response))
 }
 
 #' @rdname n4m_estimator_role_constructors

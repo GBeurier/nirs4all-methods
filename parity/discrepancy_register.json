@@ -531,12 +531,15 @@
    "announcement": "mixOmics 6.26.0 help(pls), Arguments, documents tol = 1e-6 and max.iter = 100. The help does not describe the returned unconverged iterate; the installed sparse.mint.block_iteration warns when the cap is passed.",
    "paper_rule": "The common observed-entry regression profile is iterative and qualifications compare converged weights.",
    "implemented_rule": "Package defaults use squared loading-change tolerance 1e-6 and 100 iterations. Methods uses 1e-26 and 10000 and refuses unconverged components; the package returns its last iterate with a warning.",
-   "native_compatibility": null,
-   "magnitude": "Up to 2.65e-4 absolute versus stock default on the initial stress cells; maximum 3.56e-15 absolute after passing tol=1e-26 and max.iter=10000 to the reference on converged cases.",
+   "native_compatibility": {
+    "tol": 1e-06,
+    "max_iter": 100,
+    "on_exhaustion": "mixomics"
+   },
+   "magnitude": "All sixteen stock default cells pass, max absolute 6.67e-15 and relative 1.97e-13. At max.iter=1 the stock returns the second iterate. Its held-out predictions agree to 4.45e-15 absolute and 8.24e-15 relative.",
    "reproduction": "benchmarks/cross_binding/model_references/missing_nipals.py::nipals_case, plus mixomics(..., tight=False) for stock stopping defaults",
    "implementation_kind": "third-party",
-   "compatibility_requirement": "Expose and reproduce the mixOmics convergence rule and iteration defaults on held-out fits.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_status": "reproducible"
   },
   {
    "id": "missing-nipals-mixomics-missing-responses",
@@ -553,13 +556,17 @@
    "announced": true,
    "announcement": "mixOmics 6.26.0 help(pls), Arguments and missing values section, explicitly permits missing Y and states that element-wise deletion is used.",
    "paper_rule": "The qualified Methods profile uses rows with all responses observed; the observed-entry treatment is applied to X.",
-   "implemented_rule": "mixOmics permits missing Y cells in the regression and uses element-wise deletion. Comparisons with missing Y require complete-case filtering before the package fit.",
-   "native_compatibility": null,
-   "magnitude": "Outside the missing-X-only qualification domain.",
-   "reproduction": "benchmarks/parity_timing/registry.py::MissingAwareNipalsMixOmicsReference.fit applies the same complete-case response filter.",
+   "implemented_rule": "mixOmics centers each response on its observed cells, uses observed entries for response projections and deflation, and treats missing centered cells as zero for the final prediction coefficients.",
+   "native_compatibility": {
+    "missing_response": "observed_entries",
+    "tol": 1e-06,
+    "max_iter": 100,
+    "on_exhaustion": "mixomics"
+   },
+   "magnitude": "Two held-out missing-Y cells, including an entirely missing response row and partially missing multivariate responses, pass. Max absolute 2.67e-15 and relative 2.72e-14.",
+   "reproduction": "benchmarks/cross_binding/model_references/missing_nipals.py::mixomics_compatibility_case",
    "implementation_kind": "third-party",
-   "compatibility_requirement": "Full compatibility needs the mixOmics missing-Y handling; qualification filters those rows first.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_status": "reproducible"
   },
   {
    "id": "ari-sklearn-identical-trivial",

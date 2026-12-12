@@ -137,15 +137,15 @@ def parse_param(method_id: str, raw: dict[str, Any]) -> dict[str, Any]:
         raise ManifestError(
             f"{method_id}.{name}: an optional param is a scalar with the default the core uses when unset"
         )
-    # N4ME also omits an elided int or enum at its default: a parameter added
+    # N4ME also omits an elided scalar at its default: a parameter added
     # after the method's first release, so earlier states import unchanged.
     elided = flag(method_id, name, raw, "elided")
     if elided and not (
-        ptype in ("int", "enum", "bool") and default is not None and len(default) == 1
+        ptype in ("int", "enum", "bool", "double") and default is not None and len(default) == 1
         or ptype == "int_array" and default == []
     ):
         raise ManifestError(
-            f"{method_id}.{name}: an elided param needs an integer-like scalar or empty integer array default"
+            f"{method_id}.{name}: an elided param needs a scalar or empty integer array default"
         )
     return {
         "name": name,

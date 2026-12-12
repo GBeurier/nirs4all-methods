@@ -383,7 +383,7 @@ n4m_sparse_pls_da(n_components = 2L, sparsity_lambda = 0.05, select = "simpls")
 n4m_sparse_simpls(n_components = 2L, sparsity_lambda = 0.05)
 n4m_ecr(n_components = 2L, alpha = 0.5)
 n4m_gpr_pls(n_components = 2L, length_scale = 1.0, noise_level = 0.001)
-n4m_missing_aware_nipals(n_components = 2L)
+n4m_missing_aware_nipals(n_components = 2L, tol = 1e-26, max_iter = 10000L, on_exhaustion = "error", missing_response = "drop_rows")
 n4m_recursive(n_components = 2L, window_size = NULL, scale_x = TRUE, scale_y = TRUE)
 n4m_tensor_pls(n_components = 2L, mode_j = NULL, mode_k = NULL)
 n4m_di_pls(n_components = 2L, di_lambda = 1.0)
@@ -712,6 +712,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{min_value}{Native parameter (double); defaults come from the n4m manifest.}
 \item{min_variance}{Native parameter (double); defaults come from the n4m manifest.}
 \item{missing_policy}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{missing_response}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{mkl_top_k}{Native parameter (int); defaults come from the n4m manifest.}
 \item{mode}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{mode_j}{Native parameter (int); defaults come from the n4m manifest.}
@@ -774,6 +775,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{offset_min}{Native parameter (double); defaults come from the n4m manifest.}
 \item{offset_std}{Native parameter (double); defaults come from the n4m manifest.}
 \item{offsets}{Native parameter (int_array); defaults come from the n4m manifest.}
+\item{on_exhaustion}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{op_kind}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{op_kinds}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{op_params}{Native parameter (double_array); defaults come from the n4m manifest.}

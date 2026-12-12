@@ -140,6 +140,8 @@ bool Params::elided(std::int32_t index) const noexcept {
     const ParamSpec& p = spec_->params[index];
     if (!p.elided && (!p.optional || p.type != N4M_METHOD_PARAM_ENUM)) return false;
     const ParamValue& v = values_[static_cast<std::size_t>(index)];
+    if (p.type == N4M_METHOD_PARAM_DOUBLE)
+        return !v.set || (v.doubles.size() == 1 && v.doubles[0] == p.default_double[0]);
     return !v.set ||
            (v.ints.size() == static_cast<std::size_t>(p.default_length) &&
             (v.ints.empty() || v.ints[0] == p.default_int[0]));

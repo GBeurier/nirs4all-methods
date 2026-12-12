@@ -3527,18 +3527,21 @@ n4m_status_t fit_mir_pls(Context& ctx,
 // the X loadings divide by the observed sums of t_i^2 of each column. The
 // latent pair starts from the dominant singular pair of X'Y and alternates
 // a_x ~ X'u, a_y ~ Y't until both unit loadings change by less than
-// kMissingNipalsTol (squared), the converged fixed point. Rows whose
-// responses are incomplete are not training targets: they are dropped
-// (complete-case responses). Coefficients are B = W (P'W)^-1 C' with
+// the squared tolerance. By default, rows with incomplete responses are
+// dropped. The mixOmics profile can use observed entries of both blocks.
+// Coefficients are B = W (P'W)^-1 C' with
 // P = X0'T and C = Y0'T on the zero-filled centred blocks, as mixOmics
 // predicts; predictions treat a missing query value as its training mean.
 n4m_status_t fit_missing_aware_nipals(Context& ctx,
                                        const Config& cfg,
                                        const n4m_matrix_view_t& X,
                                        const n4m_matrix_view_t& Y,
-                                       WeightedPlsResult& out) {
-    constexpr double kMissingNipalsTol = 1e-26;
-    constexpr std::int32_t kMissingNipalsMaxIter = 10000;
+                                       WeightedPlsResult& out,
+                                       const MissingNipalsOptions& options) {
+    if (!(options.tolerance > 0.0) || options.max_iterations < 1) {
+        ctx.set_error("missing-aware NIPALS needs positive tolerance and iteration limits");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
     out = WeightedPlsResult{};
     std::vector<double> X_all, Y_all;
     n4m_status_t status = copy_matrix(ctx, X, "X", X_all);
@@ -3551,19 +3554,20 @@ n4m_status_t fit_missing_aware_nipals(Context& ctx,
     for (std::size_t r = 0; r < static_cast<std::size_t>(X.rows); ++r) {
         bool complete = true;
         for (std::size_t t = 0; t < q; ++t) complete = complete && std::isfinite(Y_all[r * q + t]);
-        if (complete) kept.push_back(r);
+        if (complete || options.observed_responses) kept.push_back(r);
     }
     const std::size_t n = kept.size();
     if (n < 2) {
-        ctx.set_error("missing-aware NIPALS needs at least two rows with observed responses");
+        ctx.set_error("missing-aware NIPALS needs at least two calibration rows");
         return N4M_ERR_INVALID_ARGUMENT;
     }
     // Centred blocks with missing X cells set to zero, and the X mask.
     std::vector<double> X0(n * p, 0.0), Y0(n * q, 0.0);
-    std::vector<unsigned char> observed(n * p, 0);
+    std::vector<unsigned char> observed(n * p, 0), observed_y(n * q, 1);
     out.x_mean.assign(p, 0.0);
     out.y_mean.assign(q, 0.0);
-    std::vector<std::size_t> x_count(p, 0);
+    std::vector<std::size_t> x_count(p, 0), y_count(q, 0);
+    bool missing_y = false;
     for (std::size_t i = 0; i < n; ++i) {
         for (std::size_t f = 0; f < p; ++f) {
             const double v = X_all[kept[i] * p + f];
@@ -3573,17 +3577,33 @@ n4m_status_t fit_missing_aware_nipals(Context& ctx,
                 ++x_count[f];
             }
         }
-        for (std::size_t t = 0; t < q; ++t) out.y_mean[t] += Y_all[kept[i] * q + t];
+        for (std::size_t t = 0; t < q; ++t) {
+            const double value = Y_all[kept[i] * q + t];
+            if (std::isfinite(value)) {
+                out.y_mean[t] += value;
+                ++y_count[t];
+            } else {
+                observed_y[i * q + t] = 0;
+                missing_y = true;
+            }
+        }
     }
     for (std::size_t f = 0; f < p; ++f) {
         if (x_count[f] > 0) out.x_mean[f] /= static_cast<double>(x_count[f]);
     }
-    for (double& m : out.y_mean) m /= static_cast<double>(n);
+    for (std::size_t t = 0; t < q; ++t) {
+        if (y_count[t] == 0) {
+            ctx.set_error("missing-aware NIPALS requires observed entries in every response column");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        out.y_mean[t] /= static_cast<double>(y_count[t]);
+    }
     for (std::size_t i = 0; i < n; ++i) {
         for (std::size_t f = 0; f < p; ++f) {
             if (observed[i * p + f] != 0) X0[i * p + f] = X_all[kept[i] * p + f] - out.x_mean[f];
         }
-        for (std::size_t t = 0; t < q; ++t) Y0[i * q + t] = Y_all[kept[i] * q + t] - out.y_mean[t];
+        for (std::size_t t = 0; t < q; ++t)
+            if (observed_y[i * q + t]) Y0[i * q + t] = Y_all[kept[i] * q + t] - out.y_mean[t];
     }
     const std::size_t a = std::min<std::size_t>(
         static_cast<std::size_t>(cfg.n_components), std::min(n - 1, p));
@@ -3611,15 +3631,25 @@ n4m_status_t fit_missing_aware_nipals(Context& ctx,
     };
     auto y_scores = [&]() {
         for (std::size_t i = 0; i < n; ++i) {
-            double s = 0.0;
-            for (std::size_t k = 0; k < q; ++k) s += RY[i * q + k] * ay[k];
-            u[i] = s;
+            double s = 0.0, den = 0.0;
+            for (std::size_t k = 0; k < q; ++k) {
+                if (!observed_y[i * q + k]) continue;
+                s += RY[i * q + k] * ay[k];
+                den += ay[k] * ay[k];
+            }
+            u[i] = missing_y ? (den > 0.0 ? s / den : 0.0) : s;
         }
     };
+    const auto iteration_limit =
+        static_cast<std::int64_t>(options.max_iterations) + options.mixomics_exhaustion;
     std::size_t resolved = 0;
     for (std::size_t comp = 0; comp < a; ++comp) {
         for (std::size_t c = 0; c < n * p; ++c) {
             if (observed[c] == 0) RX[c] = 0.0;
+        }
+        if (missing_y) {
+            for (std::size_t c = 0; c < n * q; ++c)
+                if (!observed_y[c]) RY[c] = 0.0;
         }
         std::vector<double> covariance(p * q, 0.0);
         for (std::size_t f = 0; f < p; ++f) {
@@ -3642,7 +3672,7 @@ n4m_status_t fit_missing_aware_nipals(Context& ctx,
         x_scores();
         y_scores();
         bool converged = false;
-        for (std::int32_t iter = 0; iter < kMissingNipalsMaxIter; ++iter) {
+        for (std::int64_t iter = 0; iter < iteration_limit; ++iter) {
             ax_old = ax;
             ay_old = ay;
             for (std::size_t f = 0; f < p; ++f) {
@@ -3663,12 +3693,12 @@ n4m_status_t fit_missing_aware_nipals(Context& ctx,
             double dy = 0.0;
             for (std::size_t f = 0; f < p; ++f) dx += (ax[f] - ax_old[f]) * (ax[f] - ax_old[f]);
             for (std::size_t k = 0; k < q; ++k) dy += (ay[k] - ay_old[k]) * (ay[k] - ay_old[k]);
-            if (std::max(dx, dy) < kMissingNipalsTol) {
+            if (std::max(dx, dy) < options.tolerance) {
                 converged = true;
                 break;
             }
         }
-        if (!converged) {
+        if (!converged && !options.mixomics_exhaustion) {
             ctx.set_errorf("missing-aware NIPALS did not converge at component %zu", comp + 1);
             return N4M_ERR_CONVERGENCE_FAILED;
         }
@@ -3687,8 +3717,12 @@ n4m_status_t fit_missing_aware_nipals(Context& ctx,
         }
         for (std::size_t k = 0; k < q; ++k) {
             double num = 0.0;
-            for (std::size_t i = 0; i < n; ++i) num += RY[i * q + k] * t[i];
-            const double load = num / tt;
+            double den = missing_y ? 0.0 : tt;
+            for (std::size_t i = 0; i < n; ++i) {
+                num += RY[i * q + k] * t[i];
+                if (missing_y && observed_y[i * q + k]) den += t[i] * t[i];
+            }
+            const double load = den > 0.0 ? num / den : 0.0;
             for (std::size_t i = 0; i < n; ++i) RY[i * q + k] -= t[i] * load;
         }
         for (std::size_t i = 0; i < n; ++i) T[i * a + comp] = t[i];

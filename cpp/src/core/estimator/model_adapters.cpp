@@ -344,7 +344,10 @@ class MissingAwareNipalsRegressor final : public CoreRegressor {
                             const FitInputs& in) override {
         core::Config cfg;
         cfg.n_components = to_i32(params.get_int("n_components"));
-        return core::fit_missing_aware_nipals(ctx, cfg, *in.X, *in.Y, model_);
+        const core::MissingNipalsOptions options{
+            params.get_double("tol"), to_i32(params.get_int("max_iter")),
+            params.get_int("on_exhaustion") == 1, params.get_int("missing_response") == 1};
+        return core::fit_missing_aware_nipals(ctx, cfg, *in.X, *in.Y, model_, options);
     }
     n4m_status_t predict_kernel(core::Context&, const n4m_matrix_view_t& X,
                                 std::vector<double>& out) const override {

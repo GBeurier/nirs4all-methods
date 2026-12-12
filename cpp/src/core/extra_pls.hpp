@@ -320,12 +320,20 @@ struct MirPlsResult {
 // Missing-aware NIPALS: PLS regression NIPALS that skips missing (non-finite)
 // X cells, as mixOmics `pls` (regression mode, unscaled) does; rows with a
 // missing response are not used as training targets (complete-case responses).
+struct MissingNipalsOptions {
+    double tolerance{1e-26};
+    std::int32_t max_iterations{10000};
+    bool mixomics_exhaustion{false};
+    bool observed_responses{false};
+};
+
 [[nodiscard]] n4m_status_t fit_missing_aware_nipals(
     Context& ctx,
     const Config& cfg,
     const n4m_matrix_view_t& X,
     const n4m_matrix_view_t& Y,
-    WeightedPlsResult& out);
+    WeightedPlsResult& out,
+    const MissingNipalsOptions& options = {});
 
 // Predictions with the fit's imputation: a non-finite entry of X is replaced
 // by its column mean, so it contributes nothing to y_mean + (x - x_mean) B.

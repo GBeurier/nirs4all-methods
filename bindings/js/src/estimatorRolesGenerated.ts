@@ -4635,6 +4635,14 @@ NativeMethod.register("models.specialized.gpr_pls", GPRPLS);
 export interface MissingAwareNIPALSParams {
     /** Default 2. */
     n_components?: number;
+    /** Default 1e-26. */
+    tol?: number;
+    /** Default 10000. */
+    max_iter?: number;
+    /** Default "error". */
+    on_exhaustion?: "error" | "mixomics";
+    /** Default "drop_rows". */
+    missing_response?: "drop_rows" | "observed_entries";
 }
 
 /** Native `models.specialized.missing_aware_nipals` (regressor). */
@@ -4642,6 +4650,10 @@ export class MissingAwareNIPALS extends NativeEstimator implements Regressor {
     readonly methodId = "models.specialized.missing_aware_nipals";
     readonly paramTypes = {
         n_components: "int",
+        tol: "double",
+        max_iter: "int",
+        on_exhaustion: "enum",
+        missing_response: "enum",
     } as const;
 
     constructor(params: MissingAwareNIPALSParams = {}) {

@@ -24,15 +24,17 @@ def inputs(responses: int, stress: bool):
     return x, y, query
 
 
-def mixomics(x, y, query, k, *, tight=True):
+def mixomics(x, y, query, k, *, tight=True, max_iter=None):
     options = {"ncomp": k, "scale": False}
     if tight:
         options.update(tol=TOL, max_iter=MAX_ITER)
+    if max_iter is not None:
+        options["max_iter"] = max_iter
     return run_r("mixomics_pls.R", {"X": x, "Y": y, "Xt": query}, options)
 
 
-def native_predictions(x, y, query, k):
-    model = native_model("MissingAwareNIPALS", {"n_components": k}, x, y)
+def native_predictions(x, y, query, k, **options):
+    model = native_model("MissingAwareNIPALS", {"n_components": k, **options}, x, y)
     return {"predictions": np.reshape(model.predict(query), (len(query), y.shape[1]))}
 
 
@@ -89,6 +91,46 @@ def mean_imputed_simpls_variant() -> Case:
     )
 
 
+def mixomics_compatibility_case(
+    responses: int, k: int, stress: bool, *, short: bool = False, missing_y: bool = False
+) -> Case:
+    x, y, query = inputs(responses, stress)
+    if missing_y:
+        y = y.copy()
+        y[[0, 3, 5], 0] = np.nan
+        y[8, :] = np.nan
+        if responses > 1:
+            y[[2, 9], 1] = np.nan
+    max_iter = 1 if short else 100
+    options = {
+        "tol": 1e-6,
+        "max_iter": max_iter,
+        "on_exhaustion": "mixomics",
+        "missing_response": "observed_entries" if missing_y else "drop_rows",
+    }
+
+    def reference():
+        result = mixomics(x, y, query, k, tight=False, max_iter=max_iter if short else None)
+        if short and not np.any(result["outputs"]["iterations"] == max_iter + 1):
+            raise RuntimeError("The reference did not exercise iteration exhaustion")
+        return result
+
+    mode = "max-iter-one" if short else "missing-y" if missing_y else "stock-defaults"
+    return Case(
+        METHOD,
+        "r-mixomics-pls-observed",
+        "primary",
+        "mixOmics::pls(mode='regression', scale=FALSE)",
+        f"q{responses}-k{k}-{'sparse' if stress else 'scattered'}-{mode}",
+        reference,
+        lambda: native_predictions(x, y, query, k, **options),
+        {"predictions": "predictions"},
+        {"n_components": k, **options},
+        "Use tol=1e-6 and match max.iter. The package returns its last iterate "
+        "after max.iter + 1 sweeps; observed entries are used in each block.",
+    )
+
+
 def cases():
     for stress in (False, True):
         for responses in (1, 2, 3):
@@ -98,4 +140,8 @@ def cases():
                 if stress and responses == 2 and k > 1:
                     continue
                 yield nipals_case(responses, k, stress)
+                yield mixomics_compatibility_case(responses, k, stress)
+    yield mixomics_compatibility_case(2, 2, True, short=True)
+    yield mixomics_compatibility_case(1, 2, True, missing_y=True)
+    yield mixomics_compatibility_case(2, 3, False, missing_y=True)
     yield mean_imputed_simpls_variant()

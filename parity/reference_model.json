@@ -2679,7 +2679,7 @@
     "implementation": "mixOmics::pls(mode='regression', scale=FALSE)",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "Observed-entry missing X, complete responses and converged components. Missing Y is comparable with complete-case filtering of shared inputs.",
+    "domain": "Calibrated single- or multiresponse PLS, unscaled, with missing X and optionally missing responses. Match the iteration and exhaustion options.",
     "provenance": "mixOmics 6.26.0 with tol=1e-26, max.iter=10000 and stock predict. Sixteen cases passed with one to three responses and components; native and package both reached the convergence cap on the second component of one stress design."
    },
    "secondaries": []
