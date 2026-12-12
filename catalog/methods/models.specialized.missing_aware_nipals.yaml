@@ -26,8 +26,9 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Added in Phase-B ABI reconciliation \u2014 exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md)."
+publications:
+  - "https://doi.org/10.1371/journal.pcbi.1005752"
+notes: "NIPALS PLS regression that skips missing X cells, as mixOmics::pls (regression mode, unscaled, iterated to convergence). Rows with a missing response are not used as targets (complete-case responses). At prediction a missing X value contributes its training mean."
 c_surface:
   - "n4m_estimators_missing_aware_nipals_fit"
 estimator:

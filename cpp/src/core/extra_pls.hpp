@@ -302,9 +302,9 @@ struct MirPlsResult {
     const n4m_matrix_view_t& Y,
     MirPlsResult& out);
 
-// Missing-aware NIPALS: same shape as a regular PLS regression model but
-// tolerates NaN entries in X: they are imputed with the column means of the
-// observed values before the SIMPLS fit.
+// Missing-aware NIPALS: PLS regression NIPALS that skips missing (non-finite)
+// X cells, as mixOmics `pls` (regression mode, unscaled) does; rows with a
+// missing response are not used as training targets (complete-case responses).
 [[nodiscard]] n4m_status_t fit_missing_aware_nipals(
     Context& ctx,
     const Config& cfg,

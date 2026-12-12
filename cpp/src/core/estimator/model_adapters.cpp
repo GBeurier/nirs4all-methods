@@ -326,7 +326,9 @@ class LwPlsRegressor final : public CoreRegressor {
     std::int64_t n_train_ = 0;
 };
 
-// Missing-aware NIPALS: mean-imputed SIMPLS; prediction imputes the same way.
+// Missing-aware NIPALS: NIPALS that skips missing X cells (mixOmics); rows
+// with missing responses are dropped; prediction treats a missing value as
+// its training mean.
 class MissingAwareNipalsRegressor final : public CoreRegressor {
   public:
     MissingAwareNipalsRegressor() : CoreRegressor(0) {}

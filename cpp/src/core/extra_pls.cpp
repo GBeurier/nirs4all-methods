@@ -3728,66 +3728,229 @@ n4m_status_t fit_mir_pls(Context& ctx,
     return N4M_OK;
 }
 
+// Missing-aware NIPALS: PLS regression NIPALS (mixOmics `pls`, regression
+// mode, unscaled) that skips missing X cells. The X block is centred with the
+// means of its observed values and missing cells are set to zero; each X score
+// is t_i = sum_obs x_ij a_j / sum_obs a_j^2 over the observed cells of row i;
+// the X loadings divide by the observed sums of t_i^2 of each column. The
+// latent pair starts from the dominant singular pair of X'Y and alternates
+// a_x ~ X'u, a_y ~ Y't until both unit loadings change by less than
+// kMissingNipalsTol (squared), the converged fixed point. Rows whose
+// responses are incomplete are not training targets: they are dropped
+// (complete-case responses). Coefficients are B = W (P'W)^-1 C' with
+// P = X0'T and C = Y0'T on the zero-filled centred blocks, as mixOmics
+// predicts; predictions treat a missing query value as its training mean.
 n4m_status_t fit_missing_aware_nipals(Context& ctx,
                                        const Config& cfg,
                                        const n4m_matrix_view_t& X,
                                        const n4m_matrix_view_t& Y,
                                        WeightedPlsResult& out) {
+    constexpr double kMissingNipalsTol = 1e-26;
+    constexpr std::int32_t kMissingNipalsMaxIter = 10000;
     out = WeightedPlsResult{};
-    std::vector<double> X_buf, Y_buf;
-    n4m_status_t status = copy_matrix(ctx, X, "X", X_buf);
+    std::vector<double> X_all, Y_all;
+    n4m_status_t status = copy_matrix(ctx, X, "X", X_all);
     if (status != N4M_OK) return status;
-    status = copy_matrix(ctx, Y, "Y", Y_buf);
+    status = copy_matrix(ctx, Y, "Y", Y_all);
     if (status != N4M_OK) return status;
-    const std::size_t n = static_cast<std::size_t>(X.rows);
     const std::size_t p = static_cast<std::size_t>(X.cols);
     const std::size_t q = static_cast<std::size_t>(Y.cols);
-    // Compute column means ignoring NaNs, then impute NaN entries with
-    // those means before centering. This is the simplest "missing-aware"
-    // policy compatible with downstream SIMPLS.
+    std::vector<std::size_t> kept;
+    for (std::size_t r = 0; r < static_cast<std::size_t>(X.rows); ++r) {
+        bool complete = true;
+        for (std::size_t t = 0; t < q; ++t) complete = complete && std::isfinite(Y_all[r * q + t]);
+        if (complete) kept.push_back(r);
+    }
+    const std::size_t n = kept.size();
+    if (n < 2) {
+        ctx.set_error("missing-aware NIPALS needs at least two rows with observed responses");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    // Centred blocks with missing X cells set to zero, and the X mask.
+    std::vector<double> X0(n * p, 0.0), Y0(n * q, 0.0);
+    std::vector<unsigned char> observed(n * p, 0);
     out.x_mean.assign(p, 0.0);
     out.y_mean.assign(q, 0.0);
     std::vector<std::size_t> x_count(p, 0);
-    std::vector<std::size_t> y_count(q, 0);
-    for (std::size_t r = 0; r < n; ++r) {
+    for (std::size_t i = 0; i < n; ++i) {
         for (std::size_t f = 0; f < p; ++f) {
-            const double v = X_buf[r * p + f];
-            if (std::isfinite(v)) { out.x_mean[f] += v; ++x_count[f]; }
+            const double v = X_all[kept[i] * p + f];
+            if (std::isfinite(v)) {
+                observed[i * p + f] = 1;
+                out.x_mean[f] += v;
+                ++x_count[f];
+            }
         }
-        for (std::size_t target = 0; target < q; ++target) {
-            const double v = Y_buf[r * q + target];
-            if (std::isfinite(v)) { out.y_mean[target] += v; ++y_count[target]; }
-        }
+        for (std::size_t t = 0; t < q; ++t) out.y_mean[t] += Y_all[kept[i] * q + t];
     }
-    for (std::size_t f = 0; f < p; ++f)
-        out.x_mean[f] = (x_count[f] > 0) ? out.x_mean[f] /
-            static_cast<double>(x_count[f]) : 0.0;
-    for (std::size_t target = 0; target < q; ++target)
-        out.y_mean[target] = (y_count[target] > 0) ? out.y_mean[target] /
-            static_cast<double>(y_count[target]) : 0.0;
-    for (std::size_t r = 0; r < n; ++r) {
+    for (std::size_t f = 0; f < p; ++f) {
+        if (x_count[f] > 0) out.x_mean[f] /= static_cast<double>(x_count[f]);
+    }
+    for (double& m : out.y_mean) m /= static_cast<double>(n);
+    for (std::size_t i = 0; i < n; ++i) {
         for (std::size_t f = 0; f < p; ++f) {
-            const double v = X_buf[r * p + f];
-            X_buf[r * p + f] =
-                (std::isfinite(v) ? v : out.x_mean[f]) - out.x_mean[f];
+            if (observed[i * p + f] != 0) X0[i * p + f] = X_all[kept[i] * p + f] - out.x_mean[f];
         }
-        for (std::size_t target = 0; target < q; ++target) {
-            const double v = Y_buf[r * q + target];
-            Y_buf[r * q + target] =
-                (std::isfinite(v) ? v : out.y_mean[target]) -
-                out.y_mean[target];
-        }
+        for (std::size_t t = 0; t < q; ++t) Y0[i * q + t] = Y_all[kept[i] * q + t] - out.y_mean[t];
     }
     const std::size_t a = std::min<std::size_t>(
-        static_cast<std::size_t>(cfg.n_components),
-        std::min(n - 1, p));
-    std::vector<double> coefs;
-    status = simple_simpls(ctx, X_buf, Y_buf, n, p, q, a, coefs, nullptr);
-    if (status != N4M_OK) return status;
-    out.coefficients = std::move(coefs);
+        static_cast<std::size_t>(cfg.n_components), std::min(n - 1, p));
+    auto normalize = [](std::vector<double>& v) {
+        const double norm = std::sqrt(squared_norm(v));
+        if (norm > 0.0) {
+            for (double& x : v) x /= norm;
+        }
+    };
+    std::vector<double> RX = X0, RY = Y0;
+    std::vector<double> W(p * a, 0.0), T(n * a, 0.0);
+    std::vector<double> ax(p), ay(q), t(n), u(n), ax_old, ay_old;
+    // t_i = sum_obs x_ij a_j / sum_obs a_j^2 (zero for a row with no weight).
+    auto x_scores = [&]() {
+        for (std::size_t i = 0; i < n; ++i) {
+            double num = 0.0;
+            double den = 0.0;
+            for (std::size_t f = 0; f < p; ++f) {
+                if (observed[i * p + f] == 0) continue;
+                num += RX[i * p + f] * ax[f];
+                den += ax[f] * ax[f];
+            }
+            t[i] = den > 0.0 ? num / den : 0.0;
+        }
+    };
+    auto y_scores = [&]() {
+        for (std::size_t i = 0; i < n; ++i) {
+            double s = 0.0;
+            for (std::size_t k = 0; k < q; ++k) s += RY[i * q + k] * ay[k];
+            u[i] = s;
+        }
+    };
+    std::size_t resolved = 0;
+    for (std::size_t comp = 0; comp < a; ++comp) {
+        for (std::size_t c = 0; c < n * p; ++c) {
+            if (observed[c] == 0) RX[c] = 0.0;
+        }
+        std::vector<double> covariance(p * q, 0.0);
+        for (std::size_t f = 0; f < p; ++f) {
+            for (std::size_t k = 0; k < q; ++k) {
+                double s = 0.0;
+                for (std::size_t i = 0; i < n; ++i) s += RX[i * p + f] * RY[i * q + k];
+                covariance[f * q + k] = s;
+            }
+        }
+        if (!(squared_norm(covariance) > 0.0)) break;
+        status = simpls_leading_direction(ctx, covariance, p, q, comp, ax);
+        if (status != N4M_OK) return status;
+        normalize(ax);
+        for (std::size_t k = 0; k < q; ++k) {
+            double s = 0.0;
+            for (std::size_t f = 0; f < p; ++f) s += covariance[f * q + k] * ax[f];
+            ay[k] = s;
+        }
+        normalize(ay);
+        x_scores();
+        y_scores();
+        bool converged = false;
+        for (std::int32_t iter = 0; iter < kMissingNipalsMaxIter; ++iter) {
+            ax_old = ax;
+            ay_old = ay;
+            for (std::size_t f = 0; f < p; ++f) {
+                double s = 0.0;
+                for (std::size_t i = 0; i < n; ++i) s += RX[i * p + f] * u[i];
+                ax[f] = s;
+            }
+            normalize(ax);
+            x_scores();
+            for (std::size_t k = 0; k < q; ++k) {
+                double s = 0.0;
+                for (std::size_t i = 0; i < n; ++i) s += RY[i * q + k] * t[i];
+                ay[k] = s;
+            }
+            normalize(ay);
+            y_scores();
+            double dx = 0.0;
+            double dy = 0.0;
+            for (std::size_t f = 0; f < p; ++f) dx += (ax[f] - ax_old[f]) * (ax[f] - ax_old[f]);
+            for (std::size_t k = 0; k < q; ++k) dy += (ay[k] - ay_old[k]) * (ay[k] - ay_old[k]);
+            if (std::max(dx, dy) < kMissingNipalsTol) {
+                converged = true;
+                break;
+            }
+        }
+        if (!converged) {
+            ctx.set_errorf("missing-aware NIPALS did not converge at component %zu", comp + 1);
+            return N4M_ERR_CONVERGENCE_FAILED;
+        }
+        const double tt = squared_norm(t);
+        if (!(tt > 0.0)) break;
+        for (std::size_t f = 0; f < p; ++f) {
+            W[f * a + comp] = ax[f];
+            double num = 0.0;
+            double den = 0.0;
+            for (std::size_t i = 0; i < n; ++i) {
+                num += RX[i * p + f] * t[i];
+                if (observed[i * p + f] != 0) den += t[i] * t[i];
+            }
+            const double load = den > 0.0 ? num / den : 0.0;
+            for (std::size_t i = 0; i < n; ++i) RX[i * p + f] -= t[i] * load;
+        }
+        for (std::size_t k = 0; k < q; ++k) {
+            double num = 0.0;
+            for (std::size_t i = 0; i < n; ++i) num += RY[i * q + k] * t[i];
+            const double load = num / tt;
+            for (std::size_t i = 0; i < n; ++i) RY[i * q + k] -= t[i] * load;
+        }
+        for (std::size_t i = 0; i < n; ++i) T[i * a + comp] = t[i];
+        ++resolved;
+    }
+    // B = W (P'W)^-1 C', P = X0'T, C = Y0'T, over the resolved components.
+    const std::size_t m = resolved;
+    std::vector<double> PtW(m * m, 0.0), CtT(m * q, 0.0);
+    for (std::size_t j = 0; j < m; ++j) {
+        std::vector<double> pj(p, 0.0);
+        for (std::size_t f = 0; f < p; ++f) {
+            for (std::size_t i = 0; i < n; ++i) pj[f] += X0[i * p + f] * T[i * a + j];
+        }
+        for (std::size_t l = 0; l < m; ++l) {
+            for (std::size_t f = 0; f < p; ++f) PtW[j * m + l] += pj[f] * W[f * a + l];
+        }
+        for (std::size_t k = 0; k < q; ++k) {
+            for (std::size_t i = 0; i < n; ++i) CtT[j * q + k] += Y0[i * q + k] * T[i * a + j];
+        }
+    }
+    // Solve (P'W) Z = C' by Gaussian elimination with partial pivoting.
+    for (std::size_t col = 0; col < m; ++col) {
+        std::size_t pivot = col;
+        for (std::size_t r = col + 1; r < m; ++r) {
+            if (std::fabs(PtW[r * m + col]) > std::fabs(PtW[pivot * m + col])) pivot = r;
+        }
+        if (!(std::fabs(PtW[pivot * m + col]) > 0.0)) {
+            ctx.set_error("missing-aware NIPALS: singular P'W");
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
+        if (pivot != col) {
+            for (std::size_t c = 0; c < m; ++c) std::swap(PtW[col * m + c], PtW[pivot * m + c]);
+            for (std::size_t k = 0; k < q; ++k) std::swap(CtT[col * q + k], CtT[pivot * q + k]);
+        }
+        for (std::size_t r = 0; r < m; ++r) {
+            if (r == col) continue;
+            const double factor = PtW[r * m + col] / PtW[col * m + col];
+            for (std::size_t c = col; c < m; ++c) PtW[r * m + c] -= factor * PtW[col * m + c];
+            for (std::size_t k = 0; k < q; ++k) CtT[r * q + k] -= factor * CtT[col * q + k];
+        }
+    }
+    out.coefficients.assign(p * q, 0.0);
+    for (std::size_t f = 0; f < p; ++f) {
+        for (std::size_t k = 0; k < q; ++k) {
+            double s = 0.0;
+            for (std::size_t j = 0; j < m; ++j) {
+                s += W[f * a + j] * CtT[j * q + k] / PtW[j * m + j];
+            }
+            out.coefficients[f * q + k] = s;
+        }
+    }
     out.n_features = static_cast<std::int32_t>(p);
     out.n_targets = static_cast<std::int32_t>(q);
-    out.n_components = static_cast<std::int32_t>(a);
+    out.n_components = static_cast<std::int32_t>(m);
     ctx.clear_error();
     return N4M_OK;
 }

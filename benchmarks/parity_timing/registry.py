@@ -8947,8 +8947,9 @@ METHODS: list[MethodSpec] = [
         python_reference=None,
         r_reference=lambda **kw: PlsRReference(n_components=kw["n_components"]),
         rmse_rel_tol=1e-8,
-        notes=("Centered, unscaled SIMPLS on complete inputs. The separate held-out profile qualifies mean imputation "
-               "and records the external softImpute discrepancy."),
+        notes=("NIPALS that skips missing X cells (mixOmics pls, regression mode, unscaled); rows with a "
+               "missing response are not used as targets. On complete inputs it is centred, unscaled PLS, so "
+               "R pls::plsr is the reference here; the missing-value scenarios use mixOmics::pls 6.26.0."),
     ),
     MethodSpec(
         name="sparse_pls_da",
