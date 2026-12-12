@@ -21,7 +21,7 @@ This generated index covers the scientific records rendered in the method pages.
 - `docs/_extras/methods_bibliography.py` — SHA-256 `9b39fe123d072fa871cb446b98caec599d678cd1c3dec7f660aa198243fe20ae`
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `8c2ce9253e62dfc5968dc961dd2bc3fc9fd532ace3c9333d3c7032a2c3029dff`
-- `docs/_extras/scientific_legacy.py` — SHA-256 `2027a10e2dbd0d4185de172b0d566a1f25a879af8a90e1fb3c42b0f862dfe383`
+- `docs/_extras/scientific_legacy.py` — SHA-256 `59680061a15379815d01bdd776d2edccb68cbed1b0ab6f623659fcc40b9ced31`
 - `docs/_extras/scientific_remaining.py` — SHA-256 `718d0eb1a55be8de47710ffcac3ee45272d7553c5fa1a38969a3a6242de3173f`
 
 ## References by documentation page
@@ -1470,7 +1470,7 @@ Araújo, M. C. U., Saldanha, T. C. B., Galvão, R. K. H., Yoneyama, T., Chame, H
 
 **Provenance:** Current implementation: [cpp/src/core/spa_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/spa_selection.cpp).
 
-### [`sparse_pls_da`](sparse_pls_da.md) — Sparse PLS-DA (Chun and Keleş sparse PLS on dummy-coded classes)
+### [`sparse_pls_da`](sparse_pls_da.md) — Sparse PLS-DA (spls::splsda sparse PLS on dummy-coded classes)
 
 Chun, H. & Keleş, S. (2010). *Sparse partial least squares regression for simultaneous dimension reduction and variable selection*. Journal of the Royal Statistical Society: Series B 72(1), 3--25. DOI [10.1111/j.1467-9868.2009.00723.x](https://doi.org/10.1111/j.1467-9868.2009.00723.x).
 

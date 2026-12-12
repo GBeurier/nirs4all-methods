@@ -117,6 +117,14 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
 
 ### Fixed
 
+- Sparse PLS-DA (`models.sparse.sparse_pls_da`) follows `spls::splsda`: each
+  step searches the sparse direction on X1'Yc, with the active columns of X
+  projected off the current SIMPLS projection (`select = "simpls"`), instead
+  of deflating the response (`spls::spls` default `select = "pls2"`). The
+  decision scores now agree with the sparse fit of spls::splsda 2.3.2 within
+  2.2e-13 for one to three components (the old rule was 0.13 to 0.49 apart
+  for two or more); one-component fits are unchanged. The class remains the
+  arg-max of the scores (no LDA head).
 - ROSA (`models.multiblock.rosa`) with several responses uses the canonical
   candidate weight of the authors' `multiblock::rosa(canonical = TRUE)`
   (canonical PLS of Indahl, Liland and Naes 2009, computed on the undeflated

@@ -863,10 +863,11 @@ n4m_status_t fit_sparse_pls_da(Context& ctx,
         return N4M_OK;
     }
 
-    // Default path: Chun & Keles 2010 sparse PLS on dummy-coded Y, the
-    // `spls::spls` defaults (select = "pls2", fit = "simpls", kappa = 0.5,
-    // scale.x = TRUE, scale.y = FALSE): the inner active-set regression is
-    // SIMPLS, as `pls::plsr(method = "simpls")` in `spls`. cfg.tol and
+    // Default path: the sparse PLS-DA of `spls::splsda` (Chun & Keles 2010
+    // sparse PLS on the dummy-coded classes with select = "simpls",
+    // fit = "simpls", kappa = 0.5, scale.x = TRUE, scale.y = FALSE): the
+    // inner active-set regression is SIMPLS, as `pls::plsr(method =
+    // "simpls")` in `spls`. cfg.tol and
     // cfg.max_iter are the direction-vector `eps` and `maxstep` (the role
     // sets the `spls` defaults 1e-4 and 100).
     std::vector<double> X_buf;
@@ -916,10 +917,13 @@ n4m_status_t fit_sparse_pls_da(Context& ctx,
     column_means(Yv, n, q, y_mean);
     subtract_means(Yv, n, q, y_mean);
 
-    // The Python reference always starts the inner residual from the
-    // centered (un-deflated) yc. Keep a separate copy for resetting.
+    // spls::splsda fixes select = "simpls": every step searches the
+    // direction on x1' yc, where x1 is the standardized X whose active
+    // columns are projected off the span of the current SIMPLS projection;
+    // the response is never deflated.
     const std::vector<double> yc = Yv;
-    std::vector<double> y1 = yc;
+    const std::vector<double>& y1 = yc;
+    std::vector<double> x1 = X_buf;
     const std::size_t K = static_cast<std::size_t>(cfg.n_components);
     const double inner_eps = (cfg.tol > 0.0) ? cfg.tol : 1e-4;
     const std::int32_t inner_max_iter =
@@ -931,12 +935,12 @@ n4m_status_t fit_sparse_pls_da(Context& ctx,
     std::vector<double> what;
 
     for (std::size_t k = 1; k <= K; ++k) {
-        // Z = X_buf^T @ y1  (p x q)
+        // Z = x1^T @ y1  (p x q)
         for (std::size_t j = 0; j < p; ++j) {
             for (std::size_t t = 0; t < q; ++t) {
                 double s = 0.0;
                 for (std::size_t i = 0; i < n; ++i) {
-                    s += X_buf[i * p + j] * y1[i * q + t];
+                    s += x1[i * p + j] * y1[i * q + t];
                 }
                 Z[j * q + t] = s;
             }
@@ -951,7 +955,7 @@ n4m_status_t fit_sparse_pls_da(Context& ctx,
             if (ever_active[j]) active_indices.push_back(j);
         }
         if (active_indices.empty()) {
-            continue;  // y1 already == yc; loop is idempotent.
+            continue;  // x1 is still X_buf; the loop is idempotent.
         }
 
         const std::size_t m = active_indices.size();
@@ -1013,15 +1017,55 @@ n4m_status_t fit_sparse_pls_da(Context& ctx,
             }
         }
 
-        // Deflate y1 = yc - X_buf @ betahat (pls2 default `select`).
-        y1 = yc;
-        for (std::size_t i = 0; i < n; ++i) {
-            for (std::size_t t = 0; t < q; ++t) {
+        // select = "simpls": x1 = X_buf with its active columns replaced by
+        // xA - xA R (R'R)^-1 R', R the SIMPLS projection of this step.
+        const std::size_t c = static_cast<std::size_t>(ncomp);
+        const std::vector<double>& R = inner_model->rotations_r;
+        std::vector<double> gram(c * c, 0.0);
+        for (std::size_t a = 0; a < c; ++a) {
+            for (std::size_t b = 0; b < c; ++b) {
                 double s = 0.0;
-                for (std::size_t j = 0; j < p; ++j) {
-                    s += X_buf[i * p + j] * betahat[j * q + t];
+                for (std::size_t r = 0; r < m; ++r) s += R[r * c + a] * R[r * c + b];
+                gram[a * c + b] = s;
+            }
+        }
+        // Cholesky of the Gram matrix of the projection columns.
+        for (std::size_t a = 0; a < c; ++a) {
+            for (std::size_t b = 0; b <= a; ++b) {
+                double s = gram[a * c + b];
+                for (std::size_t d = 0; d < b; ++d) s -= gram[a * c + d] * gram[b * c + d];
+                if (a == b) {
+                    if (!(s > 0.0)) {
+                        ctx.set_error("sparse PLS-DA: singular SIMPLS projection");
+                        return N4M_ERR_NUMERICAL_FAILURE;
+                    }
+                    gram[a * c + a] = std::sqrt(s);
+                } else {
+                    gram[a * c + b] = s / gram[b * c + b];
                 }
-                y1[i * q + t] -= s;
+            }
+        }
+        x1 = X_buf;
+        std::vector<double> h(c, 0.0);
+        for (std::size_t i = 0; i < n; ++i) {
+            // h = (R'R)^-1 R' xA_i, then xA_i -= R h.
+            for (std::size_t a = 0; a < c; ++a) {
+                double s = 0.0;
+                for (std::size_t r = 0; r < m; ++r) s += R[r * c + a] * xA[i * m + r];
+                h[a] = s;
+            }
+            for (std::size_t a = 0; a < c; ++a) {
+                for (std::size_t d = 0; d < a; ++d) h[a] -= gram[a * c + d] * h[d];
+                h[a] /= gram[a * c + a];
+            }
+            for (std::size_t a = c; a-- > 0;) {
+                for (std::size_t d = a + 1; d < c; ++d) h[a] -= gram[d * c + a] * h[d];
+                h[a] /= gram[a * c + a];
+            }
+            for (std::size_t r = 0; r < m; ++r) {
+                double s = 0.0;
+                for (std::size_t a = 0; a < c; ++a) s += R[r * c + a] * h[a];
+                x1[i * p + active_indices[r]] -= s;
             }
         }
     }

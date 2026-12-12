@@ -130,11 +130,13 @@ def sparse_pls_da_cases():
     method = "models.sparse.sparse_pls_da"
     for seed, classes in ((111, 3), (112, 4), (113, 2)):
         X, labels, Xt = class_data(seed, classes)
-        for ncomp, eta in ((1, 0.3), (2, 0.5), (3, 0.7)):
+        # Two components first: the first cell of spls::spls is its known divergence.
+        for ncomp, eta in ((2, 0.5), (3, 0.7), (1, 0.3)):
             params = {"n_components": ncomp, "sparsity_lambda": eta}
-            for reference_id, rule, implementation, note in (
+            for reference_id, role, rule, implementation, note in (
                 (
                     "r-spls",
+                    "primary",
                     "splsda",
                     "R spls::splsda (select='simpls' is fixed by the function)",
                     (
@@ -145,19 +147,20 @@ def sparse_pls_da_cases():
                 ),
                 (
                     "r-spls-spls",
+                    "secondary",
                     "pls2",
                     "R spls::spls (select='pls2', fit='simpls') on the one-hot response",
                     (
                         "one-hot response (two classes: the second level) coded by the caller; "
-                        "scale.x=TRUE on standardized x, scale.y=FALSE"
+                        "scale.x=TRUE on standardized x, scale.y=FALSE; select='pls2' deflates the "
+                        "response, the native (splsda) deflates X: equal for one component only"
                     ),
                 ),
             ):
-                splsda = rule == "splsda"
                 yield Case(
                     method,
                     reference_id,
-                    "secondary",
+                    role,
                     implementation,
                     f"60x20-c{classes}-seed{seed}-k{ncomp}-eta{eta}",
                     lambda X=X, labels=labels, Xt=Xt, k=ncomp, e=eta, r=rule: run_r(
@@ -172,12 +175,6 @@ def sparse_pls_da_cases():
                     params,
                     "n_components=K; sparsity_lambda=eta; kappa=0.5, eps=1e-4, maxstep=100 are the "
                     "stock spls defaults the native fixes; " + note,
-                    domain_note=(
-                        "splsda deflates with select='simpls', the native with the spls default "
-                        "select='pls2': the two agree for one component only"
-                        if splsda and ncomp > 1
-                        else ""
-                    ),
                 )
 
 

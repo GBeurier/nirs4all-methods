@@ -102,13 +102,14 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     "sparse_pls_da": (
         "Sparse multiclass discrimination with one-hot responses and an interpretable wavelength subset.",
         r"The prediction surface emits an argmax class and one-hot output, not calibrated probabilities. The sparsity level $\eta$ and the number of components must be tuned on validation data; the active set grows with the component index and is not tied to one component. "
-        r"The estimator follows `spls::spls` with `select = pls2` on the one-hot response, not `spls::splsda`, whose default is `select = simpls` with an LDA head." "\n\n"
-        r"Reference implementations and parity. Primary reference: the in-repository NumPy implementation of the Chun and Keleş sparse SIMPLS followed by the class argmax (composed from the published algorithm; it is not a package). "
-        r"The anchored campaign compared it with the SDK results in 2 scopes, with identical outputs. "
-        r"Secondary reference 1: R `spls::spls(select = 'pls2', fit = 'simpls')` 2.3.2 (Chung, Chun and Keleş) on the one-hot response coded by the caller (two classes: the second level), status equivalent. "
-        r"9 cells (60 rows, 20 columns, 2 to 4 classes, 1 to 3 components, $\eta$ 0.3 to 0.7, X standardized by the caller) agree on the decision scores to 5.2e-14 absolute and 3.1e-11 relative. "
-        r"Secondary reference 2: R `spls::splsda` 2.3.2, status equivalent on a domain. With one component (3 cells) the decision scores of its sparse fit agree to 1.4e-14 absolute; for two or more components (6 cells) they differ by 0.13 to 0.49 because `splsda` fixes `select = simpls` (deflation of X) while the native deflates the response. "
-        r"Open decision: keep the native `pls2` rule, with `spls::spls` as the reference, or move the native to the `splsda` rule; the primary was not swapped. "
+        r"The estimator follows the sparse PLS of `spls::splsda` (`select = simpls`) on the dummy-coded classes; the class is the largest decision score, not the LDA or logistic head that `splsda` fits on the sparse scores." "\n\n"
+        r"Reference implementations and parity. Primary reference: R `spls::splsda` 2.3.2 (Chung, Chun and Keleş; the package of Chun and Keleş 2010). "
+        r"Its stored sparse PLS fit (component `spls.fit`, `select = simpls`, `fit = simpls`, $\kappa=0.5$, `eps` $10^{-4}$, `maxstep` 100) is compared on the decision scores: "
+        r"9 cells (60 rows, 20 columns, 2 to 4 classes, 1 to 3 components, $\eta$ 0.3 to 0.7, X standardized by the caller) agree to 2.2e-13 absolute, inside atol 1e-12 + rtol 1e-10. "
+        r"`splsda` codes two classes by one column (the second level); the native keeps one column per class, whose last column carries the same scores. "
+        r"Secondary reference: R `spls::spls(select = 'pls2', fit = 'simpls')` 2.3.2 on the one-hot response, known divergence: it deflates the response instead of X, so it agrees with one component (3 cells, 1.4e-14) and differs by 0.13 to 0.49 for two or three components. "
+        r"The in-repository NumPy Chun and Keleş control used by the registry qualification also implements the `pls2` rule (known divergence for two or more components). "
+        r"Before Methods 1.7.0 the native used the `pls2` rule. "
         r"Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.sparse.sparse_pls_da`.",
         _src("cpp/src/core/extra_pls.cpp"),
     ),
@@ -1760,8 +1761,8 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                        r"`n4m_estimators_sparse_pls_da_fit` (role classifier). Parameters: "
                        r"`n_components` (default 2) and `sparsity_lambda` (the sparsity level "
                        r"$\eta$, default 0.05, in $[0,1)$); labels are non-negative integers and "
-                       r"at least two classes are required. The `spls::spls` defaults "
-                       r"$\kappa=0.5$, `select = pls2`, `fit = simpls`, `eps` $=10^{-4}$ and "
+                       r"at least two classes are required. The `spls::splsda` settings "
+                       r"$\kappa=0.5$, `select = simpls`, `fit = simpls`, `eps` $=10^{-4}$ and "
                        r"`maxstep` $=100$ are fixed by the role. A zero-variance column of X is "
                        r"refused. The scores are the affine map "
                        r"$(\mathbf x-\bar{\mathbf x})^\top\mathbf B+\bar{\mathbf y}$ and the "
@@ -1801,10 +1802,10 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                        r"Class labels $0,\dots,C-1$ are one-hot coded in $\mathbf Y\in\mathbb R^{n\times C}$ "
                        r"and $\mathbf Y$ is centred (not scaled); X is centred and divided by its "
                        r"sample standard deviation (divisor $n-1$). The sparse PLS of Chun and "
-                       r"Keleş (2010) is run with the settings of `spls::spls`. For component "
-                       r"$k=1,\dots,K$, let $\mathbf Z=\mathbf X^\top\mathbf Y_1$ divided by the "
-                       r"median of $|\mathbf Z|$, where $\mathbf Y_1$ is the current response "
-                       r"residual ($\mathbf Y_1=\mathbf Y_c$ at the start). The sparse direction "
+                       r"Keleş (2010) is run with the settings of `spls::splsda`. For component "
+                       r"$k=1,\dots,K$, let $\mathbf Z=\mathbf X_1^\top\mathbf Y_c$ divided by the "
+                       r"median of $|\mathbf Z|$, where $\mathbf X_1$ is the current deflated "
+                       r"predictor matrix ($\mathbf X_1=\mathbf X$ at the start). The sparse direction "
                        r"$\mathbf c$ comes from the $\kappa=0.5$ power iteration "
                        r"$\mathbf a\propto\mathbf M\mathbf c$, "
                        r"$\mathbf c\leftarrow\operatorname{soft}_{\eta}(\mathbf M\mathbf a)$ with "
@@ -1812,15 +1813,18 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                        r"soft-thresholds at $\eta\max|\cdot|$. The columns with a non-zero "
                        r"direction in any step so far form the active set; a SIMPLS regression "
                        r"of $\mathbf Y_c$ on the active columns with $\min(k,|\text{active}|)$ "
-                       r"components gives $\hat{\mathbf B}$, and "
-                       r"$\mathbf Y_1=\mathbf Y_c-\mathbf X\hat{\mathbf B}$ feeds the next step "
-                       r"(deflation of the response, the `pls2` rule). The coefficients are mapped "
+                       r"components gives $\hat{\mathbf B}$ and the SIMPLS projection "
+                       r"$\mathbf R$; the next step uses $\mathbf X_1=\mathbf X$ with its active "
+                       r"columns replaced by $\mathbf X_A-\mathbf X_A\mathbf R(\mathbf R^\top"
+                       r"\mathbf R)^{-1}\mathbf R^\top$ (deflation of X, the `simpls` rule of "
+                       r"`spls::splsda`; the response is not deflated). The coefficients are mapped "
                        r"back to the input scale. Prediction selects the class with the largest "
                        r"score; the scores are regression outputs, not probabilities." "\n\n"
-                       r"`spls::splsda` differs by fixing `select = simpls` (deflation of X) and by "
-                       r"fitting an LDA or logistic classifier on the sparse scores; neither "
-                       r"applies here."),
-                   'title': 'Sparse PLS-DA (Chun and Keleş sparse PLS on dummy-coded classes)'},
+                       r"`spls::splsda` also fits an LDA or logistic classifier on the sparse "
+                       r"scores; the native returns the arg-max of the regression scores instead. "
+                       r"`spls::spls` defaults to `select = pls2` (deflation of the response), "
+                       r"which agrees with one component only."),
+                   'title': 'Sparse PLS-DA (spls::splsda sparse PLS on dummy-coded classes)'},
  'sparse_simpls': {'implementation': 'The standard branch is implemented in '
                                      '`cpp/src/core/model.cpp`. Setting the legacy compatibility '
                                      'switch selects the older per-component absolute-threshold '
@@ -2108,8 +2112,8 @@ REGISTRY_NOTES = {
         "Its stock moment-based limits and its uncentred T² are other definitions."
     ),
     "sparse_pls_da": (
-        "The native follows `spls::spls` with `select = 'pls2'` on the one-hot response and takes the class with the largest decision score. "
-        "R `spls::splsda` fixes `select = 'simpls'` and by default fits an LDA classifier on the sparse scores. "
+        "The native follows the sparse PLS of `spls::splsda` (`select = 'simpls'`) on the dummy-coded classes and takes the class with the largest decision score. "
+        "R `spls::splsda` by default fits an LDA classifier on the sparse scores; `spls::spls` defaults to `select = 'pls2'`. "
         "[R spls manual](https://cran.r-project.org/web/packages/spls/refman/spls.html#splsda)"
     ),
 }
