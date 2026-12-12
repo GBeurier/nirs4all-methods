@@ -211,7 +211,7 @@ preprocessing.baselines.beads:
     independent controls and reproduction commands.
 
 preprocessing.baselines.detrend:
-  purpose: Polynomial baseline subtraction.
+  purpose: Remove broad trends that can obscure narrower absorption features.
   when_to_use: |-
     Removing smooth per-spectrum baseline drift before calibration, often after or alongside scatter normalization.
 
@@ -406,7 +406,7 @@ preprocessing.baselines.saps:
     ridge: Penalty used to stabilize the augmented transfer regression.
 
 preprocessing.baselines.snip:
-  purpose: Statistics-sensitive nonlinear iterative peak-clipping baseline.
+  purpose: Estimate a lower baseline by clipping peaks over several spectral widths.
   when_to_use: |-
     Background removal for spectra dominated by positive peaks with a characteristic maximum peak width.
 
@@ -525,7 +525,8 @@ preprocessing.derivatives.second_derivative:
     edge_order: Accuracy order for the one-sided differences at the spectral endpoints.
 
 preprocessing.feature_selection.flexible_pca:
-  purpose: PCA with integer or explained-variance component selection.
+  purpose: >-
+    Compress correlated wavelengths into scores that explain a chosen amount of calibration variation.
   when_to_use: |-
     Unsupervised compression, visualization, noise reduction, or a fixed latent feature stage before regression.
 
@@ -668,7 +669,7 @@ preprocessing.resampling.axis_unit_conversion:
     source_unit: Unit in which the supplied spectral coordinates are expressed.
 
 preprocessing.resampling.crop:
-  purpose: Slice wavelength columns in the half-open interval ``[start, end)``.
+  purpose: Retain a contiguous set of measured channels for calibration or inspection.
   when_to_use: |-
     Restricting a model to a known spectral region or removing detector edge bands.
 
@@ -765,7 +766,7 @@ preprocessing.resampling.resampler:
     use_crop: Restrict the source wavelength range used by the interpolator.
 
 preprocessing.scaling.baseline:
-  purpose: Column-mean baseline centering.
+  purpose: Express each channel as a deviation from the mean intensity of its calibration spectra.
   when_to_use: |-
     Preparing calibration matrices for covariance-based models and reproducing the training coordinate system on validation or prediction data.
 
@@ -913,7 +914,7 @@ preprocessing.scaling.standard_scale:
     adjustment before parity comparisons.
 
 preprocessing.scatter.area_normalization:
-  purpose: Per-row area normalisation.
+  purpose: Reduce overall intensity variation by scaling a spectrum to its integrated signal.
   when_to_use: |-
     Comparing spectra on a common integrated-intensity scale when total signal varies but relative band shape is meaningful.
 
@@ -967,7 +968,7 @@ preprocessing.scatter.local_centering:
   parameters: {}
 
 preprocessing.scatter.local_snv:
-  purpose: Sliding-window (local) SNV.
+  purpose: Remove shift and amplitude variation that changes gradually along a spectrum.
   when_to_use: |-
     Removing wavelength-dependent local offset and scale variation that one global SNV cannot represent.
 
@@ -1438,7 +1439,7 @@ preprocessing.transfer.robust_direct_standardization:
     ridge: Nonnegative squared-coefficient penalty stabilizing the transfer regression.
 
 preprocessing.transfer.slope_bias:
-  purpose: Linear slope/bias correction for transferred predictions.
+  purpose: Align the predictions of transferred calibrations with paired reference measurements.
   when_to_use: |-
     Correcting a stable linear bias and gain error after moving a calibration between instruments or populations.
 
@@ -1509,7 +1510,7 @@ preprocessing.wavelets.wavelet_denoise:
     family: Wavelet filter family used in the multiresolution decomposition.
 
 preprocessing.wavelets.wavelet_features:
-  purpose: Multi-level DWT summary features.
+  purpose: Describe each spectrum by compact statistics of its features at several scales.
   when_to_use: |-
     Producing compact, fixed-size multiscale descriptors for classification or regression.
 
@@ -1527,7 +1528,8 @@ preprocessing.wavelets.wavelet_features:
     max_level: Maximum number of wavelet decomposition stages to retain, subject to filter and data width.
 
 preprocessing.wavelets.wavelet_pca:
-  purpose: DWT coefficient projection through PCA scores.
+  purpose: >-
+    Compress multiscale wavelet coefficients into scores representing their dominant centred variation.
   when_to_use: |-
     Joint multiscale denoising and dimensionality reduction when raw wavelet coefficients are too numerous for the downstream model.
 
@@ -1545,7 +1547,7 @@ preprocessing.wavelets.wavelet_pca:
     max_level: Maximum number of wavelet decomposition stages to retain, subject to filter and data width.
 
 preprocessing.wavelets.wavelet_svd:
-  purpose: DWT coefficient projection through SVD scores.
+  purpose: Reduce multiscale spectral features to a small set of singular-vector coordinates.
   when_to_use: |-
     Low-rank multiscale features when retaining the coefficient-matrix mean direction is intentional.
 

@@ -22,7 +22,7 @@ augmentation.drift.linear_drift:
   reference_notes: The ABI uses channel index, not physical wavelength.
 
 augmentation.drift.path_length:
-  purpose: Simulate multiplicative path-length variation.
+  purpose: Simulate the change in overall spectral intensity caused by a longer or shorter optical path.
   when_to_use: |-
     Training against moderate sample-thickness or optical path-length variability.
 
@@ -239,7 +239,8 @@ augmentation.environmental.temperature:
     use_temp_range: Draw the change in temperature separately for each spectrum.
 
 augmentation.mixup.local_mixup:
-  purpose: Neighbor-constrained mixup augmentation.
+  purpose: >-
+    Add synthetic spectra between similar specimens while preserving their numerical target relationships.
   when_to_use: |-
     Interpolating locally within a spectral manifold while avoiding arbitrary distant pairs.
 
@@ -369,7 +370,9 @@ augmentation.random.random_x_op:
   principle: >-
     Draw one operand $u_{ij}\sim U(r_{min},r_{max})$ per cell and apply the selected `op_kind`: $X'_{ij}=X_{ij}u_{ij}$,
     $X_{ij}+u_{ij}$, or $X_{ij}-u_{ij}$.
-  mathematics: ''
+  mathematics: >-
+    For sampled factor or offset $u$ and intensity $x$, the output is either $ux$ or $x+u$. The chosen
+    operator defines whether the sampled interval refers to gain or additive intensity.
   parameters:
     seed: Seed that makes random draws reproducible.
     operator_range_min: Lower bound on amplitudes or gains drawn for the perturbation.
@@ -425,7 +428,7 @@ augmentation.scattering.batch_effect:
     slope_std: Standard deviation of the additive tilt over the normalized wavelength span.
 
 augmentation.scattering.dead_band:
-  purpose: Simulate dead spectral detector bands.
+  purpose: Test whether a calibration tolerates complete signal loss inside contiguous detector regions.
   when_to_use: |-
     Stress-testing models against failed or unusable contiguous detector regions.
 
@@ -475,7 +478,7 @@ augmentation.scattering.emsc_distort:
     mult_high: Maximum allowed multiplicative scatter gain.
 
 augmentation.scattering.instrument_broaden:
-  purpose: Instrumental spectral broadening via Gaussian convolution.
+  purpose: Simulate measurements from an instrument with lower wavelength resolution.
   when_to_use: |-
     Testing transfer across instruments with different spectral resolution.
 
@@ -525,7 +528,7 @@ augmentation.scattering.particle_size:
     use_size_range: Sample sizes uniformly instead of drawing them from the normal size model.
 
 augmentation.scattering.scatter_sim_msc:
-  purpose: MSC-style multiplicative/additive scatter simulation.
+  purpose: Add global offsets and gains to test robustness to spectrally uniform scatter.
   when_to_use: |-
     Training robustness to additive baseline and multiplicative scatter variability.
 
@@ -564,7 +567,7 @@ augmentation.spectral.band_mask:
     bw_hi: Exclusive upper sampled band width in channels.
 
 augmentation.spectral.band_perturb:
-  purpose: Random band-local gain and offset perturbations.
+  purpose: Model sensitivity and baseline changes affecting a limited wavelength region.
   when_to_use: |-
     Robustness to wavelength-local sensitivity and baseline changes.
 
@@ -586,7 +589,7 @@ augmentation.spectral.band_perturb:
     n_bands: Number of contiguous wavelength regions eligible for the spectral perturbation.
 
 augmentation.spectral.channel_dropout:
-  purpose: Randomly drop individual wavelength channels.
+  purpose: Test whether prediction depends too heavily on a small number of functioning detector channels.
   when_to_use: |-
     Simulating sporadic dead pixels/channels and discouraging reliance on single wavelengths.
 
@@ -603,7 +606,7 @@ augmentation.spectral.channel_dropout:
     dropout_prob: Probability that an individual channel is replaced.
 
 augmentation.spectral.gauss_jitter:
-  purpose: Gaussian smoothing jitter.
+  purpose: Vary effective spectral resolution by smoothing each spectrum by a different amount.
   when_to_use: |-
     Robustness to small variations in spectral resolution or smoothing strength.
 
@@ -659,7 +662,7 @@ augmentation.spectral.magnitude_warp:
     gain_hi: Upper edge of the range of multiplicative gains.
 
 augmentation.spectral.unsharp_mask:
-  purpose: Random unsharp spectral mask.
+  purpose: Enhance some spectra's fine-scale detail to simulate differences in apparent band sharpness.
   when_to_use: |-
     Varying apparent spectral resolution and sensitivity to narrow bands during training.
 
@@ -728,7 +731,7 @@ augmentation.splines.spline_smoothing:
     SciPy 1.18 ported FITPACK to C. [Test fixture](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_catalog_augmentation_references.py) · [SciPy release notes](https://docs.scipy.org/doc/scipy/release/1.18.0-notes.html)
 
 augmentation.splines.spline_x_perturbations:
-  purpose: Spline x-axis perturbation augmenter.
+  purpose: Simulate small, smoothly linked deviations in the placement of wavelength channels.
   when_to_use: |-
     Robustness to sparse wavelength-registration errors with smooth interpolation between points.
 
@@ -770,7 +773,7 @@ augmentation.splines.spline_x_simplification:
       Number of spline control points. The automatic setting selects about a quarter of the spectral width.
 
 augmentation.splines.spline_y_perturbations:
-  purpose: Spline y-axis perturbation augmenter.
+  purpose: Add smooth baseline changes that remain correlated across nearby wavelengths.
   when_to_use: |-
     Generating smooth additive baseline fluctuations instead of channelwise white noise.
 
@@ -807,7 +810,7 @@ augmentation.wavelength.local_warp:
     n_control_points: Number of regularly placed anchors defining the smooth distortion.
 
 augmentation.wavelength.wavelength_shift:
-  purpose: Random spectral shift with linear interpolation.
+  purpose: Simulate a uniform offset in the wavelength calibration of each spectrum.
   when_to_use: |-
     Robustness to small calibration offsets in the wavelength axis.
 
@@ -824,7 +827,7 @@ augmentation.wavelength.wavelength_shift:
   reference_notes: Outside the measured interval, endpoint values are held as in `numpy.interp`.
 
 augmentation.wavelength.wavelength_stretch:
-  purpose: Random wavelength-axis stretching.
+  purpose: Simulate an acquisition whose wavelength spacing is slightly expanded or compressed.
   when_to_use: |-
     Simulating small wavelength-scale expansion or compression across instruments.
 

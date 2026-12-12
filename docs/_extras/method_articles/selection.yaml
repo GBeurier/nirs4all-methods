@@ -298,7 +298,8 @@ selection.iriv:
     The primary is libPLS 1.95 iriv.m, the code of the paper's authors, in GNU Octave. Exact against it on the three lane cells, with its recorded randperm draws injected through the draws fit input (atol 1e-12 + rtol 1e-10; maximum absolute 3.3e-16, maximum relative 1.8e-11). iriv.m cannot draw a binary matrix for three or fewer retained variables and almost never for four (probability 2.2e-8 per draw); the native refuses a round with fewer than five retained variables, and refuses a round that removes every variable, where iriv.m errors. The ABI 2.28 symbol refuses. See the [published selector protocol](../parity/selector_published_references.md).
 
 selection.pso:
-  purpose: PSO-PLS — Binary Particle Swarm variable selection (§48).
+  purpose: >-
+    Search wavelength masks collectively to find compact spectral calibrations with low validation error.
   when_to_use: |-
     Population-based exploration of binary wavelength masks under a PLS cross-validation RMSE.
 
@@ -327,7 +328,7 @@ selection.pso:
     cv: Number of cross-validation folds used for comparing candidate calibrations.
 
 selection.random_frog:
-  purpose: Random Frog selection.
+  purpose: Rank wavelengths by how often they occur in a stochastic search for useful subsets.
   when_to_use: |-
     Estimating variable selection probabilities from a reversible-jump-like chain over PLS variable subsets.
 
@@ -352,7 +353,8 @@ selection.random_frog:
     pretreatment: Use raw, centred or autoscaled calibration intensities as available for the selector.
 
 selection.randomization:
-  purpose: Randomization-test selector.
+  purpose: >-
+    Test whether the fitted importance of a wavelength exceeds what is expected under response exchangeability.
   when_to_use: |-
     Permutation testing of individual wavelength association under a specified exchangeability null.
 
@@ -782,7 +784,7 @@ selection.wvc:
     See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 
 selection.wvc_threshold:
-  purpose: Thresholded WVC-PLS selection.
+  purpose: Discard weak wavelengths as each latent direction is fitted and recomputed.
   when_to_use: |-
     Applying an explicit cutoff to WVC scores for a compact selected set.
 

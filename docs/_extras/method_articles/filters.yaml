@@ -51,7 +51,7 @@ filters.correlation:
       threshold.
 
 filters.high_leverage:
-  purpose: Hat-matrix or PCA score-space leverage filter.
+  purpose: Identify calibration spectra with unusually influential predictor coordinates.
   when_to_use: |-
     Detecting calibration samples geometrically remote from the fitted X design space.
 

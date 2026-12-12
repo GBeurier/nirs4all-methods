@@ -373,7 +373,8 @@ models.multiblock.mb_pls_standardized_simpls:
     Reproduce with `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.multiblock.mb_pls_standardized_simpls`.
 
 models.multiblock.mir_pls:
-  purpose: MIR-PLS — Inverse-regression PLS (§13).
+  purpose: >-
+    Build a predictor from the spectral structure explained by an inverse response-to-spectrum calibration.
   when_to_use: |-
     Experimental inverse-regression calibration in which a SIMPLS map from Y to X is algebraically inverted.
 

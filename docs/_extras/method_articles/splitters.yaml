@@ -11,7 +11,10 @@ splitters.binned_strat_group_kfold:
     of its first encountered sample; optionally PCG64-shuffle groups within each bin, then assign them
     round-robin across bins without restarting at bin boundaries. Every fold receives a group when the
     number of groups is at least `n_splits`. Expand group fold labels to samples, guaranteeing group integrity.
-  mathematics: ''
+  mathematics: >-
+    Bin the group response summaries and order the groups by bin. Assign the ordered groups by successive
+    positions modulo the requested number of folds. Optional shuffling changes the order within bins without
+    restarting the fold cycle.
   parameters:
     seed: Seed that makes random draws reproducible.
     shuffle: Randomize assignment order within concentration bins before allocating groups.
@@ -37,7 +40,10 @@ splitters.kbins_stratified:
     Discretize y into `n_bins` by equal-width (`uniform`) or linearly interpolated equal-frequency (`quantile`)
     edges. Allocate class-wise train/test counts with sklearn's approximate-mode rule, shuffle members
     and final outputs with legacy MT19937 seeded by `seed`, and choose $n_{test}=\lceil n\,test\_size\rceil$.
-  mathematics: ''
+  mathematics: >-
+    Divide response values into ordered bins and allocate observations from each bin to approximate the
+    overall held-out fraction. When few observations fall in a bin, exact proportional allocation may
+    be impossible.
   parameters:
     seed: Seed that makes random draws reproducible.
     strategy: Defines how target ranges or quantiles are used to form concentration bins.
@@ -60,7 +66,10 @@ splitters.kennard_stone:
     then repeatedly add the unselected sample maximizing its minimum distance to the selected set. For
     n samples, `test_size` gives $n_{test}=\lceil n\,test\_size\rceil$ and the remaining maximin points
     are training.
-  mathematics: ''
+  mathematics: >-
+    Start with the pair of spectra having the greatest pairwise distance. Given selected set $S$, add
+    the unselected spectrum $i$ maximizing $\min_{j\in S}d(x_i,x_j)$ until the training set reaches its
+    requested size.
   parameters:
     n_train: >-
       Explicit number of calibration rows. Supply this or an explicit test fraction. The default test
@@ -80,7 +89,10 @@ splitters.kmeans:
     Set k to the requested training count, initialize k centroids with seeded k-means++, and run Lloyd
     iterations up to `max_iter`. Select the nearest observed sample to each centroid, deduplicate those
     indices, and use the sorted complement as test.
-  mathematics: ''
+  mathematics: >-
+    In the predictor representation, seek centre vectors $c_g$ and allocations $g(i)$ with low within-cluster
+    sum of squares $\sum_i\|x_i-c_{g(i)}\|_2^2$. Allocate calibration and test observations using the
+    resulting grouping.
   parameters:
     seed: Seed that makes random draws reproducible.
     max_iter: Maximum iterations for iterative solvers.
@@ -103,7 +115,10 @@ splitters.split_splitter:
     a seeded start. Repeatedly take the nearest active samples to the current point, place the closest
     representative in the smaller twin (test), deactivate that neighborhood, and choose the next current
     point from the remaining set near the farthest deactivated member. Training is the ascending complement.
-  mathematics: ''
+  mathematics: >-
+    Standardize the varying columns before measuring squared Euclidean distances. Form successive neighbourhood
+    groups around selected points and place one representative of each group in the twin subset. The grouping
+    schedule accounts for the desired test size.
   parameters:
     seed: Seed that makes random draws reproducible.
     test_size: Fraction of observations assigned to the held-out partition.
@@ -118,7 +133,10 @@ splitters.spxy:
     Compute Euclidean pairwise matrices $D_X$ and $D_Y$, normalize each by its maximum, then form $D=D_X/\max
     D_X+D_Y/\max D_Y$. Apply the Kennard–Stone farthest-pair then maximin sequence to D. Y may have one
     or several columns.
-  mathematics: ''
+  mathematics: >-
+    Use pairwise Euclidean distance matrices $D_X$ for spectra and $D_Y$ for responses. Normalize each
+    by its own maximum when positive and sum them. Select calibration observations by maximin distance
+    in the combined matrix.
   parameters:
     test_size: Fraction of observations assigned to the held-out partition.
 
@@ -172,7 +190,10 @@ splitters.systematic_circular:
     Sort sample indices by y, draw a seeded circular offset, rotate that order, and choose `n_train` positions
     at approximately equal spacing $step=n/n_{train}$ using rounded $step\,i$. The remaining rotated positions
     form the test set. Both returned index arrays retain their order from the rotated sequence.
-  mathematics: ''
+  mathematics: >-
+    For $n$ ordered observations and $m$ requested training rows, rotate the ordering by a random starting
+    offset. Choose approximately equally spaced positions $\operatorname{round}(in/m)$ for $i=0,\ldots,m-1$
+    after rotation.
   parameters:
     seed: Seed that makes random draws reproducible.
     test_size: Fraction of observations assigned to the held-out partition.
