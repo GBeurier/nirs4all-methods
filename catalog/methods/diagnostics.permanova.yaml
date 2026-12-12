@@ -66,6 +66,7 @@ estimator:
       default: 999
       min: 0
       max: 1000000
+    draws: "optional"
     - name: "seed"
       type: "int"
       default: 0

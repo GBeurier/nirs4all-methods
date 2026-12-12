@@ -3911,12 +3911,39 @@ void accumulate_coefficients(std::vector<double>& accumulator,
 
 }  // namespace
 
+namespace {
+
+// std::mt19937_64 with the portable bounded draw as a draw-facade engine: the
+// seeded bagging stream, unchanged since the facade.
+double mt64_unit(void* state) {
+    return static_cast<double>((*static_cast<std::mt19937_64*>(state))() >> 11) *
+           (1.0 / 9007199254740992.0);
+}
+std::uint64_t mt64_bounded(void* state, std::uint64_t n) {
+    return portable_bounded(*static_cast<std::mt19937_64*>(state), n);
+}
+constexpr n4m_draws_engine kMt64Engine{mt64_unit, nullptr, mt64_bounded};
+
+}  // namespace
+
 n4m_status_t fit_bagging_pls(Context& ctx,
                               const Config& cfg,
                               const n4m_matrix_view_t& X,
                               const n4m_matrix_view_t& Y,
                               std::int32_t n_estimators,
                               std::uint64_t seed,
+                              EnsemblePlsResult& out) {
+    std::mt19937_64 rng(seed);
+    DrawSource draws = DrawSource::custom(&kMt64Engine, &rng);
+    return fit_bagging_pls(ctx, cfg, X, Y, n_estimators, draws, out);
+}
+
+n4m_status_t fit_bagging_pls(Context& ctx,
+                              const Config& cfg,
+                              const n4m_matrix_view_t& X,
+                              const n4m_matrix_view_t& Y,
+                              std::int32_t n_estimators,
+                              DrawSource& draws,
                               EnsemblePlsResult& out) {
     out = EnsemblePlsResult{};
     if (n_estimators < 1) {
@@ -3939,12 +3966,14 @@ n4m_status_t fit_bagging_pls(Context& ctx,
     const std::size_t a = std::min<std::size_t>(
         static_cast<std::size_t>(cfg.n_components),
         std::min(n - 1, p));
-    std::mt19937_64 rng(seed);
     std::vector<double> X_boot(n * p, 0.0);
     std::vector<double> Y_boot(n * q, 0.0);
+    std::vector<std::int64_t> rows;
     for (std::int32_t e = 0; e < n_estimators; ++e) {
+        status = draws.choices(ctx, "bagging_pls.bootstrap", n, n, {}, rows);
+        if (status != N4M_OK) return status;
         for (std::size_t r = 0; r < n; ++r) {
-            const auto idx_row = static_cast<std::size_t>(portable_bounded(rng, n));
+            const auto idx_row = static_cast<std::size_t>(rows[r]);
             for (std::size_t f = 0; f < p; ++f)
                 X_boot[r * p + f] = X_buf[idx_row * p + f];
             for (std::size_t target = 0; target < q; ++target)

@@ -20,7 +20,9 @@
 #include "core/aom_calibration.hpp"
 #include "core/augmentation/mixup/local_mixup.h"
 #include "core/augmentation/mixup/mixup.h"
+#include "core/augmentation/noise/gaussian_noise.h"
 #include "core/common/rng_pcg64.h"
+#include "core/estimator/fit_draws.hpp"
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/state_io.hpp"
 #include "core/method_result.hpp"
@@ -119,7 +121,6 @@ struct AugmentationEntry {
 };
 
 constexpr AugmentationEntry kAugmentations[] = {
-    {"augmentation.noise.gaussian_noise", N4M_AUG_GAUSSIAN_NOISE, {"sigma"}},
     {"augmentation.noise.multiplicative_noise", N4M_AUG_MULTIPLICATIVE_NOISE, {"sigma_gain"}},
     {"augmentation.noise.spike_noise", N4M_AUG_SPIKE_NOISE,
      {"n_spikes_min", "n_spikes_max", "amplitude_min", "amplitude_max"}},
@@ -157,6 +158,38 @@ constexpr AugmentationEntry kAugmentations[] = {
     {"augmentation.splines.spline_curve_simplification", N4M_AUG_SPLINE_CURVE_SIMPLIFY,
      {"spline_points", "uniform"}},
 };
+
+// ---- Augmenters drawing through the draw facade ---------------------------
+//
+// These kernels take an n4m_draws (core/common/draws.h): the `draws` fit input
+// when given, else numpy.random.default_rng(seed), the stream the
+// n4m_augmentation_run path draws from (bit-identical outputs). To route
+// another augmenter here, split its kernel into an n4m_aug_<name>_run(draws,
+// ...) function, add a row, and declare `inputs: draws: optional` in its
+// catalog estimator block.
+
+using DrawAugmentKernel = n4m_status_t (*)(const Params&, n4m_draws*, const double*,
+                                           std::int64_t, std::int64_t, double*);
+
+struct DrawAugmenterEntry {
+    const char* method_id;
+    DrawAugmentKernel kernel;
+};
+
+constexpr DrawAugmenterEntry kDrawAugmenters[] = {
+    {"augmentation.noise.gaussian_noise",
+     [](const Params& p, n4m_draws* d, const double* X, std::int64_t rows, std::int64_t cols,
+        double* out) {
+         return n4m_aug_gaussian_noise_run(d, p.get_double("sigma"), X, rows, cols, out);
+     }},
+};
+
+const DrawAugmenterEntry* draw_augmenter(const Params& params) {
+    for (const DrawAugmenterEntry& e : kDrawAugmenters) {
+        if (std::strcmp(e.method_id, params.spec().method_id) == 0) return &e;
+    }
+    return nullptr;
+}
 
 // A named parameter as the dispatcher's positional double.
 double positional(const Params& params, const char* name) {
@@ -321,6 +354,21 @@ n4m_status_t run_splitter(n4m_context_t* ctx, const Params& params, const FitInp
 
 n4m_status_t run_augmentation_dispatch(n4m_context_t* ctx, const Params& params,
                                        const FitInputs& in, n4m_method_result_t** out) {
+    if (const DrawAugmenterEntry* d = draw_augmenter(params)) {
+        std::vector<double> x_rows;
+        n4m_matrix_view_t X{};
+        n4m_status_t st = row_major_f64(ctx, *in.X, "X", x_rows, X);
+        if (st != N4M_OK) return st;
+        std::vector<double> values(static_cast<std::size_t>(X.rows * X.cols));
+        core::DrawSource draws = fit_draws(in, core::DrawSource::pcg64(seed_of(params)));
+        st = with_fit_draws(ctx, draws, [&](core::DrawSource& source) {
+            return d->kernel(params, source.c(), f64(X), X.rows, X.cols, values.data());
+        });
+        if (st != N4M_OK) return st;
+        auto result = std::make_unique<n4m_method_result_s>();
+        result->set_double_matrix("X", std::move(values), X.rows, X.cols);
+        return finish(std::move(result), out);
+    }
     const AugmentationEntry& e = entry_for(kAugmentations, params);
     std::vector<double> values;
     for (const char* name : e.params) {

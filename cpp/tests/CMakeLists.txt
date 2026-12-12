@@ -232,6 +232,7 @@ set_tests_properties(n4m_serialized_pipeline_inspect_tests PROPERTIES
 if(TARGET n4m_c_static)
     add_executable(n4m_internal_tests
         test_internal_rng_choice.cpp
+        test_internal_draws.cpp
         test_uve_r_exact.cpp
         test_internal_cv.cpp
         test_internal_optimization.cpp

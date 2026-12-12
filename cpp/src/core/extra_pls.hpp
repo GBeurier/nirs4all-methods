@@ -16,6 +16,7 @@
 
 #include "core/config.hpp"
 #include "core/common/context.hpp"
+#include "core/common/draws.hpp"
 
 namespace n4m::core {
 
@@ -370,6 +371,20 @@ struct EnsemblePlsResult {
     const n4m_matrix_view_t& Y,
     std::int32_t n_estimators,
     std::uint64_t seed,
+    EnsemblePlsResult& out);
+
+// Bagging on a draw source. Draw records: one choices(n, n) record per
+// estimator, in estimator order: the n bootstrap row indices drawn with
+// replacement (= the sample indices scikit-learn's BaggingRegressor draws by
+// RandomState.randint(0, n, n)). The seeded overload above uses
+// std::mt19937_64(seed) with the portable bounded draw.
+[[nodiscard]] n4m_status_t fit_bagging_pls(
+    Context& ctx,
+    const Config& cfg,
+    const n4m_matrix_view_t& X,
+    const n4m_matrix_view_t& Y,
+    std::int32_t n_estimators,
+    DrawSource& draws,
     EnsemblePlsResult& out);
 
 [[nodiscard]] n4m_status_t fit_boosting_pls(

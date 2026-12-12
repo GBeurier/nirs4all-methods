@@ -14,6 +14,8 @@
 #include <stdexcept>
 #include <vector>
 
+#include "c_api/ensemble_draws.hpp"
+#include "core/estimator/fit_draws.hpp"
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/spec.hpp"
 #include "core/estimator/state_io.hpp"
@@ -584,11 +586,20 @@ std::unique_ptr<Adapter> make_affine_rosa(const MethodSpec&) {
     });
 }
 
+// Without the `draws` fit input the seeded public fit; with it, the same
+// kernel on the recorded bootstrap rows (record order in extra_pls.hpp).
 std::unique_ptr<Adapter> make_affine_bagging_pls(const MethodSpec&) {
     return affine([](auto ctx, auto cfg, const Params& p, const FitInputs& in, auto out) {
-        return n4m_ensemble_bagging_pls_fit(ctx, cfg, in.X, in.Y,
-                                            narrow(p.get_int("n_estimators")),
-                                            static_cast<std::uint64_t>(p.get_int("seed")), out);
+        const auto seed = static_cast<std::uint64_t>(p.get_int("seed"));
+        const std::int32_t n_estimators = narrow(p.get_int("n_estimators"));
+        if (in.draw_lengths == nullptr) {
+            return n4m_ensemble_bagging_pls_fit(ctx, cfg, in.X, in.Y, n_estimators, seed, out);
+        }
+        core::DrawSource draws = fit_draws(in, core::DrawSource(seed));
+        return with_fit_draws(ctx, draws, [&](core::DrawSource& source) {
+            return core::ensemble_bagging_pls_fit(ctx, cfg, in.X, in.Y, n_estimators, seed,
+                                                  source, out);
+        });
     });
 }
 

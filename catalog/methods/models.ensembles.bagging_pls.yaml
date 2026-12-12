@@ -47,6 +47,7 @@ estimator:
       default: 50
       min: 1
     - name: "seed"
+    draws: "optional"
       type: "int"
       default: 0
       optional: true

@@ -28,6 +28,8 @@
 #include <memory>
 #include <vector>
 
+#include "c_api/permutation_draws.hpp"
+#include "core/estimator/fit_draws.hpp"
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/state_io.hpp"
 #include "core/method_result.hpp"
@@ -388,10 +390,15 @@ n4m_status_t run_permanova(n4m_context_t* ctx, const Params& params, const FitIn
     std::int64_t two[2];
     std::int32_t exponent = 0;
     auto result = std::make_unique<n4m_method_result_s>();
+    // The `draws` fit input replaces numpy.random.default_rng(seed) record by
+    // record (record order in c_api/permutation_draws.hpp).
+    core::DrawSource draws = fit_draws(in, core::DrawSource::pcg64(seed_of(params)));
     if (scheme == 2) {
         double v[14];
-        const n4m_status_t st = n4m_stats_permanova_freedman_lane(
-            ctx, &X, in.labels, in.groups, 1, permutations, seed_of(params), v, two, &exponent);
+        const n4m_status_t st = with_fit_draws(ctx, draws, [&](core::DrawSource& source) {
+            return core::stats_permanova_freedman_lane(ctx, &X, in.labels, in.groups, 1,
+                                                       permutations, source, v, two, &exponent);
+        });
         if (st != N4M_OK) return st;
         // ss_covariates is the model SS of the reduced design (the condition).
         static const char* const kNames[14] = {
@@ -403,8 +410,10 @@ n4m_status_t run_permanova(n4m_context_t* ctx, const Params& params, const FitIn
         for (int i = 0; i < 14; ++i) result->set_scalar(kNames[i], v[i]);
     } else {
         double v[15];
-        const n4m_status_t st = n4m_stats_permanova(ctx, &X, in.labels, in.groups, permutations,
-                                                    seed_of(params), v, two, &exponent);
+        const n4m_status_t st = with_fit_draws(ctx, draws, [&](core::DrawSource& source) {
+            return core::stats_permanova(ctx, &X, in.labels, in.groups, permutations, source, v,
+                                         two, &exponent);
+        });
         if (st != N4M_OK) return st;
         // ss_covariates is the between-strata SS (0 for the unrestricted scheme).
         static const char* const kNames[15] = {

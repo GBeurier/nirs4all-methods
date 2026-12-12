@@ -17,9 +17,11 @@
 #include "core/common/centring.hpp"
 #include "core/common/context.hpp"
 #include "core/common/double_double.hpp"
+#include "core/common/draws.hpp"
 #include "core/common/exact_sum.hpp"
 #include "core/common/matrix_view.hpp"
 #include "core/common/numerical_domain.hpp"
+#include "c_api/permutation_draws.hpp"
 #include "core/clustering/_vendored/hdbscan.hpp"
 #include "core/diagnostics/preflight_pca_budget.hpp"
 #include "core/optimization/_vendored/rectangular_lsap.hpp"
@@ -2584,9 +2586,17 @@ N4M_API n4m_status_t n4m_stats_bh_adjust(
     } catch (...) { return fail(ctx, N4M_ERR_INTERNAL, "Benjamini-Hochberg internal error"); }
 }
 
-N4M_API n4m_status_t n4m_stats_permanova(
+}  // extern "C"
+
+namespace n4m::core {
+
+// Draw records: for each of the n_permutations draws, one permutation(n_s)
+// record per stratum in ascending code order (members in ascending row
+// order); row i of a stratum takes the data of its member q[j] (vegan
+// adonis2 permutation-matrix rows restricted to the stratum).
+n4m_status_t stats_permanova(
     n4m_context_t* ctx, const n4m_matrix_view_t* X, const int64_t* term_codes,
-    const int64_t* strata_codes, int32_t n_permutations, uint64_t seed,
+    const int64_t* strata_codes, int32_t n_permutations, DrawSource& draws,
     double* out_fifteen, int64_t* out_two, int32_t* ss_exponent) {
     if (!ctx) return N4M_ERR_NULL_POINTER;
     const auto st = check_view(ctx, X);
@@ -2779,15 +2789,16 @@ N4M_API n4m_status_t n4m_stats_permanova(
         std::vector<std::vector<int64_t>> members(s);
         for (size_t i = 0; i < nn; ++i)
             members[static_cast<size_t>(stratum[i])].push_back(static_cast<int64_t>(i));
-        n4m_rng_pcg64 rng{};
-        n4m_pcg64_engine_seed(&rng, seed);
+        draws.bind(*ctx);
         std::vector<int64_t> perm(nn), q(nn);
         const double tolerance = std::sqrt(std::numeric_limits<double>::epsilon());
         int64_t at_least = 0;
         for (int32_t b = 0; b < n_permutations; ++b) {
             for (const auto& idx : members) {
                 const auto ns = static_cast<int64_t>(idx.size());
-                n4m_pcg64_engine_permutation(&rng, q.data(), ns);
+                const n4m_status_t drawn =
+                    n4m_draws_permutation(draws.c(), "permanova.permutation", ns, q.data());
+                if (drawn != N4M_OK) return drawn;
                 for (size_t j = 0; j < idx.size(); ++j)
                     perm[static_cast<size_t>(idx[j])] = idx[static_cast<size_t>(q[j])];
             }
@@ -2806,10 +2817,12 @@ N4M_API n4m_status_t n4m_stats_permanova(
     } catch (...) { return fail(ctx, N4M_ERR_INTERNAL, "PERMANOVA internal error"); }
 }
 
-N4M_API n4m_status_t n4m_stats_permanova_freedman_lane(
+// Draw records: one permutation(n) record per permutation draw; row i of the
+// permuted reduced-model residuals is residual row perm[i].
+n4m_status_t stats_permanova_freedman_lane(
     n4m_context_t* ctx, const n4m_matrix_view_t* X, const int64_t* term_codes,
     const int64_t* condition_codes, int32_t n_conditions, int32_t n_permutations,
-    uint64_t seed, double* out_fourteen, int64_t* out_two, int32_t* ss_exponent) {
+    DrawSource& draws, double* out_fourteen, int64_t* out_two, int32_t* ss_exponent) {
     if (!ctx) return N4M_ERR_NULL_POINTER;
     const auto st = check_view(ctx, X);
     if (st != N4M_OK) return st;
@@ -2918,13 +2931,14 @@ N4M_API n4m_status_t n4m_stats_permanova_freedman_lane(
         // reduced design, the same term SS and residual SS as e[perm]
         // projected on the full basis; both come from explicit projections.
         const double tolerance = std::sqrt(std::numeric_limits<double>::epsilon());
-        n4m_rng_pcg64 rng{};
-        n4m_pcg64_engine_seed(&rng, seed);
+        draws.bind(*ctx);
         std::vector<int64_t> perm(nn);
         std::vector<double> ep(nn * kk);
         int64_t at_least = 0;
         for (int32_t b = 0; b < n_permutations; ++b) {
-            n4m_pcg64_engine_permutation(&rng, perm.data(), n);
+            const n4m_status_t drawn = n4m_draws_permutation(
+                draws.c(), "permanova_freedman_lane.permutation", n, perm.data());
+            if (drawn != N4M_OK) return drawn;
             for (size_t i = 0; i < nn; ++i)
                 for (size_t j = 0; j < kk; ++j)
                     ep[i * kk + j] = e[static_cast<size_t>(perm[i]) * kk + j];
@@ -2942,6 +2956,29 @@ N4M_API n4m_status_t n4m_stats_permanova_freedman_lane(
     } catch (...) {
         return fail(ctx, N4M_ERR_INTERNAL, "Freedman-Lane PERMANOVA internal error");
     }
+}
+
+}  // namespace n4m::core
+
+extern "C" {
+
+N4M_API n4m_status_t n4m_stats_permanova(
+    n4m_context_t* ctx, const n4m_matrix_view_t* X, const int64_t* term_codes,
+    const int64_t* strata_codes, int32_t n_permutations, uint64_t seed,
+    double* out_fifteen, int64_t* out_two, int32_t* ss_exponent) {
+    n4m::core::DrawSource draws = n4m::core::DrawSource::pcg64(seed);
+    return n4m::core::stats_permanova(ctx, X, term_codes, strata_codes, n_permutations, draws,
+                                      out_fifteen, out_two, ss_exponent);
+}
+
+N4M_API n4m_status_t n4m_stats_permanova_freedman_lane(
+    n4m_context_t* ctx, const n4m_matrix_view_t* X, const int64_t* term_codes,
+    const int64_t* condition_codes, int32_t n_conditions, int32_t n_permutations,
+    uint64_t seed, double* out_fourteen, int64_t* out_two, int32_t* ss_exponent) {
+    n4m::core::DrawSource draws = n4m::core::DrawSource::pcg64(seed);
+    return n4m::core::stats_permanova_freedman_lane(ctx, X, term_codes, condition_codes,
+                                                    n_conditions, n_permutations, draws,
+                                                    out_fourteen, out_two, ss_exponent);
 }
 
 N4M_API n4m_status_t n4m_stats_permdisp(

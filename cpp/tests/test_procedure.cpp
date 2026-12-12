@@ -156,10 +156,15 @@ struct Inputs {
             in.fold_ids = data.fold_ids.data();
             in.n_fold_ids = kRows;
         }
+        // The optional `draws` input replaces a seeded stream; this sweep
+        // checks the seeded path against the direct calls (draw replay is
+        // covered by test_internal_draws.cpp and the binding tests).
         for (int k = 0; k < N4M_FIT_INPUT_COUNT; ++k) {
             const bool supplied = k == N4M_FIT_INPUT_Y || k == N4M_FIT_INPUT_GROUPS ||
                                   k == N4M_FIT_INPUT_AXIS || k == N4M_FIT_INPUT_TARGET_DOMAIN ||
-                                  k == N4M_FIT_INPUT_FOLD_IDS || k == N4M_FIT_INPUT_LABELS;
+                                  k == N4M_FIT_INPUT_FOLD_IDS || k == N4M_FIT_INPUT_LABELS ||
+                                  (k == N4M_FIT_INPUT_DRAWS &&
+                                   info.inputs[k] == N4M_INPUT_OPTIONAL);
             if (info.inputs[k] != N4M_INPUT_NONE && !supplied) {
                 throw std::runtime_error("no test input for a declared input @" + current_);
             }

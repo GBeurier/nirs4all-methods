@@ -173,6 +173,9 @@ int run_internal_optimization_tests();
 // test_internal_beta_quantile.cpp.
 int run_internal_beta_quantile_tests();
 int run_internal_method_result_tests();
+// The draw facade (internal streams and external records) lives in
+// test_internal_draws.cpp.
+int run_internal_draws_tests();
 
 int main() {
     test_bounded();
@@ -188,6 +191,7 @@ int main() {
     g_failures += run_internal_svd_degenerate_tests();
     g_failures += run_internal_beta_quantile_tests();
     g_failures += run_internal_method_result_tests();
+    g_failures += run_internal_draws_tests();
     if (g_failures == 0) {
         std::printf("=== n4m_internal_tests: all RNG choice/bounded parity OK ===\n");
         return 0;

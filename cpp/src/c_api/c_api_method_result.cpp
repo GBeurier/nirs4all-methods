@@ -21,6 +21,8 @@
 
 #include "n4m/n4m.h"
 
+#include "c_api/ensemble_draws.hpp"
+
 #include "core/aom_preprocessing.hpp"
 #include "core/aom_operator_pls_stack.hpp"
 #include "core/aom_ridge_blender.hpp"
@@ -2617,14 +2619,15 @@ N4M_API n4m_status_t n4m_estimators_rosa_fit_v2(
     }
 }
 
-N4M_API n4m_status_t n4m_ensemble_bagging_pls_fit(
-    n4m_context_t* ctx,
-    const n4m_config_t* cfg,
-    const n4m_matrix_view_t* X,
-    const n4m_matrix_view_t* Y,
-    int32_t n_estimators,
-    uint64_t seed,
-    n4m_method_result_t** out_result) {
+}  // extern "C"
+
+namespace {
+
+// Packs a bagging fit; `fit` runs the core kernel on its draw source.
+template <typename Fit>
+n4m_status_t bagging_result(n4m_context_t* ctx, const n4m_config_t* cfg,
+                            const n4m_matrix_view_t* X, const n4m_matrix_view_t* Y,
+                            uint64_t seed, Fit&& fit, n4m_method_result_t** out_result) {
     if (out_result == nullptr) return N4M_ERR_NULL_POINTER;
     *out_result = nullptr;
     if (ctx == nullptr || cfg == nullptr || X == nullptr || Y == nullptr) {
@@ -2633,9 +2636,7 @@ N4M_API n4m_status_t n4m_ensemble_bagging_pls_fit(
     }
     try {
         ::n4m::core::EnsemblePlsResult res;
-        const n4m_status_t status = ::n4m::core::fit_bagging_pls(
-            *as_core(ctx), *as_core(cfg), *X, *Y, n_estimators, seed,
-            res);
+        const n4m_status_t status = fit(res);
         if (status != N4M_OK) return status;
         auto handle = std::make_unique<n4m_method_result_s>();
         pack_ensemble_result(*handle, res, *X, *Y);
@@ -2650,6 +2651,44 @@ N4M_API n4m_status_t n4m_ensemble_bagging_pls_fit(
         return N4M_ERR_INTERNAL;
     }
 }
+
+}  // namespace
+
+extern "C" N4M_API n4m_status_t n4m_ensemble_bagging_pls_fit(
+    n4m_context_t* ctx,
+    const n4m_config_t* cfg,
+    const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y,
+    int32_t n_estimators,
+    uint64_t seed,
+    n4m_method_result_t** out_result) {
+    return bagging_result(
+        ctx, cfg, X, Y, seed,
+        [&](::n4m::core::EnsemblePlsResult& res) {
+            return ::n4m::core::fit_bagging_pls(*as_core(ctx), *as_core(cfg), *X, *Y,
+                                                n_estimators, seed, res);
+        },
+        out_result);
+}
+
+namespace n4m::core {
+
+n4m_status_t ensemble_bagging_pls_fit(n4m_context_t* ctx, const n4m_config_t* cfg,
+                                      const n4m_matrix_view_t* X, const n4m_matrix_view_t* Y,
+                                      int32_t n_estimators, uint64_t seed, DrawSource& draws,
+                                      n4m_method_result_t** out_result) {
+    return bagging_result(
+        ctx, cfg, X, Y, seed,
+        [&](EnsemblePlsResult& res) {
+            return fit_bagging_pls(*as_core(ctx), *as_core(cfg), *X, *Y, n_estimators, draws,
+                                   res);
+        },
+        out_result);
+}
+
+}  // namespace n4m::core
+
+extern "C" {
 
 N4M_API n4m_status_t n4m_ensemble_boosting_pls_fit(
     n4m_context_t* ctx,

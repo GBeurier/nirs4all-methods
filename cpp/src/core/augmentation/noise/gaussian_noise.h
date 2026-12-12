@@ -16,6 +16,10 @@
  * `nirs4all.operators.augmentation.spectral.GaussianAdditiveNoise`.
  * `smoothing_kernel_width` is fixed at 1 (no kernel smoothing) — the kernel
  * variant is deferred to a follow-up phase.
+ *
+ * Draw records (the `draws` fit input, see core/common/draws.h), in order:
+ *   0  gaussian_noise.normal   normal(0, 1, rows * cols), row-major
+ *      (= `rng.normal(0, 1, size=X.shape)` of the Python operator).
  */
 #ifndef N4M_CORE_AUG_NOISE_GAUSSIAN_NOISE_H
 #define N4M_CORE_AUG_NOISE_GAUSSIAN_NOISE_H
@@ -23,6 +27,7 @@
 #include <stdint.h>
 
 #include "n4m/n4m.h"
+#include "core/common/draws.h"
 #include "core/common/rng_pcg64.h"
 
 #ifdef __cplusplus
@@ -35,6 +40,11 @@ n4m_aug_gaussian_noise_state_t* n4m_aug_gaussian_noise_state_new(
     n4m_rng_pcg64* rng, double sigma);
 
 void n4m_aug_gaussian_noise_state_free(n4m_aug_gaussian_noise_state_t* state);
+
+/* The augmentation on one draw source: out = X + N * std_row * sigma. */
+n4m_status_t n4m_aug_gaussian_noise_run(
+    n4m_draws* draws, double sigma,
+    const double* X, int64_t rows, int64_t cols, double* out);
 
 n4m_status_t n4m_aug_gaussian_noise_state_apply(
     n4m_aug_gaussian_noise_state_t* state,
