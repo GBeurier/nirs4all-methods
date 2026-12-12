@@ -1373,9 +1373,20 @@ def main() -> int:
     sys.path.insert(0, str(REPO / "bindings" / "python" / "src"))
     only = {m for m in args.only.split(",") if m}
     if args.deterministic:
-        from benchmarks.cross_binding.selector_references.deterministic import cases
+        from benchmarks.cross_binding.selector_references import (
+            deterministic,
+            itoolbox,
+            plsvarsel_selectors,
+            spa,
+        )
 
-        selected_cases = cases(sys.modules[__name__])
+        lane = sys.modules[__name__]
+        selected_cases = [
+            *deterministic.cases(lane),
+            *itoolbox.cases(lane),
+            *plsvarsel_selectors.cases(lane),
+            *spa.cases(lane),
+        ]
     else:
         selected_cases = all_cases()
     cells = [run_case(c) for c in selected_cases if not only or c.method in only]

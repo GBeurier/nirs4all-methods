@@ -672,21 +672,29 @@ vissa_select <- function(X, Y, n_components = 10L, n_folds = 5L,
                                   seed = as.numeric(seed)))
 }
 
-#' Shaving selector.
-#' @param n_components Integer. Number of latent components.
-#' @param n_steps Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param min_features Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param shave_fraction Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#' Shaving - repeated shaving of variables (R plsVarSel shaving).
+#' @param n_components Integer. Maximum number of PLS components.
+#' @param method Filter code: 0 SR, 1 VIP, 3 LW, 4 RC (2, sMC, is refused).
+#' @param prop Numeric in (0, 1). Fraction of the remaining variables removed per step.
+#' @param min_left Numeric. Variables left at the end; below 1, a fraction of the columns.
+#' @param comp_type Integer. 0 chooses the components by CV, 1 uses the maximum.
+#' @param n_segments Integer. Number of random cross-validation segments.
+#' @param seed Non-negative integer seed of the SplitMix64 draws.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
+#' @return A named list of the native result entries; \code{selected_indices}
+#'   (1-based) is the selection.
 #' @export
-shaving_select <- function(X, Y, n_components,
-                            n_steps = 10L, min_features = 5L,
-                            shave_fraction = 0.1) {
+shaving_select <- function(X, Y, n_components = 10L, method = 0L, prop = 0.2,
+                            min_left = 2.0, comp_type = 0L, n_segments = 10L,
+                            seed = 0L) {
     n4m_method("shaving_select", X, Y, n_components,
-                   params = list(n_steps = as.integer(n_steps),
-                                  min_features = as.integer(min_features),
-                                  shave_fraction = shave_fraction))
+                   params = list(method = as.integer(method),
+                                  prop = as.numeric(prop),
+                                  min_left = as.numeric(min_left),
+                                  comp_type = as.integer(comp_type),
+                                  n_segments = as.integer(n_segments),
+                                  seed = as.numeric(seed)))
 }
 
 #' BVE-PLS — backward variable elimination on VIP (R plsVarSel bve_pls).
@@ -707,19 +715,23 @@ bve_select <- function(X, Y, n_components = 10L, ratio = 0.75, vip_threshold = 1
                                   seed = as.numeric(seed)))
 }
 
-#' T2-PLS - sweep over alpha thresholds.
-#' @param n_components Integer. Number of latent components.
-#' @param alpha_thresholds Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param min_selected Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#' T2-PLS - Hotelling T2-based selection (R plsVarSel T2_pls).
+#' @param n_components Integer. Maximum number of PLS components.
+#' @param alpha_thresholds Numeric vector in (0, 1). Significance levels of the T2 limit.
+#' @param ratio Numeric in (0, 1). Fraction of rows in the calibration split.
+#' @param seed Non-negative integer seed of the SplitMix64 draws.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
+#' @return A named list of the native result entries; \code{selected_indices}
+#'   (1-based) is the selection.
 #' @export
-t2_select <- function(X, Y, n_components, alpha_thresholds,
-                       min_selected = NULL) {
-    if (is.null(min_selected)) min_selected <- n_components
+t2_select <- function(X, Y, n_components = 10L,
+                       alpha_thresholds = c(0.2, 0.15, 0.1, 0.05, 0.01),
+                       ratio = 0.75, seed = 0L) {
     n4m_method("t2_select", X, Y, n_components,
                    params = list(alpha_thresholds = as.numeric(alpha_thresholds),
-                                  min_selected = as.integer(min_selected)))
+                                  ratio = as.numeric(ratio),
+                                  seed = as.numeric(seed)))
 }
 
 #' WVC-PLS — weighted vector correlation top-k selector.
@@ -735,23 +747,20 @@ wvc_select <- function(X, Y, n_components, top_k = 10L, normalize = TRUE) {
                                   normalize = as.integer(normalize)))
 }
 
-#' WVC-threshold selector.
+#' WVC-threshold - thresholded WVC-PLS (R plsVarSel WVC_pls with threshold).
 #' @param n_components Integer. Number of latent components.
-#' @param normalize Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param threshold Numeric. Convergence / pruning threshold.
-#' @param threshold_factor Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param min_selected Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#' @param normalize Logical. Divide each WVC column by its maximum.
+#' @param threshold Numeric. Loading weights whose WVC is below it are set to zero.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
+#' @return A named list of the native result entries; \code{selected_indices}
+#'   (1-based) is the selection.
 #' @export
-wvc_threshold_select <- function(X, Y, n_components,
-                                  normalize = TRUE, threshold = 0.0,
-                                  threshold_factor = 1.0, min_selected = 1L) {
+wvc_threshold_select <- function(X, Y, n_components = 2L, normalize = TRUE,
+                                  threshold = 0.5) {
     n4m_method("wvc_threshold_select", X, Y, n_components,
                    params = list(normalize = as.integer(normalize),
-                                  threshold = threshold,
-                                  threshold_factor = threshold_factor,
-                                  min_selected = as.integer(min_selected)))
+                                  threshold = as.numeric(threshold)))
 }
 
 #' EMCUVE — ensemble Monte Carlo UVE.
@@ -796,17 +805,20 @@ randomization_select <- function(X, Y, n_components,
                                   alpha = alpha))
 }
 
-#' biPLS — backward interval PLS.
-#' @param n_components Integer. Number of latent components.
-#' @param interval_width Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param min_intervals Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#' biPLS — backward interval PLS (Leardi & Norgaard 2004, iToolbox bipls).
+#' @param n_components Integer. Largest number of latent components; each
+#'   model uses the first local minimum of its RMSECV.
+#' @param n_intervals Integer. Number of equidistant intervals (the first
+#'   `ncol(X) %% n_intervals` are one column longer).
+#' @param min_intervals Integer. Number of intervals left at the end of the
+#'   elimination path (1, the default, is the full bipls path).
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
 #' @export
 bipls_select <- function(X, Y, n_components,
-                          interval_width = 10L, min_intervals = 1L) {
+                          n_intervals = 10L, min_intervals = 1L) {
     n4m_method("bipls_select", X, Y, n_components,
-                   params = list(interval_width = as.integer(interval_width),
+                   params = list(n_intervals = as.integer(n_intervals),
                                   min_intervals = as.integer(min_intervals)))
 }
 
@@ -919,17 +931,25 @@ irf_select <- function(X, Y, n_components,
 }
 
 #' VIP-SPA hybrid selector.
-#' @param n_components Integer. Number of latent components.
-#' @param vip_threshold Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param top_k Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#'
+#' VIP of a PLS fit on the calibration rows (Wold et al. 2001), then the SPA
+#' of [spa_select()] (the authors' `spa.m`, with leave-one-out
+#' cross-validation) on the columns with VIP above `vip_threshold`.
+#'
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
-#' @param Y Numeric matrix or vector of responses, with one row per sample.
+#' @param Y Numeric vector or one-column matrix of responses.
+#' @param n_components Integer. Number of PLS components of the VIP.
+#' @param vip_threshold Numeric >= 0. VIP cut-off (1 by default).
+#' @param m_min,m_max,autoscaling,elimination SPA parameters, see [spa_select()].
 #' @export
-vip_spa_select <- function(X, Y, n_components,
-                            vip_threshold = 0.3, top_k = 10L) {
+vip_spa_select <- function(X, Y, n_components, vip_threshold = 1.0, m_min = 1L,
+                           m_max = 0L, autoscaling = FALSE, elimination = TRUE) {
     n4m_method("vip_spa_select", X, Y, n_components,
-                   params = list(vip_threshold = vip_threshold,
-                                  top_k = as.integer(top_k)))
+               params = list(vip_threshold = vip_threshold,
+                             m_min = as.integer(m_min),
+                             m_max = as.integer(m_max),
+                             autoscaling = as.logical(autoscaling),
+                             elimination = as.logical(elimination)))
 }
 
 # ---- Diagnostics ----------------------------------------------------

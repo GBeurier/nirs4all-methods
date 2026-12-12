@@ -353,81 +353,172 @@ n4m_status_t select_by_wvc_threshold(Context& ctx,
                                      const n4m_matrix_view_t& Y,
                                      std::int32_t n_components,
                                      bool normalize,
-                                     double score_threshold,
-                                     double threshold_factor,
-                                     std::int32_t min_selected,
-                                     WvcThresholdSelectionResult& out) {
+                                     double threshold,
+                                     MethodResult& out) {
     try {
-        out = WvcThresholdSelectionResult{};
         n4m_status_t status = validate_request(ctx, X, Y, n_components, 1);
         if (status != N4M_OK) {
             return status;
         }
-        if (!std::isfinite(score_threshold) || score_threshold < 0.0) {
-            ctx.set_error("WVC threshold score_threshold must be finite and non-negative");
+        if (!std::isfinite(threshold)) {
+            ctx.set_error("WVC threshold must be finite");
             return N4M_ERR_INVALID_ARGUMENT;
         }
-        if (!std::isfinite(threshold_factor) || threshold_factor < 0.0) {
-            ctx.set_error("WVC threshold_factor must be finite and non-negative");
-            return N4M_ERR_INVALID_ARGUMENT;
+        std::vector<double> xwork;
+        std::vector<double> ywork;
+        status = copy_matrix(ctx, X, "X", xwork);
+        if (status == N4M_OK) {
+            status = copy_matrix(ctx, Y, "Y", ywork);
         }
-        if (min_selected < 1 || static_cast<std::int64_t>(min_selected) > X.cols) {
-            ctx.set_errorf("min_selected must be in [1, %lld]; got %d",
-                           static_cast<long long>(X.cols),
-                           static_cast<int>(min_selected));
-            return N4M_ERR_INVALID_ARGUMENT;
-        }
-
-        WvcSelectionResult base;
-        status = select_by_wvc(ctx,
-                               X,
-                               Y,
-                               n_components,
-                               static_cast<std::int32_t>(X.cols),
-                               normalize,
-                               base);
         if (status != N4M_OK) {
-            out = WvcThresholdSelectionResult{};
             return status;
         }
+        const auto rows = static_cast<std::size_t>(X.rows);
+        const auto cols = static_cast<std::size_t>(X.cols);
+        const auto comps = static_cast<std::size_t>(n_components);
+        center_scale_columns(xwork, rows, cols);
 
-        out.final_scores = base.final_scores;
-        out.ranked_indices = base.selected_indices;
-        double sum = 0.0;
-        for (const double value : out.final_scores) {
-            sum += value;
-        }
-        out.mean_score = sum / static_cast<double>(out.final_scores.size());
-        out.score_threshold = score_threshold;
-        out.threshold_factor = threshold_factor;
-        out.effective_threshold = std::max(score_threshold, threshold_factor * out.mean_score);
+        std::vector<double> weights(cols * comps, 0.0);
+        std::vector<double> loadings(cols * comps, 0.0);
+        std::vector<double> yloadings(comps, 0.0);
+        std::vector<double> wvc(cols * comps, 0.0);
+        std::vector<double> ee(comps, 0.0);
+        std::vector<double> ss(comps, 0.0);
+        std::vector<double> score(rows, 0.0);
+        std::vector<double> pvec(cols, 0.0);
+        // s = X w, p = X's / s's, q = y's / s's on the current residuals.
+        const auto project = [&](const std::vector<double>& w, double& q) -> bool {
+            std::fill(score.begin(), score.end(), 0.0);
+            for (std::size_t row = 0; row < rows; ++row) {
+                for (std::size_t col = 0; col < cols; ++col) {
+                    score[row] += xwork[idx(row, cols, col)] * w[col];
+                }
+            }
+            const double score_ss = dot(score, score);
+            if (!(score_ss > 0.0)) {
+                return false;
+            }
+            for (std::size_t col = 0; col < cols; ++col) {
+                double v = 0.0;
+                for (std::size_t row = 0; row < rows; ++row) {
+                    v += xwork[idx(row, cols, col)] * score[row];
+                }
+                pvec[col] = v / score_ss;
+            }
+            q = dot(ywork, score) / score_ss;
+            return true;
+        };
 
-        for (const std::int64_t feature : out.ranked_indices) {
-            const double score = out.final_scores[static_cast<std::size_t>(feature)];
-            if (score >= out.effective_threshold) {
-                out.selected_indices.push_back(feature);
+        for (std::size_t comp = 0; comp < comps; ++comp) {
+            std::vector<double> w(cols, 0.0);
+            for (std::size_t col = 0; col < cols; ++col) {
+                for (std::size_t row = 0; row < rows; ++row) {
+                    w[col] += xwork[idx(row, cols, col)] * ywork[row];
+                }
+            }
+            const double w_norm = std::sqrt(dot(w, w));
+            if (!(w_norm > std::numeric_limits<double>::epsilon())) {
+                ctx.set_error("WVC-PLS covariance vector collapsed");
+                return N4M_ERR_NUMERICAL_FAILURE;
+            }
+            std::size_t sign_idx = 0;
+            for (std::size_t col = 0; col < cols; ++col) {
+                w[col] /= w_norm;
+                if (std::fabs(w[col]) > std::fabs(w[sign_idx])) {
+                    sign_idx = col;
+                }
+            }
+            if (w[sign_idx] < 0.0) {
+                for (double& value : w) {
+                    value = -value;
+                }
+            }
+            double q = 0.0;
+            if (!project(w, q)) {
+                ctx.set_error("WVC-PLS score vector collapsed");
+                return N4M_ERR_NUMERICAL_FAILURE;
+            }
+            // EE_a = s'y q / s's and SS_a = s'y q of the unthresholded component.
+            ss[comp] = dot(score, ywork) * q;
+            ee[comp] = ss[comp] / dot(score, score);
+            for (std::size_t col = 0; col < cols; ++col) {
+                weights[idx(col, comps, comp)] = w[col];
+            }
+            double denominator = 0.0;
+            for (std::size_t prev = 0; prev <= comp; ++prev) {
+                denominator += ee[prev] * ss[prev];
+            }
+            double max_wvc = 0.0;
+            for (std::size_t col = 0; col < cols; ++col) {
+                double numerator = 0.0;
+                for (std::size_t prev = 0; prev <= comp; ++prev) {
+                    const double weight = weights[idx(col, comps, prev)];
+                    numerator += ee[prev] * weight * weight * ss[prev];
+                }
+                const double value = std::sqrt(static_cast<double>(cols) * numerator / denominator);
+                wvc[idx(col, comps, comp)] = value;
+                max_wvc = std::max(max_wvc, value);
+            }
+            if (normalize) {
+                for (std::size_t col = 0; col < cols; ++col) {
+                    wvc[idx(col, comps, comp)] /= max_wvc;
+                }
+            }
+            bool any = false;
+            for (std::size_t col = 0; col < cols; ++col) {
+                if (wvc[idx(col, comps, comp)] < threshold) {
+                    w[col] = 0.0;
+                }
+                any = any || w[col] != 0.0;
+            }
+            if (!any || !project(w, q)) {
+                ctx.set_errorf("WVC threshold %g zeroes every weight of component %zu",
+                               threshold, comp + 1U);
+                return N4M_ERR_NUMERICAL_FAILURE;
+            }
+            for (std::size_t col = 0; col < cols; ++col) {
+                weights[idx(col, comps, comp)] = w[col];
+                loadings[idx(col, comps, comp)] = pvec[col];
+            }
+            yloadings[comp] = q;
+            for (std::size_t row = 0; row < rows; ++row) {
+                for (std::size_t col = 0; col < cols; ++col) {
+                    xwork[idx(row, cols, col)] -= score[row] * pvec[col];
+                }
+                ywork[row] -= score[row] * q;
             }
         }
-        if (out.selected_indices.size() < static_cast<std::size_t>(min_selected)) {
-            out.selected_indices.assign(out.ranked_indices.begin(),
-                                        out.ranked_indices.begin() + min_selected);
-        }
 
-        out.n_features = base.n_features;
-        out.n_targets = base.n_targets;
-        out.n_components = n_components;
-        out.min_selected = min_selected;
-        out.normalize = normalize ? 1 : 0;
+        std::vector<double> final_scores(cols, 0.0);
+        std::vector<std::int64_t> selected;
+        for (std::size_t col = 0; col < cols; ++col) {
+            final_scores[col] = wvc[idx(col, comps, comps - 1U)];
+            for (std::size_t comp = 0; comp < comps; ++comp) {
+                if (weights[idx(col, comps, comp)] != 0.0) {
+                    selected.push_back(static_cast<std::int64_t>(col));
+                    break;
+                }
+            }
+        }
+        out = MethodResult{};
+        const auto p = static_cast<std::int64_t>(cols);
+        const auto a = static_cast<std::int64_t>(comps);
+        out.set_double_matrix("weights_w", std::move(weights), p, a);
+        out.set_double_matrix("loadings_p", std::move(loadings), p, a);
+        out.set_double_matrix("y_loadings_q", std::move(yloadings), 1, a);
+        out.set_double_matrix("wvc_scores", std::move(wvc), p, a);
+        out.set_double_matrix("final_scores", std::move(final_scores), 1, p);
+        out.set_int64_vector("selected_indices", std::move(selected));
+        out.set_scalar("n_features", static_cast<double>(p));
+        out.set_scalar("n_targets", 1.0);
+        out.set_scalar("n_components", static_cast<double>(a));
+        out.set_scalar("normalize", normalize ? 1.0 : 0.0);
+        out.set_scalar("threshold", threshold);
         ctx.clear_error();
         return N4M_OK;
     } catch (const std::bad_alloc&) {
         ctx.set_error("out of memory while running thresholded WVC-PLS selection");
-        out = WvcThresholdSelectionResult{};
         return N4M_ERR_OUT_OF_MEMORY;
-    } catch (...) {
-        ctx.set_error("unexpected exception while running thresholded WVC-PLS selection");
-        out = WvcThresholdSelectionResult{};
-        return N4M_ERR_INTERNAL;
     }
 }
 

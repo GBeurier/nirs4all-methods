@@ -99,6 +99,13 @@ Requirements:
   them. Download them into `$N4M_SELECTOR_REFERENCES` (default `~/.cache/n4m-selector-references`):
   - `genpls/`: the files of `genpls.zip` inside the archive of <https://ucphchemometrics.com/pls-genetic/>;
   - `vissa_S/`: the files of `VISSA.rar` from <https://sourceforge.net/projects/multivariate-analysis/files/VISSA/>.
+  - `itoolbox/`: `ipls.m`, `bipls.m`, `sipls.m`, `sub_iplsreverse.m`, `sub_pls_val.m`, `sub_pls.m` and
+    `sub_pls_pre.m` of <https://github.com/ucph-chemometrics/iToolbox> at commit
+    `6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba`, used by the deterministic biPLS, siPLS and iPLS cells. Their SHA-256
+    values are pinned in `benchmarks/cross_binding/selector_references/itoolbox.py`.
+  - `gui_spa/`: `spa.m`, `projections_qr.m` and `validation.m` of the authors' `gui_spa.zip` ("previous version"
+    at <https://www.ele.ita.br/~kawakami/spa/>), used by the deterministic SPA and VIP-SPA cells. Their SHA-256
+    values are pinned in `benchmarks/cross_binding/selector_references/spa.py`.
 
   The harness checks their SHA-256 against the values pinned in
   `benchmarks/cross_binding/qualify_selector_published.py` and refuses a modified file.
@@ -115,23 +122,31 @@ difference against a reference zero has no finite relative error and is
 reported separately.
 
 R calls use mdatools 0.15.0, plsVarSel 0.10.0, and pls 2.8-5 on R 4.3.3, with
-jsonlite for transport. The Python VIP-SPA call uses auswahl 0.9.0 from the
+jsonlite for transport. biPLS, siPLS and iPLS call Nørgaard's iToolbox
+(`ipls.m`, `bipls.m`, `sipls.m` and their `sub_pls*` helpers at commit
+`6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba`) in GNU Octave 10.3 through
+`benchmarks/cross_binding/selector_references/itoolbox.py`. The repository has
+no license file, so the files are read from
+`$N4M_SELECTOR_REFERENCES/itoolbox/`, checked against pinned SHA-256 values
+and never redistributed; a no-op `pause.m` shadows the display pause of
+`sipls.m`. Each model mean-centres X and autoscales Y inside each segment, as
+the toolbox does. The Python VIP-SPA call uses auswahl 0.9.0 from the
 commit pinned in `parity/environments/env-py-registry-v1/source-references.lock`
 and scikit-learn 1.4.2. The pinned release supplies the estimator API used by
 auswahl.
 
 | Method | Published call | Matched comparison |
 |---|---|---|
-| BiPLS | `mdatools::ipls(method = "backward")` | Explicit one-based contiguous band limits, including a short tail. Native fold assignments and local centring. `int.niter` caps the deletion count at the native minimum interval count. PRIMARY FAIL. The package can choose fewer components and its final choice excludes the full model. |
-| Interval select | `mdatools::ipls(method = "forward")` | One forward iteration scans the native fixed-width windows, including overlap when appropriate. Both use the same explicit folds and local centring. PRIMARY FAIL. The package can choose fewer components per window. |
-| siPLS | mdatools 0.15.0 | No published implementation found in mdatools. The R pls exhaustive harness remains primary. MATLAB iToolbox publishes siPLS separately. |
-| Shaving | `plsVarSel::shaving` | Absolute coefficients, fixed maximum components per subset, unscaled SIMPLS and matched consecutive folds. PRIMARY FAIL. It rounds removals to nearest and sizes its path from `min.left`. Native takes the ceiling and runs `n_steps`. |
-| SPA | `plsVarSel::spa_pls` | The package samples sub-windows and applies a paired Wilcoxon test. PRIMARY FAIL on exact support against the native Successive Projections chain. |
-| T² | `plsVarSel::T2_pls` | Same alpha grid and five-variable minimum. The first native fold supplies test rows to the package. PRIMARY FAIL. Reference loading weights come from its calibration fit with an internally CV-selected component count, and the final supports are evaluated on a single test set. |
+| BiPLS | iToolbox `bipls.m` (Octave) | Equidistant intervals as `bipls.m` builds them, the same maximum component count and contiguous manual segments. Native `rmse_path`, `removed_intervals`, kept intervals and best step against `RevRMSE`, `RevIntInfo` and the minimum of the path. PASS on all 62 cases. Secondary `mdatools::ipls(method = "backward")`, measured only: it picks components by its own rule and its final choice excludes the full model. |
+| Interval select | iToolbox `ipls.m` (Octave) | The native windows as manual interval limits, read at the fixed component count (`iplsplot` locked mode). RMSECV of every window, best RMSECV, window start and index. PASS on all 62 cases. Secondary `mdatools::ipls(method = "forward")`, measured only: it can choose fewer components per window. |
+| siPLS | iToolbox `sipls.m` (Octave) | Width-based intervals with a short tail as manual limits, same maximum component count and segments. RMSECV and first-local-minimum component count of every combination, candidate intervals, best RMSECV and components. Designs keep at least ten combinations, which `sipls.m` requires. PASS on all 62 cases. mdatools 0.15.0 has no siPLS. |
+| Shaving | `plsVarSel::shaving` | The package defaults: kernel PLS, removal `max(1, round(prop * left))` down to `min.left`, the components chosen by CV or fixed, the last minimum of the CV error. Filters SR, VIP, LW and RC rotate across the designs. One profile records the `sample()` of the random `cvsegments`; the other passes consecutive segments as `fold_ids`. Native `rmse_by_step`, `components_by_step`, `retained_counts`, best step and error. PASS on all 62 cases (`benchmarks/cross_binding/selector_references/plsvarsel_selectors.py`). |
+| SPA | the authors' `spa.m` (gui_spa, Octave) | Araújo et al. 2001 with the Galvão et al. 2008 elimination, run unchanged except for an output list extended to its phase traces and no-op display functions. Leave-one-out with `m_max = min(8, N - 2, K)`, and a contiguous validation fold with autoscaling, `m_min = 2` and the default `m_max`. Native chains, PRESS, phase-2 support, PRESS scree, critical PRESS and selection. PASS on all 62 cases. Secondaries, measured only: `plsVarSel::spa_pls` is sub-window permutation analysis, a different method under the same acronym; `auswahl.SPA` scores fixed-length chains on raw X by PLS cross-validation. |
+| T² | `plsVarSel::T2_pls` | The calibration rows are the first `floor(n * ratio)` of a recorded `sample(n)`, as in `bve_pls`; the other rows test. The random CV segments of the two `plsr` calls per alpha are recorded too. Native rounded T² scores, limits, train and test RMSE, components and counts per alpha, the minimum-set selection and both RMSE values. PASS on all 62 cases. |
 | Variable select | `plsVarSel::RC`, `SR`, `VIP` | RC and SR use `pls::plsr(method = "simpls")`, with centred X sent to SR. VIP uses the equivalent one-response kernel PLS loading weights. The package exports `RC` under that name. PASS on all 186 score and support comparisons. |
 | WVC | `plsVarSel::WVC_pls` | Sample-standardized X, matched `ncomp` and normalization flag, threshold unset. Rank the final cumulative score column, canonicalizing the joint sign of W, P and Q. PASS on all 62 cases. |
-| WVC threshold | `plsVarSel::WVC_pls(threshold = ...)` | Absolute cutoff and factor zero. PRIMARY FAIL from component two. The package thresholds weights during component extraction and deflation. Native thresholds the final ordinary WVC score. |
-| VIP-SPA | `auswahl.VIP_SPA` | One and two unscaled PLS components, `top_k` and the package's fixed 0.3 VIP mask. PRIMARY FAIL in SPA after the VIP scores and mask match. The package compares chains from every eligible starting column using PLS cross-validation. |
+| WVC threshold | `plsVarSel::WVC_pls(threshold = ...)` | Loading weights whose WVC is below the threshold are zeroed and the component recomputed before deflation (PLS-WVC2 of Lin et al. as used by Mehmood et al. 2020). The selection is the support of the nonzero weights. W, P and Q with one joint sign per component, the WVC matrix and its last column. PASS on all 62 cases. |
+| VIP-SPA | `plsVarSel::VIP` then the authors' `spa.m` | No paper defines VIP-SPA. The composition keeps the columns with a calibration-row VIP above 1, from one or two unscaled kernel PLS components, then runs `spa.m` on them with the SPA profiles above and `m_min = 1`. VIP scores and mask plus the SPA traces. PASS on all 62 cases. Secondary `auswahl.VIP_SPA`, measured only: no reference, a fixed 0.3 VIP cut and auswahl's fixed-length SPA. |
 
 The WVC comparison includes all scores the current C ABI returns. Its
 `wvc_scores` view exposes the first `p` entries of the row-major

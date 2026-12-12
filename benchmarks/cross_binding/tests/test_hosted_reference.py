@@ -24,6 +24,7 @@ from benchmarks.cross_binding.selector_library_evidence import (
     EXPECTED_VERSIONS,
     PYTHON_DEPENDENCIES,
     PYTHON_SOURCES,
+    RETIRED_CANONICAL,
     WHOLE_METHOD,
     alternatives,
     declared_methods,
@@ -195,7 +196,7 @@ def registry_inventory(directory):
 
 def test_the_audited_reference_table_is_the_registry_inventory(tmp_path):
     inventory = registry_inventory(tmp_path)
-    assert set(inventory) == set(CANONICAL_CALLABLES)
+    assert set(inventory) == set(CANONICAL_CALLABLES) - RETIRED_CANONICAL
     for adapter, (language, library, calls, script) in inventory.items():
         # The script calls exactly one non-base callable, it loads no other package, and that is the declared one.
         external = {call for call in calls if not call.startswith(("stats::", "base::", "utils::"))}

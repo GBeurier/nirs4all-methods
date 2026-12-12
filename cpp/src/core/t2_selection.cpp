@@ -1,283 +1,99 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+//
+// Hotelling T2-PLS (Mehmood 2016) as implemented by R plsVarSel 0.10
+// T2_pls(ytr, Xtr, yts, Xts, ncomp, alpha) for a numeric response:
+//   1. plsr(ytr ~ Xtr, ncomp, validation = "CV"): kernel PLS, mvrCv over the
+//      10 random segments of one permutation, ncomp reduced to
+//      n - longest segment - 1; opt.comp = first PRESS minimum;
+//   2. refit with opt.comp components; the p x opt.comp loading weights are
+//      the "observations" of t2_calc: T2_j = (w_j - mean)' S^-1 (w_j - mean)
+//      with the (p - 1)-denominator covariance S, and the phase-1 limit
+//      (p - 1)^2 / p qbeta(1 - alpha, opt.comp / 2, (p - opt.comp - 1) / 2);
+//      both are rounded to two decimals (R round) before the comparison;
+//   3. for each alpha: the variables with T2 > limit, or the five largest
+//      T2 (decreasing, ties by position) when fewer than five exceed it;
+//      plsr on them with min(ncomp, size - 1) components and a new random
+//      CV, refit at its first PRESS minimum, training and test RMSE;
+//   4. the "min. error" set has the first minimum test RMSE (the returned
+//      selection), the "min. set" set the first minimum size.
 
 #include "core/t2_selection.hpp"
 
 #include <algorithm>
 #include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <limits>
-#include <memory>
 #include <new>
 #include <numeric>
-#include <utility>
-#include <vector>
 
 #include "core/common/beta_quantile.h"
-#include "core/cross_validation.hpp"
-#include "core/common/matrix_view.hpp"
-#include "core/model.hpp"
-#include "core/common/status.hpp"
+#include "core/selection_pls.hpp"
+
+namespace n4m::core {
 
 namespace {
 
-[[nodiscard]] std::size_t idx(std::size_t row, std::size_t cols, std::size_t col) noexcept {
-    return row * cols + col;
-}
+using selpls::Matrix;
 
-[[nodiscard]] double round2(double value) noexcept {
-    return std::nearbyint(value * 100.0) / 100.0;
-}
-
-[[nodiscard]] bool checked_matrix_size(std::int64_t rows,
-                                       std::int64_t cols,
-                                       std::size_t& out) noexcept {
-    if (rows < 0 || cols < 0) {
-        return false;
-    }
-    const auto urows = static_cast<std::size_t>(rows);
-    const auto ucols = static_cast<std::size_t>(cols);
-    if (ucols != 0U &&
-        urows > std::numeric_limits<std::size_t>::max() / ucols) {
-        return false;
-    }
-    out = urows * ucols;
-    return true;
-}
-
-[[nodiscard]] double read_value(const n4m_matrix_view_t& view,
-                                std::size_t row,
-                                std::size_t col) noexcept {
-    const std::int64_t off =
-        static_cast<std::int64_t>(row) * view.row_stride +
-        static_cast<std::int64_t>(col) * view.col_stride;
-    const auto uoff = static_cast<std::size_t>(off);
-    if (view.dtype == N4M_DTYPE_F64) {
-        const auto* ptr = static_cast<const double*>(view.data);
-        return ptr[uoff];
-    }
-    const auto* ptr = static_cast<const float*>(view.data);
-    return static_cast<double>(ptr[uoff]);
-}
-
-[[nodiscard]] n4m_matrix_view_t rowmajor_f64_view(std::vector<double>& values,
-                                                  std::int64_t rows,
-                                                  std::int64_t cols) noexcept {
-    n4m_matrix_view_t view{};
-    view.data = values.data();
-    view.rows = rows;
-    view.cols = cols;
-    view.row_stride = cols > 0 ? cols : 1;
-    view.col_stride = 1;
-    view.dtype = N4M_DTYPE_F64;
-    return view;
-}
-
-[[nodiscard]] n4m_status_t validate_float_view(::n4m::core::Context& ctx,
-                                               const n4m_matrix_view_t& view,
-                                               const char* name) noexcept {
-    const n4m_status_t status = ::n4m::core::validate_nonnull_view(view);
-    if (status != N4M_OK) {
-        ctx.set_errorf("%s matrix view is invalid: %s",
-                       name,
-                       ::n4m::core::status_to_string(status));
-        return status;
-    }
-    if (view.dtype != N4M_DTYPE_F64 && view.dtype != N4M_DTYPE_F32) {
-        ctx.set_errorf("%s dtype must be f64 or f32", name);
-        return N4M_ERR_DTYPE_MISMATCH;
-    }
-    return N4M_OK;
-}
-
-[[nodiscard]] n4m_status_t validate_request(::n4m::core::Context& ctx,
-                                            const ::n4m::core::Config& cfg,
-                                            const n4m_matrix_view_t& X,
-                                            const n4m_matrix_view_t& Y,
-                                            const ::n4m::core::ValidationPlan& plan,
-                                            const std::vector<double>& alpha,
-                                            std::int32_t min_selected) {
-    n4m_status_t status = validate_float_view(ctx, X, "X");
-    if (status != N4M_OK) {
-        return status;
-    }
-    status = validate_float_view(ctx, Y, "Y");
-    if (status != N4M_OK) {
-        return status;
-    }
-    if (X.rows == 0 || X.cols == 0 || Y.cols == 0) {
-        ctx.set_error("T2-PLS matrices must be non-empty");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (X.rows != Y.rows) {
-        ctx.set_errorf("X rows (%lld) must match Y rows (%lld)",
-                       static_cast<long long>(X.rows),
-                       static_cast<long long>(Y.rows));
-        return N4M_ERR_SHAPE_MISMATCH;
-    }
-    if (plan.n_samples != X.rows) {
-        ctx.set_errorf("validation plan n_samples (%lld) must match X rows (%lld)",
-                       static_cast<long long>(plan.n_samples),
-                       static_cast<long long>(X.rows));
-        return N4M_ERR_SHAPE_MISMATCH;
-    }
-    if (plan.folds.empty()) {
-        ctx.set_error("T2-PLS requires at least one validation fold");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (alpha.empty()) {
-        ctx.set_error("T2-PLS requires at least one alpha value");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    for (const double value : alpha) {
-        if (!std::isfinite(value) || value <= 0.0 || value >= 1.0) {
-            ctx.set_error("T2-PLS alpha values must be finite and in (0, 1)");
-            return N4M_ERR_INVALID_ARGUMENT;
+// solve(S) by Gaussian elimination with partial pivoting (as LAPACK dgesv).
+bool inverse(Matrix A, Matrix& inv) {
+    const std::int64_t n = A.rows;
+    inv = Matrix(n, n);
+    for (std::int64_t i = 0; i < n; ++i) inv.at(i, i) = 1.0;
+    for (std::int64_t c = 0; c < n; ++c) {
+        std::int64_t piv = c;
+        for (std::int64_t r = c + 1; r < n; ++r) {
+            if (std::fabs(A.at(r, c)) > std::fabs(A.at(piv, c))) piv = r;
         }
-    }
-    if (cfg.n_components < 1 || static_cast<std::int64_t>(cfg.n_components) >= X.cols - 1) {
-        ctx.set_errorf("n_components must be in [1, %lld) for T2-PLS; got %d",
-                       static_cast<long long>(X.cols - 1),
-                       static_cast<int>(cfg.n_components));
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (min_selected < cfg.n_components || static_cast<std::int64_t>(min_selected) > X.cols) {
-        ctx.set_errorf("min_selected must be in [n_components, %lld]; got %d",
-                       static_cast<long long>(X.cols),
-                       static_cast<int>(min_selected));
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (X.cols > static_cast<std::int64_t>(std::numeric_limits<std::int32_t>::max()) ||
-        Y.cols > static_cast<std::int64_t>(std::numeric_limits<std::int32_t>::max()) ||
-        alpha.size() > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max())) {
-        ctx.set_error("T2-PLS dimensions exceed int32 result storage");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    return N4M_OK;
-}
-
-void resize_fill(std::vector<double>& values, std::size_t n, double fill) {
-    values.clear();
-    values.resize(n);
-    std::fill(values.begin(), values.end(), fill);
-}
-
-// Gauss-Jordan inverse of the symmetric weight covariance. A pivot not above
-// 1e-14 times the largest diagonal entry is refused as singular: the
-// weights' scale follows the solver (unit W for NIPALS, W ~ 1 / ||X|| for
-// SIMPLS or kernel), so the test is relative.
-[[nodiscard]] bool invert_square(std::vector<double> a,
-                                 std::size_t n,
-                                 std::vector<double>& inverse) {
-    resize_fill(inverse, n * n, 0.0);
-    double largest_diagonal = 0.0;
-    for (std::size_t i = 0; i < n; ++i) {
-        inverse[idx(i, n, i)] = 1.0;
-        largest_diagonal = std::max(largest_diagonal, std::fabs(a[idx(i, n, i)]));
-    }
-    const double pivot_floor = 1e-14 * largest_diagonal;
-    for (std::size_t col = 0; col < n; ++col) {
-        std::size_t pivot = col;
-        double pivot_abs = std::fabs(a[idx(col, n, col)]);
-        for (std::size_t row = col + 1; row < n; ++row) {
-            const double candidate = std::fabs(a[idx(row, n, col)]);
-            if (candidate > pivot_abs) {
-                pivot_abs = candidate;
-                pivot = row;
+        if (A.at(piv, c) == 0.0) return false;
+        if (piv != c) {
+            for (std::int64_t k = 0; k < n; ++k) {
+                std::swap(A.at(c, k), A.at(piv, k));
+                std::swap(inv.at(c, k), inv.at(piv, k));
             }
         }
-        if (!(pivot_abs > pivot_floor)) {
-            return false;
+        for (std::int64_t r = c + 1; r < n; ++r) {
+            const double f = A.at(r, c) / A.at(c, c);
+            for (std::int64_t k = c; k < n; ++k) A.at(r, k) -= f * A.at(c, k);
+            for (std::int64_t k = 0; k < n; ++k) inv.at(r, k) -= f * inv.at(c, k);
         }
-        if (pivot != col) {
-            for (std::size_t j = 0; j < n; ++j) {
-                std::swap(a[idx(col, n, j)], a[idx(pivot, n, j)]);
-                std::swap(inverse[idx(col, n, j)], inverse[idx(pivot, n, j)]);
-            }
-        }
-        const double diag = a[idx(col, n, col)];
-        for (std::size_t j = 0; j < n; ++j) {
-            a[idx(col, n, j)] /= diag;
-            inverse[idx(col, n, j)] /= diag;
-        }
-        for (std::size_t row = 0; row < n; ++row) {
-            if (row == col) {
-                continue;
-            }
-            const double factor = a[idx(row, n, col)];
-            if (factor == 0.0) {
-                continue;
-            }
-            for (std::size_t j = 0; j < n; ++j) {
-                a[idx(row, n, j)] -= factor * a[idx(col, n, j)];
-                inverse[idx(row, n, j)] -= factor * inverse[idx(col, n, j)];
-            }
+    }
+    for (std::int64_t c = n - 1; c >= 0; --c) {
+        for (std::int64_t k = 0; k < n; ++k) {
+            double s = inv.at(c, k);
+            for (std::int64_t j = c + 1; j < n; ++j) s -= A.at(c, j) * inv.at(j, k);
+            inv.at(c, k) = s / A.at(c, c);
         }
     }
     return true;
 }
 
-[[nodiscard]] n4m_status_t copy_columns(::n4m::core::Context& ctx,
-                                        const n4m_matrix_view_t& X,
-                                        const std::vector<std::int64_t>& columns,
-                                        std::vector<double>& out) {
-    if (columns.empty()) {
-        ctx.set_error("T2-PLS column selection must not be empty");
-        return N4M_ERR_INVALID_ARGUMENT;
+double rmse(const Matrix& y, const Matrix& pred) {
+    double s = 0.0;
+    for (std::int64_t i = 0; i < y.rows; ++i) {
+        const double e = y.at(i, 0) - pred.at(i, 0);
+        s += e * e;
     }
-    std::size_t n_values = 0;
-    if (!checked_matrix_size(X.rows, static_cast<std::int64_t>(columns.size()), n_values)) {
-        ctx.set_error("T2-PLS subset matrix shape is too large");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    out.assign(n_values, 0.0);
-    const auto rows = static_cast<std::size_t>(X.rows);
-    const auto cols = columns.size();
-    for (std::size_t local_col = 0; local_col < cols; ++local_col) {
-        const std::int64_t original_col = columns[local_col];
-        if (original_col < 0 || original_col >= X.cols) {
-            ctx.set_error("T2-PLS column index out of range");
-            return N4M_ERR_INVALID_ARGUMENT;
-        }
-        const auto src_col = static_cast<std::size_t>(original_col);
-        for (std::size_t row = 0; row < rows; ++row) {
-            const double value = read_value(X, row, src_col);
-            if (!std::isfinite(value)) {
-                ctx.set_error("T2-PLS X contains NaN or Inf");
-                return N4M_ERR_INVALID_ARGUMENT;
-            }
-            out[idx(row, cols, local_col)] = value;
-        }
-    }
-    return N4M_OK;
+    return std::sqrt(s / static_cast<double>(y.rows));
 }
 
-[[nodiscard]] n4m_status_t subset_rmse(::n4m::core::Context& ctx,
-                                       const ::n4m::core::Config& cfg,
-                                       const n4m_matrix_view_t& X,
-                                       const n4m_matrix_view_t& Y,
-                                       const ::n4m::core::ValidationPlan& plan,
-                                       const std::vector<std::int64_t>& columns,
-                                       double& out) {
-    std::vector<double> subset_x;
-    n4m_status_t status = copy_columns(ctx, X, columns, subset_x);
-    if (status != N4M_OK) {
-        return status;
+// plsr(y ~ X, ncomp, validation = "CV") with fresh random segments; returns
+// the first PRESS minimum (1-based).
+n4m_status_t cv_components(Context& ctx, const Matrix& X, const Matrix& y, std::int64_t ncomp,
+                           DrawSource& draws, const char* site, std::int64_t& opt) {
+    std::vector<std::int64_t> perm;
+    n4m_status_t st = draws.permutation(ctx, site, static_cast<std::size_t>(X.rows), perm);
+    if (st != N4M_OK) return st;
+    const selpls::MvrCv cv = selpls::mvr_cv(X, y, ncomp, selpls::random_segments(X.rows, 10, perm));
+    if (cv.ncomp < 1) {
+        ctx.set_error("too few calibration rows for the 10-segment cross-validation");
+        return N4M_ERR_INVALID_ARGUMENT;
     }
-    n4m_matrix_view_t subset_view =
-        rowmajor_f64_view(subset_x, X.rows, static_cast<std::int64_t>(columns.size()));
-    ::n4m::core::CrossValidationResult cv;
-    status = ::n4m::core::cross_validate_regression(ctx, cfg, subset_view, Y, plan, cv);
-    if (status != N4M_OK) {
-        return status;
-    }
-    out = cv.metrics.rmse;
+    std::vector<double> press(static_cast<std::size_t>(cv.ncomp));
+    for (std::int64_t a = 0; a < cv.ncomp; ++a) press[static_cast<std::size_t>(a)] = cv.press.at(0, a);
+    opt = selpls::which_min(press) + 1;
     return N4M_OK;
 }
 
 }  // namespace
-
-namespace n4m::core {
 
 bool t2_beta_upper_quantile(double alpha, double a, double b, double& out) noexcept {
     double odds = 0.0;
@@ -288,197 +104,185 @@ bool t2_beta_upper_quantile(double alpha, double a, double b, double& out) noexc
     return true;
 }
 
-n4m_status_t select_by_t2(Context& ctx,
-                          const Config& cfg,
-                          const n4m_matrix_view_t& X,
-                          const n4m_matrix_view_t& Y,
-                          const ValidationPlan& plan,
-                          const std::vector<double>& alpha,
-                          std::int32_t min_selected,
-                          T2SelectionResult& out) {
+double r_round2(double x) noexcept {
+    if (!std::isfinite(x) || x == 0.0) return x;
+    const double sgn = x < 0.0 ? -1.0 : 1.0;
+    x = std::fabs(x);
+    if (std::log10(x) + 2.0 > 15.0) return sgn * x;  // DBL_DIG: nothing to round
+    const double x10 = 100.0 * x, i10 = std::floor(x10);
+    const double xd = i10 / 100.0, xu = std::ceil(x10) / 100.0;
+    const double du = xu - x, dd = x - xd;
+    return sgn * ((du < dd || (du == dd && std::fmod(i10, 2.0) == 1.0)) ? xu : xd);
+}
+
+n4m_status_t select_by_t2(Context& ctx, const n4m_matrix_view_t& Xv, const n4m_matrix_view_t& Yv,
+                          const T2Params& params, DrawSource& draws, MethodResult& out) {
     try {
-        out = T2SelectionResult{};
-        n4m_status_t status = validate_request(ctx, cfg, X, Y, plan, alpha, min_selected);
-        if (status != N4M_OK) {
-            return status;
+        Matrix X, Y;
+        n4m_status_t st = selpls::read_dense(ctx, Xv, "X", X);
+        if (st == N4M_OK) st = selpls::read_dense(ctx, Yv, "Y", Y);
+        if (st != N4M_OK) return st;
+        const std::int64_t n = X.rows, p = X.cols;
+        if (Y.rows != n || Y.cols != 1) {
+            ctx.set_error("T2-PLS needs one numeric response with as many rows as X");
+            return N4M_ERR_SHAPE_MISMATCH;
         }
-
-        std::unique_ptr<Model> model;
-        status = fit_model(ctx, cfg, X, Y, model);
-        if (status != N4M_OK) {
-            return status;
+        if (params.alpha.empty()) {
+            ctx.set_error("T2-PLS needs at least one alpha");
+            return N4M_ERR_INVALID_ARGUMENT;
         }
-        const auto p = static_cast<std::size_t>(X.cols);
-        const auto a = static_cast<std::size_t>(cfg.n_components);
-        if (!model || model->weights_w.size() != p * a) {
-            ctx.set_error("T2-PLS fitted model returned inconsistent weights");
-            return N4M_ERR_INTERNAL;
-        }
-
-        // The weight T2 uses the components with a nonzero weight column: a
-        // null PLS component (flagged in N4M_MODEL_UNRESOLVED_COMPONENTS) has
-        // zero W and would make the weight covariance singular. With m kept
-        // directions T2 and its limit are those of the truncated model.
-        std::vector<std::size_t> kept;
-        for (std::size_t comp = 0; comp < a; ++comp) {
-            for (std::size_t feature = 0; feature < p; ++feature) {
-                if (model->weights_w[idx(feature, a, comp)] != 0.0) {
-                    kept.push_back(comp);
-                    break;
-                }
+        for (double a : params.alpha) {
+            if (!(a > 0.0 && a < 1.0)) {
+                ctx.set_error("T2-PLS alpha values must be in (0, 1)");
+                return N4M_ERR_INVALID_ARGUMENT;
             }
         }
-        const std::size_t m = kept.size();
-
-        std::vector<double> mean(m, 0.0);
-        for (std::size_t feature = 0; feature < p; ++feature) {
-            for (std::size_t k = 0; k < m; ++k) {
-                mean[k] += model->weights_w[idx(feature, a, kept[k])];
-            }
+        if (!(params.ratio > 0.0 && params.ratio < 1.0)) {
+            ctx.set_error("ratio must be in (0, 1)");
+            return N4M_ERR_INVALID_ARGUMENT;
         }
-        for (double& value : mean) {
-            value /= static_cast<double>(p);
+        const auto K = static_cast<std::int64_t>(std::floor(static_cast<double>(n) * params.ratio));
+        if (K < 10 || n - K < 1) {
+            ctx.set_error("T2-PLS needs at least 10 calibration rows (its 10-segment CV) and "
+                          "one test row");
+            return N4M_ERR_INVALID_ARGUMENT;
         }
-
-        std::vector<double> covariance(m * m, 0.0);
-        for (std::size_t feature = 0; feature < p; ++feature) {
-            for (std::size_t lhs = 0; lhs < m; ++lhs) {
-                const double left = model->weights_w[idx(feature, a, kept[lhs])] - mean[lhs];
-                for (std::size_t rhs = 0; rhs < m; ++rhs) {
-                    const double right = model->weights_w[idx(feature, a, kept[rhs])] - mean[rhs];
-                    covariance[idx(lhs, m, rhs)] += left * right;
-                }
-            }
-        }
-        for (double& value : covariance) {
-            value /= static_cast<double>(p - 1U);
-        }
-
-        std::vector<double> inverse;
-        if (!invert_square(covariance, m, inverse)) {
-            ctx.set_error("T2-PLS loading-weight covariance is singular");
+        const std::int64_t ncomp = params.n_components;
+        if (p < 5 || ncomp < 1 || ncomp > std::min(K - 1, p)) {
+            ctx.set_error("T2-PLS needs at least 5 columns and n_components in "
+                          "[1, min(calibration rows - 1, n_features)]");
             return N4M_ERR_INVALID_ARGUMENT;
         }
 
-        out.t2_scores.assign(p, 0.0);
-        for (std::size_t feature = 0; feature < p; ++feature) {
-            double t2 = 0.0;
-            for (std::size_t lhs = 0; lhs < m; ++lhs) {
-                const double left = model->weights_w[idx(feature, a, kept[lhs])] - mean[lhs];
-                for (std::size_t rhs = 0; rhs < m; ++rhs) {
-                    const double right = model->weights_w[idx(feature, a, kept[rhs])] - mean[rhs];
-                    t2 += left * inverse[idx(lhs, m, rhs)] * right;
+        std::vector<std::int64_t> perm;
+        st = draws.permutation(ctx, "calibration split (sample(n))", static_cast<std::size_t>(n), perm);
+        if (st != N4M_OK) return st;
+        std::vector<std::int64_t> cal(perm.begin(), perm.begin() + K), test;
+        {
+            std::vector<bool> in_cal(static_cast<std::size_t>(n), false);
+            for (std::int64_t i : cal) in_cal[static_cast<std::size_t>(i)] = true;
+            for (std::int64_t i = 0; i < n; ++i) {
+                if (!in_cal[static_cast<std::size_t>(i)]) test.push_back(i);
+            }
+        }
+        const Matrix Xtr = selpls::select_rows(X, cal), ytr = selpls::select_rows(Y, cal);
+        const Matrix Xts = selpls::select_rows(X, test), yts = selpls::select_rows(Y, test);
+
+        std::int64_t opt = 0;
+        st = cv_components(ctx, Xtr, ytr, ncomp, draws, "initial CV segments (sample(n))", opt);
+        if (st != N4M_OK) return st;
+        const selpls::KernelPls fit = selpls::kernelpls_fit(Xtr, ytr, opt);
+
+        // t2_calc on the p x opt loading weights.
+        std::vector<double> mean(static_cast<std::size_t>(opt), 0.0);
+        for (std::int64_t k = 0; k < opt; ++k) {
+            double s = 0.0;
+            for (std::int64_t j = 0; j < p; ++j) s += fit.loading_weights.at(j, k);
+            mean[static_cast<std::size_t>(k)] = s / static_cast<double>(p);
+        }
+        Matrix S(opt, opt);
+        for (std::int64_t j = 0; j < p; ++j) {
+            for (std::int64_t a = 0; a < opt; ++a) {
+                for (std::int64_t b = 0; b < opt; ++b) {
+                    S.at(a, b) += (fit.loading_weights.at(j, a) - mean[static_cast<std::size_t>(a)]) *
+                                  (fit.loading_weights.at(j, b) - mean[static_cast<std::size_t>(b)]);
                 }
             }
-            out.t2_scores[feature] = round2(t2);
+        }
+        for (double& v : S.v) v /= static_cast<double>(p - 1);
+        Matrix Sinv;
+        if (!inverse(S, Sinv)) {
+            ctx.set_error("T2-PLS loading-weight covariance is singular");
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
+        std::vector<double> t2(static_cast<std::size_t>(p));
+        for (std::int64_t j = 0; j < p; ++j) {
+            double total = 0.0;
+            for (std::int64_t k = 0; k < opt; ++k) {
+                double v = 0.0;
+                for (std::int64_t l = 0; l < opt; ++l) {
+                    v += (fit.loading_weights.at(j, l) - mean[static_cast<std::size_t>(l)]) * Sinv.at(l, k);
+                }
+                total += v * (fit.loading_weights.at(j, k) - mean[static_cast<std::size_t>(k)]);
+            }
+            t2[static_cast<std::size_t>(j)] = r_round2(total);
         }
 
-        const std::size_t n_alpha = alpha.size();
-        out.ucl_by_alpha.reserve(n_alpha);
-        out.rmse_by_alpha.reserve(n_alpha);
-        out.selected_counts.reserve(n_alpha);
-        out.selected_mask.assign(n_alpha * p, 0);
-        std::vector<std::vector<std::int64_t>> selected_by_alpha;
-        selected_by_alpha.reserve(n_alpha);
-
-        // T2 of p weight rows over m directions: (p - 1)^2 / p
-        // Beta(m / 2, (p - m - 1) / 2).
-        const double beta_a = static_cast<double>(m) / 2.0;
-        const double beta_b = static_cast<double>(p - m - 1U) / 2.0;
-        const double ucl_factor = static_cast<double>((p - 1U) * (p - 1U)) /
-                                  static_cast<double>(p);
-        double best_rmse = std::numeric_limits<double>::infinity();
-        std::int32_t best_error_index = -1;
-        std::int64_t min_count = std::numeric_limits<std::int64_t>::max();
-        double min_set_rmse = std::numeric_limits<double>::infinity();
-        std::int32_t min_set_index = -1;
-
-        for (std::size_t alpha_idx = 0; alpha_idx < n_alpha; ++alpha_idx) {
-            // No latent direction: every weight T2 is 0 and so is its limit
-            // (no variable exceeds it; the min_selected fallback below keeps
-            // the lowest indices).
-            double quantile = 0.0;
-            if (m > 0U && !t2_beta_upper_quantile(alpha[alpha_idx], beta_a, beta_b, quantile)) {
+        const auto na = static_cast<std::int64_t>(params.alpha.size());
+        std::vector<double> ucl, rmse_train, rmse_test, comps, counts;
+        std::vector<std::int64_t> mask(static_cast<std::size_t>(na * p), 0);
+        std::vector<std::vector<std::int64_t>> sets;
+        const double pd = static_cast<double>(p);
+        for (std::int64_t k = 0; k < na; ++k) {
+            // qbeta(., a, 0) is 1 in R: with opt = p - 1 the limit is (p - 1)^2 / p.
+            double q = 1.0;
+            if (opt + 1 < p && !t2_beta_upper_quantile(params.alpha[static_cast<std::size_t>(k)],
+                                        static_cast<double>(opt) / 2.0,
+                                        (pd - static_cast<double>(opt) - 1.0) / 2.0, q)) {
                 ctx.set_error("T2-PLS beta quantile did not converge");
-                out = T2SelectionResult{};
                 return N4M_ERR_NUMERICAL_FAILURE;
             }
-            const double ucl = round2(ucl_factor * quantile);
-            out.ucl_by_alpha.push_back(ucl);
-
-            std::vector<std::int64_t> selected;
-            for (std::size_t feature = 0; feature < p; ++feature) {
-                if (out.t2_scores[feature] > ucl) {
-                    selected.push_back(static_cast<std::int64_t>(feature));
-                }
+            const double limit = r_round2((pd - 1.0) * (pd - 1.0) / pd * q);
+            ucl.push_back(limit);
+            std::vector<std::int64_t> ind;
+            for (std::int64_t j = 0; j < p; ++j) {
+                if (t2[static_cast<std::size_t>(j)] > limit) ind.push_back(j);
             }
-            if (selected.size() < static_cast<std::size_t>(min_selected)) {
-                std::vector<std::int64_t> order(p, 0);
-                std::iota(order.begin(), order.end(), static_cast<std::int64_t>(0));
-                std::stable_sort(order.begin(), order.end(), [&out](std::int64_t lhs, std::int64_t rhs) {
-                    const double left = out.t2_scores[static_cast<std::size_t>(lhs)];
-                    const double right = out.t2_scores[static_cast<std::size_t>(rhs)];
-                    if (left == right) {
-                        return lhs < rhs;
-                    }
-                    return left > right;
+            if (ind.size() < 5) {
+                std::vector<std::int64_t> order(static_cast<std::size_t>(p));
+                std::iota(order.begin(), order.end(), std::int64_t{0});
+                std::stable_sort(order.begin(), order.end(), [&](std::int64_t a, std::int64_t b) {
+                    return t2[static_cast<std::size_t>(a)] > t2[static_cast<std::size_t>(b)];
                 });
-                selected.assign(order.begin(), order.begin() + min_selected);
+                ind.assign(order.begin(), order.begin() + 5);
             }
-            for (const std::int64_t feature : selected) {
-                out.selected_mask[idx(alpha_idx, p, static_cast<std::size_t>(feature))] = 1;
-            }
-
-            double rmse = 0.0;
-            status = subset_rmse(ctx, cfg, X, Y, plan, selected, rmse);
-            if (status != N4M_OK) {
-                out = T2SelectionResult{};
-                return status;
-            }
-            out.rmse_by_alpha.push_back(rmse);
-            out.selected_counts.push_back(static_cast<std::int64_t>(selected.size()));
-            selected_by_alpha.push_back(std::move(selected));
-
-            const auto current_index = static_cast<std::int32_t>(alpha_idx);
-            if (rmse < best_rmse) {
-                best_rmse = rmse;
-                best_error_index = current_index;
-            }
-            const std::int64_t count = out.selected_counts.back();
-            if (count < min_count || (count == min_count && rmse < min_set_rmse)) {
-                min_count = count;
-                min_set_rmse = rmse;
-                min_set_index = current_index;
-            }
+            const auto size = static_cast<std::int64_t>(ind.size());
+            const Matrix Xs = selpls::select_columns(Xtr, ind);
+            std::int64_t opt2 = 0;
+            st = cv_components(ctx, Xs, ytr, std::min(ncomp, size - 1), draws,
+                               "subset CV segments (sample(n))", opt2);
+            if (st != N4M_OK) return st;
+            const selpls::KernelPls fit2 = selpls::kernelpls_fit(Xs, ytr, opt2);
+            rmse_train.push_back(rmse(ytr, selpls::kernelpls_predict(fit2, Xs, opt2)));
+            rmse_test.push_back(
+                rmse(yts, selpls::kernelpls_predict(fit2, selpls::select_columns(Xts, ind), opt2)));
+            comps.push_back(static_cast<double>(opt2));
+            counts.push_back(static_cast<double>(size));
+            for (std::int64_t j : ind) mask[static_cast<std::size_t>(k * p + j)] = 1;
+            std::sort(ind.begin(), ind.end());
+            sets.push_back(std::move(ind));
         }
+        st = draws.finish(ctx);
+        if (st != N4M_OK) return st;
+        const std::int64_t best = selpls::which_min(rmse_test);
+        const std::int64_t smallest = selpls::which_min(counts);
 
-        if (best_error_index < 0 || min_set_index < 0) {
-            ctx.set_error("T2-PLS did not produce a selected subset");
-            out = T2SelectionResult{};
-            return N4M_ERR_INTERNAL;
-        }
-        out.n_features = static_cast<std::int32_t>(X.cols);
-        out.n_targets = static_cast<std::int32_t>(Y.cols);
-        out.n_components = cfg.n_components;
-        out.n_latent_directions = static_cast<std::int32_t>(m);
-        out.n_alphas = static_cast<std::int32_t>(n_alpha);
-        out.min_selected = min_selected;
-        out.best_error_index = best_error_index;
-        out.min_set_index = min_set_index;
-        out.best_rmse = best_rmse;
-        out.min_set_rmse = min_set_rmse;
-        out.selected_indices_best_error = selected_by_alpha[static_cast<std::size_t>(best_error_index)];
-        out.selected_indices_min_set = selected_by_alpha[static_cast<std::size_t>(min_set_index)];
+        out = MethodResult{};
+        out.set_int64_vector("calibration_rows", cal);
+        out.set_double_matrix("t2_scores", t2, 1, p);
+        out.set_double_matrix("ucl_by_alpha", ucl, 1, na);
+        out.set_double_matrix("rmse_train_by_alpha", rmse_train, 1, na);
+        out.set_double_matrix("rmse_by_alpha", rmse_test, 1, na);
+        out.set_double_matrix("components_by_alpha", comps, 1, na);
+        out.set_double_matrix("selected_counts", counts, 1, na);
+        out.set_int64_vector("selected_mask", std::move(mask));
+        out.set_int64_vector("selected_indices", sets[static_cast<std::size_t>(best)]);
+        out.set_int64_vector("selected_indices_min_set", sets[static_cast<std::size_t>(smallest)]);
+        out.set_scalar("n_components_selected", static_cast<double>(opt));
+        out.set_scalar("best_error_index", static_cast<double>(best));
+        out.set_scalar("min_set_index", static_cast<double>(smallest));
+        out.set_scalar("best_rmse", rmse_test[static_cast<std::size_t>(best)]);
+        out.set_scalar("min_set_rmse", rmse_test[static_cast<std::size_t>(smallest)]);
+        out.set_scalar("n_features", static_cast<double>(p));
+        out.set_scalar("n_targets", 1.0);
+        out.set_scalar("n_components", static_cast<double>(ncomp));
+        out.set_scalar("n_alphas", static_cast<double>(na));
+        out.set_scalar("ratio", params.ratio);
         ctx.clear_error();
         return N4M_OK;
     } catch (const std::bad_alloc&) {
         ctx.set_error("out of memory while running T2-PLS selection");
-        out = T2SelectionResult{};
         return N4M_ERR_OUT_OF_MEMORY;
-    } catch (...) {
-        ctx.set_error("unexpected exception while running T2-PLS selection");
-        out = T2SelectionResult{};
-        return N4M_ERR_INTERNAL;
     }
 }
 

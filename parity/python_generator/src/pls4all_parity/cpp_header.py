@@ -178,22 +178,6 @@ HEADER_SPECS = {
         "struct": "IntervalSelectionFixture",
         "array": "kIntervalSelectionFixtures",
     },
-    "bipls-selection": {
-        "out": REPO_ROOT / "cpp" / "tests" / "fixtures" / "bipls_selection_fixtures.hpp",
-        "fixtures": (
-            "synthetic_bipls_backward_intervals_v1",
-        ),
-        "struct": "BiplsSelectionFixture",
-        "array": "kBiplsSelectionFixtures",
-    },
-    "sipls-selection": {
-        "out": REPO_ROOT / "cpp" / "tests" / "fixtures" / "sipls_selection_fixtures.hpp",
-        "fixtures": (
-            "synthetic_sipls_interval_combinations_v1",
-        ),
-        "struct": "SiplsSelectionFixture",
-        "array": "kSiplsSelectionFixtures",
-    },
     "stability-selection": {
         "out": REPO_ROOT / "cpp" / "tests" / "fixtures" / "stability_selection_fixtures.hpp",
         "fixtures": (

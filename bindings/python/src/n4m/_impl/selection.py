@@ -106,23 +106,49 @@ class VariableSelect(_Ranker):
 # Plan-driven wrapper selectors.
 # ----------------------------------------------------------------------
 
+def _spa_validation(X_val, y_val, n_features: int):
+    """Optional validation set of the SPA family (None: leave-one-out)."""
+    if (X_val is None) != (y_val is None):
+        raise ValueError("X_val and y_val must be given together")
+    if X_val is None:
+        return None, None, ()
+    Xv = _native.as_f64_2d(X_val)
+    yv = _native._as_y_matrix(y_val, Xv.shape[0])
+    if Xv.shape[1] != n_features:
+        raise ValueError("X_val must have the columns of X")
+    views = (_native.numpy_to_view(Xv), _native.numpy_to_view(yv))
+    import ctypes
+    return ctypes.byref(views[0]), ctypes.byref(views[1]), (Xv, yv, views)
+
+
 class SPA(_BaseSelector):
-    """Successive Projections Algorithm selector (Araujo 2001)."""
+    """Successive Projections Algorithm (Araujo et al. 2001) with the variable
+    elimination of Galvao et al. 2008, the algorithm of the authors' spa.m.
 
-    def __init__(self, top_k: int, *, n_components: int = 2) -> None:
-        self.top_k = top_k
-        self.n_components = n_components
+    ``fit(X, y)`` scores the chains by leave-one-out cross-validation;
+    ``fit(X, y, X_val=..., y_val=...)`` on the separate validation set.
+    """
 
-    def fit(self, X, y):
-        X_arr, y_arr = _check_X_y(self, X, y)
+    def __init__(self, *, m_min: int = 1, m_max: int = 0, autoscaling: bool = False,
+                 elimination: bool = True) -> None:
+        self.m_min = m_min
+        self.m_max = m_max
+        self.autoscaling = autoscaling
+        self.elimination = elimination
+
+    def fit(self, X, y, X_val=None, y_val=None):
         import ctypes
+        X_arr, y_arr = _check_X_y(self, X, y)
+        xv, yv, keep = _spa_validation(X_val, y_val, X_arr.shape[1])
         fields = _native._run_select(
-            "n4m_feature_selection_spa_select", X_arr, y_arr,
-            ctypes.c_int32(int(self.top_k)),
-            n_components=int(self.n_components), plan_folds=None,
+            "n4m_feature_selection_spa_select_v2", X_arr, y_arr, xv, yv,
+            ctypes.c_int32(int(self.m_min)), ctypes.c_int32(int(self.m_max)),
+            ctypes.c_int32(int(bool(self.autoscaling))),
+            ctypes.c_int32(int(bool(self.elimination))),
+            n_components=1, with_config=False,
         )
-        self._commit_fit(indices=_native._selected_indices(fields),
-                         scores=fields.get("coefficient_scores"))
+        del keep
+        self._commit_fit(indices=_native._selected_indices(fields), scores=None)
         return self
 
 
@@ -155,6 +181,8 @@ _PRETREATMENT = {"center": 0, "autoscaling": 1}
 _LV_RULE = {"one_sd": 0, "minimum": 1}
 _CV_ORDER = {"sorted": 0, "random": 1, "original": 2}
 _GA_SCALING = {"raw": 0, "center": 1, "autoscaling": 2}
+_SHAVING_FILTER = {"SR": 0, "VIP": 1, "sMC": 2, "LW": 3, "RC": 4}
+_SHAVING_COMPONENTS = {"CV": 0, "max": 1}
 
 
 def _code(name: str, value: str, codes: dict[str, int]) -> int:
@@ -426,28 +454,37 @@ class VISSA(_BaseSelector):
 
 
 class Shaving(_BaseSelector):
-    """Iterative SR-shaving variable elimination."""
+    """Repeated shaving of variables, the R plsVarSel ``shaving`` algorithm.
 
-    def __init__(self, *, n_components: int = 2, n_steps: int = 10,
-                 min_features: int | None = None, shave_fraction: float = 0.2,
-                 n_folds: int = 3) -> None:
+    ``method`` is the filter (``"SR"``, ``"VIP"``, ``"LW"`` or ``"RC"``; ``"sMC"``
+    is refused), ``comp_type`` ``"CV"`` or ``"max"``. The cross-validation
+    segments are random, drawn from ``seed``.
+    """
+
+    def __init__(self, *, n_components: int = 10, method: str = "SR", prop: float = 0.2,
+                 min_left: float = 2.0, comp_type: str = "CV", n_segments: int = 10,
+                 seed: int = 0) -> None:
         self.n_components = n_components
-        self.n_steps = n_steps
-        self.min_features = min_features
-        self.shave_fraction = shave_fraction
-        self.n_folds = n_folds
+        self.method = method
+        self.prop = prop
+        self.min_left = min_left
+        self.comp_type = comp_type
+        self.n_segments = n_segments
+        self.seed = seed
 
     def fit(self, X, y):
         import ctypes
         X_arr, y_arr = _check_X_y(self, X, y)
-        min_features = int(self.min_features if self.min_features is not None else self.n_components)
         fields = _native._run_select(
-            "n4m_feature_selection_shaving_select", X_arr, y_arr,
-            ctypes.c_int32(int(self.n_steps)),
-            ctypes.c_int32(min_features),
-            ctypes.c_double(float(self.shave_fraction)),
-            n_components=int(self.n_components),
-            plan_folds=int(self.n_folds),
+            "n4m_feature_selection_shaving_select_v2", X_arr, y_arr,
+            ctypes.c_int32(int(self.n_components)),
+            ctypes.c_int32(_code("method", self.method, _SHAVING_FILTER)),
+            ctypes.c_double(float(self.prop)),
+            ctypes.c_double(float(self.min_left)),
+            ctypes.c_int32(_code("comp_type", self.comp_type, _SHAVING_COMPONENTS)),
+            ctypes.c_int32(int(self.n_segments)),
+            ctypes.c_uint64(int(self.seed)),
+            n_components=int(self.n_components), with_config=False,
         )
         self._commit_fit(indices=_native._selected_indices(fields), scores=None)
         return self
@@ -566,12 +603,16 @@ class ST(_BaseSelector):
 # ----------------------------------------------------------------------
 
 class BiPLS(_BaseSelector):
-    """biPLS — backward interval elimination (Nørgaard 2000)."""
+    """biPLS — backward interval elimination (Leardi & Nørgaard 2004, iToolbox bipls).
 
-    def __init__(self, *, n_components: int = 2, interval_width: int = 10,
-                 min_intervals: int = 2, n_folds: int = 3) -> None:
+    ``n_components`` is the largest number of components; each model uses the
+    first local minimum of its RMSECV.
+    """
+
+    def __init__(self, *, n_components: int = 2, n_intervals: int = 10,
+                 min_intervals: int = 1, n_folds: int = 3) -> None:
         self.n_components = n_components
-        self.interval_width = interval_width
+        self.n_intervals = n_intervals
         self.min_intervals = min_intervals
         self.n_folds = n_folds
 
@@ -579,8 +620,8 @@ class BiPLS(_BaseSelector):
         import ctypes
         X_arr, y_arr = _check_X_y(self, X, y)
         fields = _native._run_select(
-            "n4m_feature_selection_bipls_select", X_arr, y_arr,
-            ctypes.c_int32(int(self.interval_width)),
+            "n4m_feature_selection_bipls_select_v2", X_arr, y_arr,
+            ctypes.c_int32(int(self.n_intervals)),
             ctypes.c_int32(int(self.min_intervals)),
             n_components=int(self.n_components),
             plan_folds=int(self.n_folds),
@@ -618,25 +659,31 @@ class SiPLS(_BaseSelector):
 # ----------------------------------------------------------------------
 
 class T2(_BaseSelector):
-    """T²-PLS loading-weight selection (plsVarSel::T2_pls style)."""
+    """Hotelling T2-based selection, the R plsVarSel ``T2_pls`` algorithm.
 
-    def __init__(self, alpha_thresholds, *, n_components: int = 2, min_selected: int | None = None) -> None:
+    The first ``floor(n ratio)`` rows of a random permutation calibrate, the
+    others test; the selection at the alpha of minimum test RMSE is kept.
+    """
+
+    def __init__(self, alpha_thresholds=(0.2, 0.15, 0.1, 0.05, 0.01), *,
+                 n_components: int = 10, ratio: float = 0.75, seed: int = 0) -> None:
         self.alpha_thresholds = alpha_thresholds
         self.n_components = n_components
-        self.min_selected = min_selected
+        self.ratio = ratio
+        self.seed = seed
 
     def fit(self, X, y):
         import ctypes
         X_arr, y_arr = _check_X_y(self, X, y)
         alpha = np.ascontiguousarray(self.alpha_thresholds, dtype=np.float64).reshape(-1)
-        min_selected = int(self.min_selected if self.min_selected is not None else self.n_components)
         fields = _native._run_select(
-            "n4m_feature_selection_t2_select", X_arr, y_arr,
+            "n4m_feature_selection_t2_select_v2", X_arr, y_arr,
+            ctypes.c_int32(int(self.n_components)),
             alpha.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
             ctypes.c_int64(int(alpha.size)),
-            ctypes.c_int32(min_selected),
-            n_components=int(self.n_components),
-            plan_folds=3,
+            ctypes.c_double(float(self.ratio)),
+            ctypes.c_uint64(int(self.seed)),
+            n_components=int(self.n_components), with_config=False,
         )
         self._commit_fit(indices=_native._selected_indices(fields),
                          scores=fields.get("t2_scores"))
@@ -668,28 +715,26 @@ class WVC(_BaseSelector):
 
 
 class WVCThreshold(_BaseSelector):
-    """Threshold-/factor-based WVC-PLS selector (no plan)."""
+    """Thresholded WVC-PLS, the R plsVarSel ``WVC_pls(threshold)`` algorithm.
+
+    At each component, loading weights whose WVC is below ``threshold`` are
+    set to zero before deflation; variables with a nonzero weight are selected.
+    """
 
     def __init__(self, *, n_components: int = 2, normalize: bool = True,
-                 score_threshold: float = 0.0, threshold_factor: float = 1.0,
-                 min_selected: int | None = None) -> None:
+                 threshold: float = 0.5) -> None:
         self.n_components = n_components
         self.normalize = normalize
-        self.score_threshold = score_threshold
-        self.threshold_factor = threshold_factor
-        self.min_selected = min_selected
+        self.threshold = threshold
 
     def fit(self, X, y):
         import ctypes
         X_arr, y_arr = _check_X_y(self, X, y)
-        min_selected = int(self.min_selected if self.min_selected is not None else self.n_components)
         fields = _native._run_select(
-            "n4m_feature_selection_wvc_threshold_select", X_arr, y_arr,
+            "n4m_feature_selection_wvc_threshold_select_v2", X_arr, y_arr,
             ctypes.c_int32(int(self.n_components)),
             ctypes.c_int32(1 if self.normalize else 0),
-            ctypes.c_double(float(self.score_threshold)),
-            ctypes.c_double(float(self.threshold_factor)),
-            ctypes.c_int32(min_selected),
+            ctypes.c_double(float(self.threshold)),
             n_components=int(self.n_components),
             plan_folds=None, with_config=False,
         )
@@ -815,23 +860,32 @@ class IRF(_BaseSelector):
 
 
 class VIPSPA(_BaseSelector):
-    """VIP_SPA — VIP-mask + SPA greedy (no plan)."""
+    """VIP filter (Wold et al. 2001) followed by the SPA of :class:`SPA` on the
+    columns with VIP above ``vip_threshold``."""
 
-    def __init__(self, top_k: int, *, n_components: int = 2, vip_threshold: float = 0.3) -> None:
-        self.top_k = top_k
+    def __init__(self, *, n_components: int = 2, vip_threshold: float = 1.0, m_min: int = 1,
+                 m_max: int = 0, autoscaling: bool = False, elimination: bool = True) -> None:
         self.n_components = n_components
         self.vip_threshold = vip_threshold
+        self.m_min = m_min
+        self.m_max = m_max
+        self.autoscaling = autoscaling
+        self.elimination = elimination
 
-    def fit(self, X, y):
+    def fit(self, X, y, X_val=None, y_val=None):
         import ctypes
         X_arr, y_arr = _check_X_y(self, X, y)
+        xv, yv, keep = _spa_validation(X_val, y_val, X_arr.shape[1])
         fields = _native._run_select(
-            "n4m_feature_selection_vip_spa_select", X_arr, y_arr,
+            "n4m_feature_selection_vip_spa_select_v2", X_arr, y_arr, xv, yv,
+            ctypes.c_int32(int(self.n_components)),
             ctypes.c_double(float(self.vip_threshold)),
-            ctypes.c_int32(int(self.top_k)),
-            n_components=int(self.n_components),
-            plan_folds=None,
+            ctypes.c_int32(int(self.m_min)), ctypes.c_int32(int(self.m_max)),
+            ctypes.c_int32(int(bool(self.autoscaling))),
+            ctypes.c_int32(int(bool(self.elimination))),
+            n_components=int(self.n_components), with_config=False,
         )
+        del keep
         self._commit_fit(indices=_native._selected_indices(fields),
                          scores=fields.get("vip_scores"))
         return self

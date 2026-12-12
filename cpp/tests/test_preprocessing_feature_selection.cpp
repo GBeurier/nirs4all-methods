@@ -21,6 +21,7 @@
 // Since main.cpp is frozen, the new register function is chained from
 // `register_preprocessing_stateful_tests` in test_preprocessing_stateful.cpp.
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -391,8 +392,235 @@ void test_superseded_selector_symbols_refuse() {
     add("n4m_feature_selection_st_select",
         n4m_feature_selection_st_select(ctx, nullptr, nullptr, nullptr, nullptr, values, 1, 2,
                                         &out));
-    N4M_TEST_REQUIRE(calls.size() == 11);
+    add("n4m_feature_selection_bipls_select",
+        n4m_feature_selection_bipls_select(ctx, nullptr, nullptr, nullptr, nullptr, 10, 1, &out));
+    add("n4m_feature_selection_shaving_select",
+        n4m_feature_selection_shaving_select(ctx, nullptr, nullptr, nullptr, nullptr, 5, 2, 0.2,
+                                             &out));
+    add("n4m_feature_selection_t2_select",
+        n4m_feature_selection_t2_select(ctx, nullptr, nullptr, nullptr, nullptr, values, 1, 5,
+                                        &out));
+    add("n4m_feature_selection_wvc_threshold_select",
+        n4m_feature_selection_wvc_threshold_select(ctx, nullptr, nullptr, 2, 1, 0.5, 1.0, 2,
+                                                   &out));
+    add("n4m_feature_selection_spa_select",
+        n4m_feature_selection_spa_select(ctx, nullptr, nullptr, nullptr, 5, &out));
+    add("n4m_feature_selection_vip_spa_select",
+        n4m_feature_selection_vip_spa_select(ctx, nullptr, nullptr, nullptr, 1.0, 5, &out));
     for (const Call& call : calls) N4M_TEST_REQUIRE(call.status == N4M_ERR_UNSUPPORTED);
+    n4m_context_destroy(ctx);
+}
+
+// SPA (the authors' spa.m): leave-one-out and validation-set modes, the
+// phase-2 chain prefix within [m_min, m_max], elimination keeping at least
+// m_min variables, and the refusals of the declared domain.
+void test_spa_selection_v2() {
+    constexpr int64_t n = 16;
+    constexpr int64_t p = 7;
+    std::vector<double> x(static_cast<std::size_t>(n * p));
+    std::vector<double> y(static_cast<std::size_t>(n));
+    for (int64_t i = 0; i < n; ++i) {
+        for (int64_t j = 0; j < p; ++j) {
+            x[static_cast<std::size_t>(i * p + j)] =
+                std::sin(0.9 * static_cast<double>(i + 1) * static_cast<double>(j + 2)) +
+                0.05 * static_cast<double>(i * j % 5);
+        }
+        y[static_cast<std::size_t>(i)] = 1.5 * x[static_cast<std::size_t>(i * p + 2)] -
+                                         x[static_cast<std::size_t>(i * p + 5)] +
+                                         0.02 * std::cos(static_cast<double>(3 * i));
+    }
+    n4m_matrix_view_t X{x.data(), n, p, p, 1, N4M_DTYPE_F64};
+    n4m_matrix_view_t Y{y.data(), n, 1, 1, 1, N4M_DTYPE_F64};
+    n4m_matrix_view_t Xc{x.data(), 12, p, p, 1, N4M_DTYPE_F64};
+    n4m_matrix_view_t Yc{y.data(), 12, 1, 1, 1, N4M_DTYPE_F64};
+    n4m_matrix_view_t Xv{x.data() + 12 * p, 4, p, p, 1, N4M_DTYPE_F64};
+    n4m_matrix_view_t Yv{y.data() + 12, 4, 1, 1, 1, N4M_DTYPE_F64};
+    n4m_context_t* ctx = nullptr;
+    N4M_TEST_REQUIRE(n4m_context_create(&ctx) == N4M_OK);
+    auto check = [&](n4m_method_result_t* mr, int64_t m_min, int64_t m_max) {
+        const int64_t* sel = nullptr;
+        const int64_t* phase2 = nullptr;
+        int64_t n_sel = 0, n_phase2 = 0;
+        N4M_TEST_REQUIRE(n4m_method_result_get_int64_vector(mr, "selected_indices", &sel,
+                                                            &n_sel) == N4M_OK);
+        N4M_TEST_REQUIRE(n4m_method_result_get_int64_vector(mr, "phase2_indices", &phase2,
+                                                            &n_phase2) == N4M_OK);
+        N4M_TEST_REQUIRE(n_phase2 >= m_min && n_phase2 <= m_max);
+        N4M_TEST_REQUIRE(n_sel >= m_min && n_sel <= n_phase2);
+        for (int64_t k = 0; k < n_sel; ++k) {
+            N4M_TEST_REQUIRE(sel[k] >= 0 && sel[k] < p);
+            if (k > 0) N4M_TEST_REQUIRE(sel[k] > sel[k - 1]);
+            N4M_TEST_REQUIRE(std::find(phase2, phase2 + n_phase2, sel[k]) != phase2 + n_phase2);
+        }
+        n4m_method_result_destroy(mr);
+    };
+    n4m_method_result_t* mr = nullptr;
+    N4M_TEST_REQUIRE(n4m_feature_selection_spa_select_v2(ctx, &X, &Y, nullptr, nullptr, 1, 0, 0,
+                                                         1, &mr) == N4M_OK);
+    check(mr, 1, p);  // m_max 0: min(N - 2, K) = K
+    mr = nullptr;
+    N4M_TEST_REQUIRE(n4m_feature_selection_spa_select_v2(ctx, &Xc, &Yc, &Xv, &Yv, 2, 5, 1, 1,
+                                                         &mr) == N4M_OK);
+    check(mr, 2, 5);
+    mr = nullptr;
+    N4M_TEST_REQUIRE(n4m_feature_selection_vip_spa_select_v2(ctx, &X, &Y, nullptr, nullptr, 2,
+                                                             1.0, 1, 50, 0, 1, &mr) == N4M_OK);
+    check(mr, 1, p);  // m_max capped at the candidate count
+    mr = nullptr;
+    N4M_TEST_REQUIRE(n4m_feature_selection_spa_select_v2(ctx, &X, &Y, nullptr, nullptr, 1, p + 1,
+                                                         0, 1, &mr) == N4M_ERR_INVALID_ARGUMENT);
+    N4M_TEST_REQUIRE(n4m_feature_selection_spa_select_v2(ctx, &X, &Y, &Xv, nullptr, 1, 0, 0, 1,
+                                                         &mr) == N4M_ERR_INVALID_ARGUMENT);
+    N4M_TEST_REQUIRE(n4m_feature_selection_spa_select_v2(ctx, &X, &Y, nullptr, nullptr, 3, 2, 0,
+                                                         1, &mr) == N4M_ERR_INVALID_ARGUMENT);
+    N4M_TEST_REQUIRE(mr == nullptr);
+    n4m_context_destroy(ctx);
+}
+
+// biPLS (iToolbox bipls) and siPLS (iToolbox sipls): equidistant intervals
+// with the remainder in the first ones, every model at the first local
+// minimum of its RMSECV over 1..n_components components.
+void test_itoolbox_interval_selectors() {
+    constexpr int64_t n = 18;
+    constexpr int64_t p = 10;
+    std::vector<double> x(static_cast<std::size_t>(n * p));
+    std::vector<double> y(static_cast<std::size_t>(n));
+    for (int64_t i = 0; i < n; ++i) {
+        for (int64_t j = 0; j < p; ++j) {
+            x[static_cast<std::size_t>(i * p + j)] =
+                std::sin(0.7 * static_cast<double>(i + 1) * static_cast<double>(j + 1)) +
+                0.1 * static_cast<double>(j);
+        }
+        y[static_cast<std::size_t>(i)] = 2.0 * x[static_cast<std::size_t>(i * p + 1)] -
+                                         x[static_cast<std::size_t>(i * p + 7)] +
+                                         0.01 * std::cos(static_cast<double>(i));
+    }
+    n4m_matrix_view_t X{x.data(), n, p, p, 1, N4M_DTYPE_F64};
+    n4m_matrix_view_t Y{y.data(), n, 1, 1, 1, N4M_DTYPE_F64};
+    n4m_context_t* ctx = nullptr;
+    n4m_config_t* cfg = nullptr;
+    n4m_validation_plan_t* plan = nullptr;
+    N4M_TEST_REQUIRE(n4m_context_create(&ctx) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_config_create(&cfg) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_config_set_n_components(cfg, 2) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_validation_plan_create(&plan) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_validation_plan_set_n_samples(plan, n) == N4M_OK);
+    for (int64_t f = 0; f < 3; ++f) {
+        std::vector<int64_t> train, test;
+        for (int64_t i = 0; i < n; ++i) (i / 6 == f ? test : train).push_back(i);
+        N4M_TEST_REQUIRE(n4m_validation_plan_add_fold(plan, train.data(),
+                                                      static_cast<int64_t>(train.size()),
+                                                      test.data(),
+                                                      static_cast<int64_t>(test.size())) == N4M_OK);
+    }
+
+    n4m_method_result_t* res = nullptr;
+    N4M_TEST_REQUIRE(n4m_feature_selection_bipls_select_v2(ctx, cfg, &X, &Y, plan, 4, 1, &res) ==
+                     N4M_OK);
+    const int64_t* v = nullptr;
+    int64_t size = 0;
+    N4M_TEST_REQUIRE(n4m_method_result_get_int64_vector(res, "intervals", &v, &size) == N4M_OK);
+    const int64_t expected[] = {0, 3, 3, 3, 6, 2, 8, 2};  // 10 = 3 + 3 + 2 + 2
+    N4M_TEST_REQUIRE(size == 8);
+    for (int64_t i = 0; i < 8; ++i) N4M_TEST_REQUIRE(v[i] == expected[i]);
+    N4M_TEST_REQUIRE(n4m_method_result_get_int64_vector(res, "components_path", &v, &size) ==
+                     N4M_OK);
+    N4M_TEST_REQUIRE(size == 4);  // full model and three removals down to one interval
+    for (int64_t i = 0; i < size; ++i) N4M_TEST_REQUIRE(v[i] == 1 || v[i] == 2);
+    n4m_method_result_destroy(res);
+    res = nullptr;
+    // One interval of two columns cannot hold three components.
+    N4M_TEST_REQUIRE(n4m_config_set_n_components(cfg, 3) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_feature_selection_bipls_select_v2(ctx, cfg, &X, &Y, plan, 4, 1, &res) ==
+                     N4M_ERR_INVALID_ARGUMENT);
+    N4M_TEST_REQUIRE(n4m_config_set_n_components(cfg, 2) == N4M_OK);
+
+    N4M_TEST_REQUIRE(n4m_feature_selection_sipls_select(ctx, cfg, &X, &Y, plan, 3, 2, &res) ==
+                     N4M_OK);
+    N4M_TEST_REQUIRE(
+        n4m_method_result_get_int64_vector(res, "components_by_combination", &v, &size) == N4M_OK);
+    N4M_TEST_REQUIRE(size == 6);  // four intervals of 3, 3, 3 and 1 columns, pairs
+    for (int64_t i = 0; i < size; ++i) N4M_TEST_REQUIRE(v[i] == 1 || v[i] == 2);
+    n4m_method_result_destroy(res);
+
+    n4m_validation_plan_destroy(plan);
+    n4m_config_destroy(cfg);
+    n4m_context_destroy(ctx);
+}
+
+// Shaving, T2-PLS and thresholded WVC (plsVarSel shaving, T2_pls and
+// WVC_pls(threshold)); the published-reference parity runs in the
+// selector qualification lane, this checks the C entry points.
+void test_plsvarsel_selectors_v2() {
+    constexpr int64_t n = 24;
+    constexpr int64_t p = 12;
+    std::vector<double> x(static_cast<std::size_t>(n * p));
+    std::vector<double> y(static_cast<std::size_t>(n));
+    for (int64_t i = 0; i < n; ++i) {
+        for (int64_t j = 0; j < p; ++j) {
+            x[static_cast<std::size_t>(i * p + j)] =
+                std::sin(0.37 * static_cast<double>(i + 1) * static_cast<double>(j + 2)) +
+                0.05 * static_cast<double>(i * j % 7);
+        }
+        y[static_cast<std::size_t>(i)] = x[static_cast<std::size_t>(i * p + 2)] -
+                                         0.5 * x[static_cast<std::size_t>(i * p + 9)];
+    }
+    n4m_matrix_view_t X{x.data(), n, p, p, 1, N4M_DTYPE_F64};
+    n4m_matrix_view_t Y{y.data(), n, 1, 1, 1, N4M_DTYPE_F64};
+    n4m_context_t* ctx = nullptr;
+    N4M_TEST_REQUIRE(n4m_context_create(&ctx) == N4M_OK);
+    n4m_method_result_t* res = nullptr;
+    const double* m = nullptr;
+    int64_t rows = 0, cols = 0, size = 0;
+    const int64_t* v = nullptr;
+
+    // Shaving with the selectivity ratio, 20 % of the columns per step, down to 2.
+    N4M_TEST_REQUIRE(n4m_feature_selection_shaving_select_v2(ctx, &X, &Y, 3, 0, 0.2, 2.0, 0, 4,
+                                                             7, &res) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_method_result_get_double_matrix(res, "retained_counts", &m, &rows,
+                                                         &cols) == N4M_OK);
+    const double counts[] = {12, 10, 8, 6, 5, 4, 3, 2};  // round(0.2 left), at least 1
+    N4M_TEST_REQUIRE(rows * cols == 8);
+    for (int64_t i = 0; i < 8; ++i) N4M_TEST_REQUIRE(m[i] == counts[i]);
+    N4M_TEST_REQUIRE(n4m_method_result_get_int64_vector(res, "selected_indices", &v, &size) ==
+                     N4M_OK);
+    double best = 0.0;
+    N4M_TEST_REQUIRE(n4m_method_result_get_scalar(res, "best_step", &best) == N4M_OK);
+    N4M_TEST_REQUIRE(static_cast<double>(size) == counts[static_cast<int64_t>(best)]);
+    n4m_method_result_destroy(res);
+    res = nullptr;
+    // sMC is not implemented.
+    N4M_TEST_REQUIRE(n4m_feature_selection_shaving_select_v2(ctx, &X, &Y, 3, 2, 0.2, 2.0, 0, 4,
+                                                             7, &res) == N4M_ERR_UNSUPPORTED);
+
+    // T2-PLS: at least five variables at every alpha.
+    const double alpha[] = {0.2, 0.05};
+    N4M_TEST_REQUIRE(n4m_feature_selection_t2_select_v2(ctx, &X, &Y, 3, alpha, 2, 0.75, 7,
+                                                        &res) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_method_result_get_double_matrix(res, "selected_counts", &m, &rows,
+                                                         &cols) == N4M_OK);
+    N4M_TEST_REQUIRE(rows * cols == 2);
+    N4M_TEST_REQUIRE(m[0] >= 5.0 && m[1] >= 5.0 && m[1] <= m[0]);
+    N4M_TEST_REQUIRE(n4m_method_result_get_int64_vector(res, "calibration_rows", &v, &size) ==
+                     N4M_OK);
+    N4M_TEST_REQUIRE(size == 18);  // floor(24 * 0.75)
+    n4m_method_result_destroy(res);
+    res = nullptr;
+
+    // Thresholded WVC: weights below the threshold are zero, the support is selected.
+    N4M_TEST_REQUIRE(n4m_feature_selection_wvc_threshold_select_v2(ctx, &X, &Y, 2, 1, 0.5,
+                                                                   &res) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_method_result_get_double_matrix(res, "weights_w", &m, &rows, &cols) ==
+                     N4M_OK);
+    N4M_TEST_REQUIRE(rows == p && cols == 2);
+    std::vector<int64_t> support;
+    for (int64_t j = 0; j < p; ++j)
+        if (m[j * 2] != 0.0 || m[j * 2 + 1] != 0.0) support.push_back(j);
+    N4M_TEST_REQUIRE(n4m_method_result_get_int64_vector(res, "selected_indices", &v, &size) ==
+                     N4M_OK);
+    N4M_TEST_REQUIRE(static_cast<std::size_t>(size) == support.size() && size < p);
+    for (int64_t i = 0; i < size; ++i) N4M_TEST_REQUIRE(v[i] == support[static_cast<std::size_t>(i)]);
+    n4m_method_result_destroy(res);
     n4m_context_destroy(ctx);
 }
 
@@ -407,4 +635,7 @@ void register_preprocessing_feature_selection_tests(n4m_testing::Runner& r) {
     r.run("pp_flex_svd_parity", verify_flex_svd_parity);
     r.run("pp_flex_svd_refit",  test_flex_svd_refit_replaces_state);
     r.run("superseded_selector_symbols_refuse", test_superseded_selector_symbols_refuse);
+    r.run("spa_selection_v2", test_spa_selection_v2);
+    r.run("itoolbox_interval_selectors", test_itoolbox_interval_selectors);
+    r.run("plsvarsel_selectors_v2", test_plsvarsel_selectors_v2);
 }

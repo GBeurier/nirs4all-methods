@@ -44,12 +44,10 @@
     },
     {
       "name": "bipls_select",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
-      "extra_reference_roles": [
-        "mdatools"
-      ],
+      "has_r_reference": false,
+      "extra_reference_roles": [],
       "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
@@ -552,20 +550,18 @@
     },
     {
       "name": "shaving_select",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
-      "extra_reference_roles": [
-        "plsvarsel"
-      ],
+      "has_r_reference": false,
+      "extra_reference_roles": [],
       "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
     {
       "name": "sipls_select",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
+      "has_r_reference": false,
       "extra_reference_roles": [],
       "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
@@ -583,7 +579,7 @@
       "name": "spa_select",
       "paper_only": false,
       "has_python_reference": false,
-      "has_r_reference": true,
+      "has_r_reference": false,
       "extra_reference_roles": [
         "plsvarsel"
       ],
@@ -630,12 +626,10 @@
     },
     {
       "name": "t2_select",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
-      "extra_reference_roles": [
-        "plsvarsel"
-      ],
+      "has_r_reference": false,
+      "extra_reference_roles": [],
       "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
@@ -683,12 +677,10 @@
     },
     {
       "name": "vip_spa_select",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
-      "extra_reference_roles": [
-        "auswahl"
-      ],
+      "has_r_reference": false,
+      "extra_reference_roles": [],
       "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
@@ -723,12 +715,10 @@
     },
     {
       "name": "wvc_threshold_select",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
-      "extra_reference_roles": [
-        "plsvarsel"
-      ],
+      "has_r_reference": false,
+      "extra_reference_roles": [],
       "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     }

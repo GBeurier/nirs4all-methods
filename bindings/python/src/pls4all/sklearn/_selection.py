@@ -249,23 +249,28 @@ def _open_plan(n_samples: int, n_folds: int, seed: int) -> ValidationPlan:
 
 
 class SPASelector(_BasePls4allSelector):
-    """Successive Projections Algorithm selector (Araujo 2001)."""
+    """Successive Projections Algorithm (Araujo et al. 2001) with the
+    elimination of Galvao et al. 2008; leave-one-out cross-validation scores
+    the chains unless ``fit`` receives ``X_val``/``y_val``."""
 
-    def __init__(self, top_k: int, *, n_components: int = 2) -> None:
-        self.top_k = top_k
-        self.n_components = n_components
+    def __init__(
+        self, *, m_min: int = 1, m_max: int = 0, autoscaling: bool = False,
+        elimination: bool = True,
+    ) -> None:
+        self.m_min = m_min
+        self.m_max = m_max
+        self.autoscaling = autoscaling
+        self.elimination = elimination
 
-    def fit(self, X, y):
+    def fit(self, X, y, X_val=None, y_val=None):
         X_arr, y_arr, _ = _check_X_y_p4a(self, X, y)
-        ctx = Context()
-        cfg = self._make_config()
-        try:
-            res = _methods.spa_select(ctx, cfg, X_arr, y_arr, top_k=int(self.top_k))
-            scores = res.matrix("coefficient_scores").ravel()
-            indices = np.asarray(res.vector_int64("selected_indices"), dtype=np.int64)
-        finally:
-            cfg.close()
-        self._commit_fit(indices=indices, scores=scores)
+        res = _methods.spa_select(
+            Context(), X_arr, y_arr, X_val, y_val, m_min=int(self.m_min),
+            m_max=int(self.m_max), autoscaling=bool(self.autoscaling),
+            elimination=bool(self.elimination),
+        )
+        indices = np.asarray(res.vector_int64("selected_indices"), dtype=np.int64)
+        self._commit_fit(indices=indices, scores=None)
         return self
 
 
@@ -390,6 +395,8 @@ _PRETREATMENT = {"center": 0, "autoscaling": 1}
 _LV_RULE = {"one_sd": 0, "minimum": 1}
 _CV_ORDER = {"sorted": 0, "random": 1, "original": 2}
 _GA_SCALING = {"raw": 0, "center": 1, "autoscaling": 2}
+_SHAVING_FILTER = {"SR": 0, "VIP": 1, "sMC": 2, "LW": 3, "RC": 4}
+_SHAVING_COMPONENTS = {"CV": 0, "max": 1}
 
 
 def _code(name: str, value: str, codes: dict[str, int]) -> int:
@@ -657,48 +664,42 @@ class VISSASelector(_BasePls4allSelector):
 
 
 class ShavingSelector(_BasePls4allSelector):
-    """Iterative SR-shaving variable elimination."""
+    """Repeated shaving of variables, the R plsVarSel ``shaving`` algorithm.
+
+    ``method`` is ``"SR"``, ``"VIP"``, ``"LW"`` or ``"RC"`` (``"sMC"`` is
+    refused); ``comp_type`` is ``"CV"`` or ``"max"``. The CV segments are random.
+    """
 
     def __init__(
         self,
         *,
-        n_components: int = 2,
-        n_steps: int = 10,
-        min_features: int | None = None,
-        shave_fraction: float = 0.2,
-        n_folds: int = 3,
+        n_components: int = 10,
+        method: str = "SR",
+        prop: float = 0.2,
+        min_left: float = 2.0,
+        comp_type: str = "CV",
+        n_segments: int = 10,
+        seed: int = 0,
     ) -> None:
         self.n_components = n_components
-        self.n_steps = n_steps
-        self.min_features = min_features
-        self.shave_fraction = shave_fraction
-        self.n_folds = n_folds
+        self.method = method
+        self.prop = prop
+        self.min_left = min_left
+        self.comp_type = comp_type
+        self.n_segments = n_segments
+        self.seed = seed
 
     def fit(self, X, y):
-        X_arr, y_arr, _ = _check_X_y_p4a(self, X, y)
-        ctx = Context()
-        cfg = self._make_config()
-        plan = _open_plan(X_arr.shape[0], int(self.n_folds), 0)
-        min_features = int(
-            self.min_features if self.min_features is not None else self.n_components
+        return _fit_direct(
+            self, X, y, _methods.shaving_select,
+            n_components=int(self.n_components),
+            method=_code("method", self.method, _SHAVING_FILTER),
+            prop=float(self.prop),
+            min_left=float(self.min_left),
+            comp_type=_code("comp_type", self.comp_type, _SHAVING_COMPONENTS),
+            n_segments=int(self.n_segments),
+            seed=int(self.seed),
         )
-        try:
-            res = _methods.shaving_select(
-                ctx,
-                cfg,
-                X_arr,
-                y_arr,
-                plan,
-                n_steps=int(self.n_steps),
-                min_features=min_features,
-                shave_fraction=float(self.shave_fraction),
-            )
-            indices = np.asarray(res.vector_int64("selected_indices"), dtype=np.int64)
-        finally:
-            cfg.close()
-            plan.close()
-        self._commit_fit(indices=indices, scores=None)
-        return self
 
 
 class BVESelector(_BasePls4allSelector):
@@ -860,18 +861,18 @@ class IntervalSelector(_BasePls4allSelector):
 
 
 class BiPLSSelector(_BasePls4allSelector):
-    """biPLS — backward interval elimination (Nørgaard 2000)."""
+    """biPLS — backward interval elimination (Leardi & Nørgaard 2004, iToolbox bipls)."""
 
     def __init__(
         self,
         *,
         n_components: int = 2,
-        interval_width: int = 10,
-        min_intervals: int = 2,
+        n_intervals: int = 10,
+        min_intervals: int = 1,
         n_folds: int = 3,
     ) -> None:
         self.n_components = n_components
-        self.interval_width = interval_width
+        self.n_intervals = n_intervals
         self.min_intervals = min_intervals
         self.n_folds = n_folds
 
@@ -887,7 +888,7 @@ class BiPLSSelector(_BasePls4allSelector):
                 X_arr,
                 y_arr,
                 plan,
-                interval_width=int(self.interval_width),
+                n_intervals=int(self.n_intervals),
                 min_intervals=int(self.min_intervals),
             )
             indices = np.asarray(res.vector_int64("selected_indices"), dtype=np.int64)
@@ -943,48 +944,29 @@ class SiPLSSelector(_BasePls4allSelector):
 
 
 class T2Selector(_BasePls4allSelector):
-    """T²-PLS loading-weight selection (plsVarSel::T2_pls style)."""
+    """Hotelling T2-based selection, the R plsVarSel ``T2_pls`` algorithm."""
 
     def __init__(
         self,
-        alpha_thresholds,
+        alpha_thresholds=(0.2, 0.15, 0.1, 0.05, 0.01),
         *,
-        n_components: int = 2,
-        min_selected: int | None = None,
+        n_components: int = 10,
+        ratio: float = 0.75,
+        seed: int = 0,
     ) -> None:
         self.alpha_thresholds = alpha_thresholds
         self.n_components = n_components
-        self.min_selected = min_selected
+        self.ratio = ratio
+        self.seed = seed
 
     def fit(self, X, y):
-        X_arr, y_arr, _ = _check_X_y_p4a(self, X, y)
-        ctx = Context()
-        cfg = self._make_config()
-        plan = _open_plan(X_arr.shape[0], 3, 0)
-        alpha = np.asarray(self.alpha_thresholds, dtype=np.float64).ravel()
-        min_selected = int(
-            self.min_selected if self.min_selected is not None else self.n_components
+        return _fit_direct(
+            self, X, y, _methods.t2_select, scores_entry="t2_scores",
+            n_components=int(self.n_components),
+            alpha_thresholds=np.asarray(self.alpha_thresholds, dtype=np.float64).ravel(),
+            ratio=float(self.ratio),
+            seed=int(self.seed),
         )
-        try:
-            res = _methods.t2_select(
-                ctx,
-                cfg,
-                X_arr,
-                y_arr,
-                plan,
-                alpha_thresholds=alpha,
-                min_selected=min_selected,
-            )
-            indices = np.asarray(res.vector_int64("selected_indices"), dtype=np.int64)
-            try:
-                scores = res.matrix("t2_scores").ravel()
-            except Exception:
-                scores = None
-        finally:
-            cfg.close()
-            plan.close()
-        self._commit_fit(indices=indices, scores=scores)
-        return self
 
 
 class WVCSelector(_BasePls4allSelector):
@@ -1015,43 +997,26 @@ class WVCSelector(_BasePls4allSelector):
 
 
 class WVCThresholdSelector(_BasePls4allSelector):
-    """Threshold-/factor-based WVC-PLS selector."""
+    """Thresholded WVC-PLS, the R plsVarSel ``WVC_pls(threshold)`` algorithm."""
 
     def __init__(
         self,
         *,
         n_components: int = 2,
         normalize: bool = True,
-        score_threshold: float = 0.0,
-        threshold_factor: float = 1.0,
-        min_selected: int | None = None,
+        threshold: float = 0.5,
     ) -> None:
         self.n_components = n_components
         self.normalize = normalize
-        self.score_threshold = score_threshold
-        self.threshold_factor = threshold_factor
-        self.min_selected = min_selected
+        self.threshold = threshold
 
     def fit(self, X, y):
-        X_arr, y_arr, _ = _check_X_y_p4a(self, X, y)
-        ctx = Context()
-        min_selected = int(
-            self.min_selected if self.min_selected is not None else self.n_components
-        )
-        res = _methods.wvc_threshold_select(
-            ctx,
-            X_arr,
-            y_arr,
+        return _fit_direct(
+            self, X, y, _methods.wvc_threshold_select, scores_entry="final_scores",
             n_components=int(self.n_components),
             normalize=bool(self.normalize),
-            score_threshold=float(self.score_threshold),
-            threshold_factor=float(self.threshold_factor),
-            min_selected=min_selected,
+            threshold=float(self.threshold),
         )
-        scores = res.matrix("final_scores").ravel()
-        indices = np.asarray(res.vector_int64("selected_indices"), dtype=np.int64)
-        self._commit_fit(indices=indices, scores=scores)
-        return self
 
 
 class EMCUVESelector(_BasePls4allSelector):
@@ -1243,32 +1208,29 @@ class IRFSelector(_BasePls4allSelector):
 
 
 class VIPSPASelector(_BasePls4allSelector):
-    """VIP_SPA — VIP-mask + SPA greedy (Phase 53)."""
+    """VIP filter (Wold et al. 2001) then the SPA of :class:`SPASelector`."""
 
     def __init__(
-        self, top_k: int, *, n_components: int = 2, vip_threshold: float = 0.3
+        self, *, n_components: int = 2, vip_threshold: float = 1.0, m_min: int = 1,
+        m_max: int = 0, autoscaling: bool = False, elimination: bool = True,
     ) -> None:
-        self.top_k = top_k
         self.n_components = n_components
         self.vip_threshold = vip_threshold
+        self.m_min = m_min
+        self.m_max = m_max
+        self.autoscaling = autoscaling
+        self.elimination = elimination
 
-    def fit(self, X, y):
+    def fit(self, X, y, X_val=None, y_val=None):
         X_arr, y_arr, _ = _check_X_y_p4a(self, X, y)
-        ctx = Context()
-        cfg = self._make_config()
-        try:
-            res = _methods.vip_spa_select(
-                ctx,
-                cfg,
-                X_arr,
-                y_arr,
-                vip_threshold=float(self.vip_threshold),
-                top_k=int(self.top_k),
-            )
-            scores = res.matrix("vip_scores").ravel()
-            indices = np.asarray(res.vector_int64("selected_indices"), dtype=np.int64)
-        finally:
-            cfg.close()
+        res = _methods.vip_spa_select(
+            Context(), X_arr, y_arr, X_val, y_val, n_components=int(self.n_components),
+            vip_threshold=float(self.vip_threshold), m_min=int(self.m_min),
+            m_max=int(self.m_max), autoscaling=bool(self.autoscaling),
+            elimination=bool(self.elimination),
+        )
+        scores = res.matrix("vip_scores").ravel()
+        indices = np.asarray(res.vector_int64("selected_indices"), dtype=np.int64)
         self._commit_fit(indices=indices, scores=scores)
         return self
 

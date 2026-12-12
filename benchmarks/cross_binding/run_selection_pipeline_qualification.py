@@ -57,20 +57,15 @@ from benchmarks.parity_timing import registry
 
 # Selection policies without random draws; the stochastic selectors need a
 # shared-RNG protocol and are outside this cohort (the selectors that follow a
-# published implementation are qualified by qualify_selector_published.py).
+# published implementation, biPLS, siPLS, SPA, VIP-SPA, shaving, T2-PLS and
+# thresholded WVC included, are qualified by
+# qualify_selector_published.py).
 DETERMINISTIC = (
-    "bipls_select",
-    "shaving_select",
-    "sipls_select",
-    "spa_select",
     "stability_select",
-    "t2_select",
     "variable_select_coef",
     "variable_select_sr",
     "variable_select_vip",
-    "vip_spa_select",
     "wvc_select",
-    "wvc_threshold_select",
 )
 # (label, seed, calibration rows, features, held-out rows, generator)
 DESIGNS = (

@@ -40,6 +40,7 @@ add_library(n4m_core OBJECT
     core/spectral_encoding.cpp
     core/linear_stack.cpp
     core/bipls_selection.cpp
+    core/itoolbox_pls.cpp
     core/bve_selection.cpp
     core/emcuve_selection.cpp
     core/sipls_selection.cpp

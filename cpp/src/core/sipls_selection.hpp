@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 //
-// Internal deterministic synergy interval PLS selector.
+// Synergy interval PLS (Munck et al. 2001; Nørgaard et al. 2000), the
+// iToolbox sipls.m algorithm on its manual intervals: disjoint intervals of
+// interval_width columns (a shorter last one when needed), every combination
+// of combination_size of them in lexicographic order, each scored by the first
+// local minimum of its RMSECV over 1..cfg.n_components components
+// (itoolbox_pls.hpp); the first combination of lowest RMSECV is selected.
 
 #pragma once
 
@@ -25,6 +30,7 @@ struct SiplsSelectionResult {
     std::vector<std::int64_t> intervals;
     std::vector<std::int64_t> candidate_interval_indices;
     std::vector<double> rmse_by_combination;
+    std::vector<std::int64_t> components_by_combination;
     std::vector<std::int64_t> selected_interval_indices;
     std::vector<std::int64_t> selected_feature_indices;
 };

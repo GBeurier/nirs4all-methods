@@ -24,8 +24,9 @@ COLUMN_REFERENCES = {
 }
 
 # The stochastic selectors (BVE, REP, IPW, ST, CARS, Random Frog, GA, VISSA, SCARS,
-# PSO, UVE, EMCUVE) follow their published implementations and are qualified against
-# them with recorded draws by qualify_selector_published.py, not by this table.
+# PSO, UVE, EMCUVE), shaving, T2-PLS and thresholded WVC follow their published
+# implementations and are qualified against them by qualify_selector_published.py,
+# not by this table.
 ALTERNATIVES = {
     "selection.iriv": {
         "libpls": (
@@ -65,36 +66,12 @@ ALTERNATIVES = {
             "Monte Carlo UVE uses three 75% calibration subsamples with seed 11, and caps the survivor list at five. The canonical three-fold R pls procedure ranks coefficient stability and always takes five columns.",
         ),
     },
-    "selection.shaving": {
-        "plsvarsel": (
-            "plsVarSel",
-            "plsVarSel::shaving",
-            "R",
-            "Stock shaving(method='SR') shaves by selectivity ratio and takes the variable set with the lowest error of its own three-segment cross-validation. The canonical R pls procedure trims by coefficient magnitude and selects by pooled validation error on the shared contiguous folds.",
-        ),
-    },
-    "selection.t2": {
-        "plsvarsel": (
-            "plsVarSel",
-            "plsVarSel::T2_pls",
-            "R",
-            "Stock T2_pls takes the minimum-error variable set of its Hotelling T2 weight test at alpha 0.1, 0.05 and 0.01, with the calibration rows also serving as its test set. The canonical R pls procedure rounds SIMPLS weight distances against qbeta limits and chooses among the candidates on shared validation folds.",
-        ),
-    },
     "selection.wvc": {
         "plsvarsel": (
             "plsVarSel",
             "plsVarSel::WVC_pls",
             "R",
             "Stock WVC_pls pools the absolute weighted-variable-component scores over components and takes the top k. The canonical R pls procedure pools squared loading weights of a pls::oscorespls.fit on standardized X with each component's score energy times its fourth-power Y loading.",
-        ),
-    },
-    "selection.wvc_threshold": {
-        "plsvarsel": (
-            "plsVarSel",
-            "plsVarSel::WVC_pls",
-            "R",
-            "Stock WVC_pls scores are kept above the median times the threshold factor. The canonical R pls procedure keeps pooled score-energy weights above the larger of the score threshold and the threshold factor times the mean, with a minimum-selected guard.",
         ),
     },
     "selection.bipls": {
@@ -236,15 +213,18 @@ CANONICAL_CALLABLES = {
     "_PlsCoefRankReference": "pls::simpls.fit",
     "_SelectivityRatioPlsReference": "pls::simpls.fit",
     "_SharedPermutationPlsReference": "pls::simpls.fit",
-    "_ShavingPlsReference": "pls::simpls.fit",
     "_SpaPathPlsReference": "pls::simpls.fit",
     "_StabilityPlsReference": "pls::simpls.fit",
     "_SynergyPlsReference": "pls::simpls.fit",
-    "_T2WeightPlsReference": "pls::simpls.fit",
     "_VipKernelRankReference": "pls::kernelpls.fit",
     "_VipSpaPlsReference": "pls::simpls.fit",
     "_WvcScoresPlsReference": "pls::oscorespls.fit",
 }
+# Adapters removed from the registry when their selectors adopted a published implementation
+# (qualify_selector_published.py). Their sealed receipts still stage under the entries above.
+RETIRED_CANONICAL = frozenset(
+    {"_BackwardPlsReference", "_SpaPathPlsReference", "_SynergyPlsReference", "_VipSpaPlsReference"}
+)
 
 
 def third_party_params(spec, case, shape: tuple[int, int]) -> tuple[dict, dict]:

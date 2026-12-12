@@ -10,6 +10,7 @@
 #include "n4m/n4m.h"
 
 #include "core/common/context.hpp"
+#include "core/method_result.hpp"
 
 namespace n4m::core {
 
@@ -28,22 +29,6 @@ struct WvcSelectionResult {
     std::vector<std::int64_t> selected_indices;
 };
 
-struct WvcThresholdSelectionResult {
-    std::int32_t n_features{0};
-    std::int32_t n_targets{0};
-    std::int32_t n_components{0};
-    std::int32_t min_selected{0};
-    std::int32_t normalize{0};
-    double score_threshold{0.0};
-    double threshold_factor{0.0};
-    double mean_score{0.0};
-    double effective_threshold{0.0};
-
-    std::vector<double> final_scores;
-    std::vector<std::int64_t> ranked_indices;
-    std::vector<std::int64_t> selected_indices;
-};
-
 [[nodiscard]] n4m_status_t select_by_wvc(Context& ctx,
                                          const n4m_matrix_view_t& X,
                                          const n4m_matrix_view_t& Y,
@@ -52,14 +37,18 @@ struct WvcThresholdSelectionResult {
                                          bool normalize,
                                          WvcSelectionResult& out);
 
+// plsVarSel 0.10 WVC_pls(y, X, ncomp, normalize, threshold) for a numeric
+// response: at every component the weights whose (normalised) cumulative WVC
+// is below `threshold` are set to zero and the score, X loading and y loading
+// are recomputed before the deflation. The selection is the variables with a
+// nonzero weight in at least one component (the support of the regression
+// coefficients).
 [[nodiscard]] n4m_status_t select_by_wvc_threshold(Context& ctx,
                                                    const n4m_matrix_view_t& X,
                                                    const n4m_matrix_view_t& Y,
                                                    std::int32_t n_components,
                                                    bool normalize,
-                                                   double score_threshold,
-                                                   double threshold_factor,
-                                                   std::int32_t min_selected,
-                                                   WvcThresholdSelectionResult& out);
+                                                   double threshold,
+                                                   MethodResult& out);
 
 }  // namespace n4m::core

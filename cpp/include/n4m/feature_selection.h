@@ -123,13 +123,33 @@ N4M_API n4m_status_t n4m_feature_selection_uve_select_v2(
     uint64_t noise_seed,
     n4m_method_result_t** out_result);
 
-/* SPA — Successive Projections Algorithm (Phase 5e). */
-N4M_API n4m_status_t n4m_feature_selection_spa_select(
+/* SPA — Successive Projections Algorithm (Araujo et al. 2001) with the
+ * variable elimination of Galvao et al. 2008: the algorithm of the authors'
+ * spa.m. Y (one column) and X are the calibration rows; X_val/Y_val, both
+ * null or both given, are the validation set, otherwise leave-one-out
+ * cross-validation is used. Phase 1 builds, from every start column, the
+ * chain of m_max columns given by QR with column pivoting of the
+ * mean-centred calibration X (divided by the column standard deviations
+ * when autoscaling != 0) with the start column rescaled to dominate; phase 2
+ * keeps the chain prefix (m_min..m_max columns) of least MLR-with-intercept
+ * PRESS; with elimination != 0, phase 3 ranks those columns by |b_j s_j|
+ * and keeps the fewest (at least m_min) whose PRESS is below the minimum
+ * times F_{0.75}(e, e), e the number of prediction errors. m_max = 0 uses
+ * min(N - 1, K) with a validation set and min(N - 2, K) without.
+ * Result: int64 selected_indices (ascending), phase2_indices,
+ * elimination_order; chains and press (m_max x K), relevance and
+ * press_scree (1 x phase-2 count); scalars press_critical, f_critical,
+ * start_index, n_selected, m_min, m_max and the resolved options. */
+N4M_API n4m_status_t n4m_feature_selection_spa_select_v2(
     n4m_context_t* ctx,
-    const n4m_config_t* cfg,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
-    int32_t top_k,
+    const n4m_matrix_view_t* X_val,
+    const n4m_matrix_view_t* Y_val,
+    int32_t m_min,
+    int32_t m_max,
+    int32_t autoscaling,
+    int32_t elimination,
     n4m_method_result_t** out_result);
 
 /* CARS — Competitive Adaptive Reweighted Sampling (Li et al. 2009), the
@@ -263,16 +283,26 @@ N4M_API n4m_status_t n4m_feature_selection_vissa_select_v2(
     uint64_t seed,
     n4m_method_result_t** out_result);
 
-/* Shaving (Phase 5j). */
-N4M_API n4m_status_t n4m_feature_selection_shaving_select(
+/* Repeated shaving (Mehmood et al. 2012, 2020), the R plsVarSel 0.10
+ * shaving algorithm for one numeric response: filter `method` 0 SR (on the
+ * uncentred X), 1 VIP, 3 LW or 4 |RC| of kernel PLS (2, sMC, is refused);
+ * each step removes max(1, round(prop * left)) of the smallest-filter
+ * variables until no more than min_left remain (min_left < 1: that fraction
+ * of the columns); comp_type 0 uses the first CV-PRESS minimum, 1 the
+ * maximum min(n - 1, size, n_components) components; the CV takes
+ * n_segments random segments (pls cvsegments) of one permutation drawn from
+ * SplitMix64 seeded by `seed`; the set of the last minimum CV RMSEP. */
+N4M_API n4m_status_t n4m_feature_selection_shaving_select_v2(
     n4m_context_t* ctx,
-    const n4m_config_t* cfg,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
-    const n4m_validation_plan_t* plan,
-    int32_t n_steps,
-    int32_t min_features,
-    double shave_fraction,
+    int32_t n_components,
+    int32_t method,
+    double prop,
+    double min_left,
+    int32_t comp_type,
+    int32_t n_segments,
+    uint64_t seed,
     n4m_method_result_t** out_result);
 
 /* BVE-PLS (Fernandez Pierna et al. 2009), the R plsVarSel bve_pls
@@ -287,23 +317,25 @@ N4M_API n4m_status_t n4m_feature_selection_bve_select_v2(
     uint64_t seed,
     n4m_method_result_t** out_result);
 
-/* T2-PLS (Phase 5l). `alpha_thresholds` is an array of `n_alphas` α values
- * in (0, 1). The weight T2 uses the m components with a nonzero weight
- * column (scalar "n_latent_directions"; null PLS components flagged in
- * N4M_MODEL_UNRESOLVED_COMPONENTS are excluded), with the limit
- * (p - 1)^2 / p Beta_{1-α}(m / 2, (p - m - 1) / 2): both equal those of the
- * model truncated to its resolved components; with m = 0 every T2 and limit
- * is 0. The beta quantile inverts the small tail in logarithms, so α close
- * to 0 or to 1 keeps its relative accuracy. */
-N4M_API n4m_status_t n4m_feature_selection_t2_select(
+/* T2-PLS (Mehmood 2016), the R plsVarSel 0.10 T2_pls algorithm for one
+ * numeric response, on the split of one permutation of the rows (its first
+ * floor(n ratio) calibrate, the others test, as plsVarSel bve_pls): kernel
+ * PLS with 10-segment random CV choosing the components, Hotelling T2 of
+ * the loading weights against the phase-1 limit
+ * (p - 1)^2 / p Beta_{1-alpha}(a / 2, (p - a - 1) / 2) (both rounded to two
+ * decimals as R round), at least the five largest T2 per alpha, a CV PLS
+ * refit per subset and the subset of least test RMSE ("min. error"; the
+ * smallest is "selected_indices_min_set"). Draws from SplitMix64 seeded by
+ * `seed`: 2 + n_alphas permutations. */
+N4M_API n4m_status_t n4m_feature_selection_t2_select_v2(
     n4m_context_t* ctx,
-    const n4m_config_t* cfg,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
-    const n4m_validation_plan_t* plan,
+    int32_t n_components,
     const double* alpha_thresholds,
     int64_t n_alphas,
-    int32_t min_selected,
+    double ratio,
+    uint64_t seed,
     n4m_method_result_t** out_result);
 
 /* WVC-PLS (Phase 5m). */
@@ -316,16 +348,19 @@ N4M_API n4m_status_t n4m_feature_selection_wvc_select(
     int32_t normalize,
     n4m_method_result_t** out_result);
 
-/* WVC-threshold (Phase 5r). */
-N4M_API n4m_status_t n4m_feature_selection_wvc_threshold_select(
+/* Thresholded WVC-PLS, the R plsVarSel 0.10 WVC_pls(threshold) algorithm
+ * (PLS-WVC2 of Lin et al. 2018, as used by Mehmood, Saebo & Liland 2020) for
+ * one numeric response on autoscaled X: at every component the weights
+ * whose cumulative WVC (divided by its maximum when normalize != 0) is below
+ * `threshold` are zeroed and the component recomputed before deflation; the
+ * selection is the variables with a nonzero weight. */
+N4M_API n4m_status_t n4m_feature_selection_wvc_threshold_select_v2(
     n4m_context_t* ctx,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
     int32_t n_components,
     int32_t normalize,
-    double score_threshold,
-    double threshold_factor,
-    int32_t min_selected,
+    double threshold,
     n4m_method_result_t** out_result);
 
 /* EMCUVE (Han et al. 2008): n_ensembles UVE members, each with its own
@@ -354,18 +389,32 @@ N4M_API n4m_status_t n4m_feature_selection_randomization_select(
     double alpha,
     n4m_method_result_t** out_result);
 
-/* biPLS — backward iPLS (Phase 5p). */
-N4M_API n4m_status_t n4m_feature_selection_bipls_select(
+/* biPLS — backward interval PLS (Leardi & Norgaard 2004), the iToolbox
+ * bipls.m algorithm: n_intervals equidistant intervals (the first
+ * p mod n_intervals one column longer); each step eliminates the interval
+ * whose removal gives the lowest RMSECV, every model scored at the first
+ * local minimum of its RMSECV over 1..cfg->n_components components, with X
+ * mean-centred and Y autoscaled in each calibration segment of the plan
+ * (whose test sets must cover every row once). The path stops at
+ * min_intervals intervals (1 is the bipls path); the subset of lowest
+ * RMSECV on the path, the full model included, is selected. */
+N4M_API n4m_status_t n4m_feature_selection_bipls_select_v2(
     n4m_context_t* ctx,
     const n4m_config_t* cfg,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
     const n4m_validation_plan_t* plan,
-    int32_t interval_width,
+    int32_t n_intervals,
     int32_t min_intervals,
     n4m_method_result_t** out_result);
 
-/* siPLS — synergistic interval PLS (Phase 5q). */
+/* siPLS — synergy interval PLS (Munck et al. 2001), the iToolbox sipls.m
+ * algorithm on its manual intervals: disjoint intervals of interval_width
+ * columns (a shorter last one when needed), every combination of
+ * combination_size of them, each scored at the first local minimum of its
+ * RMSECV over 1..cfg->n_components components (X mean-centred, Y autoscaled
+ * per calibration segment; the plan's test sets must cover every row once);
+ * the first combination of lowest RMSECV is selected. */
 N4M_API n4m_status_t n4m_feature_selection_sipls_select(
     n4m_context_t* ctx,
     const n4m_config_t* cfg,
@@ -472,33 +521,27 @@ N4M_API n4m_status_t n4m_feature_selection_irf_select(
     uint64_t seed,
     n4m_method_result_t** out_result);
 
-/* VIP_SPA — VIP-then-SPA hybrid variable selection (Phase 53).
- * Composition of Favilla 2013 VIP scoring (mask features by VIP > threshold)
- * and Araujo 2001 Successive Projections Algorithm (greedy collinearity-
- * minimising pick over the surviving subset). Matches auswahl.VIP_SPA's
- * LSX-UniWue algorithm; the SPA start is taken as argmax(VIP) within the
- * surviving subset (deterministic) rather than auswahl's seed enumeration,
- * and successive projections are computed on raw masked X to match
- * auswahl._spa._fit_spa (which L2-normalizes only the current direction).
- *   cfg.n_components — components used to fit PLS for VIP scoring
- *   vip_threshold    — drop any feature with VIP <= threshold (auswahl default 0.3)
- *   top_k            — upper bound on selected features; truncated to the
- *                      surviving-candidate count when that is smaller.
- * Result contains:
- *   "vip_scores"        (1 x n_features)
- *   "vip_mask"          (1 x n_features) as 0/1 doubles
- *   "selection_scores"  (1 x n_selected)
- *   int64 "selected_indices" (length n_selected)
- *   scalars: n_features, n_targets, n_components, top_k (requested),
- *            n_selected (actual count), n_candidates, vip_threshold
- */
-N4M_API n4m_status_t n4m_feature_selection_vip_spa_select(
+/* VIP-SPA — the VIP scores (Wold et al. 2001) of the n_components
+ * centred, unscaled SIMPLS fit of the calibration rows keep the columns with
+ * VIP > vip_threshold (the first largest VIP alone when none passes); the
+ * SPA of n4m_feature_selection_spa_select_v2 then runs on those columns with
+ * the same calibration/validation rows and options; m_max is capped at the
+ * SPA limit min(N - 2 or N - 1, n_candidates) because the candidate count
+ * depends on the data (m_min above that limit is refused). The result adds
+ * vip_scores and vip_mask (1 x p) and the scalars n_candidates,
+ * n_components and vip_threshold to the SPA outputs. */
+N4M_API n4m_status_t n4m_feature_selection_vip_spa_select_v2(
     n4m_context_t* ctx,
-    const n4m_config_t* cfg,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
+    const n4m_matrix_view_t* X_val,
+    const n4m_matrix_view_t* Y_val,
+    int32_t n_components,
     double vip_threshold,
-    int32_t top_k,
+    int32_t m_min,
+    int32_t m_max,
+    int32_t autoscaling,
+    int32_t elimination,
     n4m_method_result_t** out_result);
 
 /* Superseded ABI <= 2.28 entry points of eleven stochastic PLS selectors.
@@ -515,6 +558,18 @@ N4M_API n4m_status_t n4m_feature_selection_bve_select(
     const n4m_validation_plan_t* plan,
     int32_t n_steps,
     int32_t min_features,
+    n4m_method_result_t** out_result);
+
+/* biPLS before ABI 2.29 (fixed component count, interval_width blocks):
+ * refused like the selectors above; call n4m_feature_selection_bipls_select_v2. */
+N4M_API n4m_status_t n4m_feature_selection_bipls_select(
+    n4m_context_t* ctx,
+    const n4m_config_t* cfg,
+    const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y,
+    const n4m_validation_plan_t* plan,
+    int32_t interval_width,
+    int32_t min_intervals,
     n4m_method_result_t** out_result);
 
 N4M_API n4m_status_t n4m_feature_selection_rep_select(
@@ -635,6 +690,62 @@ N4M_API n4m_status_t n4m_feature_selection_emcuve_select(
     uint64_t noise_seed,
     int32_t n_ensembles,
     double vote_threshold,
+    n4m_method_result_t** out_result);
+
+/* SPA and VIP-SPA before ABI 2.29 (one chain seeded by the largest PLS
+ * coefficient or VIP, stopped at top_k, instead of the authors' SPA):
+ * refused like the selectors above; call the _v2 names. */
+N4M_API n4m_status_t n4m_feature_selection_spa_select(
+    n4m_context_t* ctx,
+    const n4m_config_t* cfg,
+    const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y,
+    int32_t top_k,
+    n4m_method_result_t** out_result);
+
+N4M_API n4m_status_t n4m_feature_selection_vip_spa_select(
+    n4m_context_t* ctx,
+    const n4m_config_t* cfg,
+    const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y,
+    double vip_threshold,
+    int32_t top_k,
+    n4m_method_result_t** out_result);
+
+/* Shaving, T2-PLS and thresholded WVC before ABI 2.29 (fixed components,
+ * ceiling removal counts and n_steps; pooled-CV T2 subsets; a cutoff on the
+ * final WVC scores): refused like the selectors above; call the _v2 names. */
+N4M_API n4m_status_t n4m_feature_selection_shaving_select(
+    n4m_context_t* ctx,
+    const n4m_config_t* cfg,
+    const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y,
+    const n4m_validation_plan_t* plan,
+    int32_t n_steps,
+    int32_t min_features,
+    double shave_fraction,
+    n4m_method_result_t** out_result);
+
+N4M_API n4m_status_t n4m_feature_selection_t2_select(
+    n4m_context_t* ctx,
+    const n4m_config_t* cfg,
+    const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y,
+    const n4m_validation_plan_t* plan,
+    const double* alpha_thresholds,
+    int64_t n_alphas,
+    int32_t min_selected,
+    n4m_method_result_t** out_result);
+
+N4M_API n4m_status_t n4m_feature_selection_wvc_threshold_select(
+    n4m_context_t* ctx,
+    const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y,
+    int32_t n_components,
+    int32_t normalize,
+    double score_threshold,
+    double threshold_factor,
+    int32_t min_selected,
     n4m_method_result_t** out_result);
 
 #ifdef __cplusplus

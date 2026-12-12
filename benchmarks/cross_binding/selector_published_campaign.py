@@ -43,6 +43,11 @@ PRIMARY_ID = "cli-reference"
 SECONDARIES = {
     "pyswarms 1.3.0 BinaryPSO (secondary)": "python-pyswarms-binarypso",
     "plsVarSel::mcuve_pls (secondary)": "r-plsvarsel-uve",
+    "mdatools::ipls(backward) (secondary)": "r-mdatools-bipls",
+    "mdatools::ipls(forward) (secondary)": "r-mdatools-ipls",
+    "plsVarSel::spa_pls": "r-plsvarsel-spa",
+    "auswahl::SPA": "python-auswahl-spa",
+    "auswahl::VIP_SPA": "python-auswahl-vip-spa",
 }
 
 

@@ -210,6 +210,11 @@ void fill_required(int32_t index, n4m_params_t* params) {
         CHECK(n4m_params_set_int(params, "interval_size", 5) == N4M_OK);
         CHECK(n4m_params_set_int(params, "max_shift", 2) == N4M_OK);
     }
+    // bipls.m needs n_components columns in every model of the path: 10 default intervals of
+    // 12 columns leave one-column models for 2 components.
+    if (std::strcmp(info.method_id, "selection.bipls") == 0) {
+        CHECK(n4m_params_set_int(params, "n_intervals", 4) == N4M_OK);
+    }
 }
 
 // States that retain training rows export only when the caller allows it.

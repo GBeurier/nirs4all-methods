@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 //
-// Internal deterministic Hotelling T2-PLS variable-selection primitive.
+// Hotelling T2-PLS variable selection (Mehmood 2016) as implemented by R
+// plsVarSel 0.10 T2_pls, on a calibration/test split of the rows.
 
 #pragma once
 
@@ -9,32 +10,11 @@
 
 #include "n4m/n4m.h"
 
-#include "core/config.hpp"
 #include "core/common/context.hpp"
-#include "core/validation.hpp"
+#include "core/common/draws.hpp"
+#include "core/method_result.hpp"
 
 namespace n4m::core {
-
-struct T2SelectionResult {
-    std::int32_t n_features{0};
-    std::int32_t n_targets{0};
-    std::int32_t n_components{0};
-    std::int32_t n_latent_directions{0};  // components with a nonzero weight column
-    std::int32_t n_alphas{0};
-    std::int32_t min_selected{0};
-    std::int32_t best_error_index{-1};
-    std::int32_t min_set_index{-1};
-    double best_rmse{0.0};
-    double min_set_rmse{0.0};
-
-    std::vector<double> t2_scores;
-    std::vector<double> ucl_by_alpha;
-    std::vector<double> rmse_by_alpha;
-    std::vector<std::int64_t> selected_counts;
-    std::vector<std::int64_t> selected_mask; // row-major n_alphas x n_features
-    std::vector<std::int64_t> selected_indices_best_error;
-    std::vector<std::int64_t> selected_indices_min_set;
-};
 
 // Upper (1 - alpha) quantile of Beta(a, b), a, b >= 1/2, alpha in (0, 1):
 // the x with P(X > x) = alpha. The small tail (upper for alpha <= 1/2, lower
@@ -46,18 +26,23 @@ struct T2SelectionResult {
 // False when the continued fraction did not converge.
 [[nodiscard]] bool t2_beta_upper_quantile(double alpha, double a, double b, double& out) noexcept;
 
-// Weight-T2 variable selection on the components with a nonzero weight
-// column (null PLS components excluded; m of them): T2 over the m weight
-// coordinates, limit (p - 1)^2 / p Beta_{1-alpha}(m / 2, (p - m - 1) / 2),
-// both those of the model truncated to its resolved components. With m = 0
-// every T2 and limit is 0.
-[[nodiscard]] n4m_status_t select_by_t2(Context& ctx,
-                                        const Config& cfg,
-                                        const n4m_matrix_view_t& X,
-                                        const n4m_matrix_view_t& Y,
-                                        const ValidationPlan& plan,
-                                        const std::vector<double>& alpha,
-                                        std::int32_t min_selected,
-                                        T2SelectionResult& out);
+// R round(x, 2) (R >= 4.0.0 algorithm: the closer of the two candidates
+// floor(100 x) / 100 and ceil(100 x) / 100, the even one on a tie).
+[[nodiscard]] double r_round2(double x) noexcept;
+
+struct T2Params {
+    std::int32_t n_components{10};                      // ncomp
+    std::vector<double> alpha{0.2, 0.15, 0.1, 0.05, 0.01};  // alpha
+    double ratio{0.75};                                 // calibration fraction
+};
+
+// The rows are split by one permutation (R sample(n)): its first
+// floor(n ratio) rows calibrate (in permutation order), the others, in row
+// order, are the test set; then plsVarSel::T2_pls(ytr, Xtr, yts, Xts, ncomp,
+// alpha), whose 1 + n_alpha plsr cross-validations each take the random
+// 10-segment pls::cvsegments of one permutation of the calibration rows.
+[[nodiscard]] n4m_status_t select_by_t2(Context& ctx, const n4m_matrix_view_t& X,
+                                        const n4m_matrix_view_t& Y, const T2Params& params,
+                                        DrawSource& draws, MethodResult& out);
 
 }  // namespace n4m::core

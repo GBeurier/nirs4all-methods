@@ -5,6 +5,7 @@ category: "selection"
 subcategory: "wrapper"
 since_abi: "1.0.0"
 abi_symbols:
+  - "n4m_feature_selection_wvc_threshold_select_v2"
   - "n4m_feature_selection_wvc_threshold_select"
 tu:
   - "cpp/src/core/wvc_selection.cpp"
@@ -18,8 +19,21 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "plsVarSel"
+      version: "0.10.0"
+      function: "WVC_pls"
+      doi_or_url: "https://cran.r-project.org/package=plsVarSel"
   tolerances: []
+  profiles:
+    - id: "plsvarsel_wvc_pls_threshold_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "R plsVarSel 0.10 WVC_pls (pls 2.8-5), the method authors' package."
+      scenario: "31 band-structured data sets, two component counts, normalisation flags and thresholds each."
+      output: "Selected variables; W, P and Q with one joint sign per component, the WVC matrix and its last column."
+      metric: "Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
+      test: "benchmarks/cross_binding/tests/test_selector_plsvarsel_published.py:test_plsvarsel_primary"
 bench:
   bench_id: "selection.wvc_threshold"
   registry_entry: null
@@ -30,10 +44,11 @@ publications:
   - "Lin, W., Hang, H., Zhuang, Y. & Zhang, S. (2018). *Variable selection in partial least squares with the weighted variable contribution to the first singular value of the covariance matrix*. Chemometrics and Intelligent Laboratory Systems 183, 113–121. DOI [10.1016/j.chemolab.2018.11.003](https://doi.org/10.1016/j.chemolab.2018.11.003)."
   - "Mehmood, T., Sæbø, S. & Liland, K. H. (2020). *Comparison of variable selection methods in partial least squares regression*. Journal of Chemometrics 34(6), e3226. DOI [10.1002/cem.3226](https://doi.org/10.1002/cem.3226)."
 notes: |
-  Fit ordinary WVC2 on sample-standardized X. Apply one cutoff to the final score vector, using the larger of `score_threshold` and `threshold_factor` times the mean score. Fill any `min_selected` shortfall by rank.
+  Thresholded PLS-WVC2 (Lin et al. 2018, Equations 14, 16 and 19), as R plsVarSel `WVC_pls` with a threshold, the implementation used by Mehmood et al. (2020). On autoscaled X, the loading weights of each component whose cumulative WVC is below the threshold are set to zero, and the component is recomputed before deflation. The variables with a nonzero weight are selected. The direct C signature is (X, Y, n_components, normalize, threshold).
 
-  The current primary is R `pls` 2.8-5 (`_WvcScoresPlsReference`, 8/8 archived exact masks). R `plsVarSel::WVC_pls` 0.10.0 with `threshold` returned **PRIMARY FAIL**. It zeros weights and recomputes each component before deflation, changing the second component onward. The historical registry secondary applies a median cutoff to summed component scores. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+  The primary is R plsVarSel 0.10.0 `WVC_pls(threshold = ...)` (pls 2.8-5); there is no secondary. All 62 deterministic lane cases match exact supports and traces (atol 1e-12 + rtol 1e-10; maximum absolute 1.87e-14, relative 2.24e-12). The ABI 2.28 symbol refuses. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 c_surface:
+  - "n4m_feature_selection_wvc_threshold_select_v2"
   - "n4m_feature_selection_wvc_threshold_select"
 estimator:
   kind: "estimator"
@@ -50,17 +65,9 @@ estimator:
     - name: "normalize"
       type: "bool"
       default: true
-    - name: "score_threshold"
+    - name: "threshold"
       type: "double"
-      default: 0.0
-    - name: "threshold_factor"
-      type: "double"
-      default: 1.0
-      min: 0.0
-    - name: "min_selected"
-      type: "int"
-      default: 0
-      min: 0
+      default: 0.5
 fq_name: "n4m.feature_selection.wrapper.wvc_threshold"
 leaf: "wvc_threshold"
 legacy_ids:

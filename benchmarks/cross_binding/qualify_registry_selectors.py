@@ -40,16 +40,13 @@ RANKS = {
     "variable_select_vip": "vip",
 }
 NO_FOLDS = {
-    "spa",
-    "vip_spa",
     "randomization",
     "wvc",
-    "wvc_threshold",
     "variable_select",
 }
-# The 12 stochastic selectors are qualified by qualify_selector_published.py.
+# The 12 stochastic selectors, biPLS, siPLS, SPA, VIP-SPA, shaving, T2-PLS and
+# thresholded WVC are qualified by qualify_selector_published.py.
 PROFILES = {
-    "bipls_select": {"interval_width": 4, "min_intervals": 2},
     "interval_select": {"interval_width": 4, "interval_step": 2},
     "irf_select": {
         "n_iterations": 15,
@@ -64,22 +61,11 @@ PROFILES = {
         "alpha": 0.1,
         "randomization_seed": 11,
     },
-    "shaving_select": {"n_steps": 7, "min_features": 4, "shave_fraction": 0.2},
-    "sipls_select": {"interval_width": 4, "combination_size": 2},
-    "spa_select": {"top_k": 5},
     "stability_select": {"top_k": 5},
-    "t2_select": {"alpha_thresholds": [0.1, 0.05, 0.01], "min_selected": 4},
     "variable_select_coef": {"top_k": 5},
     "variable_select_sr": {"top_k": 5},
     "variable_select_vip": {"top_k": 5},
-    "vip_spa_select": {"vip_threshold": 0.3, "top_k": 5},
     "wvc_select": {"top_k": 5, "normalize": True},
-    "wvc_threshold_select": {
-        "threshold_factor": 0.5,
-        "min_selected": 4,
-        "normalize": True,
-        "score_threshold": 0.0,
-    },
 }
 
 

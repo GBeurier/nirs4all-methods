@@ -5548,7 +5548,7 @@ class BiPLS(NativeSelector):
     _method_id = "selection.bipls"
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
-        "interval_width": "int",
+        "n_intervals": "int",
         "min_intervals": "int",
         "cv": "int",
     }
@@ -5557,12 +5557,12 @@ class BiPLS(NativeSelector):
         self,
         *,
         n_components=2,
-        interval_width=10,
-        min_intervals=2,
+        n_intervals=10,
+        min_intervals=1,
         cv=3,
     ) -> None:
         self.n_components = n_components
-        self.interval_width = interval_width
+        self.n_intervals = n_intervals
         self.min_intervals = min_intervals
         self.cv = cv
 
@@ -6053,26 +6053,45 @@ class Shaving(NativeSelector):
     _method_id = "selection.shaving"
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
-        "n_steps": "int",
-        "min_features": "int",
-        "shave_fraction": "double",
-        "cv": "int",
+        "method": "enum",
+        "prop": "double",
+        "min_left": "double",
+        "comp_type": "enum",
+        "n_segments": "int",
+        "seed": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "method": (
+            "SR",
+            "VIP",
+            "sMC",
+            "LW",
+            "RC",
+        ),
+        "comp_type": (
+            "CV",
+            "max",
+        ),
     }
 
     def __init__(
         self,
         *,
-        n_components=2,
-        n_steps=10,
-        min_features=0,
-        shave_fraction=0.2,
-        cv=3,
+        n_components=10,
+        method="SR",
+        prop=0.2,
+        min_left=2,
+        comp_type="CV",
+        n_segments=10,
+        seed=0,
     ) -> None:
         self.n_components = n_components
-        self.n_steps = n_steps
-        self.min_features = min_features
-        self.shave_fraction = shave_fraction
-        self.cv = cv
+        self.method = method
+        self.prop = prop
+        self.min_left = min_left
+        self.comp_type = comp_type
+        self.n_segments = n_segments
+        self.seed = seed
 
 
 class SiPLS(NativeSelector):
@@ -6105,18 +6124,27 @@ class SPA(NativeSelector):
 
     _method_id = "selection.spa"
     _param_types: ClassVar[dict[str, str]] = {
-        "top_k": "int",
-        "n_components": "int",
+        "validation_fold": "int",
+        "m_min": "int",
+        "m_max": "int",
+        "autoscaling": "bool",
+        "elimination": "bool",
     }
 
     def __init__(
         self,
         *,
-        top_k=None,
-        n_components=2,
+        validation_fold=-1,
+        m_min=1,
+        m_max=0,
+        autoscaling=False,
+        elimination=True,
     ) -> None:
-        self.top_k = top_k
-        self.n_components = n_components
+        self.validation_fold = validation_fold
+        self.m_min = m_min
+        self.m_max = m_max
+        self.autoscaling = autoscaling
+        self.elimination = elimination
 
 
 class ST(NativeSelector):
@@ -6171,24 +6199,24 @@ class T2(NativeSelector):
 
     _method_id = "selection.t2"
     _param_types: ClassVar[dict[str, str]] = {
-        "alpha_thresholds": "double_array",
         "n_components": "int",
-        "min_selected": "int",
-        "cv": "int",
+        "alpha_thresholds": "double_array",
+        "ratio": "double",
+        "seed": "int",
     }
 
     def __init__(
         self,
         *,
-        alpha_thresholds=None,
-        n_components=2,
-        min_selected=0,
-        cv=3,
+        n_components=10,
+        alpha_thresholds=(0.2, 0.15, 0.1, 0.05, 0.01),
+        ratio=0.75,
+        seed=0,
     ) -> None:
-        self.alpha_thresholds = alpha_thresholds
         self.n_components = n_components
-        self.min_selected = min_selected
-        self.cv = cv
+        self.alpha_thresholds = alpha_thresholds
+        self.ratio = ratio
+        self.seed = seed
 
 
 class UVE(NativeSelector):
@@ -6256,21 +6284,33 @@ class VIPSPA(NativeSelector):
 
     _method_id = "selection.vip_spa"
     _param_types: ClassVar[dict[str, str]] = {
-        "top_k": "int",
         "n_components": "int",
         "vip_threshold": "double",
+        "validation_fold": "int",
+        "m_min": "int",
+        "m_max": "int",
+        "autoscaling": "bool",
+        "elimination": "bool",
     }
 
     def __init__(
         self,
         *,
-        top_k=None,
         n_components=2,
-        vip_threshold=0.3,
+        vip_threshold=1,
+        validation_fold=-1,
+        m_min=1,
+        m_max=0,
+        autoscaling=False,
+        elimination=True,
     ) -> None:
-        self.top_k = top_k
         self.n_components = n_components
         self.vip_threshold = vip_threshold
+        self.validation_fold = validation_fold
+        self.m_min = m_min
+        self.m_max = m_max
+        self.autoscaling = autoscaling
+        self.elimination = elimination
 
 
 class VISSA(NativeSelector):
@@ -6339,9 +6379,7 @@ class WVCThreshold(NativeSelector):
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
         "normalize": "bool",
-        "score_threshold": "double",
-        "threshold_factor": "double",
-        "min_selected": "int",
+        "threshold": "double",
     }
 
     def __init__(
@@ -6349,15 +6387,11 @@ class WVCThreshold(NativeSelector):
         *,
         n_components=2,
         normalize=True,
-        score_threshold=0,
-        threshold_factor=1,
-        min_selected=0,
+        threshold=0.5,
     ) -> None:
         self.n_components = n_components
         self.normalize = normalize
-        self.score_threshold = score_threshold
-        self.threshold_factor = threshold_factor
-        self.min_selected = min_selected
+        self.threshold = threshold
 
 
 class BinnedStratifiedGroupKFold(NativeSplitter):

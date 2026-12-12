@@ -30,8 +30,12 @@
 #include "core/random_frog_selection.hpp"
 #include "core/rep_selection.hpp"
 #include "core/scars_selection.hpp"
+#include "core/shaving_selection.hpp"
+#include "core/spa_selection.hpp"
+#include "core/vip_spa_selection.hpp"
 #include "core/selection_pls.hpp"
 #include "core/st_selection.hpp"
+#include "core/t2_selection.hpp"
 #include "core/vissa_selection.hpp"
 
 namespace n4m::estimator {
@@ -383,13 +387,6 @@ SelectionRule exactly_top_k() {
             }};
 }
 
-// VIP-SPA keeps at most top_k columns (fewer when few pass the VIP cut).
-SelectionRule at_most_top_k() {
-    return {"top_k", [](const Params& p, std::int64_t, const Selected& s) {
-                return count(s) <= p.get_int("top_k");
-            }};
-}
-
 // At least the resolved minimum (0 means n_components).
 SelectionRule at_least(const char* name) {
     return {name, [name](const Params& p, std::int64_t, const Selected& s) {
@@ -429,11 +426,33 @@ std::int64_t whole_blocks(const Params& p, std::int64_t n_features, const Select
     return blocks;
 }
 
-// biPLS keeps whole intervals, at least min_intervals of them.
+// biPLS keeps whole equidistant intervals (the first p mod n_intervals one
+// column longer), at least min_intervals of them.
 SelectionRule bipls_blocks() {
-    return {"interval_width, min_intervals",
+    return {"n_intervals, min_intervals",
             [](const Params& p, std::int64_t n_features, const Selected& s) {
-                return whole_blocks(p, n_features, s) >= p.get_int("min_intervals");
+                const std::int64_t k = p.get_int("n_intervals");
+                const std::int64_t size = n_features / k;
+                const std::int64_t extra = n_features % k;
+                std::vector<std::int64_t> start(static_cast<std::size_t>(k + 1), 0);
+                for (std::int64_t i = 0; i < k; ++i) {
+                    start[static_cast<std::size_t>(i + 1)] =
+                        start[static_cast<std::size_t>(i)] + size + (i < extra ? 1 : 0);
+                }
+                std::vector<std::int64_t> per_block(static_cast<std::size_t>(k), 0);
+                for (std::int64_t j : s) {
+                    const auto it = std::upper_bound(start.begin(), start.end(), j);
+                    ++per_block[static_cast<std::size_t>(it - start.begin() - 1)];
+                }
+                std::int64_t blocks = 0;
+                for (std::int64_t b = 0; b < k; ++b) {
+                    const std::int64_t in_block = per_block[static_cast<std::size_t>(b)];
+                    const std::int64_t length = start[static_cast<std::size_t>(b + 1)] -
+                                                start[static_cast<std::size_t>(b)];
+                    if (in_block != 0 && in_block != length) return false;
+                    blocks += in_block != 0 ? 1 : 0;
+                }
+                return blocks >= p.get_int("min_intervals");
             }};
 }
 
@@ -476,22 +495,98 @@ SelectionRule filter_top_k() {
             }};
 }
 
+// SPA family: validation_fold < 0 is leave-one-out cross-validation over
+// every row; k >= 0 makes the rows whose fold id is k the validation set and
+// the others the calibration set.
+using SpaKernel = std::function<n4m_status_t(core::Context&, const Params&,
+                                             const n4m_matrix_view_t&, const n4m_matrix_view_t&,
+                                             const n4m_matrix_view_t*, const n4m_matrix_view_t*,
+                                             const core::SpaParams&, core::MethodResult&)>;
+
+std::unique_ptr<Adapter> with_spa_split(SpaKernel kernel) {
+    return std::make_unique<SelectorAdapter>(
+        [kernel](n4m_context_t* ctx, const Params& p, const FitInputs& in,
+                 n4m_method_result_t** out) {
+            auto& core_ctx = static_cast<core::Context&>(*ctx);
+            core::SpaParams sp;
+            sp.m_min = i32(p.get_int("m_min"));
+            sp.m_max = i32(p.get_int("m_max"));
+            sp.autoscaling = p.get_bool("autoscaling");
+            sp.elimination = p.get_bool("elimination");
+            const std::int64_t fold = p.get_int("validation_fold");
+            auto result = std::make_unique<n4m_method_result_s>();
+            n4m_status_t st = N4M_OK;
+            if (fold < 0) {
+                st = kernel(core_ctx, p, *in.X, *in.Y, nullptr, nullptr, sp, *result);
+            } else {
+                if (in.fold_ids == nullptr) {
+                    set_error(ctx, "validation_fold >= 0 needs the fold_ids input");
+                    return N4M_ERR_INVALID_ARGUMENT;
+                }
+                const std::int64_t n = in.X->rows;
+                std::vector<std::int64_t> cal, val;
+                for (std::int64_t i = 0; i < n; ++i) (in.fold_ids[i] == fold ? val : cal).push_back(i);
+                if (val.empty() || cal.empty()) {
+                    set_error(ctx, "validation_fold must leave calibration and validation rows");
+                    return N4M_ERR_INVALID_ARGUMENT;
+                }
+                auto rows = [](const n4m_matrix_view_t& v, const std::vector<std::int64_t>& idx) {
+                    std::vector<double> data(idx.size() * static_cast<std::size_t>(v.cols));
+                    for (std::size_t r = 0; r < idx.size(); ++r) {
+                        for (std::int64_t c = 0; c < v.cols; ++c) {
+                            const std::int64_t off = idx[r] * v.row_stride + c * v.col_stride;
+                            data[r * static_cast<std::size_t>(v.cols) + static_cast<std::size_t>(c)] =
+                                v.dtype == N4M_DTYPE_F64
+                                    ? static_cast<const double*>(v.data)[off]
+                                    : static_cast<double>(static_cast<const float*>(v.data)[off]);
+                        }
+                    }
+                    return data;
+                };
+                auto view = [](std::vector<double>& data, std::size_t r, std::int64_t c) {
+                    n4m_matrix_view_t v{};
+                    v.data = data.data();
+                    v.rows = static_cast<std::int64_t>(r);
+                    v.cols = c;
+                    v.row_stride = c;
+                    v.col_stride = 1;
+                    v.dtype = N4M_DTYPE_F64;
+                    return v;
+                };
+                std::vector<double> xc = rows(*in.X, cal), yc = rows(*in.Y, cal);
+                std::vector<double> xv = rows(*in.X, val), yv = rows(*in.Y, val);
+                const n4m_matrix_view_t Xc = view(xc, cal.size(), in.X->cols);
+                const n4m_matrix_view_t Yc = view(yc, cal.size(), in.Y->cols);
+                const n4m_matrix_view_t Xv = view(xv, val.size(), in.X->cols);
+                const n4m_matrix_view_t Yv = view(yv, val.size(), in.Y->cols);
+                st = kernel(core_ctx, p, Xc, Yc, &Xv, &Yv, sp, *result);
+            }
+            if (st != N4M_OK) return st;
+            *out = result.release();
+            return N4M_OK;
+        },
+        at_least("m_min"));
+}
+
 }  // namespace
 
 std::unique_ptr<Adapter> make_select_spa(const MethodSpec&) {
-    return with_config([](auto ctx, auto cfg, const Params& p, const FitInputs& in, auto out) {
-        return n4m_feature_selection_spa_select(ctx, cfg, in.X, in.Y, i32(p.get_int("top_k")), out);
-    },
-                     exactly_top_k());
+    return with_spa_split([](core::Context& ctx, const Params&, const n4m_matrix_view_t& X,
+                             const n4m_matrix_view_t& Y, const n4m_matrix_view_t* Xv,
+                             const n4m_matrix_view_t* Yv, const core::SpaParams& sp,
+                             core::MethodResult& out) {
+        return core::select_by_spa(ctx, X, Y, Xv, Yv, {}, sp, out);
+    });
 }
 
 std::unique_ptr<Adapter> make_select_vip_spa(const MethodSpec&) {
-    return with_config([](auto ctx, auto cfg, const Params& p, const FitInputs& in, auto out) {
-        return n4m_feature_selection_vip_spa_select(ctx, cfg, in.X, in.Y,
-                                                    p.get_double("vip_threshold"),
-                                                    i32(p.get_int("top_k")), out);
-    },
-                     at_most_top_k());
+    return with_spa_split([](core::Context& ctx, const Params& p, const n4m_matrix_view_t& X,
+                             const n4m_matrix_view_t& Y, const n4m_matrix_view_t* Xv,
+                             const n4m_matrix_view_t* Yv, const core::SpaParams& sp,
+                             core::MethodResult& out) {
+        return core::select_by_vip_spa(ctx, X, Y, Xv, Yv, i32(p.get_int("n_components")),
+                                       p.get_double("vip_threshold"), sp, out);
+    });
 }
 
 std::unique_ptr<Adapter> make_select_randomization(const MethodSpec&) {
@@ -665,14 +760,20 @@ std::unique_ptr<Adapter> make_select_vissa(const MethodSpec&) {
     });
 }
 
+// plsVarSel shaving: the CV segments are the fold_ids input when given, else
+// the random cvsegments of one drawn permutation.
 std::unique_ptr<Adapter> make_select_shaving(const MethodSpec&) {
-    return with_plan([](auto ctx, auto cfg, auto plan, const Params& p, const FitInputs& in,
-                        auto out) {
-        return n4m_feature_selection_shaving_select(
-            ctx, cfg, in.X, in.Y, plan, i32(p.get_int("n_steps")),
-            or_components(p, "min_features"), p.get_double("shave_fraction"), out);
-    },
-                     at_least("min_features"));
+    return with_draws([](core::Context& ctx, const Params& p, const FitInputs& in,
+                         core::DrawSource& draws, core::MethodResult& out) {
+        core::ShavingParams sp;
+        sp.n_components = i32(p.get_int("n_components"));
+        sp.filter = i32(p.get_int("method"));
+        sp.prop = p.get_double("prop");
+        sp.min_left = p.get_double("min_left");
+        sp.comp_type = i32(p.get_int("comp_type"));
+        sp.n_segments = i32(p.get_int("n_segments"));
+        return core::select_by_shaving(ctx, *in.X, *in.Y, sp, in.fold_ids, draws, out);
+    });
 }
 
 std::unique_ptr<Adapter> make_select_bve(const MethodSpec&) {
@@ -722,22 +823,22 @@ std::unique_ptr<Adapter> make_select_st(const MethodSpec&) {
 }
 
 std::unique_ptr<Adapter> make_select_t2(const MethodSpec&) {
-    return with_plan([](auto ctx, auto cfg, auto plan, const Params& p, const FitInputs& in,
-                        auto out) {
-        const auto alphas = p.get_doubles("alpha_thresholds");
-        return n4m_feature_selection_t2_select(
-            ctx, cfg, in.X, in.Y, plan, alphas.data(), static_cast<std::int64_t>(alphas.size()),
-            or_components(p, "min_selected"), out);
-    },
-                     at_least("min_selected"));
+    return with_draws([](core::Context& ctx, const Params& p, const FitInputs& in,
+                         core::DrawSource& draws, core::MethodResult& out) {
+        core::T2Params tp;
+        tp.n_components = i32(p.get_int("n_components"));
+        tp.alpha = p.get_doubles("alpha_thresholds");
+        tp.ratio = p.get_double("ratio");
+        return core::select_by_t2(ctx, *in.X, *in.Y, tp, draws, out);
+    });
 }
 
 std::unique_ptr<Adapter> make_select_bipls(const MethodSpec&) {
     return with_plan([](auto ctx, auto cfg, auto plan, const Params& p, const FitInputs& in,
                         auto out) {
-        return n4m_feature_selection_bipls_select(ctx, cfg, in.X, in.Y, plan,
-                                                  i32(p.get_int("interval_width")),
-                                                  i32(p.get_int("min_intervals")), out);
+        return n4m_feature_selection_bipls_select_v2(ctx, cfg, in.X, in.Y, plan,
+                                                     i32(p.get_int("n_intervals")),
+                                                     i32(p.get_int("min_intervals")), out);
     },
                      bipls_blocks());
 }
@@ -817,12 +918,10 @@ std::unique_ptr<Adapter> make_select_wvc(const MethodSpec&) {
 std::unique_ptr<Adapter> make_select_wvc_threshold(const MethodSpec&) {
     return std::make_unique<SelectorAdapter>(
         [](n4m_context_t* ctx, const Params& p, const FitInputs& in, n4m_method_result_t** out) {
-            return n4m_feature_selection_wvc_threshold_select(
+            return n4m_feature_selection_wvc_threshold_select_v2(
                 ctx, in.X, in.Y, i32(p.get_int("n_components")), p.get_bool("normalize") ? 1 : 0,
-                p.get_double("score_threshold"), p.get_double("threshold_factor"),
-                or_components(p, "min_selected"), out);
-        },
-        at_least("min_selected"));
+                p.get_double("threshold"), out);
+        });
 }
 
 // Ranks the variables of a PLS model fitted with stored scores (VIP,

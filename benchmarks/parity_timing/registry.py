@@ -2504,7 +2504,7 @@ def _interval_select_pls4all(ctx, cfg, X, Y, *, n_components,
 
 
 def _bipls_select_pls4all(ctx, cfg, X, Y, *, n_components,
-                            interval_width, min_intervals, **_):
+                            n_intervals, min_intervals, **_):
     import pls4all
     cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
     cfg.solver = pls4all.Solver.SIMPLS
@@ -2515,7 +2515,7 @@ def _bipls_select_pls4all(ctx, cfg, X, Y, *, n_components,
     plan = _build_default_plan(X.shape[0])
     try:
         inner = pls4all.bipls_select(ctx, cfg, X, Y, plan,
-                                      interval_width=int(interval_width),
+                                      n_intervals=int(n_intervals),
                                       min_intervals=int(min_intervals))
     finally:
         plan.close()
@@ -2580,19 +2580,12 @@ def _uve_select_pls4all(ctx, cfg, X, Y, *, n_components, noise_features,
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
-def _spa_select_pls4all(ctx, cfg, X, Y, *, n_components, top_k=None,
-                         **_):
-    """Run the Methods C ABI implementation."""
+def _spa_select_pls4all(ctx, cfg, X, Y, *, m_min=1, m_max=0, autoscaling=False,
+                        elimination=True, **_):
+    """Run the Methods C ABI implementation (leave-one-out cross-validation)."""
     import pls4all
-    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-    cfg.solver = pls4all.Solver.SIMPLS
-    cfg.deflation = pls4all.Deflation.REGRESSION
-    cfg.n_components = n_components
-    cfg.center_x = True
-    cfg.center_y = True
-    if top_k is None:
-        raise ValueError("SPA requires explicit top_k")
-    inner = pls4all.spa_select(ctx, cfg, X, Y, int(top_k))
+    inner = pls4all.spa_select(ctx, X, Y, m_min=int(m_min), m_max=int(m_max),
+                               autoscaling=bool(autoscaling), elimination=bool(elimination))
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
@@ -2725,26 +2718,14 @@ def _ga_select_pls4all(ctx, cfg, X, Y, *, autoscaling, n_deletion_groups, popula
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
-def _shaving_select_pls4all(ctx, cfg, X, Y, *, n_components, n_steps,
-                             min_features, shave_fraction,
-                             **_):
+def _shaving_select_pls4all(ctx, cfg, X, Y, *, n_components, method=0, prop=0.2, min_left=2.0,
+                            comp_type=0, n_segments=10, seed=0, **_):
     """Run the Methods C ABI implementation."""
     import pls4all
-    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-    cfg.solver = pls4all.Solver.SIMPLS
-    cfg.deflation = pls4all.Deflation.REGRESSION
-    cfg.n_components = n_components
-    cfg.center_x = True
-    cfg.center_y = True
-    plan = _build_default_plan(X.shape[0])
-    try:
-        inner = pls4all.shaving_select(
-            ctx, cfg, X, Y, plan,
-            n_steps=int(n_steps),
-            min_features=int(min_features),
-            shave_fraction=float(shave_fraction))
-    finally:
-        plan.close()
+    inner = pls4all.shaving_select(ctx, X, Y, n_components=int(n_components), method=int(method),
+                                   prop=float(prop), min_left=float(min_left),
+                                   comp_type=int(comp_type), n_segments=int(n_segments),
+                                   seed=int(seed))
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
@@ -2800,82 +2781,24 @@ def _irf_select_pls4all(ctx, cfg, X, Y, *, n_components, n_iterations,
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
-def _vip_spa_indices_via_auswahl(X: np.ndarray, Y: np.ndarray, *,
-                                   n_components: int, top_k: int,
-                                   seed: int = 7) -> np.ndarray:
-    """Invoke ``auswahl.VIP_SPA`` and return 0-based selected indices.
-
-    Mirrors ``_VipSpaAuswahlReference._compute_indices`` exactly so both
-    sides of the parity gate run the same canonical Python algorithm with
-    the same parameters. auswahl's VIP_SPA hard-codes a ``VIP > 0.3``
-    mask before greedy SPA pick, so both sides produce identical
-    ``support_`` arrays.
-    """
-    _ensure_auswahl()
-    from auswahl import VIP_SPA
-    from sklearn.cross_decomposition import PLSRegression
-    X64 = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y2 = np.asarray(Y, dtype=np.float64).reshape(X64.shape[0], -1)[:, 0]
-    # auswahl.VIP_SPA applies a VIP>0.3 prefilter before greedy SPA. When fewer
-    # than `top_k` features survive that mask (happens at p=50 / high-n cells),
-    # sklearn's selector rejects n_features_to_select=top_k with a ValueError.
-    # Clamp deterministically to the largest feasible k: because BOTH the
-    # reference adapter and the pls4all wrapper call this one helper with the
-    # same inputs, they compute the same prefilter and pick the same k, so the
-    # selected masks stay bit-identical.
-    k = int(top_k)
-    last_err: Exception | None = None
-    while k >= 1:
-        try:
-            sel = VIP_SPA(
-                n_features_to_select=k,
-                n_cv_folds=3,
-                pls=PLSRegression(n_components=int(n_components), scale=False),
-                n_jobs=_sklearn_n_jobs(),
-            )
-            sel.fit(X64, Y2)
-            return np.where(sel.support_)[0].astype(np.int64)
-        except ValueError as exc:  # VIP prefilter left < k candidates
-            if "n_features_to_select" not in str(exc):
-                raise  # unrelated failure — don't mask it by shrinking k
-            last_err = exc
-            k -= 1
-    raise last_err if last_err is not None else RuntimeError("VIP_SPA failed")
-
-
-def _vip_spa_select_pls4all(ctx, cfg, X, Y, *, n_components, vip_threshold,
-                              top_k, seed=7, **_):
-    """Run the Methods C ABI implementation."""
+def _vip_spa_select_pls4all(ctx, cfg, X, Y, *, n_components, vip_threshold, m_min=1,
+                            m_max=0, autoscaling=False, elimination=True, **_):
+    """Run the Methods C ABI implementation (leave-one-out cross-validation)."""
     import pls4all
-    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-    cfg.solver = pls4all.Solver.SIMPLS
-    cfg.deflation = pls4all.Deflation.REGRESSION
-    cfg.n_components = n_components
-    cfg.center_x = True
-    cfg.center_y = True
-    inner = pls4all.vip_spa_select(ctx, cfg, X, Y,
-                                     vip_threshold=float(vip_threshold),
-                                     top_k=int(top_k))
+    inner = pls4all.vip_spa_select(ctx, X, Y, n_components=int(n_components),
+                                   vip_threshold=float(vip_threshold), m_min=int(m_min),
+                                   m_max=int(m_max), autoscaling=bool(autoscaling),
+                                   elimination=bool(elimination))
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
-def _t2_select_pls4all(ctx, cfg, X, Y, *, n_components, alpha_thresholds,
-                        min_selected, **_):
+def _t2_select_pls4all(ctx, cfg, X, Y, *, n_components, alpha_thresholds, ratio=0.75, seed=0,
+                       **_):
+    """Run the Methods C ABI implementation."""
     import pls4all
-    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-    cfg.solver = pls4all.Solver.SIMPLS
-    cfg.deflation = pls4all.Deflation.REGRESSION
-    cfg.n_components = n_components
-    cfg.center_x = True
-    cfg.center_y = True
-    plan = _build_default_plan(X.shape[0])
-    try:
-        inner = pls4all.t2_select(ctx, cfg, X, Y, plan,
-                                   alpha_thresholds=np.asarray(alpha_thresholds,
-                                                                dtype=np.float64),
-                                   min_selected=int(min_selected))
-    finally:
-        plan.close()
+    inner = pls4all.t2_select(ctx, X, Y, n_components=int(n_components),
+                              alpha_thresholds=np.asarray(alpha_thresholds, dtype=np.float64),
+                              ratio=float(ratio), seed=int(seed))
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
@@ -2889,20 +2812,12 @@ def _wvc_select_pls4all(ctx, cfg, X, Y, *, n_components, top_k,
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
-def _wvc_threshold_select_pls4all(ctx, cfg, X, Y, *, n_components,
-                                    threshold_factor, min_selected,
-                                    normalize=True, score_threshold=0.0,
-                                    **_):
+def _wvc_threshold_select_pls4all(ctx, cfg, X, Y, *, n_components, normalize=True,
+                                  threshold=0.5, **_):
     """Run the Methods C ABI implementation."""
     import pls4all
-    inner = pls4all.wvc_threshold_select(
-        ctx, X, Y,
-        n_components=int(n_components),
-        normalize=bool(normalize),
-        score_threshold=float(score_threshold),
-        threshold_factor=float(threshold_factor),
-        min_selected=int(min_selected),
-    )
+    inner = pls4all.wvc_threshold_select(ctx, X, Y, n_components=int(n_components),
+                                         normalize=bool(normalize), threshold=float(threshold))
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
@@ -4065,66 +3980,6 @@ selected <- union_columns(head(order(-count, all_intervals), {self._top_k}))
 """
 
 
-class _SpaProjectionPlsReference(_PlsMaskReference):
-    """Expand a supplied starting feature by residual projection norms."""
-
-    def __init__(self, n_components: int, top_k: int):
-        super().__init__(n_components)
-        self._top_k = int(top_k)
-
-    def _r_projection(self) -> str:
-        return f"""
-for (step in seq_len(min({self._top_k} - 1L, length(eligible)))) {{
-  residual <- qr.resid(qr(Z[, selected, drop=FALSE], tol=.Machine$double.eps),
-                       Z[, eligible, drop=FALSE])
-  pick <- which.max(colSums(residual^2))
-  selected <- c(selected, eligible[pick])
-  eligible <- eligible[-pick]
-}}
-"""
-
-
-class _SpaPathPlsReference(_SpaProjectionPlsReference):
-    """Start at the strongest coefficient and expand on standardized features."""
-
-    notes = ("R SIMPLS coefficient magnitudes initialize the search. Independent QR "
-             "projections on sample-standardized columns select the remaining features.")
-
-    def _r_selection(self) -> str:
-        return f"""
-fit <- pls::simpls.fit(X, Y, ncomp={self._k}, center=TRUE, stripped=TRUE)
-magnitude <- apply(abs(matrix(fit$coefficients[, , {self._k}], nrow=ncol(X))), 1L, max)
-selected <- which.max(magnitude)
-eligible <- setdiff(seq_len(ncol(X)), selected)
-sd <- apply(X, 2L, stats::sd)
-Z <- scale(X, scale=ifelse(sd > .Machine$double.eps, sd, 1))
-{self._r_projection()}
-"""
-
-
-class _VipSpaPlsReference(_SpaProjectionPlsReference):
-    """Use R SIMPLS VIP and QR projections on the uncentered candidate columns."""
-
-    notes = ("R pls::simpls.fit; Wold VIP on the SIMPLS projection weights orthonormalised "
-             "in component order (the loading weights W). SPA starts at maximum VIP and "
-             "chooses the largest raw residual projection norm.")
-
-    def __init__(self, n_components: int, vip_threshold: float, top_k: int):
-        super().__init__(n_components, top_k)
-        self._threshold = float(vip_threshold)
-
-    def _r_selection(self) -> str:
-        return f"""
-fit <- pls::simpls.fit(X, Y, ncomp={self._k}, center=TRUE)
-weights <- qr.Q(qr(fit$projection))
-{_R_VIP_WEIGHTS}
-selected <- which.max(vip)
-eligible <- setdiff(which(vip > {self._threshold}), selected)
-Z <- X
-{self._r_projection()}
-"""
-
-
 class _IrivPathPlsReference(_SplitMixSearchPlsReference):
     """Use R SIMPLS and Mann–Whitney ranks on the same variable contrasts."""
 
@@ -4229,132 +4084,6 @@ starts <- seq.int(1L, ncol(X) - {self._w} + 1L, by={self._step})
 candidates <- lapply(starts, function(start) seq.int(start, length.out={self._w}))
 """
 
-
-class _SynergyPlsReference(_IntervalPlsReference):
-    """Exhaustive interval combinations scored by independent R SIMPLS fits."""
-
-    notes = ("R pls::simpls.fit on each interval combination and identical contiguous folds. "
-             "The first minimum of pooled held-out error selects the combination.")
-
-    def __init__(self, n_components: int, interval_width: int, combination_size: int):
-        super().__init__(n_components, interval_width)
-        self._combination_size = int(combination_size)
-
-    def _r_candidates(self) -> str:
-        return f"""
-starts <- seq.int(1L, ncol(X), by={self._w})
-intervals <- lapply(starts, function(start) seq.int(start, min(start + {self._w} - 1L, ncol(X))))
-combinations <- combn(seq_along(intervals), {self._combination_size}, simplify=FALSE)
-candidates <- lapply(combinations, function(indices) unlist(intervals[indices], use.names=FALSE))
-"""
-
-
-class _BackwardPlsReference(_ValidationPlsReference):
-    """Score the greedy removal of intervals or individual features."""
-
-    notes = ("R pls::simpls.fit on the greedy removal path with identical folds. "
-             "The selected mask minimizes pooled validation error across visited subsets.")
-
-    def __init__(self, n_components: int, interval_width: int, min_intervals: int,
-                 n_steps: int | None = None):
-        super().__init__(n_components)
-        self._width = int(interval_width)
-        self._minimum = int(min_intervals)
-        self._steps = None if n_steps is None else int(n_steps)
-
-    def _r_search(self) -> str:
-        steps = f"length(active) - {self._minimum}" if self._steps is None else str(self._steps)
-        baseline = "candidate_sse(selected)" if self._steps is None else "Inf"
-        return f"""
-intervals <- split(seq_len(ncol(X)), (seq_len(ncol(X)) - 1L) %/% {self._width})
-active <- seq_along(intervals)
-selected <- seq_len(ncol(X))
-best <- {baseline}
-steps <- {steps}
-stopifnot(steps >= 0L, steps <= length(active) - {self._minimum})
-for (step in seq_len(steps)) {{
-  candidates <- lapply(seq_along(active), function(position) unlist(intervals[active[-position]], use.names=FALSE))
-  errors <- vapply(candidates, candidate_sse, numeric(1))
-  chosen <- which.min(errors)
-  if (errors[chosen] < best) {{
-    best <- errors[chosen]
-    selected <- candidates[[chosen]]
-  }}
-  active <- active[-chosen]
-}}
-"""
-
-
-class _PruningPlsReference(_ValidationPlsReference):
-    """Select the minimum validation error along a coefficient pruning path."""
-
-    def __init__(self, n_components: int, n_steps: int, min_features: int, remove: str):
-        super().__init__(n_components)
-        self._steps = int(n_steps)
-        self._minimum = int(min_features)
-        self._remove = remove
-
-    def _r_search(self) -> str:
-        return f"""
-active <- seq_len(ncol(X))
-best <- Inf
-for (step in seq_len({self._steps})) {{
-  error <- candidate_sse(active)
-  if (error < best) {{
-    selected <- active
-    best <- error
-  }}
-  remove <- min({self._remove}, length(active) - {self._minimum})
-  if (remove <= 0L || step == {self._steps}) break
-  fit <- pls::simpls.fit(X[, active, drop=FALSE], Y, ncomp={self._k}, center=TRUE, stripped=TRUE)
-  B <- matrix(fit$coefficients[, , {self._k}], nrow=length(active))
-  importance <- apply(abs(B), 1L, max)
-  active <- active[-head(order(importance, -active), remove)]
-}}
-"""
-
-
-class _ShavingPlsReference(_PruningPlsReference):
-    """Match the coefficient criterion, fractional removal and CV selection."""
-
-    notes = ("R pls::simpls.fit with coefficient-magnitude trimming and pooled "
-             "validation error along the prescribed shaving path.")
-
-    def __init__(self, n_components: int, n_steps: int, min_features: int, shave_fraction: float):
-        super().__init__(n_components, n_steps, min_features,
-                         f"ceiling(length(active) * {float(shave_fraction)})")
-
-
-class _T2WeightPlsReference(_ValidationPlsReference):
-    """Use R Hotelling weight distances, beta limits and held-out selection."""
-
-    notes = ("R SIMPLS projection weights, covariance, and qbeta limits. "
-             "The rounded weight distances define candidates selected by shared validation folds.")
-
-    def __init__(self, n_components: int, alpha_thresholds, min_selected: int):
-        super().__init__(n_components)
-        self._alphas = ", ".join(str(float(value)) for value in alpha_thresholds)
-        self._minimum = int(min_selected)
-
-    def _r_search(self) -> str:
-        return f"""
-fit <- pls::simpls.fit(X, Y, ncomp={self._k}, center=TRUE)
-weights <- fit$projection[, colSums(abs(fit$projection)) > 0, drop=FALSE]
-directions <- ncol(weights)
-round2 <- function(values) round(100 * values) / 100
-distance <- if (directions > 0L)
-  round2(mahalanobis(weights, colMeans(weights), cov(weights))) else rep(0, ncol(X))
-fallback <- head(order(-distance, seq_along(distance)), {self._minimum})
-p <- ncol(X)
-candidates <- lapply(c({self._alphas}), function(alpha) {{
-  limit <- if (directions > 0L)
-    round2((p - 1)^2 / p * qbeta(alpha, directions / 2, (p - directions - 1) / 2,
-                                lower.tail=FALSE)) else 0
-  cols <- which(distance > limit)
-  if (length(cols) < {self._minimum}) fallback else cols
-}})
-selected <- candidates[[which.min(vapply(candidates, candidate_sse, numeric(1L)))]]
-"""
 
 
 class _IplsForwardReference(_MaskReferenceAdapter):
@@ -4491,7 +4220,8 @@ class _StabilityMcuveReference(_PlsVarSelRReference):
 
 
 class _SpaPlsReference(_PlsVarSelRReference):
-    notes = "R `plsVarSel::spa_pls` — Successive Projections Algorithm."
+    notes = ("R `plsVarSel::spa_pls` — sub-window permutation analysis, a different method "
+             "under the SPA acronym (known divergence).")
 
     def __init__(self, n_components: int) -> None:
         super().__init__()
@@ -4580,50 +4310,6 @@ class _CarsEnplsReference(_MaskReferenceAdapter):
         )
 
 
-class _ShavingReference(_PlsVarSelRReference):
-    notes = ("R `plsVarSel::shaving(method='SR')` — iterative SR-shaving "
-             "of low-importance features. The R CV policy is separate from the "
-             "native contiguous-fold plan.")
-
-    def __init__(self, n_components: int, min_features: int, shave_fraction: float) -> None:
-        super().__init__()
-        self._k = int(n_components)
-        self._min_features = int(min_features)
-        self._shave_fraction = float(shave_fraction)
-
-    def _r_call(self, n, p):
-        return (
-            f"set.seed(11)\n"
-            f"res <- shaving(y, X, ncomp={self._k}, method='SR',"
-            f" prop={self._shave_fraction}, min.left={self._min_features},"
-            f" validation=c('CV', 1), segments=3)\n"
-            f"# Use the variables with the lowest CV error as the final"
-            f" selection.\n"
-            f"best <- which.min(res$error)\n"
-            f"vars <- res$variables[[best]]\n"
-            f"selected <- as.integer(vars)\n"
-        )
-
-
-class _T2PlsReference(_PlsVarSelRReference):
-    notes = ("R `plsVarSel::T2_pls` — Hotelling T² loading-weight "
-             "selection. Same idea as pls4all's T2_select.")
-
-    def __init__(self, n_components: int) -> None:
-        super().__init__()
-        self._k = int(n_components)
-
-    def _r_call(self, n, p):
-        return (
-            f"# pls4all's T2 selector operates on the training scores, so\n"
-            f"# use the train set as T2_pls's test set too.\n"
-            f"res <- T2_pls(y, X, y, X, ncomp={self._k},\n"
-            f"              alpha=c(0.1, 0.05, 0.01))\n"
-            f"# T2_pls's `$mv` list contains the min-error variable set.\n"
-            f"selected <- as.integer(res$mv$`min. error`)\n"
-        )
-
-
 class _WvcPlsReference(_PlsVarSelRReference):
     notes = "R `plsVarSel::WVC_pls` — weighted-variable-component scoring."
 
@@ -4641,26 +4327,6 @@ class _WvcPlsReference(_PlsVarSelRReference):
             f"scores <- rowSums(abs(wvc))\n"
             f"o <- order(scores, decreasing=TRUE)\n"
             f"selected <- sort(head(o, {self._top_k}))\n"
-        )
-
-
-class _WvcThresholdRReference(_PlsVarSelRReference):
-    notes = ("R `plsVarSel::WVC_pls` with explicit threshold — picks "
-             "features whose weighted-variable scores exceed the "
-             "median × threshold-factor.")
-
-    def __init__(self, n_components: int, threshold_factor: float) -> None:
-        super().__init__()
-        self._k = int(n_components)
-        self._factor = float(threshold_factor)
-
-    def _r_call(self, n, p):
-        return (
-            f"res <- WVC_pls(y, X, ncomp={self._k}, normalize=TRUE)\n"
-            f"wvc <- res$WVC\n"
-            f"scores <- rowSums(abs(wvc))\n"
-            f"thr <- median(scores) * {self._factor}\n"
-            f"selected <- sort(which(scores >= thr))\n"
         )
 
 
@@ -5961,44 +5627,6 @@ class _AuswahlReference(_MaskReferenceAdapter):
         self.library_source_sha256 = source.hexdigest()
         self.dependencies = {"scikit-learn": sklearn.__version__}
         super().fit(X, Y, **kwargs)
-
-
-class _VipSpaAuswahlReference(_AuswahlReference):
-    """Python `auswahl.VIP_SPA` (LSX-UniWue) — canonical VIP-then-SPA
-    hybrid composing Favilla 2013 VIP scoring with Araujo 2001 Successive
-    Projections greedy pick. Different SPA start (auswahl enumerates all
-    seeds with CV; pls4all picks argmax-VIP within mask deterministically)
-    so mask metric is the meaningful comparison."""
-
-    notes = ("Python `auswahl.VIP_SPA` from LSX-UniWue. Same VIP scoring "
-             "and 0.3 threshold as pls4all; auswahl enumerates every "
-             "candidate SPA start and picks the CV-best, pls4all takes "
-             "argmax-VIP within the mask. Mask metric.")
-
-    def __init__(self, n_components: int, top_k: int,
-                  vip_threshold: float, seed: int) -> None:
-        super().__init__()
-        self._k = int(n_components)
-        self._top_k = int(top_k)
-        self._threshold = float(vip_threshold)
-        self._seed = int(seed)
-        # auswahl.VIP_SPA hard-codes `vip_score > 0.3`; if the parity cell
-        # ever drifts off that default, the reference would silently keep
-        # using 0.3 while pls4all honours the cell value, leading to a
-        # false-positive parity comparison. Reject early to flag drift.
-        if abs(self._threshold - 0.3) > 1e-12:
-            raise RuntimeError(
-                "auswahl.VIP_SPA hard-codes VIP > 0.3; the cell must use "
-                f"vip_threshold=0.3 to keep parity meaningful (got "
-                f"{self._threshold!r})")
-
-    def _compute_indices(self, X, Y, **kwargs):
-        return _vip_spa_indices_via_auswahl(
-            X, Y,
-            n_components=self._k,
-            top_k=self._top_k,
-            seed=self._seed,
-        )
 
 
 def _irf_indices_via_auswahl(X: np.ndarray, Y: np.ndarray, *,
@@ -8150,16 +7778,15 @@ METHODS: list[MethodSpec] = [
         description="biPLS backward interval elimination",
         pls4all_fn=_bipls_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
-                      "n_components": 4, "interval_width": 5,
-                      "min_intervals": 2},
+                      "n_components": 4, "n_intervals": 8,
+                      "min_intervals": 1},
         python_reference=None,
-        r_reference=lambda **kw: _BackwardPlsReference(
-            kw["n_components"], kw["interval_width"], kw["min_intervals"]),
-        extra_references=(("mdatools", lambda **kw: _IplsBackwardReference(
-            n_components=kw["n_components"],
-            interval_width=kw["interval_width"],
-            min_intervals=kw["min_intervals"])
-            if _R_HAS.get("mdatools", False) else None),),
+        r_reference=None,
+        paper_only=(
+            "Qualified out of band against the authors' MATLAB iToolbox bipls.m under Octave "
+            "(benchmarks/cross_binding/selector_references/itoolbox.py); parity and timings in the "
+            "anchored campaign through benchmarks/cross_binding/selector_published_campaign.py."
+        ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -8171,9 +7798,12 @@ METHODS: list[MethodSpec] = [
                       "n_components": 4, "interval_width": 5,
                       "combination_size": 2},
         python_reference=None,
-        r_reference=lambda **kw: _SynergyPlsReference(
-            n_components=kw["n_components"], interval_width=kw["interval_width"],
-            combination_size=kw["combination_size"]),
+        r_reference=None,
+        paper_only=(
+            "Qualified out of band against the authors' MATLAB iToolbox sipls.m under Octave "
+            "(benchmarks/cross_binding/selector_references/itoolbox.py); parity and timings in the "
+            "anchored campaign through benchmarks/cross_binding/selector_published_campaign.py."
+        ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -8213,9 +7843,13 @@ METHODS: list[MethodSpec] = [
         description="SPA Successive Projections",
         pls4all_fn=_spa_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
-                      "n_components": 4, "top_k": 10},
+                      "n_components": 4, "m_max": 10},
         python_reference=None,
-        r_reference=lambda **kw: _SpaPathPlsReference(kw["n_components"], kw["top_k"]),
+        r_reference=None,
+        paper_only=(
+            "Qualified out of band against the authors' spa.m (gui_spa, Octave): "
+            "benchmarks/cross_binding/qualify_selector_published.py --deterministic."
+        ),
         extra_references=(("plsvarsel", (lambda **kw: _SpaPlsReference(
             n_components=kw["n_components"])
             if _R_HAS.get("plsVarSel", False) else None)),),
@@ -8300,18 +7934,18 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="shaving_select",
-        description="Shaving iterative variable trimming",
+        description="Repeated shaving of variables",
         pls4all_fn=_shaving_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
-                      "n_components": 3, "n_steps": 12,
-                      "min_features": 3, "shave_fraction": 0.2},
+                      "n_components": 3, "method": 0, "prop": 0.2,
+                      "min_left": 3.0, "n_segments": 10, "seed": 11},
         python_reference=None,
-        r_reference=lambda **kw: _ShavingPlsReference(
-            kw["n_components"], kw["n_steps"], kw["min_features"], kw["shave_fraction"]),
-        extra_references=(("plsvarsel", lambda **kw: _ShavingReference(
-            n_components=kw["n_components"], min_features=kw["min_features"],
-            shave_fraction=kw["shave_fraction"])
-            if _R_HAS.get("plsVarSel", False) else None),),
+        r_reference=None,
+        paper_only=(
+            "Qualified out of band against R plsVarSel 0.10 shaving with recorded draws: "
+            "benchmarks/cross_binding/qualify_selector_published.py; parity and timings in the anchored "
+            "campaign through benchmarks/cross_binding/selector_published_campaign.py."
+        ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -8334,18 +7968,19 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="t2_select",
-        description="T²-PLS loading-weight selection",
+        description="Hotelling T2-based PLS selection",
         pls4all_fn=_t2_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4,
                       "alpha_thresholds": np.array([0.1, 0.05, 0.01]),
-                      "min_selected": 4},
+                      "ratio": 0.75, "seed": 11},
         python_reference=None,
-        r_reference=lambda **kw: _T2WeightPlsReference(
-            kw["n_components"], kw["alpha_thresholds"], kw["min_selected"]),
-        extra_references=(("plsvarsel", (lambda **kw: _T2PlsReference(
-            n_components=kw["n_components"])
-            if _R_HAS.get("plsVarSel", False) else None)),),
+        r_reference=None,
+        paper_only=(
+            "Qualified out of band against R plsVarSel 0.10 T2_pls with recorded draws: "
+            "benchmarks/cross_binding/qualify_selector_published.py; parity and timings in the anchored "
+            "campaign through benchmarks/cross_binding/selector_published_campaign.py."
+        ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -8366,19 +8001,17 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="wvc_threshold_select",
-        description="WVC threshold-based selection",
+        description="Thresholded WVC-PLS selection",
         pls4all_fn=_wvc_threshold_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
-                      "n_components": 4, "threshold_factor": 0.5,
-                      "min_selected": 5},
+                      "n_components": 4, "normalize": True, "threshold": 0.5},
         python_reference=None,
-        r_reference=lambda **kw: _WvcScoresPlsReference(
-            kw["n_components"], kw.get("normalize", True), threshold_factor=kw["threshold_factor"],
-            score_threshold=kw.get("score_threshold", 0.0), min_selected=kw["min_selected"]),
-        extra_references=(("plsvarsel", lambda **kw: _WvcThresholdRReference(
-            n_components=kw["n_components"],
-            threshold_factor=kw["threshold_factor"])
-            if _R_HAS.get("plsVarSel", False) else None),),
+        r_reference=None,
+        paper_only=(
+            "Qualified out of band against R plsVarSel 0.10 WVC_pls with threshold: "
+            "benchmarks/cross_binding/qualify_selector_published.py; parity and timings in the anchored "
+            "campaign through benchmarks/cross_binding/selector_published_campaign.py."
+        ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -8531,14 +8164,14 @@ METHODS: list[MethodSpec] = [
         description="VIP_SPA — VIP-mask then SPA greedy",
         pls4all_fn=_vip_spa_select_pls4all,
         cell_params={"n_samples": 80, "n_features": 40,
-                      "n_components": 4, "vip_threshold": 0.3,
-                      "top_k": 6, "seed": 7},
+                      "n_components": 4, "vip_threshold": 1.0, "m_max": 10},
         python_reference=None,
-        r_reference=lambda **kw: _VipSpaPlsReference(
-            kw["n_components"], kw["vip_threshold"], kw["top_k"]),
-        extra_references=(("auswahl", lambda **kw: _VipSpaAuswahlReference(
-            n_components=kw["n_components"], top_k=kw["top_k"],
-            vip_threshold=kw["vip_threshold"], seed=kw["seed"])),),
+        r_reference=None,
+        paper_only=(
+            "Qualified out of band against plsVarSel::VIP followed by the authors' spa.m "
+            "(gui_spa, Octave): benchmarks/cross_binding/qualify_selector_published.py "
+            "--deterministic."
+        ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),

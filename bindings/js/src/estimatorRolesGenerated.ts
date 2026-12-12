@@ -6716,8 +6716,8 @@ export interface BiPLSParams {
     /** Default 2. */
     n_components?: number;
     /** Default 10. */
-    interval_width?: number;
-    /** Default 2. */
+    n_intervals?: number;
+    /** Default 1. */
     min_intervals?: number;
     /** Default 3. */
     cv?: number;
@@ -6728,7 +6728,7 @@ export class BiPLS extends NativeEstimator implements Selector {
     readonly methodId = "selection.bipls";
     readonly paramTypes = {
         n_components: "int",
-        interval_width: "int",
+        n_intervals: "int",
         min_intervals: "int",
         cv: "int",
     } as const;
@@ -7351,16 +7351,20 @@ NativeMethod.register("selection.scars", SCARS);
 
 /** Parameters of Shaving; unset values take the native defaults. */
 export interface ShavingParams {
-    /** Default 2. */
-    n_components?: number;
     /** Default 10. */
-    n_steps?: number;
-    /** Default 0. */
-    min_features?: number;
+    n_components?: number;
+    /** Default "SR". */
+    method?: "SR" | "VIP" | "sMC" | "LW" | "RC";
     /** Default 0.2. */
-    shave_fraction?: number;
-    /** Default 3. */
-    cv?: number;
+    prop?: number;
+    /** Default 2. */
+    min_left?: number;
+    /** Default "CV". */
+    comp_type?: "CV" | "max";
+    /** Default 10. */
+    n_segments?: number;
+    /** Default 0. */
+    seed?: number;
 }
 
 /** Native `selection.shaving` (selector). */
@@ -7368,10 +7372,12 @@ export class Shaving extends NativeEstimator implements Selector {
     readonly methodId = "selection.shaving";
     readonly paramTypes = {
         n_components: "int",
-        n_steps: "int",
-        min_features: "int",
-        shave_fraction: "double",
-        cv: "int",
+        method: "enum",
+        prop: "double",
+        min_left: "double",
+        comp_type: "enum",
+        n_segments: "int",
+        seed: "int",
     } as const;
 
     constructor(params: ShavingParams = {}) {
@@ -7428,18 +7434,27 @@ NativeMethod.register("selection.sipls", SiPLS);
 
 /** Parameters of SPA; unset values take the native defaults. */
 export interface SPAParams {
-    /** Required. */
-    top_k?: number;
-    /** Default 2. */
-    n_components?: number;
+    /** Default -1. */
+    validation_fold?: number;
+    /** Default 1. */
+    m_min?: number;
+    /** Default 0. */
+    m_max?: number;
+    /** Default false. */
+    autoscaling?: boolean;
+    /** Default true. */
+    elimination?: boolean;
 }
 
 /** Native `selection.spa` (selector). */
 export class SPA extends NativeEstimator implements Selector {
     readonly methodId = "selection.spa";
     readonly paramTypes = {
-        top_k: "int",
-        n_components: "int",
+        validation_fold: "int",
+        m_min: "int",
+        m_max: "int",
+        autoscaling: "bool",
+        elimination: "bool",
     } as const;
 
     constructor(params: SPAParams = {}) {
@@ -7530,24 +7545,24 @@ NativeMethod.register("selection.stability", Stability);
 
 /** Parameters of T2; unset values take the native defaults. */
 export interface T2Params {
-    /** Required. */
-    alpha_thresholds?: number[];
-    /** Default 2. */
+    /** Default 10. */
     n_components?: number;
+    /** Default [0.2, 0.15, 0.1, 0.05, 0.01]. */
+    alpha_thresholds?: number[];
+    /** Default 0.75. */
+    ratio?: number;
     /** Default 0. */
-    min_selected?: number;
-    /** Default 3. */
-    cv?: number;
+    seed?: number;
 }
 
 /** Native `selection.t2` (selector). */
 export class T2 extends NativeEstimator implements Selector {
     readonly methodId = "selection.t2";
     readonly paramTypes = {
-        alpha_thresholds: "double_array",
         n_components: "int",
-        min_selected: "int",
-        cv: "int",
+        alpha_thresholds: "double_array",
+        ratio: "double",
+        seed: "int",
     } as const;
 
     constructor(params: T2Params = {}) {
@@ -7644,21 +7659,33 @@ NativeMethod.register("selection.variable_select", VariableSelect);
 
 /** Parameters of VIPSPA; unset values take the native defaults. */
 export interface VIPSPAParams {
-    /** Required. */
-    top_k?: number;
     /** Default 2. */
     n_components?: number;
-    /** Default 0.3. */
+    /** Default 1. */
     vip_threshold?: number;
+    /** Default -1. */
+    validation_fold?: number;
+    /** Default 1. */
+    m_min?: number;
+    /** Default 0. */
+    m_max?: number;
+    /** Default false. */
+    autoscaling?: boolean;
+    /** Default true. */
+    elimination?: boolean;
 }
 
 /** Native `selection.vip_spa` (selector). */
 export class VIPSPA extends NativeEstimator implements Selector {
     readonly methodId = "selection.vip_spa";
     readonly paramTypes = {
-        top_k: "int",
         n_components: "int",
         vip_threshold: "double",
+        validation_fold: "int",
+        m_min: "int",
+        m_max: "int",
+        autoscaling: "bool",
+        elimination: "bool",
     } as const;
 
     constructor(params: VIPSPAParams = {}) {
@@ -7759,12 +7786,8 @@ export interface WVCThresholdParams {
     n_components?: number;
     /** Default true. */
     normalize?: boolean;
-    /** Default 0. */
-    score_threshold?: number;
-    /** Default 1. */
-    threshold_factor?: number;
-    /** Default 0. */
-    min_selected?: number;
+    /** Default 0.5. */
+    threshold?: number;
 }
 
 /** Native `selection.wvc_threshold` (selector). */
@@ -7773,9 +7796,7 @@ export class WVCThreshold extends NativeEstimator implements Selector {
     readonly paramTypes = {
         n_components: "int",
         normalize: "bool",
-        score_threshold: "double",
-        threshold_factor: "double",
-        min_selected: "int",
+        threshold: "double",
     } as const;
 
     constructor(params: WVCThresholdParams = {}) {

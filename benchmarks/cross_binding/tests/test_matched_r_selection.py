@@ -13,16 +13,8 @@ pytestmark = pytest.mark.skipif("pls" not in R_PACKAGE_VERSIONS, reason="R pls i
 @pytest.mark.parametrize(
     "method_name, n, p, configuration",
     [
-        ("bipls_select", 57, 17, {"n_components": 2, "interval_width": 4, "min_intervals": 2}),
-        ("bipls_select", 41, 29, {"n_components": 3, "interval_width": 6, "min_intervals": 3}),
         ("bve_select", 57, 17, {"n_components": 2, "n_steps": 3, "min_features": 5}),
         ("bve_select", 41, 29, {"n_components": 3, "n_steps": 15, "min_features": 6}),
-        ("shaving_select", 57, 17, {"n_components": 2, "n_steps": 3, "min_features": 2,
-                                    "shave_fraction": 0.1}),
-        ("shaving_select", 41, 29, {"n_components": 3, "n_steps": 10, "min_features": 6,
-                                    "shave_fraction": 0.75}),
-        ("spa_select", 58, 18, {"n_components": 2, "top_k": 8, "n_targets": 2}),
-        ("spa_select", 51, 14, {"n_components": 3, "top_k": 5}),
         ("rep_select", 57, 14, {"n_components": 2, "n_steps": 10, "min_features": 6,
                                 "remove_count": 3, "n_targets": 2}),
         ("rep_select", 54, 18, {"n_components": 3, "n_steps": 4, "min_features": 5,
@@ -34,10 +26,6 @@ pytestmark = pytest.mark.skipif("pls" not in R_PACKAGE_VERSIONS, reason="R pls i
         ("st_select", 52, 18, {"n_components": 3, "thresholds": [0.0, 0.2, 1.0], "min_selected": 5,
                                "n_targets": 2}),
         ("st_select", 51, 14, {"n_components": 2, "thresholds": [0.75, 0.6, 0.95], "min_selected": 4}),
-        ("t2_select", 52, 18, {"n_components": 3, "alpha_thresholds": [0.08, 0.5, 0.01],
-                               "min_selected": 4, "n_targets": 2}),
-        ("t2_select", 51, 14, {"n_components": 3, "alpha_thresholds": [0.001, 0.002],
-                               "min_selected": 5}),
         ("scars_select", 58, 18, {"n_components": 2, "n_iterations": 5, "min_features": 4,
                                   "sample_fraction": 0.6, "seed": 37, "n_targets": 2}),
         ("scars_select", 53, 14, {"n_components": 3, "n_iterations": 1, "min_features": 3,
@@ -49,9 +37,6 @@ pytestmark = pytest.mark.skipif("pls" not in R_PACKAGE_VERSIONS, reason="R pls i
                                "initial_intervals": 1, "top_k": 8, "seed": 0, "n_targets": 2}),
         ("irf_select", 52, 18, {"n_components": 3, "n_iterations": 14, "window_size": 5,
                                "initial_intervals": 7, "top_k": 4, "seed": 23}),
-        ("vip_spa_select", 58, 18, {"n_components": 3, "vip_threshold": 0.3, "top_k": 7,
-                                   "n_targets": 2}),
-        ("vip_spa_select", 52, 18, {"n_components": 2, "vip_threshold": 10.0, "top_k": 4}),
         ("vissa_select", 52, 18, {"n_components": 3, "n_iterations": 5, "n_submodels": 35,
                                   "ratio_kept": 0.1, "threshold": 0.65, "floor_probability": 0.05,
                                   "seed": 17, "n_targets": 2}),
@@ -99,11 +84,6 @@ pytestmark = pytest.mark.skipif("pls" not in R_PACKAGE_VERSIONS, reason="R pls i
         ("variable_select_sr", 41, 29, {"n_components": 3, "top_k": 9}),
         ("wvc_select", 57, 17, {"n_components": 3, "top_k": 5, "normalize": True}),
         ("wvc_select", 41, 29, {"n_components": 3, "top_k": 5, "normalize": False}),
-        ("wvc_threshold_select", 57, 17, {"n_components": 2, "min_selected": 1,
-                                          "threshold_factor": 1.2, "normalize": True}),
-        ("wvc_threshold_select", 41, 29, {"n_components": 3, "min_selected": 4,
-                                          "threshold_factor": 0.5, "score_threshold": 1e6,
-                                          "normalize": False}),
     ],
 )
 def test_r_selection_masks_on_matched_policies(method_name, n, p, configuration):
@@ -122,5 +102,3 @@ def test_r_selection_masks_on_matched_policies(method_name, n, p, configuration)
         with method.pls4all_fn(ctx, cfg, x, y, **configuration) as fitted:
             actual = fitted.matrix("mask").copy()
     np.testing.assert_array_equal(actual, expected)
-    if configuration.get("score_threshold") == 1e6:
-        assert np.count_nonzero(actual) == configuration["min_selected"]

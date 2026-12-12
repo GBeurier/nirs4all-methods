@@ -11,8 +11,6 @@ from functools import partial
 from importlib.metadata import version
 from pathlib import Path
 
-import numpy as np
-
 
 def run_r(lane, method, package, X, y, params, seed):
     if shutil.which(lane.RSCRIPT) is None:
@@ -87,11 +85,6 @@ def run_auswahl(lane, X, y, params, seed):
     }
 
 
-def interval_r2(fit: dict) -> dict:
-    # See append_metrics_row in the native interval selector for column order.
-    return {**fit, "r2": fit["metrics_matrix"][:, 3]}
-
-
 def cases(lane):
     """Two profiles on each distinct seeded band design in the stochastic lane."""
     designs = sorted({(case.data_seed, case.shape) for case in lane.all_cases()})
@@ -132,131 +125,13 @@ def cases(lane):
         )
 
     for seed, shape in designs:
-        n, p = shape
         for ncomp, cv, width, top_k, normalize in [
             (1, 3, 5, 2, False),
             (2, 4, 8, 3, True),
         ]:
-            folds = (lane.contiguous_folds(n, cv) + 1).tolist()
-            width = min(width, p // 2)
-            bounds = [
-                [start + 1, min(start + width, p)] for start in range(0, p, width)
-            ]
-            # Keep both the full model and at least one removal in each path.
-            min_intervals = min(cv - 1, len(bounds) - 1)
-            yield case(
-                "bipls",
-                "BiPLS",
-                "mdatools",
-                "ipls(backward)",
-                {
-                    "n_components": ncomp,
-                    "cv": cv,
-                    "interval_width": width,
-                    "min_intervals": min_intervals,
-                },
-                {
-                    "ncomp": ncomp,
-                    "folds": folds,
-                    "limits": bounds,
-                    "direction": "backward",
-                    "iterations": len(bounds) - min_intervals,
-                },
-                ("intervals", "rmse_path", "removed_intervals", "active_counts"),
-            )
-            starts = range(0, p - width + 1, ncomp)
-            yield case(
-                "interval_select",
-                "IntervalSelect",
-                "mdatools",
-                "ipls(forward)",
-                {
-                    "n_components": ncomp,
-                    "cv": cv,
-                    "interval_width": width,
-                    "interval_step": ncomp,
-                },
-                {
-                    "ncomp": ncomp,
-                    "folds": folds,
-                    "limits": [[i + 1, i + width] for i in starts],
-                    "direction": "forward",
-                    "iterations": 1,
-                },
-                (
-                    "intervals",
-                    "rmse",
-                    "r2",
-                    "best_rmse",
-                    "best_start",
-                    "best_interval_index",
-                ),
-                project_native=interval_r2,
-            )
-            fraction = 0.2 if ncomp == 1 else 0.35
-            min_features = ncomp + 1
-            groups = np.array_split(np.arange(n), cv)
-            shaving_folds = np.repeat(
-                np.arange(cv), [len(group) for group in groups]
-            ).tolist()
-            yield case(
-                "shaving",
-                "Shaving",
-                "plsVarSel",
-                "shaving",
-                {
-                    "n_components": ncomp,
-                    "cv": cv,
-                    "n_steps": cv + 1,
-                    "min_features": min_features,
-                    "shave_fraction": fraction,
-                    "fold_ids": shaving_folds,
-                },
-                {
-                    "ncomp": ncomp,
-                    "segments": cv,
-                    "min_left": min_features,
-                    "prop": fraction,
-                },
-                ("rmse_by_step", "retained_counts", "best_step", "best_rmse"),
-            )
-            yield case(
-                "spa",
-                "SPA",
-                "plsVarSel",
-                "spa_pls",
-                {"n_components": ncomp, "top_k": top_k},
-                {
-                    "ncomp": ncomp,
-                    "replicates": cv,
-                    "qv": min(2 * top_k + 1, p),
-                    "ratio": 0.8,
-                    "threshold": 0.05,
-                },
-            )
-            alpha = [0.2, 0.05] if ncomp == 1 else [0.3, 0.15, 0.1]
-            yield case(
-                "t2",
-                "T2",
-                "plsVarSel",
-                "T2_pls",
-                {
-                    "n_components": ncomp + 1,
-                    "cv": cv,
-                    "min_selected": 5,
-                    "alpha_thresholds": alpha,
-                },
-                {"ncomp": ncomp + 1, "folds": folds, "alpha": alpha},
-                (
-                    "t2_scores",
-                    "ucl_by_alpha",
-                    "selected_counts",
-                    "rmse_by_alpha",
-                    "selected_indices_min_set",
-                    "best_rmse",
-                    "min_set_rmse",
-                ),
-            )
+            # biPLS, iPLS and siPLS run against the iToolbox in itoolbox.py.
+            # Shaving, T2 and thresholded WVC run in plsvarsel_selectors.py.
+            # SPA and VIP-SPA run against the authors' spa.m in spa.py.
             for criterion, function, solver in [
                 ("coefficient", "RC", "simpls"),
                 ("selectivity_ratio", "SR", "simpls"),
@@ -277,15 +152,6 @@ def cases(lane):
                     ("scores",),
                 )
             yield case(
-                "vip_spa",
-                "VIPSPA",
-                "auswahl",
-                "VIP_SPA",
-                {"n_components": ncomp, "top_k": top_k, "vip_threshold": 0.3},
-                {"ncomp": ncomp, "top_k": top_k, "cv": cv, "threshold": 0.3},
-                ("vip_scores", "vip_mask"),
-            )
-            yield case(
                 "wvc",
                 "WVC",
                 "plsVarSel",
@@ -304,20 +170,4 @@ def cases(lane):
                     "wvc_scores",
                     "final_scores",
                 ),
-            )
-            threshold = 0.6 if ncomp == 1 else 0.4
-            yield case(
-                "wvc_threshold",
-                "WVCThreshold",
-                "plsVarSel",
-                "WVC_pls(threshold)",
-                {
-                    "n_components": ncomp,
-                    "normalize": normalize,
-                    "score_threshold": threshold,
-                    "threshold_factor": 0,
-                    "min_selected": ncomp,
-                },
-                {"ncomp": ncomp, "normalize": normalize, "threshold": threshold},
-                ("final_scores", "mean_score"),
             )

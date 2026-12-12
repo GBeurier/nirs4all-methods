@@ -5,6 +5,7 @@ category: "selection"
 subcategory: "wrapper"
 since_abi: "1.0.0"
 abi_symbols:
+  - "n4m_feature_selection_t2_select_v2"
   - "n4m_feature_selection_t2_select"
 tu:
   - "cpp/src/core/t2_selection.cpp"
@@ -18,8 +19,21 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "plsVarSel"
+      version: "0.10.0"
+      function: "T2_pls"
+      doi_or_url: "https://cran.r-project.org/package=plsVarSel"
   tolerances: []
+  profiles:
+    - id: "plsvarsel_t2_pls_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "R plsVarSel 0.10 T2_pls (pls 2.8-5), the method authors' package, with its sample() calls recorded and replayed."
+      scenario: "31 band-structured data sets, two alpha grids and component counts each, with the calibration/test split and the CV segments recorded."
+      output: "Selected variables of the minimum test error and of the minimum set; per alpha the T2 limit, train and test RMSE, components and counts; the rounded T2 scores."
+      metric: "Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
+      test: "benchmarks/cross_binding/tests/test_selector_plsvarsel_published.py:test_plsvarsel_primary"
 bench:
   bench_id: "selection.t2"
   registry_entry: null
@@ -29,10 +43,11 @@ bindings: {}
 publications:
   - "Mehmood, T. (2016). *Hotelling T² based variable selection in partial least squares regression*. Chemometrics and Intelligent Laboratory Systems 154, 23–28. DOI [10.1016/j.chemolab.2016.03.001](https://doi.org/10.1016/j.chemolab.2016.03.001)."
 notes: |
-  Fit centred, unscaled PLS with a fixed component count on the full calibration matrix. Compute rounded Hotelling T² scores across variables in the resolved loading-weight space. For each alpha, retain variables above the rounded beta limit, fill any minimum-count shortfall by T² rank, and score the subset by pooled held-out RMSE. Report the lowest-error and smallest subsets, with lower CV RMSE breaking a smallest-set tie.
+  Hotelling T² selection (Mehmood 2016), as R plsVarSel `T2_pls`. The first floor(n · ratio) rows of a random permutation calibrate and the rest test. PLS components are chosen by 10-segment random CV. Each variable's T² on its loading-weight row is compared with the beta limit, both rounded to two decimals, keeping at least the five largest. A refitted CV PLS per alpha is scored on the test rows, and the alpha with the minimum test RMSE gives the selection. The direct C signature is (X, Y, n_components, alpha_thresholds, n_alphas, ratio, seed): the seed draws the split and the CV segments.
 
-  The current primary is R `pls` 2.8-5 (`_T2WeightPlsReference`, 8/8 archived exact masks). R `plsVarSel::T2_pls` 0.10.0 remains a known-divergence secondary. The candidate comparison returned **PRIMARY FAIL**. The first chart uses CV-selected loading weights fitted on the reference calibration split. Its subset choice uses external-test RMSE, whereas native ranks subsets by pooled CV RMSE. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+  The primary is R plsVarSel 0.10.0 `T2_pls` (pls 2.8-5), written by the method author; there is no secondary. All 62 deterministic lane cases match exact supports and traces with the reference's recorded draws injected through the `draws` fit input (atol 1e-12 + rtol 1e-10; maximum absolute 7.22e-16). The ABI 2.28 symbol refuses. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 c_surface:
+  - "n4m_feature_selection_t2_select_v2"
   - "n4m_feature_selection_t2_select"
 estimator:
   kind: "estimator"
@@ -41,22 +56,24 @@ estimator:
   state: "selection"
   inputs:
     y: "required"
-    fold_ids: "optional"
+    draws: "optional"
   params:
-    - name: "alpha_thresholds"
-      type: "double_array"
     - name: "n_components"
       type: "int"
-      default: 2
+      default: 10
       min: 1
-    - name: "min_selected"
+    - name: "alpha_thresholds"
+      type: "double_array"
+      default: "[0.2, 0.15, 0.1, 0.05, 0.01]"
+    - name: "ratio"
+      type: "double"
+      default: 0.75
+      min: 0.0
+      max: 1.0
+    - name: "seed"
       type: "int"
       default: 0
       min: 0
-    - name: "cv"
-      type: "int"
-      default: 3
-      min: 2
 fq_name: "n4m.feature_selection.wrapper.t2"
 leaf: "t2"
 legacy_ids:

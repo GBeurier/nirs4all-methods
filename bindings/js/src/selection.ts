@@ -12,7 +12,9 @@ type ParamSpec = readonly [string, ParamKind, number | readonly number[] | null]
  * `config: false` selectors take no n4m_config_t; they take the n_components
  * argument after X and Y (and the plan) unless `components` is false.
  */
-type SelectorSpec = { plan?: boolean; config?: boolean; components?: boolean; params: readonly ParamSpec[] };
+/** validation: null X_val/Y_val pointers follow X and Y (leave-one-out). */
+type SelectorSpec = { plan?: boolean; config?: boolean; components?: boolean; validation?: boolean;
+    params: readonly ParamSpec[] };
 const i = (name: string, fallback: number): ParamSpec => [name, "int", fallback];
 /** Integer code of an enumerated choice (0, 1, ...). */
 const c = (name: string, fallback: number): ParamSpec => [name, "code", fallback];
@@ -24,7 +26,9 @@ const a = (name: string, fallback: readonly number[] | null = null): ParamSpec =
 
 /** Exact scalar ordering of the public feature_selection.h C ABI. */
 const SELECTORS: Record<string, SelectorSpec> = {
-    spa_select: { params: [i("top_k", 10)] },
+    // m_max 0 selects min(N - 2, K).
+    spa_select: { config: false, components: false, validation: true, params: [i("m_min", 1),
+        c("m_max", 0), b("autoscaling", 0), b("elimination", 1)] },
     // pretreatment 0 center / 1 autoscaling; lv_rule 0 one-SD / 1 minimum;
     // cv_order 0 sorted / 1 random / 2 original.
     cars_select: { config: false, params: [i("n_folds", 5), c("pretreatment", 0), i("n_runs", 50),
@@ -46,18 +50,19 @@ const SELECTORS: Record<string, SelectorSpec> = {
         d("w", 0.729), d("c1", 1.494), d("c2", 1.494), d("v_max", 4), u("seed")] },
     vissa_select: { config: false, params: [i("n_folds", 5), c("pretreatment", 0),
         i("n_submodels", 5000), d("ratio", 0.05), u("seed")] },
-    shaving_select: { plan: true, params: [i("n_steps", 10), i("min_features", 5),
-        d("shave_fraction", 0.1)] },
+    // method 0 SR / 1 VIP / 2 sMC (refused) / 3 LW / 4 RC; comp_type 0 CV / 1 max.
+    shaving_select: { config: false, params: [c("method", 0), d("prop", 0.2), d("min_left", 2),
+        c("comp_type", 0), i("n_segments", 10), u("seed")] },
     bve_select: { config: false, params: [d("ratio", 0.75), d("vip_threshold", 1), u("seed")] },
-    t2_select: { plan: true, params: [a("alpha_thresholds"), i("min_selected", -1)] },
+    t2_select: { config: false, params: [a("alpha_thresholds", [0.2, 0.15, 0.1, 0.05, 0.01]),
+        d("ratio", 0.75), u("seed")] },
     wvc_select: { config: false, params: [i("top_k", 10), b("normalize")] },
-    wvc_threshold_select: { config: false, params: [b("normalize"), d("threshold", 0),
-        d("threshold_factor", 1), i("min_selected", 1)] },
+    wvc_threshold_select: { config: false, params: [b("normalize"), d("threshold", 0.5)] },
     emcuve_select: { plan: true, params: [i("noise_features", -1), d("noise_scale", 1e-10),
         u("noise_seed"), i("n_ensembles", 10), d("vote_threshold", 0.5)] },
     randomization_select: { params: [i("n_permutations", 100), u("randomization_seed"),
         d("alpha", 0.05)] },
-    bipls_select: { plan: true, params: [i("interval_width", 10), i("min_intervals", 1)] },
+    bipls_select: { plan: true, params: [i("n_intervals", 10), i("min_intervals", 1)] },
     sipls_select: { plan: true, params: [i("interval_width", 10), i("combination_size", 2)] },
     rep_select: { config: false, params: [d("ratio", 0.75), d("vip_threshold", 1), i("n_repeats", 3),
         u("seed")] },
@@ -68,21 +73,20 @@ const SELECTORS: Record<string, SelectorSpec> = {
     iriv_select: { plan: true, params: [i("max_rounds", 20), u("seed")] },
     irf_select: { plan: true, params: [i("n_iterations", 100), i("window_size", 10),
         i("initial_intervals", 10), i("top_k", 5), u("seed")] },
-    vip_spa_select: { params: [d("vip_threshold", 0.3), i("top_k", 10)] },
+    vip_spa_select: { config: false, validation: true, params: [d("vip_threshold", 1), i("m_min", 1),
+        c("m_max", 0), b("autoscaling", 0), b("elimination", 1)] },
 };
 
 /** Selectors whose ABI 2.29 entry point carries the suffix _v2 (the unsuffixed
  * ABI <= 2.28 symbol refuses). */
-const V2_SELECTORS = new Set(["bve_select", "rep_select", "ipw_select", "st_select", "cars_select", "random_frog_select", "ga_select", "vissa_select", "scars_select", "uve_select", "emcuve_select"]);
+const V2_SELECTORS = new Set(["bve_select", "rep_select", "ipw_select", "st_select", "cars_select", "random_frog_select", "ga_select", "vissa_select", "scars_select", "uve_select", "emcuve_select", "bipls_select", "spa_select", "vip_spa_select", "shaving_select", "t2_select", "wvc_threshold_select"]);
 
 export const selectorMethods = Object.freeze(Object.keys(SELECTORS));
 
 function resolvedParam(spec: ParamSpec, params: Record<string, unknown>,
                        X: Matrix, nComponents: number): number | bigint | number[] {
     const [name, kind, fallback] = spec;
-    const raw = params[name] ?? (fallback === -1
-        ? (name === "min_selected" || name === "min_size" || name === "min_features"
-            ? nComponents : X.cols) : fallback);
+    const raw = params[name] ?? (fallback === -1 ? X.cols : fallback);
     if (kind === "doubleArray") {
         if (!Array.isArray(raw) || raw.length === 0 ||
             !raw.every((value) => typeof value === "number" && Number.isFinite(value))) {
@@ -211,6 +215,7 @@ export function selectVariables(method: string, X: Matrix, Y: Matrix,
                 if (config) { argTypes.push("number"); args.push(config.handle); }
                 argTypes.push("number", "number");
                 args.push(xv.viewPtr, yv.viewPtr);
+                if (spec.validation) { argTypes.push("number", "number"); args.push(0, 0); }
                 if (plan) { argTypes.push("number"); args.push(plan); }
                 if (!config && spec.components !== false) { argTypes.push("number"); args.push(nComponents); }
                 values.forEach((value) => {
@@ -249,11 +254,10 @@ export function selectVariables(method: string, X: Matrix, Y: Matrix,
     }
 }
 
-/** Compatibility convenience wrapper for the native SPA selector. */
-export function selectSpa(X: Matrix, Y: Matrix, topK: number,
-                          nComponents: number = 2): BigInt64Array {
-    if (!Number.isSafeInteger(topK) || topK < 1 || topK > X.cols) {
-        throw new RangeError("SPA topK must be between 1 and X.cols.");
-    }
-    return selectVariables("spa_select", X, Y, nComponents, { top_k: topK });
+/** Native SPA (the authors' spa.m with the elimination of Galvao et al. 2008)
+ * scored by leave-one-out cross-validation; mMax 0 selects min(N - 2, K). */
+export function selectSpa(X: Matrix, Y: Matrix, mMin: number = 1, mMax: number = 0,
+                          autoscaling: boolean = false, elimination: boolean = true): BigInt64Array {
+    return selectVariables("spa_select", X, Y, 1,
+        { m_min: mMin, m_max: mMax, autoscaling, elimination });
 }

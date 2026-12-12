@@ -3,15 +3,18 @@
 \name{shaving_select}
 \alias{shaving_select}
 \alias{n4m_feature_select_shaving}
-\title{Shaving selector.}
+\title{Shaving - repeated shaving of variables (R plsVarSel shaving).}
 \usage{
 shaving_select(
   X,
   Y,
-  n_components,
-  n_steps = 10L,
-  min_features = 5L,
-  shave_fraction = 0.1
+  n_components = 10L,
+  method = 0L,
+  prop = 0.2,
+  min_left = 2,
+  comp_type = 0L,
+  n_segments = 10L,
+  seed = 0L
 )
 }
 \arguments{
@@ -19,14 +22,24 @@ shaving_select(
 
 \item{Y}{Numeric matrix or vector of responses, with one row per sample.}
 
-\item{n_components}{Integer. Number of latent components.}
+\item{n_components}{Integer. Maximum number of PLS components.}
 
-\item{n_steps}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{method}{Filter code: 0 SR, 1 VIP, 3 LW, 4 RC (2, sMC, is refused).}
 
-\item{min_features}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{prop}{Numeric in (0, 1). Fraction of the remaining variables removed per step.}
 
-\item{shave_fraction}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{min_left}{Numeric. Variables left at the end; below 1, a fraction of the columns.}
+
+\item{comp_type}{Integer. 0 chooses the components by CV, 1 uses the maximum.}
+
+\item{n_segments}{Integer. Number of random cross-validation segments.}
+
+\item{seed}{Non-negative integer seed of the SplitMix64 draws.}
+}
+\value{
+A named list of the native result entries; \code{selected_indices}
+  (1-based) is the selection.
 }
 \description{
-Shaving selector.
+Shaving - repeated shaving of variables (R plsVarSel shaving).
 }

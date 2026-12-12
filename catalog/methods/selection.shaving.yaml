@@ -5,6 +5,7 @@ category: "selection"
 subcategory: "wrapper"
 since_abi: "1.0.0"
 abi_symbols:
+  - "n4m_feature_selection_shaving_select_v2"
   - "n4m_feature_selection_shaving_select"
 tu:
   - "cpp/src/core/shaving_selection.cpp"
@@ -18,8 +19,21 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "plsVarSel"
+      version: "0.10.0"
+      function: "shaving"
+      doi_or_url: "https://cran.r-project.org/package=plsVarSel"
   tolerances: []
+  profiles:
+    - id: "plsvarsel_shaving_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "R plsVarSel 0.10 shaving (pls 2.8-5), the method authors' package, with its sample() calls recorded and replayed."
+      scenario: "31 band-structured data sets, two profiles each: random CV segments with recorded draws, and consecutive segments given as fold ids; SR, VIP, LW and RC filters, CV and fixed components."
+      output: "Selected variables and the per-step CV RMSE, component count and retained-variable count, best step and error."
+      metric: "Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
+      test: "benchmarks/cross_binding/tests/test_selector_plsvarsel_published.py:test_plsvarsel_primary"
 bench:
   bench_id: "selection.shaving"
   registry_entry: null
@@ -30,10 +44,11 @@ publications:
   - "Mehmood, T., Liland, K. H., Snipen, L. & Sæbø, S. (2012). *A review of variable selection methods in Partial Least Squares Regression*. Chemometrics and Intelligent Laboratory Systems 118, 62–69. DOI [10.1016/j.chemolab.2012.07.010](https://doi.org/10.1016/j.chemolab.2012.07.010)."
   - "Mehmood, T., Sæbø, S. & Liland, K. H. (2020). *Comparison of variable selection methods in partial least squares regression*. Journal of Chemometrics 34(6), e3226. DOI [10.1002/cem.3226](https://doi.org/10.1002/cem.3226)."
 notes: |
-  Fit centred, unscaled PLS at each step and rank the active variables by absolute regression coefficient magnitude (largest across responses). Remove at least one feature using the ceiling of `shave_fraction` times the active count, bounded by `min_features`. Return the lowest pooled CV RMSE subset on the fixed `n_steps` path.
+  Repeated shaving of variables, as R plsVarSel `shaving` (Mehmood et al. 2012, 2020). At each step a kernel PLS model is cross-validated, with components chosen by CV or fixed. The variables are ranked by the filter: selectivity ratio on raw X, VIP, |loading weights| or |regression coefficients| (sMC is refused). The max(1, round(prop * left)) lowest are removed until `min_left` remain, a fraction of the columns when below 1. The subset at the last minimum CV RMSE is selected. The direct C signature is (X, Y, n_components, method, prop, min_left, comp_type, n_segments, seed): the seed draws the random CV segments, and the role adapter also takes `fold_ids`.
 
-  The current primary is R `pls` 2.8-5 (`_ShavingPlsReference`, 8/8 archived exact masks). R `plsVarSel::shaving` 0.10.0 remains a known-divergence secondary. The candidate comparison returned **PRIMARY FAIL** with matched SIMPLS, regression coefficients and consecutive folds. The package rounds the removal count to nearest and sizes its own path from `min.left`. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+  The primary is R plsVarSel 0.10.0 `shaving` (pls 2.8-5), written by the method authors; there is no secondary. All 62 deterministic lane cases match exact supports and traces with the reference's recorded draws injected through the `draws` fit input (atol 1e-12 + rtol 1e-10; maximum absolute 9.99e-16). The ABI 2.28 symbol refuses. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 c_surface:
+  - "n4m_feature_selection_shaving_select_v2"
   - "n4m_feature_selection_shaving_select"
 estimator:
   kind: "estimator"
@@ -43,28 +58,37 @@ estimator:
   inputs:
     y: "required"
     fold_ids: "optional"
+    draws: "optional"
   params:
     - name: "n_components"
       type: "int"
-      default: 2
-      min: 1
-    - name: "n_steps"
-      type: "int"
       default: 10
       min: 1
-    - name: "min_features"
-      type: "int"
-      default: 0
-      min: 0
-    - name: "shave_fraction"
+    - name: "method"
+      type: "enum"
+      choices: "[SR, VIP, sMC, LW, RC]"
+      default: "SR"
+    - name: "prop"
       type: "double"
       default: 0.2
       min: 0.0
       max: 1.0
-    - name: "cv"
+    - name: "min_left"
+      type: "double"
+      default: 2.0
+      min: 0.0
+    - name: "comp_type"
+      type: "enum"
+      choices: "[CV, max]"
+      default: "CV"
+    - name: "n_segments"
       type: "int"
-      default: 3
+      default: 10
       min: 2
+    - name: "seed"
+      type: "int"
+      default: 0
+      min: 0
 fq_name: "n4m.feature_selection.wrapper.shaving"
 leaf: "shaving"
 legacy_ids:

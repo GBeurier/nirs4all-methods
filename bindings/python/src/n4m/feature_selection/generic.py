@@ -18,14 +18,18 @@ from n4m._impl import native as _native
 from n4m._impl.selection import _BaseSelector, _check_X_y
 
 _WIDTH = "input_width"
-_COMPONENTS = "n_components"
 _REQUIRED = "required"
 
 # Ordered ABI arguments: (name, scalar type, native dispatcher default).
 # ``required`` is stricter than the C API for top_k and stochastic seeds:
 # portable recipes must state these values explicitly.
 _SPECS: dict[str, tuple[tuple[str, str, Any], ...]] = {
-    "spa_select": (("top_k", "int", _REQUIRED),),
+    "spa_select": (
+        ("m_min", "int", 1),
+        ("m_max", "code", 0),
+        ("autoscaling", "bool", False),
+        ("elimination", "bool", True),
+    ),
     "cars_select": (
         ("n_folds", "int", 5),
         ("pretreatment", "code", 0),
@@ -89,9 +93,12 @@ _SPECS: dict[str, tuple[tuple[str, str, Any], ...]] = {
         ("seed", "seed", _REQUIRED),
     ),
     "shaving_select": (
-        ("n_steps", "int", 10),
-        ("min_features", "int", 5),
-        ("shave_fraction", "float", 0.1),
+        ("method", "code", 0),
+        ("prop", "float", 0.2),
+        ("min_left", "float", 2.0),
+        ("comp_type", "code", 0),
+        ("n_segments", "int", 10),
+        ("seed", "seed", _REQUIRED),
     ),
     "bve_select": (
         ("ratio", "float", 0.75),
@@ -99,15 +106,14 @@ _SPECS: dict[str, tuple[tuple[str, str, Any], ...]] = {
         ("seed", "seed", _REQUIRED),
     ),
     "t2_select": (
-        ("alpha_thresholds", "vector", _REQUIRED),
-        ("min_selected", "int", _COMPONENTS),
+        ("alpha_thresholds", "vector", [0.2, 0.15, 0.1, 0.05, 0.01]),
+        ("ratio", "float", 0.75),
+        ("seed", "seed", _REQUIRED),
     ),
     "wvc_select": (("top_k", "int", _REQUIRED), ("normalize", "bool", True)),
     "wvc_threshold_select": (
         ("normalize", "bool", True),
-        ("threshold", "float", 0.0),
-        ("threshold_factor", "float", 1.0),
-        ("min_selected", "int", 1),
+        ("threshold", "float", 0.5),
     ),
     "emcuve_select": (
         ("noise_features", "int", _WIDTH),
@@ -121,7 +127,7 @@ _SPECS: dict[str, tuple[tuple[str, str, Any], ...]] = {
         ("randomization_seed", "seed", _REQUIRED),
         ("alpha", "float", 0.05),
     ),
-    "bipls_select": (("interval_width", "int", 10), ("min_intervals", "int", 1)),
+    "bipls_select": (("n_intervals", "int", 10), ("min_intervals", "int", 1)),
     "sipls_select": (("interval_width", "int", 10), ("combination_size", "int", 2)),
     "rep_select": (
         ("ratio", "float", 0.75),
@@ -148,7 +154,13 @@ _SPECS: dict[str, tuple[tuple[str, str, Any], ...]] = {
         ("top_k", "int", _REQUIRED),
         ("seed", "seed", _REQUIRED),
     ),
-    "vip_spa_select": (("vip_threshold", "float", 0.3), ("top_k", "int", _REQUIRED)),
+    "vip_spa_select": (
+        ("vip_threshold", "float", 1.0),
+        ("m_min", "int", 1),
+        ("m_max", "code", 0),
+        ("autoscaling", "bool", False),
+        ("elimination", "bool", True),
+    ),
 }
 
 # The selectors following a published implementation take their parameters
@@ -163,20 +175,24 @@ _PUBLISHED = {
     "scars_select",
     "ga_select",
     "vissa_select",
+    "shaving_select",
+    "t2_select",
+    "wvc_threshold_select",
 }
 _NO_PLAN = {
     "spa_select",
     "wvc_select",
-    "wvc_threshold_select",
     "randomization_select",
     "vip_spa_select",
 } | _PUBLISHED
-_NO_CONFIG = {"wvc_select", "wvc_threshold_select"} | _PUBLISHED
+# SPA family: no config, and null X_val / Y_val (leave-one-out cross-validation).
+_SPA = {"spa_select", "vip_spa_select"}
+_NO_CONFIG = {"wvc_select"} | _PUBLISHED | _SPA
 # No-config selectors whose first ABI argument is not n_components.
-_NO_COMPONENTS_ARGUMENT = {"ga_select"}
+_NO_COMPONENTS_ARGUMENT = {"ga_select", "spa_select"}
 # Selectors whose ABI 2.29 entry point carries the suffix _v2 (the unsuffixed
 # ABI <= 2.28 symbol refuses).
-_V2 = _PUBLISHED | {"uve_select", "emcuve_select"}
+_V2 = _PUBLISHED | _SPA | {"uve_select", "emcuve_select", "bipls_select"}
 _SEED_MAX = 2**31 - 1  # R's current public constructor stores signed integers.
 
 
@@ -254,8 +270,6 @@ class Selector(_BaseSelector):
                 raise ValueError(f"{self.method} requires explicit {name}")
             elif default == _WIDTH:
                 value = width
-            elif default == _COMPONENTS:
-                value = self.n_components
             else:
                 value = default
             value = _validate_value(name, kind, value)
@@ -315,6 +329,8 @@ class Selector(_BaseSelector):
         if self.method not in _NO_PLAN and X_arr.shape[0] < 4:
             raise ValueError("selector validation plan requires at least 4 samples")
         _, arguments, buffers = self._arguments(X_arr.shape[1])
+        if self.method in _SPA:
+            arguments[:0] = [None, None]
         fields = _native._run_select(
             f"n4m_feature_selection_{self.method}"
             + ("_v2" if self.method in _V2 else ""),

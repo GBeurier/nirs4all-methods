@@ -5,9 +5,11 @@ category: "selection"
 subcategory: "wrapper"
 since_abi: "1.0.0"
 abi_symbols:
+  - "n4m_feature_selection_bipls_select_v2"
   - "n4m_feature_selection_bipls_select"
 tu:
   - "cpp/src/core/bipls_selection.cpp"
+  - "cpp/src/core/itoolbox_pls.cpp"
 headers:
   - "cpp/include/n4m/feature_selection.h"
 carry_along_tu:
@@ -18,8 +20,22 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "iToolbox (Nørgaard)"
+      version: "ucph-chemometrics/iToolbox 6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba, SHA-256 pinned"
+      function: "bipls.m, GNU Octave 10.3"
+      doi_or_url: "https://github.com/ucph-chemometrics/iToolbox"
   tolerances: []
+  profiles:
+    - id: "itoolbox_bipls_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "Nørgaard's published iToolbox bipls.m (commit 6ee2d3f0, files pinned by SHA-256, read locally because the repository carries no license) in GNU Octave 10.3, mean-centred X, manual contiguous segments."
+      scenario: "All 31 seeded band designs of the selector lane, two profiles each: 2 or 3 maximum components, 3 or 4 contiguous folds, 5 or 6 equidistant intervals with the remainder in the first ones, elimination down to 1 or 2 intervals."
+      output: "Selected variables, kept interval bounds, RMSECV path from the full model, removed interval order and best step."
+      metric: "Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
+      test: "benchmarks/cross_binding/tests/test_selector_itoolbox_published.py:test_itoolbox_primary"
+bench:
 bench:
   bench_id: "selection.bipls"
   registry_entry: null
@@ -29,10 +45,11 @@ bindings: {}
 publications:
   - "Leardi, R. & Nørgaard, L. (2004). *Sequential application of backward interval partial least squares and genetic algorithms for the selection of relevant spectral regions*. Journal of Chemometrics 18(11), 486–497. DOI [10.1002/cem.893](https://doi.org/10.1002/cem.893)."
 notes: |
-  Partition columns into disjoint intervals of `interval_width`, with a shorter final band when needed. Starting from the full model, remove the interval whose exclusion yields the lowest pooled CV RMSE at each step. Evaluate the path down to `min_intervals`, then return the best subset, including the full model if it wins. Each fit uses a fixed number of centred, unscaled SIMPLS components.
+  Implements Nørgaard's iToolbox `bipls.m`. Split the columns into `n_intervals` equidistant intervals; when the width does not divide the column count, the first intervals take one extra column. Starting from the full model, remove at each step the interval whose exclusion gives the lowest RMSECV, the first one on ties, until `min_intervals` remain. Every model mean-centres X and autoscales Y within each calibration segment, fits NIPALS PLS with 1 to `n_components` components and scores the first local minimum of its pooled RMSECV. The result is the subset with the lowest RMSECV on the path, the full model included; `rmse_path`, `components_path` and `removed_intervals` give the whole elimination table that `bipls.m` prints. `n4m_feature_selection_bipls_select_v2` implements it; the ABI 2.28 symbol, with fixed components and width-based intervals, is refused.
 
-  The current primary is R `pls` 2.8-5 (`_BackwardPlsReference`, 8/8 archived exact masks). R `mdatools::ipls(method = 'backward')` 0.15.0 remains a known-divergence secondary. The candidate comparison returned **PRIMARY FAIL** with matched contiguous folds and interval limits. The package can choose fewer components at a candidate fit and excludes the full model from the final path minimum. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+  The primary is the authors' iToolbox `bipls.m` in GNU Octave 10.3, files pinned by SHA-256 and never redistributed: all 62 lane cases match exact supports and every trace within atol 1e-12 + rtol 1e-10. R `mdatools::ipls(method = 'backward')` 0.15.0 is a known-divergence secondary: it picks components by its own rule and stops at the best model, which excludes the full model. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 c_surface:
+  - "n4m_feature_selection_bipls_select_v2"
   - "n4m_feature_selection_bipls_select"
 estimator:
   kind: "estimator"
@@ -47,13 +64,13 @@ estimator:
       type: "int"
       default: 2
       min: 1
-    - name: "interval_width"
+    - name: "n_intervals"
       type: "int"
       default: 10
       min: 1
     - name: "min_intervals"
       type: "int"
-      default: 2
+      default: 1
       min: 1
     - name: "cv"
       type: "int"

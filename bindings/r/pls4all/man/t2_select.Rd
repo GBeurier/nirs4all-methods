@@ -3,21 +3,34 @@
 \name{t2_select}
 \alias{t2_select}
 \alias{n4m_feature_select_t2}
-\title{T2-PLS - sweep over alpha thresholds.}
+\title{T2-PLS - Hotelling T2-based selection (R plsVarSel T2_pls).}
 \usage{
-t2_select(X, Y, n_components, alpha_thresholds, min_selected = NULL)
+t2_select(
+  X,
+  Y,
+  n_components = 10L,
+  alpha_thresholds = c(0.2, 0.15, 0.1, 0.05, 0.01),
+  ratio = 0.75,
+  seed = 0L
+)
 }
 \arguments{
 \item{X}{Numeric matrix of predictors (rows = samples, cols = features).}
 
 \item{Y}{Numeric matrix or vector of responses, with one row per sample.}
 
-\item{n_components}{Integer. Number of latent components.}
+\item{n_components}{Integer. Maximum number of PLS components.}
 
-\item{alpha_thresholds}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{alpha_thresholds}{Numeric vector in (0, 1). Significance levels of the T2 limit.}
 
-\item{min_selected}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{ratio}{Numeric in (0, 1). Fraction of rows in the calibration split.}
+
+\item{seed}{Non-negative integer seed of the SplitMix64 draws.}
+}
+\value{
+A named list of the native result entries; \code{selected_indices}
+  (1-based) is the selection.
 }
 \description{
-T2-PLS - sweep over alpha thresholds.
+T2-PLS - Hotelling T2-based selection (R plsVarSel T2_pls).
 }

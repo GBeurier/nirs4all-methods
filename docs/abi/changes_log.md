@@ -2,10 +2,11 @@
 
 ## 2026-12-12 — ABI 2.29.0: EPO from a difference matrix, recorded draws and the published selector algorithms (unreleased)
 
-Twenty exported symbols, one new descriptor struct and one appended fit
+Twenty-six exported symbols, one new descriptor struct and one appended fit
 input. `N4M_ABI_VERSION_MINOR` is 29; the Python, JavaScript and Rust bindings
-require 2.29. Eleven of the new symbols are the `_v2` entry points of the
-stochastic PLS selectors that now implement their published algorithm. Their
+require 2.29. Seventeen of the new symbols are the `_v2` entry points of PLS
+selectors that now implement their published algorithm: eleven stochastic
+ones and biPLS, shaving, T2, thresholded WVC, SPA and VIP-SPA. Their
 ABI 2.28 entry points keep their exact 2.28 signatures and refuse, so a caller
 built on the 2.28 header gets a clean error instead of a call with the wrong
 argument list.
@@ -103,6 +104,37 @@ argument list.
   algorithms were not those of the papers their method pages cite. They now
   return `N4M_ERR_UNSUPPORTED` without writing `*out_result`, and set a
   context error that names the `_v2` replacement.
+- `n4m_feature_selection_bipls_select_v2(ctx, cfg, X, Y, plan, n_intervals,
+  min_intervals, out)` implements Nørgaard's iToolbox `bipls.m`: `n_intervals`
+  equidistant intervals (the first ones one column longer), elimination down
+  to `min_intervals`, each model scored at the first local RMSECV minimum over
+  1 to `cfg->n_components` components. The result adds the int64 vector
+  `components_path` and drops the `interval_width` scalar. The ABI 2.28
+  `n4m_feature_selection_bipls_select`, which took an interval width and fixed
+  components, keeps its signature and refuses like the selectors above.
+  `n4m_feature_selection_sipls_select` keeps its signature; its behaviour
+  follows iToolbox `sipls.m` (first local RMSECV minimum per combination) and
+  its result adds the int64 vector `components_by_combination`.
+- `n4m_feature_selection_shaving_select_v2(ctx, X, Y, n_components, method,
+  prop, min_left, comp_type, n_segments, seed, out)`,
+  `n4m_feature_selection_t2_select_v2(ctx, X, Y, n_components, alpha,
+  n_alphas, ratio, seed, out)` and
+  `n4m_feature_selection_wvc_threshold_select_v2(ctx, X, Y, n_components,
+  normalize, threshold, out)` follow R plsVarSel 0.10 `shaving`, `T2_pls` and
+  `WVC_pls(threshold = ...)`. Shaving and T2 draw their cross-validation
+  segments and calibration/test split from `seed` or recorded draws.
+- `n4m_feature_selection_spa_select_v2(ctx, X, Y, X_val, Y_val, m_min, m_max,
+  autoscaling, elimination, out)` and
+  `n4m_feature_selection_vip_spa_select_v2(ctx, X, Y, X_val, Y_val,
+  n_components, vip_threshold, m_min, m_max, autoscaling, elimination, out)`
+  follow the authors' `spa.m` (Araújo et al. 2001, with the elimination of
+  Galvão et al. 2008): projection chains from every start column, the chain
+  and length with the lowest MLR PRESS (validation set, or leave-one-out when
+  both are null) and the F-test elimination. VIP-SPA keeps the columns whose
+  VIP exceeds `vip_threshold` first.
+- `n4m_feature_selection_bipls_select`, `shaving_select`, `t2_select`,
+  `wvc_threshold_select`, `spa_select` and `vip_spa_select` keep their 2.28
+  signatures and refuse with `N4M_ERR_UNSUPPORTED` like the selectors above.
 
 - `n4m_domain_adaptation_epo_fit_groups(h, X, groups, groups_len,
   n_components)` builds the difference matrix D of Roger, Chauchard and

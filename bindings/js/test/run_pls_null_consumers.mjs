@@ -8,10 +8,7 @@
 //  - diagnostics of an autoscaled model, X = [a, 2 b], Y = a, one component:
 //    T2 = 3 a^2 / 20, Q = 3 b^2 / 20;
 //  - PLS-LDA, X = [a, a], classes (0, 0, 1, 1), two components: decision
-//    log(1/2) - 1 -+ a_i, predictions (0, 0, 1, 1), equal to one component;
-//  - T2 selection, X = [a, 2a, 3a, 4a], Y = a, two components: T2 = (1.35,
-//    0.15, 0.15, 1.35), limits 2.25 (1 - alpha)^2 rounded: 2.03 / 1.82 at
-//    alpha 0.05 / 0.1, equal to one component.
+//    log(1/2) - 1 -+ a_i, predictions (0, 0, 1, 1), equal to one component.
 // Each of these was refused before (zero reference variance, singular
 // covariance) or, for the autoscaled diagnostics, wrong.
 
@@ -156,53 +153,6 @@ for (const solver of [0, 1]) {
           a.flatMap((v) => [Math.log(0.5) - 1 - v, Math.log(0.5) - 1 + v]));
     assert.deepEqual(two.predictions, [0, 0, 1, 1], "pls-lda predictions");
     assert.deepEqual(two, one, "pls-lda differs from the one-component head");
-    ++checks;
-}
-// T2 selection with a null component.
-function t2Select(components) {
-    const ctx = withPtr((o) => ok(cc("n4m_context_create", [o]), "context_create"));
-    const cfg = config([["n_components", components], ["scale_x", 0], ["scale_y", 0]]);
-    const plan = withPtr((o) => ok(cc("n4m_validation_plan_create", [o]), "plan_create"));
-    const xv = n4m.makeMatrixView(Float64Array.from(a.flatMap((v) => [v, 2 * v, 3 * v, 4 * v])), 4, 4);
-    const yv = n4m.makeMatrixView(Float64Array.from(a), 4, 1);
-    const alphas = M._malloc(16);
-    M.HEAPF64.set([0.05, 0.1], alphas / 8);
-    const idx = M._malloc(32);
-    try {
-        ok(cc("n4m_validation_plan_set_n_samples", [plan, 4n], ["number", "i64"]), "n_samples");
-        for (let fold = 0; fold < 4; ++fold) {
-            const train = [0, 1, 2, 3].filter((i) => i !== fold);
-            M.HEAP64.set([...train, fold].map(BigInt), idx / 8);
-            ok(cc("n4m_validation_plan_add_fold", [plan, idx, 3n, idx + 24, 1n],
-                  ["number", "number", "i64", "number", "i64"]), "add_fold");
-        }
-        const res = withPtr((o) => ok(cc("n4m_feature_selection_t2_select",
-            [ctx, cfg, xv.viewPtr, yv.viewPtr, plan, alphas, 2n, 2, o],
-            ["number", "number", "number", "number", "number", "number", "i64", "number", "number"]),
-            "t2_select"));
-        const r = new MethodResult(res);
-        try {
-            return { t2: Array.from(r.matrix("t2_scores").data), ucl: Array.from(r.matrix("ucl_by_alpha").data),
-                     rmse: Array.from(r.matrix("rmse_by_alpha").data), k: r.scalar("n_latent_directions") };
-        } finally {
-            r.destroy();
-        }
-    } finally {
-        M._free(idx);
-        M._free(alphas);
-        xv.free();
-        yv.free();
-        M.ccall("n4m_validation_plan_destroy", null, ["number"], [plan]);
-        M.ccall("n4m_config_destroy", null, ["number"], [cfg]);
-        M.ccall("n4m_context_destroy", null, ["number"], [ctx]);
-    }
-}
-{
-    const two = t2Select(2), one = t2Select(1);
-    close("t2 selection scores", two.t2, [1.35, 0.15, 0.15, 1.35]);
-    close("t2 selection limits", two.ucl, [2.03, 1.82]);
-    assert.equal(two.k, 1, "t2 selection n_latent_directions");
-    assert.deepEqual({ ...two, k: 1 }, { ...one, k: 1 }, "t2 selection differs from one component");
     ++checks;
 }
 console.log(`PLS null-component consumers OK (${checks} checks)`);

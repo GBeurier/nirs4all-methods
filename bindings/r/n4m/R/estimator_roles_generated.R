@@ -1738,8 +1738,8 @@ n4m_wavelet_svd <- function(family = "haar", mode = "periodization", max_level =
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_bipls <- function(n_components = 2L, interval_width = 10L, min_intervals = 2L, cv = 3L) {
-  .n4m_estimator("selection.bipls", c("selector"), list(n_components = n_components, interval_width = interval_width, min_intervals = min_intervals, cv = cv))
+n4m_bipls <- function(n_components = 2L, n_intervals = 10L, min_intervals = 1L, cv = 3L) {
+  .n4m_estimator("selection.bipls", c("selector"), list(n_components = n_components, n_intervals = n_intervals, min_intervals = min_intervals, cv = cv))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1828,8 +1828,8 @@ n4m_scars <- function(n_components = 2L, n_folds = 5L, pretreatment = "center", 
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_shaving <- function(n_components = 2L, n_steps = 10L, min_features = 0L, shave_fraction = 0.2, cv = 3L) {
-  .n4m_estimator("selection.shaving", c("selector"), list(n_components = n_components, n_steps = n_steps, min_features = min_features, shave_fraction = shave_fraction, cv = cv))
+n4m_shaving <- function(n_components = 10L, method = "SR", prop = 0.2, min_left = 2.0, comp_type = "CV", n_segments = 10L, seed = 0L) {
+  .n4m_estimator("selection.shaving", c("selector"), list(n_components = n_components, method = method, prop = prop, min_left = min_left, comp_type = comp_type, n_segments = n_segments, seed = seed))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1840,8 +1840,8 @@ n4m_sipls <- function(n_components = 2L, interval_width = 10L, combination_size 
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_spa <- function(top_k = NULL, n_components = 2L) {
-  .n4m_estimator("selection.spa", c("selector"), list(top_k = top_k, n_components = n_components))
+n4m_spa <- function(validation_fold = -1L, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE) {
+  .n4m_estimator("selection.spa", c("selector"), list(validation_fold = validation_fold, m_min = m_min, m_max = m_max, autoscaling = autoscaling, elimination = elimination))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1858,8 +1858,8 @@ n4m_stability <- function(top_k = NULL, n_components = 2L, cv = 3L) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_t2 <- function(alpha_thresholds = NULL, n_components = 2L, min_selected = 0L, cv = 3L) {
-  .n4m_estimator("selection.t2", c("selector"), list(alpha_thresholds = alpha_thresholds, n_components = n_components, min_selected = min_selected, cv = cv))
+n4m_t2 <- function(n_components = 10L, alpha_thresholds = c(0.2, 0.15, 0.1, 0.05, 0.01), ratio = 0.75, seed = 0L) {
+  .n4m_estimator("selection.t2", c("selector"), list(n_components = n_components, alpha_thresholds = alpha_thresholds, ratio = ratio, seed = seed))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1876,8 +1876,8 @@ n4m_variable_select <- function(top_k = NULL, n_components = 2L, rank_method = "
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_vip_spa <- function(top_k = NULL, n_components = 2L, vip_threshold = 0.3) {
-  .n4m_estimator("selection.vip_spa", c("selector"), list(top_k = top_k, n_components = n_components, vip_threshold = vip_threshold))
+n4m_vip_spa <- function(n_components = 2L, vip_threshold = 1.0, validation_fold = -1L, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE) {
+  .n4m_estimator("selection.vip_spa", c("selector"), list(n_components = n_components, vip_threshold = vip_threshold, validation_fold = validation_fold, m_min = m_min, m_max = m_max, autoscaling = autoscaling, elimination = elimination))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1894,8 +1894,8 @@ n4m_wvc <- function(top_k = NULL, n_components = 2L, normalize = TRUE) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_wvc_threshold <- function(n_components = 2L, normalize = TRUE, score_threshold = 0.0, threshold_factor = 1.0, min_selected = 0L) {
-  .n4m_estimator("selection.wvc_threshold", c("selector"), list(n_components = n_components, normalize = normalize, score_threshold = score_threshold, threshold_factor = threshold_factor, min_selected = min_selected))
+n4m_wvc_threshold <- function(n_components = 2L, normalize = TRUE, threshold = 0.5) {
+  .n4m_estimator("selection.wvc_threshold", c("selector"), list(n_components = n_components, normalize = normalize, threshold = threshold))
 }
 
 #' @rdname n4m_estimator_role_constructors

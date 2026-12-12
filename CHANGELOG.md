@@ -127,6 +127,43 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
   transcribed the former Methods selector rules; the published-reference
   harness `benchmarks/cross_binding/qualify_selector_published.py` gives
   these selectors' verdict.
+- `selection.bipls` and `selection.sipls` implement Nørgaard's iToolbox
+  `bipls.m` and `sipls.m` (Nørgaard et al. 2000; Leardi and Nørgaard 2004;
+  Munck et al. 2001) and are exact against them under GNU Octave on all 62
+  deterministic lane cases (atol 1e-12 + rtol 1e-10). Each model mean-centres
+  X and autoscales Y within the calibration segment, fits NIPALS PLS with 1 to
+  `n_components` components and is scored at the first local minimum of its
+  RMSECV; both used a fixed component count. biPLS takes `n_intervals`
+  equidistant intervals instead of `interval_width`, `min_intervals` defaults
+  to 1, and the result adds `components_path`; its C entry point is
+  `n4m_feature_selection_bipls_select_v2` (ABI 2.29) and the 2.28 symbol
+  refuses. siPLS adds `components_by_combination`. `selection.interval_select`
+  is unchanged and exact against iToolbox `ipls.m` read at a fixed component
+  count. The authors' code becomes the primary of all three; R mdatools
+  `ipls` 0.15.0 is a known-divergence secondary, and the R `pls` interval
+  harnesses and the `synthetic_bipls_backward_intervals_v1` and
+  `synthetic_sipls_interval_combinations_v1` fixtures, which encoded the
+  fixed-component rules, are removed.
+- `selection.shaving`, `selection.t2` and `selection.wvc_threshold` follow
+  R plsVarSel 0.10 `shaving`, `T2_pls` and `WVC_pls(threshold = ...)`
+  (Mehmood et al. 2012, Mehmood 2016, Lin et al. 2018 as used by Mehmood et
+  al. 2020) and are exact against them on all 62 deterministic lane cases.
+  Shaving no longer runs a fixed `n_steps` with ceiling rounding and fixed
+  components; T2 selects on the published calibration/test split instead of
+  pooled CV and `min_selected`; the WVC threshold is applied to the weights
+  before deflation instead of to the final score. Shaving and T2 take a
+  `seed` or recorded `draws`, and shaving also `fold_ids`. Their C entry
+  points are `_v2` symbols (ABI 2.29) and the 2.28 symbols refuse.
+- `selection.spa` and `selection.vip_spa` follow the authors' `spa.m`
+  (Araújo et al. 2001; Galvão et al. 2008) and are exact against it under
+  GNU Octave on all 62 lane cases each; VIP-SPA takes the plsVarSel VIP mask
+  first. The former rule (one chain from the largest PLS coefficient cut at
+  `top_k`) was not the published algorithm. `top_k` is replaced by
+  `validation_fold`, `m_min`, `m_max`, `autoscaling` and `elimination`, and
+  the VIP-SPA `vip_threshold` default becomes 1.0. Their C entry points are
+  `_v2` symbols with an optional validation set (ABI 2.29); the 2.28 symbols
+  refuse. R plsVarSel `spa_pls` (sub-window permutation analysis) and Python
+  auswahl `SPA`/`VIP_SPA` are known-divergence secondaries.
 
 ### Fixed
 

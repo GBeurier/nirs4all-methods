@@ -1,392 +1,254 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+//
+// Repeated shaving (Mehmood et al. 2012; Mehmood, Saebo & Liland 2020) as
+// implemented by R plsVarSel 0.10 shaving for a numeric response:
+//   1. min.left < 1 is a fraction: max(1, round(min.left p)); the path
+//      sizes are p, then left - max(1, round(prop left)) until no more than
+//      min.left remain (R round: half to even);
+//   2. at every size: comp = min(n - 1, size, ncomp); kernel PLS (the
+//      default plsr algorithm) with mvrCv over the CV segments, comp reduced
+//      to n - longest segment - 1 as pls::mvr does; the number of
+//      components is the first PRESS minimum (comp.type "CV") or comp
+//      ("max"); the error is the CV RMSEP sqrt(PRESS / n) at it;
+//   3. the filter (SR on the uncentred X, VIP, LW or |RC|) of the full-row
+//      fit with that number of components orders the variables; the
+//      smallest ones (R order: ties by position) are removed;
+//   4. the returned set is the one of the last error minimum.
+// The segments are one permutation of the rows arranged as pls::cvsegments
+// "random", or explicit folds.
 
 #include "core/shaving_selection.hpp"
 
 #include <algorithm>
 #include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <limits>
-#include <memory>
 #include <new>
-#include <utility>
-#include <vector>
+#include <numeric>
+#include <string>
 
-#include "core/cross_validation.hpp"
-#include "core/common/matrix_view.hpp"
-#include "core/model.hpp"
-#include "core/common/status.hpp"
+#include "core/selection_pls.hpp"
+
+namespace n4m::core {
 
 namespace {
 
-[[nodiscard]] std::size_t idx(std::size_t row, std::size_t cols, std::size_t col) noexcept {
-    return row * cols + col;
-}
+using selpls::Matrix;
 
-[[nodiscard]] bool checked_matrix_size(std::int64_t rows,
-                                       std::int64_t cols,
-                                       std::size_t& out) noexcept {
-    if (rows < 0 || cols < 0) {
-        return false;
+// plsVarSel::SR(pls, opt.comp, X) with the uncentred X shaving passes.
+std::vector<double> selectivity_ratio(const Matrix& X, const std::vector<double>& b) {
+    const std::int64_t n = X.rows, p = X.cols;
+    double nb = 0.0;
+    for (double v : b) nb += v * v;
+    nb = std::sqrt(nb);
+    std::vector<double> t(static_cast<std::size_t>(n), 0.0);
+    for (std::int64_t i = 0; i < n; ++i) {
+        double s = 0.0;
+        for (std::int64_t j = 0; j < p; ++j) s += X.at(i, j) * (b[static_cast<std::size_t>(j)] / nb);
+        t[static_cast<std::size_t>(i)] = s;
     }
-    const auto urows = static_cast<std::size_t>(rows);
-    const auto ucols = static_cast<std::size_t>(cols);
-    if (ucols != 0U &&
-        urows > std::numeric_limits<std::size_t>::max() / ucols) {
-        return false;
-    }
-    out = urows * ucols;
-    return true;
-}
-
-[[nodiscard]] double read_value(const n4m_matrix_view_t& view,
-                                std::size_t row,
-                                std::size_t col) noexcept {
-    const std::int64_t off =
-        static_cast<std::int64_t>(row) * view.row_stride +
-        static_cast<std::int64_t>(col) * view.col_stride;
-    const auto uoff = static_cast<std::size_t>(off);
-    if (view.dtype == N4M_DTYPE_F64) {
-        const auto* ptr = static_cast<const double*>(view.data);
-        return ptr[uoff];
-    }
-    const auto* ptr = static_cast<const float*>(view.data);
-    return static_cast<double>(ptr[uoff]);
-}
-
-[[nodiscard]] n4m_matrix_view_t rowmajor_f64_view(std::vector<double>& values,
-                                                  std::int64_t rows,
-                                                  std::int64_t cols) noexcept {
-    n4m_matrix_view_t view{};
-    view.data = values.data();
-    view.rows = rows;
-    view.cols = cols;
-    view.row_stride = cols > 0 ? cols : 1;
-    view.col_stride = 1;
-    view.dtype = N4M_DTYPE_F64;
-    return view;
-}
-
-[[nodiscard]] n4m_status_t validate_float_view(::n4m::core::Context& ctx,
-                                               const n4m_matrix_view_t& view,
-                                               const char* name) noexcept {
-    const n4m_status_t status = ::n4m::core::validate_nonnull_view(view);
-    if (status != N4M_OK) {
-        ctx.set_errorf("%s matrix view is invalid: %s",
-                       name,
-                       ::n4m::core::status_to_string(status));
-        return status;
-    }
-    if (view.dtype != N4M_DTYPE_F64 && view.dtype != N4M_DTYPE_F32) {
-        ctx.set_errorf("%s dtype must be f64 or f32", name);
-        return N4M_ERR_DTYPE_MISMATCH;
-    }
-    return N4M_OK;
-}
-
-[[nodiscard]] n4m_status_t validate_request(::n4m::core::Context& ctx,
-                                            const ::n4m::core::Config& cfg,
-                                            const n4m_matrix_view_t& X,
-                                            const n4m_matrix_view_t& Y,
-                                            const ::n4m::core::ValidationPlan& plan,
-                                            std::int32_t n_steps,
-                                            std::int32_t min_features,
-                                            double shave_fraction) {
-    n4m_status_t status = validate_float_view(ctx, X, "X");
-    if (status != N4M_OK) {
-        return status;
-    }
-    status = validate_float_view(ctx, Y, "Y");
-    if (status != N4M_OK) {
-        return status;
-    }
-    if (X.rows == 0 || X.cols == 0 || Y.cols == 0) {
-        ctx.set_error("shaving matrices must be non-empty");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (X.rows != Y.rows) {
-        ctx.set_errorf("X rows (%lld) must match Y rows (%lld)",
-                       static_cast<long long>(X.rows),
-                       static_cast<long long>(Y.rows));
-        return N4M_ERR_SHAPE_MISMATCH;
-    }
-    if (plan.n_samples != X.rows) {
-        ctx.set_errorf("validation plan n_samples (%lld) must match X rows (%lld)",
-                       static_cast<long long>(plan.n_samples),
-                       static_cast<long long>(X.rows));
-        return N4M_ERR_SHAPE_MISMATCH;
-    }
-    if (plan.folds.empty()) {
-        ctx.set_error("shaving requires at least one validation fold");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (n_steps <= 0) {
-        ctx.set_errorf("n_steps must be >= 1; got %d", static_cast<int>(n_steps));
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (cfg.n_components < 1 || static_cast<std::int64_t>(cfg.n_components) > X.cols) {
-        ctx.set_errorf("n_components must be in [1, %lld]; got %d",
-                       static_cast<long long>(X.cols),
-                       static_cast<int>(cfg.n_components));
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (min_features < cfg.n_components || min_features > X.cols) {
-        ctx.set_errorf("min_features must be in [n_components, %lld]; got %d",
-                       static_cast<long long>(X.cols),
-                       static_cast<int>(min_features));
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (!std::isfinite(shave_fraction) || shave_fraction <= 0.0 || shave_fraction >= 1.0) {
-        ctx.set_error("shave_fraction must be finite and in (0, 1)");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (X.cols > static_cast<std::int64_t>(std::numeric_limits<std::int32_t>::max()) ||
-        Y.cols > static_cast<std::int64_t>(std::numeric_limits<std::int32_t>::max())) {
-        ctx.set_error("shaving matrix dimensions exceed int32 result storage");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    return N4M_OK;
-}
-
-[[nodiscard]] n4m_status_t copy_columns(::n4m::core::Context& ctx,
-                                        const n4m_matrix_view_t& X,
-                                        const std::vector<std::int64_t>& columns,
-                                        std::vector<double>& out) {
-    if (columns.empty()) {
-        ctx.set_error("shaving column selection must not be empty");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    std::size_t n_values = 0;
-    if (!checked_matrix_size(X.rows, static_cast<std::int64_t>(columns.size()), n_values)) {
-        ctx.set_error("shaving subset matrix shape is too large");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    out.assign(n_values, 0.0);
-    const auto rows = static_cast<std::size_t>(X.rows);
-    const auto cols = columns.size();
-    for (std::size_t local_col = 0; local_col < cols; ++local_col) {
-        const std::int64_t original_col = columns[local_col];
-        if (original_col < 0 || original_col >= X.cols) {
-            ctx.set_error("shaving column index out of range");
-            return N4M_ERR_INVALID_ARGUMENT;
+    double tt = 0.0;
+    for (double v : t) tt += v * v;
+    std::vector<double> out(static_cast<std::size_t>(p), 0.0);
+    for (std::int64_t j = 0; j < p; ++j) {
+        double s = 0.0;
+        for (std::int64_t i = 0; i < n; ++i) s += X.at(i, j) * t[static_cast<std::size_t>(i)];
+        const double pj = s / tt;
+        double explained = 0.0, residual = 0.0;
+        for (std::int64_t i = 0; i < n; ++i) {
+            const double xt = t[static_cast<std::size_t>(i)] * pj;
+            const double r = X.at(i, j) - xt;
+            explained += xt * xt;
+            residual += r * r;
         }
-        const auto src_col = static_cast<std::size_t>(original_col);
-        for (std::size_t row = 0; row < rows; ++row) {
-            const double value = read_value(X, row, src_col);
-            if (!std::isfinite(value)) {
-                ctx.set_error("shaving X contains NaN or Inf");
-                return N4M_ERR_INVALID_ARGUMENT;
+        out[static_cast<std::size_t>(j)] = explained / residual;
+    }
+    return out;
+}
+
+std::vector<double> filter_scores(const Matrix& X, const selpls::KernelPls& fit, std::int64_t opt,
+                                  std::int32_t filter) {
+    const std::int64_t p = X.cols;
+    std::vector<double> out(static_cast<std::size_t>(p), 0.0);
+    const Matrix& B = fit.coefficients[static_cast<std::size_t>(opt - 1)];
+    switch (filter) {
+        case kShavingSR: {
+            std::vector<double> b(static_cast<std::size_t>(p));
+            for (std::int64_t j = 0; j < p; ++j) b[static_cast<std::size_t>(j)] = B.at(j, 0);
+            return selectivity_ratio(X, b);
+        }
+        case kShavingVIP:
+            return selpls::plsvarsel_vip(fit, opt);
+        case kShavingLW:
+            for (std::int64_t j = 0; j < p; ++j) {
+                out[static_cast<std::size_t>(j)] = std::fabs(fit.loading_weights.at(j, opt - 1));
             }
-            out[idx(row, cols, local_col)] = value;
-        }
+            return out;
+        default:  // kShavingRC
+            for (std::int64_t j = 0; j < p; ++j) out[static_cast<std::size_t>(j)] = std::fabs(B.at(j, 0));
+            return out;
     }
-    return N4M_OK;
-}
-
-[[nodiscard]] n4m_status_t compute_subset_scores(::n4m::core::Context& ctx,
-                                                 const ::n4m::core::Config& cfg,
-                                                 const n4m_matrix_view_t& subset_x,
-                                                 const n4m_matrix_view_t& Y,
-                                                 std::vector<double>& out) {
-    std::unique_ptr<::n4m::core::Model> model;
-    n4m_status_t status = ::n4m::core::fit_model(ctx, cfg, subset_x, Y, model);
-    if (status != N4M_OK) {
-        return status;
-    }
-    const auto p = static_cast<std::size_t>(subset_x.cols);
-    const auto q = static_cast<std::size_t>(Y.cols);
-    if (!model || model->coefficients.size() != p * q) {
-        ctx.set_error("shaving fitted model returned inconsistent coefficients");
-        return N4M_ERR_INTERNAL;
-    }
-
-    out.assign(p, 0.0);
-    for (std::size_t feature = 0; feature < p; ++feature) {
-        double best = 0.0;
-        for (std::size_t target = 0; target < q; ++target) {
-            best = std::max(best, std::fabs(model->coefficients[idx(feature, q, target)]));
-        }
-        out[feature] = best;
-    }
-    return N4M_OK;
-}
-
-[[nodiscard]] n4m_status_t subset_rmse(::n4m::core::Context& ctx,
-                                       const ::n4m::core::Config& cfg,
-                                       const n4m_matrix_view_t& X,
-                                       const n4m_matrix_view_t& Y,
-                                       const ::n4m::core::ValidationPlan& plan,
-                                       const std::vector<std::int64_t>& columns,
-                                       double& out) {
-    std::vector<double> subset_x;
-    n4m_status_t status = copy_columns(ctx, X, columns, subset_x);
-    if (status != N4M_OK) {
-        return status;
-    }
-    n4m_matrix_view_t subset_view =
-        rowmajor_f64_view(subset_x, X.rows, static_cast<std::int64_t>(columns.size()));
-    ::n4m::core::CrossValidationResult cv;
-    status = ::n4m::core::cross_validate_regression(ctx, cfg, subset_view, Y, plan, cv);
-    if (status != N4M_OK) {
-        return status;
-    }
-    out = cv.metrics.rmse;
-    return N4M_OK;
-}
-
-[[nodiscard]] std::vector<std::int64_t> shave_active(
-    const std::vector<std::int64_t>& active,
-    const std::vector<double>& full_scores,
-    std::int32_t min_features,
-    double shave_fraction) {
-    if (active.size() <= static_cast<std::size_t>(min_features)) {
-        return active;
-    }
-    std::int32_t remove_count =
-        static_cast<std::int32_t>(std::ceil(static_cast<double>(active.size()) * shave_fraction));
-    remove_count = std::max(1, remove_count);
-    remove_count = std::min(remove_count, static_cast<std::int32_t>(active.size()) - min_features);
-    std::vector<std::int64_t> order = active;
-    std::stable_sort(order.begin(), order.end(), [&full_scores](std::int64_t lhs, std::int64_t rhs) {
-        const double left = full_scores[static_cast<std::size_t>(lhs)];
-        const double right = full_scores[static_cast<std::size_t>(rhs)];
-        if (left == right) {
-            return lhs > rhs;
-        }
-        return left < right;
-    });
-    std::vector<unsigned char> remove(full_scores.size(), 0U);
-    for (std::int32_t i = 0; i < remove_count; ++i) {
-        remove[static_cast<std::size_t>(order[static_cast<std::size_t>(i)])] = 1U;
-    }
-    std::vector<std::int64_t> next;
-    next.reserve(active.size() - static_cast<std::size_t>(remove_count));
-    for (const std::int64_t feature : active) {
-        if (remove[static_cast<std::size_t>(feature)] == 0U) {
-            next.push_back(feature);
-        }
-    }
-    std::sort(next.begin(), next.end());
-    return next;
 }
 
 }  // namespace
 
-namespace n4m::core {
-
-n4m_status_t select_by_shaving(Context& ctx,
-                               const Config& cfg,
-                               const n4m_matrix_view_t& X,
-                               const n4m_matrix_view_t& Y,
-                               const ValidationPlan& plan,
-                               std::int32_t n_steps,
-                               std::int32_t min_features,
-                               double shave_fraction,
-                               ShavingSelectionResult& out) {
+n4m_status_t select_by_shaving(Context& ctx, const n4m_matrix_view_t& Xv,
+                               const n4m_matrix_view_t& Yv, const ShavingParams& params,
+                               const std::int64_t* fold_ids, DrawSource& draws,
+                               MethodResult& out) {
     try {
-        out = ShavingSelectionResult{};
-        n4m_status_t status = validate_request(ctx,
-                                               cfg,
-                                               X,
-                                               Y,
-                                               plan,
-                                               n_steps,
-                                               min_features,
-                                               shave_fraction);
-        if (status != N4M_OK) {
-            return status;
+        Matrix X, Y;
+        n4m_status_t st = selpls::read_dense(ctx, Xv, "X", X);
+        if (st == N4M_OK) st = selpls::read_dense(ctx, Yv, "Y", Y);
+        if (st != N4M_OK) return st;
+        const std::int64_t n = X.rows, p = X.cols;
+        if (Y.rows != n || Y.cols != 1) {
+            ctx.set_error("shaving needs one numeric response with as many rows as X");
+            return N4M_ERR_SHAPE_MISMATCH;
+        }
+        if (params.filter == kShavingSMC) {
+            ctx.set_error("shaving filter sMC is not implemented; use SR, VIP, LW or RC");
+            return N4M_ERR_UNSUPPORTED;
+        }
+        if (params.filter < kShavingSR || params.filter > kShavingRC) {
+            ctx.set_error("shaving method must be 0 (SR), 1 (VIP), 3 (LW) or 4 (RC)");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        if (params.n_components < 1 || !(params.prop > 0.0 && params.prop < 1.0) ||
+            !(params.min_left > 0.0) || !std::isfinite(params.min_left) ||
+            (params.comp_type != 0 && params.comp_type != 1)) {
+            ctx.set_error("shaving needs n_components >= 1, prop in (0, 1), min_left > 0 "
+                          "and comp_type 0 (CV) or 1 (max)");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        double min_left = params.min_left;
+        if (min_left < 1.0) {
+            min_left = std::max(1.0, std::nearbyint(min_left * static_cast<double>(p)));
+        }
+        if (!(static_cast<double>(p) > min_left)) {
+            ctx.set_error("shaving needs more columns than min_left");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        // Path sizes (plsVarSel nrep / rems).
+        std::vector<std::int64_t> sizes{p};
+        for (std::int64_t left = p; static_cast<double>(left) > min_left;) {
+            left -= std::max<std::int64_t>(
+                1, static_cast<std::int64_t>(std::nearbyint(params.prop * static_cast<double>(left))));
+            sizes.push_back(left);
+        }
+        if (sizes.back() < 1) {
+            ctx.set_error("the shaving path removes every column; raise min_left");
+            return N4M_ERR_INVALID_ARGUMENT;
         }
 
-        const auto p = static_cast<std::size_t>(X.cols);
-        std::vector<std::int64_t> active(p, 0);
-        for (std::size_t feature = 0; feature < p; ++feature) {
-            active[feature] = static_cast<std::int64_t>(feature);
+        std::vector<std::vector<std::int64_t>> segments;
+        if (fold_ids != nullptr) {
+            std::int64_t k = 0;
+            for (std::int64_t i = 0; i < n; ++i) {
+                if (fold_ids[i] < 0) {
+                    ctx.set_error("fold_ids must be non-negative");
+                    return N4M_ERR_INVALID_ARGUMENT;
+                }
+                k = std::max(k, fold_ids[i] + 1);
+            }
+            segments.assign(static_cast<std::size_t>(k), {});
+            for (std::int64_t i = 0; i < n; ++i) {
+                segments[static_cast<std::size_t>(fold_ids[i])].push_back(i);
+            }
+            for (const auto& s : segments) {
+                if (s.empty()) {
+                    ctx.set_error("every fold id in [0, max] must hold rows");
+                    return N4M_ERR_INVALID_ARGUMENT;
+                }
+            }
+        } else {
+            if (params.n_segments < 2 || params.n_segments > n) {
+                ctx.set_error("n_segments must be in [2, n_samples]");
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
+            std::vector<std::int64_t> perm;
+            st = draws.permutation(ctx, "CV segments (cvsegments sample(n))",
+                                   static_cast<std::size_t>(n), perm);
+            if (st != N4M_OK) return st;
+            segments = selpls::random_segments(n, params.n_segments, perm);
         }
 
-        std::vector<std::vector<std::int64_t>> candidates;
-        candidates.reserve(static_cast<std::size_t>(n_steps));
-        out.coefficient_scores.assign(static_cast<std::size_t>(n_steps) * p, 0.0);
-        out.rmse_by_step.reserve(static_cast<std::size_t>(n_steps));
-        out.retained_counts.reserve(static_cast<std::size_t>(n_steps));
-
-        double best_rmse = std::numeric_limits<double>::infinity();
-        std::int32_t best_step = -1;
-
-        for (std::int32_t step = 0; step < n_steps; ++step) {
-            std::vector<double> active_x;
-            status = copy_columns(ctx, X, active, active_x);
-            if (status != N4M_OK) {
-                out = ShavingSelectionResult{};
-                return status;
+        const auto nrep = static_cast<std::int64_t>(sizes.size());
+        std::vector<double> error, comps, nvar, scores_matrix(static_cast<std::size_t>(nrep * p), 0.0);
+        std::vector<std::vector<std::int64_t>> variables;
+        std::vector<std::int64_t> left_vec(static_cast<std::size_t>(p));
+        std::iota(left_vec.begin(), left_vec.end(), std::int64_t{0});
+        for (std::int64_t i = 0; i < nrep; ++i) {
+            const auto size = static_cast<std::int64_t>(left_vec.size());
+            const Matrix Xs = selpls::select_columns(X, left_vec);
+            const std::int64_t comp = std::min({n - 1, size, std::int64_t{params.n_components}});
+            const selpls::MvrCv cv = selpls::mvr_cv(Xs, Y, comp, segments);
+            if (comp < 1 || cv.ncomp < 1) {
+                ctx.set_error("too few rows outside the largest CV segment for a PLS component");
+                return N4M_ERR_INVALID_ARGUMENT;
             }
-            n4m_matrix_view_t active_x_view =
-                rowmajor_f64_view(active_x,
-                                  X.rows,
-                                  static_cast<std::int64_t>(active.size()));
-
-            std::vector<double> active_scores;
-            status = compute_subset_scores(ctx, cfg, active_x_view, Y, active_scores);
-            if (status != N4M_OK) {
-                out = ShavingSelectionResult{};
-                return status;
+            std::int64_t opt = comp;
+            if (params.comp_type == 0) {
+                std::vector<double> press(static_cast<std::size_t>(cv.ncomp));
+                for (std::int64_t a = 0; a < cv.ncomp; ++a) press[static_cast<std::size_t>(a)] = cv.press.at(0, a);
+                opt = selpls::which_min(press) + 1;
+            } else if (cv.ncomp < comp) {
+                ctx.set_errorf("comp.type max needs %lld components, but the CV segments allow %lld",
+                               static_cast<long long>(comp), static_cast<long long>(cv.ncomp));
+                return N4M_ERR_INVALID_ARGUMENT;
             }
-            if (active_scores.size() != active.size()) {
-                ctx.set_error("shaving active score count is inconsistent");
-                out = ShavingSelectionResult{};
-                return N4M_ERR_INTERNAL;
+            const selpls::KernelPls fit = selpls::kernelpls_fit(Xs, Y, std::min(comp, cv.ncomp));
+            error.push_back(std::sqrt(cv.press.at(0, opt - 1) / static_cast<double>(n)));
+            comps.push_back(static_cast<double>(opt));
+            nvar.push_back(static_cast<double>(size));
+            variables.push_back(left_vec);
+            const std::vector<double> w = filter_scores(Xs, fit, opt, params.filter);
+            for (std::int64_t j = 0; j < size; ++j) {
+                scores_matrix[static_cast<std::size_t>(i * p + left_vec[static_cast<std::size_t>(j)])] =
+                    w[static_cast<std::size_t>(j)];
             }
-
-            std::vector<double> full_scores(p, 0.0);
-            for (std::size_t local = 0; local < active.size(); ++local) {
-                const auto feature = static_cast<std::size_t>(active[local]);
-                full_scores[feature] = active_scores[local];
-                out.coefficient_scores[static_cast<std::size_t>(step) * p + feature] =
-                    active_scores[local];
-            }
-
-            double rmse = 0.0;
-            status = subset_rmse(ctx, cfg, X, Y, plan, active, rmse);
-            if (status != N4M_OK) {
-                out = ShavingSelectionResult{};
-                return status;
-            }
-            out.retained_counts.push_back(static_cast<std::int64_t>(active.size()));
-            out.rmse_by_step.push_back(rmse);
-            candidates.push_back(active);
-            if (rmse < best_rmse) {
-                best_rmse = rmse;
-                best_step = step;
-            }
-
-            if (step != n_steps - 1) {
-                active = shave_active(active, full_scores, min_features, shave_fraction);
+            if (i + 1 < nrep) {
+                const std::int64_t rem = sizes[static_cast<std::size_t>(i)] -
+                                         sizes[static_cast<std::size_t>(i + 1)];
+                std::vector<std::int64_t> order(static_cast<std::size_t>(size));
+                std::iota(order.begin(), order.end(), std::int64_t{0});
+                std::stable_sort(order.begin(), order.end(), [&](std::int64_t a, std::int64_t b) {
+                    return w[static_cast<std::size_t>(a)] < w[static_cast<std::size_t>(b)];
+                });
+                std::vector<std::int64_t> keep(order.begin() + rem, order.end());
+                std::sort(keep.begin(), keep.end());
+                std::vector<std::int64_t> next;
+                next.reserve(keep.size());
+                for (std::int64_t k : keep) next.push_back(left_vec[static_cast<std::size_t>(k)]);
+                left_vec = std::move(next);
             }
         }
-
-        if (best_step < 0) {
-            ctx.set_error("shaving did not produce a candidate subset");
-            out = ShavingSelectionResult{};
-            return N4M_ERR_INTERNAL;
+        st = draws.finish(ctx);
+        if (st != N4M_OK) return st;
+        // min.red: the last minimum of the error path.
+        std::int64_t best = 0;
+        for (std::int64_t i = 1; i < nrep; ++i) {
+            if (error[static_cast<std::size_t>(i)] <= error[static_cast<std::size_t>(best)]) best = i;
         }
-        out.n_features = static_cast<std::int32_t>(X.cols);
-        out.n_targets = static_cast<std::int32_t>(Y.cols);
-        out.n_components = cfg.n_components;
-        out.n_steps = n_steps;
-        out.min_features = min_features;
-        out.best_step = best_step;
-        out.shave_fraction = shave_fraction;
-        out.best_rmse = best_rmse;
-        out.selected_indices = candidates[static_cast<std::size_t>(best_step)];
+        out = MethodResult{};
+        out.set_double_matrix("rmse_by_step", error, 1, nrep);
+        out.set_double_matrix("components_by_step", comps, 1, nrep);
+        out.set_double_matrix("retained_counts", nvar, 1, nrep);
+        out.set_double_matrix("filter_scores", std::move(scores_matrix), nrep, p);
+        out.set_int64_vector("selected_indices", variables[static_cast<std::size_t>(best)]);
+        out.set_scalar("best_step", static_cast<double>(best));
+        out.set_scalar("best_rmse", error[static_cast<std::size_t>(best)]);
+        out.set_scalar("n_features", static_cast<double>(p));
+        out.set_scalar("n_targets", 1.0);
+        out.set_scalar("n_components", static_cast<double>(params.n_components));
+        out.set_scalar("method", static_cast<double>(params.filter));
+        out.set_scalar("prop", params.prop);
+        out.set_scalar("min_left", min_left);
+        out.set_scalar("comp_type", static_cast<double>(params.comp_type));
+        out.set_scalar("n_segments", static_cast<double>(segments.size()));
         ctx.clear_error();
         return N4M_OK;
     } catch (const std::bad_alloc&) {
         ctx.set_error("out of memory while running shaving selection");
-        out = ShavingSelectionResult{};
         return N4M_ERR_OUT_OF_MEMORY;
-    } catch (...) {
-        ctx.set_error("unexpected exception while running shaving selection");
-        out = ShavingSelectionResult{};
-        return N4M_ERR_INTERNAL;
     }
 }
 

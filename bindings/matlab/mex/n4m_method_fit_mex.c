@@ -1056,12 +1056,16 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
             out = pack_result(mr, dm, NULL, i64, sc);
         }
     } else if (strcmp(algo, "spa_select") == 0) {
-        int top_k = get_int_field(params, "top_k", 10);
-        st = n4m_feature_selection_spa_select(ctx, cfg, &Xv, &Yv, top_k, &mr);
+        /* Leave-one-out cross-validation (no validation set). */
+        st = n4m_feature_selection_spa_select_v2(
+            ctx, &Xv, &Yv, NULL, NULL, get_int_field(params, "m_min", 1),
+            get_int_field(params, "m_max", 0), get_int_field(params, "autoscaling", 0),
+            get_int_field(params, "elimination", 1), &mr);
         if (st == N4M_OK) {
-            static const char *i64[] = {"selected_indices", NULL};
-            static const char *sc[] = {"best_rmse", NULL};
-            out = pack_result(mr, NULL, NULL, i64, sc);
+            static const char *dm[] = {"press_scree", NULL};
+            static const char *i64[] = {"selected_indices", "phase2_indices", NULL};
+            static const char *sc[] = {"press_critical", "n_selected", NULL};
+            out = pack_result(mr, dm, NULL, i64, sc);
         }
     } else if (strcmp(algo, "cars_select") == 0) {
         /* pretreatment 0 center / 1 autoscaling; lv_rule 0 one-SD / 1 minimum;
@@ -1212,18 +1216,19 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
             out = pack_result(mr, dm, NULL, i64, sc);
         }
     } else if (strcmp(algo, "shaving_select") == 0) {
-        int ns = get_int_field(params, "n_steps", 10);
-        int mf = get_int_field(params, "min_features", 5);
-        double sf = get_scalar_field(params, "shave_fraction", 0.1);
-        { n4m_validation_plan_t *_plan = make_default_plan(n, 3);
-            if (!_plan) throw_status(N4M_ERR_OUT_OF_MEMORY, "shaving_select", ctx, cfg, X, Y);
-            st = n4m_feature_selection_shaving_select(ctx, cfg, &Xv, &Yv, _plan, ns, mf, sf, &mr);
-            n4m_validation_plan_destroy(_plan);
-        }
+        int method = get_int_field(params, "method", 0);
+        double prop = get_scalar_field(params, "prop", 0.2);
+        double min_left = get_scalar_field(params, "min_left", 2.0);
+        int comp_type = get_int_field(params, "comp_type", 0);
+        int segments = get_int_field(params, "n_segments", 10);
+        uint64_t seed = get_u64_field(params, "seed", 0);
+        st = n4m_feature_selection_shaving_select_v2(ctx, &Xv, &Yv, n_components, method, prop,
+                                                     min_left, comp_type, segments, seed, &mr);
         if (st == N4M_OK) {
+            static const char *dm[] = {"rmse_by_step", "retained_counts", NULL};
             static const char *i64[] = {"selected_indices", NULL};
-            static const char *sc[] = {"best_rmse", NULL};
-            out = pack_result(mr, NULL, NULL, i64, sc);
+            static const char *sc[] = {"best_rmse", "best_step", NULL};
+            out = pack_result(mr, dm, NULL, i64, sc);
         }
     } else if (strcmp(algo, "bve_select") == 0) {
         double ratio = get_scalar_field(params, "ratio", 0.75);
@@ -1242,12 +1247,10 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
             throw_status(N4M_ERR_INVALID_ARGUMENT,
                           "t2_select requires params.alpha_thresholds",
                           ctx, cfg, X, Y);
-        int ms = get_int_field(params, "min_selected", 1);
-        { n4m_validation_plan_t *_plan = make_default_plan(n, 3);
-            if (!_plan) throw_status(N4M_ERR_OUT_OF_MEMORY, "t2_select", ctx, cfg, X, Y);
-            st = n4m_feature_selection_t2_select(ctx, cfg, &Xv, &Yv, _plan, thr, nt, ms, &mr);
-            n4m_validation_plan_destroy(_plan);
-        }
+        double ratio = get_scalar_field(params, "ratio", 0.75);
+        uint64_t seed = get_u64_field(params, "seed", 0);
+        st = n4m_feature_selection_t2_select_v2(ctx, &Xv, &Yv, n_components, thr, nt, ratio, seed,
+                                                &mr);
         if (st == N4M_OK) {
             static const char *i64[] = {"selected_indices", NULL};
             static const char *sc[] = {"best_rmse", NULL};
@@ -1264,13 +1267,11 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
         }
     } else if (strcmp(algo, "wvc_threshold_select") == 0) {
         int norm = get_int_field(params, "normalize", 1);
-        double thr = get_scalar_field(params, "threshold", 0.0);
-        double tf = get_scalar_field(params, "threshold_factor", 1.0);
-        int ms = get_int_field(params, "min_selected", 1);
-        st = n4m_feature_selection_wvc_threshold_select(ctx, &Xv, &Yv, n_components, norm,
-                                        thr, tf, ms, &mr);
+        double thr = get_scalar_field(params, "threshold", 0.5);
+        st = n4m_feature_selection_wvc_threshold_select_v2(ctx, &Xv, &Yv, n_components, norm,
+                                                           thr, &mr);
         if (st == N4M_OK) {
-            static const char *dm[] = {"scores", NULL};
+            static const char *dm[] = {"final_scores", NULL};
             static const char *i64[] = {"selected_indices", NULL};
             out = pack_result(mr, dm, NULL, i64, NULL);
         }
@@ -1302,11 +1303,11 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
             out = pack_result(mr, NULL, NULL, i64, sc);
         }
     } else if (strcmp(algo, "bipls_select") == 0) {
-        int iw = get_int_field(params, "interval_width", 10);
+        int ni = get_int_field(params, "n_intervals", 10);
         int mi = get_int_field(params, "min_intervals", 1);
         { n4m_validation_plan_t *_plan = make_default_plan(n, 3);
             if (!_plan) throw_status(N4M_ERR_OUT_OF_MEMORY, "bipls_select", ctx, cfg, X, Y);
-            st = n4m_feature_selection_bipls_select(ctx, cfg, &Xv, &Yv, _plan, iw, mi, &mr);
+            st = n4m_feature_selection_bipls_select_v2(ctx, cfg, &Xv, &Yv, _plan, ni, mi, &mr);
             n4m_validation_plan_destroy(_plan);
         }
         if (st == N4M_OK) {
@@ -1401,14 +1402,15 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
             out = pack_result(mr, dm, NULL, i64, sc);
         }
     } else if (strcmp(algo, "vip_spa_select") == 0) {
-        double vt = get_scalar_field(params, "vip_threshold", 0.3);
-        int tk = get_int_field(params, "top_k", 10);
-        st = n4m_feature_selection_vip_spa_select(ctx, cfg, &Xv, &Yv, vt, tk, &mr);
+        st = n4m_feature_selection_vip_spa_select_v2(
+            ctx, &Xv, &Yv, NULL, NULL, n_components,
+            get_scalar_field(params, "vip_threshold", 1.0), get_int_field(params, "m_min", 1),
+            get_int_field(params, "m_max", 0), get_int_field(params, "autoscaling", 0),
+            get_int_field(params, "elimination", 1), &mr);
         if (st == N4M_OK) {
-            static const char *dm[] = {"vip_scores", "vip_mask",
-                                          "selection_scores", NULL};
-            static const char *i64[] = {"selected_indices", NULL};
-            static const char *sc[] = {"n_selected", "vip_threshold", NULL};
+            static const char *dm[] = {"vip_scores", "vip_mask", "press_scree", NULL};
+            static const char *i64[] = {"selected_indices", "phase2_indices", NULL};
+            static const char *sc[] = {"press_critical", "n_selected", "vip_threshold", NULL};
             out = pack_result(mr, dm, NULL, i64, sc);
         }
     }

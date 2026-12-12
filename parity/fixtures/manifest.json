@@ -40,11 +40,6 @@
       "path": "synthetic_aom_strict_operators_v1.json",
       "sha256": "5507b1886093234f9940b66e3e8af9618e1e654dbfe3c3b6ba967b712deb14d6"
     },
-    "synthetic_bipls_backward_intervals_v1": {
-      "bytes": 12146,
-      "path": "synthetic_bipls_backward_intervals_v1.json",
-      "sha256": "1e757c77a5ed8681af28a8e992a221f3dc12f4a059e563e62c50a45829f61bbc"
-    },
     "synthetic_bve_pls_backward_v1": {
       "bytes": 11485,
       "path": "synthetic_bve_pls_backward_v1.json",
@@ -364,11 +359,6 @@
       "bytes": 5251,
       "path": "synthetic_simpls_tiny_pls1_v1.json",
       "sha256": "0965802da213e45bfdab5c47eb4fe57de6f87f78ab9686f07a35a62a610c6ece"
-    },
-    "synthetic_sipls_interval_combinations_v1": {
-      "bytes": 15493,
-      "path": "synthetic_sipls_interval_combinations_v1.json",
-      "sha256": "0f8608aa626c6c3a18ecbbf07c6903709dc9ce5304bb280bf8f7f7ef156e5f68"
     },
     "synthetic_small_pls1_v1": {
       "bytes": 40765,

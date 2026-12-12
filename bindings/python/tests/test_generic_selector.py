@@ -12,7 +12,7 @@ import pytest
 from n4m.feature_selection import SELECTOR_METHODS, Selector
 
 CASES = {
-    "spa_select": {"top_k": 5},
+    "spa_select": {"m_max": 5},
     "wvc_select": {"top_k": 5, "normalize": False},
     "stability_select": {"top_k": 5},
     "interval_select": {"interval_width": 3, "step": 1},
@@ -36,10 +36,10 @@ CASES = {
     },
     "pso_select": {"n_swarm": 8, "n_iterations": 5, "seed": 7},
     "vissa_select": {"n_folds": 3, "n_submodels": 50, "ratio": 0.2, "seed": 7},
-    "shaving_select": {"n_steps": 3, "min_features": 3},
+    "shaving_select": {"method": 1, "prop": 0.3, "min_left": 3.0, "n_segments": 4, "seed": 7},
     "bve_select": {"ratio": 0.75, "seed": 7},
-    "t2_select": {"alpha_thresholds": [0.1, 0.3, 0.5], "min_selected": 2},
-    "wvc_threshold_select": {"normalize": True, "threshold": 0.1, "min_selected": 2},
+    "t2_select": {"alpha_thresholds": [0.1, 0.3, 0.5], "ratio": 0.75, "seed": 7},
+    "wvc_threshold_select": {"normalize": True, "threshold": 0.3},
     "emcuve_select": {
         "noise_features": 12,
         "noise_seed": 7,
@@ -51,7 +51,7 @@ CASES = {
         "randomization_seed": 7,
         "alpha": 0.5,
     },
-    "bipls_select": {"interval_width": 3, "min_intervals": 1},
+    "bipls_select": {"n_intervals": 4, "min_intervals": 1},
     "sipls_select": {"interval_width": 3, "combination_size": 2},
     "rep_select": {"n_repeats": 2, "seed": 7},
     "ipw_select": {"n_iterations": 3, "seed": 7},
@@ -64,7 +64,7 @@ CASES = {
         "top_k": 3,
         "seed": 7,
     },
-    "vip_spa_select": {"vip_threshold": 0.3, "top_k": 5},
+    "vip_spa_select": {"vip_threshold": 1.0},
 }
 
 
@@ -103,12 +103,12 @@ def test_generic_selector_native_fit_and_replay(
     "method,params,pattern",
     [
         ("ridge", {}, "unsupported"),
-        ("spa_select", {}, "requires explicit top_k"),
+        ("spa_select", {"m_min": 0}, "bounded positive integer"),
         ("ga_select", {"n_runs": 2}, "requires explicit seed"),
-        ("t2_select", {}, "requires explicit alpha_thresholds"),
+        ("t2_select", {}, "requires explicit seed"),
         ("wvc_select", {"top_k": 2, "normalize": 1}, "boolean"),
-        ("spa_select", {"top_k": 13}, "exceeds input width"),
-        ("spa_select", {"top_k": 2, "unknown": 1}, "unsupported"),
+        ("spa_select", {"autoscaling": 1}, "boolean"),
+        ("spa_select", {"m_max": 2, "unknown": 1}, "unsupported"),
     ],
 )
 def test_generic_selector_refuses_nonportable_params(

@@ -38,6 +38,8 @@ EXPLICIT_PARAMS = {
     "mode_j": 3,
     "mode_k": 4,
     "top_k": 4,
+    # biPLS: four intervals of three columns hold the default two components.
+    "n_intervals": 4,
     "thresholds": [0.05, 0.1, 0.3],
     "alpha_thresholds": [0.95, 0.99],
     "start": 2,

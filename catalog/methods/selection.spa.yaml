@@ -19,8 +19,21 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "SPA GUI (Araújo, Galvão et al.)"
+      version: "gui_spa.zip previous version, SHA-256 pinned"
+      function: "spa.m, GNU Octave 10.3 with statistics 1.7.7"
+      doi_or_url: "https://www.ele.ita.br/~kawakami/spa/"
   tolerances: []
+  profiles:
+    - id: "authors_spa_m_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "The authors' spa.m, projections_qr.m and validation.m (gui_spa.zip, SHA-256 pinned, read locally because the archive carries no license) run unchanged in GNU Octave 10.3."
+      scenario: "All 31 seeded band designs of the selector lane, two profiles each: leave-one-out without autoscaling, and a validation fold with autoscaling, both with the elimination phase."
+      output: "Selected variables, projection chains, PRESS by start and length, phase-2 support, elimination PRESS scree and critical PRESS."
+      metric: "Selected variables and chains equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
+      test: "benchmarks/cross_binding/tests/test_selector_spa_published.py:test_spa_primary"
 bench:
   bench_id: "selection.spa"
   registry_entry: null

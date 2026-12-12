@@ -1128,12 +1128,17 @@ static SEXP dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
 
     /* ---------------- Selectors ---------------- */
     else if (strcmp(algo, "spa_select") == 0) {
-        int tk = get_int(params, "top_k", 10);
-        st = n4m_feature_selection_spa_select(ctx, cfg, &Xv, &Yv, tk, &mr);
+        /* Leave-one-out cross-validation (no validation set). */
+        st = n4m_feature_selection_spa_select_v2(ctx, &Xv, &Yv, NULL, NULL,
+                                                 get_int(params, "m_min", 1),
+                                                 get_int(params, "m_max", 0),
+                                                 get_int(params, "autoscaling", 0),
+                                                 get_int(params, "elimination", 1), &mr);
         if (st == N4M_OK) {
-            static const char* i64[] = {"selected_indices", NULL};
-            static const char* sc[] = {"best_rmse", NULL};
-            out = pack_result(mr, NULL, NULL, i64, sc);
+            static const char* dm[] = {"press_scree", NULL};
+            static const char* i64[] = {"selected_indices", "phase2_indices", NULL};
+            static const char* sc[] = {"press_critical", "n_selected", NULL};
+            out = pack_result(mr, dm, NULL, i64, sc);
         }
     } else if (strcmp(algo, "wvc_select") == 0) {
         int tk = get_int(params, "top_k", 10);
@@ -1146,12 +1151,11 @@ static SEXP dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
         }
     } else if (strcmp(algo, "wvc_threshold_select") == 0) {
         int norm = get_int(params, "normalize", 1);
-        double thr = get_double(params, "threshold", 0.0);
-        double tf = get_double(params, "threshold_factor", 1.0);
-        int ms = get_int(params, "min_selected", 1);
-        st = n4m_feature_selection_wvc_threshold_select(ctx, &Xv, &Yv, n_components, norm, thr, tf, ms, &mr);
+        double thr = get_double(params, "threshold", 0.5);
+        st = n4m_feature_selection_wvc_threshold_select_v2(ctx, &Xv, &Yv, n_components, norm, thr,
+                                                           &mr);
         if (st == N4M_OK) {
-            static const char* dm[] = {"scores", NULL};
+            static const char* dm[] = {"final_scores", NULL};
             static const char* i64[] = {"selected_indices", NULL};
             out = pack_result(mr, dm, NULL, i64, NULL);
         }
@@ -1166,13 +1170,16 @@ static SEXP dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
             out = pack_result(mr, NULL, NULL, i64, sc);
         }
     } else if (strcmp(algo, "vip_spa_select") == 0) {
-        double vt = get_double(params, "vip_threshold", 0.3);
-        int tk = get_int(params, "top_k", 10);
-        st = n4m_feature_selection_vip_spa_select(ctx, cfg, &Xv, &Yv, vt, tk, &mr);
+        st = n4m_feature_selection_vip_spa_select_v2(ctx, &Xv, &Yv, NULL, NULL, n_components,
+                                                     get_double(params, "vip_threshold", 1.0),
+                                                     get_int(params, "m_min", 1),
+                                                     get_int(params, "m_max", 0),
+                                                     get_int(params, "autoscaling", 0),
+                                                     get_int(params, "elimination", 1), &mr);
         if (st == N4M_OK) {
-            static const char* dm[] = {"vip_scores", "vip_mask", "selection_scores", NULL};
-            static const char* i64[] = {"selected_indices", NULL};
-            static const char* sc[] = {"n_selected", "vip_threshold", NULL};
+            static const char* dm[] = {"vip_scores", "vip_mask", "press_scree", NULL};
+            static const char* i64[] = {"selected_indices", "phase2_indices", NULL};
+            static const char* sc[] = {"press_critical", "n_selected", "vip_threshold", NULL};
             out = pack_result(mr, dm, NULL, i64, sc);
         }
     }
@@ -1280,11 +1287,14 @@ static SEXP dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
                           get_u64(params, "seed", 0), &mr),
         NULL, NULL, SEL_IDX,
         VISSA_SC)
-    DISPATCH_PLAN_SELECT("shaving_select",
-        n4m_feature_selection_shaving_select(ctx, cfg, &Xv, &Yv, _plan,
-                            get_int(params, "n_steps", 10),
-                            get_int(params, "min_features", 5),
-                            get_double(params, "shave_fraction", 0.1), &mr),
+    DISPATCH_SELECT("shaving_select",
+        n4m_feature_selection_shaving_select_v2(ctx, &Xv, &Yv, n_components,
+                            get_int(params, "method", 0),
+                            get_double(params, "prop", 0.2),
+                            get_double(params, "min_left", 2.0),
+                            get_int(params, "comp_type", 0),
+                            get_int(params, "n_segments", 10),
+                            get_u64(params, "seed", 0), &mr),
         NULL, NULL, SEL_IDX,
         SEL_RMSE)
     DISPATCH_SELECT("bve_select",
@@ -1304,8 +1314,8 @@ static SEXP dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
         EMCUVE_DMAT, NULL, SEL_IDX,
         NULL)
     DISPATCH_PLAN_SELECT("bipls_select",
-        n4m_feature_selection_bipls_select(ctx, cfg, &Xv, &Yv, _plan,
-                          get_int(params, "interval_width", 10),
+        n4m_feature_selection_bipls_select_v2(ctx, cfg, &Xv, &Yv, _plan,
+                          get_int(params, "n_intervals", 10),
                           get_int(params, "min_intervals", 1), &mr),
         NULL, NULL, SEL_IDX,
         SEL_RMSE)
@@ -1354,12 +1364,10 @@ static SEXP dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
         SEXP thr = get_list_element(params, "alpha_thresholds");
         if (thr == R_NilValue || TYPEOF(thr) != REALSXP)
             cleanup_err(ctx, cfg, "t2_select requires numeric params$alpha_thresholds");
-        int ms = get_int(params, "min_selected", n_components);
-        n4m_validation_plan_t* _plan = make_default_plan(n, 3);
-        if (!_plan) cleanup_err(ctx, cfg, "t2_select plan creation failed");
-        st = n4m_feature_selection_t2_select(ctx, cfg, &Xv, &Yv, _plan,
-                            REAL(thr), Rf_length(thr), ms, &mr);
-        n4m_validation_plan_destroy(_plan);
+        st = n4m_feature_selection_t2_select_v2(ctx, &Xv, &Yv, n_components,
+                            REAL(thr), Rf_length(thr),
+                            get_double(params, "ratio", 0.75),
+                            get_u64(params, "seed", 0), &mr);
         if (st == N4M_OK) {
             static const char* i64[] = {"selected_indices", NULL};
             static const char* sc[] = {"best_rmse", NULL};

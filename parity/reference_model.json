@@ -3143,23 +3143,25 @@
   "selection.bipls": {
    "stochastic": false,
    "primary": {
-    "id": "r-pls-simpls-fit-backwardplsreference",
-    "language": "R",
-    "implementation": "pls::simpls.fit (_BackwardPlsReference)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "matlab-itoolbox-bipls",
+    "language": "GNU Octave",
+    "implementation": "iToolbox bipls.m",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "provenance": "Nørgaard's iToolbox bipls.m (github.com/ucph-chemometrics/iToolbox at 6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba, files pinned by SHA-256, not redistributed: no license), GNU Octave 10.3"
    },
    "secondaries": [
     {
      "id": "r-mdatools-bipls",
      "language": "R",
-     "implementation": "mdatools · bipls",
+     "implementation": "mdatools 0.15.0 ipls(method = 'backward')",
      "match": [
-      "mdatools · bipls"
+      "mdatools · bipls",
+      "mdatools::ipls(backward) (secondary)"
      ],
      "evidence": "campaign",
      "status": "known-divergence",
-     "divergence": "The stock package uses its own variable-selection policy.",
+     "divergence": "mdatools ipls(method = 'backward') chooses each model's component count with its own rule and returns the model before the first RMSECV increase, never the full model, whereas bipls.m scores every model at its first local RMSECV minimum and reports the whole elimination path, from which the lowest RMSECV, full model included, is selected.",
      "draws": "deterministic"
     }
    ]
@@ -3294,24 +3296,39 @@
   "selection.interval_select": {
    "stochastic": false,
    "primary": {
-    "id": "r-pls-simpls-fit-fixedwindowplsreference",
-    "language": "R",
-    "implementation": "pls::simpls.fit (_FixedWindowPlsReference)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "matlab-itoolbox-ipls",
+    "language": "GNU Octave",
+    "implementation": "iToolbox ipls.m",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "provenance": "Nørgaard's iToolbox ipls.m (github.com/ucph-chemometrics/iToolbox at 6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba, files pinned by SHA-256, not redistributed: no license), GNU Octave 10.3"
    },
    "secondaries": [
     {
      "id": "r-mdatools-ipls",
      "language": "R",
-     "implementation": "mdatools::ipls",
+     "implementation": "mdatools 0.15.0 ipls(method = 'forward')",
      "match": [
-      "mdatools::ipls"
+      "mdatools::ipls",
+      "mdatools::ipls(forward) (secondary)"
      ],
      "evidence": "campaign",
      "status": "known-divergence",
-     "divergence": "Stock mdatools forward iPLS validates with three Venetian-blinds segments and can return a union of several windows. The canonical R pls procedure scans equal-width windows on contiguous folds and ret",
+     "divergence": "mdatools ipls(method = 'forward') chooses the component count of each window with its own rule and adds windows by forward search, whereas the native role, like ipls.m read at a fixed component count, scores each window alone at n_components.",
      "draws": "deterministic"
+    },
+    {
+     "id": "r-pls-simpls-fit-fixedwindowplsreference",
+     "language": "R",
+     "implementation": "pls::simpls.fit (_FixedWindowPlsReference)",
+     "match": [
+      "pls::simpls.fit (_FixedWindowPlsReference)"
+     ],
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
+     "domain": "Single response, the registry window scan: the R pls SIMPLS harness on the same contiguous folds selects the same window (8/8 archived exact masks).",
+     "draws": "deterministic",
+     "note": "pls 2.8-5 simpls.fit composed into a window scan; the former primary, replaced by the authors' ipls.m."
     }
    ]
   },
@@ -3478,58 +3495,61 @@
   "selection.shaving": {
    "stochastic": false,
    "primary": {
-    "id": "r-pls-simpls-fit-shavingplsreference",
+    "id": "r-plsvarsel-shaving",
     "language": "R",
-    "implementation": "pls::simpls.fit (_ShavingPlsReference)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "implementation": "plsVarSel 0.10.0 shaving",
+    "basis": "established-package",
+    "draws": "injection-required",
+    "provenance": "R plsVarSel 0.10.0 (Liland, Mehmood, Sæbø) on pls 2.8-5, R 4.3.3: shaving, its random cross-validation segments (base::sample) recorded and injected"
    },
-   "secondaries": [
-    {
-     "id": "r-plsvarsel-shaving",
-     "language": "R",
-     "implementation": "plsVarSel · shaving",
-     "match": [
-      "plsVarSel · shaving"
-     ],
-     "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "The stock package uses its own variable-selection policy.",
-     "draws": "deterministic"
-    }
-   ]
+   "secondaries": []
   },
   "selection.sipls": {
    "stochastic": false,
    "primary": {
-    "id": "r-pls-simpls-fit-synergyplsreference",
-    "language": "R",
-    "implementation": "pls::simpls.fit (_SynergyPlsReference)",
-    "basis": "analytic-witness",
-    "draws": "deterministic"
+    "id": "matlab-itoolbox-sipls",
+    "language": "GNU Octave",
+    "implementation": "iToolbox sipls.m",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "provenance": "Nørgaard's iToolbox sipls.m (github.com/ucph-chemometrics/iToolbox at 6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba, files pinned by SHA-256, not redistributed: no license), GNU Octave 10.3"
    },
    "secondaries": []
   },
   "selection.spa": {
    "stochastic": false,
    "primary": {
-    "id": "r-pls-simpls-fit-spapathplsreference",
-    "language": "R",
-    "implementation": "pls::simpls.fit (_SpaPathPlsReference)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "octave-spa-gui",
+    "language": "GNU Octave",
+    "implementation": "spa.m (gui_spa)",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "provenance": "Araújo/Galvão spa.m, projections_qr.m and validation.m from gui_spa.zip (the previous version at https://www.ele.ita.br/~kawakami/spa/, files pinned by SHA-256, not redistributed: no license), GNU Octave 10.3 with statistics 1.7.7"
    },
    "secondaries": [
     {
      "id": "r-plsvarsel-spa",
      "language": "R",
-     "implementation": "plsVarSel · spa",
+     "implementation": "plsVarSel 0.10.0 spa_pls",
      "match": [
-      "plsVarSel · spa"
+      "plsVarSel · spa",
+      "plsVarSel::spa_pls"
      ],
      "evidence": "campaign",
      "status": "known-divergence",
-     "divergence": "The stock package uses its own variable-selection policy.",
+     "divergence": "plsVarSel spa_pls is sub-window permutation analysis, a different method sharing the acronym, not the successive projections algorithm of Araújo et al. (2001).",
+     "draws": "deterministic"
+    },
+    {
+     "id": "python-auswahl-spa",
+     "language": "Python",
+     "implementation": "auswahl 0.9.0 SPA",
+     "match": [
+      "auswahl::SPA"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "auswahl SPA scores fixed-length projection chains on raw X by PLS cross-validation; it has no MLR PRESS over the chain length and no elimination phase (Galvão et al. 2008).",
      "draws": "deterministic"
     }
    ]
@@ -3573,26 +3593,14 @@
   "selection.t2": {
    "stochastic": false,
    "primary": {
-    "id": "r-pls-simpls-fit-t2weightplsreference",
+    "id": "r-plsvarsel-t2",
     "language": "R",
-    "implementation": "pls::simpls.fit (_T2WeightPlsReference)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "implementation": "plsVarSel 0.10.0 T2_pls",
+    "basis": "established-package",
+    "draws": "injection-required",
+    "provenance": "R plsVarSel 0.10.0 (Liland, Mehmood, Sæbø) on pls 2.8-5, R 4.3.3: T2_pls, its random calibration/test split and segments (base::sample) recorded and injected"
    },
-   "secondaries": [
-    {
-     "id": "r-plsvarsel-t2",
-     "language": "R",
-     "implementation": "plsVarSel · t2",
-     "match": [
-      "plsVarSel · t2"
-     ],
-     "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "The stock package uses its own variable-selection policy.",
-     "draws": "deterministic"
-    }
-   ]
+   "secondaries": []
   },
   "selection.uve": {
    "stochastic": true,
@@ -3652,23 +3660,24 @@
   "selection.vip_spa": {
    "stochastic": false,
    "primary": {
-    "id": "r-pls-simpls-fit-vipspaplsreference",
-    "language": "R",
-    "implementation": "pls::simpls.fit (_VipSpaPlsReference)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "octave-spa-gui-vip",
+    "language": "R + GNU Octave",
+    "implementation": "plsVarSel 0.10.0 VIP + spa.m (gui_spa)",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "provenance": "R plsVarSel 0.10.0 VIP (pls 2.8-5 kernel PLS) for the VIP mask, then Araújo/Galvão spa.m, projections_qr.m and validation.m from gui_spa.zip (the previous version at https://www.ele.ita.br/~kawakami/spa/, files pinned by SHA-256, not redistributed: no license), GNU Octave 10.3 with statistics 1.7.7"
    },
    "secondaries": [
     {
      "id": "python-auswahl-vip-spa",
      "language": "Python",
-     "implementation": "auswahl::VIP_SPA",
+     "implementation": "auswahl 0.9.0 VIP_SPA",
      "match": [
       "auswahl::VIP_SPA"
      ],
      "evidence": "campaign",
      "status": "known-divergence",
-     "divergence": "Stock auswahl VIP_SPA masks the columns whose VIP score is not above a hard-coded 0.3 and runs its own successive-projections search over the rest, running its projection chain from every start column",
+     "divergence": "auswahl VIP_SPA masks the columns whose VIP is not above a hard-coded 0.3 and runs its fixed-length PLS-scored SPA; it cites no paper, and its SPA has no MLR PRESS over the chain length and no elimination.",
      "draws": "deterministic"
     }
    ]
@@ -3741,26 +3750,14 @@
   "selection.wvc_threshold": {
    "stochastic": false,
    "primary": {
-    "id": "r-pls-oscorespls-fit-wvcscoresplsreference",
+    "id": "r-plsvarsel-wvc-threshold",
     "language": "R",
-    "implementation": "pls::oscorespls.fit (_WvcScoresPlsReference)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "implementation": "plsVarSel 0.10.0 WVC_pls(threshold)",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "provenance": "R plsVarSel 0.10.0 (Liland, Mehmood, Sæbø) on pls 2.8-5, R 4.3.3: WVC_pls with a threshold, applied to the weights before deflation"
    },
-   "secondaries": [
-    {
-     "id": "r-plsvarsel-wvc-threshold",
-     "language": "R",
-     "implementation": "plsVarSel · wvc_threshold",
-     "match": [
-      "plsVarSel · wvc_threshold"
-     ],
-     "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "The stock package uses its own variable-selection policy.",
-     "draws": "deterministic"
-    }
-   ]
+   "secondaries": []
   },
   "splitters.binned_strat_group_kfold": {
    "stochastic": true,

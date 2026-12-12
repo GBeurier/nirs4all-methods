@@ -10,43 +10,11 @@
 #include <numeric>
 #include <vector>
 
-#include "core/cross_validation.hpp"
+#include "core/itoolbox_pls.hpp"
 #include "core/common/matrix_view.hpp"
 #include "core/common/status.hpp"
 
 namespace {
-
-[[nodiscard]] std::size_t idx(std::size_t row, std::size_t cols, std::size_t col) noexcept {
-    return row * cols + col;
-}
-
-[[nodiscard]] double read_value(const n4m_matrix_view_t& view,
-                                std::size_t row,
-                                std::size_t col) noexcept {
-    const std::int64_t off =
-        static_cast<std::int64_t>(row) * view.row_stride +
-        static_cast<std::int64_t>(col) * view.col_stride;
-    const auto uoff = static_cast<std::size_t>(off);
-    if (view.dtype == N4M_DTYPE_F64) {
-        const auto* ptr = static_cast<const double*>(view.data);
-        return ptr[uoff];
-    }
-    const auto* ptr = static_cast<const float*>(view.data);
-    return static_cast<double>(ptr[uoff]);
-}
-
-[[nodiscard]] n4m_matrix_view_t rowmajor_f64_view(std::vector<double>& values,
-                                                  std::int64_t rows,
-                                                  std::int64_t cols) noexcept {
-    n4m_matrix_view_t view{};
-    view.data = values.data();
-    view.rows = rows;
-    view.cols = cols;
-    view.row_stride = cols > 0 ? cols : 1;
-    view.col_stride = 1;
-    view.dtype = N4M_DTYPE_F64;
-    return view;
-}
 
 [[nodiscard]] n4m_status_t validate_float_view(::n4m::core::Context& ctx,
                                                const n4m_matrix_view_t& view,
@@ -174,64 +142,6 @@ namespace {
     return N4M_OK;
 }
 
-[[nodiscard]] n4m_status_t copy_active_columns(::n4m::core::Context& ctx,
-                                               const n4m_matrix_view_t& X,
-                                               const std::vector<std::int64_t>& intervals,
-                                               const std::vector<std::int64_t>& active,
-                                               std::vector<double>& out,
-                                               std::int64_t& out_cols) {
-    const std::size_t rows = static_cast<std::size_t>(X.rows);
-    const std::size_t cols = active_column_count(intervals, active);
-    if (cols == 0U) {
-        ctx.set_error("siPLS active interval combination is empty");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (cols > static_cast<std::size_t>(std::numeric_limits<std::int64_t>::max()) ||
-        rows > std::numeric_limits<std::size_t>::max() / cols) {
-        ctx.set_error("siPLS active matrix shape is too large");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    out.assign(rows * cols, 0.0);
-    for (std::size_t row = 0; row < rows; ++row) {
-        std::size_t dest_col = 0;
-        for (const std::int64_t interval_index : active) {
-            const std::size_t offset = static_cast<std::size_t>(2 * interval_index);
-            const std::size_t start = static_cast<std::size_t>(intervals[offset]);
-            const std::size_t length = static_cast<std::size_t>(intervals[offset + 1U]);
-            for (std::size_t local_col = 0; local_col < length; ++local_col) {
-                out[idx(row, cols, dest_col)] = read_value(X, row, start + local_col);
-                ++dest_col;
-            }
-        }
-    }
-    out_cols = static_cast<std::int64_t>(cols);
-    return N4M_OK;
-}
-
-[[nodiscard]] n4m_status_t cv_rmse(::n4m::core::Context& ctx,
-                                   const ::n4m::core::Config& cfg,
-                                   const n4m_matrix_view_t& X,
-                                   const n4m_matrix_view_t& Y,
-                                   const ::n4m::core::ValidationPlan& plan,
-                                   const std::vector<std::int64_t>& intervals,
-                                   const std::vector<std::int64_t>& active,
-                                   double& rmse) {
-    std::vector<double> active_x;
-    std::int64_t active_cols = 0;
-    n4m_status_t status = copy_active_columns(ctx, X, intervals, active, active_x, active_cols);
-    if (status != N4M_OK) {
-        return status;
-    }
-    n4m_matrix_view_t active_x_view = rowmajor_f64_view(active_x, X.rows, active_cols);
-    ::n4m::core::CrossValidationResult cv{};
-    status = ::n4m::core::cross_validate_regression(ctx, cfg, active_x_view, Y, plan, cv);
-    if (status != N4M_OK) {
-        return status;
-    }
-    rmse = cv.metrics.rmse;
-    return N4M_OK;
-}
-
 [[nodiscard]] bool advance_combination(std::vector<std::int64_t>& combination,
                                        std::int64_t n_intervals) noexcept {
     const auto k = static_cast<std::int64_t>(combination.size());
@@ -246,21 +156,6 @@ namespace {
         }
     }
     return false;
-}
-
-[[nodiscard]] std::vector<std::int64_t> selected_features(
-    const std::vector<std::int64_t>& intervals,
-    const std::vector<std::int64_t>& active) {
-    std::vector<std::int64_t> features;
-    for (const std::int64_t interval_index : active) {
-        const std::size_t offset = static_cast<std::size_t>(2 * interval_index);
-        const std::int64_t start = intervals[offset];
-        const std::int64_t length = intervals[offset + 1U];
-        for (std::int64_t feature = start; feature < start + length; ++feature) {
-            features.push_back(feature);
-        }
-    }
-    return features;
 }
 
 }  // namespace
@@ -290,6 +185,22 @@ n4m_status_t select_by_sipls(Context& ctx,
             return status;
         }
 
+        selpls::Matrix x, y;
+        status = selpls::read_dense(ctx, X, "X", x);
+        if (status != N4M_OK) return status;
+        status = selpls::read_dense(ctx, Y, "Y", y);
+        if (status != N4M_OK) return status;
+        std::vector<std::vector<std::int64_t>> segments;
+        status = itoolbox::plan_segments(ctx, plan, x.rows, segments);
+        if (status != N4M_OK) return status;
+        const std::int64_t lv = cfg.n_components;
+        for (const auto& test : segments) {
+            if (x.rows - static_cast<std::int64_t>(test.size()) <= lv) {
+                ctx.set_error("every calibration segment needs more rows than n_components");
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
+        }
+
         const std::int64_t n_intervals = static_cast<std::int64_t>(intervals.size() / 2U);
         std::vector<std::int64_t> combination(static_cast<std::size_t>(combination_size), 0);
         std::iota(combination.begin(), combination.end(), static_cast<std::int64_t>(0));
@@ -298,12 +209,13 @@ n4m_status_t select_by_sipls(Context& ctx,
         std::int32_t combination_index = 0;
 
         for (;;) {
-            double rmse = 0.0;
-            status = cv_rmse(ctx, cfg, X, Y, plan, intervals, combination, rmse);
-            if (status != N4M_OK) {
-                out = SiplsSelectionResult{};
-                return status;
-            }
+            // sipls scores each model at the first local minimum of its RMSECV.
+            const itoolbox::FirstMinimum fit = itoolbox::first_local_minimum(
+                itoolbox::pls_val_rmse(
+                    selpls::select_columns(x, itoolbox::interval_columns(intervals, combination)),
+                    y, lv, segments));
+            const double rmse = fit.rmse;
+            out.components_by_combination.push_back(fit.components);
 
             out.candidate_interval_indices.insert(out.candidate_interval_indices.end(),
                                                   combination.begin(),
@@ -328,7 +240,7 @@ n4m_status_t select_by_sipls(Context& ctx,
 
         out.intervals = std::move(intervals);
         out.selected_interval_indices = best_combination;
-        out.selected_feature_indices = selected_features(out.intervals, best_combination);
+        out.selected_feature_indices = itoolbox::interval_columns(out.intervals, best_combination);
         out.n_intervals = static_cast<std::int32_t>(out.intervals.size() / 2U);
         out.interval_width = interval_width;
         out.combination_size = combination_size;

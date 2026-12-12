@@ -3,17 +3,9 @@
 \name{wvc_threshold_select}
 \alias{wvc_threshold_select}
 \alias{n4m_feature_select_wvc_threshold}
-\title{WVC-threshold selector.}
+\title{WVC-threshold - thresholded WVC-PLS (R plsVarSel WVC_pls with threshold).}
 \usage{
-wvc_threshold_select(
-  X,
-  Y,
-  n_components,
-  normalize = TRUE,
-  threshold = 0,
-  threshold_factor = 1,
-  min_selected = 1L
-)
+wvc_threshold_select(X, Y, n_components = 2L, normalize = TRUE, threshold = 0.5)
 }
 \arguments{
 \item{X}{Numeric matrix of predictors (rows = samples, cols = features).}
@@ -22,14 +14,14 @@ wvc_threshold_select(
 
 \item{n_components}{Integer. Number of latent components.}
 
-\item{normalize}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{normalize}{Logical. Divide each WVC column by its maximum.}
 
-\item{threshold}{Numeric. Convergence / pruning threshold.}
-
-\item{threshold_factor}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
-
-\item{min_selected}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{threshold}{Numeric. Loading weights whose WVC is below it are set to zero.}
+}
+\value{
+A named list of the native result entries; \code{selected_indices}
+  (1-based) is the selection.
 }
 \description{
-WVC-threshold selector.
+WVC-threshold - thresholded WVC-PLS (R plsVarSel WVC_pls with threshold).
 }

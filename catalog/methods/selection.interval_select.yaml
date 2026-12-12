@@ -13,9 +13,21 @@ headers:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "iToolbox (Nørgaard)"
+      version: "ucph-chemometrics/iToolbox 6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba, SHA-256 pinned"
+      function: "ipls.m, GNU Octave 10.3"
+      doi_or_url: "https://github.com/ucph-chemometrics/iToolbox"
   tolerances: []
   profiles:
+    - id: "itoolbox_ipls_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "Nørgaard's published iToolbox ipls.m (commit 6ee2d3f0, files pinned by SHA-256, read locally because the repository carries no license) in GNU Octave 10.3, mean-centred X, manual contiguous segments."
+      scenario: "All 31 seeded band designs of the selector lane, two profiles each: 1 or 2 fixed components, 3 or 4 contiguous folds, windows of 5 or 8 columns at a step equal to the component count, passed to ipls.m as manual interval limits."
+      output: "Selected variables, RMSECV of every window at the fixed component count, best RMSECV, window start and index."
+      metric: "Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
+      test: "benchmarks/cross_binding/tests/test_selector_itoolbox_published.py:test_itoolbox_primary"
     - id: "live_exhaustive_oracle_v1"
       operation: "select"
       kind: "independent_reference"
@@ -33,9 +45,9 @@ bindings: {}
 publications:
   - "Nørgaard, L., Saudland, A., Wagner, J., Nielsen, J. P., Munck, L. & Engelsen, S. B. (2000). *Interval Partial Least-Squares Regression (iPLS): A Comparative Chemometric Study with an Example from Near-Infrared Spectroscopy*. Applied Spectroscopy 54(3), 413–419. DOI [10.1366/0003702001949500](https://doi.org/10.1366/0003702001949500)."
 notes: |
-  Score every complete contiguous window of `interval_width` columns at the specified `interval_step`. Return the first window with the lowest pooled held-out RMSE. The native role fits a fixed number of centred, unscaled SIMPLS components within each calibration fold.
+  Score every complete contiguous window of `interval_width` columns at the specified `interval_step`. Return the first window with the lowest pooled held-out RMSE. The native role fits a fixed number of centred, unscaled SIMPLS components within each calibration fold. This is iPLS (Nørgaard et al. 2000) read at a fixed component count, the locked mode of iToolbox `iplsplot`.
 
-  The current primary is R `pls` 2.8-5 (`_FixedWindowPlsReference`, 8/8 archived exact masks). R `mdatools::ipls(method = 'forward')` 0.15.0 remains a known-divergence secondary. Explicit window limits, matched contiguous folds and one forward iteration gave **PRIMARY FAIL** because the package can select fewer components per window. The catalog also retains the independent exhaustive window profile. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+  The primary is the authors' iToolbox `ipls.m` in GNU Octave 10.3, files pinned by SHA-256 and never redistributed, called with the native windows as manual intervals and read at `n_components`: all 62 lane cases match exact supports and every trace within atol 1e-12 + rtol 1e-10. The domain is a single response: `ipls.m` autoscales Y, which changes PLS2 fits but not PLS1. R `mdatools::ipls(method = 'forward')` 0.15.0 is a known-divergence secondary: it chooses the component count of each window and adds windows by forward search. The catalog also retains the independent exhaustive window profile. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 c_surface: "none"
 estimator:
   kind: "estimator"

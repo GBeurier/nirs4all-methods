@@ -19,8 +19,21 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "plsVarSel + SPA GUI (Araújo, Galvão et al.)"
+      version: "plsVarSel 0.10.0 VIP; gui_spa.zip previous version, SHA-256 pinned"
+      function: "VIP, then spa.m in GNU Octave 10.3"
+      doi_or_url: "https://www.ele.ita.br/~kawakami/spa/"
   tolerances: []
+  profiles:
+    - id: "plsvarsel_vip_authors_spa_m_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "R plsVarSel 0.10.0 VIP (pls 2.8-5 kernel PLS) on the calibration rows, then the authors' spa.m (gui_spa.zip, SHA-256 pinned, not redistributed) in GNU Octave 10.3 on the VIP-selected columns."
+      scenario: "All 31 seeded band designs of the selector lane, two profiles each: one and two PLS components, leave-one-out and a validation fold."
+      output: "VIP scores and mask, selected variables, projection chains, PRESS, phase-2 support, elimination PRESS scree and critical PRESS."
+      metric: "VIP mask, selected variables and chains equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
+      test: "benchmarks/cross_binding/tests/test_selector_spa_published.py:test_spa_primary"
 bench:
   bench_id: "selection.vip_spa"
   registry_entry: null

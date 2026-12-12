@@ -3,21 +3,24 @@
 \name{bipls_select}
 \alias{bipls_select}
 \alias{n4m_feature_select_bipls}
-\title{biPLS — backward interval PLS.}
+\title{biPLS — backward interval PLS (Leardi & Norgaard 2004, iToolbox bipls).}
 \usage{
-bipls_select(X, Y, n_components, interval_width = 10L, min_intervals = 1L)
+bipls_select(X, Y, n_components, n_intervals = 10L, min_intervals = 1L)
 }
 \arguments{
 \item{X}{Numeric matrix of predictors (rows = samples, cols = features).}
 
 \item{Y}{Numeric matrix or vector of responses, with one row per sample.}
 
-\item{n_components}{Integer. Number of latent components.}
+\item{n_components}{Integer. Largest number of latent components; each
+model uses the first local minimum of its RMSECV.}
 
-\item{interval_width}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{n_intervals}{Integer. Number of equidistant intervals (the first
+`ncol(X) \%\% n_intervals` are one column longer).}
 
-\item{min_intervals}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{min_intervals}{Integer. Number of intervals left at the end of the
+elimination path (1, the default, is the full bipls path).}
 }
 \description{
-biPLS — backward interval PLS.
+biPLS — backward interval PLS (Leardi & Norgaard 2004, iToolbox bipls).
 }
