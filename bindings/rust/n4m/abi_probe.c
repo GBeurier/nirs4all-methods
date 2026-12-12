@@ -430,16 +430,17 @@ _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_validation_plan_get_n_folds, n4m_status
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_finetune_estimator, n4m_status_t (*)(n4m_context_t*, n4m_algorithm_t, const n4m_matrix_view_t*, const n4m_matrix_view_t*, const n4m_validation_plan_t*, const n4m_search_space_t*, const n4m_optimizer_options_t*, int32_t, n4m_method_result_t**)), "n4m_finetune_estimator signature drifted");
 
 /* Generic estimator roles (n4m/estimator.h, ABI 2.13). */
-_Static_assert(sizeof(n4m_fit_inputs_v1_t) == 160, "Rust FitInputsV1Raw size is stale relative to the C header");
+_Static_assert(sizeof(n4m_fit_inputs_v1_t) == 192, "Rust FitInputsV1Raw size is stale relative to the C header");
 _Static_assert(offsetof(n4m_fit_inputs_v1_t, X) == 8, "Rust FitInputsV1Raw.x offset is stale relative to the C header");
 _Static_assert(offsetof(n4m_fit_inputs_v1_t, block_sizes) == 88, "Rust FitInputsV1Raw.block_sizes offset is stale relative to the C header");
 _Static_assert(offsetof(n4m_fit_inputs_v1_t, X_target) == 120, "Rust FitInputsV1Raw.x_target offset is stale relative to the C header");
 _Static_assert(offsetof(n4m_fit_inputs_v1_t, n_fold_ids) == 136, "Rust FitInputsV1Raw.n_fold_ids offset is stale relative to the C header");
 _Static_assert(offsetof(n4m_fit_inputs_v1_t, n_external_parameter) == 152, "Rust FitInputsV1Raw.n_external_parameter offset is stale relative to the C header");
-_Static_assert(sizeof(n4m_method_info_v1_t) == 88, "Rust MethodInfoV1Raw size is stale relative to the C header");
+_Static_assert(offsetof(n4m_fit_inputs_v1_t, n_draw_calls) == 184, "Rust FitInputsV1Raw.n_draw_calls offset is stale relative to the C header");
+_Static_assert(sizeof(n4m_method_info_v1_t) == 96, "Rust MethodInfoV1Raw size is stale relative to the C header");
 _Static_assert(offsetof(n4m_method_info_v1_t, capabilities) == 32, "Rust MethodInfoV1Raw.capabilities offset is stale relative to the C header");
 _Static_assert(offsetof(n4m_method_info_v1_t, inputs) == 48, "Rust MethodInfoV1Raw.inputs offset is stale relative to the C header");
-_Static_assert(N4M_FIT_INPUT_COUNT == 10, "Rust FIT_INPUT_COUNT is stale relative to the C header");
+_Static_assert(N4M_FIT_INPUT_COUNT == 11, "Rust FIT_INPUT_COUNT is stale relative to the C header");
 _Static_assert(sizeof(n4m_input_condition_v1_t) == 24, "Rust InputConditionV1Raw size is stale relative to the C header");
 _Static_assert(offsetof(n4m_input_condition_v1_t, values) == 16, "Rust InputConditionV1Raw.values offset is stale relative to the C header");
 _Static_assert(sizeof(n4m_param_info_v1_t) == 64, "Rust ParamInfoV1Raw size is stale relative to the C header");

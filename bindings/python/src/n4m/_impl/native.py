@@ -10259,6 +10259,7 @@ def _method_result_all(result: ctypes.c_void_p) -> dict[str, np.ndarray]:
         "p_values",
         "probability",
         "interval_probability",
+        "selection_frequency",
     ):
         field = _method_result_field(result, name)
         if field is not None and field.size:

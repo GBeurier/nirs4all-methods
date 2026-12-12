@@ -290,10 +290,14 @@ class FitInputsV1(Structure):
         ("n_fold_ids", c_int64),
         ("external_parameter", c_void_p),
         ("n_external_parameter", c_int64),
+        ("draws", c_void_p),
+        ("n_draws", c_int64),
+        ("draw_lengths", c_void_p),
+        ("n_draw_calls", c_int64),
     ]
 
 
-FIT_INPUT_COUNT = 10
+FIT_INPUT_COUNT = 11
 
 
 class MethodInfoV1(Structure):

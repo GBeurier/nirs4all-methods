@@ -458,30 +458,30 @@ n4m_wavelet_features(family = "haar", mode = "periodization", max_level = 3L, en
 n4m_wavelet_pca(family = "haar", mode = "periodization", max_level = 2L, n_components = 5.0)
 n4m_wavelet_svd(family = "haar", mode = "periodization", max_level = 2L, n_components = 5.0)
 n4m_bipls(n_components = 2L, interval_width = 10L, min_intervals = 2L, cv = 3L)
-n4m_bve(n_components = 2L, n_steps = 10L, min_features = 0L, cv = 3L)
-n4m_cars(n_components = 2L, n_iterations = 50L, min_features = 0L, cv = 3L)
-n4m_emcuve(n_components = 2L, noise_features = 50L, noise_seed = NULL, n_ensembles = 10L, vote_threshold = 0.5, cv = 3L)
-n4m_ga(n_components = 2L, n_generations = 30L, population_size = 40L, min_features = 0L, max_features = 0L, mutation_rate = 0.05, cv = 3L, seed = NULL)
+n4m_bve(n_components = 10L, ratio = 0.75, vip_threshold = 1.0, seed = 0L)
+n4m_cars(n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L, lv_rule = "one_sd", cv_order = "sorted", seed = 0L)
+n4m_emcuve(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, n_ensembles = 10L, vote_threshold = 0.5, cv = 3L)
+n4m_ga(autoscaling = "autoscaling", n_deletion_groups = 5L, population_size = 30L, initial_variables_mean = 5.0, max_variables = 30L, mutation_probability = 0.01, crossover_probability = 0.5, backward_frequency = 100L, n_runs = 100L, max_components = 15L, n_evaluations = 200L, seed = 0L)
 n4m_interval(interval_size = 32L, step = 0L)
 n4m_interval_select(n_components = 2L, interval_width = 10L, interval_step = 1L, cv = 3L)
-n4m_ipw(top_k = NULL, n_components = 2L, n_iterations = 20L, damping = 0.5, weight_floor = 1e-06, cv = 3L)
+n4m_ipw(n_components = 10L, n_iterations = 10L, threshold = 0.01, scale = TRUE, seed = 0L)
 n4m_irf(top_k = NULL, n_components = 2L, n_iterations = 100L, window_size = 5L, initial_intervals = 5L, cv = 3L, seed = NULL)
 n4m_iriv(n_components = 2L, max_rounds = 5L, cv = 5L, seed = NULL)
 n4m_pso(n_components = 2L, n_swarm = 30L, n_iterations = 50L, w = 0.729, c1 = 1.494, c2 = 1.494, v_max = 4.0, cv = 3L, seed = NULL)
-n4m_random_frog(top_k = NULL, n_components = 2L, n_iterations = 100L, initial_size = 20L, min_size = 0L, max_size = 0L, cv = 3L, seed = NULL)
+n4m_random_frog(top_k = NULL, n_components = 10L, pretreatment = "center", n_iterations = 10000L, initial_size = 2L, seed = 0L)
 n4m_randomization(n_components = 2L, n_permutations = 200L, randomization_seed = NULL, alpha = 0.05)
-n4m_rep(n_components = 2L, n_steps = 10L, min_features = 0L, remove_count = 1L, cv = 3L)
-n4m_scars(n_components = 2L, n_iterations = 50L, min_features = 0L, sample_fraction = 0.8, cv = 3L, seed = NULL)
+n4m_rep(n_components = 10L, ratio = 0.75, vip_threshold = 1.0, n_repeats = 3L, seed = 0L)
+n4m_scars(n_components = 2L, n_folds = 5L, pretreatment = "center", n_loops = 50L, n_monte_carlo = 100L, sample_ratio = 0.7, lv_rule = "one_sd", cv_order = "sorted", seed = 0L)
 n4m_shaving(n_components = 2L, n_steps = 10L, min_features = 0L, shave_fraction = 0.2, cv = 3L)
 n4m_sipls(n_components = 2L, interval_width = 10L, combination_size = 2L, cv = 3L)
 n4m_spa(top_k = NULL, n_components = 2L)
-n4m_st(thresholds = NULL, n_components = 2L, min_selected = 0L, cv = 3L)
+n4m_st(n_components = 5L, shrink = c(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9), n_segments = 10L, seed = 0L)
 n4m_stability(top_k = NULL, n_components = 2L, cv = 3L)
 n4m_t2(alpha_thresholds = NULL, n_components = 2L, min_selected = 0L, cv = 3L)
-n4m_uve(n_components = 2L, noise_features = 50L, noise_seed = NULL, min_features = -1L, cv = 3L)
+n4m_uve(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, min_features = -1L, cv = 0L)
 n4m_variable_select(top_k = NULL, n_components = 2L, rank_method = "vip")
 n4m_vip_spa(top_k = NULL, n_components = 2L, vip_threshold = 0.3)
-n4m_vissa(n_components = 2L, n_iterations = 10L, n_submodels = 60L, ratio_kept = 0.1, threshold = 0.5, floor_probability = 0.05, cv = 3L, seed = NULL)
+n4m_vissa(n_components = 10L, n_folds = 5L, pretreatment = "center", n_submodels = 5000L, ratio = 0.05, seed = 0L)
 n4m_wvc(top_k = NULL, n_components = 2L, normalize = TRUE)
 n4m_wvc_threshold(n_components = 2L, normalize = TRUE, score_threshold = 0.0, threshold_factor = 1.0, min_selected = 0L)
 n4m_binned_strat_group_kfold(n_splits = 5L, n_bins = 5L, strategy = "uniform", shuffle = TRUE, seed = NULL)
@@ -524,6 +524,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{as_percent}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{asymmetry}{Native parameter (double); defaults come from the n4m manifest.}
 \item{auto_offset}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{autoscaling}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{aw_high}{Native parameter (double); defaults come from the n4m manifest.}
 \item{aw_low}{Native parameter (double); defaults come from the n4m manifest.}
 \item{axis_basis}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -531,6 +532,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{axis_values}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{b_high}{Native parameter (double); defaults come from the n4m manifest.}
 \item{b_low}{Native parameter (double); defaults come from the n4m manifest.}
+\item{backward_frequency}{Native parameter (int); defaults come from the n4m manifest.}
 \item{base}{Native parameter (double); defaults come from the n4m manifest.}
 \item{base_intercepts}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{batch_size}{Native parameter (int); defaults come from the n4m manifest.}
@@ -568,11 +570,12 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{correlation}{Native parameter (double); defaults come from the n4m manifest.}
 \item{crop_max}{Native parameter (double); defaults come from the n4m manifest.}
 \item{crop_min}{Native parameter (double); defaults come from the n4m manifest.}
+\item{crossover_probability}{Native parameter (double); defaults come from the n4m manifest.}
 \item{curvature_strength}{Native parameter (double); defaults come from the n4m manifest.}
 \item{curvature_type}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{cv}{Native parameter (int); defaults come from the n4m manifest.}
+\item{cv_order}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{cval}{Native parameter (double); defaults come from the n4m manifest.}
-\item{damping}{Native parameter (double); defaults come from the n4m manifest.}
 \item{dark_reference}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{ddof}{Native parameter (int); defaults come from the n4m manifest.}
 \item{degree}{Native parameter (int); defaults come from the n4m manifest.}
@@ -613,7 +616,6 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{fill_value}{Native parameter (double); defaults come from the n4m manifest.}
 \item{filters}{Native parameter (int); defaults come from the n4m manifest.}
 \item{fit_intercept}{Native parameter (bool); defaults come from the n4m manifest.}
-\item{floor_probability}{Native parameter (double); defaults come from the n4m manifest.}
 \item{free_water_fraction}{Native parameter (double); defaults come from the n4m manifest.}
 \item{fusion_lambda}{Native parameter (double); defaults come from the n4m manifest.}
 \item{fwhm}{Native parameter (double); defaults come from the n4m manifest.}
@@ -639,6 +641,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{initial_intervals}{Native parameter (int); defaults come from the n4m manifest.}
 \item{initial_mean}{Native parameter (double); defaults come from the n4m manifest.}
 \item{initial_size}{Native parameter (int); defaults come from the n4m manifest.}
+\item{initial_variables_mean}{Native parameter (double); defaults come from the n4m manifest.}
 \item{interval_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{interval_step}{Native parameter (int); defaults come from the n4m manifest.}
 \item{interval_width}{Native parameter (int); defaults come from the n4m manifest.}
@@ -666,10 +669,10 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{leverage_n_components}{Native parameter (int); defaults come from the n4m manifest.}
 \item{leverage_threshold_multiplier}{Native parameter (double); defaults come from the n4m manifest.}
 \item{lower_percentile}{Native parameter (double); defaults come from the n4m manifest.}
+\item{lv_rule}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{max_arrangements}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_components}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_depth}{Native parameter (int); defaults come from the n4m manifest.}
-\item{max_features}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_half_window}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_irls_iter}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_iter}{Native parameter (int); defaults come from the n4m manifest.}
@@ -679,8 +682,8 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{max_rounds}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_samples}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_shift}{Native parameter (double); defaults come from the n4m manifest.}
-\item{max_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_value}{Native parameter (double); defaults come from the n4m manifest.}
+\item{max_variables}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_zero_ratio}{Native parameter (double); defaults come from the n4m manifest.}
 \item{maximize}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{mean_size_um}{Native parameter (double); defaults come from the n4m manifest.}
@@ -693,7 +696,6 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{min_path_length}{Native parameter (double); defaults come from the n4m manifest.}
 \item{min_samples}{Native parameter (int); defaults come from the n4m manifest.}
 \item{min_selected}{Native parameter (int); defaults come from the n4m manifest.}
-\item{min_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{min_spectra}{Native parameter (int); defaults come from the n4m manifest.}
 \item{min_value}{Native parameter (double); defaults come from the n4m manifest.}
 \item{min_variance}{Native parameter (double); defaults come from the n4m manifest.}
@@ -706,7 +708,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{moment_policy}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{mult_high}{Native parameter (double); defaults come from the n4m manifest.}
 \item{mult_low}{Native parameter (double); defaults come from the n4m manifest.}
-\item{mutation_rate}{Native parameter (double); defaults come from the n4m manifest.}
+\item{mutation_probability}{Native parameter (double); defaults come from the n4m manifest.}
 \item{n_bands}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_bands_hi}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_bands_lo}{Native parameter (int); defaults come from the n4m manifest.}
@@ -716,16 +718,22 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{n_components}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_components_per_block}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{n_control_points}{Native parameter (int); defaults come from the n4m manifest.}
+\item{n_deletion_groups}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_ensembles}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_estimators}{Native parameter (int); defaults come from the n4m manifest.}
+\item{n_evaluations}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_folds}{Native parameter (int); defaults come from the n4m manifest.}
-\item{n_generations}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_iterations}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_joint}{Native parameter (int); defaults come from the n4m manifest.}
+\item{n_loops}{Native parameter (int); defaults come from the n4m manifest.}
+\item{n_monte_carlo}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_neighbors}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_permutations}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_predictive}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_regions}{Native parameter (int); defaults come from the n4m manifest.}
+\item{n_repeats}{Native parameter (int); defaults come from the n4m manifest.}
+\item{n_runs}{Native parameter (int); defaults come from the n4m manifest.}
+\item{n_segments}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_spikes_max}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_spikes_min}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_splits}{Native parameter (int); defaults come from the n4m manifest.}
@@ -741,6 +749,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{noise_estimator}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{noise_features}{Native parameter (int); defaults come from the n4m manifest.}
 \item{noise_level}{Native parameter (double); defaults come from the n4m manifest.}
+\item{noise_scale}{Native parameter (double); defaults come from the n4m manifest.}
 \item{noise_seed}{Native parameter (int); defaults come from the n4m manifest.}
 \item{noise_signal_dep}{Native parameter (double); defaults come from the n4m manifest.}
 \item{noise_std}{Native parameter (double); defaults come from the n4m manifest.}
@@ -782,6 +791,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{pool_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{population_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{presence}{Native parameter (int_array); defaults come from the n4m manifest.}
+\item{pretreatment}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{prior_sigma}{Native parameter (double); defaults come from the n4m manifest.}
 \item{probabilities}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{probability}{Native parameter (double); defaults come from the n4m manifest.}
@@ -795,7 +805,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{randomization_seed}{Native parameter (int); defaults come from the n4m manifest.}
 \item{rank}{Native parameter (int); defaults come from the n4m manifest.}
 \item{rank_method}{Native parameter (enum); defaults come from the n4m manifest.}
-\item{ratio_kept}{Native parameter (double); defaults come from the n4m manifest.}
+\item{ratio}{Native parameter (double); defaults come from the n4m manifest.}
 \item{reference}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{reference_mode}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{reference_segment}{Native parameter (int); defaults come from the n4m manifest.}
@@ -805,13 +815,12 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{region_specific}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{regularization}{Native parameter (double); defaults come from the n4m manifest.}
 \item{regularizer}{Native parameter (double); defaults come from the n4m manifest.}
-\item{remove_count}{Native parameter (int); defaults come from the n4m manifest.}
 \item{return_lineage}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{ridge}{Native parameter (double); defaults come from the n4m manifest.}
 \item{ridge_lambda}{Native parameter (double); defaults come from the n4m manifest.}
 \item{ridge_lambdas}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{right_edge}{Native parameter (bool); defaults come from the n4m manifest.}
-\item{sample_fraction}{Native parameter (double); defaults come from the n4m manifest.}
+\item{sample_ratio}{Native parameter (double); defaults come from the n4m manifest.}
 \item{scale}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{scale_x}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{scale_y}{Native parameter (bool); defaults come from the n4m manifest.}
@@ -825,6 +834,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{shave_fraction}{Native parameter (double); defaults come from the n4m manifest.}
 \item{shift_hi}{Native parameter (double); defaults come from the n4m manifest.}
 \item{shift_lo}{Native parameter (double); defaults come from the n4m manifest.}
+\item{shrink}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{shuffle}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{sigma}{Native parameter (double); defaults come from the n4m manifest.}
 \item{sigma_gain}{Native parameter (double); defaults come from the n4m manifest.}
@@ -871,7 +881,6 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{threshold_factor}{Native parameter (double); defaults come from the n4m manifest.}
 \item{threshold_mode}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{threshold_multiplier}{Native parameter (double); defaults come from the n4m manifest.}
-\item{thresholds}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{tie_tolerance}{Native parameter (double); defaults come from the n4m manifest.}
 \item{time_coordinates}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{tol}{Native parameter (double); defaults come from the n4m manifest.}
@@ -895,7 +904,6 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{water_activity_delta}{Native parameter (double); defaults come from the n4m manifest.}
 \item{wavelength_exponent}{Native parameter (double); defaults come from the n4m manifest.}
 \item{weight_decay}{Native parameter (double); defaults come from the n4m manifest.}
-\item{weight_floor}{Native parameter (double); defaults come from the n4m manifest.}
 \item{weights}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{white_reference}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{width}{Native parameter (int); defaults come from the n4m manifest.}

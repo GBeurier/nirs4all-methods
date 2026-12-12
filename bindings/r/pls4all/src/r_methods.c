@@ -482,33 +482,34 @@ SEXP r_n4m_spa_select(SEXP X, SEXP Y, SEXP n_components_sexp, SEXP top_k_sexp) {
     return pack_and_destroy(mr, keys, 1, NULL, "selected_indices");
 }
 
-/* CARS — passes NULL ValidationPlan (C side falls back to a default
- * 5-fold scheme). */
+/* CARS (libPLS 1.95 carspls): n_runs sampling runs, catalog defaults for
+ * the other parameters (5 folds, centring, one-SD rule, sorted CV order).
+ * The full parameter set is reachable through n4m_method("cars_select"). */
 SEXP r_n4m_cars_select(SEXP X, SEXP Y, SEXP n_components_sexp,
-                        SEXP n_iterations_sexp, SEXP min_features_sexp) {
-    const int nc = INTEGER(n_components_sexp)[0];
-    const int n_iter = INTEGER(n_iterations_sexp)[0];
-    const int min_f = INTEGER(min_features_sexp)[0];
+                        SEXP n_runs_sexp, SEXP seed_sexp) {
+    const int nc = Rf_asInteger(n_components_sexp);
+    const int n_runs = Rf_asInteger(n_runs_sexp);
+    const double seed = Rf_asReal(seed_sexp);
+    if (!R_FINITE(seed) || seed < 0) Rf_error("seed must be a non-negative number");
     int64_t n_rows = 0, n_cols = 0, y_cols = 0;
     SEXP X_rm, Y_rm;
     grab_xy(X, Y, &n_rows, &n_cols, &y_cols, &X_rm, &Y_rm);
     n4m_context_t* ctx = NULL;
     n4m_status_t st = n4m_context_create(&ctx);
     if (st != N4M_OK) { UNPROTECT(2); Rf_error("n4m_context_create failed"); }
-    n4m_config_t* cfg = basic_cfg(nc);
     n4m_matrix_view_t Xv, Yv;
     n4m_matrix_view_init_rowmajor(&Xv, REAL(X_rm), n_rows, n_cols, N4M_DTYPE_F64);
     n4m_matrix_view_init_rowmajor(&Yv, REAL(Y_rm), n_rows, y_cols, N4M_DTYPE_F64);
     n4m_method_result_t* mr = NULL;
-    st = n4m_feature_selection_cars_select(ctx, cfg, &Xv, &Yv, NULL, n_iter, min_f, &mr);
-    n4m_config_destroy(cfg);
+    st = n4m_feature_selection_cars_select(ctx, &Xv, &Yv, nc, 5, 0, n_runs, 0, 0,
+                                           (uint64_t)seed, &mr);
     if (st != N4M_OK) {
         UNPROTECT(2);
         r_throw("n4m_feature_selection_cars_select", st, ctx);
     }
     n4m_context_destroy(ctx);
     UNPROTECT(2);
-    const char* keys[] = {"best_rmse"};
+    const char* keys[] = {"best_rmsecv"};
     return pack_and_destroy(mr, keys, 1, NULL, "selected_indices");
 }
 

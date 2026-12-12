@@ -111,7 +111,18 @@ fn normalized(ctx: &Context, packet: &[u8], abi: (u32, u32, u32)) -> Vec<u8> {
 }
 
 pub fn assert_reexport_equivalent(ctx: &Context, original: &[u8], current: &[u8], method: &str) {
-    let old = normalized(ctx, original, (2, 15, 0));
+    assert_reexport_equivalent_from(ctx, original, current, method, (2, 15, 0));
+}
+
+/// Like `assert_reexport_equivalent`, for a packet written by `writer_abi`.
+pub fn assert_reexport_equivalent_from(
+    ctx: &Context,
+    original: &[u8],
+    current: &[u8],
+    method: &str,
+    writer_abi: (u32, u32, u32),
+) {
+    let old = normalized(ctx, original, writer_abi);
     let new = normalized(ctx, current, n4m::runtime_abi_version().unwrap());
     assert!(
         old == new,

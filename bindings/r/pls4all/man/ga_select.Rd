@@ -3,17 +3,22 @@
 \name{ga_select}
 \alias{ga_select}
 \alias{n4m_feature_select_ga}
-\title{GA-PLS — genetic algorithm variable selection.}
+\title{GA-PLS (Leardi 2000, the authors' gapls.m algorithm).}
 \usage{
 ga_select(
   X,
   Y,
-  n_components,
-  n_generations = 50L,
-  population_size = 50L,
-  min_features = NULL,
-  max_features = NULL,
-  mutation_rate = 0.01,
+  autoscaling = c("autoscaling", "raw", "center"),
+  n_deletion_groups = 5L,
+  population_size = 30L,
+  initial_variables_mean = 5,
+  max_variables = 30L,
+  mutation_probability = 0.01,
+  crossover_probability = 0.5,
+  backward_frequency = 100L,
+  n_runs = 100L,
+  max_components = 15L,
+  n_evaluations = 200L,
   seed = 0L
 )
 }
@@ -22,20 +27,37 @@ ga_select(
 
 \item{Y}{Numeric matrix or vector of responses, with one row per sample.}
 
-\item{n_components}{Integer. Number of latent components.}
+\item{autoscaling}{Pretreatment of X and y: \code{"raw"}, \code{"center"}
+or \code{"autoscaling"}.}
 
-\item{n_generations}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{n_deletion_groups}{Integer. Number of CV deletion groups.}
 
-\item{population_size}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{population_size}{Integer. Chromosomes per population.}
 
-\item{min_features}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{initial_variables_mean}{Mean number of variables of an initial
+chromosome.}
 
-\item{max_features}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{max_variables}{Integer. Maximum number of variables of a chromosome.}
 
-\item{mutation_rate}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{mutation_probability}{Numeric. Mutation probability.}
 
-\item{seed}{Integer. Random seed for reproducibility.}
+\item{crossover_probability}{Numeric. Crossover probability.}
+
+\item{backward_frequency}{Integer. Evaluations between backward stepwise
+eliminations.}
+
+\item{n_runs}{Integer. Number of independent GA runs.}
+
+\item{max_components}{Integer. Maximum number of PLS components.}
+
+\item{n_evaluations}{Integer. Evaluations per run.}
+
+\item{seed}{Non-negative integer seed of the SplitMix64 draws.}
+}
+\value{
+A named list of the native result entries; \code{selected_indices}
+  (1-based) is the selection.
 }
 \description{
-GA-PLS — genetic algorithm variable selection.
+GA-PLS (Leardi 2000, the authors' gapls.m algorithm).
 }

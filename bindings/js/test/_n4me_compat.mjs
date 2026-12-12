@@ -69,9 +69,9 @@ export function decodeN4me(api, input) {
     return { writerAbi, state: { methodId, parameters, capabilitiesAndDimensions, blocks } };
 }
 
-export function assertN4meReexportEquivalent(api, original, current, label) {
+export function assertN4meReexportEquivalent(api, original, current, label, writerAbi = [2, 15, 0]) {
     const before = decodeN4me(api, original), after = decodeN4me(api, current);
-    assert.deepEqual(before.writerAbi, [2, 15, 0], label);
+    assert.deepEqual(before.writerAbi, writerAbi, label);
     assert.deepEqual(after.writerAbi, api.abiVersion(), label);
     assert.deepEqual(Buffer.from(original).subarray(0, 8), Buffer.from(current).subarray(0, 8), label);
     // The only excluded bytes are the known writer ABI and its checksums.

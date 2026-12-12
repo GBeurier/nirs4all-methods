@@ -3,21 +3,34 @@
 \name{st_select}
 \alias{st_select}
 \alias{n4m_feature_select_st}
-\title{ST-PLS — score-threshold selector.}
+\title{ST-PLS — soft-threshold PLS (R plsVarSel stpls).}
 \usage{
-st_select(X, Y, n_components, thresholds, min_selected = NULL)
+st_select(
+  X,
+  Y,
+  n_components = 5L,
+  shrink = c(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9),
+  n_segments = 10L,
+  seed = 0L
+)
 }
 \arguments{
 \item{X}{Numeric matrix of predictors (rows = samples, cols = features).}
 
 \item{Y}{Numeric matrix or vector of responses, with one row per sample.}
 
-\item{n_components}{Integer. Number of latent components.}
+\item{n_components}{Integer. Maximum number of PLS components.}
 
-\item{thresholds}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{shrink}{Numeric vector of shrinkage values in [0, 1).}
 
-\item{min_selected}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{n_segments}{Integer >= 2. Number of cross-validation segments.}
+
+\item{seed}{Non-negative integer seed of the SplitMix64 draws.}
+}
+\value{
+A named list of the native result entries; \code{selected_indices}
+  (1-based) is the selection.
 }
 \description{
-ST-PLS — score-threshold selector.
+ST-PLS — soft-threshold PLS (R plsVarSel stpls).
 }

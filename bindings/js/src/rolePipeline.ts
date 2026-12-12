@@ -255,8 +255,10 @@ export class RolePipeline {
     /**
      * Fits every step natively. y holds responses for a final regressor (a
      * vector or a row-major matrix) or class labels for a final classifier;
-     * featureNames are stored and checked at every later call. Returns this;
-     * on failure the previous fit is kept.
+     * featureNames are stored and checked at every later call. The other
+     * inputs reach the steps whose manifest declares them; the native core
+     * refuses those no step uses, and `draws` (ABI 2.29) reaching more than
+     * one step. Returns this; on failure the previous fit is kept.
      */
     fit(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number> | ArrayLike<ClassLabel>,
         inputs: FitInputs & { featureNames?: string[] } = {}): this {

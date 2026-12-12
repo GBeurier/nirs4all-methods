@@ -1,14 +1,26 @@
-function res = cars_select(X, Y, n_components, n_iterations, min_features)
+function res = cars_select(X, Y, n_components, n_folds, pretreatment, n_runs, ...
+                             lv_rule, cv_order, seed)
 % n4m.cars_select  Competitive Adaptive Reweighted Sampling.
 %
-%   res = n4m.cars_select(X, Y, K, n_iter, min_feats)
+%   res = n4m.cars_select(X, Y, n_components, n_folds, pretreatment, n_runs, ...
+%                         lv_rule, cv_order, seed)
 %
-% Uses the default (NULL) ValidationPlan on the C side (5-fold fallback).
-if nargin < 4 || isempty(n_iterations), n_iterations = 50; end
-if nargin < 5 || isempty(min_features),  min_features = 5;  end
-params = struct("n_iterations", int32(n_iterations), ...
-                "min_features", int32(min_features));
+% Integer codes: pretreatment 0 center / 1 autoscaling; lv_rule 0 one-SD /
+% 1 minimum; cv_order 0 sorted / 1 random / 2 original. Defaults: n_folds 5,
+% pretreatment 0, n_runs 50, lv_rule 0, cv_order 0, seed 0.
+% res.selected_indices is 1-based.
+if nargin < 4 || isempty(n_folds),      n_folds = 5;      end
+if nargin < 5 || isempty(pretreatment), pretreatment = 0; end
+if nargin < 6 || isempty(n_runs),       n_runs = 50;      end
+if nargin < 7 || isempty(lv_rule),      lv_rule = 0;      end
+if nargin < 8 || isempty(cv_order),     cv_order = 0;     end
+if nargin < 9 || isempty(seed),         seed = 0;         end
+params = struct("n_folds",      int32(n_folds), ...
+                "pretreatment", int32(pretreatment), ...
+                "n_runs",       int32(n_runs), ...
+                "lv_rule",      int32(lv_rule), ...
+                "cv_order",     int32(cv_order), ...
+                "seed",         uint64(seed));
 res = n4m.n4m_method_fit_mex("cars_select", double(X), double(Y), ...
                                   int32(n_components), params);
-% indices are already 1-based after the MEX dispatcher conversion.
 end

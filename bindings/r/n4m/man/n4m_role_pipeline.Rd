@@ -18,7 +18,8 @@ n4m_role_pipeline(steps)
 
 \method{n4m_estimator_fit}{n4m_role_pipeline}(object, X, y = NULL, sample_weight = NULL,
   groups = NULL, feature_groups = NULL, blocks = NULL, axis = NULL,
-  X_target = NULL, fold_ids = NULL, external_parameter = NULL, ...)
+  X_target = NULL, fold_ids = NULL, external_parameter = NULL, draws = NULL,
+  ...)
 
 \method{predict}{n4m_role_pipeline}(object, newdata, type = c("class", "prob", "decision"), ...)
 
@@ -60,6 +61,11 @@ fit inputs, routed natively to the steps that declare them.}
 external d of EPO), routed to the steps that declare it: at fit one per
 row of \code{X}; at \code{n4m_estimator_transform()} one per new row.
 Regression-mode EPO applies the same fitted projection in either case.}
+
+\item{draws}{Optional recorded random draws (ABI 2.29): a list of numeric
+vectors, one record per random call, routed to the one step that
+declares the \code{draws} input (the core refuses draws reaching more
+than one step).}
 
 \item{type}{For a final classifier: \code{"class"}, \code{"prob"} or
 \code{"decision"}.}

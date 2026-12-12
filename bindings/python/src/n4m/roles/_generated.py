@@ -5540,23 +5540,23 @@ class BVE(NativeSelector):
     _method_id = "selection.bve"
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
-        "n_steps": "int",
-        "min_features": "int",
-        "cv": "int",
+        "ratio": "double",
+        "vip_threshold": "double",
+        "seed": "int",
     }
 
     def __init__(
         self,
         *,
-        n_components=2,
-        n_steps=10,
-        min_features=0,
-        cv=3,
+        n_components=10,
+        ratio=0.75,
+        vip_threshold=1,
+        seed=0,
     ) -> None:
         self.n_components = n_components
-        self.n_steps = n_steps
-        self.min_features = min_features
-        self.cv = cv
+        self.ratio = ratio
+        self.vip_threshold = vip_threshold
+        self.seed = seed
 
 
 class CARS(NativeSelector):
@@ -5565,23 +5565,47 @@ class CARS(NativeSelector):
     _method_id = "selection.cars"
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
-        "n_iterations": "int",
-        "min_features": "int",
-        "cv": "int",
+        "n_folds": "int",
+        "pretreatment": "enum",
+        "n_runs": "int",
+        "lv_rule": "enum",
+        "cv_order": "enum",
+        "seed": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "pretreatment": (
+            "center",
+            "autoscaling",
+        ),
+        "lv_rule": (
+            "one_sd",
+            "minimum",
+        ),
+        "cv_order": (
+            "sorted",
+            "random",
+            "original",
+        ),
     }
 
     def __init__(
         self,
         *,
         n_components=2,
-        n_iterations=50,
-        min_features=0,
-        cv=3,
+        n_folds=5,
+        pretreatment="center",
+        n_runs=50,
+        lv_rule="one_sd",
+        cv_order="sorted",
+        seed=0,
     ) -> None:
         self.n_components = n_components
-        self.n_iterations = n_iterations
-        self.min_features = min_features
-        self.cv = cv
+        self.n_folds = n_folds
+        self.pretreatment = pretreatment
+        self.n_runs = n_runs
+        self.lv_rule = lv_rule
+        self.cv_order = cv_order
+        self.seed = seed
 
 
 class EMCUVE(NativeSelector):
@@ -5591,6 +5615,7 @@ class EMCUVE(NativeSelector):
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
         "noise_features": "int",
+        "noise_scale": "double",
         "noise_seed": "int",
         "n_ensembles": "int",
         "vote_threshold": "double",
@@ -5601,7 +5626,8 @@ class EMCUVE(NativeSelector):
         self,
         *,
         n_components=2,
-        noise_features=50,
+        noise_features=0,
+        noise_scale=1e-10,
         noise_seed=None,
         n_ensembles=10,
         vote_threshold=0.5,
@@ -5609,6 +5635,7 @@ class EMCUVE(NativeSelector):
     ) -> None:
         self.n_components = n_components
         self.noise_features = noise_features
+        self.noise_scale = noise_scale
         self.noise_seed = noise_seed
         self.n_ensembles = n_ensembles
         self.vote_threshold = vote_threshold
@@ -5620,35 +5647,54 @@ class GA(NativeSelector):
 
     _method_id = "selection.ga"
     _param_types: ClassVar[dict[str, str]] = {
-        "n_components": "int",
-        "n_generations": "int",
+        "autoscaling": "enum",
+        "n_deletion_groups": "int",
         "population_size": "int",
-        "min_features": "int",
-        "max_features": "int",
-        "mutation_rate": "double",
-        "cv": "int",
+        "initial_variables_mean": "double",
+        "max_variables": "int",
+        "mutation_probability": "double",
+        "crossover_probability": "double",
+        "backward_frequency": "int",
+        "n_runs": "int",
+        "max_components": "int",
+        "n_evaluations": "int",
         "seed": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "autoscaling": (
+            "raw",
+            "center",
+            "autoscaling",
+        ),
     }
 
     def __init__(
         self,
         *,
-        n_components=2,
-        n_generations=30,
-        population_size=40,
-        min_features=0,
-        max_features=0,
-        mutation_rate=0.05,
-        cv=3,
-        seed=None,
+        autoscaling="autoscaling",
+        n_deletion_groups=5,
+        population_size=30,
+        initial_variables_mean=5,
+        max_variables=30,
+        mutation_probability=0.01,
+        crossover_probability=0.5,
+        backward_frequency=100,
+        n_runs=100,
+        max_components=15,
+        n_evaluations=200,
+        seed=0,
     ) -> None:
-        self.n_components = n_components
-        self.n_generations = n_generations
+        self.autoscaling = autoscaling
+        self.n_deletion_groups = n_deletion_groups
         self.population_size = population_size
-        self.min_features = min_features
-        self.max_features = max_features
-        self.mutation_rate = mutation_rate
-        self.cv = cv
+        self.initial_variables_mean = initial_variables_mean
+        self.max_variables = max_variables
+        self.mutation_probability = mutation_probability
+        self.crossover_probability = crossover_probability
+        self.backward_frequency = backward_frequency
+        self.n_runs = n_runs
+        self.max_components = max_components
+        self.n_evaluations = n_evaluations
         self.seed = seed
 
 
@@ -5701,30 +5747,27 @@ class IPW(NativeSelector):
 
     _method_id = "selection.ipw"
     _param_types: ClassVar[dict[str, str]] = {
-        "top_k": "int",
         "n_components": "int",
         "n_iterations": "int",
-        "damping": "double",
-        "weight_floor": "double",
-        "cv": "int",
+        "threshold": "double",
+        "scale": "bool",
+        "seed": "int",
     }
 
     def __init__(
         self,
         *,
-        top_k=None,
-        n_components=2,
-        n_iterations=20,
-        damping=0.5,
-        weight_floor=1e-06,
-        cv=3,
+        n_components=10,
+        n_iterations=10,
+        threshold=0.01,
+        scale=True,
+        seed=0,
     ) -> None:
-        self.top_k = top_k
         self.n_components = n_components
         self.n_iterations = n_iterations
-        self.damping = damping
-        self.weight_floor = weight_floor
-        self.cv = cv
+        self.threshold = threshold
+        self.scale = scale
+        self.seed = seed
 
 
 class IRF(NativeSelector):
@@ -5833,33 +5876,33 @@ class RandomFrog(NativeSelector):
     _param_types: ClassVar[dict[str, str]] = {
         "top_k": "int",
         "n_components": "int",
+        "pretreatment": "enum",
         "n_iterations": "int",
         "initial_size": "int",
-        "min_size": "int",
-        "max_size": "int",
-        "cv": "int",
         "seed": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "pretreatment": (
+            "center",
+            "autoscaling",
+        ),
     }
 
     def __init__(
         self,
         *,
         top_k=None,
-        n_components=2,
-        n_iterations=100,
-        initial_size=20,
-        min_size=0,
-        max_size=0,
-        cv=3,
-        seed=None,
+        n_components=10,
+        pretreatment="center",
+        n_iterations=10000,
+        initial_size=2,
+        seed=0,
     ) -> None:
         self.top_k = top_k
         self.n_components = n_components
+        self.pretreatment = pretreatment
         self.n_iterations = n_iterations
         self.initial_size = initial_size
-        self.min_size = min_size
-        self.max_size = max_size
-        self.cv = cv
         self.seed = seed
 
 
@@ -5894,26 +5937,26 @@ class REP(NativeSelector):
     _method_id = "selection.rep"
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
-        "n_steps": "int",
-        "min_features": "int",
-        "remove_count": "int",
-        "cv": "int",
+        "ratio": "double",
+        "vip_threshold": "double",
+        "n_repeats": "int",
+        "seed": "int",
     }
 
     def __init__(
         self,
         *,
-        n_components=2,
-        n_steps=10,
-        min_features=0,
-        remove_count=1,
-        cv=3,
+        n_components=10,
+        ratio=0.75,
+        vip_threshold=1,
+        n_repeats=3,
+        seed=0,
     ) -> None:
         self.n_components = n_components
-        self.n_steps = n_steps
-        self.min_features = min_features
-        self.remove_count = remove_count
-        self.cv = cv
+        self.ratio = ratio
+        self.vip_threshold = vip_threshold
+        self.n_repeats = n_repeats
+        self.seed = seed
 
 
 class SCARS(NativeSelector):
@@ -5922,28 +5965,52 @@ class SCARS(NativeSelector):
     _method_id = "selection.scars"
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
-        "n_iterations": "int",
-        "min_features": "int",
-        "sample_fraction": "double",
-        "cv": "int",
+        "n_folds": "int",
+        "pretreatment": "enum",
+        "n_loops": "int",
+        "n_monte_carlo": "int",
+        "sample_ratio": "double",
+        "lv_rule": "enum",
+        "cv_order": "enum",
         "seed": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "pretreatment": (
+            "center",
+            "autoscaling",
+        ),
+        "lv_rule": (
+            "one_sd",
+            "minimum",
+        ),
+        "cv_order": (
+            "sorted",
+            "random",
+            "original",
+        ),
     }
 
     def __init__(
         self,
         *,
         n_components=2,
-        n_iterations=50,
-        min_features=0,
-        sample_fraction=0.8,
-        cv=3,
-        seed=None,
+        n_folds=5,
+        pretreatment="center",
+        n_loops=50,
+        n_monte_carlo=100,
+        sample_ratio=0.7,
+        lv_rule="one_sd",
+        cv_order="sorted",
+        seed=0,
     ) -> None:
         self.n_components = n_components
-        self.n_iterations = n_iterations
-        self.min_features = min_features
-        self.sample_fraction = sample_fraction
-        self.cv = cv
+        self.n_folds = n_folds
+        self.pretreatment = pretreatment
+        self.n_loops = n_loops
+        self.n_monte_carlo = n_monte_carlo
+        self.sample_ratio = sample_ratio
+        self.lv_rule = lv_rule
+        self.cv_order = cv_order
         self.seed = seed
 
 
@@ -6024,24 +6091,24 @@ class ST(NativeSelector):
 
     _method_id = "selection.st"
     _param_types: ClassVar[dict[str, str]] = {
-        "thresholds": "double_array",
         "n_components": "int",
-        "min_selected": "int",
-        "cv": "int",
+        "shrink": "double_array",
+        "n_segments": "int",
+        "seed": "int",
     }
 
     def __init__(
         self,
         *,
-        thresholds=None,
-        n_components=2,
-        min_selected=0,
-        cv=3,
+        n_components=5,
+        shrink=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9),
+        n_segments=10,
+        seed=0,
     ) -> None:
-        self.thresholds = thresholds
         self.n_components = n_components
-        self.min_selected = min_selected
-        self.cv = cv
+        self.shrink = shrink
+        self.n_segments = n_segments
+        self.seed = seed
 
 
 class Stability(NativeSelector):
@@ -6098,6 +6165,7 @@ class UVE(NativeSelector):
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
         "noise_features": "int",
+        "noise_scale": "double",
         "noise_seed": "int",
         "min_features": "int",
         "cv": "int",
@@ -6107,13 +6175,15 @@ class UVE(NativeSelector):
         self,
         *,
         n_components=2,
-        noise_features=50,
+        noise_features=0,
+        noise_scale=1e-10,
         noise_seed=None,
         min_features=-1,
-        cv=3,
+        cv=0,
     ) -> None:
         self.n_components = n_components
         self.noise_features = noise_features
+        self.noise_scale = noise_scale
         self.noise_seed = noise_seed
         self.min_features = min_features
         self.cv = cv
@@ -6176,34 +6246,34 @@ class VISSA(NativeSelector):
     _method_id = "selection.vissa"
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
-        "n_iterations": "int",
+        "n_folds": "int",
+        "pretreatment": "enum",
         "n_submodels": "int",
-        "ratio_kept": "double",
-        "threshold": "double",
-        "floor_probability": "double",
-        "cv": "int",
+        "ratio": "double",
         "seed": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "pretreatment": (
+            "center",
+            "autoscaling",
+        ),
     }
 
     def __init__(
         self,
         *,
-        n_components=2,
-        n_iterations=10,
-        n_submodels=60,
-        ratio_kept=0.1,
-        threshold=0.5,
-        floor_probability=0.05,
-        cv=3,
-        seed=None,
+        n_components=10,
+        n_folds=5,
+        pretreatment="center",
+        n_submodels=5000,
+        ratio=0.05,
+        seed=0,
     ) -> None:
         self.n_components = n_components
-        self.n_iterations = n_iterations
+        self.n_folds = n_folds
+        self.pretreatment = pretreatment
         self.n_submodels = n_submodels
-        self.ratio_kept = ratio_kept
-        self.threshold = threshold
-        self.floor_probability = floor_probability
-        self.cv = cv
+        self.ratio = ratio
         self.seed = seed
 
 

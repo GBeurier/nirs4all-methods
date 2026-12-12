@@ -151,15 +151,34 @@ class Stability(_BaseSelector):
         return self
 
 
-class UVE(_BaseSelector):
-    """Uninformative Variable Elimination (Centner 1996)."""
+_PRETREATMENT = {"center": 0, "autoscaling": 1}
+_LV_RULE = {"one_sd": 0, "minimum": 1}
+_CV_ORDER = {"sorted": 0, "random": 1, "original": 2}
+_GA_SCALING = {"raw": 0, "center": 1, "autoscaling": 2}
 
-    def __init__(self, *, n_components: int = 2, noise_features: int = 50,
-                 noise_seed: int = 0, min_features: int | None = None) -> None:
+
+def _code(name: str, value: str, codes: dict[str, int]) -> int:
+    if value not in codes:
+        raise ValueError(f"{name} must be one of {sorted(codes)}; got {value!r}")
+    return codes[value]
+
+
+class UVE(_BaseSelector):
+    """Uninformative Variable Elimination (Centner 1996).
+
+    ``noise_features=0`` adds as many noise variables as X has columns;
+    ``n_folds=0`` validates leave-one-out, as the role's ``cv=0``.
+    """
+
+    def __init__(self, *, n_components: int = 2, noise_features: int = 0,
+                 noise_scale: float = 1e-10, noise_seed: int = 0,
+                 min_features: int | None = None, n_folds: int = 0) -> None:
         self.n_components = n_components
         self.noise_features = noise_features
+        self.noise_scale = noise_scale
         self.noise_seed = noise_seed
         self.min_features = min_features
+        self.n_folds = n_folds
 
     def fit(self, X, y):
         import ctypes
@@ -168,9 +187,10 @@ class UVE(_BaseSelector):
         fields = _native._run_select(
             "n4m_feature_selection_uve_select", X_arr, y_arr,
             ctypes.c_int32(int(self.noise_features)),
+            ctypes.c_double(float(self.noise_scale)),
             ctypes.c_uint64(int(self.noise_seed)),
             n_components=int(self.n_components),
-            plan_folds=3, plan_seed=int(self.noise_seed),
+            plan_folds=int(self.n_folds) or X_arr.shape[0], plan_seed=int(self.noise_seed),
         )
         indices = _native._selected_indices(fields)
         scores = fields.get("real_stability_scores")
@@ -195,134 +215,147 @@ class UVE(_BaseSelector):
 
 
 class CARS(_BaseSelector):
-    """Competitive Adaptive Reweighted Sampling (Li 2009)."""
+    """Competitive Adaptive Reweighted Sampling (Li 2009), libPLS ``carspls``."""
 
-    def __init__(self, *, n_components: int = 2, n_iterations: int = 50,
-                 min_features: int | None = None, n_folds: int = 3, seed: int = 0) -> None:
+    def __init__(self, *, n_components: int = 2, n_folds: int = 5,
+                 pretreatment: str = "center", n_runs: int = 50,
+                 lv_rule: str = "one_sd", cv_order: str = "sorted", seed: int = 0) -> None:
         self.n_components = n_components
-        self.n_iterations = n_iterations
-        self.min_features = min_features
         self.n_folds = n_folds
+        self.pretreatment = pretreatment
+        self.n_runs = n_runs
+        self.lv_rule = lv_rule
+        self.cv_order = cv_order
         self.seed = seed
 
     def fit(self, X, y):
         import ctypes
         X_arr, y_arr = _check_X_y(self, X, y)
-        min_features = int(self.min_features if self.min_features is not None else self.n_components)
         fields = _native._run_select(
             "n4m_feature_selection_cars_select", X_arr, y_arr,
-            ctypes.c_int32(int(self.n_iterations)),
-            ctypes.c_int32(min_features),
-            n_components=int(self.n_components),
-            plan_folds=int(self.n_folds), plan_seed=int(self.seed),
+            ctypes.c_int32(int(self.n_components)),
+            ctypes.c_int32(int(self.n_folds)),
+            ctypes.c_int32(_code("pretreatment", self.pretreatment, _PRETREATMENT)),
+            ctypes.c_int32(int(self.n_runs)),
+            ctypes.c_int32(_code("lv_rule", self.lv_rule, _LV_RULE)),
+            ctypes.c_int32(_code("cv_order", self.cv_order, _CV_ORDER)),
+            ctypes.c_uint64(int(self.seed)),
+            n_components=int(self.n_components), with_config=False,
         )
         self._commit_fit(indices=_native._selected_indices(fields), scores=None)
         return self
 
 
 class RandomFrog(_BaseSelector):
-    """Random Frog feature selection (Li 2012)."""
+    """Random Frog feature selection (Li 2012), libPLS ``randomfrog_pls``."""
 
-    def __init__(self, top_k: int, *, n_components: int = 2, n_iterations: int = 100,
-                 initial_size: int = 20, min_size: int | None = None,
-                 max_size: int | None = None, n_folds: int = 3, seed: int = 0) -> None:
+    def __init__(self, top_k: int, *, n_components: int = 10, pretreatment: str = "center",
+                 n_iterations: int = 10000, initial_size: int = 2, seed: int = 0) -> None:
         self.top_k = top_k
         self.n_components = n_components
+        self.pretreatment = pretreatment
         self.n_iterations = n_iterations
         self.initial_size = initial_size
-        self.min_size = min_size
-        self.max_size = max_size
-        self.n_folds = n_folds
         self.seed = seed
 
     def fit(self, X, y):
         import ctypes
         X_arr, y_arr = _check_X_y(self, X, y)
-        max_size = int(self.max_size if self.max_size is not None else self.n_features_in_)
-        min_size = int(self.min_size if self.min_size is not None else self.n_components)
         fields = _native._run_select(
             "n4m_feature_selection_random_frog_select", X_arr, y_arr,
+            ctypes.c_int32(int(self.n_components)),
+            ctypes.c_int32(_code("pretreatment", self.pretreatment, _PRETREATMENT)),
             ctypes.c_int32(int(self.n_iterations)),
             ctypes.c_int32(int(self.initial_size)),
-            ctypes.c_int32(min_size),
-            ctypes.c_int32(max_size),
             ctypes.c_int32(int(self.top_k)),
             ctypes.c_uint64(int(self.seed)),
-            n_components=int(self.n_components),
-            plan_folds=int(self.n_folds), plan_seed=int(self.seed),
+            n_components=int(self.n_components), with_config=False,
         )
         self._commit_fit(indices=_native._selected_indices(fields),
-                         scores=fields.get("global_scores"))
+                         scores=fields.get("probability"))
         return self
 
 
 class SCARS(_BaseSelector):
-    """Stability-CARS hybrid (Zheng 2014)."""
+    """Stability competitive adaptive reweighted sampling (Zheng 2012)."""
 
-    def __init__(self, *, n_components: int = 2, n_iterations: int = 50,
-                 min_features: int | None = None, sample_fraction: float = 0.8,
-                 n_folds: int = 3, seed: int = 0) -> None:
+    def __init__(self, *, n_components: int = 2, n_folds: int = 5,
+                 pretreatment: str = "center", n_loops: int = 50, n_monte_carlo: int = 100,
+                 sample_ratio: float = 0.7, lv_rule: str = "one_sd",
+                 cv_order: str = "sorted", seed: int = 0) -> None:
         self.n_components = n_components
-        self.n_iterations = n_iterations
-        self.min_features = min_features
-        self.sample_fraction = sample_fraction
         self.n_folds = n_folds
+        self.pretreatment = pretreatment
+        self.n_loops = n_loops
+        self.n_monte_carlo = n_monte_carlo
+        self.sample_ratio = sample_ratio
+        self.lv_rule = lv_rule
+        self.cv_order = cv_order
         self.seed = seed
 
     def fit(self, X, y):
         import ctypes
         X_arr, y_arr = _check_X_y(self, X, y)
-        min_features = int(self.min_features if self.min_features is not None else self.n_components)
         fields = _native._run_select(
             "n4m_feature_selection_scars_select", X_arr, y_arr,
-            ctypes.c_int32(int(self.n_iterations)),
-            ctypes.c_int32(min_features),
-            ctypes.c_double(float(self.sample_fraction)),
+            ctypes.c_int32(int(self.n_components)),
+            ctypes.c_int32(int(self.n_folds)),
+            ctypes.c_int32(_code("pretreatment", self.pretreatment, _PRETREATMENT)),
+            ctypes.c_int32(int(self.n_loops)),
+            ctypes.c_int32(int(self.n_monte_carlo)),
+            ctypes.c_double(float(self.sample_ratio)),
+            ctypes.c_int32(_code("lv_rule", self.lv_rule, _LV_RULE)),
+            ctypes.c_int32(_code("cv_order", self.cv_order, _CV_ORDER)),
             ctypes.c_uint64(int(self.seed)),
-            n_components=int(self.n_components),
-            plan_folds=int(self.n_folds), plan_seed=int(self.seed),
+            n_components=int(self.n_components), with_config=False,
         )
-        scores = fields.get("coefficient_scores")
-        if scores is not None and scores.ndim == 2 and scores.shape[0]:
-            scores = scores[-1].ravel()
-        self._commit_fit(indices=_native._selected_indices(fields), scores=scores)
+        self._commit_fit(indices=_native._selected_indices(fields), scores=None)
         return self
 
 
 class GA(_BaseSelector):
-    """Genetic Algorithm feature selection."""
+    """GA-PLS (Leardi 2000), the authors' ``gapls.m`` algorithm."""
 
-    def __init__(self, *, n_components: int = 2, n_generations: int = 30,
-                 population_size: int = 40, min_features: int | None = None,
-                 max_features: int | None = None, mutation_rate: float = 0.05,
-                 n_folds: int = 3, seed: int = 0) -> None:
-        self.n_components = n_components
-        self.n_generations = n_generations
+    def __init__(self, *, autoscaling: str = "autoscaling", n_deletion_groups: int = 5,
+                 population_size: int = 30, initial_variables_mean: float = 5.0,
+                 max_variables: int = 30, mutation_probability: float = 0.01,
+                 crossover_probability: float = 0.5, backward_frequency: int = 100,
+                 n_runs: int = 100, max_components: int = 15, n_evaluations: int = 200,
+                 seed: int = 0) -> None:
+        self.autoscaling = autoscaling
+        self.n_deletion_groups = n_deletion_groups
         self.population_size = population_size
-        self.min_features = min_features
-        self.max_features = max_features
-        self.mutation_rate = mutation_rate
-        self.n_folds = n_folds
+        self.initial_variables_mean = initial_variables_mean
+        self.max_variables = max_variables
+        self.mutation_probability = mutation_probability
+        self.crossover_probability = crossover_probability
+        self.backward_frequency = backward_frequency
+        self.n_runs = n_runs
+        self.max_components = max_components
+        self.n_evaluations = n_evaluations
         self.seed = seed
 
     def fit(self, X, y):
         import ctypes
         X_arr, y_arr = _check_X_y(self, X, y)
-        max_features = int(self.max_features if self.max_features is not None else self.n_features_in_)
-        min_features = int(self.min_features if self.min_features is not None else self.n_components)
         fields = _native._run_select(
             "n4m_feature_selection_ga_select", X_arr, y_arr,
-            ctypes.c_int32(int(self.n_generations)),
+            ctypes.c_int32(_code("autoscaling", self.autoscaling, _GA_SCALING)),
+            ctypes.c_int32(int(self.n_deletion_groups)),
             ctypes.c_int32(int(self.population_size)),
-            ctypes.c_int32(min_features),
-            ctypes.c_int32(max_features),
-            ctypes.c_double(float(self.mutation_rate)),
+            ctypes.c_double(float(self.initial_variables_mean)),
+            ctypes.c_int32(int(self.max_variables)),
+            ctypes.c_double(float(self.mutation_probability)),
+            ctypes.c_double(float(self.crossover_probability)),
+            ctypes.c_int32(int(self.backward_frequency)),
+            ctypes.c_int32(int(self.n_runs)),
+            ctypes.c_int32(int(self.max_components)),
+            ctypes.c_int32(int(self.n_evaluations)),
             ctypes.c_uint64(int(self.seed)),
-            n_components=int(self.n_components),
-            plan_folds=int(self.n_folds), plan_seed=int(self.seed),
+            n_components=int(self.max_components), with_config=False,
         )
         self._commit_fit(indices=_native._selected_indices(fields),
-                         scores=fields.get("global_scores"))
+                         scores=fields.get("selection_frequency"))
         return self
 
 
@@ -363,18 +396,16 @@ class PSO(_BaseSelector):
 
 
 class VISSA(_BaseSelector):
-    """Variable Iterative Subspace Shrinkage Approach (Deng 2014)."""
+    """Variable Iterative Space Shrinkage Approach (Deng 2014), libPLS ``vissa``."""
 
-    def __init__(self, *, n_components: int = 2, n_iterations: int = 10, n_submodels: int = 60,
-                 ratio_kept: float = 0.1, threshold: float = 0.5, floor_probability: float = 0.05,
-                 n_folds: int = 3, seed: int = 0) -> None:
+    def __init__(self, *, n_components: int = 10, n_folds: int = 5,
+                 pretreatment: str = "center", n_submodels: int = 5000,
+                 ratio: float = 0.05, seed: int = 0) -> None:
         self.n_components = n_components
-        self.n_iterations = n_iterations
-        self.n_submodels = n_submodels
-        self.ratio_kept = ratio_kept
-        self.threshold = threshold
-        self.floor_probability = floor_probability
         self.n_folds = n_folds
+        self.pretreatment = pretreatment
+        self.n_submodels = n_submodels
+        self.ratio = ratio
         self.seed = seed
 
     def fit(self, X, y):
@@ -382,17 +413,15 @@ class VISSA(_BaseSelector):
         X_arr, y_arr = _check_X_y(self, X, y)
         fields = _native._run_select(
             "n4m_feature_selection_vissa_select", X_arr, y_arr,
-            ctypes.c_int32(int(self.n_iterations)),
+            ctypes.c_int32(int(self.n_components)),
+            ctypes.c_int32(int(self.n_folds)),
+            ctypes.c_int32(_code("pretreatment", self.pretreatment, _PRETREATMENT)),
             ctypes.c_int32(int(self.n_submodels)),
-            ctypes.c_double(float(self.ratio_kept)),
-            ctypes.c_double(float(self.threshold)),
-            ctypes.c_double(float(self.floor_probability)),
+            ctypes.c_double(float(self.ratio)),
             ctypes.c_uint64(int(self.seed)),
-            n_components=int(self.n_components),
-            plan_folds=int(self.n_folds), plan_seed=int(self.seed),
+            n_components=int(self.n_components), with_config=False,
         )
-        self._commit_fit(indices=_native._selected_indices(fields),
-                         scores=fields.get("final_probabilities"))
+        self._commit_fit(indices=_native._selected_indices(fields), scores=None)
         return self
 
 
@@ -425,69 +454,67 @@ class Shaving(_BaseSelector):
 
 
 class BVE(_BaseSelector):
-    """Backward Variable Elimination with VIP filter."""
+    """Backward variable elimination PLS, the R plsVarSel ``bve_pls`` algorithm."""
 
-    def __init__(self, *, n_components: int = 2, n_steps: int = 10,
-                 min_features: int | None = None, n_folds: int = 3) -> None:
+    def __init__(self, *, n_components: int = 10, ratio: float = 0.75,
+                 vip_threshold: float = 1.0, seed: int = 0) -> None:
         self.n_components = n_components
-        self.n_steps = n_steps
-        self.min_features = min_features
-        self.n_folds = n_folds
+        self.ratio = ratio
+        self.vip_threshold = vip_threshold
+        self.seed = seed
 
     def fit(self, X, y):
         import ctypes
         X_arr, y_arr = _check_X_y(self, X, y)
-        min_features = int(self.min_features if self.min_features is not None else self.n_components)
         fields = _native._run_select(
             "n4m_feature_selection_bve_select", X_arr, y_arr,
-            ctypes.c_int32(int(self.n_steps)),
-            ctypes.c_int32(min_features),
-            n_components=int(self.n_components),
-            plan_folds=int(self.n_folds),
+            ctypes.c_int32(int(self.n_components)),
+            ctypes.c_double(float(self.ratio)),
+            ctypes.c_double(float(self.vip_threshold)),
+            ctypes.c_uint64(int(self.seed)),
+            n_components=int(self.n_components), with_config=False,
         )
         self._commit_fit(indices=_native._selected_indices(fields), scores=None)
         return self
 
 
 class REP(_BaseSelector):
-    """REP-PLS — repeated VIP-thresholded variable selection."""
+    """Regularized elimination procedure PLS, the R plsVarSel ``rep_pls`` algorithm."""
 
-    def __init__(self, *, n_components: int = 2, n_steps: int = 10,
-                 min_features: int | None = None, remove_count: int = 1, n_folds: int = 3) -> None:
+    def __init__(self, *, n_components: int = 10, ratio: float = 0.75,
+                 vip_threshold: float = 1.0, n_repeats: int = 3, seed: int = 0) -> None:
         self.n_components = n_components
-        self.n_steps = n_steps
-        self.min_features = min_features
-        self.remove_count = remove_count
-        self.n_folds = n_folds
+        self.ratio = ratio
+        self.vip_threshold = vip_threshold
+        self.n_repeats = n_repeats
+        self.seed = seed
 
     def fit(self, X, y):
         import ctypes
         X_arr, y_arr = _check_X_y(self, X, y)
-        min_features = int(self.min_features if self.min_features is not None else self.n_components)
         fields = _native._run_select(
             "n4m_feature_selection_rep_select", X_arr, y_arr,
-            ctypes.c_int32(int(self.n_steps)),
-            ctypes.c_int32(min_features),
-            ctypes.c_int32(int(self.remove_count)),
-            n_components=int(self.n_components),
-            plan_folds=int(self.n_folds),
+            ctypes.c_int32(int(self.n_components)),
+            ctypes.c_double(float(self.ratio)),
+            ctypes.c_double(float(self.vip_threshold)),
+            ctypes.c_int32(int(self.n_repeats)),
+            ctypes.c_uint64(int(self.seed)),
+            n_components=int(self.n_components), with_config=False,
         )
-        self._commit_fit(indices=_native._selected_indices(fields), scores=None)
+        self._commit_fit(indices=_native._selected_indices(fields),
+                         scores=fields.get("selection_frequency"))
         return self
 
 
 class IPW(_BaseSelector):
-    """Iterative Predictor Weighting PLS selector."""
+    """IPW-PLS (Forina 1999), the R plsVarSel ``ipw_pls`` algorithm."""
 
-    def __init__(self, top_k: int, *, n_components: int = 2, n_iterations: int = 20,
-                 damping: float = 0.5, weight_floor: float = 1e-6,
-                 n_folds: int = 3, seed: int = 0) -> None:
-        self.top_k = top_k
+    def __init__(self, *, n_components: int = 10, n_iterations: int = 10,
+                 threshold: float = 0.01, scale: bool = True, seed: int = 0) -> None:
         self.n_components = n_components
         self.n_iterations = n_iterations
-        self.damping = damping
-        self.weight_floor = weight_floor
-        self.n_folds = n_folds
+        self.threshold = threshold
+        self.scale = scale
         self.seed = seed
 
     def fit(self, X, y):
@@ -495,40 +522,40 @@ class IPW(_BaseSelector):
         X_arr, y_arr = _check_X_y(self, X, y)
         fields = _native._run_select(
             "n4m_feature_selection_ipw_select", X_arr, y_arr,
+            ctypes.c_int32(int(self.n_components)),
             ctypes.c_int32(int(self.n_iterations)),
-            ctypes.c_int32(int(self.top_k)),
-            ctypes.c_double(float(self.damping)),
-            ctypes.c_double(float(self.weight_floor)),
-            n_components=int(self.n_components),
-            plan_folds=int(self.n_folds), plan_seed=int(self.seed),
+            ctypes.c_double(float(self.threshold)),
+            ctypes.c_int32(1 if self.scale else 0),
+            ctypes.c_uint64(int(self.seed)),
+            n_components=int(self.n_components), with_config=False,
         )
-        scores = fields.get("score_path")
-        if scores is not None and scores.ndim == 2 and scores.shape[0]:
-            scores = scores[-1].ravel()
-        self._commit_fit(indices=_native._selected_indices(fields), scores=scores)
+        self._commit_fit(indices=_native._selected_indices(fields), scores=None)
         return self
 
 
 class ST(_BaseSelector):
-    """ST-PLS — soft-thresholded sparse PLS selector."""
+    """ST-PLS, soft-threshold PLS (Saebo 2008), the R plsVarSel ``stpls`` model."""
 
-    def __init__(self, thresholds, *, n_components: int = 2, min_selected: int | None = None) -> None:
-        self.thresholds = thresholds
+    def __init__(self, *, n_components: int = 5,
+                 shrink=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9),
+                 n_segments: int = 10, seed: int = 0) -> None:
         self.n_components = n_components
-        self.min_selected = min_selected
+        self.shrink = shrink
+        self.n_segments = n_segments
+        self.seed = seed
 
     def fit(self, X, y):
         import ctypes
         X_arr, y_arr = _check_X_y(self, X, y)
-        thr = np.ascontiguousarray(self.thresholds, dtype=np.float64).reshape(-1)
-        min_selected = int(self.min_selected if self.min_selected is not None else self.n_components)
+        shrink = np.ascontiguousarray(self.shrink, dtype=np.float64).reshape(-1)
         fields = _native._run_select(
             "n4m_feature_selection_st_select", X_arr, y_arr,
-            thr.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
-            ctypes.c_int64(int(thr.size)),
-            ctypes.c_int32(min_selected),
-            n_components=int(self.n_components),
-            plan_folds=3,
+            ctypes.c_int32(int(self.n_components)),
+            shrink.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
+            ctypes.c_int64(int(shrink.size)),
+            ctypes.c_int32(int(self.n_segments)),
+            ctypes.c_uint64(int(self.seed)),
+            n_components=int(self.n_components), with_config=False,
         )
         self._commit_fit(indices=_native._selected_indices(fields), scores=None)
         return self
@@ -672,12 +699,17 @@ class WVCThreshold(_BaseSelector):
 
 
 class EMCUVE(_BaseSelector):
-    """Ensemble Monte-Carlo UVE selector."""
+    """Ensemble Monte-Carlo UVE selector.
 
-    def __init__(self, *, n_components: int = 2, noise_features: int = 50, noise_seed: int = 0,
+    ``noise_features=0`` adds as many noise variables as X has columns.
+    """
+
+    def __init__(self, *, n_components: int = 2, noise_features: int = 0,
+                 noise_scale: float = 1e-10, noise_seed: int = 0,
                  n_ensembles: int = 10, vote_threshold: float = 0.5, n_folds: int = 3) -> None:
         self.n_components = n_components
         self.noise_features = noise_features
+        self.noise_scale = noise_scale
         self.noise_seed = noise_seed
         self.n_ensembles = n_ensembles
         self.vote_threshold = vote_threshold
@@ -689,6 +721,7 @@ class EMCUVE(_BaseSelector):
         fields = _native._run_select(
             "n4m_feature_selection_emcuve_select", X_arr, y_arr,
             ctypes.c_int32(int(self.noise_features)),
+            ctypes.c_double(float(self.noise_scale)),
             ctypes.c_uint64(int(self.noise_seed)),
             ctypes.c_int32(int(self.n_ensembles)),
             ctypes.c_double(float(self.vote_threshold)),

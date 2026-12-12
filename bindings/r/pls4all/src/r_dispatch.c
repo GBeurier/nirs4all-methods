@@ -638,6 +638,28 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
     static const char* IRIV_SC[]    = {"n_rounds", NULL};
     static const char* IRF_DMAT[]   = {"probability", "rmse_by_iteration",
                                          "subset_sizes", NULL};
+    /* Result entries of the stochastic selectors that follow a published
+     * implementation (Methods 1.7.0; selected_indices is the selection). */
+    static const char* BVE_SC[]     = {"best_iteration", "best_test_error", NULL};
+    static const char* REP_DMAT[]   = {"selection_frequency", NULL};
+    static const char* REP_SC[]     = {"frequency_cut", NULL};
+    static const char* IPW_DMAT[]   = {"importance", NULL};
+    static const char* ST_DMAT[]    = {"coefficients", "cv_press", NULL};
+    static const char* ST_SC[]      = {"best_n_components", "best_shrink", "best_press", NULL};
+    static const char* CARS_DMAT[]  = {"rmsecv_by_run", "n_components_by_run",
+                                         "ratio_by_run", NULL};
+    static const char* CARS_SC[]    = {"best_run", "best_rmsecv", NULL};
+    static const char* FROG_DMAT[]  = {"probability", NULL};
+    static const char* SCARS_DMAT[] = {"rmsecv_by_loop", "n_components_by_loop",
+                                         "n_variables_by_loop", NULL};
+    static const char* SCARS_SC[]   = {"best_loop", "best_rmsecv", NULL};
+    static const char* GA_DMAT[]    = {"selection_frequency", NULL};
+    static const char* GA_SC[]      = {"best_n_variables", "best_response",
+                                         "best_components", NULL};
+    static const char* VISSA_SC[]   = {"final_rmsecv", "n_rounds", NULL};
+    static const char* UVE_DMAT[]   = {"real_stability_scores", NULL};
+    static const char* UVE_SC[]     = {"noise_threshold", NULL};
+    static const char* EMCUVE_DMAT[] = {"vote_frequencies", NULL};
 
     /* Standard regressor key sets used across many fits. */
     static const char* REG_DMAT[] = {"coefficients", "predictions",
@@ -1155,12 +1177,24 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
         if (st == N4M_OK) \
             out = pack_result(mr, dmat_keys, iv_keys, i64_keys, sc_keys); \
     }
-    DISPATCH_PLAN_SELECT("cars_select",
-        n4m_feature_selection_cars_select(ctx, cfg, &Xv, &Yv, _plan,
-                         get_int(params, "n_iterations", 50),
-                         get_int(params, "min_features", 5), &mr),
-        NULL, NULL, SEL_IDX,
-        SEL_RMSE)
+    /* Selectors without a configuration or validation plan: their published
+     * parameters plus a SplitMix64 seed (Methods 1.7.0). */
+#define DISPATCH_SELECT(name, call_args, dmat_keys, iv_keys, i64_keys, sc_keys) \
+    else if (strcmp(algo, name) == 0) { \
+        st = call_args; \
+        if (st == N4M_OK) \
+            out = pack_result(mr, dmat_keys, iv_keys, i64_keys, sc_keys); \
+    }
+    DISPATCH_SELECT("cars_select",
+        n4m_feature_selection_cars_select(ctx, &Xv, &Yv, n_components,
+                         get_int(params, "n_folds", 5),
+                         get_int(params, "pretreatment", 0),
+                         get_int(params, "n_runs", 50),
+                         get_int(params, "lv_rule", 0),
+                         get_int(params, "cv_order", 0),
+                         get_u64(params, "seed", 0), &mr),
+        CARS_DMAT, NULL, SEL_IDX,
+        CARS_SC)
     DISPATCH_PLAN_SELECT("interval_select",
         n4m_feature_selection_interval_select(ctx, cfg, &Xv, &Yv, _plan,
                              get_int(params, "interval_width", 10),
@@ -1175,37 +1209,47 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
     DISPATCH_PLAN_SELECT("uve_select",
         n4m_feature_selection_uve_select(ctx, cfg, &Xv, &Yv, _plan,
                         get_int(params, "noise_features", p),
+                        get_double(params, "noise_scale", 1e-10),
                         get_u64(params, "noise_seed", 0), &mr),
-        NULL, NULL, SEL_IDX,
-        SEL_RMSE)
-    DISPATCH_PLAN_SELECT("random_frog_select",
-        n4m_feature_selection_random_frog_select(ctx, cfg, &Xv, &Yv, _plan,
-                                get_int(params, "n_iterations", 100),
-                                get_int(params, "initial_size", 30),
-                                get_int(params, "min_size", n_components),
-                                get_int(params, "max_size", p),
+        UVE_DMAT, NULL, SEL_IDX,
+        UVE_SC)
+    DISPATCH_SELECT("random_frog_select",
+        n4m_feature_selection_random_frog_select(ctx, &Xv, &Yv, n_components,
+                                get_int(params, "pretreatment", 0),
+                                get_int(params, "n_iterations", 10000),
+                                get_int(params, "initial_size", 2),
                                 get_int(params, "top_k", 10),
                                 get_u64(params, "seed", 0), &mr),
-        NULL, NULL, SEL_IDX,
-        SEL_RMSE)
-    DISPATCH_PLAN_SELECT("scars_select",
-        n4m_feature_selection_scars_select(ctx, cfg, &Xv, &Yv, _plan,
-                          get_int(params, "n_iterations", 50),
-                          get_int(params, "min_features", 5),
-                          get_double(params, "sample_fraction", 0.8),
+        FROG_DMAT, NULL, SEL_IDX,
+        NULL)
+    DISPATCH_SELECT("scars_select",
+        n4m_feature_selection_scars_select(ctx, &Xv, &Yv, n_components,
+                          get_int(params, "n_folds", 5),
+                          get_int(params, "pretreatment", 0),
+                          get_int(params, "n_loops", 50),
+                          get_int(params, "n_monte_carlo", 100),
+                          get_double(params, "sample_ratio", 0.7),
+                          get_int(params, "lv_rule", 0),
+                          get_int(params, "cv_order", 0),
                           get_u64(params, "seed", 0), &mr),
-        NULL, NULL, SEL_IDX,
-        SEL_RMSE)
-    DISPATCH_PLAN_SELECT("ga_select",
-        n4m_feature_selection_ga_select(ctx, cfg, &Xv, &Yv, _plan,
-                       get_int(params, "n_generations", 50),
-                       get_int(params, "population_size", 50),
-                       get_int(params, "min_features", n_components),
-                       get_int(params, "max_features", p),
-                       get_double(params, "mutation_rate", 0.01),
+        SCARS_DMAT, NULL, SEL_IDX,
+        SCARS_SC)
+    DISPATCH_SELECT("ga_select",
+        n4m_feature_selection_ga_select(ctx, &Xv, &Yv,
+                       get_int(params, "autoscaling", 2),
+                       get_int(params, "n_deletion_groups", 5),
+                       get_int(params, "population_size", 30),
+                       get_double(params, "initial_variables_mean", 5.0),
+                       get_int(params, "max_variables", 30),
+                       get_double(params, "mutation_probability", 0.01),
+                       get_double(params, "crossover_probability", 0.5),
+                       get_int(params, "backward_frequency", 100),
+                       get_int(params, "n_runs", 100),
+                       get_int(params, "max_components", 15),
+                       get_int(params, "n_evaluations", 200),
                        get_u64(params, "seed", 0), &mr),
-        NULL, NULL, SEL_IDX,
-        SEL_RMSE)
+        GA_DMAT, NULL, SEL_IDX,
+        GA_SC)
     DISPATCH_PLAN_SELECT("pso_select",
         n4m_feature_selection_pso_select(ctx, cfg, &Xv, &Yv, _plan,
                         get_int(params, "n_swarm", 30),
@@ -1218,17 +1262,15 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
         PSO_DMAT,
         NULL, SEL_IDX,
         SEL_RMSE)
-    DISPATCH_PLAN_SELECT("vissa_select",
-        n4m_feature_selection_vissa_select(ctx, cfg, &Xv, &Yv, _plan,
-                          get_int(params, "n_iterations", 20),
-                          get_int(params, "n_submodels", 100),
-                          get_double(params, "ratio_kept", 0.1),
-                          get_double(params, "threshold", 0.5),
-                          get_double(params, "floor_probability", 0.01),
+    DISPATCH_SELECT("vissa_select",
+        n4m_feature_selection_vissa_select(ctx, &Xv, &Yv, n_components,
+                          get_int(params, "n_folds", 5),
+                          get_int(params, "pretreatment", 0),
+                          get_int(params, "n_submodels", 5000),
+                          get_double(params, "ratio", 0.05),
                           get_u64(params, "seed", 0), &mr),
-        VISSA_DMAT,
-        NULL, SEL_IDX,
-        SEL_RMSE)
+        NULL, NULL, SEL_IDX,
+        VISSA_SC)
     DISPATCH_PLAN_SELECT("shaving_select",
         n4m_feature_selection_shaving_select(ctx, cfg, &Xv, &Yv, _plan,
                             get_int(params, "n_steps", 10),
@@ -1236,20 +1278,22 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
                             get_double(params, "shave_fraction", 0.1), &mr),
         NULL, NULL, SEL_IDX,
         SEL_RMSE)
-    DISPATCH_PLAN_SELECT("bve_select",
-        n4m_feature_selection_bve_select(ctx, cfg, &Xv, &Yv, _plan,
-                        get_int(params, "n_steps", 10),
-                        get_int(params, "min_features", 5), &mr),
+    DISPATCH_SELECT("bve_select",
+        n4m_feature_selection_bve_select(ctx, &Xv, &Yv, n_components,
+                        get_double(params, "ratio", 0.75),
+                        get_double(params, "vip_threshold", 1.0),
+                        get_u64(params, "seed", 0), &mr),
         NULL, NULL, SEL_IDX,
-        SEL_RMSE)
+        BVE_SC)
     DISPATCH_PLAN_SELECT("emcuve_select",
         n4m_feature_selection_emcuve_select(ctx, cfg, &Xv, &Yv, _plan,
                            get_int(params, "noise_features", p),
+                           get_double(params, "noise_scale", 1e-10),
                            get_u64(params, "noise_seed", 0),
-                           get_int(params, "n_ensembles", 5),
+                           get_int(params, "n_ensembles", 10),
                            get_double(params, "vote_threshold", 0.5), &mr),
-        NULL, NULL, SEL_IDX,
-        SEL_RMSE)
+        EMCUVE_DMAT, NULL, SEL_IDX,
+        NULL)
     DISPATCH_PLAN_SELECT("bipls_select",
         n4m_feature_selection_bipls_select(ctx, cfg, &Xv, &Yv, _plan,
                           get_int(params, "interval_width", 10),
@@ -1262,21 +1306,22 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
                           get_int(params, "combination_size", 2), &mr),
         NULL, NULL, SEL_IDX,
         SEL_RMSE)
-    DISPATCH_PLAN_SELECT("rep_select",
-        n4m_feature_selection_rep_select(ctx, cfg, &Xv, &Yv, _plan,
-                        get_int(params, "n_steps", 10),
-                        get_int(params, "min_features", 5),
-                        get_int(params, "remove_count", 1), &mr),
-        NULL, NULL, SEL_IDX,
-        SEL_RMSE)
-    DISPATCH_PLAN_SELECT("ipw_select",
-        n4m_feature_selection_ipw_select(ctx, cfg, &Xv, &Yv, _plan,
+    DISPATCH_SELECT("rep_select",
+        n4m_feature_selection_rep_select(ctx, &Xv, &Yv, n_components,
+                        get_double(params, "ratio", 0.75),
+                        get_double(params, "vip_threshold", 1.0),
+                        get_int(params, "n_repeats", 3),
+                        get_u64(params, "seed", 0), &mr),
+        REP_DMAT, NULL, SEL_IDX,
+        REP_SC)
+    DISPATCH_SELECT("ipw_select",
+        n4m_feature_selection_ipw_select(ctx, &Xv, &Yv, n_components,
                         get_int(params, "n_iterations", 10),
-                        get_int(params, "top_k", 10),
-                        get_double(params, "damping", 0.5),
-                        get_double(params, "weight_floor", 1e-6), &mr),
-        NULL, NULL, SEL_IDX,
-        SEL_RMSE)
+                        get_double(params, "threshold", 0.01),
+                        get_int(params, "scale", 1),
+                        get_u64(params, "seed", 0), &mr),
+        IPW_DMAT, NULL, SEL_IDX,
+        NULL)
     DISPATCH_PLAN_SELECT("iriv_select",
         n4m_feature_selection_iriv_select(ctx, cfg, &Xv, &Yv, _plan,
                          get_int(params, "max_rounds", 20),
@@ -1312,20 +1357,16 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
             out = pack_result(mr, NULL, NULL, i64, sc);
         }
     } else if (strcmp(algo, "st_select") == 0) {
-        SEXP thr = get_list_element(params, "thresholds");
-        if (thr == R_NilValue || TYPEOF(thr) != REALSXP)
-            cleanup_err(ctx, cfg, "st_select requires numeric params$thresholds");
-        int ms = get_int(params, "min_selected", n_components);
-        n4m_validation_plan_t* _plan = make_default_plan(n, 3);
-        if (!_plan) cleanup_err(ctx, cfg, "st_select plan creation failed");
-        st = n4m_feature_selection_st_select(ctx, cfg, &Xv, &Yv, _plan,
-                            REAL(thr), Rf_length(thr), ms, &mr);
-        n4m_validation_plan_destroy(_plan);
-        if (st == N4M_OK) {
-            static const char* i64[] = {"selected_indices", NULL};
-            static const char* sc[] = {"best_rmse", NULL};
-            out = pack_result(mr, NULL, NULL, i64, sc);
-        }
+        static const double kShrink[] = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9};
+        SEXP shrink = get_list_element(params, "shrink");
+        if (shrink != R_NilValue && TYPEOF(shrink) != REALSXP)
+            cleanup_err(ctx, cfg, "st_select requires numeric params$shrink");
+        const double* sv = shrink == R_NilValue ? kShrink : REAL(shrink);
+        const int64_t ns = shrink == R_NilValue ? 9 : (int64_t)Rf_length(shrink);
+        st = n4m_feature_selection_st_select(ctx, &Xv, &Yv, n_components, sv, ns,
+                            get_int(params, "n_segments", 10),
+                            get_u64(params, "seed", 0), &mr);
+        if (st == N4M_OK) out = pack_result(mr, ST_DMAT, NULL, SEL_IDX, ST_SC);
     }
 
     /* ---------------- Diagnostics ---------------- */

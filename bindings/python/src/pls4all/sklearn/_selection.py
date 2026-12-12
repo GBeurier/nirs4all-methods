@@ -307,18 +307,21 @@ class StabilitySelector(_BasePls4allSelector):
 
 class UVESelector(_BasePls4allSelector):
     """Uninformative Variable Elimination (Centner 1996) with artificial
-    noise variables for the threshold."""
+    noise variables for the threshold; ``noise_features=0`` adds as many
+    noise variables as X has columns."""
 
     def __init__(
         self,
         *,
         n_components: int = 2,
-        noise_features: int = 50,
+        noise_features: int = 0,
+        noise_scale: float = 1e-10,
         noise_seed: int = 0,
         min_features: int | None = None,
     ) -> None:
         self.n_components = n_components
         self.noise_features = noise_features
+        self.noise_scale = noise_scale
         self.noise_seed = noise_seed
         self.min_features = min_features
 
@@ -344,6 +347,7 @@ class UVESelector(_BasePls4allSelector):
                 y_arr,
                 plan,
                 noise_features=int(self.noise_features),
+                noise_scale=float(self.noise_scale),
                 noise_seed=int(self.noise_seed),
             )
             indices = np.asarray(res.vector_int64("selected_indices"), dtype=np.int64)
@@ -382,217 +386,184 @@ class UVESelector(_BasePls4allSelector):
         return self
 
 
+_PRETREATMENT = {"center": 0, "autoscaling": 1}
+_LV_RULE = {"one_sd": 0, "minimum": 1}
+_CV_ORDER = {"sorted": 0, "random": 1, "original": 2}
+_GA_SCALING = {"raw": 0, "center": 1, "autoscaling": 2}
+
+
+def _code(name: str, value: str, codes: dict[str, int]) -> int:
+    if value not in codes:
+        raise ValueError(f"{name} must be one of {sorted(codes)}; got {value!r}")
+    return codes[value]
+
+
+def _fit_direct(selector, X, y, select, scores_entry: str | None = None, **params):
+    """Fit a selector whose C function takes its parameters directly."""
+    X_arr, y_arr, _ = _check_X_y_p4a(selector, X, y)
+    res = select(Context(), X_arr, y_arr, **params)
+    indices = np.asarray(res.vector_int64("selected_indices"), dtype=np.int64)
+    scores = res.matrix(scores_entry).ravel() if scores_entry else None
+    selector._commit_fit(indices=indices, scores=scores)
+    return selector
+
+
 class CARSSelector(_BasePls4allSelector):
-    """Competitive Adaptive Reweighted Sampling (Li 2009)."""
+    """Competitive Adaptive Reweighted Sampling (Li 2009), libPLS ``carspls``."""
 
     def __init__(
         self,
         *,
         n_components: int = 2,
-        n_iterations: int = 50,
-        min_features: int | None = None,
-        n_folds: int = 3,
+        n_folds: int = 5,
+        pretreatment: str = "center",
+        n_runs: int = 50,
+        lv_rule: str = "one_sd",
+        cv_order: str = "sorted",
         seed: int = 0,
     ) -> None:
         self.n_components = n_components
-        self.n_iterations = n_iterations
-        self.min_features = min_features
         self.n_folds = n_folds
+        self.pretreatment = pretreatment
+        self.n_runs = n_runs
+        self.lv_rule = lv_rule
+        self.cv_order = cv_order
         self.seed = seed
 
     def fit(self, X, y):
-        X_arr, y_arr, _ = _check_X_y_p4a(self, X, y)
-        ctx = Context()
-        cfg = self._make_config()
-        plan = _open_plan(X_arr.shape[0], int(self.n_folds), int(self.seed))
-        # C-side requires min_features >= n_components; default to that.
-        min_features = int(
-            self.min_features if self.min_features is not None else self.n_components
+        return _fit_direct(
+            self, X, y, _methods.cars_select,
+            n_components=int(self.n_components),
+            n_folds=int(self.n_folds),
+            pretreatment=_code("pretreatment", self.pretreatment, _PRETREATMENT),
+            n_runs=int(self.n_runs),
+            lv_rule=_code("lv_rule", self.lv_rule, _LV_RULE),
+            cv_order=_code("cv_order", self.cv_order, _CV_ORDER),
+            seed=int(self.seed),
         )
-        try:
-            res = _methods.cars_select(
-                ctx,
-                cfg,
-                X_arr,
-                y_arr,
-                plan,
-                n_iterations=int(self.n_iterations),
-                min_features=min_features,
-            )
-            indices = np.asarray(res.vector_int64("selected_indices"), dtype=np.int64)
-        finally:
-            cfg.close()
-            plan.close()
-        self._commit_fit(indices=indices, scores=None)
-        return self
 
 
 class RandomFrogSelector(_BasePls4allSelector):
-    """Random Frog feature selection (Li 2012)."""
+    """Random Frog feature selection (Li 2012), libPLS ``randomfrog_pls``."""
 
     def __init__(
         self,
         top_k: int,
         *,
-        n_components: int = 2,
-        n_iterations: int = 100,
-        initial_size: int = 20,
-        min_size: int | None = None,
-        max_size: int | None = None,
-        n_folds: int = 3,
+        n_components: int = 10,
+        pretreatment: str = "center",
+        n_iterations: int = 10000,
+        initial_size: int = 2,
         seed: int = 0,
     ) -> None:
         self.top_k = top_k
         self.n_components = n_components
+        self.pretreatment = pretreatment
         self.n_iterations = n_iterations
         self.initial_size = initial_size
-        self.min_size = min_size
-        self.max_size = max_size
-        self.n_folds = n_folds
         self.seed = seed
 
     def fit(self, X, y):
-        X_arr, y_arr, _ = _check_X_y_p4a(self, X, y)
-        ctx = Context()
-        cfg = self._make_config()
-        plan = _open_plan(X_arr.shape[0], int(self.n_folds), int(self.seed))
-        max_size = int(
-            self.max_size if self.max_size is not None else self.n_features_in_
+        return _fit_direct(
+            self, X, y, _methods.random_frog_select, "probability",
+            n_components=int(self.n_components),
+            pretreatment=_code("pretreatment", self.pretreatment, _PRETREATMENT),
+            n_iterations=int(self.n_iterations),
+            initial_size=int(self.initial_size),
+            top_k=int(self.top_k),
+            seed=int(self.seed),
         )
-        min_size = int(
-            self.min_size if self.min_size is not None else self.n_components
-        )
-        try:
-            res = _methods.random_frog_select(
-                ctx,
-                cfg,
-                X_arr,
-                y_arr,
-                plan,
-                n_iterations=int(self.n_iterations),
-                initial_size=int(self.initial_size),
-                min_size=min_size,
-                max_size=max_size,
-                top_k=int(self.top_k),
-                seed=int(self.seed),
-            )
-            scores = res.matrix("global_scores").ravel()
-            indices = np.asarray(res.vector_int64("selected_indices"), dtype=np.int64)
-        finally:
-            cfg.close()
-            plan.close()
-        self._commit_fit(indices=indices, scores=scores)
-        return self
 
 
 class SCARSSelector(_BasePls4allSelector):
-    """Stability-CARS hybrid (Zheng 2014)."""
+    """Stability competitive adaptive reweighted sampling (Zheng 2012)."""
 
     def __init__(
         self,
         *,
         n_components: int = 2,
-        n_iterations: int = 50,
-        min_features: int | None = None,
-        sample_fraction: float = 0.8,
-        n_folds: int = 3,
+        n_folds: int = 5,
+        pretreatment: str = "center",
+        n_loops: int = 50,
+        n_monte_carlo: int = 100,
+        sample_ratio: float = 0.7,
+        lv_rule: str = "one_sd",
+        cv_order: str = "sorted",
         seed: int = 0,
     ) -> None:
         self.n_components = n_components
-        self.n_iterations = n_iterations
-        self.min_features = min_features
-        self.sample_fraction = sample_fraction
         self.n_folds = n_folds
+        self.pretreatment = pretreatment
+        self.n_loops = n_loops
+        self.n_monte_carlo = n_monte_carlo
+        self.sample_ratio = sample_ratio
+        self.lv_rule = lv_rule
+        self.cv_order = cv_order
         self.seed = seed
 
     def fit(self, X, y):
-        X_arr, y_arr, _ = _check_X_y_p4a(self, X, y)
-        ctx = Context()
-        cfg = self._make_config()
-        plan = _open_plan(X_arr.shape[0], int(self.n_folds), int(self.seed))
-        min_features = int(
-            self.min_features if self.min_features is not None else self.n_components
+        return _fit_direct(
+            self, X, y, _methods.scars_select,
+            n_components=int(self.n_components),
+            n_folds=int(self.n_folds),
+            pretreatment=_code("pretreatment", self.pretreatment, _PRETREATMENT),
+            n_loops=int(self.n_loops),
+            n_monte_carlo=int(self.n_monte_carlo),
+            sample_ratio=float(self.sample_ratio),
+            lv_rule=_code("lv_rule", self.lv_rule, _LV_RULE),
+            cv_order=_code("cv_order", self.cv_order, _CV_ORDER),
+            seed=int(self.seed),
         )
-        try:
-            res = _methods.scars_select(
-                ctx,
-                cfg,
-                X_arr,
-                y_arr,
-                plan,
-                n_iterations=int(self.n_iterations),
-                min_features=min_features,
-                sample_fraction=float(self.sample_fraction),
-                seed=int(self.seed),
-            )
-            indices = np.asarray(res.vector_int64("selected_indices"), dtype=np.int64)
-            try:
-                scores = res.matrix("coefficient_scores")[-1].ravel()
-            except Exception:
-                scores = None
-        finally:
-            cfg.close()
-            plan.close()
-        self._commit_fit(indices=indices, scores=scores)
-        return self
 
 
 class GASelector(_BasePls4allSelector):
-    """Genetic Algorithm feature selection."""
+    """GA-PLS (Leardi 2000), the authors' ``gapls.m`` algorithm."""
 
     def __init__(
         self,
         *,
-        n_components: int = 2,
-        n_generations: int = 30,
-        population_size: int = 40,
-        min_features: int | None = None,
-        max_features: int | None = None,
-        mutation_rate: float = 0.05,
-        n_folds: int = 3,
+        autoscaling: str = "autoscaling",
+        n_deletion_groups: int = 5,
+        population_size: int = 30,
+        initial_variables_mean: float = 5.0,
+        max_variables: int = 30,
+        mutation_probability: float = 0.01,
+        crossover_probability: float = 0.5,
+        backward_frequency: int = 100,
+        n_runs: int = 100,
+        max_components: int = 15,
+        n_evaluations: int = 200,
         seed: int = 0,
     ) -> None:
-        self.n_components = n_components
-        self.n_generations = n_generations
+        self.autoscaling = autoscaling
+        self.n_deletion_groups = n_deletion_groups
         self.population_size = population_size
-        self.min_features = min_features
-        self.max_features = max_features
-        self.mutation_rate = mutation_rate
-        self.n_folds = n_folds
+        self.initial_variables_mean = initial_variables_mean
+        self.max_variables = max_variables
+        self.mutation_probability = mutation_probability
+        self.crossover_probability = crossover_probability
+        self.backward_frequency = backward_frequency
+        self.n_runs = n_runs
+        self.max_components = max_components
+        self.n_evaluations = n_evaluations
         self.seed = seed
 
     def fit(self, X, y):
-        X_arr, y_arr, _ = _check_X_y_p4a(self, X, y)
-        ctx = Context()
-        cfg = self._make_config()
-        plan = _open_plan(X_arr.shape[0], int(self.n_folds), int(self.seed))
-        max_features = int(
-            self.max_features if self.max_features is not None else self.n_features_in_
+        return _fit_direct(
+            self, X, y, _methods.ga_select, "selection_frequency",
+            autoscaling=_code("autoscaling", self.autoscaling, _GA_SCALING),
+            n_deletion_groups=int(self.n_deletion_groups),
+            population_size=int(self.population_size),
+            initial_variables_mean=float(self.initial_variables_mean),
+            max_variables=int(self.max_variables),
+            mutation_probability=float(self.mutation_probability),
+            crossover_probability=float(self.crossover_probability),
+            backward_frequency=int(self.backward_frequency),
+            n_runs=int(self.n_runs),
+            max_components=int(self.max_components),
+            n_evaluations=int(self.n_evaluations),
+            seed=int(self.seed),
         )
-        min_features = int(
-            self.min_features if self.min_features is not None else self.n_components
-        )
-        try:
-            res = _methods.ga_select(
-                ctx,
-                cfg,
-                X_arr,
-                y_arr,
-                plan,
-                n_generations=int(self.n_generations),
-                population_size=int(self.population_size),
-                min_features=min_features,
-                max_features=max_features,
-                mutation_rate=float(self.mutation_rate),
-                seed=int(self.seed),
-            )
-            scores = res.matrix("global_scores").ravel()
-            indices = np.asarray(res.vector_int64("selected_indices"), dtype=np.int64)
-        finally:
-            cfg.close()
-            plan.close()
-        self._commit_fit(indices=indices, scores=scores)
-        return self
 
 
 class PSOSelector(_BasePls4allSelector):
@@ -654,58 +625,35 @@ class PSOSelector(_BasePls4allSelector):
 
 
 class VISSASelector(_BasePls4allSelector):
-    """Variable Iterative Subspace Shrinkage Approach (Deng 2014)."""
+    """Variable Iterative Space Shrinkage Approach (Deng 2014), libPLS ``vissa``."""
 
     def __init__(
         self,
         *,
-        n_components: int = 2,
-        n_iterations: int = 10,
-        n_submodels: int = 60,
-        ratio_kept: float = 0.1,
-        threshold: float = 0.5,
-        floor_probability: float = 0.05,
-        n_folds: int = 3,
+        n_components: int = 10,
+        n_folds: int = 5,
+        pretreatment: str = "center",
+        n_submodels: int = 5000,
+        ratio: float = 0.05,
         seed: int = 0,
     ) -> None:
         self.n_components = n_components
-        self.n_iterations = n_iterations
-        self.n_submodels = n_submodels
-        self.ratio_kept = ratio_kept
-        self.threshold = threshold
-        self.floor_probability = floor_probability
         self.n_folds = n_folds
+        self.pretreatment = pretreatment
+        self.n_submodels = n_submodels
+        self.ratio = ratio
         self.seed = seed
 
     def fit(self, X, y):
-        X_arr, y_arr, _ = _check_X_y_p4a(self, X, y)
-        ctx = Context()
-        cfg = self._make_config()
-        plan = _open_plan(X_arr.shape[0], int(self.n_folds), int(self.seed))
-        try:
-            res = _methods.vissa_select(
-                ctx,
-                cfg,
-                X_arr,
-                y_arr,
-                plan,
-                n_iterations=int(self.n_iterations),
-                n_submodels=int(self.n_submodels),
-                ratio_kept=float(self.ratio_kept),
-                threshold=float(self.threshold),
-                floor_probability=float(self.floor_probability),
-                seed=int(self.seed),
-            )
-            indices = np.asarray(res.vector_int64("selected_indices"), dtype=np.int64)
-            try:
-                scores = res.matrix("final_probabilities").ravel()
-            except Exception:
-                scores = None
-        finally:
-            cfg.close()
-            plan.close()
-        self._commit_fit(indices=indices, scores=scores)
-        return self
+        return _fit_direct(
+            self, X, y, _methods.vissa_select,
+            n_components=int(self.n_components),
+            n_folds=int(self.n_folds),
+            pretreatment=_code("pretreatment", self.pretreatment, _PRETREATMENT),
+            n_submodels=int(self.n_submodels),
+            ratio=float(self.ratio),
+            seed=int(self.seed),
+        )
 
 
 class ShavingSelector(_BasePls4allSelector):
@@ -754,184 +702,117 @@ class ShavingSelector(_BasePls4allSelector):
 
 
 class BVESelector(_BasePls4allSelector):
-    """Backward Variable Elimination with VIP filter."""
+    """Backward variable elimination PLS, the R plsVarSel ``bve_pls`` algorithm."""
 
     def __init__(
         self,
         *,
-        n_components: int = 2,
-        n_steps: int = 10,
-        min_features: int | None = None,
-        n_folds: int = 3,
-    ) -> None:
-        self.n_components = n_components
-        self.n_steps = n_steps
-        self.min_features = min_features
-        self.n_folds = n_folds
-
-    def fit(self, X, y):
-        X_arr, y_arr, _ = _check_X_y_p4a(self, X, y)
-        ctx = Context()
-        cfg = self._make_config()
-        plan = _open_plan(X_arr.shape[0], int(self.n_folds), 0)
-        min_features = int(
-            self.min_features if self.min_features is not None else self.n_components
-        )
-        try:
-            res = _methods.bve_select(
-                ctx,
-                cfg,
-                X_arr,
-                y_arr,
-                plan,
-                n_steps=int(self.n_steps),
-                min_features=min_features,
-            )
-            indices = np.asarray(res.vector_int64("selected_indices"), dtype=np.int64)
-        finally:
-            cfg.close()
-            plan.close()
-        self._commit_fit(indices=indices, scores=None)
-        return self
-
-
-class REPSelector(_BasePls4allSelector):
-    """REP-PLS — repeated VIP-thresholded variable selection."""
-
-    def __init__(
-        self,
-        *,
-        n_components: int = 2,
-        n_steps: int = 10,
-        min_features: int | None = None,
-        remove_count: int = 1,
-        n_folds: int = 3,
-    ) -> None:
-        self.n_components = n_components
-        self.n_steps = n_steps
-        self.min_features = min_features
-        self.remove_count = remove_count
-        self.n_folds = n_folds
-
-    def fit(self, X, y):
-        X_arr, y_arr, _ = _check_X_y_p4a(self, X, y)
-        ctx = Context()
-        cfg = self._make_config()
-        plan = _open_plan(X_arr.shape[0], int(self.n_folds), 0)
-        min_features = int(
-            self.min_features if self.min_features is not None else self.n_components
-        )
-        try:
-            res = _methods.rep_select(
-                ctx,
-                cfg,
-                X_arr,
-                y_arr,
-                plan,
-                n_steps=int(self.n_steps),
-                min_features=min_features,
-                remove_count=int(self.remove_count),
-            )
-            indices = np.asarray(res.vector_int64("selected_indices"), dtype=np.int64)
-        finally:
-            cfg.close()
-            plan.close()
-        self._commit_fit(indices=indices, scores=None)
-        return self
-
-
-class IPWSelector(_BasePls4allSelector):
-    """Iterative Predictor Weighting PLS selector."""
-
-    def __init__(
-        self,
-        top_k: int,
-        *,
-        n_components: int = 2,
-        n_iterations: int = 20,
-        damping: float = 0.5,
-        weight_floor: float = 1e-6,
-        n_folds: int = 3,
+        n_components: int = 10,
+        ratio: float = 0.75,
+        vip_threshold: float = 1.0,
         seed: int = 0,
     ) -> None:
-        self.top_k = top_k
         self.n_components = n_components
-        self.n_iterations = n_iterations
-        self.damping = damping
-        self.weight_floor = weight_floor
-        self.n_folds = n_folds
+        self.ratio = ratio
+        self.vip_threshold = vip_threshold
         self.seed = seed
 
     def fit(self, X, y):
-        X_arr, y_arr, _ = _check_X_y_p4a(self, X, y)
-        ctx = Context()
-        cfg = self._make_config()
-        plan = _open_plan(X_arr.shape[0], int(self.n_folds), int(self.seed))
-        try:
-            res = _methods.ipw_select(
-                ctx,
-                cfg,
-                X_arr,
-                y_arr,
-                plan,
-                n_iterations=int(self.n_iterations),
-                top_k=int(self.top_k),
-                damping=float(self.damping),
-                weight_floor=float(self.weight_floor),
-            )
-            indices = np.asarray(res.vector_int64("selected_indices"), dtype=np.int64)
-            try:
-                # score_path is per-iteration; take the last (final scores)
-                scores = res.matrix("score_path")[-1].ravel()
-            except Exception:
-                scores = None
-        finally:
-            cfg.close()
-            plan.close()
-        self._commit_fit(indices=indices, scores=scores)
-        return self
+        return _fit_direct(
+            self, X, y, _methods.bve_select,
+            n_components=int(self.n_components),
+            ratio=float(self.ratio),
+            vip_threshold=float(self.vip_threshold),
+            seed=int(self.seed),
+        )
+
+
+class REPSelector(_BasePls4allSelector):
+    """Regularized elimination procedure PLS, the R plsVarSel ``rep_pls`` algorithm."""
+
+    def __init__(
+        self,
+        *,
+        n_components: int = 10,
+        ratio: float = 0.75,
+        vip_threshold: float = 1.0,
+        n_repeats: int = 3,
+        seed: int = 0,
+    ) -> None:
+        self.n_components = n_components
+        self.ratio = ratio
+        self.vip_threshold = vip_threshold
+        self.n_repeats = n_repeats
+        self.seed = seed
+
+    def fit(self, X, y):
+        return _fit_direct(
+            self, X, y, _methods.rep_select, "selection_frequency",
+            n_components=int(self.n_components),
+            ratio=float(self.ratio),
+            vip_threshold=float(self.vip_threshold),
+            n_repeats=int(self.n_repeats),
+            seed=int(self.seed),
+        )
+
+
+class IPWSelector(_BasePls4allSelector):
+    """IPW-PLS (Forina 1999), the R plsVarSel ``ipw_pls`` algorithm."""
+
+    def __init__(
+        self,
+        *,
+        n_components: int = 10,
+        n_iterations: int = 10,
+        threshold: float = 0.01,
+        scale: bool = True,
+        seed: int = 0,
+    ) -> None:
+        self.n_components = n_components
+        self.n_iterations = n_iterations
+        self.threshold = threshold
+        self.scale = scale
+        self.seed = seed
+
+    def fit(self, X, y):
+        return _fit_direct(
+            self, X, y, _methods.ipw_select,
+            n_components=int(self.n_components),
+            n_iterations=int(self.n_iterations),
+            threshold=float(self.threshold),
+            scale=bool(self.scale),
+            seed=int(self.seed),
+        )
 
 
 class STSelector(_BasePls4allSelector):
-    """ST-PLS — soft-thresholded sparse PLS selector.
+    """ST-PLS, soft-threshold PLS (Saebo 2008), the R plsVarSel ``stpls`` model.
 
-    ``thresholds`` is a sequence of soft-threshold values in ``[0, 1]``;
-    the routine sweeps them and picks the most aggressive one that still
-    retains ``>= min_selected`` features.
+    The (components, shrinkage) pair of least ``n_segments``-fold CV PRESS
+    over ``shrink`` selects the variables of nonzero coefficient.
     """
 
     def __init__(
-        self, thresholds, *, n_components: int = 2, min_selected: int | None = None
+        self,
+        *,
+        n_components: int = 5,
+        shrink=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9),
+        n_segments: int = 10,
+        seed: int = 0,
     ) -> None:
-        self.thresholds = thresholds
         self.n_components = n_components
-        self.min_selected = min_selected
+        self.shrink = shrink
+        self.n_segments = n_segments
+        self.seed = seed
 
     def fit(self, X, y):
-        X_arr, y_arr, _ = _check_X_y_p4a(self, X, y)
-        ctx = Context()
-        cfg = self._make_config()
-        plan = _open_plan(X_arr.shape[0], 3, 0)
-        thresholds = np.asarray(self.thresholds, dtype=np.float64).ravel()
-        min_selected = int(
-            self.min_selected if self.min_selected is not None else self.n_components
+        return _fit_direct(
+            self, X, y, _methods.st_select,
+            n_components=int(self.n_components),
+            shrink=np.asarray(self.shrink, dtype=np.float64).ravel(),
+            n_segments=int(self.n_segments),
+            seed=int(self.seed),
         )
-        try:
-            res = _methods.st_select(
-                ctx,
-                cfg,
-                X_arr,
-                y_arr,
-                plan,
-                thresholds=thresholds,
-                min_selected=min_selected,
-            )
-            indices = np.asarray(res.vector_int64("selected_indices"), dtype=np.int64)
-        finally:
-            cfg.close()
-            plan.close()
-        self._commit_fit(indices=indices, scores=None)
-        return self
 
 
 # ----------------------------------------------------------------------
@@ -1174,13 +1055,15 @@ class WVCThresholdSelector(_BasePls4allSelector):
 
 
 class EMCUVESelector(_BasePls4allSelector):
-    """Ensemble Monte-Carlo UVE selector."""
+    """Ensemble Monte-Carlo UVE selector; ``noise_features=0`` adds as many
+    noise variables as X has columns."""
 
     def __init__(
         self,
         *,
         n_components: int = 2,
-        noise_features: int = 50,
+        noise_features: int = 0,
+        noise_scale: float = 1e-10,
         noise_seed: int = 0,
         n_ensembles: int = 10,
         vote_threshold: float = 0.5,
@@ -1188,6 +1071,7 @@ class EMCUVESelector(_BasePls4allSelector):
     ) -> None:
         self.n_components = n_components
         self.noise_features = noise_features
+        self.noise_scale = noise_scale
         self.noise_seed = noise_seed
         self.n_ensembles = n_ensembles
         self.vote_threshold = vote_threshold
@@ -1206,6 +1090,7 @@ class EMCUVESelector(_BasePls4allSelector):
                 y_arr,
                 plan,
                 noise_features=int(self.noise_features),
+                noise_scale=float(self.noise_scale),
                 noise_seed=int(self.noise_seed),
                 n_ensembles=int(self.n_ensembles),
                 vote_threshold=float(self.vote_threshold),

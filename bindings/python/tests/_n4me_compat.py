@@ -94,11 +94,13 @@ def _decode(payload: bytes) -> tuple[tuple[int, int, int], dict]:
     }
 
 
-def assert_n4me_reexport_equivalent(original: bytes, current: bytes) -> None:
+def assert_n4me_reexport_equivalent(
+    original: bytes, current: bytes, writer_abi: tuple[int, int, int] = (2, 15, 0)
+) -> None:
     """Allow only the known writer ABI header and its dependent checksum."""
     old_abi, old_state = _decode(original)
     new_abi, new_state = _decode(current)
-    assert old_abi == (2, 15, 0)
+    assert old_abi == writer_abi
     assert new_abi == abi_version()
     assert old_state == new_state
     assert original[:8] == current[:8]

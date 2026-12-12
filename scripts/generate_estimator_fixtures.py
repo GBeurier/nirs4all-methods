@@ -384,6 +384,9 @@ def render_r(doc: dict) -> str:
             f"    fit_inputs = c({inputs})",
             f"    params = list({params})",
         ]
+        if "writer_abi" in case:
+            major, minor, patch = case["writer_abi"].split(".")
+            fields.append(f"    writer_abi = c({major}L, {minor}L, {patch}L)")
         if "y" in case:
             fields.append(f'    y = "{case["y"]}"')
         if "predict" in case:
@@ -412,6 +415,9 @@ def render_r(doc: dict) -> str:
             f"    inputs = c({inputs})",
             f"    params = list({params})",
         ]
+        if "writer_abi" in case:
+            major, minor, patch = case["writer_abi"].split(".")
+            fields.append(f"    writer_abi = c({major}L, {minor}L, {patch}L)")
         if "y" in case:
             fields.append(f'    y = "{case["y"]}"')
         if "labels" in case:

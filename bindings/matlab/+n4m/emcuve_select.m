@@ -1,10 +1,19 @@
-function res = emcuve_select(X, Y, n_components, noise_features, noise_seed, ...
+function res = emcuve_select(X, Y, n_components, noise_features, noise_scale, noise_seed, ...
                                n_ensembles, vote_threshold)
+% n4m.emcuve_select  Ensemble Monte Carlo UVE.
+%
+%   res = n4m.emcuve_select(X, Y, n_components, noise_features, noise_scale, ...
+%                           noise_seed, n_ensembles, vote_threshold)
+%
+% Defaults: noise_features size(X, 2), noise_scale 1e-10, noise_seed 0,
+% n_ensembles 10, vote_threshold 0.5.
 if nargin < 4 || isempty(noise_features), noise_features = size(X, 2); end
-if nargin < 5 || isempty(noise_seed),     noise_seed = 0;              end
-if nargin < 6 || isempty(n_ensembles),    n_ensembles = 5;             end
-if nargin < 7 || isempty(vote_threshold), vote_threshold = 0.5;        end
+if nargin < 5 || isempty(noise_scale),    noise_scale = 1e-10;         end
+if nargin < 6 || isempty(noise_seed),     noise_seed = 0;              end
+if nargin < 7 || isempty(n_ensembles),    n_ensembles = 10;            end
+if nargin < 8 || isempty(vote_threshold), vote_threshold = 0.5;        end
 params = struct("noise_features", int32(noise_features), ...
+                "noise_scale",    double(noise_scale), ...
                 "noise_seed",     uint64(noise_seed), ...
                 "n_ensembles",    int32(n_ensembles), ...
                 "vote_threshold", double(vote_threshold));

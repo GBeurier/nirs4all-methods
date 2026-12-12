@@ -241,5 +241,23 @@ for (const steps of [["models.regularized.ridge"], ["preprocessing.scatter.snv",
     }
 }
 
+// ABI 2.29: recorded draws replace the seeded stream of a stochastic step.
+// BVE draws exactly one record, the calibration permutation of 0..n-1.
+{
+    const rows = 20, cols = 8;
+    const data = Float64Array.from({ length: rows * cols },
+        (_, k) => Math.sin(((k * 37) % 101) * 0.13) + 0.01 * k);
+    const X = { data, rows, cols };
+    const y = Array.from({ length: rows }, (_, i) => data[i * cols] + 0.5 * data[i * cols + 3]);
+    const steps = [{ methodId: "selection.bve", params: { n_components: 2, ratio: 0.75, vip_threshold: 1 } },
+        "models.regularized.ridge"];
+    const identity = Array.from({ length: rows }, (_, i) => i);
+    const replayed = n4m.RolePipeline.fromSteps(steps).fit(X, y, { draws: [identity] });
+    assert.equal(replayed.predict(X).rows, rows);
+    replayed.dispose();
+    assert.throws(() => n4m.RolePipeline.fromSteps(steps).fit(X, y, { draws: [identity.slice(1)] }),
+                  /draws/);
+}
+
 console.log(`role pipeline: ${fx.cases.length} shared cases, ${fx.label_cases.length} label cases, ` +
             `${fx.name_cases.length} name cases, 2 cross-language pipelines OK`);

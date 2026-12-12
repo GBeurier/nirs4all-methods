@@ -84,9 +84,9 @@
   list(writer = writer, framing = bytes[1:8], state = list(method, parameters, capabilities_and_dimensions, blocks))
 }
 
-assert_n4me_reexport_equivalent <- function(original, current) {
+assert_n4me_reexport_equivalent <- function(original, current, writer = c(2L, 15L, 0L)) {
   before <- .n4me_decode(original); after <- .n4me_decode(current)
-  stopifnot(identical(before$writer, c(2L, 15L, 0L)),
+  stopifnot(identical(before$writer, writer),
             identical(after$writer, as.integer(n4m_abi_version())),
             identical(before$framing, after$framing), identical(before$state, after$state))
   old_native <- n4m_estimator_import(original)

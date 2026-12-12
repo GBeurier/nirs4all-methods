@@ -490,16 +490,21 @@ stability_select <- function(X, Y, n_components, top_k = 10L) {
 
 #' UVE — Uninformative Variable Elimination.
 #' @param n_components Integer. Number of latent components.
-#' @param noise_features Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param noise_seed Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#' @param noise_features Number of artificial noise variables (0: as many as
+#'   the columns of X).
+#' @param noise_scale Scale of the uniform noise variables.
+#' @param noise_seed Non-negative integer seed of the noise variables.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
+#' @return A named list of the native result entries; \code{selected_indices}
+#'   (1-based) is the selection.
 #' @export
-uve_select <- function(X, Y, n_components, noise_features = NULL, noise_seed = 0L) {
-    if (is.null(noise_features)) noise_features <- ncol(as.matrix(X))
+uve_select <- function(X, Y, n_components = 2L, noise_features = 0L,
+                       noise_scale = 1e-10, noise_seed = 0L) {
     n4m_method("uve_select", X, Y, n_components,
                    params = list(noise_features = as.integer(noise_features),
-                                  noise_seed = as.integer(noise_seed)))
+                                  noise_scale = as.numeric(noise_scale),
+                                  noise_seed = as.numeric(noise_seed)))
 }
 
 #' Interval selector (iPLS).
@@ -515,75 +520,109 @@ interval_select <- function(X, Y, n_components, interval_width = 10L, step = 1L)
                                   step = as.integer(step)))
 }
 
-#' Random Frog (Phase 5g).
-#' @param n_components Integer. Number of latent components.
-#' @param n_iterations Integer >= 1. Number of outer-loop iterations.
-#' @param initial_size Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param min_size Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param max_size Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param top_k Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param seed Integer. Random seed for reproducibility.
+#' Random Frog (libPLS 1.95 randomfrog_pls).
+#' @param n_components Integer. Maximum number of PLS components.
+#' @param top_k Number of variables selected, by decreasing selection
+#'   probability (required).
+#' @param pretreatment \code{"center"} or \code{"autoscaling"} of X and y.
+#' @param n_iterations Integer >= 1. Number of reversible-jump iterations.
+#' @param initial_size Integer >= 2. Size of the initial variable subset.
+#' @param seed Non-negative integer seed of the SplitMix64 draws.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
+#' @return A named list of the native result entries; \code{selected_indices}
+#'   (1-based) is the selection.
 #' @export
-random_frog_select <- function(X, Y, n_components,
-                                n_iterations = 100L,
-                                initial_size = 30L, min_size = NULL,
-                                max_size = NULL, top_k = 10L, seed = 0L) {
-    if (is.null(min_size)) min_size <- n_components
-    if (is.null(max_size)) max_size <- ncol(as.matrix(X))
+random_frog_select <- function(X, Y, n_components = 10L, top_k,
+                                pretreatment = c("center", "autoscaling"),
+                                n_iterations = 10000L, initial_size = 2L, seed = 0L) {
     n4m_method("random_frog_select", X, Y, n_components,
-                   params = list(n_iterations = as.integer(n_iterations),
+                   params = list(pretreatment = .n4m_select_code(
+                                     pretreatment, c("center", "autoscaling")),
+                                  n_iterations = as.integer(n_iterations),
                                   initial_size = as.integer(initial_size),
-                                  min_size = as.integer(min_size),
-                                  max_size = as.integer(max_size),
                                   top_k = as.integer(top_k),
-                                  seed = as.integer(seed)))
+                                  seed = as.numeric(seed)))
 }
 
-#' SCARS — Stability + CARS.
-#' @param n_components Integer. Number of latent components.
-#' @param n_iterations Integer >= 1. Number of outer-loop iterations.
-#' @param min_features Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param sample_fraction Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param seed Integer. Random seed for reproducibility.
+#' SCARS — stability competitive adaptive reweighted sampling.
+#' @param n_components Integer. Maximum number of PLS components.
+#' @param n_folds Integer >= 2. Number of cross-validation folds.
+#' @param pretreatment \code{"center"} or \code{"autoscaling"} of X and y.
+#' @param n_loops Integer >= 2. Number of SCARS loops.
+#' @param n_monte_carlo Integer >= 2. PLS fits per loop for the stability.
+#' @param sample_ratio Fraction of the rows of each Monte Carlo fit.
+#' @param lv_rule Number of components of each subset's RMSECV:
+#'   \code{"one_sd"} (the smallest within one standard deviation of the
+#'   minimum) or \code{"minimum"}.
+#' @param cv_order Row order of the cross-validation folds: \code{"sorted"}
+#'   (by y), \code{"random"} or \code{"original"}.
+#' @param seed Non-negative integer seed of the SplitMix64 draws.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
+#' @return A named list of the native result entries; \code{selected_indices}
+#'   (1-based) is the selection.
 #' @export
-scars_select <- function(X, Y, n_components,
-                          n_iterations = 50L, min_features = 5L,
-                          sample_fraction = 0.8, seed = 0L) {
+scars_select <- function(X, Y, n_components = 2L, n_folds = 5L,
+                          pretreatment = c("center", "autoscaling"),
+                          n_loops = 50L, n_monte_carlo = 100L, sample_ratio = 0.7,
+                          lv_rule = c("one_sd", "minimum"),
+                          cv_order = c("sorted", "random", "original"), seed = 0L) {
     n4m_method("scars_select", X, Y, n_components,
-                   params = list(n_iterations = as.integer(n_iterations),
-                                  min_features = as.integer(min_features),
-                                  sample_fraction = sample_fraction,
-                                  seed = as.integer(seed)))
+                   params = list(n_folds = as.integer(n_folds),
+                                  pretreatment = .n4m_select_code(
+                                      pretreatment, c("center", "autoscaling")),
+                                  n_loops = as.integer(n_loops),
+                                  n_monte_carlo = as.integer(n_monte_carlo),
+                                  sample_ratio = as.numeric(sample_ratio),
+                                  lv_rule = .n4m_select_code(lv_rule, c("one_sd", "minimum")),
+                                  cv_order = .n4m_select_code(
+                                      cv_order, c("sorted", "random", "original")),
+                                  seed = as.numeric(seed)))
 }
 
-#' GA-PLS — genetic algorithm variable selection.
-#' @param n_components Integer. Number of latent components.
-#' @param n_generations Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param population_size Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param min_features Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param max_features Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param mutation_rate Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param seed Integer. Random seed for reproducibility.
+#' GA-PLS (Leardi 2000, the authors' gapls.m algorithm).
+#' @param autoscaling Pretreatment of X and y: \code{"raw"}, \code{"center"}
+#'   or \code{"autoscaling"}.
+#' @param n_deletion_groups Integer. Number of CV deletion groups.
+#' @param population_size Integer. Chromosomes per population.
+#' @param initial_variables_mean Mean number of variables of an initial
+#'   chromosome.
+#' @param max_variables Integer. Maximum number of variables of a chromosome.
+#' @param mutation_probability Numeric. Mutation probability.
+#' @param crossover_probability Numeric. Crossover probability.
+#' @param backward_frequency Integer. Evaluations between backward stepwise
+#'   eliminations.
+#' @param n_runs Integer. Number of independent GA runs.
+#' @param max_components Integer. Maximum number of PLS components.
+#' @param n_evaluations Integer. Evaluations per run.
+#' @param seed Non-negative integer seed of the SplitMix64 draws.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
+#' @return A named list of the native result entries; \code{selected_indices}
+#'   (1-based) is the selection.
 #' @export
-ga_select <- function(X, Y, n_components,
-                       n_generations = 50L, population_size = 50L,
-                       min_features = NULL, max_features = NULL,
-                       mutation_rate = 0.01, seed = 0L) {
-    if (is.null(min_features)) min_features <- n_components
-    if (is.null(max_features)) max_features <- ncol(as.matrix(X))
-    n4m_method("ga_select", X, Y, n_components,
-                   params = list(n_generations = as.integer(n_generations),
+ga_select <- function(X, Y, autoscaling = c("autoscaling", "raw", "center"),
+                       n_deletion_groups = 5L, population_size = 30L,
+                       initial_variables_mean = 5.0, max_variables = 30L,
+                       mutation_probability = 0.01, crossover_probability = 0.5,
+                       backward_frequency = 100L, n_runs = 100L,
+                       max_components = 15L, n_evaluations = 200L, seed = 0L) {
+    # GA-PLS takes no n_components: max_components bounds the PLS models.
+    n4m_method("ga_select", X, Y, max(1L, as.integer(max_components)),
+                   params = list(autoscaling = .n4m_select_code(
+                                     autoscaling, c("raw", "center", "autoscaling")),
+                                  n_deletion_groups = as.integer(n_deletion_groups),
                                   population_size = as.integer(population_size),
-                                  min_features = as.integer(min_features),
-                                  max_features = as.integer(max_features),
-                                  mutation_rate = mutation_rate,
-                                  seed = as.integer(seed)))
+                                  initial_variables_mean = as.numeric(initial_variables_mean),
+                                  max_variables = as.integer(max_variables),
+                                  mutation_probability = as.numeric(mutation_probability),
+                                  crossover_probability = as.numeric(crossover_probability),
+                                  backward_frequency = as.integer(backward_frequency),
+                                  n_runs = as.integer(n_runs),
+                                  max_components = as.integer(max_components),
+                                  n_evaluations = as.integer(n_evaluations),
+                                  seed = as.numeric(seed)))
 }
 
 #' PSO-PLS (Binary Particle Swarm Optimization).
@@ -609,28 +648,28 @@ pso_select <- function(X, Y, n_components,
                                   seed = as.integer(seed)))
 }
 
-#' VISSA — Variable Iterative Space Shrinkage Approach.
-#' @param n_components Integer. Number of latent components.
-#' @param n_iterations Integer >= 1. Number of outer-loop iterations.
-#' @param n_submodels Integer >= 1. Number of inner sub-models per VISSA-style iteration.
-#' @param ratio_kept Numeric in (0, 1]. Fraction of features kept per iteration.
-#' @param threshold Numeric. Convergence / pruning threshold.
-#' @param floor_probability Numeric in [0, 0.5). Lower bound on per-feature retention probability.
-#' @param seed Integer. Random seed for reproducibility.
+#' VISSA — Variable Iterative Space Shrinkage Approach (Deng et al. 2014).
+#' @param n_components Integer. Maximum number of PLS components.
+#' @param n_folds Integer >= 2. Number of cross-validation folds.
+#' @param pretreatment \code{"center"} or \code{"autoscaling"} of X and y.
+#' @param n_submodels Integer. Weighted binary matrix sampling submodels per round.
+#' @param ratio Numeric in (0, 1). Fraction of best submodels kept per round.
+#' @param seed Non-negative integer seed of the SplitMix64 draws.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
+#' @return A named list of the native result entries; \code{selected_indices}
+#'   (1-based) is the selection.
 #' @export
-vissa_select <- function(X, Y, n_components,
-                          n_iterations = 20L, n_submodels = 100L,
-                          ratio_kept = 0.1, threshold = 0.5,
-                          floor_probability = 0.01, seed = 0L) {
+vissa_select <- function(X, Y, n_components = 10L, n_folds = 5L,
+                          pretreatment = c("center", "autoscaling"),
+                          n_submodels = 5000L, ratio = 0.05, seed = 0L) {
     n4m_method("vissa_select", X, Y, n_components,
-                   params = list(n_iterations = as.integer(n_iterations),
+                   params = list(n_folds = as.integer(n_folds),
+                                  pretreatment = .n4m_select_code(
+                                      pretreatment, c("center", "autoscaling")),
                                   n_submodels = as.integer(n_submodels),
-                                  ratio_kept = ratio_kept,
-                                  threshold = threshold,
-                                  floor_probability = floor_probability,
-                                  seed = as.integer(seed)))
+                                  ratio = as.numeric(ratio),
+                                  seed = as.numeric(seed)))
 }
 
 #' Shaving selector.
@@ -650,17 +689,22 @@ shaving_select <- function(X, Y, n_components,
                                   shave_fraction = shave_fraction))
 }
 
-#' BVE-PLS.
-#' @param n_components Integer. Number of latent components.
-#' @param n_steps Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param min_features Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#' BVE-PLS — backward variable elimination on VIP (R plsVarSel bve_pls).
+#' @param n_components Integer. Maximum number of PLS components.
+#' @param ratio Numeric in (0, 1). Fraction of rows in the calibration split.
+#' @param vip_threshold Numeric. VIP threshold of the elimination.
+#' @param seed Non-negative integer seed of the SplitMix64 draws.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
+#' @return A named list of the native result entries; \code{selected_indices}
+#'   (1-based) is the selection.
 #' @export
-bve_select <- function(X, Y, n_components, n_steps = 10L, min_features = 5L) {
+bve_select <- function(X, Y, n_components = 10L, ratio = 0.75, vip_threshold = 1.0,
+                        seed = 0L) {
     n4m_method("bve_select", X, Y, n_components,
-                   params = list(n_steps = as.integer(n_steps),
-                                  min_features = as.integer(min_features)))
+                   params = list(ratio = as.numeric(ratio),
+                                  vip_threshold = as.numeric(vip_threshold),
+                                  seed = as.numeric(seed)))
 }
 
 #' T2-PLS - sweep over alpha thresholds.
@@ -712,22 +756,26 @@ wvc_threshold_select <- function(X, Y, n_components,
 
 #' EMCUVE — ensemble Monte Carlo UVE.
 #' @param n_components Integer. Number of latent components.
-#' @param noise_features Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param noise_seed Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param n_ensembles Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param vote_threshold Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#' @param noise_features Number of artificial noise variables (0: as many as
+#'   the columns of X).
+#' @param noise_scale Scale of the uniform noise variables.
+#' @param noise_seed Non-negative integer seed of the noise variables.
+#' @param n_ensembles Integer. Number of UVE ensemble members.
+#' @param vote_threshold Numeric in (0, 1]. Vote fraction a variable needs.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
+#' @return A named list of the native result entries; \code{selected_indices}
+#'   (1-based) is the selection.
 #' @export
-emcuve_select <- function(X, Y, n_components,
-                           noise_features = NULL, noise_seed = 0L,
-                           n_ensembles = 5L, vote_threshold = 0.5) {
-    if (is.null(noise_features)) noise_features <- ncol(as.matrix(X))
+emcuve_select <- function(X, Y, n_components = 2L,
+                           noise_features = 0L, noise_scale = 1e-10, noise_seed = 0L,
+                           n_ensembles = 10L, vote_threshold = 0.5) {
     n4m_method("emcuve_select", X, Y, n_components,
                    params = list(noise_features = as.integer(noise_features),
-                                  noise_seed = as.integer(noise_seed),
+                                  noise_scale = as.numeric(noise_scale),
+                                  noise_seed = as.numeric(noise_seed),
                                   n_ensembles = as.integer(n_ensembles),
-                                  vote_threshold = vote_threshold))
+                                  vote_threshold = as.numeric(vote_threshold)))
 }
 
 #' Randomization test selector.
@@ -776,53 +824,63 @@ sipls_select <- function(X, Y, n_components,
                                   combination_size = as.integer(combination_size)))
 }
 
-#' REP-PLS.
-#' @param n_components Integer. Number of latent components.
-#' @param n_steps Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param min_features Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param remove_count Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#' REP-PLS — regularized elimination procedure (R plsVarSel rep_pls).
+#' @param n_components Integer. Maximum number of PLS components.
+#' @param ratio Numeric in (0, 1). Fraction of rows in each calibration split.
+#' @param vip_threshold Numeric. VIP threshold of the elimination.
+#' @param n_repeats Integer >= 1. Number of repeated splits.
+#' @param seed Non-negative integer seed of the SplitMix64 draws.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
+#' @return A named list of the native result entries; \code{selected_indices}
+#'   (1-based) is the selection.
 #' @export
-rep_select <- function(X, Y, n_components,
-                        n_steps = 10L, min_features = 5L, remove_count = 1L) {
+rep_select <- function(X, Y, n_components = 10L, ratio = 0.75, vip_threshold = 1.0,
+                        n_repeats = 3L, seed = 0L) {
     n4m_method("rep_select", X, Y, n_components,
-                   params = list(n_steps = as.integer(n_steps),
-                                  min_features = as.integer(min_features),
-                                  remove_count = as.integer(remove_count)))
+                   params = list(ratio = as.numeric(ratio),
+                                  vip_threshold = as.numeric(vip_threshold),
+                                  n_repeats = as.integer(n_repeats),
+                                  seed = as.numeric(seed)))
 }
 
-#' IPW-PLS.
-#' @param n_components Integer. Number of latent components.
-#' @param n_iterations Integer >= 1. Number of outer-loop iterations.
-#' @param top_k Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param damping Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param weight_floor Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#' IPW-PLS — iterative predictor weighting (R plsVarSel ipw_pls).
+#' @param n_components Integer. Maximum number of PLS components.
+#' @param n_iterations Integer >= 1. Number of weighting iterations.
+#' @param threshold Numeric in [0, 1]. Importance threshold of the filter.
+#' @param scale Logical. Standardize X and y.
+#' @param seed Non-negative integer seed of the SplitMix64 draws.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
+#' @return A named list of the native result entries; \code{selected_indices}
+#'   (1-based) is the selection.
 #' @export
-ipw_select <- function(X, Y, n_components,
-                        n_iterations = 10L, top_k = 10L,
-                        damping = 0.5, weight_floor = 1e-6) {
+ipw_select <- function(X, Y, n_components = 10L, n_iterations = 10L,
+                        threshold = 0.01, scale = TRUE, seed = 0L) {
     n4m_method("ipw_select", X, Y, n_components,
                    params = list(n_iterations = as.integer(n_iterations),
-                                  top_k = as.integer(top_k),
-                                  damping = damping,
-                                  weight_floor = weight_floor))
+                                  threshold = as.numeric(threshold),
+                                  scale = as.integer(isTRUE(as.logical(scale))),
+                                  seed = as.numeric(seed)))
 }
 
-#' ST-PLS — score-threshold selector.
-#' @param n_components Integer. Number of latent components.
-#' @param thresholds Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param min_selected Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#' ST-PLS — soft-threshold PLS (R plsVarSel stpls).
+#' @param n_components Integer. Maximum number of PLS components.
+#' @param shrink Numeric vector of shrinkage values in [0, 1).
+#' @param n_segments Integer >= 2. Number of cross-validation segments.
+#' @param seed Non-negative integer seed of the SplitMix64 draws.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
+#' @return A named list of the native result entries; \code{selected_indices}
+#'   (1-based) is the selection.
 #' @export
-st_select <- function(X, Y, n_components, thresholds, min_selected = NULL) {
-    if (is.null(min_selected)) min_selected <- n_components
+st_select <- function(X, Y, n_components = 5L,
+                       shrink = c(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9),
+                       n_segments = 10L, seed = 0L) {
     n4m_method("st_select", X, Y, n_components,
-                   params = list(thresholds = as.numeric(thresholds),
-                                  min_selected = as.integer(min_selected)))
+                   params = list(shrink = as.numeric(shrink),
+                                  n_segments = as.integer(n_segments),
+                                  seed = as.numeric(seed)))
 }
 
 #' IRIV — Iteratively Retains Informative Variables.

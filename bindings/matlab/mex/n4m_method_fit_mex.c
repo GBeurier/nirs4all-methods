@@ -107,6 +107,8 @@ static int is_index_int64_name(const char *name) {
         "neighbor_indices_i64",
         "top_k_intervals",
         "removed_indices",
+        "variable_rank",
+        "variable_order",
         NULL,
     };
     for (int i = 0; idx_names[i]; ++i)
@@ -1062,17 +1064,22 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
             out = pack_result(mr, NULL, NULL, i64, sc);
         }
     } else if (strcmp(algo, "cars_select") == 0) {
-        int it = get_int_field(params, "n_iterations", 50);
-        int mf = get_int_field(params, "min_features", 5);
-        { n4m_validation_plan_t *_plan = make_default_plan(n, 3);
-            if (!_plan) throw_status(N4M_ERR_OUT_OF_MEMORY, "cars_select", ctx, cfg, X, Y);
-            st = n4m_feature_selection_cars_select(ctx, cfg, &Xv, &Yv, _plan, it, mf, &mr);
-            n4m_validation_plan_destroy(_plan);
-        }
+        /* pretreatment 0 center / 1 autoscaling; lv_rule 0 one-SD / 1 minimum;
+         * cv_order 0 sorted / 1 random / 2 original. */
+        int nfold = get_int_field(params, "n_folds", 5);
+        int pre = get_int_field(params, "pretreatment", 0);
+        int runs = get_int_field(params, "n_runs", 50);
+        int lv = get_int_field(params, "lv_rule", 0);
+        int order = get_int_field(params, "cv_order", 0);
+        uint64_t seed = get_u64_field(params, "seed", 0);
+        st = n4m_feature_selection_cars_select(ctx, &Xv, &Yv, n_components, nfold, pre, runs,
+                                               lv, order, seed, &mr);
         if (st == N4M_OK) {
+            static const char *dm[] = {"rmsecv_by_run", "n_components_by_run",
+                                          "ratio_by_run", NULL};
             static const char *i64[] = {"selected_indices", NULL};
-            static const char *sc[] = {"best_rmse", NULL};
-            out = pack_result(mr, NULL, NULL, i64, sc);
+            static const char *sc[] = {"best_rmsecv", "best_run", NULL};
+            out = pack_result(mr, dm, NULL, i64, sc);
         }
     } else if (strcmp(algo, "interval_select") == 0) {
         int iw = get_int_field(params, "interval_width", 10);
@@ -1101,10 +1108,11 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
         }
     } else if (strcmp(algo, "uve_select") == 0) {
         int nf = get_int_field(params, "noise_features", 0);
+        double ns = get_scalar_field(params, "noise_scale", 1e-10);
         uint64_t seed = get_u64_field(params, "noise_seed", 0);
         { n4m_validation_plan_t *_plan = make_default_plan(n, 3);
             if (!_plan) throw_status(N4M_ERR_OUT_OF_MEMORY, "uve_select", ctx, cfg, X, Y);
-            st = n4m_feature_selection_uve_select(ctx, cfg, &Xv, &Yv, _plan, nf, seed, &mr);
+            st = n4m_feature_selection_uve_select(ctx, cfg, &Xv, &Yv, _plan, nf, ns, seed, &mr);
             n4m_validation_plan_destroy(_plan);
         }
         if (st == N4M_OK) {
@@ -1113,54 +1121,60 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
             out = pack_result(mr, NULL, NULL, i64, sc);
         }
     } else if (strcmp(algo, "random_frog_select") == 0) {
-        int it = get_int_field(params, "n_iterations", 100);
-        int isz = get_int_field(params, "initial_size", 30);
-        int minz = get_int_field(params, "min_size", 1);
-        int maxz = get_int_field(params, "max_size", p);
+        int pre = get_int_field(params, "pretreatment", 0);
+        int it = get_int_field(params, "n_iterations", 10000);
+        int isz = get_int_field(params, "initial_size", 2);
         int tk = get_int_field(params, "top_k", 10);
         uint64_t seed = get_u64_field(params, "seed", 0);
-        { n4m_validation_plan_t *_plan = make_default_plan(n, 3);
-            if (!_plan) throw_status(N4M_ERR_OUT_OF_MEMORY, "random_frog_select", ctx, cfg, X, Y);
-            st = n4m_feature_selection_random_frog_select(ctx, cfg, &Xv, &Yv, _plan, it, isz, minz, maxz, tk, seed, &mr);
-            n4m_validation_plan_destroy(_plan);
-        }
+        st = n4m_feature_selection_random_frog_select(ctx, &Xv, &Yv, n_components, pre, it, isz,
+                                                      tk, seed, &mr);
         if (st == N4M_OK) {
-            static const char *i64[] = {"selected_indices", NULL};
-            static const char *sc[] = {"best_rmse", NULL};
-            out = pack_result(mr, NULL, NULL, i64, sc);
+            static const char *dm[] = {"probability", "rmsecv_by_iteration",
+                                          "n_variables_by_iteration", NULL};
+            static const char *i64[] = {"selected_indices", "variable_rank", NULL};
+            out = pack_result(mr, dm, NULL, i64, NULL);
         }
     } else if (strcmp(algo, "scars_select") == 0) {
-        int it = get_int_field(params, "n_iterations", 50);
-        int mf = get_int_field(params, "min_features", 5);
-        double sf = get_scalar_field(params, "sample_fraction", 0.8);
+        int nfold = get_int_field(params, "n_folds", 5);
+        int pre = get_int_field(params, "pretreatment", 0);
+        int loops = get_int_field(params, "n_loops", 50);
+        int mc = get_int_field(params, "n_monte_carlo", 100);
+        double ratio = get_scalar_field(params, "sample_ratio", 0.7);
+        int lv = get_int_field(params, "lv_rule", 0);
+        int order = get_int_field(params, "cv_order", 0);
         uint64_t seed = get_u64_field(params, "seed", 0);
-        { n4m_validation_plan_t *_plan = make_default_plan(n, 3);
-            if (!_plan) throw_status(N4M_ERR_OUT_OF_MEMORY, "scars_select", ctx, cfg, X, Y);
-            st = n4m_feature_selection_scars_select(ctx, cfg, &Xv, &Yv, _plan, it, mf, sf, seed, &mr);
-            n4m_validation_plan_destroy(_plan);
-        }
+        st = n4m_feature_selection_scars_select(ctx, &Xv, &Yv, n_components, nfold, pre, loops,
+                                                mc, ratio, lv, order, seed, &mr);
         if (st == N4M_OK) {
+            static const char *dm[] = {"rmsecv_by_loop", "n_components_by_loop",
+                                          "n_variables_by_loop", NULL};
             static const char *i64[] = {"selected_indices", NULL};
-            static const char *sc[] = {"best_rmse", NULL};
-            out = pack_result(mr, NULL, NULL, i64, sc);
+            static const char *sc[] = {"best_rmsecv", "best_loop", NULL};
+            out = pack_result(mr, dm, NULL, i64, sc);
         }
     } else if (strcmp(algo, "ga_select") == 0) {
-        int g = get_int_field(params, "n_generations", 50);
-        int psz = get_int_field(params, "population_size", 50);
-        int minf = get_int_field(params, "min_features", 1);
-        int maxf = get_int_field(params, "max_features", p);
-        double mr_rate = get_scalar_field(params, "mutation_rate", 0.01);
+        /* autoscaling 0 raw / 1 centred / 2 autoscaling; GA-PLS takes no
+         * n_components (max_components bounds the PLS models). */
+        int as = get_int_field(params, "autoscaling", 2);
+        int ndg = get_int_field(params, "n_deletion_groups", 5);
+        int psz = get_int_field(params, "population_size", 30);
+        double ivm = get_scalar_field(params, "initial_variables_mean", 5.0);
+        int maxv = get_int_field(params, "max_variables", 30);
+        double mp = get_scalar_field(params, "mutation_probability", 0.01);
+        double cp = get_scalar_field(params, "crossover_probability", 0.5);
+        int bf = get_int_field(params, "backward_frequency", 100);
+        int runs = get_int_field(params, "n_runs", 100);
+        int maxc = get_int_field(params, "max_components", 15);
+        int ne = get_int_field(params, "n_evaluations", 200);
         uint64_t seed = get_u64_field(params, "seed", 0);
-        { n4m_validation_plan_t *_plan = make_default_plan(n, 3);
-            if (!_plan) throw_status(N4M_ERR_OUT_OF_MEMORY, "ga_select", ctx, cfg, X, Y);
-            st = n4m_feature_selection_ga_select(ctx, cfg, &Xv, &Yv, _plan, g, psz, minf, maxf,
-                            mr_rate, seed, &mr);
-            n4m_validation_plan_destroy(_plan);
-        }
+        st = n4m_feature_selection_ga_select(ctx, &Xv, &Yv, as, ndg, psz, ivm, maxv, mp, cp, bf,
+                                             runs, maxc, ne, seed, &mr);
         if (st == N4M_OK) {
-            static const char *i64[] = {"selected_indices", NULL};
-            static const char *sc[] = {"best_rmse", NULL};
-            out = pack_result(mr, NULL, NULL, i64, sc);
+            static const char *dm[] = {"selection_frequency", "final_stepwise", NULL};
+            static const char *i64[] = {"selected_indices", "variable_order", NULL};
+            static const char *sc[] = {"best_response", "best_components",
+                                          "best_n_variables", NULL};
+            out = pack_result(mr, dm, NULL, i64, sc);
         }
     } else if (strcmp(algo, "pso_select") == 0) {
         int sw = get_int_field(params, "n_swarm", 30);
@@ -1184,25 +1198,17 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
             out = pack_result(mr, dm, NULL, i64, sc);
         }
     } else if (strcmp(algo, "vissa_select") == 0) {
-        int it = get_int_field(params, "n_iterations", 20);
-        int sub = get_int_field(params, "n_submodels", 100);
-        double rk = get_scalar_field(params, "ratio_kept", 0.1);
-        double th = get_scalar_field(params, "threshold", 0.5);
-        double fp = get_scalar_field(params, "floor_probability", 0.01);
+        int nfold = get_int_field(params, "n_folds", 5);
+        int pre = get_int_field(params, "pretreatment", 0);
+        int sub = get_int_field(params, "n_submodels", 5000);
+        double ratio = get_scalar_field(params, "ratio", 0.05);
         uint64_t seed = get_u64_field(params, "seed", 0);
-        { n4m_validation_plan_t *_plan = make_default_plan(n, 3);
-            if (!_plan) throw_status(N4M_ERR_OUT_OF_MEMORY, "vissa_select", ctx, cfg, X, Y);
-            st = n4m_feature_selection_vissa_select(ctx, cfg, &Xv, &Yv, _plan, it, sub, rk, th, fp, seed, &mr);
-            n4m_validation_plan_destroy(_plan);
-        }
+        st = n4m_feature_selection_vissa_select(ctx, &Xv, &Yv, n_components, nfold, pre, sub,
+                                                ratio, seed, &mr);
         if (st == N4M_OK) {
-            static const char *dm[] = {"final_probabilities",
-                                          "inclusion_frequencies",
-                                          "best_rmse_by_iteration",
-                                          "mean_rmse_by_iteration",
-                                          "top_k_per_iteration", NULL};
+            static const char *dm[] = {"weights_by_step", "mean_rmsecv_by_step", NULL};
             static const char *i64[] = {"selected_indices", NULL};
-            static const char *sc[] = {"best_rmse", NULL};
+            static const char *sc[] = {"final_rmsecv", "n_steps", NULL};
             out = pack_result(mr, dm, NULL, i64, sc);
         }
     } else if (strcmp(algo, "shaving_select") == 0) {
@@ -1220,16 +1226,13 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
             out = pack_result(mr, NULL, NULL, i64, sc);
         }
     } else if (strcmp(algo, "bve_select") == 0) {
-        int ns = get_int_field(params, "n_steps", 10);
-        int mf = get_int_field(params, "min_features", 5);
-        { n4m_validation_plan_t *_plan = make_default_plan(n, 3);
-            if (!_plan) throw_status(N4M_ERR_OUT_OF_MEMORY, "bve_select", ctx, cfg, X, Y);
-            st = n4m_feature_selection_bve_select(ctx, cfg, &Xv, &Yv, _plan, ns, mf, &mr);
-            n4m_validation_plan_destroy(_plan);
-        }
+        double ratio = get_scalar_field(params, "ratio", 0.75);
+        double vt = get_scalar_field(params, "vip_threshold", 1.0);
+        uint64_t seed = get_u64_field(params, "seed", 0);
+        st = n4m_feature_selection_bve_select(ctx, &Xv, &Yv, n_components, ratio, vt, seed, &mr);
         if (st == N4M_OK) {
             static const char *i64[] = {"selected_indices", NULL};
-            static const char *sc[] = {"best_rmse", NULL};
+            static const char *sc[] = {"best_test_error", "best_iteration", NULL};
             out = pack_result(mr, NULL, NULL, i64, sc);
         }
     } else if (strcmp(algo, "t2_select") == 0) {
@@ -1273,12 +1276,14 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
         }
     } else if (strcmp(algo, "emcuve_select") == 0) {
         int nf = get_int_field(params, "noise_features", 0);
+        double ns = get_scalar_field(params, "noise_scale", 1e-10);
         uint64_t seed = get_u64_field(params, "noise_seed", 0);
-        int ne = get_int_field(params, "n_ensembles", 5);
+        int ne = get_int_field(params, "n_ensembles", 10);
         double vt = get_scalar_field(params, "vote_threshold", 0.5);
         { n4m_validation_plan_t *_plan = make_default_plan(n, 3);
             if (!_plan) throw_status(N4M_ERR_OUT_OF_MEMORY, "emcuve_select", ctx, cfg, X, Y);
-            st = n4m_feature_selection_emcuve_select(ctx, cfg, &Xv, &Yv, _plan, nf, seed, ne, vt, &mr);
+            st = n4m_feature_selection_emcuve_select(ctx, cfg, &Xv, &Yv, _plan, nf, ns, seed, ne,
+                                                     vt, &mr);
             n4m_validation_plan_destroy(_plan);
         }
         if (st == N4M_OK) {
@@ -1323,51 +1328,44 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
             out = pack_result(mr, NULL, NULL, i64, sc);
         }
     } else if (strcmp(algo, "rep_select") == 0) {
-        int ns = get_int_field(params, "n_steps", 10);
-        int mf = get_int_field(params, "min_features", 5);
-        int rc = get_int_field(params, "remove_count", 1);
-        { n4m_validation_plan_t *_plan = make_default_plan(n, 3);
-            if (!_plan) throw_status(N4M_ERR_OUT_OF_MEMORY, "rep_select", ctx, cfg, X, Y);
-            st = n4m_feature_selection_rep_select(ctx, cfg, &Xv, &Yv, _plan, ns, mf, rc, &mr);
-            n4m_validation_plan_destroy(_plan);
-        }
+        double ratio = get_scalar_field(params, "ratio", 0.75);
+        double vt = get_scalar_field(params, "vip_threshold", 1.0);
+        int nr = get_int_field(params, "n_repeats", 3);
+        uint64_t seed = get_u64_field(params, "seed", 0);
+        st = n4m_feature_selection_rep_select(ctx, &Xv, &Yv, n_components, ratio, vt, nr, seed,
+                                              &mr);
         if (st == N4M_OK) {
+            static const char *dm[] = {"selection_frequency", NULL};
             static const char *i64[] = {"selected_indices", NULL};
-            static const char *sc[] = {"best_rmse", NULL};
-            out = pack_result(mr, NULL, NULL, i64, sc);
+            static const char *sc[] = {"frequency_cut", NULL};
+            out = pack_result(mr, dm, NULL, i64, sc);
         }
     } else if (strcmp(algo, "ipw_select") == 0) {
         int it = get_int_field(params, "n_iterations", 10);
-        int tk = get_int_field(params, "top_k", 10);
-        double damp = get_scalar_field(params, "damping", 0.5);
-        double wf = get_scalar_field(params, "weight_floor", 1e-6);
-        { n4m_validation_plan_t *_plan = make_default_plan(n, 3);
-            if (!_plan) throw_status(N4M_ERR_OUT_OF_MEMORY, "ipw_select", ctx, cfg, X, Y);
-            st = n4m_feature_selection_ipw_select(ctx, cfg, &Xv, &Yv, _plan, it, tk, damp, wf, &mr);
-            n4m_validation_plan_destroy(_plan);
-        }
+        double thr = get_scalar_field(params, "threshold", 0.01);
+        int sc_x = get_int_field(params, "scale", 1);
+        uint64_t seed = get_u64_field(params, "seed", 0);
+        st = n4m_feature_selection_ipw_select(ctx, &Xv, &Yv, n_components, it, thr, sc_x, seed,
+                                              &mr);
         if (st == N4M_OK) {
+            static const char *dm[] = {"importance", NULL};
             static const char *i64[] = {"selected_indices", NULL};
-            static const char *sc[] = {"best_rmse", NULL};
-            out = pack_result(mr, NULL, NULL, i64, sc);
+            out = pack_result(mr, dm, NULL, i64, NULL);
         }
     } else if (strcmp(algo, "st_select") == 0) {
-        int nt = 0;
-        const double *thr = get_double_vec_field(params, "thresholds", &nt);
-        if (!thr || nt < 1)
-            throw_status(N4M_ERR_INVALID_ARGUMENT,
-                          "st_select requires params.thresholds",
-                          ctx, cfg, X, Y);
-        int ms = get_int_field(params, "min_selected", 1);
-        { n4m_validation_plan_t *_plan = make_default_plan(n, 3);
-            if (!_plan) throw_status(N4M_ERR_OUT_OF_MEMORY, "st_select", ctx, cfg, X, Y);
-            st = n4m_feature_selection_st_select(ctx, cfg, &Xv, &Yv, _plan, thr, nt, ms, &mr);
-            n4m_validation_plan_destroy(_plan);
-        }
+        static const double default_shrink[] = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9};
+        int ns = 0;
+        const double *shrink = get_double_vec_field(params, "shrink", &ns);
+        if (!shrink) { shrink = default_shrink; ns = 9; }
+        int seg = get_int_field(params, "n_segments", 10);
+        uint64_t seed = get_u64_field(params, "seed", 0);
+        st = n4m_feature_selection_st_select(ctx, &Xv, &Yv, n_components, shrink, ns, seg, seed,
+                                             &mr);
         if (st == N4M_OK) {
+            static const char *dm[] = {"cv_press", NULL};
             static const char *i64[] = {"selected_indices", NULL};
-            static const char *sc[] = {"best_rmse", NULL};
-            out = pack_result(mr, NULL, NULL, i64, sc);
+            static const char *sc[] = {"best_n_components", "best_shrink", "best_press", NULL};
+            out = pack_result(mr, dm, NULL, i64, sc);
         }
     } else if (strcmp(algo, "iriv_select") == 0) {
         int mr_rounds = get_int_field(params, "max_rounds", 20);

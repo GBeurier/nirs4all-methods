@@ -6,50 +6,65 @@ import { checkStatus, getModule, makeMatrixView } from "./ffi.js";
 import { MethodResult } from "./methodResult.js";
 import { Matrix } from "./types.js";
 
-type ParamKind = "int" | "double" | "uint64" | "bool" | "doubleArray";
-type ParamSpec = readonly [string, ParamKind, number | null];
-type SelectorSpec = { plan?: boolean; config?: boolean; params: readonly ParamSpec[] };
+type ParamKind = "int" | "code" | "double" | "uint64" | "bool" | "doubleArray";
+type ParamSpec = readonly [string, ParamKind, number | readonly number[] | null];
+/**
+ * `config: false` selectors take no n4m_config_t; they take the n_components
+ * argument after X and Y (and the plan) unless `components` is false.
+ */
+type SelectorSpec = { plan?: boolean; config?: boolean; components?: boolean; params: readonly ParamSpec[] };
 const i = (name: string, fallback: number): ParamSpec => [name, "int", fallback];
+/** Integer code of an enumerated choice (0, 1, ...). */
+const c = (name: string, fallback: number): ParamSpec => [name, "code", fallback];
 const d = (name: string, fallback: number): ParamSpec => [name, "double", fallback];
 const u = (name: string, fallback = 0): ParamSpec => [name, "uint64", fallback];
 const b = (name: string, fallback = 1): ParamSpec => [name, "bool", fallback];
-const a = (name: string): ParamSpec => [name, "doubleArray", null];
+const a = (name: string, fallback: readonly number[] | null = null): ParamSpec =>
+    [name, "doubleArray", fallback];
 
 /** Exact scalar ordering of the public feature_selection.h C ABI. */
 const SELECTORS: Record<string, SelectorSpec> = {
     spa_select: { params: [i("top_k", 10)] },
-    cars_select: { plan: true, params: [i("n_iterations", 50), i("min_features", 5)] },
+    // pretreatment 0 center / 1 autoscaling; lv_rule 0 one-SD / 1 minimum;
+    // cv_order 0 sorted / 1 random / 2 original.
+    cars_select: { config: false, params: [i("n_folds", 5), c("pretreatment", 0), i("n_runs", 50),
+        c("lv_rule", 0), c("cv_order", 0), u("seed")] },
     interval_select: { plan: true, params: [i("interval_width", 10), i("step", 1)] },
     stability_select: { plan: true, params: [i("top_k", 10)] },
-    uve_select: { plan: true, params: [i("noise_features", -1), u("noise_seed")] },
-    random_frog_select: { plan: true, params: [i("n_iterations", 100), i("initial_size", 30),
-        i("min_size", -1), i("max_size", -1), i("top_k", 10), u("seed")] },
-    scars_select: { plan: true, params: [i("n_iterations", 50), i("min_features", 5),
-        d("sample_fraction", 0.8), u("seed")] },
-    ga_select: { plan: true, params: [i("n_generations", 50), i("population_size", 50),
-        i("min_features", -1), i("max_features", -1), d("mutation_rate", 0.01), u("seed")] },
+    uve_select: { plan: true, params: [i("noise_features", -1), d("noise_scale", 1e-10), u("noise_seed")] },
+    random_frog_select: { config: false, params: [c("pretreatment", 0), i("n_iterations", 10000),
+        i("initial_size", 2), i("top_k", 10), u("seed")] },
+    scars_select: { config: false, params: [i("n_folds", 5), c("pretreatment", 0), i("n_loops", 50),
+        i("n_monte_carlo", 100), d("sample_ratio", 0.7), c("lv_rule", 0), c("cv_order", 0), u("seed")] },
+    // autoscaling 0 raw / 1 centred / 2 autoscaling; no n_components argument.
+    ga_select: { config: false, components: false, params: [c("autoscaling", 2),
+        i("n_deletion_groups", 5), i("population_size", 30), d("initial_variables_mean", 5),
+        i("max_variables", 30), d("mutation_probability", 0.01), d("crossover_probability", 0.5),
+        i("backward_frequency", 100), i("n_runs", 100), i("max_components", 15),
+        i("n_evaluations", 200), u("seed")] },
     pso_select: { plan: true, params: [i("n_swarm", 30), i("n_iterations", 50),
         d("w", 0.729), d("c1", 1.494), d("c2", 1.494), d("v_max", 4), u("seed")] },
-    vissa_select: { plan: true, params: [i("n_iterations", 20), i("n_submodels", 100),
-        d("ratio_kept", 0.1), d("threshold", 0.5), d("floor_probability", 0.01), u("seed")] },
+    vissa_select: { config: false, params: [i("n_folds", 5), c("pretreatment", 0),
+        i("n_submodels", 5000), d("ratio", 0.05), u("seed")] },
     shaving_select: { plan: true, params: [i("n_steps", 10), i("min_features", 5),
         d("shave_fraction", 0.1)] },
-    bve_select: { plan: true, params: [i("n_steps", 10), i("min_features", 5)] },
+    bve_select: { config: false, params: [d("ratio", 0.75), d("vip_threshold", 1), u("seed")] },
     t2_select: { plan: true, params: [a("alpha_thresholds"), i("min_selected", -1)] },
     wvc_select: { config: false, params: [i("top_k", 10), b("normalize")] },
     wvc_threshold_select: { config: false, params: [b("normalize"), d("threshold", 0),
         d("threshold_factor", 1), i("min_selected", 1)] },
-    emcuve_select: { plan: true, params: [i("noise_features", -1), u("noise_seed"),
-        i("n_ensembles", 5), d("vote_threshold", 0.5)] },
+    emcuve_select: { plan: true, params: [i("noise_features", -1), d("noise_scale", 1e-10),
+        u("noise_seed"), i("n_ensembles", 10), d("vote_threshold", 0.5)] },
     randomization_select: { params: [i("n_permutations", 100), u("randomization_seed"),
         d("alpha", 0.05)] },
     bipls_select: { plan: true, params: [i("interval_width", 10), i("min_intervals", 1)] },
     sipls_select: { plan: true, params: [i("interval_width", 10), i("combination_size", 2)] },
-    rep_select: { plan: true, params: [i("n_steps", 10), i("min_features", 5),
-        i("remove_count", 1)] },
-    ipw_select: { plan: true, params: [i("n_iterations", 10), i("top_k", 10),
-        d("damping", 0.5), d("weight_floor", 1e-6)] },
-    st_select: { plan: true, params: [a("thresholds"), i("min_selected", -1)] },
+    rep_select: { config: false, params: [d("ratio", 0.75), d("vip_threshold", 1), i("n_repeats", 3),
+        u("seed")] },
+    ipw_select: { config: false, params: [i("n_iterations", 10), d("threshold", 0.01), b("scale"),
+        u("seed")] },
+    st_select: { config: false, params: [a("shrink", [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]),
+        i("n_segments", 10), u("seed")] },
     iriv_select: { plan: true, params: [i("max_rounds", 20), u("seed")] },
     irf_select: { plan: true, params: [i("n_iterations", 100), i("window_size", 10),
         i("initial_intervals", 10), i("top_k", 5), u("seed")] },
@@ -90,6 +105,9 @@ function resolvedParam(spec: ParamSpec, params: Record<string, unknown>,
     }
     if (kind === "int" && (!Number.isInteger(raw) || raw < 1 || raw > 2147483647)) {
         throw new RangeError(`${name} must be a positive i32 integer.`);
+    }
+    if (kind === "code" && (!Number.isInteger(raw) || raw < 0 || raw > 2147483647)) {
+        throw new RangeError(`${name} must be a non-negative i32 code.`);
     }
     return raw;
 }
@@ -190,7 +208,7 @@ export function selectVariables(method: string, X: Matrix, Y: Matrix,
                 argTypes.push("number", "number");
                 args.push(xv.viewPtr, yv.viewPtr);
                 if (plan) { argTypes.push("number"); args.push(plan); }
-                if (!config) { argTypes.push("number"); args.push(nComponents); }
+                if (!config && spec.components !== false) { argTypes.push("number"); args.push(nComponents); }
                 values.forEach((value) => {
                     if (Array.isArray(value)) {
                         const ptr = m._malloc(value.length * 8);

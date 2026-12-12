@@ -3,26 +3,46 @@
 \name{cars_select}
 \alias{cars_select}
 \alias{n4m_feature_select_cars}
-\title{CARS — Competitive Adaptive Reweighted Sampling.}
+\title{CARS — Competitive Adaptive Reweighted Sampling (libPLS 1.95 carspls).}
 \usage{
-cars_select(X, Y, n_components, n_iterations = 50L, min_features = 5L)
+cars_select(
+  X,
+  Y,
+  n_components = 2L,
+  n_folds = 5L,
+  pretreatment = c("center", "autoscaling"),
+  n_runs = 50L,
+  lv_rule = c("one_sd", "minimum"),
+  cv_order = c("sorted", "random", "original"),
+  seed = 0L
+)
 }
 \arguments{
 \item{X}{Numeric matrix of predictors (rows = samples, cols = features).}
 
 \item{Y}{Numeric matrix or vector of responses, with one row per sample.}
 
-\item{n_components}{Integer. Number of latent components.}
+\item{n_components}{Integer. Maximum number of PLS components.}
 
-\item{n_iterations}{Number of CARS iterations (typical 50-100).}
+\item{n_folds}{Integer >= 2. Number of cross-validation folds.}
 
-\item{min_features}{Lower bound on the final subset size.}
+\item{pretreatment}{\code{"center"} or \code{"autoscaling"} of X and y.}
+
+\item{n_runs}{Integer >= 2. Number of sampling runs.}
+
+\item{lv_rule}{Number of components of each subset's RMSECV:
+\code{"one_sd"} (the smallest within one standard deviation of the
+minimum) or \code{"minimum"}.}
+
+\item{cv_order}{Row order of the cross-validation folds: \code{"sorted"}
+(by y), \code{"random"} or \code{"original"}.}
+
+\item{seed}{Non-negative integer seed of the SplitMix64 draws.}
 }
 \value{
-A list with `selected_indices` (1-based) and `best_rmse`.
+A named list of the native result entries; \code{selected_indices}
+  (1-based) is the selection.
 }
 \description{
-Fit-data selector with a built-in 5-fold validation plan (default
-C-side fallback). For a custom plan, use the lower-level Python
-binding or extend r_methods.c.
+CARS — Competitive Adaptive Reweighted Sampling (libPLS 1.95 carspls).
 }

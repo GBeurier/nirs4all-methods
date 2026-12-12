@@ -48,7 +48,10 @@ space schemas rather than broadening this binding's scope.
   `set_bool`, `set_enum`, `set_*_array`, or `set(name, &ParamValue)`); unset
   parameters keep their native defaults.
 - `FitInputs::new(x)` with optional `y`, `labels`, `sample_weight`, `groups`,
-  `feature_groups`, `blocks`, `axis`, `x_target` and `fold_ids`. Matrices are
+  `feature_groups`, `blocks`, `axis`, `x_target`, `fold_ids`,
+  `external_parameter` (ABI 2.28) and `draws` (ABI 2.29: `&[&[f64]]`, one
+  recorded record per random call of a stochastic method, replayed instead of
+  its seeded stream). Matrices are
   `MatrixRef` views, row-major or strided (`MatrixRef::strided`, e.g.
   column-major) without a copy. Per-row inputs have exactly one entry per row
   of `x` and `y` one row per row of `x`; the core refuses any other length.

@@ -50,7 +50,7 @@ SEXP r_n4m_mir_pls_fit(SEXP X, SEXP Y, SEXP n_components);
 /* r_methods.c — selectors */
 SEXP r_n4m_variable_select_rank(SEXP model_ptr, SEXP X, SEXP method, SEXP top_k);
 SEXP r_n4m_spa_select(SEXP X, SEXP Y, SEXP n_components, SEXP top_k);
-SEXP r_n4m_cars_select(SEXP X, SEXP Y, SEXP n_components, SEXP n_iterations, SEXP min_features);
+SEXP r_n4m_cars_select(SEXP X, SEXP Y, SEXP n_components, SEXP n_runs, SEXP seed);
 
 /* r_methods.c — diagnostics */
 SEXP r_n4m_pls_diagnostics_compute(SEXP model_ptr, SEXP X);

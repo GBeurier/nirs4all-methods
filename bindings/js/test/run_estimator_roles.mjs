@@ -156,7 +156,8 @@ for (const c of fixture.cases) checkCase(c, c.n4me_base64 === null ? "fit" : "fi
         if (est.containsTrainingRows()) assert.throws(() => est.toN4me(), /training rows/);
         const reexported = est.toN4me({ allowTrainingRows: true });
         if (freshFixture) assert.deepEqual(reexported, payload, `${c.method_id} re-export`);
-        else assertN4meReexportEquivalent(n4m, payload, reexported, `${c.method_id} re-export`);
+        else assertN4meReexportEquivalent(n4m, payload, reexported, `${c.method_id} re-export`,
+            (c.writer_abi ?? "2.15.0").split(".").map(Number));
     } finally {
         est.dispose();
     }

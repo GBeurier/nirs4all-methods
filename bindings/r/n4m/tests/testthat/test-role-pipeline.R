@@ -347,6 +347,29 @@ testthat::test_that("external_parameter reaches EPO at fit and transform (ABI 2.
                          "not used by any step")
 })
 
+testthat::test_that("draws replay recorded random draws of a stochastic selector (ABI 2.29)", {
+  set.seed(11)
+  X <- matrix(stats::rnorm(160), 20, 8)
+  y <- X[, 1] - 0.5 * X[, 3] + 0.1 * stats::rnorm(20)
+  bve <- function() n4m_bve(n_components = 2L, ratio = 0.75, vip_threshold = 1)
+  # BVE draws one record: a permutation of 0..n-1 (the calibration split).
+  fitted <- n4m_estimator_fit(bve(), X, y, draws = list(as.double(0:19)))
+  testthat::expect_true(length(n4m_selected_indices(fitted)) > 0L)
+  steps <- list(list(method_id = "selection.bve",
+                     params = list(n_components = 2L, ratio = 0.75, vip_threshold = 1)),
+                "models.regularized.ridge")
+  piped <- n4m_estimator_fit(n4m_role_pipeline(steps), X, y, draws = list(as.double(0:19)))
+  testthat::expect_length(predict(piped, X), 20L)
+  testthat::expect_error(n4m_estimator_fit(n4m_role_pipeline(list("preprocessing.scatter.snv",
+                                                                  "models.regularized.ridge")),
+                                           X, y, draws = list(as.double(0:19))),
+                         "not used by any step")
+  testthat::expect_error(n4m_estimator_fit(bve(), X, y, draws = list(as.double(0:18))),
+                         "draws.*19 values, expected 20")
+  testthat::expect_error(n4m_estimator_fit(bve(), X, y, draws = as.double(0:19)),
+                         "list of numeric vectors")
+})
+
 testthat::test_that("the spectral encoding role scores like the standalone encoder (ABI 2.28)", {
   d <- toy()
   new_rows <- d$X[1:5, , drop = FALSE] + 0.01

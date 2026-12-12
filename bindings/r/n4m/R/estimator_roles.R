@@ -121,6 +121,22 @@
   matrix(as.double(y), nrow = n)
 }
 
+# Recorded random draws (ABI 2.29): a list of numeric records, one per random
+# call of the method; the native core checks each record's length and domain.
+.n4m_draws <- function(draws) {
+  if (!is.list(draws) || is.data.frame(draws)) {
+    stop("draws must be a list of numeric vectors, one record per random call",
+         call. = FALSE)
+  }
+  lapply(seq_along(draws), function(k) {
+    record <- draws[[k]]
+    if (!is.null(dim(record)) || (!is.numeric(record) && !is.logical(record))) {
+      stop(sprintf("draws record %d must be a numeric vector", k), call. = FALSE)
+    }
+    as.double(record)
+  })
+}
+
 # Optional fit inputs checked against X; NULL entries are dropped.
 .n4m_fit_inputs <- function(X, inputs) {
   inputs <- inputs[!vapply(inputs, is.null, logical(1))]
@@ -138,6 +154,7 @@
     inputs$external_parameter <- as.double(
       .n4m_vector(inputs$external_parameter, "external_parameter", n, rows))
   }
+  if (!is.null(inputs$draws)) inputs$draws <- .n4m_draws(inputs$draws)
   if (!is.null(inputs$feature_groups)) {
     inputs$feature_groups <- .n4m_integers(
       .n4m_vector(inputs$feature_groups, "feature_groups", p, "one per column of X"),
@@ -191,10 +208,14 @@
 #'   are the class ids (within int64), strings and other finite numbers become
 #'   a label table; missing (NA) and non-finite labels are refused. Nothing is
 #'   recycled: another length is an error.
-#' @param sample_weight,groups,feature_groups,blocks,axis,X_target,fold_ids,external_parameter
+#' @param sample_weight,groups,feature_groups,blocks,axis,X_target,fold_ids,external_parameter,draws
 #'   Optional fit inputs; each method declares which ones it requires and the
 #'   native core refuses the others. \code{external_parameter} (ABI 2.28) is
 #'   one finite measured value per row of \code{X} (the external d of EPO).
+#'   \code{draws} (ABI 2.29) is a list of numeric vectors, one record per
+#'   random call of a stochastic method in call order, replayed instead of
+#'   the method's own seeded draws; the core refuses a record of the wrong
+#'   length or domain, a missing record and an unconsumed one.
 #'   EPO requires \code{y} in regression mode and uses univariate \code{y}
 #'   as d when \code{external_parameter} is absent. Groups mode requires
 #'   \code{groups} and can omit \code{y}.
@@ -242,7 +263,7 @@ n4m_estimator_fit <- function(object, X, y = NULL, ...) {
 n4m_estimator_fit.n4m_estimator <- function(object, X, y = NULL, sample_weight = NULL, groups = NULL,
                                   feature_groups = NULL, blocks = NULL, axis = NULL,
                                   X_target = NULL, fold_ids = NULL,
-                                  external_parameter = NULL, ...) {
+                                  external_parameter = NULL, draws = NULL, ...) {
   if (...length()) stop("unexpected fit input", call. = FALSE)
   X <- .n4m_as_matrix(X)
   levels <- NULL
@@ -261,7 +282,8 @@ n4m_estimator_fit.n4m_estimator <- function(object, X, y = NULL, sample_weight =
                                     groups = groups, feature_groups = feature_groups,
                                     blocks = blocks, axis = axis, X_target = X_target,
                                     fold_ids = fold_ids,
-                                    external_parameter = external_parameter))
+                                    external_parameter = external_parameter,
+                                    draws = draws))
   params <- object$params[!vapply(object$params, is.null, logical(1))]
   pointer <- .Call("r_n4m_estimator_fit", object$method_id, params, X, y_matrix,
                    inputs, PACKAGE = "n4m")

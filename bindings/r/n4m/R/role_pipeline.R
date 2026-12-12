@@ -173,6 +173,10 @@
 #'   external d of EPO), routed to the steps that declare it: at fit one per
 #'   row of \code{X}; at \code{n4m_estimator_transform()} one per new row.
 #'   Regression-mode EPO applies the same fitted projection in either case.
+#' @param draws Optional recorded random draws (ABI 2.29): a list of numeric
+#'   vectors, one record per random call, routed to the one step that
+#'   declares the \code{draws} input (the core refuses draws reaching more
+#'   than one step).
 #' @param type For a final classifier: \code{"class"}, \code{"prob"} or
 #'   \code{"decision"}.
 #' @param allow_training_rows Export states that embed training rows.
@@ -228,7 +232,7 @@ n4m_estimator_fit.n4m_role_pipeline <- function(object, X, y = NULL, sample_weig
                                                 groups = NULL, feature_groups = NULL,
                                                 blocks = NULL, axis = NULL, X_target = NULL,
                                                 fold_ids = NULL, external_parameter = NULL,
-                                                ...) {
+                                                draws = NULL, ...) {
   if (...length()) stop("unexpected fit input", call. = FALSE)
   x <- .n4m_role_x(X)
   n <- nrow(x$X)
@@ -248,7 +252,7 @@ n4m_estimator_fit.n4m_role_pipeline <- function(object, X, y = NULL, sample_weig
     labels = labels, sample_weight = sample_weight, groups = groups,
     feature_groups = feature_groups, blocks = blocks, axis = axis,
     X_target = if (is.null(X_target)) NULL else .n4m_role_x(X_target)$X, fold_ids = fold_ids,
-    external_parameter = external_parameter))
+    external_parameter = external_parameter, draws = draws))
   pointer <- .Call("r_n4m_role_pipeline_fit", .n4m_role_ids(object$steps),
                    .n4m_role_params(object$steps), x$X, y_matrix, inputs, x$names,
                    PACKAGE = "n4m")

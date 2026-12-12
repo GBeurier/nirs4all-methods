@@ -317,9 +317,9 @@ class RolePipeline(BaseEstimator):
         """Fit every step natively.
 
         Extra keyword inputs (``sample_weight``, ``groups``, ``feature_groups``,
-        ``blocks``, ``axis``, ``X_target``, ``fold_ids``, ``external_parameter``)
-        reach the steps whose manifest declares them; the core refuses those no
-        step uses.
+        ``blocks``, ``axis``, ``X_target``, ``fold_ids``, ``external_parameter``,
+        ``draws``) reach the steps whose manifest declares them; the core
+        refuses those no step uses, and ``draws`` reaching more than one step.
         """
         handle = self._create()
         try:

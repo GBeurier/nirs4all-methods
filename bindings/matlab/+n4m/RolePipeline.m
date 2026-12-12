@@ -10,8 +10,11 @@ classdef RolePipeline < handle
     %
     % fit(X,Y,aux) takes full real double matrices. Optional aux fields are
     % labels, sample_weight, groups, feature_groups, block_sizes, axis,
-    % X_target, fold_ids and external_parameter (ABI 2.28: one finite measured
-    % value per row, the external d of EPO). Integer inputs must fit int64 exactly. For a
+    % X_target, fold_ids, external_parameter (ABI 2.28: one finite measured
+    % value per row, the external d of EPO) and draws (ABI 2.29: a cell array
+    % of recorded random draws, one double vector per random call of a
+    % stochastic step, replayed instead of its seeded stream; exactly one
+    % step may receive them). Integer inputs must fit int64 exactly. For a
     % classifier, pass Y=[] and integer class IDs in aux.labels.
     %
     % predict/transform/decisionFunction/predictProba/predictLabels take X

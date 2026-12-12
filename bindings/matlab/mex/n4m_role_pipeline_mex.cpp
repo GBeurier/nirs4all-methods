@@ -309,10 +309,11 @@ std::unique_ptr<Entry> create_entry(const mxArray* steps, const mxArray* feature
 struct FitStorage {
     n4m_fit_inputs_v1_t inputs{};
     n4m_matrix_view_t X{}, Y{}, target{};
-    std::vector<int64_t> labels, groups, feature_groups, blocks, folds;
+    std::vector<int64_t> labels, groups, feature_groups, blocks, folds, draw_lengths;
+    std::vector<double> draws;
     FitStorage(const mxArray* x, const mxArray* y, const mxArray* aux) {
         closed_fields(aux, {"labels", "sample_weight", "groups", "feature_groups", "block_sizes",
-                            "axis", "X_target", "fold_ids", "external_parameter"});
+                            "axis", "X_target", "fold_ids", "external_parameter", "draws"});
         X = matrix(x);
         inputs.struct_size = sizeof(inputs);
         inputs.X = &X;
@@ -342,6 +343,26 @@ struct FitStorage {
             inputs.external_parameter = double_data(value);
             require(vector_shape(value), "external_parameter must be a vector");
             inputs.n_external_parameter = mxGetNumberOfElements(value);
+        }
+        // ABI 2.29: recorded draws, a cell array with one numeric vector per random call.
+        if (const mxArray* value = mxGetField(aux, 0, "draws")) {
+            require(mxIsCell(value), "draws must be a cell array of numeric vectors");
+            const mwSize n = mxGetNumberOfElements(value);
+            for (mwSize k = 0; k < n; ++k) {
+                const mxArray* record = mxGetCell(value, k);
+                require(record != nullptr && (mxIsEmpty(record) || vector_shape(record)),
+                        "each draws record must be a numeric vector");
+                const mwSize length = mxGetNumberOfElements(record);
+                if (length > 0) {
+                    const double* values = double_data(record);
+                    draws.insert(draws.end(), values, values + length);
+                }
+                draw_lengths.push_back(static_cast<int64_t>(length));
+            }
+            inputs.draws = draws.data();
+            inputs.n_draws = static_cast<int64_t>(draws.size());
+            inputs.draw_lengths = draw_lengths.data();
+            inputs.n_draw_calls = static_cast<int64_t>(draw_lengths.size());
         }
         if (const mxArray* value = mxGetField(aux, 0, "axis")) {
             inputs.axis = double_data(value);

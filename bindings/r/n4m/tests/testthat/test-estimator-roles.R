@@ -184,7 +184,8 @@ for (case in fx$cases) {
       if (nzchar(fresh_fixture)) {
         testthat::expect_identical(reexported, bytes)
       } else {
-        testthat::expect_true(assert_n4me_reexport_equivalent(bytes, reexported))
+        writer <- if (is.null(case$writer_abi)) c(2L, 15L, 0L) else case$writer_abi
+        testthat::expect_true(assert_n4me_reexport_equivalent(bytes, reexported, writer))
       }
     })
 

@@ -8,10 +8,11 @@
 emcuve_select(
   X,
   Y,
-  n_components,
-  noise_features = NULL,
+  n_components = 2L,
+  noise_features = 0L,
+  noise_scale = 1e-10,
   noise_seed = 0L,
-  n_ensembles = 5L,
+  n_ensembles = 10L,
   vote_threshold = 0.5
 )
 }
@@ -22,13 +23,20 @@ emcuve_select(
 
 \item{n_components}{Integer. Number of latent components.}
 
-\item{noise_features}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{noise_features}{Number of artificial noise variables (0: as many as
+the columns of X).}
 
-\item{noise_seed}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{noise_scale}{Scale of the uniform noise variables.}
 
-\item{n_ensembles}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{noise_seed}{Non-negative integer seed of the noise variables.}
 
-\item{vote_threshold}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{n_ensembles}{Integer. Number of UVE ensemble members.}
+
+\item{vote_threshold}{Numeric in (0, 1]. Vote fraction a variable needs.}
+}
+\value{
+A named list of the native result entries; \code{selected_indices}
+  (1-based) is the selection.
 }
 \description{
 EMCUVE — ensemble Monte Carlo UVE.

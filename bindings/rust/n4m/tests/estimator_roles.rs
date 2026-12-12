@@ -468,6 +468,40 @@ fn transformer_selector_classifier_and_filter() {
 }
 
 #[test]
+fn recorded_draws_replace_the_seeded_stream_of_a_stochastic_selector() {
+    // BVE draws exactly one record: the calibration permutation of 0..n-1 (ABI 2.29).
+    let ctx = Context::new().unwrap();
+    let (rows, cols) = (20usize, 8usize);
+    let x: Vec<f64> = (0..rows * cols)
+        .map(|k| ((k * 37 % 101) as f64 * 0.13).sin() + 0.01 * k as f64)
+        .collect();
+    let y: Vec<f64> = (0..rows)
+        .map(|i| x[i * cols] + 0.5 * x[i * cols + 3])
+        .collect();
+    let xv = MatrixRef::row_major(&x, rows, cols).unwrap();
+    let yv = MatrixRef::row_major(&y, rows, 1).unwrap();
+    let mut params = Params::new(&ctx, "selection.bve").unwrap();
+    params.set_int("n_components", 2).unwrap();
+    params.set_double("ratio", 0.75).unwrap();
+    params.set_double("vip_threshold", 1.0).unwrap();
+
+    let identity: Vec<f64> = (0..rows).map(|i| i as f64).collect();
+    let records: [&[f64]; 1] = [&identity];
+    let mut est = Estimator::new(&ctx, "selection.bve", Some(&params)).unwrap();
+    est.fit(&ctx, &FitInputs::new(xv).y(yv).draws(&records))
+        .unwrap();
+    assert!(!est.selected_indices().unwrap().is_empty());
+
+    let short: [&[f64]; 1] = [&identity[1..]];
+    let mut refused = Estimator::new(&ctx, "selection.bve", Some(&params)).unwrap();
+    let err = refused
+        .fit(&ctx, &FitInputs::new(xv).y(yv).draws(&short))
+        .unwrap_err();
+    assert_eq!(err.kind, ErrorKind::ShapeMismatch, "{}", err.message);
+    assert!(err.message.contains("draws"), "{}", err.message);
+}
+
+#[test]
 fn procedures_split_augment_and_run() {
     let ctx = Context::new().unwrap();
     let fx = fixture();
@@ -773,7 +807,19 @@ fn replays_the_cross_language_fixture() {
             assert!(payload == reexported, "{method_id} changed on re-export");
             println!("BINDING_ROLE_PASS {method_id} fit_and_replay");
         } else {
-            n4me_compat::assert_reexport_equivalent(&ctx, &payload, &reexported, method_id);
+            let writer: Vec<u32> = case["writer_abi"]
+                .as_str()
+                .unwrap_or("2.15.0")
+                .split('.')
+                .map(|v| v.parse().unwrap())
+                .collect();
+            n4me_compat::assert_reexport_equivalent_from(
+                &ctx,
+                &payload,
+                &reexported,
+                method_id,
+                (writer[0], writer[1], writer[2]),
+            );
         }
         imported += 1;
     }

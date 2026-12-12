@@ -557,6 +557,24 @@ def test_external_parameter_reaches_epo_at_fit_and_transform():
         )
 
 
+def test_draws_replay_a_recorded_permutation():
+    """ABI 2.29: BVE consumes one recorded permutation of the rows; a short record is refused."""
+    from n4m.roles import BVE
+
+    rng = np.random.default_rng(3)
+    X = rng.normal(size=(20, 8))
+    y = X[:, 0] - 0.5 * X[:, 3] + 0.1 * rng.normal(size=20)
+    params = {"n_components": 2, "ratio": 0.75, "vip_threshold": 1.0}
+    fitted = BVE(**params).fit(X, y, draws=[np.arange(20.0)])
+    assert fitted.selected_indices_.size > 0
+    piped = RolePipeline([("selection.bve", params), "models.regularized.ridge"]).fit(
+        X, y, draws=[np.arange(20.0)]
+    )
+    assert piped.predict(X).shape == (20,)
+    with pytest.raises(N4MError, match="draws.*record 0"):
+        BVE(**params).fit(X, y, draws=[np.arange(19.0)])
+
+
 @pytest.mark.parametrize(
     ("params", "encoder"),
     [

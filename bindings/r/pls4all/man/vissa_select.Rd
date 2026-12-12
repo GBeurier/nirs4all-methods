@@ -3,17 +3,16 @@
 \name{vissa_select}
 \alias{vissa_select}
 \alias{n4m_feature_select_vissa}
-\title{VISSA — Variable Iterative Space Shrinkage Approach.}
+\title{VISSA — Variable Iterative Space Shrinkage Approach (Deng et al. 2014).}
 \usage{
 vissa_select(
   X,
   Y,
-  n_components,
-  n_iterations = 20L,
-  n_submodels = 100L,
-  ratio_kept = 0.1,
-  threshold = 0.5,
-  floor_probability = 0.01,
+  n_components = 10L,
+  n_folds = 5L,
+  pretreatment = c("center", "autoscaling"),
+  n_submodels = 5000L,
+  ratio = 0.05,
   seed = 0L
 )
 }
@@ -22,20 +21,22 @@ vissa_select(
 
 \item{Y}{Numeric matrix or vector of responses, with one row per sample.}
 
-\item{n_components}{Integer. Number of latent components.}
+\item{n_components}{Integer. Maximum number of PLS components.}
 
-\item{n_iterations}{Integer >= 1. Number of outer-loop iterations.}
+\item{n_folds}{Integer >= 2. Number of cross-validation folds.}
 
-\item{n_submodels}{Integer >= 1. Number of inner sub-models per VISSA-style iteration.}
+\item{pretreatment}{\code{"center"} or \code{"autoscaling"} of X and y.}
 
-\item{ratio_kept}{Numeric in (0, 1]. Fraction of features kept per iteration.}
+\item{n_submodels}{Integer. Weighted binary matrix sampling submodels per round.}
 
-\item{threshold}{Numeric. Convergence / pruning threshold.}
+\item{ratio}{Numeric in (0, 1). Fraction of best submodels kept per round.}
 
-\item{floor_probability}{Numeric in [0, 0.5). Lower bound on per-feature retention probability.}
-
-\item{seed}{Integer. Random seed for reproducibility.}
+\item{seed}{Non-negative integer seed of the SplitMix64 draws.}
+}
+\value{
+A named list of the native result entries; \code{selected_indices}
+  (1-based) is the selection.
 }
 \description{
-VISSA — Variable Iterative Space Shrinkage Approach.
+VISSA — Variable Iterative Space Shrinkage Approach (Deng et al. 2014).
 }

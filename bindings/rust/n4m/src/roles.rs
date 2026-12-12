@@ -33,7 +33,7 @@ const EXPORT_ALLOW_TRAINING_ROWS: u32 = 1 << 0;
 
 c_enum!(MethodKind { Estimator=1, Procedure=2 });
 c_enum!(InputRequirement { None=0, Optional=1, Required=2 });
-c_enum!(FitInput { Y=0, Labels=1, SampleWeight=2, Groups=3, FeatureGroups=4, Blocks=5, Axis=6, TargetDomain=7, FoldIds=8, ExternalParameter=9 });
+c_enum!(FitInput { Y=0, Labels=1, SampleWeight=2, Groups=3, FeatureGroups=4, Blocks=5, Axis=6, TargetDomain=7, FoldIds=8, ExternalParameter=9, Draws=10 });
 c_enum!(ParamType { Int=1, Double=2, Bool=3, Enum=4, IntArray=5, DoubleArray=6 });
 c_enum!(ResultEntryKind { DoubleMatrix=0, IntVector=1, Int64Vector=2, Scalar=3, StringVector=4 });
 
@@ -474,6 +474,7 @@ pub struct FitInputs<'a> {
     x_target: Option<MatrixRef<'a>>,
     fold_ids: Option<&'a [i64]>,
     external_parameter: Option<&'a [f64]>,
+    draws: Option<&'a [&'a [f64]]>,
 }
 impl<'a> FitInputs<'a> {
     pub fn new(x: MatrixRef<'a>) -> Self {
@@ -489,6 +490,7 @@ impl<'a> FitInputs<'a> {
             x_target: None,
             fold_ids: None,
             external_parameter: None,
+            draws: None,
         }
     }
     /// Continuous targets, one row per row of `X`.
@@ -540,6 +542,13 @@ impl<'a> FitInputs<'a> {
         self.external_parameter = Some(values);
         self
     }
+    /// Recorded random draws of a stochastic method (ABI 2.29): one record per
+    /// random call, in call order, replayed instead of the method's own
+    /// seeded stream. The native core checks each record against its call.
+    pub fn draws(mut self, records: &'a [&'a [f64]]) -> Self {
+        self.draws = Some(records);
+        self
+    }
     fn with_raw<R>(&self, call: impl FnOnce(&FitInputsV1Raw) -> R) -> R {
         fn parts<T>(values: Option<&[T]>) -> (*const T, i64) {
             values.map_or((ptr::null(), 0), |v| (v.as_ptr(), v.len() as i64))
@@ -555,6 +564,19 @@ impl<'a> FitInputs<'a> {
         let (axis, n_axis) = parts(self.axis);
         let (fold_ids, n_fold_ids) = parts(self.fold_ids);
         let (external_parameter, n_external_parameter) = parts(self.external_parameter);
+        let draw_values: Vec<f64> = self.draws.map_or(Vec::new(), |r| r.concat());
+        let draw_lens: Vec<i64> = self
+            .draws
+            .map_or(Vec::new(), |r| r.iter().map(|d| d.len() as i64).collect());
+        let (draws, n_draws, draw_lengths, n_draw_calls) = match self.draws {
+            Some(_) => (
+                draw_values.as_ptr(),
+                draw_values.len() as i64,
+                draw_lens.as_ptr(),
+                draw_lens.len() as i64,
+            ),
+            None => (ptr::null(), 0, ptr::null(), 0),
+        };
         let view = |v: &Option<MatrixView>| v.as_ref().map_or(ptr::null(), |v| v as *const _);
         call(&FitInputsV1Raw {
             struct_size: mem::size_of::<FitInputsV1Raw>() as u32,
@@ -577,6 +599,10 @@ impl<'a> FitInputs<'a> {
             n_fold_ids,
             external_parameter,
             n_external_parameter,
+            draws,
+            n_draws,
+            draw_lengths,
+            n_draw_calls,
         })
     }
 }

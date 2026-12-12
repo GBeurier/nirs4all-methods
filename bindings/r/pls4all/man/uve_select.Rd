@@ -5,7 +5,14 @@
 \alias{n4m_feature_select_uve}
 \title{UVE — Uninformative Variable Elimination.}
 \usage{
-uve_select(X, Y, n_components, noise_features = NULL, noise_seed = 0L)
+uve_select(
+  X,
+  Y,
+  n_components = 2L,
+  noise_features = 0L,
+  noise_scale = 1e-10,
+  noise_seed = 0L
+)
 }
 \arguments{
 \item{X}{Numeric matrix of predictors (rows = samples, cols = features).}
@@ -14,9 +21,16 @@ uve_select(X, Y, n_components, noise_features = NULL, noise_seed = 0L)
 
 \item{n_components}{Integer. Number of latent components.}
 
-\item{noise_features}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{noise_features}{Number of artificial noise variables (0: as many as
+the columns of X).}
 
-\item{noise_seed}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{noise_scale}{Scale of the uniform noise variables.}
+
+\item{noise_seed}{Non-negative integer seed of the noise variables.}
+}
+\value{
+A named list of the native result entries; \code{selected_indices}
+  (1-based) is the selection.
 }
 \description{
 UVE — Uninformative Variable Elimination.

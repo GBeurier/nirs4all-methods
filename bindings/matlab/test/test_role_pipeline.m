@@ -255,6 +255,7 @@ expect_refusal(@() model.predict(X), 'closed');
 destructed = n4m.RolePipeline(steps);
 delete(destructed);
 external_parameter_and_encoder();
+recorded_draws();
 test_fixture(fixturePath);
 fprintf('MATLAB/Octave native RolePipeline lifecycle, operations and N4ME OK\n');
 end
@@ -293,6 +294,20 @@ gcu.fit(X, y);
 handle = n4m.GCU(1, 100, 1e-8); handle.fit(X);
 assert(isequal(gcu.transform(Xn), handle.transform(Xn)));
 delete(encoder); delete(handle);
+end
+
+function recorded_draws()
+% ABI 2.29: recorded draws replace the seeded stream of a stochastic step.
+% BVE draws exactly one record, the calibration permutation of 0..n-1.
+X = reshape(sin(mod((0:159) * 37, 101) * 0.13) + 0.01 * (0:159), 8, 20)';
+y = X(:, 1) + 0.5 * X(:, 4);
+steps = {step('selection.bve', struct('n_components', 2, 'ratio', 0.75, 'vip_threshold', 1)), ...
+    step('models.regularized.ridge', struct())};
+replayed = n4m.RolePipeline(steps);
+replayed.fit(X, y, struct('draws', {{0:19}}));
+assert(isequal(size(replayed.predict(X)), [20 1]));
+refused = n4m.RolePipeline(steps);
+expect_refusal(@() refused.fit(X, y, struct('draws', {{0:18}})), 'draws');
 end
 
 function value = step(method, params)

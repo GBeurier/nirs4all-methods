@@ -251,8 +251,12 @@ struct FitInputsV1Raw {
     n_fold_ids: i64,
     external_parameter: *const f64,
     n_external_parameter: i64,
+    draws: *const f64,
+    n_draws: i64,
+    draw_lengths: *const i64,
+    n_draw_calls: i64,
 }
-const FIT_INPUT_COUNT: usize = 10;
+const FIT_INPUT_COUNT: usize = 11;
 #[repr(C)]
 struct MethodInfoV1Raw {
     struct_size: u32,
@@ -300,13 +304,14 @@ const _: () = assert!(mem::offset_of!(SerializedPipelineInfoV1Raw, fingerprint) 
 const _: () = assert!(mem::offset_of!(SerializedPipelineInfoV1Raw, savgol_cval) == 88);
 const _: () = assert!(mem::size_of::<OptimizerOptionsRaw>() == 120);
 const _: () = assert!(mem::offset_of!(OptimizerOptionsRaw, seed) == 40);
-const _: () = assert!(mem::size_of::<FitInputsV1Raw>() == 160);
+const _: () = assert!(mem::size_of::<FitInputsV1Raw>() == 192);
 const _: () = assert!(mem::offset_of!(FitInputsV1Raw, x) == 8);
 const _: () = assert!(mem::offset_of!(FitInputsV1Raw, block_sizes) == 88);
 const _: () = assert!(mem::offset_of!(FitInputsV1Raw, x_target) == 120);
 const _: () = assert!(mem::offset_of!(FitInputsV1Raw, n_fold_ids) == 136);
 const _: () = assert!(mem::offset_of!(FitInputsV1Raw, n_external_parameter) == 152);
-const _: () = assert!(mem::size_of::<MethodInfoV1Raw>() == 88);
+const _: () = assert!(mem::offset_of!(FitInputsV1Raw, n_draw_calls) == 184);
+const _: () = assert!(mem::size_of::<MethodInfoV1Raw>() == 96);
 const _: () = assert!(mem::offset_of!(MethodInfoV1Raw, capabilities) == 32);
 const _: () = assert!(mem::offset_of!(MethodInfoV1Raw, inputs) == 48);
 const _: () = assert!(mem::size_of::<InputConditionV1Raw>() == 24);

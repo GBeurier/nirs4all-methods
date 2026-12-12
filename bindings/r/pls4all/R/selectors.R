@@ -84,26 +84,48 @@ spa_select <- function(X, Y, n_components, top_k) {
   res
 }
 
-#' CARS — Competitive Adaptive Reweighted Sampling.
+#' CARS — Competitive Adaptive Reweighted Sampling (libPLS 1.95 carspls).
 #'
-#' Fit-data selector with a built-in 5-fold validation plan (default
-#' C-side fallback). For a custom plan, use the lower-level Python
-#' binding or extend r_methods.c.
-#'
-#' @inheritParams sparse_simpls_fit
-#' @param n_iterations Number of CARS iterations (typical 50-100).
-#' @param min_features Lower bound on the final subset size.
-#' @return A list with `selected_indices` (1-based) and `best_rmse`.
-#' @param n_components Integer. Number of latent components.
+#' @param n_components Integer. Maximum number of PLS components.
+#' @param n_folds Integer >= 2. Number of cross-validation folds.
+#' @param pretreatment \code{"center"} or \code{"autoscaling"} of X and y.
+#' @param n_runs Integer >= 2. Number of sampling runs.
+#' @param lv_rule Number of components of each subset's RMSECV:
+#'   \code{"one_sd"} (the smallest within one standard deviation of the
+#'   minimum) or \code{"minimum"}.
+#' @param cv_order Row order of the cross-validation folds: \code{"sorted"}
+#'   (by y), \code{"random"} or \code{"original"}.
+#' @param seed Non-negative integer seed of the SplitMix64 draws.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
+#' @return A named list of the native result entries; \code{selected_indices}
+#'   (1-based) is the selection.
 #' @export
-cars_select <- function(X, Y, n_components, n_iterations = 50L,
-                         min_features = 5L) {
-    # Use the unified dispatcher (which builds a default 5-fold
-    # ValidationPlan). The legacy r_n4m_cars_select path passed NULL
-    # and the C side now rejects that with E_NULL_POINTER.
+cars_select <- function(X, Y, n_components = 2L, n_folds = 5L,
+                         pretreatment = c("center", "autoscaling"), n_runs = 50L,
+                         lv_rule = c("one_sd", "minimum"),
+                         cv_order = c("sorted", "random", "original"), seed = 0L) {
     n4m_method("cars_select", X, Y, n_components,
-                   params = list(n_iterations = as.integer(n_iterations),
-                                  min_features = as.integer(min_features)))
+                   params = list(n_folds = as.integer(n_folds),
+                                  pretreatment = .n4m_select_code(
+                                      pretreatment, c("center", "autoscaling")),
+                                  n_runs = as.integer(n_runs),
+                                  lv_rule = .n4m_select_code(lv_rule, c("one_sd", "minimum")),
+                                  cv_order = .n4m_select_code(
+                                      cv_order, c("sorted", "random", "original")),
+                                  seed = as.numeric(seed)))
+}
+
+# Integer code (0-based position in `choices`) of an enumerated selector
+# parameter given by name; the first element of a default vector is used.
+.n4m_select_code <- function(value, choices) {
+    name <- deparse(substitute(value))
+    if (is.numeric(value) && length(value) == 1L && value %in% (seq_along(choices) - 1L)) {
+        return(as.integer(value))
+    }
+    if (!is.character(value) || length(value) < 1L || !(value[[1L]] %in% choices)) {
+        stop(sprintf("%s must be one of %s", name,
+                     paste0('"', choices, '"', collapse = ", ")), call. = FALSE)
+    }
+    as.integer(match(value[[1L]], choices) - 1L)
 }

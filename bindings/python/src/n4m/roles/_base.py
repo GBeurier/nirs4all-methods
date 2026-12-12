@@ -76,6 +76,7 @@ _FIT_INPUT_NAMES = (
     "X_target",
     "fold_ids",
     "external_parameter",
+    "draws",
 )
 
 
@@ -318,6 +319,7 @@ def _fit_inputs(
     X_target=None,
     fold_ids=None,
     external_parameter=None,
+    draws=None,
 ) -> FitInputsV1:
     """``n4m_fit_inputs_v1_t`` over the given data; ``keep`` holds the buffers.
 
@@ -325,6 +327,8 @@ def _fit_inputs(
     external_parameter) must have one
     entry per row of X and per-column inputs (feature_groups, axis) one per
     column: they are checked here, before any reshaping, and again natively.
+    ``draws`` is a sequence of records, one 1-D array of values per random
+    call of a stochastic method (ABI 2.29); the core checks each record.
     """
     X_arr = as_f64_2d(X)
     X_view = numpy_to_view(X_arr)
@@ -354,6 +358,15 @@ def _fit_inputs(
         )
         keep.append(d)
         inputs.external_parameter, inputs.n_external_parameter = d.ctypes.data, d.size
+    if draws is not None:
+        records = [np.asarray(r, dtype=np.float64).reshape(-1) for r in draws]
+        lengths = np.ascontiguousarray([r.size for r in records], dtype=np.int64)
+        values = np.ascontiguousarray(
+            np.concatenate(records) if records else np.zeros(0), dtype=np.float64
+        )
+        keep += [lengths, values]
+        inputs.draws, inputs.n_draws = values.ctypes.data, values.size
+        inputs.draw_lengths, inputs.n_draw_calls = lengths.ctypes.data, lengths.size
     for name, value, length, what, ptr_field, len_field in (
         ("groups", groups, n_rows, "one per row of X", "groups", "n_groups"),
         (
@@ -530,8 +543,8 @@ class NativeEstimator(NativeMethod):
     declares, so a pure regressor has no ``transform`` and vice versa.
     Optional fit inputs (``feature_groups``, ``blocks``, ``X_target``,
     ``sample_weight``, ``groups``, ``axis``, ``fold_ids``,
-    ``external_parameter``) are fit keywords, as they are data, not
-    hyperparameters.
+    ``external_parameter``, ``draws``) are fit keywords, as they are data,
+    not hyperparameters.
     """
 
     def fit(
@@ -547,6 +560,7 @@ class NativeEstimator(NativeMethod):
         X_target=None,
         fold_ids=None,
         external_parameter=None,
+        draws=None,
     ):
         """Fit the native estimator; unused inputs are refused by the core.
 
@@ -574,6 +588,7 @@ class NativeEstimator(NativeMethod):
             X_target=X_target,
             fold_ids=fold_ids,
             external_parameter=external_parameter,
+            draws=draws,
         )
         with _Context() as ctx:
             params = self._native_params(ctx)

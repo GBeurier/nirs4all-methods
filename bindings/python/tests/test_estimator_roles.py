@@ -338,7 +338,10 @@ def test_cross_language_fixture_states_replay():
         "selection.interval_select",
     }
     assert legacy_methods.isdisjoint(new_methods)
-    # Preserve every old fixture packet; StandardScale has its actual native
+    # Preserve every old fixture packet, except the 11 selectors rewritten to
+    # their published algorithms in Methods 1.7.0 (ABI 2.29): their 2.15 states
+    # are refused (parameters changed), so those cases were regenerated and
+    # carry their own `writer_abi`. StandardScale has its actual native
     # population/scientific oracle and portable-state cases in the new suite,
     # and OPLS its kernel-fixture oracle in the native models_pls suite.
     # RowL2Normalize has targeted analytic native/WASM witnesses and the constructor smoke below.
@@ -404,7 +407,9 @@ def test_cross_language_fixture_states_replay():
                     atol=REPLAY_TOL,
                 )
         assert_n4me_reexport_equivalent(
-            payload, est.to_n4me(allow_training_rows=True)
+            payload,
+            est.to_n4me(allow_training_rows=True),
+            tuple(int(v) for v in case.get("writer_abi", doc["abi"]).split(".")),
         )
 
 

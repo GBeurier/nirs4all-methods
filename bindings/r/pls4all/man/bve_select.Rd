@@ -3,21 +3,34 @@
 \name{bve_select}
 \alias{bve_select}
 \alias{n4m_feature_select_bve}
-\title{BVE-PLS.}
+\title{BVE-PLS — backward variable elimination on VIP (R plsVarSel bve_pls).}
 \usage{
-bve_select(X, Y, n_components, n_steps = 10L, min_features = 5L)
+bve_select(
+  X,
+  Y,
+  n_components = 10L,
+  ratio = 0.75,
+  vip_threshold = 1,
+  seed = 0L
+)
 }
 \arguments{
 \item{X}{Numeric matrix of predictors (rows = samples, cols = features).}
 
 \item{Y}{Numeric matrix or vector of responses, with one row per sample.}
 
-\item{n_components}{Integer. Number of latent components.}
+\item{n_components}{Integer. Maximum number of PLS components.}
 
-\item{n_steps}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{ratio}{Numeric in (0, 1). Fraction of rows in the calibration split.}
 
-\item{min_features}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{vip_threshold}{Numeric. VIP threshold of the elimination.}
+
+\item{seed}{Non-negative integer seed of the SplitMix64 draws.}
+}
+\value{
+A named list of the native result entries; \code{selected_indices}
+  (1-based) is the selection.
 }
 \description{
-BVE-PLS.
+BVE-PLS — backward variable elimination on VIP (R plsVarSel bve_pls).
 }

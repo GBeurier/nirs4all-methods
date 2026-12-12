@@ -1744,26 +1744,26 @@ n4m_bipls <- function(n_components = 2L, interval_width = 10L, min_intervals = 2
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_bve <- function(n_components = 2L, n_steps = 10L, min_features = 0L, cv = 3L) {
-  .n4m_estimator("selection.bve", c("selector"), list(n_components = n_components, n_steps = n_steps, min_features = min_features, cv = cv))
+n4m_bve <- function(n_components = 10L, ratio = 0.75, vip_threshold = 1.0, seed = 0L) {
+  .n4m_estimator("selection.bve", c("selector"), list(n_components = n_components, ratio = ratio, vip_threshold = vip_threshold, seed = seed))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_cars <- function(n_components = 2L, n_iterations = 50L, min_features = 0L, cv = 3L) {
-  .n4m_estimator("selection.cars", c("selector"), list(n_components = n_components, n_iterations = n_iterations, min_features = min_features, cv = cv))
+n4m_cars <- function(n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L, lv_rule = "one_sd", cv_order = "sorted", seed = 0L) {
+  .n4m_estimator("selection.cars", c("selector"), list(n_components = n_components, n_folds = n_folds, pretreatment = pretreatment, n_runs = n_runs, lv_rule = lv_rule, cv_order = cv_order, seed = seed))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_emcuve <- function(n_components = 2L, noise_features = 50L, noise_seed = NULL, n_ensembles = 10L, vote_threshold = 0.5, cv = 3L) {
-  .n4m_estimator("selection.emcuve", c("selector"), list(n_components = n_components, noise_features = noise_features, noise_seed = noise_seed, n_ensembles = n_ensembles, vote_threshold = vote_threshold, cv = cv))
+n4m_emcuve <- function(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, n_ensembles = 10L, vote_threshold = 0.5, cv = 3L) {
+  .n4m_estimator("selection.emcuve", c("selector"), list(n_components = n_components, noise_features = noise_features, noise_scale = noise_scale, noise_seed = noise_seed, n_ensembles = n_ensembles, vote_threshold = vote_threshold, cv = cv))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_ga <- function(n_components = 2L, n_generations = 30L, population_size = 40L, min_features = 0L, max_features = 0L, mutation_rate = 0.05, cv = 3L, seed = NULL) {
-  .n4m_estimator("selection.ga", c("selector"), list(n_components = n_components, n_generations = n_generations, population_size = population_size, min_features = min_features, max_features = max_features, mutation_rate = mutation_rate, cv = cv, seed = seed))
+n4m_ga <- function(autoscaling = "autoscaling", n_deletion_groups = 5L, population_size = 30L, initial_variables_mean = 5.0, max_variables = 30L, mutation_probability = 0.01, crossover_probability = 0.5, backward_frequency = 100L, n_runs = 100L, max_components = 15L, n_evaluations = 200L, seed = 0L) {
+  .n4m_estimator("selection.ga", c("selector"), list(autoscaling = autoscaling, n_deletion_groups = n_deletion_groups, population_size = population_size, initial_variables_mean = initial_variables_mean, max_variables = max_variables, mutation_probability = mutation_probability, crossover_probability = crossover_probability, backward_frequency = backward_frequency, n_runs = n_runs, max_components = max_components, n_evaluations = n_evaluations, seed = seed))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1780,8 +1780,8 @@ n4m_interval_select <- function(n_components = 2L, interval_width = 10L, interva
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_ipw <- function(top_k = NULL, n_components = 2L, n_iterations = 20L, damping = 0.5, weight_floor = 1e-06, cv = 3L) {
-  .n4m_estimator("selection.ipw", c("selector"), list(top_k = top_k, n_components = n_components, n_iterations = n_iterations, damping = damping, weight_floor = weight_floor, cv = cv))
+n4m_ipw <- function(n_components = 10L, n_iterations = 10L, threshold = 0.01, scale = TRUE, seed = 0L) {
+  .n4m_estimator("selection.ipw", c("selector"), list(n_components = n_components, n_iterations = n_iterations, threshold = threshold, scale = scale, seed = seed))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1804,8 +1804,8 @@ n4m_pso <- function(n_components = 2L, n_swarm = 30L, n_iterations = 50L, w = 0.
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_random_frog <- function(top_k = NULL, n_components = 2L, n_iterations = 100L, initial_size = 20L, min_size = 0L, max_size = 0L, cv = 3L, seed = NULL) {
-  .n4m_estimator("selection.random_frog", c("selector"), list(top_k = top_k, n_components = n_components, n_iterations = n_iterations, initial_size = initial_size, min_size = min_size, max_size = max_size, cv = cv, seed = seed))
+n4m_random_frog <- function(top_k = NULL, n_components = 10L, pretreatment = "center", n_iterations = 10000L, initial_size = 2L, seed = 0L) {
+  .n4m_estimator("selection.random_frog", c("selector"), list(top_k = top_k, n_components = n_components, pretreatment = pretreatment, n_iterations = n_iterations, initial_size = initial_size, seed = seed))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1816,14 +1816,14 @@ n4m_randomization <- function(n_components = 2L, n_permutations = 200L, randomiz
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_rep <- function(n_components = 2L, n_steps = 10L, min_features = 0L, remove_count = 1L, cv = 3L) {
-  .n4m_estimator("selection.rep", c("selector"), list(n_components = n_components, n_steps = n_steps, min_features = min_features, remove_count = remove_count, cv = cv))
+n4m_rep <- function(n_components = 10L, ratio = 0.75, vip_threshold = 1.0, n_repeats = 3L, seed = 0L) {
+  .n4m_estimator("selection.rep", c("selector"), list(n_components = n_components, ratio = ratio, vip_threshold = vip_threshold, n_repeats = n_repeats, seed = seed))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_scars <- function(n_components = 2L, n_iterations = 50L, min_features = 0L, sample_fraction = 0.8, cv = 3L, seed = NULL) {
-  .n4m_estimator("selection.scars", c("selector"), list(n_components = n_components, n_iterations = n_iterations, min_features = min_features, sample_fraction = sample_fraction, cv = cv, seed = seed))
+n4m_scars <- function(n_components = 2L, n_folds = 5L, pretreatment = "center", n_loops = 50L, n_monte_carlo = 100L, sample_ratio = 0.7, lv_rule = "one_sd", cv_order = "sorted", seed = 0L) {
+  .n4m_estimator("selection.scars", c("selector"), list(n_components = n_components, n_folds = n_folds, pretreatment = pretreatment, n_loops = n_loops, n_monte_carlo = n_monte_carlo, sample_ratio = sample_ratio, lv_rule = lv_rule, cv_order = cv_order, seed = seed))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1846,8 +1846,8 @@ n4m_spa <- function(top_k = NULL, n_components = 2L) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_st <- function(thresholds = NULL, n_components = 2L, min_selected = 0L, cv = 3L) {
-  .n4m_estimator("selection.st", c("selector"), list(thresholds = thresholds, n_components = n_components, min_selected = min_selected, cv = cv))
+n4m_st <- function(n_components = 5L, shrink = c(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9), n_segments = 10L, seed = 0L) {
+  .n4m_estimator("selection.st", c("selector"), list(n_components = n_components, shrink = shrink, n_segments = n_segments, seed = seed))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1864,8 +1864,8 @@ n4m_t2 <- function(alpha_thresholds = NULL, n_components = 2L, min_selected = 0L
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_uve <- function(n_components = 2L, noise_features = 50L, noise_seed = NULL, min_features = -1L, cv = 3L) {
-  .n4m_estimator("selection.uve", c("selector"), list(n_components = n_components, noise_features = noise_features, noise_seed = noise_seed, min_features = min_features, cv = cv))
+n4m_uve <- function(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, min_features = -1L, cv = 0L) {
+  .n4m_estimator("selection.uve", c("selector"), list(n_components = n_components, noise_features = noise_features, noise_scale = noise_scale, noise_seed = noise_seed, min_features = min_features, cv = cv))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1882,8 +1882,8 @@ n4m_vip_spa <- function(top_k = NULL, n_components = 2L, vip_threshold = 0.3) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_vissa <- function(n_components = 2L, n_iterations = 10L, n_submodels = 60L, ratio_kept = 0.1, threshold = 0.5, floor_probability = 0.05, cv = 3L, seed = NULL) {
-  .n4m_estimator("selection.vissa", c("selector"), list(n_components = n_components, n_iterations = n_iterations, n_submodels = n_submodels, ratio_kept = ratio_kept, threshold = threshold, floor_probability = floor_probability, cv = cv, seed = seed))
+n4m_vissa <- function(n_components = 10L, n_folds = 5L, pretreatment = "center", n_submodels = 5000L, ratio = 0.05, seed = 0L) {
+  .n4m_estimator("selection.vissa", c("selector"), list(n_components = n_components, n_folds = n_folds, pretreatment = pretreatment, n_submodels = n_submodels, ratio = ratio, seed = seed))
 }
 
 #' @rdname n4m_estimator_role_constructors

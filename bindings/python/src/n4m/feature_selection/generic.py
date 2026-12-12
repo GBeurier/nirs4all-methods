@@ -26,33 +26,50 @@ _REQUIRED = "required"
 # portable recipes must state these values explicitly.
 _SPECS: dict[str, tuple[tuple[str, str, Any], ...]] = {
     "spa_select": (("top_k", "int", _REQUIRED),),
-    "cars_select": (("n_iterations", "int", 50), ("min_features", "int", 5)),
+    "cars_select": (
+        ("n_folds", "int", 5),
+        ("pretreatment", "code", 0),
+        ("n_runs", "int", 50),
+        ("lv_rule", "code", 0),
+        ("cv_order", "code", 0),
+        ("seed", "seed", _REQUIRED),
+    ),
     "interval_select": (("interval_width", "int", 10), ("step", "int", 1)),
     "stability_select": (("top_k", "int", _REQUIRED),),
     "uve_select": (
         ("noise_features", "int", _WIDTH),
+        ("noise_scale", "float", 1e-10),
         ("noise_seed", "seed", _REQUIRED),
     ),
     "random_frog_select": (
-        ("n_iterations", "int", 100),
-        ("initial_size", "int", 30),
-        ("min_size", "int", _COMPONENTS),
-        ("max_size", "int", _WIDTH),
+        ("pretreatment", "code", 0),
+        ("n_iterations", "int", 10000),
+        ("initial_size", "int", 2),
         ("top_k", "int", _REQUIRED),
         ("seed", "seed", _REQUIRED),
     ),
     "scars_select": (
-        ("n_iterations", "int", 50),
-        ("min_features", "int", 5),
-        ("sample_fraction", "float", 0.8),
+        ("n_folds", "int", 5),
+        ("pretreatment", "code", 0),
+        ("n_loops", "int", 50),
+        ("n_monte_carlo", "int", 100),
+        ("sample_ratio", "float", 0.7),
+        ("lv_rule", "code", 0),
+        ("cv_order", "code", 0),
         ("seed", "seed", _REQUIRED),
     ),
     "ga_select": (
-        ("n_generations", "int", 50),
-        ("population_size", "int", 50),
-        ("min_features", "int", _COMPONENTS),
-        ("max_features", "int", _WIDTH),
-        ("mutation_rate", "float", 0.01),
+        ("autoscaling", "code", 2),
+        ("n_deletion_groups", "int", 5),
+        ("population_size", "int", 30),
+        ("initial_variables_mean", "float", 5.0),
+        ("max_variables", "int", 30),
+        ("mutation_probability", "float", 0.01),
+        ("crossover_probability", "float", 0.5),
+        ("backward_frequency", "int", 100),
+        ("n_runs", "int", 100),
+        ("max_components", "int", 15),
+        ("n_evaluations", "int", 200),
         ("seed", "seed", _REQUIRED),
     ),
     "pso_select": (
@@ -65,11 +82,10 @@ _SPECS: dict[str, tuple[tuple[str, str, Any], ...]] = {
         ("seed", "seed", _REQUIRED),
     ),
     "vissa_select": (
-        ("n_iterations", "int", 20),
-        ("n_submodels", "int", 100),
-        ("ratio_kept", "float", 0.1),
-        ("threshold", "float", 0.5),
-        ("floor_probability", "float", 0.01),
+        ("n_folds", "int", 5),
+        ("pretreatment", "code", 0),
+        ("n_submodels", "int", 5000),
+        ("ratio", "float", 0.05),
         ("seed", "seed", _REQUIRED),
     ),
     "shaving_select": (
@@ -77,7 +93,11 @@ _SPECS: dict[str, tuple[tuple[str, str, Any], ...]] = {
         ("min_features", "int", 5),
         ("shave_fraction", "float", 0.1),
     ),
-    "bve_select": (("n_steps", "int", 10), ("min_features", "int", 5)),
+    "bve_select": (
+        ("ratio", "float", 0.75),
+        ("vip_threshold", "float", 1.0),
+        ("seed", "seed", _REQUIRED),
+    ),
     "t2_select": (
         ("alpha_thresholds", "vector", _REQUIRED),
         ("min_selected", "int", _COMPONENTS),
@@ -91,8 +111,9 @@ _SPECS: dict[str, tuple[tuple[str, str, Any], ...]] = {
     ),
     "emcuve_select": (
         ("noise_features", "int", _WIDTH),
+        ("noise_scale", "float", 1e-10),
         ("noise_seed", "seed", _REQUIRED),
-        ("n_ensembles", "int", 5),
+        ("n_ensembles", "int", 10),
         ("vote_threshold", "float", 0.5),
     ),
     "randomization_select": (
@@ -103,19 +124,21 @@ _SPECS: dict[str, tuple[tuple[str, str, Any], ...]] = {
     "bipls_select": (("interval_width", "int", 10), ("min_intervals", "int", 1)),
     "sipls_select": (("interval_width", "int", 10), ("combination_size", "int", 2)),
     "rep_select": (
-        ("n_steps", "int", 10),
-        ("min_features", "int", 5),
-        ("remove_count", "int", 1),
+        ("ratio", "float", 0.75),
+        ("vip_threshold", "float", 1.0),
+        ("n_repeats", "int", 3),
+        ("seed", "seed", _REQUIRED),
     ),
     "ipw_select": (
         ("n_iterations", "int", 10),
-        ("top_k", "int", _REQUIRED),
-        ("damping", "float", 0.5),
-        ("weight_floor", "float", 1e-6),
+        ("threshold", "float", 0.01),
+        ("scale", "bool", True),
+        ("seed", "seed", _REQUIRED),
     ),
     "st_select": (
-        ("thresholds", "vector", _REQUIRED),
-        ("min_selected", "int", _COMPONENTS),
+        ("shrink", "vector", [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]),
+        ("n_segments", "int", 10),
+        ("seed", "seed", _REQUIRED),
     ),
     "iriv_select": (("max_rounds", "int", 20), ("seed", "seed", _REQUIRED)),
     "irf_select": (
@@ -128,26 +151,41 @@ _SPECS: dict[str, tuple[tuple[str, str, Any], ...]] = {
     "vip_spa_select": (("vip_threshold", "float", 0.3), ("top_k", "int", _REQUIRED)),
 }
 
+# The selectors following a published implementation take their parameters
+# directly, without a config or a validation plan.
+_PUBLISHED = {
+    "bve_select",
+    "rep_select",
+    "ipw_select",
+    "st_select",
+    "cars_select",
+    "random_frog_select",
+    "scars_select",
+    "ga_select",
+    "vissa_select",
+}
 _NO_PLAN = {
     "spa_select",
     "wvc_select",
     "wvc_threshold_select",
     "randomization_select",
     "vip_spa_select",
-}
-_NO_CONFIG = {"wvc_select", "wvc_threshold_select"}
+} | _PUBLISHED
+_NO_CONFIG = {"wvc_select", "wvc_threshold_select"} | _PUBLISHED
+# No-config selectors whose first ABI argument is not n_components.
+_NO_COMPONENTS_ARGUMENT = {"ga_select"}
 _SEED_MAX = 2**31 - 1  # R's current public constructor stores signed integers.
 
 
 def _validate_value(name: str, kind: str, value: Any) -> Any:
-    if kind in {"int", "seed"}:
+    if kind in {"int", "seed", "code"}:
         if (
             type(value) is not int
-            or value < (0 if kind == "seed" else 1)
+            or value < (1 if kind == "int" else 0)
             or value > _SEED_MAX
         ):
             raise ValueError(
-                f"{name} must be a bounded {'nonnegative' if kind == 'seed' else 'positive'} integer"
+                f"{name} must be a bounded {'positive' if kind == 'int' else 'nonnegative'} integer"
             )
         return value
     if kind == "bool":
@@ -234,7 +272,7 @@ class Selector(_BaseSelector):
                 arguments.append(ctypes.c_uint64(value))
             else:
                 arguments.append(ctypes.c_int32(int(value)))
-        if self.method in _NO_CONFIG:
+        if self.method in _NO_CONFIG and self.method not in _NO_COMPONENTS_ARGUMENT:
             arguments.insert(0, ctypes.c_int32(self.n_components))
         for key in (
             "top_k",

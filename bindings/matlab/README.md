@@ -179,9 +179,12 @@ regressor or classifier. A PLS step inside a recipe acts as a transformer.
 `fit(X, Y, aux)` borrows full real double matrices through native column-major
 views. `Y` may have several target columns, or be empty for a classifier.
 The optional scalar `aux` struct accepts `labels`, `sample_weight`, `groups`,
-`feature_groups`, `block_sizes`, `axis`, `X_target` and `fold_ids`. Integer
-channels use exact int64-compatible vectors; weights and axis use double
-vectors; `X_target` uses a full real double matrix. Native validation checks
+`feature_groups`, `block_sizes`, `axis`, `X_target`, `fold_ids`,
+`external_parameter` (ABI 2.28) and `draws` (ABI 2.29). Integer
+channels use exact int64-compatible vectors; weights, axis and
+`external_parameter` use double vectors; `X_target` uses a full real double
+matrix. `draws` is a cell array of double vectors, one recorded record per
+random call of a stochastic step, replayed instead of its seeded stream. Native validation checks
 every row/column count and rejects inputs no recipe step uses. All routing,
 filtering, fitting and numerical operations execute in `libn4m`.
 

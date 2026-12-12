@@ -71,7 +71,11 @@ test('all 25 selector ABI entries marshal ranked int64 and three signature group
   const { api, calls, data } = await harness();
   assert.equal(api.selectorMethods.length, 25);
   const vectorParams = { t2_select: { alpha_thresholds: [0.05, 0.2] },
-    st_select: { thresholds: [0.1, 0.4] } };
+    st_select: { shrink: [0.1, 0.4] } };
+  // Selectors without n4m_config_t; all but GA take n_components after X and Y.
+  const configless = ['wvc_select', 'wvc_threshold_select', 'bve_select', 'rep_select',
+    'ipw_select', 'st_select', 'cars_select', 'random_frog_select', 'scars_select', 'ga_select',
+    'vissa_select'];
   for (const name of api.selectorMethods) {
     const start = calls.length;
     const selected = api.selectVariables(name, X, Y, 2, vectorParams[name] ?? {});
@@ -80,11 +84,11 @@ test('all 25 selector ABI entries marshal ranked int64 and three signature group
     const invoke = own.find((call) => call.name === `n4m_feature_selection_${name}`);
     assert.ok(invoke, name);
     assert.equal(invoke.args[0], 111);
-    const noConfig = name === 'wvc_select' || name === 'wvc_threshold_select';
+    const noConfig = configless.includes(name);
     assert.equal(own.some((call) => call.name === 'setNComponents'), !noConfig);
-    if (noConfig) assert.deepEqual(invoke.args.slice(0, 4).filter((arg) => arg === 2), [2]);
-    const plan = !['spa_select', 'wvc_select', 'wvc_threshold_select',
-      'randomization_select', 'vip_spa_select'].includes(name);
+    if (name === 'ga_select') assert.equal(invoke.args.length, 3 + 12 + 1);
+    else if (noConfig) assert.equal(invoke.args[3], 2, name);
+    const plan = !noConfig && !['spa_select', 'randomization_select', 'vip_spa_select'].includes(name);
     assert.equal(own.some((call) => call.name === 'n4m_validation_plan_create'), plan, name);
     if (plan) {
       const folds = own.filter((call) => call.name === 'n4m_validation_plan_add_fold');
@@ -96,10 +100,12 @@ test('all 25 selector ABI entries marshal ranked int64 and three signature group
       assert.deepEqual([0, 1].map((i) => Number(data.getBigInt64(first[3] + i * 8, true))), [0, 1]);
     }
     if (name === 't2_select' || name === 'st_select') {
-      const ptr = invoke.args.at(-4);
+      // t2: (..., values, n, min_selected, out); st: (..., values, n, n_segments, seed, out).
+      const at = name === 't2_select' ? -4 : -5;
+      const ptr = invoke.args.at(at);
       assert.deepEqual([data.getFloat64(ptr, true), data.getFloat64(ptr + 8, true)],
-        vectorParams[name][name === 't2_select' ? 'alpha_thresholds' : 'thresholds']);
-      assert.equal(invoke.args.at(-3), 2n);
+        vectorParams[name][name === 't2_select' ? 'alpha_thresholds' : 'shrink']);
+      assert.equal(invoke.args.at(at + 1), 2n);
     }
   }
 });
@@ -114,4 +120,9 @@ test('selector ABI uses BigInt seeds and rejects unsupported options', async () 
   assert.throws(() => api.selectVariables('uve_select', X, Y, 2, { surprise: 1 }), /Unsupported/);
   assert.throws(() => api.selectVariables('t2_select', X, Y, 2, { alpha_thresholds: [] }), /non-empty/);
   assert.throws(() => api.selectVariables('spa_select', X, Y, 9, { top_k: 2 }), /rank/);
+  assert.throws(() => api.selectVariables('cars_select', X, Y, 2, { pretreatment: -1 }), /code/);
+  api.selectVariables('st_select', X, Y, 2);
+  const st = calls.find((call) => call.name === 'n4m_feature_selection_st_select');
+  assert.equal(st.args.at(-4), 9n);
+  assert.equal(st.args.at(-3), 10);
 });

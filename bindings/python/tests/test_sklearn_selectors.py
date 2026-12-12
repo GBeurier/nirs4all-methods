@@ -50,12 +50,22 @@ def _build_selector(name: str):
     """Return a selector instance with sane defaults for smoke tests."""
     cls = getattr(p4sk, name)
     if name == "STSelector":
-        return cls(thresholds=[0.05, 0.1, 0.3], n_components=3)
+        return cls(shrink=[0.05, 0.1, 0.3], n_components=3, n_segments=5)
     if name == "T2Selector":
         return cls(alpha_thresholds=[0.95, 0.99], n_components=3)
+    # The published selectors default to their authors' long runs.
+    if name == "RandomFrogSelector":
+        return cls(top_k=5, n_components=3, n_iterations=200)
+    if name == "VISSASelector":
+        return cls(n_components=3, n_submodels=200, ratio=0.1)
+    if name == "GASelector":
+        return cls(population_size=10, n_runs=2, n_evaluations=40,
+                   backward_frequency=20, max_components=3)
+    if name == "SCARSSelector":
+        return cls(n_components=3, n_loops=10, n_monte_carlo=20)
     if name in ("VIPSelector", "CoefficientSelector", "SelectivityRatioSelector",
-                  "SPASelector", "StabilitySelector", "RandomFrogSelector",
-                  "IPWSelector", "WVCSelector", "IRFSelector", "VIPSPASelector"):
+                  "SPASelector", "StabilitySelector", "WVCSelector", "IRFSelector",
+                  "VIPSPASelector"):
         return cls(top_k=5, n_components=3)
     return cls(n_components=3)
 

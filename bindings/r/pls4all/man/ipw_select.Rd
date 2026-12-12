@@ -3,16 +3,16 @@
 \name{ipw_select}
 \alias{ipw_select}
 \alias{n4m_feature_select_ipw}
-\title{IPW-PLS.}
+\title{IPW-PLS — iterative predictor weighting (R plsVarSel ipw_pls).}
 \usage{
 ipw_select(
   X,
   Y,
-  n_components,
+  n_components = 10L,
   n_iterations = 10L,
-  top_k = 10L,
-  damping = 0.5,
-  weight_floor = 1e-06
+  threshold = 0.01,
+  scale = TRUE,
+  seed = 0L
 )
 }
 \arguments{
@@ -20,16 +20,20 @@ ipw_select(
 
 \item{Y}{Numeric matrix or vector of responses, with one row per sample.}
 
-\item{n_components}{Integer. Number of latent components.}
+\item{n_components}{Integer. Maximum number of PLS components.}
 
-\item{n_iterations}{Integer >= 1. Number of outer-loop iterations.}
+\item{n_iterations}{Integer >= 1. Number of weighting iterations.}
 
-\item{top_k}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{threshold}{Numeric in [0, 1]. Importance threshold of the filter.}
 
-\item{damping}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{scale}{Logical. Standardize X and y.}
 
-\item{weight_floor}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{seed}{Non-negative integer seed of the SplitMix64 draws.}
+}
+\value{
+A named list of the native result entries; \code{selected_indices}
+  (1-based) is the selection.
 }
 \description{
-IPW-PLS.
+IPW-PLS — iterative predictor weighting (R plsVarSel ipw_pls).
 }

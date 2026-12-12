@@ -3,15 +3,19 @@
 \name{scars_select}
 \alias{scars_select}
 \alias{n4m_feature_select_scars}
-\title{SCARS — Stability + CARS.}
+\title{SCARS — stability competitive adaptive reweighted sampling.}
 \usage{
 scars_select(
   X,
   Y,
-  n_components,
-  n_iterations = 50L,
-  min_features = 5L,
-  sample_fraction = 0.8,
+  n_components = 2L,
+  n_folds = 5L,
+  pretreatment = c("center", "autoscaling"),
+  n_loops = 50L,
+  n_monte_carlo = 100L,
+  sample_ratio = 0.7,
+  lv_rule = c("one_sd", "minimum"),
+  cv_order = c("sorted", "random", "original"),
   seed = 0L
 )
 }
@@ -20,16 +24,31 @@ scars_select(
 
 \item{Y}{Numeric matrix or vector of responses, with one row per sample.}
 
-\item{n_components}{Integer. Number of latent components.}
+\item{n_components}{Integer. Maximum number of PLS components.}
 
-\item{n_iterations}{Integer >= 1. Number of outer-loop iterations.}
+\item{n_folds}{Integer >= 2. Number of cross-validation folds.}
 
-\item{min_features}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{pretreatment}{\code{"center"} or \code{"autoscaling"} of X and y.}
 
-\item{sample_fraction}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{n_loops}{Integer >= 2. Number of SCARS loops.}
 
-\item{seed}{Integer. Random seed for reproducibility.}
+\item{n_monte_carlo}{Integer >= 2. PLS fits per loop for the stability.}
+
+\item{sample_ratio}{Fraction of the rows of each Monte Carlo fit.}
+
+\item{lv_rule}{Number of components of each subset's RMSECV:
+\code{"one_sd"} (the smallest within one standard deviation of the
+minimum) or \code{"minimum"}.}
+
+\item{cv_order}{Row order of the cross-validation folds: \code{"sorted"}
+(by y), \code{"random"} or \code{"original"}.}
+
+\item{seed}{Non-negative integer seed of the SplitMix64 draws.}
+}
+\value{
+A named list of the native result entries; \code{selected_indices}
+  (1-based) is the selection.
 }
 \description{
-SCARS — Stability + CARS.
+SCARS — stability competitive adaptive reweighted sampling.
 }

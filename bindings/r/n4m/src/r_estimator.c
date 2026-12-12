@@ -235,8 +235,9 @@ static double* r_est_double(SEXP v) {
 
 /* Fit / procedure inputs over R objects. `inputs` is a named list among
  * labels, sample_weight, groups, feature_groups, blocks, axis, X_target,
- * fold_ids, external_parameter (R 1-based ids are not used: class labels, groups and fold ids are
- * opaque integers, feature groups are labels, blocks are sizes). */
+ * fold_ids, external_parameter, draws (R 1-based ids are not used: class labels, groups and fold ids are
+ * opaque integers, feature groups are labels, blocks are sizes; draws is a
+ * list of numeric records, one per random call, concatenated here). */
 typedef struct {
     n4m_fit_inputs_v1_t in;
     n4m_matrix_view_t X, Y, T;
@@ -265,6 +266,28 @@ static void r_est_inputs(r_est_inputs_t* s, SEXP X, SEXP y, SEXP inputs) {
         } else if (strcmp(name, "external_parameter") == 0) {
             s->in.external_parameter = r_est_double(v);
             s->in.n_external_parameter = n;
+        } else if (strcmp(name, "draws") == 0) {
+            if (TYPEOF(v) != VECSXP) Rf_error("draws must be a list of numeric vectors");
+            int64_t* lengths = (int64_t*)R_alloc((size_t)n + 1, sizeof(int64_t));
+            int64_t total = 0;
+            for (R_xlen_t k = 0; k < XLENGTH(v); ++k) {
+                lengths[k] = (int64_t)XLENGTH(VECTOR_ELT(v, k));
+                total += lengths[k];
+            }
+            double* values = (double*)R_alloc((size_t)total + 1, sizeof(double));
+            int64_t at = 0;
+            for (R_xlen_t k = 0; k < XLENGTH(v); ++k) {
+                SEXP record = PROTECT(Rf_coerceVector(VECTOR_ELT(v, k), REALSXP));
+                if (XLENGTH(record) > 0) {
+                    memcpy(values + at, REAL(record), (size_t)XLENGTH(record) * sizeof(double));
+                }
+                at += (int64_t)XLENGTH(record);
+                UNPROTECT(1);
+            }
+            s->in.draws = values;
+            s->in.n_draws = total;
+            s->in.draw_lengths = lengths;
+            s->in.n_draw_calls = n;
         } else if (strcmp(name, "axis") == 0) {
             s->in.axis = r_est_double(v);
             s->in.n_axis = n;

@@ -401,7 +401,9 @@ lib.n4m_feature_selection_uve_select.argtypes = [
     ctypes.c_void_p, ctypes.c_void_p,
     ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
     ctypes.c_void_p,
-    ctypes.c_int32, ctypes.c_uint64,
+    ctypes.c_int32,
+    ctypes.c_double,
+    ctypes.c_uint64,
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
@@ -415,40 +417,63 @@ lib.n4m_feature_selection_spa_select.argtypes = [
 
 lib.n4m_feature_selection_cars_select.restype = ctypes.c_int
 lib.n4m_feature_selection_cars_select.argtypes = [
-    ctypes.c_void_p, ctypes.c_void_p,
-    ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
     ctypes.c_void_p,
-    ctypes.c_int32, ctypes.c_int32,
+    ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
+    ctypes.c_int32,
+    ctypes.c_int32,
+    ctypes.c_int32,
+    ctypes.c_int32,
+    ctypes.c_int32,
+    ctypes.c_int32,
+    ctypes.c_uint64,
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
 lib.n4m_feature_selection_random_frog_select.restype = ctypes.c_int
 lib.n4m_feature_selection_random_frog_select.argtypes = [
-    ctypes.c_void_p, ctypes.c_void_p,
-    ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
     ctypes.c_void_p,
-    ctypes.c_int32, ctypes.c_int32, ctypes.c_int32,
-    ctypes.c_int32, ctypes.c_int32, ctypes.c_uint64,
+    ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
+    ctypes.c_int32,
+    ctypes.c_int32,
+    ctypes.c_int32,
+    ctypes.c_int32,
+    ctypes.c_int32,
+    ctypes.c_uint64,
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
 lib.n4m_feature_selection_scars_select.restype = ctypes.c_int
 lib.n4m_feature_selection_scars_select.argtypes = [
-    ctypes.c_void_p, ctypes.c_void_p,
-    ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
     ctypes.c_void_p,
-    ctypes.c_int32, ctypes.c_int32,
-    ctypes.c_double, ctypes.c_uint64,
+    ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
+    ctypes.c_int32,
+    ctypes.c_int32,
+    ctypes.c_int32,
+    ctypes.c_int32,
+    ctypes.c_int32,
+    ctypes.c_double,
+    ctypes.c_int32,
+    ctypes.c_int32,
+    ctypes.c_uint64,
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
 lib.n4m_feature_selection_ga_select.restype = ctypes.c_int
 lib.n4m_feature_selection_ga_select.argtypes = [
-    ctypes.c_void_p, ctypes.c_void_p,
-    ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
     ctypes.c_void_p,
-    ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32,
-    ctypes.c_double, ctypes.c_uint64,
+    ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
+    ctypes.c_int32,
+    ctypes.c_int32,
+    ctypes.c_int32,
+    ctypes.c_double,
+    ctypes.c_int32,
+    ctypes.c_double,
+    ctypes.c_double,
+    ctypes.c_int32,
+    ctypes.c_int32,
+    ctypes.c_int32,
+    ctypes.c_int32,
+    ctypes.c_uint64,
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
@@ -465,11 +490,13 @@ lib.n4m_feature_selection_pso_select.argtypes = [
 
 lib.n4m_feature_selection_vissa_select.restype = ctypes.c_int
 lib.n4m_feature_selection_vissa_select.argtypes = [
-    ctypes.c_void_p, ctypes.c_void_p,
-    ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
     ctypes.c_void_p,
-    ctypes.c_int32, ctypes.c_int32,
-    ctypes.c_double, ctypes.c_double, ctypes.c_double,
+    ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
+    ctypes.c_int32,
+    ctypes.c_int32,
+    ctypes.c_int32,
+    ctypes.c_int32,
+    ctypes.c_double,
     ctypes.c_uint64,
     ctypes.POINTER(ctypes.c_void_p),
 ]
@@ -485,10 +512,12 @@ lib.n4m_feature_selection_shaving_select.argtypes = [
 
 lib.n4m_feature_selection_bve_select.restype = ctypes.c_int
 lib.n4m_feature_selection_bve_select.argtypes = [
-    ctypes.c_void_p, ctypes.c_void_p,
-    ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
     ctypes.c_void_p,
-    ctypes.c_int32, ctypes.c_int32,
+    ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
+    ctypes.c_int32,
+    ctypes.c_double,
+    ctypes.c_double,
+    ctypes.c_uint64,
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
@@ -551,8 +580,11 @@ lib.n4m_feature_selection_emcuve_select.argtypes = [
     ctypes.c_void_p, ctypes.c_void_p,
     ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
     ctypes.c_void_p,
-    ctypes.c_int32, ctypes.c_uint64,
-    ctypes.c_int32, ctypes.c_double,
+    ctypes.c_int32,
+    ctypes.c_double,
+    ctypes.c_uint64,
+    ctypes.c_int32,
+    ctypes.c_double,
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
@@ -584,30 +616,36 @@ lib.n4m_feature_selection_sipls_select.argtypes = [
 
 lib.n4m_feature_selection_rep_select.restype = ctypes.c_int
 lib.n4m_feature_selection_rep_select.argtypes = [
-    ctypes.c_void_p, ctypes.c_void_p,
-    ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
     ctypes.c_void_p,
-    ctypes.c_int32, ctypes.c_int32, ctypes.c_int32,
+    ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
+    ctypes.c_int32,
+    ctypes.c_double,
+    ctypes.c_double,
+    ctypes.c_int32,
+    ctypes.c_uint64,
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
 lib.n4m_feature_selection_ipw_select.restype = ctypes.c_int
 lib.n4m_feature_selection_ipw_select.argtypes = [
-    ctypes.c_void_p, ctypes.c_void_p,
-    ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
     ctypes.c_void_p,
-    ctypes.c_int32, ctypes.c_int32,
-    ctypes.c_double, ctypes.c_double,
+    ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
+    ctypes.c_int32,
+    ctypes.c_int32,
+    ctypes.c_double,
+    ctypes.c_int32,
+    ctypes.c_uint64,
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
 lib.n4m_feature_selection_st_select.restype = ctypes.c_int
 lib.n4m_feature_selection_st_select.argtypes = [
-    ctypes.c_void_p, ctypes.c_void_p,
-    ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
     ctypes.c_void_p,
+    ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
+    ctypes.c_int32,
     ctypes.POINTER(ctypes.c_double), ctypes.c_int64,
     ctypes.c_int32,
+    ctypes.c_uint64,
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
@@ -1572,11 +1610,10 @@ def stability_select(ctx: Context, cfg: Config,
     return _resolve_handle(out, ctx, "n4m_feature_selection_stability_select")
 
 
-def uve_select(ctx: Context, cfg: Config,
-                X: Any, Y: Any,
-                plan: Any,
-                noise_features: int,
-                noise_seed: int = 0) -> MethodResult:
+def uve_select(ctx: Context, cfg: Config, X: Any, Y: Any, plan: Any,
+               *, noise_features: int,
+               noise_scale: float = 1e-10,
+               noise_seed: int = 0) -> MethodResult:
     X_arr = _as_float64_contiguous(X)
     Y_arr = _as_float64_contiguous(Y)
     x_view = _matrix_view(X_arr)
@@ -1588,6 +1625,7 @@ def uve_select(ctx: Context, cfg: Config,
         ctypes.byref(x_view), ctypes.byref(y_view),
         plan_handle,
         ctypes.c_int32(int(noise_features)),
+        ctypes.c_double(float(noise_scale)),
         ctypes.c_uint64(int(noise_seed)),
         ctypes.byref(out),
     )
@@ -1613,52 +1651,56 @@ def spa_select(ctx: Context, cfg: Config,
     return _resolve_handle(out, ctx, "n4m_feature_selection_spa_select")
 
 
-def cars_select(ctx: Context, cfg: Config,
-                 X: Any, Y: Any,
-                 plan: Any,
-                 *, n_iterations: int,
-                 min_features: int) -> MethodResult:
+def cars_select(ctx: Context, X: Any, Y: Any,
+                *, n_components: int = 2,
+                n_folds: int = 5,
+                pretreatment: int = 0,
+                n_runs: int = 50,
+                lv_rule: int = 0,
+                cv_order: int = 0,
+                seed: int = 0) -> MethodResult:
+    """CARS (libPLS carspls). ``pretreatment`` 0 centres, 1 autoscales; ``lv_rule`` 0 one-SD, 1 minimum; ``cv_order`` 0 sorted, 1 random, 2 original."""
     X_arr = _as_float64_contiguous(X)
     Y_arr = _as_float64_contiguous(Y)
     x_view = _matrix_view(X_arr)
     y_view = _matrix_view(Y_arr)
-    plan_handle = getattr(plan, "handle", plan)
     out = ctypes.c_void_p(0)
     status = lib.n4m_feature_selection_cars_select(
-        ctx.handle, cfg.handle,
+        ctx.handle,
         ctypes.byref(x_view), ctypes.byref(y_view),
-        plan_handle,
-        ctypes.c_int32(int(n_iterations)),
-        ctypes.c_int32(int(min_features)),
+        ctypes.c_int32(int(n_components)),
+        ctypes.c_int32(int(n_folds)),
+        ctypes.c_int32(int(pretreatment)),
+        ctypes.c_int32(int(n_runs)),
+        ctypes.c_int32(int(lv_rule)),
+        ctypes.c_int32(int(cv_order)),
+        ctypes.c_uint64(int(seed)),
         ctypes.byref(out),
     )
     _check(status, ctx)
     return _resolve_handle(out, ctx, "n4m_feature_selection_cars_select")
 
 
-def random_frog_select(ctx: Context, cfg: Config,
-                        X: Any, Y: Any,
-                        plan: Any,
-                        *, n_iterations: int,
-                        initial_size: int,
-                        min_size: int,
-                        max_size: int,
-                        top_k: int,
-                        seed: int = 0) -> MethodResult:
+def random_frog_select(ctx: Context, X: Any, Y: Any,
+                       *, n_components: int = 10,
+                       pretreatment: int = 0,
+                       n_iterations: int = 10000,
+                       initial_size: int = 2,
+                       top_k: int,
+                       seed: int = 0) -> MethodResult:
+    """Random Frog (libPLS randomfrog_pls); selects the ``top_k`` most probable variables."""
     X_arr = _as_float64_contiguous(X)
     Y_arr = _as_float64_contiguous(Y)
     x_view = _matrix_view(X_arr)
     y_view = _matrix_view(Y_arr)
-    plan_handle = getattr(plan, "handle", plan)
     out = ctypes.c_void_p(0)
     status = lib.n4m_feature_selection_random_frog_select(
-        ctx.handle, cfg.handle,
+        ctx.handle,
         ctypes.byref(x_view), ctypes.byref(y_view),
-        plan_handle,
+        ctypes.c_int32(int(n_components)),
+        ctypes.c_int32(int(pretreatment)),
         ctypes.c_int32(int(n_iterations)),
         ctypes.c_int32(int(initial_size)),
-        ctypes.c_int32(int(min_size)),
-        ctypes.c_int32(int(max_size)),
         ctypes.c_int32(int(top_k)),
         ctypes.c_uint64(int(seed)),
         ctypes.byref(out),
@@ -1667,26 +1709,33 @@ def random_frog_select(ctx: Context, cfg: Config,
     return _resolve_handle(out, ctx, "n4m_feature_selection_random_frog_select")
 
 
-def scars_select(ctx: Context, cfg: Config,
-                  X: Any, Y: Any,
-                  plan: Any,
-                  *, n_iterations: int,
-                  min_features: int,
-                  sample_fraction: float,
-                  seed: int = 0) -> MethodResult:
+def scars_select(ctx: Context, X: Any, Y: Any,
+                 *, n_components: int = 2,
+                 n_folds: int = 5,
+                 pretreatment: int = 0,
+                 n_loops: int = 50,
+                 n_monte_carlo: int = 100,
+                 sample_ratio: float = 0.7,
+                 lv_rule: int = 0,
+                 cv_order: int = 0,
+                 seed: int = 0) -> MethodResult:
+    """SCARS (paper-derived on libPLS); ``pretreatment``, ``lv_rule`` and ``cv_order`` as CARS."""
     X_arr = _as_float64_contiguous(X)
     Y_arr = _as_float64_contiguous(Y)
     x_view = _matrix_view(X_arr)
     y_view = _matrix_view(Y_arr)
-    plan_handle = getattr(plan, "handle", plan)
     out = ctypes.c_void_p(0)
     status = lib.n4m_feature_selection_scars_select(
-        ctx.handle, cfg.handle,
+        ctx.handle,
         ctypes.byref(x_view), ctypes.byref(y_view),
-        plan_handle,
-        ctypes.c_int32(int(n_iterations)),
-        ctypes.c_int32(int(min_features)),
-        ctypes.c_double(float(sample_fraction)),
+        ctypes.c_int32(int(n_components)),
+        ctypes.c_int32(int(n_folds)),
+        ctypes.c_int32(int(pretreatment)),
+        ctypes.c_int32(int(n_loops)),
+        ctypes.c_int32(int(n_monte_carlo)),
+        ctypes.c_double(float(sample_ratio)),
+        ctypes.c_int32(int(lv_rule)),
+        ctypes.c_int32(int(cv_order)),
         ctypes.c_uint64(int(seed)),
         ctypes.byref(out),
     )
@@ -1694,30 +1743,39 @@ def scars_select(ctx: Context, cfg: Config,
     return _resolve_handle(out, ctx, "n4m_feature_selection_scars_select")
 
 
-def ga_select(ctx: Context, cfg: Config,
-               X: Any, Y: Any,
-               plan: Any,
-               *, n_generations: int,
-               population_size: int,
-               min_features: int,
-               max_features: int,
-               mutation_rate: float,
-               seed: int = 0) -> MethodResult:
+def ga_select(ctx: Context, X: Any, Y: Any,
+              *, autoscaling: int = 2,
+              n_deletion_groups: int = 5,
+              population_size: int = 30,
+              initial_variables_mean: float = 5.0,
+              max_variables: int = 30,
+              mutation_probability: float = 0.01,
+              crossover_probability: float = 0.5,
+              backward_frequency: int = 100,
+              n_runs: int = 100,
+              max_components: int = 15,
+              n_evaluations: int = 200,
+              seed: int = 0) -> MethodResult:
+    """GA-PLS (Leardi gapls.m). ``autoscaling`` 0 raw, 1 centred, 2 autoscaled."""
     X_arr = _as_float64_contiguous(X)
     Y_arr = _as_float64_contiguous(Y)
     x_view = _matrix_view(X_arr)
     y_view = _matrix_view(Y_arr)
-    plan_handle = getattr(plan, "handle", plan)
     out = ctypes.c_void_p(0)
     status = lib.n4m_feature_selection_ga_select(
-        ctx.handle, cfg.handle,
+        ctx.handle,
         ctypes.byref(x_view), ctypes.byref(y_view),
-        plan_handle,
-        ctypes.c_int32(int(n_generations)),
+        ctypes.c_int32(int(autoscaling)),
+        ctypes.c_int32(int(n_deletion_groups)),
         ctypes.c_int32(int(population_size)),
-        ctypes.c_int32(int(min_features)),
-        ctypes.c_int32(int(max_features)),
-        ctypes.c_double(float(mutation_rate)),
+        ctypes.c_double(float(initial_variables_mean)),
+        ctypes.c_int32(int(max_variables)),
+        ctypes.c_double(float(mutation_probability)),
+        ctypes.c_double(float(crossover_probability)),
+        ctypes.c_int32(int(backward_frequency)),
+        ctypes.c_int32(int(n_runs)),
+        ctypes.c_int32(int(max_components)),
+        ctypes.c_int32(int(n_evaluations)),
         ctypes.c_uint64(int(seed)),
         ctypes.byref(out),
     )
@@ -1763,36 +1821,27 @@ def pso_select(ctx: Context, cfg: Config,
     return _resolve_handle(out, ctx, "n4m_feature_selection_pso_select")
 
 
-def vissa_select(ctx: Context, cfg: Config,
-                  X: Any, Y: Any,
-                  plan: Any,
-                  *, n_iterations: int = 20,
-                  n_submodels: int = 100,
-                  ratio_kept: float = 0.1,
-                  threshold: float = 0.5,
-                  floor_probability: float = 0.01,
-                  seed: int = 0) -> MethodResult:
-    """VISSA-PLS (§49): Variable Iterative Space Shrinkage Approach.
-
-    Paper-only reference: Deng B. et al. (2014) Anal. Chim. Acta
-    838:27-40. WBMS-based iterative shrinkage of variable inclusion
-    probabilities.
-    """
+def vissa_select(ctx: Context, X: Any, Y: Any,
+                 *, n_components: int = 10,
+                 n_folds: int = 5,
+                 pretreatment: int = 0,
+                 n_submodels: int = 5000,
+                 ratio: float = 0.05,
+                 seed: int = 0) -> MethodResult:
+    """VISSA (libPLS vissa); ``pretreatment`` 0 centres, 1 autoscales."""
     X_arr = _as_float64_contiguous(X)
     Y_arr = _as_float64_contiguous(Y)
     x_view = _matrix_view(X_arr)
     y_view = _matrix_view(Y_arr)
-    plan_handle = getattr(plan, "handle", plan)
     out = ctypes.c_void_p(0)
     status = lib.n4m_feature_selection_vissa_select(
-        ctx.handle, cfg.handle,
+        ctx.handle,
         ctypes.byref(x_view), ctypes.byref(y_view),
-        plan_handle,
-        ctypes.c_int32(int(n_iterations)),
+        ctypes.c_int32(int(n_components)),
+        ctypes.c_int32(int(n_folds)),
+        ctypes.c_int32(int(pretreatment)),
         ctypes.c_int32(int(n_submodels)),
-        ctypes.c_double(float(ratio_kept)),
-        ctypes.c_double(float(threshold)),
-        ctypes.c_double(float(floor_probability)),
+        ctypes.c_double(float(ratio)),
         ctypes.c_uint64(int(seed)),
         ctypes.byref(out),
     )
@@ -1825,23 +1874,24 @@ def shaving_select(ctx: Context, cfg: Config,
     return _resolve_handle(out, ctx, "n4m_feature_selection_shaving_select")
 
 
-def bve_select(ctx: Context, cfg: Config,
-                X: Any, Y: Any,
-                plan: Any,
-                *, n_steps: int,
-                min_features: int) -> MethodResult:
+def bve_select(ctx: Context, X: Any, Y: Any,
+               *, n_components: int = 10,
+               ratio: float = 0.75,
+               vip_threshold: float = 1.0,
+               seed: int = 0) -> MethodResult:
+    """Backward variable elimination PLS (plsVarSel bve_pls); see the method page."""
     X_arr = _as_float64_contiguous(X)
     Y_arr = _as_float64_contiguous(Y)
     x_view = _matrix_view(X_arr)
     y_view = _matrix_view(Y_arr)
-    plan_handle = getattr(plan, "handle", plan)
     out = ctypes.c_void_p(0)
     status = lib.n4m_feature_selection_bve_select(
-        ctx.handle, cfg.handle,
+        ctx.handle,
         ctypes.byref(x_view), ctypes.byref(y_view),
-        plan_handle,
-        ctypes.c_int32(int(n_steps)),
-        ctypes.c_int32(int(min_features)),
+        ctypes.c_int32(int(n_components)),
+        ctypes.c_double(float(ratio)),
+        ctypes.c_double(float(vip_threshold)),
+        ctypes.c_uint64(int(seed)),
         ctypes.byref(out),
     )
     _check(status, ctx)
@@ -1921,13 +1971,12 @@ def wvc_threshold_select(ctx: Context,
     return _resolve_handle(out, ctx, "n4m_feature_selection_wvc_threshold_select")
 
 
-def emcuve_select(ctx: Context, cfg: Config,
-                   X: Any, Y: Any,
-                   plan: Any,
-                   *, noise_features: int,
-                   noise_seed: int = 0,
-                   n_ensembles: int,
-                   vote_threshold: float) -> MethodResult:
+def emcuve_select(ctx: Context, cfg: Config, X: Any, Y: Any, plan: Any,
+                  *, noise_features: int,
+                  noise_scale: float = 1e-10,
+                  noise_seed: int = 0,
+                  n_ensembles: int = 10,
+                  vote_threshold: float = 0.5) -> MethodResult:
     X_arr = _as_float64_contiguous(X)
     Y_arr = _as_float64_contiguous(Y)
     x_view = _matrix_view(X_arr)
@@ -1939,6 +1988,7 @@ def emcuve_select(ctx: Context, cfg: Config,
         ctypes.byref(x_view), ctypes.byref(y_view),
         plan_handle,
         ctypes.c_int32(int(noise_features)),
+        ctypes.c_double(float(noise_scale)),
         ctypes.c_uint64(int(noise_seed)),
         ctypes.c_int32(int(n_ensembles)),
         ctypes.c_double(float(vote_threshold)),
@@ -2016,77 +2066,78 @@ def sipls_select(ctx: Context, cfg: Config,
     return _resolve_handle(out, ctx, "n4m_feature_selection_sipls_select")
 
 
-def rep_select(ctx: Context, cfg: Config,
-                X: Any, Y: Any,
-                plan: Any,
-                *, n_steps: int,
-                min_features: int,
-                remove_count: int) -> MethodResult:
+def rep_select(ctx: Context, X: Any, Y: Any,
+               *, n_components: int = 10,
+               ratio: float = 0.75,
+               vip_threshold: float = 1.0,
+               n_repeats: int = 3,
+               seed: int = 0) -> MethodResult:
+    """Regularized elimination procedure PLS (plsVarSel rep_pls); see the method page."""
     X_arr = _as_float64_contiguous(X)
     Y_arr = _as_float64_contiguous(Y)
     x_view = _matrix_view(X_arr)
     y_view = _matrix_view(Y_arr)
-    plan_handle = getattr(plan, "handle", plan)
     out = ctypes.c_void_p(0)
     status = lib.n4m_feature_selection_rep_select(
-        ctx.handle, cfg.handle,
+        ctx.handle,
         ctypes.byref(x_view), ctypes.byref(y_view),
-        plan_handle,
-        ctypes.c_int32(int(n_steps)),
-        ctypes.c_int32(int(min_features)),
-        ctypes.c_int32(int(remove_count)),
+        ctypes.c_int32(int(n_components)),
+        ctypes.c_double(float(ratio)),
+        ctypes.c_double(float(vip_threshold)),
+        ctypes.c_int32(int(n_repeats)),
+        ctypes.c_uint64(int(seed)),
         ctypes.byref(out),
     )
     _check(status, ctx)
     return _resolve_handle(out, ctx, "n4m_feature_selection_rep_select")
 
 
-def ipw_select(ctx: Context, cfg: Config,
-                X: Any, Y: Any,
-                plan: Any,
-                *, n_iterations: int,
-                top_k: int,
-                damping: float,
-                weight_floor: float) -> MethodResult:
+def ipw_select(ctx: Context, X: Any, Y: Any,
+               *, n_components: int = 10,
+               n_iterations: int = 10,
+               threshold: float = 0.01,
+               scale: bool = True,
+               seed: int = 0) -> MethodResult:
+    """IPW-PLS (plsVarSel ipw_pls); ``scale`` standardizes X and y."""
     X_arr = _as_float64_contiguous(X)
     Y_arr = _as_float64_contiguous(Y)
     x_view = _matrix_view(X_arr)
     y_view = _matrix_view(Y_arr)
-    plan_handle = getattr(plan, "handle", plan)
     out = ctypes.c_void_p(0)
     status = lib.n4m_feature_selection_ipw_select(
-        ctx.handle, cfg.handle,
+        ctx.handle,
         ctypes.byref(x_view), ctypes.byref(y_view),
-        plan_handle,
+        ctypes.c_int32(int(n_components)),
         ctypes.c_int32(int(n_iterations)),
-        ctypes.c_int32(int(top_k)),
-        ctypes.c_double(float(damping)),
-        ctypes.c_double(float(weight_floor)),
+        ctypes.c_double(float(threshold)),
+        ctypes.c_int32(int(scale)),
+        ctypes.c_uint64(int(seed)),
         ctypes.byref(out),
     )
     _check(status, ctx)
     return _resolve_handle(out, ctx, "n4m_feature_selection_ipw_select")
 
 
-def st_select(ctx: Context, cfg: Config,
-               X: Any, Y: Any,
-               plan: Any,
-               *, thresholds: Any,
-               min_selected: int) -> MethodResult:
+def st_select(ctx: Context, X: Any, Y: Any,
+              *, n_components: int = 5,
+              shrink: Any = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9),
+              n_segments: int = 10,
+              seed: int = 0) -> MethodResult:
+    """ST-PLS (plsVarSel stpls); ``shrink`` holds the soft-threshold candidates."""
     X_arr = _as_float64_contiguous(X)
     Y_arr = _as_float64_contiguous(Y)
-    thr = np.ascontiguousarray(thresholds, dtype=np.float64).reshape(-1)
+    shrink_arr = np.ascontiguousarray(shrink, dtype=np.float64).reshape(-1)
     x_view = _matrix_view(X_arr)
     y_view = _matrix_view(Y_arr)
-    plan_handle = getattr(plan, "handle", plan)
     out = ctypes.c_void_p(0)
     status = lib.n4m_feature_selection_st_select(
-        ctx.handle, cfg.handle,
+        ctx.handle,
         ctypes.byref(x_view), ctypes.byref(y_view),
-        plan_handle,
-        thr.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
-        ctypes.c_int64(int(thr.size)),
-        ctypes.c_int32(int(min_selected)),
+        ctypes.c_int32(int(n_components)),
+        shrink_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
+        ctypes.c_int64(int(shrink_arr.size)),
+        ctypes.c_int32(int(n_segments)),
+        ctypes.c_uint64(int(seed)),
         ctypes.byref(out),
     )
     _check(status, ctx)

@@ -85,15 +85,22 @@ export interface FitInputs {
     foldIds?: number[] | BigInt64Array;
     /** ABI 2.28: the measured external parameter of each row (EPO's d), finite. */
     externalParameter?: Float64Array | number[];
+    /**
+     * ABI 2.29: recorded random draws of a stochastic method, one record per
+     * random call in call order, replayed instead of its seeded stream. The
+     * native core checks each record against its call.
+     */
+    draws?: Array<Float64Array | number[]>;
 }
 
 // n4m_fit_inputs_v1_t on wasm32 (pointers 4 bytes, int64 8-aligned); checked
 // against offsetof() of the C header when the layout was written.
-const FIT_INPUTS_SIZE = 136;
+const FIT_INPUTS_SIZE = 168;
 const OFF = {
     X: 4, Y: 8, labels: 12, nLabels: 16, sampleWeight: 24, nSampleWeight: 32, groups: 40, nGroups: 48,
     featureGroups: 56, nFeatureGroups: 64, blocks: 72, nBlocks: 80, axis: 88,
     nAxis: 96, XTarget: 104, foldIds: 108, nFoldIds: 112, externalParameter: 120, nExternalParameter: 128,
+    draws: 136, nDraws: 144, drawLengths: 152, nDrawCalls: 160,
 } as const;
 
 /** Runs `fn` with a fresh native context, destroyed afterwards. */
@@ -323,6 +330,17 @@ export function withFitInputs<T>(X: Matrix, y: Matrix | Float64Array | ArrayLike
         if (inputs.externalParameter) {
             setArray(OFF.externalParameter, OFF.nExternalParameter, allocF64(inputs.externalParameter),
                 inputs.externalParameter.length);
+        }
+        if (inputs.draws) {
+            const lengths = inputs.draws.map((r) => r.length);
+            const values = new Float64Array(lengths.reduce((a, b) => a + b, 0));
+            let at = 0;
+            for (const r of inputs.draws) {
+                values.set(r, at);
+                at += r.length;
+            }
+            setArray(OFF.draws, OFF.nDraws, allocF64(values), values.length);
+            setArray(OFF.drawLengths, OFF.nDrawCalls, allocI64(lengths), lengths.length);
         }
         if (inputs.XTarget) {
             const tv = makeMatrixView(inputs.XTarget.data, inputs.XTarget.rows, inputs.XTarget.cols);

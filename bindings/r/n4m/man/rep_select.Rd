@@ -3,15 +3,16 @@
 \name{rep_select}
 \alias{rep_select}
 \alias{n4m_feature_select_rep}
-\title{REP-PLS.}
+\title{REP-PLS — regularized elimination procedure (R plsVarSel rep_pls).}
 \usage{
 rep_select(
   X,
   Y,
-  n_components,
-  n_steps = 10L,
-  min_features = 5L,
-  remove_count = 1L
+  n_components = 10L,
+  ratio = 0.75,
+  vip_threshold = 1,
+  n_repeats = 3L,
+  seed = 0L
 )
 }
 \arguments{
@@ -19,14 +20,20 @@ rep_select(
 
 \item{Y}{Numeric matrix or vector of responses, with one row per sample.}
 
-\item{n_components}{Integer. Number of latent components.}
+\item{n_components}{Integer. Maximum number of PLS components.}
 
-\item{n_steps}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{ratio}{Numeric in (0, 1). Fraction of rows in each calibration split.}
 
-\item{min_features}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{vip_threshold}{Numeric. VIP threshold of the elimination.}
 
-\item{remove_count}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{n_repeats}{Integer >= 1. Number of repeated splits.}
+
+\item{seed}{Non-negative integer seed of the SplitMix64 draws.}
+}
+\value{
+A named list of the native result entries; \code{selected_indices}
+  (1-based) is the selection.
 }
 \description{
-REP-PLS.
+REP-PLS — regularized elimination procedure (R plsVarSel rep_pls).
 }

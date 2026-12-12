@@ -6729,14 +6729,14 @@ NativeMethod.register("selection.bipls", BiPLS);
 
 /** Parameters of BVE; unset values take the native defaults. */
 export interface BVEParams {
-    /** Default 2. */
-    n_components?: number;
     /** Default 10. */
-    n_steps?: number;
+    n_components?: number;
+    /** Default 0.75. */
+    ratio?: number;
+    /** Default 1. */
+    vip_threshold?: number;
     /** Default 0. */
-    min_features?: number;
-    /** Default 3. */
-    cv?: number;
+    seed?: number;
 }
 
 /** Native `selection.bve` (selector). */
@@ -6744,9 +6744,9 @@ export class BVE extends NativeEstimator implements Selector {
     readonly methodId = "selection.bve";
     readonly paramTypes = {
         n_components: "int",
-        n_steps: "int",
-        min_features: "int",
-        cv: "int",
+        ratio: "double",
+        vip_threshold: "double",
+        seed: "int",
     } as const;
 
     constructor(params: BVEParams = {}) {
@@ -6768,12 +6768,18 @@ NativeMethod.register("selection.bve", BVE);
 export interface CARSParams {
     /** Default 2. */
     n_components?: number;
+    /** Default 5. */
+    n_folds?: number;
+    /** Default "center". */
+    pretreatment?: "center" | "autoscaling";
     /** Default 50. */
-    n_iterations?: number;
+    n_runs?: number;
+    /** Default "one_sd". */
+    lv_rule?: "one_sd" | "minimum";
+    /** Default "sorted". */
+    cv_order?: "sorted" | "random" | "original";
     /** Default 0. */
-    min_features?: number;
-    /** Default 3. */
-    cv?: number;
+    seed?: number;
 }
 
 /** Native `selection.cars` (selector). */
@@ -6781,9 +6787,12 @@ export class CARS extends NativeEstimator implements Selector {
     readonly methodId = "selection.cars";
     readonly paramTypes = {
         n_components: "int",
-        n_iterations: "int",
-        min_features: "int",
-        cv: "int",
+        n_folds: "int",
+        pretreatment: "enum",
+        n_runs: "int",
+        lv_rule: "enum",
+        cv_order: "enum",
+        seed: "int",
     } as const;
 
     constructor(params: CARSParams = {}) {
@@ -6805,8 +6814,10 @@ NativeMethod.register("selection.cars", CARS);
 export interface EMCUVEParams {
     /** Default 2. */
     n_components?: number;
-    /** Default 50. */
+    /** Default 0. */
     noise_features?: number;
+    /** Default 1e-10. */
+    noise_scale?: number;
     /** Optional: unset by default. */
     noise_seed?: number;
     /** Default 10. */
@@ -6823,6 +6834,7 @@ export class EMCUVE extends NativeEstimator implements Selector {
     readonly paramTypes = {
         n_components: "int",
         noise_features: "int",
+        noise_scale: "double",
         noise_seed: "int",
         n_ensembles: "int",
         vote_threshold: "double",
@@ -6846,21 +6858,29 @@ NativeMethod.register("selection.emcuve", EMCUVE);
 
 /** Parameters of GA; unset values take the native defaults. */
 export interface GAParams {
-    /** Default 2. */
-    n_components?: number;
+    /** Default "autoscaling". */
+    autoscaling?: "raw" | "center" | "autoscaling";
+    /** Default 5. */
+    n_deletion_groups?: number;
     /** Default 30. */
-    n_generations?: number;
-    /** Default 40. */
     population_size?: number;
+    /** Default 5. */
+    initial_variables_mean?: number;
+    /** Default 30. */
+    max_variables?: number;
+    /** Default 0.01. */
+    mutation_probability?: number;
+    /** Default 0.5. */
+    crossover_probability?: number;
+    /** Default 100. */
+    backward_frequency?: number;
+    /** Default 100. */
+    n_runs?: number;
+    /** Default 15. */
+    max_components?: number;
+    /** Default 200. */
+    n_evaluations?: number;
     /** Default 0. */
-    min_features?: number;
-    /** Default 0. */
-    max_features?: number;
-    /** Default 0.05. */
-    mutation_rate?: number;
-    /** Default 3. */
-    cv?: number;
-    /** Optional: unset by default. */
     seed?: number;
 }
 
@@ -6868,13 +6888,17 @@ export interface GAParams {
 export class GA extends NativeEstimator implements Selector {
     readonly methodId = "selection.ga";
     readonly paramTypes = {
-        n_components: "int",
-        n_generations: "int",
+        autoscaling: "enum",
+        n_deletion_groups: "int",
         population_size: "int",
-        min_features: "int",
-        max_features: "int",
-        mutation_rate: "double",
-        cv: "int",
+        initial_variables_mean: "double",
+        max_variables: "int",
+        mutation_probability: "double",
+        crossover_probability: "double",
+        backward_frequency: "int",
+        n_runs: "int",
+        max_components: "int",
+        n_evaluations: "int",
         seed: "int",
     } as const;
 
@@ -6959,30 +6983,27 @@ NativeMethod.register("selection.interval_select", IntervalSelect);
 
 /** Parameters of IPW; unset values take the native defaults. */
 export interface IPWParams {
-    /** Required. */
-    top_k?: number;
-    /** Default 2. */
+    /** Default 10. */
     n_components?: number;
-    /** Default 20. */
+    /** Default 10. */
     n_iterations?: number;
-    /** Default 0.5. */
-    damping?: number;
-    /** Default 1e-06. */
-    weight_floor?: number;
-    /** Default 3. */
-    cv?: number;
+    /** Default 0.01. */
+    threshold?: number;
+    /** Default true. */
+    scale?: boolean;
+    /** Default 0. */
+    seed?: number;
 }
 
 /** Native `selection.ipw` (selector). */
 export class IPW extends NativeEstimator implements Selector {
     readonly methodId = "selection.ipw";
     readonly paramTypes = {
-        top_k: "int",
         n_components: "int",
         n_iterations: "int",
-        damping: "double",
-        weight_floor: "double",
-        cv: "int",
+        threshold: "double",
+        scale: "bool",
+        seed: "int",
     } as const;
 
     constructor(params: IPWParams = {}) {
@@ -7139,19 +7160,15 @@ NativeMethod.register("selection.pso", PSO);
 export interface RandomFrogParams {
     /** Required. */
     top_k?: number;
-    /** Default 2. */
+    /** Default 10. */
     n_components?: number;
-    /** Default 100. */
+    /** Default "center". */
+    pretreatment?: "center" | "autoscaling";
+    /** Default 10000. */
     n_iterations?: number;
-    /** Default 20. */
+    /** Default 2. */
     initial_size?: number;
     /** Default 0. */
-    min_size?: number;
-    /** Default 0. */
-    max_size?: number;
-    /** Default 3. */
-    cv?: number;
-    /** Optional: unset by default. */
     seed?: number;
 }
 
@@ -7161,11 +7178,9 @@ export class RandomFrog extends NativeEstimator implements Selector {
     readonly paramTypes = {
         top_k: "int",
         n_components: "int",
+        pretreatment: "enum",
         n_iterations: "int",
         initial_size: "int",
-        min_size: "int",
-        max_size: "int",
-        cv: "int",
         seed: "int",
     } as const;
 
@@ -7223,16 +7238,16 @@ NativeMethod.register("selection.randomization", Randomization);
 
 /** Parameters of REP; unset values take the native defaults. */
 export interface REPParams {
-    /** Default 2. */
-    n_components?: number;
     /** Default 10. */
-    n_steps?: number;
-    /** Default 0. */
-    min_features?: number;
+    n_components?: number;
+    /** Default 0.75. */
+    ratio?: number;
     /** Default 1. */
-    remove_count?: number;
+    vip_threshold?: number;
     /** Default 3. */
-    cv?: number;
+    n_repeats?: number;
+    /** Default 0. */
+    seed?: number;
 }
 
 /** Native `selection.rep` (selector). */
@@ -7240,10 +7255,10 @@ export class REP extends NativeEstimator implements Selector {
     readonly methodId = "selection.rep";
     readonly paramTypes = {
         n_components: "int",
-        n_steps: "int",
-        min_features: "int",
-        remove_count: "int",
-        cv: "int",
+        ratio: "double",
+        vip_threshold: "double",
+        n_repeats: "int",
+        seed: "int",
     } as const;
 
     constructor(params: REPParams = {}) {
@@ -7265,15 +7280,21 @@ NativeMethod.register("selection.rep", REP);
 export interface SCARSParams {
     /** Default 2. */
     n_components?: number;
+    /** Default 5. */
+    n_folds?: number;
+    /** Default "center". */
+    pretreatment?: "center" | "autoscaling";
     /** Default 50. */
-    n_iterations?: number;
+    n_loops?: number;
+    /** Default 100. */
+    n_monte_carlo?: number;
+    /** Default 0.7. */
+    sample_ratio?: number;
+    /** Default "one_sd". */
+    lv_rule?: "one_sd" | "minimum";
+    /** Default "sorted". */
+    cv_order?: "sorted" | "random" | "original";
     /** Default 0. */
-    min_features?: number;
-    /** Default 0.8. */
-    sample_fraction?: number;
-    /** Default 3. */
-    cv?: number;
-    /** Optional: unset by default. */
     seed?: number;
 }
 
@@ -7282,10 +7303,13 @@ export class SCARS extends NativeEstimator implements Selector {
     readonly methodId = "selection.scars";
     readonly paramTypes = {
         n_components: "int",
-        n_iterations: "int",
-        min_features: "int",
-        sample_fraction: "double",
-        cv: "int",
+        n_folds: "int",
+        pretreatment: "enum",
+        n_loops: "int",
+        n_monte_carlo: "int",
+        sample_ratio: "double",
+        lv_rule: "enum",
+        cv_order: "enum",
         seed: "int",
     } as const;
 
@@ -7414,24 +7438,24 @@ NativeMethod.register("selection.spa", SPA);
 
 /** Parameters of ST; unset values take the native defaults. */
 export interface STParams {
-    /** Required. */
-    thresholds?: number[];
-    /** Default 2. */
+    /** Default 5. */
     n_components?: number;
+    /** Default [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]. */
+    shrink?: number[];
+    /** Default 10. */
+    n_segments?: number;
     /** Default 0. */
-    min_selected?: number;
-    /** Default 3. */
-    cv?: number;
+    seed?: number;
 }
 
 /** Native `selection.st` (selector). */
 export class ST extends NativeEstimator implements Selector {
     readonly methodId = "selection.st";
     readonly paramTypes = {
-        thresholds: "double_array",
         n_components: "int",
-        min_selected: "int",
-        cv: "int",
+        shrink: "double_array",
+        n_segments: "int",
+        seed: "int",
     } as const;
 
     constructor(params: STParams = {}) {
@@ -7524,13 +7548,15 @@ NativeMethod.register("selection.t2", T2);
 export interface UVEParams {
     /** Default 2. */
     n_components?: number;
-    /** Default 50. */
+    /** Default 0. */
     noise_features?: number;
+    /** Default 1e-10. */
+    noise_scale?: number;
     /** Optional: unset by default. */
     noise_seed?: number;
     /** Default -1. */
     min_features?: number;
-    /** Default 3. */
+    /** Default 0. */
     cv?: number;
 }
 
@@ -7540,6 +7566,7 @@ export class UVE extends NativeEstimator implements Selector {
     readonly paramTypes = {
         n_components: "int",
         noise_features: "int",
+        noise_scale: "double",
         noise_seed: "int",
         min_features: "int",
         cv: "int",
@@ -7630,21 +7657,17 @@ NativeMethod.register("selection.vip_spa", VIPSPA);
 
 /** Parameters of VISSA; unset values take the native defaults. */
 export interface VISSAParams {
-    /** Default 2. */
-    n_components?: number;
     /** Default 10. */
-    n_iterations?: number;
-    /** Default 60. */
+    n_components?: number;
+    /** Default 5. */
+    n_folds?: number;
+    /** Default "center". */
+    pretreatment?: "center" | "autoscaling";
+    /** Default 5000. */
     n_submodels?: number;
-    /** Default 0.1. */
-    ratio_kept?: number;
-    /** Default 0.5. */
-    threshold?: number;
     /** Default 0.05. */
-    floor_probability?: number;
-    /** Default 3. */
-    cv?: number;
-    /** Optional: unset by default. */
+    ratio?: number;
+    /** Default 0. */
     seed?: number;
 }
 
@@ -7653,12 +7676,10 @@ export class VISSA extends NativeEstimator implements Selector {
     readonly methodId = "selection.vissa";
     readonly paramTypes = {
         n_components: "int",
-        n_iterations: "int",
+        n_folds: "int",
+        pretreatment: "enum",
         n_submodels: "int",
-        ratio_kept: "double",
-        threshold: "double",
-        floor_probability: "double",
-        cv: "int",
+        ratio: "double",
         seed: "int",
     } as const;
 
