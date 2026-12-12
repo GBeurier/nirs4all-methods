@@ -23,6 +23,7 @@ from benchmarks.cross_binding.paired_operator_timing import (
     paired_trials,
 )
 from benchmarks.cross_binding.remeasure_cli_pairs import (
+    CLI_REFERENCE_LIMITS,
     digest,
     native_predict,
     scope_key,
@@ -216,6 +217,7 @@ def cli_regression(args, scope, job, arrays, request, runtime, provenance):
         "native_call": "n4m_estimator_fit + n4m_estimator_predict",
         "reference_call": runtime["reference_callable"],
         "reference_runtime": runtime,
+        **({"reference_limit": limit} if (limit := CLI_REFERENCE_LIMITS.get(method)) else {}),
     }
 
 
@@ -268,6 +270,7 @@ def sdk_regression(args, scope, job, request, runtime):
             "clock_samples": raw,
             "order": "binding-first then reference-first, alternating",
             **{f"{arm}_ms": median(rows["samples_ms"]) for arm, rows in raw.items()},
+            **({"reference_limit": limit} if (limit := CLI_REFERENCE_LIMITS.get(scope["method"])) else {}),
         },
     }
 

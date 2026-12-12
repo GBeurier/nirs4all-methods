@@ -1056,6 +1056,15 @@ def build_catalog(docs, methods, timing_reviews):
         qualification = declaration.get("parity", {}).get("qualification", {})
         original = canonical is None and qualification.get("category") == "original"
         original_reason = qualification.get("reason") if original else None
+        if not (modes["sdk"]["timed"] or modes["sdk"].get("operator_timed")):
+            if modes["sdk"].get("reference_calls_only"):
+                modes["sdk"]["timing_note"] = "Absolute times only"
+            elif original:
+                modes["sdk"]["timing_note"] = "No independent reference"
+            elif any(record["mode"] == "sdk" for record in review_gaps.get(identifier, ())):
+                modes["sdk"]["timing_note"] = "No comparable timing"
+            else:
+                modes["sdk"]["timing_note"] = "Timing not recorded"
         gaps = [
             {"fixture": case["scenario"], **gap}
             for case in cases
@@ -1239,7 +1248,7 @@ def campaign_summary(card, prefix="../"):
     for key, mode in (("cli", "CLI"), ("sdk", "n4a")):
         score = card["scores"][key]
         delta = f'<b>{escape(score["delta_display"])}</b>' if score["delta_display"] is not None else "<b>—</b>"
-        speed = escape(score["speed_display"]) if score["speed_display"] else "—"
+        speed = escape(score["speed_display"] or score.get("timing_note") or "—")
         if score["delta_display"] is not None:
             note = f'{escape(score["metric"])} · {score["count"]} fixture{"s" if score["count"] != 1 else ""}'
         elif card["original"]:

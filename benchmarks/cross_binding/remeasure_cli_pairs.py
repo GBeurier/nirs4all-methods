@@ -15,6 +15,8 @@ from time import perf_counter
 
 import numpy as np
 
+from benchmarks.cross_binding.category_timing_receipts import ABSOLUTE_QUALIFICATION_REFERENCES
+
 from benchmarks.cross_binding import diagnostic_operator_clock as operator_clock
 from benchmarks.cross_binding.qualification_fixture_inventory import read_record
 from benchmarks.cross_binding.remeasure_python_sdk_pairs import fixtures
@@ -40,11 +42,11 @@ ARCHIVED_AXIS_NOTES = {
 # These qualification call paths expose useful absolute durations. They do not
 # support an operator speedup against a performance-matched reference.
 CLI_REFERENCE_LIMITS = {
+    **{method: reason for method, (_, reason) in ABSOLUTE_QUALIFICATION_REFERENCES.items()},
     "diagnostics.adjusted_rand_index": "The four-label fixture exposes scikit-learn's public pair-confusion call overhead.",
     "diagnostics.permanova": "The oracle repeatedly solves least-squares problems during permutation.",
     "diagnostics.regression_metrics": "The reference makes multiple general-purpose scikit-learn metrics calls with separate validation.",
     "diagnostics.regression_scores": "The reference makes three separate scikit-learn metrics calls with separate validation.",
-    "models.heads.pls_glm": "The R reference fits general-purpose formula and GLM objects in every calibration fold.",
     "models.transfer.pds": "The reference constructs and fits a separate scikit-learn regressor in each spectral window.",
     "preprocessing.alignment.cow_align": "The oracle exhaustively enumerates layouts on the qualification fixtures.",
     "preprocessing.resampling.axis_unit_conversion": "The physical reference uses Astropy's quantity and unit machinery.",

@@ -287,7 +287,7 @@ def check_catalog_sort_and_scroll(page, published):
     expect(original.locator(".n4c-ident.is-original")).to_have_text("Original n4m method")
     expect(original.locator(".n4c-vs")).to_have_count(0)
     signal_times = page.locator('[data-algo="utilities.signal_type_detector"] .n4c-time')
-    expect(signal_times).to_have_text(["Time ratio —", "Time ratio —"])
+    expect(signal_times).to_have_text(["Time ratio —", "Time ratio No comparable timing"])
     icoshift = page.locator('[data-algo="preprocessing.alignment.icoshift_align"] .n4c-delta b')
     expect(icoshift).to_have_text(["0%", "0%"])
 

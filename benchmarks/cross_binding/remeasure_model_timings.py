@@ -50,6 +50,7 @@ PYTHON_PREDICTION = (
     "Fit on prepared calibration inputs and predict the same held-out rows"
 )
 SDK_SCOPE = "Public Python nirs4all.run of the declared recipe, including calibration folds, refit and held-out predictions"
+PROJECTION_OPERATIONS = {"multiblock", "spectra"}
 
 
 def files_sha(path):
@@ -405,7 +406,8 @@ def main():
                 continue
             root, entry = archived[key]
             operation = entry.get("operation")
-            if operation not in (None, "prediction", "classification"):
+            sdk_projection = args.mode == "sdk" and operation in PROJECTION_OPERATIONS
+            if not sdk_projection and operation not in (None, "prediction", "classification"):
                 scope_notes = {
                     "spectra": "This archived model route fits paired instrument-transfer spectra and materializes an aligned transformed matrix.",
                     "multiblock": "This archived model route fits named blocks and returns a held-out block projection.",
@@ -439,7 +441,21 @@ def main():
                 for arm, route in (("binding", "methods"), ("reference", "reference"))
             }
             try:
-                if operation == "classification":
+                if sdk_projection:
+                    from benchmarks.cross_binding.remeasure_preprocessing_timings import sdk_case
+
+                    reference_operator = recipes["reference"]["pipeline"][0]["operator"]
+                    if reference_operator.replace("/", ".") == "multiblock.sopls":
+                        raise ValueError(
+                            "The reference starts an R process inside the Python SDK observation."
+                        )
+                    record = sdk_case(
+                        argparse.Namespace(sdk_samples=args.samples, sdk_operators=False, sdk_runtime=runtime),
+                        scope,
+                        (root, entry),
+                        {"binding": "sdk-binding-dev-release", "reference": "sdk-reference-dev-release"},
+                    )
+                elif operation == "classification":
                     pair, trials, executable, details = classifier_trials(
                         args, scope, inputs, recipes
                     )

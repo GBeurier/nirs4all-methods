@@ -13,10 +13,36 @@ from benchmarks.cross_binding.paired_operator_timing import ORDER, sample_spread
 
 DIRECTORY = "timing-reviews"
 SCHEMA = "nirs4all-methods.category-timings.v1"
+ABSOLUTE_QUALIFICATION_REFERENCES = {
+    "diagnostics.pca_monitor": (
+        "NumPy SVD and Fraction exact centering",
+        "The qualification reference uses exact rational centering and traces. The native method uses floating-point arithmetic.",
+    ),
+    "models.heads.pls_glm": (
+        "plsRglm::plsRglm",
+        "The R reference fits general-purpose formula and GLM objects in every calibration fold.",
+    ),
+    "models.pls.kernel": (
+        "kernlab kernelMatrix and pls::plsr on the centered Gram design",
+        "The R qualification reference centers Gram matrices using dense matrix products. The native method centers with row and column means.",
+    ),
+    "models.pls.opls": (
+        "R ropls::opls with one predictive and one orthogonal component",
+        "The ropls reference computes model diagnostics and builds summary tables in every fit. The native call fits and predicts.",
+    ),
+}
 
 
 def fixture_key(record):
     return record["method"], record["fixture"], record["fixture_sha256"]
+
+
+def check_reference_work(record, reference, clock):
+    """Keep the identified qualification paths out of comparative ratios."""
+    known = ABSOLUTE_QUALIFICATION_REFERENCES.get(record["method"])
+    if known and reference.get("implementation") == known[0]:
+        if not clock.get("reference_limit") or record.get("operator"):
+            raise ValueError(f"Different reference work for {fixture_key(record)}. {known[1]}")
 
 
 def cli_spread(pair):
@@ -52,6 +78,7 @@ def cli_spread(pair):
 def checked_sdk_pair(record, runs):
     """Project clocks backed by two named recipes that ran in the same SDK."""
     matches = {arm: runs[record[arm]] for arm in ("binding", "reference")}
+    check_reference_work(record, matches["reference"], record["pipeline"])
     if (
         matches["binding"]["role"] != "binding" or matches["reference"]["role"] != "reference"
         or matches["binding"]["language"].casefold() != matches["reference"]["language"].casefold()
@@ -152,6 +179,7 @@ def verify_reviews(receipts, campaign_payload, sdk_payload):
                         or right["output_sha256"] != record["reference_output"]
                     ):
                         raise ValueError(f"The CLI clocks name another operation observation for {key}")
+                    check_reference_work(record, right, record)
                     cli_spread(record)
                     cli[key[0]].append(record)
                 else:

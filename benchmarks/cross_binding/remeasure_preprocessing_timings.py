@@ -146,6 +146,7 @@ def prepared_spectral(inputs, recipe):
         return transform_estimator(node["operator"], node["params"])
 
     prototype = estimator()
+    orient = False
     stateless = (
         isinstance(prototype, FunctionTransformer) and node["operator"] != WHITE_DARK
     )
@@ -206,18 +207,21 @@ def prepared_spectral(inputs, recipe):
         def calculate(model):
             return model.func(x, **(model.kw_args or {}))
     else:
+        orient = kind == "component_scores"
 
         def calculate(model):
             model.fit(train, y)
-            if kind != "component_scores":
-                return model.transform(x)
+            values = model.transform(x)
+            return (model, values) if orient else values
+
+    def capture(values):
+        if orient:
+            model, values = values
             scores = model.transform(train)
             peaks = scores[
                 np.argmax(np.abs(scores), axis=0), np.arange(scores.shape[1])
             ]
-            return model.transform(x) * np.copysign(1, peaks)
-
-    def capture(values):
+            values = values * np.copysign(1, peaks)
         values = np.asarray(values, dtype=query.get("x_dtype", "float32"))
         if kind in POSITIONAL_OUTPUT_UNITS:
             return positional_output(kind, query["sample_ids"], values)

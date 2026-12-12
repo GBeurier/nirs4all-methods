@@ -764,7 +764,8 @@
             const empty = score.delta_display == null && !score.speed_display ? " is-empty" : "";
             const operator = key === "sdk" && score.operator_speed_display;
             const pipelineClocks = score.timed + (score.reference_calls_only || 0);
-            const timingRatio = operator || score.speed_display || (score.reference_calls_only ? "Reference call timings" : "—");
+            const timingRatio = operator || score.speed_display || score.timing_note
+                || (score.reference_calls_only ? "Reference call timings" : "—");
             const timingLabel = operator
                 ? (score.operator_timed < pipelineClocks ? ` · ${score.operator_timed}/${pipelineClocks} pairs` : "")
                 : key === "sdk" && score.speed_display ? " pipeline" : "";
