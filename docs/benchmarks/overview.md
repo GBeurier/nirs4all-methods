@@ -8,7 +8,7 @@ The catalog card shows the same reference and direct C++ delta in both modes. Th
 
 The validation matrix CSV reports the native verdict in `status` and the
 audited pipeline coverage in `sdk_coverage_complete`. A passing pipeline
-result can still have open binding, third-party or backend checks.
+result can still have open binding, secondary reference or backend checks.
 `both_modes_covered` requires complete pipeline coverage and native validation,
 including documented partial validation. The SDK coverage fields are blank
 when the build has no SDK matrix.

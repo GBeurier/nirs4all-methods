@@ -479,7 +479,9 @@ def execute(scope, fixtures, args, probe, runner):
         )
     runs = {run["id"]: run for run in scope["runs"]}
     if any(
-        run["role"] == "reference" and run["language"] == "R" for run in runs.values()
+        run["role"] == "reference" and run.get("reference_role", "primary") == "primary"
+        and run["language"] == "R"
+        for run in runs.values()
     ):
         if runner is None:
             raise ValueError("R scopes need the candidate C++ role runner (--runner)")
@@ -503,7 +505,7 @@ def operand(run, executions):
     if "outputs_by_id" in execution:
         return execution["outputs_by_id"].get(run["id"])
     outputs = execution["outputs"]
-    if run["role"] == "reference":
+    if run["role"] == "reference" and run.get("reference_role", "primary") == "primary":
         return outputs.get("reference")
     if run["role"] == "native" and "reference" in outputs:
         return outputs.get("methods")

@@ -57,17 +57,30 @@ Each method has one verdict. An unexplained result outside its budget makes the 
 
 The n4a route qualifies execution through the SDK. It requires a real pipeline run, with the owner operation delegated through Core for native nodes where supported. A standalone scientific control can corroborate an output. SDK coverage requires its own execution receipt.
 
-### One reference per method
+### Primary and secondary references
+
+Each method has one **primary reference**. It is the published implementation of the algorithm the method claims to follow: the authors' code of the cited paper when it is available, otherwise the most established package. Portable C++ and the in-n4a SDK run are validated against it, and it alone gives the verdict. Every binding, build variant and CLI binding is validated against portable C++. Methods original to n4m, such as the AOM family, have no published reference and are checked against their analytic witnesses.
+
+Other published implementations are **secondary references**. Each is measured against portable C++ and against the other references, and each carries a declared status:
+
+| Status | Meaning |
+| --- | --- |
+| **Equivalent** | Exact parity within the equivalence budget (atol `1e-12`, rtol `1e-10`). The implementation is a conversion target. |
+| **Equivalent on a declared domain** | Exact parity inside the declared domain only, for example the calibration fit of a model whose stock predict method uses another held-out rule. |
+| **Known divergence** | A documented scientific or numerical difference. Conversion to this implementation is refused. |
+| **Unqualified** | No campaign evidence is recorded yet. |
+
+A secondary reference never changes the verdict. A measurement that contradicts a declared equivalence is flagged in the run details. Stochastic references are compared with injected draws: the reference's realised draws are recorded and supplied to the native external-draws input. The declarations are kept in `parity/reference_model.json`.
 
 | Role | What it is | Numerical comparison |
 | --- | --- | --- |
-| **Native** | The portable n4m C++ build and public Methods operation. It is the anchor for each fixture and mode. | Its output is compared with the canonical reference when one is available. |
-| **Reference** | The selected independent scientific implementation, identified by language, package, callable and version. The campaign uses the same callable in CLI and n4a. | Supplies expected values for the portable C++ comparison and the card's reference delta. |
-| **Third party** | Another external package or a distinct operation from the same package. | Compared with portable C++ when the inputs and operation match. Differences in scientific definition are recorded with their measurement. |
+| **Native** | The portable n4m C++ build and public Methods operation. It is the anchor for each fixture and mode. | Its output is compared with the primary reference when one is available. |
+| **Primary reference** | The published implementation selected for the method, identified by language, package, callable and version. The campaign uses the same callable in CLI and n4a. | Supplies expected values for the portable C++ comparison, the card's reference delta and the verdict. |
+| **Secondary reference** | Another published implementation of the same operation. | Measured against portable C++ and against the other references. Its declared status explains the difference. No verdict. |
 | **Binding** | A public language binding to n4m, identified by route and build, including linked and dynamic Rust separately. | Compared with the portable C++ anchor on the same fixture in the same mode. |
 | **Variant** | A different n4m build profile, for example BLAS, OpenMP, BLAS plus OpenMP or CUDA. | Compared with portable C++ in the same mode. GPU execution claims require a dispatch trace. |
 
-The validation matrix places the CLI mark on the left and the n4a mark on the right. **Ref** shows the canonical scientific comparison. The portable C++ column records the anchor run, and the other columns group implementations by build. Focus a mark for its measured deltas, budgets and available elapsed times.
+The validation matrix places the CLI mark on the left and the n4a mark on the right. **Ref** shows the primary reference comparison, and **Sec** the secondary references without a verdict. A mode published while its runs are being renewed, for example n4a cells marked **Pending: SDK update**, has no verdict and is not counted as missing coverage. The portable C++ column records the anchor run, and the other columns group implementations by build. Focus a mark for its measured deltas, budgets and available elapsed times.
 
 ### Inputs and outputs
 

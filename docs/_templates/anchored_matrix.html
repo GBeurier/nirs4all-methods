@@ -1,11 +1,11 @@
-{% set labels = {'pass': 'Pass', 'warning': 'Warning', 'fail': 'Fail', 'measured': 'Outside parity scope', 'executed': 'Portable C++ run recorded', 'unmeasured': 'Not measured'} %}
-{% set styles = {'pass': 'pass', 'warning': 'caveat', 'fail': 'fail', 'measured': 'scope', 'executed': 'anchor', 'unmeasured': 'na'} %}
-{% set marks = {'pass': '✓', 'warning': '!', 'fail': '×', 'measured': '◇', 'executed': '●', 'unmeasured': '·'} %}
+{% set labels = {'pass': 'Pass', 'warning': 'Warning', 'fail': 'Fail', 'measured': 'Outside parity scope', 'executed': 'Portable C++ run recorded', 'unmeasured': 'Not measured', 'pending': 'Pending, no verdict'} %}
+{% set styles = {'pass': 'pass', 'warning': 'caveat', 'fail': 'fail', 'measured': 'scope', 'executed': 'anchor', 'unmeasured': 'na', 'pending': 'na'} %}
+{% set marks = {'pass': '✓', 'warning': '!', 'fail': '×', 'measured': '◇', 'executed': '●', 'unmeasured': '·', 'pending': '…'} %}
 {% set width = anchored_columns | sum(attribute='columns', start=[]) | length %}
 <section class="n4c-hero" aria-labelledby="matrix-title">
   <div>
     <h1 id="matrix-title">Validation matrix</h1>
-    <p class="n4c-lead"><b>CLI</b> is on the left and <b>n4a</b> is on the right. <b>Ref</b> compares portable n4m C++ with the canonical reference.</p>
+    <p class="n4c-lead"><b>CLI</b> is on the left and <b>n4a</b> is on the right. <b>Ref</b> compares portable n4m C++ with the primary reference, which gives the verdict. Binding and build columns compare with portable C++. <b>Sec</b> measures secondary references without a verdict.</p>
   </div>
   <ul class="n4c-stats" aria-label="Campaign totals">
     <li><strong>{{ anchored_catalog | length }}</strong> methods</li>
@@ -66,7 +66,7 @@
 {% for row in family.methods %}<tr data-status="{{ row.status }}" data-method="{{ row.id | e }}" id="{{ row.id | e }}" data-search="{{ (row.id ~ ' ' ~ row.name ~ ' ' ~ row.family ~ ' ' ~ row.family_label ~ ' ' ~ row.identity.fq_name) | lower | e }}">
 <th scope="row"><a href="{{ row.details | e }}">{{ row.name | e }}</a><small>{{ row.identity.package | e }}{% if row.identity.package %}.{% endif %}{{ row.identity.name | e }}</small></th>
 <td class="n4c-verdict-col"><span class="n4c-badge is-{{ row.status }} is-compact"><span aria-hidden="true">{{ marks[row.status] }}</span> {{ labels[row.status] }}</span></td>
-{% for group in anchored_columns %}{% for column in group.columns %}<td data-group="{{ group.key }}"{% if loop.first %} class="n4c-group-start"{% endif %}><span class="n4c-pair">{% for mode, mode_label in (('cli', 'CLI'), ('sdk', 'n4a')) %}{% set cell = row.matrix.get(mode, {}).get(column.key) %}{% set status = cell.status if cell else 'unmeasured' %}<span class="n4-validation-led is-{{ styles[status] }}" role="img" tabindex="-1" aria-label="{{ mode_label }} · {{ column.name | e }} · {{ labels[status] }}"{% if cell %} data-measurement="{{ mode }}/{{ column.key | e }}"{% endif %}><span aria-hidden="true">{{ marks[status] }}</span></span>{% endfor %}</span></td>{% endfor %}{% endfor %}
+{% for group in anchored_columns %}{% for column in group.columns %}<td data-group="{{ group.key }}"{% if loop.first %} class="n4c-group-start"{% endif %}><span class="n4c-pair">{% for mode, mode_label in (('cli', 'CLI'), ('sdk', 'n4a')) %}{% set cell = row.matrix.get(mode, {}).get(column.key) %}{% set status = cell.status if cell else ('pending' if row.pending and row.pending.get(mode) else 'unmeasured') %}<span class="n4-validation-led is-{{ styles[status] }}" role="img" tabindex="-1" aria-label="{{ mode_label }} · {{ column.name | e }} · {{ labels[status] }}"{% if cell %} data-measurement="{{ mode }}/{{ column.key | e }}"{% endif %}><span aria-hidden="true">{{ marks[status] }}</span></span>{% endfor %}</span></td>{% endfor %}{% endfor %}
 </tr>{% endfor %}</tbody>{% endfor %}
 </table></div>
 <div id="validation-tooltip" class="n4-validation-tooltip n4c-tip" role="tooltip" hidden></div>

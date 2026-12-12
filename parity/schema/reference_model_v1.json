@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://methods.nirs4all.org/schema/reference_model_v1.json",
+  "title": "Primary and secondary references of each Methods catalog entry",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "description", "equivalence_budget", "methods"],
+  "properties": {
+    "schema": {"const": "nirs4all-methods.reference-model.v1"},
+    "description": {"type": "string"},
+    "equivalence_budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["atol", "rtol"],
+      "properties": {"atol": {"type": "number", "minimum": 0}, "rtol": {"type": "number", "minimum": 0}}
+    },
+    "methods": {"type": "object", "additionalProperties": {"$ref": "#/$defs/method"}}
+  },
+  "$defs": {
+    "draws": {
+      "description": "deterministic; shared-draws: the reference consumes the native draw stream or its realised draws as declared input; injection-required: the reference draws from its own generator and parity needs those draws recorded and injected into the native external-draws input.",
+      "enum": ["deterministic", "shared-draws", "injection-required"]
+    },
+    "method": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stochastic", "primary", "secondaries"],
+      "properties": {
+        "stochastic": {"type": "boolean"},
+        "primary": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/primary"}]},
+        "no_reference": {"type": "string", "minLength": 1},
+        "secondaries": {"type": "array", "items": {"$ref": "#/$defs/secondary"}}
+      },
+      "if": {"properties": {"primary": {"type": "null"}}},
+      "then": {"required": ["no_reference"]}
+    },
+    "primary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "language", "implementation", "basis", "draws"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+        "language": {"type": "string", "minLength": 1},
+        "implementation": {"type": "string", "minLength": 1},
+        "basis": {"enum": ["authors-code", "established-package", "composed-primitives", "analytic-witness"]},
+        "provenance": {"type": "string"},
+        "draws": {"$ref": "#/$defs/draws"}
+      }
+    },
+    "secondary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "language", "implementation", "match", "evidence", "status", "draws"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+        "language": {"type": "string", "minLength": 1},
+        "implementation": {"type": "string", "minLength": 1},
+        "match": {"description": "Recorded implementation strings of campaign runs of this reference.", "type": "array", "items": {"type": "string"}},
+        "evidence": {"enum": ["campaign", "registry"]},
+        "status": {"enum": ["equivalent", "equivalent-on-domain", "known-divergence", "unqualified"]},
+        "domain": {"type": "string", "minLength": 1},
+        "divergence": {"type": "string", "minLength": 1},
+        "note": {"type": "string"},
+        "draws": {"$ref": "#/$defs/draws"}
+      },
+      "allOf": [
+        {"if": {"properties": {"status": {"const": "equivalent-on-domain"}}}, "then": {"required": ["domain"]}},
+        {"if": {"properties": {"status": {"const": "known-divergence"}}}, "then": {"required": ["divergence"]}}
+      ]
+    }
+  }
+}

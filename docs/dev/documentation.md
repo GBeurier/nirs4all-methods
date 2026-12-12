@@ -47,12 +47,12 @@ names and fixture cases. These records populate the page automatically.
 Each scenario displays differences to its named comparison basis. A usable
 independent reference takes precedence over a native measurement. When a
 recorded reference is incomparable, a directly qualified alternate can take
-its role. The original implementation remains in the third-party list.
+its role. The original implementation remains in the secondary reference list.
 The Methods native build supplies the basis in scenarios with no usable
 reference and a native measurement. A registry run through Python is
 identified as a binding, including its recorded build profile.
 
-The optional third-party matrix compares raw outputs from the same registry
+The optional secondary reference matrix compares raw outputs from the same registry
 scenario. Its row is the left operand, and its column is the right operand.
 These diagnostics show comparisons with recorded operands. The method
 qualification record supplies the scientific verdict.

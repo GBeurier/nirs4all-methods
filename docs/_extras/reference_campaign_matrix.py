@@ -18,8 +18,8 @@ LANE_HOSTS = {
     },
 }
 ROUTES = (
-    ("reference", "Ref", "Reference comparison"),
-    ("third_party", "Third", "External package comparison"),
+    ("reference", "Ref", "Primary reference comparison"),
+    ("third_party", "Sec", "Secondary reference comparison"),
     *BINDING_VALIDATION_ROUTES,
     ("variants", "Build", "BLAS, OpenMP and CUDA variants"),
 )

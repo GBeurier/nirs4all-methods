@@ -138,7 +138,7 @@ N4M_LIB_PATH="$PWD/build/dev-release/cpp/src/libn4m.so" \
   --calibration-transfer-only --out /tmp/n4m-calibration-transfer
 ```
 
-The DS and PDS third-party comparisons use `base::qr` and `base::qr.coef`
+The DS and PDS secondary reference comparisons use `base::qr` and `base::qr.coef`
 on the augmented ridge system in R. DS preserves the calibration intercept.
 PDS uses the recorded local window and fits through the origin. The R SDK
 archives keep the binary64 observations and record the comparison at the
@@ -209,7 +209,7 @@ response placeholder required by the formula can be changed from zero to
 1000 without changing the predictions. The comparison shows a difference
 between the two stock result paths on these designs.
 
-The third-party run on each held-out scenario includes both sets of stock
+The secondary reference run on each held-out scenario includes both sets of stock
 calibration values and the ordered calibration sample IDs in
 `result.json`. Its replay checks those values as well as the held-out
 predictions. See the [versioned multiblock result functions](

@@ -12,7 +12,7 @@
 <section class="n4c-hero" aria-labelledby="catalog-title">
   <div>
     <h1 id="catalog-title">Method catalog</h1>
-    <p class="n4c-lead">Compare CLI and n4a results against the declared reference. The <a href="{{ pathto('validation') }}">validation matrix</a> and run details cover each binding and build.</p>
+    <p class="n4c-lead">Portable C++ and the in-n4a SDK run are validated against each method's primary reference, which gives the verdict. Bindings and builds are validated against portable C++. Secondary references are measured without a verdict. The <a href="{{ pathto('validation') }}">validation matrix</a> and run details cover each binding and build.</p>
   </div>
   <div class="n4c-filters" id="catalog-verdict" role="group" aria-label="Verdict">
     <button type="button" class="n4c-chip" data-value="" aria-pressed="true">All verdicts <strong>{{ anchored_catalog | length }}</strong></button>
@@ -41,7 +41,7 @@
 </div>
 <div class="n4c-filters n4c-filter-row" id="catalog-reference" role="group" aria-label="Reference">
   <button type="button" class="n4c-chip" data-value="" aria-pressed="true">Any reference</button>
-  {% if referenced %}<button type="button" class="n4c-chip" data-value="external" aria-pressed="false">External reference <strong>{{ referenced }}</strong></button>{% endif %}
+  {% if referenced %}<button type="button" class="n4c-chip" data-value="external" aria-pressed="false">Primary reference <strong>{{ referenced }}</strong></button>{% endif %}
   {% if originals %}<button type="button" class="n4c-chip" data-value="original" aria-pressed="false">Original n4m method <strong>{{ originals }}</strong></button>{% endif %}
   {% set pending_references = anchored_catalog | length - referenced - originals %}
   {% if pending_references %}<button type="button" class="n4c-chip" data-value="pending" aria-pressed="false">Reference pending <strong>{{ pending_references }}</strong></button>{% endif %}
@@ -51,7 +51,7 @@
   {% for family in anchored_families %}<button type="button" class="n4mc-cat" aria-pressed="false" data-family="{{ family.key | e }}" style="--n4mc-accent:{{ family.accent }}"><i class="n4mc-cat-dot" aria-hidden="true"></i>{{ family.label | e }} <span class="n4mc-cat-count">{{ family.methods | length }}</span></button>{% endfor %}
 </nav>
 <div class="n4c-legend" aria-label="How to read a card">
-  <span><b>Δ</b> mean relative error or mismatch rate against the reference</span>
+  <span><b>Δ</b> mean relative error or mismatch rate against the primary reference</span>
   <span>{{ hourglass() }} reference time ÷ n4m time. CLI uses portable C++. n4a uses the binding in the same SDK.</span>
   <span>{{ mode_icon('cli') }} <b>CLI</b> standalone runs</span>
   <span>{{ mode_icon('sdk') }} <b>n4a</b> nirs4all pipeline runs</span>
@@ -117,10 +117,11 @@
     {% elif method.original %}
     <p class="n4c-ident is-original"><span class="n4c-desc">Original n4m method</span></p>
     {% else %}
-    <p class="n4c-ident is-original"><span class="n4c-desc">External reference pending</span></p>
+    <p class="n4c-ident is-original"><span class="n4c-desc">Primary reference pending</span></p>
     {% endif %}
     {% if not method.original %}<div class="n4c-modes">
     {% for key, label in (('cli', 'CLI'), ('sdk', 'n4a')) %}{% set score = method.scores[key] %}
+      {% if score.pending %}<div class="n4c-mode is-empty"><span class="n4c-mode-label">{{ mode_icon(key) }}{{ label }}</span><span class="n4c-mode-none">{{ score.pending | e }}</span><small class="n4c-mode-metric">No verdict for this mode</small></div>{% else %}
       <div class="n4c-mode{% if score.delta_display is none and not score.speed_display %} is-empty{% endif %}">
         <span class="n4c-mode-label">{{ mode_icon(key) }}{{ label }}</span>
         <span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Mean delta</span> <b>{{ (score.relative_display or score.delta_display or '—') | e }}</b></span>
@@ -142,7 +143,7 @@
           {% if score.speed_display %}<small class="n4c-mode-metric">{{ score.speed_display }} pipeline</small>
           {% elif score.reference_calls_only %}<small class="n4c-mode-metric">Absolute pipeline times</small>{% endif %}
         {% endif %}
-      </div>
+      </div>{% endif %}
     {% endfor %}
     </div>{% endif %}
     <footer class="n4c-card-foot">

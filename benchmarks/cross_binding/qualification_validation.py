@@ -217,6 +217,7 @@ def qualified_edge(edge, left, right, *, method=None):
         status == "warning"
         and method in REFERENCE_DEFECTS
         and right.get("role") == "reference"
+        and right.get("reference_role", "primary") == "primary"
     ):
         verdict = "warning"
     else:
@@ -237,6 +238,38 @@ def qualified_edge(edge, left, right, *, method=None):
             relative_metric="mismatch fraction" if result["rule"] in {"exact", "bitwise"} else "relative RMS",
         )
     return {**edge, "status": verdict, "reason": reason, "validation": result}
+
+
+def reference_pair_edge(left, right, metric):
+    """Measure two references against each other on one metric, at the equivalence budget.
+
+    The result is a measurement: it never decides a verdict. Outputs that cannot be
+    aligned on the metric's field are reported as not comparable.
+    """
+    from benchmarks.cross_binding.reference_model import equivalence_budget
+
+    edge = {"metric": metric, "status": "measured", "atol": equivalence_budget()[0]}
+    pair = None
+    if isinstance(left["output"], (dict, list)) and isinstance(right["output"], (dict, list)):
+        try:
+            pair = field_pair(left["output"], right["output"], metric)
+        except (KeyError, TypeError, ValueError):
+            pair = None
+    if pair is None or not all(isinstance(block, dict) and "values" in block for block in pair):
+        return {**edge, "delta": None, "reason": "The two references report this metric on different outputs.",
+                "validation": {"rule": "measurement-only"}}
+    a, b = (np.asarray(block["values"]) for block in pair)
+    try:
+        for key in COORDINATES:
+            if key in pair[0] and key in pair[1] and pair[0][key] != pair[1][key]:
+                raise ValueError(f"Different output coordinates: {key}")
+        validation = budget(a, b, tolerances=equivalence_budget())
+        finite = np.isfinite(a.astype(np.float64)) & np.isfinite(b.astype(np.float64))
+        delta = float(np.max(np.abs(a.astype(np.float64)[finite] - b.astype(np.float64)[finite]), initial=0))
+    except (TypeError, ValueError) as error:
+        return {**edge, "delta": None, "reason": str(error),
+                "validation": {**exact_budget(False, "output-contract"), "reason": str(error)}}
+    return {**edge, "delta": delta, "reason": None, "validation": validation}
 
 
 def mixed_effects_budget(left, right, field):

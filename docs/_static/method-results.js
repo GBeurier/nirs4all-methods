@@ -50,10 +50,15 @@
         "sdk-operator": ["n4a method", "Time spent in the tested method inside the same SDK pipeline."],
     };
     const TYPES = {
-        anchor: "Portable C++ anchor", reference: "Canonical reference", third_party: "Third party",
+        anchor: "Portable C++ anchor", reference: "Primary reference", secondary: "Secondary reference",
         binding: "n4m binding", variant: "Native build", control: "Control",
     };
-    const TYPE_ORDER = { anchor: 0, reference: 1, third_party: 2, control: 3, variant: 4, binding: 5 };
+    const TYPE_ORDER = { anchor: 0, reference: 1, secondary: 2, control: 3, variant: 4, binding: 5 };
+    const SECONDARY_STATUS = {
+        equivalent: "Equivalent", "equivalent-on-domain": "Equivalent on a declared domain",
+        "known-divergence": "Known divergence", unqualified: "Unqualified",
+    };
+    const EQUIVALENCE = { within: "Within the equivalence budget", outside: "Outside the equivalence budget" };
     const VERDICTS = { pass: ["✓", "Pass"], warning: ["!", "Warning"], fail: ["×", "Fail"] };
     const HOURGLASS = '<svg class="n4c-hourglass" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 1.5h9M3.5 14.5h9M4.5 1.5c0 3.5 3.5 4.5 3.5 6.5S4.5 11 4.5 14.5M11.5 1.5c0 3.5-3.5 4.5-3.5 6.5s3.5 3 3.5 6.5"/></svg>';
 
@@ -139,6 +144,7 @@
         }
         renderSummary(card, rows, unpaired);
         renderSettings(card, rows, unpaired, labels);
+        renderAgreement(card, data.reference_agreement || {});
         renderGaps([...data.gaps, ...(data.timing_gaps || [])]);
 
         const runs = [...rows, ...unpaired];
@@ -191,14 +197,14 @@
         const referenceFixtures = new Set(referenceRows.map(row => row.fixture)).size;
         const baselines = new Map();
         for (const row of rows) {
-            if (row.type !== "third_party" || row.anchor.role !== "native" || !Number.isFinite(row.delta)) continue;
-            const key = `third-party:${row.implementation.language}:${row.implementation.implementation}`;
+            if (row.type !== "secondary" || row.anchor.role !== "native" || !Number.isFinite(row.delta)) continue;
+            const key = `secondary:${row.implementation.language}:${row.implementation.implementation}`;
             if (!baselines.has(key)) baselines.set(key, { name: row.label.name, rows: [] });
             baselines.get(key).rows.push(row);
         }
         baselineGroup.innerHTML = '<span class="n4c-filter-label" aria-hidden="true">Chart baseline</span>'
             + filterButton("", 'Portable C++ <span class="n4mc-cat-count">every comparison</span>')
-            + (referenceRows.length ? filterButton("reference", `Canonical reference <span class="n4mc-cat-count">${referenceFixtures} of ${fixtures.length} fixture${fixtures.length === 1 ? "" : "s"}</span>`) : "")
+            + (referenceRows.length ? filterButton("reference", `Primary reference <span class="n4mc-cat-count">${referenceFixtures} of ${fixtures.length} fixture${fixtures.length === 1 ? "" : "s"}</span>`) : "")
             + [...baselines].map(([key, entry]) => filterButton(key, escape(entry.name))).join("");
         baselineGroup.hidden = !referenceRows.length && !baselines.size;
         const baseline = window.n4cButtonFilter(baselineGroup);
@@ -459,7 +465,7 @@
             const shownMetric = commonMetric(references);
             const names = [...new Set(references.map(row => row.label.name))];
             const baselineLabel = alternate?.name || "the canonical reference";
-            const baselineSeries = { id: "reference-baseline", label: names.join(" / ") || "Canonical reference", role: "reference",
+            const baselineSeries = { id: "reference-baseline", label: names.join(" / ") || "Primary reference", role: "reference",
                 roleLabel: TYPES.reference, baseline: true, ...(references[0]?.label.icon && { iconSrc: `${assets}method-languages/${references[0].label.icon}.svg` }) };
             const anchorSeries = { id: "anchor", label: "Portable n4m C++", iconSrc: `${assets}method-languages/cplusplus.svg`,
                 role: "anchor", roleLabel: TYPES.anchor };
@@ -524,11 +530,12 @@
         status.textContent = error.message;
     }
 
+    /* The primary reference is listed right of portable C++; every other implementation left of it. */
     function describe(row, index, labels) {
-        const reference = row.relation === "reference";
-        const implementation = reference ? row.right : row.left;
-        const anchor = reference ? row.left : row.right;
-        const type = row.relation === "reference" ? "reference" : row.relation;
+        const primary = row.relation === "primary";
+        const implementation = primary ? row.right : row.left;
+        const anchor = primary ? row.left : row.right;
+        const type = primary ? "reference" : row.relation;
         const build = implementation.build;
         const group = type === "variant" ? build : type === "binding" && !PORTABLE.has(build) ? build : "portable";
         return {
@@ -545,7 +552,7 @@
     }
     function describeRun(run, index, labels) {
         const type = run.role === "native" ? "anchor" : run.role === "variant" ? "variant" : run.role === "binding" ? "binding"
-            : run.role === "reference" ? "reference" : run.role === "third_party" ? "third_party" : "control";
+            : run.role === "reference" ? (run.reference_role === "secondary" ? "secondary" : "reference") : "control";
         return {
             fixture: run.fixture, fixture_sha256: run.fixture_sha256, mode: run.mode,
             type, index, implementation: run, hardware: run.hardware, id: `${run.mode}-run-${index}`, ...facets(run, type),
@@ -615,8 +622,9 @@
     function verdictCell(row) {
         const explanation = row.explanation || row.reason;
         const reason = explanation ? `<small class="n4c-reason">${escape(explanation)}</small>` : "";
-        const mark = row.status === "measured"
-            ? '<span class="n4c-executed">Outside parity scope</span>' : badge(row.status);
+        const mark = row.relation === "secondary"
+            ? `<span class="n4c-executed">No verdict · ${escape(EQUIVALENCE[row.equivalence] || "Measured")}</span>`
+            : row.status === "measured" ? '<span class="n4c-executed">Outside parity scope</span>' : badge(row.status);
         return `<td class="n4c-verdict">${mark}${reason}</td>`;
     }
     function renderRuns(selected, others, covered) {
@@ -725,7 +733,7 @@
         const reference = root.querySelector("#method-result-reference");
         const ref = card.reference_display;
         if (ref) {
-            const description = tip(`Canonical reference: ${ref.full}`);
+            const description = tip(`Primary reference, which gives the verdict: ${ref.full}`);
             const library = [ref.icon ? null : ref.language, ref.library].filter(Boolean).join(" · ");
             reference.innerHTML = `<span class="n4c-vs">vs</span>${icon(ref.icon, ref.language)}<span class="n4c-ident-text">`
                 + (library ? `<span class="n4c-pkg">${escape(library)}</span>` : "")
@@ -737,7 +745,7 @@
         } else {
             reference.classList.replace("is-ref", "is-original");
             reference.innerHTML = `<span class="n4c-vs">vs</span><span class="n4c-desc">${card.original
-                ? "Original n4m method, no external reference" : "External reference comparison pending"}</span>`;
+                ? "Original n4m method, no published reference" : "Primary reference comparison pending"}</span>`;
         }
         if (card.verdict_summary || card.notes?.length || card.study || rechecked) {
             const notes = root.querySelector("#method-result-notes");
@@ -773,9 +781,13 @@
             const timingLabel = operator
                 ? (score.operator_timed < pipelineClocks ? ` · ${score.operator_timed}/${pipelineClocks} pairs` : "")
                 : key === "sdk" && score.speed_display ? " pipeline" : "";
+            if (score.pending) {
+                return `<div class="n4c-mode is-empty"><span class="n4c-mode-label">${modeIcon}${label}</span>`
+                    + `<span class="n4c-mode-none">${escape(score.pending)}</span><small class="n4c-mode-metric">No verdict for this mode</small></div>`;
+            }
             return `<div class="n4c-mode${empty}">`
                 + `<span class="n4c-mode-label">${modeIcon}${label}</span>`
-                + (card.original ? '<span class="n4c-mode-none">No external reference</span>'
+                + (card.original ? '<span class="n4c-mode-none">No published reference</span>'
                     : `<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Mean delta</span> <b>${escape(score.relative_display ?? score.delta_display ?? "—")}</b></span>`
                     + `<span class="n4c-time">${HOURGLASS}<span class="n4c-sr">Time ratio</span> ${escape(timingRatio + timingLabel)}</span>`)
                 + (operator && score.speed_display ? `<small class="n4c-mode-metric">${escape(score.speed_display)} pipeline</small>` : "")
@@ -805,21 +817,27 @@
     function renderSettings(card, rows, unpaired, labels) {
         const distinct = values => [...new Set(values.filter(Boolean))].sort();
         const references = rows.filter(row => row.type === "reference").map(row => row.implementation);
-        const thirdParty = rows.filter(row => row.type === "third_party").map(row => row.implementation);
+        const secondaries = card.references?.secondaries || [];
         const bindings = rows.filter(row => row.type === "binding").map(row => row.implementation);
         const builds = distinct(rows.filter(row => row.type === "variant").map(row => BUILDS[row.implementation.build] || row.implementation.build));
         const anchors = rows.map(row => row.anchor);
         const entries = [];
         if (card.signature) entries.push(["n4m method, catalog defaults", `<code>${escape(card.signature)}</code>`]);
-        if (card.reference_display) entries.push(["Canonical reference", escape(card.reference_display.full)]);
+        if (card.reference_display) {
+            const basis = card.references?.primary?.basis_label;
+            entries.push(["Primary reference (verdict)", escape(card.reference_display.full) + (basis ? `<br><small>${escape(basis)}</small>` : "")]);
+        }
         else if (card.original) entries.push(["Original method", escape(card.original_reason || "No independent external implementation is recorded.")]);
         const referenceEntries = distinct(references.map(run => run.entry_point));
         if (referenceEntries.length) entries.push(["Reference n4a entry points", referenceEntries.map(value => `<code>${escape(value)}</code>`).join("<br>")]);
         const anchorVersions = distinct(anchors.map(run => run.version));
         if (anchorVersions.length) entries.push(["Portable C++ version", escape(anchorVersions.join(", "))]);
-        if (thirdParty.length) {
-            entries.push(["Third-party packages", distinct(thirdParty.map(run => [`${run.language} · ${run.implementation}`, run.version && `version ${run.version}`].filter(Boolean).join(" · ")))
-                .map(escape).join("<br>")]);
+        if (secondaries.length) {
+            entries.push(["Secondary references (no verdict)", secondaries.map(item => [
+                escape(item.display.full), escape(SECONDARY_STATUS[item.status] || item.status),
+                item.domain && `Domain: ${escape(item.domain)}`, item.divergence && escape(item.divergence),
+                !item.executed && "Not executed in this campaign",
+            ].filter(Boolean).join(" · ")).join("<br>")]);
         }
         const routes = distinct(bindings.map(run => {
             const [name] = ROUTES[routeOf(run)] || [run.language];
@@ -833,6 +851,28 @@
         if (hardware.length) entries.push(["Hardware", escape(hardware.join(", "))]);
         root.querySelector("#method-result-settings").innerHTML = entries
             .map(([term, value]) => `<div><dt>${escape(term)}</dt><dd>${value}</dd></div>`).join("");
+    }
+    /* Mean differences of each reference from portable C++, and between references, per mode. */
+    function renderAgreement(card, agreement) {
+        const section = root.querySelector("#method-result-agreement");
+        if (!section) return;
+        const modes = Object.entries(agreement).filter(([, value]) => value.cells.length && value.nodes.length > 2);
+        section.hidden = !modes.length;
+        if (!modes.length) return;
+        const name = node => node.role === "native" ? node.name
+            : `${node.role === "primary" ? "Primary" : "Secondary"}: ${node.name}`;
+        section.querySelector("div").innerHTML = modes.map(([mode, value]) => {
+            const nodes = new Map(value.nodes.map(node => [node.id, node]));
+            const body = value.cells.map(cell => {
+                const state = cell.within + cell.outside
+                    ? `${cell.within} within, ${cell.outside} outside` : "Not scored";
+                return `<tr><th scope="row">${escape(name(nodes.get(cell.left)))}</th><td>${escape(name(nodes.get(cell.right)))}</td>`
+                    + `<td class="n4c-num">${escape(cell.mean_delta_display ?? "—")}<small>${escape(cell.metric)}</small></td>`
+                    + `<td>${escape(state)}</td><td class="n4c-num">${cell.fixtures}</td></tr>`;
+            }).join("");
+            return `<h3>${escape(MODES[mode] || mode)}</h3><table class="campaign-detail-table"><thead><tr><th scope="col">Implementation</th>`
+                + `<th scope="col">Compared with</th><th scope="col">Mean Δ</th><th scope="col">Equivalence budget</th><th scope="col">Fixtures</th></tr></thead><tbody>${body}</tbody></table>`;
+        }).join("");
     }
     function renderGaps(gaps) {
         const element = root.querySelector("#method-result-gaps");

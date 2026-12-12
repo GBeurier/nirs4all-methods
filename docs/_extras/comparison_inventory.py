@@ -32,16 +32,16 @@ BINDING_VALIDATION_ROUTES = (
     ("rust_dynamic", "Dyn", "Rust binding with runtime loading"),
 )
 VALIDATION_ROUTES = (
-    ("reference", "Ref", "Independent reference"),
+    ("reference", "Ref", "Primary reference"),
     ("native_c_abi", "C++", "Direct native C ABI"),
-    ("third_party", "Third", "Third-party implementations"),
+    ("third_party", "Sec", "Secondary references"),
     *BINDING_VALIDATION_ROUTES,
     ("variants", "CPU", "Native CPU build variants"),
 )
 SDK_VALIDATION_ROUTES = (
-    ("sdk_reference", "Ref", "Scientific reference in a pipeline"),
+    ("sdk_reference", "Ref", "Primary reference in a pipeline"),
     ("sdk_native_c_abi", "C++", "Portable C++ in a pipeline"),
-    ("sdk_third_party", "Third", "Third-party pipelines"),
+    ("sdk_third_party", "Sec", "Secondary references in pipelines"),
     ("sdk_python", "Py", "Python SDK binding conformance"),
     ("sdk_r", "R", "R SDK binding conformance"),
     ("sdk_wasm", "WASM", "WebAssembly SDK binding conformance"),
@@ -312,7 +312,7 @@ def _matrix_cells(method, report):
                     check = row.get("nativeCheck")
                     if check not in {None, "unavailable"}:
                         variants.append(check)
-        cells[f"{prefix}third_party"] = _measurement_led(tiers, f"{scope} third-party comparisons")
+        cells[f"{prefix}third_party"] = _measurement_led(tiers, f"{scope} secondary reference comparisons")
         if failures and "pass" in tiers and all(row.get("reviewedReferenceLimit") for row in failures):
             # The failures stay measured failures; each one points at the reviewed limit it matched.
             cells[f"{prefix}third_party"] = _led(
@@ -451,7 +451,7 @@ def _apply_audited_third_parties(cells, audit, reference, method_id, cli_gaps):
         elif cells[route]["state"] == "pending":
             covered = "covered" in statuses or (
                 route == "sdk_third_party" and "covered_not_declared" in statuses)
-            cells[route] = (_led("pass", f"{label} third-party comparisons verified on the shared fixtures")
+            cells[route] = (_led("pass", f"{label} secondary reference comparisons verified on the shared fixtures")
                             if covered else _led("na", "No applicable additional implementation in this mode"))
 
 

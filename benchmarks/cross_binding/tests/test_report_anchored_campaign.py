@@ -144,7 +144,7 @@ def test_typed_selector_names_the_r_callable_attested_by_the_r_sdk():
     fixture["runs"]["sdk"][1]["sdk_execution"]["entry_point"] = (
         "nirs4all_r_pipeline_from_recipe / nirs4all_fit / nirs4all_predict"
     )
-    refs = [row for row in project_scope(fixture)["runs"] if row["role"] == "reference"]
+    refs = [row for row in project_scope(fixture)["runs"] if row.get("reference_role") == "primary"]
     assert {row["language"] for row in refs} == {"R"}
     assert {row["implementation"] for row in refs} == {
         "pls::simpls.fit (_CarsPathPlsReference)"
@@ -164,7 +164,7 @@ def test_reference_rows_use_the_operator_language(symbol, entry_point):
     for mode in ("cli", "sdk"):
         fixture["runs"][mode][1].update(implementation=symbol, language="python")
     fixture["runs"]["sdk"][1]["sdk_execution"]["entry_point"] = entry_point
-    refs = [row for row in project_scope(fixture)["runs"] if row["role"] == "reference"]
+    refs = [row for row in project_scope(fixture)["runs"] if row.get("reference_role") == "primary"]
     assert {row["language"] for row in refs} == {"R"}
     assert {row["implementation"] for row in refs} == {symbol}
 
@@ -246,3 +246,47 @@ def test_mixture_comparisons_preserve_binary64_and_use_recorded_sdk_storage(tmp_
     assert len(matched) == 6
     assert all(edge["status"] == "pass" and edge["delta"] == 0 for edge in matched)
     assert fixture["runs"]["sdk"][-1]["output"] == raw
+
+
+def test_secondary_references_are_published_as_references_without_the_verdict_relation():
+    result = project_scope(case())
+    secondary = [row for row in result["runs"] if row.get("reference_role") == "secondary"]
+    assert {row["role"] for row in secondary} == {"reference"}
+    assert not any(row["role"] == "third_party" for row in result["runs"])
+    relations = {(row["left"], row["right"]): row["relation"] for row in result["comparisons"]}
+    assert relations[("cli-native", "cli-reference")] == "primary"
+    assert relations[("cli-binding", "cli-native")] == "binding"
+    # A secondary reference is listed first and compared with portable C++.
+    assert relations[("cli-third_party", "cli-native")] == "secondary"
+    assert [item["role"] for item in result["references"]] == ["primary", "secondary"]
+    assert result["references"][1]["status"] == "unqualified"
+
+
+def test_references_are_compared_with_each_other_at_the_equivalence_budget():
+    fixture = case()
+    for mode in ("cli", "sdk"):
+        values = {"native": 1.0, "reference": 1.0, "binding": 1.0, "third_party": 1.0 + 1e-6}
+        for run in fixture["runs"][mode]:
+            run["output"] = {"values": [values[run["role"]]], "dtype": "float64"}
+    result = project_scope(fixture, validate_outputs=True)
+    pairs = [row for row in result["comparisons"] if row["relation"] == "reference-pair"]
+    assert len(pairs) == 2
+    for row in pairs:
+        assert (row["left"], row["right"]) == (f"{row['mode']}-reference", f"{row['mode']}-third_party")
+        assert row["status"] == "measured" and row["equivalence"] == "outside"
+        assert row["delta"] == pytest.approx(1e-6)
+    secondary = [row for row in result["comparisons"] if row["relation"] == "secondary"]
+    assert {row["equivalence"] for row in secondary} == {"outside"}
+    assert {row["consistency"] for row in secondary} == {"unchecked"}
+
+
+def test_a_pending_mode_is_published_without_runs_comparisons_or_gaps():
+    from benchmarks.cross_binding.report_anchored_campaign import withhold_modes
+
+    fixture = case()
+    fixture["gaps"] = [{"profile": "sdk python dev-release", "reason": "old"}, {"profile": "cli r", "reason": "kept"}]
+    withhold_modes(fixture, {"sdk": "SDK update"})
+    result = project_scope(fixture)
+    assert {row["mode"] for row in result["runs"]} == {"cli"}
+    assert {row["mode"] for row in result["comparisons"]} == {"cli"}
+    assert result["gaps"] == [{"profile": "cli r", "reason": "kept"}]

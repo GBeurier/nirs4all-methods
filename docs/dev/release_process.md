@@ -86,10 +86,10 @@ scenario, the documented limits are retained, and all linked archives ship.
 The [SDK release matrix](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md#sdk-release-matrix)
 must also be complete. Each catalog method needs a qualifying SDK test scope.
 Each scope needs a covered paired reference, portable baseline build, binding
-route, identified accelerated CPU build and native third-party comparator.
+route, identified accelerated CPU build and declared secondary references.
 The release build and the publisher refuse missing routes in either execution
 mode. Every selected n4a fixture needs a corresponding standalone C++ run.
-Applicable bindings, compute variants and third-party callables also need
+Applicable bindings, compute variants and secondary reference callables also need
 standalone measurements on the same fixtures, with the recorded versions.
 Review the served directory before archiving it. Publish that exact build after
 the release tag has passed the hosted checks. The hosted runs qualify software

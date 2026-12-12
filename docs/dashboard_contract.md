@@ -1,6 +1,6 @@
 # Method comparison data
 
-Methods owns the case definitions, canonical references, tolerances, output
+Methods owns the case definitions, primary and secondary references, tolerances, output
 comparisons and timing protocols. The Sphinx site projects these records into
 the `nirs4all-ui/methodComparison` contract. The browser package renders named
 operands, statuses, metrics and build variants. Filtering, sorting and formatting
@@ -12,8 +12,8 @@ operation without a unique catalog mapping keeps its archive ID. The viewer
 has separate evidence sets for the archived benchmark matrix and a supplied
 candidate qualification. Held-out predictions, registry fit outputs, archived outputs, and native test receipts retain separate named scenarios. Historical column-level versions are
 identified explicitly. A binding/native delta occupies its own column. The
-reference column carries only a recorded canonical comparison or a named
-third-party cross-check. A missing time, score or delta displays as a dash.
+reference column carries only a recorded primary reference comparison or a
+named secondary reference cross-check. A missing time, score or delta displays as a dash.
 
 ## Reference counts and random seeds
 
@@ -119,7 +119,7 @@ recomputed and compared only with the field of the same name.
   stager checks the archived feature names, ordered columns, masks and policy
   source digests, then recomputes the projection and every pairwise
   comparison. Octave and Core WASM rows are compared with the R SDK run. A
-  third-party definition of the same operation, such as the `pls` kernel
+  secondary reference definition of the same operation, such as the `pls` kernel
   loading-weight VIP, is shown as an external warning and is not counted as a
   failure. The replay viewer reads feature names, selection order and
   held-out predictions from the archives.

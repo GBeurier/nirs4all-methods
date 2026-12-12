@@ -1,0 +1,92 @@
+"""The reference model: one primary reference decides, secondary references are measured."""
+
+import json
+
+import jsonschema
+
+from benchmarks.cross_binding import reference_model
+
+
+def test_declarations_follow_the_schema_and_cover_every_catalog_method():
+    from pathlib import Path
+
+    import yaml
+
+    root = Path(reference_model.PATH).parents[1]
+    data = reference_model.load()
+    schema = json.loads((root / "parity" / "schema" / "reference_model_v1.json").read_bytes())
+    jsonschema.validate(data, schema)
+    catalog = {
+        yaml.safe_load(path.read_text())["method_id"] for path in (root / "catalog" / "methods").glob("*.yaml")
+    }
+    assert set(data["methods"]) == catalog
+    assert data["equivalence_budget"] == {"atol": 1e-12, "rtol": 1e-10}
+
+
+def test_original_families_have_no_published_reference():
+    methods = reference_model.load()["methods"]
+    for method in ("aom_pop.aom_pls", "models.ensembles.moment_stack", "models.neural.multibranch_regressor"):
+        assert methods[method]["primary"] is None and methods[method]["no_reference"]
+    assert methods["aom_pop.aom_chain_scores"]["primary"]["basis"] == "analytic-witness"
+
+
+def test_existing_evidence_migrates_into_secondary_statuses():
+    methods = reference_model.load()["methods"]
+    status = {
+        (method, item["implementation"]): item["status"]
+        for method, entry in methods.items()
+        for item in entry["secondaries"]
+    }
+    assert status["models.pls.pls_regression", "pls::plsr"] == "equivalent"
+    assert status["models.multiblock.so_pls", "multiblock::sopls"] == "equivalent-on-domain"
+    assert status["preprocessing.baselines.beads", "pybaselines.Baseline.beads"] == "known-divergence"
+    assert status["selection.cars", "libPLS::carspls"] == "known-divergence"
+    assert methods["preprocessing.baselines.beads"]["primary"]["basis"] == "authors-code"
+
+
+def _v1_scope():
+    def run(identifier, role, implementation, digest, language="Python"):
+        return {"id": identifier, "role": role, "mode": "cli", "implementation": implementation,
+                "language": language, "elapsed_ms": 1.0, "timing_scope": "t", "output_sha256": digest}
+
+    return {
+        "method": "models.pls.pls_regression",
+        "runs": [
+            run("cli-native", "native", "n4m", "a", "C++"),
+            run("cli-reference", "reference", "sklearn.cross_decomposition.PLSRegression", "b"),
+            run("cli-r-pls", "third_party", "pls::plsr", "b", "R"),
+            run("cli-r-mixomics", "third_party", "mixOmics::pls", "c", "R"),
+        ],
+        "comparisons": [
+            {"mode": "cli", "left": "cli-native", "right": "cli-reference", "status": "pass",
+             "validation": {"rule": "absolute-relative", "atol": 1e-12, "rtol": 1e-10, "within_budget": True}},
+            {"mode": "cli", "left": "cli-native", "right": "cli-r-pls", "status": "pass",
+             "validation": {"rule": "absolute-relative", "atol": 1e-12, "rtol": 1e-10, "within_budget": True}},
+            {"mode": "cli", "left": "cli-r-mixomics", "right": "cli-native", "status": "pass",
+             "validation": {"rule": "absolute-relative", "atol": 5e-7, "rtol": 1e-6, "within_budget": True}},
+        ],
+    }
+
+
+def test_published_v1_scopes_upgrade_to_primary_secondary_relations():
+    scope = reference_model.upgrade_scope(_v1_scope())
+    roles = {run["id"]: (run["role"], run.get("reference_role")) for run in scope["runs"]}
+    assert roles["cli-reference"] == ("reference", "primary")
+    assert roles["cli-r-pls"] == ("reference", "secondary")
+    edges = {(edge["left"], edge["right"]): edge for edge in scope["comparisons"]}
+    assert edges["cli-native", "cli-reference"]["relation"] == "primary"
+    secondary = edges["cli-r-pls", "cli-native"]
+    assert secondary["relation"] == "secondary"
+    assert (secondary["equivalence"], secondary["consistency"]) == ("within", "consistent")
+    # A pass at a looser budget is not evidence of equivalence.
+    assert edges["cli-r-mixomics", "cli-native"]["equivalence"] == "not-scored"
+    # Byte-identical outputs give a reference-versus-reference row without raw arrays.
+    [pair] = [edge for edge in scope["comparisons"] if edge["relation"] == "reference-pair"]
+    assert (pair["left"], pair["right"], pair["equivalence"]) == ("cli-reference", "cli-r-pls", "within")
+
+
+def test_a_declared_equivalence_contradicted_by_a_measurement_is_flagged():
+    assert reference_model.consistency("equivalent", "outside") == "contradicted"
+    assert reference_model.consistency("known-divergence", "outside") == "consistent"
+    assert reference_model.consistency("known-divergence", "within") == "agrees-on-fixture"
+    assert reference_model.consistency("unqualified", "within") == "unchecked"

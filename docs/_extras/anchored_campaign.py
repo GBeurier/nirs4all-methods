@@ -14,6 +14,7 @@ from urllib.parse import urlencode
 
 from comparison_inventory import BINDING_VALIDATION_ROUTES
 
+from benchmarks.cross_binding import reference_model
 from benchmarks.cross_binding.category_timing_receipts import (
     cli_spread as reviewed_cli_spread,
 )
@@ -26,7 +27,7 @@ from benchmarks.cross_binding.paired_operator_timing import (
     augmentation_cli_spread,
     sample_spread,
 )
-from benchmarks.cross_binding.report_anchored_campaign import VERSION
+from benchmarks.cross_binding.report_anchored_campaign import LEGACY_VERSIONS, VERSION
 from scripts.campaign_reference_warning import STOCK_SIGMOID_WARNING
 
 VALIDATION_STUDIES = {
@@ -84,6 +85,12 @@ STATUS = {
     "fail": "Fail",
     "measured": "Outside parity scope",
 }
+NATIVE_CELL = (
+    "Portable C++ anchor runs. They are validated against the primary reference, and every "
+    "binding and build is validated against them."
+)
+# A pending mode is published without evidence or verdict and is not a coverage gap.
+PENDING_LABEL = "Pending: {reason}"
 PROFILES = [
     ("blas-on", "BLAS", "C++ with BLAS"),
     ("omp-on", "OMP", "C++ with OpenMP"),
@@ -132,11 +139,11 @@ FAMILY_ACCENTS = (
     "#0d9488", "#0891b2", "#4f46e5", "#d97706", "#10b981", "#0f766e", "#06b6d4", "#4338ca",
 )
 COLUMNS = [
-    ("reference", "Ref", "Portable C++ versus external reference"),
+    ("primary", "Ref", "Portable C++ versus the primary reference (verdict)"),
     ("native", "C++", "Portable C++ execution"),
     *BINDING_VALIDATION_ROUTES,
     *PROFILES,
-    ("third_party", "Third", "Other packages versus C++"),
+    ("secondary", "Sec", "Secondary references versus portable C++ (no verdict)"),
 ]
 LANGUAGE_COLUMN = {
     "python": "python",
@@ -361,6 +368,7 @@ def _reference(run, method):
 
 
 def _stats(records, identifier, paired, operators=()):
+    """Mean differences of portable C++ from the primary reference, and the paired clocks."""
     records = [row for row in records if row["status"] != "measured"]
     deltas_by_metric = defaultdict(list)
     for row in records:
@@ -433,14 +441,21 @@ def _stats(records, identifier, paired, operators=()):
     }
 
 
-def _load_cases(path):
+def _load_campaign(path):
+    """Scopes in the reference model, and the modes published as pending."""
     if not path.is_file():
-        return []
+        return [], {}
     raw = gzip.decompress(path.read_bytes()) if path.suffix == ".gz" else path.read_bytes()
     data = json.loads(raw)
+    if data["schema"] in LEGACY_VERSIONS:
+        return [reference_model.upgrade_scope(scope) for scope in data["scopes"]], {}
     if data["schema"] != VERSION:
         raise ValueError(f"Unsupported measurement schema in {path}")
-    return data["scopes"]
+    return data["scopes"], data.get("pending_modes", {})
+
+
+def _load_cases(path):
+    return _load_campaign(path)[0]
 
 
 def case_file(docs):
@@ -656,7 +671,7 @@ def _cli_timing_pairs(identifier, rows, timings, *, reviewed=False):
     references = {
         (row["fixture"], row["fixture_sha256"], row["left"]["id"], row["right"]["id"]):
         (row["left"], row["right"])
-        for row in rows if row["mode"] == "cli" and row["relation"] == "reference"
+        for row in rows if row["mode"] == "cli" and row["relation"] == "primary"
     }
     pairs = {}
     for pair in timings.get(identifier, ()):
@@ -757,6 +772,131 @@ def matrix_columns(catalog):
     return groups
 
 
+SECONDARY_EQUIVALENCE = {
+    "within": "Within the equivalence budget",
+    "outside": "Outside the equivalence budget",
+    "not-scored": "Measured, not scored for equivalence",
+}
+SECONDARY_STATUS = {
+    "equivalent": "Equivalent",
+    "equivalent-on-domain": "Equivalent on a declared domain",
+    "known-divergence": "Known divergence",
+    "unqualified": "Unqualified",
+}
+PRIMARY_BASIS = {
+    "authors-code": "Authors' implementation of the cited method",
+    "established-package": "Established published implementation",
+    "composed-primitives": "Reviewed composition of published primitives",
+    "analytic-witness": "Analytic witness of an original n4m method",
+}
+
+
+def reference_summary(identifier, canonical, versions, rows, cases):
+    """The primary reference and every declared or measured secondary reference of one method."""
+    declared = reference_model.declaration(identifier)
+    primary = declared.get("primary")
+    measured = defaultdict(lambda: {"comparisons": 0, "within": 0, "outside": 0, "contradicted": 0, "fixtures": set()})
+    executed = {}
+    for row in rows:
+        if row["relation"] != reference_model.SECONDARY:
+            continue
+        run = row["left"]
+        executed.setdefault(run["reference_id"], run)
+        entry = measured[run["reference_id"]]
+        entry["comparisons"] += 1
+        entry["fixtures"].add(row["fixture"])
+        if row.get("equivalence") in {"within", "outside"}:
+            entry[row["equivalence"]] += 1
+        entry["contradicted"] += row.get("consistency") == "contradicted"
+    for case in cases:
+        for run in case["runs"]:
+            if run.get("reference_role") == reference_model.SECONDARY:
+                executed.setdefault(run["reference_id"], run)
+    secondaries = []
+    seen = set()
+    for item in [*declared["secondaries"], *(
+        {"id": key, "language": run["language"], "implementation": run["implementation"], "status": "unqualified",
+         "evidence": "campaign", "draws": "deterministic"}
+        for key, run in executed.items()
+    )]:
+        if item["id"] in seen:
+            continue
+        seen.add(item["id"])
+        run = executed.get(item["id"])
+        counts = measured.get(item["id"])
+        secondaries.append({
+            "id": item["id"],
+            "display": reference_identity((item["language"], item["implementation"]),
+                                          [run["version"]] if run and run.get("version") else ()),
+            "status": item["status"],
+            "status_label": SECONDARY_STATUS[item["status"]],
+            "executed": run is not None,
+            "evidence": item.get("evidence", "campaign"),
+            "draws": item.get("draws", "deterministic"),
+            **{key: item[key] for key in ("domain", "divergence", "note") if item.get(key)},
+            **({"measured": {**counts, "fixtures": len(counts["fixtures"])}} if counts else {}),
+        })
+    return {
+        "primary": {
+            "id": primary["id"],
+            "display": reference_identity(canonical, versions) if canonical else None,
+            "basis": primary["basis"],
+            "basis_label": PRIMARY_BASIS[primary["basis"]],
+            "draws": primary["draws"],
+            **({"provenance": primary["provenance"]} if primary.get("provenance") else {}),
+        } if primary else None,
+        "no_reference": declared.get("no_reference"),
+        "secondaries": secondaries,
+    }
+
+
+def reference_agreement(rows, pairs, references):
+    """Mean differences between portable C++ and each reference, and between references, by mode."""
+    names = {item["id"]: item["display"]["full"] for item in references["secondaries"]}
+    if references["primary"] and references["primary"]["display"]:
+        names[references["primary"]["id"]] = references["primary"]["display"]["full"]
+    cells = defaultdict(lambda: {"deltas": [], "fixtures": set(), "within": 0, "outside": 0, "metrics": Counter()})
+    nodes = defaultdict(dict)
+    for row in (*rows, *pairs):
+        if row["relation"] not in {reference_model.PRIMARY, reference_model.SECONDARY, reference_model.PAIR}:
+            continue
+        operands = []
+        for run in (row["left"], row["right"]):
+            key = "native" if run["role"] == "native" else run["reference_id"]
+            nodes[row["mode"]].setdefault(key, {
+                "id": key, "role": run.get("reference_role", "native"),
+                "name": "Portable C++" if key == "native" else names.get(
+                    key, f'{run["language"]} · {run["implementation"]}'),
+            })
+            operands.append(key)
+        cell = cells[row["mode"], *sorted(operands, key=lambda key: (key != "native", key))]
+        if row["delta"] is not None:
+            cell["deltas"].append(row["delta"])
+        cell["fixtures"].add(row["fixture"])
+        cell["metrics"][row["metric"]] += 1
+        state = row.get("equivalence") or reference_model.equivalence(row.get("validation"))
+        if state in {"within", "outside"}:
+            cell[state] += 1
+    result = {}
+    for mode, members in nodes.items():
+        ordered = sorted(members.values(), key=lambda node: ({"native": 0, "primary": 1}.get(node["role"], 2), node["id"]))
+        result[mode] = {
+            "nodes": ordered,
+            "cells": [
+                {
+                    "left": left, "right": right, "fixtures": len(cell["fixtures"]),
+                    "metric": cell["metrics"].most_common(1)[0][0],
+                    "mean_delta": mean(cell["deltas"]) if cell["deltas"] else None,
+                    "mean_delta_display": _number(mean(cell["deltas"])) if cell["deltas"] else None,
+                    "within": cell["within"], "outside": cell["outside"],
+                }
+                for (cell_mode, left, right), cell in sorted(cells.items())
+                if cell_mode == mode
+            ],
+        }
+    return result
+
+
 def _milliseconds(value):
     return f"{_number(value)} ms"
 
@@ -764,7 +904,7 @@ def _milliseconds(value):
 def _measurement_line(row):
     """Summarize the comparison and its recorded timing."""
     implementation, anchor = (
-        (row["right"], row["left"]) if row["relation"] == "reference" else (row["left"], row["right"])
+        (row["right"], row["left"]) if row["relation"] == "primary" else (row["left"], row["right"])
     )
     delta = f"Δ {_number(row['delta'])}" if row["delta"] is not None else "Δ unavailable"
     timing = f"Recorded run clocks {_milliseconds(implementation['elapsed_ms'])} and C++ {_milliseconds(anchor['elapsed_ms'])}"
@@ -783,7 +923,8 @@ def _matrix_cells(rows, cases):
         ].append(row)
     result = {}
     for key, records in cells.items():
-        status = next(
+        # Secondary references are measurements; their cell never carries a verdict colour.
+        status = "measured" if key[1] == "secondary" else next(
             state
             for state in ("fail", "warning", "pass", "measured")
             if any(row["status"] == state for row in records)
@@ -808,13 +949,12 @@ def _matrix_cells(rows, cases):
         if descriptions:
             result.setdefault(mode, {})["native"] = {
                 "status": "executed",
-                "description": "\n".join(["Portable C++ anchor runs, the baseline of every comparison."]
-                                         + descriptions),
+                "description": "\n".join([NATIVE_CELL, *descriptions]),
             }
     return result
 
 
-def _coverage_gaps(rows, cases, original, method):
+def _coverage_gaps(rows, cases, original, method, pending=()):
     native_variants = {
         profile for profile, _, _ in PROFILES if method not in ANALYSIS_ONLY
     }
@@ -829,7 +969,7 @@ def _coverage_gaps(rows, cases, original, method):
         }
     )
     if not original:
-        required.add("reference")
+        required.add("primary")
     coverage = defaultdict(set)
     for row in rows:
         key = row["fixture"], row["fixture_sha256"], row["mode"]
@@ -837,6 +977,8 @@ def _coverage_gaps(rows, cases, original, method):
     names = {key: short for key, short, _ in COLUMNS}
     for case in cases:
         for mode, label in (("cli", "CLI"), ("sdk", "n4a")):
+            if mode in pending:
+                continue
             missing = required - coverage[case["scenario"], case["fixture_sha256"], mode]
             if missing:
                 profiles = [
@@ -864,7 +1006,8 @@ def build_catalog(docs, methods, timing_reviews):
             timing_reviews, campaign.read_bytes(), (docs / "benchmarks" / SDK_TIMINGS).read_bytes(),
         )
     groups = defaultdict(list)
-    for case in _load_cases(campaign):
+    scopes, pending = _load_campaign(campaign)
+    for case in scopes:
         groups[case["method"]].append(case)
     settings_path = docs / "benchmarks" / FIXTURE_SETTINGS
     all_settings = (
@@ -888,14 +1031,14 @@ def build_catalog(docs, methods, timing_reviews):
             _reference(run, identifier)
             for case in cases
             for run in case["runs"]
-            if run["mode"] == "cli" and run["role"] == "reference"
+            if run["mode"] == "cli" and run.get("reference_role") == "primary"
         )
         canonical = (
             REFERENCE_CHOICES.get(identifier)
             if len(counts) > 1
             else next(iter(counts), None)
         )
-        rows, unpaired = [], []
+        rows, unpaired, pairs = [], [], []
         for case in cases:
             runs = {run["id"]: run for run in case["runs"]}
             compared = {
@@ -914,24 +1057,26 @@ def build_catalog(docs, methods, timing_reviews):
                 if run["id"] not in compared
             )
             for edge in case["comparisons"]:
+                if edge["mode"] in pending:
+                    continue
                 left, right = (runs[edge[key]] for key in ("left", "right"))
-                relation = (
-                    "reference"
-                    if left["role"] == "native" and _reference(right, identifier) == canonical
-                    else ("third_party" if left["role"] == "native" else left["role"])
-                )
-                if relation == "third_party" and left["role"] == "native":
-                    left, right = right, left
                 row = {
                     **edge,
                     "left": left,
                     "right": right,
-                    "relation": relation,
                     "fixture": case["scenario"],
                     "fixture_sha256": case["fixture_sha256"],
                     "hardware": case["host"]["cpu_model"],
                 }
-                row["verdict"] = STATUS[row["status"]]
+                if edge["relation"] == reference_model.PAIR:
+                    pairs.append(row)
+                    continue
+                if edge["relation"] == reference_model.SECONDARY:
+                    # A secondary reference is measured; its recorded budget status never shows as a verdict.
+                    row["recorded_status"], row["status"] = row["status"], "measured"
+                    row["verdict"] = SECONDARY_EQUIVALENCE[edge.get("equivalence", "not-scored")]
+                else:
+                    row["verdict"] = STATUS[row["status"]]
                 if row["status"] == "warning" and row.get("reason") in WARNING_EXPLANATIONS:
                     row["explanation"] = WARNING_EXPLANATIONS[row["reason"]]
                 rows.append(row)
@@ -950,7 +1095,7 @@ def build_catalog(docs, methods, timing_reviews):
                 [
                     row
                     for row in rows
-                    if row["mode"] == mode and row["relation"] == "reference"
+                    if row["mode"] == mode and row["relation"] == "primary"
                 ],
                 identifier,
                 [pair["ratio"] for pair in sdk_pairs if pair["ratio"] is not None] if mode == "sdk" else cli_ratios,
@@ -966,8 +1111,11 @@ def build_catalog(docs, methods, timing_reviews):
         if sdk_reference_only := sum(bool(pair.get("reference_limit")) for pair in sdk_pairs):
             modes["sdk"]["reference_calls_only"] = sdk_reference_only
         qualification = declaration.get("parity", {}).get("qualification", {})
-        original = canonical is None and qualification.get("category") == "original"
-        original_reason = qualification.get("reason") if original else None
+        declared = reference_model.declaration(identifier)
+        original = canonical is None and (
+            qualification.get("category") == "original" or declared.get("no_reference") is not None
+        )
+        original_reason = (qualification.get("reason") or declared.get("no_reference")) if original else None
         if not (modes["sdk"]["timed"] or modes["sdk"].get("operator_timed")):
             if modes["sdk"].get("reference_calls_only"):
                 modes["sdk"]["timing_note"] = "Absolute times only"
@@ -982,22 +1130,26 @@ def build_catalog(docs, methods, timing_reviews):
             for case in cases
             for gap in case["gaps"]
         ]
-        gaps.extend(_coverage_gaps(rows, cases, original, identifier))
+        gaps.extend(_coverage_gaps(rows, cases, original, identifier, pending))
         optional_backend = ANALYSIS_ONLY.get(identifier)
         coverage_gaps = [
             gap for gap in gaps if not optional_backend or optional_backend not in gap["reason"]
         ]
+        # Only the primary reference, the bindings and the builds decide the verdict.
+        verdict_rows = [row for row in rows if row["relation"] in reference_model.VERDICT_RELATIONS]
         status = next(
             (
                 state
                 for state in ("fail", "warning")
-                if any(row["status"] == state for row in rows)
+                if any(row["status"] == state for row in verdict_rows)
             ),
             "pass" if cases and not coverage_gaps else "fail",
         )
+        for mode, reason in pending.items():
+            modes[mode] = {**modes[mode], "pending": PENDING_LABEL.format(reason=reason)}
         versions = sorted({
             row["right"]["version"] for row in rows
-            if row["relation"] == "reference" and row["right"].get("version")
+            if row["relation"] == "primary" and row["right"].get("version")
         })
         card = {
             **method,
@@ -1013,7 +1165,7 @@ def build_catalog(docs, methods, timing_reviews):
             ),
             "notes": list(dict.fromkeys(
                 row.get("explanation", row["reason"])
-                for row in rows if row["status"] in {"warning", "fail"} and row.get("reason")
+                for row in verdict_rows if row["status"] in {"warning", "fail"} and row.get("reason")
             )),
             "study": None,
             "reference": canonical,
@@ -1021,6 +1173,8 @@ def build_catalog(docs, methods, timing_reviews):
             "original": original,
             "original_reason": original_reason,
             "scores": modes,
+            "references": reference_summary(identifier, canonical, versions, rows, cases),
+            "pending": {mode: PENDING_LABEL.format(reason=reason) for mode, reason in pending.items()},
             "matrix": _matrix_cells(rows, cases),
             "details": "method-results.html?" + urlencode({"method": identifier}),
         }
@@ -1054,13 +1208,13 @@ def build_catalog(docs, methods, timing_reviews):
             )
         labels = {}
         for run in (
-            *(operand for row in rows for operand in (row["left"], row["right"])),
+            *(operand for row in (*rows, *pairs) for operand in (row["left"], row["right"])),
             *unpaired,
         ):
-            if run["role"] in {"reference", "third_party", "control"}:
+            if run["role"] in {"reference", "control"}:
                 key = f'{run["language"]}\u0000{run["implementation"]}'
                 if key not in labels:
-                    recorded = _reference(run, identifier) if run["role"] == "reference" else (
+                    recorded = _reference(run, identifier) if run.get("reference_role") == "primary" else (
                         run["language"], run["implementation"],
                     )
                     labels[key] = reference_identity(recorded)
@@ -1075,7 +1229,7 @@ def build_catalog(docs, methods, timing_reviews):
             measured_references = {
                 run["implementation"]
                 for run in case["runs"]
-                if run["role"] == "reference" and _reference(run, identifier) == canonical
+                if run.get("reference_role") == "primary" and _reference(run, identifier) == canonical
             }
             parameters = [
                 {"implementation": name, "parameters": reference[name]}
@@ -1086,7 +1240,9 @@ def build_catalog(docs, methods, timing_reviews):
         details[identifier] = {
             "method": card,
             "rows": rows,
-            "unpaired": unpaired,
+            "unpaired": [run for run in unpaired if run["mode"] not in pending],
+            "reference_agreement": reference_agreement(rows, pairs, card["references"]),
+            "pending_modes": card["pending"],
             "gaps": gaps,
             "timing_gaps": [
                 {"fixture": record["fixture"], "profile": "n4a timing", "reason": record["reason"]}
@@ -1151,14 +1307,20 @@ def campaign_summary(card, prefix="../"):
             if reference.get("icon") else f'<span>{escape(reference["language"])}</span> '
         )
         name = " · ".join(filter(None, (reference.get("library"), reference.get("callable") or reference.get("description"))))
-        against = f'<span class="n4c-doc-ref" title="{escape(reference["full"])}">versus {icon}<code>{escape(name)}</code></span>'
+        against = f'<span class="n4c-doc-ref" title="Primary reference: {escape(reference["full"])}">versus {icon}<code>{escape(name)}</code></span>'
     elif card["original"]:
-        against = '<span class="n4c-doc-ref">Original n4m method without an external reference</span>'
+        against = '<span class="n4c-doc-ref">Original n4m method without a published reference</span>'
     else:
-        against = '<span class="n4c-doc-ref">External reference pending</span>'
+        against = '<span class="n4c-doc-ref">Primary reference pending</span>'
     modes = []
     for key, mode in (("cli", "CLI"), ("sdk", "n4a")):
         score = card["scores"][key]
+        if score.get("pending"):
+            modes.append(
+                f'<tr><th scope="row">{mode}</th><td class="n4c-doc-delta" colspan="2">'
+                f'<span class="n4c-pending">{escape(score["pending"])}</span><small>No verdict for this mode</small></td></tr>'
+            )
+            continue
         delta = f'<b>{escape(score["delta_display"])}</b>' if score["delta_display"] is not None else "<b>—</b>"
         speed = escape(score["speed_display"] or score.get("timing_note") or "—")
         if score["delta_display"] is not None:
@@ -1186,14 +1348,32 @@ def campaign_summary(card, prefix="../"):
         )
     if reference:
         meaning = (
-            "Δ is the arithmetic mean difference between portable n4m C++ and the reference, separately for "
+            "Portable n4m C++ and the in-n4a SDK run are validated against the primary reference, which alone gives "
+            "the verdict. Bindings and build variants are validated against portable C++. Secondary references are "
+            "measured against portable C++ and against each other and never change the verdict. "
+            "Δ is the arithmetic mean difference between portable n4m C++ and the primary reference, separately for "
             "CLI and n4a. The CLI time ratio compares the reference with portable C++. The n4a time ratio "
             "compares the reference with the n4m binding in the same SDK. The main ratio measures the method "
             "within those runs when that timing is available. The pipeline ratio covers the full runs. Above 1×, "
             "n4m took less time."
         )
     else:
-        meaning = escape(card.get("original_reason") or "No external reference comparison is recorded.")
+        meaning = escape(card.get("original_reason") or "No published reference comparison is recorded.")
+    secondaries = (card.get("references") or {}).get("secondaries", ())
+    secondary_html = ""
+    if secondaries:
+        items = "".join(
+            f'<li><code>{escape(" · ".join(filter(None, (item["display"].get("library"), item["display"].get("callable") or item["display"].get("description")))) or item["display"]["full"])}</code> '
+            f'<span class="n4c-ref-status is-{escape(item["status"])}">{escape(item["status_label"])}</span>'
+            + (f' <small>{escape(item.get("domain") or item.get("divergence") or "")}</small>' if item.get("domain") or item.get("divergence") else "")
+            + ("" if item["executed"] else " <small>Not executed in this campaign</small>")
+            + "</li>"
+            for item in secondaries
+        )
+        secondary_html = (
+            '<p class="n4c-doc-meaning">Secondary references, measured without a verdict:</p>'
+            f'<ul class="n4c-doc-secondaries">{items}</ul>'
+        )
     details = escape(prefix + card["details"], quote=True)
     matrix = escape(f"{prefix}validation.html#{card['id']}", quote=True)
     notes = "".join(f"<li>{escape(note)}</li>" for note in card.get("notes", ()))
@@ -1207,7 +1387,7 @@ def campaign_summary(card, prefix="../"):
         f'{against}</summary><div class="n4c-doc-body">'
         '<table class="n4c-doc-modes" aria-label="Reference comparison summary"><thead><tr>'
         '<th scope="col">Mode</th><th scope="col">Mean delta</th><th scope="col">Time ratio</th>'
-        f'</tr></thead><tbody>{"".join(modes)}</tbody></table><p class="n4c-doc-meaning">{meaning}</p>'
+        f'</tr></thead><tbody>{"".join(modes)}</tbody></table><p class="n4c-doc-meaning">{meaning}</p>{secondary_html}'
         + (f'<ul class="n4c-doc-notes">{notes}</ul>' if notes else "")
         + f'<p><a href="{details}">Run details</a> · <a href="{matrix}">Matrix row</a></p></div></details>'
     )

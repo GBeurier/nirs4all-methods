@@ -8,10 +8,18 @@ import math
 from collections import defaultdict
 from pathlib import Path
 
-from benchmarks.cross_binding.qualification_validation import POLICY, qualified_edge
+from benchmarks.cross_binding import reference_model
+from benchmarks.cross_binding.qualification_validation import (
+    POLICY,
+    qualified_edge,
+    reference_pair_edge,
+)
 from benchmarks.cross_binding.sdk_diagnostic_supplements import SIGNAL
 
-VERSION = "nirs4all-methods.anchored-campaign.v1"
+VERSION = "nirs4all-methods.anchored-campaign.v2"
+# v1 records name secondary references "third_party" and carry no relations or
+# reference-versus-reference rows. Readers upgrade them with reference_model.upgrade_scope.
+LEGACY_VERSIONS = frozenset({"nirs4all-methods.anchored-campaign.v1"})
 R_REFERENCE_REQUIRED = (
     "The reference callable needs a direct R command and a pipeline in the R SDK."
 )
@@ -285,7 +293,8 @@ def merge_r_libraries(cases, root):
                 "id": identifier,
                 "mode": mode,
                 "implementation": implementation,
-                "role": "third_party",
+                "role": "reference",
+                "reference_role": "secondary",
                 "language": "R",
                 "elapsed_ms": actual["elapsed_ms"],
                 "version": runtime["reference_version"],
@@ -505,7 +514,8 @@ def merge_r_selectors(cases, root):
                 "id": identifier,
                 "mode": mode,
                 "implementation": f"{package} · {method.removeprefix('selection.')}",
-                "role": "third_party",
+                "role": "reference",
+                "reference_role": "secondary",
                 "language": "R",
                 "elapsed_ms": record["elapsed_ms"],
                 "version": record["runtime"]["packages"].get(package),
@@ -600,13 +610,15 @@ def merge_selector_hosts(cases, directory):
             )
             continue
         [anchor] = [run for run in case["runs"][mode] if run["role"] == "native"]
-        alternative = row.get("role") == "third_party"
+        # Selector host summaries still name a secondary reference with the earlier role.
+        alternative = row.get("role") in {"third_party", "secondary"}
         identifier = f"{mode}-selector-{row['implementation']}" if alternative else f"{mode}-selector-{family}-{build}"
         case["runs"][mode].append(
             {
                 **row,
                 "id": identifier,
-                "role": "third_party" if alternative else "binding",
+                "role": "reference" if alternative else "binding",
+                **({"reference_role": "secondary"} if alternative else {}),
                 "implementation": row["implementation"] if alternative else f"n4m · {family}",
                 "language": HOSTS[family],
             }
@@ -800,7 +812,8 @@ def merge_beads_library(cases, root):
                 "id": identifier,
                 "mode": mode,
                 "implementation": "pybaselines.Baseline.beads",
-                "role": "third_party",
+                "role": "reference",
+                "reference_role": "secondary",
                 "language": "Python",
                 "version": runtime["pybaselines"],
                 "elapsed_ms": runtime["elapsed_ms"],
@@ -994,7 +1007,8 @@ def merge_r_diagnostics(cases, build, directory, *, library=False):
                 "mode": mode,
                 "implementation": row["variant"] if library else "n4m · r",
                 "language": "R",
-                "role": "third_party" if library else "binding",
+                "role": "reference" if library else "binding",
+                **({"reference_role": "secondary"} if library else {}),
                 "binding_route": "r",
                 "build": build,
                 "output": output,
@@ -1259,8 +1273,42 @@ def merge_composed_workflows(cases, receipt):
         case["gaps"] = row["gaps"]
 
 
+def reference_pairs(scope, runs, observations, declared):
+    """Compare every pair of references of one mode on the metrics both share with portable C++."""
+    rows = []
+    for mode in ("cli", "sdk"):
+        references = sorted(
+            (run for run in runs.values() if run["role"] == "reference" and run["mode"] == mode),
+            key=lambda run: (run["reference_role"] != reference_model.PRIMARY, run["id"]),
+        )
+        metrics = {
+            run["id"]: {
+                row["metric"]
+                for row in scope["comparisons"]
+                if row["mode"] == mode and run["id"] in (row["left"], row["right"])
+            }
+            for run in references
+        }
+        for index, left in enumerate(references):
+            for right in references[index + 1:]:
+                for metric in sorted(metrics[left["id"]] & metrics[right["id"]]):
+                    edge = reference_pair_edge(
+                        observations[left["id"]], observations[right["id"]], metric
+                    )
+                    rows.append(
+                        reference_model.annotate_comparison(
+                            {"mode": mode, "left": left["id"], "right": right["id"],
+                             "timing_paired": False, **edge},
+                            left, right, declared,
+                        )
+                    )
+    return rows
+
+
 def project_scope(case, *, validate_outputs=False):
     identify_r_selector_reference(case)
+    for observations in case["runs"].values():
+        reference_model.assign_reference_roles(case["method"], observations)
     scope = {
         key: case[key]
         for key in ("method", "scenario", "fixture_sha256", "revision", "host", "gaps")
@@ -1299,7 +1347,7 @@ def project_scope(case, *, validate_outputs=False):
                 run["timing_scope"] += ", reads precomputed signal type and confidence values"
             if case["method"] == "diagnostics.factor_association_exact" and run["role"] == "reference":
                 run["timing_scope"] += ", reads precomputed expected factor-association values"
-            for key in ("version", "build", "binding_route"):
+            for key in ("version", "build", "binding_route", "reference_role", "reference_id"):
                 if key in observation:
                     run[key] = observation[key]
             if mode == "sdk":
@@ -1327,22 +1375,26 @@ def project_scope(case, *, validate_outputs=False):
         ]
         for mode in ("cli", "sdk")
     }
-    references = {
+    primaries = {
         mode: [
             (run["language"], run["implementation"])
             for run in runs.values()
-            if run["role"] == "reference" and run["mode"] == mode
+            if run.get("reference_role") == reference_model.PRIMARY and run["mode"] == mode
         ]
         for mode in native
     }
     if any(len(values) > 1 for values in native.values()) or any(
-        len(values) > 1 for values in references.values()
+        len(values) > 1 for values in primaries.values()
     ):
         raise ValueError(f"{scope['method']}/{scope['scenario']} has multiple anchors")
-    if references["cli"] != references["sdk"]:
+    # A mode withheld as pending has no runs; both executed modes must use one primary callable.
+    executed = all(any(run["mode"] == mode for run in runs.values()) for mode in primaries)
+    if executed and primaries["cli"] != primaries["sdk"]:
         raise ValueError(
             f"{scope['method']}/{scope['scenario']} used different reference callables"
         )
+    scope["references"] = reference_model.scope_references(scope["method"], runs.values())
+    declared = {item["id"]: item for item in scope["references"]}
     scope["comparisons"] = []
     observations = {
         run["id"]: run for group in case["runs"].values() for run in group
@@ -1350,19 +1402,27 @@ def project_scope(case, *, validate_outputs=False):
     for edge in case["comparisons"]:
         mode = edge["mode"]
         left, right = (runs[edge[key]] for key in ("left", "right"))
+        try:
+            kind = reference_model.relation(left, right)
+        except ValueError:
+            kind = None
         if (
-            left["mode"] != mode
+            kind in {None, reference_model.PAIR}
+            or left["mode"] != mode
             or right["mode"] != mode
-            or (left["role"] == "native" and right["role"] != "reference")
-            or (
-                right["role"] == "native"
-                and left["role"] not in {"binding", "variant", "third_party"}
-            )
             or (left["id"] not in native[mode] and right["id"] not in native[mode])
         ):
             raise ValueError(
                 f"Invalid operands for native parity: {left['id']} versus {right['id']}"
             )
+        if kind == reference_model.PRIMARY and left["role"] != "native":
+            raise ValueError(
+                f"Invalid operands for native parity: {left['id']} versus {right['id']}"
+            )
+        if kind == reference_model.SECONDARY and left["role"] == "native":
+            # A secondary reference is listed first, the portable C++ anchor second.
+            edge = {**edge, "left": right["id"], "right": left["id"]}
+            left, right = right, left
         delta = edge.get("delta", edge.get("max_abs_error"))
         if delta is not None and (not math.isfinite(delta) or delta < 0):
             raise ValueError("Invalid measured delta")
@@ -1371,27 +1431,45 @@ def project_scope(case, *, validate_outputs=False):
                 edge, observations[edge["left"]], observations[edge["right"]],
                 method=case["method"],
             )
+        row = {
+            "mode": mode,
+            "left": left["id"],
+            "right": right["id"],
+            "metric": edge.get("metric", "Maximum absolute error"),
+            "delta": delta,
+            "atol": edge.get("atol"),
+            "status": edge["status"],
+            "reason": edge.get("reason"),
+            # Clocks pair only at one declared boundary that no marker qualifies.
+            "timing_paired": edge.get("timing_paired", True)
+            and left["timing_scope"] == right["timing_scope"]
+            and not any(
+                marker in left["timing_scope"] for marker in UNPAIRED_TIMING_BOUNDARIES
+            ),
+            **({"validation": edge["validation"]} if validate_outputs else {}),
+        }
         scope["comparisons"].append(
-            {
-                "mode": mode,
-                "left": left["id"],
-                "right": right["id"],
-                "metric": edge.get("metric", "Maximum absolute error"),
-                "delta": delta,
-                "atol": edge.get("atol"),
-                "status": edge["status"],
-                "reason": edge.get("reason"),
-                # Clocks pair only at one declared boundary that no marker qualifies.
-                "timing_paired": edge.get("timing_paired", True)
-                and left["timing_scope"] == right["timing_scope"]
-                and not any(
-                    marker in left["timing_scope"] for marker in UNPAIRED_TIMING_BOUNDARIES
-                ),
-                **({"validation": edge["validation"]} if validate_outputs else {}),
-            }
+            reference_model.annotate_comparison(row, left, right, declared)
         )
+    if validate_outputs:
+        scope["comparisons"].extend(reference_pairs(scope, runs, observations, declared))
     scope["runs"] = list(runs.values())
     return scope
+
+
+MODE_WORDS = {"cli": {"cli"}, "sdk": {"sdk", "n4a"}}
+
+
+def withhold_modes(case, pending):
+    """Drop every run, comparison and gap of a pending mode: it is published without evidence."""
+    for mode in pending:
+        case["runs"][mode] = []
+    case["comparisons"] = [edge for edge in case["comparisons"] if edge["mode"] not in pending]
+    words = {word for mode in pending for word in MODE_WORDS[mode]}
+    case["gaps"] = [
+        gap for gap in case["gaps"]
+        if words.isdisjoint(str(gap.get("profile", "")).lower().split())
+    ]
 
 
 def main():
@@ -1457,8 +1535,19 @@ def main():
             "SDK_DIRECTORY",
         ),
     )
+    parser.add_argument(
+        "--pending-mode",
+        nargs=2,
+        action="append",
+        default=[],
+        metavar=("MODE", "REASON"),
+        help="Withhold every run of MODE (cli or sdk) and publish it as pending with REASON",
+    )
     parser.add_argument("campaign", nargs="+", type=Path)
     args = parser.parse_args()
+    pending = dict(args.pending_mode)
+    if not set(pending) <= {"cli", "sdk"} or not all(pending.values()):
+        parser.error("--pending-mode takes cli or sdk and a non-empty reason")
     cases = {}
     python_r_proxies = {}
     for campaign in args.campaign:
@@ -1549,11 +1638,18 @@ def main():
                 for family, build, sha, cli, sdk in args.spectral_variant
             ],
         )
+    for case in cases.values():
+        withhold_modes(case, pending)
     args.out.write_text(
         json.dumps(
             {
                 "schema": VERSION,
                 "validation_policy": POLICY,
+                "reference_model": reference_model.SCHEMA,
+                "equivalence_budget": dict(
+                    zip(("atol", "rtol"), reference_model.equivalence_budget(), strict=True)
+                ),
+                "pending_modes": pending,
                 "scopes": [
                     project_scope(case, validate_outputs=True)
                     for case in canonical_scopes(cases)

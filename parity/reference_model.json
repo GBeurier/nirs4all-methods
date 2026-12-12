@@ -1,0 +1,3505 @@
+{
+ "schema": "nirs4all-methods.reference-model.v1",
+ "description": "One primary reference per method gives the verdict of portable C++ and of the in-n4a SDK run. Secondary references are other published implementations; each carries its own equivalence status and never changes the verdict. Bindings and build variants are validated against portable C++.",
+ "equivalence_budget": {
+  "atol": 1e-12,
+  "rtol": 1e-10
+ },
+ "methods": {
+  "aom_pop.aom_chain_fixed_fit": {
+   "stochastic": false,
+   "primary": null,
+   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "secondaries": []
+  },
+  "aom_pop.aom_chain_ridge_pls": {
+   "stochastic": false,
+   "primary": null,
+   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "secondaries": []
+  },
+  "aom_pop.aom_chain_scores": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-fold-local-centered-ridge-and-explicit-finite-d",
+    "language": "Python",
+    "implementation": "NumPy fold-local centered Ridge and explicit finite difference",
+    "basis": "analytic-witness",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "aom_pop.aom_chain_screen_refit": {
+   "stochastic": false,
+   "primary": null,
+   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "secondaries": []
+  },
+  "aom_pop.aom_chain_sweep": {
+   "stochastic": false,
+   "primary": null,
+   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "secondaries": []
+  },
+  "aom_pop.aom_pls": {
+   "stochastic": false,
+   "primary": null,
+   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "secondaries": []
+  },
+  "aom_pop.aom_pls_superblock": {
+   "stochastic": false,
+   "primary": null,
+   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "secondaries": []
+  },
+  "aom_pop.aom_preprocessing": {
+   "stochastic": false,
+   "primary": null,
+   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "secondaries": []
+  },
+  "aom_pop.aom_ridge_pls_superblock": {
+   "stochastic": false,
+   "primary": null,
+   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "secondaries": []
+  },
+  "aom_pop.aom_staged_chain_campaign": {
+   "stochastic": false,
+   "primary": null,
+   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "secondaries": []
+  },
+  "aom_pop.aom_sweep": {
+   "stochastic": false,
+   "primary": null,
+   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "secondaries": []
+  },
+  "aom_pop.calibration": {
+   "stochastic": false,
+   "primary": null,
+   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "secondaries": []
+  },
+  "aom_pop.linear_ridge_grid": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-population-variance-and-logspace",
+    "language": "Python",
+    "implementation": "NumPy population variance and logspace",
+    "basis": "analytic-witness",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "aom_pop.linear_ridge_stack": {
+   "stochastic": false,
+   "primary": null,
+   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "secondaries": []
+  },
+  "aom_pop.linear_stack_compress": {
+   "stochastic": false,
+   "primary": null,
+   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "secondaries": []
+  },
+  "aom_pop.operator_pls_stack": {
+   "stochastic": false,
+   "primary": null,
+   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "secondaries": []
+  },
+  "aom_pop.pop_pls": {
+   "stochastic": false,
+   "primary": null,
+   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "secondaries": []
+  },
+  "aom_pop.ridge_active_superblock": {
+   "stochastic": false,
+   "primary": null,
+   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "secondaries": []
+  },
+  "aom_pop.ridge_blender": {
+   "stochastic": false,
+   "primary": null,
+   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "secondaries": []
+  },
+  "aom_pop.ridge_global": {
+   "stochastic": false,
+   "primary": null,
+   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "secondaries": []
+  },
+  "aom_pop.ridge_mkl_superblock": {
+   "stochastic": false,
+   "primary": null,
+   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "secondaries": []
+  },
+  "aom_pop.ridge_superblock": {
+   "stochastic": false,
+   "primary": null,
+   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "secondaries": []
+  },
+  "aom_pop.robust_hpo": {
+   "stochastic": false,
+   "primary": null,
+   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "secondaries": []
+  },
+  "augmentation.drift.linear_drift": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-reference-lineardrift",
+    "language": "Python",
+    "implementation": "numpy_reference.LinearDrift",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.drift.path_length": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-reference-pathlength",
+    "language": "Python",
+    "implementation": "numpy_reference.PathLength",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.drift.poly_drift": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-reference-polydrift",
+    "language": "Python",
+    "implementation": "numpy_reference.PolyDrift",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.edge_artifacts.detector_rolloff": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-reference-detectorrolloff",
+    "language": "Python",
+    "implementation": "numpy_reference.DetectorRolloff",
+    "basis": "analytic-witness",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.edge_artifacts.edge_artifacts": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-scipy-reference-edgeartifacts",
+    "language": "Python",
+    "implementation": "scipy_reference.EdgeArtifacts",
+    "basis": "analytic-witness",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.edge_artifacts.edge_curvature": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-reference-edgecurvature",
+    "language": "Python",
+    "implementation": "numpy_reference.EdgeCurvature",
+    "basis": "analytic-witness",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.edge_artifacts.stray_light": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-scipy-reference-straylight",
+    "language": "Python",
+    "implementation": "scipy_reference.StrayLight",
+    "basis": "analytic-witness",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.edge_artifacts.truncated_peak": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-reference-truncatedpeak",
+    "language": "Python",
+    "implementation": "numpy_reference.TruncatedPeak",
+    "basis": "analytic-witness",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.environmental.moisture": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-scipy-reference-moisture",
+    "language": "Python",
+    "implementation": "scipy_reference.Moisture",
+    "basis": "analytic-witness",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.environmental.temperature": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-scipy-reference-temperature",
+    "language": "Python",
+    "implementation": "scipy_reference.Temperature",
+    "basis": "analytic-witness",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.mixup.local_mixup": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-scipy-reference-pcg64mixup",
+    "language": "Python",
+    "implementation": "scipy_reference.PCG64Mixup",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.mixup.mixup": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-reference-pcg64mixup",
+    "language": "Python",
+    "implementation": "numpy_reference.PCG64Mixup",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.noise.gaussian_noise": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-reference-gaussiannoise",
+    "language": "Python",
+    "implementation": "numpy_reference.GaussianNoise",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.noise.hetero_noise": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-reference-heteronoise",
+    "language": "Python",
+    "implementation": "numpy_reference.HeteroNoise",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.noise.multiplicative_noise": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-reference-multiplicativenoise",
+    "language": "Python",
+    "implementation": "numpy_reference.MultiplicativeNoise",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.noise.spike_noise": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-reference-spikenoise",
+    "language": "Python",
+    "implementation": "numpy_reference.SpikeNoise",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.random.random_x_op": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-reference-randomxop",
+    "language": "Python",
+    "implementation": "numpy_reference.RandomXOp",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.random.rotate_translate": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-reference-rotatetranslate",
+    "language": "Python",
+    "implementation": "numpy_reference.RotateTranslate",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.scattering.batch_effect": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-reference-batcheffect",
+    "language": "Python",
+    "implementation": "numpy_reference.BatchEffect",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.scattering.dead_band": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-reference-deadband",
+    "language": "Python",
+    "implementation": "numpy_reference.DeadBand",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.scattering.emsc_distort": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-reference-emscdistort",
+    "language": "Python",
+    "implementation": "numpy_reference.EMSCDistort",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.scattering.instrument_broaden": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-scipy-reference-instrumentbroaden",
+    "language": "Python",
+    "implementation": "scipy_reference.InstrumentBroaden",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.scattering.particle_size": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-scipy-reference-particlesize",
+    "language": "Python",
+    "implementation": "scipy_reference.ParticleSize",
+    "basis": "analytic-witness",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.scattering.scatter_sim_msc": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-reference-scattersimmsc",
+    "language": "Python",
+    "implementation": "numpy_reference.ScatterSimMSC",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.spectral.band_mask": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-reference-bandmask",
+    "language": "Python",
+    "implementation": "numpy_reference.BandMask",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.spectral.band_perturb": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-reference-bandperturb",
+    "language": "Python",
+    "implementation": "numpy_reference.BandPerturb",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.spectral.channel_dropout": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-reference-channeldropout",
+    "language": "Python",
+    "implementation": "numpy_reference.ChannelDropout",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.spectral.gauss_jitter": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-scipy-reference-gaussjitter",
+    "language": "Python",
+    "implementation": "scipy_reference.GaussJitter",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.spectral.local_clip": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-reference-localclip",
+    "language": "Python",
+    "implementation": "numpy_reference.LocalClip",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.spectral.magnitude_warp": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-reference-magnitudewarp",
+    "language": "Python",
+    "implementation": "numpy_reference.MagnitudeWarp",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.spectral.unsharp_mask": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-scipy-reference-unsharpmask",
+    "language": "Python",
+    "implementation": "scipy_reference.UnsharpMask",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.splines.spline_curve_simplification": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-scipy-reference-splinecurvesimplification",
+    "language": "Python",
+    "implementation": "scipy_reference.SplineCurveSimplification",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.splines.spline_smoothing": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-scipy-reference-splinesmoothing",
+    "language": "Python",
+    "implementation": "scipy_reference.SplineSmoothing",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.splines.spline_x_perturbations": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-scipy-reference-splinexperturbations",
+    "language": "Python",
+    "implementation": "scipy_reference.SplineXPerturbations",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.splines.spline_x_simplification": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-scipy-reference-splinexsimplification",
+    "language": "Python",
+    "implementation": "scipy_reference.SplineXSimplification",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.splines.spline_y_perturbations": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-scipy-reference-splineyperturbations",
+    "language": "Python",
+    "implementation": "scipy_reference.SplineYPerturbations",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.wavelength.local_warp": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-reference-localwarp",
+    "language": "Python",
+    "implementation": "numpy_reference.LocalWarp",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.wavelength.wavelength_shift": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-reference-wavelengthshift",
+    "language": "Python",
+    "implementation": "numpy_reference.WavelengthShift",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "augmentation.wavelength.wavelength_stretch": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-reference-wavelengthstretch",
+    "language": "Python",
+    "implementation": "numpy_reference.WavelengthStretch",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "diagnostics.adjusted_rand_index": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-metrics-adjusted-rand-score-after-dense-relab",
+    "language": "Python",
+    "implementation": "sklearn.metrics.adjusted_rand_score after dense relabeling",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "diagnostics.approximate_press": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-analytic-leave-one-out-training-means-with-a-singleto",
+    "language": "Python",
+    "implementation": "Analytic leave-one-out training means with a singleton fit",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "diagnostics.bh_adjust": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-sort-and-monotone-cumulative-adjustment",
+    "language": "Python",
+    "implementation": "NumPy sort and monotone cumulative adjustment",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-stats-p-adjust-method-bh",
+     "language": "R",
+     "implementation": "stats::p.adjust(method = \"BH\")",
+     "match": [
+      "stats::p.adjust(method = \"BH\")"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
+     "draws": "deterministic"
+    }
+   ]
+  },
+  "diagnostics.cluster_jaccard_matrix": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-python-set-intersections-and-unions-with-1-for-undefi",
+    "language": "Python",
+    "implementation": "Python set intersections and unions, with -1 for undefined scores",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "diagnostics.correlation_test": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-scipy-stats-pearsonr-on-raw-or-average-ranked-values-",
+    "language": "Python",
+    "implementation": "scipy.stats.pearsonr on raw or average-ranked values; NumPy PCG64 permutations",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "diagnostics.energy_distance": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-scipy-euclidean-distances-numpy-group-v-statistics-an",
+    "language": "Python",
+    "implementation": "SciPy Euclidean distances, NumPy group V-statistics and seeded permutations",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "diagnostics.explain.linear_shap": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-independent-affine-contributions-from-background-colu",
+    "language": "Python",
+    "implementation": "Independent affine contributions from background column means",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "diagnostics.explain.model_agnostic": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-shap-exactexplainer-on-the-empirical-background",
+    "language": "Python",
+    "implementation": "SHAP ExactExplainer on the empirical background",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "provenance": "SHAP (Lundberg & Lee)"
+   },
+   "secondaries": [
+    {
+     "id": "python-shap-permutationexplainer-on-the-same-additive-ridge-",
+     "language": "Python",
+     "implementation": "SHAP PermutationExplainer on the same additive Ridge predictor",
+     "match": [
+      "SHAP PermutationExplainer on the same additive Ridge predictor"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
+     "draws": "deterministic"
+    }
+   ]
+  },
+  "diagnostics.explain.tree_shap": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-shap-treeexplainer-and-scikit-learn-tree-models",
+    "language": "Python",
+    "implementation": "SHAP TreeExplainer and scikit-learn tree models",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "provenance": "SHAP TreeExplainer (Lundberg et al.)"
+   },
+   "secondaries": []
+  },
+  "diagnostics.factor_association_exact": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-closed-form-enumeration-of-six-balanced-factor-alloca",
+    "language": "Python",
+    "implementation": "Closed-form enumeration of six balanced factor allocations",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "diagnostics.group_means": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-group-means-and-bincount",
+    "language": "Python",
+    "implementation": "NumPy group means and bincount",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-base-r-rowsum-and-tabulate",
+     "language": "R",
+     "implementation": "base R rowsum and tabulate",
+     "match": [
+      "base R rowsum and tabulate"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
+     "draws": "deterministic"
+    }
+   ]
+  },
+  "diagnostics.hdbscan": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-scikit-learn-stable-minimum-spanning-tree-and-hdbscan",
+    "language": "Python",
+    "implementation": "scikit-learn stable minimum spanning tree and hdbscan condensed tree",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "diagnostics.holm_adjust": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-sort-and-monotone-cumulative-adjustment",
+    "language": "Python",
+    "implementation": "NumPy sort and monotone cumulative adjustment",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-stats-p-adjust-method-holm",
+     "language": "R",
+     "implementation": "stats::p.adjust(method = \"holm\")",
+     "match": [
+      "stats::p.adjust(method = \"holm\")"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
+     "draws": "deterministic"
+    }
+   ]
+  },
+  "diagnostics.linear_sum_assignment": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-scipy-optimize-linear-sum-assignment",
+    "language": "Python",
+    "implementation": "scipy.optimize.linear_sum_assignment",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "diagnostics.local_density": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-neighbors-localoutlierfactor",
+    "language": "Python · scikit-learn",
+    "implementation": "sklearn.neighbors.LocalOutlierFactor",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "diagnostics.model_selection": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-fold-means-and-sample-standard-error-at-the-fir",
+    "language": "Python",
+    "implementation": "NumPy fold means and sample standard error at the first optimum",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "diagnostics.pca_monitor": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-svd-and-fraction-exact-centering",
+    "language": "Python",
+    "implementation": "NumPy SVD and Fraction exact centering",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "diagnostics.pca_reference_qc": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-training-only-svd-and-held-out-projection-and-r",
+    "language": "Python",
+    "implementation": "NumPy training-only SVD and held-out projection and reconstruction",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "diagnostics.permanova": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-least-squares-and-pcg64-permutations",
+    "language": "Python",
+    "implementation": "NumPy least squares and PCG64 permutations",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "diagnostics.permdisp": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-centroid-distances-and-residual-permutation-sci",
+    "language": "Python",
+    "implementation": "NumPy centroid distances and residual permutation; SciPy one-way ANOVA",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "diagnostics.pls_diagnostics": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-independent-rank-one-pls-direction-projection-and-nor",
+    "language": "Python",
+    "implementation": "Independent rank-one PLS direction, projection and normalized residual geometry",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-mdatools",
+     "language": "R",
+     "implementation": "mdatools::pls",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "deterministic",
+     "note": "R `mdatools::pls` with `predict()$xdecomp$T2 / $Q`. DModX is derived locally from $Q + DOF. mdatools uses different SIMPLS deflation / normalization conventions than pls4all, so cross-implementation parity is qualitative."
+    }
+   ]
+  },
+  "diagnostics.pls_monitoring": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-independent-rank-one-pls-geometry-and-empirical-phase",
+    "language": "Python",
+    "implementation": "Independent rank-one PLS geometry and empirical phase-one quantiles",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-mdatools",
+     "language": "R",
+     "implementation": "mdatools::pls",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "deterministic",
+     "note": "R `mdatools::pls` uses its PLS score eigenvalues for T². The qualification compares this stock definition and a centered-variance, empirical-quantile profile."
+    }
+   ]
+  },
+  "diagnostics.preflight_qualification": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-independent-entry-label-data-params",
+    "language": "Python · NumPy / SciPy",
+    "implementation": "independent(entry, label, data, params)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "diagnostics.regression_metrics": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-scikit-learn-regression-metrics-and-numpy-moments",
+    "language": "Python",
+    "implementation": "scikit-learn regression metrics and NumPy moments",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "diagnostics.regression_scores": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-metrics-rmse-mae-and-unmodified-r",
+    "language": "Python",
+    "implementation": "sklearn.metrics RMSE, MAE and unmodified R²",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-base-r-rmse-mae-and-unmodified-r-2",
+     "language": "R",
+     "implementation": "base R RMSE, MAE and unmodified R^2",
+     "match": [
+      "base R RMSE, MAE and unmodified R^2"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
+     "draws": "deterministic"
+    }
+   ]
+  },
+  "diagnostics.spectral_events_qc": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-differences-and-independent-robust-event-counti",
+    "language": "Python",
+    "implementation": "NumPy differences and independent robust event counting",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "diagnostics.spectral_noise_proxy": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-second-differences-and-gaussian-mad-normalizati",
+    "language": "Python",
+    "implementation": "NumPy second differences and Gaussian MAD normalization",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "diagnostics.spectral_population_events_qc": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-adjacent-derivatives-and-independent-masked-pop",
+    "language": "Python",
+    "implementation": "NumPy adjacent derivatives and independent masked population MAD",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "diagnostics.spectral_reference_qc": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-least-squares-quantiles-and-spectral-angle",
+    "language": "Python",
+    "implementation": "NumPy least squares, quantiles and spectral angle",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "diagnostics.variance_components": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-one-way-balanced-reml-scipy-stats-chi2-ppf",
+    "language": "Python",
+    "implementation": "NumPy one-way balanced REML + scipy.stats.chi2.ppf",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-base-r-balanced-one-way-anova-stats-qchisq",
+     "language": "R",
+     "implementation": "base R balanced one-way ANOVA + stats::qchisq",
+     "match": [
+      "base R balanced one-way ANOVA + stats::qchisq"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
+     "draws": "deterministic"
+    }
+   ]
+  },
+  "filters.composite": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-svd-leverage-spectral-quality-and-boolean-masks",
+    "language": "Python",
+    "implementation": "NumPy SVD leverage, spectral quality and Boolean masks",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "filters.correlation": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-scipy-stats-pearsonr",
+    "language": "Python",
+    "implementation": "scipy.stats.pearsonr",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "filters.high_leverage": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-svd-leverage",
+    "language": "Python",
+    "implementation": "NumPy SVD leverage",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "filters.spectral_quality": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-nanvar-nanmin-nanmax",
+    "language": "Python",
+    "implementation": "NumPy nanvar/nanmin/nanmax",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "filters.variance": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-feature-selection-variancethreshold",
+    "language": "Python",
+    "implementation": "sklearn.feature_selection.VarianceThreshold",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "filters.x_outlier": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-empirical-covariance-and-svd",
+    "language": "Python",
+    "implementation": "NumPy empirical covariance and SVD",
+    "basis": "composed-primitives",
+    "draws": "injection-required"
+   },
+   "secondaries": []
+  },
+  "filters.y_outlier": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-quantile-standard-deviation-and-scipy-median-ab",
+    "language": "Python",
+    "implementation": "NumPy quantile/standard deviation and SciPy median_abs_deviation",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "model_selection.fanova": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-automl-fanova-stock-python-package-fanova-fanova-on-a",
+    "language": "Python",
+    "implementation": "automl/fanova stock Python package (fanova.fANOVA on a pyrfr fanova_forest)",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "provenance": "automl/fanova (Hutter et al.)"
+   },
+   "secondaries": []
+  },
+  "model_selection.mixed_effects": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-statsmodels-mixedlm-vcspec-and-numpy-gls",
+    "language": "Python",
+    "implementation": "statsmodels MixedLM VCSpec and NumPy GLS",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "model_selection.normalize_loss": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-independent-positive-baseline-division-and-domain-che",
+    "language": "Python",
+    "implementation": "Independent positive baseline division and domain checks",
+    "basis": "analytic-witness",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "model_selection.ranking": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-scipy-stats-rankdata-scipy-stats-friedmanchisquare",
+    "language": "Python",
+    "implementation": "scipy.stats.rankdata + scipy.stats.friedmanchisquare",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-base-r-row-ranks-stats-friedman-test",
+     "language": "R",
+     "implementation": "base R row ranks + stats::friedman.test",
+     "match": [
+      "base R row ranks + stats::friedman.test"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
+     "draws": "deterministic"
+    }
+   ]
+  },
+  "model_selection.relative_gain": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-statsmodels-stats-meta-analysis-combine-effects-metho",
+    "language": "Python",
+    "implementation": "statsmodels.stats.meta_analysis.combine_effects(method_re='dl') and NumPy paired gains",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "models.classification.pls_lda": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-pls-simpls-fit-mass-lda",
+    "language": "R",
+    "implementation": "pls::simpls.fit + MASS::lda",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "models.classification.pls_logistic": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-simpls-scipy-optimize-root",
+    "language": "Python",
+    "implementation": "SIMPLS + scipy.optimize.root",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "models.classification.pls_qda": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-pls-simpls-fit-mass-qda",
+    "language": "R",
+    "implementation": "pls::simpls.fit + MASS::qda",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "models.ensembles.bagging_pls": {
+   "stochastic": true,
+   "primary": {
+    "id": "r-r-pls-simpls-fit-on-matched-bootstrap-draws",
+    "language": "R",
+    "implementation": "R pls::simpls.fit on matched bootstrap draws",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": [
+    {
+     "id": "python-scikit-learn-baggingregressor",
+     "language": "Python",
+     "implementation": "scikit-learn BaggingRegressor",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "injection-required",
+     "divergence": "Stock BaggingRegressor with the library's bootstrap draws and per-member centering is a distinct diagnostic comparison."
+    }
+   ]
+  },
+  "models.ensembles.boosting_pls": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-r-pls-simpls-fit-on-centered-successive-residuals",
+    "language": "R",
+    "implementation": "R pls::simpls.fit on centered successive residuals",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-mboost",
+     "language": "R",
+     "implementation": "mboost::glmboost",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "divergence": "R `mboost::glmboost(family=Gaussian())` uses univariate linear weak learners. Methods fits PLS weak learners."
+    }
+   ]
+  },
+  "models.ensembles.moment_stack": {
+   "stochastic": false,
+   "primary": null,
+   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "secondaries": []
+  },
+  "models.ensembles.random_subspace_pls": {
+   "stochastic": true,
+   "primary": {
+    "id": "r-r-pls-simpls-fit-on-matched-feature-draws",
+    "language": "R",
+    "implementation": "R pls::simpls.fit on matched feature draws",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": [
+    {
+     "id": "python-scikit-learn-baggingregressor",
+     "language": "Python",
+     "implementation": "scikit-learn BaggingRegressor",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "injection-required",
+     "divergence": "Stock BaggingRegressor with full sample rows and the library's feature draws is a distinct diagnostic comparison."
+    }
+   ]
+  },
+  "models.heads.pls_cox": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-survival-coxph-breslow-pls-oscorespls-fit",
+    "language": "R",
+    "implementation": "survival::coxph (Breslow) + pls::oscorespls.fit",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "models.heads.pls_glm": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-plsrglm-plsrglm",
+    "language": "R",
+    "implementation": "plsRglm::plsRglm",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "models.local.lw_pls": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-reference-weightedlocalpls",
+    "language": "Python",
+    "implementation": "sklearn_reference.WeightedLocalPLS",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "models.multiblock.mb_pls": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-reference-equalblockmbpls",
+    "language": "Python",
+    "implementation": "numpy_reference.EqualBlockMBPLS",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-multiblock-mbpls-covariance",
+     "language": "R",
+     "implementation": "multiblock::mbpls (covariance)",
+     "match": [
+      "multiblock::mbpls (covariance)"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "The stock multiblock covariance fit uses a different block weighting definition.",
+     "draws": "deterministic"
+    },
+    {
+     "id": "python-mbpls",
+     "language": "Python",
+     "implementation": "mbpls",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "divergence": "Python mbpls 1.0.4 uses regression-derived superweights on centered, unscaled blocks."
+    },
+    {
+     "id": "r-ade4",
+     "language": "R",
+     "implementation": "ade4::mbpls",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "divergence": "R ade4::mbpls(option='uniform', scale=FALSE), with covariance-derived block scores."
+    },
+    {
+     "id": "r-mbanalysis",
+     "language": "R",
+     "implementation": "MBAnalysis::MBPLS",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "divergence": "R MBAnalysis::MBPLS(scale=FALSE, scale.block=FALSE, scale.Y=FALSE)."
+    }
+   ]
+  },
+  "models.multiblock.mb_pls_standardized_simpls": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-r-multiblock-mbpls-with-calibration-only-scaling-and-sqrtn",
+    "language": "R",
+    "implementation": "R multiblock::mbpls with calibration-only scaling and sqrtnvar block weights",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "provenance": "R multiblock::mbpls (Liland et al.)"
+   },
+   "secondaries": [
+    {
+     "id": "python-mbpls",
+     "language": "Python",
+     "implementation": "mbpls",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "divergence": "Python mbpls 1.0.4 uses regression-derived superweights on centered, unscaled blocks."
+    },
+    {
+     "id": "r-ade4",
+     "language": "R",
+     "implementation": "ade4::mbpls",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "divergence": "R ade4::mbpls(option='uniform', scale=FALSE), with covariance-derived block scores."
+    },
+    {
+     "id": "r-mbanalysis",
+     "language": "R",
+     "implementation": "MBAnalysis::MBPLS",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "divergence": "R MBAnalysis::MBPLS(scale=FALSE, scale.block=FALSE, scale.Y=FALSE)."
+    }
+   ]
+  },
+  "models.multiblock.mir_pls": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-r-pls-simpls-fit-and-regularized-inverse-regression",
+    "language": "R",
+    "implementation": "R pls::simpls.fit and regularized inverse regression",
+    "basis": "analytic-witness",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "models.multiblock.o2pls": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-reference-o2pls",
+    "language": "Python",
+    "implementation": "numpy_reference.O2PLS",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-omicspls",
+     "language": "R",
+     "implementation": "OmicsPLS::o2m",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "divergence": "R `OmicsPLS::o2m` (Bouhaddani 2018), joint-SVD O2PLS. Explicit residual subtraction can lose precision when a block lies close to its predictive subspace."
+    }
+   ]
+  },
+  "models.multiblock.on_pls": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-onpls-estimators-onpls",
+    "language": "Python",
+    "implementation": "OnPLS.estimators.OnPLS",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "provenance": "OnPLS Python package (Löfstedt & Trygg)"
+   },
+   "secondaries": []
+  },
+  "models.multiblock.rosa": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-reference-rosa",
+    "language": "Python",
+    "implementation": "numpy_reference.ROSA",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-multiblock",
+     "language": "R",
+     "implementation": "multiblock::rosa",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "deterministic",
+     "note": "R `multiblock::rosa(canonical = TRUE)` 0.8.10 (Liland, Næs & Indahl 2016). The direct and nirs4all SDK comparisons use single-response inputs."
+    }
+   ]
+  },
+  "models.multiblock.so_pls": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-sopls-holdout",
+    "language": "Python",
+    "implementation": "numpy.sopls_holdout",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-multiblock-sopls",
+     "language": "R",
+     "implementation": "multiblock::sopls",
+     "match": [
+      "multiblock::predict.sopls",
+      "multiblock::sopls"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent-on-domain",
+     "domain": "Calibration fit (in-sample fitted values).",
+     "divergence": "Stock predict.sopls uses a different held-out projection rule, so held-out predictions are outside the domain.",
+     "draws": "deterministic"
+    }
+   ]
+  },
+  "models.neural.multibranch_regressor": {
+   "stochastic": true,
+   "primary": null,
+   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "secondaries": []
+  },
+  "models.pls.cppls": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-r-pls-cppls-at-default-gamma",
+    "language": "R",
+    "implementation": "R pls::cppls at default gamma",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "provenance": "R pls::cppls (Indahl, Liland & Næs; pls maintainers)"
+   },
+   "secondaries": []
+  },
+  "models.pls.kernel": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-kernlab-kernelmatrix-and-pls-plsr-on-the-centered-gram-des",
+    "language": "R",
+    "implementation": "kernlab kernelMatrix and pls::plsr on the centered Gram design",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "models.pls.opls": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-r-ropls-opls-with-one-predictive-and-one-orthogonal-compon",
+    "language": "R",
+    "implementation": "R ropls::opls with one predictive and one orthogonal component",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "models.pls.pcr": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-pipeline-pipeline",
+    "language": "Python",
+    "implementation": "sklearn.pipeline.Pipeline",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-pls-pcr",
+     "language": "R",
+     "implementation": "pls::pcr",
+     "match": [
+      "pls::pcr",
+      "r_reference.PairedPCR"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
+     "draws": "deterministic"
+    }
+   ]
+  },
+  "models.pls.pls_fit_simple": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-cross-decomposition-plsregression",
+    "language": "Python",
+    "implementation": "sklearn.cross_decomposition.PLSRegression",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "python-ikpls",
+     "language": "Python",
+     "implementation": "ikpls",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "deterministic",
+     "note": "ikpls.numpy_ikpls.PLS algorithm 1 with centering and without feature or response scaling."
+    },
+    {
+     "id": "r-mixomics",
+     "language": "R",
+     "implementation": "mixOmics::pls",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "deterministic",
+     "note": "Bioconductor mixOmics::pls(mode='regression', scale=FALSE)."
+    },
+    {
+     "id": "r-pls",
+     "language": "R",
+     "implementation": "pls::plsr",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "deterministic",
+     "note": "R pls::plsr(method='simpls', scale=FALSE)."
+    }
+   ]
+  },
+  "models.pls.pls_regression": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-cross-decomposition-plsregression",
+    "language": "Python",
+    "implementation": "sklearn.cross_decomposition.PLSRegression",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-pls-plsr",
+     "language": "R",
+     "implementation": "pls::plsr",
+     "match": [
+      "pls::plsr",
+      "r_reference.PairedPLS"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
+     "draws": "deterministic"
+    },
+    {
+     "id": "r-mixomics-pls",
+     "language": "R",
+     "implementation": "mixOmics::pls",
+     "match": [
+      "mixOmics::pls",
+      "r_reference.MixOmicsPLS"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
+     "draws": "deterministic"
+    }
+   ]
+  },
+  "models.regularized.continuum_regression": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-reference-continuumregression",
+    "language": "Python",
+    "implementation": "numpy_reference.ContinuumRegression",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-jico",
+     "language": "R",
+     "implementation": "JICO::continuum",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "divergence": "R `JICO::continuum` (Stone & Brooks 1990). Different parameterization than pls4all — JICO uses (lambda, gamma, om) while pls4all maps a single τ. Predictions are reconstructed by regressing Y on JICO's latent scores."
+    }
+   ]
+  },
+  "models.regularized.ridge": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-linear-model-ridge",
+    "language": "Python",
+    "implementation": "sklearn.linear_model.Ridge",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "models.regularized.ridge_pls": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-reference-ridgepls",
+    "language": "Python",
+    "implementation": "sklearn_reference.RidgePLS",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "models.regularized.robust_pls": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-chemometrics-prm",
+    "language": "R",
+    "implementation": "chemometrics::prm",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "provenance": "R chemometrics::prm (Filzmoser, co-author of PRM)"
+   },
+   "secondaries": []
+  },
+  "models.regularized.weighted_pls": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-reference-weightedpls",
+    "language": "Python",
+    "implementation": "sklearn_reference.WeightedPLS",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "models.sparse.fused_sparse_pls": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-pls-simpls-fit-and-affine-coefficient-smoothing",
+    "language": "R",
+    "implementation": "pls::simpls.fit and affine coefficient smoothing",
+    "basis": "analytic-witness",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "models.sparse.group_sparse_pls": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-pls-simpls-fit-and-group-coefficient-shrinkage",
+    "language": "R",
+    "implementation": "pls::simpls.fit and group coefficient shrinkage",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-sgpls",
+     "language": "R",
+     "implementation": "sgPLS::gPLS",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "divergence": "R `sgPLS::gPLS` selects feature groups while fitting the latent loadings. The separate n4m group-sparse comparison applies shrinkage to coefficients after SIMPLS."
+    }
+   ]
+  },
+  "models.sparse.sparse_pls_da": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-chun-keles-sparse-simpls-and-class-argmax",
+    "language": "Python",
+    "implementation": "NumPy Chun–Keles sparse SIMPLS and class argmax",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-spls",
+     "language": "R",
+     "implementation": "spls::splsda",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "divergence": "R `spls::splsda` (Chun & Keles) fits an LDA classifier on sparse scores. The reported difference compares one-hot class labels."
+    }
+   ]
+  },
+  "models.sparse.sparse_simpls": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-r-spls-spls-with-simpls",
+    "language": "R",
+    "implementation": "R spls::spls with SIMPLS",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "provenance": "R spls (Chun & Keleş)"
+   },
+   "secondaries": []
+  },
+  "models.specialized.ecr": {
+   "stochastic": false,
+   "primary": {
+    "id": "gnu-octave-libpls-ecr-centred-calibration",
+    "language": "GNU Octave",
+    "implementation": "libPLS::ecr (centred calibration)",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "provenance": "libPLS 1.95 ecr (Li et al., libPLS authors)"
+   },
+   "secondaries": []
+  },
+  "models.specialized.gpr_pls": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-reference-gaussianprocesspls",
+    "language": "Python",
+    "implementation": "sklearn_reference.GaussianProcessPLS",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "models.specialized.missing_aware_nipals": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-base-r-colmeans-pls-simpls-fit-after-mean-imputation",
+    "language": "R",
+    "implementation": "base R colMeans + pls::simpls.fit after mean imputation",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "models.specialized.recursive": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-reference-finalwindowpls",
+    "language": "Python",
+    "implementation": "sklearn_reference.FinalWindowPLS",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-pls-plsr",
+     "language": "R",
+     "implementation": "pls::plsr",
+     "match": [
+      "pls::plsr"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "The stock PLS fit uses the full calibration partition instead of the recursive update schedule.",
+     "draws": "deterministic"
+    }
+   ]
+  },
+  "models.specialized.tensor_pls": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-reference-npls",
+    "language": "Python",
+    "implementation": "numpy_reference.NPLS",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "python-tensorly",
+     "language": "Python",
+     "implementation": "tensorly",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "divergence": "Related Python tensorly PARAFAC + OLS on sample loadings. The native N-PLS projection is supervised."
+    }
+   ]
+  },
+  "models.transfer.di_pls": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-diplslib-dipls",
+    "language": "Python",
+    "implementation": "diplslib.DIPLS",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "provenance": "diPLSlib (Nikzad-Langerodi et al.)"
+   },
+   "secondaries": []
+  },
+  "models.transfer.ds": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-linear-model-paired-transfer",
+    "language": "Python",
+    "implementation": "sklearn.linear_model (paired transfer)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "models.transfer.pds": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-linear-model-paired-transfer",
+    "language": "Python",
+    "implementation": "sklearn.linear_model (paired transfer)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.alignment.cow_align": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-exhaustive-layouts-cow",
+    "language": "Python",
+    "implementation": "NumPy exhaustive layouts (COW)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.alignment.dtw_align": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-exhaustive-monotone-paths-dtw",
+    "language": "Python",
+    "implementation": "NumPy exhaustive monotone paths (DTW)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.alignment.icoshift_align": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-scipy-signal-correlate",
+    "language": "Python",
+    "implementation": "scipy.signal.correlate",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.alignment.xcorr_align": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-scipy-signal-correlate",
+    "language": "Python",
+    "implementation": "scipy.signal.correlate",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.baselines.airpls": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-pybaselines-baseline-airpls",
+    "language": "Python",
+    "implementation": "pybaselines.Baseline.airpls",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.baselines.arpls": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-pybaselines-baseline-arpls",
+    "language": "Python",
+    "implementation": "pybaselines.Baseline.arpls",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.baselines.asls": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-pybaselines-baseline-asls",
+    "language": "Python",
+    "implementation": "pybaselines.Baseline.asls",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.baselines.beads": {
+   "stochastic": false,
+   "primary": {
+    "id": "gnu-octave-beads-toolbox-beads-y-d-fc-r-lam0-lam1-lam2",
+    "language": "GNU Octave",
+    "implementation": "BEADS toolbox / beads(y, d, fc, r, lam0, lam1, lam2)",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "provenance": "BEADS toolbox (Ning, Selesnick & Duval 2014), MATLAB code run in GNU Octave"
+   },
+   "secondaries": [
+    {
+     "id": "python-pybaselines-baseline-beads",
+     "language": "Python",
+     "implementation": "pybaselines.Baseline.beads",
+     "match": [
+      "pybaselines.Baseline.beads"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "pybaselines' SciPy sparse normal-equation solve amplifies rounding on uniform spectra; elsewhere agreement was only measured within atol 5e-7 and rtol 1e-6, not at the equivalence budget.",
+     "draws": "deterministic"
+    }
+   ]
+  },
+  "preprocessing.baselines.detrend": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-scipy-signal-detrend",
+    "language": "Python",
+    "implementation": "scipy.signal.detrend",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.baselines.iasls": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-pybaselines-baseline-iasls",
+    "language": "Python",
+    "implementation": "pybaselines.Baseline.iasls",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.baselines.imodpoly": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-pybaselines-baseline-imodpoly",
+    "language": "Python",
+    "implementation": "pybaselines.Baseline.imodpoly",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.baselines.modpoly": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-pybaselines-baseline-modpoly",
+    "language": "Python",
+    "implementation": "pybaselines.Baseline.modpoly",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.baselines.rolling_ball": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-scipy-ndimage-grey-opening-scipy-ndimage-uniform-filt",
+    "language": "Python",
+    "implementation": "scipy.ndimage.grey_opening+scipy.ndimage.uniform_filter1d",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.baselines.saps": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-linear-model-paired-transfer",
+    "language": "Python",
+    "implementation": "sklearn.linear_model (paired transfer)",
+    "basis": "analytic-witness",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.baselines.snip": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-pybaselines-baseline-snip",
+    "language": "Python",
+    "implementation": "pybaselines.Baseline.snip",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.derivatives.derivate": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-diff",
+    "language": "Python",
+    "implementation": "numpy.diff",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.derivatives.first_derivative": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-gradient",
+    "language": "Python",
+    "implementation": "numpy.gradient",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.derivatives.norris_williams": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-scipy-ndimage-uniform-filter1d-scipy-ndimage-convolve",
+    "language": "Python",
+    "implementation": "scipy.ndimage.uniform_filter1d+scipy.ndimage.convolve1d",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.derivatives.savitzky_golay": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-scipy-signal-savgol-filter",
+    "language": "Python",
+    "implementation": "scipy.signal.savgol_filter",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.derivatives.second_derivative": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-gradient",
+    "language": "Python",
+    "implementation": "numpy.gradient",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.feature_selection.flexible_pca": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-decomposition-pca",
+    "language": "Python",
+    "implementation": "sklearn.decomposition.PCA",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.feature_selection.flexible_svd": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-decomposition-truncatedsvd",
+    "language": "Python",
+    "implementation": "sklearn.decomposition.TruncatedSVD",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.feature_selection.spectral_encoding": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-spectral-encoding-reference-kind-params",
+    "language": "Python · NumPy / scikit-learn",
+    "implementation": "spectral_encoding_reference(kind, **params)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.orthogonalization.epo": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-linear-model-external-parameter-regression",
+    "language": "Python",
+    "implementation": "sklearn.linear_model (external-parameter regression)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.orthogonalization.osc": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-cross-decomposition-plsregression-linearregre",
+    "language": "Python",
+    "implementation": "sklearn.cross_decomposition.PLSRegression+LinearRegression (OSC)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.resampling.axis_unit_conversion": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-astropy-units-spectral-physical-axis-conversion",
+    "language": "Python",
+    "implementation": "astropy.units.spectral (physical axis conversion)",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.resampling.crop": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-slicing-numpy",
+    "language": "Python",
+    "implementation": "numpy slicing (NumPy)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.resampling.kbins_discretizer": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-preprocessing-kbinsdiscretizer",
+    "language": "Python",
+    "implementation": "sklearn.preprocessing.KBinsDiscretizer",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.resampling.range_discretizer": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-digitize",
+    "language": "Python",
+    "implementation": "numpy.digitize",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.resampling.resample_transformer": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-scipy-interpolate-interp1d-normalized-position",
+    "language": "Python",
+    "implementation": "scipy.interpolate.interp1d (normalized position)",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.resampling.resampler": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-nirs4all-operators-transforms-resampler",
+    "language": "Python",
+    "implementation": "nirs4all.operators.transforms.Resampler",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.scaling.baseline": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-preprocessing-standardscaler",
+    "language": "Python",
+    "implementation": "sklearn.preprocessing.StandardScaler",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.scaling.block_rms": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-linalg-norm-block-rms",
+    "language": "Python",
+    "implementation": "numpy.linalg.norm (block RMS)",
+    "basis": "analytic-witness",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.scaling.log_transform": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-log-fitted-offset",
+    "language": "Python",
+    "implementation": "numpy.log (fitted offset)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.scaling.normalize": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-preprocessing-minmaxscaler",
+    "language": "Python",
+    "implementation": "sklearn.preprocessing.MinMaxScaler",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.scaling.row_l2_normalize": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-preprocessing-normalizer",
+    "language": "Python",
+    "implementation": "sklearn.preprocessing.Normalizer",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.scaling.simple_scale": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-preprocessing-minmaxscaler",
+    "language": "Python",
+    "implementation": "sklearn.preprocessing.MinMaxScaler",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.scaling.standard_scale": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-preprocessing-standardscaler",
+    "language": "Python",
+    "implementation": "sklearn.preprocessing.StandardScaler",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.scatter.area_normalization": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-area-normalization-reference-x-method-axis",
+    "language": "Python · NumPy / SciPy",
+    "implementation": "area_normalization_reference(X, *, method, axis)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.scatter.emsc": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-scipy-linalg-lstsq-emsc",
+    "language": "Python",
+    "implementation": "scipy.linalg.lstsq (EMSC)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.scatter.local_centering": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-mean-paired-local-centering",
+    "language": "Python",
+    "implementation": "numpy.mean (paired local centering)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.scatter.local_snv": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-pad-numpy-lib-stride-tricks-sliding-window-view",
+    "language": "Python",
+    "implementation": "numpy.pad+numpy.lib.stride_tricks.sliding_window_view",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.scatter.localized_msc": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-scipy-linalg-lstsq-windowed-msc",
+    "language": "Python",
+    "implementation": "scipy.linalg.lstsq (windowed MSC)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.scatter.msc": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-scipy-linalg-lstsq-gelsd-msc",
+    "language": "Python",
+    "implementation": "scipy.linalg.lstsq (gelsd, MSC)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.scatter.piecewise_msc": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-scipy-linalg-lstsq-windowed-msc",
+    "language": "Python",
+    "implementation": "scipy.linalg.lstsq (windowed MSC)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.scatter.piecewise_snv": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-split-numpy-mean-numpy-std",
+    "language": "Python",
+    "implementation": "numpy.split+numpy.mean+numpy.std",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.scatter.robust_snv": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-scipy-stats-median-abs-deviation-numpy-median",
+    "language": "Python",
+    "implementation": "scipy.stats.median_abs_deviation+numpy.median",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.scatter.snv": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-mean-numpy-std",
+    "language": "Python",
+    "implementation": "numpy.mean+numpy.std",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.scatter.vsn": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-corrcoef-numpy-average-vsn",
+    "language": "Python",
+    "implementation": "numpy.corrcoef+numpy.average (VSN)",
+    "basis": "analytic-witness",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.scatter.weighted_snv": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-average-weighted-snv",
+    "language": "Python",
+    "implementation": "numpy.average (weighted SNV)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.signal_conversion.fraction_to_percent": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-astropy-units-dimensionless-to-percent",
+    "language": "Python",
+    "implementation": "astropy.units dimensionless to percent",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.signal_conversion.from_absorbance": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-astropy-units-dex-to-dimensionless",
+    "language": "Python",
+    "implementation": "astropy.units dex to dimensionless",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.signal_conversion.from_kubelka_munk": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-inverse-kubelka-munk-equation-numpy",
+    "language": "Python",
+    "implementation": "Inverse Kubelka–Munk equation (NumPy)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.signal_conversion.kubelka_munk": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-kubelka-munk-equation-numpy",
+    "language": "Python",
+    "implementation": "Kubelka–Munk equation (NumPy)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.signal_conversion.percent_to_fraction": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-astropy-units-percent-to-dimensionless",
+    "language": "Python",
+    "implementation": "astropy.units percent to dimensionless",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.signal_conversion.reflectance_from_references": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-preprocessing-minmaxscaler-white-and-dark-ref",
+    "language": "Python",
+    "implementation": "sklearn.preprocessing.MinMaxScaler (white and dark reference rows)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.signal_conversion.splice_correction": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-specdal-operator-jump-correct",
+    "language": "Python",
+    "implementation": "specdal.operator.jump_correct",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.signal_conversion.to_absorbance": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-astropy-units-dimensionless-to-dex-epsilon-floor",
+    "language": "Python",
+    "implementation": "astropy.units dimensionless to dex (epsilon floor)",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "python-astropy-units-dimensionless-to-dex",
+     "language": "Python",
+     "implementation": "astropy.units dimensionless to dex",
+     "match": [
+      "astropy.units dimensionless to dex"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "Stock Astropy Dex uses unfloored transmittance.",
+     "draws": "deterministic"
+    }
+   ]
+  },
+  "preprocessing.smoothing.gaussian": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-scipy-ndimage-gaussian-filter1d",
+    "language": "Python",
+    "implementation": "scipy.ndimage.gaussian_filter1d",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.specialized.fck_static": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-scipy-ndimage-convolve1d-fractional-filter-bank",
+    "language": "Python",
+    "implementation": "scipy.ndimage.convolve1d (fractional filter bank)",
+    "basis": "analytic-witness",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.transfer.direct_standardization": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-linear-model-paired-transfer",
+    "language": "Python",
+    "implementation": "sklearn.linear_model (paired transfer)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.transfer.piecewise_direct_standardization": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-linear-model-paired-transfer",
+    "language": "Python",
+    "implementation": "sklearn.linear_model (paired transfer)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.transfer.robust_direct_standardization": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-linear-model-paired-transfer",
+    "language": "Python",
+    "implementation": "sklearn.linear_model (paired transfer)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.transfer.slope_bias": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-sklearn-linear-model-linearregression-per-channel",
+    "language": "Python",
+    "implementation": "sklearn.linear_model.LinearRegression (per channel)",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.wavelets.haar": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-pywt-dwt",
+    "language": "Python",
+    "implementation": "pywt.dwt",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.wavelets.wavelet": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-pywt-dwt",
+    "language": "Python",
+    "implementation": "pywt.dwt",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.wavelets.wavelet_denoise": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-pywt-wavedec-pywt-threshold-pywt-waverec",
+    "language": "Python",
+    "implementation": "pywt.wavedec+pywt.threshold+pywt.waverec",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.wavelets.wavelet_features": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-pywt-wavedec-scipy-stats-entropy",
+    "language": "Python",
+    "implementation": "pywt.wavedec+scipy.stats.entropy",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.wavelets.wavelet_pca": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-pywt-wavedec-sklearn-decomposition",
+    "language": "Python",
+    "implementation": "pywt.wavedec+sklearn.decomposition",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "preprocessing.wavelets.wavelet_svd": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-pywt-wavedec-sklearn-decomposition",
+    "language": "Python",
+    "implementation": "pywt.wavedec+sklearn.decomposition",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "selection.bipls": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-pls-simpls-fit-backwardplsreference",
+    "language": "R",
+    "implementation": "pls::simpls.fit (_BackwardPlsReference)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-mdatools-bipls",
+     "language": "R",
+     "implementation": "mdatools · bipls",
+     "match": [
+      "mdatools · bipls"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "The stock package uses its own variable-selection policy.",
+     "draws": "deterministic"
+    }
+   ]
+  },
+  "selection.bve": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-pls-simpls-fit-backwardplsreference",
+    "language": "R",
+    "implementation": "pls::simpls.fit (_BackwardPlsReference)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-plsvarsel-bve",
+     "language": "R",
+     "implementation": "plsVarSel · bve",
+     "match": [
+      "plsVarSel · bve"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "The stock package uses its own variable-selection policy.",
+     "draws": "deterministic"
+    }
+   ]
+  },
+  "selection.cars": {
+   "stochastic": true,
+   "primary": {
+    "id": "r-pls-simpls-fit-carspathplsreference",
+    "language": "R",
+    "implementation": "pls::simpls.fit (_CarsPathPlsReference)",
+    "basis": "composed-primitives",
+    "draws": "injection-required"
+   },
+   "secondaries": [
+    {
+     "id": "r-enpls-cars",
+     "language": "R",
+     "implementation": "enpls · cars",
+     "match": [
+      "enpls · cars"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "The stock package uses its own variable-selection policy.",
+     "draws": "injection-required"
+    },
+    {
+     "id": "gnu-octave-libpls-carspls",
+     "language": "GNU Octave",
+     "implementation": "libPLS::carspls",
+     "match": [
+      "libPLS::carspls"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "Octave-bridged libPLS CARS uses simplified competitive elimination, five-fold validation, and MT19937 seed 0. The canonical R pls procedure differs in elimination, validation and random draws.",
+     "draws": "injection-required"
+    },
+    {
+     "id": "r-carsalgo-fit",
+     "language": "R",
+     "implementation": "carsAlgo::fit",
+     "match": [
+      "carsAlgo::fit"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "Stock carsAlgo uses weighted Monte Carlo sampling, a different exponential feature budget and its own kernel-PLS cross-validation folds. Methods uses a coefficient-ranked elimination path with a minim",
+     "draws": "injection-required"
+    }
+   ]
+  },
+  "selection.emcuve": {
+   "stochastic": true,
+   "primary": {
+    "id": "r-pls-simpls-fit-emcuvenoiseplsreference",
+    "language": "R",
+    "implementation": "pls::simpls.fit (_EmcuveNoisePlsReference)",
+    "basis": "composed-primitives",
+    "draws": "injection-required"
+   },
+   "secondaries": [
+    {
+     "id": "r-plsvarsel-emcuve",
+     "language": "R",
+     "implementation": "plsVarSel · emcuve",
+     "match": [
+      "plsVarSel · emcuve"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "The stock package uses its own variable-selection policy.",
+     "draws": "injection-required"
+    }
+   ]
+  },
+  "selection.ga": {
+   "stochastic": true,
+   "primary": {
+    "id": "r-pls-simpls-fit-gapathplsreference",
+    "language": "R",
+    "implementation": "pls::simpls.fit (_GaPathPlsReference)",
+    "basis": "composed-primitives",
+    "draws": "injection-required"
+   },
+   "secondaries": [
+    {
+     "id": "r-plsvarsel-ga",
+     "language": "R",
+     "implementation": "plsVarSel · ga",
+     "match": [
+      "plsVarSel · ga"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "The stock package uses its own variable-selection policy.",
+     "draws": "injection-required"
+    }
+   ]
+  },
+  "selection.interval": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-concatenate-ordered-interval-slices",
+    "language": "Python",
+    "implementation": "numpy.concatenate (ordered interval slices)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "selection.interval_select": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-pls-simpls-fit-fixedwindowplsreference",
+    "language": "R",
+    "implementation": "pls::simpls.fit (_FixedWindowPlsReference)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-mdatools-ipls",
+     "language": "R",
+     "implementation": "mdatools::ipls",
+     "match": [
+      "mdatools::ipls"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "Stock mdatools forward iPLS validates with three Venetian-blinds segments and can return a union of several windows. The canonical R pls procedure scans equal-width windows on contiguous folds and ret",
+     "draws": "deterministic"
+    }
+   ]
+  },
+  "selection.ipw": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-pls-simpls-fit-ipwpathplsreference",
+    "language": "R",
+    "implementation": "pls::simpls.fit (_IpwPathPlsReference)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-plsvarsel-ipw",
+     "language": "R",
+     "implementation": "plsVarSel · ipw",
+     "match": [
+      "plsVarSel · ipw"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "The stock package uses its own variable-selection policy.",
+     "draws": "deterministic"
+    }
+   ]
+  },
+  "selection.irf": {
+   "stochastic": true,
+   "primary": {
+    "id": "r-pls-simpls-fit-irfpathplsreference",
+    "language": "R",
+    "implementation": "pls::simpls.fit (_IrfPathPlsReference)",
+    "basis": "composed-primitives",
+    "draws": "injection-required"
+   },
+   "secondaries": [
+    {
+     "id": "gnu-octave-libpls-irf",
+     "language": "GNU Octave",
+     "implementation": "libPLS::irf",
+     "match": [
+      "libPLS::irf"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "Stock libPLS irf takes the same window width, iteration count and initial interval count, with its own cross-validation and an MT19937 stream seeded from the case seed. The canonical R pls procedure s",
+     "draws": "injection-required"
+    },
+    {
+     "id": "python-auswahl-intervalrandomfrog",
+     "language": "Python",
+     "implementation": "auswahl::IntervalRandomFrog",
+     "match": [
+      "auswahl::IntervalRandomFrog"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "Stock auswahl IntervalRandomFrog takes the same window width, iteration count, initial interval count and interval budget, ranks intervals by selection frequency, and draws its proposals from a NumPy ",
+     "draws": "injection-required"
+    }
+   ]
+  },
+  "selection.iriv": {
+   "stochastic": true,
+   "primary": {
+    "id": "r-pls-simpls-fit-irivpathplsreference",
+    "language": "R",
+    "implementation": "pls::simpls.fit (_IrivPathPlsReference)",
+    "basis": "composed-primitives",
+    "draws": "injection-required"
+   },
+   "secondaries": [
+    {
+     "id": "gnu-octave-libpls-iriv",
+     "language": "GNU Octave",
+     "implementation": "libPLS::iriv",
+     "match": [
+      "libPLS::iriv"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "Stock libPLS IRIV selects latent components by cross-validation and finishes with backward elimination. The canonical R pls procedure uses a fixed component count and a bounded number of refinement ro",
+     "draws": "injection-required"
+    }
+   ]
+  },
+  "selection.pso": {
+   "stochastic": true,
+   "primary": {
+    "id": "r-pls-simpls-fit-psopathplsreference",
+    "language": "R",
+    "implementation": "pls::simpls.fit (_PsoPathPlsReference)",
+    "basis": "composed-primitives",
+    "draws": "injection-required"
+   },
+   "secondaries": [
+    {
+     "id": "python-pyswarms-binarypso",
+     "language": "Python",
+     "implementation": "pyswarms::BinaryPSO",
+     "match": [
+      "pyswarms::BinaryPSO"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "Stock pyswarms BinaryPSO is only the particle optimizer: its ring neighbourhood and velocity update draw from NumPy's global generator seeded with the case seed, and the fitness is harness code (conti",
+     "draws": "injection-required"
+    }
+   ]
+  },
+  "selection.random_frog": {
+   "stochastic": true,
+   "primary": {
+    "id": "r-pls-simpls-fit-randomfrogpathplsreference",
+    "language": "R",
+    "implementation": "pls::simpls.fit (_RandomFrogPathPlsReference)",
+    "basis": "composed-primitives",
+    "draws": "injection-required"
+   },
+   "secondaries": [
+    {
+     "id": "gnu-octave-libpls-randomfrog-pls",
+     "language": "GNU Octave",
+     "implementation": "libPLS::randomfrog_pls",
+     "match": [
+      "libPLS::randomfrog_pls"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "Stock libPLS Random Frog uses Gaussian proposals and its component-selection policy. The canonical R pls procedure uses a bounded proposal size, fixed components and a different random stream.",
+     "draws": "injection-required"
+    },
+    {
+     "id": "python-auswahl-randomfrog",
+     "language": "Python",
+     "implementation": "auswahl::RandomFrog",
+     "match": [
+      "auswahl::RandomFrog"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "Stock auswahl RandomFrog draws its initial subset, proposal sizes and acceptance from a NumPy RandomState seeded with the case seed, scores candidates with three internal cross-validation folds and re",
+     "draws": "injection-required"
+    }
+   ]
+  },
+  "selection.randomization": {
+   "stochastic": true,
+   "primary": {
+    "id": "r-pls-simpls-fit-sharedpermutationplsreference",
+    "language": "R",
+    "implementation": "pls::simpls.fit (_SharedPermutationPlsReference)",
+    "basis": "composed-primitives",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "selection.rep": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-pls-simpls-fit-reppathplsreference",
+    "language": "R",
+    "implementation": "pls::simpls.fit (_RepPathPlsReference)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-plsvarsel-rep",
+     "language": "R",
+     "implementation": "plsVarSel · rep",
+     "match": [
+      "plsVarSel · rep"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "The stock package uses its own variable-selection policy.",
+     "draws": "deterministic"
+    }
+   ]
+  },
+  "selection.scars": {
+   "stochastic": true,
+   "primary": {
+    "id": "r-pls-simpls-fit-scarspathplsreference",
+    "language": "R",
+    "implementation": "pls::simpls.fit (_ScarsPathPlsReference)",
+    "basis": "composed-primitives",
+    "draws": "injection-required"
+   },
+   "secondaries": []
+  },
+  "selection.shaving": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-pls-simpls-fit-shavingplsreference",
+    "language": "R",
+    "implementation": "pls::simpls.fit (_ShavingPlsReference)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-plsvarsel-shaving",
+     "language": "R",
+     "implementation": "plsVarSel · shaving",
+     "match": [
+      "plsVarSel · shaving"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "The stock package uses its own variable-selection policy.",
+     "draws": "deterministic"
+    }
+   ]
+  },
+  "selection.sipls": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-pls-simpls-fit-synergyplsreference",
+    "language": "R",
+    "implementation": "pls::simpls.fit (_SynergyPlsReference)",
+    "basis": "analytic-witness",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "selection.spa": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-pls-simpls-fit-spapathplsreference",
+    "language": "R",
+    "implementation": "pls::simpls.fit (_SpaPathPlsReference)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-plsvarsel-spa",
+     "language": "R",
+     "implementation": "plsVarSel · spa",
+     "match": [
+      "plsVarSel · spa"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "The stock package uses its own variable-selection policy.",
+     "draws": "deterministic"
+    }
+   ]
+  },
+  "selection.st": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-pls-simpls-fit-stthresholdplsreference",
+    "language": "R",
+    "implementation": "pls::simpls.fit (_StThresholdPlsReference)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-plsvarsel-st",
+     "language": "R",
+     "implementation": "plsVarSel · st",
+     "match": [
+      "plsVarSel · st"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "The stock package uses its own variable-selection policy.",
+     "draws": "deterministic"
+    }
+   ]
+  },
+  "selection.stability": {
+   "stochastic": true,
+   "primary": {
+    "id": "r-pls-simpls-fit-stabilityplsreference",
+    "language": "R",
+    "implementation": "pls::simpls.fit (_StabilityPlsReference)",
+    "basis": "composed-primitives",
+    "draws": "injection-required"
+   },
+   "secondaries": [
+    {
+     "id": "r-plsvarsel-stability",
+     "language": "R",
+     "implementation": "plsVarSel · stability",
+     "match": [
+      "plsVarSel · stability"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "The stock package uses its own variable-selection policy.",
+     "draws": "injection-required"
+    }
+   ]
+  },
+  "selection.t2": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-pls-simpls-fit-t2weightplsreference",
+    "language": "R",
+    "implementation": "pls::simpls.fit (_T2WeightPlsReference)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-plsvarsel-t2",
+     "language": "R",
+     "implementation": "plsVarSel · t2",
+     "match": [
+      "plsVarSel · t2"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "The stock package uses its own variable-selection policy.",
+     "draws": "deterministic"
+    }
+   ]
+  },
+  "selection.uve": {
+   "stochastic": true,
+   "primary": {
+    "id": "r-pls-simpls-fit-uvenoiseplsreference",
+    "language": "R",
+    "implementation": "pls::simpls.fit (_UveNoisePlsReference)",
+    "basis": "composed-primitives",
+    "draws": "injection-required"
+   },
+   "secondaries": [
+    {
+     "id": "r-plsvarsel-uve",
+     "language": "R",
+     "implementation": "plsVarSel · uve",
+     "match": [
+      "plsVarSel · uve"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "The stock package uses its own variable-selection policy.",
+     "draws": "injection-required"
+    }
+   ]
+  },
+  "selection.variable_select": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-select-features-x-y-coefficient-sr-or-vip",
+    "language": "R · pls",
+    "implementation": "select_features(X, Y) · coefficient, SR or VIP",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-plsvarsel-variable-select",
+     "language": "R",
+     "implementation": "plsVarSel · variable_select",
+     "match": [
+      "plsVarSel · variable_select"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "The stock package uses its own variable-selection policy.",
+     "draws": "deterministic"
+    }
+   ]
+  },
+  "selection.vip_spa": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-pls-simpls-fit-vipspaplsreference",
+    "language": "R",
+    "implementation": "pls::simpls.fit (_VipSpaPlsReference)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "python-auswahl-vip-spa",
+     "language": "Python",
+     "implementation": "auswahl::VIP_SPA",
+     "match": [
+      "auswahl::VIP_SPA"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "Stock auswahl VIP_SPA masks the columns whose VIP score is not above a hard-coded 0.3 and runs its own successive-projections search over the rest, running its projection chain from every start column",
+     "draws": "deterministic"
+    }
+   ]
+  },
+  "selection.vissa": {
+   "stochastic": true,
+   "primary": {
+    "id": "r-pls-simpls-fit-vissapathplsreference",
+    "language": "R",
+    "implementation": "pls::simpls.fit (_VissaPathPlsReference)",
+    "basis": "composed-primitives",
+    "draws": "injection-required"
+   },
+   "secondaries": [
+    {
+     "id": "python-auswahl-vissa",
+     "language": "Python",
+     "implementation": "auswahl::VISSA",
+     "match": [
+      "auswahl::VISSA"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "Stock auswahl VISSA fixes the number of returned columns, weights binary submodel sampling by selection frequency of the best submodel fraction and stops when its cross-validation score stalls, with N",
+     "draws": "injection-required"
+    }
+   ]
+  },
+  "selection.wvc": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-pls-oscorespls-fit-wvcscoresplsreference",
+    "language": "R",
+    "implementation": "pls::oscorespls.fit (_WvcScoresPlsReference)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-plsvarsel-wvc",
+     "language": "R",
+     "implementation": "plsVarSel · wvc",
+     "match": [
+      "plsVarSel · wvc"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "The stock package uses its own variable-selection policy.",
+     "draws": "deterministic"
+    }
+   ]
+  },
+  "selection.wvc_threshold": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-pls-oscorespls-fit-wvcscoresplsreference",
+    "language": "R",
+    "implementation": "pls::oscorespls.fit (_WvcScoresPlsReference)",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": [
+    {
+     "id": "r-plsvarsel-wvc-threshold",
+     "language": "R",
+     "implementation": "plsVarSel · wvc_threshold",
+     "match": [
+      "plsVarSel · wvc_threshold"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "The stock package uses its own variable-selection policy.",
+     "draws": "deterministic"
+    }
+   ]
+  },
+  "splitters.binned_strat_group_kfold": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-seeded-group-allocation",
+    "language": "Python",
+    "implementation": "NumPy seeded group allocation",
+    "basis": "analytic-witness",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "splitters.kbins_stratified": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-sklearn-kbinsdiscretizer-and-stratifiedshufflesplit",
+    "language": "Python",
+    "implementation": "sklearn KBinsDiscretizer and StratifiedShuffleSplit",
+    "basis": "composed-primitives",
+    "draws": "injection-required"
+   },
+   "secondaries": []
+  },
+  "splitters.kennard_stone": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-prospectr-kenstone-with-canonicalized-initial-pair",
+    "language": "Python",
+    "implementation": "prospectr::kenStone with canonicalized initial pair",
+    "basis": "established-package",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "splitters.kmeans": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-sklearn-kmeans-lloyd-with-shared-starting-centroids",
+    "language": "Python",
+    "implementation": "sklearn KMeans Lloyd with shared starting centroids",
+    "basis": "established-package",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
+  },
+  "splitters.split_splitter": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-twinning-twin-with-shared-starting-row",
+    "language": "Python",
+    "implementation": "twinning::twin with shared starting row",
+    "basis": "authors-code",
+    "draws": "shared-draws",
+    "provenance": "R twinning::twin (Vakayil & Joseph)"
+   },
+   "secondaries": []
+  },
+  "splitters.spxy": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-scipy-cdist-with-independent-greedy-maximin-allocatio",
+    "language": "Python",
+    "implementation": "SciPy cdist with independent greedy maximin allocation",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "splitters.spxy_fold": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-scipy-distances-and-round-robin-maximin",
+    "language": "Python",
+    "implementation": "SciPy distances and round-robin maximin",
+    "basis": "analytic-witness",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "splitters.spxy_g_fold": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-scipy-distances-and-round-robin-maximin-group-represe",
+    "language": "Python",
+    "implementation": "SciPy distances and round-robin maximin group representatives",
+    "basis": "analytic-witness",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "splitters.systematic_circular": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-circular-offset-and-evenly-spaced-ranks",
+    "language": "Python",
+    "implementation": "NumPy circular offset and evenly spaced ranks",
+    "basis": "analytic-witness",
+    "draws": "injection-required"
+   },
+   "secondaries": []
+  },
+  "utilities.finite_column_quantiles": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-finite-only-type-7-quantiles-and-exact-endpoint",
+    "language": "Python",
+    "implementation": "NumPy finite-only Type-7 quantiles and exact endpoints",
+    "basis": "analytic-witness",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "utilities.hotelling_t2": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-svd-and-scipy-stats-f-isf",
+    "language": "Python",
+    "implementation": "NumPy SVD and scipy.stats.f.isf",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "utilities.moments": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-raw-and-centered-cross-products",
+    "language": "Python",
+    "implementation": "NumPy raw and centered cross-products",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "utilities.q_residuals": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-svd-and-jackson-mudholkar-normal-quantile",
+    "language": "Python",
+    "implementation": "NumPy SVD and Jackson–Mudholkar normal quantile",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "utilities.ragged_summary": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-per-series-population-moments-and-endpoint-dura",
+    "language": "Python",
+    "implementation": "NumPy per-series population moments and endpoint durations",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "utilities.signal_type_detector": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-closed-form-score-confidence-and-threshold-equations",
+    "language": "Python",
+    "implementation": "Closed-form score, confidence and threshold equations",
+    "basis": "analytic-witness",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "utilities.sweep": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-fold-local-ridge-systems-and-pooled-held-out-sq",
+    "language": "Python",
+    "implementation": "NumPy fold-local ridge systems and pooled held-out squared errors",
+    "basis": "composed-primitives",
+    "draws": "deterministic"
+   },
+   "secondaries": []
+  },
+  "utilities.transfer_metrics": {
+   "stochastic": true,
+   "primary": {
+    "id": "python-numpy-svd-principal-angles-and-isometric-score-identi",
+    "language": "Python",
+    "implementation": "NumPy SVD principal angles and isometric score identities",
+    "basis": "composed-primitives",
+    "draws": "injection-required"
+   },
+   "secondaries": []
+  }
+ }
+}

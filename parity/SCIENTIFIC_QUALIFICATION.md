@@ -8,6 +8,16 @@ execute during Native qualification. The registry sweep reports fit outputs.
 Predictive RMSE and its held-out sample/target counts appear in the separate
 prediction receipt.
 
+**Reference terminology.** Each method has one primary reference, which gives
+the verdict for portable C++ and the in-n4a SDK run. Other published
+implementations are secondary references with a declared status (equivalent,
+equivalent on a declared domain, known divergence or unqualified) and never
+change the verdict; `parity/reference_model.json` declares both. Older
+receipts and command-line options in this document call secondary references
+"third party" (for example `--third-party`, the `third_party` archive role and
+`third_party_calls`). Those identifiers are kept so sealed receipts still
+verify; they denote secondary references.
+
 ## Full qualification campaign
 
 Pin each participating owner's `main` commit before building the CLI,

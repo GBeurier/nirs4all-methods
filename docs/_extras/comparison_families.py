@@ -117,7 +117,7 @@ def _replay(cell):
                     row["note"] = "The raw call omits the canonical input floor. " + row["note"]
             elif third_party == "pybaselines" and comparison["status"] == "divergence":
                 row.update(referenceCheck="informational", externalWarning=True)
-                row["note"] = "Third-party output differs from the authors’ reference. " + row["note"]
+                row["note"] = "Secondary reference output differs from the authors’ reference. " + row["note"]
             scenario["libraries"].append(row)
         elif direct_native:
             row.update(name="n4m", version=operation["library_version"], symbol=operation["symbol"],

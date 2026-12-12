@@ -2,8 +2,8 @@
 
 Open the [comparison table](https://methods.nirs4all.org/) to search native methods,
 select a scenario and compare implementations. A method opens in one click.
-The expanded table includes the canonical reference, native result, other
-libraries and Methods bindings and build variants. Select a metric to change the
+The expanded table includes the primary reference, native result, secondary
+references and Methods bindings and build variants. Select a metric to change the
 summary column. Each expanded entry links to its method documentation.
 
 The evidence selector identifies the measurement campaign. Historical rows

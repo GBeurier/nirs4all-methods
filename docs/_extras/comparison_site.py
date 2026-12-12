@@ -795,7 +795,7 @@ def configure_comparison(app, docs):
                 row["method"] += card["scores"]["sdk"].get("operator_timed", 0)
                 row["excluded"] += len(detail["timing_gaps"])
                 expected = {
-                    (run["mode"], run["fixture"]) for run in detail["rows"] if run["relation"] == "reference"
+                    (run["mode"], run["fixture"]) for run in detail["rows"] if run["relation"] == "primary"
                 }
                 reported = {
                     (mode, pair["fixture"])
