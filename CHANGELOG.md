@@ -6,8 +6,65 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-12
+
+Methods 1.7.0 changes numerical results for the profiles below. The release
+uses ABI 2.29.0 with the additive EPO and conditional-input symbols
+documented in the [ABI changes log](docs/abi/changes_log.md).
+
+### Added
+
+- EPO from a difference matrix (Roger, Chauchard and Bellon-Maurel 2003),
+  ABI 2.29: `n4m_domain_adaptation_epo_fit_groups`,
+  `n4m_domain_adaptation_epo_fit_differences` and
+  `n4m_domain_adaptation_epo_n_components`; role parameters `n_components` and
+  `differences` (`regression` | `groups`) of
+  `preprocessing.orthogonalization.epo`; Python `EPO.fit(X, groups=...)` and
+  `EPO.fit(X, differences=D)`. N4ME omits parameters declared `elided` at
+  their default, so earlier states import unchanged.
+- Conditional input requirements, ABI 2.29: `n4m_input_condition_v1_t`,
+  `n4m_method_input_condition_count` and `n4m_method_input_condition_v1`, and
+  a `required_when` list per method in `n4m_method_manifest_json`. An optional
+  fit input is required when a parameter resolves to one of the listed
+  values. `preprocessing.orthogonalization.epo` declares `y` required when
+  `differences` is `regression`, so hosts can refuse a missing `y` from the
+  manifest alone. Python reads the rule with `n4m.roles.input_conditions` and
+  `fit_input_requirements()`, which also sets the scikit-learn
+  `target_tags.required` tag.
+  Rust reads it with `MethodInfo::required_when`. The catalog declares it in
+  `estimator.required_inputs_when`.
+
 ### Changed
 
+- `selection.variable_select` and `n4m_feature_selection_variable_select_rank`
+  compute the VIP of Wold on the loading weights W for every solver (a SIMPLS
+  model orthonormalises its projection weights R in component order), as
+  plsVarSel `VIP` and libPLS. SIMPLS models used R itself, with relative
+  errors of 0.06 to 1.45 against plsVarSel. `selection.vip_spa` and the VIP
+  importance of SIMPLS estimators change accordingly.
+- The selectivity ratio is the target projection of Rajalahti et al. (2009):
+  X projected on the normalised regression vector, explained over residual
+  column energy. It reconstructed X from all fitted components, with relative
+  errors of 4e2 to 5e6 against plsVarSel `SR` and libPLS `tp`.
+- `splitters.split_splitter` holds `ceil(test_size * n)` test rows, as
+  scikit-learn `train_test_split`. It took `ceil(n / floor(1 / test_size))`
+  rows, so test sizes 0.34 to 0.5 all gave half of the rows and `1/93` lost a
+  group to rounding. Integer reciprocals `1/r` keep the twinning schedule of R
+  `twinning::twin`; other sizes use balanced groups of `r` or `r - 1` rows.
+- `filters.x_outlier` (`mahalanobis`) uses the sample covariance (`ddof = 1`,
+  R `cov`) and the exact chi-square quantile `qchisq(0.975, p)` as its default
+  cutoff. It used the population covariance and the Wilson–Hilferty
+  approximation (0.96 % low at `p = 1`).
+- EPO applies the Roger et al. projection in training, `transform`, and the
+  regression transform entry points that accept an external parameter for
+  new rows. Groups mode fits with group codes alone. Regression mode requires
+  `y` and uses `external_parameter` as the measured value when provided.
+- `model_selection.mixed_effects` honours `tolerance`: a COBYLA polish started
+  at the TrustBQ optimum stops on the relative change of the objective and of
+  theta. TrustBQ stopped on its own criteria whatever the option. The reference
+  fixture `mixed_effects_reference_v1.json` is regenerated from R lme4 2.0.1
+  (bobyqa) instead of statsmodels 0.14.6, and its tolerances tighten to
+  variance rtol 5e-5 and log-likelihood atol 1e-6.
 - `models.heads.pls_glm` and `n4m_estimators_pls_glm_fit` run the Poisson and
   binomial IRLS fits as R `stats::glm.fit` does under plsRglm: start
   `mu = y + 0.1` (Poisson) or `(y + 0.5) / 2` (binomial), and stop when the
@@ -19,6 +76,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Fixed
 
+- Weighted PLS and ridge PLS honour the X and Y centring and scaling flags.
+  Weighted PLS fits the square-root-weighted rows without re-centring. Ridge
+  PLS fits the ridge-augmented design without re-centring and uses the selected
+  PLS solver.
+- Robust PLS honours the centring and scaling flags and reuses the configured
+  preprocessing across its PRM weighted fits. Median centring and disabled
+  scaling match the default preprocessing of `chemometrics::prm(opt="median")`.
+  Enabled scale flags use column MAD with the R consistency factor. The
+  `scale_x` and `scale_y` defaults become false.
+- Missing-aware NIPALS skips missing predictor entries in the mixOmics-style
+  updates and uses complete-case responses for calibration.
+- Sparse PLS-DA uses an inner SIMPLS solver with the stock `spls` iteration
+  defaults, covering decision scores as well as predicted classes.
+- MB-PLS follows Westerhuis and `multiblock::mbpls` defaults. It centres the
+  blocks, divides each by the square root of its width, and fits all responses
+  jointly.
+- Multi-response PLS extracts converged leading directions for the selected
+  solver, and parity fixtures reproduce those converged limits.
+- Correct the kernel PLS comment and comparison recipe to specify SIMPLS on
+  the centred Gram matrix, with `pls::plsr(method="simpls")` as the reference.
+- The R fit entry points reject unknown fit-input names, including partial
+  names that R would otherwise match.
 - Keep the precision of saturated sigmoid kernel PLS. When the mean Gram entry
   is near +1 or -1, the entries are evaluated relative to that level, for
   example `tanh(z) - 1 = -2 / (1 + exp(2 z))`; kernel centering removes the
