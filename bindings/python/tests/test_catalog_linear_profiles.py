@@ -413,6 +413,28 @@ def test_mahalanobis_filter_matches_covariance_ellipsoid(measure):
         method.get_mask(query[:, :1])
 
 
+@pytest.mark.parametrize("cols", [1, 3, 8])
+def test_mahalanobis_default_cutoff_is_the_exact_chi2_quantile(cols):
+    """Default cutoff sqrt(chi2.ppf(0.975, p)) on the sample covariance (ddof 1).
+
+    Rows at 1 -+ 1e-7 of the cutoff separate the exact quantile from the former
+    Wilson-Hilferty approximation (0.96 % low at p = 1) and ddof 1 from ddof 0.
+    """
+    from scipy.stats import chi2
+
+    rng = np.random.default_rng(29 + cols)
+    train = rng.normal(size=(40, cols)) * np.linspace(1.0, 3.0, cols) + 5.0
+    mean = train.mean(axis=0)
+    precision = np.linalg.inv(np.atleast_2d(np.cov(train, rowvar=False)))
+    cutoff = np.sqrt(chi2.ppf(0.975, cols))
+    factors = np.array([1 - 1e-7, 1 + 1e-7, 1 - 1e-6, 1 + 1e-6, 0.5, 1.5])
+    directions = rng.normal(size=(len(factors), cols))
+    norms = np.sqrt(np.einsum("ni,ij,nj->n", directions, precision, directions))
+    query = mean + directions * (cutoff * factors / norms)[:, None]
+    method = roles.XOutlierFilter(method="mahalanobis").fit(train)
+    np.testing.assert_array_equal(method.get_mask(query), factors <= 1)
+
+
 def test_transfer_metrics_recover_pca_subspace_rotation_and_variance(measure):
     source = np.random.default_rng(42).normal(size=(30, 4)) * [4, 3, 2, 1]
     target = np.ascontiguousarray(source[:, ::-1])

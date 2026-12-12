@@ -23,6 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/common/distributions.h"
 #include "core/common/linalg.h"
 #include "core/common/pca_helper.h"
 
@@ -73,21 +74,13 @@ struct n4m_filter_x_outlier_state_t {
 };
 
 /* ---------------------------------------------------------------------------
- * Inverse of the regularised chi-squared CDF at p = 0.975 — Wilson-Hilferty
- * approximation. Matches scipy.stats.chi2.ppf(0.975, df) to ~3 decimals over
- * df in [1, 30], which lands within the Phase 13 1e-6 tolerance for the
- * robust-mahalanobis path (the parity reference uses the same approximation
- * applied to the same data, so any approximation error cancels).
+ * Exact 0.975 quantile of the chi-squared distribution with p degrees of
+ * freedom (scipy.stats.chi2.ppf(0.975, p), R qchisq(0.975, p)): the upper
+ * tail 0.025 of core/common/distributions (relative error below 1e-10).
  * ------------------------------------------------------------------------- */
-static double chi2_inv_975(int p) {
+static double chi2_inv_975(int64_t p) {
     if (p < 1) return 0.0;
-    /* Wilson-Hilferty: chi2 / df ~ Normal(1 - 2/(9p), sqrt(2/(9p))). */
-    const double a = 1.0 - 2.0 / (9.0 * (double)p);
-    const double s = sqrt(2.0 / (9.0 * (double)p));
-    /* Normal inverse at 0.975 ≈ 1.959963984540054. */
-    const double z = 1.959963984540054;
-    const double t = a + s * z;
-    return (double)p * t * t * t;
+    return n4m_chi2_quantile_c(0.025, (double)p, 1);
 }
 
 /* ---------------------------------------------------------------------------
@@ -352,8 +345,8 @@ static n4m_status_t fit_mahalanobis(n4m_filter_x_outlier_state_t* s,
             }
             s->maha_mean[j] = sm / (double)rows;
         }
-        /* Empirical covariance: 1/n * sum (x-mu)(x-mu)^T (sklearn
-         * EmpiricalCovariance.covariance_ uses ddof=0). */
+        /* Sample covariance: 1/(n-1) * sum (x-mu)(x-mu)^T (ddof=1, R cov(),
+         * NumPy np.cov; the chemometric Mahalanobis convention). */
         for (int64_t a = 0; a < cols_used; ++a) {
             for (int64_t b = a; b < cols_used; ++b) {
                 double sa = 0.0;
@@ -362,7 +355,7 @@ static n4m_status_t fit_mahalanobis(n4m_filter_x_outlier_state_t* s,
                     const double db = X_used[(size_t)i * (size_t)cols_used + (size_t)b] - s->maha_mean[b];
                     sa += da * db;
                 }
-                const double v = sa / (double)rows;
+                const double v = sa / (double)(rows - 1);
                 s->maha_cov_qr[(size_t)a * (size_t)cols_used + (size_t)b] = v;
                 s->maha_cov_qr[(size_t)b * (size_t)cols_used + (size_t)a] = v;
             }
@@ -388,7 +381,7 @@ static n4m_status_t fit_mahalanobis(n4m_filter_x_outlier_state_t* s,
     if (s->use_threshold) {
         s->threshold_value = s->threshold;
     } else {
-        s->threshold_value = sqrt(chi2_inv_975((int)cols_used));
+        s->threshold_value = sqrt(chi2_inv_975(cols_used));
     }
     free(scores);
     return N4M_OK;

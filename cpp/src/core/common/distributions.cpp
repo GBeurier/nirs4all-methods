@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 #include "core/common/distributions.hpp"
+#include "core/common/distributions.h"
 
 #include <algorithm>
 #include <cmath>
@@ -204,3 +205,7 @@ double f_quantile(double tail, double d1, double d2, bool upper) noexcept {
 }
 
 }  // namespace n4m::core::distributions
+
+extern "C" double n4m_chi2_quantile_c(double tail, double df, int upper) {
+    return n4m::core::distributions::chi2_quantile(tail, df, upper != 0);
+}

@@ -33,6 +33,14 @@ parity:
       output: "Exact inlier mask and refusal of wrong-width inputs."
       metric: "Exact mask and SHAPE_MISMATCH status."
       test: "bindings/python/tests/test_catalog_linear_profiles.py:test_mahalanobis_filter_matches_covariance_ellipsoid"
+    - id: "mahalanobis_exact_chi2_cutoff_v1"
+      operation: "get_mask"
+      kind: "independent_reference"
+      reference: "SciPy 1.11.4 chi2.ppf(0.975, p) cutoff on NumPy 1.26.4 sample-covariance (ddof=1) Mahalanobis distances, the R stats::mahalanobis(x, colMeans(x), cov(x)) and qchisq convention."
+      scenario: "Training rows with 1, 3 and 8 columns of unequal spread; query rows at 1 -+ 1e-7, 1 -+ 1e-6, 0.5 and 1.5 times the default cutoff."
+      output: "Exact inlier mask under the default cutoff."
+      metric: "Exact mask."
+      test: "bindings/python/tests/test_catalog_linear_profiles.py:test_mahalanobis_default_cutoff_is_the_exact_chi2_quantile"
 bench:
   bench_id: "filters.x_outlier"
   registry_entry: null
