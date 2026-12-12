@@ -120,9 +120,8 @@ classdef RolePipeline < handle
 
         function value = transformWithInputs(obj, X, aux, featureNames)
             %TRANSFORMWITHINPUTS transform of new rows with their row inputs (ABI 2.28).
-            % aux may hold external_parameter (one value per row of X): the
-            % steps that declare it (EPO) apply it instead of their
-            % calibration-only transform. Other fields are refused natively.
+            % aux may hold external_parameter (one value per row of X).
+            % Regression-mode EPO applies the same fitted projection.
             if nargin < 4, featureNames = {}; end
             value = n4m.n4m_role_pipeline_mex('transform_with_inputs', obj.handle(), X, aux, featureNames);
         end

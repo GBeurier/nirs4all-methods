@@ -44,6 +44,8 @@ int n4m_state_read_i64_array(n4m_state_reader_t* r, int64_t* out, int64_t expect
 /* Reads the length of the next array without consuming it (for ragged
  * states); fails when it exceeds `max_len`. */
 int n4m_state_peek_array_length(n4m_state_reader_t* r, int64_t max_len, int64_t* out);
+/* Bytes left in the payload (to read an optional trailing block). */
+int64_t n4m_state_remaining(const n4m_state_reader_t* r);
 /* Reads an array of exactly `expected` (>= 1) values into a new malloc'd
  * buffer the caller owns (free()). The payload length is checked before
  * allocating. Returns N4M_OK, N4M_ERR_CORRUPT_BUFFER or

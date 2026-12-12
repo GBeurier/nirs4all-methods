@@ -440,6 +440,8 @@ _Static_assert(sizeof(n4m_method_info_v1_t) == 88, "Rust MethodInfoV1Raw size is
 _Static_assert(offsetof(n4m_method_info_v1_t, capabilities) == 32, "Rust MethodInfoV1Raw.capabilities offset is stale relative to the C header");
 _Static_assert(offsetof(n4m_method_info_v1_t, inputs) == 48, "Rust MethodInfoV1Raw.inputs offset is stale relative to the C header");
 _Static_assert(N4M_FIT_INPUT_COUNT == 10, "Rust FIT_INPUT_COUNT is stale relative to the C header");
+_Static_assert(sizeof(n4m_input_condition_v1_t) == 24, "Rust InputConditionV1Raw size is stale relative to the C header");
+_Static_assert(offsetof(n4m_input_condition_v1_t, values) == 16, "Rust InputConditionV1Raw.values offset is stale relative to the C header");
 _Static_assert(sizeof(n4m_param_info_v1_t) == 64, "Rust ParamInfoV1Raw size is stale relative to the C header");
 _Static_assert(offsetof(n4m_param_info_v1_t, recorded) == 56, "Rust ParamInfoV1Raw.recorded offset is stale relative to the C header");
 _Static_assert(offsetof(n4m_param_info_v1_t, default_length) == 24, "Rust ParamInfoV1Raw.default_length offset is stale relative to the C header");
@@ -455,6 +457,8 @@ _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_method_manifest_json, n4m_status_t (*)(
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_method_find, n4m_status_t (*)(const char*, int32_t*)), "n4m_method_find signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_method_info_v1, n4m_status_t (*)(int32_t, n4m_method_info_v1_t*)), "n4m_method_info_v1 signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_method_param_info_v1, n4m_status_t (*)(int32_t, int32_t, n4m_param_info_v1_t*)), "n4m_method_param_info_v1 signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_method_input_condition_count, n4m_status_t (*)(int32_t, int32_t*)), "n4m_method_input_condition_count signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_method_input_condition_v1, n4m_status_t (*)(int32_t, int32_t, n4m_input_condition_v1_t*)), "n4m_method_input_condition_v1 signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_method_param_default_int, n4m_status_t (*)(int32_t, int32_t, int64_t*, int64_t, int64_t*)), "n4m_method_param_default_int signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_method_param_default_double, n4m_status_t (*)(int32_t, int32_t, double*, int64_t, int64_t*)), "n4m_method_param_default_double signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_params_create, n4m_status_t (*)(n4m_context_t*, int32_t, n4m_params_t**)), "n4m_params_create signature drifted");

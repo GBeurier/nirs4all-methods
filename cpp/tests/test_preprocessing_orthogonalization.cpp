@@ -169,13 +169,20 @@ void test_epo_smoke() {
     N4M_TEST_REQUIRE(n4m_domain_adaptation_epo_is_fitted(h, &fitted) == N4M_OK);
     N4M_TEST_REQUIRE(fitted == 1);
 
-    // Transform without d is a pass-through (output == input).
+    // Transform without d removes the regression direction B / ||B||: every
+    // column of Xfit moves with d by +-0.1 identically, so B is proportional
+    // to (1, 1, 1, 1) and the transform keeps only the deviation from the
+    // calibration mean orthogonal to it (here zero: the output is the mean).
     n4m_matrix_view_t Xv = make_rowmajor_view(Xt, 2, 4);
     n4m_matrix_view_t Yv = make_rowmajor_view(Y, 2, 4);
     N4M_TEST_REQUIRE(n4m_domain_adaptation_epo_transform(h, Xv, Yv) == N4M_OK);
+    const double mean[4] = {1.05, 2.05, 3.05, 4.05};
     for (int k = 0; k < 8; ++k) {
-        N4M_TEST_REQUIRE(std::fabs(Y[k] - Xt[k]) < 1e-12);
+        N4M_TEST_REQUIRE(std::fabs(Y[k] - mean[k % 4]) < 1e-12);
     }
+    int32_t k_removed = -1;
+    N4M_TEST_REQUIRE(n4m_domain_adaptation_epo_n_components(h, &k_removed) == N4M_OK);
+    N4M_TEST_REQUIRE(k_removed == 1);
 
     N4M_TEST_REQUIRE(n4m_domain_adaptation_epo_inverse_transform(h, Xv, Yv) == N4M_ERR_UNSUPPORTED);
 
@@ -321,7 +328,45 @@ void verify_epo_parity() {
             }
             assert_close(out, c.expected_output, "epo/" + c.name);
         } else {
-            // _transform path: pass-through (output == input).
+            // _transform path (Methods 1.7): the projection (x - m)(I - p p') + m
+            // with p = B / ||B|| the regression direction (nirs4all SDK EPO
+            // since 1.4.1). The frozen 0.8.x fixture output was the identity;
+            // the expectation is formed here from the fixture inputs.
+            const std::int64_t rows = fx.fit_rows;
+            const std::int64_t cols = fx.fit_cols;
+            const auto at = [cols](std::int64_t i, std::int64_t j) {
+                return static_cast<std::size_t>(i * cols + j);
+            };
+            std::vector<double> m(static_cast<std::size_t>(cols), 0.0);
+            double d_mean = 0.0;
+            if (scale) {
+                for (std::int64_t i = 0; i < rows; ++i) {
+                    for (std::int64_t j = 0; j < cols; ++j) m[j] += fx.fit_input[at(i, j)];
+                    d_mean += d_fit[static_cast<std::size_t>(i)];
+                }
+                for (double& v : m) v /= static_cast<double>(rows);
+                d_mean /= static_cast<double>(rows);
+            }
+            std::vector<double> b(static_cast<std::size_t>(cols), 0.0);
+            double norm = 0.0;
+            for (std::int64_t j = 0; j < cols; ++j) {
+                for (std::int64_t i = 0; i < rows; ++i) {
+                    b[j] += (d_fit[static_cast<std::size_t>(i)] - d_mean) *
+                            (fx.fit_input[at(i, j)] - m[j]);
+                }
+                norm += b[j] * b[j];
+            }
+            norm = std::sqrt(norm);
+            std::vector<double> expected(fx.input.size(), 0.0);
+            for (std::int64_t i = 0; i < fx.rows; ++i) {
+                double score = 0.0;
+                for (std::int64_t j = 0; j < cols; ++j) {
+                    score += (fx.input[at(i, j)] - m[j]) * b[j] / norm;
+                }
+                for (std::int64_t j = 0; j < cols; ++j) {
+                    expected[at(i, j)] = fx.input[at(i, j)] - score * b[j] / norm;
+                }
+            }
             std::vector<double> in = fx.input;
             std::vector<double> out(in.size(), 0.0);
             n4m_matrix_view_t Xv = make_rowmajor_view(in.data(),
@@ -329,8 +374,96 @@ void verify_epo_parity() {
             n4m_matrix_view_t Yv = make_rowmajor_view(out.data(),
                                                        fx.rows, fx.cols);
             N4M_TEST_REQUIRE(n4m_domain_adaptation_epo_transform(h, Xv, Yv) == N4M_OK);
-            assert_close(out, c.expected_output, "epo/" + c.name);
+            assert_close(out, expected, "epo/" + c.name);
         }
+        n4m_domain_adaptation_epo_destroy(h);
+    }
+}
+
+// Roger et al. (2003): 6 samples x 3 external conditions on 5 channels. The
+// external effect spans two fixed directions g1, g2 (exact rank-2 difference
+// matrix), so EPO with k = 2 makes every sample's spectra identical, keeps
+// the part of the chemistry orthogonal to span(g1, g2), is idempotent, and
+// fit_groups equals fit_differences on the same D. Refusals: k beyond the
+// rank bound and a groups state passed to the regression transform entry point.
+void test_epo_groups_roger() {
+    const int samples = 6, levels = 3, cols = 5, rows = samples * levels;
+    const double g1[cols] = {1.0, 0.5, -0.5, 0.0, 0.2};
+    const double g2[cols] = {0.0, 1.0, 1.0, -1.0, 0.3};
+    std::vector<double> X(static_cast<std::size_t>(rows * cols));
+    std::vector<int64_t> groups(static_cast<std::size_t>(rows));
+    for (int s = 0; s < samples; ++s) {
+        for (int l = 0; l < levels; ++l) {
+            const int i = s * levels + l;
+            groups[static_cast<std::size_t>(i)] = 100 - 7 * s;  // arbitrary codes
+            const double t = static_cast<double>(l) - 1.0;
+            for (int j = 0; j < cols; ++j) {
+                const double chem = std::sin(0.7 * s + 1.3 * j) + 0.1 * j;
+                X[static_cast<std::size_t>(i * cols + j)] =
+                    chem + 0.3 * t * g1[j] + 0.05 * (t * t - 2.0 / 3.0) * (1 + s) * g2[j];
+            }
+        }
+    }
+    n4m_matrix_view_t Xv = make_rowmajor_view(X.data(), rows, cols);
+    for (int scale : {0, 1}) {
+        n4m_pp_epo_handle_t* h = nullptr;
+        N4M_TEST_REQUIRE(n4m_domain_adaptation_epo_create(&h, scale) == N4M_OK);
+        N4M_TEST_REQUIRE(n4m_domain_adaptation_epo_fit_groups(h, Xv, groups.data(), rows, 2) ==
+                         N4M_OK);
+        int32_t k = 0;
+        N4M_TEST_REQUIRE(n4m_domain_adaptation_epo_n_components(h, &k) == N4M_OK && k == 2);
+        std::vector<double> out(X.size()), twice(X.size());
+        n4m_matrix_view_t Ov = make_rowmajor_view(out.data(), rows, cols);
+        n4m_matrix_view_t Tv = make_rowmajor_view(twice.data(), rows, cols);
+        N4M_TEST_REQUIRE(n4m_domain_adaptation_epo_transform(h, Xv, Ov) == N4M_OK);
+        N4M_TEST_REQUIRE(n4m_domain_adaptation_epo_transform(h, Ov, Tv) == N4M_OK);
+        for (int s = 0; s < samples; ++s) {
+            for (int l = 1; l < levels; ++l) {
+                for (int j = 0; j < cols; ++j) {
+                    N4M_TEST_REQUIRE(std::fabs(out[static_cast<std::size_t>((s * levels + l) * cols + j)] -
+                                               out[static_cast<std::size_t>((s * levels) * cols + j)]) <
+                                     1e-12);
+                }
+            }
+        }
+        for (std::size_t i = 0; i < out.size(); ++i) {
+            N4M_TEST_REQUIRE(std::fabs(twice[i] - out[i]) < 1e-12);
+        }
+        // fit_differences with D = X - group means gives the same transform.
+        std::vector<double> D(X.size());
+        for (int s = 0; s < samples; ++s) {
+            for (int j = 0; j < cols; ++j) {
+                double mean = 0.0;
+                for (int l = 0; l < levels; ++l) mean += X[static_cast<std::size_t>((s * levels + l) * cols + j)];
+                mean /= levels;
+                for (int l = 0; l < levels; ++l) {
+                    const auto at = static_cast<std::size_t>((s * levels + l) * cols + j);
+                    D[at] = X[at] - mean;
+                }
+            }
+        }
+        n4m_pp_epo_handle_t* h2 = nullptr;
+        N4M_TEST_REQUIRE(n4m_domain_adaptation_epo_create(&h2, scale) == N4M_OK);
+        n4m_matrix_view_t Dv = make_rowmajor_view(D.data(), rows, cols);
+        N4M_TEST_REQUIRE(n4m_domain_adaptation_epo_fit_differences(h2, Xv, Dv, 2) == N4M_OK);
+        N4M_TEST_REQUIRE(n4m_domain_adaptation_epo_transform(h2, Xv, Tv) == N4M_OK);
+        for (std::size_t i = 0; i < out.size(); ++i) {
+            N4M_TEST_REQUIRE(std::fabs(twice[i] - out[i]) < 1e-12);
+        }
+        // k = 3 exceeds the resolved directions of the rank-2 D.
+        N4M_TEST_REQUIRE(n4m_domain_adaptation_epo_fit_differences(h2, Xv, Dv, 3) ==
+                         N4M_ERR_NUMERICAL_FAILURE);
+        // k beyond rows - n_groups (12) or the column count.
+        N4M_TEST_REQUIRE(n4m_domain_adaptation_epo_fit_groups(h2, Xv, groups.data(), rows, 6) ==
+                         N4M_ERR_INVALID_ARGUMENT);
+        N4M_TEST_REQUIRE(n4m_domain_adaptation_epo_fit_groups(h2, Xv, groups.data(), rows - 1, 1) ==
+                         N4M_ERR_SHAPE_MISMATCH);
+        double dvals[3] = {0.0, 1.0, 2.0};
+        n4m_matrix_view_t X3 = make_rowmajor_view(X.data(), 3, cols);
+        n4m_matrix_view_t O3 = make_rowmajor_view(out.data(), 3, cols);
+        N4M_TEST_REQUIRE(n4m_domain_adaptation_epo_transform_with_d(h, X3, dvals, 3, O3) ==
+                         N4M_ERR_UNSUPPORTED);
+        n4m_domain_adaptation_epo_destroy(h2);
         n4m_domain_adaptation_epo_destroy(h);
     }
 }
@@ -429,4 +562,5 @@ void register_preprocessing_orthogonalization_tests(n4m_testing::Runner& r) {
     r.run("pp_epo_smoke",        test_epo_smoke);
     r.run("pp_epo_parity",       verify_epo_parity);
     r.run("pp_epo_refit",        test_epo_refit_replaces_state);
+    r.run("pp_epo_groups_roger", test_epo_groups_roger);
 }

@@ -37,7 +37,7 @@ from .._errors import N4MError, check
 from .._ffi import _method_result_string_vector, lib
 from .._matrix import as_f64_2d, numpy_to_view
 from .._parameter_validation import _validate_snv_role
-from .._types import FitInputsV1, MethodInfoV1, Status
+from .._types import FitInputsV1, InputConditionV1, MethodInfoV1, ParamInfoV1, Status
 
 CAP_TRANSFORM = 1 << 0
 CAP_PREDICT = 1 << 1
@@ -88,7 +88,7 @@ def method_class(method_id: str) -> type[NativeMethod]:
 
 
 def manifest() -> dict[str, Any]:
-    """The native manifest: every method's roles, node kinds, inputs and typed parameters."""
+    """The native manifest: roles, node kinds, inputs, ``required_when`` and typed parameters."""
     import json
 
     size = ctypes.c_size_t()
@@ -111,6 +111,65 @@ def method_info(method_id: str) -> MethodInfoV1:
     return info
 
 
+def input_conditions(method_id: str) -> list[dict[str, Any]]:
+    """Conditional input requirements of ``method_id``.
+
+    Each entry names a fit input that the method declares optional, the
+    parameter it depends on and the parameter values that make it required:
+    ``{"input": "y", "parameter": "differences", "values": ("regression",)}``.
+    Enum values are choice labels, bools ``True``/``False``.
+    """
+    return [{k: c[k] for k in ("input", "parameter", "values")} for c in _conditions(method_id)]
+
+
+def _conditions(method_id: str) -> list[dict[str, Any]]:
+    index = ctypes.c_int32()
+    check(
+        lib.n4m_method_find(method_id.encode(), ctypes.byref(index)),
+        f"unknown method {method_id!r}",
+    )
+    count = ctypes.c_int32()
+    check(
+        lib.n4m_method_input_condition_count(index, ctypes.byref(count)),
+        "n4m_method_input_condition_count",
+    )
+    result = []
+    for k in range(count.value):
+        cond = InputConditionV1()
+        cond.struct_size = ctypes.sizeof(InputConditionV1)
+        check(
+            lib.n4m_method_input_condition_v1(index, k, ctypes.addressof(cond)),
+            "n4m_method_input_condition_v1",
+        )
+        param = ParamInfoV1()
+        param.struct_size = ctypes.sizeof(ParamInfoV1)
+        check(
+            lib.n4m_method_param_info_v1(index, cond.param, ctypes.addressof(param)),
+            "n4m_method_param_info_v1",
+        )
+        codes = tuple(int(cond.values[i]) for i in range(cond.n_values))
+        if param.type == _PARAM_ENUM:
+            choices = tuple(param.choices[i].decode() for i in range(param.n_choices))
+            values: tuple[Any, ...] = tuple(choices[c] for c in codes)
+        else:
+            choices = ()
+            values = tuple(bool(c) for c in codes) if param.type == _PARAM_BOOL else codes
+        result.append(
+            {
+                "input": _FIT_INPUT_NAMES[cond.input],
+                "parameter": param.name.decode(),
+                "values": values,
+                "codes": codes,
+                "choices": choices,
+                "method_index": index.value,
+                "param_index": cond.param,
+            }
+        )
+    return result
+
+
+_PARAM_BOOL = 3
+_PARAM_ENUM = 4
 _INT64_MIN = -(2**63)
 _INT64_MAX = 2**63 - 1
 
@@ -355,9 +414,41 @@ class NativeMethod(BaseEstimator):
         info = method_info(cls._method_id)
         return {name: levels[info.inputs[i]] for i, name in enumerate(_FIT_INPUT_NAMES)}
 
+    def fit_input_requirements(self) -> dict[str, str]:
+        """:meth:`input_requirements` for this instance's parameter values.
+
+        An optional input becomes "required" when a conditional requirement
+        of the manifest (:func:`input_conditions`) holds for the parameter
+        value set on the instance, or its default when it is unset.
+        """
+        levels = self.input_requirements()
+        for cond in _conditions(self._method_id):
+            if levels[cond["input"]] == "required":
+                continue
+            value = getattr(self, cond["parameter"], None)
+            if value is None:
+                code = ctypes.c_int64()
+                count = ctypes.c_int64()
+                check(
+                    lib.n4m_method_param_default_int(
+                        cond["method_index"], cond["param_index"], ctypes.byref(code), 1,
+                        ctypes.byref(count),
+                    ),
+                    "n4m_method_param_default_int",
+                )
+                current: Any = code.value
+            elif cond["choices"]:
+                choices = cond["choices"]
+                current = choices.index(value) if value in choices else None
+            else:
+                current = int(value)
+            if current in cond["codes"]:
+                levels[cond["input"]] = "required"
+        return levels
+
     def __sklearn_tags__(self):
         tags = super().__sklearn_tags__()
-        tags.target_tags.required = self.input_requirements()["y"] == "required"
+        tags.target_tags.required = self.fit_input_requirements()["y"] == "required"
         return tags
 
     # -- construction -------------------------------------------------------

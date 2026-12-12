@@ -1313,6 +1313,35 @@ def test_public_class_lookup_token_and_tags():
     assert roles.PLSLDA.input_requirements()["labels"] == "required"
 
 
+def test_conditional_input_requirements_from_the_manifest():
+    """EPO's y is optional in the manifest and required in regression mode."""
+    from sklearn.utils import get_tags
+
+    rule = {"input": "y", "parameter": "differences", "values": ("regression",)}
+    assert roles.input_conditions("preprocessing.orthogonalization.epo") == [rule]
+    assert roles.input_conditions("preprocessing.scatter.snv") == []
+    entries = {m["method_id"]: m for m in roles.manifest()["methods"]}
+    epo = entries["preprocessing.orthogonalization.epo"]
+    assert epo["inputs"]["y"] == "optional"
+    assert epo["required_when"] == [{**rule, "values": ["regression"]}]
+    assert all(m["required_when"] == [] for k, m in entries.items() if k != epo["method_id"])
+
+    assert roles.EPO.input_requirements()["y"] == "optional"
+    assert roles.EPO().fit_input_requirements()["y"] == "required"
+    assert roles.EPO(differences="regression").fit_input_requirements()["y"] == "required"
+    assert roles.EPO(differences="groups").fit_input_requirements()["y"] == "optional"
+    assert get_tags(roles.EPO()).target_tags.required
+    assert not get_tags(roles.EPO(differences="groups")).target_tags.required
+    assert roles.CPPLS().fit_input_requirements()["y"] == "required"
+
+    # The core applies the same rule.
+    rng = np.random.default_rng(3)
+    x = rng.normal(size=(12, 6))
+    with pytest.raises(N4MError, match="missing required fit input 'y'"):
+        roles.EPO().fit(x)
+    roles.EPO(differences="groups").fit(x, groups=np.arange(12) % 3)
+
+
 # Procedures -----------------------------------------------------------------
 
 SPLITTERS = [c for c in ALL if issubclass(c, roles.NativeSplitter)]

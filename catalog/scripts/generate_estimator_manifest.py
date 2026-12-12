@@ -136,6 +136,11 @@ def parse_param(method_id: str, raw: dict[str, Any]) -> dict[str, Any]:
         raise ManifestError(
             f"{method_id}.{name}: an optional param is a scalar with the default the core uses when unset"
         )
+    # N4ME also omits an elided int or enum at its default: a parameter added
+    # after the method's first release, so earlier states import unchanged.
+    elided = flag(method_id, name, raw, "elided")
+    if elided and (default is None or len(default) != 1 or ptype not in ("int", "enum")):
+        raise ManifestError(f"{method_id}.{name}: an elided param is an int or enum with a default")
     return {
         "name": name,
         "type": ptype,
@@ -145,7 +150,44 @@ def parse_param(method_id: str, raw: dict[str, Any]) -> dict[str, Any]:
         "choices": choices,
         "optional": optional,
         "recorded": flag(method_id, name, raw, "recorded"),
+        "elided": elided,
     }
+
+
+def parse_condition(
+    method_id: str, raw: Any, inputs: dict[str, Any], params: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """`required_inputs_when` entry: an optional input required for given values."""
+    if not isinstance(raw, dict) or set(raw) != {"input", "parameter", "values"}:
+        raise ManifestError(
+            f"{method_id}: required_inputs_when entries need input, parameter and values"
+        )
+    name = str(raw["input"])
+    if str(inputs.get(name)) != "optional":
+        raise ManifestError(f"{method_id}: conditional input {name!r} must be optional")
+    index = next((i for i, p in enumerate(params) if p["name"] == raw["parameter"]), None)
+    if index is None or params[index]["type"] not in ("int", "bool", "enum"):
+        raise ManifestError(
+            f"{method_id}: condition parameter {raw['parameter']!r} must be a declared "
+            "int, bool or enum"
+        )
+    param = params[index]
+    labels = inline_list(raw["values"])
+    values = []
+    for label in labels:
+        if param["type"] == "enum" and label in param["choices"]:
+            values.append(param["choices"].index(label))
+        elif param["type"] == "bool" and label in ("true", "false"):
+            values.append(1 if label == "true" else 0)
+        elif param["type"] == "int" and label.lstrip("-").isdigit():
+            values.append(int(label))
+        else:
+            raise ManifestError(
+                f"{method_id}: invalid condition value {label!r} for {param['name']!r}"
+            )
+    if not values or len(set(values)) != len(values):
+        raise ManifestError(f"{method_id}: condition values must be distinct and non-empty")
+    return {"input": INPUTS.index(name), "param": index, "values": values}
 
 
 def flag(method_id: str, name: str, raw: dict[str, Any], key: str) -> bool:
@@ -189,6 +231,10 @@ def load_specs() -> list[dict[str, Any]]:
         names = [p["name"] for p in params]
         if len(names) != len(set(names)):
             raise ManifestError(f"{method_id}: duplicate parameter names")
+        conditions = [
+            parse_condition(method_id, raw, inputs, params)
+            for raw in (block.get("required_inputs_when") or [])
+        ]
         specs.append(
             {
                 "method_id": method_id,
@@ -199,6 +245,7 @@ def load_specs() -> list[dict[str, Any]]:
                 "state": str(block.get("state", "")),
                 "inputs": {k: str(v) for k, v in inputs.items()},
                 "params": params,
+                "conditions": conditions,
             }
         )
     return specs
@@ -283,7 +330,19 @@ def render(specs: list[dict[str, Any]]) -> str:
                     f"    {{{c_string(p['name'])}, {PARAM_TYPES[p['type']]}, {'true' if d is not None else 'false'}, "
                     f"{d_int}, {d_dbl}, {len(d) if d is not None else 0}, {c_double(p['min'])}, "
                     f"{c_double(p['max'])}, {choices}, {len(p['choices'])}, "
-                    f"{'true' if p['optional'] else 'false'}, {'true' if p['recorded'] else 'false'}}},"
+                    f"{'true' if p['optional'] else 'false'}, {'true' if p['recorded'] else 'false'}"
+                    f"{', true' if p['elided'] else ''}}},"
+                )
+            out.append("};")
+        if s["conditions"]:
+            for k, c in enumerate(s["conditions"]):
+                vals = ", ".join(str(v) for v in c["values"])
+                out.append(f"const std::int64_t kConditionValues_{ident}_{k}[] = {{{vals}}};")
+            out.append(f"const InputCondition kConditions_{ident}[] = {{")
+            for k, c in enumerate(s["conditions"]):
+                out.append(
+                    f"    {{{c['input']}, {c['param']}, kConditionValues_{ident}_{k}, "
+                    f"{len(c['values'])}}},"
                 )
             out.append("};")
     out.append("")
@@ -300,6 +359,8 @@ def render(specs: list[dict[str, Any]]) -> str:
             if s["kind"] == "estimator"
             else f"nullptr, &run_{s['adapter']}"
         )
+        if s["conditions"]:
+            entry += f", kConditions_{ident}, {len(s['conditions'])}"
         out.append(
             f"    {{{c_string(s['method_id'])}, {c_string(s['fq_name'])}, {KINDS[s['kind']]}, {roles}, "
             f"{params}, {len(s['params'])}, {{{inputs}}}, {c_string(s['state'])}, {entry}}},"

@@ -1630,8 +1630,17 @@ const ParamSpec kParams_preprocessing_feature_selection_spectral_encoding[] = {
     {"tol", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_preprocessing_feature_selection_spectral_encoding_tol, 1, 0.0, 1.0, nullptr, 0, false, false},
 };
 const std::int64_t kDefault_preprocessing_orthogonalization_epo_scale[] = {1};
+const std::int64_t kDefault_preprocessing_orthogonalization_epo_n_components[] = {1};
+const std::int64_t kDefault_preprocessing_orthogonalization_epo_differences[] = {0};
+const char* const kChoices_preprocessing_orthogonalization_epo_differences[] = {"regression", "groups"};
 const ParamSpec kParams_preprocessing_orthogonalization_epo[] = {
     {"scale", N4M_METHOD_PARAM_BOOL, true, kDefault_preprocessing_orthogonalization_epo_scale, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_orthogonalization_epo_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false, true},
+    {"differences", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_orthogonalization_epo_differences, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_orthogonalization_epo_differences, 2, false, false, true},
+};
+const std::int64_t kConditionValues_preprocessing_orthogonalization_epo_0[] = {0};
+const InputCondition kConditions_preprocessing_orthogonalization_epo[] = {
+    {0, 2, kConditionValues_preprocessing_orthogonalization_epo_0, 1},
 };
 const std::int64_t kDefault_preprocessing_orthogonalization_osc_n_components[] = {1};
 const std::int64_t kDefault_preprocessing_orthogonalization_osc_scale[] = {1};
@@ -2529,7 +2538,7 @@ const MethodSpec kMethods[] = {
     {"preprocessing.feature_selection.flexible_pca", "n4m.decomposition.flexible_pca", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_feature_selection_flexible_pca, 1, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "components", &make_tr_flexible_pca, nullptr},
     {"preprocessing.feature_selection.flexible_svd", "n4m.decomposition.flexible_svd", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_feature_selection_flexible_svd, 1, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "components", &make_tr_flexible_svd, nullptr},
     {"preprocessing.feature_selection.spectral_encoding", "n4m.decomposition.spectral_encoding", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_feature_selection_spectral_encoding, 8, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "spectral_encoding", &make_tr_spectral_encoding, nullptr},
-    {"preprocessing.orthogonalization.epo", "n4m.domain_adaptation.orthogonalization.epo", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_orthogonalization_epo, 1, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "epo", &make_tr_epo, nullptr},
+    {"preprocessing.orthogonalization.epo", "n4m.domain_adaptation.orthogonalization.epo", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_orthogonalization_epo, 3, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "epo", &make_tr_epo, nullptr, kConditions_preprocessing_orthogonalization_epo, 1},
     {"preprocessing.orthogonalization.osc", "n4m.transform.orthogonalization.osc", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_orthogonalization_osc, 2, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "orthogonal_components", &make_tr_osc, nullptr},
     {"preprocessing.resampling.axis_unit_conversion", "n4m.transform.resampling.axis_unit_conversion", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_resampling_axis_unit_conversion, 3, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "source_axis", &make_tr_axis_unit_conversion, nullptr},
     {"preprocessing.resampling.crop", "n4m.transform.resampling.crop", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_resampling_crop, 2, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_crop, nullptr},

@@ -172,6 +172,8 @@ macro_rules! n4m_symbols {
             n4m_method_find(method_id: *const c_char, out_index: *mut i32) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_method_info_v1(index: i32, out: *mut MethodInfoV1Raw) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_method_param_info_v1(index: i32, param: i32, out: *mut ParamInfoV1Raw) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_method_input_condition_count(index: i32, out_count: *mut i32) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_method_input_condition_v1(index: i32, condition: i32, out: *mut InputConditionV1Raw) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_method_param_default_int(index: i32, param: i32, out: *mut i64, capacity: i64, out_count: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_method_param_default_double(index: i32, param: i32, out: *mut f64, capacity: i64, out_count: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_params_create(ctx: *mut ContextRaw, method_index: i32, out: *mut *mut ParamsRaw) -> i32 => RUNTIME_UNAVAILABLE;

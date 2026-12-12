@@ -495,8 +495,7 @@ fn external_parameter_reaches_epo_and_the_encoder_role_scores_like_the_standalon
             None,
         )
         .unwrap();
-    assert_ne!(with_d, measured.transform(&ctx, test.view(), None).unwrap());
-    // Without the external parameter: the calibration-only transform.
+    assert_eq!(with_d, measured.transform(&ctx, test.view(), None).unwrap());
     assert_eq!(
         measured
             .transform_with_inputs(&ctx, &FitInputs::new(test.view()), None)

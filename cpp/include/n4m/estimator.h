@@ -150,10 +150,28 @@ typedef struct n4m_param_info_v1_t {
                                      refuses a contradicting value */
 } n4m_param_info_v1_t;
 
+/* ABI 2.29. A conditional input requirement: fit input `input`, declared
+ * N4M_INPUT_OPTIONAL in n4m_method_info_v1_t.inputs, is required when the
+ * resolved value of parameter `param` (explicit or default, read as
+ * n4m_params_get_int reads it: ENUM choice index, BOOL 0/1, INT) is one of
+ * `values`. Hosts evaluate these declarations with the parameter values to
+ * refuse a missing input before fitting; n4m_estimator_fit and the role
+ * pipelines apply the same rule. Example: preprocessing.orthogonalization.epo
+ * requires y when differences = "regression". */
+typedef struct n4m_input_condition_v1_t {
+    uint32_t struct_size;
+    int32_t input;                /* n4m_fit_input_t */
+    int32_t param;                /* parameter index (n4m_method_param_info_v1) */
+    int32_t n_values;
+    const int64_t* values;        /* library-owned static storage */
+} n4m_input_condition_v1_t;
+
 N4M_API n4m_status_t n4m_method_count(int32_t* out_count);
 /* The whole manifest as JSON (UTF-8, no NUL): per method its id, kind,
  * roles, DAG-ML node kinds, capabilities, fit inputs and typed parameters
- * with defaults (NaN written as null). With out == NULL only *out_size is
+ * with defaults (NaN written as null), and (ABI 2.29) "required_when": the
+ * conditional input requirements as {"input", "parameter", "values"} with
+ * enum choices as labels and bools as true/false. With out == NULL only *out_size is
  * set; otherwise capacity must be at least that size. */
 N4M_API n4m_status_t n4m_method_manifest_json(char* out, size_t capacity, size_t* out_size);
 /* N4M_ERR_INVALID_ARGUMENT when the id is unknown; *out_index is then -1. */
@@ -161,6 +179,12 @@ N4M_API n4m_status_t n4m_method_find(const char* method_id, int32_t* out_index);
 N4M_API n4m_status_t n4m_method_info_v1(int32_t index, n4m_method_info_v1_t* out);
 N4M_API n4m_status_t n4m_method_param_info_v1(int32_t index, int32_t param,
                                               n4m_param_info_v1_t* out);
+/* ABI 2.29. Number of conditional input requirements of a method, and each
+ * one by position (N4M_ERR_INVALID_ARGUMENT for an unknown method or
+ * position). */
+N4M_API n4m_status_t n4m_method_input_condition_count(int32_t index, int32_t* out_count);
+N4M_API n4m_status_t n4m_method_input_condition_v1(int32_t index, int32_t condition,
+                                                   n4m_input_condition_v1_t* out);
 /* Default values of a parameter. INT/BOOL/ENUM/INT_ARRAY defaults are read
  * with the _int variant (ENUM as a choice index), DOUBLE/DOUBLE_ARRAY with
  * the _double variant. out=NULL,capacity=0 queries *out_count. */
@@ -441,10 +465,9 @@ N4M_API n4m_status_t n4m_estimator_contains_training_rows(const n4m_estimator_t*
  * 256 MiB), and payloads whose parameters contradict their state: a
  * parameter the state records (its value, or a dimension it fixes, such as
  * n_components against the stored loadings) must equal what the state
- * implies. Payloads store every parameter resolved, except an optional enum
- * at its default, which they omit and import restores (ABI 2.26; such a
- * payload is the one a writer of the same header ABI without that parameter
- * produced); import refuses a payload that omits any other parameter. */
+ * implies. Payloads omit optional enums and parameters declared elided at
+ * their defaults. Import restores those defaults and refuses a payload
+ * that omits any other parameter. */
 N4M_API n4m_status_t n4m_context_set_max_state_bytes(n4m_context_t* ctx, uint64_t max_bytes);
 
 N4M_API n4m_status_t n4m_estimator_export_size(n4m_context_t* ctx, const n4m_estimator_t* est,
@@ -468,7 +491,8 @@ N4M_API n4m_status_t n4m_estimator_import_from_buffer(n4m_context_t* ctx, const 
  * position gives it (PLS is a transformer inside, a regressor last).
  *
  * Fit routing (n4m_fit_inputs_v1_t of the whole pipeline):
- *   - Y reaches every step whose manifest requires y, with all its columns.
+ *   - Y reaches every step whose manifest requires y for its parameter values,
+ *     with all its columns.
  *     Without Y, the non-terminal steps that require y receive the class
  *     labels as one double column (classification recipes).
  *   - labels, sample_weight, groups, fold_ids and external_parameter reach
@@ -627,19 +651,18 @@ N4M_API n4m_status_t n4m_role_pipeline_classes(const n4m_role_pipeline_t* pipeli
 N4M_API n4m_status_t n4m_role_pipeline_input_affine_coefficients_v1(
     n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline, double* coefficients,
     int64_t coefficients_size, double* intercept, int64_t intercept_size);
-/* ABI 2.28. transform for row inputs that a fitted step needs again for new
+/* ABI 2.28. Transform with optional row inputs for new
  * rows. inputs->X holds the new rows; the only other input accepted is
  * external_parameter (finite, one per row of X), which reaches every
- * transformer whose manifest declares it, in place of its calibration-only
- * transform: preprocessing.orthogonalization.epo then applies
- * X - (d - mean_d) B with the measured d of each new row. Refusals:
+ * transformer whose manifest declares it. Regression-mode EPO applies the
+ * same fitted projection with or without external_parameter. Refusals:
  * N4M_ERR_INVALID_ARGUMENT naming any other given input ("is not a
  * transform input") or an external_parameter that no transformer declares;
  * N4M_ERR_SHAPE_MISMATCH for a length other than X->rows; otherwise as
  * n4m_role_pipeline_transform (same output shape). Without row inputs it
  * equals n4m_role_pipeline_transform. A pipeline fit routes
  * external_parameter to the fit of the steps that declare it, and passes
- * the calibration-only transform of the training rows to the next step, as
+ * the fitted transform of the training rows to the next step, as
  * transform and predict do for new rows. */
 N4M_API n4m_status_t n4m_role_pipeline_transform_with_inputs(n4m_context_t* ctx,
                                                              const n4m_role_pipeline_t* pipeline,

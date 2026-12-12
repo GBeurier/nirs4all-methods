@@ -42,6 +42,20 @@ struct ParamSpec {
     // The fitted state records this parameter (its value, or a dimension it
     // fixes): N4ME import refuses a payload whose value contradicts the state.
     bool recorded;
+    // An int or enum added after the method's first release: N4ME omits it at
+    // its default, so states written before it existed import with that
+    // default and keep their bytes on re-export (Params::elided).
+    bool elided = false;
+};
+
+// An optional fit input that becomes required when a parameter's resolved
+// value (read as an integer: enum choice index, bool 0/1, int) is one of
+// `values` (n4m_method_input_condition_v1).
+struct InputCondition {
+    std::int32_t input;  // n4m_fit_input_t
+    std::int32_t param;  // index into MethodSpec::params
+    const std::int64_t* values;
+    std::int32_t n_values;
 };
 
 class Adapter;
@@ -64,6 +78,8 @@ struct MethodSpec {
     const char* state_format;
     AdapterFactory factory;  // estimators
     ProcedureRunner run;     // procedures
+    const InputCondition* conditions = nullptr;
+    std::int32_t n_conditions = 0;
 };
 
 // Registry over the generated table.
@@ -100,6 +116,10 @@ class Params {
     std::int64_t get_int(const char* name) const;
     double get_double(const char* name) const;
     bool get_bool(const char* name) const { return get_int(name) != 0; }
+    // The input is required unconditionally or by a condition its resolved
+    // parameter values meet.
+    bool input_required(std::int32_t input) const;
+    bool requires_y() const { return input_required(N4M_FIT_INPUT_Y); }
     std::vector<std::int64_t> get_ints(const char* name) const;
     std::vector<double> get_doubles(const char* name) const;
 

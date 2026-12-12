@@ -8,6 +8,11 @@ same native implementation. A direct C procedure can also appear in the catalog.
 ## Fit and reuse a model
 
 1. Read the estimator manifest to choose a method and check its roles and input requirements.
+   An input listed as optional can be required for some parameter values: the
+   manifest's `required_when` entries (`n4m_method_input_condition_v1`) name
+   the input, the parameter and the values that require it. For example,
+   `preprocessing.orthogonalization.epo` requires `y` when `differences` is
+   `regression` (its default) and not in `groups` mode.
 2. Create the estimator with `n4m_estimator_create` and fit it with
    `n4m_estimator_fit`. Supply the required targets and fit only on training rows.
 3. Apply a supported operation to new sample rows. A failed refit preserves the

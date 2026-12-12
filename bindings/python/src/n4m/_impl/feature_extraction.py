@@ -65,13 +65,23 @@ class OSC(StatefulOperator):
 
 
 class EPO(StatefulOperator):
-    """External Parameter Orthogonalisation."""
+    """External Parameter Orthogonalisation (Roger et al. 2003).
+
+    ``transform`` removes the ``n_components`` leading principal directions of
+    a difference matrix D from every row; new rows need no external parameter.
+    ``fit(X, groups=...)`` builds D from rows of the same sample under several
+    external conditions (X minus its group means), ``fit(X, differences=D)``
+    takes D directly (rows of difference spectra); ``fit(X, d)`` uses the
+    single regression direction of X on the measured parameter ``d``
+    (``n_components`` must then be 1).
+    """
 
     _C_PREFIX = "n4m_domain_adaptation_epo"
 
-    def __init__(self, scale: bool = True):
+    def __init__(self, scale: bool = True, n_components: int = 1):
         super().__init__()
         self.scale = bool(scale)
+        self.n_components = int(n_components)
 
     def _create_handle(self):
         h = ctypes.c_void_p()
@@ -81,10 +91,41 @@ class EPO(StatefulOperator):
         )
         return h
 
-    def fit(self, X, d=None):  # noqa: D401
-        if d is None:
-            raise ValueError("EPO.fit requires d")
+    def fit(self, X, d=None, *, groups=None, differences=None):  # noqa: D401
         X = as_f64_2d(X)
+        if differences is not None:
+            D = as_f64_2d(differences)
+            check(
+                lib.n4m_domain_adaptation_epo_fit_differences(
+                    self._ensure_handle(),
+                    numpy_to_view(X),
+                    numpy_to_view(D),
+                    ctypes.c_int32(self.n_components),
+                ),
+                "n4m_domain_adaptation_epo_fit_differences",
+            )
+            self._fitted = True
+            return self
+        if groups is not None:
+            g_arr = np.ascontiguousarray(np.asarray(groups, dtype=np.int64).ravel())
+            check(
+                lib.n4m_domain_adaptation_epo_fit_groups(
+                    self._ensure_handle(),
+                    numpy_to_view(X),
+                    g_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_int64)),
+                    ctypes.c_int64(g_arr.size),
+                    ctypes.c_int32(self.n_components),
+                ),
+                "n4m_domain_adaptation_epo_fit_groups",
+            )
+            self._fitted = True
+            return self
+        if d is None:
+            raise ValueError("EPO.fit requires d, groups or differences")
+        if self.n_components != 1:
+            raise ValueError(
+                "the regression difference of d has one direction: n_components must be 1"
+            )
         d_arr = _as_f64_1d(d, "d")
         check(
             lib.n4m_domain_adaptation_epo_fit(
@@ -98,16 +139,14 @@ class EPO(StatefulOperator):
         self._fitted = True
         return self
 
-    def fit_transform(self, X, d=None) -> np.ndarray:
-        """Fit and apply the EPO projection using the external parameter ``d``."""
-        if d is None:
-            raise ValueError("EPO.fit_transform requires d")
+    def fit_transform(self, X, d=None, *, groups=None, differences=None) -> np.ndarray:
+        """Fit, then apply the EPO projection to the same rows."""
         X_arr = as_f64_2d(X)
-        d_arr = _as_f64_1d(d, "d")
-        return self.fit(X_arr, d_arr).transform_with_d(X_arr, d_arr)
+        fitted = self.fit(X_arr, d, groups=groups, differences=differences)
+        return fitted.transform(X_arr)
 
     def transform_with_d(self, X, d) -> np.ndarray:
-        """Apply the fitted EPO projection when ``d`` is available."""
+        """Apply the fitted regression projection, accepting one ``d`` per row."""
         if not self._fitted:
             raise RuntimeError("EPO must be fitted before transform_with_d")
         X_arr = as_f64_2d(X)

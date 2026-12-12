@@ -534,7 +534,7 @@ def test_composite_filter_with_one_kernel_is_that_kernel():
 
 
 def test_external_parameter_reaches_epo_at_fit_and_transform():
-    """ABI 2.28: EPO fitted on the measured d of each row, applied with the d of new rows."""
+    """EPO fits with the measured d and projects with or without new values of d."""
     from n4m.domain_adaptation.orthogonalization import EPO
 
     rng = np.random.default_rng(7)
@@ -546,9 +546,8 @@ def test_external_parameter_reaches_epo_at_fit_and_transform():
         ).fit(X, y, external_parameter=d)
         reference = EPO(scale=scale).fit(X, d)
         np.testing.assert_array_equal(
-            pipe.transform(Xn, external_parameter=dn), reference.transform_with_d(Xn, dn)
+            pipe.transform(Xn, external_parameter=dn), pipe.transform(Xn)
         )
-        # Without the new rows' d: the calibration-only transform, unchanged.
         np.testing.assert_array_equal(pipe.transform(Xn), reference.transform(Xn))
         with pytest.raises(ValueError, match="external_parameter"):
             pipe.transform(Xn, external_parameter=dn[:4])

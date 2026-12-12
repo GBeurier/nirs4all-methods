@@ -8,7 +8,26 @@
 extern "C" {
 #endif
 
-/* ---------- External Parameter Orthogonalisation (Roger 2003) ---------- */
+/* ---------- External Parameter Orthogonalisation (Roger 2003) ----------
+ * EPO removes the k leading principal directions P of a matrix D of
+ * difference spectra from every spectrum: transform(X) = (X - m)(I - P P')
+ * + m, m the calibration column mean when `scale` (else 0); new rows need no
+ * external parameter. D comes from the fit:
+ *   - fit_groups (ABI 2.29): rows sharing a group code are one sample under
+ *     several external conditions; D = each row minus its group mean, P its
+ *     first n_components right singular vectors (Roger 2003);
+ *   - fit_differences (ABI 2.29): D (any rows, X's columns) is given; X
+ *     supplies the calibration mean;
+ *   - fit: one measured value d per row; D is the regression row
+ *     B = dc'Xc / dc'dc of the centred X on the centred d (one direction,
+ *     P = B / ||B||; no direction when B = 0).
+ * n_components must lie in [1, min(rows of D, cols)] (fit_groups: at most
+ * rows - n_groups); fewer resolved directions in D than n_components is
+ * N4M_ERR_NUMERICAL_FAILURE. transform_with_d applies the same projection
+ * to a `fit` state and accepts d (one value per row) for compatibility.
+ * It returns N4M_ERR_UNSUPPORTED after fit_groups / fit_differences.
+ * n_components (ABI 2.29) reports k of a
+ * fitted handle (0 when B = 0). */
 typedef struct n4m_pp_epo_handle_t n4m_pp_epo_handle_t;
 N4M_API n4m_status_t n4m_domain_adaptation_epo_create(n4m_pp_epo_handle_t** out, int scale);
 N4M_API void         n4m_domain_adaptation_epo_destroy(n4m_pp_epo_handle_t* handle);
@@ -28,6 +47,17 @@ N4M_API n4m_status_t n4m_domain_adaptation_epo_inverse_transform(
     n4m_matrix_view_t X, n4m_matrix_view_t out);
 N4M_API n4m_status_t n4m_domain_adaptation_epo_is_fitted(const n4m_pp_epo_handle_t* handle,
                                            int* out_fitted);
+N4M_API n4m_status_t n4m_domain_adaptation_epo_fit_groups(n4m_pp_epo_handle_t* handle,
+                                                          n4m_matrix_view_t X,
+                                                          const int64_t* groups,
+                                                          int64_t groups_len,
+                                                          int32_t n_components);
+N4M_API n4m_status_t n4m_domain_adaptation_epo_fit_differences(n4m_pp_epo_handle_t* handle,
+                                                               n4m_matrix_view_t X,
+                                                               n4m_matrix_view_t D,
+                                                               int32_t n_components);
+N4M_API n4m_status_t n4m_domain_adaptation_epo_n_components(
+    const n4m_pp_epo_handle_t* handle, int32_t* out_n_components);
 
 /* ============================================================================
  * 21. Phase 20 — Transfer metrics utility (n4m_transfer_*)

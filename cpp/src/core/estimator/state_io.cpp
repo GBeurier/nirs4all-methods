@@ -91,6 +91,10 @@ int n4m_state_read_i64_array(n4m_state_reader_t* r, int64_t* out, int64_t expect
     return 1;
 }
 
+int64_t n4m_state_remaining(const n4m_state_reader_t* r) {
+    return static_cast<int64_t>(r->remaining());
+}
+
 int n4m_state_peek_array_length(n4m_state_reader_t* r, int64_t max_len, int64_t* out) {
     std::uint64_t v = 0;
     if (!r->peek(v)) return 0;

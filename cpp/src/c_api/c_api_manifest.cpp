@@ -177,7 +177,40 @@ n4m_status_t render(std::string& o) {
             o += ':';
             add_string(o, kReq[info.inputs[k]]);
         }
-        o += "},\"params\":[";
+        o += "},\"required_when\":[";
+        int32_t n_conditions = 0;
+        st = n4m_method_input_condition_count(i, &n_conditions);
+        if (st != N4M_OK) return st;
+        for (int32_t c = 0; c < n_conditions; ++c) {
+            n4m_input_condition_v1_t cond{};
+            cond.struct_size = sizeof(cond);
+            st = n4m_method_input_condition_v1(i, c, &cond);
+            if (st != N4M_OK) return st;
+            n4m_param_info_v1_t pi{};
+            pi.struct_size = sizeof(pi);
+            st = n4m_method_param_info_v1(i, cond.param, &pi);
+            if (st != N4M_OK) return st;
+            o += c > 0 ? ",{\"input\":" : "{\"input\":";
+            add_string(o, kInputs[cond.input]);
+            o += ",\"parameter\":";
+            add_string(o, pi.name);
+            o += ",\"values\":[";
+            for (int32_t v = 0; v < cond.n_values; ++v) {
+                if (v > 0) o += ',';
+                const int64_t value = cond.values[v];
+                if (pi.type == N4M_METHOD_PARAM_ENUM) {
+                    add_string(o, pi.choices[value]);
+                } else if (pi.type == N4M_METHOD_PARAM_BOOL) {
+                    o += value != 0 ? "true" : "false";
+                } else {
+                    char tmp[24];
+                    std::snprintf(tmp, sizeof(tmp), "%" PRId64, value);
+                    o += tmp;
+                }
+            }
+            o += "]}";
+        }
+        o += "],\"params\":[";
         for (int32_t p = 0; p < info.n_params; ++p) {
             n4m_param_info_v1_t pi{};
             pi.struct_size = sizeof(pi);

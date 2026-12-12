@@ -198,6 +198,20 @@
         "roles": {"type": "string", "description": "Inline list, e.g. [regressor, transformer]."},
         "state": {"type": "string"},
         "inputs": {"type": "object", "additionalProperties": {"type": "string", "enum": ["none", "optional", "required"]}},
+        "required_inputs_when": {
+          "type": "array",
+          "description": "Optional inputs required when a parameter's resolved value is one of `values` (inline list of enum choices, true/false or integers); exported by n4m_method_input_condition_v1 and the manifest `required_when` entries.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["input", "parameter", "values"],
+            "properties": {
+              "input": {"type": "string"},
+              "parameter": {"type": "string"},
+              "values": {"type": "string"}
+            }
+          }
+        },
         "params": {
           "type": "array",
           "items": {
@@ -218,6 +232,10 @@
               "recorded": {
                 "type": "boolean",
                 "description": "The fitted state records this parameter (its value, or a dimension it fixes); N4ME import refuses a payload whose value contradicts the state."
+              },
+              "elided": {
+                "type": "boolean",
+                "description": "An int or enum parameter added after the method's first release: N4ME omits it at its default, so states written before it existed import with that default and keep their bytes on re-export."
               }
             }
           }

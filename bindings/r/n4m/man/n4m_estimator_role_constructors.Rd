@@ -410,7 +410,7 @@ n4m_second_derivative(delta = 1.0, edge_order = 2L)
 n4m_flexible_pca(n_components = 5.0)
 n4m_flexible_svd(n_components = 5.0)
 n4m_spectral_encoding(kind = "lvse", width = 64L, rank = 4L, overlap = 0.0, standardize = TRUE, snv = FALSE, max_iter = 60L, tol = 0.001)
-n4m_epo(scale = TRUE)
+n4m_epo(scale = TRUE, n_components = 1L, differences = "regression")
 n4m_osc(n_components = 1L, scale = TRUE)
 n4m_axis_unit_conversion(source_unit = "nm", target_unit = "cm-1", spectral_density = FALSE)
 n4m_crop(start = NULL, end = NULL)
@@ -583,6 +583,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{detector_roll_off}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{di_lambda}{Native parameter (double); defaults come from the n4m manifest.}
 \item{diff_order}{Native parameter (int); defaults come from the n4m manifest.}
+\item{differences}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{draw_margin}{Native parameter (double); defaults come from the n4m manifest.}
 \item{dropout_prob}{Native parameter (double); defaults come from the n4m manifest.}
 \item{dynamics}{Native parameter (double); defaults come from the n4m manifest.}

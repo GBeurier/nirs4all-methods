@@ -202,8 +202,8 @@ for (const steps of [["models.regularized.ridge"], ["preprocessing.scatter.snv",
     withModel.dispose();
 }
 
-// ABI 2.28: EPO fitted on a measured external parameter (its d) per row and
-// applied with the d of new rows; the spectral encoding transformer role scores
+// EPO fits on a measured external parameter (its d) per row and applies the
+// same projection with or without new values of d. The spectral encoding role scores
 // like the standalone encoder.
 {
     const y = Array.from(fx.y_train);
@@ -218,8 +218,7 @@ for (const steps of [["models.regularized.ridge"], ["preprocessing.scatter.snv",
     assert.deepEqual(explicit.exportStates(), derived.exportStates());
     const measured = n4m.RolePipeline.fromSteps(steps).fit(xTrain, y, { externalParameter: d });
     const withD = measured.transform(xNew, undefined, { externalParameter: dNew });
-    assert.deepEqual(measured.transform(xNew, undefined, { externalParameter: dNew }).data, withD.data);
-    assert.notDeepEqual(measured.transform(xNew).data, withD.data);
+    assert.deepEqual(measured.transform(xNew).data, withD.data);
     assert.throws(() => measured.transform(xNew, undefined, { externalParameter: dNew.slice(1) }),
                   /externalParameter/);
     assert.throws(() => measured.transform(xNew, undefined, { externalParameter: dNew.map(() => NaN) }),

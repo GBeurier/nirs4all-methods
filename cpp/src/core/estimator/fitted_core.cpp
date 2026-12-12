@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <new>
 #include <vector>
 
@@ -218,20 +219,57 @@ std::unique_ptr<Adapter> make_tr_osc(const MethodSpec&) {
          n4m_transform_osc_transform, n4m_transform_osc_destroy, {}, {}, {}})), kAffineAligned);
 }
 
-// EPO: the external parameter d is the measured external_parameter fit input
-// when given (ABI 2.28), else y (one continuous value per row). Without d for
-// new rows the EPO transform is its calibration-only form (centering and
-// uncentering at the calibration mean of d); transform_with_inputs applies
-// X - (d - mean_d) B with the d of each new row.
+// EPO (Roger et al. 2003): the transform removes the n_components leading
+// principal directions of a difference matrix D from every row and needs no
+// external parameter for new rows. `differences` chooses D:
+//   - "groups" (Roger's paired design): the `groups` fit input holds one
+//     sample code per row (the same sample under several external
+//     conditions); D = each row minus its group mean.
+//   - "regression" (default): one measured value d per row, the
+//     external_parameter fit input when given (ABI 2.28), else y; D is the
+//     regression row of X on d, so n_components must be 1. A supplied
+//     external_parameter at transform time leaves the projection unchanged.
+// The parameters reach the fit through the create step (one adapter per
+// estimator; create always precedes fit and load).
 std::unique_ptr<Adapter> make_tr_epo(const MethodSpec&) {
+    struct EpoConfig {
+        std::int64_t differences = 0;  // 0 regression, 1 groups
+        std::int64_t n_components = 1;
+    };
+    auto config = std::make_shared<EpoConfig>();
     return with_traits(
         fitted<n4m_pp_epo_handle_t>(with_core_state<n4m_pp_epo_handle_t>(
-                   {[](n4m_pp_epo_handle_t** h, const Params& p) {
+                   {[config](n4m_pp_epo_handle_t** h, const Params& p) {
+                        config->differences = p.get_int("differences");
+                        config->n_components = p.get_int("n_components");
                         return n4m_domain_adaptation_epo_create(h, p.get_bool("scale") ? 1 : 0);
                     },
-                    [](n4m_context_t* ctx, n4m_pp_epo_handle_t* h, const FitInputs& in) {
+                    [config](n4m_context_t* ctx, n4m_pp_epo_handle_t* h, const FitInputs& in) {
                         std::vector<double> x_storage, y_storage;
                         const n4m_matrix_view_t x = contiguous_view(*in.X, x_storage);
+                        if (config->differences == 1) {
+                            if (in.groups == nullptr) {
+                                set_error_named(ctx, "differences=groups needs the fit input",
+                                                "groups");
+                                return N4M_ERR_INVALID_ARGUMENT;
+                            }
+                            const n4m_status_t st = n4m_domain_adaptation_epo_fit_groups(
+                                h, x, in.groups, in.n_groups,
+                                to_i32(config->n_components));
+                            if (st == N4M_ERR_INVALID_ARGUMENT) {
+                                set_error(ctx, "EPO n_components must lie in [1, min(rows - "
+                                               "n_groups, n_features)]");
+                            } else if (st == N4M_ERR_NUMERICAL_FAILURE) {
+                                set_error(ctx, "the EPO difference matrix has fewer resolved "
+                                               "directions than n_components");
+                            }
+                            return st;
+                        }
+                        if (config->n_components != 1) {
+                            set_error(ctx, "differences=regression removes one direction: "
+                                           "n_components must be 1");
+                            return N4M_ERR_INVALID_ARGUMENT;
+                        }
                         if (in.external_parameter != nullptr) {
                             return n4m_domain_adaptation_epo_fit(h, x, in.external_parameter,
                                                                  in.n_external_parameter);

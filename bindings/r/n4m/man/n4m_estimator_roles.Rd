@@ -73,7 +73,9 @@ Optional fit inputs; each method declares which ones it requires and the
 native core refuses the others. Per-row inputs have one entry per row of
 \code{X}, \code{feature_groups} and \code{axis} one per column.
 \code{external_parameter} (ABI 2.28) is one finite measured value per row
-(the external d of EPO).}
+(the external d of EPO). EPO requires \code{y} in regression mode and uses
+univariate \code{y} as d when \code{external_parameter} is absent. Groups
+mode requires \code{groups} and can omit \code{y}.}
 \item{newdata}{Numeric matrix of new samples.}
 \item{type}{For classifiers: \code{"class"} (labels, a factor when the
 estimator was fitted on a factor or character vector), \code{"prob"} (class

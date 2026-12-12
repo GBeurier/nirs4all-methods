@@ -138,7 +138,7 @@ const char* Params::missing_required() const noexcept {
 
 bool Params::elided(std::int32_t index) const noexcept {
     const ParamSpec& p = spec_->params[index];
-    if (!p.optional || p.type != N4M_METHOD_PARAM_ENUM) return false;
+    if (!p.elided && (!p.optional || p.type != N4M_METHOD_PARAM_ENUM)) return false;
     const ParamValue& v = values_[static_cast<std::size_t>(index)];
     return !v.set || (v.ints.size() == 1 && v.ints[0] == p.default_int[0]);
 }
@@ -187,6 +187,19 @@ std::vector<double> Params::get_doubles(const char* name) const {
 
 std::int64_t Params::get_int(const char* name) const { return get_ints(name).at(0); }
 double Params::get_double(const char* name) const { return get_doubles(name).at(0); }
+
+bool Params::input_required(std::int32_t input) const {
+    if (spec_->inputs[input] == N4M_INPUT_REQUIRED) return true;
+    for (std::int32_t c = 0; c < spec_->n_conditions; ++c) {
+        const InputCondition& cond = spec_->conditions[c];
+        if (cond.input != input) continue;
+        const std::int64_t value = get_int(spec_->params[cond.param].name);
+        for (std::int32_t v = 0; v < cond.n_values; ++v) {
+            if (cond.values[v] == value) return true;
+        }
+    }
+    return false;
+}
 
 void set_error(n4m_context_t* ctx, const char* message) noexcept {
     if (ctx != nullptr) ctx->set_error(message);

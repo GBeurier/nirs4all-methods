@@ -339,3 +339,23 @@ testthat::test_that("the native manifest and constructor lookup cover every meth
   }
   testthat::expect_error(n4m_constructor("models.pls.missing"), "no n4m role class")
 })
+
+testthat::test_that("the manifest exports conditional input requirements", {
+  testthat::skip_if_not_installed("jsonlite")
+  manifest <- jsonlite::fromJSON(n4m_manifest_json(), simplifyVector = FALSE)
+  ids <- vapply(manifest$methods, `[[`, "", "method_id")
+  epo <- manifest$methods[[match("preprocessing.orthogonalization.epo", ids)]]
+  testthat::expect_identical(epo$inputs$y, "optional")
+  testthat::expect_identical(
+    epo$required_when,
+    list(list(input = "y", parameter = "differences", values = list("regression"))))
+  others <- manifest$methods[ids != "preprocessing.orthogonalization.epo"]
+  testthat::expect_true(all(vapply(others, function(m) length(m$required_when) == 0L, NA)))
+
+  # The core applies the rule: regression mode needs y, groups mode does not.
+  set.seed(3)
+  X <- matrix(stats::rnorm(72), 12, 6)
+  testthat::expect_error(n4m_estimator_fit(n4m_epo(), X), "missing required fit input 'y'")
+  fitted <- n4m_estimator_fit(n4m_epo(differences = "groups"), X, groups = rep(1:3, 4))
+  testthat::expect_identical(dim(n4m_estimator_transform(fitted, X)), dim(X))
+})

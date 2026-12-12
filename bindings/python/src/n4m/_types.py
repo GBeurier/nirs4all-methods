@@ -312,15 +312,46 @@ class MethodInfoV1(Structure):
     ]
 
 
+class ParamInfoV1(Structure):
+    """``n4m_param_info_v1_t`` (``n4m/estimator.h``)."""
+
+    _fields_ = [
+        ("struct_size", c_uint32),
+        ("type", c_int32),
+        ("name", c_char_p),
+        ("has_default", c_int32),
+        ("n_choices", c_int32),
+        ("default_length", c_int64),
+        ("min_value", c_double),
+        ("max_value", c_double),
+        ("choices", POINTER(c_char_p)),
+        ("recorded", c_int32),
+    ]
+
+
+class InputConditionV1(Structure):
+    """``n4m_input_condition_v1_t`` (``n4m/estimator.h``, ABI 2.29)."""
+
+    _fields_ = [
+        ("struct_size", c_uint32),
+        ("input", c_int32),
+        ("param", c_int32),
+        ("n_values", c_int32),
+        ("values", POINTER(c_int64)),
+    ]
+
+
 __all__ = [
     "FIT_INPUT_COUNT",
     "Dtype",
     "FilterStats",
     "FitInputsV1",
+    "InputConditionV1",
     "LinearPredictorSpec",
     "MatrixView",
     "MethodInfoV1",
     "OptimizerOptions",
+    "ParamInfoV1",
     "SerializedModelInfoV1",
     "SerializedPipelineInfoV1",
     "SplitResult",

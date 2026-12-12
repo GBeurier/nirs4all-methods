@@ -23,7 +23,7 @@ export interface EmModule {
 }
 
 const ABI_MAJOR = 2;
-const ABI_MINOR = 28;
+const ABI_MINOR = 29;
 
 let _module: EmModule | null = null;
 

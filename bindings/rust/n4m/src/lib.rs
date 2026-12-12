@@ -31,7 +31,7 @@ compile_error!(
 );
 
 const ABI_MAJOR: u32 = 2;
-const ABI_MINOR: u32 = 28;
+const ABI_MINOR: u32 = 29;
 const OK: i32 = 0;
 const NOT_FITTED: i32 = 6;
 const DTYPE_I64: i32 = 4;
@@ -266,6 +266,14 @@ struct MethodInfoV1Raw {
     inputs: [i32; FIT_INPUT_COUNT],
 }
 #[repr(C)]
+struct InputConditionV1Raw {
+    struct_size: u32,
+    input: i32,
+    param: i32,
+    n_values: i32,
+    values: *const i64,
+}
+#[repr(C)]
 struct ParamInfoV1Raw {
     struct_size: u32,
     param_type: i32,
@@ -301,6 +309,8 @@ const _: () = assert!(mem::offset_of!(FitInputsV1Raw, n_external_parameter) == 1
 const _: () = assert!(mem::size_of::<MethodInfoV1Raw>() == 88);
 const _: () = assert!(mem::offset_of!(MethodInfoV1Raw, capabilities) == 32);
 const _: () = assert!(mem::offset_of!(MethodInfoV1Raw, inputs) == 48);
+const _: () = assert!(mem::size_of::<InputConditionV1Raw>() == 24);
+const _: () = assert!(mem::offset_of!(InputConditionV1Raw, values) == 16);
 const _: () = assert!(mem::size_of::<ParamInfoV1Raw>() == 64);
 const _: () = assert!(mem::offset_of!(ParamInfoV1Raw, default_length) == 24);
 const _: () = assert!(mem::offset_of!(ParamInfoV1Raw, choices) == 48);
@@ -1098,6 +1108,12 @@ extern "C" {
     fn n4m_method_find(method_id: *const c_char, out_index: *mut i32) -> i32;
     fn n4m_method_info_v1(index: i32, out: *mut MethodInfoV1Raw) -> i32;
     fn n4m_method_param_info_v1(index: i32, param: i32, out: *mut ParamInfoV1Raw) -> i32;
+    fn n4m_method_input_condition_count(index: i32, out_count: *mut i32) -> i32;
+    fn n4m_method_input_condition_v1(
+        index: i32,
+        condition: i32,
+        out: *mut InputConditionV1Raw,
+    ) -> i32;
     fn n4m_method_param_default_int(
         index: i32,
         param: i32,

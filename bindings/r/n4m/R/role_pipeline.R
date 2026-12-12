@@ -171,8 +171,8 @@
 #'   Optional fit inputs, routed natively to the steps that declare them.
 #' @param external_parameter Optional measured value per row (ABI 2.28; the
 #'   external d of EPO), routed to the steps that declare it: at fit one per
-#'   row of \code{X}; at \code{n4m_estimator_transform()} one per new row,
-#'   applied by those steps instead of their calibration-only transform.
+#'   row of \code{X}; at \code{n4m_estimator_transform()} one per new row.
+#'   Regression-mode EPO applies the same fitted projection in either case.
 #' @param type For a final classifier: \code{"class"}, \code{"prob"} or
 #'   \code{"decision"}.
 #' @param allow_training_rows Export states that embed training rows.

@@ -313,9 +313,8 @@ export class RolePipeline {
 
     /**
      * Rows after the transformers and selectors (the final step's input). With
-     * `inputs.externalParameter` (ABI 2.28, one finite value per row of X), the
-     * transformers that declare it (EPO) apply the measured parameter of each
-     * new row instead of their calibration-only transform.
+     * `inputs.externalParameter` (ABI 2.28, one finite value per row of X),
+     * regression-mode EPO applies the same fitted projection.
      */
     transform(X: Matrix, featureNames?: string[], inputs: TransformInputs = {}): Matrix {
         if (inputs.externalParameter === undefined) {

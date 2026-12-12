@@ -240,6 +240,17 @@ fn manifest_is_typed_and_matches_json() {
     assert_ne!(cppls.roles & roles::ROLE_REGRESSOR, 0);
     assert_eq!(cppls.input(FitInput::Y), InputRequirement::Required);
     assert_eq!(cppls.input(FitInput::Groups), InputRequirement::None);
+    assert!(cppls.required_when.is_empty());
+    let epo = roles::method_info("preprocessing.orthogonalization.epo").unwrap();
+    assert_eq!(epo.input(FitInput::Y), InputRequirement::Optional);
+    assert_eq!(
+        epo.required_when,
+        vec![roles::InputCondition {
+            input: FitInput::Y,
+            parameter: "differences".into(),
+            values: vec![ParamValue::Enum("regression".into())],
+        }]
+    );
     let n_components = cppls
         .params
         .iter()

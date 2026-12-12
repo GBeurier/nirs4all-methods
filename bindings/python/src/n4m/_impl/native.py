@@ -9681,30 +9681,49 @@ def osc(X, y, n_components: int = 1, scale: bool = True):
     )
 
 
-def epo(X, d, scale: bool = True):
+def epo(X, d=None, scale: bool = True, *, groups=None, n_components: int = 1):
+    """EPO (Roger et al. 2003) of X: fit, then the projection of the same rows.
+
+    With ``groups`` (one sample code per row) the difference matrix is X minus
+    its group means and ``n_components`` directions are removed; otherwise the
+    single regression direction of X on the measured parameter ``d``.
+    """
     X_arr = as_f64_2d(X)
-    d_arr = _as_f64_1d(d, "d")
     handle = _create("n4m_domain_adaptation_epo", ctypes.c_int(scale))
     try:
-        check(
-            lib.n4m_domain_adaptation_epo_fit(
-                handle,
-                numpy_to_view(X_arr),
-                _f64_ptr(d_arr),
-                ctypes.c_int64(d_arr.size),
-            ),
-            "n4m_domain_adaptation_epo_fit",
-        )
+        if groups is not None:
+            g_arr = np.ascontiguousarray(np.asarray(groups, dtype=np.int64).ravel())
+            check(
+                lib.n4m_domain_adaptation_epo_fit_groups(
+                    handle,
+                    numpy_to_view(X_arr),
+                    g_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_int64)),
+                    ctypes.c_int64(g_arr.size),
+                    ctypes.c_int32(int(n_components)),
+                ),
+                "n4m_domain_adaptation_epo_fit_groups",
+            )
+        else:
+            if d is None:
+                raise ValueError("epo requires d or groups")
+            if int(n_components) != 1:
+                raise ValueError("the regression difference of d has one direction")
+            d_arr = _as_f64_1d(d, "d")
+            check(
+                lib.n4m_domain_adaptation_epo_fit(
+                    handle,
+                    numpy_to_view(X_arr),
+                    _f64_ptr(d_arr),
+                    ctypes.c_int64(d_arr.size),
+                ),
+                "n4m_domain_adaptation_epo_fit",
+            )
         out = empty_like_f64(X_arr.shape)
         check(
-            lib.n4m_domain_adaptation_epo_transform_with_d(
-                handle,
-                numpy_to_view(X_arr),
-                _f64_ptr(d_arr),
-                ctypes.c_int64(d_arr.size),
-                numpy_to_view(out),
+            lib.n4m_domain_adaptation_epo_transform(
+                handle, numpy_to_view(X_arr), numpy_to_view(out)
             ),
-            "n4m_domain_adaptation_epo_transform_with_d",
+            "n4m_domain_adaptation_epo_transform",
         )
         return out
     finally:

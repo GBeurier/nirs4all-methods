@@ -351,7 +351,10 @@ export abstract class NativeMethod {
     }
 }
 
-/** The native manifest: every method's roles, node kinds, fit inputs and typed parameters. */
+/**
+ * The native manifest: every method's roles, node kinds, fit inputs, conditional
+ * input requirements (`required_when`, ABI 2.29) and typed parameters.
+ */
 export function manifest(): { abi: string; methods: Array<Record<string, unknown>> } {
     const m = getModule();
     const sizePtr = m._malloc(4);

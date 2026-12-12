@@ -322,7 +322,7 @@ testthat::test_that("external_parameter reaches EPO at fit and transform (ABI 2.
   measured <- n4m_estimator_fit(n4m_role_pipeline(steps), d$X, d$y, external_parameter = ext)
   with_d <- n4m_estimator_transform(measured, new_rows, external_parameter = ext_new)
   testthat::expect_identical(dim(with_d), dim(new_rows))
-  testthat::expect_false(identical(with_d, n4m_estimator_transform(measured, new_rows)))
+  testthat::expect_identical(with_d, n4m_estimator_transform(measured, new_rows))
   testthat::expect_error(n4m_estimator_transform(measured, new_rows, external_parameter = ext_new[-1]),
                          "external_parameter")
   testthat::expect_error(n4m_estimator_transform(measured, new_rows, external_parameter = NA * ext_new),

@@ -68,6 +68,15 @@ pub struct ParamInfo {
     pub choices: Vec<String>,
 }
 
+/// A conditional input requirement (ABI 2.29): `input`, declared optional,
+/// is required when `parameter` resolves to one of `values`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct InputCondition {
+    pub input: FitInput,
+    pub parameter: String,
+    pub values: Vec<ParamValue>,
+}
+
 /// One method of the native manifest.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MethodInfo {
@@ -82,6 +91,8 @@ pub struct MethodInfo {
     pub state_format: String,
     /// Requirement of each fit input, indexed by [`FitInput`].
     pub inputs: [InputRequirement; FIT_INPUT_COUNT],
+    /// Optional inputs that some parameter values require.
+    pub required_when: Vec<InputCondition>,
     pub params: Vec<ParamInfo>,
 }
 impl MethodInfo {
@@ -201,10 +212,48 @@ fn info_at(index: i32) -> Result<MethodInfo, Error> {
         capabilities: raw.capabilities,
         state_format: static_str(raw.state_format)?,
         inputs,
+        required_when: conditions_at(index)?,
         params: (0..raw.n_params)
             .map(|param| param_at(index, param))
             .collect::<Result<_, _>>()?,
     })
+}
+fn conditions_at(index: i32) -> Result<Vec<InputCondition>, Error> {
+    let mut count = 0;
+    check(
+        unsafe { n4m_method_input_condition_count(index, &mut count) },
+        None,
+    )?;
+    (0..count)
+        .map(|k| {
+            // All-zero is a valid value for every field (integers and a null pointer).
+            let mut raw: InputConditionV1Raw = unsafe { mem::zeroed() };
+            raw.struct_size = mem::size_of::<InputConditionV1Raw>() as u32;
+            check(
+                unsafe { n4m_method_input_condition_v1(index, k, &mut raw) },
+                None,
+            )?;
+            let param = param_at(index, raw.param)?;
+            let n_values = native_len(raw.n_values.into(), "condition value count")?;
+            let values = copy_borrowed(raw.values, n_values, "condition values")?
+                .into_iter()
+                .map(|code| match param.param_type {
+                    ParamType::Bool => Ok(ParamValue::Bool(code != 0)),
+                    ParamType::Enum => usize::try_from(code)
+                        .ok()
+                        .and_then(|i| param.choices.get(i))
+                        .map(|label| ParamValue::Enum(label.clone()))
+                        .ok_or_else(|| corrupt("native condition value is not a choice")),
+                    _ => Ok(ParamValue::Int(code)),
+                })
+                .collect::<Result<_, _>>()?;
+            Ok(InputCondition {
+                input: status_enum(raw.input, FitInput::from_raw, "fit input")?,
+                parameter: param.name,
+                values,
+            })
+        })
+        .collect()
 }
 fn param_at(index: i32, param: i32) -> Result<ParamInfo, Error> {
     // All-zero is a valid value for every field (numbers and null pointers).
@@ -1254,9 +1303,8 @@ impl RolePipeline {
         })
     }
     /// [`Self::transform`] of new rows with their row inputs (ABI 2.28): only
-    /// `x` and [`FitInputs::external_parameter`]; the transformers that
-    /// declare it (EPO) apply the d of each new row instead of their
-    /// calibration-only transform.
+    /// `x` and [`FitInputs::external_parameter`]. Regression-mode EPO applies
+    /// the same fitted projection with or without these parameter values.
     pub fn transform_with_inputs(
         &self,
         ctx: &Context,

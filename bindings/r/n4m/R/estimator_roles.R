@@ -195,6 +195,9 @@
 #'   Optional fit inputs; each method declares which ones it requires and the
 #'   native core refuses the others. \code{external_parameter} (ABI 2.28) is
 #'   one finite measured value per row of \code{X} (the external d of EPO).
+#'   EPO requires \code{y} in regression mode and uses univariate \code{y}
+#'   as d when \code{external_parameter} is absent. Groups mode requires
+#'   \code{groups} and can omit \code{y}.
 #' @param newdata Numeric matrix of new samples.
 #' @param type For classifiers: \code{"class"} (labels), \code{"prob"}
 #'   (class probabilities, for methods that define them) or \code{"decision"}
@@ -494,8 +497,9 @@ n4m_run_typed.n4m_procedure <- function(object, X, y = NULL, ...) {
 #' Native manifest and method lookup
 #'
 #' \code{n4m_manifest_json()} returns the native manifest (every catalog
-#' method's roles, DAG-ML node kinds, fit inputs and typed parameters with
-#' defaults) as a JSON string, the same document every n4m binding reads.
+#' method's roles, DAG-ML node kinds, fit inputs, conditional input
+#' requirements (\code{required_when}) and typed parameters with defaults) as
+#' a JSON string, the same document every n4m binding reads.
 #' \code{n4m_constructor()} returns the generated constructor of a catalog
 #' method id, so pipelines can be built from method ids.
 #'

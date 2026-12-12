@@ -422,8 +422,8 @@ class RolePipeline(BaseEstimator):
         """Rows after the transformers and selectors (the final step's input).
 
         ``external_parameter`` (one finite value per row of X, ABI 2.28) is the
-        measured external parameter of the new rows: the transformers that
-        declare it (EPO) apply it instead of their calibration-only transform.
+        measured external parameter of the new rows. Regression-mode EPO
+        accepts it for compatibility and applies the same fitted projection.
         """
         if external_parameter is None:
             return self._matrix(

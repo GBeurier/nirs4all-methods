@@ -71,6 +71,17 @@ N4M_API n4m_status_t n4m_domain_adaptation_epo_inverse_transform(
     n4m_matrix_view_t out);
 N4M_API n4m_status_t n4m_domain_adaptation_epo_is_fitted(const n4m_pp_epo_handle_t* h,
                                            int* out_fitted);
+N4M_API n4m_status_t n4m_domain_adaptation_epo_fit_groups(n4m_pp_epo_handle_t* h,
+                                                          n4m_matrix_view_t X,
+                                                          const int64_t* groups,
+                                                          int64_t groups_len,
+                                                          int32_t n_components);
+N4M_API n4m_status_t n4m_domain_adaptation_epo_fit_differences(n4m_pp_epo_handle_t* h,
+                                                               n4m_matrix_view_t X,
+                                                               n4m_matrix_view_t D,
+                                                               int32_t n_components);
+N4M_API n4m_status_t n4m_domain_adaptation_epo_n_components(const n4m_pp_epo_handle_t* h,
+                                                            int32_t* out_n_components);
 
 }  // extern "C"
 
@@ -382,6 +393,65 @@ N4M_API n4m_status_t n4m_domain_adaptation_epo_is_fitted(const n4m_pp_epo_handle
     } catch (...) {
         return N4M_ERR_INTERNAL;
     }
+}
+
+N4M_API n4m_status_t n4m_domain_adaptation_epo_fit_groups(n4m_pp_epo_handle_t* h,
+                                                          n4m_matrix_view_t X,
+                                                          const int64_t* groups,
+                                                          int64_t groups_len,
+                                                          int32_t n_components) {
+    if (h == nullptr || groups == nullptr) {
+        return N4M_ERR_NULL_POINTER;
+    }
+    try {
+        const double* xp = nullptr;
+        std::int64_t  xr = 0, xc = 0;
+        const n4m_status_t s = require_rowmajor_f64(X, xp, xr, xc);
+        if (s != N4M_OK) return s;
+        if (groups_len != xr) {
+            return N4M_ERR_SHAPE_MISMATCH;
+        }
+        return n4m_pp_epo_state_fit_groups(h->state, xp, groups, xr, xc, n_components);
+    } catch (...) {
+        return N4M_ERR_INTERNAL;
+    }
+}
+
+N4M_API n4m_status_t n4m_domain_adaptation_epo_fit_differences(n4m_pp_epo_handle_t* h,
+                                                               n4m_matrix_view_t X,
+                                                               n4m_matrix_view_t D,
+                                                               int32_t n_components) {
+    if (h == nullptr) {
+        return N4M_ERR_NULL_POINTER;
+    }
+    try {
+        const double* xp = nullptr;
+        const double* dp = nullptr;
+        std::int64_t  xr = 0, xc = 0, dr = 0, dc = 0;
+        n4m_status_t  s  = require_rowmajor_f64(X, xp, xr, xc);
+        if (s != N4M_OK) return s;
+        s = require_rowmajor_f64(D, dp, dr, dc);
+        if (s != N4M_OK) return s;
+        if (dc != xc) {
+            return N4M_ERR_SHAPE_MISMATCH;
+        }
+        return n4m_pp_epo_state_fit_differences(h->state, xp, xr, dp, dr, xc, n_components);
+    } catch (...) {
+        return N4M_ERR_INTERNAL;
+    }
+}
+
+N4M_API n4m_status_t n4m_domain_adaptation_epo_n_components(const n4m_pp_epo_handle_t* h,
+                                                            int32_t* out_n_components) {
+    if (h == nullptr || out_n_components == nullptr) {
+        return N4M_ERR_NULL_POINTER;
+    }
+    const std::int64_t k = n4m_pp_epo_state_n_components(h->state);
+    if (k < 0) {
+        return N4M_ERR_NOT_FITTED;
+    }
+    *out_n_components = static_cast<int32_t>(k);
+    return N4M_OK;
 }
 
 // ---------------------------------------------------------------------------

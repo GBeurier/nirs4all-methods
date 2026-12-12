@@ -273,6 +273,7 @@ def render_init(manifest: dict) -> str:
             *ROLE_BASES.values(),
             "NativeEstimator",
             "NativeMethod",
+            "input_conditions",
             "manifest",
             "method_class",
             "method_info",

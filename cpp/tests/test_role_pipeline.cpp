@@ -728,9 +728,75 @@ void test_composite_filter(Data& d) {
 
 }  // namespace
 
-// ABI 2.28: EPO fitted on the measured external parameter of each row, and
-// applied with the parameter of new rows, equals the EPO handle API; y keeps
-// its derived-d meaning without it.
+// Conditional input requirements: EPO declares y optional and required when
+// differences = "regression". The descriptor and the JSON manifest export the
+// rule, and the estimator and the pipelines enforce it from the parameters.
+void test_conditional_inputs(Data& d) {
+    current_ = "conditional inputs";
+    auto X = view(d.x, kRows, kCols);
+    int32_t index = -1;
+    CHECK(n4m_method_find("preprocessing.orthogonalization.epo", &index) == N4M_OK);
+    int32_t count = -1;
+    CHECK(n4m_method_input_condition_count(index, &count) == N4M_OK && count == 1);
+    n4m_input_condition_v1_t cond{};
+    cond.struct_size = sizeof(cond);
+    CHECK(n4m_method_input_condition_v1(index, 0, &cond) == N4M_OK);
+    CHECK(cond.input == N4M_FIT_INPUT_Y && cond.n_values == 1);
+    n4m_param_info_v1_t pi{};
+    pi.struct_size = sizeof(pi);
+    CHECK(n4m_method_param_info_v1(index, cond.param, &pi) == N4M_OK);
+    CHECK(std::strcmp(pi.name, "differences") == 0);
+    CHECK(std::strcmp(pi.choices[cond.values[0]], "regression") == 0);
+    CHECK(n4m_method_input_condition_v1(index, 1, &cond) == N4M_ERR_INVALID_ARGUMENT);
+    CHECK(cond.values == nullptr);
+    CHECK(n4m_method_input_condition_count(-1, &count) == N4M_ERR_INVALID_ARGUMENT);
+    CHECK(n4m_method_find("preprocessing.scatter.snv", &index) == N4M_OK);
+    CHECK(n4m_method_input_condition_count(index, &count) == N4M_OK && count == 0);
+
+    size_t size = 0;
+    CHECK(n4m_method_manifest_json(nullptr, 0, &size) == N4M_OK);
+    std::string json(size, '\0');
+    CHECK(n4m_method_manifest_json(json.data(), size, &size) == N4M_OK);
+    const auto epo = json.find("\"method_id\":\"preprocessing.orthogonalization.epo\"");
+    CHECK(epo != std::string::npos);
+    CHECK(json.find("\"required_when\":[{\"input\":\"y\",\"parameter\":\"differences\","
+                    "\"values\":[\"regression\"]}]",
+                    epo) < json.find('\n', epo));
+    CHECK(json.find("\"required_when\":[]") != std::string::npos);
+
+    // Regression mode (the default) refuses a fit without y; groups mode fits
+    // without it.
+    n4m_estimator_t* est = nullptr;
+    CHECK(n4m_estimator_create(ctx_, "preprocessing.orthogonalization.epo", nullptr, &est) ==
+          N4M_OK);
+    auto bare = inputs(&X, nullptr);
+    expect_error(n4m_estimator_fit(ctx_, est, &bare), N4M_ERR_INVALID_ARGUMENT,
+                 "missing required fit input 'y'");
+    n4m_estimator_destroy(est);
+
+    n4m_params_t* groups_mode = params_for("preprocessing.orthogonalization.epo");
+    CHECK(n4m_params_set_enum(groups_mode, "differences", "groups") == N4M_OK);
+    std::vector<int64_t> groups(kRows);
+    for (int64_t i = 0; i < kRows; ++i) groups[i] = i % 4;
+    auto grouped = inputs(&X, nullptr);
+    grouped.groups = groups.data();
+    grouped.n_groups = kRows;
+    CHECK(n4m_estimator_create(ctx_, "preprocessing.orthogonalization.epo", groups_mode, &est) ==
+          N4M_OK);
+    CHECK(n4m_estimator_fit(ctx_, est, &grouped) == N4M_OK);
+    n4m_estimator_destroy(est);
+    // In a pipeline, groups-mode EPO takes groups and leaves y to the model.
+    auto Y = view(d.y, kRows, 1);
+    grouped.Y = &Y;
+    n4m_role_pipeline_t* p = make(
+        {"preprocessing.orthogonalization.epo", "models.regularized.ridge"}, {groups_mode, nullptr});
+    CHECK(n4m_role_pipeline_fit(ctx_, p, &grouped) == N4M_OK);
+    n4m_role_pipeline_destroy(p);
+    n4m_params_destroy(groups_mode);
+}
+
+// EPO regression uses the measured parameter at fit when supplied. All
+// transform entry points apply the same projection.
 void test_external_parameter(Data& d) {
     current_ = "external parameter";
     std::vector<double> param(kRows);
@@ -750,7 +816,7 @@ void test_external_parameter(Data& d) {
         in.n_external_parameter = kRows;
         CHECK(n4m_role_pipeline_fit(ctx_, p, &in) == N4M_OK);
 
-        // Reference: the EPO handle fitted on d, applied with the new d.
+        // Reference: the EPO handle fitted on d.
         n4m_pp_epo_handle_t* h = nullptr;
         CHECK(n4m_domain_adaptation_epo_create(&h, scale) == N4M_OK);
         CHECK(n4m_domain_adaptation_epo_fit(h, X, param.data(), kRows) == N4M_OK);
@@ -759,6 +825,7 @@ void test_external_parameter(Data& d) {
         auto C = view(calibration, 5, kCols);
         CHECK(n4m_domain_adaptation_epo_transform_with_d(h, Xn, fresh_d.data(), 5, E) == N4M_OK);
         CHECK(n4m_domain_adaptation_epo_transform(h, Xn, C) == N4M_OK);
+        CHECK(expected == calibration);
         n4m_domain_adaptation_epo_destroy(h);
 
         auto rows = inputs(&Xn, nullptr);
@@ -769,7 +836,6 @@ void test_external_parameter(Data& d) {
         auto P = view(plain, 5, kCols);
         CHECK(n4m_role_pipeline_transform_with_inputs(ctx_, p, &rows, &O) == N4M_OK);
         CHECK(out == expected);
-        // Without row inputs: the calibration-only transform, as before.
         auto bare = inputs(&Xn, nullptr);
         CHECK(n4m_role_pipeline_transform_with_inputs(ctx_, p, &bare, &P) == N4M_OK);
         CHECK(plain == calibration);
@@ -845,14 +911,14 @@ void test_external_parameter(Data& d) {
     n4m_method_info_v1_t info{};
     info.struct_size = sizeof(info);
     CHECK(n4m_method_info_v1(index, &info) == N4M_OK);
-    CHECK(info.inputs[N4M_FIT_INPUT_Y] == N4M_INPUT_REQUIRED);
+    CHECK(info.inputs[N4M_FIT_INPUT_Y] == N4M_INPUT_OPTIONAL);
     CHECK(info.inputs[N4M_FIT_INPUT_EXTERNAL_PARAMETER] == N4M_INPUT_OPTIONAL);
     const std::size_t v227 = offsetof(n4m_method_info_v1_t, inputs) + 9 * sizeof(int32_t);
     n4m_method_info_v1_t older{};
     older.struct_size = static_cast<uint32_t>(v227);
     older.inputs[N4M_FIT_INPUT_EXTERNAL_PARAMETER] = -7;
     CHECK(n4m_method_info_v1(index, &older) == N4M_OK);
-    CHECK(older.inputs[N4M_FIT_INPUT_Y] == N4M_INPUT_REQUIRED);
+    CHECK(older.inputs[N4M_FIT_INPUT_Y] == N4M_INPUT_OPTIONAL);
     CHECK(older.inputs[N4M_FIT_INPUT_EXTERNAL_PARAMETER] == -7);
     older.struct_size = static_cast<uint32_t>(v227 - 1);
     CHECK(n4m_method_info_v1(index, &older) == N4M_ERR_INVALID_ARGUMENT);
@@ -956,6 +1022,7 @@ int main() {
     run([&] { test_fit_keep_mask(d); });
     run([&] { test_composite_filter(d); });
     run([&] { test_external_parameter(d); });
+    run([&] { test_conditional_inputs(d); });
     run([&] { test_spectral_encoder_role(d); });
     n4m_context_destroy(ctx_);
     std::printf("n4m_role_pipeline_tests: %d failures\n", failures);

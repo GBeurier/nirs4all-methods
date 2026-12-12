@@ -11,10 +11,10 @@
 //
 // All integers little-endian. Parameters are stored resolved (explicit or
 // default), so a payload does not depend on the reader's defaults, except
-// an optional enum at its default (Params::elided), which is omitted. Only
-// such a parameter may be missing at import, where it takes that default:
-// a payload written before the method declared it imports unchanged and
-// keeps its bytes on re-export.
+// an optional enum or a parameter declared elided at its default
+// (Params::elided), which is omitted. Only such a parameter may be missing at
+// import, where it takes that default: a payload written before the method
+// declared it imports unchanged and keeps its bytes on re-export.
 
 #include <cstring>
 #include <limits>
@@ -242,7 +242,7 @@ n4m_status_t decode_state(n4m_context_t* ctx, const unsigned char* bytes, std::s
             return N4M_ERR_CORRUPT_BUFFER;
         }
     }
-    // Only an optional enum may be missing (it then takes its default);
+    // Only an elided parameter may be missing (it then takes its default);
     // every other parameter must be stored resolved.
     for (std::int32_t i = 0; i < spec.n_params; ++i) {
         if (!params.raw(i).set && !params.elided(i)) {

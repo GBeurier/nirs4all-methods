@@ -87,8 +87,9 @@ n4m_status_t copy_array(const double* src, std::int64_t n, double* out, std::int
 }
 
 // Normalizes the caller's inputs and checks them against the manifest.
-n4m_status_t normalize_inputs(n4m_context_t* ctx, const MethodSpec& spec,
+n4m_status_t normalize_inputs(n4m_context_t* ctx, const Params& params,
                               const n4m_fit_inputs_v1_t* raw, FitInputs& in) {
+    const MethodSpec& spec = params.spec();
     if (raw == nullptr) {
         set_error(ctx, "fit inputs are NULL");
         return N4M_ERR_NULL_POINTER;
@@ -139,7 +140,7 @@ n4m_status_t normalize_inputs(n4m_context_t* ctx, const MethodSpec& spec,
         in.axis != nullptr,       in.X_target != nullptr,       in.fold_ids != nullptr,
         in.external_parameter != nullptr};
     for (int k = 0; k < N4M_FIT_INPUT_COUNT; ++k) {
-        if (spec.inputs[k] == N4M_INPUT_REQUIRED && !present[k]) {
+        if (!present[k] && params.input_required(k)) {
             set_error_named(ctx, "missing required fit input", kInputNames[k]);
             return N4M_ERR_INVALID_ARGUMENT;
         }
@@ -323,6 +324,31 @@ N4M_API n4m_status_t n4m_method_param_info_v1(int32_t index, int32_t param,
     return write_descriptor(out, offsetof(n4m_param_info_v1_t, recorded), info);
 }
 
+N4M_API n4m_status_t n4m_method_input_condition_count(int32_t index, int32_t* out_count) {
+    if (out_count == nullptr) return N4M_ERR_NULL_POINTER;
+    const MethodSpec* spec = n4m::estimator::method_at(index);
+    *out_count = spec != nullptr ? spec->n_conditions : 0;
+    return spec != nullptr ? N4M_OK : N4M_ERR_INVALID_ARGUMENT;
+}
+
+N4M_API n4m_status_t n4m_method_input_condition_v1(int32_t index, int32_t condition,
+                                                   n4m_input_condition_v1_t* out) {
+    const MethodSpec* spec = n4m::estimator::method_at(index);
+    if (out == nullptr) return N4M_ERR_NULL_POINTER;
+    if (spec == nullptr || condition < 0 || condition >= spec->n_conditions) {
+        std::memset(out, 0, std::min<std::size_t>(out->struct_size, sizeof(*out)));
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    const auto& c = spec->conditions[condition];
+    n4m_input_condition_v1_t info{};
+    info.struct_size = sizeof(info);
+    info.input = c.input;
+    info.param = c.param;
+    info.n_values = c.n_values;
+    info.values = c.values;
+    return write_descriptor(out, sizeof(info), info);
+}
+
 N4M_API n4m_status_t n4m_method_param_default_int(int32_t index, int32_t param, int64_t* out,
                                                   int64_t capacity, int64_t* out_count) {
     const MethodSpec* spec = n4m::estimator::method_at(index);
@@ -490,7 +516,7 @@ N4M_API n4m_status_t n4m_estimator_fit(n4m_context_t* ctx, n4m_estimator_t* est,
     return guarded(ctx, [&]() {
         const MethodSpec& spec = est->params.spec();
         FitInputs in;
-        n4m_status_t st = normalize_inputs(ctx, spec, inputs, in);
+        n4m_status_t st = normalize_inputs(ctx, est->params, inputs, in);
         if (st != N4M_OK) return st;
         // A refit fits a fresh state; the previous one is replaced only on
         // success, so a failed refit leaves the estimator as it was.
@@ -682,7 +708,7 @@ N4M_API n4m_status_t n4m_procedure_run(n4m_context_t* ctx, int32_t method_index,
             return N4M_ERR_INVALID_ARGUMENT;
         }
         FitInputs in;
-        const n4m_status_t st = normalize_inputs(ctx, *spec, inputs, in);
+        const n4m_status_t st = normalize_inputs(ctx, resolved, inputs, in);
         if (st != N4M_OK) return st;
         return spec->run(ctx, resolved, in, out);
     });

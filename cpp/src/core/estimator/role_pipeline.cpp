@@ -28,9 +28,9 @@ constexpr std::uint32_t kTerminalRoles = N4M_ROLE_REGRESSOR | N4M_ROLE_CLASSIFIE
 
 // Y reaches a step that requires it; in a recipe of sample filters only (no
 // model to supervise) it also reaches the filters that declare it optional.
-bool routes_y(const n4m_role_pipeline_s& p, const MethodSpec& spec) noexcept {
-    const auto y = spec.inputs[N4M_FIT_INPUT_Y];
-    return y == N4M_INPUT_REQUIRED || (!p.has_terminal && y == N4M_INPUT_OPTIONAL);
+bool routes_y(const n4m_role_pipeline_s& p, const Params& params) {
+    const auto y = params.spec().inputs[N4M_FIT_INPUT_Y];
+    return params.requires_y() || (!p.has_terminal && y == N4M_INPUT_OPTIONAL);
 }
 
 bool column_input(int k) noexcept {
@@ -198,9 +198,9 @@ n4m_status_t check_routing(n4m_context_t* ctx, const n4m_role_pipeline_s& p,
         const bool terminal = p.has_terminal && s + 1 == p.steps.size();
         for (int k = 0; k < N4M_FIT_INPUT_COUNT; ++k) {
             if (spec.inputs[k] == N4M_INPUT_NONE || !present(in, k)) continue;
-            if (k == N4M_FIT_INPUT_Y && !routes_y(p, spec)) continue;
+            if (k == N4M_FIT_INPUT_Y && !routes_y(p, step.params)) continue;
             if (column_input(k) && !original_columns) {
-                if (spec.inputs[k] != N4M_INPUT_REQUIRED) continue;
+                if (!step.params.input_required(k)) continue;
                 ctx->set_errorf(
                     "%s: fit input '%s' describes the pipeline input columns, which an "
                     "earlier transformer or selector changed",
@@ -209,7 +209,7 @@ n4m_status_t check_routing(n4m_context_t* ctx, const n4m_role_pipeline_s& p,
             }
             used[k] = true;
         }
-        if (!terminal && routes_y(p, spec) && in.Y == nullptr && in.labels != nullptr) {
+        if (!terminal && routes_y(p, step.params) && in.Y == nullptr && in.labels != nullptr) {
             used[N4M_FIT_INPUT_LABELS] = true;
         }
         if ((step.role & kIntermediateRoles) != 0) original_columns = false;
@@ -494,7 +494,7 @@ n4m_status_t pipeline_fit(n4m_context_t* ctx, n4m_role_pipeline_s& p,
         n4m_fit_inputs_v1_t in{};
         in.struct_size = sizeof(in);
         in.X = &rows.X;
-        if (routes_y(p, spec)) {
+        if (routes_y(p, step.params)) {
             if (all.Y != nullptr) {
                 in.Y = &rows.Y;
             } else if (!terminal && all.labels != nullptr) {

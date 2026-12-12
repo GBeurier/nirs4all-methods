@@ -1,5 +1,54 @@
 # ABI — Changes Log
 
+## 2026-12-12 — ABI 2.29.0: EPO from a difference matrix (unreleased)
+
+Additive minor: five exported symbols and one new descriptor struct; no
+existing struct, enum value or signature changes. `N4M_ABI_VERSION_MINOR` is
+29; the Python, JavaScript and Rust bindings require 2.29.
+
+- `n4m_domain_adaptation_epo_fit_groups(h, X, groups, groups_len,
+  n_components)` builds the difference matrix D of Roger, Chauchard and
+  Bellon-Maurel (2003) from rows of the same sample under several external
+  conditions (each row minus its group mean) and keeps the `n_components`
+  leading right singular vectors P of D. `1 <= n_components <=
+  min(rows - n_groups, cols)`; a direction that D does not resolve is refused
+  with `N4M_ERR_NUMERICAL_FAILURE`.
+- `n4m_domain_adaptation_epo_fit_differences(h, X, D, n_components)` takes the
+  difference spectra D directly (same columns as X).
+- `n4m_domain_adaptation_epo_n_components(h, &k)` reports the directions
+  removed.
+- Behaviour change: `n4m_domain_adaptation_epo_transform` applies the
+  projection `(x - m)(I - P P') + m` (`m` the calibration mean, or 0 without
+  scaling). A state fitted with `n4m_domain_adaptation_epo_fit(X, d)` has the
+  one direction `P = B / ||B||` of the regression of X on d, the projector of
+  the nirs4all SDK EPO since 1.4.1. It returned X unchanged before.
+  `transform_with_d` applies the same projection for such states and refuses
+  a state fitted from groups or differences (`N4M_ERR_UNSUPPORTED`).
+- Conditional input requirements. `n4m_input_condition_v1_t` (`struct_size`,
+  `input`, `param`, `n_values`, `values`) declares that a fit input listed
+  as optional in `n4m_method_info_v1_t.inputs` is required when the resolved
+  value of parameter `param` (read as an integer: enum choice index, bool
+  0/1, int) is one of `values`.
+  `n4m_method_input_condition_count(index, &n)` and
+  `n4m_method_input_condition_v1(index, k, &out)` read them, and each
+  method in `n4m_method_manifest_json` gains `"required_when"`: a list of
+  `{"input", "parameter", "values"}` with enum values as choice labels (an
+  empty list for methods without conditions). Hosts can thus refuse a missing
+  input from the manifest alone. `n4m_estimator_fit` and the role pipelines
+  apply the same rule. The catalog declares conditions in
+  `estimator.required_inputs_when`.
+- Role `preprocessing.orthogonalization.epo`: parameters `n_components` (int,
+  default 1) and `differences` (`regression` | `groups`, default
+  `regression`). Groups mode reads `groups` and can omit `y`. Regression
+  mode requires `y` (declared as the condition `y` required when
+  `differences = regression`) and uses `external_parameter` as d when
+  supplied.
+  Both are new
+  `elided` manifest parameters: N4ME omits them at their default, so EPO states
+  written by Methods 1.6 import unchanged (as regression projections) and keep
+  their bytes on re-export. A groups state appends its source and P to the
+  state block.
+
 ## 2026-12-05 — ABI 2.28.0 unchanged: selector role of the fixed-window iPLS scan (unreleased)
 
 ABI 2.28.0 keeps its symbols, structs, enum values and wire formats. The
