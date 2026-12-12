@@ -324,3 +324,10 @@ def test_planned_roots_link_only_the_selected_methods_and_the_sealed_r_host(tmp_
     assert sorted(path.name for path in hosts.iterdir()) == ["m1"]
     _, none = stage.link_roots(document, tmp_path / "other", {"m3"})
     assert none is None
+
+
+def test_a_bounded_warning_remains_visible_in_the_staged_status():
+    assert stage.comparison_status([
+        {"field": "beta", "status": "pass"},
+        {"field": "variances", "status": "warning"},
+    ]) == {"fields": 2, "failed": [], "status": "warning", "warnings": ["variances"]}

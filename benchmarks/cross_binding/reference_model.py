@@ -248,7 +248,8 @@ def qualify_scope_identities(scope, *, legacy=False):
         if kind == PRIMARY and edge["status"] == PENDING:
             edge["status"] = edge.pop("recorded_status")
         annotate_comparison(edge, left, right, declared)
-        if edge.get("validation", {}).get("rule") == "output-contract":
+        structural_failure = edge.get("validation", {}).get("rule") == "output-contract"
+        if structural_failure:
             edge["status"] = "fail"
         if kind in {SECONDARY, UNQUALIFIED}:
             if (
@@ -256,9 +257,9 @@ def qualify_scope_identities(scope, *, legacy=False):
                 and declaration(method)["primary"]
             ):
                 pending_modes.add(edge["mode"])
-                if edge["status"] != PENDING:
+                if not structural_failure and edge["status"] != PENDING:
                     edge["recorded_status"] = edge["status"]
-                edge["status"] = PENDING
+                    edge["status"] = PENDING
             elif edge["status"] == PENDING:
                 edge["status"] = edge.pop("recorded_status")
     if legacy:

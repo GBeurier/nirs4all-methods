@@ -623,7 +623,7 @@
     function verdictCell(row) {
         const explanation = row.explanation || row.reason;
         const reason = explanation ? `<small class="n4c-reason">${escape(explanation)}</small>` : "";
-        const mark = row.status === "pending-requalification" ? badge(row.status)
+        const mark = row.status === "pending-requalification" || row.validation?.rule === "output-contract" ? badge(row.status)
             : ["secondary", "unqualified"].includes(row.relation)
             ? `<span class="n4c-executed">No verdict · ${escape(EQUIVALENCE[row.equivalence] || "Measured")}</span>`
             : row.status === "measured" ? '<span class="n4c-executed">Outside parity scope</span>' : badge(row.status);

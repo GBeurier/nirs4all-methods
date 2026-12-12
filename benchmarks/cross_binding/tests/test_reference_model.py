@@ -135,3 +135,13 @@ def test_requalification_retains_the_historical_operand_and_its_original_result(
     assert edge["status"] == "pending-requalification"
     assert edge["recorded_status"] == "pass"
     assert edge["relation"] == "secondary"
+
+
+def test_historical_structural_failure_remains_fail_while_the_primary_is_pending():
+    scope = _v1_scope()
+    scope["runs"] = scope["runs"][:2]
+    scope["comparisons"] = scope["comparisons"][:1]
+    scope["comparisons"][0]["validation"] = {"rule": "output-contract", "within_budget": False}
+    scope = reference_model.upgrade_scope(scope)
+    assert scope["requalification_modes"] == ["cli"]
+    assert scope["comparisons"][0]["status"] == "fail"

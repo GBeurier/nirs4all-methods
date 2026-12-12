@@ -100,8 +100,13 @@ def discover(runs: Path, suites=None) -> dict:
 
 
 def comparison_status(comparisons: list[dict]) -> dict:
-    failed = [edge["field"] for edge in comparisons if edge["status"] != "pass"]
-    return {"fields": len(comparisons), "failed": failed, "status": "fail" if failed else "pass"}
+    failed = [edge["field"] for edge in comparisons if edge["status"] not in {"pass", "warning"}]
+    warnings = [edge["field"] for edge in comparisons if edge["status"] == "warning"]
+    status = "fail" if failed else "warning" if warnings else "pass"
+    return {
+        "fields": len(comparisons), "failed": failed, "status": status,
+        **({"warnings": warnings} if warnings else {}),
+    }
 
 
 def identity_errors(binding: dict, reference: dict, expected: dict, build: str) -> list[str]:

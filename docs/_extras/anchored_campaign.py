@@ -1105,7 +1105,9 @@ def build_catalog(docs, methods, timing_reviews):
                 if edge["relation"] == reference_model.PAIR:
                     pairs.append(row)
                     continue
-                if edge["status"] == reference_model.PENDING:
+                if edge.get("validation", {}).get("rule") == "output-contract":
+                    row["verdict"] = STATUS["fail"]
+                elif edge["status"] == reference_model.PENDING:
                     row["verdict"] = STATUS[reference_model.PENDING]
                     row["reason"] = "Awaiting a comparison with the declared primary reference."
                 elif edge["relation"] in {reference_model.SECONDARY, reference_model.UNQUALIFIED}:
@@ -1173,7 +1175,7 @@ def build_catalog(docs, methods, timing_reviews):
         ]
         # Only the primary reference, the bindings and the builds decide the verdict.
         verdict_rows = [row for row in rows if row["relation"] in reference_model.VERDICT_RELATIONS]
-        requalification = any(row["status"] == reference_model.PENDING for row in rows)
+        requalification = any(set(case.get("requalification_modes", ())) - pending.keys() for case in cases)
         status = next(
             (
                 state

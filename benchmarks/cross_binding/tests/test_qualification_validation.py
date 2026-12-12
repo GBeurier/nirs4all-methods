@@ -100,6 +100,26 @@ def test_structural_errors_are_unconditional_failures(status, expected, metadata
     assert scored["validation"]["rule"] == "output-contract"
 
 
+def test_kernel_warning_checks_the_fold_arrays_in_absolute_units():
+    method = "models.pls.kernel"
+    native = {"role": "native", "output": {"folds": [{"sample_ids": ["one"], "values": [1.0]}]}}
+    reference = {
+        "role": "reference", "reference_role": "primary",
+        "reference_id": "r-kernlab-kernelmatrix-and-pls-plsr-on-the-centered-gram-des",
+        "output": {"folds": [{"sample_ids": ["one"], "values": [1.0 + 1e-9]}]},
+    }
+    incoming = {"status": "warning", "metric": "Maximum fold relative RMSE", "delta": 1e-12}
+
+    def check():
+        return qualified_edge(incoming, native, reference, method=method, profile="kernel_pls-wide-sigmoid-v1")
+
+    assert check()["status"] == "warning"
+    reference["output"]["folds"][0]["values"] = [1.0 + 1.2e-9]
+    assert check()["status"] == "fail"
+    reference["output"]["folds"][0]["sample_ids"] = ["different"]
+    assert check()["validation"]["rule"] == "output-contract"
+
+
 def test_warning_requires_a_matching_scope_and_a_measured_delta_inside_the_bound():
     left = {"role": "native", "output": {"values": [1.0, 1.0]}}
     right = {

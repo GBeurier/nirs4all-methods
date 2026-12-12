@@ -448,12 +448,18 @@ def compare(entry: str, native: dict, expected: dict, *, label=None, convergence
         evidence = {}
         status = "pass" if passing else "divergence"
         if entry == "mixed" and convergence_evidence is not None:
-            validation = budget(left, right, tolerances=(atol, rtol))
-            warning = warning_justification(MIXED, f"mixed-{label}", field, validation, "r-lme4-lmer",
-                                            convergence_evidence)
-            if not passing and warning:
-                status = "warning"
-                validation["justified_warning"] = warning
+            try:
+                validation = budget(left, right, tolerances=(atol, rtol))
+            except ValueError as error:
+                status = "divergence"
+                validation = {"rule": "output-contract", "within_budget": False, "reason": str(error)}
+            else:
+                warning = warning_justification(
+                    MIXED, f"mixed-{label}", field, validation, "r-lme4-lmer", convergence_evidence
+                )
+                if not passing and warning:
+                    status = "warning"
+                    validation["justified_warning"] = warning
             evidence = {"validation": validation}
         edges.append(
             {

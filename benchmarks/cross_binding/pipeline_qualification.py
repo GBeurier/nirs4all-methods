@@ -399,8 +399,8 @@ def diagnostic_fields(output: dict) -> dict:
     return fields
 
 
-def compare_diagnostic_outputs(left: dict, right: dict) -> list[dict]:
-    from benchmarks.cross_binding.diagnostics_live_evidence import compare
+def compare_diagnostic_outputs(left: dict, right: dict, *, label: str | None = None) -> list[dict]:
+    from benchmarks.cross_binding.diagnostics_live_evidence import compare, versions
 
     if any(left[key] != right[key] for key in ("name", "kind", "operation")):
         raise ValueError("Compared diagnostics have different identities")
@@ -439,7 +439,10 @@ def compare_diagnostic_outputs(left: dict, right: dict) -> list[dict]:
 
         edges = hdbscan_checks(actual, reference)
     elif tolerance is None:
-        edges = compare(left["operation"], actual, reference)
+        evidence = None
+        if left["operation"] == "mixed" and right.get("reference_versions") == versions("mixed"):
+            evidence = {"native": left.get("convergence"), "reference": right.get("convergence")}
+        edges = compare(left["operation"], actual, reference, label=label, convergence_evidence=evidence)
     else:
         import numpy as np
 

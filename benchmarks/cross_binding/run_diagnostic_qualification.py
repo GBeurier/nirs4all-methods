@@ -38,7 +38,6 @@ from benchmarks.cross_binding.diagnostics_live_evidence import (
     PINS,
     cases,
     cohort_status,
-    compare,
     declaration,
     encode,
     fanova_control_cases,
@@ -927,18 +926,7 @@ def collect_all(
                     },
                 }
             )
-        if entry == "mixed":
-            actual, expected = (run["outputs"][0] for run in runs)
-            checks = compare(
-                entry, diagnostic_fields(actual), diagnostic_fields(expected), label=label,
-                convergence_evidence={"native": actual["convergence"], "reference": expected["convergence"]},
-            )
-            checks = [
-                {**edge, "left": "python_sdk_binding", "right": "python_sdk_independent_reference"}
-                for edge in checks
-            ]
-        else:
-            checks = compare_diagnostic_outputs(runs[0]["outputs"][0], runs[1]["outputs"][0])
+        checks = compare_diagnostic_outputs(runs[0]["outputs"][0], runs[1]["outputs"][0], label=label)
         grouped[method].append(
             {"id": identifier, "inputs": inputs, "runs": runs, "comparisons": checks}
         )
