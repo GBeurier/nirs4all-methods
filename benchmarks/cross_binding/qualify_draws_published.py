@@ -219,7 +219,7 @@ def run_adonis2(X, labels, groups, params: dict, seed: int) -> dict:
         "records": permanova_records(
             np.asarray(out["permutations"]), groups, params["scheme"]
         ),
-        "elapsed_ms": out["elapsed_ms"],
+        "elapsed_ms": np.atleast_1d(out["elapsed_ms"]).tolist(),
         "versions": out["versions"],
     }
 
@@ -294,16 +294,25 @@ Xn <- matrix(as.double(input$X_test), nrow = input$n_test, byrow = TRUE)
 draws <- matrix(as.integer(input$rows), nrow = input$members, byrow = TRUE) + 1L
 xm <- colMeans(X); ym <- colMeans(Y)
 X <- sweep(X, 2L, xm, '-'); Y <- sweep(Y, 2L, ym, '-'); Xn <- sweep(Xn, 2L, xm, '-')
-out <- matrix(0, nrow(Xn), 1)
-for (member in seq_len(nrow(draws))) {
-  rows <- draws[member, ]
-  k <- min(input$k, length(rows) - 1L, ncol(X))
-  model <- pls::simpls.fit(X[rows, , drop = FALSE], Y[rows, , drop = FALSE],
-                           ncomp = k, center = FALSE, stripped = TRUE)
-  out <- out + Xn %*% matrix(model$coefficients[, , k], nrow = ncol(X))
+bag <- function() {
+  out <- matrix(0, nrow(Xn), 1)
+  for (member in seq_len(nrow(draws))) {
+    rows <- draws[member, ]
+    k <- min(input$k, length(rows) - 1L, ncol(X))
+    model <- pls::simpls.fit(X[rows, , drop = FALSE], Y[rows, , drop = FALSE],
+                             ncomp = k, center = FALSE, stripped = TRUE)
+    out <- out + Xn %*% matrix(model$coefficients[, , k], nrow = ncol(X))
+  }
+  out / nrow(draws) + ym
 }
-out <- out / nrow(draws) + ym
-writeLines(toJSON(list(predictions = as.numeric(out),
+out <- bag()
+elapsed <- numeric()
+for (r in seq_len(input$repeats)) {
+  started <- proc.time()[["elapsed"]]
+  bag()
+  elapsed <- c(elapsed, 1000 * (proc.time()[["elapsed"]] - started))
+}
+writeLines(toJSON(list(predictions = as.numeric(out), elapsed_ms = elapsed,
                        pls = as.character(packageVersion("pls"))), digits = NA,
                   auto_unbox = TRUE), a[[2]])
 """
@@ -321,6 +330,7 @@ writeLines(toJSON(list(predictions = as.numeric(out),
                     "rows": np.concatenate(records).astype(int).tolist(),
                     "members": len(records),
                     "k": params["n_components"],
+                    "repeats": TIME_REPEATS,
                 }
             )
         )
@@ -336,6 +346,7 @@ writeLines(toJSON(list(predictions = as.numeric(out),
     return {
         "result": {"predictions": out["predictions"]},
         "records": records,
+        "elapsed_ms": np.atleast_1d(out["elapsed_ms"]).tolist(),
         "versions": {"pls": out["pls"]},
     }
 
