@@ -1,375 +1,400 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+//
+// The authors' VISSA (SourceForge 2014 code), step by step:
+//
+// vissa(Xcal, ycal, nLV_max, fold, method, num_bms, ratio):
+//   Variable_index = all variables; for round k = 1..100:
+//     run vissa_round on the current space; append its minRMSECV;
+//     stop if k > 1 and it is >= the previous round's value (that round's
+//     space is discarded, its draws are consumed);
+//     otherwise the new space is the round's best sub-model.
+//   The selection is the last kept space; minRMSECV is the LAST appended
+//   value, i.e. that of the non-improving round when the loop stopped.
+//
+// vissa_round on n variables: K = num_bms ratio (not rounded); weights 0.5;
+// for step i = 1..200:
+//   weighted binary matrix sampling: for each variable k in order, a column
+//   with round(w_k num_bms) ones (round half away from zero) on top of
+//   zeros, permuted by randperm(num_bms); an all-zero row becomes all ones;
+//   every row is scored by plscvfold(X(:, row), y, nLV_max, fold, method,
+//   0, 0).RMSECV; rows are sorted by RMSECV (stable, NaN last);
+//   meanRMSECV(i) = mean of the first 1:K scores; the new weights are the
+//   column sums of the first 1:K rows divided by K; stop when i > 1 and
+//   meanRMSECV(i) >= meanRMSECV(i - 1).
+//   The round returns the best row of the LAST (non-improving) step and
+//   minRMSECV = meanRMSECV(end), that step's mean.
+// `1:K` follows the Octave/MATLAB colon (floor with a 3 eps tolerance)
+// while the division uses K itself, as in the code. K must give at least 2
+// rows: with one row, MATLAB's sum of a row vector collapses to a scalar and
+// the authors' code fails.
+//
+// plscvfold (H.D. Li's plscv as shipped with VISSA) is not libPLS 1.95
+// plscv: it uses the direct one-pass NIPALS of ChemoAC pls_nipals (w =
+// X'y / ||X'y||) instead of libPLS's iterated plsnipals, pretreats y with
+// `method` (autoscaling scales y) instead of always centering it, and
+// returns the minimum RMSECV over 1..min(m, n, nLV_max) components. It is
+// implemented here: rows are sorted by y (stable), fold g holds the sorted
+// rows with position = g (mod fold), X and y are pretreated on each
+// calibration fold, Wstar = W (P'W)^-1 and the prediction with j
+// components uses Wstar(:, 1:j) Q(1:j) on the original scale.
 
 #include "core/vissa_selection.hpp"
 
 #include <algorithm>
 #include <cmath>
-#include <cstddef>
-#include <cstdint>
 #include <limits>
-#include <memory>
+#include <new>
 #include <numeric>
 #include <vector>
 
-#include "core/cross_validation.hpp"
-#include "core/common/matrix_view.hpp"
-#include "core/model.hpp"
-#include "core/common/status.hpp"
+namespace n4m::core {
 
 namespace {
 
-constexpr std::uint64_t kSplitMixGolden = 0x9E3779B97F4A7C15ull;
-constexpr double kDoubleUnit = 1.0 / 9007199254740992.0;  // 2^-53
+using selpls::Matrix;
+using selpls::Pretreat;
+using Index = std::int64_t;
 
-[[nodiscard]] std::size_t idx(std::size_t row, std::size_t cols,
-                              std::size_t col) noexcept {
-    return row * cols + col;
+std::size_t sz(Index v) { return static_cast<std::size_t>(v); }
+
+// numel(1:K) under the Octave colon rule (tolerant floor, 3 eps).
+Index colon_count(double K) {
+    double n = std::floor(K);
+    const double next = n + 1.0;
+    if (std::abs(next - K) <= 3.0 * std::numeric_limits<double>::epsilon() *
+                                  std::max(std::abs(K), std::abs(next))) {
+        n = next;
+    }
+    return n < 0.0 ? 0 : static_cast<Index>(n);
 }
 
-[[nodiscard]] std::uint64_t splitmix64_next(std::uint64_t& state) noexcept {
-    state += kSplitMixGolden;
-    std::uint64_t z = state;
-    z = (z ^ (z >> 30U)) * UINT64_C(0xBF58476D1CE4E5B9);
-    z = (z ^ (z >> 27U)) * UINT64_C(0x94D049BB133111EB);
-    return z ^ (z >> 31U);
-}
-
-[[nodiscard]] double uniform01(std::uint64_t& state) noexcept {
-    return static_cast<double>(splitmix64_next(state) >> 11U) * kDoubleUnit;
-}
-
-[[nodiscard]] double read_value(const n4m_matrix_view_t& view,
-                                std::size_t row,
-                                std::size_t col) noexcept {
-    const std::int64_t off =
-        static_cast<std::int64_t>(row) * view.row_stride +
-        static_cast<std::int64_t>(col) * view.col_stride;
-    const auto uoff = static_cast<std::size_t>(off);
-    if (view.dtype == N4M_DTYPE_F64) {
-        const auto* ptr = static_cast<const double*>(view.data);
-        return ptr[uoff];
-    }
-    const auto* ptr = static_cast<const float*>(view.data);
-    return static_cast<double>(ptr[uoff]);
-}
-
-[[nodiscard]] n4m_matrix_view_t rowmajor_f64_view(std::vector<double>& values,
-                                                   std::int64_t rows,
-                                                   std::int64_t cols) noexcept {
-    n4m_matrix_view_t view{};
-    view.data = values.data();
-    view.rows = rows;
-    view.cols = cols;
-    view.row_stride = cols > 0 ? cols : 1;
-    view.col_stride = 1;
-    view.dtype = N4M_DTYPE_F64;
-    return view;
-}
-
-[[nodiscard]] n4m_status_t validate_float_view(::n4m::core::Context& ctx,
-                                                const n4m_matrix_view_t& view,
-                                                const char* name) noexcept {
-    const n4m_status_t status = ::n4m::core::validate_nonnull_view(view);
-    if (status != N4M_OK) {
-        ctx.set_errorf("%s matrix view is invalid: %s",
-                       name,
-                       ::n4m::core::status_to_string(status));
-        return status;
-    }
-    if (view.dtype != N4M_DTYPE_F64 && view.dtype != N4M_DTYPE_F32) {
-        ctx.set_errorf("%s dtype must be f64 or f32", name);
-        return N4M_ERR_DTYPE_MISMATCH;
-    }
-    return N4M_OK;
-}
-
-[[nodiscard]] n4m_status_t validate_request(::n4m::core::Context& ctx,
-        const ::n4m::core::Config& cfg,
-        const n4m_matrix_view_t& X,
-        const n4m_matrix_view_t& Y,
-        const ::n4m::core::ValidationPlan& plan,
-        std::int32_t n_iterations,
-        std::int32_t n_submodels,
-        double ratio_kept,
-        double threshold,
-        double floor_probability) {
-    n4m_status_t status = validate_float_view(ctx, X, "X");
-    if (status != N4M_OK) return status;
-    status = validate_float_view(ctx, Y, "Y");
-    if (status != N4M_OK) return status;
-    if (X.rows == 0 || X.cols == 0 || Y.cols == 0) {
-        ctx.set_error("VISSA-PLS matrices must be non-empty");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (X.rows != Y.rows) {
-        ctx.set_errorf("X rows (%lld) must match Y rows (%lld)",
-                       static_cast<long long>(X.rows),
-                       static_cast<long long>(Y.rows));
-        return N4M_ERR_SHAPE_MISMATCH;
-    }
-    if (plan.n_samples != X.rows) {
-        ctx.set_errorf("validation plan n_samples (%lld) must match X rows (%lld)",
-                       static_cast<long long>(plan.n_samples),
-                       static_cast<long long>(X.rows));
-        return N4M_ERR_SHAPE_MISMATCH;
-    }
-    if (plan.folds.empty()) {
-        ctx.set_error("VISSA-PLS requires at least one validation fold");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (n_iterations < 1) {
-        ctx.set_errorf("n_iterations must be >= 1; got %d", n_iterations);
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (n_submodels < 1) {
-        ctx.set_errorf("n_submodels must be >= 1; got %d", n_submodels);
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (!std::isfinite(ratio_kept) || ratio_kept <= 0.0 || ratio_kept > 1.0) {
-        ctx.set_error("ratio_kept must be in (0, 1]");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (!std::isfinite(threshold) || threshold < 0.0 || threshold > 1.0) {
-        ctx.set_error("threshold must be in [0, 1]");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (!std::isfinite(floor_probability) ||
-        floor_probability < 0.0 || floor_probability >= 0.5) {
-        ctx.set_error("floor_probability must be in [0, 0.5)");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (cfg.n_components < 1 ||
-        static_cast<std::int64_t>(cfg.n_components) > X.cols) {
-        ctx.set_errorf("n_components must be in [1, %lld]; got %d",
-                       static_cast<long long>(X.cols),
-                       static_cast<int>(cfg.n_components));
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (X.cols > static_cast<std::int64_t>(std::numeric_limits<std::int32_t>::max())) {
-        ctx.set_error("VISSA-PLS feature count exceeds int32 result storage");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    return N4M_OK;
-}
-
-[[nodiscard]] n4m_status_t copy_columns(::n4m::core::Context& ctx,
-                                         const n4m_matrix_view_t& X,
-                                         const std::vector<std::int64_t>& columns,
-                                         std::vector<double>& out) {
-    if (columns.empty()) {
-        ctx.set_error("VISSA-PLS column selection must not be empty");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    const auto rows = static_cast<std::size_t>(X.rows);
-    const auto cols = columns.size();
-    out.assign(rows * cols, 0.0);
-    for (std::size_t local_col = 0; local_col < cols; ++local_col) {
-        const std::int64_t original_col = columns[local_col];
-        if (original_col < 0 || original_col >= X.cols) {
-            ctx.set_error("VISSA-PLS column index out of range");
-            return N4M_ERR_INVALID_ARGUMENT;
+// Gauss-Jordan inverse with partial pivoting (inv of a small A x A matrix).
+Matrix inverse(Matrix a) {
+    const Index n = a.rows;
+    Matrix inv(n, n);
+    for (Index i = 0; i < n; ++i) inv.at(i, i) = 1.0;
+    for (Index c = 0; c < n; ++c) {
+        Index piv = c;
+        for (Index r = c + 1; r < n; ++r) {
+            if (std::abs(a.at(r, c)) > std::abs(a.at(piv, c))) piv = r;
         }
-        const auto src_col = static_cast<std::size_t>(original_col);
-        for (std::size_t row = 0; row < rows; ++row) {
-            const double value = read_value(X, row, src_col);
-            if (!std::isfinite(value)) {
-                ctx.set_error("VISSA-PLS X contains NaN or Inf");
-                return N4M_ERR_INVALID_ARGUMENT;
+        if (piv != c) {
+            for (Index j = 0; j < n; ++j) {
+                std::swap(a.at(c, j), a.at(piv, j));
+                std::swap(inv.at(c, j), inv.at(piv, j));
             }
-            out[idx(row, cols, local_col)] = value;
+        }
+        const double d = a.at(c, c);
+        for (Index j = 0; j < n; ++j) {
+            a.at(c, j) /= d;
+            inv.at(c, j) /= d;
+        }
+        for (Index r = 0; r < n; ++r) {
+            if (r == c) continue;
+            const double f = a.at(r, c);
+            if (f == 0.0) continue;
+            for (Index j = 0; j < n; ++j) {
+                a.at(r, j) -= f * a.at(c, j);
+                inv.at(r, j) -= f * inv.at(c, j);
+            }
         }
     }
-    return N4M_OK;
+    return inv;
 }
 
-[[nodiscard]] n4m_status_t subset_rmse(::n4m::core::Context& ctx,
-                                        const ::n4m::core::Config& cfg,
-                                        const n4m_matrix_view_t& X,
-                                        const n4m_matrix_view_t& Y,
-                                        const ::n4m::core::ValidationPlan& plan,
-                                        const std::vector<std::int64_t>& columns,
-                                        double& out) {
-    std::vector<double> subset_x;
-    n4m_status_t status = copy_columns(ctx, X, columns, subset_x);
-    if (status != N4M_OK) return status;
-    n4m_matrix_view_t subset_view =
-        rowmajor_f64_view(subset_x, X.rows,
-                           static_cast<std::int64_t>(columns.size()));
-    ::n4m::core::CrossValidationResult cv;
-    status = ::n4m::core::cross_validate_regression(
-        ctx, cfg, subset_view, Y, plan, cv);
-    if (status != N4M_OK) return status;
-    out = cv.metrics.rmse;
+// Rows of X and y sorted by y (stable), shared by every plscvfold call.
+struct SortedData {
+    Matrix X;               // m x p, sorted rows
+    std::vector<double> y;  // sorted
+    std::vector<Index> pos; // pos[i]: sorted position of original row i
+};
+
+// plscvfold(X(:, cols), y, A, K, method, 0, 0).RMSECV.
+double plscvfold_rmsecv(const SortedData& d, const std::vector<Index>& cols, Index A_max,
+                        Index K, Pretreat method) {
+    const Index m = d.X.rows;
+    const auto q = static_cast<Index>(cols.size());
+    const Index A = std::min({m, q, A_max});
+    Matrix yr(m, A);
+    std::vector<Index> cal, test;
+    for (Index g = 0; g < K; ++g) {
+        cal.clear();
+        test.clear();
+        for (Index i = 0; i < m; ++i) (i % K == g ? test : cal).push_back(i);
+        const auto nc = static_cast<Index>(cal.size());
+        Matrix Xs(nc, q);
+        for (Index i = 0; i < nc; ++i) {
+            for (Index k = 0; k < q; ++k) Xs.at(i, k) = d.X.at(cal[sz(i)], cols[sz(k)]);
+        }
+        std::vector<double> xm(sz(q), 0.0), xsd(sz(q), 1.0);
+        for (Index k = 0; k < q; ++k) {
+            double s = 0.0;
+            for (Index i = 0; i < nc; ++i) s += Xs.at(i, k);
+            xm[sz(k)] = s / static_cast<double>(nc);
+            if (method == Pretreat::autoscaling) {
+                double v = 0.0;
+                for (Index i = 0; i < nc; ++i) {
+                    const double e = Xs.at(i, k) - xm[sz(k)];
+                    v += e * e;
+                }
+                xsd[sz(k)] = std::sqrt(v / static_cast<double>(nc - 1));
+            }
+            for (Index i = 0; i < nc; ++i) Xs.at(i, k) = (Xs.at(i, k) - xm[sz(k)]) / xsd[sz(k)];
+        }
+        std::vector<double> ys(sz(nc));
+        double ym = 0.0, ysd = 1.0;
+        for (Index i = 0; i < nc; ++i) ym += d.y[sz(cal[sz(i)])];
+        ym /= static_cast<double>(nc);
+        if (method == Pretreat::autoscaling) {
+            double v = 0.0;
+            for (Index i = 0; i < nc; ++i) {
+                const double e = d.y[sz(cal[sz(i)])] - ym;
+                v += e * e;
+            }
+            ysd = std::sqrt(v / static_cast<double>(nc - 1));
+        }
+        for (Index i = 0; i < nc; ++i) ys[sz(i)] = (d.y[sz(cal[sz(i)])] - ym) / ysd;
+
+        // ChemoAC pls_nipals (one response).
+        Matrix W(q, A), P(q, A);
+        std::vector<double> Q(sz(A)), w(sz(q)), t(sz(nc)), pv(sz(q));
+        for (Index a = 0; a < A; ++a) {
+            for (Index k = 0; k < q; ++k) {
+                double s = 0.0;
+                for (Index i = 0; i < nc; ++i) s += Xs.at(i, k) * ys[sz(i)];
+                w[sz(k)] = s;
+            }
+            double nw = 0.0;
+            for (double v : w) nw += v * v;
+            nw = std::sqrt(nw);
+            for (double& v : w) v /= nw;
+            double tt = 0.0, yt = 0.0;
+            for (Index i = 0; i < nc; ++i) {
+                double s = 0.0;
+                for (Index k = 0; k < q; ++k) s += Xs.at(i, k) * w[sz(k)];
+                t[sz(i)] = s;
+                tt += s * s;
+            }
+            for (Index i = 0; i < nc; ++i) yt += ys[sz(i)] * t[sz(i)];
+            for (Index k = 0; k < q; ++k) {
+                double s = 0.0;
+                for (Index i = 0; i < nc; ++i) s += Xs.at(i, k) * t[sz(i)];
+                pv[sz(k)] = s / tt;
+            }
+            const double qa = yt / tt;
+            for (Index i = 0; i < nc; ++i) {
+                for (Index k = 0; k < q; ++k) Xs.at(i, k) -= t[sz(i)] * pv[sz(k)];
+                ys[sz(i)] -= t[sz(i)] * qa;
+            }
+            for (Index k = 0; k < q; ++k) {
+                W.at(k, a) = w[sz(k)];
+                P.at(k, a) = pv[sz(k)];
+            }
+            Q[sz(a)] = qa;
+        }
+        Matrix PW(A, A);
+        for (Index a = 0; a < A; ++a) {
+            for (Index b = 0; b < A; ++b) {
+                double s = 0.0;
+                for (Index k = 0; k < q; ++k) s += P.at(k, a) * W.at(k, b);
+                PW.at(a, b) = s;
+            }
+        }
+        const Matrix inv = inverse(PW);
+        Matrix Ws(q, A);
+        for (Index k = 0; k < q; ++k) {
+            for (Index b = 0; b < A; ++b) {
+                double s = 0.0;
+                for (Index a = 0; a < A; ++a) s += W.at(k, a) * inv.at(a, b);
+                Ws.at(k, b) = s;
+            }
+        }
+        std::vector<double> C(sz(q));
+        for (Index j = 1; j <= A; ++j) {
+            double icpt = 0.0;
+            for (Index k = 0; k < q; ++k) {
+                double b = 0.0;
+                for (Index a = 0; a < j; ++a) b += Ws.at(k, a) * Q[sz(a)];
+                C[sz(k)] = ysd * b / xsd[sz(k)];
+                icpt += xm[sz(k)] * C[sz(k)];
+            }
+            icpt = ym - icpt;
+            for (Index r : test) {
+                double s = 0.0;
+                for (Index k = 0; k < q; ++k) s += d.X.at(r, cols[sz(k)]) * C[sz(k)];
+                yr.at(r, j - 1) = s + icpt;
+            }
+        }
+    }
+    // RMSECV per component in the original row order; min ignores NaN.
+    double best = std::numeric_limits<double>::quiet_NaN();
+    for (Index j = 0; j < A; ++j) {
+        double press = 0.0;
+        for (Index i = 0; i < m; ++i) {
+            const Index r = d.pos[sz(i)];
+            const double e = yr.at(r, j) - d.y[sz(r)];
+            press += e * e;
+        }
+        const double cv = std::sqrt(press / static_cast<double>(m));
+        if (!std::isnan(cv) && (std::isnan(best) || cv < best)) best = cv;
+    }
+    return best;
+}
+
+struct RoundTrace {
+    std::vector<double> mean_rmsecv;              // per step
+    std::vector<std::vector<double>> weights;     // per step, n values
+    std::vector<unsigned char> best_row;          // n values
+};
+
+n4m_status_t vissa_round(Context& ctx, const SortedData& d, const std::vector<Index>& space,
+                         const VissaParams& params, DrawSource& draws, RoundTrace& out) {
+    const auto n = static_cast<Index>(space.size());
+    const Index nb = params.n_submodels;
+    const double K = static_cast<double>(nb) * params.ratio;
+    const Index count = colon_count(K);
+    std::vector<double> weight(sz(n), 0.5);
+    std::vector<unsigned char> bm(sz(nb * n));
+    std::vector<double> rm(sz(nb));
+    std::vector<Index> order(sz(nb)), perm, cols;
+    for (int step = 0; step < 200; ++step) {
+        for (Index k = 0; k < n; ++k) {
+            const auto ones =
+                static_cast<Index>(std::round(weight[sz(k)] * static_cast<double>(nb)));
+            const n4m_status_t st = draws.permutation(
+                ctx, "weighted binary matrix sampling (randperm(num_bms))", sz(nb), perm);
+            if (st != N4M_OK) return st;
+            for (Index r = 0; r < nb; ++r) bm[sz(r * n + k)] = perm[sz(r)] < ones ? 1 : 0;
+        }
+        for (Index r = 0; r < nb; ++r) {
+            bool any = false;
+            for (Index k = 0; k < n && !any; ++k) any = bm[sz(r * n + k)] != 0;
+            if (!any) std::fill_n(bm.begin() + r * n, n, static_cast<unsigned char>(1));
+        }
+        for (Index r = 0; r < nb; ++r) {
+            cols.clear();
+            for (Index k = 0; k < n; ++k) {
+                if (bm[sz(r * n + k)] != 0) cols.push_back(space[sz(k)]);
+            }
+            rm[sz(r)] = plscvfold_rmsecv(d, cols, params.n_components, params.n_folds,
+                                         params.pretreatment);
+        }
+        std::iota(order.begin(), order.end(), Index{0});
+        std::stable_sort(order.begin(), order.end(), [&](Index a, Index b) {
+            const double x = rm[sz(a)], y = rm[sz(b)];
+            if (std::isnan(y)) return !std::isnan(x);
+            return x < y;
+        });
+        double s = 0.0;
+        for (Index t = 0; t < count; ++t) s += rm[sz(order[sz(t)])];
+        out.mean_rmsecv.push_back(s / static_cast<double>(count));
+        for (Index k = 0; k < n; ++k) {
+            double c = 0.0;
+            for (Index t = 0; t < count; ++t) c += bm[sz(order[sz(t)] * n + k)];
+            weight[sz(k)] = c / K;
+        }
+        out.weights.push_back(weight);
+        const std::size_t i = out.mean_rmsecv.size() - 1;
+        if (i > 0 && out.mean_rmsecv[i] >= out.mean_rmsecv[i - 1]) break;
+    }
+    out.best_row.assign(bm.begin() + order[0] * n, bm.begin() + (order[0] + 1) * n);
     return N4M_OK;
 }
 
 }  // namespace
 
-namespace n4m::core {
+n4m_status_t select_by_vissa(Context& ctx, const n4m_matrix_view_t& Xv,
+                             const n4m_matrix_view_t& Yv, const VissaParams& params,
+                             DrawSource& draws, MethodResult& out) {
+    try {
+        Matrix X, Y;
+        n4m_status_t st = selpls::read_dense(ctx, Xv, "X", X);
+        if (st == N4M_OK) st = selpls::read_dense(ctx, Yv, "Y", Y);
+        if (st != N4M_OK) return st;
+        const Index m = X.rows, p = X.cols;
+        if (Y.rows != m || Y.cols != 1) {
+            ctx.set_error("VISSA takes one response with one value per row of X");
+            return N4M_ERR_SHAPE_MISMATCH;
+        }
+        const double K = static_cast<double>(params.n_submodels) * params.ratio;
+        const Index count = colon_count(K);
+        if (params.n_components < 1 || params.n_folds < 2 || params.n_folds > m ||
+            params.n_submodels < 2 || !(params.ratio > 0.0) || count < 2 ||
+            count > params.n_submodels || m < 3) {
+            ctx.set_error("VISSA needs n_components >= 1, n_folds in [2, n], n_submodels >= 2, "
+                          "ratio > 0 with 2 <= floor(n_submodels ratio) <= n_submodels and "
+                          ">= 3 rows");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        SortedData d;
+        std::vector<Index> idx(sz(m));
+        std::iota(idx.begin(), idx.end(), Index{0});
+        std::stable_sort(idx.begin(), idx.end(),
+                         [&](Index a, Index b) { return Y.at(a, 0) < Y.at(b, 0); });
+        d.X = selpls::select_rows(X, idx);
+        d.y.resize(sz(m));
+        d.pos.resize(sz(m));
+        for (Index i = 0; i < m; ++i) {
+            d.y[sz(i)] = Y.at(idx[sz(i)], 0);
+            d.pos[sz(idx[sz(i)])] = i;
+        }
 
-n4m_status_t select_by_vissa(Context& ctx,
-                              const Config& cfg,
-                              const n4m_matrix_view_t& X,
-                              const n4m_matrix_view_t& Y,
-                              const ValidationPlan& plan,
-                              std::int32_t n_iterations_in,
-                              std::int32_t n_submodels_in,
-                              double ratio_kept,
-                              double threshold,
-                              double floor_probability,
-                              std::uint64_t seed,
-                              VissaSelectionResult& out) {
-    out = VissaSelectionResult{};
-    n4m_status_t status = validate_request(ctx, cfg, X, Y, plan,
-                                            n_iterations_in, n_submodels_in,
-                                            ratio_kept, threshold,
-                                            floor_probability);
-    if (status != N4M_OK) return status;
-
-    const auto p = static_cast<std::size_t>(X.cols);
-    const auto n_iter = static_cast<std::size_t>(n_iterations_in);
-    const auto n_sub = static_cast<std::size_t>(n_submodels_in);
-    const auto k_keep_target = static_cast<std::size_t>(
-        std::max<std::int64_t>(1,
-            static_cast<std::int64_t>(std::round(
-                ratio_kept * static_cast<double>(n_sub)))));
-    const auto min_active =
-        static_cast<std::size_t>(std::max<std::int32_t>(1, cfg.n_components));
-
-    std::vector<double> w(p, 0.5);
-    std::uint64_t state = seed;
-    double best_rmse_global = std::numeric_limits<double>::infinity();
-    std::vector<std::int64_t> best_indices_global;
-
-    out.best_rmse_by_iteration.assign(n_iter, 0.0);
-    out.mean_rmse_by_iteration.assign(n_iter, 0.0);
-    out.top_k_per_iteration.assign(n_iter * p, 0.0);
-
-    // Reusable per-iteration scratch.
-    std::vector<std::uint8_t> mask(p, 0U);
-    std::vector<std::vector<std::uint8_t>> masks;
-    std::vector<double> rmses;
-    std::vector<std::int64_t> idx_buf;
-    masks.reserve(n_sub);
-    rmses.reserve(n_sub);
-    idx_buf.reserve(p);
-
-    for (std::size_t t = 0; t < n_iter; ++t) {
-        masks.clear();
-        rmses.clear();
-
-        // --- Sample n_sub WBMS submodels --------------------------------
-        for (std::size_t s = 0; s < n_sub; ++s) {
-            std::size_t active = 0;
-            for (std::size_t d = 0; d < p; ++d) {
-                const bool bit = uniform01(state) < w[d];
-                mask[d] = bit ? 1U : 0U;
-                if (bit) ++active;
+        std::vector<std::vector<Index>> spaces(1, std::vector<Index>(sz(p)));
+        std::iota(spaces[0].begin(), spaces[0].end(), Index{0});
+        std::vector<double> rmsecv_by_round, steps_by_round, mean_by_step, weights_by_step;
+        for (int k = 0; k < 100; ++k) {
+            const std::vector<Index>& space = spaces.back();
+            RoundTrace tr;
+            st = vissa_round(ctx, d, space, params, draws, tr);
+            if (st != N4M_OK) return st;
+            rmsecv_by_round.push_back(tr.mean_rmsecv.back());
+            steps_by_round.push_back(static_cast<double>(tr.mean_rmsecv.size()));
+            mean_by_step.insert(mean_by_step.end(), tr.mean_rmsecv.begin(), tr.mean_rmsecv.end());
+            for (const auto& w : tr.weights) {
+                std::vector<double> row(sz(p), 0.0);
+                for (std::size_t c = 0; c < space.size(); ++c) row[sz(space[c])] = w[c];
+                weights_by_step.insert(weights_by_step.end(), row.begin(), row.end());
             }
-            if (active < min_active) {
-                // Degenerate sample — skip this submodel.
-                continue;
+            const std::size_t r = rmsecv_by_round.size() - 1;
+            if (r > 0 && rmsecv_by_round[r] >= rmsecv_by_round[r - 1]) break;
+            std::vector<Index> next;
+            for (std::size_t c = 0; c < space.size(); ++c) {
+                if (tr.best_row[c] != 0) next.push_back(space[c]);
             }
-            idx_buf.clear();
-            for (std::size_t d = 0; d < p; ++d) {
-                if (mask[d] != 0U) {
-                    idx_buf.push_back(static_cast<std::int64_t>(d));
-                }
-            }
-            double rmse = std::numeric_limits<double>::infinity();
-            status = subset_rmse(ctx, cfg, X, Y, plan, idx_buf, rmse);
-            if (status != N4M_OK) return status;
-            masks.push_back(mask);
-            rmses.push_back(rmse);
+            spaces.push_back(std::move(next));
         }
+        st = draws.finish(ctx);
+        if (st != N4M_OK) return st;
 
-        if (rmses.empty()) {
-            ctx.set_errorf(
-                "VISSA-PLS: all submodels in iteration %llu had fewer "
-                "than n_components active features. Try raising "
-                "floor_probability or n_submodels.",
-                static_cast<unsigned long long>(t));
-            return N4M_ERR_NUMERICAL_FAILURE;
+        std::vector<double> masks;
+        for (const auto& s : spaces) {
+            std::vector<double> row(sz(p), 0.0);
+            for (Index j : s) row[sz(j)] = 1.0;
+            masks.insert(masks.end(), row.begin(), row.end());
         }
-
-        // --- Sort ascending by RMSE; keep first k_actual --------------
-        const std::size_t n_valid = rmses.size();
-        const std::size_t k_actual = std::min(k_keep_target, n_valid);
-        std::vector<std::size_t> order(n_valid);
-        std::iota(order.begin(), order.end(), std::size_t{0});
-        std::sort(order.begin(), order.end(),
-                  [&](std::size_t a, std::size_t b) {
-                      return rmses[a] < rmses[b];
-                  });
-        if (order.empty()) {
-            ctx.set_error("VISSA-PLS: no valid submodels available after sorting.");
-            return N4M_ERR_NUMERICAL_FAILURE;
-        }
-        const std::size_t best_pos = order.front();
-
-        // --- Iteration metrics ----------------------------------------
-        const double iter_best = rmses.at(best_pos);
-        double iter_sum = 0.0;
-        for (double r : rmses) iter_sum += r;
-        out.best_rmse_by_iteration[t] = iter_best;
-        out.mean_rmse_by_iteration[t] =
-            iter_sum / static_cast<double>(n_valid);
-
-        if (iter_best < best_rmse_global) {
-            best_rmse_global = iter_best;
-            best_indices_global.clear();
-            const auto& m_best = masks.at(best_pos);
-            for (std::size_t d = 0; d < p; ++d) {
-                if (m_best[d] != 0U) {
-                    best_indices_global.push_back(static_cast<std::int64_t>(d));
-                }
-            }
-        }
-
-        // --- Update w_j ← mean(mask[j]) over kept ------------------
-        std::vector<double> kept_counts(p, 0.0);
-        for (std::size_t k = 0; k < k_actual; ++k) {
-            const auto& m = masks[order[k]];
-            for (std::size_t d = 0; d < p; ++d) {
-                if (m[d] != 0U) kept_counts[d] += 1.0;
-            }
-        }
-        const double inv_k = 1.0 / static_cast<double>(k_actual);
-        const double floor_lo = floor_probability;
-        const double floor_hi = 1.0 - floor_probability;
-        for (std::size_t d = 0; d < p; ++d) {
-            const double freq = kept_counts[d] * inv_k;
-            double w_new = freq;
-            if (w_new < floor_lo) w_new = floor_lo;
-            if (w_new > floor_hi) w_new = floor_hi;
-            w[d] = w_new;
-            // Record the top-K mean mask as a diagnostic row.
-            out.top_k_per_iteration[t * p + d] = freq;
-        }
+        const auto n_rounds = static_cast<Index>(rmsecv_by_round.size());
+        const auto n_steps = static_cast<Index>(mean_by_step.size());
+        const double final_rmsecv = rmsecv_by_round.back();
+        std::vector<std::int64_t> selected(spaces.back().begin(), spaces.back().end());
+        out = MethodResult{};
+        out.set_int64_vector("selected_indices", std::move(selected));
+        out.set_double_matrix("rmsecv_by_round", std::move(rmsecv_by_round), 1, n_rounds);
+        out.set_double_matrix("variable_mask_by_round", std::move(masks),
+                              static_cast<Index>(spaces.size()), p);
+        out.set_double_matrix("steps_by_round", std::move(steps_by_round), 1, n_rounds);
+        out.set_double_matrix("mean_rmsecv_by_step", std::move(mean_by_step), 1, n_steps);
+        out.set_double_matrix("weights_by_step", std::move(weights_by_step), n_steps, p);
+        out.set_scalar("final_rmsecv", final_rmsecv);
+        out.set_scalar("n_rounds", static_cast<double>(n_rounds));
+        out.set_scalar("n_steps", static_cast<double>(n_steps));
+        out.set_scalar("n_selected_submodels", K);
+        out.set_scalar("n_features", static_cast<double>(p));
+        ctx.clear_error();
+        return N4M_OK;
+    } catch (const std::bad_alloc&) {
+        ctx.set_error("out of memory while running VISSA selection");
+        return N4M_ERR_OUT_OF_MEMORY;
     }
-
-    // --- Pack outputs ---------------------------------------------------
-    out.final_probabilities = w;
-    out.inclusion_frequencies = w;
-    out.selected_indices.clear();
-    for (std::size_t d = 0; d < p; ++d) {
-        if (w[d] > threshold) {
-            out.selected_indices.push_back(static_cast<std::int64_t>(d));
-        }
-    }
-    out.best_rmse = best_rmse_global;
-    out.n_features = static_cast<std::int32_t>(p);
-    out.n_targets = static_cast<std::int32_t>(Y.cols);
-    out.n_components = cfg.n_components;
-    out.n_iterations = n_iterations_in;
-    out.n_submodels = n_submodels_in;
-    out.ratio_kept = ratio_kept;
-    out.threshold = threshold;
-    out.floor_probability = floor_probability;
-    out.seed = seed;
-
-    (void)best_indices_global;  // exposed via final_probabilities + threshold
-    return N4M_OK;
 }
 
 }  // namespace n4m::core

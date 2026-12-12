@@ -18,16 +18,30 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "libPLS"
+      version: "1.95"
+      function: "randomfrog_pls (regcoef), GNU Octave"
+      doi_or_url: "https://doi.org/10.1016/j.chemolab.2018.03.003"
   tolerances: []
+  profiles:
+    - id: "libpls_randomfrog_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "libPLS 1.95 randomfrog_pls in GNU Octave, with its random calls recorded through path-first shadows."
+      scenario: "Two settings with center and autoscaling pretreatment."
+      output: "Top-k variables, selection probability, RMSEP and subset size per iteration, variable rank."
+      metric: "Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
+      test: "benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_random_frog_libpls"
 bench:
   bench_id: "selection.random_frog"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Li, H., Xu, Q. & Liang, Y. (2012). Random frog: an efficient reversible jump Markov chain Monte Carlo-like approach for variable selection with applications to gene selection and disease classification. Analytica Chimica Acta 740, 20-26. https://doi.org/10.1016/j.aca.2012.06.031"
+notes: "Exact libPLS randomfrog_pls reversible-jump chain; top_k is required. Primary reference: libPLS 1.95 randomfrog_pls in GNU Octave. Secondary: auswahl RandomFrog, known-divergence (own proposal chain and candidate-size policy). Exact against the primary reference with its recorded draws injected through the draws fit input (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md)."
 c_surface:
   - "n4m_feature_selection_random_frog_select"
 estimator:
@@ -37,40 +51,30 @@ estimator:
   state: "selection"
   inputs:
     y: "required"
-    fold_ids: "optional"
+    draws: "optional"
   params:
     - name: "top_k"
       type: "int"
       min: 1
-      recorded: true
     - name: "n_components"
       type: "int"
-      default: 2
+      default: 10
       min: 1
+    - name: "pretreatment"
+      type: "enum"
+      default: "center"
+      choices: "[center, autoscaling]"
     - name: "n_iterations"
       type: "int"
-      default: 100
+      default: 10000
       min: 1
     - name: "initial_size"
       type: "int"
-      default: 20
-      min: 1
-    - name: "min_size"
-      type: "int"
-      default: 0
-      min: 0
-    - name: "max_size"
-      type: "int"
-      default: 0
-      min: 0
-    - name: "cv"
-      type: "int"
-      default: 3
+      default: 2
       min: 2
     - name: "seed"
       type: "int"
       default: 0
-      optional: true
       min: 0
 fq_name: "n4m.feature_selection.wrapper.random_frog"
 leaf: "random_frog"

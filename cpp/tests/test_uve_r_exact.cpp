@@ -132,10 +132,11 @@ void test_select_by_uve_matches_r() {
 
     Context ctx;
     UveSelectionResult result;
+    ::n4m::core::DrawSource draws(0);  // unused by the R-exact path
     const n4m_status_t status =
         select_by_uve(ctx, cfg, x_view, y_view, plan,
                       /*noise_features=*/static_cast<std::int32_t>(p),
-                      /*noise_seed=*/11ULL, result);
+                      /*noise_scale=*/1e-10, /*noise_seed=*/11ULL, draws, result);
     UVE_CHECK(status == N4M_OK);
 
     const std::vector<std::int64_t> expected = {2, 3, 4, 7, 8};

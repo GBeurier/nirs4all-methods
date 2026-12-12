@@ -18,6 +18,7 @@
 #include "core/common/status.hpp"
 #include "core/model.hpp"
 #include "core/common/rng_mt_r.h"
+#include "core/common/draws.hpp"
 
 namespace {
 
@@ -122,7 +123,7 @@ constexpr double kDoubleUnit = 1.0 / 9007199254740992.0;  // 2^-53.
         ctx.set_error("UVE requires at least two Monte-Carlo folds");
         return N4M_ERR_INVALID_ARGUMENT;
     }
-    if (noise_features <= 0) {
+    if (noise_features < 1) {
         ctx.set_errorf("noise_features must be >= 1; got %d",
                        static_cast<int>(noise_features));
         return N4M_ERR_INVALID_ARGUMENT;
@@ -153,47 +154,15 @@ constexpr double kDoubleUnit = 1.0 / 9007199254740992.0;  // 2^-53.
     return z ^ (z >> 31U);
 }
 
-[[nodiscard]] double uniform_signed(std::uint64_t& state) noexcept {
-    const std::uint64_t bits = splitmix64_next(state);
-    const double unit = static_cast<double>(bits >> 11U) * kDoubleUnit;
-    return 2.0 * unit - 1.0;
-}
-
-void standardize_noise_columns(std::vector<double>& augmented,
-                               std::size_t rows,
-                               std::size_t total_cols,
-                               std::size_t first_noise_col,
-                               std::size_t noise_cols) noexcept {
-    for (std::size_t local_col = 0; local_col < noise_cols; ++local_col) {
-        const std::size_t col = first_noise_col + local_col;
-        double sum = 0.0;
-        for (std::size_t row = 0; row < rows; ++row) {
-            sum += augmented[idx(row, total_cols, col)];
-        }
-        const double mean = sum / static_cast<double>(rows);
-
-        double ss = 0.0;
-        for (std::size_t row = 0; row < rows; ++row) {
-            const double centered = augmented[idx(row, total_cols, col)] - mean;
-            augmented[idx(row, total_cols, col)] = centered;
-            ss += centered * centered;
-        }
-
-        double scale = 1.0;
-        if (rows > 1U) {
-            scale = ::n4m::core::detail::guarded_scale(
-                std::sqrt(ss / static_cast<double>(rows - 1U)));
-        }
-        for (std::size_t row = 0; row < rows; ++row) {
-            augmented[idx(row, total_cols, col)] /= scale;
-        }
-    }
-}
-
+// Centner et al. (1996): the artificial variables are uniform on [0, 1]
+// multiplied by a small constant (noise_scale, 1e-10 in the paper), so that
+// they do not change the PLS model; their coefficient stability is scale
+// invariant. One draw record of rows x noise_features uniforms, row-major.
 [[nodiscard]] n4m_status_t build_augmented_matrix(::n4m::core::Context& ctx,
                                                   const n4m_matrix_view_t& X,
                                                   std::int32_t noise_features,
-                                                  std::uint64_t noise_seed,
+                                                  double noise_scale,
+                                                  ::n4m::core::DrawSource& draws,
                                                   std::vector<double>& out) {
     const std::int64_t total_cols = X.cols + static_cast<std::int64_t>(noise_features);
     std::size_t n_values = 0;
@@ -213,14 +182,16 @@ void standardize_noise_columns(std::vector<double>& augmented,
             out[idx(row, total, col)] = read_value(X, row, col);
         }
     }
-
-    std::uint64_t state = noise_seed;
+    std::vector<double> u;
+    const n4m_status_t st =
+        draws.uniforms(ctx, "artificial variables (rows x noise_features uniforms)",
+                       rows * noise_cols, u);
+    if (st != N4M_OK) return st;
     for (std::size_t row = 0; row < rows; ++row) {
         for (std::size_t col = 0; col < noise_cols; ++col) {
-            out[idx(row, total, real_cols + col)] = uniform_signed(state);
+            out[idx(row, total, real_cols + col)] = noise_scale * u[row * noise_cols + col];
         }
     }
-    standardize_noise_columns(out, rows, total, real_cols, noise_cols);
     return N4M_OK;
 }
 
@@ -469,10 +440,13 @@ n4m_status_t select_by_uve(Context& ctx,
                            const n4m_matrix_view_t& Y,
                            const ValidationPlan& plan,
                            std::int32_t noise_features,
+                           double noise_scale,
                            std::uint64_t noise_seed,
+                           DrawSource& draws,
                            UveSelectionResult& out) {
     try {
         out = UveSelectionResult{};
+        if (noise_features == 0) noise_features = static_cast<std::int32_t>(X.cols);
         n4m_status_t status = validate_request(ctx, X, Y, plan, noise_features);
         if (status != N4M_OK) {
             return status;
@@ -486,7 +460,11 @@ n4m_status_t select_by_uve(Context& ctx,
         }
 
         std::vector<double> augmented;
-        status = build_augmented_matrix(ctx, X, noise_features, noise_seed, augmented);
+        if (!(noise_scale > 0.0) || !std::isfinite(noise_scale)) {
+            ctx.set_error("noise_scale must be finite and > 0");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        status = build_augmented_matrix(ctx, X, noise_features, noise_scale, draws, augmented);
         if (status != N4M_OK) {
             return status;
         }

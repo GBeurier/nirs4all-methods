@@ -11,6 +11,7 @@
 
 #include "core/config.hpp"
 #include "core/common/context.hpp"
+#include "core/common/draws.hpp"
 #include "core/validation.hpp"
 
 namespace n4m::core {
@@ -35,8 +36,10 @@ struct UveSelectionResult {
     const n4m_matrix_view_t& X,
     const n4m_matrix_view_t& Y,
     const ValidationPlan& plan,
-    std::int32_t noise_features,
-    std::uint64_t noise_seed,
+    std::int32_t noise_features,  // 0: as many as X has columns (Centner 1996)
+    double noise_scale,           // artificial variables noise_scale U(0, 1)
+    std::uint64_t noise_seed,     // N4M_RNG_MT_R (plsVarSel mcuve_pls) path only
+    DrawSource& draws,            // artificial variables of the default path
     UveSelectionResult& out);
 
 }  // namespace n4m::core

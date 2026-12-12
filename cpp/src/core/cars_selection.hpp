@@ -1,44 +1,33 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 //
-// Internal deterministic CARS-PLS variable-selection primitive.
+// CARS (Li et al. 2009) as implemented by libPLS 1.95 carspls with
+// originalVersion = 1 (Monte Carlo sampling and adaptive reweighted
+// sampling, the algorithm of the paper).
 
 #pragma once
 
 #include <cstdint>
-#include <vector>
 
 #include "n4m/n4m.h"
 
-#include "core/config.hpp"
 #include "core/common/context.hpp"
-#include "core/validation.hpp"
+#include "core/common/draws.hpp"
+#include "core/method_result.hpp"
+#include "core/selection_pls.hpp"
 
 namespace n4m::core {
 
-struct CarsSelectionResult {
-    std::int32_t n_features{0};
-    std::int32_t n_targets{0};
-    std::int32_t n_components{0};
-    std::int32_t n_iterations{0};
-    std::int32_t min_features{0};
-    std::int32_t best_iteration{-1};
-    double best_rmse{0.0};
-
-    // Row-major n_iterations x n_features, zeros for inactive variables.
-    std::vector<double> coefficient_scores;
-    std::vector<double> rmse_by_iteration;
-    std::vector<std::int64_t> retained_counts;
-    std::vector<std::int64_t> selected_indices;
+struct CarsParams {
+    std::int32_t n_components{2};       // A
+    std::int32_t n_folds{5};            // fold
+    selpls::Pretreat pretreatment{selpls::Pretreat::center};  // method
+    std::int32_t n_runs{50};            // num
+    bool one_sd_rule{true};             // selectLV = 1
+    std::int32_t order{0};              // 0 sorted by y, 1 random, 2 original
 };
 
-[[nodiscard]] n4m_status_t select_by_cars(
-    Context& ctx,
-    const Config& cfg,
-    const n4m_matrix_view_t& X,
-    const n4m_matrix_view_t& Y,
-    const ValidationPlan& plan,
-    std::int32_t n_iterations,
-    std::int32_t min_features,
-    CarsSelectionResult& out);
+[[nodiscard]] n4m_status_t select_by_cars(Context& ctx, const n4m_matrix_view_t& X,
+                                          const n4m_matrix_view_t& Y, const CarsParams& params,
+                                          DrawSource& draws, MethodResult& out);
 
 }  // namespace n4m::core

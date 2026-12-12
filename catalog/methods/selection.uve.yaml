@@ -18,16 +18,34 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "nirs4all-methods paper-derived reference"
+      version: "1.7.0"
+      function: "benchmarks/cross_binding/qualify_selector_published.py:run_uve_paper"
+      doi_or_url: "https://doi.org/10.1021/ac960321m"
+    - library: "plsVarSel"
+      version: "0.10.0"
+      function: "mcuve_pls"
+      doi_or_url: "https://cran.r-project.org/package=plsVarSel"
   tolerances: []
+  profiles:
+    - id: "paper_uve_centner_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "Paper-derived UVE (Centner et al. 1996) in NumPy/scikit-learn with uniform noise of amplitude 1e-10 and leave-one-out coefficients, sharing the recorded noise."
+      scenario: "Two settings of noise variables and components."
+      output: "Selected variables and the stability of the real variables."
+      metric: "Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
+      test: "benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_uve_paper_reference"
 bench:
   bench_id: "selection.uve"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Centner, V., Massart, D. L., de Noord, O. E., de Jong, S., Vandeginste, B. M. & Sterna, C. (1996). Elimination of uninformative variables for multivariate calibration. Analytical Chemistry 68(21), 3851-3858. https://doi.org/10.1021/ac960321m"
+notes: "Artificial variables noise_scale U(0, 1) without standardization (noise_scale default 1e-10, as in Centner); noise_features 0 means as many as X has columns; leave-one-out when cv = 0. Primary reference: the paper-derived shared-draw run_uve_paper. Secondary: R plsVarSel mcuve_pls, known-divergence (Monte Carlo resampling and unit-amplitude noise), still reproduced by the opt-in N4M_RNG_MT_R path and qualified by ctest test_uve_r_exact. The role-level min_features completion is unchanged. Exact against the primary reference with its recorded draws injected through the draws fit input (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md)."
 c_surface:
   - "n4m_feature_selection_uve_select"
 estimator:
@@ -38,6 +56,7 @@ estimator:
   inputs:
     y: "required"
     fold_ids: "optional"
+    draws: "optional"
   params:
     - name: "n_components"
       type: "int"
@@ -45,8 +64,12 @@ estimator:
       min: 1
     - name: "noise_features"
       type: "int"
-      default: 50
-      min: 1
+      default: 0
+      min: 0
+    - name: "noise_scale"
+      type: "double"
+      default: 1e-10
+      min: 0.0
     - name: "noise_seed"
       type: "int"
       default: 0
@@ -58,8 +81,8 @@ estimator:
       min: -1
     - name: "cv"
       type: "int"
-      default: 3
-      min: 2
+      default: 0
+      min: 0
 fq_name: "n4m.feature_selection.wrapper.uve"
 leaf: "uve"
 legacy_ids:

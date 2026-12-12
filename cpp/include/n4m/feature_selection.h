@@ -107,7 +107,11 @@ N4M_API n4m_status_t n4m_feature_selection_stability_select(
     int32_t top_k,
     n4m_method_result_t** out_result);
 
-/* UVE — artificial-noise-thresholded selector (Phase 5d). */
+/* UVE (Centner et al. 1996): coefficient stability over the plan's training
+ * folds of [X, noise_scale U(0, 1)] with noise_features artificial
+ * variables (0: as many as X has columns; the paper uses noise_scale 1e-10);
+ * a variable is kept when its |stability| exceeds the largest artificial
+ * one. cfg->rng_kind N4M_RNG_MT_R instead runs R plsVarSel mcuve_pls. */
 N4M_API n4m_status_t n4m_feature_selection_uve_select(
     n4m_context_t* ctx,
     const n4m_config_t* cfg,
@@ -115,6 +119,7 @@ N4M_API n4m_status_t n4m_feature_selection_uve_select(
     const n4m_matrix_view_t* Y,
     const n4m_validation_plan_t* plan,
     int32_t noise_features,
+    double noise_scale,
     uint64_t noise_seed,
     n4m_method_result_t** out_result);
 
@@ -127,57 +132,85 @@ N4M_API n4m_status_t n4m_feature_selection_spa_select(
     int32_t top_k,
     n4m_method_result_t** out_result);
 
-/* CARS — Competitive Adaptive Reweighted Sampling (Phase 5f). */
+/* CARS — Competitive Adaptive Reweighted Sampling (Li et al. 2009), the
+ * libPLS 1.95 carspls algorithm (originalVersion 1). pretreatment 0 centres,
+ * 1 autoscales; lv_rule 0 is the one-standard-deviation choice of the
+ * number of components (selectLV 1), 1 the global RMSECV minimum; cv_order
+ * 0 sorts the rows by y before the fold assignment, 1 permutes them, 2 keeps
+ * them. Draws come from SplitMix64 seeded by `seed`. */
 N4M_API n4m_status_t n4m_feature_selection_cars_select(
     n4m_context_t* ctx,
-    const n4m_config_t* cfg,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
-    const n4m_validation_plan_t* plan,
-    int32_t n_iterations,
-    int32_t min_features,
+    int32_t n_components,
+    int32_t n_folds,
+    int32_t pretreatment,
+    int32_t n_runs,
+    int32_t lv_rule,
+    int32_t cv_order,
+    uint64_t seed,
     n4m_method_result_t** out_result);
 
-/* Random Frog (Phase 5g). */
+/* Random Frog (Li, Xu and Liang 2012), the libPLS 1.95 randomfrog_pls
+ * algorithm with the regression-coefficient criterion; the selection is the
+ * top_k variables of decreasing selection probability. pretreatment 0
+ * centres, 1 autoscales. */
 N4M_API n4m_status_t n4m_feature_selection_random_frog_select(
     n4m_context_t* ctx,
-    const n4m_config_t* cfg,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
-    const n4m_validation_plan_t* plan,
+    int32_t n_components,
+    int32_t pretreatment,
     int32_t n_iterations,
     int32_t initial_size,
-    int32_t min_size,
-    int32_t max_size,
     int32_t top_k,
     uint64_t seed,
     n4m_method_result_t** out_result);
 
-/* SCARS — Stability + CARS (Phase 5h). */
+/* SCARS — stability competitive adaptive reweighted sampling (Zheng et al.
+ * 2012), paper-derived on libPLS 1.95 pls/plscv (no published code): per
+ * loop, n_monte_carlo PLS fits on sample_ratio of the rows give the
+ * stability |mean b| / sd b, enforced selection keeps the exponentially
+ * decreasing top fraction, adaptive reweighted sampling draws the next
+ * subset; the subset of least RMSECV is selected. pretreatment, lv_rule and
+ * cv_order as CARS. */
 N4M_API n4m_status_t n4m_feature_selection_scars_select(
     n4m_context_t* ctx,
-    const n4m_config_t* cfg,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
-    const n4m_validation_plan_t* plan,
-    int32_t n_iterations,
-    int32_t min_features,
-    double sample_fraction,
+    int32_t n_components,
+    int32_t n_folds,
+    int32_t pretreatment,
+    int32_t n_loops,
+    int32_t n_monte_carlo,
+    double sample_ratio,
+    int32_t lv_rule,
+    int32_t cv_order,
     uint64_t seed,
     n4m_method_result_t** out_result);
 
-/* GA-PLS (Phase 5i). */
+/* GA-PLS (Leardi 2000), the authors' gapls.m algorithm: n_runs runs of a
+ * hybrid genetic algorithm (population_size chromosomes, n_evaluations
+ * evaluations, backward stepwise every backward_frequency evaluations) on
+ * the CV variance explained by PLS with n_deletion_groups deletion groups;
+ * the variables are then ranked by selection frequency and the prefix of
+ * maximum CV variance is selected. autoscaling 0 raw, 1 centred, 2
+ * autoscaled. */
 N4M_API n4m_status_t n4m_feature_selection_ga_select(
     n4m_context_t* ctx,
-    const n4m_config_t* cfg,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
-    const n4m_validation_plan_t* plan,
-    int32_t n_generations,
+    int32_t autoscaling,
+    int32_t n_deletion_groups,
     int32_t population_size,
-    int32_t min_features,
-    int32_t max_features,
-    double mutation_rate,
+    double initial_variables_mean,
+    int32_t max_variables,
+    double mutation_probability,
+    double crossover_probability,
+    int32_t backward_frequency,
+    int32_t n_runs,
+    int32_t max_components,
+    int32_t n_evaluations,
     uint64_t seed,
     n4m_method_result_t** out_result);
 
@@ -213,40 +246,20 @@ N4M_API n4m_status_t n4m_feature_selection_pso_select(
     uint64_t seed,
     n4m_method_result_t** out_result);
 
-/* VISSA-PLS (§49): Variable Iterative Space Shrinkage Approach.
- * Reference: Deng B., Yun Y., Liang Y. (2014) Anal. Chim. Acta 838:27-40.
- * Paper-only — no widely installable port.
- *
- * Weighted Binary Matrix Sampling iteratively shrinks the per-feature
- * inclusion probabilities by averaging the masks of the top-K best
- * submodels per iteration. floor_probability clamps w_j to
- * [floor, 1-floor] each iteration to preserve exploration.
- *
- * Defaults: n_iterations=20, n_submodels=100, ratio_kept=0.1,
- * threshold=0.5, floor_probability=0.01.
- *
- * Result keys:
- *   "final_probabilities"   (1 × p) — final w_j vector
- *   "inclusion_frequencies" (1 × p) — alias for final_probabilities
- *   "best_rmse_by_iteration"  (1 × n_iterations)
- *   "mean_rmse_by_iteration"  (1 × n_iterations)
- *   "top_k_per_iteration"   (n_iterations × p)
- *   int64 "selected_indices" — {j : w_j > threshold}
- *   scalars: n_features, n_targets, n_components, n_iterations,
- *            n_submodels, ratio_kept, threshold, floor_probability,
- *            seed, best_rmse
- */
+/* VISSA — variable iterative space shrinkage approach (Deng et al. 2014),
+ * the authors' MATLAB algorithm: weighted binary matrix sampling of
+ * n_submodels sub-models scored by RMSECV (n_folds, up to n_components),
+ * weights from the best ratio of them, rounds until RMSECV stops
+ * improving. pretreatment 0 centres, 1 autoscales. */
 N4M_API n4m_status_t n4m_feature_selection_vissa_select(
     n4m_context_t* ctx,
-    const n4m_config_t* cfg,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
-    const n4m_validation_plan_t* plan,
-    int32_t n_iterations,
+    int32_t n_components,
+    int32_t n_folds,
+    int32_t pretreatment,
     int32_t n_submodels,
-    double ratio_kept,
-    double threshold,
-    double floor_probability,
+    double ratio,
     uint64_t seed,
     n4m_method_result_t** out_result);
 
@@ -262,15 +275,16 @@ N4M_API n4m_status_t n4m_feature_selection_shaving_select(
     double shave_fraction,
     n4m_method_result_t** out_result);
 
-/* BVE-PLS (Phase 5k). */
+/* BVE-PLS (Fernandez Pierna et al. 2009), the R plsVarSel bve_pls
+ * algorithm: VIP backward elimination on one calibration/test split. */
 N4M_API n4m_status_t n4m_feature_selection_bve_select(
     n4m_context_t* ctx,
-    const n4m_config_t* cfg,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
-    const n4m_validation_plan_t* plan,
-    int32_t n_steps,
-    int32_t min_features,
+    int32_t n_components,
+    double ratio,
+    double vip_threshold,
+    uint64_t seed,
     n4m_method_result_t** out_result);
 
 /* T2-PLS (Phase 5l). `alpha_thresholds` is an array of `n_alphas` α values
@@ -314,7 +328,8 @@ N4M_API n4m_status_t n4m_feature_selection_wvc_threshold_select(
     int32_t min_selected,
     n4m_method_result_t** out_result);
 
-/* EMCUVE (Phase 5n). */
+/* EMCUVE (Han et al. 2008): n_ensembles UVE members, each with its own
+ * artificial variables (noise_scale U(0, 1), as UVE). */
 N4M_API n4m_status_t n4m_feature_selection_emcuve_select(
     n4m_context_t* ctx,
     const n4m_config_t* cfg,
@@ -322,6 +337,7 @@ N4M_API n4m_status_t n4m_feature_selection_emcuve_select(
     const n4m_matrix_view_t* Y,
     const n4m_validation_plan_t* plan,
     int32_t noise_features,
+    double noise_scale,
     uint64_t noise_seed,
     int32_t n_ensembles,
     double vote_threshold,
@@ -360,42 +376,45 @@ N4M_API n4m_status_t n4m_feature_selection_sipls_select(
     int32_t combination_size,
     n4m_method_result_t** out_result);
 
-/* REP-PLS (Phase 5s). */
+/* REP-PLS (Mehmood et al. 2011), the R plsVarSel rep_pls algorithm:
+ * n_repeats BVE elimination paths on random splits, selection frequency. */
 N4M_API n4m_status_t n4m_feature_selection_rep_select(
     n4m_context_t* ctx,
-    const n4m_config_t* cfg,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
-    const n4m_validation_plan_t* plan,
-    int32_t n_steps,
-    int32_t min_features,
-    int32_t remove_count,
+    int32_t n_components,
+    double ratio,
+    double vip_threshold,
+    int32_t n_repeats,
+    uint64_t seed,
     n4m_method_result_t** out_result);
 
-/* IPW-PLS (Phase 5t). */
+/* IPW-PLS (Forina et al. 1999), the R plsVarSel ipw_pls algorithm with
+ * the regression-coefficient filter; scale != 0 standardizes X and y. */
 N4M_API n4m_status_t n4m_feature_selection_ipw_select(
     n4m_context_t* ctx,
-    const n4m_config_t* cfg,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
-    const n4m_validation_plan_t* plan,
+    int32_t n_components,
     int32_t n_iterations,
-    int32_t top_k,
-    double damping,
-    double weight_floor,
+    double threshold,
+    int32_t scale,
+    uint64_t seed,
     n4m_method_result_t** out_result);
 
-/* ST-PLS — score-threshold (Phase 5u). `thresholds` array of `n_thresholds`
- * positive doubles. */
+/* ST-PLS — soft-threshold PLS (Saebo et al. 2008), the R plsVarSel stpls
+ * model: `shrink` holds n_shrink values in [0, 1); the (components,
+ * shrinkage) pair of least n_segments-fold CV PRESS selects the variables of
+ * nonzero coefficient. */
 N4M_API n4m_status_t n4m_feature_selection_st_select(
     n4m_context_t* ctx,
-    const n4m_config_t* cfg,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
-    const n4m_validation_plan_t* plan,
-    const double* thresholds,
-    int64_t n_thresholds,
-    int32_t min_selected,
+    int32_t n_components,
+    const double* shrink,
+    int64_t n_shrink,
+    int32_t n_segments,
+    uint64_t seed,
     n4m_method_result_t** out_result);
 
 /* IRIV — Iteratively Retains Informative Variables (Phase 51). Yun 2014.

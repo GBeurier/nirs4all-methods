@@ -1,376 +1,143 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+//
+// libPLS 1.95 carspls(X, y, A, fold, method, num, selectLV, 1, order):
+//   A = min(m, p, A); Q = floor(0.9 m); b = log(p / 2) / (num - 1),
+//   a = exp(b); Vsel = all variables. For run i = 1..num:
+//     Monte Carlo sampling: perm = randperm(m), calibration rows perm(1:Q);
+//     w = libPLS pls(X(cal, Vsel), y(cal), A, method) regression vector on
+//     the original scale (zero outside Vsel), recorded as W(:, i);
+//     exponentially decreasing function: K = round(p a exp(-b (i + 1)));
+//     the variables outside the K largest |w| (stable descending order) get
+//     weight 0; adaptive reweighted sampling:
+//     Vsel = unique(randsample(p, p, true, |w|)).
+//   Each recorded subset {j : W(j, i) != 0} is cross-validated with libPLS
+//   plscv (fold, method, order); its RMSECV is the global minimum
+//   (selectLV = 0) or the one-standard-deviation choice (selectLV = 1); the
+//   selected subset is that of the first minimum over the runs.
+// When K = 0 every weight vanishes; libPLS randsample then returns 1 for
+// every draw and Vsel = {1}, which is reproduced (the draw is consumed).
 
 #include "core/cars_selection.hpp"
 
 #include <algorithm>
 #include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <limits>
-#include <memory>
 #include <new>
-#include <utility>
-#include <vector>
-
-#include "core/cross_validation.hpp"
-#include "core/common/matrix_view.hpp"
-#include "core/model.hpp"
-#include "core/common/status.hpp"
-
-namespace {
-
-[[nodiscard]] std::size_t idx(std::size_t row, std::size_t cols, std::size_t col) noexcept {
-    return row * cols + col;
-}
-
-[[nodiscard]] bool checked_matrix_size(std::int64_t rows,
-                                       std::int64_t cols,
-                                       std::size_t& out) noexcept {
-    if (rows < 0 || cols < 0) {
-        return false;
-    }
-    const auto urows = static_cast<std::size_t>(rows);
-    const auto ucols = static_cast<std::size_t>(cols);
-    if (ucols != 0U &&
-        urows > std::numeric_limits<std::size_t>::max() / ucols) {
-        return false;
-    }
-    out = urows * ucols;
-    return true;
-}
-
-[[nodiscard]] double read_value(const n4m_matrix_view_t& view,
-                                std::size_t row,
-                                std::size_t col) noexcept {
-    const std::int64_t off =
-        static_cast<std::int64_t>(row) * view.row_stride +
-        static_cast<std::int64_t>(col) * view.col_stride;
-    const auto uoff = static_cast<std::size_t>(off);
-    if (view.dtype == N4M_DTYPE_F64) {
-        const auto* ptr = static_cast<const double*>(view.data);
-        return ptr[uoff];
-    }
-    const auto* ptr = static_cast<const float*>(view.data);
-    return static_cast<double>(ptr[uoff]);
-}
-
-[[nodiscard]] n4m_matrix_view_t rowmajor_f64_view(std::vector<double>& values,
-                                                  std::int64_t rows,
-                                                  std::int64_t cols) noexcept {
-    n4m_matrix_view_t view{};
-    view.data = values.data();
-    view.rows = rows;
-    view.cols = cols;
-    view.row_stride = cols > 0 ? cols : 1;
-    view.col_stride = 1;
-    view.dtype = N4M_DTYPE_F64;
-    return view;
-}
-
-[[nodiscard]] n4m_status_t validate_float_view(::n4m::core::Context& ctx,
-                                               const n4m_matrix_view_t& view,
-                                               const char* name) noexcept {
-    const n4m_status_t status = ::n4m::core::validate_nonnull_view(view);
-    if (status != N4M_OK) {
-        ctx.set_errorf("%s matrix view is invalid: %s",
-                       name,
-                       ::n4m::core::status_to_string(status));
-        return status;
-    }
-    if (view.dtype != N4M_DTYPE_F64 && view.dtype != N4M_DTYPE_F32) {
-        ctx.set_errorf("%s dtype must be f64 or f32", name);
-        return N4M_ERR_DTYPE_MISMATCH;
-    }
-    return N4M_OK;
-}
-
-[[nodiscard]] n4m_status_t validate_request(::n4m::core::Context& ctx,
-                                            const ::n4m::core::Config& cfg,
-                                            const n4m_matrix_view_t& X,
-                                            const n4m_matrix_view_t& Y,
-                                            const ::n4m::core::ValidationPlan& plan,
-                                            std::int32_t n_iterations,
-                                            std::int32_t min_features) {
-    n4m_status_t status = validate_float_view(ctx, X, "X");
-    if (status != N4M_OK) {
-        return status;
-    }
-    status = validate_float_view(ctx, Y, "Y");
-    if (status != N4M_OK) {
-        return status;
-    }
-    if (X.rows == 0 || X.cols == 0 || Y.cols == 0) {
-        ctx.set_error("CARS matrices must be non-empty");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (X.rows != Y.rows) {
-        ctx.set_errorf("X rows (%lld) must match Y rows (%lld)",
-                       static_cast<long long>(X.rows),
-                       static_cast<long long>(Y.rows));
-        return N4M_ERR_SHAPE_MISMATCH;
-    }
-    if (plan.n_samples != X.rows) {
-        ctx.set_errorf("validation plan n_samples (%lld) must match X rows (%lld)",
-                       static_cast<long long>(plan.n_samples),
-                       static_cast<long long>(X.rows));
-        return N4M_ERR_SHAPE_MISMATCH;
-    }
-    if (plan.folds.empty()) {
-        ctx.set_error("CARS requires at least one validation fold");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (n_iterations <= 0) {
-        ctx.set_errorf("n_iterations must be >= 1; got %d", static_cast<int>(n_iterations));
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    // Upper cap: n_iterations pre-sizes coefficient_scores (n_iterations * p),
-    // so an absurd count is an out-of-memory / denial-of-service vector. Real
-    // CARS runs use tens-to-hundreds of Monte-Carlo iterations; 100000 is far
-    // above any legitimate use and bounds the allocation.
-    constexpr std::int32_t kMaxIterations = 100000;
-    if (n_iterations > kMaxIterations) {
-        ctx.set_errorf("n_iterations must be <= %d; got %d",
-                       static_cast<int>(kMaxIterations), static_cast<int>(n_iterations));
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (cfg.n_components < 1 || static_cast<std::int64_t>(cfg.n_components) > X.cols) {
-        ctx.set_errorf("n_components must be in [1, %lld]; got %d",
-                       static_cast<long long>(X.cols),
-                       static_cast<int>(cfg.n_components));
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (min_features < cfg.n_components || min_features > X.cols) {
-        ctx.set_errorf("min_features must be in [n_components, %lld]; got %d",
-                       static_cast<long long>(X.cols),
-                       static_cast<int>(min_features));
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (X.cols > static_cast<std::int64_t>(std::numeric_limits<std::int32_t>::max()) ||
-        Y.cols > static_cast<std::int64_t>(std::numeric_limits<std::int32_t>::max())) {
-        ctx.set_error("CARS matrix dimensions exceed int32 result storage");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    return N4M_OK;
-}
-
-[[nodiscard]] n4m_status_t copy_columns(::n4m::core::Context& ctx,
-                                        const n4m_matrix_view_t& X,
-                                        const std::vector<std::int64_t>& columns,
-                                        std::vector<double>& out) {
-    if (columns.empty()) {
-        ctx.set_error("CARS column selection must not be empty");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    std::size_t n_values = 0;
-    if (!checked_matrix_size(X.rows, static_cast<std::int64_t>(columns.size()), n_values)) {
-        ctx.set_error("CARS subset matrix shape is too large");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    out.assign(n_values, 0.0);
-    const auto rows = static_cast<std::size_t>(X.rows);
-    const auto cols = columns.size();
-    for (std::size_t local_col = 0; local_col < cols; ++local_col) {
-        const std::int64_t original_col = columns[local_col];
-        if (original_col < 0 || original_col >= X.cols) {
-            ctx.set_error("CARS column index out of range");
-            return N4M_ERR_INVALID_ARGUMENT;
-        }
-        const auto src_col = static_cast<std::size_t>(original_col);
-        for (std::size_t row = 0; row < rows; ++row) {
-            const double value = read_value(X, row, src_col);
-            if (!std::isfinite(value)) {
-                ctx.set_error("CARS X contains NaN or Inf");
-                return N4M_ERR_INVALID_ARGUMENT;
-            }
-            out[idx(row, cols, local_col)] = value;
-        }
-    }
-    return N4M_OK;
-}
-
-[[nodiscard]] n4m_status_t compute_subset_scores(::n4m::core::Context& ctx,
-                                                 const ::n4m::core::Config& cfg,
-                                                 const n4m_matrix_view_t& subset_x,
-                                                 const n4m_matrix_view_t& Y,
-                                                 std::vector<double>& out) {
-    std::unique_ptr<::n4m::core::Model> model;
-    n4m_status_t status = ::n4m::core::fit_model(ctx, cfg, subset_x, Y, model);
-    if (status != N4M_OK) {
-        return status;
-    }
-    const auto p = static_cast<std::size_t>(subset_x.cols);
-    const auto q = static_cast<std::size_t>(Y.cols);
-    if (!model || model->coefficients.size() != p * q) {
-        ctx.set_error("CARS fitted model returned inconsistent coefficients");
-        return N4M_ERR_INTERNAL;
-    }
-
-    out.assign(p, 0.0);
-    for (std::size_t feature = 0; feature < p; ++feature) {
-        double best = 0.0;
-        for (std::size_t target = 0; target < q; ++target) {
-            best = std::max(best, std::fabs(model->coefficients[idx(feature, q, target)]));
-        }
-        out[feature] = best;
-    }
-    return N4M_OK;
-}
-
-[[nodiscard]] std::int32_t retained_count(std::int32_t n_features,
-                                          std::int32_t min_features,
-                                          std::int32_t iteration,
-                                          std::int32_t n_iterations) noexcept {
-    if (n_iterations <= 1) {
-        return min_features;
-    }
-    const double ratio = static_cast<double>(min_features) / static_cast<double>(n_features);
-    const double fraction = static_cast<double>(iteration) / static_cast<double>(n_iterations - 1);
-    const auto retained = static_cast<std::int32_t>(
-        std::ceil(static_cast<double>(n_features) * std::pow(ratio, fraction)));
-    return std::max(min_features, std::min(n_features, retained));
-}
-
-[[nodiscard]] std::vector<std::int64_t> rank_active(
-    const std::vector<std::int64_t>& active,
-    const std::vector<double>& full_scores) {
-    std::vector<std::int64_t> order = active;
-    std::stable_sort(order.begin(), order.end(), [&full_scores](std::int64_t lhs, std::int64_t rhs) {
-        const double left = full_scores[static_cast<std::size_t>(lhs)];
-        const double right = full_scores[static_cast<std::size_t>(rhs)];
-        if (left == right) {
-            return lhs < rhs;
-        }
-        return left > right;
-    });
-    return order;
-}
-
-}  // namespace
+#include <numeric>
 
 namespace n4m::core {
 
-n4m_status_t select_by_cars(Context& ctx,
-                            const Config& cfg,
-                            const n4m_matrix_view_t& X,
-                            const n4m_matrix_view_t& Y,
-                            const ValidationPlan& plan,
-                            std::int32_t n_iterations,
-                            std::int32_t min_features,
-                            CarsSelectionResult& out) {
+using selpls::Matrix;
+using Index = std::int64_t;
+
+n4m_status_t select_by_cars(Context& ctx, const n4m_matrix_view_t& Xv, const n4m_matrix_view_t& Yv,
+                            const CarsParams& params, DrawSource& draws, MethodResult& out) {
     try {
-        out = CarsSelectionResult{};
-        n4m_status_t status = validate_request(ctx, cfg, X, Y, plan, n_iterations, min_features);
-        if (status != N4M_OK) {
-            return status;
+        Matrix X, Y;
+        n4m_status_t st = selpls::read_dense(ctx, Xv, "X", X);
+        if (st == N4M_OK) st = selpls::read_dense(ctx, Yv, "Y", Y);
+        if (st != N4M_OK) return st;
+        const Index m = X.rows, p = X.cols;
+        if (Y.rows != m || Y.cols != 1) {
+            ctx.set_error("CARS (libPLS carspls) takes one response with one value per row of X");
+            return N4M_ERR_SHAPE_MISMATCH;
         }
-
-        const auto p = static_cast<std::size_t>(X.cols);
-        std::vector<std::int64_t> active(p, 0);
-        for (std::size_t feature = 0; feature < p; ++feature) {
-            active[feature] = static_cast<std::int64_t>(feature);
+        const Index Q = static_cast<Index>(std::floor(static_cast<double>(m) * 0.9));
+        if (params.n_runs < 2 || params.n_components < 1 || params.n_folds < 2 ||
+            params.n_folds > m || params.order < 0 || params.order > 2 || p < 2 || Q < 3) {
+            ctx.set_error("CARS needs n_runs >= 2, n_components >= 1, n_folds in [2, n], order "
+                          "in {0, 1, 2}, >= 2 variables and >= 4 rows");
+            return N4M_ERR_INVALID_ARGUMENT;
         }
-
-        std::vector<std::vector<std::int64_t>> candidates;
-        candidates.reserve(static_cast<std::size_t>(n_iterations));
-        out.coefficient_scores.assign(static_cast<std::size_t>(n_iterations) * p, 0.0);
-        out.rmse_by_iteration.reserve(static_cast<std::size_t>(n_iterations));
-        out.retained_counts.reserve(static_cast<std::size_t>(n_iterations));
-
-        double best_rmse = std::numeric_limits<double>::infinity();
-        std::int32_t best_iteration = -1;
-
-        for (std::int32_t iteration = 0; iteration < n_iterations; ++iteration) {
-            std::vector<double> active_x;
-            status = copy_columns(ctx, X, active, active_x);
-            if (status != N4M_OK) {
-                out = CarsSelectionResult{};
-                return status;
+        std::vector<double> y(static_cast<std::size_t>(m));
+        for (Index i = 0; i < m; ++i) y[static_cast<std::size_t>(i)] = Y.at(i, 0);
+        const Index A = std::min({m, p, static_cast<Index>(params.n_components)});
+        const double b = std::log(1.0 / (2.0 / static_cast<double>(p))) / (params.n_runs - 1);
+        const double a = std::exp(b);
+        std::vector<Index> vsel(static_cast<std::size_t>(p));
+        std::iota(vsel.begin(), vsel.end(), Index{0});
+        const auto runs = static_cast<std::size_t>(params.n_runs);
+        std::vector<std::vector<double>> W(runs, std::vector<double>(static_cast<std::size_t>(p), 0.0));
+        std::vector<double> ratio(runs);
+        for (std::size_t it = 0; it < runs; ++it) {
+            std::vector<Index> perm;
+            st = draws.permutation(ctx, "Monte Carlo sampling (randperm(m))", m, perm);
+            if (st != N4M_OK) return st;
+            std::vector<Index> cal(perm.begin(), perm.begin() + Q);
+            const Matrix Xcal = selpls::select_columns(selpls::select_rows(X, cal), vsel);
+            std::vector<double> ycal(static_cast<std::size_t>(Q));
+            for (Index i = 0; i < Q; ++i) ycal[static_cast<std::size_t>(i)] = y[static_cast<std::size_t>(cal[static_cast<std::size_t>(i)])];
+            const selpls::LibPls fit = selpls::libpls_fit(Xcal, ycal, A, params.pretreatment);
+            std::vector<double>& w = W[it];
+            for (std::size_t k = 0; k < vsel.size(); ++k) w[static_cast<std::size_t>(vsel[k])] = fit.regcoef_original[k];
+            std::vector<double> aw(w.size());
+            for (std::size_t j = 0; j < w.size(); ++j) aw[j] = std::abs(w[j]);
+            std::vector<Index> order(static_cast<std::size_t>(p));
+            std::iota(order.begin(), order.end(), Index{0});
+            std::stable_sort(order.begin(), order.end(), [&](Index l, Index r) {
+                return -aw[static_cast<std::size_t>(l)] < -aw[static_cast<std::size_t>(r)];
+            });
+            ratio[it] = a * std::exp(-b * static_cast<double>(it + 2));
+            const auto K = static_cast<Index>(std::round(static_cast<double>(p) * ratio[it]));
+            for (Index k = std::max<Index>(K, 0); k < p; ++k) aw[static_cast<std::size_t>(order[static_cast<std::size_t>(k)])] = 0.0;
+            double total = 0.0;
+            for (double v : aw) total += v;
+            std::vector<Index> picks;
+            if (total > 0.0) {
+                st = draws.choices(ctx, "adaptive reweighted sampling (randsample(p, p, true, w))",
+                                   static_cast<std::size_t>(p), static_cast<std::size_t>(p), aw, picks);
+                if (st != N4M_OK) return st;
+                std::sort(picks.begin(), picks.end());
+                picks.erase(std::unique(picks.begin(), picks.end()), picks.end());
+            } else {
+                st = draws.choices(ctx, "adaptive reweighted sampling (randsample(p, p, true, w))",
+                                   static_cast<std::size_t>(p), static_cast<std::size_t>(p), {}, picks);
+                if (st != N4M_OK) return st;
+                picks.assign(1, 0);
             }
-            n4m_matrix_view_t active_x_view =
-                rowmajor_f64_view(active_x,
-                                  X.rows,
-                                  static_cast<std::int64_t>(active.size()));
-
-            std::vector<double> active_scores;
-            status = compute_subset_scores(ctx, cfg, active_x_view, Y, active_scores);
-            if (status != N4M_OK) {
-                out = CarsSelectionResult{};
-                return status;
-            }
-            if (active_scores.size() != active.size()) {
-                ctx.set_error("CARS active score count is inconsistent");
-                out = CarsSelectionResult{};
-                return N4M_ERR_INTERNAL;
-            }
-
-            std::vector<double> full_scores(p, 0.0);
-            for (std::size_t local = 0; local < active.size(); ++local) {
-                const auto feature = static_cast<std::size_t>(active[local]);
-                full_scores[feature] = active_scores[local];
-                out.coefficient_scores[static_cast<std::size_t>(iteration) * p + feature] =
-                    active_scores[local];
-            }
-
-            std::int32_t keep = retained_count(static_cast<std::int32_t>(p),
-                                               min_features,
-                                               iteration,
-                                               n_iterations);
-            keep = std::min(keep, static_cast<std::int32_t>(active.size()));
-            std::vector<std::int64_t> ranked = rank_active(active, full_scores);
-            ranked.resize(static_cast<std::size_t>(keep));
-            std::sort(ranked.begin(), ranked.end());
-
-            std::vector<double> candidate_x;
-            status = copy_columns(ctx, X, ranked, candidate_x);
-            if (status != N4M_OK) {
-                out = CarsSelectionResult{};
-                return status;
-            }
-            n4m_matrix_view_t candidate_x_view =
-                rowmajor_f64_view(candidate_x,
-                                  X.rows,
-                                  static_cast<std::int64_t>(ranked.size()));
-            CrossValidationResult cv;
-            status = cross_validate_regression(ctx, cfg, candidate_x_view, Y, plan, cv);
-            if (status != N4M_OK) {
-                out = CarsSelectionResult{};
-                return status;
-            }
-
-            out.retained_counts.push_back(static_cast<std::int64_t>(keep));
-            out.rmse_by_iteration.push_back(cv.metrics.rmse);
-            candidates.push_back(ranked);
-            if (cv.metrics.rmse < best_rmse) {
-                best_rmse = cv.metrics.rmse;
-                best_iteration = iteration;
-            }
-            active = std::move(ranked);
+            vsel = std::move(picks);
         }
-
-        if (best_iteration < 0) {
-            ctx.set_error("CARS did not produce a candidate subset");
-            out = CarsSelectionResult{};
-            return N4M_ERR_INTERNAL;
+        std::vector<double> rmsecv(runs), lv(runs);
+        for (std::size_t it = 0; it < runs; ++it) {
+            std::vector<Index> cols;
+            for (Index j = 0; j < p; ++j) {
+                if (W[it][static_cast<std::size_t>(j)] != 0.0) cols.push_back(j);
+            }
+            std::vector<Index> perm;
+            if (params.order == 1) {
+                st = draws.permutation(ctx, "plscv row order (randperm(m))", m, perm);
+                if (st != N4M_OK) return st;
+            }
+            const selpls::LibPlsCv cv = selpls::libpls_cv(selpls::select_columns(X, cols), y, A,
+                                                          params.n_folds, params.pretreatment,
+                                                          params.order, perm);
+            rmsecv[it] = params.one_sd_rule ? cv.rmsecv_min_1sd : cv.rmsecv_min;
+            lv[it] = static_cast<double>(params.one_sd_rule ? cv.opt_lv_1sd : cv.opt_lv);
         }
-
-        out.n_features = static_cast<std::int32_t>(X.cols);
-        out.n_targets = static_cast<std::int32_t>(Y.cols);
-        out.n_components = cfg.n_components;
-        out.n_iterations = n_iterations;
-        out.min_features = min_features;
-        out.best_iteration = best_iteration;
-        out.best_rmse = best_rmse;
-        out.selected_indices = candidates[static_cast<std::size_t>(best_iteration)];
+        st = draws.finish(ctx);
+        if (st != N4M_OK) return st;
+        const Index best = selpls::which_min(rmsecv);
+        std::vector<std::int64_t> selected;
+        for (Index j = 0; j < p; ++j) {
+            if (W[static_cast<std::size_t>(best)][static_cast<std::size_t>(j)] != 0.0) selected.push_back(j);
+        }
+        std::vector<double> wflat;
+        for (const auto& w : W) wflat.insert(wflat.end(), w.begin(), w.end());
+        out = MethodResult{};
+        out.set_double_matrix("coefficients_by_run", wflat, params.n_runs, p);
+        out.set_double_matrix("rmsecv_by_run", rmsecv, 1, params.n_runs);
+        out.set_double_matrix("n_components_by_run", lv, 1, params.n_runs);
+        out.set_double_matrix("ratio_by_run", ratio, 1, params.n_runs);
+        out.set_int64_vector("selected_indices", std::move(selected));
+        out.set_scalar("best_run", static_cast<double>(best));
+        out.set_scalar("best_rmsecv", rmsecv[static_cast<std::size_t>(best)]);
+        out.set_scalar("n_features", static_cast<double>(p));
+        out.set_scalar("n_components", static_cast<double>(A));
+        out.set_scalar("n_runs", static_cast<double>(params.n_runs));
         ctx.clear_error();
         return N4M_OK;
     } catch (const std::bad_alloc&) {
         ctx.set_error("out of memory while running CARS selection");
-        out = CarsSelectionResult{};
         return N4M_ERR_OUT_OF_MEMORY;
-    } catch (...) {
-        ctx.set_error("unexpected exception while running CARS selection");
-        out = CarsSelectionResult{};
-        return N4M_ERR_INTERNAL;
     }
 }
 

@@ -100,7 +100,8 @@ typedef enum n4m_fit_input_t {
     N4M_FIT_INPUT_TARGET_DOMAIN = 7,
     N4M_FIT_INPUT_FOLD_IDS = 8,
     N4M_FIT_INPUT_EXTERNAL_PARAMETER = 9, /* ABI 2.28 */
-    N4M_FIT_INPUT_COUNT = 10
+    N4M_FIT_INPUT_DRAWS = 10,             /* ABI 2.29 */
+    N4M_FIT_INPUT_COUNT = 11
 } n4m_fit_input_t;
 
 typedef enum n4m_method_param_type_t {
@@ -124,8 +125,9 @@ typedef struct n4m_method_info_v1_t {
     uint64_t capabilities;        /* N4M_CAP_* of a fitted estimator, 0 for procedures */
     const char* state_format;     /* N4ME state block format, "" if none */
     int32_t inputs[N4M_FIT_INPUT_COUNT]; /* n4m_input_requirement_t; ABI 2.28
-                                            appends external_parameter, and
-                                            callers with the 9-entry 2.27
+                                            appends external_parameter and
+                                            ABI 2.29 draws; callers with the
+                                            9-entry 2.27 or 10-entry 2.28
                                             layout get the prefix */
 } n4m_method_info_v1_t;
 
@@ -253,6 +255,26 @@ typedef struct n4m_fit_inputs_v1_t {
      * (n4m_role_pipeline_transform_with_inputs). */
     const double* external_parameter;
     int64_t n_external_parameter;
+    /* ABI 2.29; callers with a shorter layout pass it as absent.
+     * Externally supplied random draws of a stochastic method (the methods
+     * declaring the `draws` input), replayed instead of the method's own
+     * SplitMix64 stream: a recorded draw sequence reproduces a run of the
+     * published implementation, or of an earlier fit. The sequence is a list
+     * of records, one per random call of the method in call order: record k
+     * holds draw_lengths[k] values, and `draws` concatenates the records
+     * (n_draws = the sum of the lengths). Each record holds the semantic
+     * result of its call, as the method page documents per call site:
+     * uniforms in [0, 1], standard normals, a permutation of 0..n-1, or
+     * 0-based indices sampled with or without replacement (sampling with
+     * weights only returns indices of positive weight). A record of the
+     * wrong length or outside its domain, a call without a record and a
+     * record left unconsumed are refused with N4M_ERR_INVALID_ARGUMENT or
+     * N4M_ERR_SHAPE_MISMATCH naming the call; the seed parameter is then
+     * unused. In a role pipeline exactly one step may receive draws. */
+    const double* draws;
+    int64_t n_draws;
+    const int64_t* draw_lengths;
+    int64_t n_draw_calls;
 } n4m_fit_inputs_v1_t;
 
 /* ---- Estimator life cycle ------------------------------------------- */

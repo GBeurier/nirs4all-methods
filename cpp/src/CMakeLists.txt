@@ -140,7 +140,9 @@ core/estimator/statistics_procedures.cpp
     core/vip_spa_selection.cpp
     core/vissa_selection.cpp
     core/variance_components.cpp
-    core/common/distributions.cpp)
+    core/common/distributions.cpp
+    core/common/draws.cpp
+    core/selection_pls.cpp)
 if(N4M_WITH_CUDA)
     target_sources(n4m_core PRIVATE
         core/cuda_dispatch.cpp

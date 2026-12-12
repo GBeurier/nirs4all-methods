@@ -21,7 +21,7 @@ namespace {
 
 constexpr const char* kInputNames[N4M_FIT_INPUT_COUNT] = {
     "y", "labels", "sample_weight", "groups", "feature_groups",
-    "blocks", "axis", "target_domain", "fold_ids", "external_parameter"};
+    "blocks", "axis", "target_domain", "fold_ids", "external_parameter", "draws"};
 
 constexpr std::uint32_t kIntermediateRoles = N4M_ROLE_TRANSFORMER | N4M_ROLE_SELECTOR;
 constexpr std::uint32_t kTerminalRoles = N4M_ROLE_REGRESSOR | N4M_ROLE_CLASSIFIER;
@@ -183,7 +183,7 @@ bool present(const n4m_fit_inputs_v1_t& in, int k) noexcept {
     const void* fields[N4M_FIT_INPUT_COUNT] = {in.Y,     in.labels,         in.sample_weight,
                                                in.groups, in.feature_groups, in.block_sizes,
                                                in.axis,   in.X_target,       in.fold_ids,
-                                               in.external_parameter};
+                                               in.external_parameter, in.draw_lengths};
     return fields[k] != nullptr;
 }
 
@@ -205,6 +205,12 @@ n4m_status_t check_routing(n4m_context_t* ctx, const n4m_role_pipeline_s& p,
                     "%s: fit input '%s' describes the pipeline input columns, which an "
                     "earlier transformer or selector changed",
                     step_label(p, s).c_str(), kInputNames[k]);
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
+            if (k == N4M_FIT_INPUT_DRAWS && used[k]) {
+                ctx->set_errorf("%s: fit input 'draws' reaches exactly one stochastic step; "
+                                "an earlier step already declares it",
+                                step_label(p, s).c_str());
                 return N4M_ERR_INVALID_ARGUMENT;
             }
             used[k] = true;
@@ -520,6 +526,12 @@ n4m_status_t pipeline_fit(n4m_context_t* ctx, n4m_role_pipeline_s& p,
         if (declared(N4M_FIT_INPUT_EXTERNAL_PARAMETER)) {
             in.external_parameter = all.external_parameter;
             in.n_external_parameter = all.n_external_parameter;
+        }
+        if (declared(N4M_FIT_INPUT_DRAWS)) {
+            in.draws = all.draws;
+            in.n_draws = all.n_draws;
+            in.draw_lengths = all.draw_lengths;
+            in.n_draw_calls = all.n_draw_calls;
         }
         for (int k : {N4M_FIT_INPUT_FEATURE_GROUPS, N4M_FIT_INPUT_BLOCKS, N4M_FIT_INPUT_AXIS,
                       N4M_FIT_INPUT_TARGET_DOMAIN}) {

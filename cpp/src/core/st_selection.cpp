@@ -1,380 +1,301 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+//
+// plsVarSel 0.10 stpls(Y ~ X, ncomp, shrink, validation = "CV",
+// segments = k): soft-threshold PLS. For each shrinkage s and component a,
+// on the centred and deflated X and Y, w = X'u / max|X'u| is soft
+// thresholded (|w_j| < s -> 0, else sign(w_j)(|w_j| - s)) and normalised,
+// t = X w, q = Y't / t't; one response takes u = y, several iterate
+// u = Y q / q'q from the response of largest sum of squares until
+// sum |(t - t_old) / t| < sqrt(eps). The coefficients are
+// W (P'W)^-1 tQ with the inverse by back substitution on the upper triangle
+// of P'W (R backsolve). Cross-validation: k random segments from one
+// sample(1:n) permutation (pls cvsegments), ncomp reduced to
+// n - longest segment - 1, PRESS per (response, a, s).
+// Selection (the ST-PLS variable selection): the pair (a, s) minimizing the
+// PRESS summed over responses (first minimum with a varying fastest, R
+// which.min over PRESS[, , ]), and the variables whose coefficient is
+// nonzero for some response in the model fitted on all rows with (a, s).
 
 #include "core/st_selection.hpp"
 
 #include <algorithm>
 #include <cmath>
-#include <cstddef>
-#include <cstdint>
 #include <limits>
-#include <memory>
 #include <new>
-#include <vector>
 
-#include "core/cross_validation.hpp"
-#include "core/common/matrix_view.hpp"
-#include "core/model.hpp"
-#include "core/common/status.hpp"
+#include "core/selection_pls.hpp"
+
+namespace n4m::core {
 
 namespace {
 
-[[nodiscard]] std::size_t idx(std::size_t row, std::size_t cols, std::size_t col) noexcept {
-    return row * cols + col;
-}
+using selpls::Matrix;
+using Index = std::int64_t;
 
-[[nodiscard]] bool checked_matrix_size(std::int64_t rows,
-                                       std::int64_t cols,
-                                       std::size_t& out) noexcept {
-    if (rows < 0 || cols < 0) {
-        return false;
-    }
-    const auto urows = static_cast<std::size_t>(rows);
-    const auto ucols = static_cast<std::size_t>(cols);
-    if (ucols != 0U &&
-        urows > std::numeric_limits<std::size_t>::max() / ucols) {
-        return false;
-    }
-    out = urows * ucols;
-    return true;
-}
+struct StFit {
+    Index ncomp{0};
+    std::vector<double> x_means, y_means;
+    // coefficients[s][a]: p x q
+    std::vector<std::vector<Matrix>> coefficients;
+};
 
-[[nodiscard]] double read_value(const n4m_matrix_view_t& view,
-                                std::size_t row,
-                                std::size_t col) noexcept {
-    const std::int64_t off =
-        static_cast<std::int64_t>(row) * view.row_stride +
-        static_cast<std::int64_t>(col) * view.col_stride;
-    const auto uoff = static_cast<std::size_t>(off);
-    if (view.dtype == N4M_DTYPE_F64) {
-        const auto* ptr = static_cast<const double*>(view.data);
-        return ptr[uoff];
+bool stpls_fit(const Matrix& Xin, const Matrix& Yin, Index ncomp, const std::vector<double>& shrink,
+               StFit& out) {
+    const Index n = Xin.rows, p = Xin.cols, q = Yin.cols;
+    out.ncomp = ncomp;
+    out.x_means.assign(static_cast<std::size_t>(p), 0.0);
+    out.y_means.assign(static_cast<std::size_t>(q), 0.0);
+    for (Index i = 0; i < n; ++i) {
+        for (Index j = 0; j < p; ++j) out.x_means[static_cast<std::size_t>(j)] += Xin.at(i, j);
+        for (Index r = 0; r < q; ++r) out.y_means[static_cast<std::size_t>(r)] += Yin.at(i, r);
     }
-    const auto* ptr = static_cast<const float*>(view.data);
-    return static_cast<double>(ptr[uoff]);
-}
-
-[[nodiscard]] n4m_matrix_view_t rowmajor_f64_view(std::vector<double>& values,
-                                                  std::int64_t rows,
-                                                  std::int64_t cols) noexcept {
-    n4m_matrix_view_t view{};
-    view.data = values.data();
-    view.rows = rows;
-    view.cols = cols;
-    view.row_stride = cols > 0 ? cols : 1;
-    view.col_stride = 1;
-    view.dtype = N4M_DTYPE_F64;
-    return view;
-}
-
-[[nodiscard]] n4m_status_t validate_float_view(::n4m::core::Context& ctx,
-                                               const n4m_matrix_view_t& view,
-                                               const char* name) noexcept {
-    const n4m_status_t status = ::n4m::core::validate_nonnull_view(view);
-    if (status != N4M_OK) {
-        ctx.set_errorf("%s matrix view is invalid: %s",
-                       name,
-                       ::n4m::core::status_to_string(status));
-        return status;
+    for (double& v : out.x_means) v /= static_cast<double>(n);
+    for (double& v : out.y_means) v /= static_cast<double>(n);
+    Matrix gX = Xin, gY = Yin;
+    for (Index i = 0; i < n; ++i) {
+        for (Index j = 0; j < p; ++j) gX.at(i, j) -= out.x_means[static_cast<std::size_t>(j)];
+        for (Index r = 0; r < q; ++r) gY.at(i, r) -= out.y_means[static_cast<std::size_t>(r)];
     }
-    if (view.dtype != N4M_DTYPE_F64 && view.dtype != N4M_DTYPE_F32) {
-        ctx.set_errorf("%s dtype must be f64 or f32", name);
-        return N4M_ERR_DTYPE_MISMATCH;
-    }
-    return N4M_OK;
-}
-
-[[nodiscard]] n4m_status_t validate_request(::n4m::core::Context& ctx,
-                                            const ::n4m::core::Config& cfg,
-                                            const n4m_matrix_view_t& X,
-                                            const n4m_matrix_view_t& Y,
-                                            const ::n4m::core::ValidationPlan& plan,
-                                            const std::vector<double>& thresholds,
-                                            std::int32_t min_selected) {
-    n4m_status_t status = validate_float_view(ctx, X, "X");
-    if (status != N4M_OK) {
-        return status;
-    }
-    status = validate_float_view(ctx, Y, "Y");
-    if (status != N4M_OK) {
-        return status;
-    }
-    if (X.rows == 0 || X.cols == 0 || Y.cols == 0) {
-        ctx.set_error("ST-PLS matrices must be non-empty");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (X.rows != Y.rows) {
-        ctx.set_errorf("X rows (%lld) must match Y rows (%lld)",
-                       static_cast<long long>(X.rows),
-                       static_cast<long long>(Y.rows));
-        return N4M_ERR_SHAPE_MISMATCH;
-    }
-    if (plan.n_samples != X.rows) {
-        ctx.set_errorf("validation plan n_samples (%lld) must match X rows (%lld)",
-                       static_cast<long long>(plan.n_samples),
-                       static_cast<long long>(X.rows));
-        return N4M_ERR_SHAPE_MISMATCH;
-    }
-    if (plan.folds.empty()) {
-        ctx.set_error("ST-PLS requires at least one validation fold");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (thresholds.empty()) {
-        ctx.set_error("ST-PLS requires at least one threshold");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    for (double threshold : thresholds) {
-        if (!std::isfinite(threshold) || threshold < 0.0 || threshold > 1.0) {
-            ctx.set_error("ST-PLS thresholds must be finite and in [0, 1]");
-            return N4M_ERR_INVALID_ARGUMENT;
-        }
-    }
-    if (cfg.n_components < 1 || static_cast<std::int64_t>(cfg.n_components) > X.cols) {
-        ctx.set_errorf("n_components must be in [1, %lld]; got %d",
-                       static_cast<long long>(X.cols),
-                       static_cast<int>(cfg.n_components));
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (min_selected < cfg.n_components || min_selected > X.cols) {
-        ctx.set_errorf("min_selected must be in [n_components, %lld]; got %d",
-                       static_cast<long long>(X.cols),
-                       static_cast<int>(min_selected));
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (X.cols > static_cast<std::int64_t>(std::numeric_limits<std::int32_t>::max()) ||
-        Y.cols > static_cast<std::int64_t>(std::numeric_limits<std::int32_t>::max()) ||
-        thresholds.size() >
-            static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max())) {
-        ctx.set_error("ST-PLS dimensions exceed int32 result storage");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    return N4M_OK;
-}
-
-[[nodiscard]] n4m_status_t copy_columns(::n4m::core::Context& ctx,
-                                        const n4m_matrix_view_t& X,
-                                        const std::vector<std::int64_t>& columns,
-                                        std::vector<double>& out) {
-    if (columns.empty()) {
-        ctx.set_error("ST-PLS column selection must not be empty");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    std::size_t n_values = 0;
-    if (!checked_matrix_size(X.rows, static_cast<std::int64_t>(columns.size()), n_values)) {
-        ctx.set_error("ST-PLS subset matrix shape is too large");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    out.assign(n_values, 0.0);
-    const auto rows = static_cast<std::size_t>(X.rows);
-    const auto cols = columns.size();
-    for (std::size_t local_col = 0; local_col < cols; ++local_col) {
-        const std::int64_t original_col = columns[local_col];
-        if (original_col < 0 || original_col >= X.cols) {
-            ctx.set_error("ST-PLS column index out of range");
-            return N4M_ERR_INVALID_ARGUMENT;
-        }
-        const auto src_col = static_cast<std::size_t>(original_col);
-        for (std::size_t row = 0; row < rows; ++row) {
-            const double value = read_value(X, row, src_col);
-            if (!std::isfinite(value)) {
-                ctx.set_error("ST-PLS X contains NaN or Inf");
-                return N4M_ERR_INVALID_ARGUMENT;
+    const double tol = std::sqrt(std::numeric_limits<double>::epsilon());
+    out.coefficients.clear();
+    for (double sh : shrink) {
+        Matrix X = gX, Y = gY, W(p, ncomp), P(p, ncomp), tQ(ncomp, q);
+        std::vector<double> u(static_cast<std::size_t>(n)), w(static_cast<std::size_t>(p)),
+            t(static_cast<std::size_t>(n)), told(static_cast<std::size_t>(n), 0.0),
+            qa(static_cast<std::size_t>(q)), pa(static_cast<std::size_t>(p));
+        for (Index a = 0; a < ncomp; ++a) {
+            Index col = 0;
+            if (q > 1) {
+                double best = -1.0;
+                for (Index r = 0; r < q; ++r) {
+                    double ss = 0.0;
+                    for (Index i = 0; i < n; ++i) ss += Y.at(i, r) * Y.at(i, r);
+                    if (ss > best) {
+                        best = ss;
+                        col = r;
+                    }
+                }
+                std::fill(told.begin(), told.end(), 0.0);
             }
-            out[idx(row, cols, local_col)] = value;
+            for (Index i = 0; i < n; ++i) u[static_cast<std::size_t>(i)] = Y.at(i, col);
+            for (int iter = 0;; ++iter) {
+                double mx = 0.0;
+                for (Index j = 0; j < p; ++j) {
+                    double s = 0.0;
+                    for (Index i = 0; i < n; ++i) s += X.at(i, j) * u[static_cast<std::size_t>(i)];
+                    w[static_cast<std::size_t>(j)] = s;
+                    mx = std::max(mx, std::abs(s));
+                }
+                double ss = 0.0;
+                for (double& v : w) {
+                    v /= mx;
+                    const double av = std::abs(v);
+                    v = av < sh ? 0.0 : (v > 0.0 ? 1.0 : (v < 0.0 ? -1.0 : 0.0)) * (av - sh);
+                    ss += v * v;
+                }
+                const double nw = std::sqrt(ss);
+                for (double& v : w) v /= nw;
+                double tsq = 0.0;
+                for (Index i = 0; i < n; ++i) {
+                    double s = 0.0;
+                    for (Index j = 0; j < p; ++j) s += X.at(i, j) * w[static_cast<std::size_t>(j)];
+                    t[static_cast<std::size_t>(i)] = s;
+                    tsq += s * s;
+                }
+                for (Index r = 0; r < q; ++r) {
+                    double s = 0.0;
+                    for (Index i = 0; i < n; ++i) s += Y.at(i, r) * (t[static_cast<std::size_t>(i)] / tsq);
+                    qa[static_cast<std::size_t>(r)] = s;
+                }
+                if (q == 1) break;
+                double change = 0.0;
+                for (Index i = 0; i < n; ++i) {
+                    const double v = (t[static_cast<std::size_t>(i)] - told[static_cast<std::size_t>(i)]) /
+                                     t[static_cast<std::size_t>(i)];
+                    if (!std::isnan(v)) change += std::abs(v);
+                }
+                if (change < tol) break;
+                if (iter >= 10000) return false;
+                double qq = 0.0;
+                for (double v : qa) qq += v * v;
+                for (Index i = 0; i < n; ++i) {
+                    double s = 0.0;
+                    for (Index r = 0; r < q; ++r) s += Y.at(i, r) * qa[static_cast<std::size_t>(r)];
+                    u[static_cast<std::size_t>(i)] = s / qq;
+                }
+                told = t;
+            }
+            double tsq = 0.0;
+            for (double v : t) tsq += v * v;
+            for (Index j = 0; j < p; ++j) {
+                double s = 0.0;
+                for (Index i = 0; i < n; ++i) s += X.at(i, j) * (t[static_cast<std::size_t>(i)] / tsq);
+                pa[static_cast<std::size_t>(j)] = s;
+            }
+            for (Index i = 0; i < n; ++i) {
+                const double ti = t[static_cast<std::size_t>(i)];
+                for (Index j = 0; j < p; ++j) X.at(i, j) -= ti * pa[static_cast<std::size_t>(j)];
+                for (Index r = 0; r < q; ++r) Y.at(i, r) -= ti * qa[static_cast<std::size_t>(r)];
+            }
+            for (Index j = 0; j < p; ++j) {
+                W.at(j, a) = w[static_cast<std::size_t>(j)];
+                P.at(j, a) = pa[static_cast<std::size_t>(j)];
+            }
+            for (Index r = 0; r < q; ++r) tQ.at(a, r) = qa[static_cast<std::size_t>(r)];
         }
-    }
-    return N4M_OK;
-}
-
-[[nodiscard]] n4m_status_t subset_rmse(::n4m::core::Context& ctx,
-                                       const ::n4m::core::Config& cfg,
-                                       const n4m_matrix_view_t& X,
-                                       const n4m_matrix_view_t& Y,
-                                       const ::n4m::core::ValidationPlan& plan,
-                                       const std::vector<std::int64_t>& columns,
-                                       double& out) {
-    std::vector<double> subset_x;
-    n4m_status_t status = copy_columns(ctx, X, columns, subset_x);
-    if (status != N4M_OK) {
-        return status;
-    }
-    n4m_matrix_view_t subset_view =
-        rowmajor_f64_view(subset_x, X.rows, static_cast<std::int64_t>(columns.size()));
-    ::n4m::core::CrossValidationResult cv;
-    status = ::n4m::core::cross_validate_regression(ctx, cfg, subset_view, Y, plan, cv);
-    if (status != N4M_OK) {
-        return status;
-    }
-    out = cv.metrics.rmse;
-    return N4M_OK;
-}
-
-[[nodiscard]] n4m_status_t coefficient_scores(::n4m::core::Context& ctx,
-                                               const ::n4m::core::Config& cfg,
-                                               const n4m_matrix_view_t& X,
-                                               const n4m_matrix_view_t& Y,
-                                               std::vector<double>& out) {
-    std::unique_ptr<::n4m::core::Model> model;
-    n4m_status_t status = ::n4m::core::fit_model(ctx, cfg, X, Y, model);
-    if (status != N4M_OK) {
-        return status;
-    }
-    const auto p = static_cast<std::size_t>(X.cols);
-    const auto q = static_cast<std::size_t>(Y.cols);
-    if (!model || model->coefficients.size() != p * q) {
-        ctx.set_error("ST-PLS fitted model returned inconsistent coefficients");
-        return N4M_ERR_INTERNAL;
-    }
-
-    out.assign(p, 0.0);
-    double max_score = 0.0;
-    for (std::size_t feature = 0; feature < p; ++feature) {
-        double best = 0.0;
-        for (std::size_t target = 0; target < q; ++target) {
-            best = std::max(best, std::fabs(model->coefficients[idx(feature, q, target)]));
+        // PWinv = backsolve(P'W, I): upper triangle of P'W only.
+        Matrix PW(ncomp, ncomp), inv(ncomp, ncomp);
+        for (Index a = 0; a < ncomp; ++a) {
+            for (Index b = 0; b < ncomp; ++b) {
+                double s = 0.0;
+                for (Index j = 0; j < p; ++j) s += P.at(j, a) * W.at(j, b);
+                PW.at(a, b) = s;
+            }
         }
-        if (!std::isfinite(best)) {
-            ctx.set_error("ST-PLS coefficient score contains NaN or Inf");
-            return N4M_ERR_INTERNAL;
+        for (Index c = 0; c < ncomp; ++c) {
+            for (Index r = ncomp - 1; r >= 0; --r) {
+                double s = r == c ? 1.0 : 0.0;
+                for (Index k = r + 1; k < ncomp; ++k) s -= PW.at(r, k) * inv.at(k, c);
+                inv.at(r, c) = s / PW.at(r, r);
+            }
         }
-        out[feature] = best;
-        max_score = std::max(max_score, best);
-    }
-    if (!(max_score > std::numeric_limits<double>::epsilon())) {
-        ctx.set_error("ST-PLS coefficient scores collapsed");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    for (double& value : out) {
-        value /= max_score;
-    }
-    return N4M_OK;
-}
-
-[[nodiscard]] std::vector<std::int64_t> rank_indices(const std::vector<double>& scores) {
-    std::vector<std::int64_t> ranking(scores.size(), 0);
-    for (std::size_t feature = 0; feature < scores.size(); ++feature) {
-        ranking[feature] = static_cast<std::int64_t>(feature);
-    }
-    std::stable_sort(ranking.begin(), ranking.end(), [&scores](std::int64_t lhs, std::int64_t rhs) {
-        const double left = scores[static_cast<std::size_t>(lhs)];
-        const double right = scores[static_cast<std::size_t>(rhs)];
-        if (left == right) {
-            return lhs < rhs;
+        Matrix R(p, ncomp);
+        for (Index j = 0; j < p; ++j) {
+            for (Index b = 0; b < ncomp; ++b) {
+                double s = 0.0;
+                for (Index a = 0; a < ncomp; ++a) s += W.at(j, a) * inv.at(a, b);
+                R.at(j, b) = s;
+            }
         }
-        return left > right;
-    });
-    return ranking;
-}
-
-[[nodiscard]] std::vector<std::int64_t> threshold_subset(
-    const std::vector<double>& scores,
-    const std::vector<std::int64_t>& ranking,
-    double threshold,
-    std::int32_t min_selected) {
-    std::vector<std::int64_t> selected;
-    selected.reserve(scores.size());
-    for (std::size_t feature = 0; feature < scores.size(); ++feature) {
-        if (scores[feature] >= threshold) {
-            selected.push_back(static_cast<std::int64_t>(feature));
+        std::vector<Matrix> by_comp;
+        for (Index a = 0; a < ncomp; ++a) {
+            Matrix B(p, q);
+            for (Index j = 0; j < p; ++j) {
+                for (Index r = 0; r < q; ++r) {
+                    double s = 0.0;
+                    for (Index k = 0; k <= a; ++k) s += R.at(j, k) * tQ.at(k, r);
+                    B.at(j, r) = s;
+                }
+            }
+            by_comp.push_back(std::move(B));
         }
+        out.coefficients.push_back(std::move(by_comp));
     }
-    if (selected.size() < static_cast<std::size_t>(min_selected)) {
-        selected.clear();
-        for (std::int32_t i = 0; i < min_selected; ++i) {
-            selected.push_back(ranking[static_cast<std::size_t>(i)]);
-        }
-    }
-    std::sort(selected.begin(), selected.end());
-    return selected;
+    return true;
 }
 
 }  // namespace
 
-namespace n4m::core {
-
-n4m_status_t select_by_st(Context& ctx,
-                          const Config& cfg,
-                          const n4m_matrix_view_t& X,
-                          const n4m_matrix_view_t& Y,
-                          const ValidationPlan& plan,
-                          const std::vector<double>& thresholds,
-                          std::int32_t min_selected,
-                          StSelectionResult& out) {
+n4m_status_t select_by_st(Context& ctx, const n4m_matrix_view_t& Xv, const n4m_matrix_view_t& Yv,
+                          const StParams& params, DrawSource& draws, MethodResult& out) {
     try {
-        out = StSelectionResult{};
-        n4m_status_t status =
-            validate_request(ctx, cfg, X, Y, plan, thresholds, min_selected);
-        if (status != N4M_OK) {
-            return status;
+        Matrix X, Y;
+        n4m_status_t st = selpls::read_dense(ctx, Xv, "X", X);
+        if (st == N4M_OK) st = selpls::read_dense(ctx, Yv, "Y", Y);
+        if (st != N4M_OK) return st;
+        const Index n = X.rows, p = X.cols, q = Y.cols;
+        if (Y.rows != n) {
+            ctx.set_error("X and Y must have the same number of rows");
+            return N4M_ERR_SHAPE_MISMATCH;
         }
-
-        const auto p = static_cast<std::size_t>(X.cols);
-        const auto n_thresholds = thresholds.size();
-        std::vector<double> scores;
-        status = coefficient_scores(ctx, cfg, X, Y, scores);
-        if (status != N4M_OK) {
-            out = StSelectionResult{};
-            return status;
+        if (params.shrink.empty()) {
+            ctx.set_error("shrink must hold at least one value");
+            return N4M_ERR_INVALID_ARGUMENT;
         }
-        std::vector<std::int64_t> ranking = rank_indices(scores);
-
-        out.coefficient_scores = scores;
-        out.thresholds = thresholds;
-        out.rmse_by_threshold.reserve(n_thresholds);
-        out.selected_counts.reserve(n_thresholds);
-        out.selected_masks.assign(n_thresholds * p, 0);
-
-        std::vector<std::vector<std::int64_t>> candidates;
-        candidates.reserve(n_thresholds);
-        double best_rmse = std::numeric_limits<double>::infinity();
-        std::int32_t best_index = -1;
-
-        for (std::size_t threshold_index = 0; threshold_index < n_thresholds; ++threshold_index) {
-            std::vector<std::int64_t> selected =
-                threshold_subset(scores, ranking, thresholds[threshold_index], min_selected);
-            for (std::int64_t feature : selected) {
-                out.selected_masks[threshold_index * p + static_cast<std::size_t>(feature)] = 1;
-            }
-
-            double rmse = 0.0;
-            status = subset_rmse(ctx, cfg, X, Y, plan, selected, rmse);
-            if (status != N4M_OK) {
-                out = StSelectionResult{};
-                return status;
-            }
-            out.rmse_by_threshold.push_back(rmse);
-            out.selected_counts.push_back(static_cast<std::int64_t>(selected.size()));
-            candidates.push_back(selected);
-            if (rmse < best_rmse) {
-                best_rmse = rmse;
-                best_index = static_cast<std::int32_t>(threshold_index);
+        for (double s : params.shrink) {
+            if (!(s >= 0.0 && s < 1.0)) {
+                ctx.set_error("every shrink value must be in [0, 1)");
+                return N4M_ERR_INVALID_ARGUMENT;
             }
         }
-
-        if (best_index < 0) {
-            ctx.set_error("ST-PLS did not produce a candidate subset");
-            out = StSelectionResult{};
-            return N4M_ERR_INTERNAL;
+        if (params.n_segments < 2 || params.n_segments > n || params.n_components < 1 ||
+            params.n_components > std::min(n - 1, p)) {
+            ctx.set_error("n_segments must be in [2, n] and n_components in [1, min(n - 1, p)]");
+            return N4M_ERR_INVALID_ARGUMENT;
         }
-        out.n_features = static_cast<std::int32_t>(X.cols);
-        out.n_targets = static_cast<std::int32_t>(Y.cols);
-        out.n_components = cfg.n_components;
-        out.n_thresholds = static_cast<std::int32_t>(n_thresholds);
-        out.min_selected = min_selected;
-        out.best_threshold_index = best_index;
-        out.best_threshold = thresholds[static_cast<std::size_t>(best_index)];
-        out.best_rmse = best_rmse;
-        out.ranking_indices = ranking;
-        out.selected_indices = candidates[static_cast<std::size_t>(best_index)];
+        std::vector<std::int64_t> perm;
+        st = draws.permutation(ctx, "CV segments (cvsegments sample(1:n))", n, perm);
+        if (st == N4M_OK) st = draws.finish(ctx);
+        if (st != N4M_OK) return st;
+        const auto segs = selpls::random_segments(n, params.n_segments, perm);
+        Index longest = 0;
+        for (const auto& s : segs) longest = std::max<Index>(longest, static_cast<Index>(s.size()));
+        const Index ncomp = std::min<Index>(params.n_components, n - longest - 1);
+        if (ncomp < 1) {
+            ctx.set_error("too few rows for the cross-validation segments");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        const auto ns = static_cast<Index>(params.shrink.size());
+        // PRESS[(s * ncomp + a) * q + r]
+        std::vector<double> press(static_cast<std::size_t>(ns * ncomp * q), 0.0);
+        for (const auto& seg : segs) {
+            std::vector<bool> in_seg(static_cast<std::size_t>(n), false);
+            for (Index i : seg) in_seg[static_cast<std::size_t>(i)] = true;
+            std::vector<Index> train;
+            for (Index i = 0; i < n; ++i) {
+                if (!in_seg[static_cast<std::size_t>(i)]) train.push_back(i);
+            }
+            StFit fit;
+            if (!stpls_fit(selpls::select_rows(X, train), selpls::select_rows(Y, train), ncomp,
+                           params.shrink, fit)) {
+                ctx.set_error("ST-PLS: the multi-response score iteration did not converge");
+                return N4M_ERR_NUMERICAL_FAILURE;
+            }
+            for (Index s = 0; s < ns; ++s) {
+                for (Index a = 0; a < ncomp; ++a) {
+                    const Matrix& B = fit.coefficients[static_cast<std::size_t>(s)][static_cast<std::size_t>(a)];
+                    for (Index i : seg) {
+                        for (Index r = 0; r < q; ++r) {
+                            double v = 0.0;
+                            for (Index j = 0; j < p; ++j) {
+                                v += (X.at(i, j) - fit.x_means[static_cast<std::size_t>(j)]) * B.at(j, r);
+                            }
+                            const double e = v + fit.y_means[static_cast<std::size_t>(r)] - Y.at(i, r);
+                            press[static_cast<std::size_t>((s * ncomp + a) * q + r)] += e * e;
+                        }
+                    }
+                }
+            }
+        }
+        std::vector<double> total(static_cast<std::size_t>(ns * ncomp), 0.0);
+        for (Index k = 0; k < ns * ncomp; ++k) {
+            for (Index r = 0; r < q; ++r) total[static_cast<std::size_t>(k)] += press[static_cast<std::size_t>(k * q + r)];
+        }
+        const Index best = selpls::which_min(total);
+        const Index best_s = best / ncomp, best_a = best % ncomp;
+        StFit full;
+        if (!stpls_fit(X, Y, ncomp, params.shrink, full)) {
+            ctx.set_error("ST-PLS: the multi-response score iteration did not converge");
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
+        const Matrix& B = full.coefficients[static_cast<std::size_t>(best_s)][static_cast<std::size_t>(best_a)];
+        std::vector<std::int64_t> selected;
+        std::vector<double> coef(static_cast<std::size_t>(p * q));
+        for (Index j = 0; j < p; ++j) {
+            bool nonzero = false;
+            for (Index r = 0; r < q; ++r) {
+                coef[static_cast<std::size_t>(j * q + r)] = B.at(j, r);
+                nonzero = nonzero || B.at(j, r) != 0.0;
+            }
+            if (nonzero) selected.push_back(j);
+        }
+        out = MethodResult{};
+        // press: ns x (ncomp * q), row s, column a * q + r.
+        out.set_double_matrix("cv_press", press, ns, ncomp * q);
+        out.set_double_matrix("coefficients", coef, p, q);
+        out.set_int64_vector("selected_indices", std::move(selected));
+        out.set_scalar("best_n_components", static_cast<double>(best_a + 1));
+        out.set_scalar("best_shrink", params.shrink[static_cast<std::size_t>(best_s)]);
+        out.set_scalar("best_press", total[static_cast<std::size_t>(best)]);
+        out.set_scalar("n_features", static_cast<double>(p));
+        out.set_scalar("n_targets", static_cast<double>(q));
+        out.set_scalar("n_components", static_cast<double>(ncomp));
+        out.set_scalar("n_segments", static_cast<double>(params.n_segments));
         ctx.clear_error();
         return N4M_OK;
     } catch (const std::bad_alloc&) {
         ctx.set_error("out of memory while running ST-PLS selection");
-        out = StSelectionResult{};
         return N4M_ERR_OUT_OF_MEMORY;
-    } catch (...) {
-        ctx.set_error("unexpected exception while running ST-PLS selection");
-        out = StSelectionResult{};
-        return N4M_ERR_INTERNAL;
     }
 }
 

@@ -18,16 +18,30 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "nirs4all-methods paper-derived reference"
+      version: "1.7.0"
+      function: "benchmarks/cross_binding/selector_references/octave/scars_ref.m on libPLS 1.95"
+      doi_or_url: "https://doi.org/10.1016/j.chemolab.2012.01.002"
   tolerances: []
+  profiles:
+    - id: "paper_scars_libpls_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "Paper-derived SCARS (Zheng 2012) written in GNU Octave on libPLS 1.95 pls/plscv and statistics randsample; no published code exists."
+      scenario: "Three settings covering CV order, pretreatment and LV rule."
+      output: "Selected variables, stability, subsets, ratio, RMSECV and components per loop."
+      metric: "Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
+      test: "benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_scars_paper_reference"
 bench:
   bench_id: "selection.scars"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Zheng, K., Li, Q., Wang, J., Geng, J., Cao, P., Sui, T., Wang, X. & Du, Y. (2012). Stability competitive adaptive reweighted sampling (SCARS) and its applications to multivariate calibration of NIR spectra. Chemometrics and Intelligent Laboratory Systems 112, 48-54. https://doi.org/10.1016/j.chemolab.2012.01.002"
+notes: "Stability = |mean| / sd of coefficients over Monte Carlo runs, EDF schedule r_i = a e^(-k i) for i = 1..N, ARS on stability. No published code exists (H. D. Li's scarspls.m is a simplified CARS, a different method). Primary reference: the paper-derived scars_ref.m, a sibling of libPLS carspls; no secondary reference. Exact against the primary reference with its recorded draws injected through the draws fit input (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md)."
 c_surface:
   - "n4m_feature_selection_scars_select"
 estimator:
@@ -37,33 +51,44 @@ estimator:
   state: "selection"
   inputs:
     y: "required"
-    fold_ids: "optional"
+    draws: "optional"
   params:
     - name: "n_components"
       type: "int"
       default: 2
       min: 1
-    - name: "n_iterations"
+    - name: "n_folds"
+      type: "int"
+      default: 5
+      min: 2
+    - name: "pretreatment"
+      type: "enum"
+      default: "center"
+      choices: "[center, autoscaling]"
+    - name: "n_loops"
       type: "int"
       default: 50
-      min: 1
-    - name: "min_features"
+      min: 2
+    - name: "n_monte_carlo"
       type: "int"
-      default: 0
-      min: 0
-    - name: "sample_fraction"
+      default: 100
+      min: 2
+    - name: "sample_ratio"
       type: "double"
-      default: 0.8
+      default: 0.7
       min: 0.0
       max: 1.0
-    - name: "cv"
-      type: "int"
-      default: 3
-      min: 2
+    - name: "lv_rule"
+      type: "enum"
+      default: "one_sd"
+      choices: "[one_sd, minimum]"
+    - name: "cv_order"
+      type: "enum"
+      default: "sorted"
+      choices: "[sorted, random, original]"
     - name: "seed"
       type: "int"
       default: 0
-      optional: true
       min: 0
 fq_name: "n4m.feature_selection.wrapper.scars"
 leaf: "scars"

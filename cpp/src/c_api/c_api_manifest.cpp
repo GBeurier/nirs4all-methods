@@ -114,7 +114,7 @@ n4m_status_t render(std::string& o) {
     static const char* const kInputs[] = {"y",      "labels", "sample_weight",
                                           "groups", "feature_groups", "blocks",
                                           "axis",   "target_domain",  "fold_ids",
-                                          "external_parameter"};
+                                          "external_parameter", "draws"};
     static const char* const kReq[] = {"none", "optional", "required"};
     int32_t count = 0;
     n4m_status_t st = n4m_method_count(&count);

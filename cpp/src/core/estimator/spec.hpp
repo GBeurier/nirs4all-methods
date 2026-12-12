@@ -162,6 +162,10 @@ struct FitInputs {
     std::int64_t n_fold_ids = 0;
     const double* external_parameter = nullptr;
     std::int64_t n_external_parameter = 0;
+    const double* draws = nullptr;  // externally supplied draw records
+    std::int64_t n_draws = 0;
+    const std::int64_t* draw_lengths = nullptr;
+    std::int64_t n_draw_calls = 0;
 };
 
 // One state block of an N4ME payload.

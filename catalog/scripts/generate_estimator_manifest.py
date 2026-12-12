@@ -45,6 +45,7 @@ INPUTS = [
     "target_domain",
     "fold_ids",
     "external_parameter",
+    "draws",
 ]
 REQUIREMENTS = {
     "none": "N4M_INPUT_NONE",

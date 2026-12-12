@@ -41,6 +41,11 @@ double regularized_gamma_q(double a, double x) noexcept;
 double chi2_quantile(double tail, double df, bool upper) noexcept;
 double f_quantile(double tail, double d1, double d2, bool upper) noexcept;
 
+// Upper tail P(T > t) of Student's t with df > 0 degrees of freedom (R
+// pt(t, df, lower.tail = FALSE)), from the incomplete beta:
+// I_{df/(df+t^2)}(df/2, 1/2) / 2 for t >= 0.
+double student_t_upper(double t, double df) noexcept;
+
 }  // namespace n4m::core::distributions
 
 #endif  // N4M_CORE_COMMON_DISTRIBUTIONS_HPP

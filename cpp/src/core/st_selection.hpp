@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 //
-// Internal deterministic ST-PLS score-threshold variable-selection primitive.
+// ST-PLS: soft-threshold PLS (Saebo et al. 2008) as implemented by R
+// plsVarSel 0.10 stpls (stpls.fit, mvrCvV), with the selection of the
+// cross-validated (components, shrinkage) pair.
 
 #pragma once
 
@@ -9,38 +11,20 @@
 
 #include "n4m/n4m.h"
 
-#include "core/config.hpp"
 #include "core/common/context.hpp"
-#include "core/validation.hpp"
+#include "core/common/draws.hpp"
+#include "core/method_result.hpp"
 
 namespace n4m::core {
 
-struct StSelectionResult {
-    std::int32_t n_features{0};
-    std::int32_t n_targets{0};
-    std::int32_t n_components{0};
-    std::int32_t n_thresholds{0};
-    std::int32_t min_selected{0};
-    std::int32_t best_threshold_index{-1};
-    double best_threshold{0.0};
-    double best_rmse{0.0};
-
-    std::vector<double> coefficient_scores;
-    std::vector<double> thresholds;
-    std::vector<double> rmse_by_threshold;
-    std::vector<std::int64_t> selected_counts;
-    std::vector<std::int64_t> selected_masks;  // row-major n_thresholds x n_features
-    std::vector<std::int64_t> ranking_indices;
-    std::vector<std::int64_t> selected_indices;
+struct StParams {
+    std::int32_t n_components{5};
+    std::vector<double> shrink{0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9};
+    std::int32_t n_segments{10};
 };
 
-[[nodiscard]] n4m_status_t select_by_st(Context& ctx,
-                                        const Config& cfg,
-                                        const n4m_matrix_view_t& X,
-                                        const n4m_matrix_view_t& Y,
-                                        const ValidationPlan& plan,
-                                        const std::vector<double>& thresholds,
-                                        std::int32_t min_selected,
-                                        StSelectionResult& out);
+[[nodiscard]] n4m_status_t select_by_st(Context& ctx, const n4m_matrix_view_t& X,
+                                        const n4m_matrix_view_t& Y, const StParams& params,
+                                        DrawSource& draws, MethodResult& out);
 
 }  // namespace n4m::core

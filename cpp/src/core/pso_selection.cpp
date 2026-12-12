@@ -14,33 +14,13 @@
 #include "core/common/matrix_view.hpp"
 #include "core/model.hpp"
 #include "core/common/status.hpp"
+#include "core/common/draws.hpp"
 
 namespace {
-
-constexpr std::uint64_t kSplitMixGolden = 0x9E3779B97F4A7C15ull;
-constexpr double kDoubleUnit = 1.0 / 9007199254740992.0;  // 2^-53
 
 [[nodiscard]] std::size_t idx(std::size_t row, std::size_t cols,
                               std::size_t col) noexcept {
     return row * cols + col;
-}
-
-[[nodiscard]] std::uint64_t splitmix64_next(std::uint64_t& state) noexcept {
-    state += kSplitMixGolden;
-    std::uint64_t z = state;
-    z = (z ^ (z >> 30U)) * UINT64_C(0xBF58476D1CE4E5B9);
-    z = (z ^ (z >> 27U)) * UINT64_C(0x94D049BB133111EB);
-    return z ^ (z >> 31U);
-}
-
-[[nodiscard]] double uniform01(std::uint64_t& state) noexcept {
-    return static_cast<double>(splitmix64_next(state) >> 11U) * kDoubleUnit;
-}
-
-[[nodiscard]] std::size_t random_bounded(std::uint64_t& state,
-                                          std::size_t bound) noexcept {
-    return static_cast<std::size_t>(splitmix64_next(state) %
-                                     static_cast<std::uint64_t>(bound));
 }
 
 [[nodiscard]] double read_value(const n4m_matrix_view_t& view,
@@ -221,46 +201,55 @@ void mask_to_indices(const std::vector<std::uint8_t>& mask,
     }
 }
 
-// Repair: ensure popcount(mask) >= n_components by flipping random zeros
-// to ones. Consumes RNG state in a deterministic order.
-void repair_mask(std::vector<std::uint8_t>& mask,
-                 std::size_t min_active,
-                 std::uint64_t& state) {
+// Declared repair (not part of the binary PSO of Kennedy & Eberhart 1997):
+// a position selecting fewer than `min_active` variables gets
+// min_active - count further variables, drawn uniformly without
+// replacement among its unselected variables (one draw record, only when
+// the repair triggers). The repaired position is the particle's position.
+[[nodiscard]] n4m_status_t repair_mask(::n4m::core::Context& ctx,
+                                       ::n4m::core::DrawSource& draws,
+                                       std::uint8_t* mask, std::size_t p,
+                                       std::size_t min_active, std::int64_t& repairs) {
+    std::vector<std::int64_t> zeros;
     std::size_t active = 0;
-    for (std::uint8_t b : mask) {
-        if (b != 0U) ++active;
-    }
-    while (active < min_active) {
-        // Count zeros first so the bounded random pick is uniform.
-        std::size_t zeros = 0;
-        for (std::uint8_t b : mask) {
-            if (b == 0U) ++zeros;
-        }
-        if (zeros == 0U) break;
-        const std::size_t k = random_bounded(state, zeros);
-        std::size_t seen = 0;
-        for (std::size_t d = 0; d < mask.size(); ++d) {
-            if (mask[d] == 0U) {
-                if (seen == k) {
-                    mask[d] = 1U;
-                    ++active;
-                    break;
-                }
-                ++seen;
-            }
+    for (std::size_t d = 0; d < p; ++d) {
+        if (mask[d] != 0U) {
+            ++active;
+        } else {
+            zeros.push_back(static_cast<std::int64_t>(d));
         }
     }
+    if (active >= min_active) return N4M_OK;
+    std::vector<std::int64_t> picks;
+    const n4m_status_t st = draws.distinct(ctx, "repair (variables added to a short position)",
+                                           min_active - active, zeros.size(), {}, picks);
+    if (st != N4M_OK) return st;
+    for (std::int64_t k : picks) mask[static_cast<std::size_t>(zeros[static_cast<std::size_t>(k)])] = 1U;
+    ++repairs;
+    return N4M_OK;
 }
 
-double sigmoid(double v) noexcept {
-    // 1 / (1 + exp(-v)); v_max clipping upstream keeps v bounded.
-    return 1.0 / (1.0 + std::exp(-v));
-}
+double sigmoid(double v) noexcept { return 1.0 / (1.0 + std::exp(-v)); }
 
 }  // namespace
 
 namespace n4m::core {
 
+// Binary PSO (Kennedy & Eberhart 1997) with a global-best topology and
+// synchronous updates:
+//   initialisation: every bit uniform on {0, 1} (one record of n d choices
+//   among 2), the declared repair per particle, velocities uniform on
+//   [-v_max, v_max] (one record of n d uniforms u, v = 2 v_max u - v_max);
+//   step t = 0..n_iterations: evaluate every particle (CV RMSE of PLS on its
+//   variables); a particle's best moves to its position when the RMSE is
+//   strictly smaller; the global best is the first particle of least
+//   personal-best RMSE, computed once all particles are evaluated; then,
+//   except after the last evaluation,
+//     v = clamp(w v + c1 r1 (pbest - x) + c2 r2 (gbest - x), +-v_max) with
+//     r1, r2 one record of n d uniforms each, x = [u < 1 / (1 + e^-v)] with u
+//     one record of n d uniforms, then the declared repair per particle.
+// Records are row-major (particle, variable). The selection is the global
+// best position.
 n4m_status_t select_by_pso(Context& ctx,
                             const Config& cfg,
                             const n4m_matrix_view_t& X,
@@ -272,7 +261,7 @@ n4m_status_t select_by_pso(Context& ctx,
                             double c1,
                             double c2,
                             double v_max,
-                            std::uint64_t seed,
+                            DrawSource& draws,
                             PsoSelectionResult& out) {
     out = PsoSelectionResult{};
     n4m_status_t status = validate_request(ctx, cfg, X, Y, plan,
@@ -283,127 +272,136 @@ n4m_status_t select_by_pso(Context& ctx,
     const auto p = static_cast<std::size_t>(X.cols);
     const auto n_swarm = static_cast<std::size_t>(n_swarm_in);
     const auto n_iter = static_cast<std::size_t>(n_iterations_in);
+    const auto np = n_swarm * p;
     const auto min_active =
-        static_cast<std::size_t>(std::max<std::int32_t>(1, cfg.n_components));
+        std::min(p, static_cast<std::size_t>(std::max<std::int32_t>(1, cfg.n_components)));
 
-    std::uint64_t state = seed;
-
-    // Particle storage: positions (n_swarm × p), velocities (n_swarm × p),
-    // per-particle current RMSE, pbest mask + RMSE.
-    std::vector<std::uint8_t> X_pos(n_swarm * p, 0U);
-    std::vector<double>       V(n_swarm * p, 0.0);
-    std::vector<std::uint8_t> pbest_x(n_swarm * p, 0U);
-    std::vector<double>       pbest_rmse(n_swarm,
-                                          std::numeric_limits<double>::infinity());
-    std::vector<std::uint8_t> gbest_x(p, 0U);
-    double gbest_rmse = std::numeric_limits<double>::infinity();
-
-    // Inclusion-count accumulator (counts particle-iter cells with bit on).
+    std::vector<std::uint8_t> pos(np, 0U), pbest_x(np, 0U), gbest_x(p, 0U);
+    std::vector<double> vel(np, 0.0);
+    std::vector<double> pbest_rmse(n_swarm, std::numeric_limits<double>::infinity());
     std::vector<std::uint64_t> inc_count(p, 0U);
+    std::vector<std::int64_t> idx_buf, bits;
+    std::vector<double> r1, r2, u;
+    std::int64_t repairs = 0;
 
-    // --- Initialise positions (Bernoulli(0.5)) + repair --------------------
-    std::vector<std::uint8_t> mask_buf(p, 0U);
-    std::vector<std::int64_t> idx_buf;
-    idx_buf.reserve(p);
+    status = draws.choices(ctx, "initial positions (n_swarm x p bits)", np, 2, {}, bits);
+    if (status != N4M_OK) return status;
+    for (std::size_t k = 0; k < np; ++k) pos[k] = bits[k] != 0 ? 1U : 0U;
     for (std::size_t i = 0; i < n_swarm; ++i) {
-        for (std::size_t d = 0; d < p; ++d) {
-            mask_buf[d] = (uniform01(state) < 0.5) ? 1U : 0U;
-        }
-        repair_mask(mask_buf, min_active, state);
-        for (std::size_t d = 0; d < p; ++d) {
-            X_pos[i * p + d] = mask_buf[d];
-        }
-        mask_to_indices(mask_buf, idx_buf);
-        double rmse = std::numeric_limits<double>::infinity();
-        status = subset_rmse(ctx, cfg, X, Y, plan, idx_buf, rmse);
+        status = repair_mask(ctx, draws, &pos[i * p], p, min_active, repairs);
         if (status != N4M_OK) return status;
-        pbest_rmse[i] = rmse;
-        for (std::size_t d = 0; d < p; ++d) {
-            pbest_x[i * p + d] = mask_buf[d];
-        }
-        if (rmse < gbest_rmse) {
-            gbest_rmse = rmse;
-            gbest_x = mask_buf;
-        }
     }
+    status = draws.uniforms(ctx, "initial velocities (n_swarm x p uniforms)", np, u);
+    if (status != N4M_OK) return status;
+    for (std::size_t k = 0; k < np; ++k) vel[k] = 2.0 * v_max * u[k] - v_max;
 
-    out.best_rmse_by_iteration.assign(n_iter, 0.0);
-    out.mean_rmse_by_iteration.assign(n_iter, 0.0);
-
-    // --- Iterate -----------------------------------------------------------
-    for (std::size_t t = 0; t < n_iter; ++t) {
-        double sum_iter_rmse = 0.0;
+    out.best_rmse_by_iteration.assign(n_iter + 1, 0.0);
+    out.mean_rmse_by_iteration.assign(n_iter + 1, 0.0);
+    std::size_t gbest = 0;
+    for (std::size_t t = 0;; ++t) {
+        double sum_rmse = 0.0;
         for (std::size_t i = 0; i < n_swarm; ++i) {
+            idx_buf.clear();
             for (std::size_t d = 0; d < p; ++d) {
-                const double r1 = uniform01(state);
-                const double r2 = uniform01(state);
-                const double pbest_d =
-                    static_cast<double>(pbest_x[i * p + d]);
-                const double gbest_d = static_cast<double>(gbest_x[d]);
-                const double xid = static_cast<double>(X_pos[i * p + d]);
-                double vid = w * V[i * p + d]
-                             + c1 * r1 * (pbest_d - xid)
-                             + c2 * r2 * (gbest_d - xid);
-                if (vid > v_max) vid = v_max;
-                if (vid < -v_max) vid = -v_max;
-                V[i * p + d] = vid;
-                const double s = sigmoid(vid);
-                const std::uint8_t bit = (uniform01(state) < s) ? 1U : 0U;
-                X_pos[i * p + d] = bit;
-                mask_buf[d] = bit;
-            }
-            repair_mask(mask_buf, min_active, state);
-            // Sync the repaired bits back into X_pos so the velocity term
-            // at iteration t+1 reads the actually-evaluated position, and
-            // count inclusion on the post-repair mask (the one that
-            // contributes to fitness).
-            for (std::size_t d = 0; d < p; ++d) {
-                X_pos[i * p + d] = mask_buf[d];
-                if (mask_buf[d] != 0U) {
+                if (pos[i * p + d] != 0U) {
+                    idx_buf.push_back(static_cast<std::int64_t>(d));
                     ++inc_count[d];
                 }
             }
-            mask_to_indices(mask_buf, idx_buf);
             double rmse = std::numeric_limits<double>::infinity();
             status = subset_rmse(ctx, cfg, X, Y, plan, idx_buf, rmse);
             if (status != N4M_OK) return status;
-            sum_iter_rmse += rmse;
+            sum_rmse += rmse;
             if (rmse < pbest_rmse[i]) {
                 pbest_rmse[i] = rmse;
-                for (std::size_t d = 0; d < p; ++d) {
-                    pbest_x[i * p + d] = mask_buf[d];
-                }
-            }
-            if (rmse < gbest_rmse) {
-                gbest_rmse = rmse;
-                gbest_x = mask_buf;
+                std::copy(pos.begin() + static_cast<std::ptrdiff_t>(i * p),
+                          pos.begin() + static_cast<std::ptrdiff_t>((i + 1) * p),
+                          pbest_x.begin() + static_cast<std::ptrdiff_t>(i * p));
             }
         }
-        out.best_rmse_by_iteration[t] = gbest_rmse;
-        out.mean_rmse_by_iteration[t] =
-            sum_iter_rmse / static_cast<double>(n_swarm);
+        gbest = static_cast<std::size_t>(
+            std::min_element(pbest_rmse.begin(), pbest_rmse.end()) - pbest_rmse.begin());
+        std::copy(pbest_x.begin() + static_cast<std::ptrdiff_t>(gbest * p),
+                  pbest_x.begin() + static_cast<std::ptrdiff_t>((gbest + 1) * p), gbest_x.begin());
+        out.best_rmse_by_iteration[t] = pbest_rmse[gbest];
+        out.mean_rmse_by_iteration[t] = sum_rmse / static_cast<double>(n_swarm);
+        if (t == n_iter) break;
+        status = draws.uniforms(ctx, "cognitive coefficients r1 (n_swarm x p uniforms)", np, r1);
+        if (status == N4M_OK) {
+            status = draws.uniforms(ctx, "social coefficients r2 (n_swarm x p uniforms)", np, r2);
+        }
+        if (status != N4M_OK) return status;
+        for (std::size_t i = 0; i < n_swarm; ++i) {
+            for (std::size_t d = 0; d < p; ++d) {
+                const std::size_t k = i * p + d;
+                const double x = pos[k];
+                double v = w * vel[k] + c1 * r1[k] * (pbest_x[k] - x) +
+                           c2 * r2[k] * (gbest_x[d] - x);
+                if (v <= -v_max) v = -v_max;
+                if (v >= v_max) v = v_max;
+                vel[k] = v;
+            }
+        }
+        status = draws.uniforms(ctx, "position thresholds (n_swarm x p uniforms)", np, u);
+        if (status != N4M_OK) return status;
+        for (std::size_t k = 0; k < np; ++k) pos[k] = u[k] < sigmoid(vel[k]) ? 1U : 0U;
+        for (std::size_t i = 0; i < n_swarm; ++i) {
+            status = repair_mask(ctx, draws, &pos[i * p], p, min_active, repairs);
+            if (status != N4M_OK) return status;
+        }
     }
+    status = draws.finish(ctx);
+    if (status != N4M_OK) return status;
 
-    // --- Pack outputs ------------------------------------------------------
-    const double denom = static_cast<double>(n_swarm * n_iter);
+    const double denom = static_cast<double>(n_swarm * (n_iter + 1));
     out.inclusion_frequencies.assign(p, 0.0);
     for (std::size_t d = 0; d < p; ++d) {
-        out.inclusion_frequencies[d] =
-            denom > 0.0 ? static_cast<double>(inc_count[d]) / denom : 0.0;
+        out.inclusion_frequencies[d] = static_cast<double>(inc_count[d]) / denom;
     }
-    mask_to_indices(gbest_x, out.selected_indices);
-
+    for (std::size_t d = 0; d < p; ++d) {
+        if (gbest_x[d] != 0U) out.selected_indices.push_back(static_cast<std::int64_t>(d));
+    }
     out.n_features = static_cast<std::int32_t>(p);
     out.n_targets = static_cast<std::int32_t>(Y.cols);
     out.n_components = cfg.n_components;
     out.n_swarm = n_swarm_in;
     out.n_iterations = n_iterations_in;
-    out.seed = seed;
     out.w = w;
     out.c1 = c1;
     out.c2 = c2;
     out.v_max = v_max;
-    out.best_rmse = gbest_rmse;
+    out.best_rmse = pbest_rmse[gbest];
+    out.n_repairs = repairs;
+    return N4M_OK;
+}
+
+n4m_status_t select_by_pso(Context& ctx, const Config& cfg, const n4m_matrix_view_t& X,
+                           const n4m_matrix_view_t& Y, const ValidationPlan& plan,
+                           std::int32_t n_swarm, std::int32_t n_iterations, double w, double c1,
+                           double c2, double v_max, DrawSource& draws, MethodResult& out) {
+    PsoSelectionResult res;
+    const n4m_status_t st = select_by_pso(ctx, cfg, X, Y, plan, n_swarm, n_iterations, w, c1, c2,
+                                          v_max, draws, res);
+    if (st != N4M_OK) return st;
+    const auto p = static_cast<std::int64_t>(res.n_features);
+    const auto steps = static_cast<std::int64_t>(res.best_rmse_by_iteration.size());
+    out.set_double_matrix("inclusion_frequencies", std::move(res.inclusion_frequencies), 1, p);
+    out.set_double_matrix("best_rmse_by_iteration", std::move(res.best_rmse_by_iteration), 1,
+                          steps);
+    out.set_double_matrix("mean_rmse_by_iteration", std::move(res.mean_rmse_by_iteration), 1,
+                          steps);
+    out.set_int64_vector("selected_indices", std::move(res.selected_indices));
+    out.set_scalar("n_features", static_cast<double>(res.n_features));
+    out.set_scalar("n_targets", static_cast<double>(res.n_targets));
+    out.set_scalar("n_components", static_cast<double>(res.n_components));
+    out.set_scalar("n_swarm", static_cast<double>(res.n_swarm));
+    out.set_scalar("n_iterations", static_cast<double>(res.n_iterations));
+    out.set_scalar("w", res.w);
+    out.set_scalar("c1", res.c1);
+    out.set_scalar("c2", res.c2);
+    out.set_scalar("v_max", res.v_max);
+    out.set_scalar("n_repairs", static_cast<double>(res.n_repairs));
+    out.set_scalar("best_rmse", res.best_rmse);
     return N4M_OK;
 }
 

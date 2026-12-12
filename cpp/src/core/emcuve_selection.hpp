@@ -11,6 +11,7 @@
 
 #include "core/config.hpp"
 #include "core/common/context.hpp"
+#include "core/common/draws.hpp"
 #include "core/validation.hpp"
 
 namespace n4m::core {
@@ -38,7 +39,9 @@ struct EmcuveSelectionResult {
     const n4m_matrix_view_t& Y,
     const ValidationPlan& plan,
     std::int32_t noise_features,
+    double noise_scale,
     std::uint64_t noise_seed,
+    DrawSource& draws,
     std::int32_t n_ensembles,
     double vote_threshold,
     EmcuveSelectionResult& out);

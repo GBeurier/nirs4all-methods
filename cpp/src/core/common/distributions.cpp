@@ -204,6 +204,18 @@ double f_quantile(double tail, double d1, double d2, bool upper) noexcept {
     return d2 / d1 * std::exp(bisect(below, lo, hi));
 }
 
+double student_t_upper(double t, double df) noexcept {
+    if (std::isnan(t) || !(df > 0.0)) return nan_value;
+    if (std::isinf(t)) return t > 0.0 ? 0.0 : 1.0;
+    const double t2 = t * t;
+    // x = df/(df+t^2), y = t^2/(df+t^2), both formed without cancellation.
+    const double x = df / (df + t2), y = t2 / (df + t2);
+    const double half =
+        0.5 * beta_tail(0.5 * df, 0.5, x, y, std::log(df) - std::log(df + t2),
+                        t2 > 0.0 ? std::log(t2) - std::log(df + t2) : -INFINITY);
+    return t >= 0.0 ? half : 1.0 - half;
+}
+
 }  // namespace n4m::core::distributions
 
 extern "C" double n4m_chi2_quantile_c(double tail, double df, int upper) {

@@ -18,16 +18,30 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "plsVarSel"
+      version: "0.10.0"
+      function: "ipw_pls"
+      doi_or_url: "https://cran.r-project.org/package=plsVarSel"
   tolerances: []
+  profiles:
+    - id: "plsvarsel_ipw_pls_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "R plsVarSel 0.10 ipw_pls (pls 2.8-5), with its sample() calls recorded and replayed."
+      scenario: "Three settings, including the early stop on the weight threshold."
+      output: "Selected variables and the importance weights per iteration."
+      metric: "Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
+      test: "benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_ipw_plsvarsel"
 bench:
   bench_id: "selection.ipw"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Forina, M., Casolino, C. & Pizarro Millan, C. (1999). Iterative predictor weighting (IPW) PLS: a technique for the elimination of useless predictors in regression problems. Journal of Chemometrics 13(2), 165-184. https://doi.org/10.1002/(SICI)1099-128X(199903/04)13:2<165::AID-CEM535>3.0.CO;2-Y"
+notes: "IPW iterations with the regression-coefficient filter, threshold early stop and scale flag, as R plsVarSel ipw_pls. Primary reference: R plsVarSel 0.10 ipw_pls; no secondary reference. Exact against the primary reference with its recorded draws injected through the draws fit input (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md)."
 c_surface:
   - "n4m_feature_selection_ipw_select"
 estimator:
@@ -37,33 +51,28 @@ estimator:
   state: "selection"
   inputs:
     y: "required"
-    fold_ids: "optional"
+    draws: "optional"
   params:
-    - name: "top_k"
-      type: "int"
-      min: 1
-      recorded: true
     - name: "n_components"
       type: "int"
-      default: 2
+      default: 10
       min: 1
     - name: "n_iterations"
       type: "int"
-      default: 20
+      default: 10
       min: 1
-    - name: "damping"
+    - name: "threshold"
       type: "double"
-      default: 0.5
+      default: 0.01
       min: 0.0
       max: 1.0
-    - name: "weight_floor"
-      type: "double"
-      default: 1e-06
-      min: 0.0
-    - name: "cv"
+    - name: "scale"
+      type: "bool"
+      default: true
+    - name: "seed"
       type: "int"
-      default: 3
-      min: 2
+      default: 0
+      min: 0
 fq_name: "n4m.feature_selection.wrapper.ipw"
 leaf: "ipw"
 legacy_ids:

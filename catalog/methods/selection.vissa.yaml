@@ -18,16 +18,30 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "VISSA (Deng et al., authors' MATLAB code)"
+      version: "2014-04-03, SHA-256 pinned"
+      function: "vissa.m, GNU Octave"
+      doi_or_url: "https://sourceforge.net/projects/multivariate-analysis/files/VISSA/"
   tolerances: []
+  profiles:
+    - id: "deng_vissa_authors_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "Deng et al. 2014 authors' vissa.m (SourceForge VISSA.rar, SHA-256 pinned, downloaded locally because it carries no redistribution license) in GNU Octave, with randperm recorded."
+      scenario: "Three settings covering center and autoscaling and a non-integer best-model count."
+      output: "Selected variables, RMSECV per round, final RMSECV and mean RMSECV per step."
+      metric: "Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
+      test: "benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_vissa_authors_code"
 bench:
   bench_id: "selection.vissa"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Deng, B.-C., Yun, Y.-H., Liang, Y.-Z. & Yi, L.-Z. (2014). A novel variable selection approach that iteratively optimizes variable space using weighted binary matrix sampling. Analyst 139(19), 4836-4845. https://doi.org/10.1039/C4AN00730A"
+notes: "Outer rounds of inner shrinking steps, num_bms = 5000 sub-models, ratio 0.05, plscvfold with the minimum RMSECV over components. Primary reference: the authors' MATLAB code of 3 April 2014 that the paper links (SourceForge VISSA.rar), never redistributed; the harness reads it from $N4M_SELECTOR_REFERENCES, pinned by SHA-256. The later File Exchange version (BSD-2, August 2014) is a different procedure. Secondary: auswahl VISSA, known-divergence (fixed n_features_to_select, scikit-learn PLS without LV optimisation, integer-truncated frequencies). Exact against the primary reference with its recorded draws injected through the draws fit input (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md)."
 c_surface:
   - "n4m_feature_selection_vissa_select"
 estimator:
@@ -37,43 +51,32 @@ estimator:
   state: "selection"
   inputs:
     y: "required"
-    fold_ids: "optional"
+    draws: "optional"
   params:
     - name: "n_components"
       type: "int"
-      default: 2
-      min: 1
-    - name: "n_iterations"
-      type: "int"
       default: 10
       min: 1
+    - name: "n_folds"
+      type: "int"
+      default: 5
+      min: 2
+    - name: "pretreatment"
+      type: "enum"
+      default: "center"
+      choices: "[center, autoscaling]"
     - name: "n_submodels"
       type: "int"
-      default: 60
-      min: 1
-    - name: "ratio_kept"
-      type: "double"
-      default: 0.1
-      min: 0.0
-      max: 1.0
-    - name: "threshold"
-      type: "double"
-      default: 0.5
-      min: 0.0
-      max: 1.0
-    - name: "floor_probability"
+      default: 5000
+      min: 2
+    - name: "ratio"
       type: "double"
       default: 0.05
       min: 0.0
       max: 1.0
-    - name: "cv"
-      type: "int"
-      default: 3
-      min: 2
     - name: "seed"
       type: "int"
       default: 0
-      optional: true
       min: 0
 fq_name: "n4m.feature_selection.wrapper.vissa"
 leaf: "vissa"

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 //
-// Internal deterministic BVE-PLS variable-selection primitive.
+// BVE-PLS and REP-PLS: the VIP backward-elimination path of R plsVarSel 0.10
+// (bve_pls, rep_pls; prediction models).
 
 #pragma once
 
@@ -9,36 +10,22 @@
 
 #include "n4m/n4m.h"
 
-#include "core/config.hpp"
 #include "core/common/context.hpp"
-#include "core/validation.hpp"
+#include "core/common/draws.hpp"
+#include "core/method_result.hpp"
 
 namespace n4m::core {
 
-struct BveSelectionResult {
-    std::int32_t n_features{0};
-    std::int32_t n_targets{0};
-    std::int32_t n_components{0};
-    std::int32_t n_steps{0};
-    std::int32_t min_features{0};
-    std::int32_t best_step{-1};
-    double best_rmse{0.0};
-
-    // Row-major n_steps x n_features, zeros for variables not removable at a step.
-    std::vector<double> candidate_rmse;
-    std::vector<double> rmse_by_step;
-    std::vector<std::int64_t> retained_counts;
-    std::vector<std::int64_t> removed_indices;
-    std::vector<std::int64_t> selected_indices;
+struct VipEliminationParams {
+    std::int32_t n_components{10};  // plsVarSel ncomp
+    double ratio{0.75};             // calibration fraction
+    double vip_threshold{1.0};      // VIP.threshold
 };
 
-[[nodiscard]] n4m_status_t select_by_bve(Context& ctx,
-                                         const Config& cfg,
-                                         const n4m_matrix_view_t& X,
+// plsVarSel::bve_pls(y, X, ncomp, ratio, VIP.threshold).
+[[nodiscard]] n4m_status_t select_by_bve(Context& ctx, const n4m_matrix_view_t& X,
                                          const n4m_matrix_view_t& Y,
-                                         const ValidationPlan& plan,
-                                         std::int32_t n_steps,
-                                         std::int32_t min_features,
-                                         BveSelectionResult& out);
+                                         const VipEliminationParams& params, DrawSource& draws,
+                                         MethodResult& out);
 
 }  // namespace n4m::core

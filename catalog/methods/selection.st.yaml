@@ -18,16 +18,30 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "plsVarSel"
+      version: "0.10.0"
+      function: "stpls"
+      doi_or_url: "https://cran.r-project.org/package=plsVarSel"
   tolerances: []
+  profiles:
+    - id: "plsvarsel_stpls_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "R plsVarSel 0.10 stpls (pls 2.8-5), with its sample() calls recorded and replayed."
+      scenario: "Three shrink grids and segment counts."
+      output: "Selected variables, PRESS per shrink and the regression coefficients."
+      metric: "Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
+      test: "benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_st_plsvarsel"
 bench:
   bench_id: "selection.st"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Saebo, S., Almoy, T., Aaroe, J. & Aastveit, A. H. (2008). ST-PLS: a multi-directional nearest shrunken centroid type classifier via PLS. Journal of Chemometrics 22(1), 54-62. https://doi.org/10.1002/cem.1101"
+notes: "Soft-threshold PLS over a shrink grid; the (components, shrinkage) pair of least n_segments-fold CV PRESS selects the variables of nonzero coefficient, as R plsVarSel stpls. Primary reference: R plsVarSel 0.10 stpls; no secondary reference. Exact against the primary reference with its recorded draws injected through the draws fit input (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md)."
 c_surface:
   - "n4m_feature_selection_st_select"
 estimator:
@@ -37,22 +51,23 @@ estimator:
   state: "selection"
   inputs:
     y: "required"
-    fold_ids: "optional"
+    draws: "optional"
   params:
-    - name: "thresholds"
-      type: "double_array"
     - name: "n_components"
       type: "int"
-      default: 2
+      default: 5
       min: 1
-    - name: "min_selected"
+    - name: "shrink"
+      type: "double_array"
+      default: "[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]"
+    - name: "n_segments"
+      type: "int"
+      default: 10
+      min: 2
+    - name: "seed"
       type: "int"
       default: 0
       min: 0
-    - name: "cv"
-      type: "int"
-      default: 3
-      min: 2
 fq_name: "n4m.feature_selection.wrapper.st"
 leaf: "st"
 legacy_ids:

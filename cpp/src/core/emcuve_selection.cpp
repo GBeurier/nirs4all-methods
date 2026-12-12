@@ -68,7 +68,9 @@ n4m_status_t select_by_emcuve(Context& ctx,
                               const n4m_matrix_view_t& Y,
                               const ValidationPlan& plan,
                               std::int32_t noise_features,
+                              double noise_scale,
                               std::uint64_t noise_seed,
+                              DrawSource& draws,
                               std::int32_t n_ensembles,
                               double vote_threshold,
                               EmcuveSelectionResult& out) {
@@ -85,6 +87,8 @@ n4m_status_t select_by_emcuve(Context& ctx,
         out.noise_thresholds.assign(ensemble_count, 0.0);
 
         for (std::size_t ensemble = 0; ensemble < ensemble_count; ++ensemble) {
+            // Each member draws its own artificial variables from the
+            // shared stream (one record per member, in member order).
             const std::uint64_t member_seed =
                 noise_seed + static_cast<std::uint64_t>(ensemble) * kSplitMixGolden;
             UveSelectionResult member;
@@ -94,7 +98,9 @@ n4m_status_t select_by_emcuve(Context& ctx,
                                    Y,
                                    plan,
                                    noise_features,
+                                   noise_scale,
                                    member_seed,
+                                   draws,
                                    member);
             if (status != N4M_OK) {
                 out = EmcuveSelectionResult{};

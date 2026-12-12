@@ -27,7 +27,7 @@ namespace {
 
 constexpr const char* kInputNames[N4M_FIT_INPUT_COUNT] = {
     "y",    "labels",        "sample_weight", "groups",  "feature_groups",
-    "blocks", "axis", "target_domain", "fold_ids", "external_parameter"};
+    "blocks", "axis", "target_domain", "fold_ids", "external_parameter", "draws"};
 
 template <typename Fn>
 n4m_status_t guarded(n4m_context_t* ctx, Fn&& fn) noexcept {
@@ -133,12 +133,16 @@ n4m_status_t normalize_inputs(n4m_context_t* ctx, const Params& params,
     in.n_fold_ids = v.fold_ids != nullptr ? v.n_fold_ids : 0;
     in.external_parameter = v.external_parameter;
     in.n_external_parameter = v.external_parameter != nullptr ? v.n_external_parameter : 0;
+    in.draw_lengths = v.draw_lengths;
+    in.n_draw_calls = v.draw_lengths != nullptr ? v.n_draw_calls : 0;
+    in.draws = v.draw_lengths != nullptr ? v.draws : nullptr;
+    in.n_draws = v.draw_lengths != nullptr ? v.n_draws : 0;
 
     const bool present[N4M_FIT_INPUT_COUNT] = {
         in.Y != nullptr,          in.labels != nullptr,         in.sample_weight != nullptr,
         in.groups != nullptr,     in.feature_groups != nullptr, in.block_sizes != nullptr,
         in.axis != nullptr,       in.X_target != nullptr,       in.fold_ids != nullptr,
-        in.external_parameter != nullptr};
+        in.external_parameter != nullptr, in.draw_lengths != nullptr};
     for (int k = 0; k < N4M_FIT_INPUT_COUNT; ++k) {
         if (!present[k] && params.input_required(k)) {
             set_error_named(ctx, "missing required fit input", kInputNames[k]);
@@ -178,6 +182,17 @@ n4m_status_t normalize_inputs(n4m_context_t* ctx, const Params& params,
                 return N4M_ERR_INVALID_ARGUMENT;
             }
         }
+    }
+    if (in.draw_lengths != nullptr) {
+        // Record lengths and their total; each method checks the records it
+        // consumes (n4m::core::DrawSource).
+        std::int64_t total = 0;
+        bool ok = in.n_draw_calls >= 0 && in.n_draws >= 0 && (in.n_draws == 0 || in.draws != nullptr);
+        for (std::int64_t k = 0; ok && k < in.n_draw_calls; ++k) {
+            ok = in.draw_lengths[k] >= 0 && in.draw_lengths[k] <= in.n_draws - total;
+            if (ok) total += in.draw_lengths[k];
+        }
+        if (!ok || total != in.n_draws) return fail("draws");
     }
     if (in.block_sizes != nullptr) {
         std::int64_t total = 0;
@@ -293,8 +308,10 @@ N4M_API n4m_status_t n4m_method_info_v1(int32_t index, n4m_method_info_v1_t* out
             spec->factory != nullptr ? spec->factory(*spec)->public_capabilities() : 0;
         info.state_format = spec->state_format;
         for (int k = 0; k < N4M_FIT_INPUT_COUNT; ++k) info.inputs[k] = spec->inputs[k];
-        // ABI 2.28 appended inputs[N4M_FIT_INPUT_EXTERNAL_PARAMETER]: a caller
-        // with the 9-entry 2.27 layout (72 bytes on wasm32) gets that prefix.
+        // ABI 2.28 and 2.29 appended inputs[N4M_FIT_INPUT_EXTERNAL_PARAMETER]
+        // and inputs[N4M_FIT_INPUT_DRAWS]: a caller with the 9-entry 2.27
+        // layout (72 bytes on wasm32) or the 10-entry 2.28 layout gets that
+        // prefix.
         constexpr std::size_t kInputs227 = offsetof(n4m_method_info_v1_t, inputs) +
                                            N4M_FIT_INPUT_EXTERNAL_PARAMETER * sizeof(std::int32_t);
         return write_descriptor(out, kInputs227, info);

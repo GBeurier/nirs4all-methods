@@ -18,7 +18,21 @@
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/spec.hpp"
 #include "core/estimator/state_io.hpp"
+#include "core/bve_selection.hpp"
+#include "core/cars_selection.hpp"
+#include "core/common/context.hpp"
+#include "core/common/draws.hpp"
+#include "core/ga_selection.hpp"
+#include "core/ipw_selection.hpp"
 #include "core/method_result.hpp"
+#include "core/pso_selection.hpp"
+#include "c_api/selection_draws.hpp"
+#include "core/random_frog_selection.hpp"
+#include "core/rep_selection.hpp"
+#include "core/scars_selection.hpp"
+#include "core/selection_pls.hpp"
+#include "core/st_selection.hpp"
+#include "core/vissa_selection.hpp"
 
 namespace n4m::estimator {
 
@@ -50,6 +64,7 @@ n4m_status_t make_plan(n4m_context_t* ctx, const FitInputs& in, std::int64_t n_f
         k = 1 + *std::max_element(in.fold_ids, in.fold_ids + n);
         std::copy(in.fold_ids, in.fold_ids + n, fold.begin());
     } else {
+        if (k == 0) k = n;  // leave-one-out (methods declaring cv >= 0)
         if (k < 2 || k > n) {
             set_error(ctx, "cv must be in [2, n_samples]");
             return N4M_ERR_INVALID_ARGUMENT;
@@ -313,6 +328,42 @@ std::unique_ptr<Adapter> with_config(ConfigKernel kernel, SelectionRule rule = {
         std::move(rule));
 }
 
+// Stochastic selectors following a published implementation: the core
+// kernel draws from the `draws` fit input when given, else from SplitMix64
+// started at the `seed` parameter.
+using DrawKernel = std::function<n4m_status_t(core::Context&, const Params&, const FitInputs&,
+                                              core::DrawSource&, core::MethodResult&)>;
+
+core::DrawSource draw_source(const Params& p, const FitInputs& in,
+                             const char* seed_param = "seed") {
+    if (in.draw_lengths != nullptr) {
+        return core::DrawSource(in.draws, in.n_draws, in.draw_lengths, in.n_draw_calls);
+    }
+    return core::DrawSource(static_cast<std::uint64_t>(p.get_int(seed_param)));
+}
+
+std::unique_ptr<Adapter> with_draws(DrawKernel kernel, SelectionRule rule = {}) {
+    return std::make_unique<SelectorAdapter>(
+        [kernel](n4m_context_t* ctx, const Params& p, const FitInputs& in,
+                 n4m_method_result_t** out) {
+            auto& core_ctx = static_cast<core::Context&>(*ctx);
+            core::DrawSource draws = draw_source(p, in);
+            n4m_status_t st = draws.validate(core_ctx);
+            if (st != N4M_OK) return st;
+            auto result = std::make_unique<n4m_method_result_s>();
+            st = kernel(core_ctx, p, in, draws, *result);
+            if (st != N4M_OK) return st;
+            *out = result.release();
+            return N4M_OK;
+        },
+        std::move(rule));
+}
+
+core::selpls::Pretreat pretreatment(const Params& p) {
+    return p.get_int("pretreatment") == 1 ? core::selpls::Pretreat::autoscaling
+                                          : core::selpls::Pretreat::center;
+}
+
 std::int64_t count(const std::vector<std::int64_t>& selected) {
     return static_cast<std::int64_t>(selected.size());
 }
@@ -355,43 +406,10 @@ SelectionRule uve_minimum() {
             }};
 }
 
-// GA individuals stay within [min_features, max_features] (0: n_components,
-// 0: p).
-SelectionRule ga_range() {
-    return {"min_features, max_features",
-            [](const Params& p, std::int64_t n_features, const Selected& s) {
-                const std::int64_t hi = p.get_int("max_features");
-                return count(s) >= or_n_components(p, "min_features") &&
-                       count(s) <= (hi == 0 ? n_features : hi);
-            }};
-}
-
 // Every PSO mask is repaired to at least n_components columns.
 SelectionRule pso_minimum() {
     return {"n_components", [](const Params& p, std::int64_t, const Selected& s) {
                 return count(s) >= p.get_int("n_components");
-            }};
-}
-
-// BVE removes one column per step.
-SelectionRule bve_steps() {
-    return {"n_steps", [](const Params& p, std::int64_t n_features, const Selected& s) {
-                return n_features - count(s) <= p.get_int("n_steps");
-            }};
-}
-
-// REP step t keeps max(m, p - t remove_count) columns, t < n_steps.
-SelectionRule rep_sizes() {
-    return {"n_steps, min_features, remove_count",
-            [](const Params& p, std::int64_t n_features, const Selected& s) {
-                const std::int64_t m = or_n_components(p, "min_features");
-                const std::int64_t r = p.get_int("remove_count");
-                const std::int64_t steps = p.get_int("n_steps");
-                const std::int64_t removed = n_features - count(s);
-                if (count(s) == m) {
-                    return m >= n_features || (n_features - m) / r + ((n_features - m) % r != 0) < steps;
-                }
-                return count(s) > m && removed % r == 0 && removed / r < steps;
             }};
 }
 
@@ -500,10 +518,17 @@ std::unique_ptr<Adapter> make_select_stability(const MethodSpec&) {
 std::unique_ptr<Adapter> make_select_uve(const MethodSpec&) {
     return with_plan([](auto ctx, auto cfg, auto plan, const Params& p, const FitInputs& in,
                         n4m_method_result_t** out) {
-        n4m_status_t st = n4m_feature_selection_uve_select(
-            ctx, cfg, in.X, in.Y, plan, i32(p.get_int("noise_features")), u64(p, "noise_seed"),
-            out);
+        auto& core_ctx = static_cast<core::Context&>(*ctx);
+        core::DrawSource draws = draw_source(p, in, "noise_seed");
+        n4m_status_t st = draws.validate(core_ctx);
         if (st != N4M_OK) return st;
+        auto owned = std::make_unique<n4m_method_result_s>();
+        st = capi::uve_select(ctx, cfg, in.X, in.Y, plan, i32(p.get_int("noise_features")),
+                              p.get_double("noise_scale"), u64(p, "noise_seed"), draws,
+                              owned.get());
+        if (st == N4M_OK) st = draws.finish(core_ctx);
+        if (st != N4M_OK) return st;
+        *out = owned.release();
         const std::int64_t min_features = p.get_int("min_features") < 0
                                               ? p.get_int("n_components")
                                               : p.get_int("min_features");
@@ -538,67 +563,105 @@ std::unique_ptr<Adapter> make_select_uve(const MethodSpec&) {
 }
 
 std::unique_ptr<Adapter> make_select_cars(const MethodSpec&) {
-    return with_plan([](auto ctx, auto cfg, auto plan, const Params& p, const FitInputs& in,
-                        auto out) {
-        return n4m_feature_selection_cars_select(ctx, cfg, in.X, in.Y, plan,
-                                                 i32(p.get_int("n_iterations")),
-                                                 or_components(p, "min_features"), out);
-    },
-                     at_least("min_features"));
+    return with_draws([](core::Context& ctx, const Params& p, const FitInputs& in,
+                         core::DrawSource& draws, core::MethodResult& out) {
+        core::CarsParams cp;
+        cp.n_components = i32(p.get_int("n_components"));
+        cp.n_folds = i32(p.get_int("n_folds"));
+        cp.pretreatment = pretreatment(p);
+        cp.n_runs = i32(p.get_int("n_runs"));
+        cp.one_sd_rule = p.get_int("lv_rule") == 0;
+        cp.order = i32(p.get_int("cv_order"));
+        return core::select_by_cars(ctx, *in.X, *in.Y, cp, draws, out);
+    });
 }
 
 std::unique_ptr<Adapter> make_select_random_frog(const MethodSpec&) {
-    return with_plan([](auto ctx, auto cfg, auto plan, const Params& p, const FitInputs& in,
-                        auto out) {
-        return n4m_feature_selection_random_frog_select(
-            ctx, cfg, in.X, in.Y, plan, i32(p.get_int("n_iterations")),
-            i32(p.get_int("initial_size")), or_components(p, "min_size"),
-            or_features(p, "max_size", in), i32(p.get_int("top_k")), u64(p, "seed"), out);
-    },
-                     exactly_top_k());
+    return with_draws(
+        [](core::Context& ctx, const Params& p, const FitInputs& in, core::DrawSource& draws,
+           core::MethodResult& out) {
+            core::RandomFrogParams rp;
+            rp.n_components = i32(p.get_int("n_components"));
+            rp.pretreatment = pretreatment(p);
+            rp.n_iterations = i32(p.get_int("n_iterations"));
+            rp.initial_size = i32(p.get_int("initial_size"));
+            rp.top_k = i32(p.get_int("top_k"));
+            return core::select_by_random_frog(ctx, *in.X, *in.Y, rp, draws, out);
+        },
+        exactly_top_k());
 }
 
 std::unique_ptr<Adapter> make_select_scars(const MethodSpec&) {
-    return with_plan([](auto ctx, auto cfg, auto plan, const Params& p, const FitInputs& in,
-                        auto out) {
-        return n4m_feature_selection_scars_select(
-            ctx, cfg, in.X, in.Y, plan, i32(p.get_int("n_iterations")),
-            or_components(p, "min_features"), p.get_double("sample_fraction"), u64(p, "seed"),
-            out);
-    },
-                     at_least("min_features"));
+    return with_draws([](core::Context& ctx, const Params& p, const FitInputs& in,
+                         core::DrawSource& draws, core::MethodResult& out) {
+        core::ScarsParams sp;
+        sp.n_components = i32(p.get_int("n_components"));
+        sp.n_folds = i32(p.get_int("n_folds"));
+        sp.pretreatment = pretreatment(p);
+        sp.n_loops = i32(p.get_int("n_loops"));
+        sp.n_monte_carlo = i32(p.get_int("n_monte_carlo"));
+        sp.sample_ratio = p.get_double("sample_ratio");
+        sp.one_sd_rule = p.get_int("lv_rule") == 0;
+        sp.order = i32(p.get_int("cv_order"));
+        return core::select_by_scars(ctx, *in.X, *in.Y, sp, draws, out);
+    });
 }
 
 std::unique_ptr<Adapter> make_select_ga(const MethodSpec&) {
-    return with_plan([](auto ctx, auto cfg, auto plan, const Params& p, const FitInputs& in,
-                        auto out) {
-        return n4m_feature_selection_ga_select(
-            ctx, cfg, in.X, in.Y, plan, i32(p.get_int("n_generations")),
-            i32(p.get_int("population_size")), or_components(p, "min_features"),
-            or_features(p, "max_features", in), p.get_double("mutation_rate"), u64(p, "seed"),
-            out);
-    },
-                     ga_range());
+    return with_draws([](core::Context& ctx, const Params& p, const FitInputs& in,
+                         core::DrawSource& draws, core::MethodResult& out) {
+        core::GaParams gp;
+        gp.autoscaling = i32(p.get_int("autoscaling"));
+        gp.n_deletion_groups = i32(p.get_int("n_deletion_groups"));
+        gp.population_size = i32(p.get_int("population_size"));
+        gp.initial_variables_mean = p.get_double("initial_variables_mean");
+        gp.max_variables = i32(p.get_int("max_variables"));
+        gp.mutation_probability = p.get_double("mutation_probability");
+        gp.crossover_probability = p.get_double("crossover_probability");
+        gp.backward_frequency = i32(p.get_int("backward_frequency"));
+        gp.n_runs = i32(p.get_int("n_runs"));
+        gp.max_components = i32(p.get_int("max_components"));
+        gp.n_evaluations = i32(p.get_int("n_evaluations"));
+        return core::select_by_ga(ctx, *in.X, *in.Y, gp, draws, out);
+    });
 }
 
 std::unique_ptr<Adapter> make_select_pso(const MethodSpec&) {
-    return with_plan([](auto ctx, auto cfg, auto plan, const Params& p, const FitInputs& in,
-                        auto out) {
-        return n4m_feature_selection_pso_select(
-            ctx, cfg, in.X, in.Y, plan, i32(p.get_int("n_swarm")), i32(p.get_int("n_iterations")),
-            p.get_double("w"), p.get_double("c1"), p.get_double("c2"), p.get_double("v_max"),
-            u64(p, "seed"), out);
-    },
-                     pso_minimum());
+    return std::make_unique<SelectorAdapter>(
+        [](n4m_context_t* ctx, const Params& p, const FitInputs& in, n4m_method_result_t** out) {
+            ConfigPtr cfg;
+            n4m_status_t st = selector_config(p, false, cfg);
+            if (st != N4M_OK) return st;
+            PlanPtr plan;
+            st = make_plan(ctx, in, p.get_int("cv"), plan);
+            if (st != N4M_OK) return st;
+            auto& core_ctx = static_cast<core::Context&>(*ctx);
+            core::DrawSource draws = draw_source(p, in);
+            st = draws.validate(core_ctx);
+            if (st != N4M_OK) return st;
+            auto result = std::make_unique<n4m_method_result_s>();
+            st = core::select_by_pso(core_ctx, *static_cast<const core::Config*>(cfg.get()), *in.X,
+                                     *in.Y, *static_cast<const core::ValidationPlan*>(plan.get()),
+                                     i32(p.get_int("n_swarm")), i32(p.get_int("n_iterations")),
+                                     p.get_double("w"), p.get_double("c1"), p.get_double("c2"),
+                                     p.get_double("v_max"), draws, *result);
+            if (st != N4M_OK) return st;
+            *out = result.release();
+            return N4M_OK;
+        },
+        pso_minimum());
 }
 
 std::unique_ptr<Adapter> make_select_vissa(const MethodSpec&) {
-    return with_plan([](auto ctx, auto cfg, auto plan, const Params& p, const FitInputs& in,
-                        auto out) {
-        return n4m_feature_selection_vissa_select(
-            ctx, cfg, in.X, in.Y, plan, i32(p.get_int("n_iterations")),
-            i32(p.get_int("n_submodels")), p.get_double("ratio_kept"), p.get_double("threshold"),
-            p.get_double("floor_probability"), u64(p, "seed"), out);
+    return with_draws([](core::Context& ctx, const Params& p, const FitInputs& in,
+                         core::DrawSource& draws, core::MethodResult& out) {
+        core::VissaParams vp;
+        vp.n_components = i32(p.get_int("n_components"));
+        vp.n_folds = i32(p.get_int("n_folds"));
+        vp.pretreatment = pretreatment(p);
+        vp.n_submodels = i32(p.get_int("n_submodels"));
+        vp.ratio = p.get_double("ratio");
+        return core::select_by_vissa(ctx, *in.X, *in.Y, vp, draws, out);
     });
 }
 
@@ -613,44 +676,49 @@ std::unique_ptr<Adapter> make_select_shaving(const MethodSpec&) {
 }
 
 std::unique_ptr<Adapter> make_select_bve(const MethodSpec&) {
-    return with_plan([](auto ctx, auto cfg, auto plan, const Params& p, const FitInputs& in,
-                        auto out) {
-        return n4m_feature_selection_bve_select(ctx, cfg, in.X, in.Y, plan,
-                                                i32(p.get_int("n_steps")),
-                                                or_components(p, "min_features"), out);
-    },
-                     bve_steps());
+    return with_draws([](core::Context& ctx, const Params& p, const FitInputs& in,
+                         core::DrawSource& draws, core::MethodResult& out) {
+        core::VipEliminationParams vp;
+        vp.n_components = i32(p.get_int("n_components"));
+        vp.ratio = p.get_double("ratio");
+        vp.vip_threshold = p.get_double("vip_threshold");
+        return core::select_by_bve(ctx, *in.X, *in.Y, vp, draws, out);
+    });
 }
 
 std::unique_ptr<Adapter> make_select_rep(const MethodSpec&) {
-    return with_plan([](auto ctx, auto cfg, auto plan, const Params& p, const FitInputs& in,
-                        auto out) {
-        return n4m_feature_selection_rep_select(
-            ctx, cfg, in.X, in.Y, plan, i32(p.get_int("n_steps")),
-            or_components(p, "min_features"), i32(p.get_int("remove_count")), out);
-    },
-                     rep_sizes());
+    return with_draws([](core::Context& ctx, const Params& p, const FitInputs& in,
+                         core::DrawSource& draws, core::MethodResult& out) {
+        core::VipEliminationParams vp;
+        vp.n_components = i32(p.get_int("n_components"));
+        vp.ratio = p.get_double("ratio");
+        vp.vip_threshold = p.get_double("vip_threshold");
+        return core::select_by_rep(ctx, *in.X, *in.Y, vp, i32(p.get_int("n_repeats")), draws,
+                                   out);
+    });
 }
 
 std::unique_ptr<Adapter> make_select_ipw(const MethodSpec&) {
-    return with_plan([](auto ctx, auto cfg, auto plan, const Params& p, const FitInputs& in,
-                        auto out) {
-        return n4m_feature_selection_ipw_select(
-            ctx, cfg, in.X, in.Y, plan, i32(p.get_int("n_iterations")), i32(p.get_int("top_k")),
-            p.get_double("damping"), p.get_double("weight_floor"), out);
-    },
-                     exactly_top_k());
+    return with_draws([](core::Context& ctx, const Params& p, const FitInputs& in,
+                         core::DrawSource& draws, core::MethodResult& out) {
+        core::IpwParams ip;
+        ip.n_components = i32(p.get_int("n_components"));
+        ip.n_iterations = i32(p.get_int("n_iterations"));
+        ip.threshold = p.get_double("threshold");
+        ip.scale = p.get_bool("scale");
+        return core::select_by_ipw(ctx, *in.X, *in.Y, ip, draws, out);
+    });
 }
 
 std::unique_ptr<Adapter> make_select_st(const MethodSpec&) {
-    return with_plan([](auto ctx, auto cfg, auto plan, const Params& p, const FitInputs& in,
-                        auto out) {
-        const auto thresholds = p.get_doubles("thresholds");
-        return n4m_feature_selection_st_select(
-            ctx, cfg, in.X, in.Y, plan, thresholds.data(),
-            static_cast<std::int64_t>(thresholds.size()), or_components(p, "min_selected"), out);
-    },
-                     at_least("min_selected"));
+    return with_draws([](core::Context& ctx, const Params& p, const FitInputs& in,
+                         core::DrawSource& draws, core::MethodResult& out) {
+        core::StParams sp;
+        sp.n_components = i32(p.get_int("n_components"));
+        sp.shrink = p.get_doubles("shrink");
+        sp.n_segments = i32(p.get_int("n_segments"));
+        return core::select_by_st(ctx, *in.X, *in.Y, sp, draws, out);
+    });
 }
 
 std::unique_ptr<Adapter> make_select_t2(const MethodSpec&) {
@@ -699,9 +767,19 @@ std::unique_ptr<Adapter> make_select_interval(const MethodSpec&) {
 std::unique_ptr<Adapter> make_select_emcuve(const MethodSpec&) {
     return with_plan([](auto ctx, auto cfg, auto plan, const Params& p, const FitInputs& in,
                         auto out) {
-        return n4m_feature_selection_emcuve_select(
-            ctx, cfg, in.X, in.Y, plan, i32(p.get_int("noise_features")), u64(p, "noise_seed"),
-            i32(p.get_int("n_ensembles")), p.get_double("vote_threshold"), out);
+        auto& core_ctx = static_cast<core::Context&>(*ctx);
+        core::DrawSource draws = draw_source(p, in, "noise_seed");
+        n4m_status_t st = draws.validate(core_ctx);
+        if (st != N4M_OK) return st;
+        auto result = std::make_unique<n4m_method_result_s>();
+        st = capi::emcuve_select(ctx, cfg, in.X, in.Y, plan, i32(p.get_int("noise_features")),
+                                 p.get_double("noise_scale"), u64(p, "noise_seed"),
+                                 i32(p.get_int("n_ensembles")), p.get_double("vote_threshold"),
+                                 draws, result.get());
+        if (st == N4M_OK) st = draws.finish(core_ctx);
+        if (st != N4M_OK) return st;
+        *out = result.release();
+        return N4M_OK;
     });
 }
 

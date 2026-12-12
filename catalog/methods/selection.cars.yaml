@@ -18,16 +18,30 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "libPLS"
+      version: "1.95"
+      function: "carspls (originalVersion 1), GNU Octave"
+      doi_or_url: "https://doi.org/10.1016/j.chemolab.2018.03.003"
   tolerances: []
+  profiles:
+    - id: "libpls_carspls_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "libPLS 1.95 carspls (originalVersion 1) in GNU Octave, with rand, randperm and randsample recorded through path-first shadows."
+      scenario: "Three settings covering sorted, random and original CV order, center and autoscaling, one-SD and minimum LV rules."
+      output: "Selected variables, coefficients, RMSECV and retained ratio per run."
+      metric: "Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
+      test: "benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_cars_libpls"
 bench:
   bench_id: "selection.cars"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Li, H., Liang, Y., Xu, Q. & Cao, D. (2009). Key wavelengths screening using competitive adaptive reweighted sampling method for multivariate calibration. Analytica Chimica Acta 648(1), 77-84. https://doi.org/10.1016/j.aca.2009.06.046"
+notes: "Exact libPLS carspls: EDF schedule, randperm Monte Carlo sampling, ARS by randsample with replacement, libPLS plscv fold layout (cv_order), one-SD or minimum LV rule, center/autoscaling pretreatment. Primary reference: libPLS 1.95 carspls in GNU Octave. Secondaries, all known-divergence: auswahl CARS (different sampling and fold design; not run), R carsAlgo 0.5.0 fit (own feature budget and coefficient-weighted draws), R enpls 6.1.1 enpls.fs (Monte Carlo ensemble importance, no CARS elimination). Exact against the primary reference with its recorded draws injected through the draws fit input (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md)."
 c_surface:
   - "n4m_feature_selection_cars_select"
 estimator:
@@ -37,24 +51,36 @@ estimator:
   state: "selection"
   inputs:
     y: "required"
-    fold_ids: "optional"
+    draws: "optional"
   params:
     - name: "n_components"
       type: "int"
       default: 2
       min: 1
-    - name: "n_iterations"
+    - name: "n_folds"
+      type: "int"
+      default: 5
+      min: 2
+    - name: "pretreatment"
+      type: "enum"
+      default: "center"
+      choices: "[center, autoscaling]"
+    - name: "n_runs"
       type: "int"
       default: 50
-      min: 1
-    - name: "min_features"
+      min: 2
+    - name: "lv_rule"
+      type: "enum"
+      default: "one_sd"
+      choices: "[one_sd, minimum]"
+    - name: "cv_order"
+      type: "enum"
+      default: "sorted"
+      choices: "[sorted, random, original]"
+    - name: "seed"
       type: "int"
       default: 0
       min: 0
-    - name: "cv"
-      type: "int"
-      default: 3
-      min: 2
 fq_name: "n4m.feature_selection.wrapper.cars"
 leaf: "cars"
 legacy_ids:

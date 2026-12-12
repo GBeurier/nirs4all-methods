@@ -18,16 +18,31 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "PLS-Genetic Algorithm toolbox (Leardi)"
+      version: "genpls.zip, SHA-256 pinned"
+      function: "gapls.m, GNU Octave"
+      doi_or_url: "https://ucphchemometrics.com/pls-genetic/"
   tolerances: []
+  profiles:
+    - id: "leardi_gapls_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "Leardi's published gapls.m (genpls.zip, SHA-256 pinned, downloaded locally because it carries no redistribution license) in GNU Octave, constants exposed as parameters, with rand and randperm recorded."
+      scenario: "Four settings covering autoscaling 0/1/2, deletion groups, population size and backward-stepwise frequency."
+      output: "Selected variables, selection frequency, variable order, final stepwise table and per-run responses, components, evaluations and best chromosomes."
+      metric: "Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
+      test: "benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_ga_leardi_gapls"
 bench:
   bench_id: "selection.ga"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Leardi, R. (2000). Application of genetic algorithm-PLS for feature selection in spectral data sets. Journal of Chemometrics 14(5-6), 643-655. https://doi.org/10.1002/1099-128X(200009/12)14:5/6<643::AID-CEM621>3.0.CO;2-E"
+  - "Leardi, R. & Lupianez Gonzalez, A. (1998). Genetic algorithms applied to feature selection in PLS regression: how and when to use them. Chemometrics and Intelligent Laboratory Systems 41(2), 195-207. https://doi.org/10.1016/S0169-7439(98)00051-3"
+notes: "Faithful port of Leardi's gapls.m: 30 chromosomes, 5 deletion groups, backward stepwise every 100 evaluations, 100 runs, final stepwise on selection frequency. Primary reference: Leardi's gapls.m (genpls.zip), never redistributed (no license); the harness reads it from $N4M_SELECTOR_REFERENCES, pinned by SHA-256. Secondary: R plsVarSel ga_pls via genalg, known-divergence (different GA design). Exact against the primary reference with its recorded draws injected through the draws fit input (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md)."
 c_surface:
   - "n4m_feature_selection_ga_select"
 estimator:
@@ -37,41 +52,57 @@ estimator:
   state: "selection"
   inputs:
     y: "required"
-    fold_ids: "optional"
+    draws: "optional"
   params:
-    - name: "n_components"
+    - name: "autoscaling"
+      type: "enum"
+      default: "autoscaling"
+      choices: "[raw, center, autoscaling]"
+    - name: "n_deletion_groups"
       type: "int"
-      default: 2
-      min: 1
-    - name: "n_generations"
+      default: 5
+      min: 2
+    - name: "population_size"
+      type: "int"
+      default: 30
+      min: 2
+    - name: "initial_variables_mean"
+      type: "double"
+      default: 5.0
+      min: 0.0
+    - name: "max_variables"
       type: "int"
       default: 30
       min: 1
-    - name: "population_size"
-      type: "int"
-      default: 40
-      min: 2
-    - name: "min_features"
-      type: "int"
-      default: 0
-      min: 0
-    - name: "max_features"
-      type: "int"
-      default: 0
-      min: 0
-    - name: "mutation_rate"
+    - name: "mutation_probability"
       type: "double"
-      default: 0.05
+      default: 0.01
       min: 0.0
       max: 1.0
-    - name: "cv"
+    - name: "crossover_probability"
+      type: "double"
+      default: 0.5
+      min: 0.0
+      max: 1.0
+    - name: "backward_frequency"
       type: "int"
-      default: 3
-      min: 2
+      default: 100
+      min: 1
+    - name: "n_runs"
+      type: "int"
+      default: 100
+      min: 1
+    - name: "max_components"
+      type: "int"
+      default: 15
+      min: 1
+    - name: "n_evaluations"
+      type: "int"
+      default: 200
+      min: 1
     - name: "seed"
       type: "int"
       default: 0
-      optional: true
       min: 0
 fq_name: "n4m.feature_selection.wrapper.ga"
 leaf: "ga"
