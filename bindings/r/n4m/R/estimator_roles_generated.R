@@ -1162,8 +1162,8 @@ n4m_on_pls <- function(n_joint = 1L, n_unique_per_block = NULL) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_rosa <- function(n_components = 2L) {
-  .n4m_estimator("models.multiblock.rosa", c("regressor"), list(n_components = n_components))
+n4m_rosa <- function(n_components = 2L, weight_rule = "canonical") {
+  .n4m_estimator("models.multiblock.rosa", c("regressor"), list(n_components = n_components, weight_rule = weight_rule))
 }
 
 #' @rdname n4m_estimator_role_constructors

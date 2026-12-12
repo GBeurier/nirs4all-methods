@@ -117,6 +117,16 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
 
 ### Fixed
 
+- ROSA (`models.multiblock.rosa`) with several responses uses the canonical
+  candidate weight of the authors' `multiblock::rosa(canonical = TRUE)`
+  (canonical PLS of Indahl, Liland and Naes 2009, computed on the undeflated
+  block) by default; the previous PLS2 rule stays available as
+  `weight_rule = "pls2"` (`canonical = FALSE`) through the new
+  `n4m_estimators_rosa_fit_v2`. The old rule was 1.99, 2.11 and 0.24 from the
+  package default on two centred responses; the native now agrees within
+  2.0e-12 (canonical) and 3.6e-15 (pls2). One-response fits are unchanged.
+  The package centres several responses with cycled column means; that
+  reference defect is documented and not copied.
 - SO-PLS (`models.multiblock.so_pls`) and the PLS2 weights of ROSA and
   O2PLS take the dominant left singular vector of the cross-product exactly
   (one-sided Jacobi SVD). The inner NIPALS loop stopped when the squared

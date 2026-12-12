@@ -2,7 +2,7 @@
 
 ## 2026-12-12 — ABI 2.29.0: EPO from a difference matrix, recorded draws and the published selector algorithms (unreleased)
 
-Seventeen exported symbols, one new descriptor struct and one appended fit
+Eighteen exported symbols, one new descriptor struct and one appended fit
 input. `N4M_ABI_VERSION_MINOR` is 29; the Python, JavaScript and Rust bindings
 require 2.29. Eleven of the new symbols are the `_v2` entry points of the
 stochastic PLS selectors that now implement their published algorithm. Their
@@ -19,6 +19,15 @@ argument list.
   `preprocessing.baselines.airpls` role gains the `edge_fraction` and
   `edge_weight` parameters; N4ME airPLS states written before 2.29 lack them
   and are refused at import.
+- `n4m_estimators_rosa_fit_v2(ctx, cfg, X_blocks, n_blocks, Y, n_components,
+  canonical, out)` in `n4m/estimators/multiblock.h`: the multi-response
+  candidate weight rule of ROSA. `canonical != 0` is the rule of the authors'
+  `multiblock::rosa(canonical = TRUE)` (canonical PLS weight of each block on
+  the current response residual), `canonical == 0` the PLS2 dominant singular
+  vector. The ABI 1.0 `n4m_estimators_rosa_fit` keeps its signature and uses
+  the canonical rule; both rules coincide for one response. The generic
+  `models.multiblock.rosa` role gains the elided enum `weight_rule`
+  (`canonical`, `pls2`).
 - Fit input `N4M_FIT_INPUT_DRAWS` (10; `N4M_FIT_INPUT_COUNT` is now 11):
   `draws`, `n_draws`, `draw_lengths` and `n_draw_calls` are appended to
   `n4m_fit_inputs_v1_t`; a caller with the shorter 2.28 struct passes them as

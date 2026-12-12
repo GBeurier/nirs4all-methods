@@ -577,8 +577,10 @@ std::unique_ptr<Adapter> make_affine_rosa(const MethodSpec&) {
     return affine([](auto ctx, auto cfg, const Params& p, const FitInputs& in, auto out) {
         const std::vector<std::int64_t> sizes(in.block_sizes, in.block_sizes + in.n_blocks);
         const std::vector<n4m_matrix_view_t> views = block_views(*in.X, sizes);
-        return n4m_estimators_rosa_fit(ctx, cfg, views.data(), narrow(in.n_blocks), in.Y,
-                                       narrow(p.get_int("n_components")), out);
+        // weight_rule: 0 = canonical (multiblock::rosa default), 1 = pls2.
+        return n4m_estimators_rosa_fit_v2(ctx, cfg, views.data(), narrow(in.n_blocks), in.Y,
+                                          narrow(p.get_int("n_components")),
+                                          p.get_int("weight_rule") == 0 ? 1 : 0, out);
     });
 }
 

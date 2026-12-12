@@ -325,6 +325,7 @@ SYMBOLS = (
     ("n4m_estimators_robust_pls_fit", (c_void_p, c_void_p, POINTER(MatrixView), POINTER(MatrixView), c_double, c_int32, POINTER(c_void_p)), c_int),
     ("n4m_estimators_rosa_fit", (c_void_p, c_void_p, POINTER(MatrixView), c_int32, POINTER(MatrixView), c_int32, POINTER(c_void_p)), c_int),
     ("n4m_estimators_so_pls_fit", (c_void_p, c_void_p, POINTER(MatrixView), c_int32, POINTER(MatrixView), POINTER(c_int32), c_int64, POINTER(c_void_p)), c_int),
+    ("n4m_estimators_rosa_fit_v2", (c_void_p, c_void_p, POINTER(MatrixView), c_int32, POINTER(MatrixView), c_int32, c_int32, POINTER(c_void_p)), c_int),
     ("n4m_estimators_sparse_pls_da_fit", (c_void_p, c_void_p, POINTER(MatrixView), POINTER(c_int32), c_int64, POINTER(c_void_p)), c_int),
     ("n4m_estimators_sparse_simpls_fit", (c_void_p, c_void_p, POINTER(MatrixView), POINTER(MatrixView), c_double, POINTER(c_void_p)), c_int),
     ("n4m_estimators_weighted_pls_fit", (c_void_p, c_void_p, POINTER(MatrixView), POINTER(MatrixView), POINTER(c_double), c_int64, POINTER(c_void_p)), c_int),

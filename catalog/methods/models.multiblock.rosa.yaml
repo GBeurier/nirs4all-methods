@@ -6,6 +6,7 @@ subcategory: "multiblock"
 since_abi: "1.0.0"
 abi_symbols:
   - "n4m_estimators_rosa_fit"
+  - "n4m_estimators_rosa_fit_v2"
 tu:
   - "cpp/src/c_api/c_api_method_result.cpp"
 headers:
@@ -21,21 +22,25 @@ parity:
   references:
     - library: "multiblock (R)"
       version: "0.8.10"
-      function: "rosa (canonical = TRUE, validation = 'none'), R 4.3.3; verified domain: one response"
+      function: "rosa (canonical = TRUE, validation = 'none'), R 4.3.3, responses centred by the caller; weight_rule = canonical"
+      doi_or_url: "https://doi.org/10.1002/cem.2824"
+    - library: "multiblock (R)"
+      version: "0.8.10"
+      function: "rosa (canonical = FALSE, validation = 'none'), R 4.3.3, responses centred by the caller; weight_rule = pls2"
       doi_or_url: "https://doi.org/10.1002/cem.2824"
     - library: "nirs4all-methods NumPy reference"
       version: "in-repository"
-      function: "numpy_reference.ROSA (analytical control, each response centred by its own mean)"
+      function: "numpy_reference.ROSA (analytical control, equivalent on one response)"
       doi_or_url: "https://doi.org/10.1002/cem.2824"
   tolerances: []
   profiles:
-    - id: "r_multiblock_rosa_one_response_v1"
+    - id: "r_multiblock_rosa_v2"
       operation: "fit_predict"
       kind: "independent_reference"
-      reference: "R multiblock 0.8.10 rosa(canonical = TRUE, validation = 'none'), authors' package of Liland, Naes and Indahl (2016)."
-      scenario: "Three 8-column blocks, 40 calibration rows, 15 held-out rows, one response, 2, 3 and 4 components. With two responses the package centres the response matrix with cycled column means (rep(colMeans(y), nrow(y))), so those cells are recorded outside the domain."
+      reference: "R multiblock 0.8.10 rosa(canonical = TRUE, validation = 'none'), authors' package of Liland, Naes and Indahl (2016), against the default weight_rule = canonical; rosa(canonical = FALSE) against weight_rule = pls2."
+      scenario: "Three 8-column blocks, 40 calibration rows, 15 held-out rows, one to three responses centred by the caller (the package centres several responses with cycled column means, rep(colMeans(y), nrow(y)), a reference defect that is the identity on centred responses), 2, 3 and 4 components."
       output: "Held-out predictions of the generic ROSA regressor."
-      metric: "Per-element absolute tolerance 1e-12 plus relative tolerance 1e-10; measured maximum 4.2e-15 absolute and 8.5e-14 relative."
+      metric: "Per-element absolute tolerance 1e-12 plus relative tolerance 1e-10; canonical: 9 cells, maximum 2.0e-12 absolute (worst budget ratio 0.16); pls2: 6 cells, maximum 3.6e-15 absolute."
       test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
 bench:
   bench_id: "models.multiblock.rosa"
@@ -46,9 +51,11 @@ bindings: {}
 publications:
   - "Liland, K. H., Naes, T. and Indahl, U. G. (2016). ROSA - a fast extension of partial least squares regression for multiblock data analysis. Journal of Chemometrics 30(11), 651-662. https://doi.org/10.1002/cem.2824"
   - "Liland, K. H. (2025). multiblock: Multiblock Data Fusion in Statistics and Machine Learning. R package version 0.8.10. https://CRAN.R-project.org/package=multiblock"
-notes: "Response-oriented sequential alternation over centred, unscaled blocks: at each component the block whose candidate score, orthogonalised against the earlier scores, most reduces the residual sum of squares of Y is selected and deflated, and the selected block per component is returned. The primary is R multiblock::rosa(canonical = TRUE) 0.8.10 on its verified domain of one response (max absolute 4.2e-15 over 3 cells); with several responses the package centres with cycled column means, so those cells are recorded outside the domain, and the in-repository NumPy control (each response centred by its own mean) is an equivalent secondary."
+  - "Indahl, U. G., Liland, K. H. and Naes, T. (2009). Canonical partial least squares - a unified PLS approach to classification and regression problems. Journal of Chemometrics 23(9), 495-504. https://doi.org/10.1002/cem.1243"
+notes: "Response-oriented sequential alternation over centred, unscaled blocks: at each component every block proposes a candidate weight on the current response residual (weight_rule canonical, the default of the authors' multiblock::rosa: the canonical PLS weight X_b'R a with a the first canonical coefficient vector of X_b X_b'R against R; weight_rule pls2: the dominant left singular vector of X_b'R; both coincide for one response), the candidate score is orthogonalised against the earlier scores, and the block whose score most reduces the residual sum of squares of Y is selected; the selected block per component is returned. Primary: R multiblock::rosa(canonical = TRUE) 0.8.10 on responses centred by the caller, 9 cells within the budget (max absolute 2.0e-12); rosa(canonical = FALSE) is an equivalent secondary for weight_rule pls2 (3.6e-15). The package centres several responses with cycled column means, a reference defect that the native does not copy. Before Methods 1.7.0 the native used the PLS2 rule for several responses (up to 2.1 from the default package fit)."
 c_surface:
   - "n4m_estimators_rosa_fit"
+  - "n4m_estimators_rosa_fit_v2"
 estimator:
   kind: "estimator"
   adapter: "affine_rosa"
@@ -62,6 +69,11 @@ estimator:
       type: "int"
       default: 2
       min: 1
+    - name: "weight_rule"
+      type: "enum"
+      choices: "[canonical, pls2]"
+      default: "canonical"
+      elided: true
 fq_name: "n4m.estimators.multiblock.rosa"
 leaf: "rosa"
 legacy_ids:

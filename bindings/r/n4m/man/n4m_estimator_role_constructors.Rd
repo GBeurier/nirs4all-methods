@@ -361,7 +361,7 @@ n4m_mb_pls_standardized_simpls(n_components = 2L)
 n4m_mir_pls(n_components = 2L)
 n4m_o2pls(n_predictive = 2L, n_x_orthogonal = 1L, n_y_orthogonal = 1L)
 n4m_on_pls(n_joint = 1L, n_unique_per_block = NULL)
-n4m_rosa(n_components = 2L)
+n4m_rosa(n_components = 2L, weight_rule = "canonical")
 n4m_so_pls(n_components_per_block = NULL)
 n4m_multibranch_regressor(branch_kinds = c(), branch_shapes = c(), filters = 4L, kernel_size = 5L, pool_size = 2L, embedding_dim = 8L, head_hidden = 8L, epochs = 100L, batch_size = 16L, learning_rate = 0.01, weight_decay = 0.0001, seed = NULL)
 n4m_cppls(n_components = 2L, gamma = 0.5)
@@ -908,6 +908,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{weight_decay}{Native parameter (double); defaults come from the n4m manifest.}
 \item{weights}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{white_reference}{Native parameter (double_array); defaults come from the n4m manifest.}
+\item{weight_rule}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{width}{Native parameter (int); defaults come from the n4m manifest.}
 \item{width_hi}{Native parameter (int); defaults come from the n4m manifest.}
 \item{width_high}{Native parameter (int); defaults come from the n4m manifest.}

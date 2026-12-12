@@ -78,8 +78,8 @@ N4M_API n4m_status_t n4m_estimators_on_pls_fit(
     n4m_method_result_t** out_result);
 
 /* ROSA (§19). Response-Oriented Sequential Alternation: at each
- * component, picks the block whose latent direction yields the highest
- * correlation with the current Y residual.
+ * component, picks the block whose candidate score, orthogonalised against
+ * the earlier scores, leaves the smallest residual sum of squares of Y.
  * The result is an affine predictor over the concatenated blocks, like
  * SO-PLS. It contains:
  *   "predictions"                  (n_samples x n_targets)
@@ -96,6 +96,24 @@ N4M_API n4m_status_t n4m_estimators_rosa_fit(
     int32_t n_blocks,
     const n4m_matrix_view_t* Y,
     int32_t n_components,
+    n4m_method_result_t** out_result);
+
+/* ROSA with an explicit multi-response weight rule (ABI 2.29). canonical
+ * != 0 is the rule of the authors' multiblock::rosa (canonical = TRUE): the
+ * candidate weight of block b is W0 a / ||W0 a|| with W0 = X_b' R, where R
+ * is the current response residual and a the first canonical coefficient
+ * vector of X_b W0 against R. canonical == 0 uses the dominant left singular
+ * vector of X_b' R (multiblock::rosa(canonical = FALSE), PLS2). Both rules
+ * coincide for one response. n4m_estimators_rosa_fit is canonical = 1.
+ */
+N4M_API n4m_status_t n4m_estimators_rosa_fit_v2(
+    n4m_context_t* ctx,
+    const n4m_config_t* cfg,
+    const n4m_matrix_view_t* X_blocks,
+    int32_t n_blocks,
+    const n4m_matrix_view_t* Y,
+    int32_t n_components,
+    int32_t canonical,
     n4m_method_result_t** out_result);
 
 /* MIR-PLS — Multiple Inverse Regression PLS (§13). Inverts the X→Y

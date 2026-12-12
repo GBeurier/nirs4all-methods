@@ -21,7 +21,7 @@ This generated index covers the scientific records rendered in the method pages.
 - `docs/_extras/methods_bibliography.py` — SHA-256 `9b39fe123d072fa871cb446b98caec599d678cd1c3dec7f660aa198243fe20ae`
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `8c2ce9253e62dfc5968dc961dd2bc3fc9fd532ace3c9333d3c7032a2c3029dff`
-- `docs/_extras/scientific_legacy.py` — SHA-256 `bf470117454b5a76ee7a32321b4628ed7242b489d7c7fa5ef377efa63d1e8728`
+- `docs/_extras/scientific_legacy.py` — SHA-256 `2027a10e2dbd0d4185de172b0d566a1f25a879af8a90e1fb3c42b0f862dfe383`
 - `docs/_extras/scientific_remaining.py` — SHA-256 `718d0eb1a55be8de47710ffcac3ee45272d7553c5fa1a38969a3a6242de3173f`
 
 ## References by documentation page
@@ -1432,7 +1432,7 @@ Serneels, S., Croux, C., Filzmoser, P. & Van Espen, P. J. (2005). *Partial robus
 
 ### [`rosa`](rosa.md) — ROSA (Response-Oriented Sequential Alternation)
 
-Liland, K. H., Næs, T. & Indahl, U. G. (2016). *ROSA—a fast extension of partial least squares regression for multiblock data analysis*. Journal of Chemometrics 30(11), 651–662. DOI [10.1002/cem.2824](https://doi.org/10.1002/cem.2824). Reference package: Liland, K. H. (2025). *multiblock: Multiblock Data Fusion in Statistics and Machine Learning*. R package version 0.8.10, <https://CRAN.R-project.org/package=multiblock>. The article record was checked against Crossref; the package citation is the output of R `citation("multiblock")`.
+Liland, K. H., Næs, T. & Indahl, U. G. (2016). *ROSA—a fast extension of partial least squares regression for multiblock data analysis*. Journal of Chemometrics 30(11), 651–662. DOI [10.1002/cem.2824](https://doi.org/10.1002/cem.2824). Reference package: Liland, K. H. (2025). *multiblock: Multiblock Data Fusion in Statistics and Machine Learning*. R package version 0.8.10, <https://CRAN.R-project.org/package=multiblock>. Canonical weights for several responses: Indahl, U. G., Liland, K. H. & Næs, T. (2009). *Canonical partial least squares—a unified PLS approach to classification and regression problems*. Journal of Chemometrics 23(9), 495–504. DOI [10.1002/cem.1243](https://doi.org/10.1002/cem.1243). The article records were checked against Crossref; the package citation is the output of R `citation("multiblock")`.
 
 **Provenance:** Current implementation: [cpp/src/core/multiblock_extensions.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/multiblock_extensions.cpp).
 

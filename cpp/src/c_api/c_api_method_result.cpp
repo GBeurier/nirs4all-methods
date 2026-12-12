@@ -2525,11 +2525,24 @@ N4M_API n4m_status_t n4m_estimators_rosa_fit(
     const n4m_matrix_view_t* Y,
     int32_t n_components,
     n4m_method_result_t** out_result) {
+    return n4m_estimators_rosa_fit_v2(ctx, cfg, X_blocks, n_blocks, Y, n_components, 1,
+                                      out_result);
+}
+
+N4M_API n4m_status_t n4m_estimators_rosa_fit_v2(
+    n4m_context_t* ctx,
+    const n4m_config_t* cfg,
+    const n4m_matrix_view_t* X_blocks,
+    int32_t n_blocks,
+    const n4m_matrix_view_t* Y,
+    int32_t n_components,
+    int32_t canonical,
+    n4m_method_result_t** out_result) {
     if (out_result == nullptr) return N4M_ERR_NULL_POINTER;
     *out_result = nullptr;
     if (ctx == nullptr || cfg == nullptr || X_blocks == nullptr ||
         Y == nullptr) {
-        set_error(ctx, "null pointer in n4m_estimators_rosa_fit");
+        set_error(ctx, "null pointer in n4m_estimators_rosa_fit_v2");
         return N4M_ERR_NULL_POINTER;
     }
     try {
@@ -2538,7 +2551,7 @@ N4M_API n4m_status_t n4m_estimators_rosa_fit(
         ::n4m::core::RosaResult res;
         const n4m_status_t status = ::n4m::core::fit_rosa(
             *as_core(ctx), *as_core(cfg), blocks, *Y, n_components,
-            res);
+            canonical != 0, res);
         if (status != N4M_OK) return status;
 
         auto handle = std::make_unique<n4m_method_result_s>();
@@ -2557,10 +2570,10 @@ N4M_API n4m_status_t n4m_estimators_rosa_fit(
         *out_result = handle.release();
         return N4M_OK;
     } catch (const std::bad_alloc&) {
-        set_error(ctx, "out of memory in n4m_estimators_rosa_fit");
+        set_error(ctx, "out of memory in n4m_estimators_rosa_fit_v2");
         return N4M_ERR_OUT_OF_MEMORY;
     } catch (...) {
-        set_error(ctx, "internal error in n4m_estimators_rosa_fit");
+        set_error(ctx, "internal error in n4m_estimators_rosa_fit_v2");
         return N4M_ERR_INTERNAL;
     }
 }

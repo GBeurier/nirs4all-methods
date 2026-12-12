@@ -1581,9 +1581,21 @@
     "implementation": "multiblock::rosa(canonical = TRUE)",
     "basis": "authors-code",
     "draws": "deterministic",
-    "provenance": "R multiblock 0.8.10 (Liland, Naes and Indahl 2016); valid for one response: for several responses the package centres with rep(colMeans(y), nrow(y)) (cycled means, docs/methods/rosa.md)"
+    "provenance": "R multiblock 0.8.10 (Liland, Naes and Indahl 2016), rosa(canonical = TRUE), against the default weight_rule = canonical, on responses centred by the caller: 9 cells (one to three responses, 2 to 4 components) within the budget, max abs 2.0e-12. Reference defect: for several responses the package centres with rep(colMeans(y), nrow(y)) (cycled means, docs/methods/rosa.md); it is the identity on centred responses and is not copied by the native."
    },
    "secondaries": [
+    {
+     "id": "r-multiblock-rosa-pls2",
+     "language": "R",
+     "implementation": "multiblock::rosa(canonical = FALSE)",
+     "match": [
+      "multiblock::rosa(canonical = FALSE)"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
+     "draws": "deterministic",
+     "note": "The PLS2 candidate weight (dominant left singular vector of X_b'R), weight_rule = pls2: 6 cells with two and three centred responses within 3.6e-15. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+    },
     {
      "id": "python-numpy-reference-rosa",
      "language": "Python",
@@ -1592,9 +1604,11 @@
       "numpy_reference.ROSA"
      ],
      "evidence": "campaign",
-     "status": "equivalent",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "note": "Former primary: an independent restatement that centres each response by its own mean and agrees with the native for several responses. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+     "domain": "One response, where the canonical and PLS2 weight rules coincide (registry qualification designs).",
+     "divergence": "For several responses the control implements the PLS2 rule, which is weight_rule = pls2, not the default canonical rule.",
+     "note": "Former primary: an independent restatement that centres each response by its own mean."
     }
    ]
   },

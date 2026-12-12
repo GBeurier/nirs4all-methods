@@ -116,8 +116,11 @@ void publish_on_pls_fit_result(n4m_method_result_t& result,
     std::vector<std::vector<double>>& scores);
 
 // ROSA: Response-Oriented Sequential Alternation. At each component, pick
-// the block whose latent direction yields the highest correlation with the
-// current Y residual. Like SO-PLS, new rows are predicted as
+// the block whose candidate score, orthogonalised against the earlier
+// scores, leaves the smallest residual sum of squares of Y. With several
+// responses the candidate weight is the canonical one of multiblock::rosa
+// (canonical = TRUE) or, with canonical = false, the dominant left singular
+// vector of Xb' Y (PLS2). Like SO-PLS, new rows are predicted as
 // y_mean + (x - x_mean) coefficients over the concatenated blocks.
 struct RosaResult {
     std::int32_t n_components{0};
@@ -134,6 +137,7 @@ struct RosaResult {
     const std::vector<n4m_matrix_view_t>& X_blocks,
     const n4m_matrix_view_t& Y,
     std::int32_t n_components,
+    bool canonical,
     RosaResult& out);
 
 }  // namespace n4m::core

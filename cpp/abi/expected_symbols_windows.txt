@@ -306,6 +306,7 @@ n4m_estimators_ridge_pls_fit
 n4m_estimators_robust_pls_fit
 n4m_estimators_rosa_fit
 n4m_estimators_so_pls_fit
+n4m_estimators_rosa_fit_v2
 n4m_estimators_sparse_pls_da_fit
 n4m_estimators_sparse_simpls_fit
 n4m_estimators_weighted_pls_fit

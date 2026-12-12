@@ -703,6 +703,104 @@ void transpose(const std::vector<double>& A, std::size_t rows,
     return true;
 }
 
+// Thin SVD of a row-major m x n matrix: U (m x k), S (k), V (n x k) with
+// k = min(m, n), through n4m_svd_compact on the tall orientation.
+[[nodiscard]] bool thin_svd(const std::vector<double>& A, std::size_t m,
+                            std::size_t n, std::vector<double>& U,
+                            std::vector<double>& S, std::vector<double>& V) {
+    const bool tall = m >= n;
+    const std::size_t rows = tall ? m : n;
+    const std::size_t k = tall ? n : m;
+    std::vector<double> work(rows * k, 0.0);
+    for (std::size_t r = 0; r < m; ++r) {
+        for (std::size_t c = 0; c < n; ++c) {
+            if (tall) work[r * n + c] = A[r * n + c];
+            else work[c * m + r] = A[r * n + c];
+        }
+    }
+    std::vector<double> Uw(rows * k, 0.0), Vt(k * k, 0.0);
+    S.assign(k, 0.0);
+    if (n4m_svd_compact(work.data(), static_cast<std::int64_t>(rows),
+                        static_cast<std::int64_t>(k), Uw.data(), S.data(),
+                        Vt.data()) != N4M_OK) {
+        return false;
+    }
+    // A = Uw S Vt (tall) or A' = Uw S Vt, i.e. A = Vt' S Uw' (wide).
+    U.assign(m * k, 0.0);
+    V.assign(n * k, 0.0);
+    for (std::size_t j = 0; j < k; ++j) {
+        for (std::size_t r = 0; r < rows; ++r) {
+            if (tall) U[r * k + j] = Uw[r * k + j];
+            else V[r * k + j] = Uw[r * k + j];
+        }
+        for (std::size_t r = 0; r < k; ++r) {
+            if (tall) V[r * k + j] = Vt[j * k + r];
+            else U[r * k + j] = Vt[j * k + r];
+        }
+    }
+    return true;
+}
+
+// Columns of the thin SVD above the numerical rank max(m, n) eps s_max.
+std::size_t svd_rank(const std::vector<double>& S, std::size_t m, std::size_t n) {
+    double s_max = 0.0;
+    for (double v : S) s_max = std::max(s_max, v);
+    const double cutoff = std::numeric_limits<double>::epsilon() *
+                          static_cast<double>(std::max(m, n)) * s_max;
+    std::size_t rank = 0;
+    for (double v : S) rank += (v > cutoff) ? 1u : 0u;
+    return rank;
+}
+
+// ROSA canonical candidate weight for several responses (multiblock::rosa,
+// canonical = TRUE; canonical PLS of Indahl, Liland and Naes 2009): with
+// W0 = Xb' Y and Z = Xb W0, a is the first canonical coefficient vector of
+// Z against Y and w = W0 a / ||W0 a||.
+[[nodiscard]] bool canonical_direction(const std::vector<double>& Xb,
+                                       std::size_t n, std::size_t pb,
+                                       const std::vector<double>& Y,
+                                       std::size_t q,
+                                       const std::vector<double>& W0,
+                                       std::vector<double>& w) {
+    std::vector<double> Z(n * q, 0.0);
+    for (std::size_t i = 0; i < n; ++i) {
+        for (std::size_t f = 0; f < pb; ++f) {
+            const double x = Xb[i * pb + f];
+            for (std::size_t c = 0; c < q; ++c) Z[i * q + c] += x * W0[f * q + c];
+        }
+    }
+    std::vector<double> Uz, Sz, Vz, Uy, Sy, Vy;
+    if (!thin_svd(Z, n, q, Uz, Sz, Vz) || !thin_svd(Y, n, q, Uy, Sy, Vy)) return false;
+    const std::size_t k = std::min(n, q);
+    const std::size_t rz = svd_rank(Sz, n, q);
+    const std::size_t ry = svd_rank(Sy, n, q);
+    if (rz == 0 || ry == 0) return false;
+    // Canonical correlations of the two column spaces: SVD of Uz_r' Uy_r.
+    std::vector<double> M(rz * ry, 0.0);
+    for (std::size_t a = 0; a < rz; ++a) {
+        for (std::size_t b = 0; b < ry; ++b) {
+            double s = 0.0;
+            for (std::size_t i = 0; i < n; ++i) s += Uz[i * k + a] * Uy[i * k + b];
+            M[a * ry + b] = s;
+        }
+    }
+    std::vector<double> g;
+    if (!dominant_direction(M, rz, ry, g)) return false;
+    // Z a = Uz_r g with a = Vz_r diag(1 / Sz_r) g.
+    std::vector<double> coef(q, 0.0);
+    for (std::size_t c = 0; c < q; ++c) {
+        for (std::size_t a = 0; a < rz; ++a) coef[c] += Vz[c * k + a] * g[a] / Sz[a];
+    }
+    w.assign(pb, 0.0);
+    for (std::size_t f = 0; f < pb; ++f) {
+        for (std::size_t c = 0; c < q; ++c) w[f] += W0[f * q + c] * coef[c];
+    }
+    const double norm = std::sqrt(squared_norm(w));
+    if (norm < kEps) return false;
+    for (double& v : w) v /= norm;
+    return true;
+}
+
 }  // namespace
 
 // ---------- O2PLS --------------------------------------------------------
@@ -1894,6 +1992,7 @@ n4m_status_t fit_rosa(Context& ctx,
                       const std::vector<n4m_matrix_view_t>& X_blocks,
                       const n4m_matrix_view_t& Y,
                       std::int32_t n_components,
+                      bool canonical,
                       RosaResult& out) {
     (void)cfg;
     out = RosaResult{};
@@ -1962,6 +2061,11 @@ n4m_status_t fit_rosa(Context& ctx,
 
     std::vector<double> Y_residual = Y_buf;
     std::vector<std::vector<double>> previous_scores;  // shared across blocks
+    // multiblock::rosa never deflates the blocks: the canonical rule needs
+    // Z = X_b W0 on the centred block (W0 = X_b' R is the same on the
+    // deflated block, because R is orthogonal to every earlier score).
+    const std::vector<std::vector<double>> X_centred =
+        (canonical && q > 1) ? X_bufs : std::vector<std::vector<double>>{};
 
     for (std::int32_t comp = 0; comp < n_components; ++comp) {
         std::int32_t best_block = -1;
@@ -1985,7 +2089,10 @@ n4m_status_t fit_rosa(Context& ctx,
                 }
             }
             std::vector<double> w;
-            if (!dominant_direction(S, pb, q, w)) continue;
+            const bool found = (canonical && q > 1)
+                ? canonical_direction(X_centred[b], n, pb, Y_residual, q, S, w)
+                : dominant_direction(S, pb, q, w);
+            if (!found) continue;
             std::vector<double> t(n, 0.0);
             for (std::size_t i = 0; i < n; ++i) {
                 for (std::size_t f = 0; f < pb; ++f) {

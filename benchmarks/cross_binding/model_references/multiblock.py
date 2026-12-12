@@ -191,35 +191,39 @@ def mb_pls_cases():
 
 
 def rosa_cases():
+    """ROSA against the authors' package, on responses centred by the caller.
+
+    multiblock 0.8.10 centres several responses with rep(colMeans(y), nrow(y)), which cycles
+    the means through each column (a reference defect, docs/methods/rosa.md); responses
+    centred beforehand make that step the identity, so every cell is on the valid domain.
+    """
     method = "models.multiblock.rosa"
-    for responses in (1, 2):
+    for responses in (1, 2, 3):
         X, Y, Xt = block_data(50 + responses, responses)
+        Y = Y - Y.mean(axis=0)
         for ncomp in (2, 3, 4):
-            params = {"n_components": ncomp}
-            domain = (
-                "multiblock 0.8.10 centres several responses with rep(colMeans(y), nrow(y)), which cycles "
-                "the means (docs/methods/rosa.md), and canonical=TRUE selects blocks differently: one "
-                "response is the reference's valid domain. With responses centred beforehand the native "
-                "agrees with canonical=FALSE to 7e-8"
-                if responses > 1
-                else ""
-            )
-            yield Case(
-                method,
-                "r-multiblock-rosa",
-                "primary",
-                "R multiblock::rosa(canonical=TRUE)",
-                f"3x8-q{responses}-k{ncomp}",
-                lambda X=X, Y=Y, Xt=Xt, k=ncomp: r_multiblock(
-                    X, Y, Xt, kind="rosa", ncomp=k, blocks=BLOCKS, canonical=True
-                ),
-                lambda p=params, X=X, Y=Y, Xt=Xt: native_predict("ROSA", p, X, Y, Xt),
-                {"predictions": "predictions"},
-                params,
-                "n_components=ncomp; blocks=equal widths; canonical=TRUE (identical to FALSE for one "
-                "response); validation='none'",
-                domain_note=domain,
-            )
+            for reference_id, role, canonical, rule in (
+                ("r-multiblock-rosa", "primary", True, "canonical"),
+                ("r-multiblock-rosa-pls2", "secondary", False, "pls2"),
+            ):
+                if responses == 1 and not canonical:
+                    continue  # the two rules coincide for one response
+                params = {"n_components": ncomp, "weight_rule": rule}
+                yield Case(
+                    method,
+                    reference_id,
+                    role,
+                    f"R multiblock::rosa(canonical={str(canonical).upper()})",
+                    f"3x8-q{responses}-k{ncomp}",
+                    lambda X=X, Y=Y, Xt=Xt, k=ncomp, c=canonical: r_multiblock(
+                        X, Y, Xt, kind="rosa", ncomp=k, blocks=BLOCKS, canonical=c
+                    ),
+                    lambda p=params, X=X, Y=Y, Xt=Xt: native_predict("ROSA", p, X, Y, Xt),
+                    {"predictions": "predictions"},
+                    params,
+                    f"n_components=ncomp; weight_rule={rule} is canonical={str(canonical).upper()}; "
+                    "blocks=equal widths; validation='none'; responses centred by the caller",
+                )
 
 
 def sopls_cases():

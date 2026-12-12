@@ -3844,6 +3844,8 @@ NativeMethod.register("models.multiblock.on_pls", OnPLS);
 export interface ROSAParams {
     /** Default 2. */
     n_components?: number;
+    /** Default "canonical". */
+    weight_rule?: "canonical" | "pls2";
 }
 
 /** Native `models.multiblock.rosa` (regressor). Required fit inputs: blocks. */
@@ -3851,6 +3853,7 @@ export class ROSA extends NativeEstimator implements Regressor {
     readonly methodId = "models.multiblock.rosa";
     readonly paramTypes = {
         n_components: "int",
+        weight_rule: "enum",
     } as const;
 
     constructor(params: ROSAParams = {}) {

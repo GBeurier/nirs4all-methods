@@ -3273,14 +3273,23 @@ class ROSA(NativeRegressor):
     _method_id = "models.multiblock.rosa"
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
+        "weight_rule": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "weight_rule": (
+            "canonical",
+            "pls2",
+        ),
     }
 
     def __init__(
         self,
         *,
         n_components=2,
+        weight_rule="canonical",
     ) -> None:
         self.n_components = n_components
+        self.weight_rule = weight_rule
 
 
 class SOPLS(NativeRegressor):
