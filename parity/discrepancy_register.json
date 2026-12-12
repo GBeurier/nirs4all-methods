@@ -937,6 +937,63 @@
    "native_compatibility": null,
    "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
    "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/augmentation/spectral.py#L762"
+  },
+  {
+   "id": "bagging-pls-simpls-nipals",
+   "method_id": "models.ensembles.bagging_pls",
+   "implementation": {
+    "package": "scikit-learn",
+    "version": "1.9.1",
+    "function": "BaggingRegressor(PLSRegression(scale=False))"
+   },
+   "cited_paper": "https://doi.org/10.1016/0169-7439(93)85002-X",
+   "aspect": "multi-response base learner",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The PLSRegression documentation describes its NIPALS power method and centering. https://scikit-learn.org/1.9/modules/generated/sklearn.cross_decomposition.PLSRegression.html",
+   "paper_rule": "De Jong derives SIMPLS and establishes its equivalence with PLS1 for a univariate response.",
+   "implemented_rule": "Native ensemble members use SIMPLS. The scikit-learn reference members use regression deflation with NIPALS, for which the single-response equivalence need not extend to multiple responses.",
+   "native_compatibility": null,
+   "magnitude": "The primary comparison is restricted to matched single-response fits.",
+   "reproduction": "benchmarks/cross_binding/tests/test_qualify_draws_published.py::test_pls_ensemble_replays_sklearn"
+  },
+  {
+   "id": "random-subspace-pls-simpls-nipals",
+   "method_id": "models.ensembles.random_subspace_pls",
+   "implementation": {
+    "package": "scikit-learn",
+    "version": "1.9.1",
+    "function": "BaggingRegressor(PLSRegression(scale=False))"
+   },
+   "cited_paper": "https://doi.org/10.1016/0169-7439(93)85002-X",
+   "aspect": "multi-response base learner",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The PLSRegression documentation describes its NIPALS power method and centering. https://scikit-learn.org/1.9/modules/generated/sklearn.cross_decomposition.PLSRegression.html",
+   "paper_rule": "De Jong derives SIMPLS and establishes its equivalence with PLS1 for a univariate response.",
+   "implemented_rule": "Native ensemble members use SIMPLS. The scikit-learn reference members use regression deflation with NIPALS, for which the single-response equivalence need not extend to multiple responses.",
+   "native_compatibility": null,
+   "magnitude": "The primary comparison is restricted to matched single-response fits.",
+   "reproduction": "benchmarks/cross_binding/tests/test_qualify_draws_published.py::test_pls_ensemble_replays_sklearn"
+  },
+  {
+   "id": "spline-smoothing-scipy-1-18-fitpack",
+   "method_id": "augmentation.splines.spline_smoothing",
+   "implementation": {
+    "package": "SciPy",
+    "version": "1.18.1",
+    "function": "interpolate.UnivariateSpline"
+   },
+   "cited_paper": "https://doi.org/10.1007/BF02162161",
+   "aspect": "adaptive knot selection",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "SciPy documents interpolation changes in its release notes, without specifying the observed change of knots on this spectrum. https://docs.scipy.org/doc/scipy/release/1.18.0-notes.html",
+   "paper_rule": "The smoothing profile fits a cubic spline under the residual constraint set by s = 1/p, with unit weights on the channel grid.",
+   "implemented_rule": "The SciPy 1.18.1 routine can select a different knot sequence under the same smoothing constraint than the native FITPACK profile and SciPy 1.17.1.",
+   "native_compatibility": null,
+   "magnitude": "Previously measured maximum absolute difference 0.1305 on the 3 x 32 augmentation fixture. All three live SciPy 1.17.1 cases in this lane match exactly.",
+   "reproduction": "bindings/python/tests/test_catalog_augmentation_references.py::test_spline_smoothing_scipy"
   }
  ]
 }

@@ -2,7 +2,7 @@
 args <- commandArgs(trailingOnly = TRUE)
 input <- jsonlite::fromJSON(args[[1]])
 x <- matrix(input$x, nrow = length(input$y), byrow = TRUE)
-stopifnot(requireNamespace("plsVarSel", quietly = TRUE))
+invisible(loadNamespace("plsVarSel"))
 recorded <- new.env()
 recorded$permutations <- list()
 invisible(trace("sample", where = baseenv(), print = FALSE, exit = quote({
