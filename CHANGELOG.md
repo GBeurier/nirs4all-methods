@@ -48,6 +48,10 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
 
 ### Changed
 
+- The primary reference of `models.multiblock.mb_pls` is R
+  `multiblock::mbpls` 0.8.10 with its defaults (2.9e-15 on 4 held-out cells),
+  replacing the in-repository NumPy control, which becomes a secondary. The
+  native is unchanged.
 - The primary reference of `models.pls.pls_fit_simple` is R
   `pls::plsr(method = "simpls")` 2.8.5 on standardised X and Y, within the
   budget for one and several responses (5.9e-14). scikit-learn PLSRegression,

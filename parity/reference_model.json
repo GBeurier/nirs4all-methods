@@ -1420,13 +1420,26 @@
   "models.multiblock.mb_pls": {
    "stochastic": false,
    "primary": {
-    "id": "python-numpy-reference-equalblockmbpls",
-    "language": "Python",
-    "implementation": "numpy_reference.EqualBlockMBPLS",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-multiblock-mbpls",
+    "language": "R",
+    "implementation": "multiblock::mbpls",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "provenance": "R multiblock 0.8.10 mbpls with its defaults (scale = FALSE, blockScale = 'sqrtnvar', pls::plsr kernelpls); the calibration centring and sqrt(width) block scaling are applied to the held-out rows and predictions come from the fitted coefficients (predict.mbpls recentres a new batch). One and two responses, 2 and 3 components (4 cells): max abs difference 2.9e-15, max rel 2.1e-14, within atol 1e-12 + rtol 1e-10."
    },
    "secondaries": [
+    {
+     "id": "python-numpy-reference-equalblockmbpls",
+     "language": "Python",
+     "implementation": "numpy_reference.EqualBlockMBPLS",
+     "match": [
+      "numpy_reference.EqualBlockMBPLS"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
+     "draws": "deterministic",
+     "note": "Former primary, composed from NumPy primitives: the anchored campaign compared it with the SDK results, all within the budget."
+    },
     {
      "id": "r-multiblock-mbpls-covariance",
      "language": "R",
@@ -1469,16 +1482,6 @@
      "status": "equivalent",
      "draws": "deterministic",
      "note": "MBAnalysis 2.1.1 (CRAN archive; 2.2.0 needs R 4.5) with scale=FALSE, scale.block=FALSE, scale.Y=FALSE: max abs difference 4e-15. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
-    },
-    {
-     "id": "r-multiblock-mbpls",
-     "language": "R",
-     "implementation": "multiblock::mbpls",
-     "match": [],
-     "evidence": "registry",
-     "status": "equivalent",
-     "draws": "deterministic",
-     "note": "multiblock 0.8.10 with its defaults (scale=FALSE, blockScale='sqrtnvar', pls::plsr kernelpls), calibration preprocessing applied to the held-out rows; predictions from the fitted coefficients. One and two responses, 2 and 3 components: max abs difference 6e-15. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
     }
    ]
   },

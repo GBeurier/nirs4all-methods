@@ -19,14 +19,14 @@ parity:
   fixtures: []
   divergence_id: null
   references:
-    - library: "nirs4all-methods NumPy reference"
-      version: "in-repository"
-      function: "numpy_reference.EqualBlockMBPLS (analytical control, equal-width blocks)"
-      doi_or_url: "https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S"
     - library: "multiblock (R)"
       version: "0.8.10"
-      function: "mbpls (scale = FALSE, blockScale = 'sqrtnvar', kernelpls), R 4.3.3"
+      function: "mbpls (primary; scale = FALSE, blockScale = 'sqrtnvar', kernelpls), R 4.3.3"
       doi_or_url: "https://CRAN.R-project.org/package=multiblock"
+    - library: "nirs4all-methods NumPy reference"
+      version: "in-repository"
+      function: "numpy_reference.EqualBlockMBPLS (former primary; analytical control, equal-width blocks)"
+      doi_or_url: "https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S"
     - library: "mbpls (Python)"
       version: "1.0.4"
       function: "MBPLS (method = 'NIPALS', standardize = False on centred blocks)"
@@ -54,7 +54,7 @@ publications:
   - "Liland, K. H. (2025). multiblock: Multiblock Data Fusion in Statistics and Machine Learning. R package version 0.8.10. https://CRAN.R-project.org/package=multiblock"
   - "Baum, A. and Vermue, L. (2019). Multiblock PLS: Block dependent prediction modeling for Python. Journal of Open Source Software 4(34), 1190. https://doi.org/10.21105/joss.01190"
   - "Bougeard, S. and Dray, S. (2018). Supervised Multiblock Analysis in R with the ade4 Package. Journal of Statistical Software 86(1). https://doi.org/10.18637/jss.v086.i01"
-notes: "Block-scaled multiblock PLS (Westerhuis, Kourti and MacGregor 1998), implemented as PLS2 (NIPALS directions) on the concatenation of the calibration-centred blocks, each divided by the square root of its width, with all responses fitted together and the calibration transform kept for held-out rows. The primary stays the in-repository NumPy control; R multiblock::mbpls 0.8.10, Python mbpls 1.0.4 and R MBAnalysis::MBPLS 2.1.1 are equivalent secondaries (max absolute 6.4e-15 on 4 held-out cells each) and R ade4::mbpls 1.7.24 is a recorded known divergence (block inertia instead of block width weighting)."
+notes: "Block-scaled multiblock PLS (Westerhuis, Kourti and MacGregor 1998), implemented as PLS2 (NIPALS directions) on the concatenation of the calibration-centred blocks, each divided by the square root of its width, with all responses fitted together and the calibration transform kept for held-out rows. The primary is R multiblock::mbpls 0.8.10 with its defaults (within the budget, max absolute 2.9e-15 on 4 held-out cells); the former in-repository NumPy control, Python mbpls 1.0.4 and R MBAnalysis::MBPLS 2.1.1 are equivalent secondaries (max absolute 6.4e-15 on 4 held-out cells each) and R ade4::mbpls 1.7.24 is a recorded known divergence (block inertia instead of block width weighting)."
 c_surface:
   - "n4m_estimators_mb_pls_fit"
 estimator:

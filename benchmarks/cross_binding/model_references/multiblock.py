@@ -118,7 +118,7 @@ def mb_pls_cases():
                 yield Case(
                     method,
                     STANDARDIZED_PRIMARY if standardized else "r-multiblock-mbpls",
-                    "primary" if standardized else "secondary",
+                    "primary",
                     "R multiblock::mbpls"
                     + (
                         " (scale=TRUE, method='simpls', blockScale='sqrtnvar')"
