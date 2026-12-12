@@ -17,10 +17,10 @@ import numbers
 from typing import Any
 
 import numpy as np
-from sklearn.base import BaseEstimator
 
 from .._errors import N4MError, check
 from .._ffi import lib
+from .._impl.compat import BaseEstimator
 from .._matrix import as_f64_2d, numpy_to_view
 from .._types import Status
 from ._base import (

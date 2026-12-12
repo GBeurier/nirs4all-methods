@@ -19,14 +19,6 @@ import sys
 from typing import Any, ClassVar
 
 import numpy as np
-from sklearn.base import (
-    BaseEstimator,
-    ClassifierMixin,
-    RegressorMixin,
-    TransformerMixin,
-)
-from sklearn.feature_selection import SelectorMixin
-from sklearn.utils.metaestimators import available_if
 
 if sys.version_info >= (3, 11):
     from typing import Self
@@ -35,9 +27,35 @@ else:
 
 from .._errors import N4MError, check
 from .._ffi import _method_result_string_vector, lib
+from .._impl.compat import BaseEstimator, RegressorMixin, TransformerMixin
 from .._matrix import as_f64_2d, numpy_to_view
 from .._parameter_validation import _validate_snv_role
 from .._types import FitInputsV1, InputConditionV1, MethodInfoV1, ParamInfoV1, Status
+
+try:
+    from sklearn.base import ClassifierMixin
+    from sklearn.feature_selection import SelectorMixin
+    from sklearn.utils.metaestimators import available_if
+except ModuleNotFoundError as error:
+    if error.name != "sklearn":
+        raise
+    from .._impl.selection import SelectorMixin
+
+    class ClassifierMixin:
+        """Classifier marker for NumPy-only installations."""
+
+        _estimator_type = "classifier"
+
+    def available_if(predicate):
+        def decorate(method):
+            def bound_method(instance):
+                if not predicate(instance):
+                    raise AttributeError(method.__name__)
+                return method.__get__(instance)
+
+            return property(bound_method, doc=method.__doc__)
+
+        return decorate
 
 CAP_TRANSFORM = 1 << 0
 CAP_PREDICT = 1 << 1
