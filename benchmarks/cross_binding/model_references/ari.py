@@ -7,8 +7,6 @@ from benchmarks.cross_binding.model_references.common import Case, py_version
 
 
 def ari_case(scenario, a, b, compatibility, trivial=False):
-    from n4m import roles
-
     a, b = np.asarray(a, dtype=np.int64), np.asarray(b, dtype=np.int64)
     options = {"trivial_partition": "perfect_match"} if compatibility else {}
 
@@ -22,6 +20,13 @@ def ari_case(scenario, a, b, compatibility, trivial=False):
         )
         return {"outputs": {"ari": score}, "versions": {"scikit-learn": version}}
 
+    def native():
+        from n4m import roles
+
+        return roles.AdjustedRandIndex(**options).run(
+            np.zeros((len(a), 1)), labels=a, groups=b
+        )
+
     return Case(
         "diagnostics.adjusted_rand_index",
         "python-sklearn-metrics-adjusted-rand-score-after-dense-relab",
@@ -29,9 +34,7 @@ def ari_case(scenario, a, b, compatibility, trivial=False):
         "sklearn.metrics.adjusted_rand_score after dense relabeling",
         f"{scenario}-{'perfect-match' if compatibility else 'default'}",
         reference,
-        lambda: roles.AdjustedRandIndex(**options).run(
-            np.zeros((len(a), 1)), labels=a, groups=b
-        ),
+        native,
         {"ari": "ari"},
         options,
         "Independent dense relabeling of each partition; match the scikit-learn convention "
