@@ -167,9 +167,14 @@ for (const c of fixture.cases) checkCase(c, c.n4me_base64 === null ? "fit" : "fi
     const target = control?.y_train ? matrix(control.y_train)
         : c.y ? matrix(fixture[c.y]) : c.classes ? fixture.labels_train : yTrain;
     const fitted = new Cls(control?.params ?? c.params).fit(fitTrain, target, inputsFor(c.fit_inputs));
+    // A refit control replaces the stored outputs whose fresh fit changed.
+    const fresh = { ...c };
+    for (const field of ["mask", "predict_labels", "decision_function"]) {
+        if (control?.[field]) fresh[field] = control[field];
+    }
     try {
-        if (c.classes) checkClassifier(fitted, c, 1e-9, `${c.method_id} JS fit`);
-        checkMask(fitted, c, `${c.method_id} JS fit`);
+        if (c.classes) checkClassifier(fitted, fresh, 1e-9, `${c.method_id} JS fit`);
+        checkMask(fitted, fresh, `${c.method_id} JS fit`);
         let expectedPredict = (control?.predict ?? c.predict)?.flat();
         if (!freshFixture && c.method_id === "models.multiblock.mb_pls") {
             // c.predict is the LEGACY historical MBPLS expectation, kept for the old N4ME

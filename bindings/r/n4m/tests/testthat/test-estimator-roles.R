@@ -190,6 +190,11 @@ for (case in fx$cases) {
 
     testthat::test_that(paste("R fit reproduces the Python fit:", case$method_id), {
       control <- if (!nzchar(fresh_fixture)) refits[[case$method_id]]
+      # A refit control replaces the stored outputs whose fresh fit changed.
+      fresh <- case
+      for (field in c("mask", "predict_labels", "decision_function")) {
+        if (!is.null(control[[field]])) fresh[[field]] <- control[[field]]
+      }
       params <- if (is.null(control$params)) case$params else control$params
       train <- if (is.null(control$x_train)) fx$x_train else control$x_train
       evaluate <- if (is.null(control$x_test)) fx$x_test else control$x_test
@@ -198,8 +203,8 @@ for (case in fx$cases) {
         if (!is.null(case[["y"]])) fx[[case[["y"]]]] else
           if (is.null(case$classes)) fx$y_train else fx$labels_train
       fitted <- do.call(n4m_estimator_fit, c(list(spec, train, target), fit_inputs(case$fit_inputs)))
-      if (!is.null(case$mask)) {
-        check_numeric(as.numeric(n4m_sample_mask(fitted, fx$x_test, fx$y_test)), case$mask, 0,
+      if (!is.null(fresh$mask)) {
+        check_numeric(as.numeric(n4m_sample_mask(fitted, fx$x_test, fx$y_test)), fresh$mask, 0,
                       case$method_id, "fit", "mask")
       }
       if (is.null(case$n4me)) return(invisible())
@@ -232,7 +237,7 @@ for (case in fx$cases) {
                       case$method_id, "fit", "transform")
       }
       if (!is.null(case$classes)) {
-        check_classifier(fitted, case, 1e-9, "fit")
+        check_classifier(fitted, fresh, 1e-9, "fit")
         testthat::expect_identical(predict(restored, fx$x_test, type = "decision"),
                                    predict(fitted, fx$x_test, type = "decision"))
       }
