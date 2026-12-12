@@ -1,18 +1,20 @@
 # `t2_select` — Hotelling T² loading selection
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
+ · _Parity reference_: **published reference, recorded draws** (plsVarSel 0.10.0 T2_pls)
 
 ## Description
 
-T²-PLS loading-weight selection
+Hotelling T2-based PLS selection
 
 ### Parameters
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `alpha_thresholds` | `—` | `required` | current public binding signature |
-| `n_components` | `int` | `2` | current public binding signature |
-| `min_selected` | `int \| None` | `None` | current public binding signature |
+| `alpha_thresholds` | `—` | `(0.2, 0.15, 0.1, 0.05, 0.01)` | current public binding signature |
+| `n_components` | `int` | `10` | current public binding signature |
+| `ratio` | `float` | `0.75` | current public binding signature |
+| `seed` | `int` | `0` | current public binding signature |
 
 ## Explanations
 
@@ -22,7 +24,7 @@ Mehmood, T. (2016). *Hotelling T² based variable selection in partial least squ
 
 ### Mathematical principle
 
-Fit centred, unscaled PLS with a fixed component count on the full calibration matrix. Compute rounded Hotelling T² scores across variables in the resolved loading-weight space. For each alpha, retain variables above the rounded beta limit, fill any minimum-count shortfall by T² rank, and score the subset by pooled held-out RMSE. Report the lowest-error and smallest subsets, with lower CV RMSE breaking a smallest-set tie.
+Hotelling T² selection (Mehmood 2016), as R plsVarSel `T2_pls`. The first floor(n · ratio) rows of a random permutation calibrate and the rest test. PLS components are chosen by 10-segment random CV. Each variable's T² on its loading-weight row is compared with the beta limit, both rounded to two decimals, keeping at least the five largest. A refitted CV PLS per alpha is scored on the test rows, and the alpha with the minimum test RMSE gives the selection. The direct C signature is (X, Y, n_components, alpha_thresholds, n_alphas, ratio, seed): the seed draws the split and the CV segments.
 
 ### Appropriate uses
 
@@ -32,7 +34,7 @@ Screening variables by their contribution to leverage in the implemented PLS wei
 
 The cutoff uses a Beta quantile with an implementation-specific weight-based statistic, not the archived F-limit/top-k algorithm; min_selected may add variables.
 
-The current primary is R `pls` 2.8-5 (`_T2WeightPlsReference`, 8/8 archived exact masks). R `plsVarSel::T2_pls` 0.10.0 remains a known-divergence secondary. The candidate comparison returned **PRIMARY FAIL**. The first chart uses CV-selected loading weights fitted on the reference calibration split. Its subset choice uses external-test RMSE, whereas native ranks subsets by pooled CV RMSE. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+The primary is R plsVarSel 0.10.0 `T2_pls` (pls 2.8-5), written by the method author; there is no secondary. All 62 deterministic lane cases match exact supports and traces with the reference's recorded draws injected through the `draws` fit input (atol 1e-12 + rtol 1e-10; maximum absolute 7.22e-16). The ABI 2.28 symbol refuses. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 
 ### Implementation
 
@@ -45,7 +47,7 @@ Current implementation: [cpp/src/core/t2_selection.cpp](https://github.com/GBeur
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_t2_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L298). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_t2_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L330) · [`n4m_feature_selection_t2_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L729). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -53,13 +55,16 @@ Current implementation: [cpp/src/core/t2_selection.cpp](https://github.com/GBeur
 from n4m.feature_selection.wrapper import T2
 ```
 
-Source signature: `T2(alpha_thresholds, *, n_components: int = 2, min_selected: int | None = None)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L620)).
+Source signature: `T2(alpha_thresholds = (0.2, 0.15, 0.1, 0.05, 0.01), *, n_components: int = 10, ratio: float = 0.75, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L661)).
 
-**R (source-verified):** [`t2_select(X, Y, n_components, alpha_thresholds, min_selected = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`t2_select(X, Y, n_components = 10L, alpha_thresholds = c(0.2, 0.15, 0.1, 0.05, 0.01), ratio = 0.75, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```r
+library(n4m)
+result <- t2_select(X, Y)
+```
 
-**MATLAB / Octave (source-verified):** [`t2_select(X, Y, n_components, alpha_thresholds, min_selected)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/t2_select.m).
+**MATLAB / Octave (source-verified):** [`t2_select(X, Y, n_components, alpha_thresholds, ratio, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/t2_select.m).
 
 The source signature has additional required inputs, so no example call is fabricated.
 
@@ -68,9 +73,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R SIMPLS projection weights, covariance, and qbeta limits. The rounded weight distances define candidates selected by shared validation folds.
+- 📐 **Primary** — plsVarSel 0.10.0 T2_pls (R, established-package): R plsVarSel 0.10.0 (Liland, Mehmood, Sæbø) on pls 2.8-5, R 4.3.3: T2_pls, its random calibration/test split and segments (base::sample) recorded and injected. Native output compared with the recorded reference draws injected.
 
-- 📐 **`ref.r_plsvarsel`** (R · plsvarsel) — `plsVarSel` 0.10.0 · diagnostic comparison — R `plsVarSel::T2_pls` — Hotelling T² loading-weight selection. Same idea as pls4all's T2_select.
+- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_selector_plsvarsel_published.py:test_plsvarsel_primary`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

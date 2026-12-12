@@ -1,7 +1,7 @@
 # `sipls_select` — siPLS — Synergy Interval PLS
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · **Original Methods operation**
+ · _Parity reference_: **published reference, recorded draws** (iToolbox sipls.m)
 
 ## Description
 
@@ -26,7 +26,7 @@ Nørgaard, L., Saudland, A., Wagner, J., Nielsen, J. P., Munck, L. & Engelsen, S
 
 ### Mathematical principle
 
-Partition the feature axis into disjoint width-limited intervals, including a shorter tail when needed. Enumerate every combination of exactly `combination_size` intervals and select the combination with the lowest pooled held-out RMSE from fixed-component PLS fits.
+Implements Nørgaard's iToolbox `sipls.m`. Partition the columns into disjoint intervals of `interval_width`, with a shorter tail when needed. Enumerate every combination of `combination_size` intervals in lexicographic order. Each model mean-centres X and autoscales Y within each calibration segment, fits NIPALS PLS with 1 to `n_components` components and is scored at the first local minimum of its pooled RMSECV. The combination with the lowest score wins, the first one on ties. `rmse_by_combination` and `components_by_combination` give the score and component count of every combination.
 
 ### Appropriate uses
 
@@ -36,7 +36,7 @@ Evaluating combinations of a small number of spectral intervals for interpretabl
 
 Combination count grows rapidly and results depend on the initial interval grid and validation split.
 
-No published implementation found in R `mdatools` 0.15.0. Its `ipls` exports forward and backward greedy search. R `pls` 2.8-5 (`_SynergyPlsReference`, 8/8 archived exact masks) remains the primary witness alongside the exhaustive catalog profiles. MATLAB iToolbox publishes siPLS outside the requested mdatools comparison.
+The primary is the authors' iToolbox `sipls.m` in GNU Octave 10.3, files pinned by SHA-256 and never redistributed: all 62 lane cases match exact supports and every trace within atol 1e-12 + rtol 1e-10. `sipls.m` lists its ten best models, so the comparison uses designs with at least ten combinations. R `mdatools` 0.15.0 has no siPLS. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 
 ### Implementation
 
@@ -49,7 +49,7 @@ Current implementation: [cpp/src/core/sipls_selection.cpp](https://github.com/GB
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_sipls_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L369). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_sipls_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L418). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -57,7 +57,7 @@ Current implementation: [cpp/src/core/sipls_selection.cpp](https://github.com/GB
 from n4m.feature_selection.wrapper import SiPLS
 ```
 
-Source signature: `SiPLS(*, n_components: int = 2, interval_width: int = 10, combination_size: int = 2, n_folds: int = 3)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L592)).
+Source signature: `SiPLS(*, n_components: int = 2, interval_width: int = 10, combination_size: int = 2, n_folds: int = 3)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L633)).
 
 **R (source-verified):** [`sipls_select(X, Y, n_components, interval_width = 10L, combination_size = 2L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
@@ -72,9 +72,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- **Original Methods operation**. The qualification protocol below records its analytic tests.
+- 📐 **Primary** — iToolbox sipls.m (GNU Octave, authors-code): Nørgaard's iToolbox sipls.m (github.com/ucph-chemometrics/iToolbox at 6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba, files pinned by SHA-256, not redistributed: no license), GNU Octave 10.3. The native and published calls use the same calibration matrix.
 
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · strict (rmse_rel ≤ 0e+00) — R pls::simpls.fit on each interval combination and identical contiguous folds. The first minimum of pooled held-out error selects the combination.
+- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_selector_itoolbox_published.py:test_itoolbox_primary`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

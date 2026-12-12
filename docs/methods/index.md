@@ -463,12 +463,12 @@ wvc_threshold_select
 | [`variance`](filter_variance.md) | `n4m.feature_selection.filter.variance` | `n4m.feature_selection.filter` | C |
 | [`interval`](interval_generator.md) | `n4m.feature_selection.interval.interval` | `n4m.feature_selection.interval` | C |
 | [`variable_select`](variable_select_vip.md) | `n4m.feature_selection.ranking.variable_select` | `n4m.feature_selection.ranking` | C |
-| [`bipls`](bipls_select.md) | `n4m.feature_selection.wrapper.bipls` | `n4m.feature_selection.wrapper` | C |
+| [`bipls`](bipls_select.md) | `n4m.feature_selection.wrapper.bipls` | `n4m.feature_selection.wrapper` | C, ref |
 | [`bve`](bve_select.md) | `n4m.feature_selection.wrapper.bve` | `n4m.feature_selection.wrapper` | C, ref |
 | [`cars`](cars_select.md) | `n4m.feature_selection.wrapper.cars` | `n4m.feature_selection.wrapper` | C, ref |
 | [`emcuve`](emcuve_select.md) | `n4m.feature_selection.wrapper.emcuve` | `n4m.feature_selection.wrapper` | C, ref |
 | [`ga`](ga_select.md) | `n4m.feature_selection.wrapper.ga` | `n4m.feature_selection.wrapper` | C, ref |
-| [`interval_select`](interval_select.md) | `n4m.feature_selection.wrapper.interval_select` | `n4m.feature_selection.wrapper` | — |
+| [`interval_select`](interval_select.md) | `n4m.feature_selection.wrapper.interval_select` | `n4m.feature_selection.wrapper` | ref |
 | [`ipw`](ipw_select.md) | `n4m.feature_selection.wrapper.ipw` | `n4m.feature_selection.wrapper` | C, ref |
 | [`irf`](irf_select.md) | `n4m.feature_selection.wrapper.irf` | `n4m.feature_selection.wrapper` | C |
 | [`iriv`](iriv_select.md) | `n4m.feature_selection.wrapper.iriv` | `n4m.feature_selection.wrapper` | C |
@@ -477,17 +477,17 @@ wvc_threshold_select
 | [`randomization`](randomization_select.md) | `n4m.feature_selection.wrapper.randomization` | `n4m.feature_selection.wrapper` | C |
 | [`rep`](rep_select.md) | `n4m.feature_selection.wrapper.rep` | `n4m.feature_selection.wrapper` | C, ref |
 | [`scars`](scars_select.md) | `n4m.feature_selection.wrapper.scars` | `n4m.feature_selection.wrapper` | C, ref |
-| [`shaving`](shaving_select.md) | `n4m.feature_selection.wrapper.shaving` | `n4m.feature_selection.wrapper` | C |
-| [`sipls`](sipls_select.md) | `n4m.feature_selection.wrapper.sipls` | `n4m.feature_selection.wrapper` | C |
-| [`spa`](spa_select.md) | `n4m.feature_selection.wrapper.spa` | `n4m.feature_selection.wrapper` | C |
+| [`shaving`](shaving_select.md) | `n4m.feature_selection.wrapper.shaving` | `n4m.feature_selection.wrapper` | C, ref |
+| [`sipls`](sipls_select.md) | `n4m.feature_selection.wrapper.sipls` | `n4m.feature_selection.wrapper` | C, ref |
+| [`spa`](spa_select.md) | `n4m.feature_selection.wrapper.spa` | `n4m.feature_selection.wrapper` | C, ref |
 | [`st`](st_select.md) | `n4m.feature_selection.wrapper.st` | `n4m.feature_selection.wrapper` | C, ref |
 | [`stability`](stability_select.md) | `n4m.feature_selection.wrapper.stability` | `n4m.feature_selection.wrapper` | C |
-| [`t2`](t2_select.md) | `n4m.feature_selection.wrapper.t2` | `n4m.feature_selection.wrapper` | C |
+| [`t2`](t2_select.md) | `n4m.feature_selection.wrapper.t2` | `n4m.feature_selection.wrapper` | C, ref |
 | [`uve`](uve_select.md) | `n4m.feature_selection.wrapper.uve` | `n4m.feature_selection.wrapper` | C, ref |
-| [`vip_spa`](vip_spa_select.md) | `n4m.feature_selection.wrapper.vip_spa` | `n4m.feature_selection.wrapper` | C |
+| [`vip_spa`](vip_spa_select.md) | `n4m.feature_selection.wrapper.vip_spa` | `n4m.feature_selection.wrapper` | C, ref |
 | [`vissa`](vissa_select.md) | `n4m.feature_selection.wrapper.vissa` | `n4m.feature_selection.wrapper` | C, ref |
 | [`wvc`](wvc_select.md) | `n4m.feature_selection.wrapper.wvc` | `n4m.feature_selection.wrapper` | C |
-| [`wvc_threshold`](wvc_threshold_select.md) | `n4m.feature_selection.wrapper.wvc_threshold` | `n4m.feature_selection.wrapper` | C |
+| [`wvc_threshold`](wvc_threshold_select.md) | `n4m.feature_selection.wrapper.wvc_threshold` | `n4m.feature_selection.wrapper` | C, ref |
 
 ## model_selection — splitters, AOM search/campaign, sweep
 

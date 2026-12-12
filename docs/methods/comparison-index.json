@@ -1554,7 +1554,10 @@
     "id": "selection.shaving",
     "family": "selection",
     "page": "shaving_select",
-    "name": "Shaving (recursive elimination)"
+    "name": "Shaving (recursive elimination)",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "selection.sipls",
@@ -1587,7 +1590,10 @@
     "id": "selection.t2",
     "family": "selection",
     "page": "t2_select",
-    "name": "Hotelling T\u00b2 loading selection"
+    "name": "Hotelling T\u00b2 loading selection",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "selection.uve",

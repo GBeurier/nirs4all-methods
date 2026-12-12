@@ -1,10 +1,11 @@
 # `wvc_threshold_select` — WVC-threshold selection
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
+ · _Parity reference_: **published reference, recorded draws** (plsVarSel 0.10.0 WVC_pls(threshold))
 
 ## Description
 
-WVC threshold-based selection
+Thresholded WVC-PLS selection
 
 ### Parameters
 
@@ -12,9 +13,7 @@ WVC threshold-based selection
 |------|------|---------|-------|
 | `n_components` | `int` | `2` | current public binding signature |
 | `normalize` | `bool` | `True` | current public binding signature |
-| `score_threshold` | `float` | `0.0` | current public binding signature |
-| `threshold_factor` | `float` | `1.0` | current public binding signature |
-| `min_selected` | `int \| None` | `None` | current public binding signature |
+| `threshold` | `float` | `0.5` | current public binding signature |
 
 ## Explanations
 
@@ -26,7 +25,7 @@ Mehmood, T., Sæbø, S. & Liland, K. H. (2020). *Comparison of variable selectio
 
 ### Mathematical principle
 
-Fit ordinary WVC2 on sample-standardized X. Apply one cutoff to the final score vector, using the larger of `score_threshold` and `threshold_factor` times the mean score. Fill any `min_selected` shortfall by rank.
+Thresholded PLS-WVC2 (Lin et al. 2018, Equations 14, 16 and 19), as R plsVarSel `WVC_pls` with a threshold, the implementation used by Mehmood et al. (2020). On autoscaled X, the loading weights of each component whose cumulative WVC is below the threshold are set to zero, and the component is recomputed before deflation. The variables with a nonzero weight are selected. The direct C signature is (X, Y, n_components, normalize, threshold).
 
 ### Appropriate uses
 
@@ -36,7 +35,7 @@ Applying an explicit cutoff to WVC scores for a compact selected set.
 
 One cutoff max(score_threshold, threshold_factor*mean_score) is used, with a min_selected fallback; no competing-rule CV selection is performed.
 
-The current primary is R `pls` 2.8-5 (`_WvcScoresPlsReference`, 8/8 archived exact masks). R `plsVarSel::WVC_pls` 0.10.0 with `threshold` returned **PRIMARY FAIL**. It zeros weights and recomputes each component before deflation, changing the second component onward. The historical registry secondary applies a median cutoff to summed component scores. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+The primary is R plsVarSel 0.10.0 `WVC_pls(threshold = ...)` (pls 2.8-5); there is no secondary. All 62 deterministic lane cases match exact supports and traces (atol 1e-12 + rtol 1e-10; maximum absolute 1.87e-14, relative 2.24e-12). The ABI 2.28 symbol refuses. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 
 ### Implementation
 
@@ -49,7 +48,7 @@ Current implementation: [cpp/src/core/wvc_selection.cpp](https://github.com/GBeu
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_wvc_threshold_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L320). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_wvc_threshold_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L357) · [`n4m_feature_selection_wvc_threshold_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L740). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -57,13 +56,16 @@ Current implementation: [cpp/src/core/wvc_selection.cpp](https://github.com/GBeu
 from n4m.feature_selection.wrapper import WVCThreshold
 ```
 
-Source signature: `WVCThreshold(*, n_components: int = 2, normalize: bool = True, score_threshold: float = 0.0, threshold_factor: float = 1.0, min_selected: int | None = None)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L670)).
+Source signature: `WVCThreshold(*, n_components: int = 2, normalize: bool = True, threshold: float = 0.5)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L717)).
 
-**R (source-verified):** [`wvc_threshold_select(X, Y, n_components, normalize = TRUE, threshold = 0.0, threshold_factor = 1.0, min_selected = 1L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`wvc_threshold_select(X, Y, n_components = 2L, normalize = TRUE, threshold = 0.5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```r
+library(n4m)
+result <- wvc_threshold_select(X, Y)
+```
 
-**MATLAB / Octave (source-verified):** [`wvc_threshold_select(X, Y, n_components, normalize, threshold, ... threshold_factor, min_selected)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/wvc_threshold_select.m).
+**MATLAB / Octave (source-verified):** [`wvc_threshold_select(X, Y, n_components, normalize, threshold)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/wvc_threshold_select.m).
 
 The source signature has additional required inputs, so no example call is fabricated.
 
@@ -72,9 +74,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::oscorespls.fit on standardized X. The squared loading weights are pooled with each component's score energy times its fourth-power Y loading.
+- 📐 **Primary** — plsVarSel 0.10.0 WVC_pls(threshold) (R, established-package): R plsVarSel 0.10.0 (Liland, Mehmood, Sæbø) on pls 2.8-5, R 4.3.3: WVC_pls with a threshold, applied to the weights before deflation. The native and published calls use the same calibration matrix.
 
-- 📐 **`ref.r_plsvarsel`** (R · plsvarsel) — `plsVarSel` 0.10.0 · diagnostic comparison — R `plsVarSel::WVC_pls` with explicit threshold — picks features whose weighted-variable scores exceed the median × threshold-factor.
+- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_selector_plsvarsel_published.py:test_plsvarsel_primary`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

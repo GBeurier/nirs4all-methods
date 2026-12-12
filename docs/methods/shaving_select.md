@@ -1,20 +1,23 @@
 # `shaving_select` — Shaving (recursive elimination)
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
+ · _Parity reference_: **published reference, recorded draws** (plsVarSel 0.10.0 shaving)
 
 ## Description
 
-Shaving iterative variable trimming
+Repeated shaving of variables
 
 ### Parameters
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `n_components` | `int` | `2` | current public binding signature |
-| `n_steps` | `int` | `10` | current public binding signature |
-| `min_features` | `int \| None` | `None` | current public binding signature |
-| `shave_fraction` | `float` | `0.2` | current public binding signature |
-| `n_folds` | `int` | `3` | current public binding signature |
+| `n_components` | `int` | `10` | current public binding signature |
+| `method` | `str` | `'SR'` | current public binding signature |
+| `prop` | `float` | `0.2` | current public binding signature |
+| `min_left` | `float` | `2.0` | current public binding signature |
+| `comp_type` | `str` | `'CV'` | current public binding signature |
+| `n_segments` | `int` | `10` | current public binding signature |
+| `seed` | `int` | `0` | current public binding signature |
 
 ## Explanations
 
@@ -26,7 +29,7 @@ Mehmood, T., Sæbø, S. & Liland, K. H. (2020). *Comparison of variable selectio
 
 ### Mathematical principle
 
-Fit centred, unscaled PLS at each step and rank the active variables by absolute regression coefficient magnitude (largest across responses). Remove at least one feature using the ceiling of `shave_fraction` times the active count, bounded by `min_features`. Return the lowest pooled CV RMSE subset on the fixed `n_steps` path.
+Repeated shaving of variables, as R plsVarSel `shaving` (Mehmood et al. 2012, 2020). At each step a kernel PLS model is cross-validated, with components chosen by CV or fixed. The variables are ranked by the filter: selectivity ratio on raw X, VIP, |loading weights| or |regression coefficients| (sMC is refused). The max(1, round(prop * left)) lowest are removed until `min_left` remain, a fraction of the columns when below 1. The subset at the last minimum CV RMSE is selected. The direct C signature is (X, Y, n_components, method, prop, min_left, comp_type, n_segments, seed): the seed draws the random CV segments, and the role adapter also takes `fold_ids`.
 
 ### Appropriate uses
 
@@ -36,7 +39,7 @@ Backward elimination of low-importance wavelengths to trace a nested sequence of
 
 Removed variables cannot re-enter and correlated importance rankings are unstable; subset choice can overfit CV.
 
-The current primary is R `pls` 2.8-5 (`_ShavingPlsReference`, 8/8 archived exact masks). R `plsVarSel::shaving` 0.10.0 remains a known-divergence secondary. The candidate comparison returned **PRIMARY FAIL** with matched SIMPLS, regression coefficients and consecutive folds. The package rounds the removal count to nearest and sizes its own path from `min.left`. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+The primary is R plsVarSel 0.10.0 `shaving` (pls 2.8-5), written by the method authors; there is no secondary. All 62 deterministic lane cases match exact supports and traces with the reference's recorded draws injected through the `draws` fit input (atol 1e-12 + rtol 1e-10; maximum absolute 9.99e-16). The ABI 2.28 symbol refuses. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 
 ### Implementation
 
@@ -49,7 +52,7 @@ Current implementation: [cpp/src/core/shaving_selection.cpp](https://github.com/
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_shaving_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L267). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_shaving_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L295) · [`n4m_feature_selection_shaving_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L718). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -57,13 +60,16 @@ Current implementation: [cpp/src/core/shaving_selection.cpp](https://github.com/
 from n4m.feature_selection.wrapper import Shaving
 ```
 
-Source signature: `Shaving(*, n_components: int = 2, n_steps: int = 10, min_features: int | None = None, shave_fraction: float = 0.2, n_folds: int = 3)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L428)).
+Source signature: `Shaving(*, n_components: int = 10, method: str = 'SR', prop: float = 0.2, min_left: float = 2.0, comp_type: str = 'CV', n_segments: int = 10, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L456)).
 
-**R (source-verified):** [`shaving_select(X, Y, n_components, n_steps = 10L, min_features = 5L, shave_fraction = 0.1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`shaving_select(X, Y, n_components = 10L, method = 0L, prop = 0.2, min_left = 2.0, comp_type = 0L, n_segments = 10L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```r
+library(n4m)
+result <- shaving_select(X, Y)
+```
 
-**MATLAB / Octave (source-verified):** [`shaving_select(X, Y, n_components, n_steps, min_features, shave_fraction)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/shaving_select.m).
+**MATLAB / Octave (source-verified):** [`shaving_select(X, Y, n_components, method, prop, min_left, comp_type, ... n_segments, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/shaving_select.m).
 
 The source signature has additional required inputs, so no example call is fabricated.
 
@@ -72,9 +78,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit with coefficient-magnitude trimming and pooled validation error along the prescribed shaving path.
+- 📐 **Primary** — plsVarSel 0.10.0 shaving (R, established-package): R plsVarSel 0.10.0 (Liland, Mehmood, Sæbø) on pls 2.8-5, R 4.3.3: shaving, its random cross-validation segments (base::sample) recorded and injected. Native output compared with the recorded reference draws injected.
 
-- 📐 **`ref.r_plsvarsel`** (R · plsvarsel) — `plsVarSel` 0.10.0 · diagnostic comparison — R `plsVarSel::shaving(method='SR')` — iterative SR-shaving of low-importance features. The R CV policy is separate from the native contiguous-fold plan.
+- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_selector_plsvarsel_published.py:test_plsvarsel_primary`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

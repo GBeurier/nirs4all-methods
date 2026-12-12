@@ -24,7 +24,7 @@ Nørgaard, L., Saudland, A., Wagner, J., Nielsen, J. P., Munck, L. & Engelsen, S
 
 ### Mathematical principle
 
-Score every complete contiguous window of `interval_width` columns at the specified `interval_step`. Return the first window with the lowest pooled held-out RMSE. The native role fits a fixed number of centred, unscaled SIMPLS components within each calibration fold.
+Score every complete contiguous window of `interval_width` columns at the specified `interval_step`. Return the first window with the lowest pooled held-out RMSE. The native role fits a fixed number of centred, unscaled SIMPLS components within each calibration fold. This is iPLS (Nørgaard et al. 2000) read at a fixed component count, the locked mode of iToolbox `iplsplot`.
 
 ### Appropriate uses
 
@@ -34,7 +34,7 @@ Selecting contiguous spectral intervals when bands are expected to carry joint c
 
 The answer depends on interval partition and width; coarse boundaries can split or dilute informative peaks.
 
-The current primary is R `pls` 2.8-5 (`_FixedWindowPlsReference`, 8/8 archived exact masks). R `mdatools::ipls(method = 'forward')` 0.15.0 remains a known-divergence secondary. Explicit window limits, matched contiguous folds and one forward iteration gave **PRIMARY FAIL** because the package can select fewer components per window. The catalog also retains the independent exhaustive window profile. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+The primary is the authors' iToolbox `ipls.m` in GNU Octave 10.3, files pinned by SHA-256 and never redistributed, called with the native windows as manual intervals and read at `n_components`: all 62 lane cases match exact supports and every trace within atol 1e-12 + rtol 1e-10. The domain is a single response: `ipls.m` autoscales Y, which changes PLS2 fits but not PLS1. R `mdatools::ipls(method = 'forward')` 0.15.0 is a known-divergence secondary: it chooses the component count of each window and adds windows by forward search. The catalog also retains the independent exhaustive window profile. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 
 ### Implementation
 

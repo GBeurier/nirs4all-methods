@@ -47,7 +47,7 @@ Current implementation: [cpp/src/core/iriv_selection.cpp](https://github.com/GBe
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_iriv_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L434). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_iriv_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L483). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -55,7 +55,7 @@ Current implementation: [cpp/src/core/iriv_selection.cpp](https://github.com/GBe
 from n4m.feature_selection.wrapper import IRIV
 ```
 
-Source signature: `IRIV(*, n_components: int = 2, max_rounds: int = 5, n_folds: int = 5, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L761)).
+Source signature: `IRIV(*, n_components: int = 2, max_rounds: int = 5, n_folds: int = 5, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L806)).
 
 **R (source-verified):** [`iriv_select(X, Y, n_components, max_rounds = 20L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 

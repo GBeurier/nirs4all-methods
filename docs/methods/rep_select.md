@@ -46,7 +46,7 @@ Current implementation: [cpp/src/core/rep_selection.cpp](https://github.com/GBeu
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_rep_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L381) · [`n4m_feature_selection_rep_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L520). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_rep_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L430) · [`n4m_feature_selection_rep_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L575). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -54,7 +54,7 @@ Current implementation: [cpp/src/core/rep_selection.cpp](https://github.com/GBeu
 from n4m.feature_selection.wrapper import REP
 ```
 
-Source signature: `REP(*, n_components: int = 10, ratio: float = 0.75, vip_threshold: float = 1.0, n_repeats: int = 3, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L481)).
+Source signature: `REP(*, n_components: int = 10, ratio: float = 0.75, vip_threshold: float = 1.0, n_repeats: int = 3, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L518)).
 
 **R (source-verified):** [`rep_select(X, Y, n_components = 10L, ratio = 0.75, vip_threshold = 1.0, n_repeats = 3L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 

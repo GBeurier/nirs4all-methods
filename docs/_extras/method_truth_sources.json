@@ -58,30 +58,7 @@
         "version": "2.8.5"
       }
     },
-    "bipls_select": {
-      "ref.r_mdatools": {
-        "comparison": "diagnostic",
-        "id": "r_mdatools",
-        "language": "R",
-        "library": "mdatools",
-        "notes": "R `mdatools::ipls(method='backward')` — biPLS elimination. Returns variables from intervals that survive the backward sweep.",
-        "quality": "strict",
-        "role": "mdatools",
-        "tolerance": 0.0,
-        "version": "0.15.0"
-      },
-      "ref.r_pls": {
-        "comparison": "exact_mask",
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R pls::simpls.fit on the greedy removal path with identical folds. The selected mask minimizes pooled validation error across visited subsets.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 0.0,
-        "version": "2.8.5"
-      }
-    },
+    "bipls_select": {},
     "boosting_pls": {
       "ref.r_mboost": {
         "comparison": "diagnostic",
@@ -911,42 +888,8 @@
       }
     },
     "scars_select": {},
-    "shaving_select": {
-      "ref.r_pls": {
-        "comparison": "exact_mask",
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R pls::simpls.fit with coefficient-magnitude trimming and pooled validation error along the prescribed shaving path.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 0.0,
-        "version": "2.8.5"
-      },
-      "ref.r_plsvarsel": {
-        "comparison": "diagnostic",
-        "id": "r_plsvarsel",
-        "language": "R",
-        "library": "plsVarSel",
-        "notes": "R `plsVarSel::shaving(method='SR')` — iterative SR-shaving of low-importance features. The R CV policy is separate from the native contiguous-fold plan.",
-        "quality": "strict",
-        "role": "plsvarsel",
-        "tolerance": 0.0,
-        "version": "0.10.0"
-      }
-    },
-    "sipls_select": {
-      "ref.r_pls": {
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R pls::simpls.fit on each interval combination and identical contiguous folds. The first minimum of pooled held-out error selects the combination.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 0.0,
-        "version": "2.8.5"
-      }
-    },
+    "shaving_select": {},
+    "sipls_select": {},
     "so_pls": {
       "ref.r_multiblock": {
         "id": "r_multiblock",
@@ -960,23 +903,12 @@
       }
     },
     "spa_select": {
-      "ref.r_pls": {
-        "comparison": "exact_mask",
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R SIMPLS coefficient magnitudes initialize the search. Independent QR projections on sample-standardized columns select the remaining features.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 0.0,
-        "version": "2.8.5"
-      },
       "ref.r_plsvarsel": {
         "comparison": "diagnostic",
         "id": "r_plsvarsel",
         "language": "R",
         "library": "plsVarSel",
-        "notes": "R `plsVarSel::spa_pls` — Successive Projections Algorithm.",
+        "notes": "R `plsVarSel::spa_pls` — sub-window permutation analysis, a different method under the SPA acronym (known divergence).",
         "quality": "strict",
         "role": "plsvarsel",
         "tolerance": 0.0,
@@ -1053,30 +985,7 @@
         "version": "0.10.0"
       }
     },
-    "t2_select": {
-      "ref.r_pls": {
-        "comparison": "exact_mask",
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R SIMPLS projection weights, covariance, and qbeta limits. The rounded weight distances define candidates selected by shared validation folds.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 0.0,
-        "version": "2.8.5"
-      },
-      "ref.r_plsvarsel": {
-        "comparison": "diagnostic",
-        "id": "r_plsvarsel",
-        "language": "R",
-        "library": "plsVarSel",
-        "notes": "R `plsVarSel::T2_pls` — Hotelling T² loading-weight selection. Same idea as pls4all's T2_select.",
-        "quality": "strict",
-        "role": "plsvarsel",
-        "tolerance": 0.0,
-        "version": "0.10.0"
-      }
-    },
+    "t2_select": {},
     "uve_select": {},
     "variable_select_coef": {
       "ref.r_pls": {
@@ -1150,30 +1059,7 @@
         "version": "0.10.0"
       }
     },
-    "vip_spa_select": {
-      "ref.python_auswahl": {
-        "comparison": "diagnostic",
-        "id": "python_auswahl",
-        "language": "python",
-        "library": "auswahl",
-        "notes": "Python `auswahl.VIP_SPA` from LSX-UniWue. Same VIP scoring and 0.3 threshold as pls4all; auswahl enumerates every candidate SPA start and picks the CV-best, pls4all takes argmax-VIP within the mask. Mask metric.",
-        "quality": "strict",
-        "role": "auswahl",
-        "tolerance": 0.0,
-        "version": "0.9.0"
-      },
-      "ref.r_pls": {
-        "comparison": "exact_mask",
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R pls::simpls.fit; Wold VIP on the SIMPLS projection weights orthonormalised in component order (the loading weights W). SPA starts at maximum VIP and chooses the largest raw residual projection norm.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 0.0,
-        "version": "2.8.5"
-      }
-    },
+    "vip_spa_select": {},
     "vissa_select": {},
     "weighted_pls": {
       "ref.python_scikit_learn": {
@@ -1211,30 +1097,7 @@
         "version": "0.10.0"
       }
     },
-    "wvc_threshold_select": {
-      "ref.r_pls": {
-        "comparison": "exact_mask",
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R pls::oscorespls.fit on standardized X. The squared loading weights are pooled with each component's score energy times its fourth-power Y loading.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 0.0,
-        "version": "2.8.5"
-      },
-      "ref.r_plsvarsel": {
-        "comparison": "diagnostic",
-        "id": "r_plsvarsel",
-        "language": "R",
-        "library": "plsVarSel",
-        "notes": "R `plsVarSel::WVC_pls` with explicit threshold — picks features whose weighted-variable scores exceed the median × threshold-factor.",
-        "quality": "strict",
-        "role": "plsvarsel",
-        "tolerance": 0.0,
-        "version": "0.10.0"
-      }
-    }
+    "wvc_threshold_select": {}
   },
   "schema": 1,
   "source": {
@@ -1242,6 +1105,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "f52ad22f20263513e84b763045ab4cadce77c0dd6a73c7fc3992d40d580e1e27"
+    "sha256": "3c91a7f61c0495ef1d82a3165d3031c043faf53085b37d8c985afa91530fb8fc"
   }
 }

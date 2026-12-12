@@ -53,7 +53,7 @@ Current implementation: [cpp/src/core/stability_selection.cpp](https://github.co
 from n4m.feature_selection.wrapper import Stability
 ```
 
-Source signature: `Stability(top_k: int, *, n_components: int = 2, n_iterations: int = 50, seed: int = 0, n_folds: int = 3)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L129)).
+Source signature: `Stability(top_k: int, *, n_components: int = 2, n_iterations: int = 50, seed: int = 0, n_folds: int = 3)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L155)).
 
 **R (source-verified):** [`stability_select(X, Y, n_components, top_k = 10L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
