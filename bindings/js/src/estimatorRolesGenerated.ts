@@ -2323,12 +2323,15 @@ NativeMethod.register("augmentation.wavelength.wavelength_stretch", WavelengthSt
 
 /** Parameters of AdjustedRandIndex; unset values take the native defaults. */
 export interface AdjustedRandIndexParams {
+    /** Default "undefined". */
+    trivial_partition?: "undefined" | "perfect_match";
 }
 
 /** Native `diagnostics.adjusted_rand_index` (generic). Required inputs: labels, groups. */
 export class AdjustedRandIndex extends NativeProcedure implements Procedure {
     readonly methodId = "diagnostics.adjusted_rand_index";
     readonly paramTypes = {
+        trivial_partition: "enum",
     } as const;
 
     constructor(params: AdjustedRandIndexParams = {}) {

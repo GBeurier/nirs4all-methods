@@ -195,12 +195,13 @@ n4m_status_t run_factor_association_exact(n4m_context_t* ctx, const Params& para
 // ---- Partition comparison ----------------------------------------------
 
 // labels and groups are the two partitions of the n units.
-n4m_status_t run_adjusted_rand_index(n4m_context_t* ctx, const Params&, const FitInputs& in,
+n4m_status_t run_adjusted_rand_index(n4m_context_t* ctx, const Params& params, const FitInputs& in,
                                      n4m_method_result_t** out) {
     double ari = 0.0;
     const n4m_status_t st =
         n4m_preflight_adjusted_rand_index(ctx, in.labels, in.groups, in.X->rows, &ari);
     if (st != N4M_OK) return st;
+    if (std::isnan(ari) && params.get_int("trivial_partition") == 1) ari = 1.0;
     auto result = std::make_unique<n4m_method_result_s>();
     result->set_scalar("ari", ari);
     return finish(std::move(result), out);

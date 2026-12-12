@@ -603,7 +603,9 @@
     "language": "Python",
     "implementation": "sklearn.metrics.adjusted_rand_score after dense relabeling",
     "basis": "established-package",
-    "draws": "deterministic"
+    "draws": "deterministic",
+    "domain": "Nonempty int64 label partitions, dense relabeling in the Python adapter. The undefined-denominator comparison uses trivial_partition=perfect_match.",
+    "provenance": "scikit-learn 1.9.1 adjusted_rand_score. Native defaults preserve the undefined denominator as NaN. See ari-sklearn-identical-trivial in the discrepancy register."
    },
    "secondaries": []
   },

@@ -470,6 +470,27 @@
    "native_compatibility": null,
    "magnitude": "Outside the missing-X-only qualification domain.",
    "reproduction": "benchmarks/parity_timing/registry.py::MissingAwareNipalsMixOmicsReference.fit applies the same complete-case response filter."
+  },
+  {
+   "id": "ari-sklearn-identical-trivial",
+   "method_id": "diagnostics.adjusted_rand_index",
+   "implementation": {
+    "package": "scikit-learn",
+    "version": "1.9.1",
+    "function": "sklearn.metrics.adjusted_rand_score"
+   },
+   "cited_paper": "https://doi.org/10.1007/BF01908075",
+   "aspect": "identical partitions with zero adjusted denominator",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The scikit-learn 1.9.1 adjusted_rand_score API explicitly guarantees 1.0 for identical clusterings up to relabeling, without an exception for trivial partitions (https://scikit-learn.org/1.9/modules/generated/sklearn.metrics.adjusted_rand_score.html).",
+   "paper_rule": "Hubert and Arabie Eq. (5) has numerator and denominator zero for identical one-cluster or all-singleton partitions; the formula assigns no numerical value there.",
+   "implemented_rule": "Return 1 if both pair-disagreement counts are zero, including pair-degenerate partitions.",
+   "native_compatibility": {
+    "trivial_partition": "perfect_match"
+   },
+   "magnitude": "Single-cluster, all-singleton and one-row partitions return native NaN by default and scikit-learn 1. All three are exact in the compatibility profile.",
+   "reproduction": "benchmarks/cross_binding/model_references/ari.py::cases"
   }
  ]
 }

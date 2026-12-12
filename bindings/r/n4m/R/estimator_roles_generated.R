@@ -862,8 +862,8 @@ n4m_wavelength_stretch <- function(stretch_lo = 0.99, stretch_hi = 1.01, seed = 
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_adjusted_rand_index <- function() {
-  .n4m_estimator("diagnostics.adjusted_rand_index", c("generic"), list())
+n4m_adjusted_rand_index <- function(trivial_partition = "undefined") {
+  .n4m_estimator("diagnostics.adjusted_rand_index", c("generic"), list(trivial_partition = trivial_partition))
 }
 
 #' @rdname n4m_estimator_role_constructors

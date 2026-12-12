@@ -19,26 +19,31 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
-  references: []
+  divergence_id: "ari-sklearn-identical-trivial"
+  references:
+    - library: "scikit-learn (Python)"
+      version: "1.9.1"
+      function: "sklearn.metrics.adjusted_rand_score"
+      doi_or_url: "https://scikit-learn.org/1.9/modules/generated/sklearn.metrics.adjusted_rand_score.html"
   tolerances: []
   profiles:
     - id: "labeled_pairs_v1"
       operation: "compare_partitions"
       kind: "independent_reference"
       reference: "scikit-learn 1.4.2 (registry lock) and 1.9.1 sklearn.metrics.adjusted_rand_score on dense relabeling of the same partitions; BSD-3-Clause."
-      scenario: "Four observations in two crossing partitions, with -1 as an ordinary class and both signed integer extremes as labels. Also admit one row and refuse a negative count."
-      output: "ARI -0.5, NaN for the one-row Methods convention, and INVALID_ARGUMENT for negative count."
+      scenario: "Crossing, identical and different partitions, including extreme signed labels, a single cluster, singleton clusters and the one-row case."
+      output: "ARI -0.5 on crossing partitions, native NaN on zero denominators by default, exact equivalence with scikit-learn in the perfect_match profile."
       metric: "Exact binary64 score, NaN classification and exact refusal status."
-      test: "bindings/python/tests/test_catalog_cluster_statistics.py:test_adjusted_rand_against_sklearn_with_noise_and_extreme_ids"
+      test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
 bench:
   bench_id: "diagnostics.adjusted_rand_index"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Hubert-Arabie adjusted Rand index between two int64 label vectors, computed like scikit-learn adjusted_rand_score from pair-confusion counts; NaN (not 1.0) for n < 2 or identical trivial partitions."
+publications:
+  - "Hubert, L. and Arabie, P. (1985). Comparing partitions. Journal of Classification 2(1), 193-218. https://doi.org/10.1007/BF01908075"
+notes: "Hubert-Arabie adjusted Rand index for int64 labels, computed using exact pair counts before division. Identical single-cluster and all-singleton partitions have a zero adjusted denominator. The native default returns NaN for these or fewer than two observations; trivial_partition=perfect_match uses the scikit-learn convention of returning 1. The dedicated C entry point uses the native convention."
 c_surface:
   - "n4m_preflight_adjusted_rand_index"
 estimator:
@@ -48,6 +53,12 @@ estimator:
   inputs:
     labels: "required"
     groups: "required"
+  params:
+    - name: "trivial_partition"
+      type: "enum"
+      choices: "[undefined, perfect_match]"
+      default: "undefined"
+      elided: true
 fq_name: "n4m.metrics.clustering.adjusted_rand_index"
 leaf: "adjusted_rand_index"
 legacy_ids:

@@ -311,7 +311,7 @@ n4m_spline_y_perturbations(spline_points = -1L, perturbation_intensity = 0.005, 
 n4m_local_warp(n_control_points = 5L, max_shift = 1.0, seed = NULL)
 n4m_wavelength_shift(shift_lo = -1.0, shift_hi = 1.0, seed = NULL)
 n4m_wavelength_stretch(stretch_lo = 0.99, stretch_hi = 1.01, seed = NULL)
-n4m_adjusted_rand_index()
+n4m_adjusted_rand_index(trivial_partition = "undefined")
 n4m_approximate_press(max_components = 10L)
 n4m_bh_adjust()
 n4m_cluster_jaccard_matrix(n_clusters_a = NULL, n_clusters_b = NULL)
@@ -892,6 +892,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{tol}{Native parameter (double); defaults come from the n4m manifest.}
 \item{top_k}{Native parameter (int); defaults come from the n4m manifest.}
 \item{trim_quantile}{Native parameter (double); defaults come from the n4m manifest.}
+\item{trivial_partition}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{truncate}{Native parameter (double); defaults come from the n4m manifest.}
 \item{truncated_peaks}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{uniform}{Native parameter (bool); defaults come from the n4m manifest.}

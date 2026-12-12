@@ -2072,10 +2072,22 @@ class AdjustedRandIndex(NativeProcedure):
     """
 
     _method_id = "diagnostics.adjusted_rand_index"
-    _param_types: ClassVar[dict[str, str]] = {}
+    _param_types: ClassVar[dict[str, str]] = {
+        "trivial_partition": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "trivial_partition": (
+            "undefined",
+            "perfect_match",
+        ),
+    }
 
-    def __init__(self) -> None:
-        pass
+    def __init__(
+        self,
+        *,
+        trivial_partition="undefined",
+    ) -> None:
+        self.trivial_partition = trivial_partition
 
 
 class ApproximatePress(NativeProcedure):
