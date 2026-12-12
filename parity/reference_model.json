@@ -1806,26 +1806,14 @@
   "models.regularized.continuum_regression": {
    "stochastic": false,
    "primary": {
-    "id": "python-numpy-reference-continuumregression",
-    "language": "Python",
-    "implementation": "numpy_reference.ContinuumRegression",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-jico",
+    "language": "R",
+    "implementation": "JICO::continuum",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "provenance": "R JICO 0.1 (Wang et al. 2024; nleqslv 3.3.7) continuum(X, y, lambda = 0, gam = alpha / (1 - alpha), om = n_components) on centred data, coefficients from JICO:::C2beta on the weights C. 96 cells (3 seeds, 45 x 8, alpha 0 to 0.9, 1 to 4 components): 93 within the budget; 3 outside by 6.4e-12 to 3.4e-10 (worst ratio 25). Justified Warning: JICO stops its Newton root search at nleqslv's default tolerance 1e-8, while a 50-digit mpmath replay of the same algorithm is 2e-15 to 5e-15 from the native and 6.4e-12 to 3.4e-10 from JICO on those cells. Before Methods 1.7.0 the role fitted (X'X)^(-tau) X'y followed by SIMPLS, which matches JICO only at tau = 0 (PLS) and tau = 1 (OLS); the earlier tau = 0.5 agreement compared JICO's auxiliary output a, not its continuum weights C."
    },
-   "secondaries": [
-    {
-     "id": "r-jico",
-     "language": "R",
-     "implementation": "JICO::continuum",
-     "match": [],
-     "evidence": "registry",
-     "status": "equivalent-on-domain",
-     "draws": "deterministic",
-     "domain": "tau = 0.5 with gamma = 1 and lambda = 0 (max abs difference 3e-14 for one to three components).",
-     "divergence": "JICO's weights are S^(-1/2)(gamma rho I + (1 - gamma) S)^(-1) s, the native S^(-tau) s: they coincide at tau = 0.5 only and no gamma reproduces another tau (0.007 to 0.25 apart).",
-     "note": "JICO returns latent weights only: the response is regressed on the latent scores by least squares. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
-    }
-   ]
+   "secondaries": []
   },
   "models.regularized.ridge": {
    "stochastic": false,

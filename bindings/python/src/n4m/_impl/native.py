@@ -8873,7 +8873,12 @@ def continuum_regression(
     tau: float = 0.5,
     n_components: int = 2,
 ) -> dict[str, np.ndarray | float]:
-    """Fit canonical Stone-Brooks continuum regression, returning MethodResult."""
+    """Fit the fractional-power continuum family (ABI 1.0 symbol), returning MethodResult.
+
+    The first weight is (X'X)^-tau X'y and SIMPLS continues on that cross-product:
+    tau = 0 is PLS and tau = 1 OLS; for 0 < tau < 1 this is not the Stone-Brooks
+    continuum, which is the ``n4m.roles.ContinuumRegression`` role (parameter alpha).
+    """
     return _fit_method_result(
         "n4m_estimators_continuum_regression_fit",
         X,

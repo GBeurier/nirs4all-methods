@@ -136,14 +136,29 @@ struct WeightedPlsResult {
     double ridge_lambda,
     WeightedPlsResult& out);
 
-// Continuum regression: tau in [0, 1] interpolates between PCR (tau=0),
-// PLS (tau=0.5) and OLS (tau=1).
+// Fractional-power continuum family (ABI 1.0 symbol): the first direction
+// is (X'X)^-tau X'y and SIMPLS continues on that cross-product; tau = 0 is
+// PLS and tau = 1 OLS. Not the Stone-Brooks continuum for 0 < tau < 1.
 [[nodiscard]] n4m_status_t fit_continuum_regression(
     Context& ctx,
     const Config& cfg,
     const n4m_matrix_view_t& X,
     const n4m_matrix_view_t& Y,
     double tau,
+    WeightedPlsResult& out);
+
+// Stone and Brooks (1990) continuum regression with continuum parameter
+// alpha in [0, 1) (0 = OLS, 1/2 = PLS, -> 1 = PCR), each response column
+// fitted on its own: component k maximises (w'X'y)^2 (w'X'Xw)^(gamma - 1),
+// gamma = alpha / (1 - alpha), over unit w with X w orthogonal to the earlier
+// scores, solved as JICO::continuum (lambda = 0) does in the eigenbasis of
+// X'X; coefficients are the least-squares fit of y on the scores.
+[[nodiscard]] n4m_status_t fit_continuum_regression_stone_brooks(
+    Context& ctx,
+    const Config& cfg,
+    const n4m_matrix_view_t& X,
+    const n4m_matrix_view_t& Y,
+    double alpha,
     WeightedPlsResult& out);
 
 // ---- §13 classifier / GLM heads ----------------------------------------

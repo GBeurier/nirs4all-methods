@@ -281,6 +281,7 @@ n4m_status_t n4m_estimator_selected_indices(const n4m_estimator_t* est, int64_t*
 n4m_status_t n4m_estimator_transform(n4m_context_t* ctx, const n4m_estimator_t* est, const n4m_matrix_view_t* X, n4m_matrix_view_t* out);
 n4m_status_t n4m_estimator_transform_cols(const n4m_estimator_t* est, int64_t* out);
 n4m_status_t n4m_estimators_continuum_regression_fit( n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_matrix_view_t* X, const n4m_matrix_view_t* Y, double tau, n4m_method_result_t** out_result);
+n4m_status_t n4m_estimators_continuum_regression_fit_v2( n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_matrix_view_t* X, const n4m_matrix_view_t* Y, double alpha, n4m_method_result_t** out_result);
 n4m_status_t n4m_estimators_cppls_fit( n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_matrix_view_t* X, const n4m_matrix_view_t* Y, double gamma, n4m_method_result_t** out_result);
 n4m_status_t n4m_estimators_ecr_fit( n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_matrix_view_t* X, const n4m_matrix_view_t* Y, double alpha, n4m_method_result_t** out_result);
 n4m_status_t n4m_estimators_fused_sparse_pls_fit( n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_matrix_view_t* X, const n4m_matrix_view_t* Y, double l1_lambda, double fusion_lambda, n4m_method_result_t** out_result);

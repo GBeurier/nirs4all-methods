@@ -152,18 +152,16 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
         _src("cpp/src/core/extra_pls.cpp"),
     ),
     "continuum_regression": (
-        "Exploring the continuum between covariance-driven PLS and inverse-covariance/OLS-like directions.",
-        r"`tau` is in $[0,1]$ and X and Y are centred but not scaled, so the result depends on the units of the columns. The number of components is capped at $\min(n-1,p)$. "
-        r"For $0<\tau<1$ the first direction $\mathbf S^{-\tau}\mathbf s$ is the definition of this estimator: the independent `JICO` implementation reproduces it only at $\tau=0.5$ (see below), and the correspondence between $\tau$ and the parameter $\alpha$ of Stone and Brooks (1990) is not established here. "
-        r"At the end points the first direction is the PLS weight ($\tau=0$) and the OLS direction ($\tau=1$), which belong to the Stone-Brooks spectrum." "\n\n"
-        r"Reference implementations and parity. Primary reference: the in-repository NumPy `numpy_reference.ContinuumRegression` (the same definition: first weight $(\mathbf X^\top\mathbf X)^{-\tau}\mathbf X^\top\mathbf y$ from the centred-X decomposition, then SIMPLS deflation of the modified cross-product). It is an analytical control composed from primitives, not an independent package. "
-        r"The anchored campaign compared it with the SDK results in 8 scopes, all within the budget $|a-b|\le10^{-12}+10^{-10}|b|$, with a largest difference of 3.5e-14. "
-        r"No Stone-Brooks implementation other than `JICO::continuum` was found on CRAN or PyPI. "
-        r"Secondary reference: R `JICO::continuum` 0.1 (Wang, CRAN; Wang et al. 2024), status equivalent on a domain. "
-        r"JICO returns latent weights only, so the response is regressed on its latent scores by least squares. At $\tau=0.5$ with `gam = 1` and `lambda = 0` (6 cells, 45 rows, 8 columns, 15 held-out rows, 1 to 3 components) the predictions agree to 2.7e-14 absolute and 4.2e-13 relative. "
-        r"JICO's weights are $\mathbf S^{-1/2}(\gamma\rho\mathbf I+(1-\gamma)\mathbf S)^{-1}\mathbf s$ against the native $\mathbf S^{-\tau}\mathbf s$, so the two coincide at $\tau=0.5$ only: at $\tau=0.25$ and $\tau=1$ (12 cells, compared at `gam` 1 and 0.5) the predictions differ by 0.007 to 0.25 absolute, and a scan over `gam` on the same fixture did not reproduce either $\tau$. "
-        r"JICO's own help page labels `gam = 0` as OLS, 0.5 as PLS and `gam` of $10^{10}$ or more as PCR. "
-        r"Open decision: whether the $\mathbf S^{-\tau}$ family is the Stone-Brooks continuum is not settled; the primary was not swapped. "
+        "Exploring the continuum between ordinary least squares, PLS and principal components regression with one criterion.",
+        r"X and Y are centred but not scaled, so the result depends on the units of the columns. `alpha` is in $[0,1)$; $\alpha=1$ (PCR) is refused, and values close to 1 approach PCR with a slowly growing number of Newton steps. "
+        r"Each response column is fitted on its own, as in the univariate criterion of Stone and Brooks. Fewer than `n_components` components are returned when the criterion has no further direction (for example at $\alpha=0$, where the first component already gives the OLS fit). "
+        r"$\alpha$ and the number of components must be chosen inside the training folds." "\n\n"
+        r"Reference implementations and parity. Primary reference: R `JICO::continuum` 0.1 (Wang, CRAN; the continuum-regression solver of Wang et al. 2024) with `lambda = 0` and `gam` $=\alpha/(1-\alpha)$, whose weights `C` are regressed by the package's own `C2beta`. "
+        r"With 45 calibration rows, 8 columns, 15 held-out rows, $\alpha\in\{0,0.1,0.25,0.4,0.5,0.6,0.75,0.9\}$ and 1 to 4 components (96 cells, three seeds), 93 cells are within atol 1e-12 + rtol 1e-10 and three are outside, by 6.4e-12 to 3.4e-10 (worst budget ratio 25). "
+        r"JICO solves the fixed point $\rho=\mathbf z^\top\mathbf E\mathbf z$ with `nleqslv` (Newton, default tolerances $10^{-8}$), the native to rounding: a 50-digit `mpmath` replay of the same algorithm is 2e-15 to 5e-15 from the native and 6.4e-12 to 3.4e-10 from JICO on those cells, so they are a justified Warning (JICO's root tolerance), not a native difference. "
+        r"Checks of the continuum: $\alpha=0.5$ gives PLS (SIMPLS on centred data) and $\alpha=0$ with one component OLS within 1e-10, and $\alpha=0.999999$ is within 1e-3 of PCR (test `test_continuum_regression_spans_ols_pls_and_pcr`). "
+        r"Before Methods 1.7.0 the role fitted the family $(\mathbf X^\top\mathbf X)^{-\tau}\mathbf X^\top\mathbf y$ followed by SIMPLS, which is not the Stone-Brooks criterion for $0<\tau<1$ (it matched JICO only at $\tau=0$, PLS, and $\tau=1$, OLS; the earlier $\tau=0.5$ agreement compared JICO's auxiliary output `a`, which JICO itself does not use). "
+        r"That family remains the ABI 1.0 `n4m_estimators_continuum_regression_fit` and the direct Python `continuum_regression(X, y, tau=...)` entry points; the role `ContinuumRegression` is the Stone-Brooks method. "
         r"Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.regularized.continuum_regression`.",
         _src("cpp/src/core/extra_pls.cpp"),
     ),
@@ -682,20 +680,23 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                               '(`lv_rule`). The selection is the subset of the first minimum '
                               'RMSECV over the runs.'},
  'continuum_regression': {'implementation': (
-                              r"`n4m_estimators_continuum_regression_fit` (role regressor, state "
-                              r"`n4mm`). Parameters: `n_components` (default 2) and `tau` (default "
-                              r"0.5, in $[0,1]$). X and Y are centred and not scaled. The estimator "
-                              r"role selects the SIMPLS solver, which is the eigensystem path "
-                              r"described above: a cyclic Jacobi decomposition of $\mathbf X^\top\mathbf X$ "
-                              r"(of $\mathbf X\mathbf X^\top$ when $p>n$; at most 64 sweeps, tolerance "
-                              r"$10^{-14}$, `N4M_ERR_CONVERGENCE_FAILED` if it does not converge), "
-                              r"eigenvalues below $10^{-14}\max(\lambda_{\max},1)$ dropped, then the "
-                              r"SIMPLS recursion on the modified cross-product. The C function also has "
-                              r"an opt-in NIPALS solver that divides each centred column by its standard "
-                              r"deviation to the power $\tau$, runs plain SIMPLS and rescales the "
-                              r"coefficients; its source comment states that it is a different, "
-                              r"non-canonical interpolation. The estimator role does not expose it and "
-                              r"no reference covers it."),
+                              r"`n4m_estimators_continuum_regression_fit_v2` (ABI 2.29; role "
+                              r"regressor `ContinuumRegression`, state `n4mm`). Parameters: "
+                              r"`n_components` (default 2) and `alpha` (default 0.5, in $[0,1)$). "
+                              r"X and Y are centred and not scaled. The SVD of the centred X is the "
+                              r"one-sided Jacobi SVD; singular values above "
+                              r"$\max(n,p)\,\varepsilon\,\sigma_{\max}$ are kept (the rank rule of "
+                              r"`Matrix::rankMatrix` used by JICO). Each fixed point is solved by "
+                              r"Newton steps with a forward-difference slope from the previous root "
+                              r"(the largest eigenvalue for the first component), as JICO's "
+                              r"`nleqslv(method = \"Newton\")`, until the step is below "
+                              r"$10^{-14}\rho$ (at most 150 steps; `N4M_ERR_CONVERGENCE_FAILED` "
+                              r"otherwise). The ABI 1.0 `n4m_estimators_continuum_regression_fit` "
+                              r"(parameter `tau`, used by the direct Python and R entry points) keeps "
+                              r"the earlier fractional-power family: first weight "
+                              r"$(\mathbf X^\top\mathbf X)^{-\tau}\mathbf X^\top\mathbf y$, then SIMPLS on "
+                              r"that cross-product; $\tau=0$ is PLS and $\tau=1$ OLS, and for "
+                              r"$0<\tau<1$ it is not a Stone-Brooks solution."),
                           'paper': (
                               r"Stone, M. & Brooks, R. J. (1990). *Continuum regression: "
                               r"cross-validated sequentially constructed prediction embracing "
@@ -703,44 +704,43 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                               r"components regression*. Journal of the Royal Statistical Society: "
                               r"Series B 52(2), 237--258. DOI "
                               r"[10.1111/j.2517-6161.1990.tb01786.x](https://doi.org/10.1111/j.2517-6161.1990.tb01786.x). "
-                              r"In that paper one objective criterion, indexed by a parameter "
-                              r"$\alpha\in[0,1]$, places ordinary least squares and principal "
-                              r"components regression at opposite ends of a continuous spectrum with "
-                              r"partial least squares in between. The family implemented here is "
-                              r"indexed by $\tau\in[0,1]$ through the weight "
-                              r"$(\mathbf X^\top\mathbf X)^{-\tau}\mathbf X^\top\mathbf y$; its "
-                              r"relation to that criterion is stated under Limits and validation." "\n\n"
-                              r"Comparison package: Wang, P., Wang, H., Li, Q., Shen, D. & Liu, Y. "
+                              r"One objective criterion, indexed by $\alpha\in[0,1]$, places "
+                              r"ordinary least squares ($\alpha=0$) and principal components "
+                              r"regression ($\alpha=1$) at the ends of a continuous spectrum with "
+                              r"partial least squares at $\alpha=1/2$." "\n\n"
+                              r"Reference package: Wang, P., Wang, H., Li, Q., Shen, D. & Liu, Y. "
                               r"(2024). *Joint and individual component regression*. Journal of "
                               r"Computational and Graphical Statistics 33(3), 763--773. DOI "
                               r"[10.1080/10618600.2023.2284227](https://doi.org/10.1080/10618600.2023.2284227). "
-                              r"It uses continuum regression to estimate latent scores; its R package "
-                              r"`JICO` 0.1 (Wang, 2025, "
+                              r"Its R package `JICO` 0.1 (Wang, 2025, "
                               r"[CRAN](https://CRAN.R-project.org/package=JICO)) exports the "
-                              r"function `continuum`."),
+                              r"continuum-regression solver `continuum` with the parameter "
+                              r"$\gamma=\alpha/(1-\alpha)$ (its help page calls `gam = 0.5` PLS; "
+                              r"in its code PLS is `gam = 1`). The article records were checked "
+                              r"against Crossref."),
                           'principle': (
-                              r"Centre $\mathbf X$ and $\mathbf Y$ and write "
-                              r"$\mathbf S=\mathbf X^\top\mathbf X=\mathbf V\boldsymbol\Lambda\mathbf V^\top$ "
-                              r"and $\mathbf s=\mathbf X^\top\mathbf Y$ ($p\times q$). The modified "
-                              r"cross-product is $\mathbf S^{-\tau}\mathbf s=\mathbf V\boldsymbol\Lambda^{-\tau}\mathbf V^\top\mathbf s$, "
-                              r"computed on the eigenvalues above the rank cut (a pseudo-inverse "
-                              r"power; the dual decomposition of $\mathbf X\mathbf X^\top$ is used "
-                              r"when $p>n$). For one response the first weight is "
-                              r"$\mathbf w_1\propto\mathbf S^{-\tau}\mathbf s$: $\tau=0$ gives the PLS "
-                              r"weight $\mathbf s$ and $\tau=1$ the OLS direction "
-                              r"$\mathbf S^{-1}\mathbf s$ on full-rank data. The power $-\tau$ is "
-                              r"applied once, to the undeflated cross-product. Components are then "
-                              r"extracted by the SIMPLS recursion on that matrix: dominant left "
-                              r"singular direction $\mathbf w$ of the current matrix (power "
-                              r"iteration), score $\mathbf t=\mathbf X\mathbf w$ normalized, loading "
-                              r"$\mathbf p=\mathbf X^\top\mathbf t$, Gram-Schmidt basis $\mathbf v$ of "
-                              r"the loadings, and deflation of the matrix by "
-                              r"$\mathbf v\mathbf v^\top$. The coefficients are "
-                              r"$\mathbf R\,\mathrm{diag}(\mathbf b)\,\mathbf Q^\top$ with "
-                              r"$\mathbf R=\mathbf W(\mathbf P^\top\mathbf W)^{-1}$. The range "
-                              r"$\tau\in[0,1]$ covers the PLS-to-OLS part of the continuum; the "
-                              r"principal-components end is not reachable."),
-                          'title': 'Continuum regression (fractional covariance power family)'},
+                              r"Centre $\mathbf X$ and $\mathbf y$. Component $k$ maximises the "
+                              r"Stone-Brooks criterion $(\mathbf w^\top\mathbf X^\top\mathbf y)^2"
+                              r"(\mathbf w^\top\mathbf X^\top\mathbf X\mathbf w)^{\gamma-1}$, "
+                              r"$\gamma=\alpha/(1-\alpha)$, over unit $\mathbf w$ whose score "
+                              r"$\mathbf X\mathbf w$ is orthogonal to the earlier scores. With "
+                              r"$\mathbf X=\mathbf U\mathbf D\mathbf V^\top$, "
+                              r"$\mathbf E=\mathbf D^2$ and $\mathbf d=\mathbf V^\top\mathbf X^\top\mathbf y$, "
+                              r"the solution in the eigenbasis is "
+                              r"$\mathbf z\propto\mathbf M\mathbf d$ with "
+                              r"$\mathbf A=\gamma\rho\mathbf I+(1-\gamma)\mathbf E$, "
+                              r"$\mathbf B=\mathbf E\mathbf Z_{\text{prev}}$ and "
+                              r"$\mathbf M=\mathbf A^{-1}-\mathbf A^{-1}\mathbf B(\mathbf B^\top"
+                              r"\mathbf A^{-1}\mathbf B)^{-1}\mathbf B^\top\mathbf A^{-1}$, where "
+                              r"$\rho$ solves the fixed point $\rho=\mathbf z^\top\mathbf E\mathbf z$ "
+                              r"(the ridge-path form of Sundberg; JICO `continuum` with "
+                              r"`lambda = 0`). The weights are $\mathbf C=\mathbf V\mathbf Z$ and "
+                              r"the coefficients the least-squares fit of $\mathbf y$ on the scores, "
+                              r"$\boldsymbol\beta=\mathbf C(\mathbf C^\top\mathbf X^\top\mathbf X"
+                              r"\mathbf C)^{-1}\mathbf C^\top\mathbf X^\top\mathbf y$ (JICO `C2beta`). "
+                              r"$\alpha=0$ gives OLS, $\alpha=1/2$ PLS and $\alpha\to1$ PCR. Each "
+                              r"response column is fitted on its own."),
+                          'title': 'Continuum regression (Stone and Brooks 1990)'},
  'cppls': {'implementation': 'The default Canonical Powered PLS path records gamma but does not '
                              'currently use it in component extraction. Only the explicitly '
                              'selected legacy SIMPLS branch applies gamma as a '
@@ -2081,9 +2081,8 @@ SCIENTIFIC_CONTENT = _build_content()
 
 REGISTRY_NOTES = {
     "continuum_regression": (
-        "The native weight family (X'X)^(-tau) X'y is defined by the C++ implementation. "
-        "The in-repository NumPy calculation is an analytical control with the same definition. "
-        "R `JICO::continuum` is an external comparison that coincides with it only at tau = 0.5 (gamma = 1)."
+        "The role ContinuumRegression(alpha) fits the Stone-Brooks (1990) continuum (alpha = 0 OLS, 0.5 PLS, towards 1 PCR) as JICO::continuum does. "
+        "The direct entry point continuum_regression(tau) keeps the earlier fractional-power family (X'X)^(-tau) X'y with SIMPLS."
     ),
     "group_sparse_pls": (
         "The native shrinkage is applied to the coefficients of a finished SIMPLS fit. "

@@ -117,8 +117,10 @@ N4M_API n4m_status_t n4m_estimators_ridge_pls_fit(
     double ridge_lambda,
     n4m_method_result_t** out_result);
 
-/* Continuum regression (§26). tau in [0, 1] interpolates between PLS
- * (tau=0) and a whitened-X / OLS-like flavour (tau=1). The result contains:
+/* Fractional-power continuum family (§26). The first direction is
+ * (X'X)^-tau X'y and SIMPLS continues on that cross-product: tau = 0 is PLS
+ * and tau = 1 OLS; for 0 < tau < 1 this is not the Stone-Brooks continuum
+ * (see n4m_estimators_continuum_regression_fit_v2). The result contains:
  *   "coefficients", "predictions", "x_mean", "y_mean"
  *   scalar "rmse", scalar "tau"
  */
@@ -128,6 +130,25 @@ N4M_API n4m_status_t n4m_estimators_continuum_regression_fit(
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
     double tau,
+    n4m_method_result_t** out_result);
+
+/* Continuum regression of Stone and Brooks (1990), ABI 2.29. alpha in
+ * [0, 1) is the continuum parameter: 0 = OLS, 0.5 = PLS, towards 1 = PCR.
+ * Component k maximises (w'X'y)^2 (w'X'Xw)^(alpha / (1 - alpha) - 1) over
+ * unit w with X w orthogonal to the earlier scores, solved in the
+ * eigenbasis of the centred X'X as JICO::continuum (lambda = 0); each
+ * response column is fitted on its own, and the coefficients are the
+ * least-squares fit of the response on its cfg n_components scores (fewer
+ * when the criterion has no further direction). The result contains:
+ *   "coefficients", "predictions", "x_mean", "y_mean"
+ *   scalar "rmse", scalar "alpha"
+ */
+N4M_API n4m_status_t n4m_estimators_continuum_regression_fit_v2(
+    n4m_context_t* ctx,
+    const n4m_config_t* cfg,
+    const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y,
+    double alpha,
     n4m_method_result_t** out_result);
 
 /* Direct (closed-form) multi-output Ridge regression — genuine

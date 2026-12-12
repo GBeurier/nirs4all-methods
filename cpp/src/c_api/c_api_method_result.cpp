@@ -1809,6 +1809,41 @@ N4M_API n4m_status_t n4m_estimators_continuum_regression_fit(
     }
 }
 
+N4M_API n4m_status_t n4m_estimators_continuum_regression_fit_v2(
+    n4m_context_t* ctx,
+    const n4m_config_t* cfg,
+    const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y,
+    double alpha,
+    n4m_method_result_t** out_result) {
+    if (out_result == nullptr) return N4M_ERR_NULL_POINTER;
+    *out_result = nullptr;
+    if (ctx == nullptr || cfg == nullptr || X == nullptr || Y == nullptr) {
+        set_error(ctx, "null pointer in n4m_estimators_continuum_regression_fit_v2");
+        return N4M_ERR_NULL_POINTER;
+    }
+    try {
+        ::n4m::core::WeightedPlsResult res;
+        const n4m_status_t status = ::n4m::core::fit_continuum_regression_stone_brooks(
+            *as_core(ctx), *as_core(cfg), *X, *Y, alpha, res);
+        if (status != N4M_OK) return status;
+
+        auto handle = std::make_unique<n4m_method_result_s>();
+        pack_weighted_result(*handle, res, *X, *Y);
+        handle->set_scalar("alpha", alpha);
+        handle->set_scalar("affine_predictor", 1.0);
+
+        *out_result = handle.release();
+        return N4M_OK;
+    } catch (const std::bad_alloc&) {
+        set_error(ctx, "out of memory in n4m_estimators_continuum_regression_fit_v2");
+        return N4M_ERR_OUT_OF_MEMORY;
+    } catch (...) {
+        set_error(ctx, "internal error in n4m_estimators_continuum_regression_fit_v2");
+        return N4M_ERR_INTERNAL;
+    }
+}
+
 N4M_API n4m_status_t n4m_estimators_ridge_fit(
     n4m_context_t* ctx,
     const n4m_config_t* cfg,

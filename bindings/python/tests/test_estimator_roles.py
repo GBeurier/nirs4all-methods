@@ -237,7 +237,6 @@ REFERENCES = [
     (roles.CPPLS, lambda X, y, t: native.cppls(X, y)),
     (roles.RobustPLS, lambda X, y, t: native.robust_pls(X, y)),
     (roles.RidgePLS, lambda X, y, t: native.ridge_pls(X, y)),
-    (roles.ContinuumRegression, lambda X, y, t: native.continuum_regression(X, y)),
     (roles.ECR, lambda X, y, t: native.ecr(X, y)),
     (roles.Ridge, lambda X, y, t: native.ridge(X, y)),
     (roles.DIPLS, lambda X, y, t: native.di_pls(X, y, X_target=t)),
@@ -252,6 +251,27 @@ def test_matches_n4m_reference(cls, reference, data):
     est = cls().fit(X, y, **fit_kwargs(cls, X_target))
     expected = affine_reference(reference(X, y, X_target), X_test)
     np.testing.assert_allclose(est.predict(X_test), expected, rtol=1e-10, atol=1e-10)
+
+
+def test_continuum_regression_spans_ols_pls_and_pcr(data):
+    """Stone-Brooks alpha = 0 is OLS, 1/2 is PLS, and alpha -> 1 tends to PCR."""
+    X, y, X_test, _, _ = data
+    k = 2
+    pls = roles.PLSRegression(n_components=k, scale_x=False, scale_y=False).fit(X, y).predict(X_test)
+    np.testing.assert_allclose(
+        roles.ContinuumRegression(n_components=k, alpha=0.5).fit(X, y).predict(X_test),
+        pls, rtol=1e-10, atol=1e-10,
+    )
+    ols = np.linalg.lstsq(np.c_[np.ones(len(X)), X], y, rcond=None)[0]
+    np.testing.assert_allclose(
+        roles.ContinuumRegression(n_components=1, alpha=0.0).fit(X, y).predict(X_test),
+        np.c_[np.ones(len(X_test)), X_test] @ ols, rtol=1e-10, atol=1e-10,
+    )
+    pcr = roles.PCR(n_components=k, scale_x=False).fit(X, y).predict(X_test)
+    near_pcr = roles.ContinuumRegression(n_components=k, alpha=0.999999).fit(X, y).predict(X_test)
+    np.testing.assert_allclose(near_pcr, pcr, rtol=1e-3, atol=1e-3)
+    with pytest.raises(N4MError):
+        roles.ContinuumRegression(alpha=1.0).fit(X, y)
 
 
 def test_pcr_matches_n4m_reference(data):

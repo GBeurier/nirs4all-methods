@@ -433,17 +433,12 @@ std::unique_ptr<Adapter> make_affine_ridge_pls(const MethodSpec&) {
     });
 }
 
-// SIMPLS selects the canonical Stone-Brooks continuum (NIPALS keeps the
-// legacy rescaling), as the n4m Python reference does.
+// Stone-Brooks continuum regression with continuum parameter alpha.
 std::unique_ptr<Adapter> make_affine_continuum_regression(const MethodSpec&) {
-    return affine(
-        [](auto ctx, auto cfg, const Params& p, const FitInputs& in, auto out) {
-            return n4m_estimators_continuum_regression_fit(ctx, cfg, in.X, in.Y,
-                                                           p.get_double("tau"), out);
-        },
-        [](const Params&, n4m_config_t* cfg) {
-            return n4m_config_set_solver(cfg, N4M_SOLVER_SIMPLS);
-        });
+    return affine([](auto ctx, auto cfg, const Params& p, const FitInputs& in, auto out) {
+        return n4m_estimators_continuum_regression_fit_v2(ctx, cfg, in.X, in.Y,
+                                                          p.get_double("alpha"), out);
+    });
 }
 
 std::unique_ptr<Adapter> make_affine_ridge(const MethodSpec&) {

@@ -51,15 +51,14 @@ if (p$kind == "lwpls") {
                package_versions("spls"))
 } else if (p$kind == "jico") {
   suppressMessages(library(JICO))
-  # JICO::continuum returns the latent weights, not a regression: the response is regressed on
-  # the latent scores (ordinary least squares with an intercept), as the package documents.
+  # JICO::continuum returns the continuum-regression weights C (Stone and Brooks, gam = alpha /
+  # (1 - alpha)); the package's own C2beta regresses the response on the scores X C.
   Y <- matrix(as.numeric(job$arrays$y), ncol = 1L)
   x_mean <- colMeans(X); y_mean <- mean(Y)
   Xc <- sweep(X, 2L, x_mean); Yc <- Y - y_mean
   fit <- JICO::continuum(Xc, Yc, lambda = 0, gam = p$gam, om = as.integer(p$om), verbose = FALSE)
-  scores <- Xc %*% fit$a
-  coefficients <- solve(crossprod(scores), crossprod(scores, Yc))
-  prediction <- sweep(Xt, 2L, x_mean) %*% fit$a %*% coefficients + y_mean
+  beta <- JICO:::C2beta(Xc, Yc, fit$C, lambda = 0)$beta
+  prediction <- sweep(Xt, 2L, x_mean) %*% beta + y_mean
   write_result(job$dir, list(predictions = as.numeric(prediction)),
                package_versions("JICO"))
 } else stop("unknown kind")

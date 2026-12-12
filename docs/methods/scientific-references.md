@@ -12,16 +12,16 @@ This generated index covers the scientific records rendered in the method pages.
 - `catalog/methods/selection.interval_select.yaml` — SHA-256 `7208f4a6a491b1f11158b3ae4c634a05226980f444023c6a2d742471c62afed2`
 - `catalog/methods/selection.shaving.yaml` — SHA-256 `4ac10b8e8874bfedd892790ffdf84558690dae5506a31acc88442b42706431c6`
 - `catalog/methods/selection.sipls.yaml` — SHA-256 `c5b8007a69b628b3aee4e0bdb0c920654ce3596cd784451196593bd1e1cbb940`
-- `catalog/methods/selection.spa.yaml` — SHA-256 `61fa62cfc6b2e5b8b144dc4aee0ac795d878014ef70823764e5319316921b1eb`
+- `catalog/methods/selection.spa.yaml` — SHA-256 `749be0876c12340becc47cb974ba0d62c21b1f4b55dd0309fca714e7ee44f378`
 - `catalog/methods/selection.t2.yaml` — SHA-256 `1db38791c05a26c8d976087e4a8b6bfeee1d7d14da438f408a82decef22f15f9`
 - `catalog/methods/selection.variable_select.yaml` — SHA-256 `47d5a5d0b84a06a0118c6917efc58285fcb32d0caed270c22208c08765415ab1`
-- `catalog/methods/selection.vip_spa.yaml` — SHA-256 `bdd252981f109e9c1ac15b031e9e684b5a500bac391165c27be59ec3db4c2c28`
+- `catalog/methods/selection.vip_spa.yaml` — SHA-256 `e5c9b686725f390bab2b290814a187bd896dc7af2122b62dc1edb44a8b878df3`
 - `catalog/methods/selection.wvc.yaml` — SHA-256 `9887870ba6caf356dff5f5af8dcbabae00810482787d37777ad1b085dbdb1758`
 - `catalog/methods/selection.wvc_threshold.yaml` — SHA-256 `741af583b083175a6cc321d502598c13e6583fb6c58a581e047d774e281b6e01`
 - `docs/_extras/methods_bibliography.py` — SHA-256 `9b39fe123d072fa871cb446b98caec599d678cd1c3dec7f660aa198243fe20ae`
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `8c2ce9253e62dfc5968dc961dd2bc3fc9fd532ace3c9333d3c7032a2c3029dff`
-- `docs/_extras/scientific_legacy.py` — SHA-256 `59680061a15379815d01bdd776d2edccb68cbed1b0ab6f623659fcc40b9ced31`
+- `docs/_extras/scientific_legacy.py` — SHA-256 `574acbcf6a1d4ed1b8a632c7511b29c463719138393b1efd2ae67e246e49e73d`
 - `docs/_extras/scientific_remaining.py` — SHA-256 `718d0eb1a55be8de47710ffcac3ee45272d7553c5fa1a38969a3a6242de3173f`
 
 ## References by documentation page
@@ -430,11 +430,11 @@ Li, H., Liang, Y., Xu, Q. & Cao, D. (2009). *Key wavelengths screening using com
 
 **Provenance:** Current implementation: [cpp/src/core/cars_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/cars_selection.cpp).
 
-### [`continuum_regression`](continuum_regression.md) — Continuum regression (fractional covariance power family)
+### [`continuum_regression`](continuum_regression.md) — Continuum regression (Stone and Brooks 1990)
 
-Stone, M. & Brooks, R. J. (1990). *Continuum regression: cross-validated sequentially constructed prediction embracing ordinary least squares, partial least squares and principal components regression*. Journal of the Royal Statistical Society: Series B 52(2), 237--258. DOI [10.1111/j.2517-6161.1990.tb01786.x](https://doi.org/10.1111/j.2517-6161.1990.tb01786.x). In that paper one objective criterion, indexed by a parameter $\alpha\in[0,1]$, places ordinary least squares and principal components regression at opposite ends of a continuous spectrum with partial least squares in between. The family implemented here is indexed by $\tau\in[0,1]$ through the weight $(\mathbf X^\top\mathbf X)^{-\tau}\mathbf X^\top\mathbf y$; its relation to that criterion is stated under Limits and validation.
+Stone, M. & Brooks, R. J. (1990). *Continuum regression: cross-validated sequentially constructed prediction embracing ordinary least squares, partial least squares and principal components regression*. Journal of the Royal Statistical Society: Series B 52(2), 237--258. DOI [10.1111/j.2517-6161.1990.tb01786.x](https://doi.org/10.1111/j.2517-6161.1990.tb01786.x). One objective criterion, indexed by $\alpha\in[0,1]$, places ordinary least squares ($\alpha=0$) and principal components regression ($\alpha=1$) at the ends of a continuous spectrum with partial least squares at $\alpha=1/2$.
 
-Comparison package: Wang, P., Wang, H., Li, Q., Shen, D. & Liu, Y. (2024). *Joint and individual component regression*. Journal of Computational and Graphical Statistics 33(3), 763--773. DOI [10.1080/10618600.2023.2284227](https://doi.org/10.1080/10618600.2023.2284227). It uses continuum regression to estimate latent scores; its R package `JICO` 0.1 (Wang, 2025, [CRAN](https://CRAN.R-project.org/package=JICO)) exports the function `continuum`.
+Reference package: Wang, P., Wang, H., Li, Q., Shen, D. & Liu, Y. (2024). *Joint and individual component regression*. Journal of Computational and Graphical Statistics 33(3), 763--773. DOI [10.1080/10618600.2023.2284227](https://doi.org/10.1080/10618600.2023.2284227). Its R package `JICO` 0.1 (Wang, 2025, [CRAN](https://CRAN.R-project.org/package=JICO)) exports the continuum-regression solver `continuum` with the parameter $\gamma=\alpha/(1-\alpha)$ (its help page calls `gam = 0.5` PLS; in its code PLS is `gam = 1`). The article records were checked against Crossref.
 
 **Provenance:** Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
@@ -1468,6 +1468,10 @@ Næs, T., Tomic, O., Mevik, B.-H. & Martens, H. (2011). *Path modelling by seque
 
 Araújo, M. C. U., Saldanha, T. C. B., Galvão, R. K. H., Yoneyama, T., Chame, H. C. & Visani, V. (2001). *The successive projections algorithm for variable selection in spectroscopic multicomponent analysis*. Chemometrics and Intelligent Laboratory Systems 57(2), 65–73. DOI [10.1016/S0169-7439(01)00119-8](https://doi.org/10.1016/S0169-7439(01)00119-8).
 
+Galvão, R. K. H., Araújo, M. C. U., Fragoso, W. D., Silva, E. C., José, G. E., Soares, S. F. C. & Paiva, H. M. (2008). *A variable elimination method to improve the parsimony of MLR models using the successive projections algorithm*. Chemometrics and Intelligent Laboratory Systems 92(1), 83–91. DOI [10.1016/j.chemolab.2007.12.004](https://doi.org/10.1016/j.chemolab.2007.12.004).
+
+Paiva, H. M., Soares, S. F. C., Galvão, R. K. H. & Araújo, M. C. U. (2012). *A graphical user interface for variable selection employing the Successive Projections Algorithm*. Chemometrics and Intelligent Laboratory Systems 118, 260–266. DOI [10.1016/j.chemolab.2012.05.014](https://doi.org/10.1016/j.chemolab.2012.05.014).
+
 **Provenance:** Current implementation: [cpp/src/core/spa_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/spa_selection.cpp).
 
 ### [`sparse_pls_da`](sparse_pls_da.md) — Sparse PLS-DA (spls::splsda sparse PLS on dummy-coded classes)
@@ -1649,6 +1653,8 @@ Rajalahti, T., Arneberg, R., Berven, F. S., Myhr, K. M., Ulvik, R. J. & Kvalheim
 Wold, S., Sjöström, M. & Eriksson, L. (2001). *PLS-regression: a basic tool of chemometrics*. Chemometrics and Intelligent Laboratory Systems 58(2), 109–130. DOI [10.1016/s0169-7439(01)00155-1](https://doi.org/10.1016/s0169-7439(01)00155-1).
 
 Araújo, M. C. U., Saldanha, T. C. B., Galvão, R. K. H., Yoneyama, T., Chame, H. C. & Visani, V. (2001). *The successive projections algorithm for variable selection in spectroscopic multicomponent analysis*. Chemometrics and Intelligent Laboratory Systems 57(2), 65–73. DOI [10.1016/S0169-7439(01)00119-8](https://doi.org/10.1016/S0169-7439(01)00119-8).
+
+Galvão, R. K. H., Araújo, M. C. U., Fragoso, W. D., Silva, E. C., José, G. E., Soares, S. F. C. & Paiva, H. M. (2008). *A variable elimination method to improve the parsimony of MLR models using the successive projections algorithm*. Chemometrics and Intelligent Laboratory Systems 92(1), 83–91. DOI [10.1016/j.chemolab.2007.12.004](https://doi.org/10.1016/j.chemolab.2007.12.004).
 
 **Provenance:** Current implementation: [cpp/src/core/vip_spa_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/vip_spa_selection.cpp).
 

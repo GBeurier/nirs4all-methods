@@ -185,59 +185,40 @@ def _two_class_column(result, classes):
     return result
 
 
-def native_continuum(X, y, Xt, ncomp, tau):
+def native_continuum(X, y, Xt, ncomp, alpha):
     from n4m import roles
 
-    model = roles.ContinuumRegression(n_components=ncomp, tau=tau).fit(X, y)
+    model = roles.ContinuumRegression(n_components=ncomp, alpha=alpha).fit(X, y)
     return {"predictions": np.asarray(model.predict(Xt), dtype=float).ravel()}
 
 
 def continuum_cases():
+    """Stone-Brooks continuum regression against JICO::continuum (gam = alpha / (1 - alpha))."""
     method = "models.regularized.continuum_regression"
-    for seed in (121, 122):
+    for seed in (121, 122, 123):
         X, y, _ = spectra(seed, 60, 8, k=4, noise=0.3)
         X, Xt, y = X[:45], X[45:], y[:45]
-        for tau, gam, domain in (
-            (0.5, 1.0, ""),
-            (
-                0.25,
-                1.0,
-                (
-                    "JICO's weights S^(-1/2)(gamma rho I + (1 - gamma) S)^(-1) s and the native "
-                    "S^(-tau) s coincide at tau = 0.5, gamma = 1 only: no gamma reproduces another "
-                    "tau (best 0.04 to 0.5 apart on this fixture)"
-                ),
-            ),
-            (
-                1.0,
-                0.5,
-                (
-                    "same: no gamma reproduces tau = 1 (the JICO ordinary least squares limit "
-                    "gamma = 0 uses S^(-3/2) s)"
-                ),
-            ),
-        ):
-            for ncomp in (1, 2, 3):
+        for alpha in (0.5, 0.0, 0.1, 0.25, 0.4, 0.6, 0.75, 0.9):
+            gam = alpha / (1.0 - alpha)
+            for ncomp in (1, 2, 3, 4):
                 yield Case(
                     method,
                     "r-jico",
-                    "secondary",
-                    f"R JICO::continuum (lambda = 0, gamma = {gam})",
-                    f"45x8-seed{seed}-tau{tau}-k{ncomp}",
+                    "primary",
+                    f"R JICO::continuum (lambda = 0, gam = {gam:.6g}) and JICO:::C2beta",
+                    f"45x8-seed{seed}-alpha{alpha}-k{ncomp}",
                     lambda X=X, y=y, Xt=Xt, g=gam, k=ncomp: run_r(
                         "sparse_local_refs.R",
                         {"X": X, "y": y, "Xt": Xt},
                         {"kind": "jico", "gam": g, "om": k},
                     ),
-                    lambda X=X, y=y, Xt=Xt, k=ncomp, t=tau: native_continuum(
-                        X, y, Xt, k, t
+                    lambda X=X, y=y, Xt=Xt, k=ncomp, a=alpha: native_continuum(
+                        X, y, Xt, k, a
                     ),
                     {"predictions": "predictions"},
-                    {"n_components": ncomp, "tau": tau},
-                    "n_components=om; lambda=0; gamma=1 at the one shared point tau=0.5 (no "
-                    "other tau has a gamma); latent weights fit$a; the response is regressed on "
-                    "the latent scores by least squares, as JICO returns weights only",
-                    domain_note=domain,
+                    {"n_components": ncomp, "alpha": alpha},
+                    "n_components=om; gam=alpha/(1-alpha); lambda=0; X and y centred by the "
+                    "caller, coefficients from JICO's C2beta on the weights C",
                 )
 
 

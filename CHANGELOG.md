@@ -117,6 +117,17 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
 
 ### Fixed
 
+- Continuum regression (`models.regularized.continuum_regression`): the
+  generic role now fits the Stone and Brooks (1990) continuum with the
+  parameter `alpha` in [0, 1) (0 = OLS, 0.5 = PLS, towards 1 = PCR), solved as
+  JICO::continuum does, through the new `n4m_estimators_continuum_regression_fit_v2`.
+  The previous role fitted (X'X)^(-tau) X'y followed by SIMPLS, which is not
+  the Stone-Brooks criterion for 0 < tau < 1 and could not reach PCR; that
+  family stays on the ABI 1.0 symbol and the direct `continuum_regression(tau)`
+  entry points. Against JICO 0.1, 93 of 96 cells agree within the budget and
+  3 differ by up to 3.4e-10 because of JICO's root tolerance (the native is
+  within 5e-15 of a 50-digit replay). The role parameter `tau` is replaced by
+  `alpha`; N4ME continuum-regression states written before 2.29 are refused.
 - Sparse PLS-DA (`models.sparse.sparse_pls_da`) follows `spls::splsda`: each
   step searches the sparse direction on X1'Yc, with the active columns of X
   projected off the current SIMPLS projection (`select = "simpls"`), instead

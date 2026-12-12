@@ -6,6 +6,7 @@ subcategory: "regularized"
 since_abi: "1.0.0"
 abi_symbols:
   - "n4m_estimators_continuum_regression_fit"
+  - "n4m_estimators_continuum_regression_fit_v2"
 tu:
   - "cpp/src/c_api/c_api_method_result.cpp"
 headers:
@@ -19,14 +20,9 @@ parity:
   fixtures: []
   divergence_id: null
   references:
-    - library: "numpy_reference.ContinuumRegression"
-      version: "in-repository"
-      function: "ContinuumRegression (same weight definition, analytical control)"
-      doi_or_url: "https://doi.org/10.1111/j.2517-6161.1990.tb01786.x"
-      publication_ref: "Stone and Brooks 1990"
     - library: "JICO"
       version: "0.1"
-      function: "continuum (equivalent on the domain tau = 0.5 with gam = 1 and lambda = 0)"
+      function: "continuum (lambda = 0, gam = alpha / (1 - alpha)) with C2beta; primary reference (Warning on 3 of 96 cells: JICO's nleqslv root tolerance)"
       doi_or_url: "https://doi.org/10.1080/10618600.2023.2284227"
       publication_ref: "Wang et al. 2024"
   tolerances: []
@@ -43,9 +39,10 @@ bindings:
 publications:
   - "Stone, M. & Brooks, R. J. (1990). Continuum regression: cross-validated sequentially constructed prediction embracing ordinary least squares, partial least squares and principal components regression. Journal of the Royal Statistical Society: Series B 52(2), 237-258. https://doi.org/10.1111/j.2517-6161.1990.tb01786.x"
   - "Wang, P., Wang, H., Li, Q., Shen, D. & Liu, Y. (2024). Joint and individual component regression. Journal of Computational and Graphical Statistics 33(3), 763-773. https://doi.org/10.1080/10618600.2023.2284227"
-notes: "Continuum regression family: the first PLS direction is replaced by (X'X)^(-tau) X'y, computed once from the Jacobi eigendecomposition of the centred cross-product (dual form when p > n), then the SIMPLS recursion runs on that modified cross-product. tau is in [0, 1]: tau = 0 is PLS and tau = 1 is OLS for the first direction; the PCR end of the Stone-Brooks spectrum is not reachable. X and Y are centred, not scaled. Relation of the intermediate values to the Stone-Brooks criterion is not established by an independent implementation. Primary reference: in-repository NumPy implementation of the same definition (analytical control, within the budget, largest difference 3.5e-14). Secondary: JICO::continuum 0.1 (equivalent on the domain tau = 0.5 with gam = 1, 2.7e-14; 0.007-0.25 apart at tau = 0.25 and tau = 1). Python binding refined during AOM/moment product integration."
+notes: "Continuum regression of Stone and Brooks (1990) for the generic role: component k maximises (w'X'y)^2 (w'X'Xw)^(gamma - 1), gamma = alpha / (1 - alpha), over unit w with Xw orthogonal to the earlier scores, solved in the eigenbasis of the centred X'X as JICO::continuum (lambda = 0) does; alpha in [0, 1): 0 is OLS, 0.5 PLS, towards 1 PCR; each response column is fitted on its own; X and Y are centred, not scaled. Primary reference: JICO::continuum 0.1 with C2beta, 93 of 96 cells within the budget; the other 3 (6.4e-12 to 3.4e-10) are JICO's nleqslv root tolerance, the native being within 5e-15 of a 50-digit replay (justified Warning). The ABI 1.0 symbol and the direct continuum_regression(tau) entry points keep the earlier fractional-power family (X'X)^(-tau) X'y with SIMPLS, which is not the Stone-Brooks criterion for 0 < tau < 1. Python binding refined during AOM/moment product integration."
 c_surface:
   - "n4m_estimators_continuum_regression_fit"
+  - "n4m_estimators_continuum_regression_fit_v2"
 estimator:
   kind: "estimator"
   adapter: "affine_continuum_regression"
@@ -58,11 +55,10 @@ estimator:
       type: "int"
       default: 2
       min: 1
-    - name: "tau"
+    - name: "alpha"
       type: "double"
       default: 0.5
       min: 0.0
-      max: 1.0
 fq_name: "n4m.estimators.regression.latent.continuum_regression"
 leaf: "continuum_regression"
 legacy_ids:

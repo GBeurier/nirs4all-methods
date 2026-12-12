@@ -3536,17 +3536,17 @@ class ContinuumRegression(NativeRegressor):
     _method_id = "models.regularized.continuum_regression"
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
-        "tau": "double",
+        "alpha": "double",
     }
 
     def __init__(
         self,
         *,
         n_components=2,
-        tau=0.5,
+        alpha=0.5,
     ) -> None:
         self.n_components = n_components
-        self.tau = tau
+        self.alpha = alpha
 
 
 class Ridge(NativeRegressor):

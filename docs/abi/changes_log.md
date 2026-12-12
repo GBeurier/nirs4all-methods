@@ -2,7 +2,7 @@
 
 ## 2026-12-12 — ABI 2.29.0: EPO from a difference matrix, recorded draws and the published selector algorithms (unreleased)
 
-Eighteen exported symbols, one new descriptor struct and one appended fit
+Nineteen exported symbols, one new descriptor struct and one appended fit
 input. `N4M_ABI_VERSION_MINOR` is 29; the Python, JavaScript and Rust bindings
 require 2.29. Eleven of the new symbols are the `_v2` entry points of the
 stochastic PLS selectors that now implement their published algorithm. Their
@@ -28,6 +28,15 @@ argument list.
   the canonical rule; both rules coincide for one response. The generic
   `models.multiblock.rosa` role gains the elided enum `weight_rule`
   (`canonical`, `pls2`).
+- `n4m_estimators_continuum_regression_fit_v2(ctx, cfg, X, Y, alpha, out)` in
+  `n4m/estimators/regression.h`: Stone and Brooks (1990) continuum regression
+  with `alpha` in [0, 1) (0 = OLS, 0.5 = PLS, towards 1 = PCR), solved as
+  JICO::continuum (lambda = 0); each response column is fitted on its own. The
+  ABI 1.0 `n4m_estimators_continuum_regression_fit` keeps its signature and
+  its fractional-power family (X'X)^(-tau) X'y. The generic
+  `models.regularized.continuum_regression` role uses the new symbol and
+  replaces its `tau` parameter by `alpha`; N4ME states written before 2.29
+  carry `tau` and are refused at import.
 - Fit input `N4M_FIT_INPUT_DRAWS` (10; `N4M_FIT_INPUT_COUNT` is now 11):
   `draws`, `n_draws`, `draw_lengths` and `n_draw_calls` are appended to
   `n4m_fit_inputs_v1_t`; a caller with the shorter 2.28 struct passes them as

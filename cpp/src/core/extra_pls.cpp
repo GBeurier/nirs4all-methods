@@ -15,6 +15,7 @@
 #include "core/common/column_stats.hpp"
 #include "core/common/linalg.h"
 #include "core/common/matrix_view.hpp"
+#include "core/common/svd.h"
 #include "core/model.hpp"
 
 namespace n4m::core {
@@ -2538,6 +2539,245 @@ n4m_status_t fit_continuum_regression(Context& ctx,
     ctx.clear_error();
     return N4M_OK;
 }
+
+namespace {
+
+// One Stone-Brooks direction in the eigenbasis of X'X (eigenvalues e, the
+// cross-product d = V'X'y): z = M d / ||M d|| with A = diag(gam rho + (1 -
+// gam) e), M = A^-1 - A^-1 B (B'A^-1 B)^-1 B'A^-1 and B = diag(e) Z_prev.
+// Returns ||M d|| relative to ||A^-1 d|| (0 when the direction vanishes).
+double stone_brooks_direction(const std::vector<double>& e,
+                              const std::vector<double>& d,
+                              const std::vector<double>& Z, std::size_t k,
+                              double gam, double rho, std::vector<double>& z) {
+    const std::size_t m = e.size();
+    std::vector<double> ainv(m, 0.0);
+    for (std::size_t i = 0; i < m; ++i) ainv[i] = 1.0 / (gam * rho + (1.0 - gam) * e[i]);
+    z.assign(m, 0.0);
+    double base = 0.0;
+    for (std::size_t i = 0; i < m; ++i) {
+        z[i] = ainv[i] * d[i];
+        base += z[i] * z[i];
+    }
+    if (k > 0) {
+        // G = B'A^-1 B (k x k), r = B'A^-1 d, B = diag(e) Z.
+        std::vector<double> G(k * k, 0.0), r(k, 0.0);
+        for (std::size_t a = 0; a < k; ++a) {
+            for (std::size_t i = 0; i < m; ++i) r[a] += e[i] * Z[i * k + a] * z[i];
+            for (std::size_t b = 0; b <= a; ++b) {
+                double sum = 0.0;
+                for (std::size_t i = 0; i < m; ++i) {
+                    sum += e[i] * Z[i * k + a] * ainv[i] * e[i] * Z[i * k + b];
+                }
+                G[a * k + b] = sum;
+                G[b * k + a] = sum;
+            }
+        }
+        // Solve G h = r by Gaussian elimination with partial pivoting.
+        std::vector<double> h = r;
+        for (std::size_t c = 0; c < k; ++c) {
+            std::size_t piv = c;
+            for (std::size_t row = c + 1; row < k; ++row) {
+                if (std::fabs(G[row * k + c]) > std::fabs(G[piv * k + c])) piv = row;
+            }
+            if (piv != c) {
+                for (std::size_t col = 0; col < k; ++col) std::swap(G[c * k + col], G[piv * k + col]);
+                std::swap(h[c], h[piv]);
+            }
+            const double diag = G[c * k + c];
+            if (diag == 0.0) return 0.0;
+            for (std::size_t row = c + 1; row < k; ++row) {
+                const double f = G[row * k + c] / diag;
+                for (std::size_t col = c; col < k; ++col) G[row * k + col] -= f * G[c * k + col];
+                h[row] -= f * h[c];
+            }
+        }
+        for (std::size_t c = k; c-- > 0;) {
+            for (std::size_t col = c + 1; col < k; ++col) h[c] -= G[c * k + col] * h[col];
+            h[c] /= G[c * k + c];
+        }
+        for (std::size_t i = 0; i < m; ++i) {
+            double bh = 0.0;
+            for (std::size_t a = 0; a < k; ++a) bh += e[i] * Z[i * k + a] * h[a];
+            z[i] -= ainv[i] * bh;
+        }
+    }
+    double norm = 0.0;
+    for (double v : z) norm += v * v;
+    norm = std::sqrt(norm);
+    if (!(norm > 0.0) || !std::isfinite(norm)) return 0.0;
+    for (double& v : z) v /= norm;
+    return base > 0.0 ? norm / std::sqrt(base) : 0.0;
+}
+
+// f(rho) = z(rho)' diag(e) z(rho) - rho, the fixed-point equation of JICO.
+double stone_brooks_residual(const std::vector<double>& e, const std::vector<double>& d,
+                             const std::vector<double>& Z, std::size_t k, double gam,
+                             double rho) {
+    std::vector<double> z;
+    stone_brooks_direction(e, d, Z, k, gam, rho, z);
+    double value = 0.0;
+    for (std::size_t i = 0; i < e.size(); ++i) value += e[i] * z[i] * z[i];
+    return value - rho;
+}
+
+}  // namespace
+
+n4m_status_t fit_continuum_regression_stone_brooks(Context& ctx,
+                                                    const Config& cfg,
+                                                    const n4m_matrix_view_t& X,
+                                                    const n4m_matrix_view_t& Y,
+                                                    double alpha,
+                                                    WeightedPlsResult& out) {
+    if (!(alpha >= 0.0 && alpha < 1.0)) {
+        ctx.set_error("continuum regression: alpha must be in [0, 1)");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    out = WeightedPlsResult{};
+    std::vector<double> X_buf, Y_buf;
+    n4m_status_t status = copy_matrix(ctx, X, "X", X_buf);
+    if (status != N4M_OK) return status;
+    status = copy_matrix(ctx, Y, "Y", Y_buf);
+    if (status != N4M_OK) return status;
+    const std::size_t n = static_cast<std::size_t>(X.rows);
+    const std::size_t p = static_cast<std::size_t>(X.cols);
+    const std::size_t q = static_cast<std::size_t>(Y.cols);
+    column_means(X_buf, n, p, out.x_mean);
+    subtract_means(X_buf, n, p, out.x_mean);
+    column_means(Y_buf, n, q, out.y_mean);
+    subtract_means(Y_buf, n, q, out.y_mean);
+    out.coefficients.assign(p * q, 0.0);
+    out.n_features = static_cast<std::int32_t>(p);
+    out.n_targets = static_cast<std::int32_t>(q);
+    const std::size_t requested = static_cast<std::size_t>(std::max(cfg.n_components, 0));
+    if (n == 0 || p == 0 || q == 0 || requested == 0) {
+        ctx.clear_error();
+        return N4M_OK;
+    }
+    // Centred X = U diag(sv) V' (JICO initialize.UDVZ): rank by the
+    // Matrix::rankMatrix rule sv > max(n, p) eps sv_max.
+    const std::size_t kmin = std::min(n, p);
+    std::vector<double> work = X_buf, U(n * kmin, 0.0), sv(kmin, 0.0), Vt(kmin * p, 0.0);
+    status = n4m_svd_compact(work.data(), static_cast<std::int64_t>(n),
+                             static_cast<std::int64_t>(p), U.data(), sv.data(), Vt.data());
+    if (status != N4M_OK) {
+        ctx.set_error("continuum regression: SVD of the centred X failed");
+        return status;
+    }
+    const double cut = std::numeric_limits<double>::epsilon() *
+                       static_cast<double>(std::max(n, p)) * sv[0];
+    std::size_t m = 0;
+    while (m < kmin && sv[m] > cut) ++m;
+    if (m == 0) {
+        ctx.clear_error();
+        return N4M_OK;
+    }
+    std::vector<double> e(m);
+    for (std::size_t i = 0; i < m; ++i) e[i] = sv[i] * sv[i];
+    const double gam = alpha / (1.0 - alpha);
+    const std::size_t a = std::min(requested, m);
+    std::size_t fitted = 0;
+    for (std::size_t target = 0; target < q; ++target) {
+        // d = V'X'y = diag(sv) U'y.
+        std::vector<double> d(m, 0.0);
+        for (std::size_t i = 0; i < m; ++i) {
+            double s = 0.0;
+            for (std::size_t r = 0; r < n; ++r) s += U[r * kmin + i] * Y_buf[r * q + target];
+            d[i] = sv[i] * s;
+        }
+        std::vector<double> Z;  // m x k, row-major, grown column by column
+        std::size_t k = 0;
+        double rho = e[0];
+        std::vector<double> z;
+        while (k < a) {
+            // Newton on f(rho) from the previous root (the largest eigenvalue
+            // first), as JICO's nleqslv(method = "Newton"), run to rounding.
+            bool converged = false;
+            for (int iter = 0; iter < 150; ++iter) {
+                const double f = stone_brooks_residual(e, d, Z, k, gam, rho);
+                if (f == 0.0) {
+                    converged = true;
+                    break;
+                }
+                const double h = 1e-7 * std::max(std::fabs(rho), 1.0);
+                const double slope =
+                    (stone_brooks_residual(e, d, Z, k, gam, rho + h) - f) / h;
+                if (!(slope != 0.0) || !std::isfinite(slope)) break;
+                const double step = f / slope;
+                rho -= step;
+                if (std::fabs(step) <= 1e-14 * std::fabs(rho)) {
+                    converged = true;
+                    break;
+                }
+            }
+            if (!converged || !std::isfinite(rho)) {
+                ctx.set_errorf("continuum regression: the Stone-Brooks root of component "
+                               "%zu did not converge",
+                               k + 1);
+                return N4M_ERR_CONVERGENCE_FAILED;
+            }
+            const double kept = stone_brooks_direction(e, d, Z, k, gam, rho, z);
+            if (!(kept > 1e-10)) break;  // no direction left (e.g. OLS reached)
+            std::vector<double> grown(m * (k + 1), 0.0);
+            for (std::size_t i = 0; i < m; ++i) {
+                for (std::size_t c = 0; c < k; ++c) grown[i * (k + 1) + c] = Z[i * k + c];
+                grown[i * (k + 1) + k] = z[i];
+            }
+            Z = std::move(grown);
+            ++k;
+        }
+        fitted = std::max(fitted, k);
+        if (k == 0) continue;
+        // beta = V Z (Z'EZ)^-1 Z'd (JICO C2beta with lambda = 0).
+        std::vector<double> G(k * k, 0.0), r(k, 0.0);
+        for (std::size_t c = 0; c < k; ++c) {
+            for (std::size_t i = 0; i < m; ++i) r[c] += Z[i * k + c] * d[i];
+            for (std::size_t b = 0; b < k; ++b) {
+                double sum = 0.0;
+                for (std::size_t i = 0; i < m; ++i) sum += Z[i * k + c] * e[i] * Z[i * k + b];
+                G[c * k + b] = sum;
+            }
+        }
+        // Cholesky solve of the symmetric positive definite G.
+        for (std::size_t c = 0; c < k; ++c) {
+            for (std::size_t b = 0; b <= c; ++b) {
+                double sum = G[c * k + b];
+                for (std::size_t j = 0; j < b; ++j) sum -= G[c * k + j] * G[b * k + j];
+                if (c == b) {
+                    if (!(sum > 0.0)) {
+                        ctx.set_error("continuum regression: singular score Gram matrix");
+                        return N4M_ERR_NUMERICAL_FAILURE;
+                    }
+                    G[c * k + c] = std::sqrt(sum);
+                } else {
+                    G[c * k + b] = sum / G[b * k + b];
+                }
+            }
+        }
+        for (std::size_t c = 0; c < k; ++c) {
+            for (std::size_t j = 0; j < c; ++j) r[c] -= G[c * k + j] * r[j];
+            r[c] /= G[c * k + c];
+        }
+        for (std::size_t c = k; c-- > 0;) {
+            for (std::size_t j = c + 1; j < k; ++j) r[c] -= G[j * k + c] * r[j];
+            r[c] /= G[c * k + c];
+        }
+        // coefficients[:, target] = V (Z r).
+        std::vector<double> zr(m, 0.0);
+        for (std::size_t i = 0; i < m; ++i) {
+            for (std::size_t c = 0; c < k; ++c) zr[i] += Z[i * k + c] * r[c];
+        }
+        for (std::size_t f = 0; f < p; ++f) {
+            double sum = 0.0;
+            for (std::size_t i = 0; i < m; ++i) sum += Vt[i * p + f] * zr[i];
+            out.coefficients[f * q + target] = sum;
+        }
+    }
+    out.n_components = static_cast<std::int32_t>(fitted);
+    ctx.clear_error();
+    return N4M_OK;
+}
+
 
 // ---- PLS-GLM ----------------------------------------------------------
 

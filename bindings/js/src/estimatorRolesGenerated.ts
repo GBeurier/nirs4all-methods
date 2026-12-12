@@ -4171,7 +4171,7 @@ export interface ContinuumRegressionParams {
     /** Default 2. */
     n_components?: number;
     /** Default 0.5. */
-    tau?: number;
+    alpha?: number;
 }
 
 /** Native `models.regularized.continuum_regression` (regressor). */
@@ -4179,7 +4179,7 @@ export class ContinuumRegression extends NativeEstimator implements Regressor {
     readonly methodId = "models.regularized.continuum_regression";
     readonly paramTypes = {
         n_components: "int",
-        tau: "double",
+        alpha: "double",
     } as const;
 
     constructor(params: ContinuumRegressionParams = {}) {

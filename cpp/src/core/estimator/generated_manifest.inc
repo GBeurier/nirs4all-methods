@@ -1320,10 +1320,10 @@ const ParamSpec kParams_models_pls_pls_regression[] = {
     {"scale_y", N4M_METHOD_PARAM_BOOL, true, kDefault_models_pls_pls_regression_scale_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, true},
 };
 const std::int64_t kDefault_models_regularized_continuum_regression_n_components[] = {2};
-const double kDefault_models_regularized_continuum_regression_tau[] = {0.5};
+const double kDefault_models_regularized_continuum_regression_alpha[] = {0.5};
 const ParamSpec kParams_models_regularized_continuum_regression[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_regularized_continuum_regression_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
-    {"tau", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_models_regularized_continuum_regression_tau, 1, 0.0, 1.0, nullptr, 0, false, false},
+    {"alpha", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_models_regularized_continuum_regression_alpha, 1, 0.0, kNaN, nullptr, 0, false, false},
 };
 const double kDefault_models_regularized_ridge_alpha[] = {1.0};
 const std::int64_t kDefault_models_regularized_ridge_center_x[] = {1};

@@ -370,7 +370,7 @@ n4m_opls(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, sc
 n4m_pcr(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = FALSE)
 n4m_pls_fit_simple(n_components = 2L)
 n4m_pls_regression(n_components = 2L, solver = "nipals", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)
-n4m_continuum_regression(n_components = 2L, tau = 0.5)
+n4m_continuum_regression(n_components = 2L, alpha = 0.5)
 n4m_ridge(alpha = 1.0, center_x = TRUE, scale_x = TRUE, center_y = TRUE)
 n4m_ridge_pls(n_components = 2L, ridge_lambda = 0.1, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)
 n4m_robust_pls(n_components = 2L, huber_k = 1.345, max_irls_iter = 5L, center_x = TRUE, scale_x = FALSE, center_y = TRUE, scale_y = FALSE)
@@ -871,7 +871,6 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{taper}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{target_unit}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{target_wavelengths}{Native parameter (double_array); defaults come from the n4m manifest.}
-\item{tau}{Native parameter (double); defaults come from the n4m manifest.}
 \item{temp_high}{Native parameter (double); defaults come from the n4m manifest.}
 \item{temp_low}{Native parameter (double); defaults come from the n4m manifest.}
 \item{temperature_delta}{Native parameter (double); defaults come from the n4m manifest.}

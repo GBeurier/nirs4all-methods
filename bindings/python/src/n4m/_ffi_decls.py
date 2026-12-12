@@ -299,6 +299,7 @@ SYMBOLS = (
     ("n4m_estimator_transform", (c_void_p, c_void_p, POINTER(MatrixView), POINTER(MatrixView)), c_int),
     ("n4m_estimator_transform_cols", (c_void_p, POINTER(c_int64)), c_int),
     ("n4m_estimators_continuum_regression_fit", (c_void_p, c_void_p, POINTER(MatrixView), POINTER(MatrixView), c_double, POINTER(c_void_p)), c_int),
+    ("n4m_estimators_continuum_regression_fit_v2", (c_void_p, c_void_p, POINTER(MatrixView), POINTER(MatrixView), c_double, POINTER(c_void_p)), c_int),
     ("n4m_estimators_cppls_fit", (c_void_p, c_void_p, POINTER(MatrixView), POINTER(MatrixView), c_double, POINTER(c_void_p)), c_int),
     ("n4m_estimators_ecr_fit", (c_void_p, c_void_p, POINTER(MatrixView), POINTER(MatrixView), c_double, POINTER(c_void_p)), c_int),
     ("n4m_estimators_fused_sparse_pls_fit", (c_void_p, c_void_p, POINTER(MatrixView), POINTER(MatrixView), c_double, c_double, POINTER(c_void_p)), c_int),
