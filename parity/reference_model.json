@@ -3357,11 +3357,12 @@
   "selection.irf": {
    "stochastic": true,
    "primary": {
-    "id": "r-pls-simpls-fit-irfpathplsreference",
-    "language": "R",
-    "implementation": "pls::simpls.fit (_IrfPathPlsReference)",
-    "basis": "composed-primitives",
-    "draws": "injection-required"
+    "id": "gnu-octave-libpls-1-95-irf",
+    "language": "GNU Octave",
+    "implementation": "libPLS 1.95 irf",
+    "basis": "authors-code",
+    "draws": "injection-required",
+    "provenance": "libPLS 1.95 irf.m (Y.-H. Yun, first author of Yun et al. 2013), GNU Octave 10.3; randperm/randn/rand recorded"
    },
    "secondaries": [
     {
@@ -3373,7 +3374,7 @@
      ],
      "evidence": "campaign",
      "status": "known-divergence",
-     "divergence": "Stock libPLS irf takes the same window width, iteration count and initial interval count, with its own cross-validation and an MT19937 stream seeded from the case seed. The canonical R pls procedure s",
+     "divergence": "The primary's own irf.m on its own Octave random stream seeded from the case seed, with the earlier fixed-width wrapper (union of the top_k ranked windows); its chain is another realisation, not replayed on the native draws.",
      "draws": "injection-required"
     },
     {
@@ -3385,7 +3386,19 @@
      ],
      "evidence": "campaign",
      "status": "known-divergence",
-     "divergence": "Stock auswahl IntervalRandomFrog takes the same window width, iteration count, initial interval count and interval budget, ranks intervals by selection frequency, and draws its proposals from a NumPy ",
+     "divergence": "auswahl IntervalRandomFrog selects a fixed number of intervals by selection frequency, scores its proposals by its own internal cross-validation and draws them from a NumPy RandomState; irf.m chooses the union by RMSECV.",
+     "draws": "injection-required"
+    },
+    {
+     "id": "r-pls-simpls-fit-irfpathplsreference",
+     "language": "R",
+     "implementation": "pls::simpls.fit (_IrfPathPlsReference)",
+     "match": [
+      "pls::simpls.fit (_IrfPathPlsReference)"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "Former primary, composed from pls::simpls.fit: it restated the pre-2.29 native (fixed component count, three-fold plan, union of the top_k ranked windows), not irf.m.",
      "draws": "injection-required"
     }
    ]
@@ -3393,11 +3406,12 @@
   "selection.iriv": {
    "stochastic": true,
    "primary": {
-    "id": "r-pls-simpls-fit-irivpathplsreference",
-    "language": "R",
-    "implementation": "pls::simpls.fit (_IrivPathPlsReference)",
-    "basis": "composed-primitives",
-    "draws": "injection-required"
+    "id": "gnu-octave-libpls-1-95-iriv",
+    "language": "GNU Octave",
+    "implementation": "libPLS 1.95 iriv",
+    "basis": "authors-code",
+    "draws": "injection-required",
+    "provenance": "libPLS 1.95 iriv.m (Y.-H. Yun, first author of Yun et al. 2014), GNU Octave 10.3 with statistics 1.7.7 ranksum; randperm recorded"
    },
    "secondaries": [
     {
@@ -3409,7 +3423,19 @@
      ],
      "evidence": "campaign",
      "status": "known-divergence",
-     "divergence": "Stock libPLS IRIV selects latent components by cross-validation and finishes with backward elimination. The canonical R pls procedure uses a fixed component count and a bounded number of refinement ro",
+     "divergence": "The primary's own iriv.m on its own Octave random stream seeded from the case seed; its binary matrices are another realisation, not replayed on the native draws.",
+     "draws": "injection-required"
+    },
+    {
+     "id": "r-pls-simpls-fit-irivpathplsreference",
+     "language": "R",
+     "implementation": "pls::simpls.fit (_IrivPathPlsReference)",
+     "match": [
+      "pls::simpls.fit (_IrivPathPlsReference)"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "Former primary, composed from pls::simpls.fit: it restated the pre-2.29 native (fixed component count, bounded rounds, at most eight binary-matrix redraws, no backward elimination), not iriv.m.",
      "draws": "injection-required"
     }
    ]
@@ -3476,7 +3502,20 @@
     "basis": "composed-primitives",
     "draws": "shared-draws"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "r-pls-stats-randomization",
+     "language": "R",
+     "implementation": "pls+stats · randomization",
+     "match": [
+      "pls+stats · randomization"
+     ],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "divergence": "The same test on base R sample() permutations seeded from the case seed: another realisation of the null distribution, comparable only in distribution.",
+     "draws": "injection-required"
+    }
+   ]
   },
   "selection.rep": {
    "stochastic": false,
@@ -3579,11 +3618,12 @@
   "selection.stability": {
    "stochastic": true,
    "primary": {
-    "id": "r-pls-simpls-fit-stabilityplsreference",
-    "language": "R",
-    "implementation": "pls::simpls.fit (_StabilityPlsReference)",
-    "basis": "composed-primitives",
-    "draws": "injection-required"
+    "id": "gnu-octave-libpls-1-95-mcuvepls",
+    "language": "GNU Octave",
+    "implementation": "libPLS 1.95 mcuvepls",
+    "basis": "established-package",
+    "draws": "injection-required",
+    "provenance": "libPLS 1.95 mcuvepls.m (H. D. Li, Y. Z. Liang group; no code by Cai et al. found), GNU Octave 10.3; randperm recorded; top_k of |mean/sd| is the declared selection rule"
    },
    "secondaries": [
     {
@@ -3595,7 +3635,19 @@
      ],
      "evidence": "campaign",
      "status": "known-divergence",
-     "divergence": "The stock package uses its own variable-selection policy.",
+     "divergence": "plsVarSel::mcuve_pls is Centner's UVE: it appends artificial noise variables and thresholds by their reliability, with iterative elimination; Cai et al.'s MC-UVE ranks the real variables only.",
+     "draws": "injection-required"
+    },
+    {
+     "id": "r-pls-simpls-fit-stabilityplsreference",
+     "language": "R",
+     "implementation": "pls::simpls.fit (_StabilityPlsReference)",
+     "match": [
+      "pls::simpls.fit (_StabilityPlsReference)"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "divergence": "Former primary, composed from pls::simpls.fit: it restated the pre-2.29 native (mean/sd of coefficients over three contiguous calibration folds, several responses), not Monte Carlo sampling of calibration rows.",
      "draws": "injection-required"
     }
    ]

@@ -164,6 +164,46 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
   `_v2` symbols with an optional validation set (ABI 2.29); the 2.28 symbols
   refuse. R plsVarSel `spa_pls` (sub-window permutation analysis) and Python
   auswahl `SPA`/`VIP_SPA` are known-divergence secondaries.
+- `selection.irf` follows libPLS 1.95 `irf.m` (Yun et al. 2013, the authors'
+  code) and is exact against it under GNU Octave on all 70 lane cases, with
+  the recorded `randperm`, `randn` and `rand` draws injected (RMSECV traces
+  within 6.2e-16). Proposals are scored by the 10-fold libPLS `plscv` minimum
+  RMSECV over 1 to `n_components` components, and the selection is the union
+  of the leading ranked windows with the lowest RMSECV, instead of a fixed
+  component count, a three-fold plan and the union of `top_k` windows.
+  `top_k` is removed and `pretreatment` added; the defaults become those of
+  `irf.m` (10 components, windows of 10, 20 initial windows, 1000
+  iterations). It takes a `seed` or recorded `draws`. Its C entry point is
+  `n4m_feature_selection_irf_select_v2` (ABI 2.29) and the 2.28 symbol
+  refuses. The former R `pls::simpls.fit` primary and Python auswahl
+  `IntervalRandomFrog` become known-divergence secondaries.
+- `selection.stability` implements MC-UVE (Cai et al. 2008) as libPLS 1.95
+  `mcuvepls`: `n_runs` random calibration subsets of floor(m * `ratio`) rows,
+  PLS coefficients on the centred or autoscaled data, and the reliability
+  index mean/sd; the `top_k` variables of largest |index| are selected, since
+  no package implements the paper's cutoff. It is exact against `mcuvepls`
+  under GNU Octave with its recorded draws on 2 cells (max 2.8e-14). The
+  former rule (mean/sd over the validation plan's folds, several responses)
+  followed neither the paper nor a package. The role takes `top_k`,
+  `pretreatment`, `n_runs`, `ratio` and `seed` or `draws` instead of
+  `fold_ids`; the C entry point is `n4m_feature_selection_stability_select_v2`
+  (ABI 2.29), the 2.28 symbol refuses, and N4ME stability states written
+  before 2.29 are refused. `selection.randomization` now cites Phipson and
+  Smyth (2010) for its permutation p-value: Westad and Martens (2000)
+  describes jack-knife tests, a different method; its numerics are unchanged.
+- `selection.iriv` follows the authors' libPLS 1.95 `iriv.m` (Yun et al.
+  2014) and is exact against it under GNU Octave with its recorded draws on 3
+  cells (max 3.3e-16): the component count is the plscv RMSECV minimum up to
+  `n_components`, binary matrices are redrawn without a bound until every row
+  keeps two variables, the Mann-Whitney P is Octave's `ranksum` plus 1 when
+  the variable lowers the mean RMSECV, rounds repeat until none is removed,
+  and a backward elimination follows. The former rule (fixed components,
+  `max_rounds`, at most eight redraws, no backward elimination) was not the
+  published algorithm. The role takes `n_folds`, `pretreatment` and `seed` or
+  `draws` instead of `max_rounds` and `fold_ids`, and refuses a round with
+  fewer than five retained variables, which `iriv.m` cannot draw. The C entry
+  point is `n4m_feature_selection_iriv_select_v2` (ABI 2.29) and the 2.28
+  symbol refuses.
 
 ### Fixed
 

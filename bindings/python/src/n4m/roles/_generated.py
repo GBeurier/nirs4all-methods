@@ -5837,32 +5837,35 @@ class IRF(NativeSelector):
 
     _method_id = "selection.irf"
     _param_types: ClassVar[dict[str, str]] = {
-        "top_k": "int",
         "n_components": "int",
+        "pretreatment": "enum",
         "n_iterations": "int",
         "window_size": "int",
         "initial_intervals": "int",
-        "cv": "int",
         "seed": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "pretreatment": (
+            "center",
+            "autoscaling",
+        ),
     }
 
     def __init__(
         self,
         *,
-        top_k=None,
-        n_components=2,
-        n_iterations=100,
-        window_size=5,
-        initial_intervals=5,
-        cv=3,
-        seed=None,
+        n_components=10,
+        pretreatment="center",
+        n_iterations=1000,
+        window_size=10,
+        initial_intervals=20,
+        seed=0,
     ) -> None:
-        self.top_k = top_k
         self.n_components = n_components
+        self.pretreatment = pretreatment
         self.n_iterations = n_iterations
         self.window_size = window_size
         self.initial_intervals = initial_intervals
-        self.cv = cv
         self.seed = seed
 
 
@@ -5872,22 +5875,28 @@ class IRIV(NativeSelector):
     _method_id = "selection.iriv"
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
-        "max_rounds": "int",
-        "cv": "int",
+        "n_folds": "int",
+        "pretreatment": "enum",
         "seed": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "pretreatment": (
+            "center",
+            "autoscaling",
+        ),
     }
 
     def __init__(
         self,
         *,
-        n_components=2,
-        max_rounds=5,
-        cv=5,
-        seed=None,
+        n_components=10,
+        n_folds=5,
+        pretreatment="center",
+        seed=0,
     ) -> None:
         self.n_components = n_components
-        self.max_rounds = max_rounds
-        self.cv = cv
+        self.n_folds = n_folds
+        self.pretreatment = pretreatment
         self.seed = seed
 
 
@@ -6208,7 +6217,16 @@ class Stability(NativeSelector):
     _param_types: ClassVar[dict[str, str]] = {
         "top_k": "int",
         "n_components": "int",
-        "cv": "int",
+        "pretreatment": "enum",
+        "n_runs": "int",
+        "ratio": "double",
+        "seed": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "pretreatment": (
+            "center",
+            "autoscaling",
+        ),
     }
 
     def __init__(
@@ -6216,11 +6234,17 @@ class Stability(NativeSelector):
         *,
         top_k=None,
         n_components=2,
-        cv=3,
+        pretreatment="center",
+        n_runs=1000,
+        ratio=0.75,
+        seed=0,
     ) -> None:
         self.top_k = top_k
         self.n_components = n_components
-        self.cv = cv
+        self.pretreatment = pretreatment
+        self.n_runs = n_runs
+        self.ratio = ratio
+        self.seed = seed
 
 
 class T2(NativeSelector):

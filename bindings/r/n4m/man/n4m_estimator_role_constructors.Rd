@@ -465,8 +465,8 @@ n4m_ga(autoscaling = "autoscaling", n_deletion_groups = 5L, population_size = 30
 n4m_interval(interval_size = 32L, step = 0L)
 n4m_interval_select(n_components = 2L, interval_width = 10L, interval_step = 1L, cv = 3L)
 n4m_ipw(n_components = 10L, n_iterations = 10L, threshold = 0.01, scale = TRUE, seed = 0L)
-n4m_irf(top_k = NULL, n_components = 2L, n_iterations = 100L, window_size = 5L, initial_intervals = 5L, cv = 3L, seed = NULL)
-n4m_iriv(n_components = 2L, max_rounds = 5L, cv = 5L, seed = NULL)
+n4m_irf(n_components = 10L, pretreatment = "center", n_iterations = 1000L, window_size = 10L, initial_intervals = 20L, seed = 0L)
+n4m_iriv(n_components = 10L, n_folds = 5L, pretreatment = "center", seed = 0L)
 n4m_pso(n_components = 2L, n_swarm = 30L, n_iterations = 50L, w = 0.729, c1 = 1.494, c2 = 1.494, v_max = 4.0, cv = 3L, seed = NULL)
 n4m_random_frog(top_k = NULL, n_components = 10L, pretreatment = "center", n_iterations = 10000L, initial_size = 2L, seed = 0L)
 n4m_randomization(n_components = 2L, n_permutations = 200L, randomization_seed = NULL, alpha = 0.05)
@@ -476,7 +476,7 @@ n4m_shaving(n_components = 10L, method = "SR", prop = 0.2, min_left = 2.0, comp_
 n4m_sipls(n_components = 2L, interval_width = 10L, combination_size = 2L, cv = 3L)
 n4m_spa(validation_fold = -1L, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE)
 n4m_st(n_components = 5L, shrink = c(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9), n_segments = 10L, seed = 0L)
-n4m_stability(top_k = NULL, n_components = 2L, cv = 3L)
+n4m_stability(top_k = NULL, n_components = 2L, pretreatment = "center", n_runs = 1000L, ratio = 0.75, seed = 0L)
 n4m_t2(n_components = 10L, alpha_thresholds = c(0.2, 0.15, 0.1, 0.05, 0.01), ratio = 0.75, seed = 0L)
 n4m_uve(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, min_features = -1L, cv = 0L)
 n4m_variable_select(top_k = NULL, n_components = 2L, rank_method = "vip")
@@ -687,7 +687,6 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{max_iterations}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_level}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_nan_ratio}{Native parameter (double); defaults come from the n4m manifest.}
-\item{max_rounds}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_samples}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_shift}{Native parameter (double); defaults come from the n4m manifest.}
 \item{max_value}{Native parameter (double); defaults come from the n4m manifest.}

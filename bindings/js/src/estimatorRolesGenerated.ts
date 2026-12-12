@@ -7056,19 +7056,17 @@ NativeMethod.register("selection.ipw", IPW);
 
 /** Parameters of IRF; unset values take the native defaults. */
 export interface IRFParams {
-    /** Required. */
-    top_k?: number;
-    /** Default 2. */
+    /** Default 10. */
     n_components?: number;
-    /** Default 100. */
+    /** Default "center". */
+    pretreatment?: "center" | "autoscaling";
+    /** Default 1000. */
     n_iterations?: number;
-    /** Default 5. */
+    /** Default 10. */
     window_size?: number;
-    /** Default 5. */
+    /** Default 20. */
     initial_intervals?: number;
-    /** Default 3. */
-    cv?: number;
-    /** Optional: unset by default. */
+    /** Default 0. */
     seed?: number;
 }
 
@@ -7076,12 +7074,11 @@ export interface IRFParams {
 export class IRF extends NativeEstimator implements Selector {
     readonly methodId = "selection.irf";
     readonly paramTypes = {
-        top_k: "int",
         n_components: "int",
+        pretreatment: "enum",
         n_iterations: "int",
         window_size: "int",
         initial_intervals: "int",
-        cv: "int",
         seed: "int",
     } as const;
 
@@ -7102,13 +7099,13 @@ NativeMethod.register("selection.irf", IRF);
 
 /** Parameters of IRIV; unset values take the native defaults. */
 export interface IRIVParams {
-    /** Default 2. */
+    /** Default 10. */
     n_components?: number;
     /** Default 5. */
-    max_rounds?: number;
-    /** Default 5. */
-    cv?: number;
-    /** Optional: unset by default. */
+    n_folds?: number;
+    /** Default "center". */
+    pretreatment?: "center" | "autoscaling";
+    /** Default 0. */
     seed?: number;
 }
 
@@ -7117,8 +7114,8 @@ export class IRIV extends NativeEstimator implements Selector {
     readonly methodId = "selection.iriv";
     readonly paramTypes = {
         n_components: "int",
-        max_rounds: "int",
-        cv: "int",
+        n_folds: "int",
+        pretreatment: "enum",
         seed: "int",
     } as const;
 
@@ -7527,8 +7524,14 @@ export interface StabilityParams {
     top_k?: number;
     /** Default 2. */
     n_components?: number;
-    /** Default 3. */
-    cv?: number;
+    /** Default "center". */
+    pretreatment?: "center" | "autoscaling";
+    /** Default 1000. */
+    n_runs?: number;
+    /** Default 0.75. */
+    ratio?: number;
+    /** Default 0. */
+    seed?: number;
 }
 
 /** Native `selection.stability` (selector). */
@@ -7537,7 +7540,10 @@ export class Stability extends NativeEstimator implements Selector {
     readonly paramTypes = {
         top_k: "int",
         n_components: "int",
-        cv: "int",
+        pretreatment: "enum",
+        n_runs: "int",
+        ratio: "double",
+        seed: "int",
     } as const;
 
     constructor(params: StabilityParams = {}) {
