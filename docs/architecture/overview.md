@@ -9,4 +9,4 @@ export. Language bindings handle local array layouts, lifetime and errors.
 Each catalog entry has a stable method ID. The scientific documentation links
 that ID to its algorithm, parameters, references and executed evidence. Use the
 comparison catalog to select the operation, data shape and runtime used in a
-measurement. [Method index](../methods/index.md) · [Comparison methodology](../benchmarks/methodology.md)
+measurement. [Method index](../methods/index.md) · [Comparison methodology](../benchmarks/protocol.md)

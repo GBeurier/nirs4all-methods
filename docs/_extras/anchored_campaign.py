@@ -335,13 +335,6 @@ def multiplier(value):
     return f"{Decimal(f'{value:.3g}').normalize():f}×"
 
 
-def percentage(value):
-    if value == 0:
-        return "0%"
-    mantissa, exponent = f"{100 * value:.2e}".split("e")
-    return f"{mantissa.rstrip('0').rstrip('.')}e{int(exponent)}%"
-
-
 def _reference(run, method):
     language = run["language"]
     implementation = run["implementation"]
@@ -415,7 +408,7 @@ def _stats(records, identifier, paired, operators=()):
         "delta_display": _number(delta) if metric else None,
         "delta_value": delta,
         "relative_value": relative,
-        "relative_display": percentage(relative) if relative is not None else None,
+        "relative_display": f"{relative:.2e}" if relative is not None else None,
         "relative_metric": relative_metric,
         "relative_excluded": relative_excluded,
         "delta_samples": len(deltas_by_metric[metric]) if metric else 0,
@@ -1034,8 +1027,9 @@ def _coverage_gaps(rows, cases, original, method, pending=()):
                 }
 
 
-def build_catalog(docs, methods, timing_reviews):
+def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False):
     from catalog_loader import load_methods
+    from validation_panels import reference_results
 
     campaign = case_file(docs)
     timings = _load_sdk_timings(docs, campaign)
@@ -1049,6 +1043,8 @@ def build_catalog(docs, methods, timing_reviews):
         )
     groups = defaultdict(list)
     scopes, pending = _load_campaign(campaign)
+    if sdk_pending:
+        pending = {**pending, "sdk": "SDK update"}
     for case in scopes:
         groups[case["method"]].append(case)
     settings_path = docs / "benchmarks" / FIXTURE_SETTINGS
@@ -1135,6 +1131,8 @@ def build_catalog(docs, methods, timing_reviews):
             cli_pairs = _cli_timing_pairs(identifier, rows, cli_timings)
         else:
             sdk_pairs, cli_pairs = [], {}
+        if "sdk" in pending:
+            sdk_pairs = []
         cli_ratios = [pair["ratio"] for pair in cli_pairs.values() if not pair.get("reference_limit")]
         modes = {
             mode: _stats(
@@ -1292,6 +1290,7 @@ def build_catalog(docs, methods, timing_reviews):
             "rows": rows,
             "unpaired": [run for run in unpaired if run["mode"] not in pending],
             "reference_agreement": reference_agreement(rows, pairs, card["references"]),
+            "reference_results": reference_results(rows, pairs),
             "pending_modes": card["pending"],
             "gaps": gaps,
             "timing_gaps": [

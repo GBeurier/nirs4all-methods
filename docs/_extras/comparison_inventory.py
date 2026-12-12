@@ -362,7 +362,7 @@ def _failed_scenarios(method):
 def _first_failure_url(method, failures):
     if not failures:
         return None
-    return "./index.html?" + urlencode({
+    return "./matrix.html?" + urlencode({
         "evidence": "predict", "method": method["id"], "scenario": failures[0]["id"],
     })
 

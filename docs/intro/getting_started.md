@@ -75,5 +75,5 @@ model and estimator state. For a Methods member of a Core archive, follow the
 [R2 artifact preflight](../native-default-r2.md).
 
 Browse the [methods index](../methods/index.md) for algorithm details and public
-operations. Review the [benchmark protocol](../benchmarks/methodology.md) for
+operations. Review the [benchmark protocol](../benchmarks/protocol.md) for
 the fit/evaluation scope and comparison rules.

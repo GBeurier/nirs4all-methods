@@ -153,8 +153,39 @@ def build_comparison(docs: Path, snapshot: dict) -> dict:
             "scenarioCount": len(snapshot["rows"]), "methods": ordered}
 
 
+def comparison_index(docs: Path) -> list[dict]:
+    """Include a new generated stub as soon as its catalogue declaration exists."""
+    from build_methods import parse_methods_catalog
+
+    directory = docs / "methods"
+    entries = json.loads((directory / "comparison-index.json").read_text(encoding="utf-8"))
+    indexed = {entry["id"] for entry in entries}
+    declarations = docs.parent / "catalog" / "methods"
+    if not declarations.is_dir():
+        return entries
+    for method in parse_methods_catalog(declarations):
+        identifier = method["method_id"]
+        if identifier in indexed:
+            continue
+        page = identifier.replace(".", "_")
+        path = directory / f"{page}.md"
+        if not path.is_file():
+            continue
+        source = path.read_text(encoding="utf-8")
+        if f"_Catalog id_: `{identifier}`" not in source:
+            continue
+        name = source.splitlines()[0].partition(" — ")[2].strip("`")
+        if not name or name.startswith("n4m."):
+            name = identifier.rsplit(".", 1)[-1].replace("_", " ")
+        seed_names = {"seed", "random_seed", "random_state"}
+        params = (method.get("estimator") or {}).get("params", ())
+        entries.append({"id": identifier, "family": method["category"], "page": page, "name": name,
+                        "seedParameters": [param["name"] for param in params if param["name"] in seed_names]})
+    return entries
+
+
 def _catalog_methods(docs: Path) -> dict:
-    entries = json.loads((docs / "methods/comparison-index.json").read_text(encoding="utf-8"))
+    entries = comparison_index(docs)
     methods = {
         entry["id"]: {
             "id": entry["id"], "name": entry["name"], "family": entry["family"],

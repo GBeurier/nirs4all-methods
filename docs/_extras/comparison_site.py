@@ -21,7 +21,6 @@ from anchored_campaign import (
     SDK_TIMINGS,
     VALIDATION_STUDIES,
     build_catalog,
-    campaign_summary,
     case_file,
     catalog_families,
     matrix_columns,
@@ -355,56 +354,10 @@ def _raw_html(markup):
     return f"```{{raw}} html\n{markup}\n```"
 
 
-def _catalog_timings(renderer, methods):
-    """Use the same reference timing as the interactive catalog cards."""
-    catalog_methods = [
-        method for method in methods
-        if (method.get("documentation") or "").startswith("methods/") and method.get("canonicalReference")
-    ]
-    if not catalog_methods:
-        return {}
-    program = """
-        import {readFileSync} from "node:fs";
-        const {nativeReferenceScore} = await import(new URL("./canonicalReference.js", process.argv[1]));
-        const {compactNumber} = await import(new URL("./measurementDisplay.js", process.argv[1]));
-        const methods = JSON.parse(readFileSync(0, "utf8"));
-        process.stdout.write(JSON.stringify(Object.fromEntries(methods.map(method => {
-            const timing = nativeReferenceScore(method, false)?.timing;
-            const label = method.canonicalReference.kind === "native" ? "1× · C++ baseline"
-                : timing ? `${compactNumber(timing.multiplier)}×` : "No matched timing";
-            return [method.documentation.slice(8, -5), label];
-        }))));
-    """
-    result = subprocess.run(
-        ["node", "--input-type=module", "-e", program, renderer.resolve().as_uri()],
-        input=json.dumps(catalog_methods, ensure_ascii=False, allow_nan=False),
-        capture_output=True, text=True, encoding="utf-8", timeout=60, check=True,
-    )
-    return json.loads(result.stdout)
-
-
-def _add_catalog_timings(source, timings):
-    """Add the measured ratios to the generated documentation index."""
-    source = source.replace(
-        "# Methods catalogue\n",
-        '# Methods catalogue\n\n<p>Reference times are shown relative to direct C++ on matched inputs. '
-        '<a href="../index.html">Open the interactive method catalog</a>.</p>\n',
-        1,
-    )
-    source = source.replace("| Method | Fully-qualified name |", "| Method | Reference time vs C++ | Fully-qualified name |")
-    source = source.replace("|--------|----------------------|-----------|------|",
-                            "|--------|----------------------|----------------------|-----------|------|")
-    return re.sub(
-        r"^(\| \[`[^`]+`\]\(([^/()]+)\.md\) \|)(?= .*\|$)",
-        lambda match: match[1] + f" <span aria-hidden=\"true\">⏱</span> {timings[match[2]]} |"
-        if match[2] in timings else match[1] + " — |",
-        source, flags=re.MULTILINE,
-    )
-
-
 def _install_method_evidence(app, views, protocols, renderer, anchor_details=None):
     """Render the same recorded operands on scientific pages, including absent evidence."""
     from method_benchmark_tables import replace_benchmark_section
+    from validation_panels import validation_panel
 
     by_page = {}
     method_scenarios = {}
@@ -417,7 +370,6 @@ def _install_method_evidence(app, views, protocols, renderer, anchor_details=Non
                     method_scenarios[(key, method["id"])] = method
 
     tables = {}
-    catalog_timings = {}
 
     def prepare(builder_app):
         if builder_app.builder.format == "html" and method_scenarios:
@@ -426,29 +378,26 @@ def _install_method_evidence(app, views, protocols, renderer, anchor_details=Non
                 _render_documentation_tables(renderer, list(method_scenarios.values())),
                 strict=True,
             ))
-            if published := views.get("predict"):
-                catalog_timings.update(_catalog_timings(renderer, published["methods"]))
 
     def inject(_, docname, source):
-        if docname == "methods/index" and catalog_timings:
-            source[0] = _add_catalog_timings(source[0], catalog_timings)
-            return
         if docname not in by_page:
             return
         if anchor_details is not None:
             links = [
-                _raw_html(campaign_summary(anchor_details[method["id"]]["method"]))
+                _raw_html(validation_panel(anchor_details[method["id"]]))
                 for _, _, method in by_page[docname]
             ]
-            block = "### Benchmarks\n\n" + "\n\n".join(links) + "\n"
+            block = "\n\n".join(links) + "\n"
             source[0] = (replace_benchmark_section(source[0], block) if "### Benchmarks" in source[0]
                          else source[0] + "\n" + block)
             return
-        blocks = ["### Benchmarks", ""]
+        blocks = ["In-n4a SDK · pending: SDK update", "",
+                  ("Native C++ and the in-n4a SDK run are validated against primary references. "
+                   "Every binding and build variant is validated against native C++.")]
         blocks.append('<p><a href="../benchmarks/local-qualification-1-6-1.html">Reference campaign measurements</a></p>')
         for key, date, method in by_page[docname]:
             query = urlencode({"method": method["id"], "evidence": key})
-            link = "../index.html?" + html.escape(query, quote=True)
+            link = "../matrix.html?" + html.escape(query, quote=True)
             scenarios = method["scenarios"]
             if date is None and not scenarios:
                 blocks.append(f'<p>No measurements available in this build. <a href="{link}">Method catalog</a></p>')
@@ -465,8 +414,9 @@ def _install_method_evidence(app, views, protocols, renderer, anchor_details=Non
                     blocks.append(f'<p>See the <a href="../parity/{page}.html">{title}</a>.</p>')
                 payload = json.dumps(method, ensure_ascii=False, allow_nan=False).replace("<", "\\u003c")
                 blocks.append(_raw_html(
+                    f'<details class="comparison-fold"><summary>Comparison tables</summary>'
                     f'<div data-comparison-summary="{ident}">{table}'
-                    f'<script type="application/json">{payload}</script></div>'
+                    f'<script type="application/json">{payload}</script></div></details>'
                     f'<p><a href="{link}">Full details →</a></p>'
                 ))
         methods = {method["id"]: method for _, _, method in by_page[docname]}
@@ -773,7 +723,7 @@ def configure_comparison(app, docs):
     if campaign.is_file() or not (predict_path or direct_path):
         if campaign.is_file() and not os.environ.get("N4M_ANCHORED_CAMPAIGN"):
             timing_reviews = read_reviews(docs / "benchmarks" / CATEGORY_TIMINGS)
-        cards, anchor_details = build_catalog(docs, views["catalog"]["methods"], timing_reviews)
+        cards, anchor_details = build_catalog(docs, methods.values(), timing_reviews, sdk_pending=True)
         if recipe_root:
             campaign_recipes = _link_campaign_recipes(anchor_details, Path(recipe_root))
         app.config.html_context["anchored_catalog"] = cards
@@ -832,6 +782,7 @@ def configure_comparison(app, docs):
     if anchor_details is not None:
         digest.update(campaign.read_bytes() if campaign.is_file() else b"")
         digest.update(Path(__file__).with_name("anchored_campaign.py").read_bytes())
+        digest.update(Path(__file__).with_name("validation_panels.py").read_bytes())
         digest.update((docs.parent / "scripts" / "campaign_reference_warning.py").read_bytes())
         for name in (FIXTURE_SETTINGS, FIXTURE_LABELS, SDK_TIMINGS, CLI_TIMINGS, AUGMENTATION_SDK_TIMINGS, *OPERATOR_TIMING_FILES):
             evidence_path = docs / "benchmarks" / name

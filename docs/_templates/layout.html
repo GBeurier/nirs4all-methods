@@ -1,17 +1,19 @@
-{% extends "!layout.html" %}
-{% block extrahead %}
-{{ super() }}
-{% if n4a_canonical_url %}
-<link rel="sitemap" type="application/xml" title="Sitemap" href="{{ n4a_sitemap_url|e }}" />
-<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
-{% endif %}
-{% endblock %}
-{% block header %}
-{{ super() }}
-<nav class="n4m-sitenav" aria-label="Primary">
-  <a href="{{ pathto('index') }}">Catalog</a>
-  <a href="{{ pathto('validation') }}">Matrix</a>
-  <a href="{{ pathto('about') }}"{% if pagename == 'about' %} aria-current="page"{% elif pagename != 'benchmarks/methodology' %} aria-current="true"{% endif %}>Documentation</a>
-  <a href="{{ pathto('benchmarks/methodology') }}"{% if pagename == 'benchmarks/methodology' %} aria-current="page"{% endif %}>Methodology</a>
-</nav>
-{% endblock %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ project }}{% endblock %}</title>
+  <link rel="canonical" href="{{ n4a_canonical_url }}">
+  <link rel="icon" href="{{ pathto('_static/brand/favicon.ico', 1) }}">
+  <link rel="stylesheet" href="{{ pathto('_static/site.css', 1) }}">
+  <script src="{{ pathto('_static/site.js', 1) }}" defer></script>
+  {% block head %}{% endblock %}
+</head>
+<body class="site-standalone">
+  <a class="site-skip" href="#site-content">Skip to content</a>
+  {% include 'site_header.html' %}
+  <main id="site-content">{% block main %}{% endblock %}</main>
+  {% include 'site_footer.html' %}
+</body>
+</html>

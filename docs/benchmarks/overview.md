@@ -21,4 +21,4 @@ A held-out prediction score measures the agreement of one implementation with ob
 
 Timing is measured under a recorded local hardware and workload setup. Inspect that setup in the comparison table before reading a ratio or comparing elapsed times. A faster implementation still needs to pass the same scientific checks for the operation being compared.
 
-See the [qualification methodology](methodology.md) for the experimental design, acceptance rules and reproduction tools.
+See the [validation protocol](protocol.md) for the experimental design, acceptance rules and reproduction tools.

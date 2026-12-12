@@ -73,11 +73,6 @@
         if (magnitude < 1e-3 || magnitude >= 1e5) return scientific(value);
         return String(Number(value.toPrecision(3)));
     }
-    function percentage(value) {
-        if (value === 0) return "0%";
-        const [mantissa, exponent] = (100 * value).toExponential(2).split("e");
-        return `${Number(mantissa)}e${Number(exponent)}%`;
-    }
     const timeFormat = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 3 });
     const milliseconds = value => value == null ? "—" : `${timeFormat.format(value)} ms`;
     const ratioFormat = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 3, useGrouping: false });
@@ -330,6 +325,8 @@
             if (!first) return;
             const timings = first.closest("#method-result-timings");
             if (timings) timings.open = true;
+            const tablePanel = first.closest("#method-result-comparison-table");
+            if (tablePanel) tablePanel.open = true;
             const scroller = first.closest(".n4c-table-scroll");
             if (focus) {
                 first.scrollIntoView({ block: "center" });
@@ -913,11 +910,12 @@
             return `<td class="n4c-num n4c-delta">difference <b>${scientific(check.max_abs_diff)}</b> · tolerance <b>${scientific(check.tol_cond)}</b> (scaled to the smoothing penalty)<small>Maximum absolute difference</small></td>`;
         }
         const relative = Number.isFinite(check?.max_rel_diff)
-            ? `<small>${percentage(check.max_rel_diff)} maximum relative difference</small>`
+            ? `<small>${scientific(check.max_rel_diff)} maximum relative difference</small>`
             : Number.isFinite(check?.relative_error)
-            ? `<small>${percentage(check.relative_error)} ${escape(check.relative_metric)}</small>`
+            ? `<small>${scientific(check.relative_error)} ${escape(check.relative_metric)}</small>`
             : check?.relative_unavailable ? `<small>${escape(check.relative_unavailable)}</small>` : "";
-        return `<td class="n4c-num n4c-delta"><b>${number(check?.max_abs_diff ?? row.delta)}</b><small>${escape(row.metric)}</small>${relative}</td>`;
+        const absolute = check?.max_abs_diff ?? row.delta;
+        return `<td class="n4c-num n4c-delta"><b>${Number.isFinite(absolute) ? scientific(absolute) : "—"}</b><small>${escape(row.metric)}</small>${relative}</td>`;
     }
     function validationCell(row) {
         const check = row.validation;
@@ -967,7 +965,7 @@
                 + (pair.timing_reference
                     ? `<small>${escape(pair.timing_reference.public_call_route)} took ${milliseconds(pair.timing_reference.public_call_ms)}`
                         + (pair.timing_reference.max_relative_error
-                            ? ` · timed baseline within ${percentage(pair.timing_reference.max_relative_error)} of its output`
+                            ? ` · timed baseline within ${scientific(pair.timing_reference.max_relative_error)} of its output`
                             : " · timed baseline reproduces its output") + `</small>`
                     : "")
                 + (pair.reference_limit ? `<small>${escape(pair.reference_limit)}</small>` : "")

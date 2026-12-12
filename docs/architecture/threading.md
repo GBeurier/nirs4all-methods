@@ -10,4 +10,4 @@ The qualification protocol records the context setting as well as the OpenMP
 and BLAS limits for its controlled CPU builds. Compare a timing at the same
 input shape, operation and measurement scope. The AOM accelerated profile
 records an actual LAPACKE call in a separate, untimed run.
-[Benchmark methodology](../benchmarks/methodology.md) · [Comparison data](../dashboard_contract.md)
+[Benchmark methodology](../benchmarks/protocol.md) · [Comparison data](../dashboard_contract.md)

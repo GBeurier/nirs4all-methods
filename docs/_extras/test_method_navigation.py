@@ -31,6 +31,7 @@ def test_method_sidebar_excludes_assessment_notes(tmp_path: Path) -> None:
         text = path.read_text(encoding="utf-8")
         if path.relative_to(DOCS).as_posix() not in {
             "about.md",
+            "developer.md",
             "methods/index.md",
             "dev/index.md",
         }:
@@ -74,13 +75,10 @@ def test_method_sidebar_excludes_assessment_notes(tmp_path: Path) -> None:
     labels = sidebar.astext()
     for title in ASSESSMENTS.values():
         assert title not in labels
-    assert "Development" in labels
+    assert "Developer" in labels
+    assert "Development" not in labels
     assert "pls — PLS regression (SIMPLS)" in labels
     assert "hdbscan — n4m.cluster.hdbscan" in labels
     assert (tmp_path / "html" / "dev" / "hdbscan.html").is_file()
-    development_tree = tree.get_toctree_for(
-        "dev/index", app.builder, collapse=True, includehidden=True
-    )
-    assert development_tree is not None
-    assert ASSESSMENTS["hdbscan_assessment"] in development_tree.astext()
-    assert ASSESSMENTS["cluster_matching_assessment"] in development_tree.astext()
+    assert "dev/index" in app.env.toctree_includes["developer"]
+    assert {"dev/hdbscan", "dev/cluster_matching_null"} <= set(app.env.toctree_includes["dev/index"])

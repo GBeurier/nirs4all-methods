@@ -31,7 +31,7 @@ were actually measured.
 
 The method catalog links each observation to its evidence and all available
 builds. Missing results and expected refusals remain visible alongside
-successful comparisons. [Qualification methodology](../benchmarks/methodology.md) ·
+successful comparisons. [Validation protocol](../benchmarks/protocol.md) ·
 [Comparison data contract](../dashboard_contract.md)
 
 ## Exchanging a fitted model

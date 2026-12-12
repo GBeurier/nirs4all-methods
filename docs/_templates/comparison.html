@@ -1,31 +1,34 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Method catalog · nirs4all-methods</title>
+<title>Comparison explorer · nirs4all Methods</title>
 <meta name="description" content="Compare native methods, scientific references, other libraries and language bindings on the same recorded scenario.">
-<link rel="canonical" href="https://methods.nirs4all.org/">
+<link rel="canonical" href="https://methods.nirs4all.org/matrix.html">
 {% if inline %}<link rel="icon" href="{{ logo }}"><style>{{ inline.styles|safe }}</style>
 {% else %}<link rel="icon" href="{{ pathto('_static/brand/favicon.ico', 1) }}">
 <link rel="stylesheet" href="{{ pathto('_static/comparison-ui/browser.css', 1) }}">
 <link rel="stylesheet" href="{{ pathto('_static/comparison.css', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}">
 {% if anchored_catalog %}<link rel="stylesheet" href="{{ pathto('_static/comparison-ui/nirs4all-default.css', 1) }}">
 <link rel="stylesheet" href="{{ pathto('_static/campaign.css', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}">{% endif %}{% endif %}
+{% if not inline %}<link rel="stylesheet" href="{{ pathto('_static/site.css', 1) }}">{% endif %}
 </head><body{% if anchored_catalog and not inline %} class="n4c-catalog-page"{% endif %}>
 <a class="skip" href="#method-comparison">Skip to method list</a>
-<header class="site-header"><div class="top shell">
-<a class="brand" href="{{ pathto('index') }}"><img src="{{ logo or pathto('_static/brand/horizontal.svg', 1) }}" alt="nirs4all Methods"></a>
-{% set nav_active = 'catalog' %}{% include 'comparison_nav.html' %}
-</div></header>
+{% set nav_active = 'catalog' %}
+{% if inline %}<header class="site-header"><div class="top shell">
+  <a class="brand" href="https://methods.nirs4all.org/"><img src="{{ logo }}" alt="nirs4all Methods"></a>
+  <a href="https://methods.nirs4all.org/methods/index.html">Catalogue ↗</a>
+</div></header>{% else %}{% include 'site_header.html' %}{% endif %}
 <main class="shell">
 {% if anchored_catalog and not inline %}
 {% include 'anchored_catalog.html' %}
 </main>
 <script src="{{ pathto('_static/campaign-ui.js', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}" defer></script>
 <script src="{{ pathto('_static/anchored-catalog.js', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}" defer></script>
+{% if not inline %}{% include 'site_footer.html' %}{% endif %}
 </body></html>
 {% else %}
 <div class="intro">
-  <div><h1>Method catalog</h1><p>{% if comparison_primary_file %}Scientific references, numerical parity and execution times. <a href="{{ pathto('benchmarks/methodology') }}#shared-fixtures">Shared fixtures and test modes</a>.{% else %}Browse methods and their documentation.{% endif %}</p></div>
+  <div><h1>Method catalog</h1><p>{% if comparison_primary_file %}Scientific references, numerical parity and execution times. <a href="{{ pathto('benchmarks/protocol') }}#shared-fixtures">Shared fixtures and test modes</a>.{% else %}Browse methods and their documentation.{% endif %}</p></div>
   <div class="evidence-select"{% if comparison_sets|length == 1 %} hidden{% endif %}><label for="comparison-set">Data set</label><select id="comparison-set">{% for value, label in comparison_sets %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
 </div>
 <div class="evidence">
@@ -40,5 +43,6 @@
 <script>{{ inline.controller|safe }}</script>
 <script type="application/json" id="software-licenses">{{ inline.licenses|safe }}</script>
 {% else %}<script src="{{ pathto('_static/comparison-ui/nirs4all-ui-browser.iife.js', 1) }}"></script>
-<script src="{{ pathto('_static/comparison.js', 1) }}"></script>{% endif %}</body></html>
+<script src="{{ pathto('_static/comparison.js', 1) }}"></script>{% endif %}{% if not inline %}{% include 'site_footer.html' %}{% endif %}
+</body></html>
 {% endif %}

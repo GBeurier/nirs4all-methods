@@ -14,4 +14,4 @@ The timing boundary is shown for each pair. A prediction timer can include calib
 
 The BEADS uniform fixture shows the authored solver's rounding sensitivity, with a maximum absolute delta of approximately `9.64e-4`. The Gaussian and Laplace fixtures satisfy the declared threshold. AirPLS stops at a different iteration on the documented tall fixture, with a maximum absolute delta of approximately `9.34e-2`. The warning rules identify the fixtures, callables and measured bounds.
 
-The [qualification methodology](methodology.md) defines the thresholds, timing ratios, evidence requirements and reproduction commands.
+The [validation protocol](protocol.md) defines the thresholds, timing ratios, evidence requirements and reproduction commands.

@@ -131,4 +131,4 @@ the projection again.
 
 Both `index.html` and the historical `matrix.html` address render the same
 component. The query keys `evidence`, `method`, `scenario` and `metric` retain the
-selected records across reloads. [Timing methodology](benchmarks/methodology.md)
+selected records across reloads. [Timing methodology](benchmarks/protocol.md)

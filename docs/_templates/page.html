@@ -1,0 +1,23 @@
+{% extends '!page.html' %}
+{% block extrahead %}
+{{ super() }}
+<link rel="sitemap" type="application/xml" title="Sitemap" href="{{ n4a_sitemap_url|e }}">
+{% endblock %}
+{% block body %}
+<div class="site-furo{% if catalogue_article %} site-catalogue{% endif %}{% if method_article %} site-method{% endif %}">
+  <a class="site-skip" href="#furo-main-content">Skip to content</a>
+  {% include 'site_header.html' %}
+  {{ super() }}
+  {% include 'site_footer.html' %}
+</div>
+{% endblock %}
+{% block content %}
+{% if method_article %}
+<nav class="method-crumbs" aria-label="Breadcrumb">
+ <a href="{{ pathto('methods/index') }}">Catalogue</a><span aria-hidden="true">›</span>
+ <a href="{{ pathto('methods/index') }}#{{ method_article.task }}">{{ method_article.task_label }}</a>
+</nav>
+{% endif %}
+{{ super() }}
+{% endblock %}
+{% block footer %}{% endblock %}

@@ -1,0 +1,21 @@
+<nav class="site-doc-nav" aria-label="Documentation">
+{% if developer_article %}
+  <a href="{{ pathto('developer') }}"><strong>Developer</strong></a>
+  <a href="{{ pathto('ARCHITECTURE') }}">Architecture</a>
+  <a href="{{ pathto('abi/reference') }}">C ABI</a>
+  <a href="{{ pathto('bindings/python') }}">Bindings</a>
+  <a href="{{ pathto('dev/index') }}">Contributor guide</a>
+  <a href="{{ pathto('parity/methodology') }}">Parity and audits</a>
+{% elif method_article or catalogue_article %}
+  <a href="{{ pathto('methods/index') }}"><strong>Analytical tasks</strong></a>
+  {% for key, label, description, count in site_tasks %}
+  <a href="{{ '' if catalogue_article else pathto('methods/index') }}#{{ key }}"{% if method_article and method_article.task == key %} aria-current="true"{% endif %}>{{ label }}</a>
+  {% endfor %}
+{% else %}
+  <a href="{{ pathto('intro/getting_started') }}"><strong>Get started</strong></a>
+  <a href="{{ pathto('intro/concepts') }}">Core concepts</a>
+  <a href="{{ pathto('methods/index') }}">Methods catalogue</a>
+  <a href="{{ pathto('benchmarks/protocol') }}">Validation protocol</a>
+  <a href="{{ pathto('bibliography') }}">Bibliography</a>
+{% endif %}
+</nav>

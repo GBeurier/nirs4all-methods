@@ -20,7 +20,7 @@
             if (!cell.hidden && cell.closest("thead tr:last-child")) shown++;
         }
         for (const header of table.querySelectorAll(".n4-validation-group th")) {
-            header.colSpan = 2 + (columns.value ? shown : span);
+            header.colSpan = table.tHead.rows[0].querySelectorAll('th[rowspan]').length + (columns.value ? shown : span);
         }
     }
     function filter() {

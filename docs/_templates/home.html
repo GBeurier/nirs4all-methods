@@ -1,0 +1,44 @@
+{% extends 'layout.html' %}
+{% block title %}nirs4all Methods · NIR spectroscopy and chemometrics{% endblock %}
+{% block head %}<meta name="description" content="Find and compare reference implementations for near-infrared spectroscopy and chemometrics.">{% endblock %}
+{% block main %}
+<section class="methods-hero" data-legacy-comparison="{{ pathto('matrix') }}">
+  <div class="site-shell hero-inner">
+    <div>
+      <p class="hero-eyebrow">Near-infrared spectroscopy · Chemometrics</p>
+      <h1>Methods for<br><em>spectral calibration</em></h1>
+      <p class="hero-lead">nirs4all Methods (<code>n4m</code>) provides reference implementations for NIR spectroscopy and chemometrics, with validation against published implementations. Use the same native methods from Python, R, MATLAB, JavaScript or C.</p>
+      <div class="site-actions">
+        <a class="site-button site-primary" href="{{ pathto('methods/index') }}">Browse {{ site_method_count }} methods <span aria-hidden="true">→</span></a>
+        <a class="site-button" href="{{ pathto('validation') }}">Validation matrix</a>
+      </div>
+    </div>
+    <figure class="hero-spectrum">
+      <canvas id="hero-spectrum" width="1000" height="500" role="img" aria-label="Illustrative near-infrared absorbance traces between 900 and 2500 nanometres"></canvas>
+      <figcaption><span>Illustrative NIR spectra</span><span>Wavelength (nm)</span></figcaption>
+    </figure>
+  </div>
+</section>
+<section class="site-shell home-tasks" aria-labelledby="choose-heading">
+  <h2 id="choose-heading">Choose a method by analytical task</h2>
+  <p>Start with the problem you see in the spectra or the decision you need to make. On each method page, check the assumptions and defaults before comparing the reference results.</p>
+  <div class="task-grid">
+    {% for key, label, description, count in site_tasks %}
+    <a class="task-card" href="{{ pathto('methods/index') }}#{{ key }}">
+      <div><h3>{{ label }}</h3><span aria-hidden="true">↗</span></div>
+      <p>{{ description }}</p><small>{{ count }} methods</small>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+<section class="home-evidence" aria-labelledby="evidence-heading">
+  <div class="site-shell">
+    <h2 id="evidence-heading">Inspect the validation evidence</h2>
+    <div class="task-grid">
+      <a class="task-card" href="{{ pathto('validation') }}"><div><h3>Validation matrix</h3><span aria-hidden="true">↗</span></div><p>Find the primary comparison and binding coverage for each method.</p></a>
+      <a class="task-card" href="{{ pathto('benchmarks/protocol') }}"><div><h3>Validation protocol</h3><span aria-hidden="true">↗</span></div><p>Read how fixtures, references and tolerances are chosen.</p></a>
+      <a class="task-card" href="{{ pathto('divergence-register') }}"><div><h3>Divergence register</h3><span aria-hidden="true">↗</span></div><p>See where packages differ from their cited papers and which options reproduce them.</p></a>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -9,4 +9,4 @@ summary column. Each expanded entry links to its method documentation.
 The evidence selector identifies the measurement campaign. Historical rows
 retain their original software versions. An empty numeric cell means the
 corresponding measurement was unavailable. The raw evidence download retains
-the original precision. See the [timing protocol](../benchmarks/methodology.md).
+the original precision. See the [timing protocol](../benchmarks/protocol.md).

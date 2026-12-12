@@ -2,7 +2,7 @@
 
 Methods is checked three ways: against frozen fixtures, against one scientific
 reference per method, and across its language bindings. A pass on one does not
-count for another. The [qualification methodology](../benchmarks/methodology.md)
+count for another. The [validation protocol](../benchmarks/protocol.md)
 describes the CLI and n4a modes, the reference rule and how to read the tables.
 This page covers the fixtures, the contributor commands and the status labels.
 
@@ -91,8 +91,8 @@ qualify by matching the reference or by reproducing the portable C++ result on
 the same inputs. When an independent reference exists, the C++ result has its
 own comparison against that reference.
 External libraries are not bindings. See the
-[reference rule](../benchmarks/methodology.md#primary-and-secondary-references) and
-[CLI and n4a](../benchmarks/methodology.md#cli-and-n4a).
+[reference rule](../benchmarks/protocol.md#primary-and-secondary-references) and
+[CLI and n4a](../benchmarks/protocol.md#cli-and-n4a).
 
 Octave means GNU Octave running the shared MATLAB/Octave package in
 `bindings/matlab`. CI uses the Ubuntu 24.04 `apt` Octave, which provides the

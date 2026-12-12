@@ -1,9 +1,6 @@
 """Sphinx config for nirs4all-methods docs.
 
-Root document is `about.md` (the project info page). The actual landing
-page at `/index.html` is a fully custom interactive benchmark dashboard
-generated from `_templates/comparison.html` via `html_additional_pages`;
-the scientific records are projected at build time by `_extras/comparison_site.py`.
+The Sphinx site combines a scientific catalogue and evidence explorer.
 
 Build locally:
     pip install -r docs/requirements.txt
@@ -82,8 +79,7 @@ source_suffix = {
     ".rst": "restructuredtext",
 }
 
-# Master doc — `about.md` (project info). The `index` slot is taken
-# over by the custom landing dashboard (see html_additional_pages below).
+# The documentation hierarchy starts at about.md. The public homepage is a template.
 root_doc = "about"
 master_doc = "about"
 
@@ -91,9 +87,9 @@ master_doc = "about"
 exclude_patterns = [
     "_build",
     "_private",
+    "_extras/**",
     "nirs4all_integration_map.md",
-    "reviews/**",
-    "parity_audit_2026_05/**",
+    "benchmarks/methodology.md",
     "_bench/**",
     "**/.ipynb_checkpoints",
     # Internal maintainer docs relocated out of the repo root (not part of the
@@ -110,48 +106,24 @@ autosectionlabel_prefix_document = True
 
 # ---- html theme -----------------------------------------------------
 
-html_theme = "alabaster"  # ships with sphinx, no extra dep
-html_title = "nirs4all-methods"
-html_short_title = "nirs4all-methods"
+html_theme = "furo"
+html_title = "nirs4all Methods"
+html_short_title = "Methods"
 html_show_sourcelink = True
-html_logo = "_static/brand/stacked.png"
 html_favicon = "_static/brand/favicon.ico"
 
 html_theme_options = {
-    "description": "Portable PLS / NIRS engine in C++17 with a stable C ABI "
-                    "and thin first-class bindings for Python, R, MATLAB, "
-                    "Octave, JavaScript / WebAssembly and Rust.",
-    "github_user": "GBeurier",
-    "github_repo": "nirs4all-methods",
-    # Alabaster's github_button is a third-party iframe (ghbtns.com) that
-    # interrupts the sidebar visually. Disabled — a quiet repo link in
-    # the footer (or wordmark hover) is sufficient.
-    "github_button": False,
-    "fixed_sidebar": True,
-    "sidebar_width": "280px",
-    "page_width": "1380px",
-    "show_relbars": True,
+    "top_of_page_buttons": [],
+    "light_css_variables": {"color-brand-primary": "#0f766e", "color-brand-content": "#0f766e"},
 }
-
-html_sidebars = {
-    "**": [
-        "about.html",
-        "navigation.html",
-        "searchbox.html",
-    ]
-}
-
-# Static assets dir.
+html_sidebars = {"**": ["sidebar/scroll-start.html", "sidebar/search.html",
+                        "site_sidebar.html", "sidebar/scroll-end.html"]}
 html_static_path = ["_static"]
+html_css_files = ["site.css"]
 
-# Alabaster auto-injects _static/custom.css via its layout, so
-# listing it again in html_css_files would duplicate the <link>.
-# The last entry is the GoatCounter beacon (privacy-friendly, no cookies) on the
-# themed pages; the custom comparison carries its own copy. All methods pages
-# report the single ecosystem path "/methods" so the cockpit shows one row.
 html_js_files = [
     "tab-combo.js",
-    "sidebar-scroll.js",
+    ("site.js", {"defer": "defer"}),
     (
         "https://gc.zgo.at/count.js",
         {
@@ -166,9 +138,11 @@ html_js_files = [
 # explicitly so the custom comparison template is picked up.
 templates_path = ["_templates"]
 
-# Both public addresses resolve to the shared method comparison browser.
+
 html_additional_pages = {
-    "index": "comparison.html",
+    "index": "home.html",
+    "divergence-register": "divergence_register.html",
+    "benchmarks/methodology": "protocol_redirect.html",
     "matrix": "comparison.html",
     "validation": "validation_inventory.html",
     "method-results": "method_results.html",
@@ -194,6 +168,8 @@ def _write_seo_files(app, exception):
     urls: list[str] = []
     for html_file in sorted(outdir.rglob("*.html")):
         rel = html_file.relative_to(outdir).as_posix()
+        if rel == "benchmarks/methodology.html":
+            continue
         urls.append(f"{base}/" if rel == "index.html" else f"{base}/{rel}")
     body = "".join(f"  <url><loc>{_html.escape(url)}</loc></url>\n" for url in urls)
     (outdir / "sitemap.xml").write_text(
@@ -212,9 +188,11 @@ def _write_seo_files(app, exception):
 
 def setup(app):
     """Wire the Methods-owned evidence artifact into the shared comparison browser."""
+    from chemometrics_site import configure_site
     from comparison_site import configure_comparison
 
     app.config.html_context = dict(app.config.html_context or {})
+    configure_site(app, _Path(__file__).parent)
     configure_comparison(app, _Path(__file__).parent)
     app.connect("html-page-context", _seo_page_context)
     app.connect("build-finished", _write_seo_files)

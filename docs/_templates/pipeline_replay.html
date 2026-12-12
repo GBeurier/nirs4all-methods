@@ -4,11 +4,9 @@
 <title>Comparison results · nirs4all Methods</title>
 <link rel="stylesheet" href="{{ pathto('_static/comparison-ui/browser.css', 1) }}">
 <link rel="stylesheet" href="{{ pathto('_static/comparison.css', 1) }}">
+{% if not inline %}<link rel="stylesheet" href="{{ pathto('_static/site.css', 1) }}">{% endif %}
 </head><body>
-<header class="site-header"><div class="top shell">
-<a class="brand" href="{{ pathto('index') }}"><img src="{{ pathto('_static/brand/horizontal.svg', 1) }}" alt="nirs4all Methods"></a>
-{% set nav_active = 'replay' %}{% include 'comparison_nav.html' %}
-</div></header>
+{% set nav_active = 'replay' %}{% include 'site_header.html' %}
 <main class="shell" id="pipeline-replay" data-root="{{ pathto('_static/pipeline-preview', 1) }}/" data-pipeline-available="{{ 'true' if pipeline_preview else 'false' }}">
 <div class="intro"><div><h1 id="pipeline-method">Comparison results</h1><p id="pipeline-method-doc"></p></div></div>
 {% if pipeline_preview %}
@@ -27,5 +25,6 @@
 <p id="pipeline-status" role="status"></p>
 <div id="pipeline-controls"></div>
 </details>
-<p><a href="{{ pathto('benchmarks/methodology') }}">Qualification methodology</a></p>
-</main></body></html>
+<p><a href="{{ pathto('benchmarks/protocol') }}">Validation protocol</a></p>
+</main>{% if not inline %}{% include 'site_footer.html' %}{% endif %}
+</body></html>

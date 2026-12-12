@@ -1,0 +1,57 @@
+{% extends 'layout.html' %}
+{% block title %}Divergence register · nirs4all Methods{% endblock %}
+{% block main %}
+<section class="register-hero">
+  <div class="site-shell">
+    <h1>Divergence register</h1>
+    <p>Where published implementations differ from the papers they cite or from each other. Each entry describes the rule, the measured effect and the native options for reproducing the package when available.</p>
+    <div class="register-summary"><strong>{{ register_count }} entries across {{ register_groups|length }} methods</strong><span class="site-status is-outside">{{ register_unannounced }} unannounced</span></div>
+    <div class="site-actions">
+      <a class="site-button site-primary" href="{{ pathto('_static/discrepancy-register.csv', 1) }}" download>Download CSV</a>
+      <a class="site-button" href="{{ pathto('_static/discrepancy-register.json', 1) }}" download>Download JSON</a>
+    </div>
+  </div>
+</section>
+<div class="site-shell register-layout">
+  <nav class="register-jump" aria-label="Methods with recorded divergences">
+    <strong>Jump to a method</strong>
+    {% for group in register_groups %}
+    <a href="#{{ group.id|e }}">{{ (group.method.name if group.method else group.id)|e }}</a>
+    {% endfor %}
+  </nav>
+  <div>
+    <div class="register-tools">
+      <label for="register-search">Filter entries</label>
+      <input type="search" id="register-search" placeholder="Method, package, or aspect">
+      <label class="register-check"><input type="checkbox" id="register-unannounced"> Unannounced only</label>
+      <span id="register-count" role="status">{{ register_count }} entries</span>
+    </div>
+    {% for group in register_groups %}
+    <section class="register-group" id="{{ group.id|e }}" data-register-group>
+      <div class="register-group-heading">
+        <h2>{{ (group.method.name if group.method else group.id)|e }}</h2>
+        {% if group.method %}<a href="{{ pathto('methods/' ~ group.method.page) }}">Method page ↗</a>{% endif %}
+      </div>
+      {% for entry in group.entries %}
+      <details class="register-entry{% if not entry.announced %} is-unannounced{% endif %}" id="{{ entry.id|e }}" data-register-entry data-announced="{{ entry.announced|lower }}">
+        <summary><span><strong>{{ entry.implementation.package|e }} {{ entry.implementation.version|e }}</strong><br><span>{{ entry.aspect|e }}</span></span>
+          <span class="site-status {{ 'is-outside' if not entry.announced else 'is-measured' }}">{{ 'Unannounced' if not entry.announced else 'Announced' }}</span>
+        </summary>
+        <div class="register-detail">
+          <p><code>{{ entry.implementation.function|e }}</code> · {{ entry.nature|replace('-', ' ') }}</p>
+          <dl>
+            <dt>Published rule</dt><dd>{{ entry.paper_rule|e }} {% if entry.cited_paper and entry.cited_paper.startswith(('http://', 'https://')) %}<a href="{{ entry.cited_paper|e }}">Cited paper ↗</a>{% elif entry.cited_paper %}{{ entry.cited_paper|e }}{% endif %}</dd>
+            <dt>Package behaviour</dt><dd>{{ entry.implemented_rule|e }}</dd>
+            {% if entry.announcement %}<dt>Package documentation</dt><dd>{{ entry.announcement|e }}</dd>{% endif %}
+            <dt>Measured effect</dt><dd>{{ entry.magnitude|e }}</dd>
+            <dt>Native compatibility options</dt><dd>{% if entry.native_compatibility %}<ul>{% for key, value in entry.native_compatibility.items() %}<li><code>{{ key|e }} = {{ value|tojson }}</code></li>{% endfor %}</ul>{% else %}None recorded.{% endif %}</dd>
+            <dt>Reproduction</dt><dd><code>{{ entry.reproduction|e }}</code></dd>
+          </dl>
+        </div>
+      </details>
+      {% endfor %}
+    </section>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
