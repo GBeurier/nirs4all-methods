@@ -254,6 +254,91 @@ struct DSState {
     std::vector<double> coef;
 };
 
+// Minimum-norm least-squares DS map (Wang, Veltkamp and Kowalski 1991, as
+// pycaltransfer ds_pc_transfer_fit with every component of the source):
+// F = pinv(Xs) Xt on column-centred rows when an intercept is fitted, with
+// the offset mean(Xt) - F' mean(Xs). The pseudo-inverse keeps the singular
+// values above max(n, p) * eps * s_max, the numpy.linalg.matrix_rank and pinv
+// convention, so fewer pairs than channels + 1 give the minimum-norm map
+// instead of an arbitrary exact fit.
+n4m_status_t ds_fit_min_norm(DSState& s, const MatrixIn& source, const MatrixIn& target) {
+    const std::size_t n = to_index(source.rows);
+    const std::size_t p = to_index(source.cols);
+    std::vector<double> mean_s(p, 0.0), mean_t(p, 0.0);
+    if (s.fit_intercept) {
+        for (std::size_t i = 0; i < n; ++i) {
+            for (std::size_t j = 0; j < p; ++j) {
+                mean_s[j] += at(source, i, j);
+                mean_t[j] += at(target, i, j);
+            }
+        }
+        for (std::size_t j = 0; j < p; ++j) {
+            mean_s[j] /= static_cast<double>(n);
+            mean_t[j] /= static_cast<double>(n);
+        }
+    }
+    // Decompose the centred source (n x p) through its transpose when it is
+    // wide, so the one-sided Jacobi sweep runs over min(n, p) columns.
+    const bool wide = n < p;
+    const std::size_t m = wide ? p : n;
+    const std::size_t c = wide ? n : p;
+    const std::size_t k = std::min(n, p);
+    std::vector<double> a(m * c);
+    for (std::size_t i = 0; i < n; ++i) {
+        for (std::size_t j = 0; j < p; ++j) {
+            const double v = at(source, i, j) - mean_s[j];
+            if (wide) a[row_major(j, c, i)] = v; else a[row_major(i, c, j)] = v;
+        }
+    }
+    std::vector<double> u(m * k), sv(k), vt(k * c);
+    const n4m_status_t st = n4m_svd_compact(a.data(), static_cast<std::int64_t>(m),
+                                            static_cast<std::int64_t>(c), u.data(),
+                                            sv.data(), vt.data());
+    if (st != N4M_OK) return st;
+    // Left (sample-space, n x k) and right (channel-space, p x k) vectors of Xc.
+    auto left = [&](std::size_t i, std::size_t r) {
+        return wide ? vt[row_major(r, c, i)] : u[row_major(i, k, r)];
+    };
+    auto right = [&](std::size_t j, std::size_t r) {
+        return wide ? u[row_major(j, k, r)] : vt[row_major(r, c, j)];
+    };
+    const double tol = (k > 0 ? sv[0] : 0.0) * static_cast<double>(std::max(n, p)) *
+                       std::numeric_limits<double>::epsilon();
+    std::size_t rank = 0;
+    while (rank < k && sv[rank] > tol) ++rank;
+    // W = diag(1/s) U_r' Xt_c (rank x p); F = V_r W.
+    std::vector<double> w(rank * p, 0.0);
+    for (std::size_t r = 0; r < rank; ++r) {
+        for (std::size_t i = 0; i < n; ++i) {
+            const double l = left(i, r);
+            for (std::size_t j = 0; j < p; ++j) {
+                w[row_major(r, p, j)] += l * (at(target, i, j) - mean_t[j]);
+            }
+        }
+        for (std::size_t j = 0; j < p; ++j) w[row_major(r, p, j)] /= sv[r];
+    }
+    const std::size_t params = p + (s.fit_intercept ? 1U : 0U);
+    s.coef.assign(params * p, 0.0);
+    for (std::size_t a_i = 0; a_i < p; ++a_i) {
+        for (std::size_t r = 0; r < rank; ++r) {
+            const double v = right(a_i, r);
+            for (std::size_t j = 0; j < p; ++j) {
+                s.coef[row_major(a_i, p, j)] += v * w[row_major(r, p, j)];
+            }
+        }
+    }
+    if (s.fit_intercept) {
+        for (std::size_t j = 0; j < p; ++j) {
+            double offset = mean_t[j];
+            for (std::size_t a_i = 0; a_i < p; ++a_i) {
+                offset -= s.coef[row_major(a_i, p, j)] * mean_s[a_i];
+            }
+            s.coef[row_major(p, p, j)] = offset;
+        }
+    }
+    return N4M_OK;
+}
+
 n4m_status_t ds_fit(DSState& s, const n4m_matrix_view_t& source_v,
                     const n4m_matrix_view_t& target_v) {
     MatrixIn source, target;
@@ -264,7 +349,12 @@ n4m_status_t ds_fit(DSState& s, const n4m_matrix_view_t& source_v,
     st = require_same_shape(source, target);
     if (st != N4M_OK) return st;
     if (source.rows < 1 || source.cols < 1) return N4M_ERR_INVALID_ARGUMENT;
-    s.coef = fit_ols(source, target, s.fit_intercept, s.ridge);
+    if (s.ridge > 0.0) {
+        s.coef = fit_ols(source, target, s.fit_intercept, s.ridge);
+    } else {
+        st = ds_fit_min_norm(s, source, target);
+        if (st != N4M_OK) return st;
+    }
     s.features = source.cols;
     s.fitted = true;
     return N4M_OK;

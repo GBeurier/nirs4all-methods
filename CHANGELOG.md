@@ -117,6 +117,13 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
 
 ### Fixed
 
+- Direct standardization (`preprocessing.transfer.direct_standardization`)
+  without ridge fits the minimum-norm least-squares map F = pinv(Xs_c) Xt_c
+  of Wang, Veltkamp and Kowalski (1991), with the numpy rank tolerance
+  max(n, p) eps s_max. With n_pairs - 1 <= n_channels the normal equations
+  returned another, silently jittered solution (up to 391 from pycaltransfer
+  at 50 channels and 32 pairs); it now matches pycaltransfer 0.1.8 and
+  numpy.linalg.pinv in both regimes. `ridge > 0` is unchanged.
 - EMSC (`preprocessing.scatter.emsc`, `n4m_transform_emsc_*`) includes the
   constant term of the Martens and Stark (1991) model: the basis is the
   calibration-mean reference, a constant and powers 1..degree of the channel

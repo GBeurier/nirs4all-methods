@@ -25,9 +25,10 @@ def _pairs(width, seed=20261203, rows=32, noise=0.0):
     )
 
 
-@pytest.mark.parametrize("width", [8, 12, 30])
+@pytest.mark.parametrize("width", [8, 12, 30, 31, 40, 50, 100])
 @pytest.mark.parametrize("noise", [0.0, 0.1])
 def test_direct_standardization_matches_pycaltransfer(width, noise):
+    """32 pairs: full-rank least squares up to 31 channels, the minimum-norm solution beyond."""
     source, target, evaluate, *_ = _pairs(width, noise=noise)
     native = transfer.native_transfer(
         "DirectStandardization", source, target, evaluate, fit_intercept=True
@@ -61,11 +62,41 @@ def test_piecewise_matches_pycaltransfer(window_size, noise):
     assert runtime.compare(native, reference).within_budget
 
 
-def test_direct_standardization_with_fewer_pairs_than_channels_is_not_the_minimum_norm_solution():
-    """Both published implementations return the minimum-norm solution; the native normal equations do not."""
-    source, target, evaluate, *_ = _pairs(50)
+@pytest.mark.parametrize("width", [32, 33])
+@pytest.mark.parametrize("noise", [0.0, 0.1])
+def test_direct_standardization_at_the_rank_boundary_is_the_pseudo_inverse_solution(
+    width, noise
+):
+    """With 32 pairs and 32 or 33 channels pycaltransfer, which inverts the eigenvalues of Xc'Xc, loses digits.
+
+    There the native agrees with numpy.linalg.pinv and scikit-learn LinearRegression (gelsd) within the budget, and
+    pycaltransfer differs from both by the same 2 to 5 budget units as from the native.
+    """
+    from sklearn.linear_model import LinearRegression
+
+    source, target, evaluate, *_ = _pairs(width, noise=noise)
     native = transfer.native_transfer(
         "DirectStandardization", source, target, evaluate, fit_intercept=True
     )
-    reference = transfer.ds_pycaltransfer(source, target, evaluate).outputs["corrected"]
-    assert runtime.compare(native, reference).max_abs > 1.0
+    centred = source - source.mean(axis=0)
+    mapping = np.linalg.pinv(centred) @ (target - target.mean(axis=0))
+    offset = target.mean(axis=0) - source.mean(axis=0) @ mapping
+    assert runtime.compare(native, evaluate @ mapping + offset).within_budget
+    assert runtime.compare(
+        native, LinearRegression().fit(source, target).predict(evaluate)
+    ).within_budget
+
+
+def test_direct_standardization_without_intercept_is_the_pseudo_inverse_solution():
+    rng = np.random.default_rng(3)
+    for rows, width in ((32, 8), (32, 50), (10, 40)):
+        source, evaluate = rng.normal(size=(rows, width)), rng.normal(size=(5, width))
+        target = source @ rng.normal(size=(width, width)) + 0.1 * rng.normal(
+            size=(rows, width)
+        )
+        native = transfer.native_transfer(
+            "DirectStandardization", source, target, evaluate, fit_intercept=False
+        )
+        assert runtime.compare(
+            native, evaluate @ (np.linalg.pinv(source) @ target)
+        ).within_budget

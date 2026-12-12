@@ -12,7 +12,7 @@ This generated index covers the scientific records rendered in the method pages.
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `62fb0f3110f067d2b9fb787afd81354fcfe968fda13076f56b1876f3b2e1735f`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `fff26b312dc212e03486d4a5cd97fbbf3a07514802530b01561babe4217cce65`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `cbab62bada3a07b3f30d3ce6969b51300a9cd84f0b77852977600cf455b59058`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `4bfe71f3c94700997463654fa4451e5631294caadf295056fb95b0bb0530b9b4`
 
 ## References by documentation page
 
@@ -972,9 +972,9 @@ Barnes, Dhanoa & Lister (1989), *Standard Normal Variate Transformation and De-t
 
 ### [`pp_direct_standardization`](pp_direct_standardization.md) — Direct standardization (DS)
 
-Wang et al. (1991), *Improvement of multivariate calibration through instrument standardization*, Analytical Chemistry 63, 2750–2756, https://doi.org/10.1021/ac00023a016.
+Wang, Y., Veltkamp, D. J. & Kowalski, B. R. (1991), *Multivariate instrument standardization*, Analytical Chemistry 63(23), 2750–2756, https://doi.org/10.1021/ac00023a016.
 
-**Provenance:** https://doi.org/10.1021/ac00023a016; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
+**Provenance:** https://doi.org/10.1021/ac00023a016; https://pypi.org/project/pycaltransfer/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
 ### [`pp_dtw_align`](pp_dtw_align.md) — Dynamic time warping spectral alignment
 

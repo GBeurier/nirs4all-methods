@@ -33,6 +33,14 @@ parity:
       output: "Both outputs match the planted affine map; wrong input width is refused."
       metric: "Absolute and relative tolerance 1e-12; exact SHAPE_MISMATCH status."
       test: "bindings/python/tests/test_catalog_linear_profiles.py:test_standardization_recovers_multivariate_affine_instrument_map"
+    - id: "published_reference_pycaltransfer_v1"
+      operation: "fit_transform"
+      kind: "independent_reference"
+      reference: "Primary reference: pycaltransfer 0.1.8 caltransfer.ds_pc_transfer_fit (Python 3.11, scikit-learn 1.2.2, numpy 1.26.4) with max_ncp = rank of the centred source; offset a = mean(target) - F' mean(source)."
+      scenario: "32 paired rows, 8, 12, 30, 31, 40, 50 and 100 channels (full-rank and minimum-norm regimes), planted affine map with and without noise, five Laplace held-out rows."
+      output: "Held-out source rows mapped to the target instrument."
+      metric: "Per-element atol 1e-12 + rtol 1e-10; measured max abs difference 8.7e-12, worst ratio 0.41. At 32 and 33 channels the comparison is with numpy.linalg.pinv and scikit-learn LinearRegression (pycaltransfer's Gram eigenvalue inversion loses digits there)."
+      test: "benchmarks/cross_binding/tests/test_published_references_transfer.py:test_direct_standardization_matches_pycaltransfer"
     - id: "independent_holdout_v1"
       operation: "fit_transform"
       kind: "independent_reference"
@@ -47,8 +55,9 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Added in Phase-B ABI reconciliation \u2014 exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md)."
+publications:
+  - "Wang, Y., Veltkamp, D. J. & Kowalski, B. R. (1991). Multivariate instrument standardization. Analytical Chemistry 63(23), 2750-2756. https://doi.org/10.1021/ac00023a016"
+notes: "Global affine transfer X_s F + a = X_t. Without ridge F = pinv(centred X_s) centred X_t (minimum norm; rank tolerance max(n, p) eps s_max) and a = mean(X_t) - F' mean(X_s); without intercept no centring; ridge > 0 solves regularized normal equations including the intercept. Primary reference: pycaltransfer 0.1.8 ds_pc_transfer_fit (equivalent on 32 pairs, 8-100 channels, except 32-33 channels where pycaltransfer loses digits and numpy.linalg.pinv and scikit-learn are the comparison). Secondary: scikit-learn least squares (equivalent). Methods 1.7.0 replaced the normal equations, which gave a non-minimum-norm map when n_pairs - 1 <= n_channels."
 c_surface:
   - "n4m_domain_adaptation_direct_standardization_create"
   - "n4m_domain_adaptation_direct_standardization_destroy"
