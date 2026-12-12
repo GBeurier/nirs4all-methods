@@ -14,7 +14,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
 
-import nirs4all
 import numpy as np
 from n4m import roles
 from n4m._ffi import library_path
@@ -30,9 +29,11 @@ from benchmarks.cross_binding.pipeline_qualification import (
     CPP_REFERENCE_OPERATOR,
     GCU_REFERENCE,
     LVSE_REFERENCE,
+    SDK_ENGINE,
     collect,
     read_archive,
     recipe_alternatives,
+    run_sdk_strict,
     write_sdk_pipeline,
 )
 from benchmarks.cross_binding.run_transform_qualification import (
@@ -483,7 +484,7 @@ def sdk_run(scenario, inputs, recipe, *, native_probe=None):
         steps = [{route: config}, {observer["operator"]: observer.get("output", True)}]
         execution = write_sdk_pipeline(path, steps)
         start = perf_counter()
-        nirs4all.run(
+        _, receipt = run_sdk_strict(
             str(path),
             data,
             engine=recipe["engine"],
@@ -494,15 +495,11 @@ def sdk_run(scenario, inputs, recipe, *, native_probe=None):
             verbose=0,
         )
         elapsed = (perf_counter() - start) * 1000
-    receipts = [
-        json.loads(str(warning.message))
-        for warning in caught
-        if warning.category.__name__ == "LegacyEngineUsageWarning"
-    ]
-    if len(receipts) != 1 or CaptureSpectra.captured is None:
-        raise ValueError(
-            "The explicit SDK legacy route did not capture held-out spectra"
-        )
+    if (
+        any(warning.category.__name__ == "LegacyEngineUsageWarning" for warning in caught)
+        or CaptureSpectra.captured is None
+    ):
+        raise ValueError("The strict SDK route did not capture held-out spectra")
     result = CaptureSpectra.captured
     if route == AXIS_CONVERSION:
         raw = QualificationDomainController.raw_axis
@@ -524,7 +521,7 @@ def sdk_run(scenario, inputs, recipe, *, native_probe=None):
         raise ValueError("SDK correction changed held-out coordinates")
     if result["sample_ids"] != inputs["evaluate"]["sample_ids"]:
         raise ValueError("SDK correction changed held-out identities or coordinates")
-    return result, {**receipts[0], "sdk_execution": execution}, elapsed
+    return result, {**receipt, "sdk_execution": execution}, elapsed
 
 
 def observations(name, fit, evaluate):
@@ -732,7 +729,7 @@ def collect_campaign(out, core_sdk, node, *, axis_only, encoding_only):
     ) in witnesses:
         template = {
             "language": "Python",
-            "engine": "legacy",
+            "engine": SDK_ENGINE,
             "pipeline": [
                 {"id": "domain-transform", "kind": controller},
                 {

@@ -116,9 +116,11 @@ from sklearn.preprocessing import scale as sklearn_scale
 
 from benchmarks.cross_binding.matched_typed_evidence import compare
 from benchmarks.cross_binding.pipeline_qualification import (
+    SDK_ENGINE,
     collect,
     read_archive,
     recipe_alternatives,
+    run_sdk_strict,
     write_sdk_pipeline,
 )
 from benchmarks.cross_binding.qualification_scenarios import SCENARIOS, generate
@@ -1152,10 +1154,10 @@ def _sdk_transform(
         recipe_path = Path(workspace) / "pipeline.json"
         execution = write_sdk_pipeline(recipe_path, [estimator, {observer["operator"]: output_kind}])
         started = perf_counter()
-        nirs4all.run(
+        _, receipt = run_sdk_strict(
             str(recipe_path),
             dataset,
-            engine="legacy",
+            engine=recipe.get("engine", SDK_ENGINE),
             workspace_path=workspace,
             save_artifacts=False,
             save_charts=False,
@@ -1165,18 +1167,11 @@ def _sdk_transform(
         # Stop before the harness removes its temporary workspace, as the other
         # public SDK drivers do: that cleanup is not part of the SDK run.
         elapsed_ms = (perf_counter() - started) * 1000
-    routes = [
-        json.loads(str(warning.message))
-        for warning in caught
-        if warning.category.__name__ == "LegacyEngineUsageWarning"
-    ]
-    if (
-        len(routes) != 1
-        or routes[0]["engine"] != "legacy"
-        or CaptureSpectra.captured is None
-    ):
-        raise RuntimeError("The explicit legacy route did not collect held-out spectra")
-    route = {**routes[0], "sdk_execution": execution}
+    if any(warning.category.__name__ == "LegacyEngineUsageWarning" for warning in caught):
+        raise RuntimeError("The SDK reported a legacy execution during a strict DAG-ML run")
+    if CaptureSpectra.captured is None:
+        raise RuntimeError("The strict SDK route did not collect held-out spectra")
+    route = {**receipt, "sdk_execution": execution}
     return CaptureSpectra.captured, route, elapsed_ms
 
 
@@ -1396,7 +1391,7 @@ def runtime_versions(library: Path) -> tuple[dict, dict]:
         "numpy": version("numpy"),
         "sdk": "nirs4all",
         "sdk_version": nirs4all.__version__,
-        "engine": "legacy",
+        "engine": SDK_ENGINE,
         "entrypoint": "nirs4all.run",
     }
     if head.returncode == 0 and head.stdout.strip() == "nirs4all/":
@@ -1478,7 +1473,7 @@ class TransformProfile:
         return recipe_alternatives(
             {
                 "language": "Python",
-                "engine": "legacy",
+                "engine": SDK_ENGINE,
                 "compute_dtype": "float64",
                 "pipeline": [
                     {"id": "transform"},
@@ -1540,6 +1535,7 @@ def sdk_run_runtime(runtime: dict, route: dict, elapsed_ms: float) -> dict:
     return {
         **runtime,
         "route": route,
+        "execution_engine": route["engine"],
         "elapsed_ms": elapsed_ms,
         "timing_scope": (
             "One nirs4all.run call including SDK setup, fitting, transform, "

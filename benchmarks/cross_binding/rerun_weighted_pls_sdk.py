@@ -10,7 +10,6 @@ from collections import Counter
 from pathlib import Path
 from time import perf_counter
 
-import nirs4all
 import numpy as np
 from nirs4all.operators.models.multimodal import MultimodalRegressor
 from nirs4all.pipeline.config.component_serialization import serialize_component
@@ -18,6 +17,7 @@ from nirs4all_io import MultimodalDataset, TensorSource
 from nirs4all_io.public_dataset import Dataset
 from sklearn.model_selection import GroupKFold, KFold
 
+from benchmarks.cross_binding.pipeline_qualification import SDK_ENGINE, run_sdk_strict
 from benchmarks.cross_binding.qualify_predict import reference_parity
 from benchmarks.cross_binding.qualify_spectral_variants import identify_build
 from benchmarks.cross_binding.rerun_prediction_fixtures import load_fixture
@@ -96,16 +96,14 @@ def qualify_case(fixtures: Path, case: dict, output: Path, build: dict, revision
         weight_token = _WEIGHT_RECEIPTS.set(observed_weights)
         started = perf_counter()
         try:
-            result = nirs4all.run(
-                str(pipeline), cohort, engine="dag-ml", workspace_path=directory / role,
+            result, receipt = run_sdk_strict(
+                str(pipeline), cohort, engine=SDK_ENGINE, workspace_path=directory / role,
                 save_artifacts=True, save_charts=False, verbose=0,
             )
         finally:
             _REFIT_RECEIPT.reset(token)
             _WEIGHT_RECEIPTS.reset(weight_token)
         elapsed_ms = (perf_counter() - started) * 1000
-        if result.execution_engine != "dag-ml":
-            raise ValueError(f"{label}/{role}: the SDK did not use DAG-ML")
         if (receipt["inputs"] != {key: fingerprints[key] for key in ("x_train", "y_train")}
                 or not any(digest == fingerprints["x_eval"] for digest, _ in receipt["predictions"])):
             raise ValueError(f"{label}/{role}: SDK used different calibration or query operands")
@@ -125,6 +123,7 @@ def qualify_case(fixtures: Path, case: dict, output: Path, build: dict, revision
         runs[role] = {
             "elapsed_ms": elapsed_ms,
             "entry_point": "nirs4all.run",
+            "execution_engine": receipt["engine"],
             "operator": learner["operator"],
             "pipeline": pipeline.name,
             "pipeline_sha256": hashlib.sha256(recipe_bytes).hexdigest(),

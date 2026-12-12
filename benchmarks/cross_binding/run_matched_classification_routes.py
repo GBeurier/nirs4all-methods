@@ -107,7 +107,7 @@ def worker(job: Path) -> None:
     step = recipe["pipeline"][-1]
     # The build stamp identifies the SDK process's libn4m for every operand.
     runtime = {
-        **native, **sdk, "engine_receipt": receipt,
+        **native, **sdk, "engine_receipt": receipt, "execution_engine": receipt["engine"],
         "elapsed_ms": elapsed,
         "timing_host": execution_host(),
         "timing_scope": "One Python SDK stratified CV, refit and classification output capture",

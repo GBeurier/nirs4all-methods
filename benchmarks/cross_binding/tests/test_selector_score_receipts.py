@@ -403,7 +403,7 @@ def fake_runner(monkeypatch):
             "selected_axis_unit": evaluate["axis_unit"], "axis_provenance": "fake",
         }
         runner.MeasuredSelector.score_receipt = None
-        return out, {"engine": "legacy"}, 1.0
+        return out, {"engine": "dag-ml", "lane": "host_callback", "execution_profile": "strict"}, 1.0
 
     monkeypatch.setattr(runner, "sdk_select", sdk_select)
     monkeypatch.setattr(runner, "runtime_versions", lambda library: ({"native": "fake"}, {"sdk_version": "fake"}))

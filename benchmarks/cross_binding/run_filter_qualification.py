@@ -16,7 +16,6 @@ from tempfile import TemporaryDirectory
 from time import perf_counter
 
 import n4m.outlier_detection as native_filters
-import nirs4all
 import numpy as np
 from n4m.roles import (
     HighLeverageFilter,
@@ -28,12 +27,14 @@ from nirs4all.controllers.controller import OperatorController
 from nirs4all.controllers.registry import register_controller
 from nirs4all.data.dataset import SpectroDataset
 from nirs4all.operators.filters.base import SampleFilter
-from scipy.stats import median_abs_deviation
+from scipy.stats import chi2, median_abs_deviation
 
 from benchmarks.cross_binding.pipeline_qualification import (
+    SDK_ENGINE,
     collect,
     compare_retention,
     read_archive,
+    run_sdk_strict,
     write_sdk_pipeline,
 )
 from benchmarks.cross_binding.run_transform_qualification import runtime_versions
@@ -290,10 +291,10 @@ def sdk_filter(
         path = Path(workspace) / "pipeline.json"
         execution = write_sdk_pipeline(path, [{"exclude": operator}, {observer["operator"]: True}])
         started = perf_counter()
-        nirs4all.run(
+        _, receipt = run_sdk_strict(
             str(path),
             dataset,
-            engine="legacy",
+            engine=recipe.get("engine", SDK_ENGINE),
             workspace_path=workspace,
             save_artifacts=False,
             save_charts=False,
@@ -301,13 +302,8 @@ def sdk_filter(
             verbose=0,
         )
         elapsed_ms = (perf_counter() - started) * 1000
-    receipts = [
-        json.loads(str(warning.message))
-        for warning in caught
-        if warning.category.__name__ == "LegacyEngineUsageWarning"
-    ]
     captured = CaptureRetention.captured
-    if len(receipts) != 1 or receipts[0]["engine"] != "legacy" or captured is None:
+    if any(warning.category.__name__ == "LegacyEngineUsageWarning" for warning in caught) or captured is None:
         raise RuntimeError(
             f"{scenario}: the SDK did not run the calibration exclusion recipe"
         )
@@ -345,7 +341,7 @@ def sdk_filter(
             "values": mask,
             "retained_ids": retained_ids,
         },
-        {**receipts[0], "sdk_execution": execution},
+        {**receipt, "sdk_execution": execution},
         elapsed_ms,
     )
 
@@ -495,6 +491,7 @@ def experiment(method: str, library: Path) -> dict:
                     "runtime": {
                         **runtime,
                         "engine_receipt": receipt,
+                        "execution_engine": receipt["engine"],
                         "elapsed_ms": elapsed_ms,
                         "timing_scope": "Full Python SDK calibration exclusion and retained-ID capture",
                     },

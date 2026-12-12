@@ -11,6 +11,7 @@ import numpy as np
 
 from benchmarks.cross_binding.archived_prediction_sources import attest_effective_inputs
 from benchmarks.cross_binding.pipeline_qualification import (
+    IN_N4A_SDK_ENGINES,
     collect,
     compare_classification,
     prediction_runtime_identity,
@@ -88,8 +89,8 @@ def prepare_case(source, source_path, rust, native_library, library_sha, executa
         != [f"n4m:{method}"]
         or source["run"]["mode"] != "in-n4a"
         or source["run"]["role"] != expected_role
-        or recorded["engine_receipt"]["engine"]
-        != (source["recipe"]["engine"] if classification else "legacy")
+        or recorded["engine_receipt"]["engine"] not in IN_N4A_SDK_ENGINES
+        or recorded["engine_receipt"]["engine"] != source["recipe"]["engine"]
         or rust["role"] != expected_role
     ):
         raise ValueError("Expected the measured Python SDK build operand")

@@ -19,6 +19,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     ENCODER_KINDS,
     ENCODER_METHOD,
     GCU_REFERENCE,
+    IN_N4A_SDK_ENGINES,
     LVSE_REFERENCE,
     MIXED_CALIBRATION,
     SDK_MIXTURE_CAPTURE,
@@ -424,7 +425,7 @@ def _matched_local_mixup(primary, reference):
     if primary["run"]["method"] != "augmentation.mixup.local_mixup":
         return False
     native, independent = primary["recipe"], reference["recipe"]
-    if any(recipe["language"] != "Python" or recipe["engine"] != "legacy" or len(recipe["pipeline"]) != 3
+    if any(recipe["language"] != "Python" or recipe["engine"] not in IN_N4A_SDK_ENGINES or len(recipe["pipeline"]) != 3
            for recipe in (native, independent)) or native.get("compute_dtype") != "float64":
         return False
     control, method, observer = native["pipeline"]

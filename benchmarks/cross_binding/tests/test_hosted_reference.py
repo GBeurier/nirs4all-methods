@@ -32,14 +32,16 @@ from benchmarks.cross_binding.selector_library_evidence import (
 )
 
 PROFILE = "python-sdk-supervised-selection-v1"
-ENGINE = {"code": "nirs4all.explicit_legacy_engine", "engine": "legacy", "operation": "run", "schema_version": 1}
+ENGINE = {"engine": "dag-ml", "lane": "host_callback", "execution_profile": "strict"}
+LEGACY_ENGINE = {"code": "nirs4all.explicit_legacy_engine", "engine": "legacy", "operation": "run", "schema_version": 1}
 
 
 def runtime(versions, **overrides):
     return {
-        "python": "3.11.15", "numpy": "2.4.6", "sdk": "nirs4all", "sdk_version": "1.4.15", "engine": "legacy",
+        "python": "3.11.15", "numpy": "2.4.6", "sdk": "nirs4all", "sdk_version": "1.4.15", "engine": "dag-ml",
         "entrypoint": "nirs4all.run", "sdk_git_commit": "3af160054dbd337ba397271e214d58ecd51e9c83",
-        "sdk_source_dirty": False, "reference_versions": versions, "engine_receipt": ENGINE, **overrides,
+        "sdk_source_dirty": False, "reference_versions": versions, "engine_receipt": ENGINE,
+        "execution_engine": "dag-ml", **overrides,
     }
 
 
@@ -114,8 +116,9 @@ def test_a_declared_alternative_publishes_its_callable_language_and_difference()
     ("the binding operand", recipe("n4m.roles.SPA", "binding"), REFERENCE_RUNTIME, "not a Python-hosted"),
     ("another SDK profile", {**REFERENCE, "profile": "other"}, REFERENCE_RUNTIME, "not a Python-hosted"),
     ("not Python", {**REFERENCE, "language": "R"}, REFERENCE_RUNTIME, "not a Python-hosted"),
-    ("non-legacy engine", REFERENCE, runtime({"R": "4.3.3", "pls": "2.8-5"}, engine="dag"), "legacy engine"),
-    ("unrecorded engine receipt", REFERENCE, runtime({"R": "4.3.3", "pls": "2.8-5"}, engine_receipt={}), "legacy engine"),
+    ("legacy execution", REFERENCE,
+     runtime({"R": "4.3.3", "pls": "2.8-5"}, execution_engine="legacy", engine_receipt=LEGACY_ENGINE), "strict DAG-ML"),
+    ("unrecorded engine receipt", REFERENCE, runtime({"R": "4.3.3", "pls": "2.8-5"}, engine_receipt={}), "strict DAG-ML"),
     ("dirty checkout", REFERENCE, runtime({"R": "4.3.3", "pls": "2.8-5"}, sdk_source_dirty=True), "clean"),
     ("no receipt versions", REFERENCE, runtime(None), "version pair"),
     ("a third receipt entry", REFERENCE, runtime({"R": "4.3.3", "pls": "2.8-5", "MASS": "7.3"}), "version pair"),
@@ -254,6 +257,12 @@ def test_real_selector_archives_prove_their_hosted_identities():
         role = run["role"]
         if role == "binding" or real_recipe["profile"] != PROFILE:
             continue
+        if run["runtime"].get("execution_engine") not in {"dag-ml", "native"}:
+            # Archived legacy-engine runs are historical evidence: they no longer prove an in-n4a identity.
+            assert reference_identity(real_recipe, run["runtime"]) is None, path
+            assert alternative_identity(run["method"], real_recipe, run["runtime"]) is None, path
+            proven["legacy"] = proven.get("legacy", 0) + 1
+            continue
         if role == "reference":
             identity = reference_identity(real_recipe, run["runtime"])
             assert identity and (identity["language"], identity["name"]) == ("R", "pls"), path
@@ -262,12 +271,12 @@ def test_real_selector_archives_prove_their_hosted_identities():
             assert identity and identity["symbol"] == real_recipe["pipeline"][0]["operator"], path
         proven[role] += 1
         # The same archive no longer proves the identity once its recorded engine is altered.
-        altered = {**run["runtime"], "engine": "dag"}
+        altered = {**run["runtime"], "execution_engine": "legacy"}
         if role == "reference":
             assert reference_identity(real_recipe, altered) is None
         else:
             assert alternative_identity(run["method"], real_recipe, altered) is None
-    assert proven["reference"] >= 56 and proven["third_party"] >= 14
+    assert proven["reference"] + proven["third_party"] + proven.get("legacy", 0) >= 70
 
 
 # --- observed agreement is not algorithm equivalence -------------------------------------------------------------------

@@ -48,11 +48,13 @@ from benchmarks.cross_binding.diagnostics_live_evidence import (
 )
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_DIAGNOSTIC_OPERATOR,
+    SDK_ENGINE,
     collect,
     compare_diagnostic_outputs,
     diagnostic_fields,
     read_archive,
     recipe_alternatives,
+    run_sdk_strict,
     write_json,
     write_sdk_pipeline,
 )
@@ -364,7 +366,7 @@ def routes(label: str, entry: str, params: dict, reference: str) -> list[dict]:
         {
             "language": "Python",
             "profile": "python-sdk-diagnostics-v1",
-            "engine": "legacy",
+            "engine": SDK_ENGINE,
             "scope": SCOPE,
             "pipeline": [{"id": "diagnostic", "kind": "operator"}],
         },
@@ -691,8 +693,7 @@ def is_stock_reference(node: dict) -> bool:
 def sdk_run(inputs: dict, recipe: dict, *, native: dict | None = None) -> tuple[dict, dict, float]:
     [node] = recipe["pipeline"]
     if (
-        recipe["engine"] != "legacy"
-        or recipe["scope"] != SCOPE
+        recipe["scope"] != SCOPE
         or node["operator"] != (CPP_DIAGNOSTIC_OPERATOR if native is not None else NODE)
     ):
         raise ValueError("Unsupported diagnostic SDK recipe")
@@ -757,7 +758,7 @@ def sdk_run(inputs: dict, recipe: dict, *, native: dict | None = None) -> tuple[
         path = Path(work) / "pipeline.json"
         execution = write_sdk_pipeline(path, [{NODE: config}])
         start = perf_counter()
-        nirs4all.run(
+        _, receipt = run_sdk_strict(
             str(path),
             dataset,
             engine=recipe["engine"],
@@ -768,19 +769,14 @@ def sdk_run(inputs: dict, recipe: dict, *, native: dict | None = None) -> tuple[
             verbose=0,
         )
         elapsed = (perf_counter() - start) * 1000
-    engine = [
-        json.loads(str(warning.message))
-        for warning in caught
-        if warning.category.__name__ == "LegacyEngineUsageWarning"
-    ]
     if (
-        len(engine) != 1
-        or engine[0]["engine"] != "legacy"
+        any(warning.category.__name__ == "LegacyEngineUsageWarning" for warning in caught)
         or DiagnosticController.captured is None
     ):
         raise ValueError(f"{entry}: the SDK did not run the diagnostic extension")
-    observed.attach(engine[0])
-    return DiagnosticController.captured, {**engine[0], "sdk_execution": execution}, elapsed
+    route = {**receipt, "sdk_execution": execution}
+    observed.attach(route)
+    return DiagnosticController.captured, route, elapsed
 
 
 def runtime() -> dict:
@@ -902,6 +898,7 @@ def collect_all(
                     "runtime": {
                         **base_runtime,
                         "route": engine,
+                        "execution_engine": engine["engine"],
                         "elapsed_ms": elapsed,
                         "reference_versions": reference_versions,
                         **attestation_for(engine),
@@ -943,7 +940,7 @@ def collect_all(
         out / "route-scope.json",
         {
             "scope": SCOPE,
-            "python_sdk_engine": "legacy",
+            "python_sdk_engine": SDK_ENGINE,
             "archive": "Core V1 qualification receipt replayed via the installed Python SDK extension",
             **{
                 key: base_runtime[key]

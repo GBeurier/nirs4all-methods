@@ -40,10 +40,12 @@ from sklearn.pipeline import make_pipeline
 
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_PREDICTION_OPERATOR,
+    SDK_ENGINE,
     collect,
     prediction_runtime_identity,
     read_archive,
     recipe_alternatives,
+    run_sdk_strict,
 )
 from benchmarks.cross_binding.prediction_library_evidence import (
     BAGGING_SKLEARN,
@@ -585,7 +587,7 @@ def prediction_recipes(
 ) -> list[dict]:
     template = {
         "language": "Python",
-        "engine": "legacy",
+        "engine": SDK_ENGINE,
         "compute_dtype": "float64",
         "pipeline": [
             {
@@ -1034,7 +1036,7 @@ def sdk_predictions(
         token = _WEIGHT_RECEIPTS.set(weights)
         refit_token = _REFIT_RECEIPT.set(refit)
         try:
-            result = nirs4all.run(
+            result, engine_receipt = run_sdk_strict(
                 pipeline,
                 data,
                 engine=recipe["engine"],
@@ -1052,29 +1054,14 @@ def sdk_predictions(
             partition="test", fold_id="final"
         )
         if sdk_archive_path is not None:
-            if result.execution_engine != "dag-ml":
+            if engine_receipt["engine"] != "dag-ml":
                 raise ValueError(f"{case}: SDK archive requires DAG-ML execution")
             result.export(sdk_archive_path)
             sdk_execution["recipe_file"] = pipeline_path.name
             with sdk_archive_path.open("rb") as archive:
                 sdk_execution["archive_sha256"] = hashlib.file_digest(archive, "sha256").hexdigest()
-    engine_receipts = [
-        json.loads(str(warning.message))
-        for warning in caught
-        if warning.category.__name__ == "LegacyEngineUsageWarning"
-    ]
-    if recipe["engine"] == "dag-ml":
-        if result.execution_engine != "dag-ml" or engine_receipts:
-            raise ValueError(f"{case}: SDK did not attest strict DAG-ML execution")
-        engine_receipt = {"engine": result.execution_engine, "lane": result.execution_lane}
-    elif (
-        recipe["engine"] == "legacy"
-        and len(engine_receipts) == 1
-        and engine_receipts[0]["engine"] == "legacy"
-    ):
-        engine_receipt = engine_receipts[0]
-    else:
-        raise ValueError(f"{case}: SDK did not attest the requested engine")
+    if any(warning.category.__name__ == "LegacyEngineUsageWarning" for warning in caught):
+        raise ValueError(f"{case}: the SDK reported a legacy execution during a strict DAG-ML run")
     if len(records) != 1:
         raise ValueError(
             f"{case}: expected one full-calibration refit from the requested SDK route"
@@ -1182,7 +1169,7 @@ def archived_refit_sample_weight(source: dict, data: dict) -> tuple[list[float],
                      "runner_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
 
 
-def evaluate_scenario(scenario: Scenario, runtime: dict, *, engine: str = "legacy") -> dict:
+def evaluate_scenario(scenario: Scenario, runtime: dict, *, engine: str = SDK_ENGINE) -> dict:
     if scenario.method == "pls_glm":
         case = next(
             case
@@ -1338,6 +1325,7 @@ def evaluate_scenario(scenario: Scenario, runtime: dict, *, engine: str = "legac
                 "runtime": {
                     **runtime,
                     "engine_receipt": receipt,
+                    "execution_engine": receipt["engine"],
                     "elapsed_ms": elapsed_ms,
                     "timing_scope": "One nirs4all.run call including CV, calibration refit and prediction",
                 },
@@ -1607,8 +1595,9 @@ def main() -> int:
     parser.add_argument("--core-sdk", type=Path, required=True)
     parser.add_argument("--node", default="node")
     parser.add_argument(
-        "--engine", choices=("dag-ml", "legacy"),
-        help="Select the engine for fresh runs (default DAG-ML). Replays use the archive's engine.",
+        "--engine", choices=("dag-ml", "native"),
+        help="Select the strict SDK engine for fresh runs (default DAG-ML). Replays re-execute through the "
+        "archive's engine and refuse a legacy archive.",
     )
     parser.add_argument(
         "--scenario", action="append", choices=[s.id for s in SDK_SCENARIOS]
@@ -1821,7 +1810,7 @@ def main() -> int:
             )
         else:
             try:
-                details = evaluate_scenario(scenario, runtime, engine=args.engine or "dag-ml")
+                details = evaluate_scenario(scenario, runtime, engine=args.engine or SDK_ENGINE)
                 by_method[method_id].append(details)
                 observation.update(details["comparisons"][0])
             except (ArithmeticError, RuntimeError, TypeError, ValueError) as error:

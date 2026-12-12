@@ -7,7 +7,7 @@ only when everything below holds, and an index row that claims it without the pr
 
 * the recipe's transform node is the audited wrapper, configured with a grid (without ``target_wavelengths``
   the wrapper is a pass-through that never calls SciPy) and only options whose effect the audit covers;
-* the run is the legacy engine entered through ``nirs4all.run`` on the explicit legacy route, from a clean
+* the run is a strict DAG-ML (or native) execution entered through ``nirs4all.run``, from a clean
   checkout of an audited SDK commit;
 * the archive records a SciPy version, and the row already verified from the same archive agrees with it.
 
@@ -16,6 +16,9 @@ The SDK wrapper stays in the row's note. It is never reported as the external re
 
 import re
 
+import numpy as np
+
+from benchmarks.cross_binding.pipeline_qualification import strict_sdk_route_refusal
 from benchmarks.cross_binding.reference_identity_proof import verify_receipt
 
 WRAPPER = "nirs4all.operators.transforms.Resampler"
@@ -31,8 +34,15 @@ AUDITED_COMMITS = {
 # The wrapper forwards ``method`` as ``kind``; these are the values its signature accepts.
 KINDS = {"linear", "nearest", "cubic", "quadratic", "slinear", "zero"}
 OPTIONS = {"target_wavelengths", "method", "bounds_error", "axis_unit"}
-ROUTE = {"engine": "legacy", "entrypoint": "nirs4all.run", "sdk": "nirs4all"}
-ROUTE_CODE = "nirs4all.explicit_legacy_engine"
+
+
+def epo_projection(x, calibration, differences, n_components=1, *, scale=True):
+    """Apply Roger et al. (2003) EPO using the calibration difference matrix D."""
+    # The right singular vectors of uncentred D are the eigenvectors of D.T @ D.
+    _, _, directions = np.linalg.svd(differences, full_matrices=False)
+    basis = directions[:n_components].T
+    mean = np.mean(calibration, axis=0) if scale else 0.0
+    return x - ((x - mean) @ basis) @ basis.T
 
 
 class WrappedReferenceError(ValueError):
@@ -55,8 +65,8 @@ def refusal(recipe, runtime):
         return "the recipe declares no target grid, so the wrapper is a pass-through that never calls SciPy"
     if params.get("method") not in KINDS or set(params) - OPTIONS or type(params.get("bounds_error")) is not bool:
         return "the recipe options are not the audited method/target_wavelengths/bounds_error set"
-    if any(runtime.get(key) != value for key, value in ROUTE.items()) or (runtime.get("route") or {}).get("code") != ROUTE_CODE:
-        return "the run is not the legacy engine entered through nirs4all.run on the explicit legacy route"
+    if (reason := strict_sdk_route_refusal(runtime, "route")) is not None:
+        return reason
     if runtime.get("sdk_source_dirty") is not False:
         return "the SDK checkout is not recorded as clean"
     if runtime.get("sdk_git_commit") not in AUDITED_COMMITS[WRAPPER]:

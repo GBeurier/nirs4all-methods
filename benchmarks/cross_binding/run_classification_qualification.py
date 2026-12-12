@@ -15,7 +15,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
 
-import nirs4all
 import numpy as np
 from n4m.roles import PLSLDA, PLSQDA, PLSLogistic, SparsePLSDA
 from nirs4all.data.dataset import SpectroDataset
@@ -24,9 +23,12 @@ from sklearn.model_selection import StratifiedKFold, train_test_split
 from sklearn.utils.metaestimators import available_if
 
 from benchmarks.cross_binding.pipeline_qualification import (
+    IN_N4A_SDK_ENGINES,
+    SDK_ENGINE,
     collect,
     compare_classification,
     read_archive,
+    run_sdk_strict,
     write_sdk_pipeline,
 )
 from benchmarks.cross_binding.qualify_registry_predictions import (
@@ -296,7 +298,7 @@ def sdk_classify(
         path = Path(work) / "pipeline.json"
         execution = write_sdk_pipeline(path, [StratifiedKFold(**folds["params"]), {"model": classifier}])
         started = perf_counter()
-        result = nirs4all.run(
+        result, strict_receipt = run_sdk_strict(
             str(path),
             data,
             engine=recipe["engine"],
@@ -315,23 +317,9 @@ def sdk_classify(
         for warning in caught
         if warning.category.__name__ == "LegacyEngineUsageWarning"
     ]
-    engine = recipe["engine"]
-    if engine == "legacy":
-        if (
-            len(receipts) != 1
-            or receipts[0]["engine"] != engine
-            or result.execution_engine not in {None, engine}
-        ):
-            raise ValueError(
-                f"{scenario}: the SDK did not report the explicit legacy route"
-            )
-        receipt = receipts[0]
-    else:
-        if result.execution_engine != engine or receipts:
-            raise ValueError(
-                f"{scenario}: the SDK did not report the requested strict execution engine"
-            )
-        receipt = {"engine": result.execution_engine, "lane": result.execution_lane}
+    if receipts:
+        raise ValueError(f"{scenario}: the SDK reported a legacy execution during a strict run")
+    receipt = strict_receipt
     if len(predictions) != 1 or not QualifiedClassifier.observed_full_fit:
         raise ValueError(
             f"{scenario}: expected the requested SDK route and one verified full-calibration refit"
@@ -486,8 +474,8 @@ def case_recipe(method: str, case, operand: str, engine: str) -> dict:
 
 
 def default_engine(method: str) -> str:
-    """Return the engine recorded by historical classifier campaigns."""
-    return "legacy" if method == PLSQDA._method_id else "dag-ml"
+    """Return the strict SDK engine of fresh classifier campaigns."""
+    return SDK_ENGINE
 
 
 def experiment(method: str, library: Path, engine: str) -> dict:
@@ -519,6 +507,7 @@ def experiment(method: str, library: Path, engine: str) -> dict:
                     "runtime": {
                         **runtime,
                         "engine_receipt": receipt,
+                        "execution_engine": receipt["engine"],
                         **(
                             {"probability_source": "held-out inference on the SDK-fitted estimator"}
                             if engine == "dag-ml" and case.role == "predict_proba"
@@ -549,7 +538,7 @@ def main() -> int:
     parser.add_argument("--node", default="node")
     parser.add_argument("--out", type=Path)
     parser.add_argument("--method", choices=sorted(CLASSIFIERS))
-    parser.add_argument("--engine", choices=("dag-ml", "legacy"))
+    parser.add_argument("--engine", choices=sorted(IN_N4A_SDK_ENGINES))
     parser.add_argument("--replay", type=Path, action="append")
     args = parser.parse_args()
     if args.replay:

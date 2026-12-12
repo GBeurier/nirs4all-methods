@@ -12,7 +12,11 @@ import re
 from itertools import product
 from pathlib import Path
 
-from benchmarks.cross_binding.pipeline_qualification import read_archive, write_json
+from benchmarks.cross_binding.pipeline_qualification import (
+    IN_N4A_SDK_ENGINES,
+    read_archive,
+    write_json,
+)
 
 METHODS = (
     "aom_pop.aom_chain_screen_refit",
@@ -403,14 +407,10 @@ def verify_sdk_case(
         if role == "binding":
             require(
                 runtime["sdk_source_dirty"] is False
-                and runtime["engine_receipt"]
-                == {
-                    "code": "nirs4all.explicit_legacy_engine",
-                    "engine": "legacy",
-                    "operation": "run",
-                    "schema_version": 1,
-                },
-                f"{directory}: missing explicit SDK engine execution",
+                and runtime["engine_receipt"]["engine"] in IN_N4A_SDK_ENGINES
+                and runtime["engine_receipt"].get("execution_profile") == "strict"
+                and runtime.get("execution_engine") == runtime["engine_receipt"]["engine"],
+                f"{directory}: missing strict DAG-ML or native SDK execution",
             )
         (output,) = archive["result"]["outputs"]
         require(

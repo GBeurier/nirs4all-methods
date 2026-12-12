@@ -3,6 +3,7 @@
 import json
 from zipfile import ZipFile
 
+import pytest
 from withdraw_legacy_results import filter_pipeline, is_legacy
 
 
@@ -14,6 +15,35 @@ def test_engine_provenance(tmp_path):
         assert is_legacy(archive)
     with ZipFile(path, "w") as archive:
         archive.writestr("recipe.json", json.dumps({"engine": "dag-ml"}))
+    with ZipFile(path) as archive:
+        assert not is_legacy(archive)
+
+
+@pytest.mark.parametrize(
+    ("runtime", "legacy"),
+    [
+        ({"sdk": "nirs4all", "execution_engine": "legacy"}, True),
+        ({"sdk": "nirs4all", "engine_receipt": {"engine": "legacy"}}, True),
+        ({"sdk": "nirs4all", "execution_engine": "unknown"}, True),
+        ({"sdk": "nirs4all"}, True),
+        ({"entrypoint": "nirs4all.run", "engine_receipt": {"engine": "native"}}, False),
+        ({"sdk": "nirs4all", "execution_engine": "dag-ml"}, False),
+        ({"sdk": "nirs4all-core-wasm"}, False),
+    ],
+)
+def test_sdk_execution_engine(tmp_path, runtime, legacy):
+    path = tmp_path / "run.n4a"
+    with ZipFile(path, "w") as archive:
+        archive.writestr("run.json", json.dumps({"mode": "in-n4a", "runtime": runtime}))
+    with ZipFile(path) as archive:
+        assert is_legacy(archive) == legacy
+
+
+def test_r_sdk_shares_the_sdk_name_without_a_python_engine_receipt(tmp_path):
+    path = tmp_path / "run.n4a"
+    with ZipFile(path, "w") as archive:
+        archive.writestr("run.json", json.dumps({"mode": "in-n4a", "runtime": {"sdk": "nirs4all"}}))
+        archive.writestr("recipe.json", json.dumps({"language": "R"}))
     with ZipFile(path) as archive:
         assert not is_legacy(archive)
 

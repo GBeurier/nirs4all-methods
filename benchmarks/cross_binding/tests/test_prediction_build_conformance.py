@@ -30,17 +30,17 @@ METHOD, SCENARIO = "models.pls.kernel", "kernel_pls-tall-linear-v1"
 REVISION, SDK_COMMIT, LIBRARY = "a" * 40, "3" * 40, "9" * 64
 CAPABILITIES = {"dev-release": (False, False), "blas-on": (True, False), "omp-on": (False, True), "blas-omp": (True, True)}
 PRIMARY_NAME = "python-binding.n4a"
-RECIPE = {"language": "Python", "engine": "legacy", "pipeline": [{"id": "folds"}, {"id": "learner", "operator": "n4m.roles.KernelPLS"}]}
+RECIPE = {"language": "Python", "engine": "dag-ml", "pipeline": [{"id": "folds"}, {"id": "learner", "operator": "n4m.roles.KernelPLS"}]}
 OUTPUT = {"name": "prediction", "sample_ids": ["e1", "e2", "e3"], "values": [[1.5], [2.5], [0.25]]}
 # The earlier SDK prediction receipt: the interpreter entry is the "sdk" and the revisions carry the methods_/sdk_source_ names.
 OLD_RUNTIME = {
     "python": "3.11.15", "numpy": "2.4.6", "sdk": "nirs4all.run", "sdk_version": "1.4.15", "sdk_source_revision": SDK_COMMIT,
     "methods_version": "1.6.0+abi.2.26.0", "methods_revision": REVISION, "methods_library_sha256": LIBRARY,
-    "engine_receipt": {"code": "nirs4all.explicit_legacy_engine", "engine": "legacy"},
+    "engine_receipt": {"engine": "dag-ml", "lane": "host_callback", "execution_profile": "strict"},
 }
 MODERN = {
     "python": "3.11.15", "numpy": "2.4.6", "sdk": "nirs4all", "sdk_version": "1.4.15", "sdk_git_commit": SDK_COMMIT,
-    "engine": "legacy", "entrypoint": "nirs4all.run", "methods_version": "1.6.0+abi.2.26.0", "abi_version": [2, 26, 0],
+    "engine": "dag-ml", "entrypoint": "nirs4all.run", "methods_version": "1.6.0+abi.2.26.0", "abi_version": [2, 26, 0],
     "library_revision": REVISION, "native_library_sha256": LIBRARY,
 }
 

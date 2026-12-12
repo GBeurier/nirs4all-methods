@@ -15,7 +15,6 @@ from tempfile import TemporaryDirectory
 from time import perf_counter
 
 import dag_ml
-import nirs4all
 import numpy as np
 from dag_ml import execute_staged_selection_json
 from n4m import library_path
@@ -23,8 +22,10 @@ from nirs4all.controllers import OperatorController, register_controller
 from nirs4all.data import SpectroDataset
 
 from benchmarks.cross_binding.pipeline_qualification import (
+    SDK_ENGINE,
     collect,
     read_archive,
+    run_sdk_strict,
     write_json,
 )
 from benchmarks.cross_binding.run_aom_sdk_qualification import (
@@ -110,10 +111,10 @@ def sdk_run(name, data, step):
     ):
         warnings.simplefilter("always")
         start = perf_counter()
-        nirs4all.run(
+        _, receipt = run_sdk_strict(
             [{CONTROLLER: config}],
             dataset,
-            engine="legacy",
+            engine=SDK_ENGINE,
             workspace_path=work,
             save_artifacts=False,
             save_charts=False,
@@ -121,17 +122,16 @@ def sdk_run(name, data, step):
             verbose=0,
         )
         elapsed = (perf_counter() - start) * 1000
-    receipts = [
-        json.loads(str(warning.message))
-        for warning in caught
-        if warning.category.__name__ == "LegacyEngineUsageWarning"
-    ]
-    if len(receipts) != 1 or StagedCampaign.captured is None:
+    if (
+        any(warning.category.__name__ == "LegacyEngineUsageWarning" for warning in caught)
+        or StagedCampaign.captured is None
+    ):
         raise ValueError(
             "nirs4all.run did not execute the declared acquisition controller"
         )
     return *StagedCampaign.captured, {
-        "engine_receipt": receipts[0],
+        "engine_receipt": receipt,
+        "execution_engine": receipt["engine"],
         "elapsed_ms": elapsed,
     }
 
@@ -204,7 +204,7 @@ def case_from_fixture(fixture, native, sdk):
     for role, route in (("reference", STANDALONE), ("binding", "sdk")):
         recipe = {
             "language": "Python",
-            "engine": "legacy",
+            "engine": SDK_ENGINE,
             "compute_dtype": "float64",
             "pipeline": [
                 {

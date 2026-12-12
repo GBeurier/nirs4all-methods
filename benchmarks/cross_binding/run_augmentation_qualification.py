@@ -19,7 +19,6 @@ from subprocess import CalledProcessError
 from tempfile import TemporaryDirectory
 from time import perf_counter
 
-import nirs4all
 import numpy as np
 from n4m import roles
 from n4m._ffi import library_path
@@ -35,9 +34,11 @@ from benchmarks.cross_binding.augmentation_physical_references import (
 from benchmarks.cross_binding.augmentation_spline_reference import spline_smoothing
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_AUGMENTATION_OPERATOR,
+    SDK_ENGINE,
     collect,
     read_archive,
     recipe_alternatives,
+    run_sdk_strict,
     write_json,
     write_sdk_pipeline,
 )
@@ -408,7 +409,7 @@ def _sdk_augmentation(
             {observer["operator"]: True},
         ])
         start = perf_counter()
-        nirs4all.run(
+        _, receipt = run_sdk_strict(
             str(source),
             data,
             engine=recipe["engine"],
@@ -419,17 +420,11 @@ def _sdk_augmentation(
             verbose=0,
         )
         elapsed = (perf_counter() - start) * 1000
-    receipts = [
-        json.loads(str(warning.message))
-        for warning in caught
-        if warning.category.__name__ == "LegacyEngineUsageWarning"
-    ]
     if (
-        len(receipts) != 1
-        or receipts[0]["engine"] != "legacy"
+        any(warning.category.__name__ == "LegacyEngineUsageWarning" for warning in caught)
         or CaptureAugmentedCalibration.captured is None
     ):
-        raise ValueError("The explicit legacy SDK route did not capture augmented rows")
+        raise ValueError("The strict SDK route did not capture augmented rows")
     output, base, test, test_ids, test_y = CaptureAugmentedCalibration.captured
     fit, evaluate = inputs["fit"], inputs["evaluate"]
     if (
@@ -450,7 +445,7 @@ def _sdk_augmentation(
             raise ValueError(
                 f"{scenario}: augmented target does not belong to origin {origin}"
             )
-    return output, {**receipts[0], "sdk_execution": execution}, elapsed
+    return output, {**receipt, "sdk_execution": execution}, elapsed
 
 
 def compare_augmentation(
@@ -496,7 +491,7 @@ def augmentation_inputs(case, design, axis, unit) -> dict:
 def plan_alternatives(reference, binding) -> list[dict]:
     template = {
         "language": "Python",
-        "engine": "legacy",
+        "engine": SDK_ENGINE,
         "compute_dtype": "float64",
         "pipeline": [
             {

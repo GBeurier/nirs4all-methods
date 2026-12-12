@@ -24,6 +24,7 @@ from pathlib import Path
 from n4m import roles
 
 from benchmarks.cross_binding.pipeline_qualification import (
+    IN_N4A_SDK_ENGINES,
     collect,
     read_archive,
     write_json,
@@ -293,7 +294,7 @@ def compare_routes(args: argparse.Namespace) -> bool:
                 f"{build}: effective SDK and direct estimator inputs differ"
             )
         receipt = measured["runtime"].get("engine_receipt")
-        if not receipt or receipt["engine"] != "legacy":
+        if not receipt or receipt["engine"] not in IN_N4A_SDK_ENGINES:
             raise ValueError(f"{build}: no Python SDK workflow engine receipt")
         measured["runtime"]["input_archive_sha256"] = source["sha256"]
         measured.update(

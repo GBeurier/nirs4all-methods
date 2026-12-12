@@ -131,6 +131,7 @@ from benchmarks.cross_binding.mdatools_monitoring import (
 )
 from benchmarks.cross_binding.method_operations import OPERATIONS
 from benchmarks.cross_binding.pipeline_qualification import (
+    IN_N4A_SDK_ENGINES,
     METHODS_WIRE,
     MIXED_CALIBRATION,
     compare_classification,
@@ -1223,7 +1224,7 @@ def diagnostic_pair(directory, method, case, sdk, node):
                 != (method, identifier, role)
                 or record["recipe"]["profile"] != DIAGNOSTIC_PROFILE
                 or record["recipe"]["language"] != "Python"
-                or record["recipe"]["engine"] != "legacy"):
+                or record["recipe"]["engine"] not in IN_N4A_SDK_ENGINES):
             raise ValueError(f"{method}/{identifier}: unmatched {role} diagnostic archive")
         records[role] = record
         paths[field] = f"{method}/{identifier}/{filename}"

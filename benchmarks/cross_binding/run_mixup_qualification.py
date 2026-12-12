@@ -15,7 +15,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
 
-import nirs4all
 import numpy as np
 from n4m import roles
 from n4m._ffi import library_path
@@ -27,9 +26,11 @@ from benchmarks.cross_binding.pipeline_qualification import (
     CPP_AUGMENTATION_OPERATOR,
     MIXED_CALIBRATION,
     MIXTURE_VALUE_TOLERANCE,
+    SDK_ENGINE,
     collect,
     read_archive,
     recipe_alternatives,
+    run_sdk_strict,
     validate_mixed_calibration,
     write_sdk_pipeline,
 )
@@ -242,7 +243,7 @@ def sdk_mixture(
         path = Path(work) / "pipeline.json"
         receipt = write_sdk_pipeline(path, [{control["operator"]: transform}, {observer["operator"]: True}])
         start = perf_counter()
-        nirs4all.run(
+        _, engine_receipt = run_sdk_strict(
             str(path),
             data,
             engine=recipe["engine"],
@@ -253,18 +254,12 @@ def sdk_mixture(
             verbose=0,
         )
         elapsed = (perf_counter() - start) * 1000
-    receipts = [
-        json.loads(str(warning.message))
-        for warning in caught
-        if warning.category.__name__ == "LegacyEngineUsageWarning"
-    ]
     if (
-        len(receipts) != 1
-        or receipts[0]["engine"] != "legacy"
+        any(warning.category.__name__ == "LegacyEngineUsageWarning" for warning in caught)
         or CaptureMixedCalibration.captured is None
     ):
         raise ValueError(
-            "The explicit SDK calibration recipe did not capture mixed rows"
+            "The strict SDK calibration recipe did not capture mixed rows"
         )
     output, base, test = CaptureMixedCalibration.captured
     for (x, y, ids), role in ((base, "fit"), (test, "evaluate")):
@@ -276,7 +271,7 @@ def sdk_mixture(
         ):
             raise ValueError(f"The mixture recipe changed original {role} rows")
     validate_mixed_calibration(output, inputs)
-    return output, {**receipts[0], "sdk_execution": receipt}, elapsed
+    return output, {**engine_receipt, "sdk_execution": receipt}, elapsed
 
 
 def compare_mixtures(left: dict, right: dict, tolerance: float) -> dict:
@@ -322,7 +317,7 @@ def mixture_witnesses():
             )
             template = {
                 "language": "Python",
-                "engine": "legacy",
+                "engine": SDK_ENGINE,
                 "pipeline": [
                     {"id": "sample-control", "operator": MIX},
                     {"id": "augmenter"},

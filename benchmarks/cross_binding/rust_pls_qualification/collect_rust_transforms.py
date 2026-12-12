@@ -40,6 +40,7 @@ import numpy as np
 from benchmarks.cross_binding.execution_host import execution_host
 from benchmarks.cross_binding.matched_route_evidence import verify_host_receipt
 from benchmarks.cross_binding.pipeline_qualification import (
+    IN_N4A_SDK_ENGINES,
     collect,
     path_key,
     read_archive,
@@ -151,7 +152,7 @@ def rust_case(source: dict, raw: dict, indexed: dict, args, library_sha: str,
     if (
         source["run"]["mode"] != "in-n4a"
         or source["run"]["role"] != "binding"
-        or recorded["engine"] != "legacy"
+        or recorded["engine"] not in IN_N4A_SDK_ENGINES
         or recorded["build_profile"] != PORTABLE
         or raw["id"] != f"rust-core-{args.linkage}-{PORTABLE}"
         or raw["role"] != "binding"

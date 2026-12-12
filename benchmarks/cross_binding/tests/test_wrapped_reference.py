@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from zipfile import ZipFile
 
+import numpy as np
 import pytest
 
 from benchmarks.cross_binding.wrapped_reference import (
@@ -13,12 +14,27 @@ from benchmarks.cross_binding.wrapped_reference import (
     CALLABLE,
     WRAPPER,
     WrappedReferenceError,
+    epo_projection,
     expose_wrapped_reference,
     refusal,
     wrapped_reference,
 )
 
 COMMIT = next(iter(AUDITED_COMMITS[WRAPPER]))
+
+
+@pytest.mark.parametrize("scale", [False, True])
+def test_epo_uses_uncentered_differences_and_the_calibration_mean(scale):
+    differences = np.array([[1.0, 0.0, 0.0], [1.0, 3.0, 1.0], [1.0, 4.0, 0.0]])
+    calibration = np.array([[3.0, 5.0, 3.0], [3.0, 7.0, 1.0]])
+    x = np.array([[3.0, 8.0, 5.0], [6.0, 2.0, 1.0]])
+    _, eigenvectors = np.linalg.eigh(differences.T @ differences)
+    basis = eigenvectors[:, -2:]
+    mean = calibration.mean(axis=0) if scale else 0.0
+    expected = (x - mean) @ (np.eye(3) - basis @ basis.T) + mean
+    np.testing.assert_allclose(epo_projection(x, calibration, differences, 2, scale=scale), expected)
+
+
 RECIPE = {
     "language": "Python",
     "pipeline": [
@@ -28,10 +44,12 @@ RECIPE = {
     ],
 }
 RUNTIME = {
-    "python": "3.11.15", "numpy": "2.4.6", "sdk": "nirs4all", "sdk_version": "1.4.15", "engine": "legacy",
+    "python": "3.11.15", "numpy": "2.4.6", "sdk": "nirs4all", "sdk_version": "1.4.15", "engine": "dag-ml",
     "entrypoint": "nirs4all.run", "sdk_git_commit": COMMIT, "sdk_source_dirty": False, "scipy": "1.17.1",
-    "route": {"code": "nirs4all.explicit_legacy_engine", "engine": "legacy", "operation": "run", "schema_version": 1},
+    "execution_engine": "dag-ml",
+    "route": {"engine": "dag-ml", "lane": "host_callback", "execution_profile": "strict"},
 }
+LEGACY_ROUTE = {"code": "nirs4all.explicit_legacy_engine", "engine": "legacy", "operation": "run", "schema_version": 1}
 
 
 def row(**overrides):
@@ -73,11 +91,13 @@ def test_audited_wrapper_publishes_the_scipy_callable_and_keeps_the_sdk_in_the_n
     ("kind SciPy would reject", recipe(method="pchip"), RUNTIME, "audited"),
     ("option outside the audit", recipe(crop_range=[4000.0, 6000.0]), RUNTIME, "audited"),
     ("bounds_error not recorded as a boolean", recipe(bounds_error="yes"), RUNTIME, "audited"),
-    ("non-legacy engine", RECIPE, runtime(engine="dag"), "legacy engine"),
-    ("another entrypoint", RECIPE, runtime(entrypoint="nirs4all.predict"), "legacy engine"),
-    ("another SDK", RECIPE, runtime(sdk="other"), "legacy engine"),
-    ("unrecorded route", RECIPE, {k: v for k, v in RUNTIME.items() if k != "route"}, "legacy engine"),
-    ("other route code", RECIPE, runtime(route={"code": "nirs4all.default", "engine": "legacy"}), "legacy engine"),
+    ("legacy execution", RECIPE, runtime(execution_engine="legacy", route=LEGACY_ROUTE), "strict DAG-ML"),
+    ("unrecorded execution engine", RECIPE, {k: v for k, v in RUNTIME.items() if k != "execution_engine"},
+     "strict DAG-ML"),
+    ("another entrypoint", RECIPE, runtime(entrypoint="nirs4all.predict"), "strict DAG-ML"),
+    ("another SDK", RECIPE, runtime(sdk="other"), "strict DAG-ML"),
+    ("unrecorded route", RECIPE, {k: v for k, v in RUNTIME.items() if k != "route"}, "strict DAG-ML"),
+    ("non-strict receipt", RECIPE, runtime(route={"engine": "dag-ml"}), "strict DAG-ML"),
     ("dirty checkout", RECIPE, runtime(sdk_source_dirty=True), "clean"),
     ("cleanliness not recorded", RECIPE, {k: v for k, v in RUNTIME.items() if k != "sdk_source_dirty"}, "clean"),
     ("unaudited commit", RECIPE, runtime(sdk_git_commit="0" * 40), "not audited"),
@@ -106,7 +126,7 @@ def test_a_verified_row_that_disagrees_with_the_archive_is_refused(overrides):
 def test_unrelated_references_are_untouched():
     for symbol in ("scipy.interpolate.CubicSpline", "pybaselines.whittaker.asls", "nirs4all.operators.transforms.Other"):
         before = row(symbol=symbol)
-        assert expose_wrapped_reference(before, RECIPE, runtime(engine="dag")) == row(symbol=symbol)
+        assert expose_wrapped_reference(before, RECIPE, runtime(execution_engine="legacy")) == row(symbol=symbol)
 
 
 REAL = Path(os.environ.get(
@@ -120,9 +140,13 @@ def test_real_sdk_resampler_archives_prove_the_wrapped_scipy_callable(case):
     with ZipFile(REAL / case / "python-reference.n4a") as archive:
         real_recipe = json.loads(archive.read("recipe.json"))
         real_runtime = json.loads(archive.read("run.json"))["runtime"]
+    if real_runtime.get("execution_engine") not in {"dag-ml", "native"}:
+        # Archived legacy-engine runs are historical evidence: they no longer prove an in-n4a identity.
+        assert "strict DAG-ML" in refusal(real_recipe, real_runtime)
+        return
     assert refusal(real_recipe, real_runtime) is None
     identity = wrapped_reference(real_recipe, real_runtime)
     assert (identity["symbol"], identity["version"], identity["language"]) == (CALLABLE, real_runtime["scipy"], "Python")
     # The same archive no longer proves it once the recorded engine or commit is altered.
-    assert wrapped_reference(real_recipe, {**real_runtime, "engine": "dag"}) is None
+    assert wrapped_reference(real_recipe, {**real_runtime, "execution_engine": "legacy"}) is None
     assert wrapped_reference(real_recipe, {**real_runtime, "sdk_git_commit": "1" * 40}) is None

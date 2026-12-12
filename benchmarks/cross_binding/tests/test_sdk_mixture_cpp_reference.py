@@ -53,7 +53,7 @@ def mixture():
 
 
 def recipe(operator):
-    return {"language": "Python", "engine": "legacy", "compute_dtype": "float64", "pipeline": [
+    return {"language": "Python", "engine": "dag-ml", "compute_dtype": "float64", "pipeline": [
         {"id": "sample-control", "operator": "sample_augmentation",
          "params": {"count": 1, "selection": "all", "variation_scope": "batch"}},
         {"id": "augmenter", "operator": operator, "method": METHOD, "params": dict(PARAMS)},

@@ -38,5 +38,5 @@ def test_simpls_records_the_final_calibration_and_heldout_estimator_inputs():
     }
     assert expected["y_train"] != digest(encode_array(arrays["y_train"]))
     assert result["effective_input_sha256"] == expected
-    assert result["engine_receipt"]["engine"] == "legacy"
+    assert result["engine_receipt"]["engine"] == "dag-ml"
     assert result["outputs"][0]["sample_ids"] == inputs["evaluate"]["sample_ids"]

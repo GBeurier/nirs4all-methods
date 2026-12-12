@@ -122,6 +122,7 @@ def run_case(profile: Profile, case: dict, preview: Path, core_sdk: Path, node: 
         "python": python_identity()["Python"], "numpy": python_identity()["numpy"],
         "sdk": "nirs4all", "sdk_version": _sdk_attr("__version__"), "engine": recipe["engine"],
         "entrypoint": "nirs4all.run", **_sdk_provenance(), "engine_receipt": engine_receipt,
+        "execution_engine": engine_receipt["engine"],
         "elapsed_ms": elapsed, "timing_scope": "Full Python SDK stratified CV, refit and classification output capture",
         "reference_versions": identity, "third_party_observation": observation,
         "dataset_sha256": portable["dataset_sha256"],

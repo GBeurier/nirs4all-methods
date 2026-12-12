@@ -9,7 +9,7 @@ alternative package) the adapter called, at the version the run recorded.
 The identity is published only when everything below holds, and a row that claims it without the proof is refused:
 
 * the recipe is the selector profile, hosted by the Python SDK, and its selector node carries the declared operand;
-* the run is the legacy engine entered through ``nirs4all.run`` on the explicit legacy route, from a clean SDK checkout;
+* the run is a strict DAG-ML (or native) execution entered through ``nirs4all.run``, from a clean SDK checkout;
 * the receipt (``runtime.reference_versions``) records the host runtime and the package, each as a version string,
   and nothing else: the language is the host key of that receipt, never a label from a profile or an adapter table;
 * a canonical reference is an audited adapter class (``CANONICAL_CALLABLES``) whose package is the receipt's package;
@@ -35,6 +35,7 @@ agreement is recorded as an observation of that scenario and kept apart from the
 import math
 import re
 
+from benchmarks.cross_binding.pipeline_qualification import strict_sdk_route_refusal
 from benchmarks.cross_binding.selector_library_evidence import (
     ADAPTED_PARTS,
     ADAPTED_PRIMITIVE,
@@ -49,8 +50,6 @@ from benchmarks.cross_binding.selector_library_evidence import (
 
 PROFILE = "python-sdk-supervised-selection-v1"
 DIRECT_SELECTOR_ALTERNATIVE = "direct_alternative_vs_live_reference"
-ROUTE = {"engine": "legacy", "entrypoint": "nirs4all.run", "sdk": "nirs4all"}
-ROUTE_CODE = "nirs4all.explicit_legacy_engine"
 HOSTS = ("R", "Octave", "Python")
 # R package versions use hyphens as separators (``2.8-5``); that is the string the receipt records and the one published.
 VERSION = re.compile(r"[0-9]+(?:[.-][0-9]+)*")
@@ -82,8 +81,8 @@ def _hosted(recipe, runtime, operand):
     node = _selector_node(recipe, operand)
     if recipe.get("language") != "python" or recipe.get("profile") != PROFILE or node is None:
         return f"the recipe is not a Python-hosted {operand} selector of {PROFILE}"
-    if any(runtime.get(key) != value for key, value in ROUTE.items()) or (runtime.get("engine_receipt") or {}).get("code") != ROUTE_CODE:
-        return "the run is not the legacy engine entered through nirs4all.run on the explicit legacy route"
+    if (reason := strict_sdk_route_refusal(runtime, "engine_receipt")) is not None:
+        return reason
     if runtime.get("sdk_source_dirty") is not False:
         return "the SDK checkout is not recorded as clean"
     versions = runtime.get("reference_versions")

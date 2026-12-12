@@ -8,13 +8,14 @@ import tempfile
 from pathlib import Path
 from time import perf_counter
 
-import nirs4all
 import numpy as np
 from n4m.ensemble import LinearRidgeStackRegressor, MomentStack
 from sklearn.model_selection import KFold
 
 from benchmarks.cross_binding.pipeline_qualification import (
+    SDK_ENGINE,
     collect,
+    run_sdk_strict,
     write_json,
     write_sdk_pipeline,
 )
@@ -57,10 +58,10 @@ def measure(inputs: dict, recipe: dict, model_factory) -> dict:
             path = Path(temporary) / "pipeline.json"
             execution = write_sdk_pipeline(path, [folds, model_factory(**params)])
             started = perf_counter()
-            result = nirs4all.run(
+            result, receipt = run_sdk_strict(
                 str(path),
                 data,
-                engine="dag-ml",
+                engine=SDK_ENGINE,
                 verbose=0,
                 results_path=Path(temporary),
                 workspace_path=temporary,
@@ -68,11 +69,12 @@ def measure(inputs: dict, recipe: dict, model_factory) -> dict:
                 save_charts=False,
                 random_state=0,
             )
-            runtime = {"elapsed_ms": (perf_counter() - started) * 1000, "sdk_execution": execution}
-            if result.execution_engine != "dag-ml":
-                raise ValueError(
-                    f"SDK routed the stack through {result.execution_engine!r}"
-                )
+            runtime = {
+                "elapsed_ms": (perf_counter() - started) * 1000,
+                "sdk_execution": execution,
+                "engine_receipt": receipt,
+                "execution_engine": receipt["engine"],
+            }
             records = result.predictions.to_dicts(load_arrays=True)
         validation = [
             row
@@ -241,6 +243,11 @@ def main() -> None:
                         **native,
                         **(sdk if role == "binding" else {}),
                         "engine": engine,
+                        **(
+                            {"execution_engine": observed["measurement"]["execution_engine"]}
+                            if role == "binding"
+                            else {}
+                        ),
                         **(
                             {"heldout_target_perturbation": "predictions unchanged"}
                             if role == "binding"

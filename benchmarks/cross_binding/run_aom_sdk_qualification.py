@@ -635,9 +635,11 @@ def execute_case(method, name, inputs, factory, params, basis, equation, native,
             "entrypoint": recipe["pipeline"][-1]["operator"],
         }
         if route == "sdk":
+            receipt = result.pop("engine_receipt")
             runtime.update(
                 sdk,
-                engine_receipt=result.pop("engine_receipt"),
+                engine_receipt=receipt,
+                execution_engine=receipt["engine"],
                 elapsed_ms=result.pop("elapsed_ms"),
                 timing_scope="One nirs4all.run call including CV, calibration refit and prediction",
                 invariant="Holdout target perturbation preserved every prediction",

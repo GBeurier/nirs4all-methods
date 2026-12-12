@@ -170,6 +170,70 @@ def write_sdk_pipeline(path: Path, steps: list) -> dict[str, str]:
     }
 
 
+# ``in-n4a`` is actual DAG-ML execution through an SDK (parity/SCIENTIFIC_QUALIFICATION.md). The Python SDK attests the
+# backend that ran in ``RunResult.execution_engine``; only these engines may be sealed as ``in-n4a`` evidence.
+SDK_ENGINE = "dag-ml"
+IN_N4A_SDK_ENGINES = frozenset({"dag-ml", "native"})
+
+
+def run_sdk_strict(pipeline, dataset, *, engine: str = SDK_ENGINE, **options):
+    """Run ``nirs4all.run`` on the strict execution profile and attest the engine that executed it.
+
+    The strict profile refuses the legacy orchestrator, the dual oracle and fallback before any input is read. An owner
+    refusal propagates unchanged: the harness never retries a recipe through another engine.
+
+    Returns:
+        The SDK result and its engine receipt ``{"engine", "lane", "execution_profile"}``.
+    """
+    import nirs4all
+    from nirs4all.pipeline.engine import resolve_engine
+
+    if engine not in IN_N4A_SDK_ENGINES:
+        raise ValueError(f"in-n4a SDK runs execute through {sorted(IN_N4A_SDK_ENGINES)}, not {engine!r}")
+    selected = resolve_engine(engine, execution_profile="strict", allow_fallback=False)
+    result = nirs4all.run(pipeline, dataset, engine=selected, allow_fallback=False, **options)
+    observed = getattr(result, "execution_engine", None)
+    if observed != selected:
+        raise ValueError(f"nirs4all.run executed through {observed!r}, not the requested strict {selected!r} engine")
+    return result, {"engine": observed, "lane": getattr(result, "execution_lane", None), "execution_profile": "strict"}
+
+
+def strict_sdk_route_refusal(runtime: dict, receipt_key: str) -> str | None:
+    """Why a Python SDK runtime does not prove a strict DAG-ML or native ``nirs4all.run`` execution, or None."""
+    receipt = runtime.get(receipt_key) or {}
+    engine = runtime.get("execution_engine")
+    if (runtime.get("entrypoint") != "nirs4all.run" or runtime.get("sdk") != "nirs4all"
+            or engine not in IN_N4A_SDK_ENGINES or receipt.get("engine") != engine
+            or receipt.get("execution_profile") != "strict"):
+        return "the run is not a strict DAG-ML or native execution entered through nirs4all.run"
+    return None
+
+
+def is_python_sdk_runtime(runtime: dict) -> bool:
+    """Whether a run's runtime records an execution through the Python SDK ``nirs4all.run``."""
+    return runtime.get("entrypoint") == "nirs4all.run" or runtime.get("sdk") in {"nirs4all", "nirs4all.run"}
+
+
+def require_in_n4a_engine(run: dict, where: str) -> None:
+    """Refuse an ``in-n4a`` Python SDK run that did not record a DAG-ML or native execution.
+
+    A run whose runtime carries only the strict receipt of :func:`run_sdk_strict` (as ``engine_receipt`` or
+    ``route``) records that receipt's engine as its ``execution_engine``.
+    """
+    runtime = run.get("runtime") or {}
+    if run.get("mode") == "in-n4a" and is_python_sdk_runtime(runtime):
+        if "execution_engine" not in runtime:
+            receipt = runtime.get("engine_receipt") or runtime.get("route") or {}
+            if receipt.get("execution_profile") == "strict" and receipt.get("engine") in IN_N4A_SDK_ENGINES:
+                runtime["execution_engine"] = receipt["engine"]
+        engine = runtime.get("execution_engine")
+        if engine not in IN_N4A_SDK_ENGINES:
+            raise ValueError(
+                f"{where}: an in-n4a SDK run must execute through DAG-ML or native, "
+                f"but its recorded execution_engine is {engine!r}"
+            )
+
+
 def read_archive(archive: Path, core_sdk: Path, node: str) -> dict:
     """Read typed qualification records after Core verifies the archived members."""
     (record,) = read_archives([archive], core_sdk, node)
@@ -523,6 +587,7 @@ def verify_case(
         mode, language = run["mode"], run["recipe"]["language"]
         if mode not in MODES or not language:
             raise ValueError(f"{case['id']}: unsupported execution mode or language")
+        require_in_n4a_engine(run, f"{case['id']}/{run['role']}")
         scopes[mode, language].append(run)
         names = set()
         for output in run["outputs"]:

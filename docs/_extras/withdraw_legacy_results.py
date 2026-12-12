@@ -20,15 +20,27 @@ NOTICE = "Pipeline results that used the Python legacy engine have been withdraw
 
 def is_legacy(archive: ZipFile) -> bool:
     members = set(archive.namelist())
+    recipe = json.loads(archive.read("recipe.json")) if "recipe.json" in members else {}
+    python_recipe = (recipe.get("language") or "python").lower() == "python"
     for name in ("run.json", "recipe.json"):
         if name not in members:
             continue
-        data = json.loads(archive.read(name))
+        data = recipe if name == "recipe.json" else json.loads(archive.read(name))
         runtime = data.get("runtime") or {}
         route = runtime.get("route") or {}
-        recorded = (data.get("engine"), runtime.get("engine"), route.get("engine") if isinstance(route, dict) else None)
+        route_engine = route.get("engine") if isinstance(route, dict) else None
+        execution_engine = runtime.get("execution_engine")
+        receipt_engine = (runtime.get("engine_receipt") or {}).get("engine")
+        recorded = (data.get("engine"), runtime.get("engine"), route_engine, execution_engine, receipt_engine)
         if "legacy" in recorded:
             return True
+        if python_recipe and data.get("mode") == "in-n4a" and (
+            runtime.get("entrypoint") == "nirs4all.run" or runtime.get("sdk") in {"nirs4all", "nirs4all.run"}
+        ):
+            engine = next((value for value in (execution_engine, receipt_engine, route_engine, runtime.get("engine"),
+                                               data.get("engine")) if value is not None), None)
+            if engine not in {"dag-ml", "native"}:
+                return True
     return False
 
 

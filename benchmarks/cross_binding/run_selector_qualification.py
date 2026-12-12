@@ -20,7 +20,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
 
-import nirs4all
 import numpy as np
 from n4m import roles
 from n4m.feature_selection import Selector
@@ -33,9 +32,11 @@ from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.feature_selection import VarianceThreshold
 
 from benchmarks.cross_binding.pipeline_qualification import (
+    SDK_ENGINE,
     collect,
     compare_selection,
     read_archive,
+    run_sdk_strict,
     write_sdk_pipeline,
 )
 from benchmarks.cross_binding.qualify_registry_selectors import (
@@ -327,10 +328,10 @@ def sdk_select(
         path = Path(workspace) / "pipeline.json"
         execution = write_sdk_pipeline(path, [operand, {observer["operator"]: True}])
         started = perf_counter()
-        nirs4all.run(
+        _, receipt = run_sdk_strict(
             str(path),
             dataset,
-            engine="legacy",
+            engine=recipe.get("engine", SDK_ENGINE),
             workspace_path=workspace,
             save_artifacts=False,
             save_charts=False,
@@ -338,17 +339,11 @@ def sdk_select(
             verbose=0,
         )
         elapsed_ms = (perf_counter() - started) * 1000
-    receipts = [
-        json.loads(str(warning.message))
-        for warning in caught
-        if warning.category.__name__ == "LegacyEngineUsageWarning"
-    ]
     fitted = MeasuredSelector.fit_rows
     columns = MeasuredSelector.selected_columns
     captured = CaptureSelection.captured
     if (
-        len(receipts) != 1
-        or receipts[0]["engine"] != "legacy"
+        any(warning.category.__name__ == "LegacyEngineUsageWarning" for warning in caught)
         or fitted is None
         or columns is None
         or captured is None
@@ -383,7 +378,7 @@ def sdk_select(
             "selected_axis_unit": evaluate["axis_unit"],
             "axis_provenance": "Archived physical input coordinates indexed by fitted selector support",
         },
-        {**receipts[0], "sdk_execution": execution},
+        {**receipt, "sdk_execution": execution},
         elapsed_ms,
     )
 
@@ -679,6 +674,7 @@ def experiment(
                         **runtime,
                         **({"reference_scores": scores} if scores is not None else {}),
                         "engine_receipt": receipt,
+                        "execution_engine": receipt["engine"],
                         "elapsed_ms": elapsed_ms,
                         "timing_scope": "Full Python SDK selection and held-out projection capture",
                     },

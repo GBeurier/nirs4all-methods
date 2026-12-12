@@ -14,7 +14,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
 
-import nirs4all
 import numpy as np
 from n4m._ffi import library_path
 from n4m.ensemble import MomentStack
@@ -27,9 +26,11 @@ from benchmarks.cross_binding import diagnostic_live_cases
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_MULTIBLOCK_OBSERVATIONS,
     CPP_MULTIBLOCK_OPERATOR,
+    SDK_ENGINE,
     collect,
     read_archive,
     recipe_alternatives,
+    run_sdk_strict,
     write_sdk_pipeline,
 )
 from benchmarks.cross_binding.qualify_model_observations import ONPLS
@@ -267,7 +268,7 @@ def sdk_observe(
         path = Path(work) / "pipeline.json"
         receipt = write_sdk_pipeline(path, [{CONTROLLER: step}])
         start = perf_counter()
-        nirs4all.run(
+        _, engine_receipt = run_sdk_strict(
             str(path),
             dataset,
             engine=recipe["engine"],
@@ -278,23 +279,17 @@ def sdk_observe(
             verbose=0,
         )
         elapsed = (perf_counter() - start) * 1000
-    receipts = [
-        json.loads(str(warning.message))
-        for warning in caught
-        if warning.category.__name__ == "LegacyEngineUsageWarning"
-    ]
     if (
-        len(receipts) != 1
-        or receipts[0]["engine"] != "legacy"
+        any(warning.category.__name__ == "LegacyEngineUsageWarning" for warning in caught)
         or MultiblockObservation.captured is None
     ):
-        raise ValueError("The explicit SDK recipe did not capture a multiblock result")
+        raise ValueError("The strict SDK recipe did not capture a multiblock result")
     output, reference_runtime = MultiblockObservation.captured
     if output["sample_ids"] != inputs[output["input_partition"]]["sample_ids"]:
         raise ValueError(
             "The SDK reordered or changed multiblock observation identities"
         )
-    return output, {**receipts[0], "sdk_execution": receipt}, elapsed, reference_runtime
+    return output, {**engine_receipt, "sdk_execution": receipt}, elapsed, reference_runtime
 
 
 def observations():
@@ -423,7 +418,7 @@ def collect_observations(
     ) in profiles:
         template = {
             "language": "Python",
-            "engine": "legacy",
+            "engine": SDK_ENGINE,
             "pipeline": [{"id": "observer"}],
         }
         alternatives = [("reference", ref), ("binding", binding)]

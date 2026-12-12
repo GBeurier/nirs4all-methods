@@ -16,7 +16,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
 
-import nirs4all
 import numpy as np
 import polars as pl
 from n4m.roles import (
@@ -37,9 +36,11 @@ from scipy.spatial.distance import cdist
 
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_FOLDS_OPERATOR,
+    SDK_ENGINE,
     collect,
     compare_fold_outputs,
     read_archive,
+    run_sdk_strict,
     splitter_group_sha256,
     write_sdk_pipeline,
 )
@@ -378,10 +379,10 @@ def sdk_split(
             {observer["operator"]: True},
         ])
         started = perf_counter()
-        nirs4all.run(
+        _, receipt = run_sdk_strict(
             str(path),
             dataset,
-            engine="legacy",
+            engine=recipe.get("engine", SDK_ENGINE),
             workspace_path=workspace,
             save_artifacts=False,
             save_charts=False,
@@ -389,14 +390,8 @@ def sdk_split(
             verbose=0,
         )
         elapsed_ms = (perf_counter() - started) * 1000
-    receipts = [
-        json.loads(str(warning.message))
-        for warning in caught
-        if warning.category.__name__ == "LegacyEngineUsageWarning"
-    ]
     if (
-        len(receipts) != 1
-        or receipts[0]["engine"] != "legacy"
+        any(warning.category.__name__ == "LegacyEngineUsageWarning" for warning in caught)
         or not CaptureFolds.captured
     ):
         raise RuntimeError(
@@ -424,7 +419,7 @@ def sdk_split(
             raise ValueError(
                 f"{scenario}: grouped K-fold validation must cover every sample once"
             )
-    return CaptureFolds.captured, {**receipts[0], "sdk_execution": execution}, elapsed_ms
+    return CaptureFolds.captured, {**receipt, "sdk_execution": execution}, elapsed_ms
 
 
 def split_cases(method: str) -> Iterator[Case]:
@@ -635,6 +630,7 @@ def experiment(method: str, library: Path, *, default_quantile: bool = False) ->
                     "runtime": {
                         **runtime,
                         "engine_receipt": receipt,
+                        "execution_engine": receipt["engine"],
                         "reference_profile": profile,
                         "elapsed_ms": elapsed_ms,
                         "timing_scope": "Full Python SDK split and fold capture",

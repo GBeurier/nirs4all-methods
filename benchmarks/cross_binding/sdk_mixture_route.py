@@ -15,7 +15,6 @@ the SDK set and the matrices it passed are checked against the recipe and the ar
 from __future__ import annotations
 
 import hashlib
-import json
 import sys
 import warnings
 from contextlib import contextmanager, redirect_stdout
@@ -24,7 +23,6 @@ from tempfile import TemporaryDirectory
 from time import perf_counter
 from unittest import mock
 
-import nirs4all
 import numpy as np
 from n4m import roles
 from nirs4all.controllers import OperatorController, register_controller
@@ -33,6 +31,7 @@ from nirs4all.data import SpectroDataset
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_AUGMENTATION_OPERATOR,
     MIXED_CALIBRATION,
+    run_sdk_strict,
     write_sdk_pipeline,
 )
 from benchmarks.cross_binding.pipeline_qualification import (
@@ -150,7 +149,7 @@ def cpp_role_execution(method: str, params: dict, runner: dict, inputs: dict):
 
 def sdk_mixture(scenario: str, inputs: dict, recipe: dict, *, native_runner: dict | None = None):
     """Run the recipe through ``nirs4all.run``; return the mixture, engine receipt, time and role calls."""
-    if recipe["engine"] != "legacy" or [node["id"] for node in recipe["pipeline"]] != [
+    if [node["id"] for node in recipe["pipeline"]] != [
         "sample-control", "augmenter", "observer"
     ]:
         raise ValueError(f"{scenario}: unexpected SDK recipe")
@@ -181,18 +180,17 @@ def sdk_mixture(scenario: str, inputs: dict, recipe: dict, *, native_runner: dic
         path = Path(work) / "pipeline.json"
         receipt = write_sdk_pipeline(path, steps)
         start = perf_counter()
+        options = {"engine": recipe["engine"], "workspace_path": work, "save_artifacts": False, "save_charts": False,
+                   "refit": False, "verbose": 0}
         if cpp:
             with cpp_role_execution(method, transform["params"], native_runner, inputs) as calls:
-                nirs4all.run(str(path), data, engine=recipe["engine"], workspace_path=work, save_artifacts=False,
-                             save_charts=False, refit=False, verbose=0)
+                _, engine_receipt = run_sdk_strict(str(path), data, **options)
         else:
-            nirs4all.run(str(path), data, engine=recipe["engine"], workspace_path=work, save_artifacts=False,
-                         save_charts=False, refit=False, verbose=0)
+            _, engine_receipt = run_sdk_strict(str(path), data, **options)
         elapsed = (perf_counter() - start) * 1000
-    receipts = [json.loads(str(w.message)) for w in caught if w.category.__name__ == "LegacyEngineUsageWarning"]
     seen = CaptureSdkMixture.captured
-    if len(receipts) != 1 or receipts[0]["engine"] != "legacy" or seen is None:
-        raise ValueError(f"{scenario}: the explicit legacy SDK recipe did not capture mixed rows")
+    if any(w.category.__name__ == "LegacyEngineUsageWarning" for w in caught) or seen is None:
+        raise ValueError(f"{scenario}: the strict SDK recipe did not capture mixed rows")
     for (x, y, ids), role in ((seen["base"], "fit"), (seen["test"], "evaluate")):
         block = inputs[role]
         if ids != block["sample_ids"] or not np.array_equal(x, block["x"]) or not np.array_equal(y, block["y"]):
@@ -211,7 +209,7 @@ def sdk_mixture(scenario: str, inputs: dict, recipe: dict, *, native_runner: dic
         sdk_sample_ids=seen["generated"],
         sdk_parent_sample_ids=[[primary, partner] for primary, partner, _ in seen["lineage"]],
     )
-    return output, {**receipts[0], "sdk_execution": receipt}, elapsed, calls
+    return output, {**engine_receipt, "sdk_execution": receipt}, elapsed, calls
 
 
 def lineage_output(scenario: str, inputs: dict, mixed, targets, partners, weights, provenance: str) -> dict:

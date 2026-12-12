@@ -44,6 +44,7 @@ from benchmarks.cross_binding.build_conformance import (
     require_same_scope,
 )
 from benchmarks.cross_binding.pipeline_qualification import (
+    IN_N4A_SDK_ENGINES,
     collect,
     path_key,
     read_archives,
@@ -92,7 +93,7 @@ def plan(args, scopes: list[tuple[str, dict]], baseline_sha: str) -> list[dict]:
         identity = replay_identity(run["runtime"])
         kind = case.get("kind")
         supported = (observation_profile(recipe) == kind if kind in {"spectra", "stack"}
-                     else kind in (None, "prediction") and recipe.get("engine") == "legacy")
+                     else kind in (None, "prediction") and recipe.get("engine") in IN_N4A_SDK_ENGINES)
         if (run["method"] != method or run["mode"] != "in-n4a" or run["role"] != RUN_ROLE
                 or str(recipe.get("language")).casefold() != "python" or not supported
                 or identity.get("native_library_sha256") != baseline_sha

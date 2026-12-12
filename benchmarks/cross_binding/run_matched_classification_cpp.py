@@ -262,7 +262,7 @@ def measure_case(args, case_dir: Path, runners: dict) -> dict:
     cpp_recipe["pipeline"][-1].update(operator=CPP_CLASSIFICATION_OPERATOR, method=method)
     pipeline = {
         "id": "cpp-sdk-method", "role": "methods", "mode": "in-n4a", "recipe": cpp_recipe, "outputs": outputs,
-        "runtime": {**sdk_runtime, "engine": recipe["engine"], "engine_receipt": receipt,
+        "runtime": {**sdk_runtime, "engine": recipe["engine"], "engine_receipt": receipt, "execution_engine": receipt["engine"],
                     "library_revision": native["library_revision"], "library_version": runners[PORTABLE]["version"],
                     "native_library_sha256": native["native_library_sha256"],
                     "native_probe_sha256": sha(Path(runners[PORTABLE]["executable"])),
