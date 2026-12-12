@@ -4099,9 +4099,9 @@
     "id": "octave-spa-gui-vip",
     "language": "R + GNU Octave",
     "implementation": "plsVarSel 0.10.0 VIP + spa.m (gui_spa)",
-    "basis": "authors-code",
+    "basis": "composed-primitives",
     "draws": "deterministic",
-    "provenance": "R plsVarSel 0.10.0 VIP (pls 2.8-5 kernel PLS) for the VIP mask, then Araújo/Galvão spa.m, projections_qr.m and validation.m from gui_spa.zip (the previous version at https://www.ele.ita.br/~kawakami/spa/, files pinned by SHA-256, not redistributed: no license), GNU Octave 10.3 with statistics 1.7.7"
+    "provenance": "Composition of R plsVarSel 0.10.0 VIP (pls 2.8-5 kernel PLS) and the Araújo/Galvão spa.m pipeline from gui_spa.zip, through GNU Octave 10.3 and statistics 1.7.7. The component papers describe VIP and SPA separately."
    },
    "secondaries": [
     {
@@ -4114,7 +4114,8 @@
      "evidence": "campaign",
      "status": "known-divergence",
      "divergence": "auswahl VIP_SPA masks the columns whose VIP is not above a hard-coded 0.3 and runs its fixed-length PLS-scored SPA; it cites no paper, and its SPA has no MLR PRESS over the chain length and no elimination.",
-     "draws": "deterministic"
+     "draws": "deterministic",
+     "note": "auswahl 0.9.0 with scikit-learn 1.4.2. Two fixed-cardinality designs had VIP scores within the budget (max abs 1.78e-15), but different masks and selected sets in both. See benchmarks/cross_binding/model_references/vip_spa.py."
     }
    ],
    "ranking_field": "elimination_order",

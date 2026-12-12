@@ -18,12 +18,16 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
+  divergence_id: "vip-spa-auswahl-threshold-selection"
   references:
     - library: "plsVarSel + SPA GUI (Araújo, Galvão et al.)"
       version: "plsVarSel 0.10.0 VIP; gui_spa.zip previous version, SHA-256 pinned"
       function: "VIP, then spa.m in GNU Octave 10.3"
       doi_or_url: "https://www.ele.ita.br/~kawakami/spa/"
+    - library: "auswahl (Python)"
+      version: "0.9.0"
+      function: "VIP_SPA, secondary with known divergence"
+      doi_or_url: "https://auswahl.readthedocs.io/en/latest/api.html"
   tolerances: []
   profiles:
     - id: "plsvarsel_vip_authors_spa_m_v1"
@@ -47,7 +51,7 @@ publications:
 notes: |
   A composition of VIP (Wold et al. 2001) and SPA (Araújo et al. 2001, Galvão et al. 2008). No paper defines a VIP-SPA procedure: auswahl's VIP_SPA carries no reference, and a literature search found none. The VIP scores of the `n_components` centred, unscaled PLS fit of the calibration rows keep the columns with VIP > `vip_threshold`, with a default of 1, the usual VIP cut. If no column passes, the column with the largest VIP is kept alone. The SPA of selection.spa (the authors' spa.m) then runs on those columns with the same calibration/validation rows and options. `m_max` is capped at the SPA limit on the candidates, because the candidate count depends on the data.
 
-  Primary: R `plsVarSel::VIP` 0.10.0 (kernel PLS) on the calibration rows, followed by the authors' spa.m (gui_spa.zip, same pins as selection.spa) in GNU Octave on the VIP-selected columns. Secondary, known-divergence and measured only: Python `auswahl::VIP_SPA` 0.9.0. It has no reference, a hard-coded VIP cut of 0.3 and a "shoulder detection" TODO, and it uses auswahl's fixed-length SPA scored by PLS cross-validation. Exact against the primary on the 62 deterministic lane cases, covering VIP scores and mask, selection, chains, PRESS, phase-2 support, PRESS scree and critical PRESS (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md).
+  Primary: R `plsVarSel::VIP` 0.10.0 (kernel PLS) on the calibration rows, followed by the authors' spa.m (gui_spa.zip, same pins as selection.spa) in GNU Octave on the VIP-selected columns. Secondary, known-divergence and measured only: Python `auswahl::VIP_SPA` 0.9.0. It has no paper citation and the public documentation omits the combined selector. Its fixed threshold of 0.3 and PLS CV scoring produce different selected sets in both fixed-cardinality designs even though the VIP scores agree to 1.78e-15. Exact against the primary on the 62 deterministic lane cases, covering VIP scores and mask, selection, chains, PRESS, phase-2 support, PRESS scree and critical PRESS (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md).
 c_surface:
   - "n4m_feature_selection_vip_spa_select_v2"
   - "n4m_feature_selection_vip_spa_select"

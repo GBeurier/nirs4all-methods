@@ -588,6 +588,25 @@
    "native_compatibility": null,
    "magnitude": "Max absolute 3.82 on stock Q/T2 limits at alpha=0.05. Matched empirical limits and held-out alarms are within budget in four cells.",
    "reproduction": "benchmarks/cross_binding/model_references/diagnostics.py::pls_monitoring_cases, stock-limits"
+  },
+  {
+   "id": "vip-spa-auswahl-threshold-selection",
+   "method_id": "selection.vip_spa",
+   "implementation": {
+    "package": "auswahl (Python)",
+    "version": "0.9.0",
+    "function": "VIP_SPA"
+   },
+   "cited_paper": "https://doi.org/10.1016/S0169-7439(01)00119-8",
+   "aspect": "VIP screening threshold and SPA model selection",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "Checked auswahl 0.9.0 public API and Wavelength Point Selection docs and the installed VIP_SPA docstring. VIP_SPA is absent from the docs and the docstring is a TODO. https://auswahl.readthedocs.io/en/latest/api.html; https://auswahl.readthedocs.io/en/latest/point_selection.html",
+   "paper_rule": "The catalog composes VIP (Wold et al.) with the SPA projection search and MLR PRESS (Araújo et al.) and optional elimination (Galvão et al.). Native VIP screening has a configurable threshold of 1 by default.",
+   "implemented_rule": "auswahl VIP_SPA fixes the VIP threshold at 0.3 and evaluates fixed-length SPA chains by cross-validated PLS, without the catalog MLR PRESS or elimination procedure.",
+   "native_compatibility": null,
+   "magnitude": "VIP scores agree to max abs 1.78e-15, but VIP masks and selected sets differ on both fixed-cardinality designs.",
+   "reproduction": "benchmarks/cross_binding/model_references/vip_spa.py::cases; scikit-learn 1.4.2 dependency overlay."
   }
  ]
 }
