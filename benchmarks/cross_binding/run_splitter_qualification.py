@@ -131,7 +131,7 @@ class IndependentSplitter:
             )
         elif self.method == "split_splitter":
             start = int(np.random.default_rng(params["seed"]).random() * len(X))
-            yield twinning(X, params["test_size"], start)
+            yield twinning_holdout(X, params["test_size"], start)
         elif self.method == "binned_strat_group_kfold":
             yield from binned_group_folds(y, groups, params)
         elif self.method == "spxy_g_fold":
@@ -233,6 +233,37 @@ class CppMethodsSplitter:
 def splitter_input_sha256(values) -> str:
     matrix = np.ascontiguousarray(values, dtype="<f8")
     return hashlib.sha256(matrix.tobytes()).hexdigest()
+
+
+def twinning_reference_supported(x: np.ndarray, fraction: float) -> bool:
+    """R Twinning is an external reference for this holdout.
+
+    ``twinning::twin`` holds out ``ceil(n / r)`` rows for an integer ``r`` and
+    standardizes the columns. A holdout of ``ceil(fraction * n)`` rows that no
+    integer ``r`` gives, or an X without a varying column, has no external
+    reference: such cells run Methods only.
+    """
+    rows = len(x)
+    count = int(np.ceil(fraction * rows))
+    if rows < 4 or not 0 < fraction < 1 or not 2 <= count <= (rows + 1) // 2:
+        return False
+    group_size = (rows + count - 1) // count
+    return (rows + group_size - 1) // group_size == count and bool(np.any(x != x[0]))
+
+
+def has_external_reference(method: str, case: Case) -> bool:
+    """Whether the cell compares Methods with an independent reference."""
+    if method != "split_splitter":
+        return True
+    return twinning_reference_supported(case.x, case.params["test_size"])
+
+
+def twinning_holdout(x: np.ndarray, fraction: float, start: int) -> tuple:
+    """R Twinning holdout of ``ceil(fraction * n)`` rows from ``start``."""
+    if not twinning_reference_supported(x, fraction):
+        raise ValueError(f"R Twinning is no reference for test_size {fraction} on {len(x)} rows")
+    count = int(np.ceil(fraction * len(x)))
+    return twinning(x, 1 / ((len(x) + count - 1) // count), start)
 
 
 def systematic_split(y: np.ndarray, fraction: float, seed: int) -> tuple:
@@ -578,18 +609,19 @@ def experiment(method: str, library: Path, *, default_quantile: bool = False) ->
             scenario += "-sklearn-default"
         inputs = case_inputs(case)
         runs = []
-        for role, operator, runtime in (
+        roles = [
             (
                 "binding",
                 f"n4m.roles.{METHODS[method].__name__}",
                 {**sdk_runtime, **native_runtime},
             ),
-            (
-                "reference",
-                reference,
-                {**sdk_runtime, "reference_versions": reference_versions},
-            ),
-        ):
+        ]
+        if has_external_reference(method, case):
+            roles.append(
+                ("reference", reference, {**sdk_runtime, "reference_versions": reference_versions})
+            )
+        # A cell without an external reference runs Methods only.
+        for role, operator, runtime in roles:
             recipe = {
                 "language": "python",
                 "profile": "sdk-fold-membership-v1",
@@ -643,7 +675,7 @@ def experiment(method: str, library: Path, *, default_quantile: bool = False) ->
                 "name": "SDK-hosted Methods and SDK-hosted independent reference",
                 **compare_fold_outputs(runs[0]["outputs"], runs[1]["outputs"]),
             }
-        ]
+        ] if len(runs) == 2 else []
         rows.append(
             {"id": scenario, "inputs": inputs, "runs": runs, "comparisons": comparisons}
         )
@@ -716,7 +748,9 @@ def main() -> int:
         default_quantile=args.default_quantile,
     )
     collect(results, "test", args.out, args.core_sdk, args.node)
-    return int(any(not row["comparisons"][0]["passed"] for row in results["cases"]))
+    return int(
+        any(not c["passed"] for row in results["cases"] for c in row["comparisons"])
+    )
 
 
 if __name__ == "__main__":

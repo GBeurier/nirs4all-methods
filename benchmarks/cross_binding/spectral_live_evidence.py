@@ -35,6 +35,7 @@ from benchmarks.cross_binding.reference_identity_worker import (
 )
 from benchmarks.cross_binding.replay_evidence import replay
 from benchmarks.cross_binding.validation_limits import BEADS_INPUT_SHA256
+from benchmarks.cross_binding.wrapped_reference import epo_projection
 
 SPLINE_SMOOTHING = "augmentation.splines.spline_smoothing"
 SPLINE_REFERENCE_PACKAGES = {"numpy": "1.26.4", "scipy": "1.11.4"}
@@ -426,6 +427,22 @@ def fitted_preprocessing_cases(x):
     shifted = x + np.outer(condition, nuisance)
     eval_shifted = evaluation + np.outer(eval_condition, nuisance)
     for centered in (False, True):
+
+        def epo_regression_projection(centered=centered):
+            coefficients, _ = fit_external_parameter(shifted, condition, centered)
+            return epo_projection(eval_shifted, shifted, coefficients[None, :], scale=centered)
+
+        yield Case(
+            "preprocessing.orthogonalization.epo",
+            f"regression-projection-centered-{centered}",
+            shifted,
+            "NumPy SVD projector of the sklearn LinearRegression direction",
+            ("numpy", "scikit-learn"),
+            epo_regression_projection,
+            {"scale": centered},
+            evaluation=eval_shifted,
+            target=condition,
+        )
 
         def epo(centered=centered):
             coefficients, center = fit_external_parameter(shifted, condition, centered)
@@ -1231,6 +1248,8 @@ def measure(out, name, case, native_metadata, probe, library, *, threads=None):
             from n4m.domain_adaptation.orthogonalization import EPO
 
             model = EPO(**parameters).fit(case.x, case.target)
+            if case.evaluation_target is None:
+                return model.transform(evaluation)
             return model.transform_with_d(evaluation, case.evaluation_target)
         if case.method == native_probe.ENCODER_METHOD:
             from n4m.decomposition import GCU, LVSE
@@ -1307,11 +1326,10 @@ def measure(out, name, case, native_metadata, probe, library, *, threads=None):
             values = gram_matrix(values)
         return values, milliseconds
 
-    symbol = (
-        "n4m.domain_adaptation.orthogonalization.EPO.transform_with_d"
-        if case.method == "preprocessing.orthogonalization.epo"
-        else "n4m.roles generic fit and transform"
-    )
+    symbol = "n4m.roles generic fit and transform"
+    if case.method == "preprocessing.orthogonalization.epo":
+        op = "transform" if case.evaluation_target is None else "transform_with_d"
+        symbol = f"n4m.domain_adaptation.orthogonalization.EPO.{op}"
     if case.method == native_probe.ENCODER_METHOD:
         symbol = (
             "n4m.decomposition.LVSE"
@@ -3326,6 +3344,39 @@ def filtering_cases(x):
         {"method": "mahalanobis", "threshold": 2.0},
         "NumPy sample covariance and quadratic forms",
         mahalanobis,
+    )
+
+    # Default cutoff sqrt(chi2.ppf(0.975, p)) with the sample covariance
+    # (ddof = 1): query rows at 1 -+ 1e-6 and 1 -+ 1e-7 of the cutoff separate
+    # the exact quantile from an approximation and ddof 1 from ddof 0.
+    from scipy.stats import chi2
+
+    mahal_mean = mahal_train.mean(axis=0)
+    mahal_precision = np.linalg.inv(np.cov(mahal_train, rowvar=False))
+    mahal_cutoff = float(np.sqrt(chi2.ppf(0.975, mahal_train.shape[1])))
+    directions = rng.normal(size=(6, mahal_train.shape[1]))
+    factors = (1 - 1e-6, 1 + 1e-6, 1 - 1e-7, 1 + 1e-7, 0.5, 1.5)
+    near_query = np.array(
+        [
+            mahal_mean + u * mahal_cutoff * f / np.sqrt(u @ mahal_precision @ u)
+            for f, u in zip(factors, directions, strict=True)
+        ]
+    )
+
+    def mahalanobis_default():
+        centered = near_query - mahal_mean
+        distance = np.einsum("ni,ij,nj->n", centered, mahal_precision, centered)
+        return (np.sqrt(distance) <= mahal_cutoff)[:, None]
+
+    yield case(
+        "x_outlier",
+        "near-exact-chi2-cutoff",
+        mahal_train,
+        near_query,
+        {"method": "mahalanobis"},
+        "NumPy sample covariance and scipy.stats.chi2.ppf(0.975, p)",
+        mahalanobis_default,
+        packages=("numpy", "scipy"),
     )
 
     y_train = rng.lognormal(mean=1.2, sigma=0.6, size=47)

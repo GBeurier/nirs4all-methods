@@ -1,6 +1,7 @@
 """Check the matched splitter cohort protocol without running SDK hosts."""
 
 import json
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -15,6 +16,11 @@ from benchmarks.cross_binding.run_splitter_cohort import (
     leakage_audit,
     plan_routes,
 )
+from benchmarks.cross_binding.run_splitter_qualification import (
+    has_external_reference,
+    twinning_holdout,
+    twinning_reference_supported,
+)
 
 
 def test_kbins_reference_preserves_linear_quantile_strata():
@@ -27,6 +33,23 @@ def test_kbins_reference_preserves_linear_quantile_strata():
     actual = sklearn_kbins(x, y, "quantile", 73, quantile_method="linear")
     for partition, reference in zip(actual, expected, strict=True):
         np.testing.assert_array_equal(partition, reference)
+
+
+def test_twinning_is_the_reference_only_for_the_holdouts_it_supports():
+    x = np.arange(48.0).reshape(-1, 1)
+    # ceil(0.25 * 48) = 12 rows is twin(r = 4); 15 rows (test_size 0.3) is no ceil(48 / r).
+    assert twinning_reference_supported(x, 0.25)
+    assert not twinning_reference_supported(x, 0.3)
+    assert not twinning_reference_supported(np.ones((48, 2)), 0.25)
+    with pytest.raises(ValueError, match="no reference"):
+        twinning_holdout(x, 0.3, start=0)
+    case = next(cohort_cases("split_splitter"))
+    unsupported = replace(case, params={**case.params, "test_size": 0.3})
+    assert not has_external_reference("split_splitter", unsupported)
+    roles = [route["role"] for route in plan_routes("split_splitter", unsupported, r=False)]
+    assert roles == ["binding"]
+    assert has_external_reference("split_splitter", case)
+    assert "reference" in [route["role"] for route in plan_routes("split_splitter", case, r=False)]
 
 
 def test_refused_fold_host_leaves_the_staged_case_unchanged(tmp_path, monkeypatch):

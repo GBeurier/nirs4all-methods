@@ -59,7 +59,10 @@ OPERATORS = {key: f"n4m.roles.{cls.__name__}" for key, cls in ROLES.items()}
 OPERATORS["filters.composite"] = "n4m.outlier_detection.CompositeFilter"
 REFERENCES = {
     "filters.y_outlier": "NumPy quantile/standard deviation and SciPy median_abs_deviation",
-    "filters.x_outlier": "NumPy empirical covariance and SVD",
+    "filters.x_outlier": (
+        "NumPy SVD principal component scores and sample covariance with SciPy chi-square "
+        "quantiles (R prcomp, stats::mahalanobis and qchisq convention)"
+    ),
     "filters.high_leverage": "NumPy SVD leverage",
     "filters.spectral_quality": SPECTRAL_QUALITY_REFERENCE,
     "filters.composite": "NumPy SVD leverage, spectral quality and Boolean masks",
@@ -67,14 +70,39 @@ REFERENCES = {
 
 
 def leverage_mask(x: np.ndarray, params: dict) -> np.ndarray:
+    """Hat-matrix diagonal on the leading left singular vectors (textbook, no native ridge)."""
     centered = x - x.mean(axis=0) if params["center"] else x
-    _, singular, vt = np.linalg.svd(centered, full_matrices=False)
-    squared = singular**2
-    reg = 1e-10 * squared.sum() / x.shape[1]
-    count = params["n_components"] or len(squared)
-    scores = (((centered @ vt[:count].T) ** 2) / (squared[:count] + reg)).sum(axis=1)
+    u, singular, _ = np.linalg.svd(centered, full_matrices=False)
+    rank = int(np.sum(singular > singular[0] * max(x.shape) * np.finfo(float).eps))
+    count = min(params["n_components"] or rank, rank)
+    scores = (u[:, :count] ** 2).sum(axis=1)
     cutoff = params["absolute_threshold"]
     return scores <= (2.0 * scores.mean() if cutoff is None else cutoff)
+
+
+def mahalanobis_reference_mask(x: np.ndarray, params: dict) -> np.ndarray:
+    """R ``prcomp`` + ``stats::mahalanobis`` + ``qchisq`` convention, in NumPy/SciPy.
+
+    The documented contract (docs/methods/filter_x_outlier.md): with
+    ``c = n_components or 20`` and ``k = min(c, max(2, n // 3))``, an X with
+    more than ``k`` columns is replaced by its first ``k`` principal component
+    scores (centred, unscaled: ``prcomp(x, center = TRUE, scale. = FALSE)``,
+    here a NumPy SVD). Distances use the sample covariance (ddof 1) of those
+    scores without the native ridge, and the default cutoff is
+    ``qchisq(0.975, d)`` at the dimension ``d`` used.
+    """
+    count = min(params.get("n_components") or 20, max(2, len(x) // 3))
+    data = x
+    if count < x.shape[1]:
+        centered = x - x.mean(axis=0)
+        u, singular, _ = np.linalg.svd(centered, full_matrices=False)
+        data = u[:, :count] * singular[:count]
+    deviation = data - data.mean(axis=0)
+    covariance = np.atleast_2d(np.cov(data, rowvar=False, ddof=1))
+    scores = np.einsum("ni,ij,nj->n", deviation, np.linalg.inv(covariance), deviation)
+    threshold = params.get("threshold")
+    cutoff = chi2.ppf(0.975, data.shape[1]) if threshold is None else threshold**2
+    return scores <= cutoff
 
 
 def reference_mask(
@@ -101,11 +129,7 @@ def reference_mask(
     if method == "filters.x_outlier":
         centered = x - x.mean(axis=0)
         if params["method"] == "mahalanobis":
-            covariance = np.cov(x, rowvar=False, bias=True)
-            regularizer = 1e-10 * np.trace(covariance) / x.shape[1]
-            precision = np.linalg.inv(covariance + regularizer * np.eye(x.shape[1]))
-            scores = np.einsum("ni,ij,nj->n", centered, precision, centered)
-            return scores <= params["threshold"] ** 2
+            return mahalanobis_reference_mask(x, params)
         _, singular, vt = np.linalg.svd(centered, full_matrices=False)
         count = params["n_components"]
         scores = centered @ vt[:count].T
@@ -376,8 +400,10 @@ def filter_cases(method: str) -> Iterator[tuple[str, np.ndarray, np.ndarray, dic
             for strategy in ("mahalanobis", "pca_residual", "pca_leverage"):
                 params = {"method": strategy, "n_components": 2}
                 if strategy == "mahalanobis":
-                    params = {"method": strategy, "threshold": 2.2}
+                    params = {"method": strategy}
                 yield f"{strategy}-{seed}", x, y, params
+            # Three components of five or eight columns: the PCA-score path.
+            yield f"mahalanobis-pca3-{seed}", x, y, {"method": "mahalanobis", "n_components": 3}
         elif method == "filters.high_leverage":
             for strategy, components, center, cutoff in (
                 ("hat", 0, True, None),

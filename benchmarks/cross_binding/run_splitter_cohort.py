@@ -80,6 +80,7 @@ from benchmarks.cross_binding.run_splitter_qualification import (
     REFERENCES,
     X_ONLY_METHODS,
     case_inputs,
+    has_external_reference,
     sdk_split,
     split_cases,
 )
@@ -218,6 +219,9 @@ def plan_routes(
             },
         },
     ]
+    if not has_external_reference(method, case):
+        # No external reference for this cell: the Methods routes only.
+        routes = [route for route in routes if route["role"] != "reference"]
     hosts = [direct.plan_route(route, method, case.params) for route in direct_routes]
     multiresponse = case.y is not None and case.y.shape[1] > 1
     r_route = r_native_route(method, case.params)
