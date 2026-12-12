@@ -344,6 +344,58 @@ void test_flex_svd_refit_replaces_state() {
     n4m_decomposition_flexible_svd_destroy(h);
 }
 
+// ABI <= 2.28 entry points of the eleven rewritten stochastic selectors keep
+// their 2.28 signatures and refuse: N4M_ERR_UNSUPPORTED, *out_result left
+// untouched, and a context error naming the _v2 replacement.
+void test_superseded_selector_symbols_refuse() {
+    n4m_context_t* ctx = nullptr;
+    N4M_TEST_REQUIRE(n4m_context_create(&ctx) == N4M_OK);
+    n4m_method_result_t* const sentinel =
+        reinterpret_cast<n4m_method_result_t*>(static_cast<std::uintptr_t>(0x4242));
+    const double values[1] = {0.5};
+    struct Call { const char* name; n4m_status_t status; };
+    std::vector<Call> calls;
+    n4m_method_result_t* out = sentinel;
+    auto add = [&](const char* name, n4m_status_t st) {
+        calls.push_back({name, st});
+        N4M_TEST_REQUIRE(out == sentinel);
+        const std::string error = n4m_context_last_error(ctx);
+        N4M_TEST_REQUIRE(error.find(std::string(name) + "_v2") != std::string::npos);
+    };
+    add("n4m_feature_selection_uve_select",
+        n4m_feature_selection_uve_select(ctx, nullptr, nullptr, nullptr, nullptr, 0, 1, &out));
+    add("n4m_feature_selection_cars_select",
+        n4m_feature_selection_cars_select(ctx, nullptr, nullptr, nullptr, nullptr, 50, 2, &out));
+    add("n4m_feature_selection_random_frog_select",
+        n4m_feature_selection_random_frog_select(ctx, nullptr, nullptr, nullptr, nullptr, 100, 2,
+                                                 1, 10, 5, 1, &out));
+    add("n4m_feature_selection_scars_select",
+        n4m_feature_selection_scars_select(ctx, nullptr, nullptr, nullptr, nullptr, 50, 2, 0.8, 1,
+                                           &out));
+    add("n4m_feature_selection_ga_select",
+        n4m_feature_selection_ga_select(ctx, nullptr, nullptr, nullptr, nullptr, 10, 20, 2, 10, 0.1,
+                                        1, &out));
+    add("n4m_feature_selection_vissa_select",
+        n4m_feature_selection_vissa_select(ctx, nullptr, nullptr, nullptr, nullptr, 20, 100, 0.1,
+                                           0.5, 0.01, 1, &out));
+    add("n4m_feature_selection_bve_select",
+        n4m_feature_selection_bve_select(ctx, nullptr, nullptr, nullptr, nullptr, 10, 2, &out));
+    add("n4m_feature_selection_emcuve_select",
+        n4m_feature_selection_emcuve_select(ctx, nullptr, nullptr, nullptr, nullptr, 0, 1, 10, 0.5,
+                                            &out));
+    add("n4m_feature_selection_rep_select",
+        n4m_feature_selection_rep_select(ctx, nullptr, nullptr, nullptr, nullptr, 10, 2, 1, &out));
+    add("n4m_feature_selection_ipw_select",
+        n4m_feature_selection_ipw_select(ctx, nullptr, nullptr, nullptr, nullptr, 10, 5, 0.5, 0.01,
+                                         &out));
+    add("n4m_feature_selection_st_select",
+        n4m_feature_selection_st_select(ctx, nullptr, nullptr, nullptr, nullptr, values, 1, 2,
+                                        &out));
+    N4M_TEST_REQUIRE(calls.size() == 11);
+    for (const Call& call : calls) N4M_TEST_REQUIRE(call.status == N4M_ERR_UNSUPPORTED);
+    n4m_context_destroy(ctx);
+}
+
 }  // namespace
 
 void register_preprocessing_feature_selection_tests(n4m_testing::Runner& r);
@@ -354,4 +406,5 @@ void register_preprocessing_feature_selection_tests(n4m_testing::Runner& r) {
     r.run("pp_flex_svd_smoke",  test_flex_svd_smoke);
     r.run("pp_flex_svd_parity", verify_flex_svd_parity);
     r.run("pp_flex_svd_refit",  test_flex_svd_refit_replaces_state);
+    r.run("superseded_selector_symbols_refuse", test_superseded_selector_symbols_refuse);
 }

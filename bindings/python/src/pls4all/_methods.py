@@ -396,8 +396,8 @@ lib.n4m_feature_selection_stability_select.argtypes = [
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
-lib.n4m_feature_selection_uve_select.restype = ctypes.c_int
-lib.n4m_feature_selection_uve_select.argtypes = [
+lib.n4m_feature_selection_uve_select_v2.restype = ctypes.c_int
+lib.n4m_feature_selection_uve_select_v2.argtypes = [
     ctypes.c_void_p, ctypes.c_void_p,
     ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
     ctypes.c_void_p,
@@ -415,8 +415,8 @@ lib.n4m_feature_selection_spa_select.argtypes = [
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
-lib.n4m_feature_selection_cars_select.restype = ctypes.c_int
-lib.n4m_feature_selection_cars_select.argtypes = [
+lib.n4m_feature_selection_cars_select_v2.restype = ctypes.c_int
+lib.n4m_feature_selection_cars_select_v2.argtypes = [
     ctypes.c_void_p,
     ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
     ctypes.c_int32,
@@ -429,8 +429,8 @@ lib.n4m_feature_selection_cars_select.argtypes = [
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
-lib.n4m_feature_selection_random_frog_select.restype = ctypes.c_int
-lib.n4m_feature_selection_random_frog_select.argtypes = [
+lib.n4m_feature_selection_random_frog_select_v2.restype = ctypes.c_int
+lib.n4m_feature_selection_random_frog_select_v2.argtypes = [
     ctypes.c_void_p,
     ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
     ctypes.c_int32,
@@ -442,8 +442,8 @@ lib.n4m_feature_selection_random_frog_select.argtypes = [
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
-lib.n4m_feature_selection_scars_select.restype = ctypes.c_int
-lib.n4m_feature_selection_scars_select.argtypes = [
+lib.n4m_feature_selection_scars_select_v2.restype = ctypes.c_int
+lib.n4m_feature_selection_scars_select_v2.argtypes = [
     ctypes.c_void_p,
     ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
     ctypes.c_int32,
@@ -458,8 +458,8 @@ lib.n4m_feature_selection_scars_select.argtypes = [
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
-lib.n4m_feature_selection_ga_select.restype = ctypes.c_int
-lib.n4m_feature_selection_ga_select.argtypes = [
+lib.n4m_feature_selection_ga_select_v2.restype = ctypes.c_int
+lib.n4m_feature_selection_ga_select_v2.argtypes = [
     ctypes.c_void_p,
     ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
     ctypes.c_int32,
@@ -488,8 +488,8 @@ lib.n4m_feature_selection_pso_select.argtypes = [
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
-lib.n4m_feature_selection_vissa_select.restype = ctypes.c_int
-lib.n4m_feature_selection_vissa_select.argtypes = [
+lib.n4m_feature_selection_vissa_select_v2.restype = ctypes.c_int
+lib.n4m_feature_selection_vissa_select_v2.argtypes = [
     ctypes.c_void_p,
     ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
     ctypes.c_int32,
@@ -510,8 +510,8 @@ lib.n4m_feature_selection_shaving_select.argtypes = [
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
-lib.n4m_feature_selection_bve_select.restype = ctypes.c_int
-lib.n4m_feature_selection_bve_select.argtypes = [
+lib.n4m_feature_selection_bve_select_v2.restype = ctypes.c_int
+lib.n4m_feature_selection_bve_select_v2.argtypes = [
     ctypes.c_void_p,
     ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
     ctypes.c_int32,
@@ -575,8 +575,8 @@ lib.n4m_feature_selection_wvc_threshold_select.argtypes = [
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
-lib.n4m_feature_selection_emcuve_select.restype = ctypes.c_int
-lib.n4m_feature_selection_emcuve_select.argtypes = [
+lib.n4m_feature_selection_emcuve_select_v2.restype = ctypes.c_int
+lib.n4m_feature_selection_emcuve_select_v2.argtypes = [
     ctypes.c_void_p, ctypes.c_void_p,
     ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
     ctypes.c_void_p,
@@ -614,8 +614,8 @@ lib.n4m_feature_selection_sipls_select.argtypes = [
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
-lib.n4m_feature_selection_rep_select.restype = ctypes.c_int
-lib.n4m_feature_selection_rep_select.argtypes = [
+lib.n4m_feature_selection_rep_select_v2.restype = ctypes.c_int
+lib.n4m_feature_selection_rep_select_v2.argtypes = [
     ctypes.c_void_p,
     ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
     ctypes.c_int32,
@@ -626,8 +626,8 @@ lib.n4m_feature_selection_rep_select.argtypes = [
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
-lib.n4m_feature_selection_ipw_select.restype = ctypes.c_int
-lib.n4m_feature_selection_ipw_select.argtypes = [
+lib.n4m_feature_selection_ipw_select_v2.restype = ctypes.c_int
+lib.n4m_feature_selection_ipw_select_v2.argtypes = [
     ctypes.c_void_p,
     ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
     ctypes.c_int32,
@@ -638,8 +638,8 @@ lib.n4m_feature_selection_ipw_select.argtypes = [
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
-lib.n4m_feature_selection_st_select.restype = ctypes.c_int
-lib.n4m_feature_selection_st_select.argtypes = [
+lib.n4m_feature_selection_st_select_v2.restype = ctypes.c_int
+lib.n4m_feature_selection_st_select_v2.argtypes = [
     ctypes.c_void_p,
     ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
     ctypes.c_int32,
@@ -1620,7 +1620,7 @@ def uve_select(ctx: Context, cfg: Config, X: Any, Y: Any, plan: Any,
     y_view = _matrix_view(Y_arr)
     plan_handle = getattr(plan, "handle", plan)
     out = ctypes.c_void_p(0)
-    status = lib.n4m_feature_selection_uve_select(
+    status = lib.n4m_feature_selection_uve_select_v2(
         ctx.handle, cfg.handle,
         ctypes.byref(x_view), ctypes.byref(y_view),
         plan_handle,
@@ -1630,7 +1630,7 @@ def uve_select(ctx: Context, cfg: Config, X: Any, Y: Any, plan: Any,
         ctypes.byref(out),
     )
     _check(status, ctx)
-    return _resolve_handle(out, ctx, "n4m_feature_selection_uve_select")
+    return _resolve_handle(out, ctx, "n4m_feature_selection_uve_select_v2")
 
 
 def spa_select(ctx: Context, cfg: Config,
@@ -1665,7 +1665,7 @@ def cars_select(ctx: Context, X: Any, Y: Any,
     x_view = _matrix_view(X_arr)
     y_view = _matrix_view(Y_arr)
     out = ctypes.c_void_p(0)
-    status = lib.n4m_feature_selection_cars_select(
+    status = lib.n4m_feature_selection_cars_select_v2(
         ctx.handle,
         ctypes.byref(x_view), ctypes.byref(y_view),
         ctypes.c_int32(int(n_components)),
@@ -1678,7 +1678,7 @@ def cars_select(ctx: Context, X: Any, Y: Any,
         ctypes.byref(out),
     )
     _check(status, ctx)
-    return _resolve_handle(out, ctx, "n4m_feature_selection_cars_select")
+    return _resolve_handle(out, ctx, "n4m_feature_selection_cars_select_v2")
 
 
 def random_frog_select(ctx: Context, X: Any, Y: Any,
@@ -1694,7 +1694,7 @@ def random_frog_select(ctx: Context, X: Any, Y: Any,
     x_view = _matrix_view(X_arr)
     y_view = _matrix_view(Y_arr)
     out = ctypes.c_void_p(0)
-    status = lib.n4m_feature_selection_random_frog_select(
+    status = lib.n4m_feature_selection_random_frog_select_v2(
         ctx.handle,
         ctypes.byref(x_view), ctypes.byref(y_view),
         ctypes.c_int32(int(n_components)),
@@ -1706,7 +1706,7 @@ def random_frog_select(ctx: Context, X: Any, Y: Any,
         ctypes.byref(out),
     )
     _check(status, ctx)
-    return _resolve_handle(out, ctx, "n4m_feature_selection_random_frog_select")
+    return _resolve_handle(out, ctx, "n4m_feature_selection_random_frog_select_v2")
 
 
 def scars_select(ctx: Context, X: Any, Y: Any,
@@ -1725,7 +1725,7 @@ def scars_select(ctx: Context, X: Any, Y: Any,
     x_view = _matrix_view(X_arr)
     y_view = _matrix_view(Y_arr)
     out = ctypes.c_void_p(0)
-    status = lib.n4m_feature_selection_scars_select(
+    status = lib.n4m_feature_selection_scars_select_v2(
         ctx.handle,
         ctypes.byref(x_view), ctypes.byref(y_view),
         ctypes.c_int32(int(n_components)),
@@ -1740,7 +1740,7 @@ def scars_select(ctx: Context, X: Any, Y: Any,
         ctypes.byref(out),
     )
     _check(status, ctx)
-    return _resolve_handle(out, ctx, "n4m_feature_selection_scars_select")
+    return _resolve_handle(out, ctx, "n4m_feature_selection_scars_select_v2")
 
 
 def ga_select(ctx: Context, X: Any, Y: Any,
@@ -1762,7 +1762,7 @@ def ga_select(ctx: Context, X: Any, Y: Any,
     x_view = _matrix_view(X_arr)
     y_view = _matrix_view(Y_arr)
     out = ctypes.c_void_p(0)
-    status = lib.n4m_feature_selection_ga_select(
+    status = lib.n4m_feature_selection_ga_select_v2(
         ctx.handle,
         ctypes.byref(x_view), ctypes.byref(y_view),
         ctypes.c_int32(int(autoscaling)),
@@ -1780,7 +1780,7 @@ def ga_select(ctx: Context, X: Any, Y: Any,
         ctypes.byref(out),
     )
     _check(status, ctx)
-    return _resolve_handle(out, ctx, "n4m_feature_selection_ga_select")
+    return _resolve_handle(out, ctx, "n4m_feature_selection_ga_select_v2")
 
 
 def pso_select(ctx: Context, cfg: Config,
@@ -1834,7 +1834,7 @@ def vissa_select(ctx: Context, X: Any, Y: Any,
     x_view = _matrix_view(X_arr)
     y_view = _matrix_view(Y_arr)
     out = ctypes.c_void_p(0)
-    status = lib.n4m_feature_selection_vissa_select(
+    status = lib.n4m_feature_selection_vissa_select_v2(
         ctx.handle,
         ctypes.byref(x_view), ctypes.byref(y_view),
         ctypes.c_int32(int(n_components)),
@@ -1846,7 +1846,7 @@ def vissa_select(ctx: Context, X: Any, Y: Any,
         ctypes.byref(out),
     )
     _check(status, ctx)
-    return _resolve_handle(out, ctx, "n4m_feature_selection_vissa_select")
+    return _resolve_handle(out, ctx, "n4m_feature_selection_vissa_select_v2")
 
 
 def shaving_select(ctx: Context, cfg: Config,
@@ -1885,7 +1885,7 @@ def bve_select(ctx: Context, X: Any, Y: Any,
     x_view = _matrix_view(X_arr)
     y_view = _matrix_view(Y_arr)
     out = ctypes.c_void_p(0)
-    status = lib.n4m_feature_selection_bve_select(
+    status = lib.n4m_feature_selection_bve_select_v2(
         ctx.handle,
         ctypes.byref(x_view), ctypes.byref(y_view),
         ctypes.c_int32(int(n_components)),
@@ -1895,7 +1895,7 @@ def bve_select(ctx: Context, X: Any, Y: Any,
         ctypes.byref(out),
     )
     _check(status, ctx)
-    return _resolve_handle(out, ctx, "n4m_feature_selection_bve_select")
+    return _resolve_handle(out, ctx, "n4m_feature_selection_bve_select_v2")
 
 
 def t2_select(ctx: Context, cfg: Config,
@@ -1983,7 +1983,7 @@ def emcuve_select(ctx: Context, cfg: Config, X: Any, Y: Any, plan: Any,
     y_view = _matrix_view(Y_arr)
     plan_handle = getattr(plan, "handle", plan)
     out = ctypes.c_void_p(0)
-    status = lib.n4m_feature_selection_emcuve_select(
+    status = lib.n4m_feature_selection_emcuve_select_v2(
         ctx.handle, cfg.handle,
         ctypes.byref(x_view), ctypes.byref(y_view),
         plan_handle,
@@ -1995,7 +1995,7 @@ def emcuve_select(ctx: Context, cfg: Config, X: Any, Y: Any, plan: Any,
         ctypes.byref(out),
     )
     _check(status, ctx)
-    return _resolve_handle(out, ctx, "n4m_feature_selection_emcuve_select")
+    return _resolve_handle(out, ctx, "n4m_feature_selection_emcuve_select_v2")
 
 
 def randomization_select(ctx: Context, cfg: Config,
@@ -2078,7 +2078,7 @@ def rep_select(ctx: Context, X: Any, Y: Any,
     x_view = _matrix_view(X_arr)
     y_view = _matrix_view(Y_arr)
     out = ctypes.c_void_p(0)
-    status = lib.n4m_feature_selection_rep_select(
+    status = lib.n4m_feature_selection_rep_select_v2(
         ctx.handle,
         ctypes.byref(x_view), ctypes.byref(y_view),
         ctypes.c_int32(int(n_components)),
@@ -2089,7 +2089,7 @@ def rep_select(ctx: Context, X: Any, Y: Any,
         ctypes.byref(out),
     )
     _check(status, ctx)
-    return _resolve_handle(out, ctx, "n4m_feature_selection_rep_select")
+    return _resolve_handle(out, ctx, "n4m_feature_selection_rep_select_v2")
 
 
 def ipw_select(ctx: Context, X: Any, Y: Any,
@@ -2104,7 +2104,7 @@ def ipw_select(ctx: Context, X: Any, Y: Any,
     x_view = _matrix_view(X_arr)
     y_view = _matrix_view(Y_arr)
     out = ctypes.c_void_p(0)
-    status = lib.n4m_feature_selection_ipw_select(
+    status = lib.n4m_feature_selection_ipw_select_v2(
         ctx.handle,
         ctypes.byref(x_view), ctypes.byref(y_view),
         ctypes.c_int32(int(n_components)),
@@ -2115,7 +2115,7 @@ def ipw_select(ctx: Context, X: Any, Y: Any,
         ctypes.byref(out),
     )
     _check(status, ctx)
-    return _resolve_handle(out, ctx, "n4m_feature_selection_ipw_select")
+    return _resolve_handle(out, ctx, "n4m_feature_selection_ipw_select_v2")
 
 
 def st_select(ctx: Context, X: Any, Y: Any,
@@ -2130,7 +2130,7 @@ def st_select(ctx: Context, X: Any, Y: Any,
     x_view = _matrix_view(X_arr)
     y_view = _matrix_view(Y_arr)
     out = ctypes.c_void_p(0)
-    status = lib.n4m_feature_selection_st_select(
+    status = lib.n4m_feature_selection_st_select_v2(
         ctx.handle,
         ctypes.byref(x_view), ctypes.byref(y_view),
         ctypes.c_int32(int(n_components)),
@@ -2141,7 +2141,7 @@ def st_select(ctx: Context, X: Any, Y: Any,
         ctypes.byref(out),
     )
     _check(status, ctx)
-    return _resolve_handle(out, ctx, "n4m_feature_selection_st_select")
+    return _resolve_handle(out, ctx, "n4m_feature_selection_st_select_v2")
 
 
 def ecr_fit(ctx: Context, cfg: Config,

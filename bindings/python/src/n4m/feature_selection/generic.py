@@ -174,6 +174,9 @@ _NO_PLAN = {
 _NO_CONFIG = {"wvc_select", "wvc_threshold_select"} | _PUBLISHED
 # No-config selectors whose first ABI argument is not n_components.
 _NO_COMPONENTS_ARGUMENT = {"ga_select"}
+# Selectors whose ABI 2.29 entry point carries the suffix _v2 (the unsuffixed
+# ABI <= 2.28 symbol refuses).
+_V2 = _PUBLISHED | {"uve_select", "emcuve_select"}
 _SEED_MAX = 2**31 - 1  # R's current public constructor stores signed integers.
 
 
@@ -313,7 +316,8 @@ class Selector(_BaseSelector):
             raise ValueError("selector validation plan requires at least 4 samples")
         _, arguments, buffers = self._arguments(X_arr.shape[1])
         fields = _native._run_select(
-            f"n4m_feature_selection_{self.method}",
+            f"n4m_feature_selection_{self.method}"
+            + ("_v2" if self.method in _V2 else ""),
             X_arr,
             y_arr,
             *arguments,

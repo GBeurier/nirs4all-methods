@@ -501,11 +501,11 @@ SEXP r_n4m_cars_select(SEXP X, SEXP Y, SEXP n_components_sexp,
     n4m_matrix_view_init_rowmajor(&Xv, REAL(X_rm), n_rows, n_cols, N4M_DTYPE_F64);
     n4m_matrix_view_init_rowmajor(&Yv, REAL(Y_rm), n_rows, y_cols, N4M_DTYPE_F64);
     n4m_method_result_t* mr = NULL;
-    st = n4m_feature_selection_cars_select(ctx, &Xv, &Yv, nc, 5, 0, n_runs, 0, 0,
+    st = n4m_feature_selection_cars_select_v2(ctx, &Xv, &Yv, nc, 5, 0, n_runs, 0, 0,
                                            (uint64_t)seed, &mr);
     if (st != N4M_OK) {
         UNPROTECT(2);
-        r_throw("n4m_feature_selection_cars_select", st, ctx);
+        r_throw("n4m_feature_selection_cars_select_v2", st, ctx);
     }
     n4m_context_destroy(ctx);
     UNPROTECT(2);

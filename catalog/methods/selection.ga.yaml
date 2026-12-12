@@ -5,6 +5,7 @@ category: "selection"
 subcategory: "wrapper"
 since_abi: "1.0.0"
 abi_symbols:
+  - "n4m_feature_selection_ga_select_v2"
   - "n4m_feature_selection_ga_select"
 tu:
   - "cpp/src/core/ga_selection.cpp"
@@ -44,6 +45,7 @@ publications:
   - "Leardi, R. & Lupianez Gonzalez, A. (1998). Genetic algorithms applied to feature selection in PLS regression: how and when to use them. Chemometrics and Intelligent Laboratory Systems 41(2), 195-207. https://doi.org/10.1016/S0169-7439(98)00051-3"
 notes: "Faithful port of Leardi's gapls.m: 30 chromosomes, 5 deletion groups, backward stepwise every 100 evaluations, 100 runs, final stepwise on selection frequency. Primary reference: Leardi's gapls.m (genpls.zip), never redistributed (no license); the harness reads it from $N4M_SELECTOR_REFERENCES, pinned by SHA-256. Secondary: R plsVarSel ga_pls via genalg, known-divergence (different GA design). Exact against the primary reference with its recorded draws injected through the draws fit input (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md)."
 c_surface:
+  - "n4m_feature_selection_ga_select_v2"
   - "n4m_feature_selection_ga_select"
 estimator:
   kind: "estimator"

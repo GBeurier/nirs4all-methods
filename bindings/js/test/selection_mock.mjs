@@ -81,7 +81,10 @@ test('all 25 selector ABI entries marshal ranked int64 and three signature group
     const selected = api.selectVariables(name, X, Y, 2, vectorParams[name] ?? {});
     assert.deepEqual(Array.from(selected), [8n, 3n, 1n]);
     const own = calls.slice(start);
-    const invoke = own.find((call) => call.name === `n4m_feature_selection_${name}`);
+    const v2 = ['bve_select', 'rep_select', 'ipw_select', 'st_select', 'cars_select',
+      'random_frog_select', 'ga_select', 'vissa_select', 'scars_select', 'uve_select',
+      'emcuve_select'].includes(name);
+    const invoke = own.find((call) => call.name === `n4m_feature_selection_${name}${v2 ? '_v2' : ''}`);
     assert.ok(invoke, name);
     assert.equal(invoke.args[0], 111);
     const noConfig = configless.includes(name);
@@ -113,7 +116,7 @@ test('all 25 selector ABI entries marshal ranked int64 and three signature group
 test('selector ABI uses BigInt seeds and rejects unsupported options', async () => {
   const { api, calls } = await harness();
   api.selectVariables('uve_select', X, Y, 2, { noise_seed: '18446744073709551615' });
-  const invoke = calls.find((call) => call.name === 'n4m_feature_selection_uve_select');
+  const invoke = calls.find((call) => call.name === 'n4m_feature_selection_uve_select_v2');
   assert.equal(invoke.args.at(-2), 18446744073709551615n);
   assert.equal(invoke.types.at(-2), 'i64');
   assert.throws(() => api.selectVariables('uve_select', X, Y, 2, { noise_seed: -1 }), /uint64/);
@@ -122,7 +125,7 @@ test('selector ABI uses BigInt seeds and rejects unsupported options', async () 
   assert.throws(() => api.selectVariables('spa_select', X, Y, 9, { top_k: 2 }), /rank/);
   assert.throws(() => api.selectVariables('cars_select', X, Y, 2, { pretreatment: -1 }), /code/);
   api.selectVariables('st_select', X, Y, 2);
-  const st = calls.find((call) => call.name === 'n4m_feature_selection_st_select');
+  const st = calls.find((call) => call.name === 'n4m_feature_selection_st_select_v2');
   assert.equal(st.args.at(-4), 9n);
   assert.equal(st.args.at(-3), 10);
 });

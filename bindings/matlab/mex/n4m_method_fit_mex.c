@@ -1072,7 +1072,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
         int lv = get_int_field(params, "lv_rule", 0);
         int order = get_int_field(params, "cv_order", 0);
         uint64_t seed = get_u64_field(params, "seed", 0);
-        st = n4m_feature_selection_cars_select(ctx, &Xv, &Yv, n_components, nfold, pre, runs,
+        st = n4m_feature_selection_cars_select_v2(ctx, &Xv, &Yv, n_components, nfold, pre, runs,
                                                lv, order, seed, &mr);
         if (st == N4M_OK) {
             static const char *dm[] = {"rmsecv_by_run", "n_components_by_run",
@@ -1112,7 +1112,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
         uint64_t seed = get_u64_field(params, "noise_seed", 0);
         { n4m_validation_plan_t *_plan = make_default_plan(n, 3);
             if (!_plan) throw_status(N4M_ERR_OUT_OF_MEMORY, "uve_select", ctx, cfg, X, Y);
-            st = n4m_feature_selection_uve_select(ctx, cfg, &Xv, &Yv, _plan, nf, ns, seed, &mr);
+            st = n4m_feature_selection_uve_select_v2(ctx, cfg, &Xv, &Yv, _plan, nf, ns, seed, &mr);
             n4m_validation_plan_destroy(_plan);
         }
         if (st == N4M_OK) {
@@ -1126,7 +1126,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
         int isz = get_int_field(params, "initial_size", 2);
         int tk = get_int_field(params, "top_k", 10);
         uint64_t seed = get_u64_field(params, "seed", 0);
-        st = n4m_feature_selection_random_frog_select(ctx, &Xv, &Yv, n_components, pre, it, isz,
+        st = n4m_feature_selection_random_frog_select_v2(ctx, &Xv, &Yv, n_components, pre, it, isz,
                                                       tk, seed, &mr);
         if (st == N4M_OK) {
             static const char *dm[] = {"probability", "rmsecv_by_iteration",
@@ -1143,7 +1143,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
         int lv = get_int_field(params, "lv_rule", 0);
         int order = get_int_field(params, "cv_order", 0);
         uint64_t seed = get_u64_field(params, "seed", 0);
-        st = n4m_feature_selection_scars_select(ctx, &Xv, &Yv, n_components, nfold, pre, loops,
+        st = n4m_feature_selection_scars_select_v2(ctx, &Xv, &Yv, n_components, nfold, pre, loops,
                                                 mc, ratio, lv, order, seed, &mr);
         if (st == N4M_OK) {
             static const char *dm[] = {"rmsecv_by_loop", "n_components_by_loop",
@@ -1167,7 +1167,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
         int maxc = get_int_field(params, "max_components", 15);
         int ne = get_int_field(params, "n_evaluations", 200);
         uint64_t seed = get_u64_field(params, "seed", 0);
-        st = n4m_feature_selection_ga_select(ctx, &Xv, &Yv, as, ndg, psz, ivm, maxv, mp, cp, bf,
+        st = n4m_feature_selection_ga_select_v2(ctx, &Xv, &Yv, as, ndg, psz, ivm, maxv, mp, cp, bf,
                                              runs, maxc, ne, seed, &mr);
         if (st == N4M_OK) {
             static const char *dm[] = {"selection_frequency", "final_stepwise", NULL};
@@ -1203,7 +1203,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
         int sub = get_int_field(params, "n_submodels", 5000);
         double ratio = get_scalar_field(params, "ratio", 0.05);
         uint64_t seed = get_u64_field(params, "seed", 0);
-        st = n4m_feature_selection_vissa_select(ctx, &Xv, &Yv, n_components, nfold, pre, sub,
+        st = n4m_feature_selection_vissa_select_v2(ctx, &Xv, &Yv, n_components, nfold, pre, sub,
                                                 ratio, seed, &mr);
         if (st == N4M_OK) {
             static const char *dm[] = {"weights_by_step", "mean_rmsecv_by_step", NULL};
@@ -1229,7 +1229,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
         double ratio = get_scalar_field(params, "ratio", 0.75);
         double vt = get_scalar_field(params, "vip_threshold", 1.0);
         uint64_t seed = get_u64_field(params, "seed", 0);
-        st = n4m_feature_selection_bve_select(ctx, &Xv, &Yv, n_components, ratio, vt, seed, &mr);
+        st = n4m_feature_selection_bve_select_v2(ctx, &Xv, &Yv, n_components, ratio, vt, seed, &mr);
         if (st == N4M_OK) {
             static const char *i64[] = {"selected_indices", NULL};
             static const char *sc[] = {"best_test_error", "best_iteration", NULL};
@@ -1282,7 +1282,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
         double vt = get_scalar_field(params, "vote_threshold", 0.5);
         { n4m_validation_plan_t *_plan = make_default_plan(n, 3);
             if (!_plan) throw_status(N4M_ERR_OUT_OF_MEMORY, "emcuve_select", ctx, cfg, X, Y);
-            st = n4m_feature_selection_emcuve_select(ctx, cfg, &Xv, &Yv, _plan, nf, ns, seed, ne,
+            st = n4m_feature_selection_emcuve_select_v2(ctx, cfg, &Xv, &Yv, _plan, nf, ns, seed, ne,
                                                      vt, &mr);
             n4m_validation_plan_destroy(_plan);
         }
@@ -1332,7 +1332,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
         double vt = get_scalar_field(params, "vip_threshold", 1.0);
         int nr = get_int_field(params, "n_repeats", 3);
         uint64_t seed = get_u64_field(params, "seed", 0);
-        st = n4m_feature_selection_rep_select(ctx, &Xv, &Yv, n_components, ratio, vt, nr, seed,
+        st = n4m_feature_selection_rep_select_v2(ctx, &Xv, &Yv, n_components, ratio, vt, nr, seed,
                                               &mr);
         if (st == N4M_OK) {
             static const char *dm[] = {"selection_frequency", NULL};
@@ -1345,7 +1345,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
         double thr = get_scalar_field(params, "threshold", 0.01);
         int sc_x = get_int_field(params, "scale", 1);
         uint64_t seed = get_u64_field(params, "seed", 0);
-        st = n4m_feature_selection_ipw_select(ctx, &Xv, &Yv, n_components, it, thr, sc_x, seed,
+        st = n4m_feature_selection_ipw_select_v2(ctx, &Xv, &Yv, n_components, it, thr, sc_x, seed,
                                               &mr);
         if (st == N4M_OK) {
             static const char *dm[] = {"importance", NULL};
@@ -1359,7 +1359,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
         if (!shrink) { shrink = default_shrink; ns = 9; }
         int seg = get_int_field(params, "n_segments", 10);
         uint64_t seed = get_u64_field(params, "seed", 0);
-        st = n4m_feature_selection_st_select(ctx, &Xv, &Yv, n_components, shrink, ns, seg, seed,
+        st = n4m_feature_selection_st_select_v2(ctx, &Xv, &Yv, n_components, shrink, ns, seg, seed,
                                              &mr);
         if (st == N4M_OK) {
             static const char *dm[] = {"cv_press", NULL};

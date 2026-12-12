@@ -112,7 +112,7 @@ N4M_API n4m_status_t n4m_feature_selection_stability_select(
  * variables (0: as many as X has columns; the paper uses noise_scale 1e-10);
  * a variable is kept when its |stability| exceeds the largest artificial
  * one. cfg->rng_kind N4M_RNG_MT_R instead runs R plsVarSel mcuve_pls. */
-N4M_API n4m_status_t n4m_feature_selection_uve_select(
+N4M_API n4m_status_t n4m_feature_selection_uve_select_v2(
     n4m_context_t* ctx,
     const n4m_config_t* cfg,
     const n4m_matrix_view_t* X,
@@ -138,7 +138,7 @@ N4M_API n4m_status_t n4m_feature_selection_spa_select(
  * number of components (selectLV 1), 1 the global RMSECV minimum; cv_order
  * 0 sorts the rows by y before the fold assignment, 1 permutes them, 2 keeps
  * them. Draws come from SplitMix64 seeded by `seed`. */
-N4M_API n4m_status_t n4m_feature_selection_cars_select(
+N4M_API n4m_status_t n4m_feature_selection_cars_select_v2(
     n4m_context_t* ctx,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
@@ -155,7 +155,7 @@ N4M_API n4m_status_t n4m_feature_selection_cars_select(
  * algorithm with the regression-coefficient criterion; the selection is the
  * top_k variables of decreasing selection probability. pretreatment 0
  * centres, 1 autoscales. */
-N4M_API n4m_status_t n4m_feature_selection_random_frog_select(
+N4M_API n4m_status_t n4m_feature_selection_random_frog_select_v2(
     n4m_context_t* ctx,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
@@ -174,7 +174,7 @@ N4M_API n4m_status_t n4m_feature_selection_random_frog_select(
  * decreasing top fraction, adaptive reweighted sampling draws the next
  * subset; the subset of least RMSECV is selected. pretreatment, lv_rule and
  * cv_order as CARS. */
-N4M_API n4m_status_t n4m_feature_selection_scars_select(
+N4M_API n4m_status_t n4m_feature_selection_scars_select_v2(
     n4m_context_t* ctx,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
@@ -196,7 +196,7 @@ N4M_API n4m_status_t n4m_feature_selection_scars_select(
  * the variables are then ranked by selection frequency and the prefix of
  * maximum CV variance is selected. autoscaling 0 raw, 1 centred, 2
  * autoscaled. */
-N4M_API n4m_status_t n4m_feature_selection_ga_select(
+N4M_API n4m_status_t n4m_feature_selection_ga_select_v2(
     n4m_context_t* ctx,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
@@ -251,7 +251,7 @@ N4M_API n4m_status_t n4m_feature_selection_pso_select(
  * n_submodels sub-models scored by RMSECV (n_folds, up to n_components),
  * weights from the best ratio of them, rounds until RMSECV stops
  * improving. pretreatment 0 centres, 1 autoscales. */
-N4M_API n4m_status_t n4m_feature_selection_vissa_select(
+N4M_API n4m_status_t n4m_feature_selection_vissa_select_v2(
     n4m_context_t* ctx,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
@@ -277,7 +277,7 @@ N4M_API n4m_status_t n4m_feature_selection_shaving_select(
 
 /* BVE-PLS (Fernandez Pierna et al. 2009), the R plsVarSel bve_pls
  * algorithm: VIP backward elimination on one calibration/test split. */
-N4M_API n4m_status_t n4m_feature_selection_bve_select(
+N4M_API n4m_status_t n4m_feature_selection_bve_select_v2(
     n4m_context_t* ctx,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
@@ -330,7 +330,7 @@ N4M_API n4m_status_t n4m_feature_selection_wvc_threshold_select(
 
 /* EMCUVE (Han et al. 2008): n_ensembles UVE members, each with its own
  * artificial variables (noise_scale U(0, 1), as UVE). */
-N4M_API n4m_status_t n4m_feature_selection_emcuve_select(
+N4M_API n4m_status_t n4m_feature_selection_emcuve_select_v2(
     n4m_context_t* ctx,
     const n4m_config_t* cfg,
     const n4m_matrix_view_t* X,
@@ -378,7 +378,7 @@ N4M_API n4m_status_t n4m_feature_selection_sipls_select(
 
 /* REP-PLS (Mehmood et al. 2011), the R plsVarSel rep_pls algorithm:
  * n_repeats BVE elimination paths on random splits, selection frequency. */
-N4M_API n4m_status_t n4m_feature_selection_rep_select(
+N4M_API n4m_status_t n4m_feature_selection_rep_select_v2(
     n4m_context_t* ctx,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
@@ -391,7 +391,7 @@ N4M_API n4m_status_t n4m_feature_selection_rep_select(
 
 /* IPW-PLS (Forina et al. 1999), the R plsVarSel ipw_pls algorithm with
  * the regression-coefficient filter; scale != 0 standardizes X and y. */
-N4M_API n4m_status_t n4m_feature_selection_ipw_select(
+N4M_API n4m_status_t n4m_feature_selection_ipw_select_v2(
     n4m_context_t* ctx,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
@@ -406,7 +406,7 @@ N4M_API n4m_status_t n4m_feature_selection_ipw_select(
  * model: `shrink` holds n_shrink values in [0, 1); the (components,
  * shrinkage) pair of least n_segments-fold CV PRESS selects the variables of
  * nonzero coefficient. */
-N4M_API n4m_status_t n4m_feature_selection_st_select(
+N4M_API n4m_status_t n4m_feature_selection_st_select_v2(
     n4m_context_t* ctx,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
@@ -499,6 +499,142 @@ N4M_API n4m_status_t n4m_feature_selection_vip_spa_select(
     const n4m_matrix_view_t* Y,
     double vip_threshold,
     int32_t top_k,
+    n4m_method_result_t** out_result);
+
+/* Superseded ABI <= 2.28 entry points of eleven stochastic PLS selectors.
+ * Their algorithms were not those of the papers their method pages cite, so
+ * since ABI 2.29 they keep their 2.28 signatures but always return
+ * N4M_ERR_UNSUPPORTED, write nothing to *out_result and set a context error
+ * naming the replacement, the same name with the suffix _v2 (declared above),
+ * which implements the published algorithm. */
+N4M_API n4m_status_t n4m_feature_selection_bve_select(
+    n4m_context_t* ctx,
+    const n4m_config_t* cfg,
+    const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y,
+    const n4m_validation_plan_t* plan,
+    int32_t n_steps,
+    int32_t min_features,
+    n4m_method_result_t** out_result);
+
+N4M_API n4m_status_t n4m_feature_selection_rep_select(
+    n4m_context_t* ctx,
+    const n4m_config_t* cfg,
+    const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y,
+    const n4m_validation_plan_t* plan,
+    int32_t n_steps,
+    int32_t min_features,
+    int32_t remove_count,
+    n4m_method_result_t** out_result);
+
+N4M_API n4m_status_t n4m_feature_selection_ipw_select(
+    n4m_context_t* ctx,
+    const n4m_config_t* cfg,
+    const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y,
+    const n4m_validation_plan_t* plan,
+    int32_t n_iterations,
+    int32_t top_k,
+    double damping,
+    double weight_floor,
+    n4m_method_result_t** out_result);
+
+N4M_API n4m_status_t n4m_feature_selection_st_select(
+    n4m_context_t* ctx,
+    const n4m_config_t* cfg,
+    const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y,
+    const n4m_validation_plan_t* plan,
+    const double* thresholds,
+    int64_t n_thresholds,
+    int32_t min_selected,
+    n4m_method_result_t** out_result);
+
+N4M_API n4m_status_t n4m_feature_selection_cars_select(
+    n4m_context_t* ctx,
+    const n4m_config_t* cfg,
+    const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y,
+    const n4m_validation_plan_t* plan,
+    int32_t n_iterations,
+    int32_t min_features,
+    n4m_method_result_t** out_result);
+
+N4M_API n4m_status_t n4m_feature_selection_random_frog_select(
+    n4m_context_t* ctx,
+    const n4m_config_t* cfg,
+    const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y,
+    const n4m_validation_plan_t* plan,
+    int32_t n_iterations,
+    int32_t initial_size,
+    int32_t min_size,
+    int32_t max_size,
+    int32_t top_k,
+    uint64_t seed,
+    n4m_method_result_t** out_result);
+
+N4M_API n4m_status_t n4m_feature_selection_ga_select(
+    n4m_context_t* ctx,
+    const n4m_config_t* cfg,
+    const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y,
+    const n4m_validation_plan_t* plan,
+    int32_t n_generations,
+    int32_t population_size,
+    int32_t min_features,
+    int32_t max_features,
+    double mutation_rate,
+    uint64_t seed,
+    n4m_method_result_t** out_result);
+
+N4M_API n4m_status_t n4m_feature_selection_vissa_select(
+    n4m_context_t* ctx,
+    const n4m_config_t* cfg,
+    const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y,
+    const n4m_validation_plan_t* plan,
+    int32_t n_iterations,
+    int32_t n_submodels,
+    double ratio_kept,
+    double threshold,
+    double floor_probability,
+    uint64_t seed,
+    n4m_method_result_t** out_result);
+
+N4M_API n4m_status_t n4m_feature_selection_scars_select(
+    n4m_context_t* ctx,
+    const n4m_config_t* cfg,
+    const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y,
+    const n4m_validation_plan_t* plan,
+    int32_t n_iterations,
+    int32_t min_features,
+    double sample_fraction,
+    uint64_t seed,
+    n4m_method_result_t** out_result);
+
+N4M_API n4m_status_t n4m_feature_selection_uve_select(
+    n4m_context_t* ctx,
+    const n4m_config_t* cfg,
+    const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y,
+    const n4m_validation_plan_t* plan,
+    int32_t noise_features,
+    uint64_t noise_seed,
+    n4m_method_result_t** out_result);
+
+N4M_API n4m_status_t n4m_feature_selection_emcuve_select(
+    n4m_context_t* ctx,
+    const n4m_config_t* cfg,
+    const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y,
+    const n4m_validation_plan_t* plan,
+    int32_t noise_features,
+    uint64_t noise_seed,
+    int32_t n_ensembles,
+    double vote_threshold,
     n4m_method_result_t** out_result);
 
 #ifdef __cplusplus

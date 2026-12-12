@@ -71,6 +71,10 @@ const SELECTORS: Record<string, SelectorSpec> = {
     vip_spa_select: { params: [d("vip_threshold", 0.3), i("top_k", 10)] },
 };
 
+/** Selectors whose ABI 2.29 entry point carries the suffix _v2 (the unsuffixed
+ * ABI <= 2.28 symbol refuses). */
+const V2_SELECTORS = new Set(["bve_select", "rep_select", "ipw_select", "st_select", "cars_select", "random_frog_select", "ga_select", "vissa_select", "scars_select", "uve_select", "emcuve_select"]);
+
 export const selectorMethods = Object.freeze(Object.keys(SELECTORS));
 
 function resolvedParam(spec: ParamSpec, params: Record<string, unknown>,
@@ -223,7 +227,7 @@ export function selectVariables(method: string, X: Matrix, Y: Matrix,
                     }
                 });
                 argTypes.push("number"); args.push(out);
-                checkStatus(m.ccall(`n4m_feature_selection_${method}`, "number",
+                checkStatus(m.ccall(`n4m_feature_selection_${method}${V2_SELECTORS.has(method) ? "_v2" : ""}`, "number",
                     argTypes, args) as number, context.handle);
                 const result = new MethodResult(m.getValue(out, "i32") >>> 0);
                 try {

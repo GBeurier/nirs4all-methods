@@ -185,7 +185,7 @@ class UVE(_BaseSelector):
         X_arr, y_arr = _check_X_y(self, X, y)
         min_features = int(self.min_features if self.min_features is not None else self.n_components)
         fields = _native._run_select(
-            "n4m_feature_selection_uve_select", X_arr, y_arr,
+            "n4m_feature_selection_uve_select_v2", X_arr, y_arr,
             ctypes.c_int32(int(self.noise_features)),
             ctypes.c_double(float(self.noise_scale)),
             ctypes.c_uint64(int(self.noise_seed)),
@@ -232,7 +232,7 @@ class CARS(_BaseSelector):
         import ctypes
         X_arr, y_arr = _check_X_y(self, X, y)
         fields = _native._run_select(
-            "n4m_feature_selection_cars_select", X_arr, y_arr,
+            "n4m_feature_selection_cars_select_v2", X_arr, y_arr,
             ctypes.c_int32(int(self.n_components)),
             ctypes.c_int32(int(self.n_folds)),
             ctypes.c_int32(_code("pretreatment", self.pretreatment, _PRETREATMENT)),
@@ -262,7 +262,7 @@ class RandomFrog(_BaseSelector):
         import ctypes
         X_arr, y_arr = _check_X_y(self, X, y)
         fields = _native._run_select(
-            "n4m_feature_selection_random_frog_select", X_arr, y_arr,
+            "n4m_feature_selection_random_frog_select_v2", X_arr, y_arr,
             ctypes.c_int32(int(self.n_components)),
             ctypes.c_int32(_code("pretreatment", self.pretreatment, _PRETREATMENT)),
             ctypes.c_int32(int(self.n_iterations)),
@@ -297,7 +297,7 @@ class SCARS(_BaseSelector):
         import ctypes
         X_arr, y_arr = _check_X_y(self, X, y)
         fields = _native._run_select(
-            "n4m_feature_selection_scars_select", X_arr, y_arr,
+            "n4m_feature_selection_scars_select_v2", X_arr, y_arr,
             ctypes.c_int32(int(self.n_components)),
             ctypes.c_int32(int(self.n_folds)),
             ctypes.c_int32(_code("pretreatment", self.pretreatment, _PRETREATMENT)),
@@ -339,7 +339,7 @@ class GA(_BaseSelector):
         import ctypes
         X_arr, y_arr = _check_X_y(self, X, y)
         fields = _native._run_select(
-            "n4m_feature_selection_ga_select", X_arr, y_arr,
+            "n4m_feature_selection_ga_select_v2", X_arr, y_arr,
             ctypes.c_int32(_code("autoscaling", self.autoscaling, _GA_SCALING)),
             ctypes.c_int32(int(self.n_deletion_groups)),
             ctypes.c_int32(int(self.population_size)),
@@ -412,7 +412,7 @@ class VISSA(_BaseSelector):
         import ctypes
         X_arr, y_arr = _check_X_y(self, X, y)
         fields = _native._run_select(
-            "n4m_feature_selection_vissa_select", X_arr, y_arr,
+            "n4m_feature_selection_vissa_select_v2", X_arr, y_arr,
             ctypes.c_int32(int(self.n_components)),
             ctypes.c_int32(int(self.n_folds)),
             ctypes.c_int32(_code("pretreatment", self.pretreatment, _PRETREATMENT)),
@@ -467,7 +467,7 @@ class BVE(_BaseSelector):
         import ctypes
         X_arr, y_arr = _check_X_y(self, X, y)
         fields = _native._run_select(
-            "n4m_feature_selection_bve_select", X_arr, y_arr,
+            "n4m_feature_selection_bve_select_v2", X_arr, y_arr,
             ctypes.c_int32(int(self.n_components)),
             ctypes.c_double(float(self.ratio)),
             ctypes.c_double(float(self.vip_threshold)),
@@ -493,7 +493,7 @@ class REP(_BaseSelector):
         import ctypes
         X_arr, y_arr = _check_X_y(self, X, y)
         fields = _native._run_select(
-            "n4m_feature_selection_rep_select", X_arr, y_arr,
+            "n4m_feature_selection_rep_select_v2", X_arr, y_arr,
             ctypes.c_int32(int(self.n_components)),
             ctypes.c_double(float(self.ratio)),
             ctypes.c_double(float(self.vip_threshold)),
@@ -521,7 +521,7 @@ class IPW(_BaseSelector):
         import ctypes
         X_arr, y_arr = _check_X_y(self, X, y)
         fields = _native._run_select(
-            "n4m_feature_selection_ipw_select", X_arr, y_arr,
+            "n4m_feature_selection_ipw_select_v2", X_arr, y_arr,
             ctypes.c_int32(int(self.n_components)),
             ctypes.c_int32(int(self.n_iterations)),
             ctypes.c_double(float(self.threshold)),
@@ -549,7 +549,7 @@ class ST(_BaseSelector):
         X_arr, y_arr = _check_X_y(self, X, y)
         shrink = np.ascontiguousarray(self.shrink, dtype=np.float64).reshape(-1)
         fields = _native._run_select(
-            "n4m_feature_selection_st_select", X_arr, y_arr,
+            "n4m_feature_selection_st_select_v2", X_arr, y_arr,
             ctypes.c_int32(int(self.n_components)),
             shrink.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
             ctypes.c_int64(int(shrink.size)),
@@ -719,7 +719,7 @@ class EMCUVE(_BaseSelector):
         import ctypes
         X_arr, y_arr = _check_X_y(self, X, y)
         fields = _native._run_select(
-            "n4m_feature_selection_emcuve_select", X_arr, y_arr,
+            "n4m_feature_selection_emcuve_select_v2", X_arr, y_arr,
             ctypes.c_int32(int(self.noise_features)),
             ctypes.c_double(float(self.noise_scale)),
             ctypes.c_uint64(int(self.noise_seed)),

@@ -3771,7 +3771,7 @@ N4M_API n4m_status_t n4m_feature_selection_stability_select(
     }
 }
 
-N4M_API n4m_status_t n4m_feature_selection_uve_select(
+N4M_API n4m_status_t n4m_feature_selection_uve_select_v2(
     n4m_context_t* ctx,
     const n4m_config_t* cfg,
     const n4m_matrix_view_t* X,
@@ -3785,7 +3785,7 @@ N4M_API n4m_status_t n4m_feature_selection_uve_select(
     *out_result = nullptr;
     if (ctx == nullptr || cfg == nullptr || X == nullptr || Y == nullptr ||
         plan == nullptr) {
-        set_error(ctx, "null pointer in n4m_feature_selection_uve_select");
+        set_error(ctx, "null pointer in n4m_feature_selection_uve_select_v2");
         return N4M_ERR_NULL_POINTER;
     }
     try {
@@ -3797,10 +3797,10 @@ N4M_API n4m_status_t n4m_feature_selection_uve_select(
         *out_result = handle.release();
         return N4M_OK;
     } catch (const std::bad_alloc&) {
-        set_error(ctx, "out of memory in n4m_feature_selection_uve_select");
+        set_error(ctx, "out of memory in n4m_feature_selection_uve_select_v2");
         return N4M_ERR_OUT_OF_MEMORY;
     } catch (...) {
-        set_error(ctx, "internal error in n4m_feature_selection_uve_select");
+        set_error(ctx, "internal error in n4m_feature_selection_uve_select_v2");
         return N4M_ERR_INTERNAL;
     }
 }
@@ -3852,7 +3852,7 @@ N4M_API n4m_status_t n4m_feature_selection_spa_select(
     }
 }
 
-N4M_API n4m_status_t n4m_feature_selection_cars_select(
+N4M_API n4m_status_t n4m_feature_selection_cars_select_v2(
     n4m_context_t* ctx,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
@@ -3864,7 +3864,7 @@ N4M_API n4m_status_t n4m_feature_selection_cars_select(
     int32_t cv_order,
     uint64_t seed,
     n4m_method_result_t** out_result) {
-    return run_draw_selector(ctx, X, Y, seed, out_result, "n4m_feature_selection_cars_select",
+    return run_draw_selector(ctx, X, Y, seed, out_result, "n4m_feature_selection_cars_select_v2",
                              [&](::n4m::core::Context& core_ctx, ::n4m::core::DrawSource& draws,
                                  n4m_method_result_s* handle) -> n4m_status_t {
         ::n4m::core::CarsParams cp;
@@ -3880,7 +3880,7 @@ N4M_API n4m_status_t n4m_feature_selection_cars_select(
     });
 }
 
-N4M_API n4m_status_t n4m_feature_selection_random_frog_select(
+N4M_API n4m_status_t n4m_feature_selection_random_frog_select_v2(
     n4m_context_t* ctx,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
@@ -3891,7 +3891,7 @@ N4M_API n4m_status_t n4m_feature_selection_random_frog_select(
     int32_t top_k,
     uint64_t seed,
     n4m_method_result_t** out_result) {
-    return run_draw_selector(ctx, X, Y, seed, out_result, "n4m_feature_selection_random_frog_select",
+    return run_draw_selector(ctx, X, Y, seed, out_result, "n4m_feature_selection_random_frog_select_v2",
                              [&](::n4m::core::Context& core_ctx, ::n4m::core::DrawSource& draws,
                                  n4m_method_result_s* handle) -> n4m_status_t {
         ::n4m::core::RandomFrogParams rp;
@@ -3905,7 +3905,7 @@ N4M_API n4m_status_t n4m_feature_selection_random_frog_select(
     });
 }
 
-N4M_API n4m_status_t n4m_feature_selection_scars_select(
+N4M_API n4m_status_t n4m_feature_selection_scars_select_v2(
     n4m_context_t* ctx,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
@@ -3919,7 +3919,7 @@ N4M_API n4m_status_t n4m_feature_selection_scars_select(
     int32_t cv_order,
     uint64_t seed,
     n4m_method_result_t** out_result) {
-    return run_draw_selector(ctx, X, Y, seed, out_result, "n4m_feature_selection_scars_select",
+    return run_draw_selector(ctx, X, Y, seed, out_result, "n4m_feature_selection_scars_select_v2",
                              [&](::n4m::core::Context& core_ctx, ::n4m::core::DrawSource& draws,
                                  n4m_method_result_s* handle) -> n4m_status_t {
         ::n4m::core::ScarsParams sp;
@@ -3937,7 +3937,7 @@ N4M_API n4m_status_t n4m_feature_selection_scars_select(
     });
 }
 
-N4M_API n4m_status_t n4m_feature_selection_ga_select(
+N4M_API n4m_status_t n4m_feature_selection_ga_select_v2(
     n4m_context_t* ctx,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
@@ -3954,7 +3954,7 @@ N4M_API n4m_status_t n4m_feature_selection_ga_select(
     int32_t n_evaluations,
     uint64_t seed,
     n4m_method_result_t** out_result) {
-    return run_draw_selector(ctx, X, Y, seed, out_result, "n4m_feature_selection_ga_select",
+    return run_draw_selector(ctx, X, Y, seed, out_result, "n4m_feature_selection_ga_select_v2",
                              [&](::n4m::core::Context& core_ctx, ::n4m::core::DrawSource& draws,
                                  n4m_method_result_s* handle) -> n4m_status_t {
         ::n4m::core::GaParams gp;
@@ -4012,7 +4012,7 @@ N4M_API n4m_status_t n4m_feature_selection_pso_select(
     }
 }
 
-N4M_API n4m_status_t n4m_feature_selection_vissa_select(
+N4M_API n4m_status_t n4m_feature_selection_vissa_select_v2(
     n4m_context_t* ctx,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
@@ -4023,7 +4023,7 @@ N4M_API n4m_status_t n4m_feature_selection_vissa_select(
     double ratio,
     uint64_t seed,
     n4m_method_result_t** out_result) {
-    return run_draw_selector(ctx, X, Y, seed, out_result, "n4m_feature_selection_vissa_select",
+    return run_draw_selector(ctx, X, Y, seed, out_result, "n4m_feature_selection_vissa_select_v2",
                              [&](::n4m::core::Context& core_ctx, ::n4m::core::DrawSource& draws,
                                  n4m_method_result_s* handle) -> n4m_status_t {
         ::n4m::core::VissaParams vp;
@@ -4100,7 +4100,7 @@ N4M_API n4m_status_t n4m_feature_selection_shaving_select(
     }
 }
 
-N4M_API n4m_status_t n4m_feature_selection_bve_select(
+N4M_API n4m_status_t n4m_feature_selection_bve_select_v2(
     n4m_context_t* ctx,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
@@ -4109,7 +4109,7 @@ N4M_API n4m_status_t n4m_feature_selection_bve_select(
     double vip_threshold,
     uint64_t seed,
     n4m_method_result_t** out_result) {
-    return run_draw_selector(ctx, X, Y, seed, out_result, "n4m_feature_selection_bve_select",
+    return run_draw_selector(ctx, X, Y, seed, out_result, "n4m_feature_selection_bve_select_v2",
                              [&](::n4m::core::Context& core_ctx, ::n4m::core::DrawSource& draws,
                                  n4m_method_result_s* handle) -> n4m_status_t {
         ::n4m::core::VipEliminationParams vp;
@@ -4322,7 +4322,7 @@ N4M_API n4m_status_t n4m_feature_selection_wvc_threshold_select(
     }
 }
 
-N4M_API n4m_status_t n4m_feature_selection_emcuve_select(
+N4M_API n4m_status_t n4m_feature_selection_emcuve_select_v2(
     n4m_context_t* ctx,
     const n4m_config_t* cfg,
     const n4m_matrix_view_t* X,
@@ -4338,7 +4338,7 @@ N4M_API n4m_status_t n4m_feature_selection_emcuve_select(
     *out_result = nullptr;
     if (ctx == nullptr || cfg == nullptr || X == nullptr || Y == nullptr ||
         plan == nullptr) {
-        set_error(ctx, "null pointer in n4m_feature_selection_emcuve_select");
+        set_error(ctx, "null pointer in n4m_feature_selection_emcuve_select_v2");
         return N4M_ERR_NULL_POINTER;
     }
     try {
@@ -4351,10 +4351,10 @@ N4M_API n4m_status_t n4m_feature_selection_emcuve_select(
         *out_result = handle.release();
         return N4M_OK;
     } catch (const std::bad_alloc&) {
-        set_error(ctx, "out of memory in n4m_feature_selection_emcuve_select");
+        set_error(ctx, "out of memory in n4m_feature_selection_emcuve_select_v2");
         return N4M_ERR_OUT_OF_MEMORY;
     } catch (...) {
-        set_error(ctx, "internal error in n4m_feature_selection_emcuve_select");
+        set_error(ctx, "internal error in n4m_feature_selection_emcuve_select_v2");
         return N4M_ERR_INTERNAL;
     }
 }
@@ -4542,7 +4542,7 @@ N4M_API n4m_status_t n4m_feature_selection_sipls_select(
     }
 }
 
-N4M_API n4m_status_t n4m_feature_selection_rep_select(
+N4M_API n4m_status_t n4m_feature_selection_rep_select_v2(
     n4m_context_t* ctx,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
@@ -4552,7 +4552,7 @@ N4M_API n4m_status_t n4m_feature_selection_rep_select(
     int32_t n_repeats,
     uint64_t seed,
     n4m_method_result_t** out_result) {
-    return run_draw_selector(ctx, X, Y, seed, out_result, "n4m_feature_selection_rep_select",
+    return run_draw_selector(ctx, X, Y, seed, out_result, "n4m_feature_selection_rep_select_v2",
                              [&](::n4m::core::Context& core_ctx, ::n4m::core::DrawSource& draws,
                                  n4m_method_result_s* handle) -> n4m_status_t {
         ::n4m::core::VipEliminationParams vp;
@@ -4563,7 +4563,7 @@ N4M_API n4m_status_t n4m_feature_selection_rep_select(
     });
 }
 
-N4M_API n4m_status_t n4m_feature_selection_ipw_select(
+N4M_API n4m_status_t n4m_feature_selection_ipw_select_v2(
     n4m_context_t* ctx,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
@@ -4573,7 +4573,7 @@ N4M_API n4m_status_t n4m_feature_selection_ipw_select(
     int32_t scale,
     uint64_t seed,
     n4m_method_result_t** out_result) {
-    return run_draw_selector(ctx, X, Y, seed, out_result, "n4m_feature_selection_ipw_select",
+    return run_draw_selector(ctx, X, Y, seed, out_result, "n4m_feature_selection_ipw_select_v2",
                              [&](::n4m::core::Context& core_ctx, ::n4m::core::DrawSource& draws,
                                  n4m_method_result_s* handle) -> n4m_status_t {
         ::n4m::core::IpwParams ip;
@@ -4585,7 +4585,7 @@ N4M_API n4m_status_t n4m_feature_selection_ipw_select(
     });
 }
 
-N4M_API n4m_status_t n4m_feature_selection_st_select(
+N4M_API n4m_status_t n4m_feature_selection_st_select_v2(
     n4m_context_t* ctx,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
@@ -4595,7 +4595,7 @@ N4M_API n4m_status_t n4m_feature_selection_st_select(
     int32_t n_segments,
     uint64_t seed,
     n4m_method_result_t** out_result) {
-    return run_draw_selector(ctx, X, Y, seed, out_result, "n4m_feature_selection_st_select",
+    return run_draw_selector(ctx, X, Y, seed, out_result, "n4m_feature_selection_st_select_v2",
                              [&](::n4m::core::Context& core_ctx, ::n4m::core::DrawSource& draws,
                                  n4m_method_result_s* handle) -> n4m_status_t {
         if (n_shrink < 0 || (n_shrink > 0 && shrink == nullptr)) {
@@ -4866,6 +4866,168 @@ N4M_API n4m_status_t n4m_feature_selection_vip_spa_select(
         set_error(ctx, "internal error in n4m_feature_selection_vip_spa_select");
         return N4M_ERR_INTERNAL;
     }
+}
+
+// ABI <= 2.28 selector entry points, refused since 2.29 (see
+// feature_selection.h). They keep their exact 2.28 signatures so that a
+// caller built on older headers gets a clean refusal.
+static n4m_status_t refuse_superseded_selector(n4m_context_t* ctx, const char* name) {
+    set_error(ctx, (std::string(name) + " is refused since ABI 2.29: its algorithm was not the "
+                    "cited paper's; call " + name + "_v2, which implements the published "
+                    "algorithm").c_str());
+    return N4M_ERR_UNSUPPORTED;
+}
+
+N4M_API n4m_status_t n4m_feature_selection_bve_select(
+    n4m_context_t* ctx,
+    const n4m_config_t*,
+    const n4m_matrix_view_t*,
+    const n4m_matrix_view_t*,
+    const n4m_validation_plan_t*,
+    int32_t,
+    int32_t,
+    n4m_method_result_t**) {
+    return refuse_superseded_selector(ctx, "n4m_feature_selection_bve_select");
+}
+
+N4M_API n4m_status_t n4m_feature_selection_rep_select(
+    n4m_context_t* ctx,
+    const n4m_config_t*,
+    const n4m_matrix_view_t*,
+    const n4m_matrix_view_t*,
+    const n4m_validation_plan_t*,
+    int32_t,
+    int32_t,
+    int32_t,
+    n4m_method_result_t**) {
+    return refuse_superseded_selector(ctx, "n4m_feature_selection_rep_select");
+}
+
+N4M_API n4m_status_t n4m_feature_selection_ipw_select(
+    n4m_context_t* ctx,
+    const n4m_config_t*,
+    const n4m_matrix_view_t*,
+    const n4m_matrix_view_t*,
+    const n4m_validation_plan_t*,
+    int32_t,
+    int32_t,
+    double,
+    double,
+    n4m_method_result_t**) {
+    return refuse_superseded_selector(ctx, "n4m_feature_selection_ipw_select");
+}
+
+N4M_API n4m_status_t n4m_feature_selection_st_select(
+    n4m_context_t* ctx,
+    const n4m_config_t*,
+    const n4m_matrix_view_t*,
+    const n4m_matrix_view_t*,
+    const n4m_validation_plan_t*,
+    const double*,
+    int64_t,
+    int32_t,
+    n4m_method_result_t**) {
+    return refuse_superseded_selector(ctx, "n4m_feature_selection_st_select");
+}
+
+N4M_API n4m_status_t n4m_feature_selection_cars_select(
+    n4m_context_t* ctx,
+    const n4m_config_t*,
+    const n4m_matrix_view_t*,
+    const n4m_matrix_view_t*,
+    const n4m_validation_plan_t*,
+    int32_t,
+    int32_t,
+    n4m_method_result_t**) {
+    return refuse_superseded_selector(ctx, "n4m_feature_selection_cars_select");
+}
+
+N4M_API n4m_status_t n4m_feature_selection_random_frog_select(
+    n4m_context_t* ctx,
+    const n4m_config_t*,
+    const n4m_matrix_view_t*,
+    const n4m_matrix_view_t*,
+    const n4m_validation_plan_t*,
+    int32_t,
+    int32_t,
+    int32_t,
+    int32_t,
+    int32_t,
+    uint64_t,
+    n4m_method_result_t**) {
+    return refuse_superseded_selector(ctx, "n4m_feature_selection_random_frog_select");
+}
+
+N4M_API n4m_status_t n4m_feature_selection_ga_select(
+    n4m_context_t* ctx,
+    const n4m_config_t*,
+    const n4m_matrix_view_t*,
+    const n4m_matrix_view_t*,
+    const n4m_validation_plan_t*,
+    int32_t,
+    int32_t,
+    int32_t,
+    int32_t,
+    double,
+    uint64_t,
+    n4m_method_result_t**) {
+    return refuse_superseded_selector(ctx, "n4m_feature_selection_ga_select");
+}
+
+N4M_API n4m_status_t n4m_feature_selection_vissa_select(
+    n4m_context_t* ctx,
+    const n4m_config_t*,
+    const n4m_matrix_view_t*,
+    const n4m_matrix_view_t*,
+    const n4m_validation_plan_t*,
+    int32_t,
+    int32_t,
+    double,
+    double,
+    double,
+    uint64_t,
+    n4m_method_result_t**) {
+    return refuse_superseded_selector(ctx, "n4m_feature_selection_vissa_select");
+}
+
+N4M_API n4m_status_t n4m_feature_selection_scars_select(
+    n4m_context_t* ctx,
+    const n4m_config_t*,
+    const n4m_matrix_view_t*,
+    const n4m_matrix_view_t*,
+    const n4m_validation_plan_t*,
+    int32_t,
+    int32_t,
+    double,
+    uint64_t,
+    n4m_method_result_t**) {
+    return refuse_superseded_selector(ctx, "n4m_feature_selection_scars_select");
+}
+
+N4M_API n4m_status_t n4m_feature_selection_uve_select(
+    n4m_context_t* ctx,
+    const n4m_config_t*,
+    const n4m_matrix_view_t*,
+    const n4m_matrix_view_t*,
+    const n4m_validation_plan_t*,
+    int32_t,
+    uint64_t,
+    n4m_method_result_t**) {
+    return refuse_superseded_selector(ctx, "n4m_feature_selection_uve_select");
+}
+
+N4M_API n4m_status_t n4m_feature_selection_emcuve_select(
+    n4m_context_t* ctx,
+    const n4m_config_t*,
+    const n4m_matrix_view_t*,
+    const n4m_matrix_view_t*,
+    const n4m_validation_plan_t*,
+    int32_t,
+    uint64_t,
+    int32_t,
+    double,
+    n4m_method_result_t**) {
+    return refuse_superseded_selector(ctx, "n4m_feature_selection_emcuve_select");
 }
 
 }  // extern "C"

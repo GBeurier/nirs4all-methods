@@ -2,13 +2,13 @@
 
 ## 2026-12-12 — ABI 2.29.0: EPO from a difference matrix, recorded draws and the published selector algorithms (unreleased)
 
-Five exported symbols, one new descriptor struct and one appended fit input.
-`N4M_ABI_VERSION_MINOR` is 29; the Python, JavaScript and Rust bindings
-require 2.29. The direct entry points of eleven stochastic PLS selectors
-change their signatures in place (no symbol is added or removed for it). That
-is a break of the ABI 2.28 signatures, but 2.29 is unreleased, so it folds
-into 2.29 instead of a new version: code compiled against the 2.28 header must
-be rebuilt before it calls these entry points on a 2.29 library.
+Sixteen exported symbols, one new descriptor struct and one appended fit
+input. `N4M_ABI_VERSION_MINOR` is 29; the Python, JavaScript and Rust bindings
+require 2.29. Eleven of the new symbols are the `_v2` entry points of the
+stochastic PLS selectors that now implement their published algorithm. Their
+ABI 2.28 entry points keep their exact 2.28 signatures and refuse, so a caller
+built on the 2.28 header gets a clean error instead of a call with the wrong
+argument list.
 
 - Fit input `N4M_FIT_INPUT_DRAWS` (10; `N4M_FIT_INPUT_COUNT` is now 11):
   `draws`, `n_draws`, `draw_lengths` and `n_draw_calls` are appended to
@@ -27,37 +27,45 @@ be rebuilt before it calls these entry points on a 2.29 library.
   stays deterministic per seed. The manifest declares `draws: optional` on
   `selection.bve`, `rep`, `ipw`, `st`, `cars`, `random_frog`, `ga`, `vissa`,
   `scars`, `pso`, `uve` and `emcuve`.
-- In-place signature changes in `n4m/feature_selection.h`. These entry points
-  drop `cfg` and the validation plan and take the published parameters plus a
+- New `_v2` selector entry points in `n4m/feature_selection.h`. These drop
+  `cfg` and the validation plan and take the published parameters plus a
   `seed`:
-  - `n4m_feature_selection_bve_select(ctx, X, Y, n_components, ratio,
+  - `n4m_feature_selection_bve_select_v2(ctx, X, Y, n_components, ratio,
     vip_threshold, seed, out)`;
-  - `n4m_feature_selection_rep_select(ctx, X, Y, n_components, ratio,
+  - `n4m_feature_selection_rep_select_v2(ctx, X, Y, n_components, ratio,
     vip_threshold, n_repeats, seed, out)`;
-  - `n4m_feature_selection_ipw_select(ctx, X, Y, n_components, n_iterations,
+  - `n4m_feature_selection_ipw_select_v2(ctx, X, Y, n_components, n_iterations,
     threshold, scale, seed, out)`;
-  - `n4m_feature_selection_st_select(ctx, X, Y, n_components, shrink,
+  - `n4m_feature_selection_st_select_v2(ctx, X, Y, n_components, shrink,
     n_shrink, n_segments, seed, out)`;
-  - `n4m_feature_selection_cars_select(ctx, X, Y, n_components, n_folds,
+  - `n4m_feature_selection_cars_select_v2(ctx, X, Y, n_components, n_folds,
     pretreatment, n_runs, lv_rule, cv_order, seed, out)`;
-  - `n4m_feature_selection_random_frog_select(ctx, X, Y, n_components,
+  - `n4m_feature_selection_random_frog_select_v2(ctx, X, Y, n_components,
     pretreatment, n_iterations, initial_size, top_k, seed, out)`;
-  - `n4m_feature_selection_ga_select(ctx, X, Y, autoscaling,
+  - `n4m_feature_selection_ga_select_v2(ctx, X, Y, autoscaling,
     n_deletion_groups, population_size, initial_variables_mean, max_variables,
     mutation_probability, crossover_probability, backward_frequency, n_runs,
     max_components, n_evaluations, seed, out)`;
-  - `n4m_feature_selection_vissa_select(ctx, X, Y, n_components, n_folds,
+  - `n4m_feature_selection_vissa_select_v2(ctx, X, Y, n_components, n_folds,
     pretreatment, n_submodels, ratio, seed, out)`;
-  - `n4m_feature_selection_scars_select(ctx, X, Y, n_components, n_folds,
+  - `n4m_feature_selection_scars_select_v2(ctx, X, Y, n_components, n_folds,
     pretreatment, n_loops, n_monte_carlo, sample_ratio, lv_rule, cv_order,
     seed, out)`.
 
-  `n4m_feature_selection_uve_select` and `n4m_feature_selection_emcuve_select`
-  keep `cfg` and the plan and gain `double noise_scale` after
-  `noise_features`: the artificial variables are `noise_scale · U(0, 1)`
-  (1e-10 in Centner et al. 1996). `n4m_feature_selection_pso_select` keeps its
-  signature and reports the declared repair count as the scalar `n_repairs`.
-  The results of all twelve selectors change; see the 1.7.0 changelog.
+  `n4m_feature_selection_uve_select_v2` and
+  `n4m_feature_selection_emcuve_select_v2` keep `cfg` and the plan of their
+  2.28 predecessors and add `double noise_scale` after `noise_features`: the
+  artificial variables are `noise_scale · U(0, 1)` (1e-10 in Centner et al.
+  1996). `n4m_feature_selection_pso_select` keeps its symbol and signature and
+  reports the declared repair count as the scalar `n_repairs`. The results of
+  all twelve selectors change; see the 1.7.0 changelog.
+- Superseded selector entry points. `n4m_feature_selection_bve_select`,
+  `rep_select`, `ipw_select`, `st_select`, `cars_select`,
+  `random_frog_select`, `ga_select`, `vissa_select`, `scars_select`,
+  `uve_select` and `emcuve_select` keep their ABI 2.28 signatures, but their
+  algorithms were not those of the papers their method pages cite. They now
+  return `N4M_ERR_UNSUPPORTED` without writing `*out_result`, and set a
+  context error that names the `_v2` replacement.
 
 - `n4m_domain_adaptation_epo_fit_groups(h, X, groups, groups_len,
   n_components)` builds the difference matrix D of Roger, Chauchard and

@@ -5,6 +5,7 @@ category: "selection"
 subcategory: "wrapper"
 since_abi: "1.0.0"
 abi_symbols:
+  - "n4m_feature_selection_rep_select_v2"
   - "n4m_feature_selection_rep_select"
 tu:
   - "cpp/src/core/rep_selection.cpp"
@@ -43,6 +44,7 @@ publications:
   - "Mehmood, T., Martens, H., Sæbø, S., Warringer, J. & Snipen, L. (2011). A partial least squares based algorithm for parsimonious variable selection. Algorithms for Molecular Biology 6, 27. https://doi.org/10.1186/1748-7188-6-27"
 notes: "REP-PLS: n_repeats BVE elimination paths, paired t-test step choice (p > 0.1) and the mean + sd/p frequency cutoff, as R plsVarSel rep_pls. Primary reference: R plsVarSel 0.10 rep_pls; no secondary reference. Exact against the primary reference with its recorded draws injected through the draws fit input (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md)."
 c_surface:
+  - "n4m_feature_selection_rep_select_v2"
   - "n4m_feature_selection_rep_select"
 estimator:
   kind: "estimator"

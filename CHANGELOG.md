@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 Methods 1.7.0 changes numerical results for the profiles below. The release
 uses ABI 2.29.0 with the additive EPO and conditional-input symbols, the
-`draws` fit input and the in-place signatures of the stochastic PLS selectors
+`draws` fit input and the `_v2` entry points of the stochastic PLS selectors
 documented in the [ABI changes log](docs/abi/changes_log.md).
 
 ### Added
@@ -96,10 +96,16 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
   `selection.scars`, `pso`, `uve` and `emcuve` against paper-derived
   references (no published code exists for SCARS). Their results and role
   parameters change: for example CARS takes `n_folds`, `pretreatment`,
-  `n_runs`, `lv_rule` and `cv_order`, and GA the `gapls.m` settings. The
-  direct C entry points of all but PSO, UVE and EMCUVE drop the configuration
-  and validation plan and take the published parameters plus a `seed`
-  (ABI 2.29, in place).
+  `n_runs`, `lv_rule` and `cv_order`, and GA the `gapls.m` settings. Their
+  direct C entry points are new `_v2` symbols (ABI 2.29): all but UVE and
+  EMCUVE drop the configuration and validation plan and take the published
+  parameters plus a `seed`; UVE and EMCUVE add `noise_scale`. PSO keeps its
+  symbol.
+- The ABI 2.28 entry points of those eleven selectors (for example
+  `n4m_feature_selection_cars_select`) keep their signatures but return
+  `N4M_ERR_UNSUPPORTED`, because their algorithms were not those of the cited
+  papers; the context error names the `_v2` replacement. Every binding calls
+  the `_v2` symbols.
 - `selection.pso` declares its repair, which the binary PSO of Kennedy and
   Eberhart (1997) does not contain: a mask with fewer than `n_components`
   variables gets random unselected variables until it has `n_components`,

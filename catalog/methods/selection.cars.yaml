@@ -5,6 +5,7 @@ category: "selection"
 subcategory: "wrapper"
 since_abi: "1.0.0"
 abi_symbols:
+  - "n4m_feature_selection_cars_select_v2"
   - "n4m_feature_selection_cars_select"
 tu:
   - "cpp/src/core/cars_selection.cpp"
@@ -43,6 +44,7 @@ publications:
   - "Li, H., Liang, Y., Xu, Q. & Cao, D. (2009). Key wavelengths screening using competitive adaptive reweighted sampling method for multivariate calibration. Analytica Chimica Acta 648(1), 77-84. https://doi.org/10.1016/j.aca.2009.06.046"
 notes: "Exact libPLS carspls: EDF schedule, randperm Monte Carlo sampling, ARS by randsample with replacement, libPLS plscv fold layout (cv_order), one-SD or minimum LV rule, center/autoscaling pretreatment. Primary reference: libPLS 1.95 carspls in GNU Octave. Secondaries, all known-divergence: auswahl CARS (different sampling and fold design; not run), R carsAlgo 0.5.0 fit (own feature budget and coefficient-weighted draws), R enpls 6.1.1 enpls.fs (Monte Carlo ensemble importance, no CARS elimination). Exact against the primary reference with its recorded draws injected through the draws fit input (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md)."
 c_surface:
+  - "n4m_feature_selection_cars_select_v2"
   - "n4m_feature_selection_cars_select"
 estimator:
   kind: "estimator"
