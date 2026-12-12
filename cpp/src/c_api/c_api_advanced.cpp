@@ -1058,6 +1058,8 @@ struct AlignState {
     bool interval_mode = false;
     bool dtw = false;
     bool cow = false;
+    bool keep_last_interval = false;
+    bool half_interval_lags = false;
     std::int32_t interval_size = 32;
     std::int32_t max_shift = 5;
     std::int64_t features = 0;
@@ -1070,6 +1072,8 @@ struct AlignState {
 bool icoshift_layout_valid(const AlignState& s, std::int64_t cols) {
     if (s.interval_size < 1 || s.max_shift < 0) return false;
     for (const auto& band : intervals(cols, s.interval_size, s.interval_size)) {
+        if (s.keep_last_interval && band.second == cols) continue;
+        if (s.half_interval_lags) continue;
         if (band.second - band.first <= s.max_shift) return false;
     }
     return true;
@@ -1166,9 +1170,13 @@ void icoshift_segment(const MatrixIn& x, MatrixOut& out, const AlignState& s,
     const std::int64_t len = hi - lo;
     const double* xr = x.data + row_major(to_index(row), to_index(x.cols), to_index(lo));
     const double* ref = s.reference.data() + lo;
-    std::int64_t best_shift = -s.max_shift;
+    // pyicoshift whole-spectrum correlation defaults to half the spectrum
+    // length on either side. Its manual interval lags use the same raw
+    // cross-product ordering; the trapezoid normalizers are constant by lag.
+    const std::int64_t max_shift = s.half_interval_lags ? len / 2 : s.max_shift;
+    std::int64_t best_shift = -max_shift;
     double best_score = -std::numeric_limits<double>::infinity();
-    for (std::int64_t k = -s.max_shift; k <= s.max_shift; ++k) {
+    for (std::int64_t k = -max_shift; k <= max_shift; ++k) {
         double score = 0.0;
         const std::int64_t j0 = std::max<std::int64_t>(0, -k);
         const std::int64_t j1 = std::min<std::int64_t>(len, len - k);
@@ -1393,7 +1401,12 @@ n4m_status_t align_transform(const AlignState& s, const n4m_matrix_view_t& x_v,
     } else if (s.interval_mode) {
         for (const auto& band : intervals(x.cols, s.interval_size, s.interval_size)) {
             for (std::int64_t row = 0; row < x.rows; ++row) {
-                icoshift_segment(x, out, s, row, band.first, band.second);
+                if (s.keep_last_interval && band.second == x.cols) {
+                    const auto first = row_major(to_index(row), to_index(x.cols), to_index(band.first));
+                    std::copy_n(x.data + first, band.second - band.first, out.data + first);
+                } else {
+                    icoshift_segment(x, out, s, row, band.first, band.second);
+                }
             }
         }
     } else {
@@ -1618,6 +1631,12 @@ struct n4m_pp_cow_align_handle_t { AlignState s; };
 struct n4m_filter_variance_handle_t { SelectorState s; };
 struct n4m_filter_correlation_handle_t { SelectorState s; };
 struct n4m_interval_generator_handle_t { IntervalState s; };
+
+void icoshift_align_configure(n4m_pp_icoshift_align_handle_t* h, bool keep_last_interval,
+                             bool half_interval_lags) {
+    h->s.keep_last_interval = keep_last_interval;
+    h->s.half_interval_lags = half_interval_lags;
+}
 
 #define DEFINE_STATE_IO(name, HandleType, kernel) \
 n4m_status_t name##_state_save(const HandleType* h, n4m_state_writer_t* w) { \

@@ -55,19 +55,15 @@ _requires_icoshift = (
 )
 
 
-@_requires_icoshift[0]
-@_requires_icoshift[1]
-@pytest.mark.parametrize(
-    "case",
-    [
-        "campaign-220",
-        "campaign-24",
-        "peaks-64-interval-16-shift-3",
-        "random-walk-96-interval-12-shift-4",
-    ],
+ICOSHIFT_CASES = (
+    "campaign-220",
+    "campaign-24",
+    "peaks-64-interval-16-shift-3",
+    "random-walk-96-interval-12-shift-4",
 )
-def test_icoshift_matches_the_authors_code(case):
-    """Explicit equal intervals (remainder last), n = max_shift, previous-point filling."""
+
+
+def _icoshift_data(case):
     if case.startswith("campaign"):
         reference, evaluate = _campaign_icoshift(int(case.split("-")[1]))
         interval, max_shift = 7, 2
@@ -79,6 +75,15 @@ def test_icoshift_matches_the_authors_code(case):
         reference = np.cumsum(rng.normal(size=96))
         evaluate = np.cumsum(rng.normal(size=(3, 96)), axis=1)
         interval, max_shift = 12, 4
+    return reference, evaluate, interval, max_shift
+
+
+@_requires_icoshift[0]
+@_requires_icoshift[1]
+@pytest.mark.parametrize("case", ICOSHIFT_CASES)
+def test_icoshift_matches_the_authors_code(case):
+    """Explicit equal intervals (remainder last), n = max_shift, previous-point filling."""
+    reference, evaluate, interval, max_shift = _icoshift_data(case)
     native = alignment.native_alignment(
         "IcoshiftAlignment",
         reference,
@@ -90,6 +95,31 @@ def test_icoshift_matches_the_authors_code(case):
         reference, evaluate, interval=interval, max_shift=max_shift
     )
     assert runtime.compare(native, run.outputs["corrected"]).within_budget
+
+
+@pytest.mark.parametrize("case", ICOSHIFT_CASES)
+def test_icoshift_pyicoshift_intervals(case):
+    pytest.importorskip("pyicoshift")
+    reference, evaluate, interval, max_shift = _icoshift_data(case)
+    expected = alignment.icoshift_python(reference, evaluate, interval=interval, max_shift=max_shift)
+    native = alignment.native_alignment(
+        "IcoshiftAlignment", reference, evaluate,
+        interval_size=interval, max_shift=max_shift, tail_mode="keep_last",
+    )
+    np.testing.assert_array_equal(native, expected)
+
+
+def test_icoshift_pyicoshift_whole_spectrum():
+    pytest.importorskip("pyicoshift")
+    reference, evaluate = _campaign_icoshift(24)
+    expected = alignment.icoshift_python(
+        reference, evaluate, interval=reference.size, max_shift=2, whole=True,
+    )
+    native = alignment.native_alignment(
+        "IcoshiftAlignment", reference, evaluate,
+        interval_size=reference.size, lag_bounds="half_interval",
+    )
+    np.testing.assert_array_equal(native, expected)
 
 
 def test_icoshift_refuses_an_interval_not_longer_than_the_shift():

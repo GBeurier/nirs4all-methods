@@ -391,7 +391,7 @@ n4m_ds()
 n4m_pds(window_half_width = 2L)
 n4m_cow_align(reference = c(), interval_size = 32L, max_shift = 5L)
 n4m_dtw_align(reference = c())
-n4m_icoshift_align(reference = c(), interval_size = 32L, max_shift = 5L)
+n4m_icoshift_align(reference = c(), interval_size = 32L, max_shift = 5L, tail_mode = "align", lag_bounds = "manual")
 n4m_xcorr_align(reference = c(), max_shift = 5L)
 n4m_airpls(lam = 1000000.0, max_iter = 50L, tol = 0.001, edge_fraction = 0.1, edge_weight = 0.05, endpoint_mode = "authors_matlab", difference_order = 0L)
 n4m_arpls(lam = 100000.0, max_iter = 50L, tol = 0.001)
@@ -663,6 +663,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{kernel_width}{Native parameter (int); defaults come from the n4m manifest.}
 \item{kind}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{l1_lambda}{Native parameter (double); defaults come from the n4m manifest.}
+\item{lag_bounds}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{lam}{Native parameter (double); defaults come from the n4m manifest.}
 \item{lam_0}{Native parameter (double); defaults come from the n4m manifest.}
 \item{lam_1}{Native parameter (double); defaults come from the n4m manifest.}
@@ -881,6 +882,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{stray_light_fraction}{Native parameter (double); defaults come from the n4m manifest.}
 \item{stretch_hi}{Native parameter (double); defaults come from the n4m manifest.}
 \item{stretch_lo}{Native parameter (double); defaults come from the n4m manifest.}
+\item{tail_mode}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{taper}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{target_unit}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{target_wavelengths}{Native parameter (double_array); defaults come from the n4m manifest.}

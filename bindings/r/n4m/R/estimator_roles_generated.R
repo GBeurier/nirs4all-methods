@@ -1338,8 +1338,8 @@ n4m_dtw_align <- function(reference = c()) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_icoshift_align <- function(reference = c(), interval_size = 32L, max_shift = 5L) {
-  .n4m_estimator("preprocessing.alignment.icoshift_align", c("transformer"), list(reference = reference, interval_size = interval_size, max_shift = max_shift))
+n4m_icoshift_align <- function(reference = c(), interval_size = 32L, max_shift = 5L, tail_mode = "align", lag_bounds = "manual") {
+  .n4m_estimator("preprocessing.alignment.icoshift_align", c("transformer"), list(reference = reference, interval_size = interval_size, max_shift = max_shift, tail_mode = tail_mode, lag_bounds = lag_bounds))
 }
 
 #' @rdname n4m_estimator_role_constructors

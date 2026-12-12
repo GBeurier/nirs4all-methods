@@ -1739,13 +1739,15 @@
    "announced": false,
    "announcement": "PyPI 0.0.3 project description and usage; upstream Icoshift interval and shift code. https://pypi.org/project/pyicoshift/0.0.3/",
    "paper_rule": "The authors' icoshift 3.0 covers the final truncated interval and uses their recorded interval/lag procedure.",
-   "implemented_rule": "pyicoshift leaves the short trailing interval unshifted and selects different lags on smooth random-walk spectra.",
-   "native_compatibility": null,
-   "magnitude": "Max absolute differences 2.5–7.1; the full-width interval profile agrees.",
-   "reproduction": "reference-lane-b.md; native-fixes-lane-b.md, icoshift",
+   "implemented_rule": "The explicit end-exclusive interval adapter leaves the final interval unchanged, even if it is full width. On all other archived intervals the raw cross-product ordering is shared. Whole-spectrum correlation can use the symmetric half-width lag bound.",
+   "native_compatibility": {
+    "tail_mode": "keep_last",
+    "lag_bounds": "manual for explicit intervals, half_interval for the whole spectrum"
+   },
+   "magnitude": "All four archived explicit-window fixtures and one whole-spectrum check agree exactly, including the final interval.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_references_alignment.py",
    "reference_id": "python-pyicoshift",
-   "compatibility_requirement": "Pin and replay the Python interval partitioning, padding, lag scoring and tie behavior, including the final interval.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_status": "reproducible"
   },
   {
    "id": "airpls-authors-r-endpoint-weights",

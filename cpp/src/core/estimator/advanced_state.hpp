@@ -23,6 +23,8 @@ n4m_status_t icoshift_align_state_save(const n4m_pp_icoshift_align_handle_t* h,
                                        n4m_state_writer_t* w);
 n4m_status_t icoshift_align_state_load(n4m_pp_icoshift_align_handle_t* h, n4m_state_reader_t* r,
                                        int64_t n_features);
+void icoshift_align_configure(n4m_pp_icoshift_align_handle_t* h, bool keep_last_interval,
+                             bool half_interval_lags);
 n4m_status_t dtw_align_state_save(const n4m_pp_dtw_align_handle_t* h, n4m_state_writer_t* w);
 n4m_status_t dtw_align_state_load(n4m_pp_dtw_align_handle_t* h, n4m_state_reader_t* r,
                                   int64_t n_features);

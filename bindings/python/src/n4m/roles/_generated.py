@@ -4144,6 +4144,18 @@ class IcoshiftAlignment(NativeTransformer):
         "reference": "double_array",
         "interval_size": "int",
         "max_shift": "int",
+        "tail_mode": "enum",
+        "lag_bounds": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "tail_mode": (
+            "align",
+            "keep_last",
+        ),
+        "lag_bounds": (
+            "manual",
+            "half_interval",
+        ),
     }
 
     def __init__(
@@ -4152,10 +4164,14 @@ class IcoshiftAlignment(NativeTransformer):
         reference=(),
         interval_size=32,
         max_shift=5,
+        tail_mode="align",
+        lag_bounds="manual",
     ) -> None:
         self.reference = reference
         self.interval_size = interval_size
         self.max_shift = max_shift
+        self.tail_mode = tail_mode
+        self.lag_bounds = lag_bounds
 
 
 class CrossCorrelationAlignment(NativeTransformer):

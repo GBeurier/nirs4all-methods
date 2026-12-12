@@ -2819,13 +2819,18 @@
      "implementation": "pyicoshift.Icoshift",
      "match": [],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "note": "pyicoshift 0.0.3, end-exclusive explicit intervals, max_shift integer (manual), fill_mode 'adjacent', target = reference.",
-     "divergence": "pyicoshift leaves the short trailing interval unshifted and selects different lags on smooth random-walk spectra.",
+     "note": "Zero numerical differences after matching the last-interval convention and lag range.",
      "register_ids": [
       "icoshift-pyicoshift-tail-and-shifts"
-     ]
+     ],
+     "version": "0.0.3",
+     "native_compatibility": {
+      "tail_mode": "keep_last",
+      "lag_bounds": "manual for explicit intervals, half_interval for the whole spectrum"
+     },
+     "domain": "Finite spectra, explicit consecutive windows with adjacent filling and integer lags, or a single whole-spectrum window. Qualified on the four archived fixtures and the whole-spectrum check."
     }
    ]
   },

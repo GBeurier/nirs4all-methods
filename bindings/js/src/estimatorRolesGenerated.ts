@@ -4856,6 +4856,10 @@ export interface IcoshiftAlignmentParams {
     interval_size?: number;
     /** Default 5. */
     max_shift?: number;
+    /** Default "align". */
+    tail_mode?: "align" | "keep_last";
+    /** Default "manual". */
+    lag_bounds?: "manual" | "half_interval";
 }
 
 /** Native `preprocessing.alignment.icoshift_align` (transformer). */
@@ -4865,6 +4869,8 @@ export class IcoshiftAlignment extends NativeEstimator implements Transformer {
         reference: "double_array",
         interval_size: "int",
         max_shift: "int",
+        tail_mode: "enum",
+        lag_bounds: "enum",
     } as const;
 
     constructor(params: IcoshiftAlignmentParams = {}) {

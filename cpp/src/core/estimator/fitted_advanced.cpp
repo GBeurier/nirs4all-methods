@@ -44,7 +44,8 @@ std::unique_ptr<Adapter> align(AlignCreate<H> create, const char* interval_param
                                                          n4m_matrix_view_t),
                                void (*destroy)(H*),
                                n4m_status_t (*save)(const H*, n4m_state_writer_t*),
-                               n4m_status_t (*load)(H*, n4m_state_reader_t*, int64_t)) {
+                               n4m_status_t (*load)(H*, n4m_state_reader_t*, int64_t),
+                               void (*configure)(H*, const Params&) = nullptr) {
     // Column-aligned in every mode (global or interval shift, DTW, COW): the
     // output has the input width and output column j holds the sample aligned
     // onto reference position j, which is the position of input column j.
@@ -53,8 +54,10 @@ std::unique_ptr<Adapter> align(AlignCreate<H> create, const char* interval_param
              const std::vector<double> reference = p.get_doubles("reference");
              const std::int64_t size = interval_param ? p.get_int(interval_param) : 0;
              const std::int64_t shift = shift_param ? p.get_int(shift_param) : 0;
-             return create(h, reference.data(), static_cast<int64_t>(reference.size()),
-                           to_i32(size), to_i32(shift));
+             const auto status = create(h, reference.data(), static_cast<int64_t>(reference.size()),
+                                        to_i32(size), to_i32(shift));
+             if (status == N4M_OK && configure) configure(*h, p);
+             return status;
          },
          [fit](n4m_context_t*, H* h, const FitInputs& in) { return fit_x(fit, h, in); },
          transform, destroy, {}, save, load}), kAligned);
@@ -125,7 +128,10 @@ std::unique_ptr<Adapter> make_tr_icoshift_align(const MethodSpec&) {
         n4m_transform_icoshift_align_create, "interval_size", "max_shift",
         n4m_transform_icoshift_align_fit, n4m_transform_icoshift_align_transform,
         n4m_transform_icoshift_align_destroy, icoshift_align_state_save,
-        icoshift_align_state_load);
+        icoshift_align_state_load,
+        [](auto* h, const Params& p) {
+            icoshift_align_configure(h, p.get_int("tail_mode") == 1, p.get_int("lag_bounds") == 1);
+        });
 }
 
 std::unique_ptr<Adapter> make_tr_dtw_align(const MethodSpec&) {

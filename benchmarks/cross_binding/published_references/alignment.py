@@ -87,7 +87,8 @@ def icoshift_authors(
 
 
 def icoshift_python(
-    reference: np.ndarray, evaluate: np.ndarray, *, interval: int, max_shift: int
+    reference: np.ndarray, evaluate: np.ndarray, *, interval: int, max_shift: int,
+    whole: bool = False,
 ) -> np.ndarray:
     """pyicoshift (a Python port of the authors' MATLAB code) with explicit equal intervals and previous-point filling."""
     import logging
@@ -101,10 +102,11 @@ def icoshift_python(
         aligner.target = np.asarray(reference, dtype=np.float64)
         width = evaluate.shape[1]
         # pyicoshift interval tuples are end-exclusive.
-        aligner.inter = [
-            (lo, min(lo + interval, width)) for lo in range(0, width, interval)
-        ]
-        aligner.max_shift = int(max_shift)
+        if not whole:
+            aligner.inter = [
+                (lo, min(lo + interval, width)) for lo in range(0, width, interval)
+            ]
+        aligner.max_shift = int(width // 2 if whole else max_shift)
         aligner.fill_mode = "adjacent"
         aligner.run()
         return np.asarray(aligner.result, dtype=np.float64)

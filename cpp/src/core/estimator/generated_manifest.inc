@@ -1545,10 +1545,16 @@ const ParamSpec kParams_preprocessing_alignment_dtw_align[] = {
 const double kDefault_preprocessing_alignment_icoshift_align_reference[] = {0};
 const std::int64_t kDefault_preprocessing_alignment_icoshift_align_interval_size[] = {32};
 const std::int64_t kDefault_preprocessing_alignment_icoshift_align_max_shift[] = {5};
+const std::int64_t kDefault_preprocessing_alignment_icoshift_align_tail_mode[] = {0};
+const char* const kChoices_preprocessing_alignment_icoshift_align_tail_mode[] = {"align", "keep_last"};
+const std::int64_t kDefault_preprocessing_alignment_icoshift_align_lag_bounds[] = {0};
+const char* const kChoices_preprocessing_alignment_icoshift_align_lag_bounds[] = {"manual", "half_interval"};
 const ParamSpec kParams_preprocessing_alignment_icoshift_align[] = {
     {"reference", N4M_METHOD_PARAM_DOUBLE_ARRAY, true, nullptr, kDefault_preprocessing_alignment_icoshift_align_reference, 0, kNaN, kNaN, nullptr, 0, false, false},
     {"interval_size", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_alignment_icoshift_align_interval_size, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"max_shift", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_alignment_icoshift_align_max_shift, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
+    {"tail_mode", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_alignment_icoshift_align_tail_mode, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_alignment_icoshift_align_tail_mode, 2, false, false, true},
+    {"lag_bounds", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_alignment_icoshift_align_lag_bounds, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_alignment_icoshift_align_lag_bounds, 2, false, false, true},
 };
 const double kDefault_preprocessing_alignment_xcorr_align_reference[] = {0};
 const std::int64_t kDefault_preprocessing_alignment_xcorr_align_max_shift[] = {5};
@@ -2704,7 +2710,7 @@ const MethodSpec kMethods[] = {
     {"models.transfer.pds", "n4m.domain_adaptation.standardization.pds", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_models_transfer_pds, 1, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "coef", &make_tr_pds, nullptr},
     {"preprocessing.alignment.cow_align", "n4m.transform.alignment.cow_align", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_alignment_cow_align, 3, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "reference", &make_tr_cow_align, nullptr},
     {"preprocessing.alignment.dtw_align", "n4m.transform.alignment.dtw_align", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_alignment_dtw_align, 1, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "reference", &make_tr_dtw_align, nullptr},
-    {"preprocessing.alignment.icoshift_align", "n4m.transform.alignment.icoshift_align", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_alignment_icoshift_align, 3, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "reference", &make_tr_icoshift_align, nullptr},
+    {"preprocessing.alignment.icoshift_align", "n4m.transform.alignment.icoshift_align", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_alignment_icoshift_align, 5, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "reference", &make_tr_icoshift_align, nullptr},
     {"preprocessing.alignment.xcorr_align", "n4m.transform.alignment.xcorr_align", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_alignment_xcorr_align, 2, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "reference", &make_tr_xcorr_align, nullptr},
     {"preprocessing.baselines.airpls", "n4m.transform.baseline.airpls", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_baselines_airpls, 7, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_airpls, nullptr},
     {"preprocessing.baselines.arpls", "n4m.transform.baseline.arpls", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_baselines_arpls, 3, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_arpls, nullptr},
