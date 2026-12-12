@@ -47,11 +47,11 @@ Removing slowly varying positive backgrounds without fitting a global polynomial
 
 ### Limits and validation
 
-The Liland et al. fixed-width variant works in floating point with separately configurable morphology and smoothing radii. In the 1996 Pascal FitBack listing, SetWidth derives the half-width from channel energy and a detector peak-width model. FitBack uses that width for all three passes, restricts all windows to channels inside the spectrum, divides the smoothing sum by the number of available channels and rounds the background to integer counts. The native default uses the same endpoint rule. Wide features can enter the envelope.
+The native fixed-width variant works in floating point with separately configurable morphology and smoothing radii. In the 1996 Pascal FitBack listing, SetWidth derives the half-width from channel energy and a detector peak-width model. FitBack uses that width for all three passes, restricts all windows to channels inside the spectrum, divides the smoothing sum by the number of available channels and rounds the background to integer counts. Select `profile='kneen_1996'` for variable radii across all three passes. The energy formula uses one-based channels and clips negative radii to zero. `channel_half_widths` accepts one nonnegative radius per channel. Set `round_background=False` to return the floating-point correction.
 
 ### Implementation
 
-`n4m.roles.RollingBall` accepts `edge_mode='linear_extrapolate'` to match primary pybaselines 1.2.1: extrapolate the opened envelope before smoothing. Thirteen cases compare all channels (max absolute 2.67e-15 at atol 1e-12 + rtol 1e-10). The default truncates the averaging window. See the discrepancy register and `benchmarks/cross_binding/model_references/rolling_ball.py`.
+Primary R `baseline::baseline.rollingBall` 1.3-7 uses distinct running-window rules. All 12 CLI and all 10 strict in-n4a comparisons exceed the budget. Maximum absolute differences are 2.30 and 2.45, respectively. Secondary pybaselines 1.2.1 agrees with `edge_mode='linear_extrapolate'` over all channels in 13 CLI and 10 strict in-n4a cases (max absolute 2.67e-15 at atol 1e-12 + rtol 1e-10). The published Pascal listing is a pending CLI secondary. Its in-n4a cell is not applicable. See the discrepancy register and `benchmarks/cross_binding/model_references/rolling_ball.py`.
 
 The ABI-2 implementation is the `n4m_transform_rolling_ball_*` lifecycle in libn4m.
 

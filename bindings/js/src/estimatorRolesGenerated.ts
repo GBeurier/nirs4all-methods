@@ -4502,6 +4502,8 @@ export interface SparsePLSDAParams {
     n_components?: number;
     /** Default 0.05. */
     sparsity_lambda?: number;
+    /** Default "simpls". */
+    select?: "simpls" | "pls2";
 }
 
 /** Native `models.sparse.sparse_pls_da` (classifier). Required fit inputs: labels. */
@@ -4510,6 +4512,7 @@ export class SparsePLSDA extends NativeEstimator implements Classifier {
     readonly paramTypes = {
         n_components: "int",
         sparsity_lambda: "double",
+        select: "enum",
     } as const;
     protected readonly labelTarget = true;
 
@@ -4646,6 +4649,10 @@ export interface RecursivePLSParams {
     n_components?: number;
     /** Required. */
     window_size?: number;
+    /** Default true. */
+    scale_x?: boolean;
+    /** Default true. */
+    scale_y?: boolean;
 }
 
 /** Native `models.specialized.recursive` (transformer, regressor). */
@@ -4654,6 +4661,8 @@ export class RecursivePLS extends NativeEstimator implements Regressor, Transfor
     readonly paramTypes = {
         n_components: "int",
         window_size: "int",
+        scale_x: "bool",
+        scale_y: "bool",
     } as const;
 
     constructor(params: RecursivePLSParams = {}) {
@@ -4896,6 +4905,10 @@ export interface AirPLSParams {
     edge_fraction?: number;
     /** Default 0.05. */
     edge_weight?: number;
+    /** Default "authors_matlab". */
+    endpoint_mode?: "authors_matlab" | "authors_r";
+    /** Default 0. */
+    difference_order?: number;
 }
 
 /** Native `preprocessing.baselines.airpls` (transformer). */
@@ -4907,6 +4920,8 @@ export class AirPLS extends NativeEstimator implements Transformer {
         tol: "double",
         edge_fraction: "double",
         edge_weight: "double",
+        endpoint_mode: "enum",
+        difference_order: "int",
     } as const;
 
     constructor(params: AirPLSParams = {}) {
@@ -5165,6 +5180,12 @@ export interface RollingBallParams {
     smooth_half_window?: number;
     /** Default "truncate". */
     edge_mode?: "truncate" | "linear_extrapolate";
+    /** Default "fixed_width". */
+    profile?: "fixed_width" | "kneen_1996";
+    /** Default []. */
+    channel_half_widths?: number[];
+    /** Default true. */
+    round_background?: boolean;
 }
 
 /** Native `preprocessing.baselines.rolling_ball` (transformer). */
@@ -5174,6 +5195,9 @@ export class RollingBall extends NativeEstimator implements Transformer {
         half_window: "int",
         smooth_half_window: "int",
         edge_mode: "enum",
+        profile: "enum",
+        channel_half_widths: "int_array",
+        round_background: "bool",
     } as const;
 
     constructor(params: RollingBallParams = {}) {

@@ -3865,6 +3865,13 @@ class SparsePLSDA(NativeClassifier):
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
         "sparsity_lambda": "double",
+        "select": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "select": (
+            "simpls",
+            "pls2",
+        ),
     }
 
     def __init__(
@@ -3872,9 +3879,11 @@ class SparsePLSDA(NativeClassifier):
         *,
         n_components=2,
         sparsity_lambda=0.05,
+        select="simpls",
     ) -> None:
         self.n_components = n_components
         self.sparsity_lambda = sparsity_lambda
+        self.select = select
 
 
 class SparseSIMPLS(NativeRegressor):
@@ -3960,6 +3969,8 @@ class RecursivePLS(NativeRegressor, NativeTransformer):
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
         "window_size": "int",
+        "scale_x": "bool",
+        "scale_y": "bool",
     }
 
     def __init__(
@@ -3967,9 +3978,13 @@ class RecursivePLS(NativeRegressor, NativeTransformer):
         *,
         n_components=2,
         window_size=None,
+        scale_x=True,
+        scale_y=True,
     ) -> None:
         self.n_components = n_components
         self.window_size = window_size
+        self.scale_x = scale_x
+        self.scale_y = scale_y
 
 
 class NPLS(NativeRegressor):
@@ -4137,6 +4152,14 @@ class AirPLS(NativeTransformer):
         "tol": "double",
         "edge_fraction": "double",
         "edge_weight": "double",
+        "endpoint_mode": "enum",
+        "difference_order": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "endpoint_mode": (
+            "authors_matlab",
+            "authors_r",
+        ),
     }
 
     def __init__(
@@ -4147,12 +4170,16 @@ class AirPLS(NativeTransformer):
         tol=0.001,
         edge_fraction=0.1,
         edge_weight=0.05,
+        endpoint_mode="authors_matlab",
+        difference_order=0,
     ) -> None:
         self.lam = lam
         self.max_iter = max_iter
         self.tol = tol
         self.edge_fraction = edge_fraction
         self.edge_weight = edge_weight
+        self.endpoint_mode = endpoint_mode
+        self.difference_order = difference_order
 
 
 class ArPLS(NativeTransformer):
@@ -4361,11 +4388,18 @@ class RollingBall(NativeTransformer):
         "half_window": "int",
         "smooth_half_window": "int",
         "edge_mode": "enum",
+        "profile": "enum",
+        "channel_half_widths": "int_array",
+        "round_background": "bool",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "edge_mode": (
             "truncate",
             "linear_extrapolate",
+        ),
+        "profile": (
+            "fixed_width",
+            "kneen_1996",
         ),
     }
 
@@ -4375,10 +4409,16 @@ class RollingBall(NativeTransformer):
         half_window=20,
         smooth_half_window=0,
         edge_mode="truncate",
+        profile="fixed_width",
+        channel_half_widths=(),
+        round_background=True,
     ) -> None:
         self.half_window = half_window
         self.smooth_half_window = smooth_half_window
         self.edge_mode = edge_mode
+        self.profile = profile
+        self.channel_half_widths = channel_half_widths
+        self.round_background = round_background
 
 
 class ScoreAugmentedProjectionStandardization(NativeTransformer):

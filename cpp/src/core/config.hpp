@@ -69,6 +69,7 @@ class Config {
     // 0 (default) uses the Chun & Keles 2010 spls algorithm that matches
     // the R `spls` package.
     std::int32_t sparse_simpls_legacy{0};
+    bool sparse_pls_da_pls2{false};
 
     // RBF / polynomial kernel parameters consumed by the kernel-algorithm
     // PLS solver when kernel_type != N4M_KERNEL_LINEAR.

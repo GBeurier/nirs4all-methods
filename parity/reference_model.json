@@ -167,7 +167,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -185,7 +186,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -203,7 +205,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -221,7 +224,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -239,7 +243,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -257,7 +262,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -275,7 +281,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -293,7 +300,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -311,7 +319,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -329,7 +338,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -348,7 +358,11 @@
      "status": "known-divergence",
      "draws": "injection-required",
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "divergence": "The SDK skips the first nearest neighbour by position, can query a separately fitted pool and returns only mixed X."
+     "divergence": "The SDK skips the first nearest neighbour by position, can query a separately fitted pool and returns only mixed X.",
+     "implementation_kind": "internal-sdk",
+     "register_ids": [
+      "sdk-augmentation-mixup-local-mixup"
+     ]
     }
    ],
    "no_reference": "No published implementation verified."
@@ -386,7 +400,11 @@
      "status": "known-divergence",
      "draws": "injection-required",
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "divergence": "The SDK transform accepts X and returns mixed spectra without targets or parent records."
+     "divergence": "The SDK transform accepts X and returns mixed spectra without targets or parent records.",
+     "implementation_kind": "internal-sdk",
+     "register_ids": [
+      "sdk-augmentation-mixup-mixup"
+     ]
     }
    ]
   },
@@ -404,7 +422,8 @@
      "status": "equivalent-on-domain",
      "draws": "injection-required",
      "note": "The 1.7.0 runtime class is source-identical to the pinned 1.6.1 GaussianAdditiveNoise class tested by qualify_draws_published.py.",
-     "domain": "Sample scope without smoothing and shared standard-normal draw record."
+     "domain": "Sample scope without smoothing and shared standard-normal draw record.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified for per-row standard-deviation-scaled Gaussian noise with this profile."
@@ -422,7 +441,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -453,7 +473,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -471,7 +492,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -489,7 +511,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -507,7 +530,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -525,7 +549,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -543,7 +568,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -561,7 +587,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -579,7 +606,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -597,7 +625,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -616,7 +645,11 @@
      "status": "known-divergence",
      "draws": "injection-required",
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "divergence": "The SDK shares the half-word cache across successive Generator.integers calls. An odd-sized block can shift the following block despite identical PCG64 seed and bounds."
+     "divergence": "The SDK shares the half-word cache across successive Generator.integers calls. An odd-sized block can shift the following block despite identical PCG64 seed and bounds.",
+     "implementation_kind": "internal-sdk",
+     "register_ids": [
+      "sdk-augmentation-spectral-band-mask"
+     ]
     }
    ],
    "no_reference": "No published implementation verified."
@@ -635,7 +668,11 @@
      "status": "known-divergence",
      "draws": "injection-required",
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "divergence": "The SDK shares the half-word cache across successive Generator.integers calls. An odd-sized block can shift the following block despite identical PCG64 seed and bounds."
+     "divergence": "The SDK shares the half-word cache across successive Generator.integers calls. An odd-sized block can shift the following block despite identical PCG64 seed and bounds.",
+     "implementation_kind": "internal-sdk",
+     "register_ids": [
+      "sdk-augmentation-spectral-band-perturb"
+     ]
     }
    ],
    "no_reference": "No published implementation verified."
@@ -653,7 +690,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -671,7 +709,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -690,7 +729,11 @@
      "status": "known-divergence",
      "draws": "injection-required",
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "divergence": "The SDK shares the half-word cache across successive Generator.integers calls. An odd-sized block can shift the following block despite identical PCG64 seed and bounds."
+     "divergence": "The SDK shares the half-word cache across successive Generator.integers calls. An odd-sized block can shift the following block despite identical PCG64 seed and bounds.",
+     "implementation_kind": "internal-sdk",
+     "register_ids": [
+      "sdk-augmentation-spectral-local-clip"
+     ]
     }
    ],
    "no_reference": "No published implementation verified."
@@ -709,7 +752,11 @@
      "status": "known-divergence",
      "draws": "injection-required",
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "divergence": "The SDK uses cubic interpolation when more than three control points are supplied."
+     "divergence": "The SDK uses cubic interpolation when more than three control points are supplied.",
+     "implementation_kind": "internal-sdk",
+     "register_ids": [
+      "sdk-augmentation-spectral-magnitude-warp"
+     ]
     }
    ],
    "no_reference": "No published implementation verified."
@@ -727,7 +774,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -746,7 +794,11 @@
      "status": "known-divergence",
      "draws": "injection-required",
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "divergence": "The SDK calls SciPy splrep without a fallback and may raise when no cubic fit is possible."
+     "divergence": "The SDK calls SciPy splrep without a fallback and may raise when no cubic fit is possible.",
+     "implementation_kind": "internal-sdk",
+     "register_ids": [
+      "sdk-augmentation-splines-spline-curve-simplification"
+     ]
     }
    ],
    "no_reference": "No published implementation verified."
@@ -777,7 +829,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -796,7 +849,11 @@
      "status": "known-divergence",
      "draws": "injection-required",
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "divergence": "The SDK calls SciPy splrep without a fallback and may raise when no cubic fit is possible."
+     "divergence": "The SDK calls SciPy splrep without a fallback and may raise when no cubic fit is possible.",
+     "implementation_kind": "internal-sdk",
+     "register_ids": [
+      "sdk-augmentation-splines-spline-x-simplification"
+     ]
     }
    ],
    "no_reference": "No published implementation verified."
@@ -814,7 +871,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -833,7 +891,11 @@
      "status": "known-divergence",
      "draws": "injection-required",
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "divergence": "The SDK interpolates its displacement field with a cubic spline when more than three points are supplied."
+     "divergence": "The SDK interpolates its displacement field with a cubic spline when more than three points are supplied.",
+     "implementation_kind": "internal-sdk",
+     "register_ids": [
+      "sdk-augmentation-wavelength-local-warp"
+     ]
     }
    ],
    "no_reference": "No published implementation verified."
@@ -851,7 +913,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -869,7 +932,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -914,18 +978,6 @@
     ]
    },
    "secondaries": [
-    {
-     "id": "python-numpy-sort-and-monotone-cumulative-adjustment",
-     "language": "Python",
-     "implementation": "NumPy sort and monotone cumulative adjustment",
-     "match": [
-      "NumPy sort and monotone cumulative adjustment"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent",
-     "draws": "deterministic",
-     "note": "Former primary: an independent restatement kept as an analytic control."
-    },
     {
      "id": "python-statsmodels-multipletests-fdr-bh",
      "language": "Python",
@@ -984,20 +1036,7 @@
      "shap.LinearExplainer"
     ]
    },
-   "secondaries": [
-    {
-     "id": "python-independent-affine-contributions-from-background-colu",
-     "language": "Python",
-     "implementation": "Independent affine contributions from background column means",
-     "match": [
-      "Independent affine contributions from background column means"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent",
-     "draws": "deterministic",
-     "note": "Former primary: an independent restatement kept as an analytic control. Measured against shap.LinearExplainer, see the primary."
-    }
-   ]
+   "secondaries": []
   },
   "diagnostics.explain.model_agnostic": {
    "stochastic": false,
@@ -1107,18 +1146,6 @@
    },
    "secondaries": [
     {
-     "id": "python-numpy-sort-and-monotone-cumulative-adjustment",
-     "language": "Python",
-     "implementation": "NumPy sort and monotone cumulative adjustment",
-     "match": [
-      "NumPy sort and monotone cumulative adjustment"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent",
-     "draws": "deterministic",
-     "note": "Former primary: an independent restatement kept as an analytic control."
-    },
-    {
      "id": "python-statsmodels-multipletests-holm",
      "language": "Python",
      "implementation": "statsmodels.stats.multitest.multipletests(method='holm')",
@@ -1213,20 +1240,7 @@
      "vegan::adonis2"
     ]
    },
-   "secondaries": [
-    {
-     "id": "python-numpy-least-squares-and-pcg64-permutations",
-     "language": "Python",
-     "implementation": "NumPy least squares and PCG64 permutations",
-     "match": [
-      "NumPy least squares and PCG64 permutations"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent",
-     "draws": "shared-draws",
-     "note": "Former primary: an independent restatement on the same seeded PCG64 permutations, kept as an analytic control."
-    }
-   ]
+   "secondaries": []
   },
   "diagnostics.permdisp": {
    "stochastic": true,
@@ -1332,9 +1346,17 @@
       "yardstick::rpd_vec"
      ],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "divergence": "Divides sample SD by RMSE. The extended rpd_rmse output matches finite unweighted pairs."
+     "native_compatibility": {
+      "conventions": "extended",
+      "output": "rpd_rmse"
+     },
+     "note": "yardstick matches the named extended output at the equivalence budget.",
+     "domain": "Finite, unweighted pairs with a defined denominator.",
+     "register_ids": [
+      "rpd-yardstick-rmse"
+     ]
     },
     {
      "id": "r-chillr-rpd",
@@ -1345,9 +1367,17 @@
       "chillR::RPD"
      ],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "divergence": "Divides sample SD by RMSEP. The extended rpd_rmse output matches finite unweighted pairs."
+     "native_compatibility": {
+      "conventions": "extended",
+      "output": "rpd_rmse"
+     },
+     "note": "chillR matches the named extended output at the equivalence budget.",
+     "domain": "Finite, unweighted pairs with a defined denominator.",
+     "register_ids": [
+      "rpd-chillr-rmsep"
+     ]
     },
     {
      "id": "r-rchemo-rpd",
@@ -1358,9 +1388,17 @@
       "rchemo::rpd"
      ],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "divergence": "Divides population SD by RMSEP. The extended rpd_rmse_population output matches finite unweighted pairs."
+     "native_compatibility": {
+      "conventions": "extended",
+      "output": "rpd_rmse_population"
+     },
+     "note": "rchemo matches the named extended output at the equivalence budget.",
+     "domain": "Finite, unweighted pairs with a defined denominator.",
+     "register_ids": [
+      "rpd-rchemo-population"
+     ]
     },
     {
      "id": "r-mdatools-regres",
@@ -1371,9 +1409,17 @@
       "mdatools::regres"
      ],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "divergence": "Divides sample SD by population SEP. The extended rpd_sep_population output matches finite unweighted pairs."
+     "native_compatibility": {
+      "conventions": "extended",
+      "output": "rpd_sep_population"
+     },
+     "note": "mdatools matches the named extended output at the equivalence budget.",
+     "domain": "Finite, unweighted pairs with a defined denominator.",
+     "register_ids": [
+      "rpd-mdatools-population-sep"
+     ]
     },
     {
      "id": "r-caret-postresample",
@@ -1384,9 +1430,17 @@
       "caret::postResample"
      ],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "divergence": "Rsquared is squared Pearson correlation. The extended r2_correlation output matches finite unweighted pairs."
+     "native_compatibility": {
+      "conventions": "extended",
+      "output": "r2_correlation"
+     },
+     "note": "caret matches the named extended output at the equivalence budget.",
+     "domain": "Finite, unweighted pairs with a defined denominator.",
+     "register_ids": [
+      "r2-caret-postresample"
+     ]
     },
     {
      "id": "r-valmetrics-rpd",
@@ -1397,10 +1451,17 @@
       "valmetrics::rpd"
      ],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "divergence": "Divides sample SD by RMSE. The extended rpd_rmse output matches finite unweighted pairs.",
-     "note": "Compatibility max abs 8.9e-16 on finite biased pairs. benchmarks/cross_binding/tests/test_conventions_published.py::test_regression_metrics_published_conventions"
+     "note": "valmetrics matches the named extended output at the equivalence budget.",
+     "native_compatibility": {
+      "conventions": "extended",
+      "output": "rpd_rmse"
+     },
+     "domain": "Finite, unweighted pairs with a defined denominator.",
+     "register_ids": [
+      "rpd-valmetrics-rmse"
+     ]
     },
     {
      "id": "r-modelskill-rpd",
@@ -1411,10 +1472,17 @@
       "modelskill::rpd"
      ],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "divergence": "Divides sample SD by RMSE. The extended rpd_rmse output matches finite unweighted pairs.",
-     "note": "RPD compatibility max abs 8.9e-16. Sample SEP max abs 3.2e-15 on finite biased pairs. benchmarks/cross_binding/tests/test_conventions_published.py::test_regression_metrics_published_conventions"
+     "note": "modelskill matches the named extended output at the equivalence budget.",
+     "native_compatibility": {
+      "conventions": "extended",
+      "output": "rpd_rmse"
+     },
+     "domain": "Finite, unweighted pairs with a defined denominator.",
+     "register_ids": [
+      "rpd-modelskill-rmse"
+     ]
     }
    ]
   },
@@ -1516,8 +1584,11 @@
      "evidence": "registry",
      "status": "known-divergence",
      "draws": "deterministic",
-     "divergence": "lme4 locates the REML optimum numerically (bobyqa, flat criterion), so its variance components stop 6e-10 relative from the optimum that the native method and the closed-form balanced REML give to 5e-16, while the log-likelihood agrees to 1e-15.",
-     "note": "lme4 2.0.1, lmer(x ~ 1 + (1 | group), REML = TRUE), bobyqa rhoend 1e-12; balanced 8 x 5 and unbalanced 10 groups: between up to 6.0e-10, within 1.3e-10, ICC 2.4e-10 relative. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+     "divergence": "lmer optimizes the profiled REML objective numerically with the selected bobyqa settings.",
+     "note": "lme4 2.0.1, lmer(x ~ 1 + (1 | group), REML = TRUE), bobyqa rhoend 1e-12; balanced 8 x 5 and unbalanced 10 groups: between up to 6.0e-10, within 1.3e-10, ICC 2.4e-10 relative. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10).",
+     "register_ids": [
+      "variance-components-lme4-optimizer"
+     ]
     }
    ]
   },
@@ -1602,7 +1673,18 @@
      "status": "equivalent-on-domain",
      "domain": "Nonsingular multivariate effective features with sklearn_1_9 and the final package raw support injected before correction.",
      "note": "The package uses ceiling support, strict reweighting, population refit scatter and two normal-consistency factors. benchmarks/cross_binding/tests/test_mcd_profiles.py",
-     "draws": "injection-required"
+     "draws": "injection-required",
+     "native_compatibility": {
+      "mcd_profile": "sklearn_1_9",
+      "draws": "final raw support"
+     },
+     "register_ids": [
+      "mcd-sklearn-raw-consistency",
+      "mcd-sklearn-refit-consistency",
+      "mcd-sklearn-refit-divisor",
+      "mcd-sklearn-strict-cutoff",
+      "mcd-sklearn-search-schedule"
+     ]
     },
     {
      "id": "python-sklearn-x-outlier",
@@ -1616,18 +1698,6 @@
      "status": "equivalent-on-domain",
      "domain": "Identical tree partitions for Isolation Forest; transductive duplicate training rows for LOF.",
      "draws": "shared-draws"
-    },
-    {
-     "id": "python-numpy-empirical-covariance-and-svd",
-     "language": "Python",
-     "implementation": "NumPy empirical covariance and SVD",
-     "match": [
-      "NumPy empirical covariance and SVD"
-     ],
-     "evidence": "registry",
-     "status": "equivalent-on-domain",
-     "domain": "Classical Mahalanobis and PCA mask profiles; threshold away from ridge-sensitive ties.",
-     "draws": "deterministic"
     }
    ]
   },
@@ -1675,8 +1745,11 @@
      "evidence": "registry",
      "status": "known-divergence",
      "draws": "deterministic",
-     "divergence": "Compared with the lme4 primary on the same crossed and nested ML/REML designs, MixedLM with L-BFGS differs by up to 6.90e-4 in variance components and 7.67e-7 in log likelihood.",
-     "note": "Measured by running the former stock statsmodels adapter (parity/generate_mixed_effects_reference.py before 051b12e0a) with statsmodels 0.15.0. See docs/parity/mixed_effects_optimizer.md."
+     "divergence": "MixedLM optimizes its square-root parameterization with L-BFGS; the adapter reconstructs GLS outputs at the returned components.",
+     "note": "Measured by running the former stock statsmodels adapter (parity/generate_mixed_effects_reference.py before 051b12e0a) with statsmodels 0.15.0. See docs/parity/mixed_effects_optimizer.md.",
+     "register_ids": [
+      "mixed-effects-statsmodels-optimizer"
+     ]
     },
     {
      "id": "r-lme4-lmer-single-intercept",
@@ -1687,8 +1760,11 @@
      "evidence": "registry",
      "status": "known-divergence",
      "draws": "deterministic",
-     "divergence": "The one-intercept R vcov profile uses a different convergence configuration. The variance components differ from native by 8e-8 relative (REML) and 6e-8 (ML) on the unbalanced design.",
-     "note": "55 rows in 10 groups, bobyqa with rhoend 1e-12 and maxfun 1e7, measured by benchmarks/cross_binding/model_references."
+     "divergence": "The one-intercept comparison uses lmer with its separate convergence configuration and reports vcov on that fit.",
+     "note": "55 rows in 10 groups, bobyqa with rhoend 1e-12 and maxfun 1e7, measured by benchmarks/cross_binding/model_references.",
+     "register_ids": [
+      "mixed-effects-lme4-single-intercept"
+     ]
     }
    ],
    "justified_warnings": [
@@ -1872,8 +1948,11 @@
      "evidence": "registry",
      "status": "known-divergence",
      "draws": "deterministic",
-     "divergence": "glmboost(family=Gaussian(), center=TRUE) boosts one predictor per step, the native boosts a PLS regression of the residuals: held-out predictions differ by 0.41 to 0.73 (absolute) on 50 x 14 fixtures at mstop = n_estimators and nu = learning_rate.",
-     "note": "Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+     "divergence": "Gaussian glmboost selects one predictor per step and updates that predictor's contribution.",
+     "note": "Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10).",
+     "register_ids": [
+      "boosting-pls-mboost-weak-learner"
+     ]
     }
    ]
   },
@@ -1969,18 +2048,6 @@
    },
    "secondaries": [
     {
-     "id": "python-numpy-reference-equalblockmbpls",
-     "language": "Python",
-     "implementation": "numpy_reference.EqualBlockMBPLS",
-     "match": [
-      "numpy_reference.EqualBlockMBPLS"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent",
-     "draws": "deterministic",
-     "note": "Former primary, composed from NumPy primitives: the anchored campaign compared it with the SDK results, all within the budget."
-    },
-    {
      "id": "r-multiblock-mbpls-covariance",
      "language": "R",
      "implementation": "multiblock::mbpls (covariance)",
@@ -1989,8 +2056,11 @@
      ],
      "evidence": "campaign",
      "status": "known-divergence",
-     "divergence": "The stock multiblock covariance fit uses a different block weighting definition.",
-     "draws": "deterministic"
+     "divergence": "The historical covariance adapter uses a distinct multiblock weighting and score map. The package's sqrtnvar calibration-centered profile is already primary.",
+     "draws": "deterministic",
+     "register_ids": [
+      "mbpls-multiblock-covariance-scaling"
+     ]
     },
     {
      "id": "python-mbpls",
@@ -2010,8 +2080,11 @@
      "evidence": "registry",
      "status": "known-divergence",
      "draws": "deterministic",
-     "divergence": "ade4::mbpls(option='uniform') divides every block by the root of its own inertia, the native by the root of its width: they differ whenever the block inertias differ (0.06 to 0.53 on three unscaled 8-column blocks) and agree only for standardized equal-width blocks.",
-     "note": "Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+     "divergence": "The uniform option divides each block by the root of its inertia and uses its covariance block formulation.",
+     "note": "Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10).",
+     "register_ids": [
+      "mbpls-ade4-uniform-inertia"
+     ]
     },
     {
      "id": "r-mbanalysis",
@@ -2092,20 +2165,7 @@
     "draws": "deterministic",
     "provenance": "R OmicsPLS 2.1.0 (Bouhaddani et al. 2018), joint-SVD O2PLS on uncentred blocks"
    },
-   "secondaries": [
-    {
-     "id": "python-numpy-reference-o2pls",
-     "language": "Python",
-     "implementation": "numpy_reference.O2PLS",
-     "match": [
-      "numpy_reference.O2PLS"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent",
-     "draws": "deterministic",
-     "note": "Former primary. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
-    }
-   ]
+   "secondaries": []
   },
   "models.multiblock.on_pls": {
    "stochastic": false,
@@ -2143,20 +2203,6 @@
      "note": "The PLS2 candidate weight (dominant left singular vector of X_b'R), weight_rule = pls2: 6 cells with two and three centred responses within 3.6e-15. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
     },
     {
-     "id": "python-numpy-reference-rosa",
-     "language": "Python",
-     "implementation": "numpy_reference.ROSA",
-     "match": [
-      "numpy_reference.ROSA"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent-on-domain",
-     "draws": "deterministic",
-     "domain": "One response, where the canonical and PLS2 weight rules coincide (registry qualification designs).",
-     "divergence": "For several responses the control implements the PLS2 rule, which is weight_rule = pls2, not the default canonical rule.",
-     "note": "Former primary: an independent restatement that centres each response by its own mean."
-    },
-    {
      "id": "r-multiblock-rosa-cycled-means",
      "language": "R",
      "implementation": "multiblock::rosa with stock response centering",
@@ -2164,7 +2210,10 @@
      "evidence": "campaign",
      "status": "known-divergence",
      "draws": "deterministic",
-     "divergence": "For multiple responses with distinct offsets, stock rosa.fit cycles column means across rows; see rosa-multiblock-response-mean-recycling."
+     "divergence": "For multiple responses with distinct offsets, stock rosa.fit cycles column means across rows; see rosa-multiblock-response-mean-recycling.",
+     "register_ids": [
+      "rosa-multiblock-response-mean-recycling"
+     ]
     }
    ]
   },
@@ -2202,7 +2251,10 @@
      "evidence": "campaign",
      "status": "known-divergence",
      "draws": "deterministic",
-     "divergence": "multiblock 0.8.10 predict.sopls fails to reproduce its fitted model on the calibration rows. See sopls-multiblock-predict-calibration in parity/discrepancy_register.json."
+     "divergence": "multiblock 0.8.10 predict.sopls fails to reproduce its fitted model on the calibration rows. See sopls-multiblock-predict-calibration in parity/discrepancy_register.json.",
+     "register_ids": [
+      "sopls-multiblock-predict-calibration"
+     ]
     }
    ]
   },
@@ -2287,10 +2339,16 @@
       "bigPLSR::pls_fit(algorithm=\"rkhs\", backend=\"arma\")"
      ],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "divergence": "Keeps the centered Gram fixed and deflates only responses. The response_only compatibility profile reproduces the tested dense fits.",
-     "note": "Six held-out cells are within budget with deflation=response_only. benchmarks/cross_binding/tests/test_conventions_published.py::test_rosipal_trejo_against_published_packages."
+     "note": "All six dense arma regressions pass with the explicit compatibility profile.",
+     "native_compatibility": {
+      "deflation": "response_only"
+     },
+     "domain": "Dense R arma backend, matched kernel, centering and component count.",
+     "register_ids": [
+      "kernel-pls-bigplsr-response-deflation"
+     ]
     }
    ]
   },
@@ -2549,22 +2607,15 @@
      "implementation": "spls::spls (select = 'pls2', fit = 'simpls')",
      "match": [],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "equivalent",
      "draws": "deterministic",
-     "divergence": "spls::spls defaults to select = 'pls2', which deflates the response instead of X: the decision scores agree with one component (3 cells, 1.4e-14) and differ by 0.13 to 0.49 for two or three components. The native has no pls2 option.",
-     "note": "The same sparse PLS regression on the one-hot response coded by the caller (two classes: the second level). Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
-    },
-    {
-     "id": "python-numpy-chun-keles-sparse-simpls-and-class-argmax",
-     "language": "Python",
-     "implementation": "NumPy Chun–Keles sparse SIMPLS and class argmax",
-     "match": [
-      "NumPy Chun–Keles sparse SIMPLS and class argmax"
+     "note": "All nine matched decision-score cells pass at the equivalence budget. Max absolute 5.16e-14.",
+     "register_ids": [
+      "spls-sparse-da-pls2"
      ],
-     "evidence": "campaign",
-     "status": "known-divergence",
-     "draws": "deterministic",
-     "divergence": "Former primary: an in-repository control of the select = 'pls2' rule; equal to the native for one component only."
+     "native_compatibility": {
+      "select": "pls2"
+     }
     }
    ]
   },
@@ -2634,9 +2685,18 @@
       "pls::plsr"
      ],
      "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "The stock PLS fit uses the full calibration partition instead of the recursive update schedule.",
-     "draws": "deterministic"
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "register_ids": [
+      "recursive-pls-full-calibration"
+     ],
+     "native_compatibility": {
+      "window_size": "number of calibration rows",
+      "scale_x": false,
+      "scale_y": false
+     },
+     "note": "Matched batch SIMPLS predictions on the full retained window. Shorter windows still differ in their training data.",
+     "domain": "Centered, unscaled batch SIMPLS on the full calibration partition."
     }
    ]
   },
@@ -2652,18 +2712,6 @@
    },
    "secondaries": [
     {
-     "id": "python-numpy-reference-npls",
-     "language": "Python",
-     "implementation": "numpy_reference.NPLS",
-     "match": [
-      "numpy_reference.NPLS"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent",
-     "draws": "deterministic",
-     "note": "Former primary. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
-    },
-    {
      "id": "python-tensorly",
      "language": "Python",
      "implementation": "tensorly",
@@ -2671,8 +2719,11 @@
      "evidence": "registry",
      "status": "known-divergence",
      "draws": "deterministic",
-     "divergence": "TensorLy PARAFAC ignores the response and regresses it on the sample factors afterwards, the N-PLS components are supervised: held-out predictions differ by 0.003 to 2.8 (absolute) on 40 x 6 x 5 fixtures.",
-     "note": "Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+     "divergence": "TensorLy PARAFAC decomposes the predictor tensor without targets. The comparison then fits least squares on its sample factors.",
+     "note": "Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10).",
+     "register_ids": [
+      "npls-tensorly-unsupervised-factors"
+     ]
     }
    ]
   },
@@ -2720,20 +2771,7 @@
     "draws": "deterministic",
     "provenance": "WarpingTB cow.m 2007-08-21 (University of Copenhagen, pinned SHA-256 3b3778c1) under GNU Octave 10.3.0: Seg = interval_size + 1 points (boundaries shared), Slack = max_shift, Options [0 1 0 0 0]. Measured on Gaussian-peak spectra (n 50-200, interval_size 7-40, slack 1-8; 9 layouts x 3 rows) and on unstructured normal/Laplace rows (n 47-115): max abs difference 3.6e-15, worst budget ratio 1.3e-4. A segment longer than the spectrum or interval_size <= max_shift + 2 is refused by both. Before Methods 1.7.0 the native used disjoint segments with independent ends and a global-shift fallback (max abs difference 0.26)."
    },
-   "secondaries": [
-    {
-     "id": "python-numpy-exhaustive-layouts-cow",
-     "language": "Python",
-     "implementation": "NumPy exhaustive layouts (COW)",
-     "match": [
-      "NumPy exhaustive layouts (COW)"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent",
-     "draws": "deterministic",
-     "note": "Every admissible cow.m warping (shared boundaries, boundary i within slack*min(i, N-i), segment lengths L +/- slack) enumerated with NumPy linear interpolation and Pearson correlation, unique maximum required; agrees with the native within 5e-15 on 13- to 17-channel random rows (Methods 1.7.0)."
-    }
-   ]
+   "secondaries": []
   },
   "preprocessing.alignment.dtw_align": {
    "stochastic": false,
@@ -2745,20 +2783,7 @@
     "draws": "deterministic",
     "provenance": "R dtw 1.23-3 (Giorgino 2009), unit step pattern symmetric1; each reference index takes the mean of the row values the warping path maps to it (the Methods warp application). Measured on random rows of width 5, 6 and 30 and on smooth shifted spectra: max abs difference 2.2e-16."
    },
-   "secondaries": [
-    {
-     "id": "python-numpy-exhaustive-monotone-paths-dtw",
-     "language": "Python",
-     "implementation": "NumPy exhaustive monotone paths (DTW)",
-     "match": [
-      "NumPy exhaustive monotone paths (DTW)"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent",
-     "draws": "deterministic",
-     "note": "Former primary: exhaustive monotone paths on small widths."
-    }
-   ]
+   "secondaries": []
   },
   "preprocessing.alignment.icoshift_align": {
    "stochastic": false,
@@ -2772,19 +2797,6 @@
    },
    "secondaries": [
     {
-     "id": "python-scipy-signal-correlate-icoshift-3-0-interval-rule",
-     "language": "Python",
-     "implementation": "scipy.signal.correlate (icoshift 3.0 interval rule)",
-     "match": [
-      "scipy.signal.correlate (icoshift 3.0 interval rule)",
-      "scipy.signal.correlate"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent",
-     "draws": "deterministic",
-     "note": "Campaign composition: full cross-correlation of the raw interval with the reference interval, first maximum over shifts -max_shift..max_shift, previous-point filling; identical to the native on 24, 50 and 220 channels (Methods 1.7.0). The former rule (mean-centred, edge-padded) is the pre-1.7.0 native."
-    },
-    {
      "id": "python-pyicoshift",
      "language": "Python",
      "implementation": "pyicoshift.Icoshift",
@@ -2793,7 +2805,10 @@
      "status": "known-divergence",
      "draws": "deterministic",
      "note": "pyicoshift 0.0.3, end-exclusive explicit intervals, max_shift integer (manual), fill_mode 'adjacent', target = reference.",
-     "divergence": "pyicoshift reproduces the authors' shifts on the full-length campaign intervals but leaves a shorter last interval unshifted and selects other shifts on smooth random-walk spectra (max abs difference 2.5 to 7.1 against the authors' code and the native)."
+     "divergence": "pyicoshift leaves the short trailing interval unshifted and selects different lags on smooth random-walk spectra.",
+     "register_ids": [
+      "icoshift-pyicoshift-tail-and-shifts"
+     ]
     }
    ]
   },
@@ -2844,10 +2859,18 @@
      "implementation": "authors' airPLS.R (airPLS 3.0.0)",
      "match": [],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "note": "airPLS 3.0.0, github.com/zmzhang/airPLS_R commit 9f91b923, differences 2, itermax = max_iter + 1.",
-     "divergence": "The authors' R code has no edge-weight arguments and always sets w[1] = w[m] = exp(i max(d-) / |sum(d-)|), a rule neither airPLS.m nor the paper uses (max abs difference 0.01 on the smooth campaign scenario)."
+     "note": "All three first-order cells at lam=10 and all three second-order cells at lam=1 pass. A second-order lam=10 stress cell exceeds budget.",
+     "register_ids": [
+      "airpls-authors-r-endpoint-weights"
+     ],
+     "native_compatibility": {
+      "endpoint_mode": "authors_r",
+      "difference_order": "0 for auto (R default order 1), or 1 or 2",
+      "max_iter": "itermax - 1"
+     },
+     "domain": "First- and second-order penalties on the tested converging, well-conditioned spectra with matched iteration limit and tolerance."
     }
    ],
    "justified_warnings": [
@@ -2934,8 +2957,11 @@
      ],
      "evidence": "campaign",
      "status": "known-divergence",
-     "divergence": "pybaselines' SciPy sparse normal-equation solve amplifies rounding on uniform spectra; elsewhere agreement was only measured within atol 5e-7 and rtol 1e-6, not at the equivalence budget.",
-     "draws": "deterministic"
+     "divergence": "The SciPy sparse normal-equation solve amplifies rounding on high-amplitude uniform spectra. Package defaults also use distinct frequency and stopping options.",
+     "draws": "deterministic",
+     "register_ids": [
+      "beads-pybaselines-sparse-rounding"
+     ]
     }
    ],
    "justified_warnings": [
@@ -3042,15 +3068,53 @@
   "preprocessing.baselines.rolling_ball": {
    "stochastic": false,
    "primary": {
-    "id": "python-pybaselines-baseline-rolling-ball",
-    "language": "Python",
-    "implementation": "pybaselines.Baseline.rolling_ball (linear extrapolation)",
+    "id": "r-baseline-rolling-ball",
+    "language": "R",
+    "implementation": "baseline::baseline.rollingBall",
+    "version": "1.3-7",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "Fixed positive morphology half-window and explicit nonnegative smoothing half-window. For smoothing, compare the native linear_extrapolate edge mode across all channels.",
-    "provenance": "pybaselines 1.2.1, with its documented default linear extrapolation of the opened baseline. Thirteen full-spectrum cells within the budget, maximum absolute 2.67e-15."
+    "provenance": "CRAN baseline 1.3-7 called directly. The fixed-width native default exceeds budget in all 12 CLI comparisons and all 10 strict DAG-ML callback comparisons. The discrepancy register records the running-window differences."
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-pybaselines-baseline-rolling-ball",
+     "language": "Python",
+     "implementation": "pybaselines.Baseline.rolling_ball (linear extrapolation)",
+     "version": "1.2.1",
+     "match": [
+      "pybaselines.Baseline.rolling_ball"
+     ],
+     "evidence": "registry",
+     "status": "equivalent",
+     "native_compatibility": {
+      "edge_mode": "linear_extrapolate"
+     },
+     "note": "Thirteen CLI cells and ten strict in-n4a callback cells within budget. Maximum absolute differences 2.67e-15 and 1.78e-15, respectively.",
+     "draws": "deterministic",
+     "register_ids": [
+      "rolling-ball-pybaselines-extrapolate-edges"
+     ],
+     "modes": [
+      "cli",
+      "in-n4a"
+     ]
+    },
+    {
+     "id": "pascal-kneen-annegarn-fitback",
+     "language": "Pascal",
+     "version": "1996",
+     "implementation": "Kneen and Annegarn FitBack / SetWidth (p. 211)",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "deterministic",
+     "modes": [
+      "cli"
+     ],
+     "note": "Direct listing parity awaits a verifiable page image or transcription. In-n4a is not applicable because there is no Pascal SDK."
+    }
+   ]
   },
   "preprocessing.baselines.saps": {
    "stochastic": false,
@@ -3681,9 +3745,15 @@
       "astropy.units dimensionless to dex"
      ],
      "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "Stock Astropy Dex uses unfloored transmittance.",
-     "draws": "deterministic"
+     "status": "equivalent",
+     "draws": "deterministic",
+     "native_compatibility": {
+      "epsilon": 0.0
+     },
+     "note": "Explicit zero disables flooring and preserves matching NaN for negative T and +Inf for zero T. Astropy 7.2.0 fraction and percent finite outputs match exactly on the S10 stress inputs.",
+     "register_ids": [
+      "absorbance-astropy-unfloored-dex"
+     ]
     }
    ]
   },
@@ -3868,8 +3938,11 @@
      ],
      "evidence": "campaign",
      "status": "known-divergence",
-     "divergence": "mdatools ipls(method = 'backward') chooses each model's component count with its own rule and returns the model before the first RMSECV increase, never the full model, whereas bipls.m scores every model at its first local RMSECV minimum and reports the whole elimination path, from which the lowest RMSECV, full model included, is selected.",
-     "draws": "deterministic"
+     "divergence": "mdatools selects components by its own criterion and starts the final minimum after the first deletion.",
+     "draws": "deterministic",
+     "register_ids": [
+      "bipls-mdatools-backward-path"
+     ]
     }
    ],
    "selection_outputs": [
@@ -3916,8 +3989,11 @@
      ],
      "evidence": "registry",
      "status": "known-divergence",
-     "divergence": "enpls.fs ranks variables by Monte Carlo ensemble importance; it has no CARS elimination schedule.",
-     "draws": "injection-required"
+     "divergence": "enpls.fs ranks variables from Monte Carlo ensemble importance and has no CARS removal path.",
+     "draws": "injection-required",
+     "register_ids": [
+      "cars-enpls-ensemble-importance"
+     ]
     },
     {
      "id": "r-carsalgo-fit",
@@ -3929,8 +4005,11 @@
      ],
      "evidence": "registry",
      "status": "known-divergence",
-     "divergence": "carsAlgo uses its own exponential feature budget and coefficient-weighted draws instead of the libPLS EDF schedule and adaptive reweighted sampling.",
-     "draws": "injection-required"
+     "divergence": "carsAlgo uses its own exponential feature budget and coefficient-weighted sampling.",
+     "draws": "injection-required",
+     "register_ids": [
+      "cars-carsalgo-path"
+     ]
     },
     {
      "id": "python-auswahl-cars",
@@ -3942,8 +4021,11 @@
      ],
      "evidence": "registry",
      "status": "known-divergence",
-     "divergence": "auswahl CARS uses its own sampling and fold design; it is not run.",
-     "draws": "injection-required"
+     "divergence": "auswahl implements a different sampling and CV design.",
+     "draws": "injection-required",
+     "register_ids": [
+      "auswahl-cars-procedure"
+     ]
     }
    ],
    "selection_outputs": [
@@ -3966,7 +4048,10 @@
      "status": "known-divergence",
      "draws": "shared-draws",
      "divergence": "The package runs a single MCUVE stage with unit-range noise, per-subset LOO component selection, a strict max(abs(noise reliability)) cutoff and a top-component fallback.",
-     "note": "The controlled one-member LOO check aligns A=1, recorded rows and noise, noise_scale=1 and threshold_mode=max_abs, with no cutoff ties or fallback. Real score and cutoff differences are within tolerance and selected indices agree in that case."
+     "note": "The controlled one-member LOO check aligns A=1, recorded rows and noise, noise_scale=1 and threshold_mode=max_abs, with no cutoff ties or fallback. Real score and cutoff differences are within tolerance and selected indices agree in that case.",
+     "register_ids": [
+      "emcuve-plsvarsel-stage-policy"
+     ]
     }
    ],
    "selection_outputs": [
@@ -3996,8 +4081,11 @@
      ],
      "evidence": "registry",
      "status": "known-divergence",
-     "divergence": "plsVarSel ga_pls runs a genalg genetic algorithm with its own design (population, fitness and stopping), not the hybrid GA with backward stepwise of gapls.m; it is not run.",
-     "draws": "injection-required"
+     "divergence": "ga_pls calls genalg 0.2.1 with distinct population generation, fitness and stopping rules.",
+     "draws": "injection-required",
+     "register_ids": [
+      "ga-plsvarsel-genalg"
+     ]
     }
    ],
    "ranking_field": "variable_order",
@@ -4044,21 +4132,11 @@
      ],
      "evidence": "campaign",
      "status": "known-divergence",
-     "divergence": "mdatools ipls(method = 'forward') chooses the component count of each window with its own rule and adds windows by forward search, whereas the native role, like ipls.m read at a fixed component count, scores each window alone at n_components.",
-     "draws": "deterministic"
-    },
-    {
-     "id": "r-pls-simpls-fit-fixedwindowplsreference",
-     "language": "R",
-     "implementation": "pls::simpls.fit (_FixedWindowPlsReference)",
-     "match": [
-      "pls::simpls.fit (_FixedWindowPlsReference)"
-     ],
-     "evidence": "registry",
-     "status": "equivalent-on-domain",
-     "domain": "Single response, the registry window scan: the R pls SIMPLS harness on the same contiguous folds selects the same window (8/8 archived exact masks).",
+     "divergence": "mdatools chooses a component count for each window and can add windows by forward search.",
      "draws": "deterministic",
-     "note": "pls 2.8-5 simpls.fit composed into a window scan; the former primary, replaced by the authors' ipls.m."
+     "register_ids": [
+      "ipls-mdatools-forward-component-path"
+     ]
     }
    ],
    "selection_outputs": [
@@ -4097,18 +4175,6 @@
    },
    "secondaries": [
     {
-     "id": "gnu-octave-libpls-irf",
-     "language": "GNU Octave",
-     "implementation": "libPLS::irf",
-     "match": [
-      "libPLS::irf"
-     ],
-     "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "The primary's own irf.m on its own Octave random stream seeded from the case seed, with the earlier fixed-width wrapper (union of the top_k ranked windows); its chain is another realisation, not replayed on the native draws.",
-     "draws": "injection-required"
-    },
-    {
      "id": "python-auswahl-intervalrandomfrog",
      "language": "Python",
      "implementation": "auswahl::IntervalRandomFrog",
@@ -4117,20 +4183,11 @@
      ],
      "evidence": "campaign",
      "status": "known-divergence",
-     "divergence": "auswahl IntervalRandomFrog selects a fixed number of intervals by selection frequency, scores its proposals by its own internal cross-validation and draws them from a NumPy RandomState; irf.m chooses the union by RMSECV.",
-     "draws": "injection-required"
-    },
-    {
-     "id": "r-pls-simpls-fit-irfpathplsreference",
-     "language": "R",
-     "implementation": "pls::simpls.fit (_IrfPathPlsReference)",
-     "match": [
-      "pls::simpls.fit (_IrfPathPlsReference)"
-     ],
-     "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "Former primary, composed from pls::simpls.fit: it restated the pre-2.29 native (fixed component count, three-fold plan, union of the top_k ranked windows), not irf.m.",
-     "draws": "injection-required"
+     "divergence": "auswahl uses NumPy RandomState and package CV and returns a fixed number of windows chosen by visit frequencies.",
+     "draws": "injection-required",
+     "register_ids": [
+      "auswahl-intervalrandomfrog-procedure"
+     ]
     }
    ],
    "ranking_field": "interval_rank",
@@ -4152,32 +4209,7 @@
     "draws": "injection-required",
     "provenance": "libPLS 1.95 iriv.m (Y.-H. Yun, first author of Yun et al. 2014), GNU Octave 10.3 with statistics 1.7.7 ranksum; randperm recorded"
    },
-   "secondaries": [
-    {
-     "id": "gnu-octave-libpls-iriv",
-     "language": "GNU Octave",
-     "implementation": "libPLS::iriv",
-     "match": [
-      "libPLS::iriv"
-     ],
-     "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "The primary's own iriv.m on its own Octave random stream seeded from the case seed; its binary matrices are another realisation, not replayed on the native draws.",
-     "draws": "injection-required"
-    },
-    {
-     "id": "r-pls-simpls-fit-irivpathplsreference",
-     "language": "R",
-     "implementation": "pls::simpls.fit (_IrivPathPlsReference)",
-     "match": [
-      "pls::simpls.fit (_IrivPathPlsReference)"
-     ],
-     "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "Former primary, composed from pls::simpls.fit: it restated the pre-2.29 native (fixed component count, bounded rounds, at most eight binary-matrix redraws, no backward elimination), not iriv.m.",
-     "draws": "injection-required"
-    }
-   ],
+   "secondaries": [],
    "selection_outputs": [
     "selected_set",
     "scores",
@@ -4225,8 +4257,11 @@
      ],
      "evidence": "registry",
      "status": "known-divergence",
-     "divergence": "auswahl RandomFrog runs its own proposal chain and internal cross-validation; it is not run.",
-     "draws": "injection-required"
+     "divergence": "auswahl has its own proposal chain and internal PLS cross-validation.",
+     "draws": "injection-required",
+     "register_ids": [
+      "auswahl-randomfrog-procedure"
+     ]
     }
    ],
    "selection_outputs": [
@@ -4331,8 +4366,11 @@
      ],
      "evidence": "campaign",
      "status": "known-divergence",
-     "divergence": "plsVarSel spa_pls is sub-window permutation analysis, a different method sharing the acronym, not the successive projections algorithm of Araújo et al. (2001).",
-     "draws": "deterministic"
+     "divergence": "The package correctly cites Li et al. 2010 and describes sub-window permutation analysis. Its spa_pls identifier shares the acronym used for successive projections but uses Monte Carlo sub-sampling and paired Wilcoxon tests.",
+     "draws": "deterministic",
+     "register_ids": [
+      "spa-plsvarsel-swp-name"
+     ]
     },
     {
      "id": "python-auswahl-spa",
@@ -4343,8 +4381,11 @@
      ],
      "evidence": "campaign",
      "status": "known-divergence",
-     "divergence": "auswahl SPA scores fixed-length projection chains on raw X by PLS cross-validation; it has no MLR PRESS over the chain length and no elimination phase (Galvão et al. 2008).",
-     "draws": "deterministic"
+     "divergence": "auswahl runs fixed-length projections on raw X and scores them by PLS CV without the final elimination.",
+     "draws": "deterministic",
+     "register_ids": [
+      "auswahl-spa-procedure"
+     ]
     }
    ],
    "ranking_field": "elimination_order",
@@ -4393,20 +4434,11 @@
      ],
      "evidence": "campaign",
      "status": "known-divergence",
-     "divergence": "plsVarSel::mcuve_pls is Centner's UVE: it appends artificial noise variables and thresholds by their reliability, with iterative elimination; Cai et al.'s MC-UVE ranks the real variables only.",
-     "draws": "injection-required"
-    },
-    {
-     "id": "r-pls-simpls-fit-stabilityplsreference",
-     "language": "R",
-     "implementation": "pls::simpls.fit (_StabilityPlsReference)",
-     "match": [
-      "pls::simpls.fit (_StabilityPlsReference)"
-     ],
-     "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "Former primary, composed from pls::simpls.fit: it restated the pre-2.29 native (mean/sd of coefficients over three contiguous calibration folds, several responses), not Monte Carlo sampling of calibration rows.",
-     "draws": "injection-required"
+     "divergence": "The package cites Centner UVE and appends artificial unit-range noise, then thresholds real reliabilities by noise reliability.",
+     "draws": "injection-required",
+     "register_ids": [
+      "stability-plsvarsel-centner-uve"
+     ]
     }
    ],
    "selection_outputs": [
@@ -4465,22 +4497,7 @@
     "draws": "deterministic",
     "provenance": "R 4.3.3, pls 2.8-5. Stock filter scores followed by top-k on single-response, centred and unscaled band designs. The 186 comparisons cover one and two components, with exact support and all scores within budget."
    },
-   "secondaries": [
-    {
-     "id": "r-select-features-x-y-coefficient-sr-or-vip",
-     "language": "R",
-     "implementation": "pls 2.8-5 PLS coefficient, SR or VIP harness",
-     "match": [
-      "select_features(X, Y) · coefficient, SR or VIP",
-      "pls 2.8-5 PLS coefficient, SR or VIP harness"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent-on-domain",
-     "domain": "Exact selected mask in 186 single-response, centred, unscaled band cases with one and two components. This adapter emits only the mask.",
-     "draws": "deterministic",
-     "note": "Former primary using the registry R pls fit and ranking harness."
-    }
-   ],
+   "secondaries": [],
    "selection_outputs": [
     "selected_set",
     "ordered_ranking",
@@ -4509,7 +4526,10 @@
      "status": "known-divergence",
      "divergence": "auswahl VIP_SPA masks the columns whose VIP is not above a hard-coded 0.3 and runs its fixed-length PLS-scored SPA; it cites no paper, and its SPA has no MLR PRESS over the chain length and no elimination.",
      "draws": "deterministic",
-     "note": "auswahl 0.9.0 with scikit-learn 1.4.2. Two fixed-cardinality designs had VIP scores within the budget (max abs 1.78e-15), but different masks and selected sets in both. See benchmarks/cross_binding/model_references/vip_spa.py."
+     "note": "auswahl 0.9.0 with scikit-learn 1.4.2. Two fixed-cardinality designs had VIP scores within the budget (max abs 1.78e-15), but different masks and selected sets in both. See benchmarks/cross_binding/model_references/vip_spa.py.",
+     "register_ids": [
+      "vip-spa-auswahl-threshold-selection"
+     ]
     }
    ],
    "ranking_field": "elimination_order",
@@ -4542,8 +4562,11 @@
      ],
      "evidence": "registry",
      "status": "known-divergence",
-     "divergence": "auswahl VISSA fixes the number of returned variables, does not optimise the number of components and truncates the frequencies; it is not run.",
-     "draws": "injection-required"
+     "divergence": "auswahl fixes the selected cardinality, omits latent variable optimization and truncates sampling frequencies.",
+     "draws": "injection-required",
+     "register_ids": [
+      "auswahl-vissa-procedure"
+     ]
     }
    ],
    "selection_outputs": [
@@ -4561,34 +4584,7 @@
     "draws": "deterministic",
     "provenance": "R 4.3.3, pls 2.8-5. Threshold unset. Rank the final cumulative WVC2 score on sample-standardized X. The 62 single-response band fits cover one and two components with exact support and numeric parity after latent-sign alignment."
    },
-   "secondaries": [
-    {
-     "id": "r-pls-oscorespls-fit-wvcscoresplsreference",
-     "language": "R",
-     "implementation": "pls 2.8-5 oscorespls.fit (_WvcScoresPlsReference)",
-     "match": [
-      "pls::oscorespls.fit (_WvcScoresPlsReference)",
-      "pls 2.8-5 oscorespls.fit (_WvcScoresPlsReference)"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent-on-domain",
-     "domain": "Exact selected mask in 62 single-response band cases with one and two components. This adapter emits only the mask.",
-     "draws": "deterministic",
-     "note": "Former primary using the registry R pls fit and ranking harness."
-    },
-    {
-     "id": "r-plsvarsel-wvc-summed-scores",
-     "language": "R",
-     "implementation": "plsVarSel 0.10.0 WVC_pls with summed score columns",
-     "match": [
-      "plsVarSel · wvc"
-     ],
-     "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "The historical secondary adapter sums cumulative score columns before ranking. Native ranks only the final cumulative score column.",
-     "draws": "deterministic"
-    }
-   ],
+   "secondaries": [],
    "selection_outputs": [
     "selected_set",
     "ordered_ranking",
@@ -4625,7 +4621,11 @@
      "status": "known-divergence",
      "draws": "injection-required",
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "divergence": "The SDK delegates discretized row labels and group identities to scikit-learn StratifiedGroupKFold."
+     "divergence": "The SDK delegates discretized row labels and group identities to scikit-learn StratifiedGroupKFold.",
+     "implementation_kind": "internal-sdk",
+     "register_ids": [
+      "sdk-splitters-binned-strat-group-kfold"
+     ]
     }
    ],
    "no_reference": "No published implementation verified."
@@ -4679,7 +4679,11 @@
      "status": "known-divergence",
      "draws": "injection-required",
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "divergence": "The SDK marks each representative as used before choosing the next one and uses multiple KMeans initializations."
+     "divergence": "The SDK marks each representative as used before choosing the next one and uses multiple KMeans initializations.",
+     "implementation_kind": "internal-sdk",
+     "register_ids": [
+      "sdk-splitters-kmeans"
+     ]
     }
    ],
    "no_reference": "No published implementation verified. The qualified scikit-learn Lloyd profile covers clustering with matched initial centers. The complete representative-selection splitter has no published implementation verified."
@@ -4706,7 +4710,11 @@
      "status": "known-divergence",
      "draws": "injection-required",
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "divergence": "The SDK accepts only the reciprocal of an integer r and selects ceil(n/r) rows."
+     "divergence": "The SDK accepts only the reciprocal of an integer r and selects ceil(n/r) rows.",
+     "implementation_kind": "internal-sdk",
+     "register_ids": [
+      "sdk-splitters-split-splitter"
+     ]
     }
    ]
   },
@@ -4723,7 +4731,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "deterministic",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified for this native split contract. The SPXY.py research script in MTL_Unet_PAofCoal uses rounded training counts and writes to fixed experiment paths."
@@ -4741,7 +4750,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "deterministic",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -4759,7 +4769,8 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "deterministic",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2."
+     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -4778,7 +4789,11 @@
      "status": "known-divergence",
      "draws": "injection-required",
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "divergence": "The SDK uses random.Random.randint with an inclusive upper bound and NumPy argsort without a stable sort requirement."
+     "divergence": "The SDK uses random.Random.randint with an inclusive upper bound and NumPy argsort without a stable sort requirement.",
+     "implementation_kind": "internal-sdk",
+     "register_ids": [
+      "sdk-splitters-systematic-circular"
+     ]
     }
    ],
    "no_reference": "No published implementation verified."
@@ -4870,20 +4885,7 @@
     "draws": "deterministic",
     "provenance": "Google Research notebook at 4f8b1d34ffe4f6440b4ed5a14af16b22699e8546 and scikit-learn 1.9.1 on the paired-metric profile."
    },
-   "secondaries": [
-    {
-     "id": "numpy-transfer-isometric-subspaces",
-     "language": "Python",
-     "implementation": "NumPy SVD principal angles and isometric score identities",
-     "match": [
-      "NumPy SVD principal angles and isometric score identities"
-     ],
-     "evidence": "registry",
-     "status": "equivalent-on-domain",
-     "domain": "Feature-permutation PCA subspaces with explicit pairing, two retained components and no distance ties.",
-     "draws": "deterministic"
-    }
-   ]
+   "secondaries": []
   }
  }
 }

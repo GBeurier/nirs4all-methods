@@ -664,6 +664,16 @@ def subtract_rolling_ball(X, *, half_window, smooth_half_window, axis):
     return X - baseline / support
 
 
+def baseline_rolling_ball_reference(X, *, half_window, smooth_half_window, axis):
+    from benchmarks.cross_binding.model_references.rolling_ball import (
+        baseline_rolling_ball,
+    )
+
+    return baseline_rolling_ball(
+        X, half_window=half_window, smooth_half_window=smooth_half_window, axis=axis
+    )[0]
+
+
 def wavelet_denoise_reference(X, *, family, mode, level, axis):
     """Execute the same PyWavelets policy in the SDK and the direct witness."""
     return worker_module().wavelet_denoise(X, family=family, mode=mode, level=level, axis=axis)
@@ -944,6 +954,7 @@ REFERENCE_FUNCTIONS = {
     "Inverse Kubelka–Munk equation (NumPy)": km_to_reflectance,
     "scipy.ndimage.uniform_filter1d+scipy.ndimage.convolve1d": norris_williams,
     "scipy.ndimage.grey_opening+scipy.ndimage.uniform_filter1d": subtract_rolling_ball,
+    "baseline::baseline.rollingBall": baseline_rolling_ball_reference,
     "scipy.signal.detrend": detrend,
     "sklearn.preprocessing.scale": sklearn_scale,
 }
@@ -2202,16 +2213,16 @@ def collect_baseline_windows(output: Path, core_sdk: Path, node: str) -> None:
         )
         for degree, kind in enumerate(("constant", "linear"))
     ]
-    for half_window, smooth_half_window in ((3, 0), (5, 3)):
+    for half_window, smooth_half_window in ((3, 2), (4, 2), (5, 3), (3, 3)):
         params = {"half_window": half_window, "smooth_half_window": smooth_half_window}
         settings.append(
             (
                 "rolling_ball",
-                "scipy.ndimage.grey_opening+scipy.ndimage.uniform_filter1d",
+                "baseline::baseline.rollingBall",
                 params,
                 "RollingBall",
                 params,
-                scipy_versions,
+                {"baseline": "1.3-7"},
                 f"window-{half_window}-smooth-{smooth_half_window}",
             )
         )

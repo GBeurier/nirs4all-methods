@@ -102,15 +102,19 @@ preprocessing.baselines.airpls:
   mathematics: ''
   quantitative: true
   parameters:
-    lam: '| `max_iter` | `int` | `50`'
-    max_iter: Maximum iterations for iterative solvers.
-    tol: '| `edge_fraction` | `float` | `0.1`'
+    lam: Strength of the Whittaker difference penalty.
+    max_iter: Maximum number of solves minus one.
+    tol: Stopping threshold relative to the absolute sum of the spectrum.
+    endpoint_mode: Use authors_r for the R listing's adaptive endpoint weights.
+    difference_order: Difference penalty order. Zero selects order 2 for MATLAB or order 1 for R.
   reference_notes: |-
     The defaults `edge_fraction` = 0.1 and `edge_weight` = 0.05 are the authors' edge weights (wep, p), which keep the baseline anchored at both ends; `edge_fraction` = `edge_weight` = 0 is Eq. 9 of the paper (as corrected by the authors) and the rule of pybaselines.
 
     Without edge weights a single negative residual leaves one positive weight and a singular system: such rows are refused (`N4M_ERR_NUMERICAL_FAILURE`), never returned from a rounding-determined solve.
 
     Methods releases before 1.7.0 used the pybaselines rule (no edge weights, weight exponent capped at 50, early exit with fewer than two negative residuals).
+
+    The authors' R airPLS 3.0.0 resets both endpoints to exp(j max(d⁻)/s). Use `endpoint_mode='authors_r'` and match `lam`, `difference_order` and `max_iter=itermax-1`. Six cells pass at order 1 and lam 10 or order 2 and lam 1. The tall order-2 case at lam 10 remains outside budget.
 
 preprocessing.baselines.arpls:
   purpose: Asymmetrically reweighted penalized least squares.
@@ -295,7 +299,7 @@ preprocessing.baselines.rolling_ball:
   when_to_use: |-
     Removing slowly varying positive backgrounds without fitting a global polynomial.
 
-    The Liland et al. fixed-width variant works in floating point with separately configurable morphology and smoothing radii. In the 1996 Pascal FitBack listing, SetWidth derives the half-width from channel energy and a detector peak-width model. FitBack uses that width for all three passes, restricts all windows to channels inside the spectrum, divides the smoothing sum by the number of available channels and rounds the background to integer counts. The native default uses the same endpoint rule. Wide features can enter the envelope.
+    The native fixed-width variant works in floating point with separately configurable morphology and smoothing radii. Wide features can enter the envelope. The Kneen and Annegarn profile uses one radius per channel across all three passes.
   principle: >-
     A lower morphological envelope is estimated with a structuring radius `half_window`: a minimum filter
     followed by a maximum filter on centred windows clipped at the array ends. When `smooth_half_window`
@@ -304,7 +308,20 @@ preprocessing.baselines.rolling_ball:
   mathematics: ''
   quantitative: true
   parameters:
-    half_window: '| `smooth_half_window` | `int` | `0`'
+    half_window: Fixed radius for the minimum and maximum filters.
+    smooth_half_window: Fixed smoothing radius. Zero disables smoothing.
+    edge_mode: Use linear_extrapolate for the pybaselines smoothing convention.
+    profile: Select kneen_1996 for variable-radius morphology and smoothing.
+    channel_half_widths: Optional integer radius per channel. An empty vector uses the 1996 energy formula with negative radii clipped to zero.
+    round_background: Round the variable-width background to the nearest integer, with ties to even.
+  reference_notes: |-
+    The primary is R `baseline::baseline.rollingBall` 1.3-7. Its running-window rules differ from the native truncated windows.
+
+    The pybaselines 1.2.1 secondary uses `edge_mode='linear_extrapolate'`. The Kneen and Annegarn Pascal listing on page 211 is a CLI-only secondary awaiting source verification. Its in-n4a comparison is not applicable.
+  validation: |-
+    R baseline exceeded the budget in 12 of 12 CLI comparisons and in 10 of 10 strict DAG-ML callback comparisons, with maximum absolute differences 2.30 and 2.45.
+
+    pybaselines with explicit linear extrapolation passed 13 of 13 CLI comparisons and 10 of 10 strict DAG-ML callback comparisons, with maximum absolute differences 2.67e-15 and 1.78e-15.
 
 preprocessing.baselines.saps:
   purpose: Score-augmented projection standardization inspired by SA-PBS.
@@ -1067,11 +1084,11 @@ preprocessing.signal_conversion.splice_correction:
     taper: '| `axis_unit` | `—` | `None`'
 
 preprocessing.signal_conversion.to_absorbance:
-  purpose: A = -log10(max(R, epsilon)).
+  purpose: Convert fractional or percentage light measurements to decadic absorbance.
   when_to_use: |-
     Converting reflectance or transmittance into a log scale closer to additive optical density before calibration.
 
-    The transform assumes correct input units and positive signals. The floor hides invalid measurements: a zero or negative signal returns the finite absorbance of `epsilon`, not an error. Reflectance absorbance is an empirical pseudo-absorbance rather than a guaranteed Beer–Lambert quantity.
+    A positive floor maps zero or negative signals to a finite absorbance. With `epsilon=0`, zero gives positive infinity and negative input gives NaN. Reflectance absorbance is an empirical pseudo-absorbance.
   principle: >-
     Percent inputs are first divided by 100. The operator then computes $A=-\log_{10}(\max(v,\epsilon))$
     on the fraction $v$, flooring values below `epsilon` (negative values included) before the logarithm.
@@ -1080,7 +1097,9 @@ preprocessing.signal_conversion.to_absorbance:
   mathematics: ''
   quantitative: true
   parameters:
-    is_percent: '| `epsilon` | `float` | `1e-10`'
+    is_percent: Divide the input by 100 before conversion.
+    epsilon: Positive lower bound in fractional units. Zero selects the unfloored transform.
+  reference_notes: Astropy 7.2.0 stock Dex is equivalent with epsilon=0 and the Dex sign reversed. The finite outputs agree exactly on the fraction and percent stress cases.
 
 preprocessing.smoothing.gaussian:
   purpose: SciPy-compatible 1-D Gaussian filter along the wavelength axis.

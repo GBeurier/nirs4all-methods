@@ -59,6 +59,17 @@ def test_justified_warnings_require_the_executed_primary(published):
     assert card["references"]["primary"]["id"] == "octave-authors-airpls-m"
 
 
+def test_pascal_rolling_ball_has_one_applicable_mode(published):
+    _, details = published
+    methods = details["preprocessing.baselines.rolling_ball"]["reference_agreement"]
+    for mode, availability in (("cli", "unmeasured"), ("sdk", "not-applicable")):
+        [cell] = [
+            item for item in methods[mode]["cells"]
+            if item["right"] == "pascal-kneen-annegarn-fitback"
+        ]
+        assert cell["availability"] == availability and cell["fixtures"] == 0
+
+
 def test_a_pending_mode_has_no_verdict_and_no_coverage_gap(tmp_path, monkeypatch, methods):
     data = json.loads(gzip.decompress((DOCS / "benchmarks" / PUBLIC_DATA).read_bytes()))
     scopes = []

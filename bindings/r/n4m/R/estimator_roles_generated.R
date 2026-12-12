@@ -1266,8 +1266,8 @@ n4m_group_sparse_pls <- function(n_components = 2L, keep_groups = c(0L), mode = 
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_sparse_pls_da <- function(n_components = 2L, sparsity_lambda = 0.05) {
-  .n4m_estimator("models.sparse.sparse_pls_da", c("classifier"), list(n_components = n_components, sparsity_lambda = sparsity_lambda))
+n4m_sparse_pls_da <- function(n_components = 2L, sparsity_lambda = 0.05, select = "simpls") {
+  .n4m_estimator("models.sparse.sparse_pls_da", c("classifier"), list(n_components = n_components, sparsity_lambda = sparsity_lambda, select = select))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1296,8 +1296,8 @@ n4m_missing_aware_nipals <- function(n_components = 2L) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_recursive <- function(n_components = 2L, window_size = NULL) {
-  .n4m_estimator("models.specialized.recursive", c("transformer", "regressor"), list(n_components = n_components, window_size = window_size))
+n4m_recursive <- function(n_components = 2L, window_size = NULL, scale_x = TRUE, scale_y = TRUE) {
+  .n4m_estimator("models.specialized.recursive", c("transformer", "regressor"), list(n_components = n_components, window_size = window_size, scale_x = scale_x, scale_y = scale_y))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1350,8 +1350,8 @@ n4m_xcorr_align <- function(reference = c(), max_shift = 5L) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_airpls <- function(lam = 1000000.0, max_iter = 50L, tol = 0.001, edge_fraction = 0.1, edge_weight = 0.05) {
-  .n4m_estimator("preprocessing.baselines.airpls", c("transformer"), list(lam = lam, max_iter = max_iter, tol = tol, edge_fraction = edge_fraction, edge_weight = edge_weight))
+n4m_airpls <- function(lam = 1000000.0, max_iter = 50L, tol = 0.001, edge_fraction = 0.1, edge_weight = 0.05, endpoint_mode = "authors_matlab", difference_order = 0L) {
+  .n4m_estimator("preprocessing.baselines.airpls", c("transformer"), list(lam = lam, max_iter = max_iter, tol = tol, edge_fraction = edge_fraction, edge_weight = edge_weight, endpoint_mode = endpoint_mode, difference_order = difference_order))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1398,8 +1398,8 @@ n4m_modpoly <- function(polyorder = 2L, max_iter = 250L, tol = 0.001, reference_
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_rolling_ball <- function(half_window = 20L, smooth_half_window = 0L, edge_mode = "truncate") {
-  .n4m_estimator("preprocessing.baselines.rolling_ball", c("transformer"), list(half_window = half_window, smooth_half_window = smooth_half_window, edge_mode = edge_mode))
+n4m_rolling_ball <- function(half_window = 20L, smooth_half_window = 0L, edge_mode = "truncate", profile = "fixed_width", channel_half_widths = c(), round_background = TRUE) {
+  .n4m_estimator("preprocessing.baselines.rolling_ball", c("transformer"), list(half_window = half_window, smooth_half_window = smooth_half_window, edge_mode = edge_mode, profile = profile, channel_half_widths = channel_half_widths, round_background = round_background))
 }
 
 #' @rdname n4m_estimator_role_constructors

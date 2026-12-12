@@ -17,6 +17,7 @@
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/spec.hpp"
 #include "core/estimator/state_io.hpp"
+#include "core/preprocessing/baselines/airpls.h"
 #include "core/preprocessing/baselines/rolling_ball.h"
 #include "core/preprocessing/scaling/row_l2_normalize.hpp"
 #include "core/preprocessing/signal_conversion/reference_conversions.hpp"
@@ -210,13 +211,25 @@ std::unique_ptr<Adapter> stateless(Kernel<H> kernel) {
 // ---- baselines --------------------------------------------------------------
 
 std::unique_ptr<Adapter> make_tr_airpls(const MethodSpec&) {
-    return with_traits(stateless<n4m_pp_airpls_handle_t>(
+    return with_traits(stateless<n4m_pp_airpls_state_t>(
         {[](auto** h, const Params& p) {
-             return n4m_transform_airpls_create_v2(h, p.get_double("lam"), i32(p.get_int("max_iter")),
-                                                   p.get_double("tol"), p.get_double("edge_fraction"),
-                                                   p.get_double("edge_weight"));
+             const auto iterations = i32(p.get_int("max_iter"));
+             const auto order = i32(p.get_int("difference_order"));
+             const auto lam = p.get_double("lam");
+             const bool authors_r = p.get_int("endpoint_mode") == 1;
+             if (!(lam > 0.0) || iterations == std::numeric_limits<std::int32_t>::max())
+                 return N4M_ERR_INVALID_ARGUMENT;
+             *h = n4m_pp_airpls_state_new_profile(
+                 lam, iterations, p.get_double("tol"), p.get_double("edge_fraction"),
+                 p.get_double("edge_weight"), authors_r, order ? order : (authors_r ? 1 : 2));
+             return *h ? N4M_OK : N4M_ERR_OUT_OF_MEMORY;
          },
-         n4m_transform_airpls_transform, n4m_transform_airpls_destroy, {}}), kAligned);
+         [](const auto* h, n4m_matrix_view_t x, n4m_matrix_view_t out) {
+             return n4m_pp_airpls_state_apply(
+                 h, static_cast<const double*>(x.data), x.rows, x.cols,
+                 static_cast<double*>(out.data));
+         },
+         n4m_pp_airpls_state_free, {}}), kAligned);
 }
 
 std::unique_ptr<Adapter> make_tr_arpls(const MethodSpec&) {
@@ -280,9 +293,20 @@ std::unique_ptr<Adapter> make_tr_modpoly(const MethodSpec&) {
 std::unique_ptr<Adapter> make_tr_rolling_ball(const MethodSpec&) {
     return with_traits(stateless<n4m_pp_rolling_ball_state_t>(
         {[](auto** h, const Params& p) {
-             *h = n4m_pp_rolling_ball_state_new(i32(p.get_int("half_window")),
-                                               i32(p.get_int("smooth_half_window")),
-                                               i32(p.get_int("edge_mode")));
+             const auto widths = p.get_ints("channel_half_widths");
+             const auto edge_mode = i32(p.get_int("edge_mode"));
+             if (p.get_int("profile") == 1) {
+                 if (edge_mode != 0) return N4M_ERR_INVALID_ARGUMENT;
+                 *h = n4m_pp_rolling_ball_state_new_kneen(
+                     widths.data(), static_cast<std::int64_t>(widths.size()),
+                     p.get_bool("round_background"));
+             } else {
+                 if (!widths.empty() || !p.get_bool("round_background"))
+                     return N4M_ERR_INVALID_ARGUMENT;
+                 *h = n4m_pp_rolling_ball_state_new(i32(p.get_int("half_window")),
+                                                   i32(p.get_int("smooth_half_window")),
+                                                   edge_mode);
+             }
              return *h ? N4M_OK : N4M_ERR_OUT_OF_MEMORY;
          },
          [](const auto* h, n4m_matrix_view_t x, n4m_matrix_view_t out) {
@@ -290,7 +314,11 @@ std::unique_ptr<Adapter> make_tr_rolling_ball(const MethodSpec&) {
                  h, static_cast<const double*>(x.data), x.rows, x.cols,
                  static_cast<double*>(out.data));
          },
-         n4m_pp_rolling_ball_state_free, {}}), kAligned);
+         n4m_pp_rolling_ball_state_free,
+         [](const auto* h, std::int64_t width, std::int64_t* cols) {
+             *cols = width;
+             return n4m_pp_rolling_ball_check_width(h, width);
+         }}), kAligned);
 }
 
 std::unique_ptr<Adapter> make_tr_snip(const MethodSpec&) {

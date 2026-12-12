@@ -230,9 +230,12 @@ def _publish_register(out: Path, raw: bytes, entries: list[dict]) -> None:
     columns = (
         "id",
         "method_id",
+        "implementation_kind",
         "package",
         "version",
         "function",
+        "language",
+        "reference_id",
         "cited_paper",
         "aspect",
         "nature",
@@ -241,6 +244,8 @@ def _publish_register(out: Path, raw: bytes, entries: list[dict]) -> None:
         "paper_rule",
         "implemented_rule",
         "native_compatibility",
+        "compatibility_status",
+        "compatibility_requirement",
         "magnitude",
         "reproduction",
     )

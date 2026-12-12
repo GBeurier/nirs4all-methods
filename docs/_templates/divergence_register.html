@@ -33,8 +33,8 @@
         {% if group.method %}<a href="{{ pathto('methods/' ~ group.method.page) }}">Method page ↗</a>{% endif %}
       </div>
       {% for entry in group.entries %}
-      <details class="register-entry{% if not entry.announced %} is-unannounced{% endif %}" id="{{ entry.id|e }}" data-register-entry data-announced="{{ entry.announced|lower }}">
-        <summary><span><strong>{{ entry.implementation.package|e }} {{ entry.implementation.version|e }}</strong><br><span>{{ entry.aspect|e }}</span></span>
+      <details class="register-entry{% if not entry.announced %} is-unannounced{% endif %}" id="{{ entry.id|e }}" data-register-entry data-announced="{{ entry.announced|lower }}" data-implementation-kind="{{ entry.implementation_kind|e }}">
+        <summary><span><strong>{{ entry.implementation.package|e }} {{ entry.implementation.version|e }}</strong>{% if entry.implementation_kind == 'internal-sdk' %} · Internal SDK{% endif %}<br><span>{{ entry.aspect|e }}</span></span>
           <span class="site-status {{ 'is-outside' if not entry.announced else 'is-measured' }}">{{ 'Unannounced' if not entry.announced else 'Announced' }}</span>
         </summary>
         <div class="register-detail">
@@ -44,7 +44,7 @@
             <dt>Package behaviour</dt><dd>{{ entry.implemented_rule|e }}</dd>
             {% if entry.announcement %}<dt>Package documentation</dt><dd>{{ entry.announcement|e }}</dd>{% endif %}
             <dt>Measured effect</dt><dd>{{ entry.magnitude|e }}</dd>
-            <dt>Native compatibility options</dt><dd>{% if entry.native_compatibility %}<ul>{% for key, value in entry.native_compatibility.items() %}<li><code>{{ key|e }} = {{ value|tojson }}</code></li>{% endfor %}</ul>{% else %}None recorded.{% endif %}</dd>
+            <dt>Native compatibility</dt><dd>{{ entry.compatibility_status|replace('-', ' ')|capitalize }}{% if entry.native_compatibility %}<ul>{% for key, value in entry.native_compatibility.items() %}<li><code>{{ key|e }} = {{ value|tojson }}</code></li>{% endfor %}</ul>{% endif %}{% if entry.compatibility_requirement %}<p>{{ entry.compatibility_requirement|e }}</p>{% endif %}</dd>
             <dt>Reproduction</dt><dd><code>{{ entry.reproduction|e }}</code></dd>
           </dl>
         </div>

@@ -494,7 +494,9 @@ class SparsePlsDaClassifier final : public ClassifierAdapter {
         if (st != N4M_OK) return st;
         // The kernel reads the soft-threshold from the core config, which has
         // no public setter.
-        static_cast<core::Config*>(raw_cfg)->sparsity_lambda = params.get_double("sparsity_lambda");
+        auto* core_config = static_cast<core::Config*>(raw_cfg);
+        core_config->sparsity_lambda = params.get_double("sparsity_lambda");
+        core_config->sparse_pls_da_pls2 = params.get_int("select") == 1;
         n4m_method_result_t* raw = nullptr;
         const auto k = params.get_int("n_components");
         const auto nfit = in.X->rows;

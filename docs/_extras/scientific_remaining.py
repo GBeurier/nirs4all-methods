@@ -459,9 +459,12 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Cholesky, the native banded LDLᵀ and the authors' sparse Cholesky each end on a "
         "different baseline. The authors' chol refuses some singular rows and returns others; "
         "the native refuses all. Secondaries: pybaselines 1.2.1 `airpls` (equivalent on the "
-        "paper-rule option, within 1e-10 on smooth spectra) and the authors' R airPLS 3.0.0 "
-        "(known divergence: it always weights both end points with exp(j max(d⁻)/s) and has no "
-        "edge-weight arguments). The [numerical stopping study](../parity/airpls_stopping.md) "
+        "paper-rule option, within 1e-10 on smooth spectra) and the authors' R airPLS 3.0.0. "
+        "Set `endpoint_mode='authors_r'` for weights exp(j max(d⁻)/s) at both endpoints. "
+        "`difference_order=0` resolves to the R default of 1 in this profile, with order 2 available "
+        "explicitly. Map `max_iter=itermax-1` and match the smoothing penalty. Six cells match "
+        "at order 1 and lam 10 or order 2 and lam 1. A separate tall order-2 case at lam 10 "
+        "exceeds the budget by a factor of 2.97. The [numerical stopping study](../parity/airpls_stopping.md) "
         "documents the pybaselines stopping divergence.",
         "https://doi.org/10.1039/B922045C; https://github.com/zmzhang/airPLS; "
         + _REPO
@@ -1567,17 +1570,23 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "over the available window (0 disables smoothing), and the result is subtracted from the "
         "spectrum.",
         "Removing slowly varying positive backgrounds without fitting a global polynomial.",
-        "The Liland et al. fixed-width variant works in floating point "
+        "The native fixed-width variant works in floating point "
         "with separately configurable morphology and smoothing radii. In the 1996 Pascal "
         "FitBack listing, SetWidth derives the half-width from channel energy and a detector "
         "peak-width model. FitBack uses that width for all three passes, restricts all "
         "windows to channels inside the spectrum, divides the smoothing sum by the number "
-        "of available channels and rounds the background to integer counts. The native "
-        "default uses the same endpoint rule. Wide features can enter the envelope.",
-        "`n4m.roles.RollingBall` accepts `edge_mode='linear_extrapolate'` to match primary "
-        "pybaselines 1.2.1: extrapolate the opened envelope before smoothing. Thirteen cases "
-        "compare all channels (max absolute 2.67e-15 at atol 1e-12 + rtol 1e-10). The default "
-        "truncates the averaging window. See the discrepancy register and "
+        "of available channels and rounds the background to integer counts. "
+        "Select `profile='kneen_1996'` for variable radii across all three passes. "
+        "The energy formula uses one-based channels and clips negative radii to zero. "
+        "`channel_half_widths` accepts one nonnegative radius per channel. "
+        "Set `round_background=False` to return the floating-point correction.",
+        "Primary R `baseline::baseline.rollingBall` 1.3-7 uses distinct running-window "
+        "rules. All 12 CLI and all 10 strict in-n4a comparisons exceed the budget. "
+        "Maximum absolute differences are 2.30 and 2.45, respectively. Secondary "
+        "pybaselines 1.2.1 agrees with `edge_mode='linear_extrapolate'` over all channels "
+        "in 13 CLI and 10 strict in-n4a cases (max absolute 2.67e-15 at atol 1e-12 + rtol 1e-10). "
+        "The published Pascal listing is a pending CLI secondary. Its in-n4a cell is "
+        "not applicable. See the discrepancy register and "
         "`benchmarks/cross_binding/model_references/rolling_ball.py`.",
         "https://doi.org/10.1016/0168-583X(95)00908-6; https://pypi.org/project/pybaselines/; "
         "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/rolling_ball.c",
@@ -1747,8 +1756,8 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Flüssigkeiten*, Annalen der Physik 162, 78–88, "
         "https://doi.org/10.1002/andp.18521620505.",
         "Percent inputs are first divided by 100, then the operator computes "
-        "$A=-\\log_{10}(\\max(R,\\epsilon))$. With `clip_negative`, negative signals are guarded "
-        "before the logarithm according to the implementation contract.",
+        "$A=-\\log_{10}(\\max(R,\\epsilon))$ with a positive floor. Use `epsilon=0` for "
+        "unfloored Astropy Dex with the sign reversed. Zero gives positive infinity and negative input gives NaN.",
         "Converting reflectance or transmittance into a log scale closer to additive optical "
         "density before calibration.",
         "The transform assumes correct input units and positive signals. Clipping hides invalid "

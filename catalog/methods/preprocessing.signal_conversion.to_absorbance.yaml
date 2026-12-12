@@ -38,7 +38,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+notes: "Convert fractional transmittance to absorbance as -log10(T), dividing percentage inputs by 100 first. The default floors T at epsilon. Set epsilon=0 to reproduce stock Astropy Dex with the sign reversed, including positive infinity at T=0 and NaN at T<0."
 c_surface:
   - "n4m_transform_to_absorbance_create"
   - "n4m_transform_to_absorbance_destroy"

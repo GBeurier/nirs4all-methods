@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://methods.nirs4all.org/schema/discrepancy_register_v1.json",
+  "title": "Methods implementation discrepancies",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "description", "entries"],
+  "properties": {
+    "schema": {"const": "nirs4all-methods.discrepancy-register.v1"},
+    "description": {"$ref": "#/$defs/text"},
+    "entries": {"type": "array", "items": {"$ref": "#/$defs/entry"}}
+  },
+  "$defs": {
+    "text": {"type": "string", "minLength": 1},
+    "identifier": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "method_id", "implementation_kind", "implementation", "cited_paper",
+        "aspect", "nature", "announced", "announcement", "paper_rule", "implemented_rule",
+        "native_compatibility", "compatibility_status", "magnitude", "reproduction"
+      ],
+      "properties": {
+        "id": {"$ref": "#/$defs/identifier"},
+        "method_id": {"$ref": "#/$defs/text"},
+        "implementation_kind": {"enum": ["third-party", "internal-sdk"]},
+        "implementation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["package", "version", "function", "language"],
+          "properties": {
+            "package": {"$ref": "#/$defs/text"},
+            "version": {"$ref": "#/$defs/text"},
+            "function": {"$ref": "#/$defs/text"},
+            "language": {"$ref": "#/$defs/text"}
+          }
+        },
+        "reference_id": {"$ref": "#/$defs/identifier"},
+        "cited_paper": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/text"}]},
+        "aspect": {"$ref": "#/$defs/text"},
+        "nature": {"enum": ["algorithmic-choice", "default", "defect", "citation", "documentation-defect"]},
+        "announced": {"type": "boolean"},
+        "announcement": {"$ref": "#/$defs/text"},
+        "paper_rule": {"$ref": "#/$defs/text"},
+        "implemented_rule": {"$ref": "#/$defs/text"},
+        "native_compatibility": {"type": ["object", "null"]},
+        "compatibility_status": {"enum": ["reproducible", "reproducible-on-domain", "not-reproducible-yet", "documentation-only", "unqualified-internal"]},
+        "compatibility_requirement": {"$ref": "#/$defs/text"},
+        "magnitude": {"$ref": "#/$defs/text"},
+        "reproduction": {"$ref": "#/$defs/text"}
+      },
+      "if": {"properties": {"native_compatibility": {"type": "null"}}},
+      "then": {"required": ["compatibility_requirement"]}
+    }
+  }
+}

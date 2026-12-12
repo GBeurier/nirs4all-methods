@@ -85,7 +85,7 @@ struct n4m_pp_to_absorbance_state_t {
 
 n4m_pp_to_absorbance_state_t* n4m_pp_to_absorbance_state_new(
     int is_percent, double epsilon, int clip_negative) {
-    if (!(epsilon > 0.0)) {
+    if (!(epsilon >= 0.0)) {
         return NULL;
     }
     n4m_pp_to_absorbance_state_t* s =
@@ -120,7 +120,12 @@ n4m_status_t n4m_pp_to_absorbance_apply(
     const size_t total = (size_t)rows * (size_t)cols;
     const double eps   = state->epsilon;
 
-    if (state->is_percent) {
+    if (eps == 0.0) {
+        for (size_t i = 0; i < total; ++i) {
+            const double fraction = state->is_percent ? X[i] / 100.0 : X[i];
+            out[i] = -log10(fraction);
+        }
+    } else if (state->is_percent) {
         n4m_to_absorbance_percent(X, total, eps, out);
     } else {
         n4m_to_absorbance_fraction(X, total, eps, out);

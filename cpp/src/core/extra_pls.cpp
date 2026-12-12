@@ -923,7 +923,7 @@ n4m_status_t fit_sparse_pls_da(Context& ctx,
     // columns are projected off the span of the current SIMPLS projection;
     // the response is never deflated.
     const std::vector<double> yc = Yv;
-    const std::vector<double>& y1 = yc;
+    std::vector<double> y1 = yc;
     std::vector<double> x1 = X_buf;
     const std::size_t K = static_cast<std::size_t>(cfg.n_components);
     const double inner_eps = (cfg.tol > 0.0) ? cfg.tol : 1e-4;
@@ -1016,6 +1016,22 @@ n4m_status_t fit_sparse_pls_da(Context& ctx,
                 betahat[j * q + t] =
                     inner_model->coefficients[r * q + t];
             }
+        }
+
+        if (cfg.sparse_pls_da_pls2) {
+            // spls::spls(select="pls2") searches the next direction on the
+            // residuals of the regression on the original active columns.
+            y1 = yc;
+            for (std::size_t i = 0; i < n; ++i) {
+                for (std::size_t t = 0; t < q; ++t) {
+                    double fitted = 0.0;
+                    for (std::size_t j = 0; j < p; ++j) {
+                        fitted += X_buf[i * p + j] * betahat[j * q + t];
+                    }
+                    y1[i * q + t] -= fitted;
+                }
+            }
+            continue;
         }
 
         // select = "simpls": x1 = X_buf with its active columns replaced by

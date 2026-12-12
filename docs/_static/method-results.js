@@ -864,10 +864,11 @@
         section.querySelector("div").innerHTML = modes.map(([mode, value]) => {
             const nodes = new Map(value.nodes.map(node => [node.id, node]));
             const body = value.cells.map(cell => {
-                const state = cell.within + cell.outside
-                    ? `${cell.within} within, ${cell.outside} outside` : "Not scored";
+                const state = cell.availability === "not-applicable" ? "Not applicable"
+                    : cell.availability === "unmeasured" ? "Not measured in this campaign"
+                    : cell.within + cell.outside ? `${cell.within} within, ${cell.outside} outside` : "Not scored";
                 return `<tr><th scope="row">${escape(name(nodes.get(cell.left)))}</th><td>${escape(name(nodes.get(cell.right)))}</td>`
-                    + `<td class="n4c-num">${escape(cell.mean_delta_display ?? "—")}<small>${escape(cell.metric)}</small></td>`
+                    + `<td class="n4c-num">${escape(cell.mean_delta_display ?? "—")}<small>${escape(cell.metric ?? "")}</small></td>`
                     + `<td>${escape(state)}</td><td class="n4c-num">${cell.fixtures}</td></tr>`;
             }).join("");
             return `<h3>${escape(MODES[mode] || mode)}</h3><table class="campaign-detail-table"><thead><tr><th scope="col">Implementation</th>`

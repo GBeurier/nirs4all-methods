@@ -17,9 +17,22 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
-  references: []
+  divergence_id: "recursive-pls-full-calibration"
+  references:
+    - library: "pls (R)"
+      version: "2.8-5"
+      function: "plsr(method='simpls', scale=FALSE), full calibration"
+      doi_or_url: "https://cran.r-project.org/package=pls"
   tolerances: []
+  profiles:
+    - id: "recursive_pls_full_window_batch_v1"
+      operation: "predict"
+      kind: "independent_reference"
+      reference: "Secondary R pls::plsr(method='simpls', scale=FALSE), native full calibration window with scale_x=false and scale_y=false."
+      scenario: "Two seeded 36 x 8 calibration matrices, two responses and seven held-out rows each."
+      output: "Held-out predictions."
+      metric: "Within atol 1e-12 + rtol 1e-10. Max absolute 5.33e-13."
+      test: "benchmarks/cross_binding/model_references/sparse_local.py:recursive_cases"
 bench:
   bench_id: "models.specialized.recursive"
   registry_entry: null
@@ -27,7 +40,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+notes: "The estimator fits a centered SIMPLS model on the last window_size calibration rows. The chronological C procedure uses each row's preceding window. For batch pls::plsr(method='simpls', scale=FALSE), set window_size to the full calibration size and set scale_x and scale_y to false."
 c_surface:
   - "n4m_estimators_recursive_pls_run"
 estimator:
@@ -47,6 +60,14 @@ estimator:
       type: "int"
       min: 2
       recorded: true
+    - name: "scale_x"
+      type: "bool"
+      default: true
+      elided: true
+    - name: "scale_y"
+      type: "bool"
+      default: true
+      elided: true
 fq_name: "n4m.estimators.regression.online.recursive_pls"
 leaf: "recursive_pls"
 legacy_ids:

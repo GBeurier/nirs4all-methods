@@ -172,7 +172,6 @@ def beads_input(profile: str) -> np.ndarray:
 
 def baseline_cases(x, profile: str):
     from pybaselines import Baseline
-    from scipy.ndimage import grey_opening, uniform_filter1d
     from scipy.signal import detrend
 
     settings = {
@@ -225,19 +224,22 @@ def baseline_cases(x, profile: str):
         language="Octave",
     )
 
-    def rolling_ball():
-        opening = grey_opening(x, size=(1, 11), mode="nearest")
-        count = uniform_filter1d(np.ones(x.shape[1]), size=7, mode="constant")
-        return x - uniform_filter1d(opening, size=7, mode="constant") / count
+    from benchmarks.cross_binding.model_references.rolling_ball import (
+        baseline_rolling_ball,
+    )
+
+    rolling_ball_params = {"half_window": 5, "smooth_half_window": 3}
 
     yield Case(
         prefix + "rolling_ball",
         "clipped-window",
         x,
-        "scipy.ndimage.grey_opening + uniform_filter1d",
-        ("scipy",),
-        rolling_ball,
-        {"half_window": 5, "smooth_half_window": 3},
+        "baseline::baseline.rollingBall",
+        ("baseline",),
+        partial(baseline_rolling_ball, x, **rolling_ball_params),
+        rolling_ball_params,
+        atol=1e-12,
+        language="R",
     )
     # pybaselines airPLS has no edge weights: compare on the paper-rule option of the native.
     native_extras = {"airpls": {"edge_fraction": 0.0, "edge_weight": 0.0}}

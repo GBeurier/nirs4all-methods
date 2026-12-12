@@ -8,6 +8,8 @@ lwpls::lwpls_fit (Kim et al. 2011).
 
 from __future__ import annotations
 
+from functools import partial
+
 import numpy as np
 
 from benchmarks.cross_binding.model_references.common import Case, run_r, spectra
@@ -113,10 +115,10 @@ def class_data(
     return X[:rows], labels[:rows].astype(float), X[rows:]
 
 
-def native_sparse_pls_da(X, labels, Xt, ncomp, eta):
+def native_sparse_pls_da(X, labels, Xt, ncomp, eta, select="simpls"):
     from n4m import roles
 
-    model = roles.SparsePLSDA(n_components=ncomp, sparsity_lambda=eta).fit(
+    model = roles.SparsePLSDA(n_components=ncomp, sparsity_lambda=eta, select=select).fit(
         X, labels.astype(int)
     )
     scores = np.asarray(model.decision_function(Xt), dtype=float)
@@ -130,7 +132,6 @@ def sparse_pls_da_cases():
     method = "models.sparse.sparse_pls_da"
     for seed, classes in ((111, 3), (112, 4), (113, 2)):
         X, labels, Xt = class_data(seed, classes)
-        # Two components first: the first cell of spls::spls is its known divergence.
         for ncomp, eta in ((2, 0.5), (3, 0.7), (1, 0.3)):
             params = {"n_components": ncomp, "sparsity_lambda": eta}
             for reference_id, role, rule, implementation, note in (
@@ -152,8 +153,8 @@ def sparse_pls_da_cases():
                     "R spls::spls (select='pls2', fit='simpls') on the one-hot response",
                     (
                         "one-hot response (two classes: the second level) coded by the caller; "
-                        "scale.x=TRUE on standardized x, scale.y=FALSE; select='pls2' deflates the "
-                        "response, the native (splsda) deflates X: equal for one component only"
+                        "scale.x=TRUE on standardized x, scale.y=FALSE; native select='pls2' "
+                        "explicitly deflates the response in the outer search"
                     ),
                 ),
             ):
@@ -168,11 +169,14 @@ def sparse_pls_da_cases():
                         {"X": X, "labels": labels + 1.0, "Xt": Xt},
                         {"kind": "splsda", "K": k, "eta": e, "select": r},
                     ),
-                    lambda X=X, labels=labels, Xt=Xt, k=ncomp, e=eta, c=classes: (
-                        _two_class_column(native_sparse_pls_da(X, labels, Xt, k, e), c)
+                    lambda X=X, labels=labels, Xt=Xt, k=ncomp, e=eta, c=classes, r=rule: (
+                        _two_class_column(
+                            native_sparse_pls_da(X, labels, Xt, k, e, "pls2" if r == "pls2" else "simpls"),
+                            c,
+                        )
                     ),
                     {"scores": "scores"},
-                    params,
+                    {**params, "select": "pls2" if rule == "pls2" else "simpls"},
                     "n_components=K; sparsity_lambda=eta; kappa=0.5, eps=1e-4, maxstep=100 are the "
                     "stock spls defaults the native fixes; " + note,
                 )
@@ -272,3 +276,44 @@ def cases():
     yield from sparse_pls_da_cases()
     yield from continuum_cases()
     yield from lw_pls_cases()
+    yield from recursive_cases()
+
+
+def recursive_cases():
+    for seed, ncomp in ((22, 1), (23, 3)):
+        rng = np.random.default_rng(seed)
+        x = rng.normal(size=(36, 8))
+        y = x[:, :2] + rng.normal(size=(36, 2)) * 0.1
+        query = rng.normal(size=(7, 8))
+        reference = partial(
+            run_r,
+            "sparse_local_refs.R",
+            {"X": x, "Y": y, "Xt": query},
+            {"kind": "batch_simpls", "ncomp": ncomp},
+        )
+        for width, role in ((36, "secondary"), (18, "variant")):
+            params = {
+                "n_components": ncomp,
+                "window_size": width,
+                "scale_x": False,
+                "scale_y": False,
+            }
+
+            def native(params=params, x=x, y=y, query=query):
+                from n4m import roles
+
+                result = roles.RecursivePLS(**params).fit(x, y).predict(query)
+                return {"predictions": result}
+
+            yield Case(
+                "models.specialized.recursive",
+                "r-pls-plsr",
+                role,
+                "pls::plsr(method='simpls')",
+                f"36x8-q2-seed{seed}-k{ncomp}-window{width}",
+                reference,
+                native,
+                {"predictions": "predictions"},
+                params,
+                "Fit SIMPLS in R on all 36 rows; a native full-width retained window fits the same partition.",
+            )

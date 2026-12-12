@@ -29,11 +29,11 @@ More sophisticated recursive variants (Qin 1998) use exponential forgetting fact
 
 ### Appropriate uses
 
-Updating a linear calibration as new batches arrive without retaining and refitting the complete historical data set.
+Updating a linear calibration as new observations arrive.
 
 ### Limits and validation
 
-Forgetting-factor updates can drift or forget rare regimes; sample order and batch composition affect the result.
+The chronological procedure refits SIMPLS on the preceding fixed-size window for each prediction. The estimator retains the fit from the final calibration window. For the R pls 2.8-5 batch SIMPLS secondary, use the full calibration size as `window_size` and disable `scale_x` and `scale_y`. The two held-out cells agree to 5.33e-13 absolute. Shorter windows use earlier observations differently and change predictions.
 
 ### Implementation
 
@@ -41,7 +41,7 @@ Forgetting-factor updates can drift or forget rare regimes; sample order and bat
 
 ### Sources and provenance
 
-Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
+Current implementation: [cpp/src/core/recursive_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/recursive_pls.cpp).
 
 
 ### API and bindings

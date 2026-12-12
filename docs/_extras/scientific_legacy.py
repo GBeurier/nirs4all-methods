@@ -68,9 +68,13 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
         _src("cpp/src/core/extra_pls.cpp"),
     ),
     "recursive_pls": (
-        "Updating a linear calibration as new batches arrive without retaining and refitting the complete historical data set.",
-        "Forgetting-factor updates can drift or forget rare regimes; sample order and batch composition affect the result.",
-        _src("cpp/src/core/extra_pls.cpp"),
+        "Updating a linear calibration as new observations arrive.",
+        "The chronological procedure refits SIMPLS on the preceding fixed-size window for each prediction. "
+        "The estimator retains the fit from the final calibration window. "
+        "For the R pls 2.8-5 batch SIMPLS secondary, use the full calibration size as `window_size` "
+        "and disable `scale_x` and `scale_y`. The two held-out cells agree to 5.33e-13 absolute. "
+        "Shorter windows use earlier observations differently and change predictions.",
+        _src("cpp/src/core/recursive_pls.cpp"),
     ),
     "sparse_simpls": (
         "Joint linear prediction and variable screening when a compact wavelength set is required.",
@@ -105,9 +109,9 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
         r"Its stored sparse PLS fit (component `spls.fit`, `select = simpls`, `fit = simpls`, $\kappa=0.5$, `eps` $10^{-4}$, `maxstep` 100) is compared on the decision scores: "
         r"9 cells (60 rows, 20 columns, 2 to 4 classes, 1 to 3 components, $\eta$ 0.3 to 0.7, X standardized by the caller) agree to 2.2e-13 absolute, inside atol 1e-12 + rtol 1e-10. "
         r"`splsda` codes two classes by one column (the second level); the native keeps one column per class, whose last column carries the same scores. "
-        r"Secondary reference: R `spls::spls(select = 'pls2', fit = 'simpls')` 2.3.2 on the one-hot response, known divergence: it deflates the response instead of X, so it agrees with one component (3 cells, 1.4e-14) and differs by 0.13 to 0.49 for two or three components. "
-        r"The in-repository NumPy Chun and Keleş control used by the registry qualification also implements the `pls2` rule (known divergence for two or more components). "
-        r"Before Methods 1.7.0 the native used the `pls2` rule. "
+        r"Secondary reference: R `spls::spls(select = 'pls2', fit = 'simpls')` 2.3.2 on the one-hot response. "
+        r"The native option `select='pls2'` deflates the response and reproduces all nine decision-score cells within budget (max absolute 5.16e-14). "
+        r"The default `select='simpls'` deflates X. "
         r"Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.sparse.sparse_pls_da`.",
         _src("cpp/src/core/extra_pls.cpp"),
     ),
@@ -1792,8 +1796,9 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                        r"`n_components` (default 2) and `sparsity_lambda` (the sparsity level "
                        r"$\eta$, default 0.05, in $[0,1)$); labels are non-negative integers and "
                        r"at least two classes are required. The `spls::splsda` settings "
-                       r"$\kappa=0.5$, `select = simpls`, `fit = simpls`, `eps` $=10^{-4}$ and "
-                       r"`maxstep` $=100$ are fixed by the role. A zero-variance column of X is "
+                       r"$\kappa=0.5$, `fit = simpls`, `eps` $=10^{-4}$ and "
+                       r"`maxstep` $=100$ are fixed by the role. `select='simpls'` is the default, with "
+                       r"`select='pls2'` reproducing the stock sparse PLS response deflation. A zero-variance column of X is "
                        r"refused. The scores are the affine map "
                        r"$(\mathbf x-\bar{\mathbf x})^\top\mathbf B+\bar{\mathbf y}$ and the "
                        r"prediction is the arg-max class written as a one-hot vector; no "

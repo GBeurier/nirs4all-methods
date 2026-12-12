@@ -74,6 +74,33 @@ def test_airpls_matches_the_authors_r_code():
     assert runtime.compare(native, run.outputs["corrected"]).within_budget
 
 
+@_requires("Matrix", "jsonlite")
+@pytest.mark.skipif(
+    not sources.available("airpls/airPLS.R"),
+    reason="the authors' airPLS.R is not in the published sources directory",
+)
+@pytest.mark.parametrize("difference_order", [0, 2])
+@pytest.mark.parametrize("scenario", SCENARIO_IDS)
+def test_airpls_authors_r_profile(scenario, difference_order):
+    fit, evaluate = scenario_data(scenario)
+    lam = 1.0 if difference_order == 2 else 10.0
+    run = baselines.airpls_authors_r(
+        evaluate, lam=lam, itermax=8, differences=difference_order or 1
+    )
+    native = baselines.native_baseline(
+        "AirPLS",
+        fit,
+        evaluate,
+        lam=lam,
+        max_iter=7,
+        endpoint_mode="authors_r",
+        difference_order=difference_order,
+    )
+    comparison = runtime.compare(native, run.outputs["corrected"])
+    print(scenario, difference_order, comparison)
+    assert comparison.within_budget
+
+
 @pytest.mark.skipif(not runtime.octave_available(), reason="GNU Octave is absent")
 @pytest.mark.skipif(
     not sources.available("airpls/airPLS.m"),

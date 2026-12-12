@@ -24,6 +24,9 @@ n4m_pp_airpls_state_t* n4m_pp_airpls_state_new(double lam,
                                                 int32_t max_iter, double tol,
                                                 double edge_fraction,
                                                 double edge_weight);
+n4m_pp_airpls_state_t* n4m_pp_airpls_state_new_profile(
+    double lam, int32_t max_iter, double tol, double edge_fraction, double edge_weight,
+    int32_t authors_r, int32_t difference_order);
 void                    n4m_pp_airpls_state_free(n4m_pp_airpls_state_t* state);
 
 n4m_status_t n4m_pp_airpls_state_apply(const n4m_pp_airpls_state_t* state,

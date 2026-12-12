@@ -1,6 +1,6 @@
 {
  "schema": "nirs4all-methods.discrepancy-register.v1",
- "description": "Differences between published reference implementations and the papers they cite, or between those implementations. announced is false when the package cites a paper but does not state that it departs from it. native_compatibility lists the native options that reproduce the package (null when none applies); the native defaults follow the papers.",
+ "description": "Differences between published implementations, their cited procedures, and native profiles, with internal SDK entries identified separately. Announced records whether the specific behavior is disclosed at the checked documentation location. Compatibility records the tested native options or domain; a compatibility requirement describes any remaining gaps.",
  "entries": [
   {
    "id": "modpoly-r-baseline-stop-rule",
@@ -8,13 +8,14 @@
    "implementation": {
     "package": "baseline (R)",
     "version": "1.3-7",
-    "function": "baseline.modpolyfit"
+    "function": "baseline.modpolyfit",
+    "language": "R"
    },
    "cited_paper": "https://doi.org/10.1366/000370203322554518",
    "aspect": "stop rule",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "The help page calls the function 'an implementation of Lieber and Mahadevan-Jansen's algorithm' and documents tol only as 'tolerance of difference between iterations'.",
+   "announcement": "The help page calls the function 'an implementation of Lieber and Mahadevan-Jansen's algorithm' and documents tol only as 'tolerance of difference between iterations'. baseline baseline.modpolyfit help, Description, Arguments and References. https://search.r-project.org/CRAN/refmans/baseline/html/baseline.modpolyfit.html",
    "paper_rule": "Lieber and Mahadevan-Jansen (2003), p. 1364: the filtering ceases when no fit point requires reassignment to the original intensity, or when the number of points affected by each iteration has converged (a 'standard root test'); typically 25 to 200 iterations.",
    "implemented_rule": "Stops when the summed relative change of the clipped spectrum, sum |(s_k - s_{k-1}) / s_{k-1}|, is below tol (default 1e-3), or after rep (default 100) iterations, and returns the fit of the previous working spectrum. The clipping (against the original spectrum) follows the paper.",
    "native_compatibility": {
@@ -24,7 +25,9 @@
     "max_iter": "rep"
    },
    "magnitude": "Native paper default (order 2) against modpolyfit (degree 2, tol 1e-3): max abs 0.023 (rep 250) and 0.021 (rep 100) on pls-reflectance-wide-v1; 1.9 and 2.3 on the non-spectral pls-normal-tall-v1 and pcr-heavy-square-v1. With the compatibility options: within atol 1e-12 + rtol 1e-10 (max 5.5e-13).",
-   "reproduction": "benchmarks/cross_binding/tests/test_published_references_baselines.py::test_modpoly_original_rule_matches_baseline_modpolyfit"
+   "reproduction": "benchmarks/cross_binding/tests/test_published_references_baselines.py::test_modpoly_original_rule_matches_baseline_modpolyfit",
+   "implementation_kind": "third-party",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "modpoly-pybaselines-use-original-stop-rule",
@@ -32,13 +35,14 @@
    "implementation": {
     "package": "pybaselines (Python)",
     "version": "1.2.1",
-    "function": "Baseline.modpoly(use_original=True)"
+    "function": "Baseline.modpoly(use_original=True)",
+    "language": "Python"
    },
    "cited_paper": "https://doi.org/10.1366/000370203322554518",
    "aspect": "stop rule",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "The docstring attributes use_original=True to Lieber et al. and documents tol as 'the exit criteria'.",
+   "announcement": "The docstring attributes use_original=True to Lieber et al. and documents tol as 'the exit criteria'. pybaselines 1.2.1 Baseline.modpoly API, Notes, References and Parameters. https://pybaselines.readthedocs.io/en/stable/generated/api/pybaselines.Baseline.modpoly.html",
    "paper_rule": "Stop when no fit point requires reassignment, or when the number of reassigned points has converged (Lieber and Mahadevan-Jansen 2003, p. 1364).",
    "implemented_rule": "Stops when the relative L2 change of the baseline, ||b_k - b_{k-1}|| / ||b_{k-1}||, is below tol (default 1e-3), the criterion of Gan et al. (2006) Eq. 6, counted from the first fit.",
    "native_compatibility": {
@@ -46,7 +50,9 @@
     "stop_rule": "baseline_change"
    },
    "magnitude": "Native paper default against pybaselines use_original=True (order 2, tol 1e-3): max abs 0.010 on pls-reflectance-wide-v1, 1.8 and 2.2 on the non-spectral scenarios. With the compatibility options: within the budget (max 8.0e-13).",
-   "reproduction": "benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget"
+   "reproduction": "benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget",
+   "implementation_kind": "third-party",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "modpoly-pybaselines-gan-first-test",
@@ -54,13 +60,14 @@
    "implementation": {
     "package": "pybaselines (Python)",
     "version": "1.2.1",
-    "function": "Baseline.modpoly (use_original=False, default)"
+    "function": "Baseline.modpoly (use_original=False, default)",
+    "language": "Python"
    },
    "cited_paper": "https://doi.org/10.1016/j.chemolab.2005.08.009",
    "aspect": "stop rule",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "The docstring attributes the default use_original=False to Gan et al.",
+   "announcement": "The docstring attributes the default use_original=False to Gan et al. pybaselines 1.2.1 Baseline.modpoly API, Notes, References and Parameters. https://pybaselines.readthedocs.io/en/stable/generated/api/pybaselines.Baseline.modpoly.html",
    "paper_rule": "Gan, Ruan and Mo (2006) Step 3 and Eq. 6: y_k = min(y_{k-1}, b_k); stop when ||b_k - b_{k-1}|| / ||b_{k-1}|| < 0.001 with b_0 = y_0, so the first fit is already tested against the input spectrum.",
    "implemented_rule": "Same clipping and criterion, but the first test compares the second fit with the first; a spectrum whose first fit is within tol of it is fitted at least twice.",
    "native_compatibility": {
@@ -68,7 +75,9 @@
     "stop_rule": "baseline_change"
    },
    "magnitude": "No difference on the three campaign scenarios (native paper rule against the pybaselines default: max abs 8.4e-14); the rules differ only when the first fit is within tol of the input spectrum. With the compatibility options: within the budget (max 7.9e-13).",
-   "reproduction": "benchmarks/cross_binding/tests/test_published_references_baselines.py::test_native_modpoly_previous_rule_is_the_default_of_pybaselines"
+   "reproduction": "benchmarks/cross_binding/tests/test_published_references_baselines.py::test_native_modpoly_previous_rule_is_the_default_of_pybaselines",
+   "implementation_kind": "third-party",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "modpoly-pybaselines-lineage-citation",
@@ -76,18 +85,22 @@
    "implementation": {
     "package": "pybaselines (Python)",
     "version": "1.2.1",
-    "function": "Baseline.modpoly (docstring Notes; 1D and 2D)"
+    "function": "Baseline.modpoly (docstring Notes; 1D and 2D)",
+    "language": "Python"
    },
    "cited_paper": "https://doi.org/10.1016/j.chemolab.2005.08.009",
    "aspect": "citation",
    "nature": "citation",
    "announced": false,
-   "announcement": null,
+   "announcement": "pybaselines 1.2.1 Baseline.modpoly API, Notes, References and Parameters. https://pybaselines.readthedocs.io/en/stable/generated/api/pybaselines.Baseline.modpoly.html",
    "paper_rule": "Gan, Ruan and Mo (2006) build on the automatic-threshold polynomial fitting of Wang and Mo; they do not cite Lieber and Mahadevan-Jansen (2003). Their working spectrum is the previous iterate, where Lieber's is the original spectrum.",
    "implemented_rule": "The Notes say 'Algorithm originally developed in [Lieber] and then slightly modified in [Gan]', and the default follows Gan's previous-iterate rule rather than Lieber's original-spectrum rule.",
    "native_compatibility": null,
    "magnitude": "Documentation only. The two clipping rules differ by up to 0.41 on the campaign scenarios (stop rule held fixed).",
-   "reproduction": "pybaselines 1.2.1 pybaselines/polynomial.py and pybaselines/two_d/polynomial.py, modpoly docstrings"
+   "reproduction": "pybaselines 1.2.1 pybaselines/polynomial.py and pybaselines/two_d/polynomial.py, modpoly docstrings",
+   "implementation_kind": "third-party",
+   "compatibility_requirement": "Documentation issue; no distinct native numerical option is required for this entry.",
+   "compatibility_status": "documentation-only"
   },
   {
    "id": "imodpoly-pybaselines-tolerance",
@@ -95,20 +108,23 @@
    "implementation": {
     "package": "pybaselines (Python)",
     "version": "1.2.1",
-    "function": "Baseline.imodpoly"
+    "function": "Baseline.imodpoly",
+    "language": "Python"
    },
    "cited_paper": "https://doi.org/10.1366/000370207782597003",
    "aspect": "tolerance",
    "nature": "default",
    "announced": false,
-   "announcement": "The docstring says 'Algorithm originally developed in [Zhao et al.]' and gives tol default 1e-3 as 'the exit criteria'.",
+   "announcement": "The docstring says 'Algorithm originally developed in [Zhao et al.]' and gives tol default 1e-3 as 'the exit criteria'. pybaselines 1.2.1 Baseline.imodpoly API, Notes, References and Parameters. https://pybaselines.readthedocs.io/en/stable/generated/api/pybaselines.Baseline.imodpoly.html",
    "paper_rule": "Zhao et al. (2007): stop when |(DEV_i - DEV_{i-1}) / DEV_i| < 5 % (user-adjustable, fixed per study).",
    "implemented_rule": "Same criterion with tol default 1e-3.",
    "native_compatibility": {
     "tol": 0.001
    },
    "magnitude": "Native paper default against the native with the pybaselines deviation domain and tol: see imodpoly-pybaselines-deviation-domain; tolerance alone (deviation over all points, tol 0.05 against 1e-3): max abs 0.043 on pls-reflectance-wide-v1, 0.12 and 0.53 on the non-spectral scenarios.",
-   "reproduction": "benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget"
+   "reproduction": "benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget",
+   "implementation_kind": "third-party",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "imodpoly-pybaselines-deviation-domain",
@@ -116,13 +132,14 @@
    "implementation": {
     "package": "pybaselines (Python)",
     "version": "1.2.1",
-    "function": "Baseline.imodpoly(mask_initial_peaks=True)"
+    "function": "Baseline.imodpoly(mask_initial_peaks=True)",
+    "language": "Python"
    },
    "cited_paper": "https://doi.org/10.1366/000370207782597003",
    "aspect": "peak removal",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "The docstring attributes mask_initial_peaks to Zhao et al.",
+   "announcement": "The docstring attributes mask_initial_peaks to Zhao et al. pybaselines 1.2.1 Baseline.imodpoly API, Notes, References and Parameters. https://pybaselines.readthedocs.io/en/stable/generated/api/pybaselines.Baseline.imodpoly.html",
    "paper_rule": "Zhao et al. (2007): points with O_0 > P_1 + DEV_1 are removed from all following rounds of fitting; DEV_i is the population standard deviation of the residual of the data used in that round.",
    "implemented_rule": "The removed points get weight 0 in the fit, but DEV_i is the standard deviation over every point, the removed ones (clipped to the threshold) included.",
    "native_compatibility": {
@@ -130,7 +147,9 @@
     "deviation_points": "all"
    },
    "magnitude": "Deviation domain alone (tol 1e-3): max abs 9.7e-4 on pls-reflectance-wide-v1, 0.023 and 0.13 on the non-spectral scenarios. Native paper default against the pybaselines default: 0.010, 0.11 and 0.55. With the compatibility options: within the budget (max 1.2e-14).",
-   "reproduction": "benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget"
+   "reproduction": "benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget",
+   "implementation_kind": "third-party",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "mcd-sklearn-raw-consistency",
@@ -138,7 +157,8 @@
    "implementation": {
     "package": "scikit-learn",
     "version": "1.9.1",
-    "function": "covariance.MinCovDet"
+    "function": "covariance.MinCovDet",
+    "language": "Python"
    },
    "cited_paper": "https://doi.org/10.1080/00401706.1999.10485670",
    "aspect": "raw normal consistency",
@@ -150,8 +170,11 @@
    "native_compatibility": {
     "mcd_profile": "sklearn_1_9"
    },
-   "magnitude": "The compatibility profile passes the elementwise 1e-12 + 1e-10*abs(reference) budget after raw support replay.",
-   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py"
+   "magnitude": "Profile replay with published raw h-subsets passes the elementwise budget. scikit-learn maximum absolute final scatter 5.55e-16, distances 1.78e-14. See mcd-profiles-s5.md and the S10 re-run.",
+   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py",
+   "implementation_kind": "third-party",
+   "reference_id": "python-sklearn-mincovdet",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "mcd-sklearn-refit-consistency",
@@ -159,7 +182,8 @@
    "implementation": {
     "package": "scikit-learn",
     "version": "1.9.1",
-    "function": "covariance.MinCovDet"
+    "function": "covariance.MinCovDet",
+    "language": "Python"
    },
    "cited_paper": "https://doi.org/10.1080/00401706.1999.10485670",
    "aspect": "reweighted normal consistency",
@@ -171,8 +195,11 @@
    "native_compatibility": {
     "mcd_profile": "sklearn_1_9"
    },
-   "magnitude": "The compatibility profile passes the elementwise 1e-12 + 1e-10*abs(reference) budget after raw support replay.",
-   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py"
+   "magnitude": "Profile replay with published raw h-subsets passes the elementwise budget. scikit-learn maximum absolute final scatter 5.55e-16, distances 1.78e-14. See mcd-profiles-s5.md and the S10 re-run.",
+   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py",
+   "implementation_kind": "third-party",
+   "reference_id": "python-sklearn-mincovdet",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "mcd-sklearn-refit-divisor",
@@ -180,7 +207,8 @@
    "implementation": {
     "package": "scikit-learn",
     "version": "1.9.1",
-    "function": "covariance.MinCovDet"
+    "function": "covariance.MinCovDet",
+    "language": "Python"
    },
    "cited_paper": "https://doi.org/10.1080/00401706.1999.10485670",
    "aspect": "reweighted scatter divisor",
@@ -192,8 +220,11 @@
    "native_compatibility": {
     "mcd_profile": "sklearn_1_9"
    },
-   "magnitude": "The compatibility profile passes the elementwise 1e-12 + 1e-10*abs(reference) budget after raw support replay.",
-   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py"
+   "magnitude": "Profile replay with published raw h-subsets passes the elementwise budget. scikit-learn maximum absolute final scatter 5.55e-16, distances 1.78e-14. See mcd-profiles-s5.md and the S10 re-run.",
+   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py",
+   "implementation_kind": "third-party",
+   "reference_id": "python-sklearn-mincovdet",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "mcd-sklearn-strict-cutoff",
@@ -201,7 +232,8 @@
    "implementation": {
     "package": "scikit-learn",
     "version": "1.9.1",
-    "function": "covariance.MinCovDet"
+    "function": "covariance.MinCovDet",
+    "language": "Python"
    },
    "cited_paper": "https://doi.org/10.1080/00401706.1999.10485670",
    "aspect": "reweighting boundary",
@@ -213,8 +245,11 @@
    "native_compatibility": {
     "mcd_profile": "sklearn_1_9"
    },
-   "magnitude": "The compatibility profile passes the elementwise 1e-12 + 1e-10*abs(reference) budget after raw support replay.",
-   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py"
+   "magnitude": "Profile replay with published raw h-subsets passes the elementwise budget. scikit-learn maximum absolute final scatter 5.55e-16, distances 1.78e-14. See mcd-profiles-s5.md and the S10 re-run.",
+   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py",
+   "implementation_kind": "third-party",
+   "reference_id": "python-sklearn-mincovdet",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "mcd-sklearn-search-schedule",
@@ -222,7 +257,8 @@
    "implementation": {
     "package": "scikit-learn",
     "version": "1.9.1",
-    "function": "covariance.MinCovDet"
+    "function": "covariance.MinCovDet",
+    "language": "Python"
    },
    "cited_paper": "https://doi.org/10.1080/00401706.1999.10485670",
    "aspect": "support rounding and search",
@@ -233,7 +269,11 @@
    "implemented_rule": "Ceil default h; random h-subsets, 30 trials on small inputs, and a distinct partition schedule above 500 rows.",
    "native_compatibility": null,
    "magnitude": "Qualification replays the final raw support. Search differences have no search-equivalence verdict.",
-   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py"
+   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py",
+   "compatibility_requirement": "Search parity needs the package-specific candidate enumeration/C-step schedule and recorded starts. The existing profile reproduces post-search estimates by replaying the published final raw support.",
+   "implementation_kind": "third-party",
+   "reference_id": "python-sklearn-mincovdet",
+   "compatibility_status": "not-reproducible-yet"
   },
   {
    "id": "mcd-robustbase-raw-consistency",
@@ -241,7 +281,8 @@
    "implementation": {
     "package": "robustbase (R)",
     "version": "0.99-7",
-    "function": "covMcd"
+    "function": "covMcd",
+    "language": "R"
    },
    "cited_paper": "https://doi.org/10.1080/00401706.1999.10485670",
    "aspect": "raw normal consistency",
@@ -253,8 +294,10 @@
    "native_compatibility": {
     "mcd_profile": "robustbase_0_99"
    },
-   "magnitude": "The compatibility profile passes the elementwise 1e-12 + 1e-10*abs(reference) budget after raw support replay.",
-   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py"
+   "magnitude": "Profile replay with published raw h-subsets passes the elementwise budget. robustbase maximum absolute final scatter 1.33e-15, distances 5.33e-15. See mcd-profiles-s5.md and the S10 re-run.",
+   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py",
+   "implementation_kind": "third-party",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "mcd-robustbase-refit-consistency",
@@ -262,7 +305,8 @@
    "implementation": {
     "package": "robustbase (R)",
     "version": "0.99-7",
-    "function": "covMcd"
+    "function": "covMcd",
+    "language": "R"
    },
    "cited_paper": "https://doi.org/10.1080/00401706.1999.10485670",
    "aspect": "reweighted normal consistency",
@@ -274,8 +318,10 @@
    "native_compatibility": {
     "mcd_profile": "robustbase_0_99"
    },
-   "magnitude": "The compatibility profile passes the elementwise 1e-12 + 1e-10*abs(reference) budget after raw support replay.",
-   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py"
+   "magnitude": "Profile replay with published raw h-subsets passes the elementwise budget. robustbase maximum absolute final scatter 1.33e-15, distances 5.33e-15. See mcd-profiles-s5.md and the S10 re-run.",
+   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py",
+   "implementation_kind": "third-party",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "mcd-robustbase-finite-sample",
@@ -283,7 +329,8 @@
    "implementation": {
     "package": "robustbase (R)",
     "version": "0.99-7",
-    "function": "covMcd"
+    "function": "covMcd",
+    "language": "R"
    },
    "cited_paper": "https://doi.org/10.1080/00401706.1999.10485670",
    "aspect": "finite-sample correction",
@@ -295,8 +342,10 @@
    "native_compatibility": {
     "mcd_profile": "robustbase_0_99"
    },
-   "magnitude": "The compatibility profile passes the elementwise 1e-12 + 1e-10*abs(reference) budget after raw support replay.",
-   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py"
+   "magnitude": "Profile replay with published raw h-subsets passes the elementwise budget. robustbase maximum absolute final scatter 1.33e-15, distances 5.33e-15. See mcd-profiles-s5.md and the S10 re-run.",
+   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py",
+   "implementation_kind": "third-party",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "mcd-robustbase-cutoff-and-conditional-refit",
@@ -304,7 +353,8 @@
    "implementation": {
     "package": "robustbase (R)",
     "version": "0.99-7",
-    "function": "covMcd"
+    "function": "covMcd",
+    "language": "R"
    },
    "cited_paper": "https://doi.org/10.1080/00401706.1999.10485670",
    "aspect": "reweighting boundary and conditional factors",
@@ -316,8 +366,10 @@
    "native_compatibility": {
     "mcd_profile": "robustbase_0_99"
    },
-   "magnitude": "The compatibility profile passes the elementwise 1e-12 + 1e-10*abs(reference) budget after raw support replay.",
-   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py"
+   "magnitude": "Profile replay with published raw h-subsets passes the elementwise budget. robustbase maximum absolute final scatter 1.33e-15, distances 5.33e-15. See mcd-profiles-s5.md and the S10 re-run.",
+   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py",
+   "implementation_kind": "third-party",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "mcd-robustbase-search-options",
@@ -325,7 +377,8 @@
    "implementation": {
     "package": "robustbase (R)",
     "version": "0.99-7",
-    "function": "covMcd"
+    "function": "covMcd",
+    "language": "R"
    },
    "cited_paper": "https://doi.org/10.1080/00401706.1999.10485670",
    "aspect": "deterministic search and partition configuration",
@@ -336,7 +389,10 @@
    "implemented_rule": "covMcd offers DetMCD as well as a configurable partition schedule in its Fortran FAST-MCD search.",
    "native_compatibility": null,
    "magnitude": "Qualification replays the final raw support. Search differences have no search-equivalence verdict.",
-   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py"
+   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py",
+   "compatibility_requirement": "Search parity needs the package-specific candidate enumeration/C-step schedule and recorded starts. The existing profile reproduces post-search estimates by replaying the published final raw support.",
+   "implementation_kind": "third-party",
+   "compatibility_status": "not-reproducible-yet"
   },
   {
    "id": "mcd-robustbase-inithsets-layout",
@@ -344,7 +400,8 @@
    "implementation": {
     "package": "robustbase (R)",
     "version": "0.99-7",
-    "function": "covMcd"
+    "function": "covMcd",
+    "language": "R"
    },
    "cited_paper": "https://doi.org/10.1080/00401706.1999.10485670",
    "aspect": "initHsets matrix orientation",
@@ -355,7 +412,10 @@
    "implemented_rule": "The help page specifies K-by-h. DetMCD consumes K columns of one-based indices and accepts h or more rows.",
    "native_compatibility": null,
    "magnitude": "The adapter transposes its recorded K-by-h file into the h-by-K layout accepted by DetMCD.",
-   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py"
+   "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py",
+   "implementation_kind": "third-party",
+   "compatibility_requirement": "Documentation issue; no distinct native numerical option is required for this entry.",
+   "compatibility_status": "documentation-only"
   },
   {
    "id": "sopls-multiblock-predict-calibration",
@@ -363,7 +423,8 @@
    "implementation": {
     "package": "multiblock (R)",
     "version": "0.8.10",
-    "function": "predict.sopls"
+    "function": "predict.sopls",
+    "language": "R"
    },
    "cited_paper": "https://doi.org/10.1002/cem.1357",
    "aspect": "prediction on the calibration rows",
@@ -374,7 +435,11 @@
    "implemented_rule": "Calling predict.sopls with the original calibration blocks and allocation produces values that differ from sopls$fitted.",
    "native_compatibility": null,
    "magnitude": "0.791 max absolute difference in calibration replay (one response; 40 x 24, allocation 1,2,0), and 0.875 on held-out rows. Native calibration fit and rchemo held-out prediction are within the budget.",
-   "reproduction": "benchmarks/cross_binding/model_references/multiblock.py::sopls_cases, 3x8-q1-comps=1-2-0-calibration-replay"
+   "reproduction": "benchmarks/cross_binding/model_references/multiblock.py::sopls_cases, 3x8-q1-comps=1-2-0-calibration-replay",
+   "reference_id": "r-multiblock-predict-sopls",
+   "implementation_kind": "third-party",
+   "compatibility_requirement": "Reproducing the package defect would require a separate predict.sopls calibration/recentering path.",
+   "compatibility_status": "not-reproducible-yet"
   },
   {
    "id": "rosa-multiblock-response-mean-recycling",
@@ -382,7 +447,8 @@
    "implementation": {
     "package": "multiblock (R)",
     "version": "0.8.10",
-    "function": "rosa.fit"
+    "function": "rosa.fit",
+    "language": "R"
    },
    "cited_paper": "https://doi.org/10.1002/cem.2824",
    "aspect": "multi-response centering",
@@ -393,7 +459,11 @@
    "implemented_rule": "rosa.fit subtracts rep(Ymeans, nobj), which repeats the entire mean vector down rows. Fitted values and predictions add back a mean repeated per column, so the two operations do not cancel.",
    "native_compatibility": null,
    "magnitude": "Max absolute 3.15 with two response means 5 and 10; 0.758 with three means 5, 10 and 15. Centering Y per column before the stock fit and restoring its column means at prediction reduces these differences to 7.11e-15 and 1.53e-13.",
-   "reproduction": "benchmarks/cross_binding/model_references/multiblock.py::rosa_cases, distinct-means cases"
+   "reproduction": "benchmarks/cross_binding/model_references/multiblock.py::rosa_cases, distinct-means cases",
+   "reference_id": "r-multiblock-rosa-cycled-means",
+   "implementation_kind": "third-party",
+   "compatibility_requirement": "The stock bug would require an explicit mean-recycling profile; preprocessing Y reproduces the corrected package fit.",
+   "compatibility_status": "not-reproducible-yet"
   },
   {
    "id": "snv-scipy-constant-row",
@@ -401,7 +471,8 @@
    "implementation": {
     "package": "SciPy",
     "version": "1.17.1",
-    "function": "scipy.stats.zscore(axis=1, ddof=0)"
+    "function": "scipy.stats.zscore(axis=1, ddof=0)",
+    "language": "Python"
    },
    "cited_paper": "https://doi.org/10.1366/0003702894202201",
    "aspect": "zero-spread row",
@@ -412,7 +483,10 @@
    "implemented_rule": "The package returns NaN in every column of the constant row.",
    "native_compatibility": null,
    "magnitude": "Zero versus NaN on a 1 by 7 row of 3.25; no finite numerical difference is defined.",
-   "reproduction": "benchmarks/cross_binding/model_references/snv.py::snv_case, constant=True"
+   "reproduction": "benchmarks/cross_binding/model_references/snv.py::snv_case, constant=True",
+   "implementation_kind": "third-party",
+   "compatibility_requirement": "Add an explicit undefined-row policy with IEEE NaN.",
+   "compatibility_status": "not-reproducible-yet"
   },
   {
    "id": "snv-prospectr-constant-row",
@@ -420,7 +494,8 @@
    "implementation": {
     "package": "prospectr (R)",
     "version": "0.2.8",
-    "function": "standardNormalVariate"
+    "function": "standardNormalVariate",
+    "language": "R"
    },
    "cited_paper": "https://doi.org/10.1366/0003702894202201",
    "aspect": "zero-spread row",
@@ -431,7 +506,10 @@
    "implemented_rule": "The package returns NaN in every column of the constant row.",
    "native_compatibility": null,
    "magnitude": "Zero versus NaN on a 1 by 7 row of 3.25; no finite numerical difference is defined.",
-   "reproduction": "benchmarks/cross_binding/model_references/snv.py::snv_case, constant=True"
+   "reproduction": "benchmarks/cross_binding/model_references/snv.py::snv_case, constant=True",
+   "implementation_kind": "third-party",
+   "compatibility_requirement": "Add an explicit undefined-row policy with IEEE NaN.",
+   "compatibility_status": "not-reproducible-yet"
   },
   {
    "id": "missing-nipals-mixomics-iteration-defaults",
@@ -439,7 +517,8 @@
    "implementation": {
     "package": "mixOmics (R)",
     "version": "6.26.0",
-    "function": "pls"
+    "function": "pls",
+    "language": "R"
    },
    "cited_paper": "https://doi.org/10.1371/journal.pcbi.1005752",
    "aspect": "convergence settings and iteration exhaustion",
@@ -450,7 +529,10 @@
    "implemented_rule": "Package defaults use squared loading-change tolerance 1e-6 and 100 iterations. Methods uses 1e-26 and 10000 and refuses unconverged components; the package returns its last iterate with a warning.",
    "native_compatibility": null,
    "magnitude": "Up to 2.65e-4 absolute versus stock default on the initial stress cells; maximum 3.56e-15 absolute after passing tol=1e-26 and max.iter=10000 to the reference on converged cases.",
-   "reproduction": "benchmarks/cross_binding/model_references/missing_nipals.py::nipals_case, plus mixomics(..., tight=False) for stock stopping defaults"
+   "reproduction": "benchmarks/cross_binding/model_references/missing_nipals.py::nipals_case, plus mixomics(..., tight=False) for stock stopping defaults",
+   "implementation_kind": "third-party",
+   "compatibility_requirement": "Expose and reproduce the mixOmics convergence rule and iteration defaults on held-out fits.",
+   "compatibility_status": "not-reproducible-yet"
   },
   {
    "id": "missing-nipals-mixomics-missing-responses",
@@ -458,7 +540,8 @@
    "implementation": {
     "package": "mixOmics (R)",
     "version": "6.26.0",
-    "function": "pls"
+    "function": "pls",
+    "language": "R"
    },
    "cited_paper": "https://doi.org/10.1371/journal.pcbi.1005752",
    "aspect": "missing response rows",
@@ -469,7 +552,10 @@
    "implemented_rule": "mixOmics permits missing Y cells in the regression and uses element-wise deletion. Comparisons with missing Y require complete-case filtering before the package fit.",
    "native_compatibility": null,
    "magnitude": "Outside the missing-X-only qualification domain.",
-   "reproduction": "benchmarks/parity_timing/registry.py::MissingAwareNipalsMixOmicsReference.fit applies the same complete-case response filter."
+   "reproduction": "benchmarks/parity_timing/registry.py::MissingAwareNipalsMixOmicsReference.fit applies the same complete-case response filter.",
+   "implementation_kind": "third-party",
+   "compatibility_requirement": "Full compatibility needs the mixOmics missing-Y handling; qualification filters those rows first.",
+   "compatibility_status": "not-reproducible-yet"
   },
   {
    "id": "ari-sklearn-identical-trivial",
@@ -477,7 +563,8 @@
    "implementation": {
     "package": "scikit-learn",
     "version": "1.9.1",
-    "function": "sklearn.metrics.adjusted_rand_score"
+    "function": "sklearn.metrics.adjusted_rand_score",
+    "language": "Python"
    },
    "cited_paper": "https://doi.org/10.1007/BF01908075",
    "aspect": "identical partitions with zero adjusted denominator",
@@ -490,7 +577,9 @@
     "trivial_partition": "perfect_match"
    },
    "magnitude": "Single-cluster, all-singleton and one-row partitions return native NaN by default and scikit-learn 1. All three are exact in the compatibility profile.",
-   "reproduction": "benchmarks/cross_binding/model_references/ari.py::cases"
+   "reproduction": "benchmarks/cross_binding/model_references/ari.py::cases",
+   "implementation_kind": "third-party",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "emcuve-plsvarsel-stage-policy",
@@ -498,7 +587,8 @@
    "implementation": {
     "package": "plsVarSel (R)",
     "version": "0.10.0",
-    "function": "mcuve_pls"
+    "function": "mcuve_pls",
+    "language": "R"
    },
    "cited_paper": "https://doi.org/10.1016/j.jaca.2008.02.032",
    "aspect": "MCUVE stage noise, component choice, cutoff and selected set",
@@ -514,7 +604,11 @@
     "n_ensembles": 1
    },
    "magnitude": "On the recorded LOO stage, the aligned real scores and cutoff differ by at most 1.40e-12 absolute and 1.06e-14 relative, with equal support. This domain excludes cutoff ties and fallback. Using the literal cutoff and small noise gives a maximum difference of 2.03 absolute and 0.0138 relative on the same recorded test.",
-   "reproduction": "benchmarks/cross_binding/tests/test_emcuve_stage.py::test_emcuve_loo_stage_matches_plsvarsel_on_aligned_policy"
+   "reproduction": "benchmarks/cross_binding/tests/test_emcuve_stage.py::test_emcuve_loo_stage_matches_plsvarsel_on_aligned_policy",
+   "reference_id": "r-plsvarsel-mcuve-stage",
+   "compatibility_requirement": "The declared options qualify one LOO stage without ties or fallback. Full stock parity requires per-subset component selection, a strict cutoff and the package fallback; repeated Han members remain a different algorithm.",
+   "implementation_kind": "third-party",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "rolling-ball-pybaselines-extrapolate-edges",
@@ -522,7 +616,8 @@
    "implementation": {
     "package": "pybaselines (Python)",
     "version": "1.2.1",
-    "function": "Baseline.rolling_ball"
+    "function": "Baseline.rolling_ball",
+    "language": "Python"
    },
    "cited_paper": "https://doi.org/10.1366/000370210792434350",
    "aspect": "smoothing at the spectrum ends",
@@ -534,8 +629,11 @@
    "native_compatibility": {
     "edge_mode": "linear_extrapolate"
    },
-   "magnitude": "Max absolute 1.15 for the stock truncated native option vs the extrapolated reference (smoothing half-window 3). Across thirteen full-spectrum compatibility cells, max absolute 2.67e-15.",
-   "reproduction": "benchmarks/cross_binding/model_references/rolling_ball.py::cases"
+   "magnitude": "Max absolute 1.15 for truncated native versus stock pybaselines (smoothing half-window 3). The extrapolation profile passes 13/13 CLI and 10/10 in-n4a, max absolute 2.67e-15 and 1.78e-15.",
+   "reproduction": "benchmarks/cross_binding/model_references/rolling_ball.py::cases",
+   "reference_id": "python-pybaselines-baseline-rolling-ball",
+   "implementation_kind": "third-party",
+   "compatibility_status": "reproducible"
   },
   {
    "id": "pls-diagnostics-mdatools-uncentered-t2",
@@ -543,7 +641,8 @@
    "implementation": {
     "package": "mdatools (R)",
     "version": "0.15.0",
-    "function": "pls/predict.pls"
+    "function": "pls/predict.pls",
+    "language": "R"
    },
    "cited_paper": "https://doi.org/10.1016/j.chemolab.2020.103937",
    "aspect": "score distance with uncentered data",
@@ -554,7 +653,10 @@
    "implemented_rule": "mdatools computes score distance from the origin with the fitted PLS eigenvalues. The denominators agree for centered scores.",
    "native_compatibility": null,
    "magnitude": "Max absolute 35.0 on the uncentered diagnostic design, with Q still within budget.",
-   "reproduction": "benchmarks/cross_binding/model_references/diagnostics.py::pls_diagnostics_cases, uncentered-stock-t2"
+   "reproduction": "benchmarks/cross_binding/model_references/diagnostics.py::pls_diagnostics_cases, uncentered-stock-t2",
+   "implementation_kind": "third-party",
+   "compatibility_requirement": "No native package-equivalence profile has been qualified for this behavior.",
+   "compatibility_status": "not-reproducible-yet"
   },
   {
    "id": "pls-diagnostics-mdatools-dmodx",
@@ -562,7 +664,8 @@
    "implementation": {
     "package": "mdatools (R)",
     "version": "0.15.0",
-    "function": "pls/predict.pls"
+    "function": "pls/predict.pls",
+    "language": "R"
    },
    "cited_paper": "https://doi.org/10.1016/j.chemolab.2020.103937",
    "aspect": "orthogonal residual distance and DModX normalization",
@@ -573,7 +676,10 @@
    "implemented_rule": "mdatools exposes Q as squared orthogonal Euclidean distance. The adapter computes sqrt(Q_query * (n_cal - k - 1) / sum(Q_cal)).",
    "native_compatibility": null,
    "magnitude": "Within the elementwise budget after the explicit conversion, including held-out observations.",
-   "reproduction": "benchmarks/cross_binding/model_references/diagnostics.py::pls_diagnostics_cases, centered-nc2-holdout and standardized-nc3-holdout"
+   "reproduction": "benchmarks/cross_binding/model_references/diagnostics.py::pls_diagnostics_cases, centered-nc2-holdout and standardized-nc3-holdout",
+   "implementation_kind": "third-party",
+   "compatibility_requirement": "No native package-equivalence profile has been qualified for this behavior.",
+   "compatibility_status": "not-reproducible-yet"
   },
   {
    "id": "pls-monitoring-mdatools-uncentered-t2",
@@ -581,7 +687,8 @@
    "implementation": {
     "package": "mdatools (R)",
     "version": "0.15.0",
-    "function": "pls/predict.pls"
+    "function": "pls/predict.pls",
+    "language": "R"
    },
    "cited_paper": "https://doi.org/10.1016/j.chemolab.2020.103937",
    "aspect": "score distance with uncentered data",
@@ -592,7 +699,10 @@
    "implemented_rule": "mdatools uses the fitted score eigenvalue. Centering the fit makes the two denominators agree.",
    "native_compatibility": null,
    "magnitude": "Max absolute 35.0 on the uncentered monitoring design; Q stays within budget.",
-   "reproduction": "benchmarks/cross_binding/model_references/diagnostics.py::pls_monitoring_cases, uncentered-stock-t2"
+   "reproduction": "benchmarks/cross_binding/model_references/diagnostics.py::pls_monitoring_cases, uncentered-stock-t2",
+   "implementation_kind": "third-party",
+   "compatibility_requirement": "No native package-equivalence profile has been qualified for this behavior.",
+   "compatibility_status": "not-reproducible-yet"
   },
   {
    "id": "pls-monitoring-mdatools-control-limits",
@@ -600,7 +710,8 @@
    "implementation": {
     "package": "mdatools (R)",
     "version": "0.15.0",
-    "function": "pls(lim.type = ddmoments)"
+    "function": "pls(lim.type = ddmoments)",
+    "language": "R"
    },
    "cited_paper": "https://doi.org/10.1016/j.chemolab.2020.103937",
    "aspect": "calibration control limits",
@@ -611,7 +722,10 @@
    "implemented_rule": "Stock mdatools uses data-driven distributional moment estimates for the default limits. The parity adapter applies type-7 quantiles to the package calibration distances.",
    "native_compatibility": null,
    "magnitude": "Max absolute 3.82 on stock Q/T2 limits at alpha=0.05. Matched empirical limits and held-out alarms are within budget in four cells.",
-   "reproduction": "benchmarks/cross_binding/model_references/diagnostics.py::pls_monitoring_cases, stock-limits"
+   "reproduction": "benchmarks/cross_binding/model_references/diagnostics.py::pls_monitoring_cases, stock-limits",
+   "implementation_kind": "third-party",
+   "compatibility_requirement": "No native package-equivalence profile has been qualified for this behavior.",
+   "compatibility_status": "not-reproducible-yet"
   },
   {
    "id": "vip-spa-auswahl-threshold-selection",
@@ -619,7 +733,8 @@
    "implementation": {
     "package": "auswahl (Python)",
     "version": "0.9.0",
-    "function": "VIP_SPA"
+    "function": "VIP_SPA",
+    "language": "Python"
    },
    "cited_paper": "https://doi.org/10.1016/S0169-7439(01)00119-8",
    "aspect": "VIP screening threshold and SPA model selection",
@@ -629,8 +744,12 @@
    "paper_rule": "The catalog composes VIP (Wold et al.) with the SPA projection search and MLR PRESS (Araújo et al.) and optional elimination (Galvão et al.). Native VIP screening has a configurable threshold of 1 by default.",
    "implemented_rule": "auswahl VIP_SPA fixes the VIP threshold at 0.3 and evaluates fixed-length SPA chains by cross-validated PLS, without the catalog MLR PRESS or elimination procedure.",
    "native_compatibility": null,
-   "magnitude": "VIP scores agree to max abs 1.78e-15, but VIP masks and selected sets differ on both fixed-cardinality designs.",
-   "reproduction": "benchmarks/cross_binding/model_references/vip_spa.py::cases; scikit-learn 1.4.2 dependency overlay."
+   "magnitude": "60/62 support differences in Lane C. Both S10 fixed-cardinality cells disagree on the VIP mask and selected set. VIP scores agree to max 1.776357e-15 absolute and 1.335618e-15 relative.",
+   "reproduction": "benchmarks/cross_binding/model_references/vip_spa.py::cases; scikit-learn 1.4.2 dependency overlay.",
+   "reference_id": "python-auswahl-vip-spa",
+   "implementation_kind": "third-party",
+   "compatibility_requirement": "Implement the fixed 0.3 VIP mask and auswahl's fixed-cardinality PLS-scored SPA search.",
+   "compatibility_status": "not-reproducible-yet"
   },
   {
    "id": "pso-pyswarms-shared-position-uniforms",
@@ -638,7 +757,8 @@
    "implementation": {
     "package": "PySwarms",
     "version": "1.3.0",
-    "function": "discrete.BinaryPSO"
+    "function": "discrete.BinaryPSO",
+    "language": "Python"
    },
    "cited_paper": "https://doi.org/10.1109/ICSMC.1997.637339",
    "aspect": "cross-particle coupling in position draws",
@@ -651,7 +771,9 @@
     "draws": "Broadcast each recorded position uniform to the native slot for that coordinate of each particle."
    },
    "magnitude": "Identical selected sets and max absolute 8.33e-17 in the best RMSECV traces with replayed draws and no repairs.",
-   "reproduction": "benchmarks/cross_binding/qualify_selector_published.py::pso_cases"
+   "reproduction": "benchmarks/cross_binding/qualify_selector_published.py::pso_cases",
+   "implementation_kind": "third-party",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "mixup-author-minibatch-weight",
@@ -659,20 +781,23 @@
    "implementation": {
     "package": "mixup-cifar10",
     "version": "eaff31ab397a90fbc0a4aac71fb5311144b3608b",
-    "function": "mixup_data"
+    "function": "mixup_data",
+    "language": "Python"
    },
    "cited_paper": "https://arxiv.org/abs/1710.09412",
    "aspect": "beta weight scope",
    "nature": "algorithmic-choice",
    "announced": false,
    "announcement": "The paper describes shuffling within one minibatch in section 2 and examples of minibatch mixing in section 4.3. The README does not state that mixup_data samples just one coefficient: https://github.com/facebookresearch/mixup-cifar10#readme.",
-   "paper_rule": "Equations 2\u20133 define pairwise convex interpolation. The native default samples a separate coefficient per row, as Keras MixUp does.",
+   "paper_rule": "Equations 2–3 define pairwise convex interpolation. The native default samples a separate coefficient per row, as Keras MixUp does.",
    "implemented_rule": "The released training function samples a scalar Beta(alpha, alpha) once and broadcasts it to all minibatch pairs.",
    "native_compatibility": {
     "per_batch": true
    },
    "magnitude": "With the compatibility option and recorded draws, max absolute and relative differences were zero.",
-   "reproduction": "benchmarks/cross_binding/tests/test_stochastic_augmentation_references.py::test_mixup_published_draws"
+   "reproduction": "benchmarks/cross_binding/tests/test_stochastic_augmentation_references.py::test_mixup_published_draws",
+   "implementation_kind": "third-party",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "uve-plsvarsel-noise-and-completion",
@@ -680,7 +805,8 @@
    "implementation": {
     "package": "plsVarSel",
     "version": "0.10.0",
-    "function": "mcuve_pls"
+    "function": "mcuve_pls",
+    "language": "Python"
    },
    "cited_paper": "https://doi.org/10.1021/ac960321m",
    "aspect": "noise amplitude, calibration resampling and support completion",
@@ -694,7 +820,9 @@
     "min_features": -1
    },
    "magnitude": "With the compatibility profile, both support sets matched and the stability checks passed the equivalence budget.",
-   "reproduction": "benchmarks/cross_binding/tests/test_uve_published_reference.py::test_plsvarsel_raw_and_completed_uve"
+   "reproduction": "benchmarks/cross_binding/tests/test_uve_published_reference.py::test_plsvarsel_raw_and_completed_uve",
+   "implementation_kind": "third-party",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "sdk-augmentation-mixup-mixup",
@@ -702,7 +830,8 @@
    "implementation": {
     "package": "nirs4all",
     "version": "1.7.0",
-    "function": "MixupAugmenter"
+    "function": "MixupAugmenter",
+    "language": "Python"
    },
    "cited_paper": "https://arxiv.org/abs/1710.09412",
    "aspect": "feature and target outputs",
@@ -713,7 +842,11 @@
    "implemented_rule": "The SDK transform accepts X and returns mixed spectra without targets or parent records.",
    "native_compatibility": null,
    "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
-   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/augmentation/spectral.py#L816"
+   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/augmentation/spectral.py#L816",
+   "implementation_kind": "internal-sdk",
+   "compatibility_requirement": "Internal SDK comparison; full behavioral reproduction is unqualified.",
+   "reference_id": "python-nirs4all-mixupaugmenter",
+   "compatibility_status": "unqualified-internal"
   },
   {
    "id": "sdk-augmentation-mixup-local-mixup",
@@ -721,18 +854,23 @@
    "implementation": {
     "package": "nirs4all",
     "version": "1.7.0",
-    "function": "LocalMixupAugmenter"
+    "function": "LocalMixupAugmenter",
+    "language": "Python"
    },
    "cited_paper": "https://arxiv.org/abs/1710.09412",
    "aspect": "neighbour eligibility and returned values",
-   "nature": "algorithmic-choice",
+   "nature": "defect",
    "announced": false,
    "announcement": "The augmentation reference describes local Mixup but does not state the index-based assumption or compare it with native lineage. https://gbeurier.github.io/nirs4all/reference/augmentations.html",
-   "paper_rule": "Explicitly excludes the query index while looking for partners within the batch, uses index tie-breaking and mixes numerical targets with optional lineage.",
+   "paper_rule": "The native local variant excludes the query row by identity and mixes targets with optional lineage. The original Mixup paper gives the mixing law without a local-neighbour rule.",
    "implemented_rule": "The SDK skips the first nearest neighbour by position, can query a separately fitted pool and returns only mixed X.",
    "native_compatibility": null,
-   "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
-   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/augmentation/spectral.py#L850"
+   "magnitude": "SDK 1.7.0 selected partner ids [1,1] on two duplicate rows with one eligible neighbour. Native yielded [1,0]. Mixed X discrepancy was zero because the rows were identical; the second SDK row selected itself.",
+   "reproduction": "register-triage-s10-evidence/sdk-donors.log; bindings/python/tests/test_numeric_defect_regressions.py",
+   "implementation_kind": "internal-sdk",
+   "compatibility_requirement": "Internal SDK comparison; full behavioral reproduction is unqualified.",
+   "reference_id": "python-nirs4all-localmixupaugmenter",
+   "compatibility_status": "unqualified-internal"
   },
   {
    "id": "sdk-augmentation-spectral-magnitude-warp",
@@ -740,7 +878,8 @@
    "implementation": {
     "package": "nirs4all",
     "version": "1.7.0",
-    "function": "SmoothMagnitudeWarp"
+    "function": "SmoothMagnitudeWarp",
+    "language": "Python"
    },
    "cited_paper": null,
    "aspect": "gain interpolation",
@@ -751,7 +890,11 @@
    "implemented_rule": "The SDK uses cubic interpolation when more than three control points are supplied.",
    "native_compatibility": null,
    "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
-   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/augmentation/spectral.py#L386"
+   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/augmentation/spectral.py#L386",
+   "implementation_kind": "internal-sdk",
+   "compatibility_requirement": "Internal SDK comparison; full behavioral reproduction is unqualified.",
+   "reference_id": "python-nirs4all-smoothmagnitudewarp",
+   "compatibility_status": "unqualified-internal"
   },
   {
    "id": "sdk-augmentation-wavelength-local-warp",
@@ -759,7 +902,8 @@
    "implementation": {
     "package": "nirs4all",
     "version": "1.7.0",
-    "function": "LocalWavelengthWarp"
+    "function": "LocalWavelengthWarp",
+    "language": "Python"
    },
    "cited_paper": null,
    "aspect": "displacement interpolation",
@@ -770,7 +914,11 @@
    "implemented_rule": "The SDK interpolates its displacement field with a cubic spline when more than three points are supplied.",
    "native_compatibility": null,
    "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
-   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/augmentation/spectral.py#L324"
+   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/augmentation/spectral.py#L324",
+   "implementation_kind": "internal-sdk",
+   "compatibility_requirement": "Internal SDK comparison; full behavioral reproduction is unqualified.",
+   "reference_id": "python-nirs4all-localwavelengthwarp",
+   "compatibility_status": "unqualified-internal"
   },
   {
    "id": "sdk-augmentation-splines-spline-x-simplification",
@@ -778,7 +926,8 @@
    "implementation": {
     "package": "nirs4all",
     "version": "1.7.0",
-    "function": "Spline_X_Simplification"
+    "function": "Spline_X_Simplification",
+    "language": "Python"
    },
    "cited_paper": null,
    "aspect": "insufficient spline controls",
@@ -789,7 +938,11 @@
    "implemented_rule": "The SDK calls SciPy splrep without a fallback and may raise when no cubic fit is possible.",
    "native_compatibility": null,
    "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
-   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/augmentation/splines.py#L311"
+   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/augmentation/splines.py#L311",
+   "implementation_kind": "internal-sdk",
+   "compatibility_requirement": "Internal SDK comparison; full behavioral reproduction is unqualified.",
+   "reference_id": "python-nirs4all-spline-x-simplification",
+   "compatibility_status": "unqualified-internal"
   },
   {
    "id": "sdk-augmentation-splines-spline-curve-simplification",
@@ -797,7 +950,8 @@
    "implementation": {
     "package": "nirs4all",
     "version": "1.7.0",
-    "function": "Spline_Curve_Simplification"
+    "function": "Spline_Curve_Simplification",
+    "language": "Python"
    },
    "cited_paper": null,
    "aspect": "insufficient spline controls",
@@ -808,7 +962,11 @@
    "implemented_rule": "The SDK calls SciPy splrep without a fallback and may raise when no cubic fit is possible.",
    "native_compatibility": null,
    "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
-   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/augmentation/splines.py#L392"
+   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/augmentation/splines.py#L392",
+   "implementation_kind": "internal-sdk",
+   "compatibility_requirement": "Internal SDK comparison; full behavioral reproduction is unqualified.",
+   "reference_id": "python-nirs4all-spline-curve-simplification",
+   "compatibility_status": "unqualified-internal"
   },
   {
    "id": "sdk-splitters-systematic-circular",
@@ -816,7 +974,8 @@
    "implementation": {
     "package": "nirs4all",
     "version": "1.7.0",
-    "function": "SystematicCircularSplitter"
+    "function": "SystematicCircularSplitter",
+    "language": "Python"
    },
    "cited_paper": null,
    "aspect": "rotation and tied sort keys",
@@ -827,7 +986,11 @@
    "implemented_rule": "The SDK uses random.Random.randint with an inclusive upper bound and NumPy argsort without a stable sort requirement.",
    "native_compatibility": null,
    "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
-   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/splitters/splitters.py#L188"
+   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/splitters/splitters.py#L188",
+   "implementation_kind": "internal-sdk",
+   "compatibility_requirement": "Internal SDK comparison; full behavioral reproduction is unqualified.",
+   "reference_id": "python-nirs4all-systematiccircularsplitter",
+   "compatibility_status": "unqualified-internal"
   },
   {
    "id": "sdk-splitters-kmeans",
@@ -835,7 +998,8 @@
    "implementation": {
     "package": "nirs4all",
     "version": "1.7.0",
-    "function": "KMeansSplitter"
+    "function": "KMeansSplitter",
+    "language": "Python"
    },
    "cited_paper": null,
    "aspect": "centroid representative collisions",
@@ -846,7 +1010,11 @@
    "implemented_rule": "The SDK marks each representative as used before choosing the next one and uses multiple KMeans initializations.",
    "native_compatibility": null,
    "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
-   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/splitters/splitters.py#L444"
+   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/splitters/splitters.py#L444",
+   "implementation_kind": "internal-sdk",
+   "compatibility_requirement": "Internal SDK comparison; full behavioral reproduction is unqualified.",
+   "reference_id": "python-nirs4all-kmeanssplitter",
+   "compatibility_status": "unqualified-internal"
   },
   {
    "id": "sdk-splitters-binned-strat-group-kfold",
@@ -854,18 +1022,23 @@
    "implementation": {
     "package": "nirs4all",
     "version": "1.7.0",
-    "function": "BinnedStratifiedGroupKFold"
+    "function": "BinnedStratifiedGroupKFold",
+    "language": "Python"
    },
    "cited_paper": null,
    "aspect": "group-to-fold allocation",
    "nature": "algorithmic-choice",
    "announced": true,
-   "announcement": "The public SDK class docstring identifies StratifiedGroupKFold as the allocation algorithm. https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/splitters/splitters.py#L274",
+   "announcement": "BinnedStratifiedGroupKFold docstring, opening description and Notes on bin count and limitations. https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/splitters/splitters.py#L274",
    "paper_rule": "Labels each group with its first row and rotates across occupied strata when assigning complete groups.",
    "implemented_rule": "The SDK delegates discretized row labels and group identities to scikit-learn StratifiedGroupKFold.",
    "native_compatibility": null,
-   "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
-   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/splitters/splitters.py#L274"
+   "magnitude": "Native produces five nonempty folds with 5 and 10 groups. SDK 1.7.0 with scikit-learn 1.9.1 refuses both because no class has five rows. On 50 singleton groups the five partitions also differ.",
+   "reproduction": "register-triage-s10-evidence/sdk-donors.log; bindings/python/tests/test_numeric_defect_regressions.py",
+   "implementation_kind": "internal-sdk",
+   "compatibility_requirement": "Implement scikit-learn's StratifiedGroupKFold class-distribution allocation on the SDK's discretized labels.",
+   "reference_id": "python-nirs4all-binnedstratifiedgroupkfold",
+   "compatibility_status": "unqualified-internal"
   },
   {
    "id": "sdk-splitters-split-splitter",
@@ -873,7 +1046,8 @@
    "implementation": {
     "package": "nirs4all",
     "version": "1.7.0",
-    "function": "SPlitSplitter"
+    "function": "SPlitSplitter",
+    "language": "Python"
    },
    "cited_paper": "https://doi.org/10.1002/sam.11574",
    "aspect": "admissible test sizes",
@@ -884,7 +1058,11 @@
    "implemented_rule": "The SDK accepts only the reciprocal of an integer r and selects ceil(n/r) rows.",
    "native_compatibility": null,
    "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
-   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/splitters/splitters.py#L639"
+   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/splitters/splitters.py#L639",
+   "implementation_kind": "internal-sdk",
+   "compatibility_requirement": "Internal SDK comparison; full behavioral reproduction is unqualified.",
+   "reference_id": "python-nirs4all-splitsplitter",
+   "compatibility_status": "unqualified-internal"
   },
   {
    "id": "sdk-utilities-transfer-metrics",
@@ -892,7 +1070,8 @@
    "implementation": {
     "package": "nirs4all",
     "version": "1.7.0",
-    "function": "TransferMetricsComputer"
+    "function": "TransferMetricsComputer",
+    "language": "Python"
    },
    "cited_paper": null,
    "aspect": "PCA space for coordinate distances",
@@ -903,7 +1082,10 @@
    "implemented_rule": "The SDK computes coordinate distances after joint PCA with a common centering origin and basis.",
    "native_compatibility": null,
    "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
-   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/analysis/transfer_metrics.py#L67"
+   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/analysis/transfer_metrics.py#L67",
+   "implementation_kind": "internal-sdk",
+   "compatibility_requirement": "Internal SDK comparison; full behavioral reproduction is unqualified.",
+   "compatibility_status": "unqualified-internal"
   },
   {
    "id": "sdk-augmentation-spectral-band-mask",
@@ -911,7 +1093,8 @@
    "implementation": {
     "package": "nirs4all",
     "version": "1.7.0",
-    "function": "BandMasking"
+    "function": "BandMasking",
+    "language": "Python"
    },
    "cited_paper": null,
    "aspect": "seeded integer-block stream",
@@ -922,7 +1105,11 @@
    "implemented_rule": "The SDK shares the half-word cache across successive Generator.integers calls. An odd-sized block can shift the following block despite identical PCG64 seed and bounds.",
    "native_compatibility": null,
    "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
-   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/augmentation/spectral.py#L591"
+   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/augmentation/spectral.py#L591",
+   "implementation_kind": "internal-sdk",
+   "compatibility_requirement": "Internal SDK comparison; full behavioral reproduction is unqualified.",
+   "reference_id": "python-nirs4all-bandmasking",
+   "compatibility_status": "unqualified-internal"
   },
   {
    "id": "sdk-augmentation-spectral-band-perturb",
@@ -930,7 +1117,8 @@
    "implementation": {
     "package": "nirs4all",
     "version": "1.7.0",
-    "function": "BandPerturbation"
+    "function": "BandPerturbation",
+    "language": "Python"
    },
    "cited_paper": null,
    "aspect": "seeded integer-block stream",
@@ -941,7 +1129,11 @@
    "implemented_rule": "The SDK shares the half-word cache across successive Generator.integers calls. An odd-sized block can shift the following block despite identical PCG64 seed and bounds.",
    "native_compatibility": null,
    "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
-   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/augmentation/spectral.py#L441"
+   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/augmentation/spectral.py#L441",
+   "implementation_kind": "internal-sdk",
+   "compatibility_requirement": "Internal SDK comparison; full behavioral reproduction is unqualified.",
+   "reference_id": "python-nirs4all-bandperturbation",
+   "compatibility_status": "unqualified-internal"
   },
   {
    "id": "sdk-augmentation-spectral-local-clip",
@@ -949,7 +1141,8 @@
    "implementation": {
     "package": "nirs4all",
     "version": "1.7.0",
-    "function": "LocalClipping"
+    "function": "LocalClipping",
+    "language": "Python"
    },
    "cited_paper": null,
    "aspect": "seeded integer-block stream",
@@ -960,7 +1153,11 @@
    "implemented_rule": "The SDK shares the half-word cache across successive Generator.integers calls. An odd-sized block can shift the following block despite identical PCG64 seed and bounds.",
    "native_compatibility": null,
    "magnitude": "Source-verified difference. No numerical magnitude was measured for this SDK comparison.",
-   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/augmentation/spectral.py#L762"
+   "reproduction": "https://github.com/GBeurier/nirs4all/blob/9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2/nirs4all/operators/augmentation/spectral.py#L762",
+   "implementation_kind": "internal-sdk",
+   "compatibility_requirement": "Internal SDK comparison; full behavioral reproduction is unqualified.",
+   "reference_id": "python-nirs4all-localclipping",
+   "compatibility_status": "unqualified-internal"
   },
   {
    "id": "bagging-pls-simpls-nipals",
@@ -968,7 +1165,8 @@
    "implementation": {
     "package": "scikit-learn",
     "version": "1.9.1",
-    "function": "BaggingRegressor(PLSRegression(scale=False))"
+    "function": "BaggingRegressor(PLSRegression(scale=False))",
+    "language": "Python"
    },
    "cited_paper": "https://doi.org/10.1016/0169-7439(93)85002-X",
    "aspect": "multi-response base learner",
@@ -977,9 +1175,14 @@
    "announcement": "The PLSRegression documentation describes its NIPALS power method and centering. https://scikit-learn.org/1.9/modules/generated/sklearn.cross_decomposition.PLSRegression.html",
    "paper_rule": "De Jong derives SIMPLS and establishes its equivalence with PLS1 for a univariate response.",
    "implemented_rule": "Native ensemble members use SIMPLS. The scikit-learn reference members use regression deflation with NIPALS, for which the single-response equivalence need not extend to multiple responses.",
-   "native_compatibility": null,
-   "magnitude": "The primary comparison is restricted to matched single-response fits.",
-   "reproduction": "benchmarks/cross_binding/tests/test_qualify_draws_published.py::test_pls_ensemble_replays_sklearn"
+   "native_compatibility": {
+    "profile": "default SIMPLS, one response and matched package draws"
+   },
+   "magnitude": "The fixed default reproduces scikit-learn on 2 matched single-response cells (S6). Max absolute 2.66454e-15. R SIMPLS multi-response max absolute 1.45023e-15.",
+   "reproduction": "benchmarks/cross_binding/tests/test_qualify_draws_published.py::test_pls_ensemble_replays_sklearn",
+   "compatibility_requirement": "For general multi-response scikit-learn parity, add the NIPALS solver to the ensemble member fit; single-response matches already.",
+   "implementation_kind": "third-party",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "random-subspace-pls-simpls-nipals",
@@ -987,7 +1190,8 @@
    "implementation": {
     "package": "scikit-learn",
     "version": "1.9.1",
-    "function": "BaggingRegressor(PLSRegression(scale=False))"
+    "function": "BaggingRegressor(PLSRegression(scale=False))",
+    "language": "Python"
    },
    "cited_paper": "https://doi.org/10.1016/0169-7439(93)85002-X",
    "aspect": "multi-response base learner",
@@ -996,9 +1200,14 @@
    "announcement": "The PLSRegression documentation describes its NIPALS power method and centering. https://scikit-learn.org/1.9/modules/generated/sklearn.cross_decomposition.PLSRegression.html",
    "paper_rule": "De Jong derives SIMPLS and establishes its equivalence with PLS1 for a univariate response.",
    "implemented_rule": "Native ensemble members use SIMPLS. The scikit-learn reference members use regression deflation with NIPALS, for which the single-response equivalence need not extend to multiple responses.",
-   "native_compatibility": null,
-   "magnitude": "The primary comparison is restricted to matched single-response fits.",
-   "reproduction": "benchmarks/cross_binding/tests/test_qualify_draws_published.py::test_pls_ensemble_replays_sklearn"
+   "native_compatibility": {
+    "profile": "default SIMPLS, one response and matched package draws"
+   },
+   "magnitude": "The fixed default reproduces scikit-learn on 2 matched single-response cells (S6). Max absolute 1.72085e-15.",
+   "reproduction": "benchmarks/cross_binding/tests/test_qualify_draws_published.py::test_pls_ensemble_replays_sklearn",
+   "compatibility_requirement": "For general multi-response scikit-learn parity, add the NIPALS solver to the ensemble member fit; single-response matches already.",
+   "implementation_kind": "third-party",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "spline-smoothing-scipy-1-18-fitpack",
@@ -1006,7 +1215,8 @@
    "implementation": {
     "package": "SciPy",
     "version": "1.18.1",
-    "function": "interpolate.UnivariateSpline"
+    "function": "interpolate.UnivariateSpline",
+    "language": "Python"
    },
    "cited_paper": "https://doi.org/10.1007/BF02162161",
    "aspect": "adaptive knot selection",
@@ -1017,7 +1227,10 @@
    "implemented_rule": "The SciPy 1.18.1 routine can select a different knot sequence under the same smoothing constraint than the native FITPACK profile and SciPy 1.17.1.",
    "native_compatibility": null,
    "magnitude": "Previously measured maximum absolute difference 0.1305 on the 3 x 32 augmentation fixture. All three live SciPy 1.17.1 cases in this lane match exactly.",
-   "reproduction": "bindings/python/tests/test_catalog_augmentation_references.py::test_spline_smoothing_scipy"
+   "reproduction": "bindings/python/tests/test_catalog_augmentation_references.py::test_spline_smoothing_scipy",
+   "implementation_kind": "third-party",
+   "compatibility_requirement": "Needs a run with the pinned SciPy 1.18.1 backend before qualifying a numerical profile.",
+   "compatibility_status": "not-reproducible-yet"
   },
   {
    "id": "rpd-yardstick-rmse",
@@ -1025,7 +1238,8 @@
    "implementation": {
     "package": "yardstick (R)",
     "version": "1.5.0",
-    "function": "rpd_vec"
+    "function": "rpd_vec",
+    "language": "R"
    },
    "cited_paper": "https://doi.org/10.1255/jnirs.3",
    "aspect": "RPD denominator",
@@ -1039,7 +1253,10 @@
     "output": "rpd_rmse"
    },
    "magnitude": "Compatibility max abs 8.9e-16 on finite biased pairs.",
-   "reproduction": "benchmarks/cross_binding/tests/test_conventions_published.py::test_regression_metrics_published_conventions"
+   "reproduction": "benchmarks/cross_binding/tests/test_conventions_published.py::test_regression_metrics_published_conventions",
+   "reference_id": "r-yardstick-rpd",
+   "implementation_kind": "third-party",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "rpd-chillr-rmsep",
@@ -1047,7 +1264,8 @@
    "implementation": {
     "package": "chillR (R)",
     "version": "0.77",
-    "function": "RPD"
+    "function": "RPD",
+    "language": "R"
    },
    "cited_paper": "https://doi.org/10.1255/jnirs.3",
    "aspect": "RPD denominator",
@@ -1061,7 +1279,10 @@
     "output": "rpd_rmse"
    },
    "magnitude": "Compatibility max abs 8.9e-16 on finite biased pairs.",
-   "reproduction": "benchmarks/cross_binding/tests/test_conventions_published.py::test_regression_metrics_published_conventions"
+   "reproduction": "benchmarks/cross_binding/tests/test_conventions_published.py::test_regression_metrics_published_conventions",
+   "reference_id": "r-chillr-rpd",
+   "implementation_kind": "third-party",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "rpd-rchemo-population",
@@ -1069,7 +1290,8 @@
    "implementation": {
     "package": "rchemo (R)",
     "version": "0.1.4",
-    "function": "rpd, sep"
+    "function": "rpd, sep",
+    "language": "R"
    },
    "cited_paper": "https://doi.org/10.1016/j.trac.2010.05.006",
    "aspect": "RPD denominator and SD divisor",
@@ -1086,7 +1308,10 @@
     ]
    },
    "magnitude": "Compatibility max abs 3.2e-15 on finite biased pairs.",
-   "reproduction": "benchmarks/cross_binding/tests/test_conventions_published.py::test_regression_metrics_published_conventions"
+   "reproduction": "benchmarks/cross_binding/tests/test_conventions_published.py::test_regression_metrics_published_conventions",
+   "reference_id": "r-rchemo-rpd",
+   "implementation_kind": "third-party",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "rpd-mdatools-population-sep",
@@ -1094,7 +1319,8 @@
    "implementation": {
     "package": "mdatools (R)",
     "version": "0.15.0",
-    "function": "regres"
+    "function": "regres",
+    "language": "R"
    },
    "cited_paper": "https://doi.org/10.1255/jnirs.3",
    "aspect": "SEP divisor",
@@ -1111,7 +1337,10 @@
     ]
    },
    "magnitude": "Compatibility max abs 1.8e-15 on finite biased pairs.",
-   "reproduction": "benchmarks/cross_binding/tests/test_conventions_published.py::test_regression_metrics_published_conventions"
+   "reproduction": "benchmarks/cross_binding/tests/test_conventions_published.py::test_regression_metrics_published_conventions",
+   "reference_id": "r-mdatools-regres",
+   "implementation_kind": "third-party",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "r2-caret-postresample",
@@ -1119,7 +1348,8 @@
    "implementation": {
     "package": "caret (R)",
     "version": "6.0-94",
-    "function": "postResample"
+    "function": "postResample",
+    "language": "R"
    },
    "cited_paper": "https://search.r-project.org/CRAN/refmans/caret/html/postResample.html",
    "aspect": "R squared estimator",
@@ -1133,7 +1363,10 @@
     "output": "r2_correlation"
    },
    "magnitude": "Compatibility max abs 1.2e-16 on finite biased pairs.",
-   "reproduction": "benchmarks/cross_binding/tests/test_conventions_published.py::test_regression_metrics_published_conventions"
+   "reproduction": "benchmarks/cross_binding/tests/test_conventions_published.py::test_regression_metrics_published_conventions",
+   "reference_id": "r-caret-postresample",
+   "implementation_kind": "third-party",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "r2-sklearn-force-finite",
@@ -1141,7 +1374,8 @@
    "implementation": {
     "package": "scikit-learn (Python)",
     "version": "1.9.1",
-    "function": "r2_score"
+    "function": "r2_score",
+    "language": "Python"
    },
    "cited_paper": "https://scikit-learn.org/stable/modules/generated/sklearn.metrics.r2_score.html",
    "aspect": "R squared constant and singleton conventions",
@@ -1154,7 +1388,9 @@
     "constant_target": "ieee"
    },
    "magnitude": "Constant prediction cases agree with exact NaN or signed infinity for the IEEE profile.",
-   "reproduction": "bindings/python/tests/test_catalog_cluster_statistics.py::test_r2_constant_conventions_match_sklearn"
+   "reproduction": "bindings/python/tests/test_catalog_cluster_statistics.py::test_r2_constant_conventions_match_sklearn",
+   "implementation_kind": "third-party",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "kernel-pls-bigplsr-response-deflation",
@@ -1162,7 +1398,8 @@
    "implementation": {
     "package": "bigPLSR (R)",
     "version": "0.7.2",
-    "function": "pls_fit(algorithm=\"rkhs\", backend=\"arma\")"
+    "function": "pls_fit(algorithm=\"rkhs\", backend=\"arma\")",
+    "language": "R"
    },
    "cited_paper": "https://www.jmlr.org/papers/v2/rosipal01a.html",
    "aspect": "Kernel deflation and coefficient solve",
@@ -1175,7 +1412,10 @@
     "deflation": "response_only"
    },
    "magnitude": "At two responses and three RBF components, max abs 0.02127924 and max rel 0.07247732 for the bilateral default. Compatibility profile passes all six cells.",
-   "reproduction": "benchmarks/cross_binding/tests/test_conventions_published.py::test_rosipal_trejo_against_published_packages"
+   "reproduction": "benchmarks/cross_binding/tests/test_conventions_published.py::test_rosipal_trejo_against_published_packages",
+   "reference_id": "r-bigplsr-rkhs",
+   "implementation_kind": "third-party",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "rpd-valmetrics-rmse",
@@ -1183,7 +1423,8 @@
    "implementation": {
     "package": "valmetrics (R)",
     "version": "1.0.0",
-    "function": "rpd"
+    "function": "rpd",
+    "language": "R"
    },
    "cited_paper": "https://doi.org/10.1016/j.trac.2010.05.006",
    "aspect": "RPD denominator",
@@ -1197,7 +1438,10 @@
     "output": "rpd_rmse"
    },
    "magnitude": "Compatibility max abs 8.9e-16 on finite biased pairs.",
-   "reproduction": "benchmarks/cross_binding/tests/test_conventions_published.py::test_regression_metrics_published_conventions"
+   "reproduction": "benchmarks/cross_binding/tests/test_conventions_published.py::test_regression_metrics_published_conventions",
+   "reference_id": "r-valmetrics-rpd",
+   "implementation_kind": "third-party",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "rpd-modelskill-rmse",
@@ -1205,7 +1449,8 @@
    "implementation": {
     "package": "modelskill (R)",
     "version": "0.1.1",
-    "function": "rpd"
+    "function": "rpd",
+    "language": "R"
    },
    "cited_paper": "https://doi.org/10.1016/j.trac.2010.05.006",
    "aspect": "RPD denominator",
@@ -1219,7 +1464,714 @@
     "output": "rpd_rmse"
    },
    "magnitude": "RPD compatibility max abs 8.9e-16. Sample SEP max abs 3.2e-15 on finite biased pairs.",
-   "reproduction": "benchmarks/cross_binding/tests/test_conventions_published.py::test_regression_metrics_published_conventions"
+   "reproduction": "benchmarks/cross_binding/tests/test_conventions_published.py::test_regression_metrics_published_conventions",
+   "reference_id": "r-modelskill-rpd",
+   "implementation_kind": "third-party",
+   "compatibility_status": "reproducible-on-domain"
+  },
+  {
+   "id": "absorbance-astropy-unfloored-dex",
+   "method_id": "preprocessing.signal_conversion.to_absorbance",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "Astropy",
+    "version": "7.2.0",
+    "function": "units.Dex",
+    "language": "Python"
+   },
+   "cited_paper": null,
+   "aspect": "transmittance floor",
+   "nature": "default",
+   "announced": true,
+   "announcement": "Astropy logarithmic units guide, Dex and dimensionless conversion examples; API DexUnit.from_physical. https://docs.astropy.org/en/stable/units/logarithmic_units.html",
+   "paper_rule": "Absorbance is minus the base-10 logarithm of transmittance. Methods floors the fraction at positive epsilon by default.",
+   "implemented_rule": "Stock Dex takes an unfloored base-10 logarithm. Negate the result to obtain absorbance.",
+   "native_compatibility": {
+    "epsilon": 0.0
+   },
+   "magnitude": "With T=1e-14 the default returns 10 and stock returns 14, max finite absolute difference 4. At T=0 or T<0 the default gives 10 while stock gives +Inf or NaN. epsilon=0 reproduces the finite outputs to budget and the non-finite classifications exactly.",
+   "reproduction": "benchmarks/cross_binding/tests/test_absorbance_dex.py",
+   "reference_id": "python-astropy-units-dimensionless-to-dex",
+   "compatibility_status": "reproducible"
+  },
+  {
+   "id": "mbpls-multiblock-covariance-scaling",
+   "method_id": "models.multiblock.mb_pls",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "multiblock",
+    "version": "0.8.10",
+    "function": "mbpls (covariance profile)",
+    "language": "R"
+   },
+   "cited_paper": "https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S",
+   "aspect": "block scaling and scores",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "multiblock mbpls help, Arguments (blockScale) and Details. https://search.r-project.org/CRAN/refmans/multiblock/html/mbpls.html",
+   "paper_rule": "The qualified hierarchical PLS fit scales each block by the square root of its column count.",
+   "implemented_rule": "The historical covariance adapter uses a distinct multiblock weighting and score map. The package's sqrtnvar calibration-centered profile is already primary.",
+   "native_compatibility": null,
+   "magnitude": "Published campaign relative RMSE: 0.00562768 on tall seed 7001 with one component and 0.08656730 on wide seed 7007 with two components, in both modes. Raw absolute extrema are unavailable in that sealed campaign.",
+   "reproduction": "docs/benchmarks/anchored-campaign.json.gz: mb_pls_equal-tall-normal-seed7001-components1-libraries-v1 and mb_pls_equal-wide-student_t-seed7007-components2-libraries-v1",
+   "reference_id": "r-multiblock-mbpls-covariance",
+   "compatibility_requirement": "Record the original adapter's full option map and replay its block-weighting and prediction policy.",
+   "compatibility_status": "not-reproducible-yet"
+  },
+  {
+   "id": "mbpls-ade4-uniform-inertia",
+   "method_id": "models.multiblock.mb_pls",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "ade4",
+    "version": "1.7-24",
+    "function": "mbpls(option='uniform')",
+    "language": "R"
+   },
+   "cited_paper": "https://doi.org/10.18637/jss.v086.i01",
+   "aspect": "inertia weighting",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "ade4 mbpls help, Arguments (option and scale) and Details. https://search.r-project.org/CRAN/refmans/ade4/html/mbpls.html",
+   "paper_rule": "The equal-width native role divides each block by the root of its number of columns.",
+   "implemented_rule": "The uniform option divides each block by the root of its inertia and uses its covariance block formulation.",
+   "native_compatibility": null,
+   "magnitude": "S10 unscaled held-out replay: 4/4 outside; maxima 0.530164 absolute and 2.592518 relative. Standardized one-response shared domain max 2.7e-13 in the separate standardized role.",
+   "reproduction": "benchmarks/cross_binding/model_references/multiblock.py::mb_pls_cases; reference-lane-a.md",
+   "reference_id": "r-ade4",
+   "compatibility_requirement": "Add an inertia-weighted block fit and qualify held-out covariance block predictions, including multiple responses.",
+   "compatibility_status": "not-reproducible-yet"
+  },
+  {
+   "id": "variance-components-lme4-optimizer",
+   "method_id": "diagnostics.variance_components",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "lme4",
+    "version": "2.0.1",
+    "function": "lmer",
+    "language": "R"
+   },
+   "cited_paper": "https://doi.org/10.1093/biomet/58.3.545",
+   "aspect": "optimizer stopping",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "lme4 lmerControl help, Arguments, optimizer, and convergence checking. https://search.r-project.org/CRAN/refmans/lme4/html/lmerControl.html",
+   "paper_rule": "Balanced one-way REML has a closed-form variance estimate.",
+   "implemented_rule": "lmer optimizes the profiled REML objective numerically with the selected bobyqa settings.",
+   "native_compatibility": null,
+   "magnitude": "S10 replay: 2/2 outside; maxima 3.415991e-9 absolute and 6.047268e-10 relative. Log likelihood agrees to 1e-15.",
+   "reproduction": "reference-lane-a.md; model_references.diagnostics.variance_components_cases",
+   "reference_id": "r-lme4-lmer",
+   "compatibility_requirement": "Replay the lme4 parameterization, BOBYQA steps and termination tolerances.",
+   "compatibility_status": "not-reproducible-yet"
+  },
+  {
+   "id": "mixed-effects-lme4-single-intercept",
+   "method_id": "model_selection.mixed_effects",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "lme4",
+    "version": "2.0.1",
+    "function": "lmer (one-intercept vcov profile)",
+    "language": "R"
+   },
+   "cited_paper": "https://doi.org/10.18637/jss.v067.i01",
+   "aspect": "convergence configuration",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "lme4 lmerControl help, Arguments and optimizer controls. https://search.r-project.org/CRAN/refmans/lme4/html/lmerControl.html",
+   "paper_rule": "Profile ML/REML and evaluate all outputs at the same estimated variance parameters.",
+   "implemented_rule": "The one-intercept comparison uses lmer with its separate convergence configuration and reports vcov on that fit.",
+   "native_compatibility": null,
+   "magnitude": "S10 replay: 2/2 outside; maxima 2.372031e-7 absolute and 8.416795e-8 relative. In lane A, fixed effects differed by up to 8e-10 and likelihood by 4e-16.",
+   "reproduction": "reference-lane-a.md; model_references.diagnostics.lme4_cases",
+   "reference_id": "r-lme4-lmer-single-intercept",
+   "compatibility_requirement": "Expose and reproduce the measured one-intercept optimizer settings and stopping path.",
+   "compatibility_status": "not-reproducible-yet"
+  },
+  {
+   "id": "mixed-effects-statsmodels-optimizer",
+   "method_id": "model_selection.mixed_effects",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "statsmodels",
+    "version": "0.15.0",
+    "function": "MixedLM.fit(method='lbfgs') with VCSpec",
+    "language": "Python"
+   },
+   "cited_paper": "https://doi.org/10.18637/jss.v067.i01",
+   "aspect": "optimizer and variance estimates",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "MixedLM.fit API method, reml and profile objective. https://www.statsmodels.org/dev/generated/statsmodels.regression.mixed_linear_model.MixedLM.fit.html",
+   "paper_rule": "Compute fixed effects and variance components at the profiled ML or REML optimum.",
+   "implemented_rule": "MixedLM optimizes its square-root parameterization with L-BFGS; the adapter reconstructs GLS outputs at the returned components.",
+   "native_compatibility": null,
+   "magnitude": "Against the lme4 primary, max difference 6.90e-4 in variance components and 7.67e-7 in log likelihood on crossed and nested ML/REML designs.",
+   "reproduction": "verdict-engine-fixes.md; parity/generate_mixed_effects_reference.py",
+   "reference_id": "python-statsmodels-mixedlm-vcspec-and-numpy-gls",
+   "compatibility_requirement": "Implement the MixedLM parameterization, initialization, L-BFGS line search and stopping rules, then qualify ML/REML outputs independently.",
+   "compatibility_status": "not-reproducible-yet"
+  },
+  {
+   "id": "boosting-pls-mboost-weak-learner",
+   "method_id": "models.ensembles.boosting_pls",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "mboost",
+    "version": "2.9-11",
+    "function": "glmboost",
+    "language": "R"
+   },
+   "cited_paper": "https://doi.org/10.1021/ac048561m",
+   "aspect": "weak learner",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "mboost glmboost help, Description and Details (component-wise boosting). https://search.r-project.org/CRAN/refmans/mboost/html/glmboost.html",
+   "paper_rule": "Fit a PLS regression of the current residuals at each boosting iteration.",
+   "implemented_rule": "Gaussian glmboost selects one predictor per step and updates that predictor's contribution.",
+   "native_compatibility": null,
+   "magnitude": "S10 replay: 4/4 outside; maxima 0.725620 absolute and 35.971267 relative on held-out predictions.",
+   "reproduction": "reference-lane-a.md; model_references.ensembles",
+   "reference_id": "r-mboost",
+   "compatibility_requirement": "Add component-wise gradient boosting with the package's predictor selection and centering.",
+   "compatibility_status": "not-reproducible-yet"
+  },
+  {
+   "id": "spls-sparse-da-pls2",
+   "method_id": "models.sparse.sparse_pls_da",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "spls",
+    "version": "2.3.2",
+    "function": "spls(select='pls2', fit='simpls')",
+    "language": "R"
+   },
+   "cited_paper": "https://doi.org/10.1111/j.1467-9868.2009.00723.x",
+   "aspect": "sparse-direction deflation",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "spls spls help, Arguments select and fit; splsda source selects SIMPLS. https://search.r-project.org/CRAN/refmans/spls/html/spls.html",
+   "paper_rule": "The splsda decision-score profile projects the active predictor columns away from the extracted sparse SIMPLS directions.",
+   "implemented_rule": "spls defaults to select='pls2' and deflates the response while retaining the original predictors for the sparse direction search.",
+   "native_compatibility": {
+    "select": "pls2"
+   },
+   "magnitude": "The default differences reach 0.491484 absolute on two or three components. With select='pls2', all nine matched score profiles pass; max absolute 5.151435e-14 and max relative 3.092311e-11.",
+   "reproduction": "benchmarks/cross_binding/model_references/sparse_local.py::sparse_pls_da_cases",
+   "reference_id": "r-spls-spls",
+   "compatibility_status": "reproducible"
+  },
+  {
+   "id": "recursive-pls-full-calibration",
+   "method_id": "models.specialized.recursive",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "pls",
+    "version": "2.8-5",
+    "function": "plsr",
+    "language": "R"
+   },
+   "cited_paper": "https://doi.org/10.1016/0169-7439(92)80098-O",
+   "aspect": "calibration history",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "pls mvr help, Arguments and Details (calibration data and method). https://search.r-project.org/CRAN/refmans/pls/html/mvr.html",
+   "paper_rule": "Recursive predictions consume the ordered update schedule and its retained training observations.",
+   "implemented_rule": "The archived batch comparator fits one stock plsr model to the complete calibration partition.",
+   "native_compatibility": {
+    "window_size": "number of calibration rows",
+    "scale_x": false,
+    "scale_y": false
+   },
+   "magnitude": "S10 full-window cells: max 5.321577e-13 absolute and 2.771732e-12 relative. The same models with an 18-row window differ from batch by up to 0.466479 absolute and 0.772924 relative.",
+   "reproduction": "benchmarks/cross_binding/model_references/sparse_local.py::recursive_cases",
+   "reference_id": "r-pls-plsr",
+   "compatibility_requirement": "Full-window held-out scores reproduce batch plsr. The chronological procedure and shorter retained windows use different calibration histories.",
+   "compatibility_status": "reproducible-on-domain"
+  },
+  {
+   "id": "npls-tensorly-unsupervised-factors",
+   "method_id": "models.specialized.tensor_pls",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "TensorLy",
+    "version": "0.10.0",
+    "function": "decomposition.parafac followed by least squares",
+    "language": "Python"
+   },
+   "cited_paper": "https://doi.org/10.1002/(SICI)1099-128X(199601)10:1<47::AID-CEM400>3.0.CO;2-C",
+   "aspect": "response supervision",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "TensorLy parafac API, Description and Parameters (tensor-only input). https://tensorly.org/stable/modules/generated/tensorly.decomposition.parafac.html",
+   "paper_rule": "N-PLS extracts tensor factors using predictor-response covariance at each component.",
+   "implemented_rule": "TensorLy PARAFAC decomposes the predictor tensor without targets. The comparison then fits least squares on its sample factors.",
+   "native_compatibility": null,
+   "magnitude": "S10 replay: 6/6 outside; maxima 2.795446 absolute and 52.823308 relative on 40 x 6 x 5 tensors.",
+   "reproduction": "reference-lane-a.md; model_references.tensor.tensor_pls_cases",
+   "reference_id": "python-tensorly",
+   "compatibility_requirement": "Implement an unsupervised CP-ALS factorization plus the same calibrated regression and held-out projection.",
+   "compatibility_status": "not-reproducible-yet"
+  },
+  {
+   "id": "icoshift-pyicoshift-tail-and-shifts",
+   "method_id": "preprocessing.alignment.icoshift_align",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "pyicoshift",
+    "version": "0.0.3",
+    "function": "Icoshift",
+    "language": "Python"
+   },
+   "cited_paper": "https://doi.org/10.1016/j.jmr.2009.11.012",
+   "aspect": "interval tail and correlation lag",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "PyPI 0.0.3 project description and usage; upstream Icoshift interval and shift code. https://pypi.org/project/pyicoshift/0.0.3/",
+   "paper_rule": "The authors' icoshift 3.0 covers the final truncated interval and uses their recorded interval/lag procedure.",
+   "implemented_rule": "pyicoshift leaves the short trailing interval unshifted and selects different lags on smooth random-walk spectra.",
+   "native_compatibility": null,
+   "magnitude": "Max absolute differences 2.5–7.1; the full-width interval profile agrees.",
+   "reproduction": "reference-lane-b.md; native-fixes-lane-b.md, icoshift",
+   "reference_id": "python-pyicoshift",
+   "compatibility_requirement": "Pin and replay the Python interval partitioning, padding, lag scoring and tie behavior, including the final interval.",
+   "compatibility_status": "not-reproducible-yet"
+  },
+  {
+   "id": "airpls-authors-r-endpoint-weights",
+   "method_id": "preprocessing.baselines.airpls",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "airPLS",
+    "version": "3.0.0",
+    "function": "airPLS.R airPLS",
+    "language": "R"
+   },
+   "cited_paper": "https://doi.org/10.1039/B922045C",
+   "aspect": "adaptive endpoint weighting",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "Authors' repository README and airPLS.R signature. The explicit two-endpoint reset appears in source. https://github.com/zmzhang/airPLS",
+   "paper_rule": "Equation 9 weights negative residuals and zeros nonnegative residuals. The authors' MATLAB profile exposes explicit edge settings.",
+   "implemented_rule": "The R source overwrites both endpoint weights with exp(i * max(negative residual) / sum(abs(negative residual))) and defaults to a first-order difference penalty.",
+   "native_compatibility": {
+    "endpoint_mode": "authors_r",
+    "difference_order": "0 for auto (R default order 1), or 1 or 2",
+    "max_iter": "itermax - 1"
+   },
+   "magnitude": "Former native default differs by about 0.0101 on the matched-order smooth case. New profile passes all six tested comparisons at lam=10/order 1 and lam=1/order 2 (max absolute 3.308110e-11, worst budget ratio 0.0444). The lam=10/order 2 tall case still differs by 6.266632e-11, budget ratio 2.97.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_references_baselines.py::test_airpls_authors_r_profile; register-triage-s10.md",
+   "reference_id": "r-authors-airpls-r",
+   "compatibility_requirement": "Order above 2 and strict equivalence on ill-conditioned paths would need the wider R sparse penalty and matched factorization and accumulation.",
+   "compatibility_status": "reproducible-on-domain"
+  },
+  {
+   "id": "beads-pybaselines-sparse-rounding",
+   "method_id": "preprocessing.baselines.beads",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "pybaselines",
+    "version": "1.2.1",
+    "function": "Baseline.beads",
+    "language": "Python"
+   },
+   "cited_paper": "https://doi.org/10.1016/j.chemolab.2014.09.014",
+   "aspect": "sparse solver rounding",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "Baseline.beads API, Notes and References. https://pybaselines.readthedocs.io/en/stable/generated/api/pybaselines.Baseline.beads.html",
+   "paper_rule": "BEADS iterates weighted solves with the matched regularization, initial endpoint adjustment and high-pass filter.",
+   "implemented_rule": "The SciPy sparse normal-equation solve amplifies rounding on high-amplitude uniform spectra. Package defaults also use distinct frequency and stopping options.",
+   "native_compatibility": null,
+   "magnitude": "Three fixed-iteration S10 cells: Gaussian 3.616681e-7 absolute / 3.006149e-4 relative, Laplace 1.088105e-15 / 3.572000e-12 (within), uniform 1.324405e-3 / 3.206273e-3.",
+   "reproduction": "benchmarks/cross_binding/spectral_live_evidence.py: beads_input(profile), BEADS_PARAMS, native_beads and pybaselines_beads",
+   "reference_id": "python-pybaselines-baseline-beads",
+   "compatibility_requirement": "Match the package sparse factorization, accumulation order and stopping behavior, particularly on the ill-conditioned uniform case.",
+   "compatibility_status": "not-reproducible-yet"
+  },
+  {
+   "id": "bipls-mdatools-backward-path",
+   "method_id": "selection.bipls",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "mdatools",
+    "version": "0.15.0",
+    "function": "ipls(method='backward')",
+    "language": "R"
+   },
+   "cited_paper": "https://doi.org/10.1002/cem.893).",
+   "aspect": "component selection and eligible steps",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "mdatools ipls help, Arguments (method, ncomp.selcrit), Details and Value. https://search.r-project.org/CRAN/refmans/mdatools/html/ipls.html",
+   "paper_rule": "The authors' bipls.m uses the first local RMSECV minimum in each candidate and includes the full model when choosing along the path.",
+   "implemented_rule": "mdatools selects components by its own criterion and starts the final minimum after the first deletion.",
+   "native_compatibility": null,
+   "magnitude": "Seed 100, three folds: first two RMSEs agree to 1.67e-16, yet stock selects [0,1,2] and native keeps all six. With two components/four folds, stock starts at RMSE 0.462341 versus 0.507715.",
+   "reproduction": "reference-lane-c.md, selection.bipls; selector-fixes-lane-c.md",
+   "reference_id": "r-mdatools-bipls",
+   "compatibility_requirement": "Add the mdatools model-size criterion and backward step/early-stop policy.",
+   "compatibility_status": "not-reproducible-yet"
+  },
+  {
+   "id": "ipls-mdatools-forward-component-path",
+   "method_id": "selection.interval_select",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "mdatools",
+    "version": "0.15.0",
+    "function": "ipls(method='forward')",
+    "language": "R"
+   },
+   "cited_paper": "https://doi.org/10.1366/0003702001949500).",
+   "aspect": "window combination and component count",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "mdatools ipls help, Arguments (method, int.niter and ncomp.selcrit), Details. https://search.r-project.org/CRAN/refmans/mdatools/html/ipls.html",
+   "paper_rule": "The single-window iPLS scan compares matched windows at a caller-selected fixed component count.",
+   "implemented_rule": "mdatools chooses a component count for each window and can add windows by forward search.",
+   "native_compatibility": null,
+   "magnitude": "With int.niter=1, 32/62 cells pass; max window RMSE 0.175142 absolute / 0.296534 relative and max support symmetric difference 16.",
+   "reproduction": "reference-lane-c.md, selection.interval_select; selector-fixes-lane-c.md",
+   "reference_id": "r-mdatools-ipls",
+   "compatibility_requirement": "Add forward interval combinations and the package component-selection policy.",
+   "compatibility_status": "not-reproducible-yet"
+  },
+  {
+   "id": "cars-enpls-ensemble-importance",
+   "method_id": "selection.cars",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "enpls",
+    "version": "6.1.1",
+    "function": "enpls.fs",
+    "language": "R"
+   },
+   "cited_paper": "https://doi.org/10.1016/j.aca.2009.06.046",
+   "aspect": "feature ranking",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "enpls enpls.fs help, Description and Details. https://search.r-project.org/CRAN/refmans/enpls/html/enpls.fs.html",
+   "paper_rule": "CARS uses an exponentially decreasing feature schedule and adaptive coefficient-weighted resampling.",
+   "implemented_rule": "enpls.fs ranks variables from Monte Carlo ensemble importance and has no CARS removal path.",
+   "native_compatibility": null,
+   "magnitude": "On the S10 seed-5351 design, the top four ensemble-importance features were [2,7,8,15], versus CARS support [2,7,15]. enpls does not return a comparable CARS path.",
+   "reproduction": "register-triage-s10-evidence/selector-stock.R and selector-r.log",
+   "reference_id": "r-enpls-cars",
+   "compatibility_requirement": "Offer a distinct enpls ensemble-importance selector with its calibration subsetting and aggregation.",
+   "compatibility_status": "not-reproducible-yet"
+  },
+  {
+   "id": "cars-carsalgo-path",
+   "method_id": "selection.cars",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "carsAlgo",
+    "version": "0.5.0",
+    "function": "fit",
+    "language": "R"
+   },
+   "cited_paper": "https://doi.org/10.1016/j.aca.2009.06.046",
+   "aspect": "elimination schedule and sampling",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "CRAN 0.5.0 help for fit.CARSAlgorithm, Details and Arguments; .exponential_decreasing_function and .adaptive_reweighted_sampling describe the package mechanisms. https://cran.r-project.org/web/packages/carsAlgo/refman/carsAlgo.html",
+   "paper_rule": "libPLS carspls applies the original CARS EDF schedule followed by adaptive reweighted sampling.",
+   "implemented_rule": "carsAlgo uses its own exponential feature budget and coefficient-weighted sampling.",
+   "native_compatibility": null,
+   "magnitude": "On the S10 seed-5351 design the returned support is [2,7,15] for both, with unmatched draws. carsAlgo stopped after five iterations and reported 0.4699666 RMSECV; the removal path was not comparable.",
+   "reproduction": "register-triage-s10-evidence/selector-stock.R and selector-r.log",
+   "reference_id": "r-carsalgo-fit",
+   "compatibility_requirement": "Replay the carsAlgo budget, weighted draw sequence, component selection and CV path.",
+   "compatibility_status": "not-reproducible-yet"
+  },
+  {
+   "id": "ga-plsvarsel-genalg",
+   "method_id": "selection.ga",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "plsVarSel",
+    "version": "0.10.0",
+    "function": "ga_pls",
+    "language": "R"
+   },
+   "cited_paper": "https://doi.org/10.1002/1099-128X(200009/12)14:5/6<643::AID-CEM621>3.0.CO;2-E",
+   "aspect": "genetic search and fitness",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "plsVarSel ga_pls help, Usage, Arguments, Details and References (Hasegawa et al.). https://search.r-project.org/CRAN/refmans/plsVarSel/html/ga_pls.html",
+   "paper_rule": "The Leardi profile uses a hybrid genetic search and backward stepwise refinement.",
+   "implemented_rule": "ga_pls calls genalg 0.2.1 with distinct population generation, fitness and stopping rules.",
+   "native_compatibility": null,
+   "magnitude": "S10 seed-5351 design: R returned zero-based support [0,2,3,7,10,15,17,23], native [2,7,15], symmetric difference 5. The two seed streams are unmatched.",
+   "reproduction": "register-triage-s10-evidence/selector-stock.R and selector-r.log",
+   "reference_id": "r-plsvarsel-ga",
+   "compatibility_requirement": "Implement the package GA design and LOO-based fitness and record its sampling.",
+   "compatibility_status": "not-reproducible-yet"
+  },
+  {
+   "id": "spa-plsvarsel-swp-name",
+   "method_id": "selection.spa",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "plsVarSel",
+    "version": "0.10.0",
+    "function": "spa_pls",
+    "language": "R"
+   },
+   "cited_paper": "https://doi.org/10.1007/s11306-010-0213-z",
+   "aspect": "shared SPA acronym and different cited algorithm",
+   "nature": "citation",
+   "announced": true,
+   "announcement": "plsVarSel spa_pls help, Title and References (Li et al. 2010). https://search.r-project.org/CRAN/refmans/plsVarSel/html/spa_pls.html",
+   "paper_rule": "Araújo et al. use successive geometric projections to construct variable chains and score the resulting linear models.",
+   "implemented_rule": "The package correctly cites Li et al. 2010 and describes sub-window permutation analysis. Its spa_pls identifier shares the acronym used for successive projections but uses Monte Carlo sub-sampling and paired Wilcoxon tests.",
+   "native_compatibility": null,
+   "magnitude": "0/62 exact supports, up to 86 columns different. On seed 101, stock selects [2,3,5,7,12,13,16,17,18], native [5,17].",
+   "reproduction": "reference-lane-c.md, selection.spa",
+   "reference_id": "r-plsvarsel-spa",
+   "compatibility_requirement": "Expose SwPA as its own algorithm and qualify the package's sampling and hypothesis tests.",
+   "compatibility_status": "not-reproducible-yet"
+  },
+  {
+   "id": "stability-plsvarsel-centner-uve",
+   "method_id": "selection.stability",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "plsVarSel",
+    "version": "0.10.0",
+    "function": "mcuve_pls",
+    "language": "R"
+   },
+   "cited_paper": "https://doi.org/10.1021/ac960321m",
+   "aspect": "UVE and MC-UVE method identities",
+   "nature": "citation",
+   "announced": true,
+   "announcement": "plsVarSel mcuve_pls help, Description and References (Centner et al. 1996). https://search.r-project.org/CRAN/refmans/plsVarSel/html/mcuve_pls.html",
+   "paper_rule": "Cai et al. rank the real predictors by coefficient stability on Monte Carlo subsets.",
+   "implemented_rule": "The package cites Centner UVE and appends artificial unit-range noise, then thresholds real reliabilities by noise reliability.",
+   "native_compatibility": null,
+   "magnitude": "S10 seed-5351 design: R returned zero-based support [2,7,8], native top four [2,7,8,15], symmetric difference 1. The two seed streams are unmatched; stock exposes no numerical ranking.",
+   "reproduction": "register-triage-s10-evidence/selector-stock.R and selector-r.log; stochastic-adapters-s6.md for UVE",
+   "reference_id": "r-plsvarsel-stability",
+   "compatibility_requirement": "Use selection.uve with its measured plsVarSel profile for Centner UVE outputs; a Cai stability option alone cannot yield the package elimination result.",
+   "compatibility_status": "not-reproducible-yet"
+  },
+  {
+   "id": "auswahl-cars-procedure",
+   "method_id": "selection.cars",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "auswahl",
+    "version": "0.9.0",
+    "function": "CARS",
+    "language": "Python"
+   },
+   "cited_paper": "https://doi.org/10.1016/j.aca.2009.06.046",
+   "aspect": "selector procedure",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "auswahl 0.9.0 CARS API, Description and Parameters. https://auswahl.readthedocs.io/en/latest/generated/auswahl.CARS.html",
+   "paper_rule": "Li et al. run the libPLS EDF and adaptive resampling procedure; CV ranks its path.",
+   "implemented_rule": "auswahl implements a different sampling and CV design.",
+   "native_compatibility": null,
+   "magnitude": "Stock support [2,7,12,15] versus native [2,7,15], symmetric difference 1 on the S10 seed-5351 design.",
+   "reproduction": "register-triage-s10-evidence/selector-stock.py (actual package calls, algorithm-level RNG streams)",
+   "reference_id": "python-auswahl-cars",
+   "compatibility_requirement": "Implement auswahl's CARS proposal, resampling, CV and voting rules.",
+   "compatibility_status": "not-reproducible-yet"
+  },
+  {
+   "id": "auswahl-randomfrog-procedure",
+   "method_id": "selection.random_frog",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "auswahl",
+    "version": "0.9.0",
+    "function": "RandomFrog",
+    "language": "Python"
+   },
+   "cited_paper": "https://doi.org/10.1016/j.aca.2012.06.031",
+   "aspect": "selector procedure",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "auswahl 0.9.0 RandomFrog API, Description and Parameters. https://auswahl.readthedocs.io/en/latest/generated/auswahl.RandomFrog.html",
+   "paper_rule": "Li et al. rank variables using the published libPLS proposal chain.",
+   "implemented_rule": "auswahl has its own proposal chain and internal PLS cross-validation.",
+   "native_compatibility": null,
+   "magnitude": "Stock support [0,2,16,17] versus native [2,7,8,15], symmetric difference 6 on the S10 seed-5351 design.",
+   "reproduction": "register-triage-s10-evidence/selector-stock.py (actual package calls, algorithm-level RNG streams)",
+   "reference_id": "python-auswahl-randomfrog",
+   "compatibility_requirement": "Implement the package proposal chain and CV and replay its RandomState draws.",
+   "compatibility_status": "not-reproducible-yet"
+  },
+  {
+   "id": "auswahl-intervalrandomfrog-procedure",
+   "method_id": "selection.irf",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "auswahl",
+    "version": "0.9.0",
+    "function": "IntervalRandomFrog",
+    "language": "Python"
+   },
+   "cited_paper": "https://doi.org/10.1016/j.saa.2013.03.083",
+   "aspect": "selector procedure",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "auswahl 0.9.0 IntervalRandomFrog API, Description and Parameters. https://auswahl.readthedocs.io/en/latest/generated/auswahl.IntervalRandomFrog.html",
+   "paper_rule": "The libPLS irf.m selects a union of windows by RMSECV over the ranked path.",
+   "implemented_rule": "auswahl uses NumPy RandomState and package CV and returns a fixed number of windows chosen by visit frequencies.",
+   "native_compatibility": null,
+   "magnitude": "The archived campaign reported 8 and 12 selected-column differences on two earlier native profiles. Both returned [2,3,4,5,6,7,8,9] on the S10 seed-5351 fixture. The archived runs and the new case use unmatched proposal streams.",
+   "reproduction": "register-triage-s10-evidence/selector-stock.py (actual package calls, algorithm-level RNG streams)",
+   "reference_id": "python-auswahl-intervalrandomfrog",
+   "compatibility_requirement": "Implement fixed-cardinality ranking and the package proposal, acceptance and CV rules.",
+   "compatibility_status": "not-reproducible-yet"
+  },
+  {
+   "id": "auswahl-spa-procedure",
+   "method_id": "selection.spa",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "auswahl",
+    "version": "0.9.0",
+    "function": "SPA",
+    "language": "Python"
+   },
+   "cited_paper": "https://doi.org/10.1016/S0169-7439(01)00119-8).",
+   "aspect": "selector procedure",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "auswahl 0.9.0 SPA API, Description and Parameters. https://auswahl.readthedocs.io/en/latest/generated/auswahl.SPA.html",
+   "paper_rule": "The authors' SPA uses projection chains followed by MLR PRESS over chain lengths and a final parsimony elimination.",
+   "implemented_rule": "auswahl runs fixed-length projections on raw X and scores them by PLS CV without the final elimination.",
+   "native_compatibility": null,
+   "magnitude": "60 of 62 support comparisons with the current authors' SPA profile differ.",
+   "reproduction": "selector-fixes-lane-c.md, SPA and VIP-SPA",
+   "reference_id": "python-auswahl-spa",
+   "compatibility_requirement": "Add fixed-length raw projection chains and auswahl's PLS CV selection semantics.",
+   "compatibility_status": "not-reproducible-yet"
+  },
+  {
+   "id": "auswahl-vissa-procedure",
+   "method_id": "selection.vissa",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "auswahl",
+    "version": "0.9.0",
+    "function": "VISSA",
+    "language": "Python"
+   },
+   "cited_paper": "https://doi.org/10.1039/C4AN00730A",
+   "aspect": "selector procedure",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "auswahl User Guide, Wavelength Point Selection / VISSA, and 0.9.0 _vissa.py. https://auswahl.readthedocs.io/en/latest/point_selection.html",
+   "paper_rule": "Deng et al. optimize latent variable count and progressively shrink the subspace.",
+   "implemented_rule": "auswahl fixes the selected cardinality, omits latent variable optimization and truncates sampling frequencies.",
+   "native_compatibility": null,
+   "magnitude": "Stock support [2,6,7,15] versus native [2,7,15], symmetric difference 1 on the S10 seed-5351 design.",
+   "reproduction": "register-triage-s10-evidence/selector-stock.py (actual package calls, algorithm-level RNG streams)",
+   "reference_id": "python-auswahl-vissa",
+   "compatibility_requirement": "Implement fixed-cardinality VISSA and the package's frequency and model selection rules.",
+   "compatibility_status": "not-reproducible-yet"
+  },
+  {
+   "id": "continuum-jico-root-stopping",
+   "method_id": "models.regularized.continuum_regression",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "JICO",
+    "version": "0.1",
+    "function": "continuum",
+    "language": "R"
+   },
+   "cited_paper": "https://doi.org/10.1111/j.2517-6161.1990.tb01786.x",
+   "aspect": "fixed-point root stopping",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "JICO continuum help, Usage and Arguments, and continuum source calling nleqslv without a control override. https://search.r-project.org/CRAN/refmans/JICO/html/continuum.html",
+   "paper_rule": "For the Stone–Brooks criterion the converged stationary weight determines the component.",
+   "implemented_rule": "The package accepts the root returned by nleqslv at its default 1e-8 stopping tolerance.",
+   "native_compatibility": null,
+   "magnitude": "S10 replay: 93/96 within. Three warnings reproduce with maximum absolute 3.382208e-10 and maximum relative 4.129132e-9.",
+   "reproduction": "native-fixes-lane-a.md; benchmarks/cross_binding/model_references/sparse_local.py::continuum_cases",
+   "compatibility_requirement": "Replay the package root solver's numerical derivative, globalization and stopping policy, then qualify the three outside-budget cells.",
+   "compatibility_status": "not-reproducible-yet"
+  },
+  {
+   "id": "rolling-ball-r-baseline-window-recurrence",
+   "method_id": "preprocessing.baselines.rolling_ball",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "baseline",
+    "version": "1.3-7",
+    "function": "baseline.rollingBall",
+    "language": "R"
+   },
+   "cited_paper": "https://doi.org/10.1366/000370210792434350",
+   "aspect": "window endpoints and running extrema",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "baseline baseline.rollingBall help, Arguments (wm and ws), Details and References. https://search.r-project.org/CRAN/refmans/baseline/html/baseline.rollingBall.html The cycling and indexing rules are in R/baseline.rollingBall.R.",
+   "paper_rule": "Apply a fixed-radius minimum and maximum, then average the available opened channels at each channel's truncated smoothing window.",
+   "implemented_rule": "Stock grows and shrinks endpoint windows using alternating widths. Its running extrema shortcut indexes the incoming sample and tests a prior sample. Its right-edge smoothing uses a separate running sum update.",
+   "native_compatibility": null,
+   "magnitude": "0/12 CLI and 0/10 in-n4a within budget. Maximum absolute 2.3037662933726666 in CLI and 2.450603485107422 in strict DAG-ML callbacks. R also errors in the tested wm=1 and ws=0 profiles.",
+   "reproduction": "benchmarks/cross_binding/model_references/rolling_ball.py::liland_case and rolling_ball_sdk.py",
+   "compatibility_requirement": "Resolve the primary failure with the maintainer. A package-compatibility profile would need the exact R recurrence and indexing, including its endpoint domain.",
+   "compatibility_status": "not-reproducible-yet"
+  },
+  {
+   "id": "wvc-plsvarsel-paper-notation",
+   "method_id": "selection.wvc_threshold",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "plsVarSel",
+    "version": "0.10.0",
+    "function": "WVC_pls",
+    "language": "R"
+   },
+   "cited_paper": "https://doi.org/10.1002/cem.3226",
+   "aspect": "WVC denominator in cited comparison article",
+   "nature": "documentation-defect",
+   "announced": true,
+   "announcement": "WVC_pls help, Description, explicitly identifies the swapped denominator in Mehmood et al. 2020. https://search.r-project.org/CRAN/refmans/plsVarSel/html/WVC_pls.html",
+   "paper_rule": "Lin et al. Eq. 19 uses w'X'Xw in the denominator.",
+   "implemented_rule": "WVC_pls follows Lin's denominator. Mehmood et al. 2020 printed w'X'Yw in its account of that formula.",
+   "native_compatibility": {
+    "method": "selection.wvc_threshold",
+    "params": "match n_components, normalize and score_threshold"
+   },
+   "compatibility_status": "documentation-only",
+   "magnitude": "The corrected package formula is reproduced in 62/62 selector lane C cells with max absolute 1.87e-14 and max relative 2.24e-12. The printed typo was not executed.",
+   "reproduction": "selector-fixes-lane-c.md, selection.wvc_threshold"
+  },
+  {
+   "id": "ga-plsvarsel-reports-largest-chromosome",
+   "method_id": "selection.ga",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "plsVarSel",
+    "version": "0.10.0",
+    "function": "ga_pls",
+    "language": "R"
+   },
+   "cited_paper": "Hasegawa, Miyashita and Funatsu (1997), Journal of Chemical Information and Computer Sciences 37, 306–310",
+   "aspect": "returned chromosome criterion",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "ga_pls 0.10.0 help, Value and References; R/GA.R ga_pls return expression. https://search.r-project.org/CRAN/refmans/plsVarSel/html/ga_pls.html",
+   "paper_rule": "The documented returned subset minimizes prediction error among candidate models.",
+   "implemented_rule": "The function chooses which.max(rowSums(population)), returning the first widest chromosome in the final population.",
+   "native_compatibility": null,
+   "compatibility_status": "not-reproducible-yet",
+   "compatibility_requirement": "An exact package profile would need the genalg population and fitness route and the widest-chromosome return rule.",
+   "magnitude": "The S10 standard package call returned eight features, versus the native three; the returned chromosome's fitness was not exposed.",
+   "reproduction": "register-triage-s10-evidence/selector-stock.R and selector-r.log"
   }
  ]
 }

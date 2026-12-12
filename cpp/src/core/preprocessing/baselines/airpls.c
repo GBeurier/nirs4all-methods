@@ -36,14 +36,23 @@ struct n4m_pp_airpls_state_t {
     double  tol;
     double  edge_fraction;
     double  edge_weight;
+    int32_t authors_r;
+    int32_t difference_order;
 };
 
 n4m_pp_airpls_state_t* n4m_pp_airpls_state_new(double lam, int32_t max_iter,
                                                  double tol, double edge_fraction,
                                                  double edge_weight) {
+    return n4m_pp_airpls_state_new_profile(lam, max_iter, tol, edge_fraction,
+                                          edge_weight, 0, 2);
+}
+
+n4m_pp_airpls_state_t* n4m_pp_airpls_state_new_profile(
+    double lam, int32_t max_iter, double tol, double edge_fraction, double edge_weight,
+    int32_t authors_r, int32_t difference_order) {
     if (!(lam > 0.0) || max_iter < 0 || !(tol >= 0.0) ||
         !(edge_fraction >= 0.0 && edge_fraction <= 0.5) || !(edge_weight >= 0.0) ||
-        !isfinite(edge_weight)) {
+        !isfinite(edge_weight) || (difference_order != 1 && difference_order != 2)) {
         return NULL;
     }
     n4m_pp_airpls_state_t* s = (n4m_pp_airpls_state_t*)malloc(sizeof(*s));
@@ -53,6 +62,8 @@ n4m_pp_airpls_state_t* n4m_pp_airpls_state_new(double lam, int32_t max_iter,
     s->tol           = tol;
     s->edge_fraction = edge_fraction;
     s->edge_weight   = edge_weight;
+    s->authors_r     = authors_r;
+    s->difference_order = difference_order;
     return s;
 }
 
@@ -73,7 +84,7 @@ n4m_status_t n4m_pp_airpls_state_apply(const n4m_pp_airpls_state_t* state,
     if (rows == 0 || cols == 0) {
         return N4M_OK;
     }
-    if (cols < 3) {
+    if (cols <= state->difference_order) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
 
@@ -99,7 +110,16 @@ n4m_status_t n4m_pp_airpls_state_apply(const n4m_pp_airpls_state_t* state,
         return N4M_ERR_OUT_OF_MEMORY;
     }
 
-    n4m_second_diff_penalty_pent5(n, lam, pen_main, pen_sup1, pen_sup2);
+    if (state->difference_order == 1) {
+        for (int64_t i = 0; i < n; ++i) {
+            pen_main[i] = (i == 0 || i == n - 1) ? lam : 2.0 * lam;
+            pen_sup1[i] = i == n - 1 ? 0.0 : -lam;
+            pen_sup2[i] = 0.0;
+        }
+    } else {
+        n4m_second_diff_penalty_pent5(n, lam, pen_main, pen_sup1, pen_sup2);
+        if (state->authors_r && n == 3) pen_main[1] = 4.0 * lam;
+    }
     const double clip_hi = log(DBL_MAX);
     /* airPLS.m: wi = [1:ceil(n*wep) floor(n-n*wep):n], here 0-based. */
     const double n_d       = (double)n;
@@ -121,7 +141,7 @@ n4m_status_t n4m_pp_airpls_state_apply(const n4m_pp_airpls_state_t* state,
                 rhs[i]    = w[i] * y[i];
                 positive += w[i] > 0.0;
             }
-            if (positive < 2) {
+            if (positive < state->difference_order) {
                 status = N4M_ERR_NUMERICAL_FAILURE;  /* singular system */
                 break;
             }
@@ -132,23 +152,32 @@ n4m_status_t n4m_pp_airpls_state_apply(const n4m_pp_airpls_state_t* state,
             if (status == N4M_OK) status = n4m_banded5_solve_into(L_buf, D_buf, n, rhs, z);
             if (status != N4M_OK) break;
             double dssn = 0.0;
+            double largest_negative = -INFINITY;
             for (int64_t i = 0; i < n; ++i) {
                 const double d = y[i] - z[i];
-                if (d < 0.0) dssn += d;
+                if (d < 0.0) {
+                    dssn += d;
+                    if (d > largest_negative) largest_negative = d;
+                }
             }
             dssn = fabs(dssn);
-            if (dssn < tol * y_l1) break;
+            if (dssn < tol * y_l1 || (state->authors_r && j == max_iter + 1)) break;
             for (int64_t i = 0; i < n; ++i) {
                 const double d = y[i] - z[i];
                 if (d < 0.0) {
                     double inner = ((double)j * fabs(d)) / dssn;
                     if (inner > clip_hi) inner = clip_hi;
                     w[i] = exp(inner);
-                } else if (i < head_end || i >= tail_beg) {
+                } else if (!state->authors_r && (i < head_end || i >= tail_beg)) {
                     w[i] = edge_w;
                 } else {
                     w[i] = 0.0;
                 }
+            }
+            if (state->authors_r) {
+                const double endpoint = exp(((double)j * largest_negative) / dssn);
+                w[0] = endpoint;
+                w[n - 1] = endpoint;
             }
         }
         double* orow = out + (size_t)r * (size_t)cols;

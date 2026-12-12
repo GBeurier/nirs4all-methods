@@ -382,10 +382,12 @@ void semantic_mutations(n4m_context_t* ctx, int32_t index, const n4m_method_info
         CHECK(n4m_method_param_info_v1(index, p, &pi) == N4M_OK);
         const ParamSlot* slot = find_slot(slots, pi.name);
         if (slot == nullptr) {
-            // Optional enums and elided scalar integers/enums omit their defaults.
+            // Optional enums and elided integer-like parameters omit their defaults.
             CHECK(pi.has_default == 1 && pi.recorded == 0 &&
-                  ((pi.type == N4M_METHOD_PARAM_ENUM && pi.default_length == 0) ||
-                   ((pi.type == N4M_METHOD_PARAM_INT || pi.type == N4M_METHOD_PARAM_ENUM) &&
+                  (((pi.type == N4M_METHOD_PARAM_ENUM || pi.type == N4M_METHOD_PARAM_INT_ARRAY) &&
+                    pi.default_length == 0) ||
+                   ((pi.type == N4M_METHOD_PARAM_INT || pi.type == N4M_METHOD_PARAM_ENUM ||
+                     pi.type == N4M_METHOD_PARAM_BOOL) &&
                     pi.default_length == 1)));
             continue;
         }

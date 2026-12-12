@@ -58,6 +58,12 @@ if (p$kind == "lwpls") {
   }
   write_result(job$dir, list(scores = scores, selected = as.numeric(selected)),
                package_versions("spls"))
+} else if (p$kind == "batch_simpls") {
+  Y <- as.matrix(job$arrays$Y)
+  fit <- pls::plsr(Y ~ X, ncomp = as.integer(p$ncomp), method = "simpls", scale = FALSE)
+  prediction <- predict(fit, newdata = list(X = Xt), ncomp = as.integer(p$ncomp))
+  dim(prediction) <- c(nrow(Xt), ncol(Y))
+  write_result(job$dir, list(predictions = prediction), package_versions("pls"))
 } else if (p$kind == "jico") {
   suppressMessages(library(JICO))
   # JICO::continuum returns the continuum-regression weights C (Stone and Brooks, gam = alpha /

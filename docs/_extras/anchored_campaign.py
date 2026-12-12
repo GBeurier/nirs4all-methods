@@ -856,7 +856,11 @@ def reference_summary(identifier, canonical, versions, rows, cases):
             "executed": run is not None,
             "evidence": item.get("evidence", "campaign"),
             "draws": item.get("draws", "deterministic"),
-            **{key: item[key] for key in ("domain", "divergence", "note") if item.get(key)},
+            **{
+                key: item[key]
+                for key in ("domain", "divergence", "note", "modes", "implementation_kind")
+                if item.get(key)
+            },
             **({"measured": {**counts, "fixtures": len(counts["fixtures"])}} if counts else {}),
         })
     return {
@@ -919,6 +923,27 @@ def reference_agreement(rows, pairs, references):
                 if cell_mode == mode
             ],
         }
+    for secondary in references["secondaries"]:
+        if "modes" not in secondary:
+            continue
+        for mode, declaration_mode in (("cli", "cli"), ("sdk", "in-n4a")):
+            section = result.setdefault(mode, {"nodes": [], "cells": []})
+            reference = secondary["id"]
+            if any({cell["left"], cell["right"]} == {"native", reference} for cell in section["cells"]):
+                continue
+            missing = (
+                {"id": "native", "role": "native", "name": "Portable C++"},
+                {"id": reference, "role": "secondary", "name": secondary["display"]["full"]},
+            )
+            for node in missing:
+                if not any(member["id"] == node["id"] for member in section["nodes"]):
+                    section["nodes"].append(node)
+            section["cells"].append({
+                "left": "native", "right": reference, "fixtures": 0,
+                "availability": (
+                    "unmeasured" if declaration_mode in secondary["modes"] else "not-applicable"
+                ),
+            })
     return result
 
 

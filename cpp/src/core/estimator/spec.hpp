@@ -42,7 +42,7 @@ struct ParamSpec {
     // The fitted state records this parameter (its value, or a dimension it
     // fixes): N4ME import refuses a payload whose value contradicts the state.
     bool recorded;
-    // An int or enum added after the method's first release: N4ME omits it at
+    // An integer-like scalar or empty integer array added after release: N4ME omits it at
     // its default, so states written before it existed import with that
     // default and keep their bytes on re-export (Params::elided).
     bool elided = false;
