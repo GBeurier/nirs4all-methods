@@ -1350,9 +1350,9 @@
      "implementation": "mbpls",
      "match": [],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "equivalent",
      "draws": "deterministic",
-     "divergence": "Python mbpls 1.0.4 uses regression-derived superweights on centered, unscaled blocks."
+     "note": "mbpls 1.0.3, NIPALS, standardize=False on calibration-centred blocks and responses (superweights agree with the native for equal-width blocks): max abs difference 6e-15. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
     },
     {
      "id": "r-ade4",
@@ -1362,7 +1362,8 @@
      "evidence": "registry",
      "status": "known-divergence",
      "draws": "deterministic",
-     "divergence": "R ade4::mbpls(option='uniform', scale=FALSE), with covariance-derived block scores."
+     "divergence": "ade4::mbpls(option='uniform') divides every block by the root of its own inertia, the native by the root of its width: they differ whenever the block inertias differ (0.06 to 0.53 on three unscaled 8-column blocks) and agree only for standardized equal-width blocks.",
+     "note": "Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
     },
     {
      "id": "r-mbanalysis",
@@ -1370,9 +1371,19 @@
      "implementation": "MBAnalysis::MBPLS",
      "match": [],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "equivalent",
      "draws": "deterministic",
-     "divergence": "R MBAnalysis::MBPLS(scale=FALSE, scale.block=FALSE, scale.Y=FALSE)."
+     "note": "MBAnalysis 2.1.1 (CRAN archive; 2.2.0 needs R 4.5) with scale=FALSE, scale.block=FALSE, scale.Y=FALSE: max abs difference 4e-15. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+    },
+    {
+     "id": "r-multiblock-mbpls",
+     "language": "R",
+     "implementation": "multiblock::mbpls",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent",
+     "draws": "deterministic",
+     "note": "multiblock 0.8.10 with its defaults (scale=FALSE, blockScale='sqrtnvar', pls::plsr kernelpls), calibration preprocessing applied to the held-out rows; predictions from the fitted coefficients. One and two responses, 2 and 3 components: max abs difference 6e-15. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
     }
    ]
   },
@@ -1393,9 +1404,10 @@
      "implementation": "mbpls",
      "match": [],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "divergence": "Python mbpls 1.0.4 uses regression-derived superweights on centered, unscaled blocks."
+     "domain": "One response. With several responses mbpls standardizes the responses and deflates by NIPALS, the native centres them and uses SIMPLS (0.08 to 1.3 apart).",
+     "note": "mbpls 1.0.3, NIPALS, standardize=True. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
     },
     {
      "id": "r-ade4",
@@ -1403,9 +1415,10 @@
      "implementation": "ade4::mbpls",
      "match": [],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "divergence": "R ade4::mbpls(option='uniform', scale=FALSE), with covariance-derived block scores."
+     "domain": "One response, standardized equal-width blocks (max abs difference 3e-13). With several responses the NIPALS deflation of ade4 differs from SIMPLS (0.04 to 0.06).",
+     "note": "ade4::mbpls(option='uniform', scale=TRUE) 1.7-24. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
     },
     {
      "id": "r-mbanalysis",
@@ -1413,9 +1426,10 @@
      "implementation": "MBAnalysis::MBPLS",
      "match": [],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "divergence": "R MBAnalysis::MBPLS(scale=FALSE, scale.block=FALSE, scale.Y=FALSE)."
+     "domain": "One response (max abs difference 1.5e-15). With several responses the NIPALS deflation of MBAnalysis differs from SIMPLS (0.04 to 0.06).",
+     "note": "MBAnalysis::MBPLS(scale=TRUE, scale.block=TRUE, scale.Y=FALSE) 2.1.1. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
     }
    ]
   },
@@ -1433,22 +1447,25 @@
   "models.multiblock.o2pls": {
    "stochastic": false,
    "primary": {
-    "id": "python-numpy-reference-o2pls",
-    "language": "Python",
-    "implementation": "numpy_reference.O2PLS",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-omicspls",
+    "language": "R",
+    "implementation": "OmicsPLS::o2m",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "provenance": "R OmicsPLS 2.1.0 (Bouhaddani et al. 2018), joint-SVD O2PLS on uncentred blocks"
    },
    "secondaries": [
     {
-     "id": "r-omicspls",
-     "language": "R",
-     "implementation": "OmicsPLS::o2m",
-     "match": [],
-     "evidence": "registry",
-     "status": "known-divergence",
+     "id": "python-numpy-reference-o2pls",
+     "language": "Python",
+     "implementation": "numpy_reference.O2PLS",
+     "match": [
+      "numpy_reference.O2PLS"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
      "draws": "deterministic",
-     "divergence": "R `OmicsPLS::o2m` (Bouhaddani 2018), joint-SVD O2PLS. Explicit residual subtraction can lose precision when a block lies close to its predictive subspace."
+     "note": "Former primary. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
     }
    ]
   },
@@ -1467,22 +1484,25 @@
   "models.multiblock.rosa": {
    "stochastic": false,
    "primary": {
-    "id": "python-numpy-reference-rosa",
-    "language": "Python",
-    "implementation": "numpy_reference.ROSA",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-multiblock-rosa",
+    "language": "R",
+    "implementation": "multiblock::rosa(canonical = TRUE)",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "provenance": "R multiblock 0.8.10 (Liland, Naes and Indahl 2016); valid for one response: for several responses the package centres with rep(colMeans(y), nrow(y)) (cycled means, docs/methods/rosa.md)"
    },
    "secondaries": [
     {
-     "id": "r-multiblock",
-     "language": "R",
-     "implementation": "multiblock::rosa",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
+     "id": "python-numpy-reference-rosa",
+     "language": "Python",
+     "implementation": "numpy_reference.ROSA",
+     "match": [
+      "numpy_reference.ROSA"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
      "draws": "deterministic",
-     "note": "R `multiblock::rosa(canonical = TRUE)` 0.8.10 (Liland, Næs & Indahl 2016). The direct and nirs4all SDK comparisons use single-response inputs."
+     "note": "Former primary: an independent restatement that centres each response by its own mean and agrees with the native for several responses. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
     }
    ]
   },

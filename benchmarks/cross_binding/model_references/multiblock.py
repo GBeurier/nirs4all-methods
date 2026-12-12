@@ -1,0 +1,321 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+"""Multiblock regressions against their published implementations.
+
+MB-PLS and the standardized SIMPLS profile: R multiblock::mbpls (Liland), Python
+mbpls, ade4::mbpls, MBAnalysis::MBPLS. ROSA and SO-PLS: R multiblock::rosa and
+multiblock::sopls. O2PLS: R OmicsPLS::o2m. Blocks are contiguous column ranges
+of equal width; every reference is fitted on the calibration rows and predicts
+the held-out rows with the calibration preprocessing.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+from benchmarks.cross_binding.model_references.common import (
+    Case,
+    py_version,
+    run_r,
+    spectra,
+)
+
+BLOCKS = [8, 8, 8]
+STANDARDIZED_PRIMARY = "r-r-multiblock-mbpls-with-calibration-only-scaling-and-sqrtn"
+
+
+def block_data(seed: int, responses: int, rows: int = 40, test: int = 15, sizes=BLOCKS):
+    """Blocks sharing latent factors; responses depend on several of them."""
+    X, y, scores = spectra(seed, rows + test, sum(sizes), k=4)
+    rng = np.random.default_rng(seed + 100)
+    columns = [y] + [
+        scores @ rng.normal(size=scores.shape[1]) + 0.05 * rng.normal(size=rows + test)
+        for _ in range(responses - 1)
+    ]
+    Y = np.column_stack(columns)
+    return X[:rows], Y[:rows], X[rows:]
+
+
+def native_predict(
+    role: str, params: dict, X, Y, Xt, sizes=BLOCKS, blocks=True
+) -> dict:
+    from n4m import roles
+
+    fit_inputs = {"blocks": sizes} if blocks else {}
+    model = getattr(roles, role)(**params).fit(
+        X, Y if Y.shape[1] > 1 else Y.ravel(), **fit_inputs
+    )
+    return {
+        "predictions": np.asarray(model.predict(Xt), dtype=float).reshape(len(Xt), -1),
+        "calibration": np.asarray(model.predict(X), dtype=float).reshape(len(X), -1),
+    }
+
+
+def r_multiblock(X, Y, Xt, **params):
+    return run_r("multiblock_refs.R", {"X": X, "Y": Y, "Xt": Xt}, params)
+
+
+def python_mbpls(X, Y, Xt, ncomp, standardized, sizes=BLOCKS):
+    """Python mbpls (NIPALS, regression-derived superweights).
+
+    The unscaled profile centres blocks and responses on the calibration rows
+    before the call; the standardized profile lets the library standardize.
+    mbpls 1.0.4 passes ``force_all_finite`` to ``check_array``, which newer
+    scikit-learn renames: only that keyword is translated, the library itself
+    is not modified.
+    """
+    import inspect
+
+    from mbpls import mbpls as module
+    from sklearn.utils import validation
+
+    if "force_all_finite" not in inspect.signature(validation.check_array).parameters:
+        original = module.check_array
+        if not getattr(original, "n4m_keyword_translation", False):
+
+            def check_array(*args, force_all_finite=None, **kwargs):
+                if force_all_finite is not None:
+                    kwargs["ensure_all_finite"] = force_all_finite
+                return original(*args, **kwargs)
+
+            check_array.n4m_keyword_translation = True
+            module.check_array = check_array
+    edges = np.cumsum([0, *sizes])
+    split = lambda M: [M[:, edges[i] : edges[i + 1]] for i in range(len(sizes))]
+    model = module.MBPLS(n_components=ncomp, method="NIPALS", standardize=standardized)
+    if standardized:
+        model.fit(split(X), Y)
+        prediction = np.asarray(model.predict(split(Xt)))
+    else:
+        x_mean, y_mean = X.mean(axis=0), Y.mean(axis=0)
+        model.fit(split(X - x_mean), Y - y_mean)
+        prediction = np.asarray(model.predict(split(Xt - x_mean))) + y_mean
+    return {
+        "outputs": {"predictions": prediction.reshape(len(Xt), -1)},
+        "versions": {"mbpls": py_version("mbpls")},
+    }
+
+
+def mb_pls_cases():
+    profiles = {
+        "models.multiblock.mb_pls": ("MBPLS", False),
+        "models.multiblock.mb_pls_standardized_simpls": (
+            "MBPLSStandardizedSIMPLS",
+            True,
+        ),
+    }
+    for method, (role, standardized) in profiles.items():
+        for responses in (1, 2):
+            X, Y, Xt = block_data(40 + responses, responses)
+            for ncomp in (2, 3):
+                params = {"n_components": ncomp}
+                scenario = f"3x8-q{responses}-k{ncomp}"
+                native = lambda r=role, p=params, X=X, Y=Y, Xt=Xt: native_predict(
+                    r, p, X, Y, Xt
+                )
+                keys = {"predictions": "predictions"}
+                job = {"ncomp": ncomp, "blocks": BLOCKS}
+                note = "n_components=ncomp; blocks=equal widths; "
+                yield Case(
+                    method,
+                    STANDARDIZED_PRIMARY if standardized else "r-multiblock-mbpls",
+                    "primary" if standardized else "secondary",
+                    "R multiblock::mbpls"
+                    + (
+                        " (scale=TRUE, method='simpls', blockScale='sqrtnvar')"
+                        if standardized
+                        else " (package defaults, blockScale='sqrtnvar')"
+                    ),
+                    scenario,
+                    lambda X=X, Y=Y, Xt=Xt, j=job, s=standardized: r_multiblock(
+                        X, Y, Xt, kind="mbpls", standardized=s, **j
+                    ),
+                    native,
+                    keys,
+                    params,
+                    note + "calibration centring and sqrt(width) block scaling applied "
+                    "to the held-out rows; predictions from the fitted coefficients "
+                    "(predict.mbpls recentres a new batch)",
+                )
+                yield Case(
+                    method,
+                    "python-mbpls",
+                    "secondary",
+                    "mbpls.MBPLS(method='NIPALS')",
+                    scenario,
+                    lambda X=X, Y=Y, Xt=Xt, k=ncomp, s=standardized: python_mbpls(
+                        X, Y, Xt, k, s
+                    ),
+                    native,
+                    keys,
+                    params,
+                    note
+                    + (
+                        "standardize=True"
+                        if standardized
+                        else "calibration-centred blocks and "
+                        "responses, standardize=False"
+                    ),
+                )
+                yield Case(
+                    method,
+                    "r-ade4",
+                    "secondary",
+                    "R ade4::mbpls(option='uniform')",
+                    scenario,
+                    lambda X=X, Y=Y, Xt=Xt, j=job, s=standardized: r_multiblock(
+                        X, Y, Xt, kind="ade4", standardized=s, **j
+                    ),
+                    native,
+                    keys,
+                    params,
+                    note
+                    + f"option='uniform', scale={standardized}; held-out rows centred (and scaled) on "
+                    "the calibration columns and divided by the block inertia root",
+                )
+                yield Case(
+                    method,
+                    "r-mbanalysis",
+                    "secondary",
+                    "R MBAnalysis::MBPLS(scale=scale.block=standardized, scale.Y=FALSE)",
+                    scenario,
+                    lambda X=X, Y=Y, Xt=Xt, j=job, s=standardized: r_multiblock(
+                        X, Y, Xt, kind="mbanalysis", standardized=s, **j
+                    ),
+                    native,
+                    keys,
+                    params,
+                    note
+                    + f"scale=scale.block={standardized} (columns to unit variance, blocks to unit "
+                    "inertia), scale.Y=FALSE",
+                )
+
+
+def rosa_cases():
+    method = "models.multiblock.rosa"
+    for responses in (1, 2):
+        X, Y, Xt = block_data(50 + responses, responses)
+        for ncomp in (2, 3, 4):
+            params = {"n_components": ncomp}
+            domain = (
+                "multiblock 0.8.10 centres several responses with rep(colMeans(y), nrow(y)), which cycles "
+                "the means (docs/methods/rosa.md), and canonical=TRUE selects blocks differently: one "
+                "response is the reference's valid domain. With responses centred beforehand the native "
+                "agrees with canonical=FALSE to 7e-8"
+                if responses > 1
+                else ""
+            )
+            yield Case(
+                method,
+                "r-multiblock-rosa",
+                "primary",
+                "R multiblock::rosa(canonical=TRUE)",
+                f"3x8-q{responses}-k{ncomp}",
+                lambda X=X, Y=Y, Xt=Xt, k=ncomp: r_multiblock(
+                    X, Y, Xt, kind="rosa", ncomp=k, blocks=BLOCKS, canonical=True
+                ),
+                lambda p=params, X=X, Y=Y, Xt=Xt: native_predict("ROSA", p, X, Y, Xt),
+                {"predictions": "predictions"},
+                params,
+                "n_components=ncomp; blocks=equal widths; canonical=TRUE (identical to FALSE for one "
+                "response); validation='none'",
+                domain_note=domain,
+            )
+
+
+def sopls_cases():
+    """SO-PLS: the model's fitted values and the stock held-out prediction.
+
+    multiblock::sopls is a candidate primary (decision pending, see the lane report);
+    its predict method does not reproduce its own fitted values on the calibration rows.
+    """
+    method = "models.multiblock.so_pls"
+    for responses in (1, 2):
+        X, Y, Xt = block_data(60 + responses, responses)
+        for comps in ([1, 1, 1], [2, 1, 1], [1, 2, 0], [2, 2, 2]):
+            params = {"n_components_per_block": comps}
+            job = {"kind": "sopls", "ncomp": 1, "ncomp_blocks": comps, "blocks": BLOCKS}
+            scenario = f"3x8-q{responses}-comps={'-'.join(map(str, comps))}"
+
+            def native(p=params, X=X, Y=Y, Xt=Xt):
+                return native_predict("SOPLS", p, X, Y, Xt)
+
+            yield Case(
+                method,
+                "r-multiblock-sopls",
+                "candidate",
+                "R multiblock::sopls (calibration fit)",
+                scenario + "-calibration",
+                lambda X=X, Y=Y, Xt=Xt, j=job: _sopls_view(
+                    r_multiblock(X, Y, Xt, **j), "calibration"
+                ),
+                native,
+                {"predictions": "calibration"},
+                params,
+                "ncomp=n_components_per_block, scale=FALSE, validation='none'; the model's own fitted "
+                "values (sopls$fitted) against native predictions on the calibration rows",
+            )
+            yield Case(
+                method,
+                "r-multiblock-sopls",
+                "secondary",
+                "R multiblock::predict.sopls (held-out rows)",
+                scenario + "-heldout",
+                lambda X=X, Y=Y, Xt=Xt, j=job: _sopls_view(
+                    r_multiblock(X, Y, Xt, **j), "predictions"
+                ),
+                native,
+                {"predictions": "predictions"},
+                params,
+                "as the calibration cell, then predict(newdata = held-out rows)",
+                domain_note="predict.sopls does not reproduce sopls$fitted on the calibration rows "
+                "(max difference 1.0 on a 40 x 24 fixture), so held-out rows are outside the "
+                "domain of the stock implementation",
+            )
+
+
+def _sopls_view(result, key):
+    return {
+        "outputs": {"predictions": result["outputs"][key]},
+        "versions": result["versions"],
+    }
+
+
+def o2pls_cases():
+    method = "models.multiblock.o2pls"
+    # Y needs at least n_predictive + max(n_x_orthogonal, n_y_orthogonal) columns of rank.
+    for q, (kp, kx, ky) in [
+        (2, (1, 0, 0)),
+        (3, (1, 1, 1)),
+        (4, (2, 1, 1)),
+        (6, (2, 2, 2)),
+        (6, (2, 1, 2)),
+    ]:
+        rng = np.random.default_rng(70 + q + kp)
+        X, _y, scores = spectra(70 + q, 55, 24, k=6)
+        Y = scores @ rng.normal(size=(6, q)) + 0.05 * rng.normal(size=(55, q))
+        Xc, Yc, Xt = X[:40], Y[:40], X[40:]
+        params = {"n_predictive": kp, "n_x_orthogonal": kx, "n_y_orthogonal": ky}
+        yield Case(
+            method,
+            "r-omicspls",
+            "primary",
+            "R OmicsPLS::o2m",
+            f"24x{q}-n{kp}-nx{kx}-ny{ky}",
+            lambda Xc=Xc, Yc=Yc, Xt=Xt, p=params: r_multiblock(
+                Xc, Yc, Xt, kind="o2m", blocks=[24], ncomp=1, **p
+            ),
+            lambda p=params, Xc=Xc, Yc=Yc, Xt=Xt: native_predict(
+                "O2PLS", p, Xc, Yc, Xt, blocks=False
+            ),
+            {"predictions": "predictions"},
+            params,
+            "n=n_predictive, nx=n_x_orthogonal, ny=n_y_orthogonal, stripped=TRUE; uncentred blocks "
+            "as the native; predict(XorY='X')",
+        )
+
+
+def cases():
+    yield from mb_pls_cases()
+    yield from rosa_cases()
+    yield from sopls_cases()
+    yield from o2pls_cases()

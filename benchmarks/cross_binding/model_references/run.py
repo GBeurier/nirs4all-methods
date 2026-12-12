@@ -22,7 +22,7 @@ from pathlib import Path
 
 from benchmarks.cross_binding.model_references.common import ATOL, REPO, RTOL, run_case
 
-FAMILIES = ("multiplicity", "pls")
+FAMILIES = ("multiplicity", "pls", "multiblock")
 ARTIFACT = "model-references-v1.json"
 
 
@@ -69,7 +69,7 @@ def main(argv=None) -> int:
     print(args.out / ARTIFACT)
     return int(
         any(
-            c["role"] == "primary"
+            c["role"] in ("primary", "candidate")
             and c["status"] not in ("within", "skipped", "outside-domain")
             for c in cells
         )

@@ -64,6 +64,9 @@ def test_adapter_matches_its_declared_status(case):
         pytest.skip(cell["reason"])
     assert cell["status"] != "error", cell.get("error")
     declaration = reference_model.declaration(case.method)
+    if case.role == "candidate":
+        assert cell["status"] in {"within", "outside-domain"}, cell
+        return
     if case.role == "primary":
         assert declaration["primary"]["id"] == case.reference_id
         assert cell["status"] in {"within", "outside-domain"}, cell
@@ -71,7 +74,9 @@ def test_adapter_matches_its_declared_status(case):
     declared = next(
         item for item in declaration["secondaries"] if item["id"] == case.reference_id
     )
-    if declared["status"] in {"equivalent", "equivalent-on-domain"}:
+    if declared["status"] == "equivalent":
         assert cell["status"] == "within", cell
+    elif declared["status"] == "equivalent-on-domain":
+        assert cell["status"] in {"within", "outside-domain"}, cell
     elif declared["status"] == "known-divergence":
         assert cell["status"] in {"outside", "outside-domain"}, cell
