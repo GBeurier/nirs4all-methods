@@ -12,6 +12,7 @@
 
 #include "normalize.h"
 
+#include <float.h>
 #include <math.h>
 #include <stdlib.h>
 
@@ -77,12 +78,13 @@ static void column_norms(const double* X, int64_t rows, size_t n_cols,
     }
 }
 
-/* Per-column factors from the statistics: `f = (imax - imin) / (max - min)`
- * in range mode, `1 / norm` in norm mode (a single division per column). */
+/* Match scikit-learn's binary64 near-zero scale guard in both modes. */
 static void column_factors(int user_defined, double span, const double* lo,
                            const double* hi, size_t n_cols, double* factor) {
     for (size_t j = 0; j < n_cols; ++j) {
-        factor[j] = user_defined ? span / (hi[j] - lo[j]) : 1.0 / hi[j];
+        const double scale = user_defined ? hi[j] - lo[j] : hi[j];
+        const double denominator = scale < 10.0 * DBL_EPSILON ? 1.0 : scale;
+        factor[j] = (user_defined ? span : 1.0) / denominator;
     }
 }
 

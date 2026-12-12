@@ -196,6 +196,23 @@ class XOnlyMethodsSplitter:
         yield from self.splitter.split(X)
 
 
+class GroupedMethodsSplitter:
+    """Check the SDK group identities and pass their recorded int64 representation."""
+
+    def __init__(self, splitter, group_ids: list[int]) -> None:
+        self.splitter = splitter
+        self.group_ids = group_ids
+
+    def input_requirements(self) -> dict[str, str]:
+        return {"groups": "required"}
+
+    def split(self, X: np.ndarray, y: np.ndarray, groups: np.ndarray) -> Iterator[tuple]:
+        recorded = np.asarray(self.group_ids, dtype=np.int64)
+        if not np.array_equal(np.asarray(groups, dtype=str), recorded.astype(str)):
+            raise ValueError("The SDK supplied different calibration group IDs")
+        yield from self.splitter.split(X, y, recorded)
+
+
 class CppMethodsSplitter:
     """Run the C ABI splitter on the SDK's calibration rows and groups."""
 
@@ -314,7 +331,7 @@ def binned_group_folds(
     first_stratum = {}
     for group, stratum in zip(groups, strata, strict=True):
         first_stratum.setdefault(group, stratum)
-    assignment = {}
+    ordered_groups = []
     draws = np.random.default_rng(params["seed"])
     for stratum in range(bins):
         members = [
@@ -324,7 +341,8 @@ def binned_group_folds(
             for i in range(len(members) - 1, 0, -1):
                 j = int(draws.random() * (i + 1))
                 members[i], members[j] = members[j], members[i]
-        assignment.update({group: pos % count for pos, group in enumerate(members)})
+        ordered_groups.extend(members)
+    assignment = {group: pos % count for pos, group in enumerate(ordered_groups)}
     fold_ids = np.array([assignment[group] for group in groups])
     for fold in range(count):
         yield np.flatnonzero(fold_ids != fold), np.flatnonzero(fold_ids == fold)
@@ -371,6 +389,8 @@ def splitter_operator(inputs: dict, recipe: dict, *, native_runner: dict | None 
         }[split["operator"]]()
     if split["adapter"] == "x-only":
         operator = XOnlyMethodsSplitter(operator)
+    elif not native_runner and split.get("group_by") and split["operator"] == f"n4m.roles.{native.__name__}":
+        operator = GroupedMethodsSplitter(operator, inputs["fit"]["groups"])
     return operator
 
 
@@ -507,6 +527,17 @@ def split_cases(method: str) -> Iterator[Case]:
                         y,
                         groups=groups,
                     )
+        for n in (5, 10):
+            y = np.arange(n, dtype=float).reshape(-1, 1)
+            yield GroupedCase(
+                method,
+                f"default-sparse-strata-{n}-groups",
+                y.copy(),
+                {"n_splits": 5, "n_bins": 5, "strategy": "uniform", "shuffle": True, "seed": 0},
+                binned_group_folds,
+                y,
+                groups=100 + np.arange(n),
+            )
     elif method == "spxy_g_fold":
         for n, p in ((52, 9), (24, 24), (15, 42)):
             rng = np.random.default_rng(413)

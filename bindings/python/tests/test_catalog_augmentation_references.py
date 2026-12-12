@@ -761,10 +761,13 @@ def _check_mixup_law(local_neighbors, record_property):
     data_seed = 921
     rng = np.random.default_rng(data_seed)
     x = rng.normal(size=(53, 11)) * np.geomspace(1, 4, 53)[:, None]
+    if local_neighbors:
+        x[1] = x[0]
     y = np.eye(len(x))
     indices = np.arange(len(x))
     if local_neighbors:
-        nearest = np.argsort(cdist(x, x, metric="sqeuclidean"), axis=1)[:, 1:]
+        ordered = np.argsort(cdist(x, x, metric="sqeuclidean"), axis=1, kind="stable")
+        nearest = ordered[ordered != indices[:, None]].reshape(len(x), len(x) - 1)
     alpha = 1.8
     weights = []
     max_error_x = max_error_y = max_scaled_x = max_scaled_y = 0.0
@@ -846,6 +849,6 @@ def test_mixup_paper_law(record_property):
     _check_mixup_law(local_neighbors=None, record_property=record_property)
 
 
-@pytest.mark.parametrize("neighbors", [2, 5])
+@pytest.mark.parametrize("neighbors", [1, 2, 5])
 def test_local_mixup_neighbor_law(neighbors, record_property):
     _check_mixup_law(local_neighbors=neighbors, record_property=record_property)

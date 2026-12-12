@@ -476,14 +476,16 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         ),
         "principle": (
             "Compute exact Euclidean neighbors in X. For each row choose uniformly among its "
-            "`k_neighbors` nearest non-self rows, draw "
+            "`k_neighbors` nearest other rows. Exclude the query by its row index and break "
+            "distance ties by increasing row index. Draw "
             "$\\lambda_i\\sim\\operatorname{Beta}(\\alpha,\\alpha)$, and form "
             "$X'_i=\\lambda_iX_i+(1-\\lambda_i)X_{n(i)}$."
         ),
         "use_cases": "Interpolating locally within a spectral manifold while avoiding arbitrary distant pairs.",
         "limitations": (
             "Euclidean distance is scale- and preprocessing-dependent. Neighborhood search is "
-            "quadratic in sample count, and, as for global mixup, y is not returned or mixed."
+            "quadratic in sample count. The supervised role mixes targets with the same "
+            "coefficient and partner as spectra."
         ),
         "implementation": (
             "Python role API `n4m.augmentation.mixup.LocalMixupAugmenter`; ABI 2 family "
@@ -1313,8 +1315,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         ),
         "principle": (
             "Bin continuous y by uniform edges or equal-frequency stable ranks. Label each group using the bin of its first encountered sample; "
-            "within each bin, optionally PCG64-shuffle groups and assign them round-robin to `n_splits`. Expand group fold "
-            "labels to samples, guaranteeing group integrity."
+            "within each bin, optionally PCG64-shuffle groups. Traverse the bins in order and "
+            "assign groups round-robin to `n_splits`, carrying the fold offset across bins. "
+            "Expand group fold labels to samples, preserving group integrity."
         ),
         "use_cases": "Approximate target stratification when all rows from a group must stay in one fold.",
         "limitations": (

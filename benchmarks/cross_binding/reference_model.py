@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 """Primary and secondary references of the qualification campaign.
 
-Each method has at most one *primary* reference: the published implementation of the
-algorithm the method claims to follow. Portable C++ and the in-n4a SDK run are validated
+Each method profile has at most one *primary* reference: the published implementation of
+the algorithm the profile claims to follow. Portable C++ and the in-n4a SDK run are validated
 against it, and it alone gives the verdict. *Secondary* references are other published
 implementations. Each carries a declared status (``parity/reference_model.json``):
 
@@ -78,11 +78,17 @@ def classify_reference(method, run):
     secondary = declared_secondary(method, run)
     if secondary is not None:
         return SECONDARY, secondary["id"]
-    primary = declaration(method)["primary"]
+    entry = declaration(method)
+    primary = entry["primary"]
+    for variant in entry.get("additional_primaries", ()):
+        if run["implementation"] == variant["implementation"] and role == "reference":
+            return PRIMARY, variant["id"]
     if primary and run["implementation"] in primary.get("match", ()):
         # A swapped primary: older campaign records of the published implementation.
         return PRIMARY, primary["id"]
     if role == LEGACY_SECONDARY_ROLE or run.get("reference_role") == SECONDARY:
+        return SECONDARY, slug(run["language"], run["implementation"])
+    if entry.get("additional_primaries") and run["implementation"] != primary["implementation"]:
         return SECONDARY, slug(run["language"], run["implementation"])
     return PRIMARY, primary["id"] if primary else slug(run["language"], run["implementation"])
 
@@ -137,12 +143,15 @@ def scope_references(method, runs):
     """Describe the reference runs of one scope with their declared model."""
     entry = declaration(method)
     secondaries = {secondary["id"]: secondary for secondary in entry["secondaries"]}
+    primaries = {reference["id"]: reference for reference in entry.get("additional_primaries", ())}
+    if entry["primary"]:
+        primaries[entry["primary"]["id"]] = entry["primary"]
     described = {}
     for run in runs:
         if run["role"] != "reference" or run["reference_id"] in described:
             continue
         if run["reference_role"] == PRIMARY:
-            primary = entry["primary"] or {}
+            primary = primaries.get(run["reference_id"], {})
             described[run["reference_id"]] = {
                 "id": run["reference_id"],
                 "role": PRIMARY,

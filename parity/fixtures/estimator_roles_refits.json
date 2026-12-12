@@ -70,6 +70,10 @@
     "reference": "R pls 2.8.5 plsr(method='simpls') on standardised X and y (unit weights) on the immutable estimator_roles_n4me.json training and evaluation arrays, libn4m 1.7.0+abi.2.29.0 fresh fit with default parameters. Max abs difference 5.8e-15.",
     "predict": [0.2753895362265666, 1.9913347079220862, -1.1316099118579876, -3.2357996364526707, 1.8322286662449523, -2.556008006691455, 0.12495984500299695, 2.580857594475539, 0.44029584638389396, 1.4182908867774595, 1.9067895297360344, 0.21932087193835414]
   },
+  "models.sparse.fused_sparse_pls": {
+    "reference": "R pls::simpls.fit 2.8-5 followed by whole-matrix soft thresholding and the fourth power of the fixed-endpoint smoothing matrix, on the immutable estimator_roles_n4me.json operands and defaults.",
+    "predict": [0.0996514354352888, 1.44625636289806, -1.03931822321475, -2.75103906748149, 1.32171949281293, -2.24594720532655, -0.05045590850695, 1.87871058899419, 0.194390428340888, 0.988568806831165, 1.37017488363395, 0.0510429080718043]
+  },
   "models.sparse.sparse_pls_da": {
     "reference": "R spls 2.3-2 spls(K=2, eta=0.05) on the 0/1 class indicator matrix, decision scores from predict and first-maximum labels on the immutable estimator_roles_n4me.json training and evaluation arrays, libn4m 1.7.0+abi.2.29.0 fresh fit with default parameters. Max abs decision difference 5.0e-16.",
     "predict_labels": [30, 30, 10, 10, 30, 10, 30, 30, 30, 30, 30, 30],

@@ -24,15 +24,19 @@ ATOL = 2e-12
 KS_LIMIT = 0.075
 
 
+def nonself_neighbors(x: np.ndarray, count: int) -> np.ndarray:
+    squared = cdist(x, x, metric="sqeuclidean")
+    ordered = np.argsort(squared, axis=1, kind="stable")
+    eligible = ordered[ordered != np.arange(len(x))[:, None]].reshape(len(x), len(x) - 1)
+    return eligible[:, :count]
+
+
 def assess(
     x: np.ndarray, y: np.ndarray, output: np.ndarray, neighbors: int | None
 ) -> dict:
     """Check affine pairing, partner admissibility and the theoretical beta law."""
     rows = np.arange(len(x))
-    k_nearest = None
-    if neighbors is not None:
-        squared = cdist(x, x, metric="sqeuclidean")
-        k_nearest = np.argsort(squared, axis=1)[:, 1 : neighbors + 1]
+    k_nearest = nonself_neighbors(x, neighbors) if neighbors is not None else None
 
     weights = []
     worst_x = worst_y = 0.0
@@ -104,9 +108,10 @@ def main() -> int:
 
     rng = np.random.default_rng(SEED)
     x = rng.normal(size=(53, 11)) * np.geomspace(1, 4, 53)[:, None]
+    x[1] = x[0]
     y = np.eye(len(x))
     scenarios = []
-    for neighbors in (None, 2, 5):
+    for neighbors in (None, 1, 2, 5):
         method = (
             "augmentation.mixup.mixup"
             if neighbors is None

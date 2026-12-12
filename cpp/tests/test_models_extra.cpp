@@ -250,6 +250,53 @@ void test_lw_pls() {
     }
 }
 
+void test_fused_sparse_spectral_reversal() {
+    constexpr int rows = 40, cols = 7;
+    double x[rows * cols], reversed[rows * cols], y[rows];
+    for (int r = 0; r < rows; ++r) {
+        y[r] = std::cos(0.23 * r);
+        for (int c = 0; c < cols; ++c) {
+            const double value = std::sin((r + 1) * (c + 1) * 0.19) + 0.1 * (c + 1) * y[r];
+            x[r * cols + c] = value;
+            reversed[r * cols + cols - 1 - c] = value;
+        }
+    }
+    n4m_context_t* ctx = nullptr;
+    n4m_config_t* cfg = nullptr;
+    N4M_TEST_REQUIRE(n4m_context_create(&ctx) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_config_create(&cfg) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_config_set_n_components(cfg, 1) == N4M_OK);
+    n4m_matrix_view_t Y{};
+    N4M_TEST_REQUIRE(n4m_matrix_view_init_rowmajor(&Y, y, rows, 1, N4M_DTYPE_F64) == N4M_OK);
+    const auto fitted_predictions = [&](double* values, double fusion) {
+        n4m_matrix_view_t X{};
+        N4M_TEST_REQUIRE(n4m_matrix_view_init_rowmajor(&X, values, rows, cols, N4M_DTYPE_F64)
+                         == N4M_OK);
+        n4m_method_result_t* result = nullptr;
+        N4M_TEST_REQUIRE(n4m_estimators_fused_sparse_pls_fit(
+                             ctx, cfg, &X, &Y, 0.0, fusion, &result)
+                         == N4M_OK);
+        const double* predictions = nullptr;
+        int64_t n = 0, targets = 0;
+        N4M_TEST_REQUIRE(n4m_method_result_get_double_matrix(
+                             result, "predictions", &predictions, &n, &targets)
+                         == N4M_OK);
+        N4M_TEST_REQUIRE(n == rows && targets == 1);
+        std::vector<double> out(predictions, predictions + n);
+        n4m_method_result_destroy(result);
+        return out;
+    };
+    for (double fusion : {0.0, 0.05, 1.0}) {
+        const auto forward = fitted_predictions(x, fusion);
+        const auto backward = fitted_predictions(reversed, fusion);
+        for (std::size_t r = 0; r < forward.size(); ++r) {
+            N4M_TEST_REQUIRE(std::fabs(forward[r] - backward[r]) <= 1e-12);
+        }
+    }
+    n4m_config_destroy(cfg);
+    n4m_context_destroy(ctx);
+}
+
 void test_fused_sparse_penalty() {
     // Two targets exercise the fused sparse C ABI
     // output, including prediction from the penalized coefficient matrix.
@@ -520,6 +567,7 @@ void register_models_extra_tests(n4m_testing::Runner& r) {
     r.run("models_extra/pls_lda",      test_pls_lda);
     r.run("models_extra/pls_logistic", test_pls_logistic);
     r.run("models_extra/lw_pls",       test_lw_pls);
+    r.run("models_extra/fused_sparse_spectral_reversal", test_fused_sparse_spectral_reversal);
     r.run("models_extra/fused_sparse_penalty", test_fused_sparse_penalty);
     r.run("models_extra/superseded_regression_symbols_refuse", test_superseded_regression_symbols_refuse);
     r.run("models_extra/affine_method_result_validation", test_affine_method_result_validation);

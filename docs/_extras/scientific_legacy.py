@@ -800,16 +800,13 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                 'selected, ordered by frequency and then by mean stability.'},
  'fused_sparse_pls': {'implementation': '`l1_lambda` shrinks the full predictive coefficient matrix '
                                         'as one group before four neighbour-averaging passes. '
-                                        '`fusion_lambda` controls a smoothing heuristic, not a '
-                                        'converged fused-lasso solution.',
-                      'paper': 'Implementation-specific heuristic inspired by fused sparsity; no '
-                               'canonical fused-lasso solver is implemented.',
-                      'principle': 'The routine delegates to the current group-sparse path with '
-                                   'all variables in one group and then applies four fixed passes '
-                                   'of neighbour averaging to adjacent coefficient rows. It '
-                                   'neither minimizes an L1 plus total-variation objective nor '
-                                   'calls the Condat fused-lasso algorithm described in the '
-                                   'historical text.'},
+                                        '`fusion_lambda` controls the strength of the n4m smoothing heuristic.',
+                      'paper': 'Original n4m post-fit heuristic inspired by fused sparsity.',
+                      'principle': 'After SIMPLS and whole-matrix coefficient shrinkage, four fixed passes '
+                                   'smooth adjacent coefficient rows. Each pass updates all interior '
+                                   'coefficients from the preceding pass and fixes the endpoints. '
+                                   'The qualification witness applies the fourth power of the smoothing '
+                                   'matrix to the coefficients of R pls::simpls.fit 2.8-5.'},
  'ga_select': {'implementation': "`cpp/src/core/ga_selection.cpp`, a port of the authors' MATLAB "
                                  '`gapls.m` with its defaults (100 runs). Primary reference: '
                                  "Leardi's `gapls.m` from the PLS-Genetic Algorithm toolbox "

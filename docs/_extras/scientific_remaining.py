@@ -1168,8 +1168,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "the SNV concept of Barnes, Dhanoa & Lister (1989), "
         "https://doi.org/10.1366/0003702894202201.",
         "For each wavelength, LSNV computes the mean and standard deviation in a centered "
-        "window of the same spectrum and standardizes the center sample. Reflect, edge, or "
-        "constant padding defines incomplete boundary windows.",
+        "window of the same spectrum and standardizes the center sample. The population "
+        "variance is evaluated with centered differences. A constant window produces zero. "
+        "Reflect, edge, or constant padding supplies the boundary values.",
         "Removing wavelength-dependent local offset and scale variation that one global SNV "
         "cannot represent.",
         "It can suppress broad chemical bands and amplify noise where local variance is small. "
@@ -1275,9 +1276,11 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "mapped affinely from its observed minimum and maximum to the requested interval.",
         "Equalizing feature magnitudes before algorithms sensitive to Euclidean scale, or "
         "mapping every wavelength to a prescribed numeric range.",
-        "The name hides two different operations. Statistics are computed from the matrix "
-        "passed to the operation rather than stored as a fitted training state, and zero-norm "
-        "or constant columns can produce non-finite values.",
+        "The transformer role retains calibration statistics. The stateless ABI computes "
+        "statistics per batch. A denominator below ten times binary64 machine epsilon "
+        "becomes one. Zero columns stay zero in L2 mode. Constant columns map to the "
+        "lower bound on calibration in range mode. The primary references are scikit-learn "
+        "1.9.1 normalize(axis=0) and MinMaxScaler, respectively.",
         "`n4m.transform.scaling.Normalize` wraps `n4m_transform_normalize_*`; the exact "
         "default-mode branch is in `preprocessing/scaling/normalize.c`.",
         _REPO + "cpp/src/core/preprocessing/scaling/normalize.c",
@@ -1612,8 +1615,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "No canonical paper: this is the affine min–max transform "
         "$(x_j-\\min x_j)/(\\max x_j-\\min x_j)$.",
         "For each column, the operation computes its minimum and maximum over the supplied "
-        "rows and maps the extrema to zero and one, respectively. A zero range uses a unit "
-        "denominator. All representable nonzero ranges are used without a lower cutoff.",
+        "rows and scales their differences from the minimum by the reciprocal range. "
+        "Ranges below ten times binary64 machine epsilon use a unit denominator, as in "
+        "scikit-learn 1.9.1 MinMaxScaler.",
         "Putting wavelength variables on a common bounded numeric scale before distance- or "
         "regularization-sensitive procedures.",
         "Extrema are sensitive to outliers. The stateless C ABI and Python callable recompute "

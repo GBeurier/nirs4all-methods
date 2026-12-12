@@ -2694,12 +2694,25 @@
   "preprocessing.scaling.normalize": {
    "stochastic": false,
    "primary": {
-    "id": "python-sklearn-preprocessing-minmaxscaler",
+    "id": "python-sklearn-preprocessing-normalize-axis-0",
     "language": "Python",
-    "implementation": "sklearn.preprocessing.MinMaxScaler",
+    "implementation": "sklearn.preprocessing.normalize",
     "basis": "established-package",
-    "draws": "deterministic"
+    "draws": "deterministic",
+    "domain": "Default bounds (-1, 1). Call normalize(axis=0, return_norm=True) on calibration spectra and reuse the returned scales on held-out rows.",
+    "provenance": "scikit-learn 1.9.1"
    },
+   "additional_primaries": [
+    {
+     "id": "python-sklearn-preprocessing-minmaxscaler",
+     "language": "Python",
+     "implementation": "sklearn.preprocessing.MinMaxScaler",
+     "basis": "established-package",
+     "draws": "deterministic",
+     "domain": "Explicit bounds other than (-1, 1). Fit MinMaxScaler(feature_range=(feature_min, feature_max)) on calibration spectra and transform without clipping.",
+     "provenance": "scikit-learn 1.9.1"
+    }
+   ],
    "secondaries": []
   },
   "preprocessing.scaling.row_l2_normalize": {

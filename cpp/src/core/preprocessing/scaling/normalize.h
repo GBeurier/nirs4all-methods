@@ -14,6 +14,9 @@
  *       f_j    = (imax - imin) / (max_j - min_j)
  *       X'[:, j] = imin + f_j * (X[:, j] - min_j)
  *
+ * In either mode, a denominator below 10 times double precision epsilon
+ * is treated as one.
+ *
  * Two entry points:
  *   - n4m_pp_normalize_apply_params (the public, stateless transform)
  *     computes the column statistics of the batch it transforms, as

@@ -81,7 +81,10 @@ def _scipy_gaussian(fit, evaluate, p):
 def _sklearn_normalize(fit, evaluate, p):
     from sklearn.preprocessing import normalize
 
-    _require(set(p) == {"norm"} and p["norm"] == "l2", "unexpected row normalization options")
+    if p == {"axis": 0}:
+        _, scales = normalize(fit, axis=0, return_norm=True)
+        return evaluate / scales
+    _require(p == {"norm": "l2"}, "unexpected normalization options")
     return normalize(evaluate, norm=p["norm"], axis=1)
 
 
@@ -348,8 +351,8 @@ CLAIMS = {
         "{scipy}", ("scipy_reference.SplineSmoothing",), ("scipy", "numpy"),
         ("scipy.interpolate.UnivariateSpline",), _univariate_spline),
     "sklearn.preprocessing.normalize": _py(
-        "scikit-learn {scikit-learn}", ("sklearn.preprocessing.Normalizer",), ("scikit-learn", "numpy"),
-        ("sklearn.preprocessing.normalize",), _sklearn_normalize),
+        "scikit-learn {scikit-learn}", ("sklearn.preprocessing.Normalizer", "sklearn.preprocessing.normalize"),
+        ("scikit-learn", "numpy"), ("sklearn.preprocessing.normalize",), _sklearn_normalize),
     "mdatools::prep.ref2km": _r("{mdatools}", ("Kubelka\u2013Munk equation (NumPy)",), _r_forward),
     "stats::uniroot over mdatools::prep.ref2km": _r(
         "{R}", ("Inverse Kubelka\u2013Munk equation (NumPy)",), _r_inverse),

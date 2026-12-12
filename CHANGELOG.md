@@ -207,6 +207,18 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
 
 ### Fixed
 
+- Local SNV computes variance from centered window values, preserving
+  small wavelength differences at large offsets.
+- Normalize leaves zero columns at zero in default L2 mode and maps
+  constant columns to the lower bound in explicit range mode. Normalize
+  and SimpleScale use the scikit-learn threshold for near-zero scales.
+- LocalMixup excludes the query row even when spectra are duplicated and
+  resolves equal distances by row index.
+- Fused sparse PLS updates all interior coefficients simultaneously on
+  each smoothing pass, preserving predictions under spectral reversal.
+- Binned stratified group K-fold continues round-robin assignment across
+  strata, filling all folds when there are at least as many groups as folds.
+
 - ModPoly (`preprocessing.baselines.modpoly`): the defaults now follow the
   papers, through the new `n4m_transform_modpoly_create_v2` and the role
   parameters `reference_spectrum` (`original` | `previous`) and `stop_rule`

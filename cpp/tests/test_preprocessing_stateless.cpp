@@ -218,6 +218,36 @@ void test_lsnv_smoke() {
     n4m_transform_local_snv_destroy(h);
 }
 
+void test_lsnv_small_variance() {
+    n4m_pp_lsnv_handle_t* handle = nullptr;
+    N4M_TEST_REQUIRE(n4m_transform_local_snv_create(&handle, 3, 0, 0.0) == N4M_OK);
+    const auto check_ramp = [&](double offset, double step, bool first_only) {
+        double x[5], out[5] = {};
+        for (int j = 0; j < 5; ++j) x[j] = offset + step * j;
+        N4M_TEST_REQUIRE(n4m_transform_local_snv_transform(
+                             handle, make_rowmajor_view(x, 1, 5), make_rowmajor_view(out, 1, 5))
+                         == N4M_OK);
+        const double edge = std::sqrt(2.0);
+        const double expected[5] = {-edge, 0.0, 0.0, 0.0, edge};
+        for (int j = 0; j < (first_only ? 1 : 5); ++j) {
+            N4M_TEST_REQUIRE(std::fabs(out[j] - expected[j]) <= 1e-8 * edge);
+        }
+    };
+    for (double step : {1e-4, 1e-6, 1e-8}) check_ramp(1.0, step, true);
+    check_ramp(1e8, 1.0, false);
+    for (double step : {1e-200, 1e-12, 1.0, 1e12, 1e200}) {
+        check_ramp(0.0, step, false);
+        check_ramp(1024.0 * step, step, false);
+    }
+    double constant[] = {1e8, 1e8, 1e8};
+    double out[3] = {};
+    N4M_TEST_REQUIRE(n4m_transform_local_snv_transform(
+                         handle, make_rowmajor_view(constant, 1, 3), make_rowmajor_view(out, 1, 3))
+                     == N4M_OK);
+    for (double value : out) N4M_TEST_REQUIRE(value == 0.0);
+    n4m_transform_local_snv_destroy(handle);
+}
+
 void test_rnv_smoke() {
     double X[6] = {1, 2, 3, 4, 5, 6};
     double Y[6] = {0};
@@ -256,6 +286,28 @@ void test_normalize_smoke() {
     n4m_transform_normalize_destroy(h);
 }
 
+void test_normalize_degenerate_columns() {
+    const double next = std::nextafter(1.0, 2.0);
+    double x[] = {0, 2, 3, 1, 0, 2, 4, next};
+    double out[8] = {};
+    auto input = make_rowmajor_view(x, 2, 4);
+    auto output = make_rowmajor_view(out, 2, 4);
+    n4m_pp_normalize_handle_t* handle = nullptr;
+    N4M_TEST_REQUIRE(n4m_transform_normalize_create(&handle, -1.0, 1.0) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_transform_normalize_transform(handle, input, output) == N4M_OK);
+    N4M_TEST_REQUIRE(out[0] == 0.0 && out[4] == 0.0);
+    N4M_TEST_REQUIRE(std::fabs(out[1] - 1.0 / std::sqrt(2.0)) < 1e-15);
+    N4M_TEST_REQUIRE(std::fabs(out[2] - 0.6) < 1e-15);
+    N4M_TEST_REQUIRE(std::fabs(out[6] - 0.8) < 1e-15);
+    n4m_transform_normalize_destroy(handle);
+
+    N4M_TEST_REQUIRE(n4m_transform_normalize_create(&handle, 0.0, 1.0) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_transform_normalize_transform(handle, input, output) == N4M_OK);
+    const double expected[] = {0, 0, 0, 0, 0, 0, 1, next - 1.0};
+    for (std::size_t i = 0; i < 8; ++i) N4M_TEST_REQUIRE(out[i] == expected[i]);
+    n4m_transform_normalize_destroy(handle);
+}
+
 void test_simple_scale_smoke() {
     double X[6] = {1, 2, 3, 4, 5, 6};
     double Y[6] = {0};
@@ -272,8 +324,8 @@ void test_simple_scale_smoke() {
 }
 
 void test_simple_scale_zero_range() {
-    const double tiny = std::ldexp(1.0, -54);
-    double X[] = {2, 1, 0, 2, 5, tiny};
+    const double next = std::nextafter(1.0, 2.0);
+    double X[] = {2, 1, 1, 2, 5, next};
     double out[6] = {};
     n4m_pp_simple_scale_handle_t* h = nullptr;
     N4M_TEST_REQUIRE(n4m_transform_simple_scale_create(&h) == N4M_OK);
@@ -281,7 +333,7 @@ void test_simple_scale_zero_range() {
                          h, make_rowmajor_view(X, 2, 3), make_rowmajor_view(out, 2, 3))
                      == N4M_OK);
     n4m_transform_simple_scale_destroy(h);
-    const double expected[] = {0, 0, 0, 0, 1, 1};
+    const double expected[] = {0, 0, 0, 0, 1, next - 1.0};
     for (size_t i = 0; i < 6; ++i) N4M_TEST_REQUIRE(out[i] == expected[i]);
 }
 
@@ -392,8 +444,44 @@ void verify_lsnv_parity() {
         n4m_matrix_view_t Xv = make_rowmajor_view(in.data(),  fx.rows, fx.cols);
         n4m_matrix_view_t Yv = make_rowmajor_view(out.data(), fx.rows, fx.cols);
         N4M_TEST_REQUIRE(n4m_transform_local_snv_transform(h, Xv, Yv) == N4M_OK);
-        ::n4m_testing::assert_close(out, c.expected_output, "lsnv/" + c.name,
-                                    /*abs_tol=*/1e-10, /*rel_tol=*/1e-10);
+        // Use the archived inputs with the pairwise-difference identity
+        // Var(x) = sum_{a < b}(x_a - x_b)^2 / w^2. The archived outputs were
+        // calculated by subtracting raw moments.
+        std::vector<double> expected(in.size());
+        std::vector<long double> scratch(static_cast<std::size_t>(window));
+        long double* samples = scratch.data();
+        for (int64_t row = 0; row < fx.rows; ++row) {
+            for (int64_t col = 0; col < fx.cols; ++col) {
+                for (int k = 0; k < window; ++k) {
+                    int64_t index = col + k - window / 2;
+                    if (index >= 0 && index < fx.cols) {
+                        samples[k] = in[static_cast<std::size_t>(row * fx.cols + index)];
+                    } else if (pad_mode == 2) {
+                        samples[k] = cv;
+                    } else if (pad_mode == 1 || fx.cols == 1) {
+                        index = index < 0 ? 0 : fx.cols - 1;
+                        samples[k] = in[static_cast<std::size_t>(row * fx.cols + index)];
+                    } else {
+                        while (index < 0 || index >= fx.cols) {
+                            index = index < 0 ? -index : 2 * (fx.cols - 1) - index;
+                        }
+                        samples[k] = in[static_cast<std::size_t>(row * fx.cols + index)];
+                    }
+                }
+                long double numerator = 0, pairwise_sq = 0;
+                for (int a = 0; a < window; ++a) {
+                    numerator += samples[window / 2] - samples[a];
+                    for (int b = a + 1; b < window; ++b) {
+                        const long double diff = samples[a] - samples[b];
+                        pairwise_sq += diff * diff;
+                    }
+                }
+                expected[static_cast<std::size_t>(row * fx.cols + col)] =
+                    pairwise_sq == 0 ? 0 : static_cast<double>(numerator / std::sqrt(pairwise_sq));
+            }
+        }
+        ::n4m_testing::assert_close(out, expected, "lsnv/" + c.name,
+                                    /*abs_tol=*/1e-12, /*rel_tol=*/1e-10);
         n4m_transform_local_snv_destroy(h);
     }
 }
@@ -508,12 +596,14 @@ void register_preprocessing_stateless_tests(n4m_testing::Runner& r) {
     r.run("pp_snv_smoke",                  test_snv_smoke);
     r.run("pp_snv_numerical_guards",       test_snv_numerical_guards);
     r.run("pp_snv_parity",                 verify_snv_parity);
+    r.run("pp_lsnv_small_variance",        test_lsnv_small_variance);
     r.run("pp_lsnv_smoke",                 test_lsnv_smoke);
     r.run("pp_lsnv_parity",                verify_lsnv_parity);
     r.run("pp_rnv_smoke",                  test_rnv_smoke);
     r.run("pp_rnv_parity",                 verify_rnv_parity);
     r.run("pp_area_smoke",                 test_area_smoke);
     r.run("pp_area_parity",                verify_area_parity);
+    r.run("pp_normalize_degenerate_columns", test_normalize_degenerate_columns);
     r.run("pp_normalize_smoke",            test_normalize_smoke);
     r.run("pp_normalize_parity",           verify_normalize_parity);
     r.run("pp_simple_scale_smoke",         test_simple_scale_smoke);

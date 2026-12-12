@@ -26,11 +26,11 @@ parity:
     - id: "scoped_independent_reference_v1"
       operation: "transform"
       kind: "independent_reference"
-      reference: "NumPy 1.26.4 column minima and peak-to-peak ranges."
+      reference: "scikit-learn 1.9.1 MinMaxScaler with feature_range=(0, 1)."
       scenario: "Two training matrix shapes and distinct held-out rows beyond training extrema."
       output: "Whole held-out arrays scaled to the training column intervals without clipping."
       metric: "Per-element absolute tolerance 2e-12 and relative tolerance 2e-11."
-      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_simple_scale_numpy"
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_simple_scale_sklearn"
 bench:
   bench_id: "preprocessing.scaling.simple_scale"
   registry_entry: null
@@ -38,7 +38,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+notes: "Scale each column with its calibration minimum and range to [0, 1]. As in scikit-learn MinMaxScaler, ranges strictly below 10 times binary64 machine epsilon use a unit denominator. Held-out values can extrapolate."
 c_surface:
   - "n4m_transform_simple_scale_create"
   - "n4m_transform_simple_scale_destroy"

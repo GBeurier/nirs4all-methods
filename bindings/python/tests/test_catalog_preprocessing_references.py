@@ -242,9 +242,10 @@ def test_local_snv_numpy(heldout, window, pad, check):
     windows = sliding_window_view(
         np.pad(x, pad_width, mode=pad, **kwargs), window, axis=1
     )
-    scale = windows.std(axis=-1)
+    shifted = windows - x[..., None]
+    scale = shifted.std(axis=-1)
     model = roles.LSNV(window=window, pad_mode=pad, constant_value=-0.75).fit(train)
-    check(model.transform(x), (x - windows.mean(axis=-1)) / scale)
+    check(model.transform(x), -shifted.mean(axis=-1) / np.where(scale == 0, 1, scale))
 
 
 @pytest.mark.parametrize("center,scale", list(product([False, True], repeat=2)))
@@ -789,20 +790,24 @@ def test_baseline_center_numpy(heldout, check):
 
 
 @pytest.mark.parametrize("bounds", [(-1.0, 1.0), (0.0, 1.0), (-3.0, 6.0)])
-def test_normalize_numpy(heldout, bounds, check):
+def test_normalize_sklearn(heldout, bounds, check):
+    from sklearn.preprocessing import MinMaxScaler, normalize
+
     train, x = heldout
     if bounds == (-1.0, 1.0):
-        expected = x / np.linalg.norm(train, axis=0)
+        _, norms = normalize(train, axis=0, return_norm=True)
+        expected = x / norms
     else:
-        lo, hi = bounds
-        expected = lo + (hi - lo) * (x - train.min(axis=0)) / np.ptp(train, axis=0)
+        expected = MinMaxScaler(feature_range=bounds).fit(train).transform(x)
     model = roles.Normalize(feature_min=bounds[0], feature_max=bounds[1]).fit(train)
     check(model.transform(x), expected)
 
 
-def test_simple_scale_numpy(heldout, check):
+def test_simple_scale_sklearn(heldout, check):
+    from sklearn.preprocessing import MinMaxScaler
+
     train, x = heldout
-    expected = (x - train.min(axis=0)) / np.ptp(train, axis=0)
+    expected = MinMaxScaler().fit(train).transform(x)
     model = roles.SimpleScale().fit(train)
     check(model.transform(x), expected)
 

@@ -28,13 +28,13 @@ parity:
       operation: "split"
       kind: "analytic_original"
       reference: "Independent NumPy 1.26.4 group-allocation witness using rank bins or uniform edges and seeded PCG64 permutations."
-      scenario: "210 rows and 70 interleaved nonconsecutive groups, repeated targets, two and four folds, quantile and uniform bins, shuffled and stable allocation."
+      scenario: "210 rows and 70 interleaved nonconsecutive groups, repeated targets, two and four folds, quantile and uniform bins, shuffled and stable allocation, plus 5 and 10 groups with the default five folds and five bins."
       output: "Each fold contains the complete assigned groups and their exact ascending row IDs. The complement includes all other groups."
       metric: "Exact equality of integer index arrays for every fold."
       test: "bindings/python/tests/test_catalog_splitter_references.py:test_binned_group_folds_match_independent_group_allocation"
   qualification:
     category: "original"
-    reason: "The method combines a first-row group label with separate round-robin group assignment per stratum. Scikit-learn StratifiedGroupKFold balances whole-group class counts with a different allocation objective."
+    reason: "The method combines a first-row group label with a round-robin group assignment that continues across strata. Scikit-learn StratifiedGroupKFold balances whole-group class counts with a different allocation objective."
 bench:
   bench_id: "splitters.binned_strat_group_kfold"
   registry_entry: null
@@ -42,7 +42,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "First-sample group stratification and round-robin assignment within each bin."
+notes: "The first observed sample labels each group with its stratum. Groups are optionally shuffled within each stratum, then assigned in one round-robin traversal over all strata in bin order. With at least n_splits groups, every fold receives a group."
 c_surface:
   - "n4m_model_selection_binned_strat_group_kfold_create"
   - "n4m_model_selection_binned_strat_group_kfold_destroy"

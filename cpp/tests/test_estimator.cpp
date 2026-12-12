@@ -2624,7 +2624,7 @@ void test_simple_scale_zero_range(n4m_context_t* ctx) {
     const double tiny = std::ldexp(1.0, -54);
     std::vector<double> train{2, 1, 0, 2, 5, tiny};
     std::vector<double> query{1, 3, 2 * tiny, 3, 9, -tiny};
-    std::vector<double> expected{-1, 0.5, 2, 1, 2, -1};
+    std::vector<double> expected{-1, 0.5, 2 * tiny, 1, 2, -tiny};
     const char* method = "preprocessing.scaling.simple_scale";
     auto estimator = fit_with(ctx, method, nullptr, train, 2, 3);
     CHECK(transform_with(ctx, estimator.get(), query, 2, 3) == expected);

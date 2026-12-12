@@ -18,7 +18,7 @@ carry_along_tu:
 parity:
   qualification:
     category: "original"
-    reason: "The declared fused sparse PLS profile is implemented from the algorithm description. No matching independent implementation is registered."
+    reason: "The post-fit heuristic is specific to n4m. The R pls 2.8-5 witness applies the fourth power of the smoothing matrix to the coefficients of pls::simpls.fit."
   fixtures: []
   divergence_id: null
   references: []
@@ -39,7 +39,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "Added in Phase-B ABI reconciliation \u2014 exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md)."
+notes: "Original n4m heuristic. Apply whole-matrix coefficient shrinkage after SIMPLS, then four simultaneous neighbor-averaging passes on interior coefficients with fixed endpoints. This is post-fit smoothing; the method does not solve a published fused-penalty objective."
 c_surface:
   - "n4m_estimators_fused_sparse_pls_fit"
 estimator:

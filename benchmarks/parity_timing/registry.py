@@ -5945,7 +5945,7 @@ Ymean <- fit$Ymeans
 
 
 class _FusedPlsRReference(_AffineRPlsReference):
-    """Compute coefficient shrinkage and the four smoothing sweeps by a linear solve."""
+    """Apply the fourth power of the symmetric-neighbor smoothing update."""
 
     notes = ("R pls::simpls.fit, one whole-matrix soft-threshold, and the fourth "
              "power of the linear smoothing operator with fixed endpoints.")
@@ -5965,13 +5965,12 @@ p <- nrow(B)
 if (p > 2L && {self._fusion} > 0) {{
   interior <- seq.int(2L, p - 1L)
   mix <- {self._fusion} / (1 + {self._fusion})
-  lhs <- rhs <- diag(p)
-  lhs[cbind(interior, interior - 1L)] <- -mix / 2
-  rhs[cbind(interior, interior)] <- 1 - mix
-  rhs[cbind(interior, interior + 1L)] <- mix / 2
-  sweep2 <- forwardsolve(lhs, rhs)
-  sweep2 <- sweep2 %*% sweep2
-  B <- sweep2 %*% sweep2 %*% B
+  update <- diag(p)
+  update[cbind(interior, interior)] <- 1 - mix
+  update[cbind(interior, interior - 1L)] <- mix / 2
+  update[cbind(interior, interior + 1L)] <- mix / 2
+  twice <- update %*% update
+  B <- (twice %*% twice) %*% B
 }}
 Xmean <- fit$Xmeans
 Ymean <- fit$Ymeans

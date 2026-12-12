@@ -299,7 +299,7 @@ def test_binned_group_folds_match_independent_group_allocation(
     first = {}
     for group, bin_id in zip(groups, bins, strict=True):
         first.setdefault(group, bin_id)
-    assignment = {}
+    ordered_groups = []
     draws = np.random.default_rng(seed)
     for bin_id in range(n_bins):
         members = [group for group, stratum in first.items() if stratum == bin_id]
@@ -307,7 +307,8 @@ def test_binned_group_folds_match_independent_group_allocation(
             for i in range(len(members) - 1, 0, -1):
                 j = int(draws.random() * (i + 1))
                 members[i], members[j] = members[j], members[i]
-        assignment.update({group: pos % n_splits for pos, group in enumerate(members)})
+        ordered_groups.extend(members)
+    assignment = {group: pos % n_splits for pos, group in enumerate(ordered_groups)}
     expected = np.array([assignment[group] for group in groups])
     splitter = roles.BinnedStratifiedGroupKFold(
         n_bins=n_bins, n_splits=n_splits, strategy=strategy, shuffle=shuffle, seed=seed

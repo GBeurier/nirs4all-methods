@@ -27,7 +27,7 @@ parity:
       operation: "augment"
       kind: "independent_reference"
       reference: "SciPy cdist squared Euclidean nearest neighbors and the symmetric beta CDF, with the Zhang et al. convex mixing equations."
-      scenario: "Sixteen seeds, 53 nonlinear 11-channel spectra and identity-coded targets. The local profile tests neighborhoods of size 2 and 5."
+      scenario: "Sixteen seeds, 53 nonlinear 11-channel spectra and identity-coded targets. The local profile covers neighborhoods of size 1, 2 and 5 and includes duplicate spectra."
       output: "All mixed features, targets, inferred partner indices and weight distribution."
       metric: "Partner membership checked exactly, absolute tolerance 2e-12 and relative tolerance 2e-13 for spectra and targets, and Kolmogorov distance below 0.075."
       test: "bindings/python/tests/test_catalog_augmentation_references.py:test_local_mixup_neighbor_law"
@@ -38,7 +38,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+notes: "Choose uniformly among the k nearest other rows by squared Euclidean distance. Exclude the query by row index and break distance ties by increasing row index. Mix spectra and targets using the same beta weight."
 c_surface:
   - "n4m_augmentation_local_mixup_apply"
   - "n4m_augmentation_local_mixup_create"

@@ -3,16 +3,13 @@
  * LocalMixupAugmenter — pick a neighbor for each sample and mix it in.
  *
  * For each sample i:
- *   1. Compute its k+1 nearest neighbors via squared-Euclidean distance.
- *   2. Draw a uniform integer in [0, k) to pick which neighbor (excluding
- *      self at index 0).
+ *   1. Find the k nearest other rows by squared Euclidean distance,
+ *      breaking distance ties by row index.
+ *   2. Draw a uniform integer in [0, k) to pick which neighbor.
  *   3. Draw Beta(alpha, alpha) for lambda.
  *   4. out[i] = lam * X[i] + (1 - lam) * X[neighbor_idx], and the same
  *      mix of the targets when they are given.
- *
- * The reference uses sklearn NearestNeighbors with default parameters which
- * is brute force for small inputs. We mirror that by computing the full
- * pairwise squared-distance matrix once and using partial selection.
+
  */
 
 #include "local_mixup.h"
@@ -58,14 +55,12 @@ static double sqeuclidean(const double* a, const double* b, int64_t cols) {
 }
 
 /* Partial selection: find the k smallest indices of `dist[0..n)`
- * and put them at the start of `idx[]` in ascending distance order. */
+ * and put them at the start of `idx[]` in (distance, index) order. */
 static void partial_sort_k(double* dist, int64_t* idx, int64_t n, int64_t k) {
-    /* Stable selection sort over the first k positions for determinism
-     * (matching sklearn NearestNeighbors deterministic tie-breaking). */
     for (int64_t i = 0; i < k && i < n; ++i) {
         int64_t best = i;
         for (int64_t j = i + 1; j < n; ++j) {
-            if (dist[j] < dist[best]) {
+            if (dist[j] < dist[best] || (dist[j] == dist[best] && idx[j] < idx[best])) {
                 best = j;
             }
         }
@@ -115,21 +110,19 @@ n4m_status_t n4m_aug_local_mixup_apply_impl(
     n4m_aug_randint_state_t randint_state;
     n4m_aug_randint_state_reset(&randint_state, rng);
 
-    /* For each row, find the k+1 nearest neighbors (including self at idx 0). */
     for (int64_t i = 0; i < rows; ++i) {
+        int64_t candidates = 0;
         for (int64_t j = 0; j < rows; ++j) {
-            idx[j]  = j;
-            dist[j] = sqeuclidean(X + (size_t)i * (size_t)cols,
-                                  X + (size_t)j * (size_t)cols, cols);
+            if (j == i) continue;
+            idx[candidates] = j;
+            dist[candidates] = sqeuclidean(X + (size_t)i * (size_t)cols,
+                                           X + (size_t)j * (size_t)cols, cols);
+            ++candidates;
         }
-        partial_sort_k(dist, idx, rows, (int64_t)k + 1);
+        partial_sort_k(dist, idx, candidates, k);
 
-        /* Pick one neighbor at random from indices[1..k+1) — uniform
-         * over the k non-self neighbors. NumPy's
-         * `rng.choice(indices[i, 1:])` advances the bit stream by one
-         * integers(0, k) call. */
         const int64_t pick = n4m_aug_randint(&randint_state, 0, k);
-        partner[i] = idx[1 + pick];
+        partner[i] = idx[pick];
         lam[i] = n4m_aug_rng_beta(rng, state->alpha, state->alpha);
     }
 

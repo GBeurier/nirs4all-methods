@@ -27,7 +27,7 @@ parity:
       operation: "transform"
       kind: "independent_reference"
       reference: "NumPy pad and sliding_window_view with standard population variance in each centered window."
-      scenario: "Reflect, edge and constant padding with widths 3, 7 and 5, respectively, on two spectral widths."
+      scenario: "Reflect, edge and constant padding with widths 3, 7 and 5, respectively, on two spectral widths, plus reflect-padded ramps with small increments, large offsets and constant windows."
       output: "Entire held-out transformed spectra."
       metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
       test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_local_snv_numpy"
@@ -38,7 +38,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+notes: "Subtract the local mean and divide by the population standard deviation of each padded window. The variance uses centered differences, and a truly constant window yields zero."
 c_surface:
   - "n4m_transform_local_snv_create"
   - "n4m_transform_local_snv_destroy"

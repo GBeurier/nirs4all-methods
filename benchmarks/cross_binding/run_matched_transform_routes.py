@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 """Run one materialized spectral transform cohort through every eligible route.
 
-Each case shares one binary32-stored dataset across a live third-party
+Each case shares one binary32-stored dataset across a live independent
 reference, the standalone C ABI probe on each documented CPU build, Python SDK
 pipelines on the same builds and a Core WASM SDK pipeline. Core seals the SDK
 runs, and each archive is replayed with its own execution profile.
@@ -239,6 +239,24 @@ def cohort() -> list[TransformProfile]:
             ),
             TransformProfile(
                 "preprocessing.scaling.normalize",
+                "sklearn.preprocessing.normalize",
+                {"axis": 0},
+                "n4m.roles.Normalize",
+                {},
+                sklearn,
+                "column-l2",
+            ),
+            TransformProfile(
+                "preprocessing.scaling.normalize",
+                "sklearn.preprocessing.MinMaxScaler",
+                {"feature_range": [0, 1]},
+                "n4m.roles.Normalize",
+                {"feature_min": 0, "feature_max": 1},
+                sklearn,
+                "range-0-1",
+            ),
+            TransformProfile(
+                "preprocessing.scaling.normalize",
                 "sklearn.preprocessing.MinMaxScaler",
                 {"feature_range": [-1, 2]},
                 "n4m.roles.Normalize",
@@ -277,9 +295,12 @@ def materialize(scenario, profile: TransformProfile) -> dict:
         ("fit", design["x_train"], design["y_train"]),
         ("evaluate", design["x_eval"], design["y_eval"]),
     ):
+        stored = np.array(x, dtype=np.float32, copy=True)
+        if profile.method == "preprocessing.scaling.normalize":
+            stored[:, :2] = (0.0, 2.0)
         inputs[role] = {
             "sample_ids": [f"{scenario.id}-{role}-{i + 1}" for i in range(len(x))],
-            "x": np.asarray(x, dtype=np.float32).tolist(),
+            "x": stored.tolist(),
             "x_dtype": "float32",
             "axis": axis,
             "axis_unit": UNIT,
@@ -654,14 +675,16 @@ def wasm_run(
 # --------------------------------------------------------------------------- comparisons
 
 
-def comparisons(runs: dict, builds: list[str]) -> list[dict]:
+def comparisons(
+    runs: dict, builds: list[str], reference_tolerance: dict = REFERENCE_TOLERANCE
+) -> list[dict]:
     checks = [
         edge(
             runs,
             f"cpp-{PORTABLE}",
             "python-reference-direct",
             "direct_vs_live_reference",
-            REFERENCE_TOLERANCE,
+            reference_tolerance,
         ),
         edge(
             runs,
@@ -683,7 +706,7 @@ def comparisons(runs: dict, builds: list[str]) -> list[dict]:
             "javascript-binding",
             "python-reference-direct",
             "alternate_sdk_vs_live_reference",
-            REFERENCE_TOLERANCE,
+            reference_tolerance,
         ),
         edge(
             runs,
@@ -858,7 +881,10 @@ def campaign(args) -> int:
             runs[run["id"]] = run
         runs["python-reference-direct"] = reference_run(profile, inputs)
         runs["javascript-binding"] = wasm_run(profile, inputs, case["id"], work, args)
-        checks = comparisons(runs, case["builds"])
+        reference_tolerance = (
+            BUILD_TOLERANCE if profile.method == "preprocessing.scaling.normalize" else REFERENCE_TOLERANCE
+        )
+        checks = comparisons(runs, case["builds"], reference_tolerance)
         by_method.setdefault(profile.method, []).append(
             {
                 "id": case["id"],

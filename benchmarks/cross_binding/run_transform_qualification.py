@@ -112,6 +112,7 @@ from sklearn.preprocessing import (
     Normalizer,
     StandardScaler,
 )
+from sklearn.preprocessing import normalize as sklearn_normalize
 from sklearn.preprocessing import scale as sklearn_scale
 
 from benchmarks.cross_binding.matched_typed_evidence import compare
@@ -489,6 +490,20 @@ class CalibrationColumnL2(TransformerMixin, BaseEstimator):
         return X / self.scale_
 
 
+class SklearnCalibrationColumnL2(TransformerMixin, BaseEstimator):
+    """Apply the scales returned by sklearn's dense column normalization."""
+
+    def __init__(self, axis: int = 0):
+        self.axis = axis
+
+    def fit(self, X, y=None):
+        _, self.scale_ = sklearn_normalize(X, axis=self.axis, return_norm=True)
+        return self
+
+    def transform(self, X):
+        return X / self.scale_
+
+
 class LogReference(TransformerMixin, BaseEstimator):
     """Fit the offset to calibration and apply the prescribed logarithm domain."""
 
@@ -592,8 +607,9 @@ def local_snv_reference(X, *, window, pad_mode, constant_value, axis):
     kwargs = {"constant_values": constant_value} if pad_mode == "constant" else {}
     padded = np.pad(X, ((0, 0), (half, half)), mode=pad_mode, **kwargs)
     windows = sliding_window_view(padded, window, axis=axis)
-    scales = windows.std(axis=-1)
-    return (X - windows.mean(axis=-1)) / np.where(scales == 0, 1, scales)
+    shifted = windows - X[..., None]
+    scales = shifted.std(axis=-1)
+    return -shifted.mean(axis=-1) / np.where(scales == 0, 1, scales)
 
 
 def piecewise_snv_reference(X, *, window_size, ddof, eps, axis):
@@ -1018,6 +1034,7 @@ def transform_estimator(symbol: str, params: dict):
         "sklearn.preprocessing.StandardScaler": StandardScaler,
         "sklearn.preprocessing.MinMaxScaler": MinMaxScaler,
         "sklearn.preprocessing.Normalizer": Normalizer,
+        "sklearn.preprocessing.normalize": SklearnCalibrationColumnL2,
         "sklearn.cross_decomposition.PLSRegression+LinearRegression (OSC)": OSCReference,
         "n4m.roles.OSC": OSC,
         "numpy.linalg.norm (block RMS)": BlockRmsReference,
@@ -1713,8 +1730,8 @@ def collect_scaling(output: Path, core_sdk: Path, node: str) -> None:
         ) in methods.items()
     ]
     profiles.append(TransformProfile(
-        "preprocessing.scaling.normalize", "numpy.linalg.norm", {}, "n4m.roles.Normalize",
-        {"feature_min": -1, "feature_max": 1}, {"numpy": version("numpy")},
+        "preprocessing.scaling.normalize", "sklearn.preprocessing.normalize", {"axis": 0}, "n4m.roles.Normalize",
+        {}, {"scikit_learn": version("scikit-learn")},
         variant="signed-calibration-l2",
     ))
     collect_same_width(profiles, output, core_sdk, node)

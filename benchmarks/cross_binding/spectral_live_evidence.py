@@ -1725,42 +1725,50 @@ def scaling_cases(x, rng):
             evaluation=evaluation + shift,
         )
 
-    for lo, hi in ((-1.0, 1.0), (0.0, 1.0), (-3.0, 6.0)):
-        signed = lo == -1.0
-        reference = (
-            (lambda: evaluation / np.linalg.norm(x, axis=0))
-            if signed
-            else (
-                lambda lo=lo, hi=hi: (
-                    lo + (hi - lo) * (evaluation - x.min(axis=0)) / np.ptp(x, axis=0)
-                )
-            )
-        )
+    train[:, 1] = 0.0
+    yield case(
+        "normalize",
+        "column-l2",
+        "sklearn.preprocessing.normalize",
+        ("scikit-learn",),
+        lambda: evaluation / normalize(train, axis=0, return_norm=True)[1],
+        {},
+        train=train,
+        atol=1e-12,
+        rtol=1e-10,
+    )
+    for lo, hi in ((0.0, 1.0), (-3.0, 6.0)):
         yield case(
             "normalize",
             f"bounds-{lo}-{hi}",
-            "numpy.linalg.norm" if signed else "numpy.min + numpy.ptp",
-            ("numpy",),
-            reference,
+            "sklearn.preprocessing.MinMaxScaler",
+            ("scikit-learn",),
+            lambda lo=lo, hi=hi: MinMaxScaler(feature_range=(lo, hi)).fit(train).transform(evaluation),
             {"feature_min": lo, "feature_max": hi},
+            train=train,
+            atol=1e-12,
+            rtol=1e-10,
         )
 
     yield case(
         "simple_scale",
         "training-extrema",
-        "numpy.min + numpy.ptp",
-        ("numpy",),
-        lambda: (evaluation - x.min(axis=0)) / np.ptp(x, axis=0),
-        {},
-    )
-    yield case(
-        "simple_scale",
-        "constant-calibration-band",
         "sklearn.preprocessing.MinMaxScaler",
         ("scikit-learn",),
-        lambda: MinMaxScaler().fit(train).transform(evaluation),
+        lambda: MinMaxScaler().fit(x).transform(evaluation),
         {},
-        train=train,
+    )
+    near_constant = train.copy()
+    near_constant[:, 2] = 1.0
+    near_constant[1, 2] = np.nextafter(1.0, 2.0)
+    yield case(
+        "simple_scale",
+        "constant-and-near-constant-calibration-bands",
+        "sklearn.preprocessing.MinMaxScaler",
+        ("scikit-learn",),
+        lambda: MinMaxScaler().fit(near_constant).transform(evaluation),
+        {},
+        train=near_constant,
     )
 
     rows = np.vstack((evaluation, np.zeros(evaluation.shape[1])))
@@ -2009,7 +2017,9 @@ def scatter_cases(x, rng):
             window,
             axis=1,
         )
-        return (evaluation - windows.mean(axis=-1)) / windows.std(axis=-1)
+        shifted = windows - evaluation[..., None]
+        scales = shifted.std(axis=-1)
+        return -shifted.mean(axis=-1) / np.where(scales == 0, 1, scales)
 
     for window, pad in ((3, "reflect"), (7, "edge"), (5, "constant")):
         yield case(

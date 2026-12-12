@@ -4,7 +4,7 @@
  * label, then K-fold stratified across groups.
  *
  * The first sample determines each group's stratum. Groups in each stratum
- * are assigned round-robin to folds.
+ * are assigned round-robin to folds, continuing across stratum boundaries.
  */
 
 #include "binned_strat_group_kfold.h"
@@ -195,20 +195,15 @@ n4m_status_t n4m_split_bsgk_assign(const n4m_split_bsgk_state_t* state,
         }
     }
 
-    /* Round-robin assign groups to folds within each bin stratum. */
+    /* Continue the round robin across bins so small strata fill different folds. */
     int32_t* group_fold = (int32_t*)malloc((size_t)n_groups * sizeof(int32_t));
     if (group_fold == NULL) {
         free(sample_to_group); free(unique_groups); free(bin_of_sample);
         free(group_bin); free(bin_offset); free(bin_groups);
         return N4M_ERR_OUT_OF_MEMORY;
     }
-    for (int32_t b = 0; b < B; ++b) {
-        const int64_t lo = bin_offset[b];
-        const int64_t hi = bin_offset[b + 1];
-        for (int64_t p = lo; p < hi; ++p) {
-            const int64_t g = bin_groups[p];
-            group_fold[g] = (int32_t)((p - lo) % K);
-        }
+    for (int64_t p = 0; p < n_groups; ++p) {
+        group_fold[bin_groups[p]] = (int32_t)(p % K);
     }
 
     /* Expand per-sample. */

@@ -1184,28 +1184,25 @@ n4m_status_t fit_fused_sparse_pls(Context& ctx,
                                    double l1_lambda,
                                    double fusion_lambda,
                                    GroupSparsePlsResult& out) {
-    (void)fusion_lambda;  // applied during weight smoothing below
     std::vector<std::int32_t> trivial(static_cast<std::size_t>(X.cols), 0);
     n4m_status_t status = fit_simpls_with_group_shrinkage(ctx, cfg, X, Y, trivial,
                                                 l1_lambda, out);
     if (status != N4M_OK) return status;
-    // Apply fusion: smooth consecutive coefficients toward each other.
-    if (fusion_lambda > 0.0 && out.n_features > 1) {
+    // Smooth interior coefficients simultaneously on each pass.
+    if (fusion_lambda > 0.0 && out.n_features > 2) {
         const std::size_t p = static_cast<std::size_t>(out.n_features);
         const std::size_t q = static_cast<std::size_t>(out.n_targets);
-        for (std::size_t target = 0; target < q; ++target) {
-            for (std::size_t iter = 0; iter < 4; ++iter) {
-                for (std::size_t f = 1; f < p - 1; ++f) {
-                    const double avg =
-                        0.5 * (out.coefficients[(f - 1) * q + target] +
-                               out.coefficients[(f + 1) * q + target]);
-                    const double mix =
-                        fusion_lambda / (1.0 + fusion_lambda);
-                    out.coefficients[f * q + target] =
-                        (1.0 - mix) * out.coefficients[f * q + target] +
-                        mix * avg;
+        const double mix = fusion_lambda / (1.0 + fusion_lambda);
+        std::vector<double> next = out.coefficients;
+        for (std::size_t iter = 0; iter < 4; ++iter) {
+            for (std::size_t f = 1; f < p - 1; ++f) {
+                for (std::size_t target = 0; target < q; ++target) {
+                    const std::size_t i = f * q + target;
+                    const double avg = 0.5 * (out.coefficients[i - q] + out.coefficients[i + q]);
+                    next[i] = (1.0 - mix) * out.coefficients[i] + mix * avg;
                 }
             }
+            out.coefficients.swap(next);
         }
     }
     return N4M_OK;

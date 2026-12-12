@@ -136,6 +136,37 @@ void test_local_mixup_smoke() {
     n4m_rng_pcg64_destroy(rng);
 }
 
+void test_local_mixup_duplicate_rows() {
+    double x[] = {1, 2, 1, 2};
+    double y[] = {10, 20};
+    auto X = make_view(x, 2, 2);
+    auto Y = make_view(y, 2, 1);
+    n4m_context_t* ctx = nullptr;
+    N4M_TEST_REQUIRE(n4m_context_create(&ctx) == N4M_OK);
+    int32_t method = -1;
+    N4M_TEST_REQUIRE(n4m_method_find("augmentation.mixup.local_mixup", &method) == N4M_OK);
+    n4m_params_t* params = nullptr;
+    N4M_TEST_REQUIRE(n4m_params_create(ctx, method, &params) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_params_set_int(params, "k_neighbors", 1) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_params_set_double(params, "alpha", 2.0) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_params_set_int(params, "seed", 42) == N4M_OK);
+    n4m_fit_inputs_v1_t inputs{};
+    inputs.struct_size = sizeof(inputs);
+    inputs.X = &X;
+    inputs.Y = &Y;
+    n4m_method_result_t* result = nullptr;
+    N4M_TEST_REQUIRE(n4m_procedure_run(ctx, method, params, &inputs, &result) == N4M_OK);
+    const double* mixed = nullptr;
+    int64_t rows = 0, cols = 0;
+    N4M_TEST_REQUIRE(n4m_method_result_get_double_matrix(result, "Y", &mixed, &rows, &cols)
+                     == N4M_OK);
+    N4M_TEST_REQUIRE(rows == 2 && cols == 1);
+    for (int i = 0; i < 2; ++i) N4M_TEST_REQUIRE(y[0] < mixed[i] && mixed[i] < y[1]);
+    n4m_method_result_destroy(result);
+    n4m_params_destroy(params);
+    n4m_context_destroy(ctx);
+}
+
 /* -------- Smoke: ScatterSimulationMSC -------- */
 void test_scatter_sim_smoke() {
     n4m_rng_pcg64_state_t* rng = nullptr;
@@ -733,6 +764,7 @@ void register_augmenters_phase17_tests(n4m_testing::Runner& r) {
     r.run("aug_phase17/mixup_invalid_args",           test_mixup_invalid_args);
     r.run("aug_phase17/mixup_determinism",            test_mixup_determinism);
     r.run("aug_phase17/mixup_inplace",                test_inplace_mixup);
+    r.run("aug_phase17/local_mixup_duplicate_rows", test_local_mixup_duplicate_rows);
     r.run("aug_phase17/local_mixup_smoke",            test_local_mixup_smoke);
     r.run("aug_phase17/scatter_sim_smoke",            test_scatter_sim_smoke);
     r.run("aug_phase17/scatter_sim_deterministic",    test_scatter_sim_deterministic_pointwise);

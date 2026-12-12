@@ -3,12 +3,13 @@
  * SimpleScale — per-column min-max scaling to [0, 1].
  *
  * Computes nirs4all's `X = (X - min_) / (max_ - min_)` as a multiplication
- * by the per-column reciprocal `1 / (max_ - min_)`. A zero range uses
- * a unit denominator.
+ * by the per-column reciprocal `1 / (max_ - min_)`. Ranges below 10 times
+ * double precision epsilon use a unit denominator.
  */
 
 #include "simple_scale.h"
 
+#include <float.h>
 #include <stdlib.h>
 
 #define N4M_PP_SIMPLE_SCALE_STACK_COLS 4096
@@ -50,13 +51,13 @@ static void column_min_max(const double* X, int64_t rows, size_t n_cols,
     }
 }
 
-/* Derive the reciprocal of each range, leaving zero-range columns at unit scale.
+/* Derive the reciprocal of each range, with unit scale for near-constant columns.
  * `inv_range` may alias `col_max`. */
 static void column_inv_range(const double* col_min, const double* col_max,
                              size_t n_cols, double* inv_range) {
     for (size_t j = 0; j < n_cols; ++j) {
         const double range = col_max[j] - col_min[j];
-        inv_range[j] = range == 0.0 ? 1.0 : 1.0 / range;
+        inv_range[j] = range < 10.0 * DBL_EPSILON ? 1.0 : 1.0 / range;
     }
 }
 
@@ -119,7 +120,7 @@ struct n4m_pp_simple_scale_fit_state_t {
     int64_t cols;
     double* col_min;
     double* col_max;
-    double* inv_range;  /* derived; zero range has unit denominator */
+    double* inv_range;  /* derived; near-constant columns have unit denominator */
 };
 
 static void fit_state_clear(n4m_pp_simple_scale_fit_state_t* s) {

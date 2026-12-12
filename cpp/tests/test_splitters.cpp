@@ -319,6 +319,34 @@ void test_bsgk_smoke() {
     n4m_model_selection_binned_strat_group_kfold_destroy(h);
 }
 
+void test_bsgk_sparse_strata() {
+    double y[10] = {};
+    int64_t groups[10] = {};
+    for (int i = 0; i < 10; ++i) {
+        y[i] = i;
+        groups[i] = 100 + i;
+    }
+    n4m_split_binned_strat_group_kfold_handle_t* handle = nullptr;
+    N4M_TEST_REQUIRE(n4m_model_selection_binned_strat_group_kfold_create(
+                         &handle, 5, 5, 0, 1, 0)
+                     == N4M_OK);
+    for (int rows : {5, 10}) {
+        auto Y = make_rowmajor_view(y, rows, 1);
+        int visits[10] = {};
+        for (int fold = 0; fold < 5; ++fold) {
+            n4m_split_result_t split{};
+            N4M_TEST_REQUIRE(n4m_model_selection_binned_strat_group_kfold_split_fold(
+                                 handle, Y, groups, rows, fold, &split)
+                             == N4M_OK);
+            N4M_TEST_REQUIRE(split.n_test == rows / 5 && split.n_train + split.n_test == rows);
+            for (int64_t j = 0; j < split.n_test; ++j) ++visits[split.test_idx[j]];
+            n4m_split_result_destroy(&split);
+        }
+        for (int i = 0; i < rows; ++i) N4M_TEST_REQUIRE(visits[i] == 1);
+    }
+    n4m_model_selection_binned_strat_group_kfold_destroy(handle);
+}
+
 void test_systematic_circular_smoke() {
     double Y[10] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 };
     n4m_split_systematic_circular_handle_t* h = nullptr;
@@ -869,6 +897,7 @@ void register_splitters_tests(n4m_testing::Runner& r) {
     r.run("split_kmeans_parity",               verify_kmeans_parity);
     r.run("split_kbins_stratified_smoke",      test_kbins_stratified_smoke);
     r.run("split_kbins_stratified_parity",     verify_kbins_stratified_parity);
+    r.run("split_bsgk_sparse_strata",          test_bsgk_sparse_strata);
     r.run("split_bsgk_smoke",                  test_bsgk_smoke);
     r.run("split_bsgk_parity",                 verify_bsgk_parity);
     r.run("split_systematic_circular_smoke",   test_systematic_circular_smoke);

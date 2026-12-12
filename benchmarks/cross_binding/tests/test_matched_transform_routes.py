@@ -160,7 +160,7 @@ def test_float64_transformer_records_inputs_and_archived_ranges():
 def test_cohort_only_matches_supported_options():
     profiles = cohort()
     keys = [(profile.method, profile.variant) for profile in profiles]
-    assert len(keys) == len(set(keys)) == 25
+    assert len(keys) == len(set(keys)) == 27
     for profile in profiles:
         assert profile.reference.startswith(("scipy.", "sklearn.", "numpy."))
         assert profile.binding_params.get("ddof", 0) == 0

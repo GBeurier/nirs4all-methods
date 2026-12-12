@@ -3,14 +3,10 @@
  * Local Standard Normal Variate (LSNV) — per-sample sliding window SNV
  * along the feature axis.
  *
- * Reference: nirs4all.operators.transforms.scalers.LocalStandardNormalVariate
- * which pads each row with `half = window // 2` samples (reflect, edge, or
- * constant), computes moving mean / mean-of-squares via cumsum, derives
- * mov_var = max(mov_mean2 - mov_mean^2, 0), and replaces the centre value
- * with (X - mov_mean) / mov_std (mov_std==0 → 1.0).
- *
- * The C engine reproduces the exact cumsum recurrence to match NumPy
- * bit-for-bit on the rounding sequence.
+ * Pad each row with `window / 2` samples on each side (reflect, edge,
+ * or constant). Standardize the center value with the local mean and
+ * the population standard deviation, computed using centered differences.
+ * A constant window produces zero.
  */
 #ifndef N4M_CORE_PP_SCATTER_LOCAL_SNV_H
 #define N4M_CORE_PP_SCATTER_LOCAL_SNV_H

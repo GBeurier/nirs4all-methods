@@ -20,7 +20,6 @@ from n4m import roles
 from n4m._ffi import library_path
 from nirs4all.controllers import OperatorController, register_controller
 from nirs4all.data import SpectroDataset
-from scipy.spatial.distance import cdist
 
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_AUGMENTATION_OPERATOR,
@@ -34,6 +33,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     validate_mixed_calibration,
     write_sdk_pipeline,
 )
+from benchmarks.cross_binding.qualify_mixup_law import nonself_neighbors
 from benchmarks.cross_binding.run_augmentation_qualification import augmentation_inputs
 from benchmarks.cross_binding.run_standalone_originals import (
     mat,
@@ -63,11 +63,13 @@ def independent_mix(
     rng = np.random.default_rng(params["seed"])
     alpha = params["alpha"]
     if "k_neighbors" in params:
-        distance = cdist(x, x, metric="sqeuclidean")
-        np.fill_diagonal(distance, np.inf)
-        neighbors = np.argsort(distance, axis=1)[:, : params["k_neighbors"]]
+        neighbors = nonself_neighbors(x, params["k_neighbors"])
         partners, weights = [], []
         for candidates in neighbors:
+            if len(candidates) == 1:
+                # The native sampler consumes a buffered integer even for a
+                # singleton. NumPy's choice of a singleton leaves PCG64 alone.
+                rng.integers(0, 2)
             partners.append(rng.choice(candidates))
             weights.append(rng.beta(alpha, alpha))
         weights = np.asarray(weights)[:, None]

@@ -26,11 +26,11 @@ parity:
     - id: "scoped_independent_reference_v1"
       operation: "transform"
       kind: "independent_reference"
-      reference: "NumPy 1.26.4 linear algebra norms and column extrema."
+      reference: "scikit-learn 1.9.1 normalize(axis=0, return_norm=True) in L2 mode and MinMaxScaler in range mode."
       scenario: "Two training shapes with held-out rows outside the fitted ranges, default column L2 normalization and explicit [0, 1] and [-3, 6] ranges."
       output: "Whole held-out arrays evaluated with training norms or training extrema, with extrapolation."
       metric: "Per-element absolute tolerance 2e-12 and relative tolerance 2e-11."
-      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_normalize_numpy"
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_normalize_sklearn"
 bench:
   bench_id: "preprocessing.scaling.normalize"
   registry_entry: null
@@ -38,7 +38,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+notes: "Bounds (-1, 1) select column L2 normalization. Other bounds select column min-max scaling. Denominators below 10 times binary64 machine epsilon are treated as one in both modes. Zero calibration columns stay zero on calibration, and constant calibration columns map to the lower bound in range mode. Held-out rows use calibration statistics."
 c_surface:
   - "n4m_transform_normalize_create"
   - "n4m_transform_normalize_destroy"
