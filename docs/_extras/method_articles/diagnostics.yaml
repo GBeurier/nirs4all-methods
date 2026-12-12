@@ -240,6 +240,8 @@ diagnostics.explain.tree_shap:
     thresholds and leaf values finite and nodes must form a tree; NaN inputs require default_left. Model
     exporters are host responsibilities.
   principle: >-
+    Use the fitted tree paths and branch covers to estimate contributions conditional on feature coalitions.
+  mathematics: >-
     Path-dependent TreeSHAP computes exact Shapley values of the conditional expectation estimated by
     each tree, where an absent feature follows both children weighted by their training covers. Algorithm
     2 tracks, along each root-to-leaf path, the proportion of coalitions of each size that reach the node
@@ -248,10 +250,6 @@ diagnostics.explain.tree_shap:
     is the same recursive cover-weighted mean, so additivity is exact for every tree. The ensemble output
     is base_offset plus tree_scale times the sum of leaf values; grouped values are sums of per-feature
     values.
-  mathematics: >-
-    If $v(S)$ is the expected tree output when the group coalition $S$ is retained, compute each group's
-    weighted marginal prediction change using the Shapley weight $|S|!(G-|S|-1)!/G!$ for $G$ groups. Add
-    the contributions from the trees with the weights used in the original ensemble prediction.
   quantitative: true
   parameters: {}
   reference_notes: >-
@@ -597,20 +595,15 @@ diagnostics.pls_diagnostics:
 
     Five centered cells include independent held-out observations and agree to 1.07e-13 absolute.
   principle: >-
-    The procedure fits a PLS regression on the supplied rows (`n_components`, default solver, stored scores)
-    and evaluates the diagnostics on those rows. A row is brought to the model's $X$ space (the fitted
-    SNV/Savitzky–Golay pipeline when the model owns one, then centering and scaling with the model's mean
-    and scale) and projected with the model rotations $R$, $t=xR$. $T^2_i=\sum_a t_{ia}^2/s_a^2$ runs
-    over the latent directions the model kept, with $s_a^2$ the centered sample variance ($n-1$) of the
-    scores of the reference rows; $Q_i=\|x_i-Pt_i\|^2$ is the squared residual after reconstruction with
-    the loadings $P$; $\mathrm{DModX}_i=\sqrt{Q_i/(p-k)}/\sigma$ with $p$ features and $k$ latent directions,
-    where $\sigma=1$ without reference rows and $\sigma=\sqrt{\sum Q_{ref}/((p-k)(n_{ref}-k-1))}$ with
-    them. When the reference residual norm does not exceed the numerical resolution, DModX is NaN and
-    a degenerate flag is set; $Q$ stays available. One call returns the three vectors plus model dimensions.
+    Use a fitted PLS projection to compute score-space leverage and predictor reconstruction error. The
+    scores use their declared calibration scale and the residual distances can be expressed relative to
+    the calibration reconstruction error.
   mathematics: >-
-    Express the observation in PLS score coordinates $t_a$ relative to the calibration. Compare its scaled
-    sum of squared scores with the score reference and its squared spectral residual with the reconstruction
-    reference.
+    For model-space row $x$, score row $t$ and reconstruction loading matrix $P$, compute $Q=\|x-tP^\top\|_2^2$.
+    The centred score-space statistic is $T^2=\sum_a t_a^2/s_a^2$, using calibration sample variance $s_a^2$
+    of score $a$. With $n_c$ calibration rows, $k$ retained components and total calibration residual
+    sum $Q_c$, the normalized distance is $\sqrt{Q(n_c-k-1)/Q_c}$. Orthogonal-distance scaling expresses
+    residual distance per residual predictor degree of freedom.
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
@@ -618,6 +611,11 @@ diagnostics.pls_diagnostics:
     scale_x: Standardize X columns to unit variance before fitting.
     center_y: Subtract the column mean of y before fitting.
     scale_y: Standardize y columns to unit variance before fitting.
+    score_scale: >-
+      Normalize each squared score by the centred calibration variance or by its uncentred second moment.
+    residual_scale: >-
+      Normalize reconstruction distance by reference calibration residuals or report the orthogonal reconstruction
+      distance per residual degree of freedom.
   reference_notes: |-
     Primary: R `mdatools::pls` and `predict.pls` 0.15.0 with matched centering and scaling.
 

@@ -56,10 +56,10 @@ model_selection.normalize_loss:
     Place losses with dataset-dependent units on a dimensionless relative-baseline scale before a separately specified component analysis.
 
     Matching, baseline selection and dependence assumptions are host responsibilities. Ratios do not remove baseline uncertainty or establish comparable difficulty, causal effects or independent repeated folds.
-  principle: >-
+  principle: Divide by the loss of the declared baseline on the matched evaluation scope.
+  mathematics: >-
     For finite nonnegative loss L and finite strictly positive baseline B, return L/B. Zero loss is valid;
     zero baseline and overflowing ratios are refused.
-  mathematics: For loss $L\ge0$ and positive baseline loss $B$, the normalized loss is $L/B$.
   quantitative: true
   parameters: {}
 
@@ -114,15 +114,13 @@ model_selection.relative_gain:
     Comparing a declared baseline and candidate through matched positive losses; optionally synthesizing independent study-level relative effects when their sampling variances, including paired covariance, are supplied in the same relative-effect units.
 
     Losses must be finite and strictly positive on present rows. Raw-loss variances and fold spread are not valid substitutes for relative-effect sampling variances. Repeated or overlapping folds do not become independent studies by passing a variance vector. The sample SD is descriptive dispersion, not a standard error. Without variances or with fewer than two effects, pooled effect, SE, tau-squared, Q and I-squared are unavailable; no confidence interval is fabricated. Finite extremes outside representable intermediate or output ranges are explicitly refused rather than silently discarding positive weights.
-  principle: >-
+  principle: Aggregate pairwise improvements across matched calibration evaluations.
+  mathematics: >-
     For each explicitly present pair of strictly positive losses, define the relative improvement $e_i=(b_i-c_i)/b_i$.
     The arithmetic mean and sample SD describe the paired effects. Optional caller-supplied sampling variances
     v_i define fixed weights w_i=1/v_i and $Q=\sum_i w_i(e_i-\bar e_w)^2$. For m studies, the DerSimonian-Laird
     estimate is $\tau^2=\max(0,(Q-m+1)/(\sum w_i-\sum w_i^2/\sum w_i))$. The pooled effect uses random-effects
     weights $u_i=1/(v_i+\tau^2)$, with standard error $1/\sqrt{\sum u_i}$. I-squared is the nonnegative
     fraction (Q-m+1)/Q when Q is positive, otherwise zero.
-  mathematics: >-
-    For paired positive baseline $b_i$ and candidate loss $c_i$, individual relative gain is $(b_i-c_i)/b_i$.
-    Geometric aggregation uses log ratios $\log(c_i/b_i)$ before converting back to a relative change.
   quantitative: true
   parameters: {}

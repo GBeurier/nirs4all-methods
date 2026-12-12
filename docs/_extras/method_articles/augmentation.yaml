@@ -27,12 +27,10 @@ augmentation.drift.path_length:
     Training against moderate sample-thickness or optical path-length variability.
 
     Every wavelength receives the same factor, so wavelength-dependent scattering and additive baselines are absent. The lower clamp makes the factor distribution non-Gaussian when variability is large.
-  principle: >-
+  principle: Apply a single positive optical path-length factor across each spectrum.
+  mathematics: >-
     For row $i$, draw $L_i=1+sZ_i$ with `path_length_std` $s$ and $Z_i\sim\mathcal N(0,1)$, clamp $L_i$
     below by `min_path_length`, and return $X'_{ij}=L_iX_{ij}$.
-  mathematics: >-
-    For spectrum $x$, multiply all channels by $\max(L_{\min},1+sZ)$, where $Z\sim N(0,1)$, $s$ controls
-    path-length variation and $L_{\min}$ is the lower bound.
   quantitative: true
   parameters:
     seed: Seed that makes random draws reproducible.
@@ -246,15 +244,12 @@ augmentation.mixup.local_mixup:
     Interpolating locally within a spectral manifold while avoiding arbitrary distant pairs.
 
     Euclidean distance is scale- and preprocessing-dependent. Neighborhood search is quadratic in sample count.
-  principle: >-
+  principle: Choose a neighbouring spectrum, then interpolate the two samples with a shared weight.
+  mathematics: >-
     Compute exact Euclidean neighbors in X. For each row choose uniformly among its `k_neighbors` nearest
     non-self rows, draw $\lambda_i\sim\operatorname{Beta}(\alpha,\alpha)$, and form $X'_i=\lambda_iX_i+(1-\lambda_i)X_{n(i)}$.
     The query is excluded by row index, and equal distances are ordered by increasing row index. When
     targets are supplied, the same beta weight mixes the spectra and their targets.
-  mathematics: >-
-    For calibration row $i$, sample row $j$ from the nearest eligible neighbours and draw $u$ from a symmetric
-    beta distribution. The synthetic spectrum is $ux_i+(1-u)x_j$. Numerical targets, when given, use the
-    same source rows and the same weight $u$.
   quantitative: true
   parameters:
     seed: Seed that makes random draws reproducible.
@@ -435,13 +430,11 @@ augmentation.scattering.dead_band:
     Stress-testing models against failed or unusable contiguous detector regions.
 
     Replacement is centered at zero rather than the local baseline. At the default `probability=0`, the operator is a no-op. Overlapping bands may reduce affected coverage.
-  principle: >-
+  principle: Replace affected detector bands by random values at the specified noise scale.
+  mathematics: >-
     With `probability`, select `n_bands`; sample each integer width and start, and replace the slice by
     independent $N(0,\text{noise_std}^2)$ values. Per-sample scope draws locations for each row; batch
     scope shares locations but still draws independent row noise.
-  mathematics: >-
-    Inside a selected failed band, replace channel intensities by independent noise draws $\sigma Z_j$,
-    with $Z_j\sim N(0,1)$ and configured noise deviation $\sigma$.
   quantitative: true
   parameters:
     seed: Seed that makes random draws reproducible.
@@ -487,13 +480,11 @@ augmentation.scattering.instrument_broaden:
     Testing transfer across instruments with different spectral resolution.
 
     The line-spread function is assumed Gaussian and stationary. Irregular wavelength grids are summarized by one median step, and broadening cannot sharpen a low-resolution spectrum.
-  principle: >-
+  principle: Convolve the spectra with a Gaussian on the sampled wavelength grid.
+  mathematics: >-
     Convert full width at half maximum to channel standard deviation as $\sigma_p=\mathrm{FWHM}/[2\sqrt{2\ln2}\,\Delta\lambda]$,
     where $\Delta\lambda$ is the median wavelength step (or 1 without wavelengths), and Gaussian-convolve
     each row. A fixed FWHM or uniform range may be used per row or batch.
-  mathematics: >-
-    With wavelength step $\Delta\lambda$ and full width at half maximum $W$, convolve the spectrum with
-    Gaussian channel deviation $W/(2\sqrt{2\ln 2}\,\Delta\lambda)$.
   quantitative: true
   parameters:
     seed: Seed that makes random draws reproducible.
@@ -539,12 +530,10 @@ augmentation.scattering.scatter_sim_msc:
     Training robustness to additive baseline and multiplicative scatter variability.
 
     Only wavelength-independent offset and gain are represented. The operator ignores wavelength input and does not implement a global-mean reference branch.
-  principle: >-
+  principle: Apply a constant offset and gain to each spectrum.
+  mathematics: >-
     For each spectrum draw $a_i\sim U(a_{low},a_{high})$ and $b_i\sim U(b_{low},b_{high})$, then compute
     $X'_i=a_i+b_iX_i$. This is the forward affine scatter model; it does not estimate or correct coefficients.
-  mathematics: >-
-    For spectrum $x_i$, draw an additive offset $a_i$ and a gain $b_i$ from their respective uniform intervals.
-    Apply the same affine transformation $a_i+b_ix_i$ to the entire spectrum.
   quantitative: true
   parameters:
     seed: Seed that makes random draws reproducible.
@@ -580,13 +569,11 @@ augmentation.spectral.band_perturb:
     Robustness to wavelength-local sensitivity and baseline changes.
 
     Band boundaries are abrupt and overlapping bands compound in draw order. The operator exposes per-sample variation only, not one shared perturbation per batch.
-  principle: >-
+  principle: Apply an affine perturbation independently in each drawn wavelength band.
+  mathematics: >-
     For each row and each of `n_bands`, draw a center, width $w$, gain $g$ and offset $a$. Within the
     clipped band, update values sequentially as $X'_{ij}=gX_{ij}+a$. Parameter ranges `bw_*`, `gain_*`,
     and `offset_*` control extent and amplitude.
-  mathematics: >-
-    Within each selected band $I$, replace $x_j$ by $gx_j+a$ for $j\in I$, with gain $g$ and offset $a$
-    constant within this band.
   quantitative: true
   parameters:
     seed: Seed that makes random draws reproducible.
@@ -604,14 +591,11 @@ augmentation.spectral.channel_dropout:
     Simulating sporadic dead pixels/channels and discouraging reliance on single wavelengths.
 
     Real sensor failures are often persistent or contiguous rather than IID. If too few channels survive, interpolation becomes poorly informative; zero mode is representation-dependent.
-  principle: >-
+  principle: Replace individually selected channels by zero or interpolated intensities.
+  mathematics: >-
     Each cell is marked independently with probability `dropout_prob`. Marked values are either set to
     zero or linearly interpolated from surviving channel indices in that row. The latter uses endpoint
     values beyond the first or last survivor.
-  mathematics: >-
-    For each channel draw an independent Bernoulli event with probability $q$. On an event, use the selected
-    replacement in place of its original intensity. With interpolation, a channel between retained anchors
-    takes their linear interpolant.
   quantitative: true
   parameters:
     seed: Seed that makes random draws reproducible.
@@ -624,13 +608,11 @@ augmentation.spectral.gauss_jitter:
     Robustness to small variations in spectral resolution or smoothing strength.
 
     This is smoothing, despite the name “jitter”; it adds no random residual noise. Finite kernel width and reflected boundaries affect edge bands.
-  principle: >-
+  principle: Smooth each spectrum at a randomly drawn Gaussian scale.
+  mathematics: >-
     For each spectrum draw $s_i\sim U(\text{sigma_lo},\text{sigma_hi})$, build the normalized odd-width
     kernel $k(t)\propto\exp[-t^2/(2s_i^2)]$, and convolve along wavelength with reflect padding. `kernel_width`
     truncates the Gaussian.
-  mathematics: >-
-    With drawn spread $s$ and centred discrete kernel offset $t$, use $k_t\propto e^{-t^2/(2s^2)}$. Normalize
-    the finite kernel weights to sum to one before smoothing.
   quantitative: true
   parameters:
     seed: Seed that makes random draws reproducible.
@@ -682,13 +664,11 @@ augmentation.spectral.unsharp_mask:
     Varying apparent spectral resolution and sensitivity to narrow bands during training.
 
     Sharpening amplifies high-frequency noise and can create overshoot. Reflect padding changes behavior near the first and last wavelengths.
-  principle: >-
+  principle: Amplify fine-scale detail by adding a portion of the residual from Gaussian smoothing.
+  mathematics: >-
     Build a Gaussian-smoothed row $S_i=G_{\sigma,w}*X_i$, draw $a_i\sim U(\text{amount_lo},\text{amount_hi})$,
     and compute $X'_i=X_i+a_i(X_i-S_i)$. `sigma` and odd `kernel_width` set the low-pass scale; `amount_*`
     controls sharpening.
-  mathematics: >-
-    For original spectrum $x$ and its Gaussian-smoothed version $\tilde x$, return $x+a(x-\tilde x)$.
-    The independently drawn $a$ controls how much of the fine-scale residual is added.
   quantitative: true
   parameters:
     seed: Seed that makes random draws reproducible.
@@ -753,16 +733,13 @@ augmentation.splines.spline_x_perturbations:
     Robustness to sparse wavelength-registration errors with smooth interpolation between points.
 
     Only `spline_degree=3` is accepted by the native constructor. Perturbed knots can become poorly ordered at excessive ranges; cubic evaluation can overshoot, and channel coordinates rather than physical wavelengths drive this API.
-  principle: >-
+  principle: Interpolate a wavelength perturbation field and evaluate the spectral spline using that field.
+  mathematics: >-
     Fit a not-a-knot cubic B-spline to each row. Set the number of equally spaced perturbation anchors
     to $\max[2,\operatorname{round}((p+4)d)]$, where d is `perturbation_density`; draw an offset at each
     anchor from `perturbation_range_min` to `perturbation_range_max`, linearly interpolate those offsets
     onto the spline knot vector, perturb the knots, and evaluate the altered spline on the original channel
     grid.
-  mathematics: >-
-    For $p$ channels and perturbation density $r$, use $\max(2,\operatorname{round}(pr))$ perturbation
-    anchors on the normalized axis. Evaluate the fitted spline on positions displaced by the anchor-based
-    perturbation.
   quantitative: true
   parameters:
     seed: Seed that makes random draws reproducible.
@@ -798,14 +775,12 @@ augmentation.splines.spline_y_perturbations:
     Generating smooth additive baseline fluctuations instead of channelwise white noise.
 
     Intensity is tied to the global maximum, not absolute magnitude; all-negative data therefore invert the intended interval. Many controls can approach high-frequency noise, while few reduce the effect to broad drift. The last anchor lies at p, one step beyond the final queried channel p-1.
-  principle: >-
+  principle: Construct a smooth additive perturbation from sampled spline controls.
+  mathematics: >-
     Let $v=\max(X)$ times `perturbation_intensity` and draw one batch-shared baseline from $U(-v,v)$.
     For every row, draw y offsets at `spline_points` controls (default $p/2$, minimum 4) from the baseline-shifted
     interval, fit a not-a-knot cubic curve on [0,p], evaluate it on channels 0 through p-1, and add that
     curve to the row.
-  mathematics: >-
-    Let $a$ be the perturbation intensity control and $M$ the maximum input intensity. Draw smooth additive
-    control values at scale $aM$ and interpolate them across each spectrum.
   quantitative: true
   parameters:
     seed: Seed that makes random draws reproducible.
@@ -837,12 +812,10 @@ augmentation.wavelength.wavelength_shift:
     Robustness to small calibration offsets in the wavelength axis.
 
     Interpolation smooths sharp features and clamps beyond the endpoints. If no wavelength array is supplied, shift units are channel indices rather than nm.
-  principle: >-
+  principle: Evaluate the trace on a translated wavelength grid by interpolation.
+  mathematics: >-
     For each spectrum draw $s_i\sim U(\text{shift_lo},\text{shift_hi})$ and evaluate $X'_i(\lambda_j)=X_i(\lambda_j-s_i)$
     by linear interpolation.
-  mathematics: >-
-    For drawn displacement $s$ and requested channel wavelength $\lambda_j$, read the linearly interpolated
-    spectrum at $\lambda_j-s$, with endpoint values beyond the grid.
   quantitative: true
   parameters:
     seed: Seed that makes random draws reproducible.
@@ -856,13 +829,11 @@ augmentation.wavelength.wavelength_stretch:
     Simulating small wavelength-scale expansion or compression across instruments.
 
     The deformation is globally affine and cannot represent local calibration error. Endpoint clamping and the implicit unit grid apply as for wavelength shift.
-  principle: >-
+  principle: Resample around the centre of the wavelength axis with a drawn stretch factor.
+  mathematics: >-
     With axis center $\bar\lambda$, draw $f_i\sim U(\text{stretch_lo},\text{stretch_hi})$ and evaluate
     $X'_i(\lambda_j)=X_i(\bar\lambda+(\lambda_j-\bar\lambda)/f_i)$ using linear interpolation. Factors
     above one broaden the coordinate scale.
-  mathematics: >-
-    With axis centre $c$ and drawn scale $f$, evaluate the interpolated original spectrum at $c+f(\lambda_j-c)$
-    for output wavelength $\lambda_j$.
   quantitative: true
   parameters:
     seed: Seed that makes random draws reproducible.

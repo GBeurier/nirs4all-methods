@@ -320,12 +320,10 @@ aom_pop.linear_ridge_grid:
     Construct a fold-local grid for the prescribed raw or out-of-fold training rows.
 
     The caller supplies the training partition. The grid depends on the units and scales of its features, and the procedure refuses nonfinite input.
-  principle: >-
+  principle: Use the total calibration predictor variance to set the scale of the ridge penalty grid.
+  mathematics: >-
     Sum the population variances of the raw training columns, floor the trace at `1e-12`, and multiply
     by 50 logarithmically spaced values from `1e-6` to `1e6`.
-  mathematics: >-
-    Let $s_j^2$ be the population variance of wavelength $j$ in the training rows. Multiply the 50 log-spaced
-    grid factors by $\max(10^{-12},\sum_j s_j^2)$ to obtain the penalty candidates.
   quantitative: true
   parameters: {}
 

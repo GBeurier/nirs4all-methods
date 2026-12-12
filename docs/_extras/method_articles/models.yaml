@@ -378,13 +378,11 @@ models.multiblock.mir_pls:
     Experimental inverse-regression calibration in which a SIMPLS map from Y to X is algebraically inverted.
 
     This is an implementation-specific regularized pseudoinverse, not a standard mid-infrared preprocessing method or canonical MIR-PLS algorithm.
-  principle: >-
+  principle: Invert a latent calibration learned from responses to predictors using a regularized map.
+  mathematics: >-
     This routine fits a SIMPLS mapping from Y to X and then converts that map into a predictor from X
     to Y with the regularized right pseudoinverse $\mathbf A^T(\mathbf A\mathbf A^T+10^{-6}\mathbf I)^{-1}$.
     The name does not denote a fixed mid-infrared absorbance transform or OSC procedure.
-  mathematics: >-
-    After fitting an inverse map $X\approx YB$ on centred calibration data, regress a query on the fitted
-    response directions with regularization by solving the corresponding ridge inverse problem.
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).

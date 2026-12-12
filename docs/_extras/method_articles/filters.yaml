@@ -1,10 +1,9 @@
 # Scientific article records keyed by catalogue method ID.
 filters.composite:
   purpose: Combine spectral quality and leverage flags into one calibration-row decision.
-  when_to_use: |-
-    Combining independent leverage and spectral-quality policies into one reproducible decision.
-
-    The current Python wrapper accepts only `HighLeverageFilter` and `SpectralQualityFilter` children. “any” is permissive for keep masks, whereas “all” is restrictive; this is easy to invert mentally.
+  when_to_use: >-
+    Require all enabled criteria to pass when both spectral quality and leverage matter. Use the permissive
+    union rule when one accepted criterion suffices.
   principle: >-
     Each child filter computes a binary keep mask. Mode `all` keeps row i iff every child keeps it ($m_i=\bigwedge_km_{ki}$);
     mode `any` keeps it iff at least one child does ($m_i=\bigvee_km_{ki}$). An empty child list keeps
@@ -28,6 +27,7 @@ filters.composite:
     quality_min_value: Optional lower bound on the intensities of an accepted spectrum.
     quality_max_zero_ratio: Largest allowable fraction of exactly zero intensities.
     with_quality: Apply the row-level spectral quality acceptance rules.
+  interface_notes: The Python wrapper combines the leverage and spectral-quality filter types.
 
 filters.correlation:
   purpose: Screen wavelengths by the strength of their marginal linear association with the response.
@@ -56,15 +56,12 @@ filters.high_leverage:
     Detecting calibration samples geometrically remote from the fitted X design space.
 
     When rows are not greater than columns, requested hat mode silently uses PCA. Leverage measures influence geometry, not spectral quality or response error, and thresholds are training-distribution dependent.
-  principle: >-
+  principle: Measure each observation’s leverage in the selected predictor or score representation.
+  mathematics: >-
     Hat mode computes $h_i=x_i^T(X^TX+10^{-10}I)^{-1}x_i$ after optional centering. PCA mode computes
     leverage in retained score space; `n_components<=0` selects $\min(n-1,p,50)$. Unless `absolute_threshold`
     in (0,1) is supplied, the cutoff is `threshold_multiplier` times mean training leverage. Rows at or
     below the cutoff are kept.
-  mathematics: >-
-    In the hat-matrix profile use leverage $h_i=x_i^\top(X^\top X+10^{-10}I)^{-1}x_i$ for calibration
-    predictor design $X$ and row $x_i$. The score-based profile computes leverage in the selected PCA
-    coordinates.
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
@@ -80,9 +77,8 @@ filters.spectral_quality:
 
     Thresholds are scale- and representation-specific. NaNs count as nonzero for the zero-ratio rule, and a row can pass these syntactic checks while remaining chemically implausible.
   principle: >-
-    A row is kept only if every enabled rule passes: NaN fraction $\le$ `max_nan_ratio`; no infinity when
-    `check_inf`; exact-zero fraction $\le$ `max_zero_ratio`; NaN-aware population variance $\ge$ `min_variance`;
-    and optional finite extrema within `min_value`/`max_value`. Fit is an idempotent no-op.
+    Evaluate row-level rules for missingness, exact zeros, intensity variation and magnitude. Keep a spectrum
+    when all enabled rules pass.
   mathematics: |-
     Use the following row-level acceptance rules for a row of $p$ channels. Ignore a magnitude bound when its value is unset.
 

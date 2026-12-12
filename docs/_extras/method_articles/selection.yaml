@@ -162,13 +162,11 @@ selection.interval:
     Building interval blocks for downstream interval selection or block-wise models, with optional overlap.
 
     It does not score or select intervals. Overlap increases output dimension and repeats features, while position indices assume an already aligned common wavelength grid.
-  principle: >-
+  principle: Build contiguous interval features by slicing and concatenating portions of the input axis.
+  mathematics: >-
     Fit creates half-open bands of width `interval_size` starting every `step` columns (`step=interval_size`
     by default), truncating the last band at the feature count. Transform concatenates every band, so
     overlapping columns are deliberately repeated.
-  mathematics: >-
-    For $p$ wavelengths, interval width $w$ and step $s$, the $i$th interval contains channel indices
-    $is,\ldots,\min(p,is+w)-1$ while $is<p$.
   quantitative: true
   parameters:
     step: Stride between consecutive forward-iPLS intervals.
@@ -276,9 +274,9 @@ selection.iriv:
     masks. Classify wavelengths by the direction and significance of the inclusion effect, eliminate weak
     candidates and check the remaining variables by backward removal.
   mathematics: |-
-    1. Compare cross-validated PLS errors of subsets including and excluding each wavelength, using the configured maximum component count capped by the available rank.
-    2. Drop interfering or uninformative wavelengths and repeat while the next subset is viable and further reduction is possible.
-    3. Check retained variables by backward elimination. Keep the validation protocol fixed across comparisons.
+    1. Find the first minimum of the initial full-spectrum cross-validation trace. Its rank $A$ caps component counts scored during subset comparison.
+    2. Draw masks with at least two active wavelengths and compare them with versions that toggle one wavelength at a time. Use a Mann–Whitney comparison and retain wavelengths for which mean error with inclusion does not exceed mean error without it.
+    3. Continue until a round retains every candidate. A new round needs at least five candidate wavelengths for viable mask sampling. In the final backward check, remove a wavelength only if the resulting validation RMSE does not increase.
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
@@ -306,6 +304,8 @@ selection.pso:
 
     Binary PSO has no global-optimum guarantee and can overfit the queried folds; masks with fewer than n_components variables are completed by a declared repair outside the paper.
   principle: >-
+    Search binary wavelength subsets by moving a particle swarm according to validation performance.
+  mathematics: >-
     Each of the `n_swarm` particles is a binary mask over the p variables with a continuous velocity.
     Positions start uniform on {0, 1} and velocities uniform on [−`v_max`, `v_max`]. Each step evaluates
     every particle by the CV RMSE of PLS on its variables; a personal best moves only on a strictly smaller
@@ -314,9 +314,6 @@ selection.pso:
     draw is below the sigmoid 1 / (1 + e^(−v)). Declared repair, outside the paper: a mask with fewer
     than `n_components` variables gets random unselected variables turned on until it has `n_components`.
     The selection is the global-best mask.
-  mathematics: >-
-    At each swarm step, convert updated particle velocities $v_j$ to inclusion probabilities $1/(1+e^{-v_j})$
-    for channel $j$. Compare the resulting masks using held-out PLS calibration errors.
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
@@ -335,7 +332,8 @@ selection.random_frog:
     Estimating variable selection probabilities from a reversible-jump-like chain over PLS variable subsets.
 
     Finite-chain probabilities depend on the chain length, initial size and draws; they are not Bayesian posterior probabilities, and top_k sets the subset size.
-  principle: >-
+  principle: Use a stochastic walk over subsets and estimate variable inclusion from visited masks.
+  mathematics: >-
     The chain starts from `initial_size` random variables (at least 2). Each of the `n_iterations` steps
     draws a candidate size from a normal centred on the initial size (standard deviation 0.3 times it,
     at least 2 and at most p). A larger candidate adds random variables outside the current set, refits
@@ -344,10 +342,6 @@ selection.random_frog:
     folds, rows sorted by y) is lower, otherwise with probability 0.1 RMSECV_current / RMSECV_candidate.
     Every variable of the resulting set is counted; the selection probability is the count over the iterations,
     and the selection is the `top_k` most probable variables.
-  mathematics: >-
-    With current subset size $Q$ and Gaussian draw $Z$, propose an integer size near $Q+0.3QZ$. Evaluate
-    PLS prediction error for proposed subsets and estimate each wavelength's inclusion frequency from
-    the retained states of the chain.
   quantitative: true
   parameters:
     top_k: Number of features to retain.
@@ -364,14 +358,12 @@ selection.randomization:
 
     Current selection uses p <= alpha without multiplicity correction; Benjamini--Hochberg is only a recommendation, not implemented.
   principle: >-
+    Compare observed coefficient importance with the distribution obtained by permuting the responses.
+  mathematics: >-
     The PLS model is fitted on the observed responses, and the score of each variable is the largest absolute
     regression coefficient over the responses. The responses are permuted `n_permutations` times (B) and
     the model refitted each time; with c the number of permutations whose score reaches the observed one,
     the p-value is (c + 1) / (B + 1), and the variables with p <= alpha are retained.
-  mathematics: >-
-    For coefficient score $b_j$ from the original calibration and $B$ permuted-response fits, compare
-    $|b_j|$ with the null distribution of the corresponding coefficient magnitudes. Fit with the same
-    component count and preprocessing convention in each permutation.
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).

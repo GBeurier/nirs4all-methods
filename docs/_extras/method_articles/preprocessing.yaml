@@ -216,14 +216,12 @@ preprocessing.baselines.detrend:
     Removing smooth per-spectrum baseline drift before calibration, often after or alongside scatter normalization.
 
     A high polynomial degree can remove broad chemical bands or oscillate near edges; channel positions are treated as equally spaced unless the data were resampled.
-  principle: >-
+  principle: Subtract the least-squares polynomial trend estimated for each spectrum.
+  mathematics: >-
     For each row, least squares fits a polynomial of degree `polyorder` against the channel position (0,
     1, …, n−1) by Householder QR on the descending-power Vandermonde matrix and subtracts the fitted curve.
     Degree zero removes the row mean, degree one removes offset and slope, and higher degrees remove progressively
     curved backgrounds.
-  mathematics: >-
-    For row $x$ and polynomial $b$ of the requested degree, minimize $\sum_j(x_j-b(j))^2$ over channel
-    indices $j$ and return $x_j-b(j)$.
   quantitative: true
   parameters:
     polyorder: Highest degree of the polynomial used to describe the spectral background.
@@ -413,16 +411,13 @@ preprocessing.baselines.snip:
     Background removal for spectra dominated by positive peaks with a characteristic maximum peak width.
 
     `max_half_window` sets which structures are treated as peaks; broad bands can be removed and boundaries rely on the linear extrapolation. Published SNIP variants differ in transform and window order; this is the second-order (`filter_order=2`) clipping on raw data.
-  principle: >-
+  principle: Estimate the baseline by successively clipping peaks against neighbouring channels.
+  mathematics: >-
     Starting from the spectrum extended by $m=$`max_half_window` linearly extrapolated points at both
     ends, for $w=1,\dots,m$ every point is replaced by $\min(b_i,(b_{i-w}+b_{i+w})/2)$ for the whole slice,
     so peaks narrower than the window are clipped downward. The baseline is the unpadded result and is
     subtracted from the original spectrum. No variance-stabilising transform is applied; the optional
     log-log-square transform of the data is a pre-step the caller applies.
-  mathematics: >-
-    For an extended spectrum $b$, at half-width $h$ replace each eligible value by $\min(b_j,(b_{j-h}+b_{j+h})/2)$
-    using the pre-update values at that width. The final clipped baseline is subtracted from the original
-    spectrum.
   quantitative: true
   parameters:
     max_half_window: Maximum distance in channels to either neighbour used to clip a potential peak.
@@ -535,13 +530,10 @@ preprocessing.feature_selection.flexible_pca:
     Unsupervised compression, visualization, noise reduction, or a fixed latent feature stage before regression.
 
     PCA maximizes variance rather than relevance to a response, is scale-sensitive, and requires fold-local fitting. A variance threshold may choose different dimensions across folds.
-  principle: >-
+  principle: Estimate a principal component basis on calibration data and project later samples onto it.
+  mathematics: >-
     After column centering, compact SVD gives $X_c=U\Sigma V^T$ and scores $T=U_k\Sigma_k$. `n_components`
     is interpreted either as an integer count or as a target cumulative explained-variance fraction.
-  mathematics: >-
-    For centred calibration data $X_c=U\Sigma V^\top$, project onto the first $k$ directions to get scores
-    $T=X_cV_k=U_k\Sigma_k$. A variance fraction selects the smallest $k$ reaching the requested proportion
-    of summed squared singular values.
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
@@ -731,13 +723,11 @@ preprocessing.resampling.resample_transformer:
     Making variable-width or differently sampled spectra a common feature length when physical wavelength coordinates are unavailable.
 
     Normalized positions assume matching endpoints and uniform semantic coverage. The operator ignores actual wavelengths and linear interpolation can smooth narrow bands.
-  principle: >-
+  principle: Interpolate signals on a normalized coordinate grid to reach the requested output width.
+  mathematics: >-
     For an input of width $p$ and requested width $q$, source and destination coordinates are `linspace(0,1,p)`
     and `linspace(0,1,q)`. Each row is linearly interpolated; equal width is an exact copy and `-1` is
     identity.
-  mathematics: >-
-    To change row length from $p$ to $q$, use source coordinates $j/(p-1)$ and target coordinates $k/(q-1)$
-    for widths greater than one. Evaluate the selected interpolation on the normalized target positions.
   quantitative: true
   parameters:
     num_samples: Number of samples on the normalized output grid.
@@ -780,13 +770,11 @@ preprocessing.scaling.baseline:
     Preparing calibration matrices for covariance-based models and reproducing the training coordinate system on validation or prediction data.
 
     It only removes a constant offset per feature and is stateful: fitting before a data split leaks validation information. It does not correct per-spectrum drift.
-  principle: >-
+  principle: Fit a separate additive reference level for each wavelength.
+  mathematics: >-
     Fit stores $\mu_j=n^{-1}\sum_i X_{ij}$ for every wavelength; transform returns $X_{ij}-\mu_j$ and
     inverse transform adds the same training mean. It is feature centering across samples, not row-wise
     spectral baseline subtraction.
-  mathematics: >-
-    For $n$ calibration spectra and wavelength $j$, estimate $\mu_j=n^{-1}\sum_i X_{ij}$. Subtract $\mu_j$
-    when transforming a new observation, and add it for the inverse operation.
   quantitative: true
   parameters: {}
 
@@ -930,13 +918,11 @@ preprocessing.scatter.area_normalization:
     Comparing spectra on a common integrated-intensity scale when total signal varies but relative band shape is meaningful.
 
     Signed sums can cancel and all modes couple every wavelength to one scalar. Normalization removes absolute concentration or path-length information.
-  principle: >-
+  principle: Divide each row by a scalar measuring its total spectral intensity.
+  mathematics: >-
     Each spectrum $x_i$ is divided by a scalar area $a_i$: the signed sum, the sum of absolute values,
     or the unit-spacing trapezoidal integral. The implementation uses $a_i=1$ when $|a_i|<10^{-10}$ to
     avoid division by a near-zero area.
-  mathematics: >-
-    For spectrum $x$ and its signed sum, absolute sum or trapezoidal area $a$, scale each value to $x_j/a$
-    when the area is usable.
   quantitative: true
   parameters:
     method: Define spectral area by a signed sum, absolute intensities or trapezoidal integration.
@@ -972,13 +958,11 @@ preprocessing.scatter.local_centering:
     Correcting simple additive instrument or batch shifts when source and target samples share aligned wavelength columns.
 
     Only mean shift is corrected. Target means estimated from few or nonrepresentative samples are noisy, and using evaluation target data during fit causes leakage.
-  principle: >-
+  principle: Adjust the source spectra to match the fitted target domain’s first moments.
+  mathematics: >-
     Fit computes feature means $\mu_s$ and $\mu_t$ from source and target calibration sets. A source row
     is transferred as $x-\mu_s+\mu_t$, matching first moments while leaving covariance and higher-order
     structure unchanged.
-  mathematics: >-
-    For calibration feature means $\mu_s$ in the source domain and $\mu_t$ in the target, transfer a source
-    spectrum $x$ to $x-\mu_s+\mu_t$.
   quantitative: true
   parameters: {}
 
@@ -988,14 +972,12 @@ preprocessing.scatter.local_snv:
     Removing wavelength-dependent local offset and scale variation that one global SNV cannot represent.
 
     It can suppress broad chemical bands and amplify noise where local variance is small. Window width and padding materially affect the output, especially near edges.
-  principle: >-
+  principle: Use a moving neighbourhood to estimate the local offset and scale around each channel.
+  mathematics: >-
     For each wavelength, LSNV computes the mean and standard deviation in a centered window of the same
     spectrum and standardizes the center sample. Reflect, edge, or constant padding defines incomplete
     boundary windows. Variance uses centered differences and the population divisor. A truly constant
     window yields zero.
-  mathematics: >-
-    At channel $j$, compute mean $\mu_j$ and population standard deviation $s_j$ in the corresponding
-    padded window. The standardized centre is $(x_j-\mu_j)/s_j$ when the window has nonzero spread.
   quantitative: true
   parameters:
     constant_value: Intensity used outside the axis with constant padding.
@@ -1210,9 +1192,9 @@ preprocessing.signal_conversion.fraction_to_percent:
     Converting fractional reflectance or transmittance to percent units for interfaces or models that explicitly require that scale.
 
     This operation does not infer the signal type and will silently produce wrong units if the input is already a percent or absorbance value.
-  principle: >-
+  principle: Apply a constant unit conversion to every signal value.
+  mathematics: >-
     Every matrix element is multiplied by 100; no statistics are learned and spectral shape is unchanged.
-  mathematics: Multiply fractional intensity $x$ by 100 to obtain its percentage value.
   quantitative: true
   parameters: {}
 
@@ -1222,10 +1204,10 @@ preprocessing.signal_conversion.from_absorbance:
     Returning log-transformed spectra to fractional or percent reflectance/transmittance units.
 
     The formula cannot distinguish reflectance from transmittance and assumes base-10 absorbance. Large negative or positive values can overflow or underflow.
-  principle: >-
+  principle: Invert the decadic absorbance relation separately at each wavelength.
+  mathematics: >-
     The inverse base-10 absorbance relation is applied element-wise: $R=10^{-A}$ (or $T=10^{-A}$). With
     `is_percent`, the result is additionally multiplied by 100.
-  mathematics: For base-ten absorbance $A$, fractional reflectance or transmittance is $10^{-A}$.
   quantitative: true
   parameters:
     is_percent: >-
@@ -1273,8 +1255,8 @@ preprocessing.signal_conversion.percent_to_fraction:
     Converting percent reflectance or transmittance to the fractional scale required by absorbance and Kubelka–Munk transforms.
 
     The operator does not detect current units; applying it to fractional or absorbance data silently creates an invalid scale.
-  principle: Every element is divided by 100 without estimating statistics or changing spectral shape.
-  mathematics: Divide a percentage value $x$ by 100 to obtain the corresponding fraction.
+  principle: Apply the reciprocal of the percentage scaling factor.
+  mathematics: Every element is divided by 100 without estimating statistics or changing spectral shape.
   quantitative: true
   parameters: {}
 
@@ -1329,14 +1311,12 @@ preprocessing.signal_conversion.to_absorbance:
     Converting reflectance or transmittance into a log scale closer to additive optical density before calibration.
 
     A positive floor maps zero or negative signals to a finite absorbance. With `epsilon=0`, zero gives positive infinity and negative input gives NaN. Reflectance absorbance is an empirical pseudo-absorbance.
-  principle: >-
+  principle: Use the decadic logarithm of the fractional optical signal, with optional flooring.
+  mathematics: >-
     Percent inputs are first divided by 100. The operator then computes $A=-\log_{10}(\max(v,\epsilon))$
     on the fraction $v$, flooring values below `epsilon` (negative values included) before the logarithm.
     `clip_negative` is kept for compatibility and does not change the result, because the floor applies
     in either setting.
-  mathematics: >-
-    For fractional reflectance or transmittance $x$ and positive floor $\epsilon$, compute $A=-\log_{10}\max(x,\epsilon)$
-    before any optional absorbance clipping.
   quantitative: true
   parameters:
     is_percent: Divide the input by 100 before conversion.
@@ -1463,13 +1443,11 @@ preprocessing.transfer.slope_bias:
     Correcting a stable linear bias and gain error after moving a calibration between instruments or populations.
 
     A constant source prediction makes the slope unidentified. The correction cannot fix nonlinear, heteroscedastic, or wavelength-specific transfer errors and needs paired target values.
-  principle: >-
+  principle: Estimate the bias and gain of transferred predictions with paired linear regression.
+  mathematics: >-
     Given paired source predictions $x$ and target values $y$, fit estimates $y=ax+b$ by closed-form OLS.
     Transform returns $ax+b$ for new source predictions; it acts on a one-dimensional prediction vector,
     not on spectra.
-  mathematics: >-
-    For paired source and target predictions $x_i,y_i$, estimate slope $a=\sum_i(x_i-\bar x)(y_i-\bar
-    y)/\sum_i(x_i-\bar x)^2$ and intercept $b=\bar y-a\bar x$. Apply $ax+b$ to a new source prediction.
   quantitative: true
   parameters: {}
 
@@ -1536,14 +1514,11 @@ preprocessing.wavelets.wavelet_features:
     Producing compact, fixed-size multiscale descriptors for classification or regression.
 
     Band summaries discard coefficient position and sign structure beyond the mean. Entropy definitions are implementation-specific and depend on family, mode, and feasible decomposition depth.
-  principle: >-
+  principle: Summarize wavelet coefficient bands with statistics of their location, spread and energy.
+  mathematics: >-
     After multilevel DWT, every approximation/detail band contributes four values: mean, population standard
     deviation, energy $\sum c_i^2$, and either normalized-energy entropy or ten-bin histogram entropy.
     Output width is $4(L+1)$.
-  mathematics: >-
-    For coefficient band $c_1,\ldots,c_m$, its energy is $\sum_j c_j^2$. The feature vector summarizes
-    each approximation or detail band by its coefficient mean, dispersion and energy plus the selected
-    entropy convention.
   quantitative: true
   parameters:
     family: Wavelet filter family used in the multiresolution decomposition.
@@ -1557,13 +1532,11 @@ preprocessing.wavelets.wavelet_pca:
     Joint multiscale denoising and dimensionality reduction when raw wavelet coefficients are too numerous for the downstream model.
 
     Both DWT and PCA are scale/shift sensitive; interpretation mixes bands and fitting is training-dependent. A variance threshold can yield changing output dimension across folds.
-  principle: >-
+  principle: Apply centred principal component projection to the wavelet representation.
+  mathematics: >-
     Each row's multilevel DWT coefficients are packed into one vector. Fit centers that coefficient matrix,
     performs compact SVD, and retains an integer component count or the smallest count reaching the requested
     explained-variance fraction; transform projects centered coefficients onto those loadings.
-  mathematics: >-
-    Form a calibration matrix $C$ of packed wavelet coefficients, centre its columns and fit its right
-    singular vectors. With retained vectors $V_k$, a packed query $c$ maps to $(c-\bar c)V_k$.
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
@@ -1577,13 +1550,11 @@ preprocessing.wavelets.wavelet_svd:
     Low-rank multiscale features when retaining the coefficient-matrix mean direction is intentional.
 
     Uncentered SVD can spend its first direction on mean offset. The learned basis is training-dependent, shift-sensitive through the DWT, and output rank may vary for a fraction threshold.
-  principle: >-
+  principle: Apply a truncated singular value projection to packed wavelet coefficients.
+  mathematics: >-
     Rows are mapped to packed multilevel DWT coefficients and compact SVD is fitted without the explicit
     centering used by WaveletPCA. The operator keeps an integer rank or the smallest rank reaching the
     requested singular-value energy fraction and emits right-singular-vector scores.
-  mathematics: >-
-    For matrix $C$ of packed calibration wavelet coefficients, compute $C=U\Sigma V^\top$. Project packed
-    query coefficients $c$ directly as $cV_k$ using the retained right singular vectors.
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
