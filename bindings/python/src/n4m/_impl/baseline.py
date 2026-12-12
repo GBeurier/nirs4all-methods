@@ -124,12 +124,14 @@ class ModPoly(StatelessOperator):
     """Modified polynomial baseline correction.
 
     ``reference_spectrum="original"`` clips every iteration against the original spectrum (Lieber and
-    Mahadevan-Jansen 2003, R ``baseline::modpolyfit``); ``"previous"`` clips against the previous modified
-    spectrum (Gan, Ruan and Mo 2006, the pybaselines default).
+    Mahadevan-Jansen 2003); ``"previous"`` clips against the previous working spectrum (Gan, Ruan and Mo 2006).
+    ``stop_rule="paper"`` applies the stop rule of that paper; ``"spectrum_change"`` and ``"baseline_change"``
+    reproduce R ``baseline::modpolyfit`` and pybaselines ``modpoly``.
     """
 
     _C_PREFIX = "n4m_transform_modpoly"
     _REFERENCE_SPECTRA = ("original", "previous")
+    _STOP_RULES = ("paper", "spectrum_change", "baseline_change")
 
     def __init__(
         self,
@@ -137,14 +139,18 @@ class ModPoly(StatelessOperator):
         max_iter: int = 250,
         tol: float = 1e-3,
         reference_spectrum: str = "original",
+        stop_rule: str = "paper",
     ):
         super().__init__()
         if reference_spectrum not in self._REFERENCE_SPECTRA:
             raise ValueError("reference_spectrum must be 'original' or 'previous'")
+        if stop_rule not in self._STOP_RULES:
+            raise ValueError("stop_rule must be 'paper', 'spectrum_change' or 'baseline_change'")
         self.polyorder = int(polyorder)
         self.max_iter = int(max_iter)
         self.tol = float(tol)
         self.reference_spectrum = reference_spectrum
+        self.stop_rule = stop_rule
 
     def _create_handle(self):
         h = ctypes.c_void_p()
@@ -155,6 +161,7 @@ class ModPoly(StatelessOperator):
                 ctypes.c_int32(self.max_iter),
                 ctypes.c_double(self.tol),
                 ctypes.c_int32(self._REFERENCE_SPECTRA.index(self.reference_spectrum)),
+                ctypes.c_int32(self._STOP_RULES.index(self.stop_rule)),
             ),
             "n4m_transform_modpoly_create_v2",
         )
@@ -162,26 +169,45 @@ class ModPoly(StatelessOperator):
 
 
 class IModPoly(StatelessOperator):
-    """Improved modified polynomial baseline correction."""
+    """Improved modified polynomial baseline correction (Zhao, Lui, McLean and Zeng 2007).
+
+    The defaults are the paper's: peak removal after the first fit, the residual standard deviation over the retained
+    points and a stop at a 5 % relative change of that deviation. ``deviation_points="all"`` with ``tol=1e-3``
+    reproduces pybaselines ``imodpoly``.
+    """
 
     _C_PREFIX = "n4m_transform_imodpoly"
+    _DEVIATION_POINTS = ("retained", "all")
 
-    def __init__(self, polyorder: int = 2, max_iter: int = 250, tol: float = 1e-3):
+    def __init__(
+        self,
+        polyorder: int = 2,
+        max_iter: int = 250,
+        tol: float = 0.05,
+        mask_initial_peaks: bool = True,
+        deviation_points: str = "retained",
+    ):
         super().__init__()
+        if deviation_points not in self._DEVIATION_POINTS:
+            raise ValueError("deviation_points must be 'retained' or 'all'")
         self.polyorder = int(polyorder)
         self.max_iter = int(max_iter)
         self.tol = float(tol)
+        self.mask_initial_peaks = bool(mask_initial_peaks)
+        self.deviation_points = deviation_points
 
     def _create_handle(self):
         h = ctypes.c_void_p()
         check(
-            lib.n4m_transform_imodpoly_create(
+            lib.n4m_transform_imodpoly_create_v2(
                 ctypes.byref(h),
                 ctypes.c_int32(self.polyorder),
                 ctypes.c_int32(self.max_iter),
                 ctypes.c_double(self.tol),
+                ctypes.c_int32(int(self.mask_initial_peaks)),
+                ctypes.c_int32(self._DEVIATION_POINTS.index(self.deviation_points)),
             ),
-            "n4m_transform_imodpoly_create",
+            "n4m_transform_imodpoly_create_v2",
         )
         return h
 

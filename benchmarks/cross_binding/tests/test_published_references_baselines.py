@@ -43,10 +43,17 @@ def test_asls_matches_baseline_als_at_a_well_conditioned_penalty(scenario):
 @pytest.mark.parametrize("scenario", SCENARIO_IDS)
 @pytest.mark.parametrize(("degree", "tol", "rep"), [(2, 1e-3, 250), (4, 1e-3, 100), (5, 1e-3, 100), (2, 0.0, 30)])
 def test_modpoly_original_rule_matches_baseline_modpolyfit(scenario, degree, tol, rep):
-    """The default rule clips against the original spectrum and stops like baseline::modpolyfit (rep = max_iter)."""
+    """The original-spectrum clip with the spectrum-change stop is the rule of baseline::modpolyfit (rep = max_iter)."""
     fit, evaluate = scenario_data(scenario)
     native = baselines.native_baseline(
-        "ModPoly", fit, evaluate, polyorder=degree, max_iter=rep, tol=tol
+        "ModPoly",
+        fit,
+        evaluate,
+        polyorder=degree,
+        max_iter=rep,
+        tol=tol,
+        reference_spectrum="original",
+        stop_rule="spectrum_change",
     )
     reference = baselines.modpoly_baseline(
         evaluate, degree=degree, tol=tol, rep=rep
@@ -136,8 +143,26 @@ POLYNOMIAL = {"max_iter": 250, "tol": 1e-3}
     [
         ("arpls", "ArPLS", {"lam": 7000.0, **ITERATIVE}),
         ("asls", "AsLS", {"lam": 100.0, "p": 0.02, **ITERATIVE}),
-        ("modpoly", "ModPoly", {"polyorder": 2, "reference_spectrum": "previous", **POLYNOMIAL}),
-        ("imodpoly", "IModPoly", {"polyorder": 2, **POLYNOMIAL}),
+        (
+            "modpoly",
+            "ModPoly",
+            {"polyorder": 2, "reference_spectrum": "previous", "stop_rule": "baseline_change", **POLYNOMIAL},
+        ),
+        (
+            "modpoly",
+            "ModPoly",
+            {"polyorder": 2, "reference_spectrum": "original", "stop_rule": "baseline_change", **POLYNOMIAL},
+        ),
+        (
+            "imodpoly",
+            "IModPoly",
+            {"polyorder": 2, "mask_initial_peaks": False, "deviation_points": "all", **POLYNOMIAL},
+        ),
+        (
+            "imodpoly",
+            "IModPoly",
+            {"polyorder": 2, "mask_initial_peaks": True, "deviation_points": "all", **POLYNOMIAL},
+        ),
         ("snip", "SNIP", {"max_half_window": 3}),
         ("snip", "SNIP", {"max_half_window": 8}),
         ("rolling_ball", "RollingBall", {"half_window": 3, "smooth_half_window": 0}),
@@ -148,7 +173,7 @@ POLYNOMIAL = {"max_iter": 250, "tol": 1e-3}
 def test_baselines_match_pybaselines_within_the_budget(scenario, method, role, options):
     fit, evaluate = scenario_data(scenario)
     native = baselines.native_baseline(role, fit, evaluate, **options)
-    reference = baselines.pybaselines_baseline(method, evaluate, **options)
+    reference = baselines.pybaselines_baseline(method, evaluate, **dict(options))
     agreement = runtime.compare(native, reference)
     # arPLS at lam 7000 sits at 1.2 times the budget on the smooth scenario (conditioning); every other case is inside it.
     assert agreement.worst_ratio < (2.0 if method == "arpls" else 1.0), agreement
@@ -190,26 +215,14 @@ def test_native_modpoly_previous_rule_is_the_default_of_pybaselines():
     fit, evaluate = scenario_data("pls-reflectance-wide-v1")
     options = {"polyorder": 2, "max_iter": 250, "tol": 1e-10}
     native = baselines.native_baseline(
-        "ModPoly", fit, evaluate, reference_spectrum="previous", **options
+        "ModPoly", fit, evaluate, reference_spectrum="previous", stop_rule="baseline_change", **options
     )
-    previous = baselines.pybaselines_baseline("modpoly", evaluate, **options)
+    previous = baselines.pybaselines_baseline("modpoly", evaluate, stop_rule="baseline_change", **options)
     original = baselines.pybaselines_baseline(
-        "modpoly", evaluate, extra={"use_original": True}, **options
+        "modpoly", evaluate, extra={"use_original": True}, stop_rule="baseline_change", **options
     )
     assert runtime.compare(native, previous).max_abs < 1e-11
     assert runtime.compare(native, original).max_abs > 1e-4
-
-
-@pytest.mark.parametrize("scenario", SCENARIO_IDS)
-def test_native_modpoly_original_rule_matches_pybaselines_use_original_at_a_fixed_iteration_count(scenario):
-    """Same iterates as pybaselines use_original=True; only the stopping test differs, so tol = 0 compares them."""
-    fit, evaluate = scenario_data(scenario)
-    options = {"polyorder": 2, "max_iter": 30, "tol": 0.0}
-    native = baselines.native_baseline("ModPoly", fit, evaluate, **options)
-    original = baselines.pybaselines_baseline(
-        "modpoly", evaluate, extra={"use_original": True}, **options
-    )
-    assert runtime.compare(native, original).within_budget
 
 
 @_requires("baseline", "jsonlite")
@@ -225,5 +238,6 @@ def test_baseline_modpolyfit_clips_against_the_original_spectrum():
         polyorder=2,
         max_iter=250,
         tol=1e-10,
+        stop_rule="baseline_change",
     )
     assert runtime.compare(reference, original).max_abs < 1e-11

@@ -4162,6 +4162,14 @@ class IModPoly(NativeTransformer):
         "polyorder": "int",
         "max_iter": "int",
         "tol": "double",
+        "mask_initial_peaks": "bool",
+        "deviation_points": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "deviation_points": (
+            "retained",
+            "all",
+        ),
     }
 
     def __init__(
@@ -4169,11 +4177,15 @@ class IModPoly(NativeTransformer):
         *,
         polyorder=2,
         max_iter=250,
-        tol=0.001,
+        tol=0.05,
+        mask_initial_peaks=True,
+        deviation_points="retained",
     ) -> None:
         self.polyorder = polyorder
         self.max_iter = max_iter
         self.tol = tol
+        self.mask_initial_peaks = mask_initial_peaks
+        self.deviation_points = deviation_points
 
 
 class ModPoly(NativeTransformer):
@@ -4185,11 +4197,17 @@ class ModPoly(NativeTransformer):
         "max_iter": "int",
         "tol": "double",
         "reference_spectrum": "enum",
+        "stop_rule": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "reference_spectrum": (
             "original",
             "previous",
+        ),
+        "stop_rule": (
+            "paper",
+            "spectrum_change",
+            "baseline_change",
         ),
     }
 
@@ -4200,11 +4218,13 @@ class ModPoly(NativeTransformer):
         max_iter=250,
         tol=0.001,
         reference_spectrum="original",
+        stop_rule="paper",
     ) -> None:
         self.polyorder = polyorder
         self.max_iter = max_iter
         self.tol = tol
         self.reference_spectrum = reference_spectrum
+        self.stop_rule = stop_rule
 
 
 class RollingBall(NativeTransformer):
@@ -5817,35 +5837,32 @@ class IRF(NativeSelector):
 
     _method_id = "selection.irf"
     _param_types: ClassVar[dict[str, str]] = {
+        "top_k": "int",
         "n_components": "int",
-        "pretreatment": "enum",
         "n_iterations": "int",
         "window_size": "int",
         "initial_intervals": "int",
+        "cv": "int",
         "seed": "int",
-    }
-    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
-        "pretreatment": (
-            "center",
-            "autoscaling",
-        ),
     }
 
     def __init__(
         self,
         *,
-        n_components=10,
-        pretreatment="center",
-        n_iterations=1000,
-        window_size=10,
-        initial_intervals=20,
-        seed=0,
+        top_k=None,
+        n_components=2,
+        n_iterations=100,
+        window_size=5,
+        initial_intervals=5,
+        cv=3,
+        seed=None,
     ) -> None:
+        self.top_k = top_k
         self.n_components = n_components
-        self.pretreatment = pretreatment
         self.n_iterations = n_iterations
         self.window_size = window_size
         self.initial_intervals = initial_intervals
+        self.cv = cv
         self.seed = seed
 
 
@@ -5855,28 +5872,22 @@ class IRIV(NativeSelector):
     _method_id = "selection.iriv"
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
-        "n_folds": "int",
-        "pretreatment": "enum",
+        "max_rounds": "int",
+        "cv": "int",
         "seed": "int",
-    }
-    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
-        "pretreatment": (
-            "center",
-            "autoscaling",
-        ),
     }
 
     def __init__(
         self,
         *,
-        n_components=10,
-        n_folds=5,
-        pretreatment="center",
-        seed=0,
+        n_components=2,
+        max_rounds=5,
+        cv=5,
+        seed=None,
     ) -> None:
         self.n_components = n_components
-        self.n_folds = n_folds
-        self.pretreatment = pretreatment
+        self.max_rounds = max_rounds
+        self.cv = cv
         self.seed = seed
 
 
@@ -6197,16 +6208,7 @@ class Stability(NativeSelector):
     _param_types: ClassVar[dict[str, str]] = {
         "top_k": "int",
         "n_components": "int",
-        "pretreatment": "enum",
-        "n_runs": "int",
-        "ratio": "double",
-        "seed": "int",
-    }
-    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
-        "pretreatment": (
-            "center",
-            "autoscaling",
-        ),
+        "cv": "int",
     }
 
     def __init__(
@@ -6214,17 +6216,11 @@ class Stability(NativeSelector):
         *,
         top_k=None,
         n_components=2,
-        pretreatment="center",
-        n_runs=1000,
-        ratio=0.75,
-        seed=0,
+        cv=3,
     ) -> None:
         self.top_k = top_k
         self.n_components = n_components
-        self.pretreatment = pretreatment
-        self.n_runs = n_runs
-        self.ratio = ratio
-        self.seed = seed
+        self.cv = cv
 
 
 class T2(NativeSelector):

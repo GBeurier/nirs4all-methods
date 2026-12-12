@@ -9435,6 +9435,7 @@ def modpoly(X, polyorder: int = 2, max_iter: int = 250, tol: float = 1e-3):
 
 
 def imodpoly(X, polyorder: int = 2, max_iter: int = 250, tol: float = 1e-3):
+    """ABI 1.0 IModPoly without peak removal (``IModPoly(mask_initial_peaks=False)``)."""
     return transform(
         "n4m_transform_imodpoly",
         X,

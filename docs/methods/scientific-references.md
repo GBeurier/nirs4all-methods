@@ -21,8 +21,8 @@ This generated index covers the scientific records rendered in the method pages.
 - `docs/_extras/methods_bibliography.py` — SHA-256 `9b39fe123d072fa871cb446b98caec599d678cd1c3dec7f660aa198243fe20ae`
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `8c2ce9253e62dfc5968dc961dd2bc3fc9fd532ace3c9333d3c7032a2c3029dff`
-- `docs/_extras/scientific_legacy.py` — SHA-256 `c60278a35c22b719308235bb1c7e50a37e88c9954794c0ac148a088829350795`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `3b487d486d1197649e4452acda6bc7c3e0ecd279317a21d6c92c1955130099d7`
+- `docs/_extras/scientific_legacy.py` — SHA-256 `fee229b0bc99b17ecaaab5bcaa4da200efe32a614cbfb52f720740dcb2669af1`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `0d608896344569e56911ff46d55b4d0186cc803530aaa510b00f2a5ea3b47f0b`
 
 ## References by documentation page
 
@@ -1104,9 +1104,9 @@ Savorani, F., Tomasi, G. & Engelsen, S. B. (2010), *icoshift: A versatile tool f
 
 ### [`pp_imodpoly`](pp_imodpoly.md) — Improved modified-polynomial baseline correction (IModPoly)
 
-Gan, Ruan & Mo (2006), *Baseline correction by improved iterative polynomial fitting with automatic threshold*, Chemometrics and Intelligent Laboratory Systems 82, 59–65, https://doi.org/10.1016/j.chemolab.2005.08.009.
+Zhao, Lui, McLean & Zeng (2007), *Automated Autofluorescence Background Subtraction Algorithm for Biomedical Raman Spectroscopy*, Applied Spectroscopy 61(11), 1225–1232, https://doi.org/10.1366/000370207782597003. It improves the modified polynomial fit (see ModPoly: Lieber & Mahadevan-Jansen (2003), *Automated Method for Subtraction of Fluorescence from Biological Raman Spectra*, Applied Spectroscopy 57(11), 1363–1367, https://doi.org/10.1366/000370203322554518; Gan, Ruan & Mo (2006), *Baseline correction by improved iterative polynomial fitting with automatic threshold*, Chemometrics and Intelligent Laboratory Systems 82(1–2), 59–65, https://doi.org/10.1016/j.chemolab.2005.08.009). The record was checked against Crossref.
 
-**Provenance:** https://doi.org/10.1016/j.chemolab.2005.08.009; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/imodpoly.c
+**Provenance:** https://doi.org/10.1366/000370207782597003; https://doi.org/10.1366/000370203322554518; https://doi.org/10.1016/j.chemolab.2005.08.009; https://pypi.org/project/pybaselines/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/imodpoly.c
 
 ### [`pp_kbins_disc`](pp_kbins_disc.md) — Per-feature integer k-bin discretization
 
@@ -1146,7 +1146,7 @@ No single canonical paper defines this sliding-window variant. It locally applie
 
 ### [`pp_modpoly`](pp_modpoly.md) — Modified-polynomial baseline correction (ModPoly)
 
-Lieber & Mahadevan-Jansen (2003), *Automated Method for Subtraction of Fluorescence from Biological Raman Spectra*, Applied Spectroscopy 57(11), 1363–1367, https://doi.org/10.1366/000370203322554518 (the default `reference_spectrum = "original"`). The `"previous"` option is the clipping rule that the pybaselines documentation attributes to Gan, Ruan & Mo (2006), *Baseline correction by improved iterative polynomial fitting with automatic threshold*, Chemometrics and Intelligent Laboratory Systems 82(1–2), 59–65, https://doi.org/10.1016/j.chemolab.2005.08.009. Both records were checked against Crossref.
+Lieber & Mahadevan-Jansen (2003), *Automated Method for Subtraction of Fluorescence from Biological Raman Spectra*, Applied Spectroscopy 57(11), 1363–1367, https://doi.org/10.1366/000370203322554518 (the default, `reference_spectrum = "original"`) and Gan, Ruan & Mo (2006), *Baseline correction by improved iterative polynomial fitting with automatic threshold*, Chemometrics and Intelligent Laboratory Systems 82(1–2), 59–65, https://doi.org/10.1016/j.chemolab.2005.08.009 (`reference_spectrum = "previous"`). The improved variant of Zhao, Lui, McLean & Zeng (2007), *Automated Autofluorescence Background Subtraction Algorithm for Biomedical Raman Spectroscopy*, Applied Spectroscopy 61(11), 1225–1232, https://doi.org/10.1366/000370207782597003 is IModPoly. The three records were checked against Crossref.
 
 **Provenance:** https://doi.org/10.1366/000370203322554518; https://doi.org/10.1016/j.chemolab.2005.08.009; https://CRAN.R-project.org/package=baseline; https://pypi.org/project/pybaselines/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/modpoly.c
 

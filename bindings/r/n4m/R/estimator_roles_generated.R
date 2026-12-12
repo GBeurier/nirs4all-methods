@@ -1378,14 +1378,14 @@ n4m_iasls <- function(lam = 1000000.0, p = 0.01, lam_1 = 0.0001, polyorder = 2L,
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_imodpoly <- function(polyorder = 2L, max_iter = 250L, tol = 0.001) {
-  .n4m_estimator("preprocessing.baselines.imodpoly", c("transformer"), list(polyorder = polyorder, max_iter = max_iter, tol = tol))
+n4m_imodpoly <- function(polyorder = 2L, max_iter = 250L, tol = 0.05, mask_initial_peaks = TRUE, deviation_points = "retained") {
+  .n4m_estimator("preprocessing.baselines.imodpoly", c("transformer"), list(polyorder = polyorder, max_iter = max_iter, tol = tol, mask_initial_peaks = mask_initial_peaks, deviation_points = deviation_points))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_modpoly <- function(polyorder = 2L, max_iter = 250L, tol = 0.001, reference_spectrum = "original") {
-  .n4m_estimator("preprocessing.baselines.modpoly", c("transformer"), list(polyorder = polyorder, max_iter = max_iter, tol = tol, reference_spectrum = reference_spectrum))
+n4m_modpoly <- function(polyorder = 2L, max_iter = 250L, tol = 0.001, reference_spectrum = "original", stop_rule = "paper") {
+  .n4m_estimator("preprocessing.baselines.modpoly", c("transformer"), list(polyorder = polyorder, max_iter = max_iter, tol = tol, reference_spectrum = reference_spectrum, stop_rule = stop_rule))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1786,14 +1786,14 @@ n4m_ipw <- function(n_components = 10L, n_iterations = 10L, threshold = 0.01, sc
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_irf <- function(n_components = 10L, pretreatment = "center", n_iterations = 1000L, window_size = 10L, initial_intervals = 20L, seed = 0L) {
-  .n4m_estimator("selection.irf", c("selector"), list(n_components = n_components, pretreatment = pretreatment, n_iterations = n_iterations, window_size = window_size, initial_intervals = initial_intervals, seed = seed))
+n4m_irf <- function(top_k = NULL, n_components = 2L, n_iterations = 100L, window_size = 5L, initial_intervals = 5L, cv = 3L, seed = NULL) {
+  .n4m_estimator("selection.irf", c("selector"), list(top_k = top_k, n_components = n_components, n_iterations = n_iterations, window_size = window_size, initial_intervals = initial_intervals, cv = cv, seed = seed))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_iriv <- function(n_components = 10L, n_folds = 5L, pretreatment = "center", seed = 0L) {
-  .n4m_estimator("selection.iriv", c("selector"), list(n_components = n_components, n_folds = n_folds, pretreatment = pretreatment, seed = seed))
+n4m_iriv <- function(n_components = 2L, max_rounds = 5L, cv = 5L, seed = NULL) {
+  .n4m_estimator("selection.iriv", c("selector"), list(n_components = n_components, max_rounds = max_rounds, cv = cv, seed = seed))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1852,8 +1852,8 @@ n4m_st <- function(n_components = 5L, shrink = c(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_stability <- function(top_k = NULL, n_components = 2L, pretreatment = "center", n_runs = 1000L, ratio = 0.75, seed = 0L) {
-  .n4m_estimator("selection.stability", c("selector"), list(top_k = top_k, n_components = n_components, pretreatment = pretreatment, n_runs = n_runs, ratio = ratio, seed = seed))
+n4m_stability <- function(top_k = NULL, n_components = 2L, cv = 3L) {
+  .n4m_estimator("selection.stability", c("selector"), list(top_k = top_k, n_components = n_components, cv = cv))
 }
 
 #' @rdname n4m_estimator_role_constructors

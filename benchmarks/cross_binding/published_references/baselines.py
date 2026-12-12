@@ -78,7 +78,8 @@ PYBASELINES_MAPPING = {
         "polyorder": "poly_order",
         "max_iter": "max_iter",
         "tol": "tol",
-        "fixed": {"mask_initial_peaks": False, "num_std": 1.0},
+        "mask_initial_peaks": "mask_initial_peaks",
+        "fixed": {"num_std": 1.0},
     },
     "snip": {
         "max_half_window": "max_half_window",
@@ -168,12 +169,18 @@ def pybaselines_baseline(
     """``row - pybaselines.Baseline().<method>(row, ...)`` for every row, parameters mapped from the native names.
 
     The published function runs once per row on the regular grid ``x = arange(n)``; its own baseline is subtracted.
-    ``extra`` passes pybaselines options that have no native counterpart (``use_original=True`` clips every ModPoly
-    iteration against the original spectrum, the rule of R ``baseline::modpolyfit``).
+    ``extra`` passes pybaselines options that have no native counterpart. The native ModPoly ``stop_rule`` must be
+    ``baseline_change`` and the IModPoly ``deviation_points`` must be ``all``: those are the pybaselines rules.
     """
     mapping = PYBASELINES_MAPPING[method]
-    if method == "modpoly" and "reference_spectrum" in native_options:
-        extra = {"use_original": native_options.pop("reference_spectrum") == "original", **(extra or {})}
+    # Native compatibility options select the package's own rules: they must be set to those rules and are not passed.
+    if method == "modpoly":
+        if native_options.pop("stop_rule") != "baseline_change":
+            raise ValueError("pybaselines modpoly stops on the relative change of the baseline")
+        if "reference_spectrum" in native_options:
+            extra = {"use_original": native_options.pop("reference_spectrum") == "original", **(extra or {})}
+    if method == "imodpoly" and native_options.pop("deviation_points") != "all":
+        raise ValueError("pybaselines imodpoly takes the residual deviation over every point")
     if method == "iasls" and native_options.pop("polyorder", 2) != 2:
         raise ValueError("pybaselines.iasls fixes the initial polynomial order at 2")
     kwargs = (

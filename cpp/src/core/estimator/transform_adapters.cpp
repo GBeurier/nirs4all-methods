@@ -257,8 +257,10 @@ std::unique_ptr<Adapter> make_tr_detrend(const MethodSpec&) {
 std::unique_ptr<Adapter> make_tr_imodpoly(const MethodSpec&) {
     return with_traits(stateless<n4m_pp_imodpoly_handle_t>(
         {[](auto** h, const Params& p) {
-             return n4m_transform_imodpoly_create(h, i32(p.get_int("polyorder")),
-                                                  i32(p.get_int("max_iter")), p.get_double("tol"));
+             return n4m_transform_imodpoly_create_v2(h, i32(p.get_int("polyorder")),
+                                                     i32(p.get_int("max_iter")), p.get_double("tol"),
+                                                     p.get_bool("mask_initial_peaks") ? 1 : 0,
+                                                     i32(p.get_int("deviation_points")));
          },
          n4m_transform_imodpoly_transform, n4m_transform_imodpoly_destroy, {}}), kAligned);
 }
@@ -268,7 +270,8 @@ std::unique_ptr<Adapter> make_tr_modpoly(const MethodSpec&) {
         {[](auto** h, const Params& p) {
              return n4m_transform_modpoly_create_v2(h, i32(p.get_int("polyorder")),
                                                     i32(p.get_int("max_iter")), p.get_double("tol"),
-                                                    i32(p.get_int("reference_spectrum")));
+                                                    i32(p.get_int("reference_spectrum")),
+                                                    i32(p.get_int("stop_rule")));
          },
          n4m_transform_modpoly_transform, n4m_transform_modpoly_destroy, {}}), kAligned);
 }

@@ -1863,24 +1863,26 @@ N4M_API n4m_status_t n4m_transform_arpls_transform(const n4m_pp_arpls_handle_t* 
 N4M_API n4m_status_t n4m_transform_modpoly_create(n4m_pp_modpoly_handle_t** out,
                                             int32_t polyorder,
                                             int32_t max_iter, double tol) {
-    return n4m_transform_modpoly_create_v2(out, polyorder, max_iter, tol, 1);
+    return n4m_transform_modpoly_create_v2(out, polyorder, max_iter, tol, 1, 2);
 }
 
 N4M_API n4m_status_t n4m_transform_modpoly_create_v2(n4m_pp_modpoly_handle_t** out,
                                                int32_t polyorder,
                                                int32_t max_iter, double tol,
-                                               int32_t reference_spectrum) {
+                                               int32_t reference_spectrum,
+                                               int32_t stop_rule) {
     if (out == nullptr) {
         return N4M_ERR_NULL_POINTER;
     }
     *out = nullptr;
     if (polyorder < 0 || max_iter < 0 || !(tol >= 0.0) ||
-        (reference_spectrum != 0 && reference_spectrum != 1)) {
+        (reference_spectrum != 0 && reference_spectrum != 1) ||
+        stop_rule < 0 || stop_rule > 2) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
     try {
         n4m_pp_modpoly_state_t* s = n4m_pp_modpoly_state_new_v2(
-            polyorder, max_iter, tol, reference_spectrum == 0 ? 1 : 0);
+            polyorder, max_iter, tol, reference_spectrum == 0 ? 1 : 0, stop_rule);
         if (s == nullptr) {
             return N4M_ERR_OUT_OF_MEMORY;
         }
@@ -1937,16 +1939,26 @@ N4M_API n4m_status_t n4m_transform_modpoly_transform(const n4m_pp_modpoly_handle
 N4M_API n4m_status_t n4m_transform_imodpoly_create(n4m_pp_imodpoly_handle_t** out,
                                              int32_t polyorder,
                                              int32_t max_iter, double tol) {
+    return n4m_transform_imodpoly_create_v2(out, polyorder, max_iter, tol, 0, 1);
+}
+
+N4M_API n4m_status_t n4m_transform_imodpoly_create_v2(n4m_pp_imodpoly_handle_t** out,
+                                                int32_t polyorder,
+                                                int32_t max_iter, double tol,
+                                                int32_t mask_initial_peaks,
+                                                int32_t deviation_points) {
     if (out == nullptr) {
         return N4M_ERR_NULL_POINTER;
     }
     *out = nullptr;
-    if (polyorder < 0 || max_iter < 0 || !(tol >= 0.0)) {
+    if (polyorder < 0 || max_iter < 0 || !(tol >= 0.0) ||
+        (mask_initial_peaks != 0 && mask_initial_peaks != 1) ||
+        (deviation_points != 0 && deviation_points != 1)) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
     try {
-        n4m_pp_imodpoly_state_t* s =
-            n4m_pp_imodpoly_state_new(polyorder, max_iter, tol);
+        n4m_pp_imodpoly_state_t* s = n4m_pp_imodpoly_state_new_v2(
+            polyorder, max_iter, tol, mask_initial_peaks, deviation_points);
         if (s == nullptr) {
             return N4M_ERR_OUT_OF_MEMORY;
         }

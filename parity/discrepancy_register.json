@@ -1,0 +1,136 @@
+{
+ "schema": "nirs4all-methods.discrepancy-register.v1",
+ "description": "Differences between published reference implementations and the papers they cite, or between those implementations. announced is false when the package cites a paper but does not state that it departs from it. native_compatibility lists the native options that reproduce the package (null when none applies); the native defaults follow the papers.",
+ "entries": [
+  {
+   "id": "modpoly-r-baseline-stop-rule",
+   "method_id": "preprocessing.baselines.modpoly",
+   "implementation": {
+    "package": "baseline (R)",
+    "version": "1.3-7",
+    "function": "baseline.modpolyfit"
+   },
+   "cited_paper": "https://doi.org/10.1366/000370203322554518",
+   "aspect": "stop rule",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The help page calls the function 'an implementation of Lieber and Mahadevan-Jansen's algorithm' and documents tol only as 'tolerance of difference between iterations'.",
+   "paper_rule": "Lieber and Mahadevan-Jansen (2003), p. 1364: the filtering ceases when no fit point requires reassignment to the original intensity, or when the number of points affected by each iteration has converged (a 'standard root test'); typically 25 to 200 iterations.",
+   "implemented_rule": "Stops when the summed relative change of the clipped spectrum, sum |(s_k - s_{k-1}) / s_{k-1}|, is below tol (default 1e-3), or after rep (default 100) iterations, and returns the fit of the previous working spectrum. The clipping (against the original spectrum) follows the paper.",
+   "native_compatibility": {
+    "reference_spectrum": "original",
+    "stop_rule": "spectrum_change",
+    "polyorder": "degree",
+    "max_iter": "rep"
+   },
+   "magnitude": "Native paper default (order 2) against modpolyfit (degree 2, tol 1e-3): max abs 0.023 (rep 250) and 0.021 (rep 100) on pls-reflectance-wide-v1; 1.9 and 2.3 on the non-spectral pls-normal-tall-v1 and pcr-heavy-square-v1. With the compatibility options: within atol 1e-12 + rtol 1e-10 (max 5.5e-13).",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_references_baselines.py::test_modpoly_original_rule_matches_baseline_modpolyfit"
+  },
+  {
+   "id": "modpoly-pybaselines-use-original-stop-rule",
+   "method_id": "preprocessing.baselines.modpoly",
+   "implementation": {
+    "package": "pybaselines (Python)",
+    "version": "1.2.1",
+    "function": "Baseline.modpoly(use_original=True)"
+   },
+   "cited_paper": "https://doi.org/10.1366/000370203322554518",
+   "aspect": "stop rule",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The docstring attributes use_original=True to Lieber et al. and documents tol as 'the exit criteria'.",
+   "paper_rule": "Stop when no fit point requires reassignment, or when the number of reassigned points has converged (Lieber and Mahadevan-Jansen 2003, p. 1364).",
+   "implemented_rule": "Stops when the relative L2 change of the baseline, ||b_k - b_{k-1}|| / ||b_{k-1}||, is below tol (default 1e-3), the criterion of Gan et al. (2006) Eq. 6, counted from the first fit.",
+   "native_compatibility": {
+    "reference_spectrum": "original",
+    "stop_rule": "baseline_change"
+   },
+   "magnitude": "Native paper default against pybaselines use_original=True (order 2, tol 1e-3): max abs 0.010 on pls-reflectance-wide-v1, 1.8 and 2.2 on the non-spectral scenarios. With the compatibility options: within the budget (max 8.0e-13).",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget"
+  },
+  {
+   "id": "modpoly-pybaselines-gan-first-test",
+   "method_id": "preprocessing.baselines.modpoly",
+   "implementation": {
+    "package": "pybaselines (Python)",
+    "version": "1.2.1",
+    "function": "Baseline.modpoly (use_original=False, default)"
+   },
+   "cited_paper": "https://doi.org/10.1016/j.chemolab.2005.08.009",
+   "aspect": "stop rule",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The docstring attributes the default use_original=False to Gan et al.",
+   "paper_rule": "Gan, Ruan and Mo (2006) Step 3 and Eq. 6: y_k = min(y_{k-1}, b_k); stop when ||b_k - b_{k-1}|| / ||b_{k-1}|| < 0.001 with b_0 = y_0, so the first fit is already tested against the input spectrum.",
+   "implemented_rule": "Same clipping and criterion, but the first test compares the second fit with the first; a spectrum whose first fit is within tol of it is fitted at least twice.",
+   "native_compatibility": {
+    "reference_spectrum": "previous",
+    "stop_rule": "baseline_change"
+   },
+   "magnitude": "No difference on the three campaign scenarios (native paper rule against the pybaselines default: max abs 8.4e-14); the rules differ only when the first fit is within tol of the input spectrum. With the compatibility options: within the budget (max 7.9e-13).",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_references_baselines.py::test_native_modpoly_previous_rule_is_the_default_of_pybaselines"
+  },
+  {
+   "id": "modpoly-pybaselines-lineage-citation",
+   "method_id": "preprocessing.baselines.modpoly",
+   "implementation": {
+    "package": "pybaselines (Python)",
+    "version": "1.2.1",
+    "function": "Baseline.modpoly (docstring Notes; 1D and 2D)"
+   },
+   "cited_paper": "https://doi.org/10.1016/j.chemolab.2005.08.009",
+   "aspect": "citation",
+   "nature": "citation",
+   "announced": false,
+   "announcement": null,
+   "paper_rule": "Gan, Ruan and Mo (2006) build on the automatic-threshold polynomial fitting of Wang and Mo; they do not cite Lieber and Mahadevan-Jansen (2003). Their working spectrum is the previous iterate, where Lieber's is the original spectrum.",
+   "implemented_rule": "The Notes say 'Algorithm originally developed in [Lieber] and then slightly modified in [Gan]', and the default follows Gan's previous-iterate rule rather than Lieber's original-spectrum rule.",
+   "native_compatibility": null,
+   "magnitude": "Documentation only. The two clipping rules differ by up to 0.41 on the campaign scenarios (stop rule held fixed).",
+   "reproduction": "pybaselines 1.2.1 pybaselines/polynomial.py and pybaselines/two_d/polynomial.py, modpoly docstrings"
+  },
+  {
+   "id": "imodpoly-pybaselines-tolerance",
+   "method_id": "preprocessing.baselines.imodpoly",
+   "implementation": {
+    "package": "pybaselines (Python)",
+    "version": "1.2.1",
+    "function": "Baseline.imodpoly"
+   },
+   "cited_paper": "https://doi.org/10.1366/000370207782597003",
+   "aspect": "tolerance",
+   "nature": "default",
+   "announced": false,
+   "announcement": "The docstring says 'Algorithm originally developed in [Zhao et al.]' and gives tol default 1e-3 as 'the exit criteria'.",
+   "paper_rule": "Zhao et al. (2007): stop when |(DEV_i - DEV_{i-1}) / DEV_i| < 5 % (user-adjustable, fixed per study).",
+   "implemented_rule": "Same criterion with tol default 1e-3.",
+   "native_compatibility": {
+    "tol": 0.001
+   },
+   "magnitude": "Native paper default against the native with the pybaselines deviation domain and tol: see imodpoly-pybaselines-deviation-domain; tolerance alone (deviation over all points, tol 0.05 against 1e-3): max abs 0.043 on pls-reflectance-wide-v1, 0.12 and 0.53 on the non-spectral scenarios.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget"
+  },
+  {
+   "id": "imodpoly-pybaselines-deviation-domain",
+   "method_id": "preprocessing.baselines.imodpoly",
+   "implementation": {
+    "package": "pybaselines (Python)",
+    "version": "1.2.1",
+    "function": "Baseline.imodpoly(mask_initial_peaks=True)"
+   },
+   "cited_paper": "https://doi.org/10.1366/000370207782597003",
+   "aspect": "peak removal",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The docstring attributes mask_initial_peaks to Zhao et al.",
+   "paper_rule": "Zhao et al. (2007): points with O_0 > P_1 + DEV_1 are removed from all following rounds of fitting; DEV_i is the population standard deviation of the residual of the data used in that round.",
+   "implemented_rule": "The removed points get weight 0 in the fit, but DEV_i is the standard deviation over every point, the removed ones (clipped to the threshold) included.",
+   "native_compatibility": {
+    "mask_initial_peaks": true,
+    "deviation_points": "all"
+   },
+   "magnitude": "Deviation domain alone (tol 1e-3): max abs 9.7e-4 on pls-reflectance-wide-v1, 0.023 and 0.13 on the non-spectral scenarios. Native paper default against the pybaselines default: 0.010, 0.11 and 0.55. With the compatibility options: within the budget (max 1.2e-14).",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget"
+  }
+ ]
+}

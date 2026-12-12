@@ -3,17 +3,28 @@
  * ModPoly — modified polynomial baseline.
  *
  * For each row y0 of length n, z := least-squares polynomial of degree
- * `polyorder` fitted to the current modified spectrum, then the spectrum is
- * clipped to the fit and fitted again. Two published clipping rules:
+ * `polyorder` fitted to the current working spectrum; the working spectrum
+ * is clipped to the fit and fitted again, for at most `max_iter` clippings.
  *
- *   original (Lieber & Mahadevan-Jansen 2003; R baseline::modpolyfit):
- *       y_{k+1} = min(y0, fit(y_k)); stop when
- *       sum_i |y_{k+1,i} - y_{k,i}| / |y_{k,i}| < tol (0/0 terms skipped, as
- *       na.rm = TRUE) and return fit(y_k), or after max_iter clippings.
- *   previous (Gan, Ruan & Mo 2006; pybaselines modpoly default):
- *       y_{k+1} = min(y_k, fit(y_k)); stop when the relative L2 change of the
- *       fitted baseline is below tol and return the newest fit, or after
- *       max_iter clippings.
+ * Clipping rule (`use_original`):
+ *   original — s_k = min(p_k, y0): fit points above the input spectrum are
+ *              "reassigned to the original intensity" (Lieber and
+ *              Mahadevan-Jansen 2003, p. 1364);
+ *   previous — y_k = min(y_{k-1}, b_k) (Gan, Ruan and Mo 2006, Step 3).
+ *
+ * Stop rule (`stop_rule`):
+ *   PAPER           — original: stop when no fit point lies above y0, or
+ *                     when the number of such points equals that of the
+ *                     previous iteration (the paper's "standard root test"
+ *                     on the integer sequence of count changes d_k: d_k^(1/k)
+ *                     < 1 holds only for d_k = 0); `tol` is not used.
+ *                     previous: rho_k = ||b_k - b_{k-1}|| / ||b_{k-1}|| < tol
+ *                     with b_0 = y0 (Gan et al. Eq. 6).
+ *   SPECTRUM_CHANGE — sum_i |s_{k+1,i} - s_{k,i}| / |s_{k,i}| < tol (0/0
+ *                     terms skipped) and the fit of s_k is returned
+ *                     (R baseline::modpolyfit).
+ *   BASELINE_CHANGE — ||b_k - b_{k-1}|| / ||b_{k-1}|| < tol, with b_1 the
+ *                     first fit (pybaselines modpoly).
  *
  * Output: y0 - z. The positions are mapped to [-1, 1] before the Vandermonde
  * QR (the fit itself does not depend on the mapping; it keeps the basis well
@@ -34,13 +45,17 @@ struct n4m_pp_modpoly_state_t {
     int32_t max_iter;
     double  tol;
     int32_t use_original;
+    int32_t stop_rule;
 };
 
 n4m_pp_modpoly_state_t* n4m_pp_modpoly_state_new_v2(int32_t polyorder,
                                                      int32_t max_iter,
                                                      double tol,
-                                                     int32_t use_original) {
-    if (polyorder < 0 || max_iter < 0 || !(tol >= 0.0)) {
+                                                     int32_t use_original,
+                                                     int32_t stop_rule) {
+    if (polyorder < 0 || max_iter < 0 || !(tol >= 0.0) ||
+        stop_rule < N4M_PP_MODPOLY_STOP_PAPER ||
+        stop_rule > N4M_PP_MODPOLY_STOP_BASELINE_CHANGE) {
         return NULL;
     }
     n4m_pp_modpoly_state_t* s =
@@ -50,13 +65,15 @@ n4m_pp_modpoly_state_t* n4m_pp_modpoly_state_new_v2(int32_t polyorder,
     s->max_iter     = max_iter;
     s->tol          = tol;
     s->use_original = use_original != 0;
+    s->stop_rule    = stop_rule;
     return s;
 }
 
 n4m_pp_modpoly_state_t* n4m_pp_modpoly_state_new(int32_t polyorder,
                                                    int32_t max_iter,
                                                    double tol) {
-    return n4m_pp_modpoly_state_new_v2(polyorder, max_iter, tol, 0);
+    return n4m_pp_modpoly_state_new_v2(polyorder, max_iter, tol, 0,
+                                       N4M_PP_MODPOLY_STOP_BASELINE_CHANGE);
 }
 
 void n4m_pp_modpoly_state_free(n4m_pp_modpoly_state_t* state) {
@@ -79,6 +96,24 @@ static n4m_status_t fit_baseline(const double* V, const double* V_qr,
         z[i] = s;
     }
     return N4M_OK;
+}
+
+/* ||a - b|| / ||b|| (Euclidean norms). */
+static double relative_change(const double* a, const double* b, int64_t n) {
+    double num = 0.0, den = 0.0;
+    for (int64_t i = 0; i < n; ++i) {
+        const double d = a[i] - b[i];
+        num += d * d;
+        den += b[i] * b[i];
+    }
+    return sqrt(num) / fmax(sqrt(den), DBL_MIN);
+}
+
+/* Number of fit points above the input spectrum (points to reassign). */
+static int64_t count_above(const double* z, const double* y0, int64_t n) {
+    int64_t c = 0;
+    for (int64_t i = 0; i < n; ++i) c += z[i] > y0[i];
+    return c;
 }
 
 n4m_status_t n4m_pp_modpoly_state_apply(const n4m_pp_modpoly_state_t* state,
@@ -127,38 +162,43 @@ n4m_status_t n4m_pp_modpoly_state_apply(const n4m_pp_modpoly_state_t* state,
 
     for (int64_t r = 0; r < rows; ++r) {
         const double* y0 = X + (size_t)r * (size_t)cols;
+        const int lieber = state->use_original && state->stop_rule == N4M_PP_MODPOLY_STOP_PAPER;
         memcpy(y, y0, (size_t)cols * sizeof(double));
         st = fit_baseline(V, V_qr, tau, cols, p, y, work, coefs, z);
         if (st != N4M_OK) goto done;
-        for (int32_t it = 0; it < state->max_iter; ++it) {
-            if (state->use_original) {
-                /* baseline::modpolyfit: clip the original row, test the
-                 * modified spectrum, return the fit of the previous one. */
+        int64_t count_prev = 0;
+        int converged = 0;
+        if (lieber) {
+            count_prev = count_above(z, y0, cols);
+            converged = count_prev == 0;
+        } else if (state->stop_rule == N4M_PP_MODPOLY_STOP_PAPER) {
+            /* Gan et al.: b_0 = y0, so the first fit is tested against y0. */
+            converged = relative_change(z, y0, cols) < state->tol;
+        }
+        for (int32_t it = 0; it < state->max_iter && !converged; ++it) {
+            const double* ref = state->use_original ? y0 : y;
+            for (int64_t i = 0; i < cols; ++i) y_new[i] = z[i] < ref[i] ? z[i] : ref[i];
+            if (state->stop_rule == N4M_PP_MODPOLY_STOP_SPECTRUM_CHANGE) {
+                /* baseline::modpolyfit: test the clipped spectrum, return the
+                 * fit of the previous one. */
                 double crit = 0.0;
                 for (int64_t i = 0; i < cols; ++i) {
-                    y_new[i] = z[i] < y0[i] ? z[i] : y0[i];
                     const double term = fabs((y_new[i] - y[i]) / y[i]);
                     if (!isnan(term)) crit += term;
                 }
                 if (crit < state->tol) break;
-                double* t = y; y = y_new; y_new = t;
-                st = fit_baseline(V, V_qr, tau, cols, p, y, work, coefs, z);
-                if (st != N4M_OK) goto done;
-            } else {
-                for (int64_t i = 0; i < cols; ++i) {
-                    if (z[i] < y[i]) y[i] = z[i];
-                }
-                st = fit_baseline(V, V_qr, tau, cols, p, y, work, coefs, z_new);
-                if (st != N4M_OK) goto done;
-                double num = 0.0, den = 0.0;
-                for (int64_t i = 0; i < cols; ++i) {
-                    const double d = z_new[i] - z[i];
-                    num += d * d;
-                    den += z[i] * z[i];
-                }
-                double* t = z; z = z_new; z_new = t;
-                if (sqrt(num) / fmax(sqrt(den), DBL_MIN) < state->tol) break;
             }
+            double* t = y; y = y_new; y_new = t;
+            st = fit_baseline(V, V_qr, tau, cols, p, y, work, coefs, z_new);
+            if (st != N4M_OK) goto done;
+            if (lieber) {
+                const int64_t count = count_above(z_new, y0, cols);
+                converged = count == 0 || count == count_prev;
+                count_prev = count;
+            } else if (state->stop_rule != N4M_PP_MODPOLY_STOP_SPECTRUM_CHANGE) {
+                converged = relative_change(z_new, z, cols) < state->tol;
+            }
+            t = z; z = z_new; z_new = t;
         }
         double* orow = out + (size_t)r * (size_t)cols;
         for (int64_t i = 0; i < cols; ++i) orow[i] = y0[i] - z[i];

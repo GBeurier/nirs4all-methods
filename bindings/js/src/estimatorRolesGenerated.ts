@@ -5007,8 +5007,12 @@ export interface IModPolyParams {
     polyorder?: number;
     /** Default 250. */
     max_iter?: number;
-    /** Default 0.001. */
+    /** Default 0.05. */
     tol?: number;
+    /** Default true. */
+    mask_initial_peaks?: boolean;
+    /** Default "retained". */
+    deviation_points?: "retained" | "all";
 }
 
 /** Native `preprocessing.baselines.imodpoly` (transformer). */
@@ -5018,6 +5022,8 @@ export class IModPoly extends NativeEstimator implements Transformer {
         polyorder: "int",
         max_iter: "int",
         tol: "double",
+        mask_initial_peaks: "bool",
+        deviation_points: "enum",
     } as const;
 
     constructor(params: IModPolyParams = {}) {
@@ -5041,6 +5047,8 @@ export interface ModPolyParams {
     tol?: number;
     /** Default "original". */
     reference_spectrum?: "original" | "previous";
+    /** Default "paper". */
+    stop_rule?: "paper" | "spectrum_change" | "baseline_change";
 }
 
 /** Native `preprocessing.baselines.modpoly` (transformer). */
@@ -5051,6 +5059,7 @@ export class ModPoly extends NativeEstimator implements Transformer {
         max_iter: "int",
         tol: "double",
         reference_spectrum: "enum",
+        stop_rule: "enum",
     } as const;
 
     constructor(params: ModPolyParams = {}) {
@@ -7047,17 +7056,19 @@ NativeMethod.register("selection.ipw", IPW);
 
 /** Parameters of IRF; unset values take the native defaults. */
 export interface IRFParams {
-    /** Default 10. */
+    /** Required. */
+    top_k?: number;
+    /** Default 2. */
     n_components?: number;
-    /** Default "center". */
-    pretreatment?: "center" | "autoscaling";
-    /** Default 1000. */
+    /** Default 100. */
     n_iterations?: number;
-    /** Default 10. */
+    /** Default 5. */
     window_size?: number;
-    /** Default 20. */
+    /** Default 5. */
     initial_intervals?: number;
-    /** Default 0. */
+    /** Default 3. */
+    cv?: number;
+    /** Optional: unset by default. */
     seed?: number;
 }
 
@@ -7065,11 +7076,12 @@ export interface IRFParams {
 export class IRF extends NativeEstimator implements Selector {
     readonly methodId = "selection.irf";
     readonly paramTypes = {
+        top_k: "int",
         n_components: "int",
-        pretreatment: "enum",
         n_iterations: "int",
         window_size: "int",
         initial_intervals: "int",
+        cv: "int",
         seed: "int",
     } as const;
 
@@ -7090,13 +7102,13 @@ NativeMethod.register("selection.irf", IRF);
 
 /** Parameters of IRIV; unset values take the native defaults. */
 export interface IRIVParams {
-    /** Default 10. */
+    /** Default 2. */
     n_components?: number;
     /** Default 5. */
-    n_folds?: number;
-    /** Default "center". */
-    pretreatment?: "center" | "autoscaling";
-    /** Default 0. */
+    max_rounds?: number;
+    /** Default 5. */
+    cv?: number;
+    /** Optional: unset by default. */
     seed?: number;
 }
 
@@ -7105,8 +7117,8 @@ export class IRIV extends NativeEstimator implements Selector {
     readonly methodId = "selection.iriv";
     readonly paramTypes = {
         n_components: "int",
-        n_folds: "int",
-        pretreatment: "enum",
+        max_rounds: "int",
+        cv: "int",
         seed: "int",
     } as const;
 
@@ -7515,14 +7527,8 @@ export interface StabilityParams {
     top_k?: number;
     /** Default 2. */
     n_components?: number;
-    /** Default "center". */
-    pretreatment?: "center" | "autoscaling";
-    /** Default 1000. */
-    n_runs?: number;
-    /** Default 0.75. */
-    ratio?: number;
-    /** Default 0. */
-    seed?: number;
+    /** Default 3. */
+    cv?: number;
 }
 
 /** Native `selection.stability` (selector). */
@@ -7531,10 +7537,7 @@ export class Stability extends NativeEstimator implements Selector {
     readonly paramTypes = {
         top_k: "int",
         n_components: "int",
-        pretreatment: "enum",
-        n_runs: "int",
-        ratio: "double",
-        seed: "int",
+        cv: "int",
     } as const;
 
     constructor(params: StabilityParams = {}) {

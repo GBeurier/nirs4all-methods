@@ -164,59 +164,36 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
   `_v2` symbols with an optional validation set (ABI 2.29); the 2.28 symbols
   refuse. R plsVarSel `spa_pls` (sub-window permutation analysis) and Python
   auswahl `SPA`/`VIP_SPA` are known-divergence secondaries.
-- `selection.irf` follows libPLS 1.95 `irf.m` (Yun et al. 2013, the authors'
-  code) and is exact against it under GNU Octave on all 70 lane cases, with
-  the recorded `randperm`, `randn` and `rand` draws injected (RMSECV traces
-  within 6.2e-16). Proposals are scored by the 10-fold libPLS `plscv` minimum
-  RMSECV over 1 to `n_components` components, and the selection is the union
-  of the leading ranked windows with the lowest RMSECV, instead of a fixed
-  component count, a three-fold plan and the union of `top_k` windows.
-  `top_k` is removed and `pretreatment` added; the defaults become those of
-  `irf.m` (10 components, windows of 10, 20 initial windows, 1000
-  iterations). It takes a `seed` or recorded `draws`. Its C entry point is
-  `n4m_feature_selection_irf_select_v2` (ABI 2.29) and the 2.28 symbol
-  refuses. The former R `pls::simpls.fit` primary and Python auswahl
-  `IntervalRandomFrog` become known-divergence secondaries.
-- `selection.stability` implements MC-UVE (Cai et al. 2008) as libPLS 1.95
-  `mcuvepls`: `n_runs` random calibration subsets of floor(m * `ratio`) rows,
-  PLS coefficients on the centred or autoscaled data, and the reliability
-  index mean/sd; the `top_k` variables of largest |index| are selected, since
-  no package implements the paper's cutoff. It is exact against `mcuvepls`
-  under GNU Octave with its recorded draws on 2 cells (max 2.8e-14). The
-  former rule (mean/sd over the validation plan's folds, several responses)
-  followed neither the paper nor a package. The role takes `top_k`,
-  `pretreatment`, `n_runs`, `ratio` and `seed` or `draws` instead of
-  `fold_ids`; the C entry point is `n4m_feature_selection_stability_select_v2`
-  (ABI 2.29), the 2.28 symbol refuses, and N4ME stability states written
-  before 2.29 are refused. `selection.randomization` now cites Phipson and
-  Smyth (2010) for its permutation p-value: Westad and Martens (2000)
-  describes jack-knife tests, a different method; its numerics are unchanged.
-- `selection.iriv` follows the authors' libPLS 1.95 `iriv.m` (Yun et al.
-  2014) and is exact against it under GNU Octave with its recorded draws on 3
-  cells (max 3.3e-16): the component count is the plscv RMSECV minimum up to
-  `n_components`, binary matrices are redrawn without a bound until every row
-  keeps two variables, the Mann-Whitney P is Octave's `ranksum` plus 1 when
-  the variable lowers the mean RMSECV, rounds repeat until none is removed,
-  and a backward elimination follows. The former rule (fixed components,
-  `max_rounds`, at most eight redraws, no backward elimination) was not the
-  published algorithm. The role takes `n_folds`, `pretreatment` and `seed` or
-  `draws` instead of `max_rounds` and `fold_ids`, and refuses a round with
-  fewer than five retained variables, which `iriv.m` cannot draw. The C entry
-  point is `n4m_feature_selection_iriv_select_v2` (ABI 2.29) and the 2.28
-  symbol refuses.
 
 ### Fixed
 
-- ModPoly (`preprocessing.baselines.modpoly`): the generic role gains
-  `reference_spectrum` (`original` | `previous`) through the new
-  `n4m_transform_modpoly_create_v2`. The default `original` clips every
-  iteration against the original spectrum (Lieber and Mahadevan-Jansen 2003)
-  and stops like R `baseline::modpolyfit`, which it now matches within
-  5.5e-13 on 12 cells; `previous` is the former behaviour, the rule that
-  pybaselines attributes to Gan, Ruan and Mo (2006) and uses by default. The
-  default output therefore changes (0.016 to 0.41 on the campaign
-  scenarios). The ABI 1.0 symbol keeps the previous-spectrum rule; N4ME
-  ModPoly states written before 2.29 are refused.
+- ModPoly (`preprocessing.baselines.modpoly`): the defaults now follow the
+  papers, through the new `n4m_transform_modpoly_create_v2` and the role
+  parameters `reference_spectrum` (`original` | `previous`) and `stop_rule`
+  (`paper` | `spectrum_change` | `baseline_change`). The default `original`
+  clips against the original spectrum and stops when no fit point lies above
+  it or their number no longer changes (Lieber and Mahadevan-Jansen 2003);
+  `previous` clips against the previous iterate and stops at a relative
+  baseline change below `tol` from b_0 = the input spectrum (Gan, Ruan and Mo
+  2006). The compatibility options reproduce R `baseline::modpolyfit`
+  (`original` with `spectrum_change`, within 5.5e-13 on 12 cells) and
+  pybaselines `modpoly` (`baseline_change`, with `use_original` true or
+  false); the packages' divergences from the papers are listed in
+  `parity/discrepancy_register.json`. The default output changes (up to 0.023
+  on pls-reflectance-wide-v1). The ABI 1.0 symbol keeps the former
+  previous-spectrum rule with the pybaselines stop; N4ME ModPoly states
+  written before 2.29 are refused.
+- IModPoly (`preprocessing.baselines.imodpoly`): the defaults now follow Zhao,
+  Lui, McLean and Zeng (2007), through the new
+  `n4m_transform_imodpoly_create_v2`: the points above the first fit plus
+  one residual standard deviation are removed from every following fit
+  (`mask_initial_peaks`, default true), the deviation is taken over the
+  retained points (`deviation_points`, default `retained`) and `tol`
+  defaults to the paper's 0.05. `deviation_points = all` with `tol = 1e-3`
+  reproduces pybaselines `imodpoly` (within 1.2e-14, with and without peak
+  removal). The default output changes (up to 0.010 on
+  pls-reflectance-wide-v1). The ABI 1.0 symbol keeps the former rule without
+  peak removal; N4ME IModPoly states written before 2.29 are refused.
 - Group-sparse PLS (`models.sparse.group_sparse_pls`) and its direct bindings
   fit the gPLS of Liquet et al. (2016) through
   `n4m_estimators_group_sparse_pls_fit_v2`. The fit selects groups inside each

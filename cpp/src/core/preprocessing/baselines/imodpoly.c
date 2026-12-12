@@ -1,28 +1,25 @@
 /* SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later */
 /*
- * IModPoly — Gan, Ruan, Mo 2006 improved modified polynomial baseline.
+ * IModPoly — improved modified polynomial baseline (Zhao, Lui, McLean and
+ * Zeng 2007, Appl. Spectrosc. 61(11), 1225-1232, Fig. 2 and Eqs. 1-3).
  *
- * Internal parity fixture: parity/python_generator/src/n4m_parity_pybaselines_ref/imodpoly.py
+ * For each row O_0 of length n:
  *
- * For each row y of length n:
+ *   P_1 := polyfit(O_0); DEV_1 := std(O_0 - P_1, ddof=0)
+ *   if mask_initial_peaks: points with O_0 > P_1 + DEV_1 are removed from
+ *       every following fit ("peak removal is limited to the first
+ *       iteration only")
+ *   for i = 2 .. max_iter + 1:
+ *       O_{i-1} := min(O_{i-2}, P_{i-1} + DEV_{i-1})
+ *       P_i := polyfit(O_{i-1}) on the retained points
+ *       DEV_i := std(O_{i-1} - P_i, ddof=0) over the retained points
+ *                (deviation_points = retained, the paper) or over all points
+ *                (deviation_points = all, pybaselines imodpoly)
+ *       stop when |DEV_i - DEV_{i-1}| / DEV_i < tol (the paper uses 0.05)
+ *   out := O_0 - P_final, the polynomial evaluated on every position.
  *
- *   z := polyfit(positions, y, polyorder)
- *   devr := std(y - z, ddof=0)
- *   for iter in 0..max_iter:
- *       threshold := z + devr
- *       y := where(y > threshold, threshold, y)
- *       z := polyfit(positions, y, polyorder)
- *       devr_new := std(y - z, ddof=0)
- *       conv := |devr_new - devr| / max(devr_new, DBL_MIN)
- *       if conv < tol: break
- *       devr := devr_new
- *   out := original_y - z
- *
- * Differences vs ModPoly: peak-clipping uses (z + devr) not z; convergence
- * test is on devr rather than baseline L2. This matches the IModPoly
- * algorithm and the pybaselines implementation (which uses num_std=1.0 by
- * default). The mask_initial_peaks pre-step is disabled (matches num_std=1
- * default behaviour for clean spectra and keeps the parity surface compact).
+ * Without the peak removal both deviation domains coincide. The positions
+ * are mapped to [-1, 1] before the Vandermonde QR.
  */
 
 #include "imodpoly.h"
@@ -38,40 +35,77 @@ struct n4m_pp_imodpoly_state_t {
     int32_t polyorder;
     int32_t max_iter;
     double  tol;
+    int32_t mask_initial_peaks;
+    int32_t deviation_all;
 };
 
-n4m_pp_imodpoly_state_t* n4m_pp_imodpoly_state_new(int32_t polyorder,
-                                                     int32_t max_iter,
-                                                     double tol) {
+n4m_pp_imodpoly_state_t* n4m_pp_imodpoly_state_new_v2(int32_t polyorder,
+                                                       int32_t max_iter,
+                                                       double tol,
+                                                       int32_t mask_initial_peaks,
+                                                       int32_t deviation_all) {
     if (polyorder < 0 || max_iter < 0 || !(tol >= 0.0)) {
         return NULL;
     }
     n4m_pp_imodpoly_state_t* s =
         (n4m_pp_imodpoly_state_t*)malloc(sizeof(*s));
     if (s == NULL) return NULL;
-    s->polyorder = polyorder;
-    s->max_iter  = max_iter;
-    s->tol       = tol;
+    s->polyorder          = polyorder;
+    s->max_iter           = max_iter;
+    s->tol                = tol;
+    s->mask_initial_peaks = mask_initial_peaks != 0;
+    s->deviation_all      = deviation_all != 0;
     return s;
+}
+
+n4m_pp_imodpoly_state_t* n4m_pp_imodpoly_state_new(int32_t polyorder,
+                                                     int32_t max_iter,
+                                                     double tol) {
+    return n4m_pp_imodpoly_state_new_v2(polyorder, max_iter, tol, 0, 1);
 }
 
 void n4m_pp_imodpoly_state_free(n4m_pp_imodpoly_state_t* state) {
     free(state);
 }
 
-/* Compute std(y - z, ddof=0) without an extra buffer. */
-static double residual_std_pop(const double* y, const double* z, int64_t n) {
+/* std(y - z, ddof=0) over the points with keep[i] != 0 (all when keep is NULL). */
+static double residual_std_pop(const double* y, const double* z,
+                               const unsigned char* keep, int64_t n) {
     double mean = 0.0;
+    int64_t m = 0;
     for (int64_t i = 0; i < n; ++i) {
+        if (keep && !keep[i]) continue;
         mean += y[i] - z[i];
+        ++m;
     }
-    mean /= (double)n;
+    mean /= (double)m;
     double ss = 0.0;
     for (int64_t i = 0; i < n; ++i) {
+        if (keep && !keep[i]) continue;
         const double d = (y[i] - z[i]) - mean;
         ss += d * d;
     }
-    return sqrt(ss / (double)n);
+    return sqrt(ss / (double)m);
+}
+
+/* Least-squares fit of y on the m rows of Vm (factored in Vm_qr; `rows`
+ * lists them, NULL for all), evaluated on every position into z. */
+static n4m_status_t fit_baseline(const double* V, const double* Vm_qr,
+                                 const double* tau, const int64_t* rows,
+                                 int64_t m, int64_t n, int64_t p,
+                                 const double* y, double* work, double* coefs,
+                                 double* z) {
+    for (int64_t i = 0; i < m; ++i) work[i] = y[rows ? rows[i] : i];
+    n4m_status_t st = n4m_apply_qt(Vm_qr, m, p, tau, work);
+    if (st != N4M_OK) return st;
+    st = n4m_back_solve_R(Vm_qr, m, p, work, coefs);
+    if (st != N4M_OK) return st;
+    for (int64_t i = 0; i < n; ++i) {
+        double s = 0.0;
+        for (int64_t j = 0; j < p; ++j) s += V[(size_t)i * (size_t)p + (size_t)j] * coefs[j];
+        z[i] = s;
+    }
+    return N4M_OK;
 }
 
 n4m_status_t n4m_pp_imodpoly_state_apply(const n4m_pp_imodpoly_state_t* state,
@@ -87,98 +121,95 @@ n4m_status_t n4m_pp_imodpoly_state_apply(const n4m_pp_imodpoly_state_t* state,
     if (rows == 0 || cols == 0) {
         return N4M_OK;
     }
-    const int32_t deg = state->polyorder;
-    const int64_t p   = (int64_t)(deg + 1);
+    const int64_t p = (int64_t)state->polyorder + 1;
     if (cols < p) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
-
-    double* V_orig = (double*)malloc((size_t)cols * (size_t)p * sizeof(double));
-    double* V_qr   = (double*)malloc((size_t)cols * (size_t)p * sizeof(double));
+    const size_t vn = (size_t)cols * (size_t)p;
+    double* V      = (double*)malloc(vn * sizeof(double));
+    double* V_qr   = (double*)malloc(vn * sizeof(double));
+    double* Vm_qr  = (double*)malloc(vn * sizeof(double));
     double* tau    = (double*)malloc((size_t)p * sizeof(double));
-    double* qt_y   = (double*)malloc((size_t)cols * sizeof(double));
+    double* tau_m  = (double*)malloc((size_t)p * sizeof(double));
+    double* work   = (double*)malloc((size_t)cols * sizeof(double));
     double* coefs  = (double*)malloc((size_t)p * sizeof(double));
-    double* y_buf  = (double*)malloc((size_t)cols * sizeof(double));
+    double* y      = (double*)malloc((size_t)cols * sizeof(double));
     double* z      = (double*)malloc((size_t)cols * sizeof(double));
-    if (!V_orig || !V_qr || !tau || !qt_y || !coefs || !y_buf || !z) {
-        free(V_orig); free(V_qr); free(tau); free(qt_y); free(coefs);
-        free(y_buf); free(z);
-        return N4M_ERR_OUT_OF_MEMORY;
+    int64_t* kept  = (int64_t*)malloc((size_t)cols * sizeof(int64_t));
+    unsigned char* keep = (unsigned char*)malloc((size_t)cols);
+    n4m_status_t st = N4M_OK;
+    if (!V || !V_qr || !Vm_qr || !tau || !tau_m || !work || !coefs || !y || !z ||
+        !kept || !keep) {
+        st = N4M_ERR_OUT_OF_MEMORY;
+        goto done;
     }
     for (int64_t i = 0; i < cols; ++i) {
-        const double xi = (double)i;
+        const double xi = cols > 1 ? -1.0 + 2.0 * (double)i / (double)(cols - 1) : 0.0;
         double power = 1.0;
-        for (int32_t j = (int32_t)p - 1; j >= 0; --j) {
-            V_orig[(size_t)i * (size_t)p + (size_t)j] = power;
+        for (int64_t j = 0; j < p; ++j) {
+            V[(size_t)i * (size_t)p + (size_t)j] = power;
             power *= xi;
         }
     }
-    memcpy(V_qr, V_orig, (size_t)cols * (size_t)p * sizeof(double));
-    const n4m_status_t qrst = n4m_householder_qr(V_qr, cols, p, tau);
-    if (qrst != N4M_OK) {
-        free(V_orig); free(V_qr); free(tau); free(qt_y); free(coefs);
-        free(y_buf); free(z);
-        return qrst;
-    }
+    memcpy(V_qr, V, vn * sizeof(double));
+    st = n4m_householder_qr(V_qr, cols, p, tau);
+    if (st != N4M_OK) goto done;
 
     for (int64_t r = 0; r < rows; ++r) {
         const double* y0 = X + (size_t)r * (size_t)cols;
-        memcpy(y_buf, y0, (size_t)cols * sizeof(double));
+        memcpy(y, y0, (size_t)cols * sizeof(double));
+        st = fit_baseline(V, V_qr, tau, NULL, cols, cols, p, y, work, coefs, z);
+        if (st != N4M_OK) goto done;
+        double dev = residual_std_pop(y, z, NULL, cols);
 
-        /* Initial baseline + residual stdev. */
-        memcpy(qt_y, y_buf, (size_t)cols * sizeof(double));
-        n4m_status_t st = n4m_apply_qt(V_qr, cols, p, tau, qt_y);
-        if (st != N4M_OK) { goto fail; }
-        st = n4m_back_solve_R(V_qr, cols, p, qt_y, coefs);
-        if (st != N4M_OK) { goto fail; }
-        for (int64_t i = 0; i < cols; ++i) {
-            double bval = 0.0;
-            for (int32_t j = 0; j < (int32_t)p; ++j) {
-                bval += coefs[j] * V_orig[(size_t)i * (size_t)p + (size_t)j];
+        /* Peak removal (first iteration only). */
+        const double* fit_qr = V_qr;
+        const double* fit_tau = tau;
+        const int64_t* fit_rows = NULL;
+        int64_t m = cols;
+        if (state->mask_initial_peaks) {
+            m = 0;
+            for (int64_t i = 0; i < cols; ++i) {
+                keep[i] = !(y0[i] > z[i] + dev);
+                if (keep[i]) kept[m++] = i;
             }
-            z[i] = bval;
+            if (m < cols) {
+                if (m < p) {
+                    st = N4M_ERR_NUMERICAL_FAILURE;
+                    goto done;
+                }
+                for (int64_t i = 0; i < m; ++i) {
+                    memcpy(Vm_qr + (size_t)i * (size_t)p, V + (size_t)kept[i] * (size_t)p,
+                           (size_t)p * sizeof(double));
+                }
+                st = n4m_householder_qr(Vm_qr, m, p, tau_m);
+                if (st != N4M_OK) goto done;
+                fit_qr = Vm_qr;
+                fit_tau = tau_m;
+                fit_rows = kept;
+            }
         }
-        double devr = residual_std_pop(y_buf, z, cols);
+        const unsigned char* dev_points =
+            (fit_rows != NULL && !state->deviation_all) ? keep : NULL;
 
         for (int32_t it = 0; it < state->max_iter; ++it) {
-            /* Clip y[i] := min(y[i], z[i] + devr). */
             for (int64_t i = 0; i < cols; ++i) {
-                const double thresh = z[i] + devr;
-                if (y_buf[i] > thresh) y_buf[i] = thresh;
+                const double thresh = z[i] + dev;
+                if (y[i] > thresh) y[i] = thresh;
             }
-            memcpy(qt_y, y_buf, (size_t)cols * sizeof(double));
-            st = n4m_apply_qt(V_qr, cols, p, tau, qt_y);
-            if (st != N4M_OK) { goto fail; }
-            st = n4m_back_solve_R(V_qr, cols, p, qt_y, coefs);
-            if (st != N4M_OK) { goto fail; }
-            for (int64_t i = 0; i < cols; ++i) {
-                double bval = 0.0;
-                for (int32_t j = 0; j < (int32_t)p; ++j) {
-                    bval += coefs[j] * V_orig[(size_t)i * (size_t)p + (size_t)j];
-                }
-                z[i] = bval;
-            }
-            const double devr_new = residual_std_pop(y_buf, z, cols);
-            const double denom = (devr_new > DBL_MIN) ? devr_new : DBL_MIN;
-            const double conv = fabs(devr_new - devr) / denom;
-            devr = devr_new;
-            if (conv < state->tol) {
-                break;
-            }
+            st = fit_baseline(V, fit_qr, fit_tau, fit_rows, m, cols, p, y, work, coefs, z);
+            if (st != N4M_OK) goto done;
+            const double dev_new = residual_std_pop(y, z, dev_points, cols);
+            const double conv = fabs(dev_new - dev) / fmax(dev_new, DBL_MIN);
+            dev = dev_new;
+            if (conv < state->tol) break;
         }
 
         double* orow = out + (size_t)r * (size_t)cols;
-        for (int64_t i = 0; i < cols; ++i) {
-            orow[i] = y0[i] - z[i];
-        }
-        continue;
-    fail:
-        free(V_orig); free(V_qr); free(tau); free(qt_y); free(coefs);
-        free(y_buf); free(z);
-        return st;
+        for (int64_t i = 0; i < cols; ++i) orow[i] = y0[i] - z[i];
     }
-
-    free(V_orig); free(V_qr); free(tau); free(qt_y); free(coefs);
-    free(y_buf); free(z);
-    return N4M_OK;
+done:
+    free(V); free(V_qr); free(Vm_qr); free(tau); free(tau_m); free(work);
+    free(coefs); free(y); free(z); free(kept); free(keep);
+    return st;
 }

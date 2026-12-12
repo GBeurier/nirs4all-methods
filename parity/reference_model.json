@@ -2329,7 +2329,7 @@
     "implementation": "pybaselines.Baseline.imodpoly",
     "basis": "established-package",
     "draws": "deterministic",
-    "provenance": "Python pybaselines 1.2.1 (D. Erb), Baseline.imodpoly: Zhao, Lui, McLean and Zeng 2007 improved ModPoly with a residual-standard-deviation threshold (num_std 1.0, mask_initial_peaks False); polyorder, max_iter and tol map one-to-one. Measured at order 2, 250 iterations, tol 1e-3: max abs difference 3.6e-15, 3.8e-15 and 5.1e-15 on the three campaign scenarios (within the budget). R baseline has no IModPoly."
+    "provenance": "Python pybaselines 1.2.1 (D. Erb) Baseline.imodpoly (num_std 1.0), which cites Zhao, Lui, McLean and Zeng 2007, compared through the native compatibility options deviation_points = all and tol 1e-3: pybaselines takes the residual standard deviation over every point (the removed peak points included) and stops at 1e-3, where the paper uses the retained points and 5 % (the native defaults; parity/discrepancy_register.json). Order 2, 250 iterations, mask_initial_peaks False and True, on the three campaign scenarios: 6 cells within atol 1e-12 + rtol 1e-10, max abs 1.2e-14. R baseline has no IModPoly."
    },
    "secondaries": []
   },
@@ -2341,7 +2341,7 @@
     "implementation": "baseline::baseline(method = 'modpolyfit')",
     "basis": "established-package",
     "draws": "deterministic",
-    "provenance": "R baseline 1.3-7 (Liland and Mevik) modpolyfit, the original-spectrum clipping rule that the pybaselines documentation attributes to Lieber and Mahadevan-Jansen 2003, against the default reference_spectrum = original with degree = polyorder, tol and rep = max_iter; the native also stops on the summed relative change of the clipped spectrum and returns the fit of the previous iterate. Order 2 (250 iterations), 4 and 5 (100 iterations) at tol 1e-3 and order 2 at a fixed 30 iterations on the three campaign scenarios: 12 cells within atol 1e-12 + rtol 1e-10, max abs 5.5e-13 (worst budget ratio 0.15); order 6 at tol 1e-6: 2.7e-12 (ratio 0.82)."
+    "provenance": "R baseline 1.3-7 (Liland and Mevik) modpolyfit, compared through the native compatibility options reference_spectrum = original and stop_rule = spectrum_change: it clips against the original spectrum like Lieber and Mahadevan-Jansen 2003, whom it cites, but stops on the summed relative change of the clipped spectrum (tol, rep) instead of the paper's rule (no point left to reassign, or a converged number of reassigned points), which is the native default stop_rule = paper (parity/discrepancy_register.json). degree = polyorder, rep = max_iter. Order 2 (250 iterations), 4 and 5 (100 iterations) at tol 1e-3 and order 2 at a fixed 30 iterations on the three campaign scenarios: 12 cells within atol 1e-12 + rtol 1e-10, max abs 5.5e-13 (worst budget ratio 0.15); order 6 at tol 1e-6: 2.7e-12 (ratio 0.82)."
    },
    "secondaries": [
     {
@@ -2350,10 +2350,9 @@
      "implementation": "pybaselines.Baseline.modpoly(use_original=True)",
      "match": [],
      "evidence": "registry",
-     "status": "equivalent-on-domain",
+     "status": "equivalent",
      "draws": "deterministic",
-     "domain": "A fixed iteration count (tol = 0): within 2.5e-14 on the three scenarios. It clips against the original spectrum like the native but stops on the relative change of the baseline, so at tol 1e-3 it stops at another iteration (0.012 to 0.093 apart).",
-     "note": "pybaselines 1.2.1 (D. Erb), mask_initial_peaks=False. Measured by benchmarks/cross_binding/published_references (atol 1e-12, rtol 1e-10)."
+     "note": "pybaselines 1.2.1 (D. Erb), mask_initial_peaks=False, against the native reference_spectrum = original with stop_rule = baseline_change (its stop on the relative change of the baseline): within atol 1e-12 + rtol 1e-10 on the three scenarios (order 2, 250 iterations, tol 1e-3: max 4.9e-14; order 5: 8.0e-13). Measured by benchmarks/cross_binding/published_references."
     },
     {
      "id": "python-pybaselines-baseline-modpoly",
@@ -2363,8 +2362,8 @@
      "evidence": "registry",
      "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "domain": "reference_spectrum = previous, polynomial orders up to 5: within the budget (max abs 7.9e-13 at order 5). At order 6 and tol 1e-6 the Vandermonde conditioning reaches 1.9 times the budget (3.8e-12).",
-     "note": "Former primary. pybaselines 1.2.1 (D. Erb) with its default use_original=False, the previous-spectrum rule that its documentation attributes to Gan, Ruan and Mo 2006, mask_initial_peaks=False. Measured by benchmarks/cross_binding/published_references (atol 1e-12, rtol 1e-10)."
+     "domain": "Polynomial orders up to 5: within the budget (max abs 7.9e-13 at order 5). At order 6 and tol 1e-6 the Vandermonde conditioning reaches 1.9 times the budget (3.8e-12).",
+     "note": "pybaselines 1.2.1 (D. Erb) with its default use_original=False (the rule of Gan, Ruan and Mo 2006), mask_initial_peaks=False, against the native reference_spectrum = previous with stop_rule = baseline_change. Measured by benchmarks/cross_binding/published_references (atol 1e-12, rtol 1e-10)."
     }
    ]
   },
@@ -3358,12 +3357,11 @@
   "selection.irf": {
    "stochastic": true,
    "primary": {
-    "id": "gnu-octave-libpls-1-95-irf",
-    "language": "GNU Octave",
-    "implementation": "libPLS 1.95 irf",
-    "basis": "authors-code",
-    "draws": "injection-required",
-    "provenance": "libPLS 1.95 irf.m (Y.-H. Yun, first author of Yun et al. 2013), GNU Octave 10.3; randperm/randn/rand recorded"
+    "id": "r-pls-simpls-fit-irfpathplsreference",
+    "language": "R",
+    "implementation": "pls::simpls.fit (_IrfPathPlsReference)",
+    "basis": "composed-primitives",
+    "draws": "injection-required"
    },
    "secondaries": [
     {
@@ -3375,7 +3373,7 @@
      ],
      "evidence": "campaign",
      "status": "known-divergence",
-     "divergence": "The primary's own irf.m on its own Octave random stream seeded from the case seed, with the earlier fixed-width wrapper (union of the top_k ranked windows); its chain is another realisation, not replayed on the native draws.",
+     "divergence": "Stock libPLS irf takes the same window width, iteration count and initial interval count, with its own cross-validation and an MT19937 stream seeded from the case seed. The canonical R pls procedure s",
      "draws": "injection-required"
     },
     {
@@ -3387,19 +3385,7 @@
      ],
      "evidence": "campaign",
      "status": "known-divergence",
-     "divergence": "auswahl IntervalRandomFrog selects a fixed number of intervals by selection frequency, scores its proposals by its own internal cross-validation and draws them from a NumPy RandomState; irf.m chooses the union by RMSECV.",
-     "draws": "injection-required"
-    },
-    {
-     "id": "r-pls-simpls-fit-irfpathplsreference",
-     "language": "R",
-     "implementation": "pls::simpls.fit (_IrfPathPlsReference)",
-     "match": [
-      "pls::simpls.fit (_IrfPathPlsReference)"
-     ],
-     "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "Former primary, composed from pls::simpls.fit: it restated the pre-2.29 native (fixed component count, three-fold plan, union of the top_k ranked windows), not irf.m.",
+     "divergence": "Stock auswahl IntervalRandomFrog takes the same window width, iteration count, initial interval count and interval budget, ranks intervals by selection frequency, and draws its proposals from a NumPy ",
      "draws": "injection-required"
     }
    ]
@@ -3407,12 +3393,11 @@
   "selection.iriv": {
    "stochastic": true,
    "primary": {
-    "id": "gnu-octave-libpls-1-95-iriv",
-    "language": "GNU Octave",
-    "implementation": "libPLS 1.95 iriv",
-    "basis": "authors-code",
-    "draws": "injection-required",
-    "provenance": "libPLS 1.95 iriv.m (Y.-H. Yun, first author of Yun et al. 2014), GNU Octave 10.3 with statistics 1.7.7 ranksum; randperm recorded"
+    "id": "r-pls-simpls-fit-irivpathplsreference",
+    "language": "R",
+    "implementation": "pls::simpls.fit (_IrivPathPlsReference)",
+    "basis": "composed-primitives",
+    "draws": "injection-required"
    },
    "secondaries": [
     {
@@ -3424,19 +3409,7 @@
      ],
      "evidence": "campaign",
      "status": "known-divergence",
-     "divergence": "The primary's own iriv.m on its own Octave random stream seeded from the case seed; its binary matrices are another realisation, not replayed on the native draws.",
-     "draws": "injection-required"
-    },
-    {
-     "id": "r-pls-simpls-fit-irivpathplsreference",
-     "language": "R",
-     "implementation": "pls::simpls.fit (_IrivPathPlsReference)",
-     "match": [
-      "pls::simpls.fit (_IrivPathPlsReference)"
-     ],
-     "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "Former primary, composed from pls::simpls.fit: it restated the pre-2.29 native (fixed component count, bounded rounds, at most eight binary-matrix redraws, no backward elimination), not iriv.m.",
+     "divergence": "Stock libPLS IRIV selects latent components by cross-validation and finishes with backward elimination. The canonical R pls procedure uses a fixed component count and a bounded number of refinement ro",
      "draws": "injection-required"
     }
    ]
@@ -3503,20 +3476,7 @@
     "basis": "composed-primitives",
     "draws": "shared-draws"
    },
-   "secondaries": [
-    {
-     "id": "r-pls-stats-randomization",
-     "language": "R",
-     "implementation": "pls+stats · randomization",
-     "match": [
-      "pls+stats · randomization"
-     ],
-     "evidence": "registry",
-     "status": "known-divergence",
-     "divergence": "The same test on base R sample() permutations seeded from the case seed: another realisation of the null distribution, comparable only in distribution.",
-     "draws": "injection-required"
-    }
-   ]
+   "secondaries": []
   },
   "selection.rep": {
    "stochastic": false,
@@ -3619,12 +3579,11 @@
   "selection.stability": {
    "stochastic": true,
    "primary": {
-    "id": "gnu-octave-libpls-1-95-mcuvepls",
-    "language": "GNU Octave",
-    "implementation": "libPLS 1.95 mcuvepls",
-    "basis": "established-package",
-    "draws": "injection-required",
-    "provenance": "libPLS 1.95 mcuvepls.m (H. D. Li, Y. Z. Liang group; no code by Cai et al. found), GNU Octave 10.3; randperm recorded; top_k of |mean/sd| is the declared selection rule"
+    "id": "r-pls-simpls-fit-stabilityplsreference",
+    "language": "R",
+    "implementation": "pls::simpls.fit (_StabilityPlsReference)",
+    "basis": "composed-primitives",
+    "draws": "injection-required"
    },
    "secondaries": [
     {
@@ -3636,19 +3595,7 @@
      ],
      "evidence": "campaign",
      "status": "known-divergence",
-     "divergence": "plsVarSel::mcuve_pls is Centner's UVE: it appends artificial noise variables and thresholds by their reliability, with iterative elimination; Cai et al.'s MC-UVE ranks the real variables only.",
-     "draws": "injection-required"
-    },
-    {
-     "id": "r-pls-simpls-fit-stabilityplsreference",
-     "language": "R",
-     "implementation": "pls::simpls.fit (_StabilityPlsReference)",
-     "match": [
-      "pls::simpls.fit (_StabilityPlsReference)"
-     ],
-     "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "Former primary, composed from pls::simpls.fit: it restated the pre-2.29 native (mean/sd of coefficients over three contiguous calibration folds, several responses), not Monte Carlo sampling of calibration rows.",
+     "divergence": "The stock package uses its own variable-selection policy.",
      "draws": "injection-required"
     }
    ]

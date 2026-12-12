@@ -360,9 +360,7 @@ n4m_status_t n4m_feature_selection_interval_select( n4m_context_t* ctx, const n4
 n4m_status_t n4m_feature_selection_ipw_select( n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_matrix_view_t* X, const n4m_matrix_view_t* Y, const n4m_validation_plan_t* plan, int32_t n_iterations, int32_t top_k, double damping, double weight_floor, n4m_method_result_t** out_result);
 n4m_status_t n4m_feature_selection_ipw_select_v2( n4m_context_t* ctx, const n4m_matrix_view_t* X, const n4m_matrix_view_t* Y, int32_t n_components, int32_t n_iterations, double threshold, int32_t scale, uint64_t seed, n4m_method_result_t** out_result);
 n4m_status_t n4m_feature_selection_irf_select( n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_matrix_view_t* X, const n4m_matrix_view_t* Y, const n4m_validation_plan_t* plan, int32_t n_iterations, int32_t window_size, int32_t initial_intervals, int32_t top_k, uint64_t seed, n4m_method_result_t** out_result);
-n4m_status_t n4m_feature_selection_irf_select_v2( n4m_context_t* ctx, const n4m_matrix_view_t* X, const n4m_matrix_view_t* Y, int32_t n_components, int32_t pretreatment, int32_t n_iterations, int32_t window_size, int32_t initial_intervals, uint64_t seed, n4m_method_result_t** out_result);
 n4m_status_t n4m_feature_selection_iriv_select( n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_matrix_view_t* X, const n4m_matrix_view_t* Y, const n4m_validation_plan_t* plan, int32_t max_rounds, uint64_t seed, n4m_method_result_t** out_result);
-n4m_status_t n4m_feature_selection_iriv_select_v2( n4m_context_t* ctx, const n4m_matrix_view_t* X, const n4m_matrix_view_t* Y, int32_t max_components, int32_t n_folds, int32_t pretreatment, uint64_t seed, n4m_method_result_t** out_result);
 n4m_status_t n4m_feature_selection_pso_select( n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_matrix_view_t* X, const n4m_matrix_view_t* Y, const n4m_validation_plan_t* plan, int32_t n_swarm, int32_t n_iterations, double w, double c1, double c2, double v_max, uint64_t seed, n4m_method_result_t** out_result);
 n4m_status_t n4m_feature_selection_random_frog_select( n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_matrix_view_t* X, const n4m_matrix_view_t* Y, const n4m_validation_plan_t* plan, int32_t n_iterations, int32_t initial_size, int32_t min_size, int32_t max_size, int32_t top_k, uint64_t seed, n4m_method_result_t** out_result);
 n4m_status_t n4m_feature_selection_random_frog_select_v2( n4m_context_t* ctx, const n4m_matrix_view_t* X, const n4m_matrix_view_t* Y, int32_t n_components, int32_t pretreatment, int32_t n_iterations, int32_t initial_size, int32_t top_k, uint64_t seed, n4m_method_result_t** out_result);
@@ -379,7 +377,6 @@ n4m_status_t n4m_feature_selection_spa_select_v2( n4m_context_t* ctx, const n4m_
 n4m_status_t n4m_feature_selection_st_select( n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_matrix_view_t* X, const n4m_matrix_view_t* Y, const n4m_validation_plan_t* plan, const double* thresholds, int64_t n_thresholds, int32_t min_selected, n4m_method_result_t** out_result);
 n4m_status_t n4m_feature_selection_st_select_v2( n4m_context_t* ctx, const n4m_matrix_view_t* X, const n4m_matrix_view_t* Y, int32_t n_components, const double* shrink, int64_t n_shrink, int32_t n_segments, uint64_t seed, n4m_method_result_t** out_result);
 n4m_status_t n4m_feature_selection_stability_select( n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_matrix_view_t* X, const n4m_matrix_view_t* Y, const n4m_validation_plan_t* plan, int32_t top_k, n4m_method_result_t** out_result);
-n4m_status_t n4m_feature_selection_stability_select_v2( n4m_context_t* ctx, const n4m_matrix_view_t* X, const n4m_matrix_view_t* Y, int32_t n_components, int32_t pretreatment, int32_t n_runs, double ratio, int32_t top_k, uint64_t seed, n4m_method_result_t** out_result);
 n4m_status_t n4m_feature_selection_t2_select( n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_matrix_view_t* X, const n4m_matrix_view_t* Y, const n4m_validation_plan_t* plan, const double* alpha_thresholds, int64_t n_alphas, int32_t min_selected, n4m_method_result_t** out_result);
 n4m_status_t n4m_feature_selection_t2_select_v2( n4m_context_t* ctx, const n4m_matrix_view_t* X, const n4m_matrix_view_t* Y, int32_t n_components, const double* alpha_thresholds, int64_t n_alphas, double ratio, uint64_t seed, n4m_method_result_t** out_result);
 n4m_status_t n4m_feature_selection_uve_select( n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_matrix_view_t* X, const n4m_matrix_view_t* Y, const n4m_validation_plan_t* plan, int32_t noise_features, uint64_t noise_seed, n4m_method_result_t** out_result);
@@ -788,6 +785,7 @@ n4m_status_t n4m_transform_imodpoly_create(n4m_pp_imodpoly_handle_t** out, int32
 void n4m_transform_imodpoly_destroy(n4m_pp_imodpoly_handle_t* handle);
 n4m_status_t n4m_transform_imodpoly_transform( const n4m_pp_imodpoly_handle_t* handle, n4m_matrix_view_t X, n4m_matrix_view_t out);
 n4m_status_t n4m_transform_kbins_discretizer_create(n4m_pp_kbins_disc_handle_t** out, int32_t n_bins, int32_t strategy);
+n4m_status_t n4m_transform_imodpoly_create_v2(n4m_pp_imodpoly_handle_t** out, int32_t polyorder, int32_t max_iter, double tol, int32_t mask_initial_peaks, int32_t deviation_points);
 void n4m_transform_kbins_discretizer_destroy(n4m_pp_kbins_disc_handle_t* h);
 n4m_status_t n4m_transform_kbins_discretizer_fit(n4m_pp_kbins_disc_handle_t* h, n4m_matrix_view_t X);
 n4m_status_t n4m_transform_kbins_discretizer_is_fitted( const n4m_pp_kbins_disc_handle_t* h, int* out_fitted);
@@ -814,7 +812,7 @@ n4m_status_t n4m_transform_log_transform_fit(n4m_pp_log_handle_t* handle, n4m_ma
 n4m_status_t n4m_transform_log_transform_is_fitted(const n4m_pp_log_handle_t* handle, int* out_fitted);
 n4m_status_t n4m_transform_log_transform_transform(const n4m_pp_log_handle_t* handle, n4m_matrix_view_t X, n4m_matrix_view_t out);
 n4m_status_t n4m_transform_modpoly_create(n4m_pp_modpoly_handle_t** out, int32_t polyorder, int32_t max_iter, double tol);
-n4m_status_t n4m_transform_modpoly_create_v2(n4m_pp_modpoly_handle_t** out, int32_t polyorder, int32_t max_iter, double tol, int32_t reference_spectrum);
+n4m_status_t n4m_transform_modpoly_create_v2(n4m_pp_modpoly_handle_t** out, int32_t polyorder, int32_t max_iter, double tol, int32_t reference_spectrum, int32_t stop_rule);
 void n4m_transform_modpoly_destroy(n4m_pp_modpoly_handle_t* handle);
 n4m_status_t n4m_transform_modpoly_transform( const n4m_pp_modpoly_handle_t* handle, n4m_matrix_view_t X, n4m_matrix_view_t out);
 n4m_status_t n4m_transform_msc_create(n4m_pp_msc_handle_t** out);

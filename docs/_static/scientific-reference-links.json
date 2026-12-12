@@ -3417,12 +3417,32 @@
           "value": "10.1016/j.chemolab.2005.08.009"
         },
         {
+          "kind": "doi",
+          "value": "10.1366/000370203322554518"
+        },
+        {
+          "kind": "doi",
+          "value": "10.1366/000370207782597003"
+        },
+        {
           "kind": "url",
           "value": "https://doi.org/10.1016/j.chemolab.2005.08.009"
         },
         {
           "kind": "url",
+          "value": "https://doi.org/10.1366/000370203322554518"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1366/000370207782597003"
+        },
+        {
+          "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/imodpoly.c"
+        },
+        {
+          "kind": "url",
+          "value": "https://pypi.org/project/pybaselines/"
         }
       ],
       "page": "pp_imodpoly"
@@ -3520,6 +3540,10 @@
           "value": "10.1366/000370203322554518"
         },
         {
+          "kind": "doi",
+          "value": "10.1366/000370207782597003"
+        },
+        {
           "kind": "url",
           "value": "https://CRAN.R-project.org/package=baseline"
         },
@@ -3530,6 +3554,10 @@
         {
           "kind": "url",
           "value": "https://doi.org/10.1366/000370203322554518"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1366/000370207782597003"
         },
         {
           "kind": "url",
@@ -5113,7 +5141,7 @@
     "docs/_extras/methods_bibliography.py": "9b39fe123d072fa871cb446b98caec599d678cd1c3dec7f660aa198243fe20ae",
     "docs/_extras/scientific_aom.py": "1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf",
     "docs/_extras/scientific_augmentation_filter_split.py": "8c2ce9253e62dfc5968dc961dd2bc3fc9fd532ace3c9333d3c7032a2c3029dff",
-    "docs/_extras/scientific_legacy.py": "c60278a35c22b719308235bb1c7e50a37e88c9954794c0ac148a088829350795",
-    "docs/_extras/scientific_remaining.py": "3b487d486d1197649e4452acda6bc7c3e0ecd279317a21d6c92c1955130099d7"
+    "docs/_extras/scientific_legacy.py": "fee229b0bc99b17ecaaab5bcaa4da200efe32a614cbfb52f720740dcb2669af1",
+    "docs/_extras/scientific_remaining.py": "0d608896344569e56911ff46d55b4d0186cc803530aaa510b00f2a5ea3b47f0b"
   }
 }

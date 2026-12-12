@@ -2143,6 +2143,17 @@ def collect_baselines(output: Path, core_sdk: Path, node: str) -> None:
                         if method == "airpls"
                         else {}
                     ),
+                    # The native defaults follow the papers; these options are the pybaselines rules.
+                    **(
+                        {"reference_spectrum": "previous", "stop_rule": "baseline_change"}
+                        if method == "modpoly"
+                        else {}
+                    ),
+                    **(
+                        {"mask_initial_peaks": False, "deviation_points": "all"}
+                        if method == "imodpoly"
+                        else {}
+                    ),
                 },
                 versions,
                 input_domain=(
