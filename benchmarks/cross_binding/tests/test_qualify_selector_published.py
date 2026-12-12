@@ -61,33 +61,71 @@ needs_pyswarms = pytest.mark.skipif(
 )
 
 
-REFERENCE_EXECUTABLES = {
-    "selection.bve": needs_plsvarsel,
-    "selection.rep": needs_plsvarsel,
-    "selection.ipw": needs_plsvarsel,
-    "selection.st": needs_plsvarsel,
-    "selection.cars": needs_octave,
-    "selection.random_frog": needs_octave,
-    "selection.stability": needs_octave,
-    "selection.ga": needs_octave,
-    "selection.vissa": needs_octave,
-}
+def published_cases(method: str):
+    cases = [case for case in q.all_cases() if case.method == method and case.uses_draws]
+    return pytest.mark.parametrize("case", cases, ids=lambda case: case.id)
 
 
-@pytest.mark.parametrize(
-    "case",
-    [
-        pytest.param(case, id=case.id, marks=REFERENCE_EXECUTABLES[case.method])
-        for case in q.all_cases()
-        if case.method in REFERENCE_EXECUTABLES and case.uses_draws
-    ],
-)
-def test_published_selector_draw_replay(case: q.Case) -> None:
+def _assert_replay(case: q.Case) -> None:
     cell = q.run_case(case)
     if cell["status"] == "skipped":
         pytest.skip(cell["reason"])
     assert cell["status"] == "pass", cell
     assert cell["n_draw_records"] > 0
+
+
+@needs_plsvarsel
+@published_cases("selection.bve")
+def test_bve_plsvarsel(case: q.Case) -> None:
+    _assert_replay(case)
+
+
+@needs_plsvarsel
+@published_cases("selection.rep")
+def test_rep_plsvarsel(case: q.Case) -> None:
+    _assert_replay(case)
+
+
+@needs_plsvarsel
+@published_cases("selection.ipw")
+def test_ipw_plsvarsel(case: q.Case) -> None:
+    _assert_replay(case)
+
+
+@needs_plsvarsel
+@published_cases("selection.st")
+def test_st_plsvarsel(case: q.Case) -> None:
+    _assert_replay(case)
+
+
+@needs_octave
+@published_cases("selection.cars")
+def test_cars_libpls(case: q.Case) -> None:
+    _assert_replay(case)
+
+
+@needs_octave
+@published_cases("selection.random_frog")
+def test_random_frog_libpls(case: q.Case) -> None:
+    _assert_replay(case)
+
+
+@needs_octave
+@published_cases("selection.stability")
+def test_stability_libpls_mcuvepls(case: q.Case) -> None:
+    _assert_replay(case)
+
+
+@needs_octave
+@published_cases("selection.ga")
+def test_ga_leardi_gapls(case: q.Case) -> None:
+    _assert_replay(case)
+
+
+@needs_octave
+@published_cases("selection.vissa")
+def test_vissa_authors_code(case: q.Case) -> None:
+    _assert_replay(case)
 
 
 @needs_octave
