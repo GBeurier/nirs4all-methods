@@ -33,7 +33,6 @@ Only the fit-only classes are unsuitable for ``Pipeline(... → predict(X_new))`
 
 from __future__ import annotations
 
-from numbers import Real
 from typing import Any
 
 import numpy as np
@@ -196,19 +195,19 @@ class RidgePLSRegression(_MethodResultRegressor):
 
 
 class ContinuumRegression(_MethodResultRegressor):
-    """Continuum regression τ ∈ [0, 1] with held-out prediction."""
+    """Stone-Brooks continuum regression with alpha in [0, 1) with held-out prediction."""
 
     _native_affine_model = True
 
-    def __init__(self, n_components: int = 2, *, tau: float = 0.5) -> None:
+    def __init__(self, n_components: int = 2, *, alpha: float = 0.5) -> None:
         self.n_components = n_components
-        self.tau = tau
+        self.alpha = alpha
 
     def _fit_method_result(self, ctx, X, y):
         cfg = _basic_cfg(self.n_components)
         try:
             return _methods.continuum_regression_fit(
-                ctx, cfg, X, y, tau=float(self.tau)
+                ctx, cfg, X, y, alpha=float(self.alpha)
             )
         finally:
             cfg.close()
@@ -263,7 +262,7 @@ class MissingAwareNipalsRegression(_InSampleOnlyRegressor):
 
 
 class GroupSparsePLSRegression(_MethodResultRegressor):
-    """Group-sparse SIMPLS with held-out prediction from native coefficients."""
+    """Group PLS (gPLS) with held-out prediction from native coefficients."""
 
     _native_affine_model = True
 
@@ -272,41 +271,27 @@ class GroupSparsePLSRegression(_MethodResultRegressor):
         n_components: int = 2,
         *,
         group_assignment=None,
-        group_lambda: float = 0.05,
+        keep_groups=0,
+        mode: str = "regression",
+        scale: bool = True,
+        max_iter: int = 500,
+        tol: float = 1e-6,
     ) -> None:
         self.n_components = n_components
         self.group_assignment = group_assignment
-        self.group_lambda = group_lambda
+        self.keep_groups = keep_groups
+        self.mode = mode
+        self.scale = scale
+        self.max_iter = max_iter
+        self.tol = tol
 
     def _fit_method_result(self, ctx, X, y):
-        groups = np.asarray(self.group_assignment, dtype=object)
-        if groups.ndim != 1 or groups.size != X.shape[1]:
-            raise ValueError("group_assignment must contain one ID per X feature")
-        if any(
-            isinstance(group, (bool, np.bool_))
-            or not isinstance(group, (int, np.integer))
-            or group < 0
-            or group > np.iinfo(np.int32).max
-            for group in groups
-        ):
-            raise ValueError("group_assignment IDs must be nonnegative int32 integers")
-        if isinstance(self.group_lambda, (bool, np.bool_)) or not isinstance(
-            self.group_lambda, Real
-        ):
-            raise ValueError("group_lambda must be a finite nonnegative number")  # noqa: TRY004
-        try:
-            penalty = float(self.group_lambda)
-        except (TypeError, ValueError, OverflowError) as exc:
-            raise ValueError(
-                "group_lambda must be a finite nonnegative number"
-            ) from exc
-        if not np.isfinite(penalty) or penalty < 0:
-            raise ValueError("group_lambda must be a finite nonnegative number")
         cfg = _basic_cfg(self.n_components)
         try:
-            ga = np.ascontiguousarray(groups, dtype=np.int32)
             return _methods.group_sparse_pls_fit(
-                ctx, cfg, X, y, group_assignment=ga, group_lambda=penalty
+                ctx, cfg, X, y, group_assignment=self.group_assignment,
+                keep_groups=self.keep_groups, mode=self.mode, scale=self.scale,
+                max_iter=self.max_iter, tol=self.tol,
             )
         finally:
             cfg.close()

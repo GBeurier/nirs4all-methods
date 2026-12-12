@@ -126,8 +126,8 @@ lib.n4m_estimators_ridge_fit.argtypes = [
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
-lib.n4m_estimators_continuum_regression_fit.restype = ctypes.c_int
-lib.n4m_estimators_continuum_regression_fit.argtypes = [
+lib.n4m_estimators_continuum_regression_fit_v2.restype = ctypes.c_int
+lib.n4m_estimators_continuum_regression_fit_v2.argtypes = [
     ctypes.c_void_p, ctypes.c_void_p,
     ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
     ctypes.c_double, ctypes.POINTER(ctypes.c_void_p),
@@ -187,11 +187,13 @@ lib.n4m_estimators_sparse_pls_da_fit.argtypes = [
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
-lib.n4m_estimators_group_sparse_pls_fit.restype = ctypes.c_int
-lib.n4m_estimators_group_sparse_pls_fit.argtypes = [
+lib.n4m_estimators_group_sparse_pls_fit_v2.restype = ctypes.c_int
+lib.n4m_estimators_group_sparse_pls_fit_v2.argtypes = [
     ctypes.c_void_p, ctypes.c_void_p,
     ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
     ctypes.POINTER(ctypes.c_int32), ctypes.c_int64,
+    ctypes.POINTER(ctypes.c_int32), ctypes.c_int64,
+    ctypes.c_int32, ctypes.c_int32, ctypes.c_int32,
     ctypes.c_double, ctypes.POINTER(ctypes.c_void_p),
 ]
 
@@ -925,20 +927,20 @@ def ridge_fit(ctx: Context, cfg: Config,
 
 def continuum_regression_fit(ctx: Context, cfg: Config,
                               X: Any, Y: Any,
-                              tau: float) -> MethodResult:
+                              *, alpha: float = 0.5) -> MethodResult:
     X_arr = _as_float64_contiguous(X)
     Y_arr = _as_float64_contiguous(Y)
     x_view = _matrix_view(X_arr)
     y_view = _matrix_view(Y_arr)
     out = ctypes.c_void_p(0)
-    status = lib.n4m_estimators_continuum_regression_fit(
+    status = lib.n4m_estimators_continuum_regression_fit_v2(
         ctx.handle, cfg.handle,
         ctypes.byref(x_view), ctypes.byref(y_view),
-        ctypes.c_double(float(tau)),
+        ctypes.c_double(float(alpha)),
         ctypes.byref(out),
     )
     _check(status, ctx)
-    return _resolve_handle(out, ctx, "n4m_estimators_continuum_regression_fit")
+    return _resolve_handle(out, ctx, "n4m_estimators_continuum_regression_fit_v2")
 
 
 def n_pls_fit(ctx: Context, cfg: Config,
@@ -1043,23 +1045,58 @@ def sparse_pls_da_fit(ctx: Context, cfg: Config,
 def group_sparse_pls_fit(ctx: Context, cfg: Config,
                           X: Any, Y: Any,
                           group_assignment: Any,
-                          group_lambda: float) -> MethodResult:
+                          *,
+                          keep_groups: Any = 0,
+                          mode: str = "regression",
+                          scale: bool = True,
+                          max_iter: int = 500,
+                          tol: float = 1e-6) -> MethodResult:
     X_arr = _as_float64_contiguous(X)
     Y_arr = _as_float64_contiguous(Y)
-    groups = np.ascontiguousarray(group_assignment, dtype=np.int32).reshape(-1)
+    groups = np.asarray(group_assignment, dtype=object)
+    if groups.ndim != 1 or groups.size != X_arr.shape[1]:
+        raise ValueError("group_assignment must contain one ID per X feature")
+    keep = np.asarray(keep_groups, dtype=object)
+    if keep.ndim > 1 or not keep.size:
+        raise ValueError("keep_groups must be an integer or a nonempty integer vector")
+    for name, values in (("group_assignment", groups), ("keep_groups", keep.reshape(-1))):
+        if any(
+            isinstance(value, (bool, np.bool_))
+            or not isinstance(value, (int, np.integer))
+            or not 0 <= value <= np.iinfo(np.int32).max
+            for value in values
+        ):
+            raise ValueError(f"{name} must contain nonnegative int32 integers")
+    groups = np.ascontiguousarray(groups, dtype=np.int32)
+    keep = np.ascontiguousarray(keep, dtype=np.int32)
+    if mode not in ("regression", "canonical"):
+        raise ValueError("mode must be regression or canonical")
+    if not isinstance(scale, (bool, np.bool_)):
+        raise TypeError("scale must be boolean")
+    if (
+        isinstance(max_iter, (bool, np.bool_))
+        or not isinstance(max_iter, (int, np.integer))
+        or not 1 <= max_iter <= np.iinfo(np.int32).max
+    ):
+        raise ValueError("max_iter must be a positive int32 integer")
     x_view = _matrix_view(X_arr)
     y_view = _matrix_view(Y_arr)
     out = ctypes.c_void_p(0)
-    status = lib.n4m_estimators_group_sparse_pls_fit(
+    status = lib.n4m_estimators_group_sparse_pls_fit_v2(
         ctx.handle, cfg.handle,
         ctypes.byref(x_view), ctypes.byref(y_view),
         groups.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
         ctypes.c_int64(int(groups.size)),
-        ctypes.c_double(float(group_lambda)),
+        keep.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
+        ctypes.c_int64(keep.size),
+        ctypes.c_int32(mode == "canonical"),
+        ctypes.c_int32(bool(scale)),
+        ctypes.c_int32(max_iter),
+        ctypes.c_double(tol),
         ctypes.byref(out),
     )
     _check(status, ctx)
-    return _resolve_handle(out, ctx, "n4m_estimators_group_sparse_pls_fit")
+    return _resolve_handle(out, ctx, "n4m_estimators_group_sparse_pls_fit_v2")
 
 
 def fused_sparse_pls_fit(ctx: Context, cfg: Config,

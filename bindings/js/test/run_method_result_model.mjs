@@ -44,29 +44,32 @@ const xView = makeMatrixView(x, rows, features);
 const yView = makeMatrixView(y, rows, 1);
 const groups = Int32Array.from([0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2]);
 const groupsPtr = wasm._malloc(groups.byteLength);
+const keepPtr = wasm._malloc(4);
 const resultPtr = wasm._malloc(4);
 let result, model, restored;
 try {
     wasm.HEAP32.set(groups, groupsPtr / 4);
+    wasm.setValue(keepPtr, 2, "i32");
     wasm.setValue(resultPtr, 0, "i32");
     assert.equal(wasm.ccall(
-        "n4m_estimators_group_sparse_pls_fit", "number",
-        ["number", "number", "number", "number", "number", "i64", "number", "number"],
+        "n4m_estimators_group_sparse_pls_fit_v2", "number",
+        ["number", "number", "number", "number", "number", "i64",
+         "number", "i64", "number", "number", "number", "number", "number"],
         [context.handle, config.handle, xView.viewPtr, yView.viewPtr,
-         groupsPtr, BigInt(groups.length), 0.05, resultPtr]), 0);
+         groupsPtr, BigInt(groups.length), keepPtr, 1n, 0, 1, 500, 1e-6, resultPtr]), 0);
     result = new MethodResult(wasm.getValue(resultPtr, "i32"));
     model = NativeModel.fromMethodResult(context, result);
     result.destroy();
     result = undefined;
 
     const heldOut = { data: testX, rows: 3, cols: features };
-    const expected = [1.3302312403142085, 1.9038372601712736, 0.8103946779875588];
+    const expected = [1.4053274098681416, 1.9117783844149778, 0.7876916276024772];
     const prediction = model.predict(heldOut);
     assert.equal(prediction.rows, 3);
     assert.equal(prediction.cols, 1);
     for (let i = 0; i < expected.length; ++i) {
         assert.ok(Math.abs(prediction.data[i] - expected[i]) < 1e-10,
-                  `R GroupSparse oracle row ${i}: ${prediction.data[i]} vs ${expected[i]}`);
+                  `gPLS oracle row ${i}: ${prediction.data[i]} vs ${expected[i]}`);
     }
 
     const payload = model.toN4mm();
@@ -88,6 +91,7 @@ try {
     model?.destroy();
     result?.destroy();
     wasm._free(resultPtr);
+    wasm._free(keepPtr);
     wasm._free(groupsPtr);
     xView.free();
     yView.free();

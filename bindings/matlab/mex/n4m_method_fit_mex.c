@@ -195,7 +195,14 @@ static int32_t* get_int32_vec_field(const mxArray *params, const char *name,
     int32_t *out = (int32_t *)mxMalloc((size_t)n * sizeof(int32_t));
     if (mxIsDouble(f)) {
         const double *src = mxGetPr(f);
-        for (int i = 0; i < n; ++i) out[i] = (int32_t)src[i];
+        for (int i = 0; i < n; ++i) {
+            if (!mxIsFinite(src[i]) || src[i] < INT32_MIN || src[i] > INT32_MAX ||
+                (double)(int32_t)src[i] != src[i]) {
+                mxFree(out);
+                return NULL;
+            }
+            out[i] = (int32_t)src[i];
+        }
     } else if (mxIsInt32(f)) {
         const int32_t *src = (const int32_t *)mxGetData(f);
         memcpy(out, src, (size_t)n * sizeof(int32_t));
@@ -615,8 +622,11 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
         st = n4m_estimators_ridge_pls_fit(ctx, cfg, &Xv, &Yv, l, &mr);
         if (st == N4M_OK) out = pack_result(mr, REG_DMAT, NULL, NULL, REG_SCALAR);
     } else if (strcmp(algo, "continuum_regression") == 0) {
-        double t = get_scalar_field(params, "tau", 0.5);
-        st = n4m_estimators_continuum_regression_fit(ctx, cfg, &Xv, &Yv, t, &mr);
+        if (get_array_field(params, "tau"))
+            throw_status(N4M_ERR_UNSUPPORTED, "continuum_regression (use alpha in place of tau)",
+                         ctx, cfg, X, Y);
+        double alpha = get_scalar_field(params, "alpha", 0.5);
+        st = n4m_estimators_continuum_regression_fit_v2(ctx, cfg, &Xv, &Yv, alpha, &mr);
         if (st == N4M_OK) out = pack_result(mr, REG_DMAT, NULL, NULL, REG_SCALAR);
     } else if (strcmp(algo, "recursive_pls") == 0) {
         int w = get_int_field(params, "window_size", 50);
@@ -683,9 +693,27 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
             throw_status(N4M_ERR_SHAPE_MISMATCH,
                           "group_sparse_pls (group_assignment length)",
                           ctx, cfg, X, Y);
-        double gl = get_scalar_field(params, "group_lambda", 0.05);
-        st = n4m_estimators_group_sparse_pls_fit(ctx, cfg, &Xv, &Yv, groups, gn, gl, &mr);
+        if (get_array_field(params, "group_lambda"))
+            throw_status(N4M_ERR_UNSUPPORTED, "group_sparse_pls (use keep_groups in place of group_lambda)",
+                         ctx, cfg, X, Y);
+        int nk = 0;
+        int32_t *keep = get_int32_vec_field(params, "keep_groups", &nk);
+        if (get_array_field(params, "keep_groups") && (!keep || nk < 1))
+            throw_status(N4M_ERR_INVALID_ARGUMENT, "group_sparse_pls (keep_groups)", ctx, cfg, X, Y);
+        double mode = get_scalar_field(params, "mode", 0);
+        double scale = get_scalar_field(params, "scale", 1);
+        double max_iter = get_scalar_field(params, "max_iter", 500);
+        if ((mode != 0 && mode != 1) || (scale != 0 && scale != 1) ||
+            !(max_iter >= 1 && max_iter <= INT32_MAX && max_iter == (int32_t)max_iter))
+            throw_status(N4M_ERR_INVALID_ARGUMENT, "group_sparse_pls (mode, scale or max_iter)",
+                         ctx, cfg, X, Y);
+        const int32_t keep_all = 0;
+        st = n4m_estimators_group_sparse_pls_fit_v2(
+            ctx, cfg, &Xv, &Yv, groups, gn, keep ? keep : &keep_all, keep ? nk : 1,
+            (int32_t)mode, (int32_t)scale, (int32_t)max_iter,
+            get_scalar_field(params, "tol", 1e-6), &mr);
         mxFree(groups);
+        if (keep) mxFree(keep);
         if (st == N4M_OK) {
             static const char *sc[] = {"rmse", "n_groups", NULL};
             out = pack_result(mr, REG_DMAT, NULL, NULL, sc);

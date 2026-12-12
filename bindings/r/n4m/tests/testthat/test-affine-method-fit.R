@@ -5,11 +5,11 @@ test_that("marked group-sparse MethodResult predicts held-out via native model",
   Y <- 1.3 + 0.7 * X[, 2L] - 0.4 * X[, 6L]
   held <- X[c(2L, 8L, 17L), , drop = FALSE] + 0.031
   groups <- stats::setNames(rep(0:2, each = 4L), colnames(X))
-  expected <- c(1.2560303930849952, 1.8411427818857744,
-                0.8454051444648407)
+  expected <- c(1.3282844224601467, 2.271438789343851,
+                0.5328424819729966)
   expect_true("group_sparse_pls" %in% n4m_affine_supported_methods())
   fit <- n4m_affine_fit("group_sparse_pls", X, Y, 2L,
-    list(group_assignment = groups, group_lambda = 0.05))
+    list(group_assignment = groups, keep_groups = 2L))
   expect_s3_class(fit, "n4m_affine_fit")
   expect_equal(predict(fit, held), expected, tolerance = 1e-10)
   expect_equal(as.numeric(n4m_predict(fit$native_model, held)), expected,
@@ -25,13 +25,13 @@ test_that("marked group-sparse MethodResult predicts held-out via native model",
   expect_error(n4m_affine_fit("group_sparse_pls", X, Y, 2L,
     list(group_assignment = rev(groups))), "match X feature names")
   expect_error(n4m_affine_fit("group_sparse_pls", X, Y, 2L,
-    list(group_assignment = groups, group_lambda = -1)), "non-negative")
+    list(group_assignment = groups, keep_groups = -1L)), "keep_groups")
 
   two_targets <- cbind(Y, 0.5 - 0.2 * X[, 4L] + 0.3 * X[, 10L])
   multi <- n4m_affine_fit("group_sparse_pls", X, two_targets, 2L,
-    list(group_assignment = groups, group_lambda = 0.05))
+    list(group_assignment = groups, keep_groups = 2L))
   raw_multi <- n4m_method("group_sparse_pls", X, two_targets, 2L,
-    params = list(group_assignment = unname(groups), group_lambda = 0.05))
+    params = list(group_assignment = unname(groups), keep_groups = 2L))
   expected_multi <- sweep(held, 2L, as.numeric(raw_multi$x_mean), "-") %*%
     raw_multi$coefficients
   expected_multi <- sweep(expected_multi, 2L,

@@ -35,7 +35,7 @@ dataset-name routing.
 | `n_components` | `int` | `3` | Component count for PCR/continuum/ECR/CPPLS and max PLS grid when `pls_components=None`. |
 | `pls_components` | sequence[int] or `None` | `None` | Explicit PLS component grid. |
 | `cppls_gamma` | `float` | `0.5` | CPPLS gamma. |
-| `continuum_tau` | `float` | `0.5` | Continuum tau. |
+| `continuum_alpha` | `float` | `0.5` | Stone-Brooks continuum parameter in [0, 1). |
 | `ecr_alpha` | `float` | `0.5` | ECR alpha. |
 | `center_x`, `scale_x`, `center_y`, `scale_y` | bool or `None` | mixed | Forwarded to bases that expose those options. |
 | `cuda_pls_parallel_folds`, `cuda_pls_min_device_features`, `cuda_pls_many_batched` | optional | `None` | Forwarded to the PLS sweep base. |

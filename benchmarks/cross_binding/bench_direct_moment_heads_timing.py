@@ -137,7 +137,7 @@ def direct_specs(args):
             "continuum_regression",
             n4m.continuum_regression,
             NativeContinuumRegressionRegressor,
-            {"tau": 0.5, "n_components": 3},
+            {"alpha": 0.5, "n_components": 3},
             True,
         ),
         (

@@ -1,17 +1,17 @@
 classdef ContinuumRegression < n4m.MethodResultRegression
-% n4m.ContinuumRegression  Continuum regression (tau ∈ [0, 1]).
+% n4m.ContinuumRegression  Continuum regression (alpha ∈ [0, 1)).
     properties (SetAccess = private)
-        Tau = 0.5
+        Alpha = 0.5
     end
     methods
-        function obj = ContinuumRegression(X, y, n_components, tau)
-            if nargin < 4 || isempty(tau), tau = 0.5; end
+        function obj = ContinuumRegression(X, y, n_components, alpha)
+            if nargin < 4 || isempty(alpha), alpha = 0.5; end
             if isvector(y), y = y(:); end
-            res = n4m.continuum_regression(X, y, n_components, tau);
+            res = n4m.continuum_regression(X, y, n_components, alpha);
             obj = obj.absorb_result(res, n_components, size(X, 2));
-            obj.Tau = double(tau);
+            obj.Alpha = double(alpha);
             obj.Method = "continuum_regression";
-            obj.Extra = struct("tau", obj.Tau);
+            obj.Extra = struct("alpha", obj.Alpha);
         end
     end
 end

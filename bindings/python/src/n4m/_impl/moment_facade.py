@@ -471,7 +471,7 @@ _RIDGE_PLS_OPTIONS = (
     *_MODEL_SCALE_OPTIONS,
 )
 _CONTINUUM_OPTIONS = (
-    "tau",
+    "alpha",
     "n_components",
 )
 _ECR_OPTIONS = (
@@ -488,7 +488,7 @@ _MOMENT_STACK_OPTIONS = (
     "n_components",
     "pls_components",
     "cppls_gamma",
-    "continuum_tau",
+    "continuum_alpha",
     "ecr_alpha",
     "center_x",
     "scale_x",

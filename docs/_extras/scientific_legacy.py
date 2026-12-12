@@ -88,7 +88,7 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
         r"18 cells (two seeds; 40 calibration rows of raw spectra, 15 held-out rows; 12 features in 3 groups of 4 or 4 unequal groups of 2, 5, 2 and 3; 1 to 3 responses; 1 to 3 components with `keepX` from one group to all groups, varying by component; regression and canonical modes; `scale` true and false) agree to 1.2e-14 absolute and 1.5e-13 relative ($|a-b|\le10^{-12}+10^{-10}|b|$). "
         r"`predict.gPLS` requires `scale = TRUE`; for the two `scale = FALSE` cells the harness applies its formula with unit scales to the package's own fit. "
         r"No secondary reference is declared. "
-        r"Before Methods 1.7.0 the role fitted SIMPLS and then shrank the coefficient groups once (`group_lambda`); with penalties it differed from gPLS by 0.35 to 0.74. That estimator remains the ABI 1.0 `n4m_estimators_group_sparse_pls_fit` (direct `group_sparse_pls_fit` entry points) and the basis of `fused_sparse_pls`. "
+        r"Before Methods 1.7.0 the role fitted SIMPLS and then shrank the coefficient groups once (`group_lambda`); with penalties it differed from gPLS by 0.35 to 0.74. The historical `n4m_estimators_group_sparse_pls_fit` returns `N4M_ERR_UNSUPPORTED`. Direct bindings and the role share `n4m_estimators_group_sparse_pls_fit_v2`. "
         r"Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.sparse.group_sparse_pls`.",
         _src("cpp/src/core/extra_pls.cpp"),
     ),
@@ -159,7 +159,7 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
         r"JICO solves the fixed point $\rho=\mathbf z^\top\mathbf E\mathbf z$ with `nleqslv` (Newton, default tolerances $10^{-8}$), the native to rounding: a 50-digit `mpmath` replay of the same algorithm is 2e-15 to 5e-15 from the native and 6.4e-12 to 3.4e-10 from JICO on those cells, so they are a justified Warning (JICO's root tolerance), not a native difference. "
         r"Checks of the continuum: $\alpha=0.5$ gives PLS (SIMPLS on centred data) and $\alpha=0$ with one component OLS within 1e-10, and $\alpha=0.999999$ is within 1e-3 of PCR (test `test_continuum_regression_spans_ols_pls_and_pcr`). "
         r"Before Methods 1.7.0 the role fitted the family $(\mathbf X^\top\mathbf X)^{-\tau}\mathbf X^\top\mathbf y$ followed by SIMPLS, which is not the Stone-Brooks criterion for $0<\tau<1$ (it matched JICO only at $\tau=0$, PLS, and $\tau=1$, OLS; the earlier $\tau=0.5$ agreement compared JICO's auxiliary output `a`, which JICO itself does not use). "
-        r"That family remains the ABI 1.0 `n4m_estimators_continuum_regression_fit` and the direct Python `continuum_regression(X, y, tau=...)` entry points; the role `ContinuumRegression` is the Stone-Brooks method. "
+        r"The historical `n4m_estimators_continuum_regression_fit` returns `N4M_ERR_UNSUPPORTED`. Direct bindings and the role share `n4m_estimators_continuum_regression_fit_v2` with `alpha`. "
         r"Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.regularized.continuum_regression`.",
         _src("cpp/src/core/extra_pls.cpp"),
     ),
@@ -687,12 +687,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                               r"(the largest eigenvalue for the first component), as JICO's "
                               r"`nleqslv(method = \"Newton\")`, until the step is below "
                               r"$10^{-14}\rho$ (at most 150 steps; `N4M_ERR_CONVERGENCE_FAILED` "
-                              r"otherwise). The ABI 1.0 `n4m_estimators_continuum_regression_fit` "
-                              r"(parameter `tau`, used by the direct Python and R entry points) keeps "
-                              r"the earlier fractional-power family: first weight "
-                              r"$(\mathbf X^\top\mathbf X)^{-\tau}\mathbf X^\top\mathbf y$, then SIMPLS on "
-                              r"that cross-product; $\tau=0$ is PLS and $\tau=1$ OLS, and for "
-                              r"$0<\tau<1$ it is not a Stone-Brooks solution."),
+                              r"otherwise). The role and direct bindings share this implementation."),
                           'paper': (
                               r"Stone, M. & Brooks, R. J. (1990). *Continuum regression: "
                               r"cross-validated sequentially constructed prediction embracing "
@@ -2091,12 +2086,12 @@ SCIENTIFIC_CONTENT = _build_content()
 
 REGISTRY_NOTES = {
     "continuum_regression": (
-        "The role ContinuumRegression(alpha) fits the Stone-Brooks (1990) continuum (alpha = 0 OLS, 0.5 PLS, towards 1 PCR) as JICO::continuum does. "
-        "The direct entry point continuum_regression(tau) keeps the earlier fractional-power family (X'X)^(-tau) X'y with SIMPLS."
+        "The role and direct bindings fit the Stone-Brooks (1990) continuum (alpha = 0 OLS, 0.5 PLS, towards 1 PCR) as JICO::continuum does. "
+        "The historical C symbol with tau returns N4M_ERR_UNSUPPORTED. Use n4m_estimators_continuum_regression_fit_v2 with alpha."
     ),
     "group_sparse_pls": (
-        "The role GroupSparsePLS is the gPLS of Liquet et al. (2016), as R sgPLS::gPLS: whole groups are selected inside every latent weight. "
-        "The direct group_sparse_pls_fit(group_lambda) entry points keep the earlier SIMPLS fit with post-fit group shrinkage of the coefficients."
+        "The role and direct bindings fit the gPLS of Liquet et al. (2016), as R sgPLS::gPLS: whole groups are selected inside every latent weight. "
+        "The historical C symbol with group_lambda returns N4M_ERR_UNSUPPORTED. Use n4m_estimators_group_sparse_pls_fit_v2 with keep_groups."
     ),
     "lw_pls": (
         "The Gaussian-weighted mode is compared with R `lwpls::lwpls_fit` 0.3.0 (Kim et al. 2011); "

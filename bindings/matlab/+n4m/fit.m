@@ -30,7 +30,7 @@ function mdl = fit(algo, X, y, varargin)
 %   Gamma              (CPPLS gamma; kernel_pls gamma)
 %   Alpha              (ECR alpha)
 %   DiLambda           (DI-PLS penalty)
-%   Tau                (continuum regression tau)
+%   ContinuumAlpha     (Stone-Brooks continuum parameter)
 %   HuberK / MaxIrlsIter (robust_pls)
 %   WindowSize         (recursive_pls)
 %   ModeJ / ModeK      (n_pls)
@@ -52,7 +52,7 @@ opts = struct( ...
     "Gamma",               0.5, ...
     "Alpha",               0.5, ...
     "DiLambda",            1.0, ...
-    "Tau",                 0.5, ...
+    "ContinuumAlpha",      0.5, ...
     "HuberK",              1.345, ...
     "MaxIrlsIter",         20, ...
     "WindowSize",          50, ...
@@ -96,8 +96,8 @@ for i = 1:2:numel(varargin)
         opts.Alpha = value;
     case "dilambda"
         opts.DiLambda = value;
-    case "tau"
-        opts.Tau = value;
+    case "continuumalpha"
+        opts.ContinuumAlpha = value;
     case "huberk"
         opts.HuberK = value;
     case "maxirlsiter"
@@ -218,7 +218,7 @@ case "robust_pls"
 case "ridge_pls"
     mdl = n4m.RidgePlsRegression(X, y, k, opts.Lambda);
 case "continuum_regression"
-    mdl = n4m.ContinuumRegression(X, y, k, opts.Tau);
+    mdl = n4m.ContinuumRegression(X, y, k, opts.ContinuumAlpha);
 case "recursive_pls"
     mdl = n4m.RecursivePlsRegression(X, y, k, opts.WindowSize);
 case "n_pls"

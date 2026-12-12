@@ -2,9 +2,9 @@
 % Please edit documentation in R/methods_extra.R
 \name{continuum_regression_fit}
 \alias{continuum_regression_fit}
-\title{Continuum regression (tau in [0, 1]).}
+\title{Stone-Brooks continuum regression (alpha in [0, 1)).}
 \usage{
-continuum_regression_fit(X, Y, n_components, tau = 0.5)
+continuum_regression_fit(X, Y, n_components, alpha = 0.5)
 }
 \arguments{
 \item{X}{Numeric matrix of predictors (rows = samples, cols = features).}
@@ -13,8 +13,8 @@ continuum_regression_fit(X, Y, n_components, tau = 0.5)
 
 \item{n_components}{Integer. Number of latent components.}
 
-\item{tau}{Numeric in [0, 1]. Continuum regression mixing parameter.}
+\item{alpha}{Continuum parameter in [0, 1), with 0 for OLS and 0.5 for PLS.}
 }
 \description{
-Continuum regression (tau in [0, 1]).
+Stone-Brooks continuum regression (alpha in [0, 1)).
 }

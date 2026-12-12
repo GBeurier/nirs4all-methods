@@ -85,22 +85,11 @@
     "bve_select": {},
     "cars_select": {},
     "continuum_regression": {
-      "ref.python_stone_brooks_1990_py": {
-        "id": "python_stone_brooks_1990_py",
-        "language": "python",
-        "library": "stone-brooks-1990-py",
-        "notes": "NumPy reference for Stone & Brooks (1990) continuum regression. First-component weight is (X'X)^{-tau} X'y, computed via the centered-X SVD; subsequent components use SIMPLS basis-v deflation of the modified cross-product matrix.",
-        "quality": "strict",
-        "role": "python",
-        "tolerance": 1e-06,
-        "version": "1.0"
-      },
       "ref.r_jico": {
-        "comparison": "diagnostic",
         "id": "r_jico",
         "language": "R",
         "library": "JICO",
-        "notes": "R `JICO::continuum` (Stone & Brooks 1990). Different parameterization than pls4all — JICO uses (lambda, gamma, om) while pls4all maps a single τ. Predictions are reconstructed by regressing Y on JICO's latent scores.",
+        "notes": "JICO::continuum with lambda = 0 and gam = alpha / (1 - alpha).",
         "quality": "strict",
         "role": "r",
         "tolerance": 1e-06,
@@ -182,35 +171,13 @@
       }
     },
     "group_sparse_pls": {
-      "ref.python_numpy": {
-        "comparison": "diagnostic",
-        "id": "python_numpy",
-        "language": "python",
-        "library": "numpy",
-        "notes": "In-tree NumPy port of Liquet et al. 2016 group sparse PLS (R `sgPLS::gPLS`, regression mode, scale=TRUE). This diagnostic control measures the effect of using a different formulation from the Methods post-SIMPLS coefficient shrinkage.",
-        "quality": "strict",
-        "role": "sgpls_numpy",
-        "tolerance": 1e-08,
-        "version": "1.26.4"
-      },
-      "ref.r_pls": {
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R pls::simpls.fit followed by block soft-thresholding of its coefficients.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 1e-08,
-        "version": "2.8.5"
-      },
       "ref.r_sgpls": {
-        "comparison": "diagnostic",
         "id": "r_sgpls",
         "language": "R",
         "library": "sgPLS",
-        "notes": "R `sgPLS::gPLS` selects feature groups while fitting the latent loadings. The separate n4m group-sparse comparison applies shrinkage to coefficients after SIMPLS.",
+        "notes": "R `sgPLS::gPLS` selects feature groups while fitting the latent loadings.",
         "quality": "strict",
-        "role": "sgpls",
+        "role": "r",
         "tolerance": 1e-08,
         "version": "1.8.1"
       }
@@ -1105,6 +1072,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "3c91a7f61c0495ef1d82a3165d3031c043faf53085b37d8c985afa91530fb8fc"
+    "sha256": "78f367601ae13826e8233906dab82ef211c172760c357a9008ebc5c6df1d7aa5"
   }
 }

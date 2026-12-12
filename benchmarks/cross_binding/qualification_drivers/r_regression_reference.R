@@ -68,6 +68,49 @@ cpp_prediction <- function(runner, options, X, Y, query) {
        operator_ns = result$operator_ms * 1e6)
 }
 
+fit_gpls_reference <- function(p, X, Y, k) {
+  if (!is.null(p$group_lambda))
+    stop("GroupSparsePLS replay requires keep_groups in place of group_lambda.", call. = FALSE)
+  groups <- unlist(p$feature_groups, use.names = FALSE)
+  columns <- seq_len(ncol(X))
+  boundaries <- unlist(p$ind.block.x, use.names = FALSE)
+  if (length(groups)) {
+    stopifnot(length(groups) == ncol(X))
+    columns <- order(groups)
+    boundaries <- which(diff(groups[columns]) != 0)
+  }
+  keep <- unlist(if (is.null(p$keepX)) p$keep_groups else p$keepX, use.names = FALSE)
+  if (!length(keep)) keep <- 0L
+  n_groups <- length(boundaries) + 1L
+  stopifnot(length(keep) %in% c(1L, k), all(keep >= 0 & keep <= n_groups))
+  keep <- rep_len(keep, k)
+  keep[keep == 0L] <- n_groups
+  mode <- if (is.null(p$mode)) "regression" else p$mode
+  scaled <- !identical(p$scale, FALSE)
+  max_iter <- if (is.null(p$max_iter)) 500L else p$max_iter
+  tol <- if (is.null(p$tol)) 1e-6 else p$tol
+  X <- named_matrix(X[, columns, drop = FALSE])
+  Y <- as.matrix(Y)
+  model <- sgPLS::gPLS(X, Y, ncomp = k, mode = mode, keepX = as.integer(keep),
+                       ind.block.x = as.integer(boundaries), scale = scaled,
+                       max.iter = max_iter, tol = tol)
+  list(model = model, columns = columns, scaled = scaled,
+       x_mean = colMeans(X), y_mean = colMeans(Y))
+}
+
+predict_gpls_reference <- function(state, X, k) {
+  X <- named_matrix(X[, state$columns, drop = FALSE])
+  if (state$scaled)
+    return(stats::predict(state$model, X)$predict[, , k, drop = FALSE])
+  # predict.gPLS assumes scaled inputs. Apply its formula with unit scales.
+  fit <- state$model
+  A <- fit$loadings$X
+  Tm <- fit$variates$X
+  betay <- as.matrix(coef(lm(fit$Y ~ Tm)))[-1L, , drop = FALSE]
+  B <- A %*% solve(t(fit$mat.c) %*% A) %*% betay
+  sweep(sweep(X, 2L, state$x_mean) %*% B, 2L, state$y_mean, "+")
+}
+
 fit_reference <- function(options, affine, X, Y, draws) {
   p <- options$parameters
   k <- as.integer(if (is.null(p$ncomp)) p$n_components else p$ncomp)
@@ -83,7 +126,8 @@ fit_reference <- function(options, affine, X, Y, draws) {
     },
     "r_reference.MixOmicsPLS" = , "mixOmics::pls" = mixOmics::pls(named_matrix(X), Y, ncomp = k,
       scale = isTRUE(p$scale), mode = "regression"),
-    "r_reference.MIRPLS" = , "r_reference.GroupSparsePLS" = ,
+    "r_reference.GroupSparsePLS" = , "sgPLS::gPLS" = fit_gpls_reference(p, X, Y, k),
+    "r_reference.MIRPLS" = ,
     "r_reference.FusedSparsePLS" = , "r_reference.BoostingPLS" = affine(X, Y),
     "r_reference.CPPLS" = pls::cppls(y ~ x, ncomp = k, data = data.frame(y = Y[, 1L], x = I(X)), scale = FALSE),
     "r_reference.SparseSIMPLS" = spls::spls(X, Y, K = k, eta = p$sparsity_lambda),
@@ -162,7 +206,8 @@ predict_reference <- function(options, state, X) {
       stats::predict(state, ncomp = k, newdata = data.frame(x = I(X))),
     "r_reference.MixOmicsPLS" = , "mixOmics::pls" =
       stats::predict(state, newdata = named_matrix(X))$predict[, , k, drop = FALSE],
-    "r_reference.MIRPLS" = , "r_reference.GroupSparsePLS" = ,
+    "r_reference.GroupSparsePLS" = , "sgPLS::gPLS" = predict_gpls_reference(state, X, k),
+    "r_reference.MIRPLS" = ,
     "r_reference.FusedSparsePLS" = , "r_reference.BoostingPLS" =
       sweep(sweep(X, 2L, state$Xmean) %*% state$B, 2L, state$Ymean, "+"),
     "r_reference.CPPLS" = stats::predict(state, ncomp = k, newdata = data.frame(x = I(X))),
@@ -210,6 +255,11 @@ measure <- function(job, prepare_only = FALSE) {
   rownames(X) <- rownames(Y) <- unlist(job$fit_ids)
   rownames(query) <- unlist(job$query_ids)
   options <- job$reference_options
+  if (options$symbol %in% c("r_reference.GroupSparsePLS", "sgPLS::gPLS")) {
+    options$symbol <- "sgPLS::gPLS"
+    options$package <- "sgPLS"
+    options$affine_source <- NULL
+  }
   library_version <- as.character(utils::packageVersion(options$package))
   suppressPackageStartupMessages(library(options$package, character.only = TRUE))
   affine <- NULL

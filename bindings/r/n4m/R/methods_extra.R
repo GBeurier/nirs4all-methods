@@ -71,15 +71,15 @@ ridge_fit <- function(X, Y, n_components = 1L, ridge_lambda = 1.0) {
                    params = list(ridge_lambda = ridge_lambda))
 }
 
-#' Continuum regression (tau in [0, 1]).
+#' Stone-Brooks continuum regression (alpha in [0, 1)).
 #' @param n_components Integer. Number of latent components.
-#' @param tau Numeric in [0, 1]. Continuum regression mixing parameter.
+#' @param alpha Continuum parameter in [0, 1), with 0 for OLS and 0.5 for PLS.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
 #' @export
-continuum_regression_fit <- function(X, Y, n_components, tau = 0.5) {
+continuum_regression_fit <- function(X, Y, n_components, alpha = 0.5) {
     n4m_method("continuum_regression", X, Y, n_components,
-                   params = list(tau = tau))
+                   params = list(alpha = alpha))
 }
 
 #' Moving-window recursive PLS.
@@ -164,18 +164,25 @@ sparse_pls_da_fit <- function(X, y_labels, n_components, sparsity_lambda = 0.05)
                                   sparsity_lambda = sparsity_lambda))
 }
 
-#' Group-sparse PLS (group L1 across feature groups).
+#' Group PLS (gPLS).
 #' @param n_components Integer. Number of latent components.
-#' @param group_assignment Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#' @param group_lambda Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#' @param group_assignment One nonnegative group ID per feature.
+#' @param keep_groups Groups retained per component. Use one integer for all
+#'   components or a vector of counts. Zero retains all groups.
+#' @param mode Deflation mode, either "regression" or "canonical".
+#' @param scale Whether to standardize predictors and responses.
+#' @param max_iter Maximum weight iterations per component.
+#' @param tol Weight convergence tolerance.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
 #' @export
 group_sparse_pls_fit <- function(X, Y, n_components, group_assignment,
-                                  group_lambda = 0.05) {
+                                 keep_groups = 0L, mode = "regression",
+                                 scale = TRUE, max_iter = 500L, tol = 1e-6) {
     n4m_method("group_sparse_pls", X, Y, n_components,
-                   params = list(group_assignment = as.integer(group_assignment),
-                                  group_lambda = group_lambda))
+               params = list(group_assignment = group_assignment,
+                             keep_groups = keep_groups, mode = mode, scale = scale,
+                             max_iter = max_iter, tol = tol))
 }
 
 #' Fused-sparse PLS (L1 + adjacent-coef smoothing).

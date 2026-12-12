@@ -148,9 +148,10 @@ export interface FittedModel {
  * @param Y row-major (n × q) target matrix.
  * @param n_components number of latent components (used by the PLS family).
  * @param params positional hyper-parameter vector for the model. For
- *   GroupSparsePLS this is `[group_lambda, ...group_assignment]`, with exactly
- *   one non-negative integer group ID per input feature; no implicit grouping
- *   is applied.
+ *   GroupSparsePLS this is `[keep_groups, ...group_assignment]`, with exactly
+ *   one non-negative integer group ID per input feature. The count applies to
+ *   every component. Zero keeps all groups. The fit uses scaled regression
+ *   mode. For ContinuumRegression, use `[alpha]` with alpha in [0, 1).
  */
 export function fitModel(model: string, X: Matrix, Y: Matrix,
                           n_components: number, params: number[] = []

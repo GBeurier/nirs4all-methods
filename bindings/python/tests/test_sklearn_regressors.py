@@ -71,7 +71,7 @@ REGRESSORS_SINGLE = [
     (CPPLSRegression, dict(n_components=5, gamma=0.5)),
     (RobustPLSRegression, dict(n_components=5, huber_k=1.345)),
     (RidgePLSRegression, dict(n_components=5, ridge_lambda=0.5)),
-    (ContinuumRegression, dict(n_components=5, tau=0.5)),
+    (ContinuumRegression, {"n_components": 5, "alpha": 0.5}),
     (ECRegression, dict(n_components=5, alpha=0.5)),
     (MIRPLSRegression, dict(n_components=5)),
     (FusedSparsePLSRegression, dict(n_components=5, l1_lambda=0.05, fusion_lambda=0.05)),
@@ -330,8 +330,8 @@ def test_mir_pls_wrapper_bitexact(regression_data):
          "robust_pls_fit", {"huber_k": 1.4, "max_irls_iter": 8}),
         (RidgePLSRegression, {"ridge_lambda": 0.3},
          "ridge_pls_fit", {"ridge_lambda": 0.3}),
-        (ContinuumRegression, {"tau": 0.4},
-         "continuum_regression_fit", {"tau": 0.4}),
+        (ContinuumRegression, {"alpha": 0.4},
+         "continuum_regression_fit", {"alpha": 0.4}),
     ],
 )
 def test_affine_method_result_predicts_held_out(

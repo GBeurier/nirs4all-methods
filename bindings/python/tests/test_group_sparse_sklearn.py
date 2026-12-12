@@ -29,7 +29,7 @@ def test_heldout_matches_native_affine_result(data, target):
     X, y, X_test = data
     y_fit = y if target == 2 else y[:, 0]
     groups = [2, 2, 17, 17, 30, 30]
-    kwargs = {"n_components": 2, "group_assignment": groups, "group_lambda": 0.2}
+    kwargs = {"n_components": 2, "group_assignment": groups, "keep_groups": 2}
     n4m = GroupSparsePLS(**kwargs).fit(X, y_fit)
     legacy = GroupSparsePLSRegression(**kwargs).fit(X, y_fit)
     native = group_sparse_pls(X, y_fit, **kwargs)
@@ -67,13 +67,13 @@ def test_heldout_matches_native_affine_result(data, target):
         )
 
 
-def test_group_penalty_changes_heldout_predictor(data):
+def test_retaining_fewer_groups_changes_heldout_predictor(data):
     X, y, X_test = data
     kwargs = {"n_components": 2, "group_assignment": [2, 2, 17, 17, 30, 30]}
-    unpenalized = GroupSparsePLS(**kwargs, group_lambda=0).fit(X, y)
-    penalized = GroupSparsePLS(**kwargs, group_lambda=0.2).fit(X, y)
+    all_groups = GroupSparsePLS(**kwargs, keep_groups=0).fit(X, y)
+    fewer_groups = GroupSparsePLS(**kwargs, keep_groups=2).fit(X, y)
     assert (
-        np.max(np.abs(unpenalized.predict(X_test) - penalized.predict(X_test))) > 1e-5
+        np.max(np.abs(all_groups.predict(X_test) - fewer_groups.predict(X_test))) > 1e-5
     )
 
 
@@ -97,12 +97,12 @@ def test_invalid_group_ids_rejected_before_native(data, groups, cls):
         cls(group_assignment=groups).fit(X, y)
 
 
-@pytest.mark.parametrize("penalty", [-0.1, np.nan, np.inf, True, "bad"])
+@pytest.mark.parametrize("keep", [-1, 0.2, np.nan, np.inf, True, "bad", []])
 @pytest.mark.parametrize("cls", [GroupSparsePLS, GroupSparsePLSRegression])
-def test_invalid_penalty_rejected_before_native(data, penalty, cls):
+def test_invalid_group_counts_rejected_before_native(data, keep, cls):
     X, y, _ = data
-    with pytest.raises(ValueError, match="group_lambda"):
-        cls(group_assignment=[0, 0, 1, 1, 2, 2], group_lambda=penalty).fit(X, y)
+    with pytest.raises(ValueError, match="keep_groups"):
+        cls(group_assignment=[0, 0, 1, 1, 2, 2], keep_groups=keep).fit(X, y)
 
 
 def test_pipeline_clone_predicts_heldout(data):
@@ -121,13 +121,13 @@ def test_legacy_uses_corrected_native_coefficients(data):
     with pls4all.Context() as ctx, pls4all.Config() as cfg:
         cfg.n_components = 2
         with pls4all.group_sparse_pls_fit(
-            ctx, cfg, X, y, np.array([2, 2, 17, 17, 30, 30], np.int32), 0.2
+            ctx, cfg, X, y, np.array([2, 2, 17, 17, 30, 30], np.int32), keep_groups=2
         ) as result:
             expected = (X_test - result.matrix("x_mean").ravel()) @ result.matrix(
                 "coefficients"
             ) + result.matrix("y_mean").ravel()
     model = GroupSparsePLSRegression(
-        group_assignment=[2, 2, 17, 17, 30, 30], group_lambda=0.2
+        group_assignment=[2, 2, 17, 17, 30, 30], keep_groups=2
     ).fit(X, y)
     np.testing.assert_allclose(model.predict(X_test), expected, atol=1e-11)
 
@@ -138,7 +138,7 @@ def test_legacy_uses_corrected_native_coefficients(data):
         ("fused_sparse_pls_fit", {"l1_lambda": 0.08, "fusion_lambda": 0.05}),
         ("robust_pls_fit", {"huber_k": 1.4, "max_irls_iter": 8}),
         ("ridge_pls_fit", {"ridge_lambda": 0.3}),
-        ("continuum_regression_fit", {"tau": 0.4}),
+        ("continuum_regression_fit", {"alpha": 0.4}),
         ("bagging_pls_fit", {"n_estimators": 5, "seed": 7}),
         ("boosting_pls_fit", {"n_estimators": 5, "learning_rate": 0.1}),
         ("random_subspace_pls_fit", {

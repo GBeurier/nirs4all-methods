@@ -685,23 +685,23 @@ class NativeContinuumRegressionRegressor(_NativeDirectMomentRegressor):
     """Sklearn-style wrapper for native continuum regression."""
 
     _method_name = "continuum_regression"
-    _diagnostic_scalar_keys = ("tau",)
+    _diagnostic_scalar_keys = ("alpha",)
 
-    def __init__(self, *, tau: float = 0.5, n_components: int = 2) -> None:
-        self.tau = float(tau)
+    def __init__(self, *, alpha: float = 0.5, n_components: int = 2) -> None:
+        self.alpha = float(alpha)
         self.n_components = int(n_components)
 
     def _fit_native_result(self, X: np.ndarray, y: np.ndarray) -> dict:
         return _native.continuum_regression(
             X,
             y,
-            tau=self.tau,
+            alpha=self.alpha,
             n_components=self.n_components,
         )
 
     def _config_diagnostics(self) -> dict[str, object]:
         return {
-            "tau": self.tau,
+            "alpha": self.alpha,
             "n_components": self.n_components,
         }
 
@@ -849,7 +849,7 @@ class NativeMomentStackRegressor(RegressorMixin, BaseEstimator):
         n_components: int = 3,
         pls_components: Sequence[int] | None = None,
         cppls_gamma: float = 0.5,
-        continuum_tau: float = 0.5,
+        continuum_alpha: float = 0.5,
         ecr_alpha: float = 0.5,
         center_x: bool | None = None,
         scale_x: bool | None = False,
@@ -870,7 +870,7 @@ class NativeMomentStackRegressor(RegressorMixin, BaseEstimator):
             None if pls_components is None else tuple(int(v) for v in pls_components)
         )
         self.cppls_gamma = float(cppls_gamma)
-        self.continuum_tau = float(continuum_tau)
+        self.continuum_alpha = float(continuum_alpha)
         self.ecr_alpha = float(ecr_alpha)
         self.center_x = center_x
         self.scale_x = scale_x
@@ -938,7 +938,7 @@ class NativeMomentStackRegressor(RegressorMixin, BaseEstimator):
             ),
             "continuum": (
                 "models.regularized.continuum_regression",
-                ("n_components", "tau"),
+                ("n_components", "alpha"),
             ),
             "ecr": ("models.specialized.ecr", ("n_components", "alpha")),
             "cppls": ("models.pls.cppls", ("n_components", "gamma")),
@@ -992,7 +992,7 @@ class NativeMomentStackRegressor(RegressorMixin, BaseEstimator):
             )
         if name == "continuum":
             return NativeContinuumRegressionRegressor(
-                tau=self.continuum_tau,
+                alpha=self.continuum_alpha,
                 n_components=n_components,
             )
         if name == "ecr":
@@ -1190,7 +1190,7 @@ class NativeMomentStackRegressor(RegressorMixin, BaseEstimator):
                 None if self.pls_components is None else tuple(self.pls_components)
             ),
             "cppls_gamma": self.cppls_gamma,
-            "continuum_tau": self.continuum_tau,
+            "continuum_alpha": self.continuum_alpha,
             "ecr_alpha": self.ecr_alpha,
             "oof_rmse": self.oof_rmse_,
             "rmse": self.rmse_,

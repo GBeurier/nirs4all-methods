@@ -912,7 +912,7 @@
     "id": "models.regularized.continuum_regression",
     "family": "models",
     "page": "continuum_regression",
-    "name": "Continuum regression (fractional covariance power family)"
+    "name": "Continuum regression (Stone and Brooks 1990)"
   },
   {
     "id": "models.regularized.ridge",
@@ -948,7 +948,7 @@
     "id": "models.sparse.group_sparse_pls",
     "family": "models",
     "page": "group_sparse_pls",
-    "name": "Group-sparse PLS (post-fit group shrinkage)"
+    "name": "Group PLS (gPLS, Liquet et al. 2016)"
   },
   {
     "id": "models.sparse.sparse_pls_da",

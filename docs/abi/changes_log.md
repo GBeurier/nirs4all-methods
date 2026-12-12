@@ -45,8 +45,9 @@ argument list.
   `n4m/estimators/regression.h`: Stone and Brooks (1990) continuum regression
   with `alpha` in [0, 1) (0 = OLS, 0.5 = PLS, towards 1 = PCR), solved as
   JICO::continuum (lambda = 0); each response column is fitted on its own. The
-  ABI 1.0 `n4m_estimators_continuum_regression_fit` keeps its signature and
-  its fractional-power family (X'X)^(-tau) X'y. The generic
+  historical `n4m_estimators_continuum_regression_fit` keeps its signature,
+  returns `N4M_ERR_UNSUPPORTED` without writing the output, and names
+  `n4m_estimators_continuum_regression_fit_v2` in the context error. The generic
   `models.regularized.continuum_regression` role uses the new symbol and
   replaces its `tau` parameter by `alpha`; N4ME states written before 2.29
   carry `tau` and are refused at import.
@@ -55,9 +56,10 @@ argument list.
   tol, out)` in `n4m/estimators/regression.h`: the gPLS of Liquet et al.
   (2016), as `sgPLS::gPLS` (group soft-thresholding inside each latent
   weight; `keep_groups` X groups kept per component, 0 = all; regression or
-  canonical deflation; optional scaling). The ABI 1.0
-  `n4m_estimators_group_sparse_pls_fit` keeps its signature and its SIMPLS
-  plus coefficient-shrinkage estimator. The generic
+  canonical deflation; optional scaling). The historical
+  `n4m_estimators_group_sparse_pls_fit` keeps its signature, returns
+  `N4M_ERR_UNSUPPORTED` without writing the output, and names
+  `n4m_estimators_group_sparse_pls_fit_v2` in the context error. The generic
   `models.sparse.group_sparse_pls` role uses the new symbol and replaces its
   `group_lambda` parameter; N4ME states written before 2.29 are refused.
 - Fit input `N4M_FIT_INPUT_DRAWS` (10; `N4M_FIT_INPUT_COUNT` is now 11):

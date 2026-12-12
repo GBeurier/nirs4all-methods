@@ -83,7 +83,7 @@
     {
       "name": "continuum_regression",
       "paper_only": false,
-      "has_python_reference": true,
+      "has_python_reference": false,
       "has_r_reference": true,
       "extra_reference_roles": [],
       "rmse_rel_tol": 1e-06,
@@ -166,10 +166,7 @@
       "paper_only": false,
       "has_python_reference": false,
       "has_r_reference": true,
-      "extra_reference_roles": [
-        "sgpls",
-        "sgpls_numpy"
-      ],
+      "extra_reference_roles": [],
       "rmse_rel_tol": 1e-08,
       "prediction_key": "predictions"
     },

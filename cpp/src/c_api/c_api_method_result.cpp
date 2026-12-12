@@ -1776,37 +1776,14 @@ N4M_API n4m_status_t n4m_estimators_ridge_pls_fit(
 
 N4M_API n4m_status_t n4m_estimators_continuum_regression_fit(
     n4m_context_t* ctx,
-    const n4m_config_t* cfg,
-    const n4m_matrix_view_t* X,
-    const n4m_matrix_view_t* Y,
-    double tau,
-    n4m_method_result_t** out_result) {
-    if (out_result == nullptr) return N4M_ERR_NULL_POINTER;
-    *out_result = nullptr;
-    if (ctx == nullptr || cfg == nullptr || X == nullptr || Y == nullptr) {
-        set_error(ctx, "null pointer in n4m_estimators_continuum_regression_fit");
-        return N4M_ERR_NULL_POINTER;
-    }
-    try {
-        ::n4m::core::WeightedPlsResult res;
-        const n4m_status_t status = ::n4m::core::fit_continuum_regression(
-            *as_core(ctx), *as_core(cfg), *X, *Y, tau, res);
-        if (status != N4M_OK) return status;
-
-        auto handle = std::make_unique<n4m_method_result_s>();
-        pack_weighted_result(*handle, res, *X, *Y);
-        handle->set_scalar("tau", tau);
-        handle->set_scalar("affine_predictor", 1.0);
-
-        *out_result = handle.release();
-        return N4M_OK;
-    } catch (const std::bad_alloc&) {
-        set_error(ctx, "out of memory in n4m_estimators_continuum_regression_fit");
-        return N4M_ERR_OUT_OF_MEMORY;
-    } catch (...) {
-        set_error(ctx, "internal error in n4m_estimators_continuum_regression_fit");
-        return N4M_ERR_INTERNAL;
-    }
+    const n4m_config_t*,
+    const n4m_matrix_view_t*,
+    const n4m_matrix_view_t*,
+    double,
+    n4m_method_result_t**) {
+    set_error(ctx, "n4m_estimators_continuum_regression_fit is refused since ABI 2.29; "
+                   "call n4m_estimators_continuum_regression_fit_v2");
+    return N4M_ERR_UNSUPPORTED;
 }
 
 N4M_API n4m_status_t n4m_estimators_continuum_regression_fit_v2(
@@ -2203,47 +2180,16 @@ void pack_group_sparse_result(
 
 N4M_API n4m_status_t n4m_estimators_group_sparse_pls_fit(
     n4m_context_t* ctx,
-    const n4m_config_t* cfg,
-    const n4m_matrix_view_t* X,
-    const n4m_matrix_view_t* Y,
-    const int32_t* group_assignment,
-    int64_t group_assignment_size,
-    double group_lambda,
-    n4m_method_result_t** out_result) {
-    if (out_result == nullptr) return N4M_ERR_NULL_POINTER;
-    *out_result = nullptr;
-    if (ctx == nullptr || cfg == nullptr || X == nullptr || Y == nullptr ||
-        group_assignment == nullptr) {
-        set_error(ctx, "null pointer in n4m_estimators_group_sparse_pls_fit");
-        return N4M_ERR_NULL_POINTER;
-    }
-    if (group_assignment_size != X->cols) {
-        set_error(ctx, "group_assignment_size must equal X.cols");
-        return N4M_ERR_SHAPE_MISMATCH;
-    }
-    try {
-        std::vector<std::int32_t> groups(
-            group_assignment,
-            group_assignment + static_cast<std::size_t>(group_assignment_size));
-        ::n4m::core::GroupSparsePlsResult res;
-        const n4m_status_t status = ::n4m::core::fit_group_sparse_pls(
-            *as_core(ctx), *as_core(cfg), *X, *Y, groups, group_lambda,
-            res);
-        if (status != N4M_OK) return status;
-
-        auto handle = std::make_unique<n4m_method_result_s>();
-        pack_group_sparse_result(*handle, res, *X, *Y);
-        handle->set_scalar("group_lambda", group_lambda);
-
-        *out_result = handle.release();
-        return N4M_OK;
-    } catch (const std::bad_alloc&) {
-        set_error(ctx, "out of memory in n4m_estimators_group_sparse_pls_fit");
-        return N4M_ERR_OUT_OF_MEMORY;
-    } catch (...) {
-        set_error(ctx, "internal error in n4m_estimators_group_sparse_pls_fit");
-        return N4M_ERR_INTERNAL;
-    }
+    const n4m_config_t*,
+    const n4m_matrix_view_t*,
+    const n4m_matrix_view_t*,
+    const int32_t*,
+    int64_t,
+    double,
+    n4m_method_result_t**) {
+    set_error(ctx, "n4m_estimators_group_sparse_pls_fit is refused since ABI 2.29; "
+                   "call n4m_estimators_group_sparse_pls_fit_v2");
+    return N4M_ERR_UNSUPPORTED;
 }
 
 N4M_API n4m_status_t n4m_estimators_group_sparse_pls_fit_v2(

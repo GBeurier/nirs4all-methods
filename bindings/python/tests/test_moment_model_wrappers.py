@@ -828,7 +828,7 @@ def test_moment_facade_aliases_native_surface_without_shadowing_moments():
     }.issubset(inventory_by_name["fixed_candidate"]["config_options"])
     assert (
         inventory_by_name["continuum_regression_regressor"]["config_options"]
-        == ("tau", "n_components")
+        == ("alpha", "n_components")
     )
     assert {
         "n_samples",
@@ -943,7 +943,7 @@ def test_native_moment_model_wrappers_smoke():
     _assert_method_result(ridge_pls, X.shape[0])
     assert ridge_pls["ridge_lambda"] == pytest.approx(0.1)
     _assert_method_result(
-        native.continuum_regression(X, y, tau=0.25, n_components=3),
+        native.continuum_regression(X, y, alpha=0.25, n_components=3),
         X.shape[0],
     )
     _assert_method_result(native.ecr(X, y, alpha=0.6, n_components=3), X.shape[0])
@@ -1018,7 +1018,7 @@ def test_direct_weighted_robust_and_ridge_pls_validate_inputs():
         (
             NativeContinuumRegressionRegressor,
             native.continuum_regression,
-            {"tau": 0.25, "n_components": 3},
+            {"alpha": 0.25, "n_components": 3},
             "continuum_regression",
         ),
         (
@@ -1084,7 +1084,7 @@ def test_native_direct_moment_sklearn_wrappers_support_multi_output():
             },
         ),
         (NativeRidgePLSRegressor, {"ridge_lambda": 0.1, "n_components": 2}),
-        (NativeContinuumRegressionRegressor, {"tau": 0.25, "n_components": 2}),
+        (NativeContinuumRegressionRegressor, {"alpha": 0.25, "n_components": 2}),
         (NativeECRRegressor, {"alpha": 0.6, "n_components": 2}),
     ):
         model = Estimator(**kwargs).fit(X, Y)
@@ -1304,7 +1304,7 @@ def test_native_moment_model_wrappers_support_multi_output_y():
     Y = np.column_stack([y, 0.5 * y + 0.1])
 
     ridge_res = native.ridge(X, Y, alpha=0.1)
-    continuum_res = native.continuum_regression(X, Y, tau=0.25, n_components=3)
+    continuum_res = native.continuum_regression(X, Y, alpha=0.25, n_components=3)
 
     _assert_method_result(ridge_res, X.shape[0], n_targets=2)
     _assert_method_result(continuum_res, X.shape[0], n_targets=2)

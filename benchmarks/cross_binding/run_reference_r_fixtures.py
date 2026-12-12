@@ -24,13 +24,13 @@ from benchmarks.parity_timing.ensemble_draws import ensemble_draws
 
 AFFINE = {
     "r_reference.MIRPLS",
-    "r_reference.GroupSparsePLS",
     "r_reference.FusedSparsePLS",
     "r_reference.BoostingPLS",
 }
 ENSEMBLE = {"r_reference.BaggingPLS", "r_reference.RandomSubspacePLS"}
 KERNEL = "kernlab_pls_reference.KernelPLS"
 STOCK = {
+    "sgPLS::gPLS": "sgPLS",
     "pls::pcr": "pls",
     "pls::plsr": "pls",
     "mixOmics::pls": "mixOmics",

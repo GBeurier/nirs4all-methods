@@ -117,12 +117,9 @@ N4M_API n4m_status_t n4m_estimators_ridge_pls_fit(
     double ridge_lambda,
     n4m_method_result_t** out_result);
 
-/* Fractional-power continuum family (§26). The first direction is
- * (X'X)^-tau X'y and SIMPLS continues on that cross-product: tau = 0 is PLS
- * and tau = 1 OLS; for 0 < tau < 1 this is not the Stone-Brooks continuum
- * (see n4m_estimators_continuum_regression_fit_v2). The result contains:
- *   "coefficients", "predictions", "x_mean", "y_mean"
- *   scalar "rmse", scalar "tau"
+/* Superseded entry point. Returns N4M_ERR_UNSUPPORTED since ABI 2.29 and
+ * leaves out_result untouched. Use n4m_estimators_continuum_regression_fit_v2;
+ * tau has no equivalent alpha parameter.
  */
 N4M_API n4m_status_t n4m_estimators_continuum_regression_fit(
     n4m_context_t* ctx,
@@ -223,10 +220,9 @@ N4M_API n4m_status_t n4m_estimators_kernel_pls_fit(
     const n4m_matrix_view_t* Y,
     n4m_method_result_t** out_result);
 
-/* Group sparse PLS (§7). Soft-thresholds groups of features together.
- * `group_assignment` is a length-n_features buffer of 0-based group IDs.
- * Result contains coefficients, predictions, x_mean, y_mean, rmse, and
- * scalar `n_groups`.
+/* Superseded entry point. Returns N4M_ERR_UNSUPPORTED since ABI 2.29 and
+ * leaves out_result untouched. Use n4m_estimators_group_sparse_pls_fit_v2;
+ * group_lambda has no equivalent keep_groups parameter.
  */
 N4M_API n4m_status_t n4m_estimators_group_sparse_pls_fit(
     n4m_context_t* ctx,
@@ -250,9 +246,7 @@ N4M_API n4m_status_t n4m_estimators_group_sparse_pls_fit(
  * when `scale` != 0, divided by their column standard deviation (n - 1).
  * n_components comes from cfg. Coefficients follow predict.gPLS on the raw
  * scale. Result: coefficients, predictions, x_mean, y_mean, rmse,
- * `iterations` (1 x n_components) and scalar `n_groups`. The ABI 1.0
- * n4m_estimators_group_sparse_pls_fit is a different method (SIMPLS
- * followed by group shrinkage of the coefficients).
+ * `iterations` (1 x n_components) and scalar `n_groups`.
  */
 N4M_API n4m_status_t n4m_estimators_group_sparse_pls_fit_v2(
     n4m_context_t* ctx,
@@ -270,8 +264,8 @@ N4M_API n4m_status_t n4m_estimators_group_sparse_pls_fit_v2(
     n4m_method_result_t** out_result);
 
 /* Fused sparse PLS (§7). Combines L1 sparsity with fusion of
- * consecutive feature pairs. Result identical to group_sparse_pls_fit
- * plus scalars `l1_lambda` and `fusion_lambda`.
+ * consecutive feature pairs. Result contains coefficients, predictions,
+ * x_mean, y_mean, rmse and scalars n_groups, l1_lambda and fusion_lambda.
  */
 N4M_API n4m_status_t n4m_estimators_fused_sparse_pls_fit(
     n4m_context_t* ctx,

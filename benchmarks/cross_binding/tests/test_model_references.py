@@ -11,10 +11,13 @@ libn4m is truly absent.
 from __future__ import annotations
 
 import importlib
+import json
 import os
 import shutil
+import subprocess
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from benchmarks.cross_binding import reference_model
@@ -80,3 +83,70 @@ def test_adapter_matches_its_declared_status(case):
         assert cell["status"] in {"within", "outside-domain"}, cell
     elif declared["status"] == "known-divergence":
         assert cell["status"] in {"outside", "outside-domain"}, cell
+
+
+@pytest.mark.parametrize("scale", [True, False])
+def test_archived_group_sparse_replay_uses_the_gpls_primary(tmp_path, scale):
+    from n4m import roles
+
+    rng = np.random.default_rng(42)
+    X = rng.normal(size=(30, 8))
+    Y = X[:, [0, 3]] + 0.3 * X[:, [7, 1]]
+    query = rng.normal(size=(7, 8))
+    groups = [2, 4, 9, 2, 4, 2, 9, 2]
+    params = {
+        "n_components": 2,
+        "keep_groups": [2, 1],
+        "mode": "canonical",
+        "scale": scale,
+    }
+    driver = (
+        REPO / "benchmarks/cross_binding/qualification_drivers/r_regression_reference.R"
+    )
+    job = tmp_path / "input.json"
+    job.write_text(
+        json.dumps(
+            {
+                "X": X.tolist(),
+                "Y": Y.tolist(),
+                "query": query.tolist(),
+                "parameters": {**params, "feature_groups": groups},
+            }
+        ),
+        encoding="utf-8",
+    )
+    # Load the replay operations without starting its command-line controller.
+    script = """
+    if (!requireNamespace("sgPLS", quietly = TRUE)) quit(status = 77L)
+    args <- commandArgs(trailingOnly = TRUE)
+    env <- new.env()
+    functions <- c("named_matrix", "fit_gpls_reference", "predict_gpls_reference",
+                   "fit_reference", "predict_reference")
+    for (expr in parse(args[[1L]])) {
+        if (is.call(expr) && identical(expr[[1L]], as.name("<-")) &&
+            as.character(expr[[2L]]) %in% functions)
+            eval(expr, env)
+    }
+    job <- jsonlite::fromJSON(args[[2L]])
+    options <- list(symbol = "r_reference.GroupSparsePLS", parameters = job$parameters)
+    fit <- env$fit_reference(options, NULL, job$X, job$Y, NULL)
+    stopifnot(inherits(fit$model, "gPLS"))
+    pred <- env$predict_reference(options, fit, job$query)
+    cat(jsonlite::toJSON(as.numeric(pred), digits = I(17)))
+    """
+    rscript = common.RSCRIPT if Path(common.RSCRIPT).exists() else "Rscript"
+    result = subprocess.run(
+        [rscript, "--vanilla", "-", str(driver), str(job)],
+        input=script,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode == 77:
+        pytest.skip("R sgPLS is unavailable")
+    assert result.returncode == 0, result.stderr
+    expected = np.asarray(json.loads(result.stdout)).reshape(
+        len(query), Y.shape[1], order="F"
+    )
+    native = roles.GroupSparsePLS(**params).fit(X, Y, feature_groups=groups)
+    np.testing.assert_allclose(native.predict(query), expected, atol=1e-12, rtol=1e-10)

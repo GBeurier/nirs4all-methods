@@ -1212,7 +1212,7 @@ def _ridge_pls_pls4all(ctx, cfg, X, Y, *, n_components, ridge_lambda, **_):
     return pls4all.ridge_pls_fit(ctx, cfg, X, Y, ridge_lambda=ridge_lambda)
 
 
-def _continuum_pls4all(ctx, cfg, X, Y, *, n_components, tau, **_):
+def _continuum_pls4all(ctx, cfg, X, Y, *, n_components, alpha, **_):
     import pls4all
     cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
     cfg.solver = pls4all.Solver.SIMPLS
@@ -1220,7 +1220,7 @@ def _continuum_pls4all(ctx, cfg, X, Y, *, n_components, tau, **_):
     cfg.n_components = n_components
     cfg.center_x = True
     cfg.center_y = True
-    return pls4all.continuum_regression_fit(ctx, cfg, X, Y, tau=tau)
+    return pls4all.continuum_regression_fit(ctx, cfg, X, Y, alpha=alpha)
 
 
 def _ecr_pls4all(ctx, cfg, X, Y, *, n_components, alpha, **_):
@@ -2115,7 +2115,7 @@ def _group_sparse_pls_python(X: np.ndarray, Y: np.ndarray,
 
 
 def _group_sparse_pls_pls4all(ctx, cfg, X, Y, *, n_components,
-                               group_lambda, **kwargs):
+                               keep_groups, **kwargs):
     """Run the Methods C ABI implementation."""
     import pls4all
     groups = kwargs["group_assignment"]
@@ -2126,7 +2126,7 @@ def _group_sparse_pls_pls4all(ctx, cfg, X, Y, *, n_components,
     cfg.center_x = True
     cfg.center_y = True
     return pls4all.group_sparse_pls_fit(ctx, cfg, X, Y, groups,
-                                         group_lambda=group_lambda)
+                                         keep_groups=keep_groups)
 
 
 def _fused_sparse_pls_pls4all(ctx, cfg, X, Y, *, n_components,
@@ -4498,6 +4498,36 @@ write.table(yhat, file='{pred_path}', sep=',', row.names=FALSE,
 """
 
 
+class _StoneBrooksJicoReference(RAdapter):
+    """JICO continuum weights C and the package's C2beta regression."""
+
+    library_name = "JICO"
+    library_version = "0.1"
+    notes = "JICO::continuum with lambda = 0 and gam = alpha / (1 - alpha)."
+
+    def __init__(self, n_components: int, alpha: float) -> None:
+        super().__init__()
+        self._k = n_components
+        self._gamma = alpha / (1 - alpha)
+
+    def _r_script(self, x_path, y_path, pred_path, x_predict_path, n, p, q):
+        return f"""
+X <- as.matrix(read.csv('{x_path}', header=FALSE))
+Y <- as.matrix(read.csv('{y_path}', header=FALSE))
+Xn <- as.matrix(read.csv('{x_predict_path}', header=FALSE))
+Xc <- scale(X, center=TRUE, scale=FALSE)
+Xnc <- sweep(Xn, 2L, colMeans(X))
+predictions <- vapply(seq_len(ncol(Y)), function(j) {{
+  y <- Y[, j, drop=FALSE]
+  yc <- y - mean(y)
+  fit <- JICO::continuum(Xc, yc, lambda=0, gam={self._gamma}, om={self._k}, verbose=FALSE)
+  beta <- JICO:::C2beta(Xc, yc, fit$C, lambda=0)$beta
+  as.numeric(Xnc %*% beta + mean(y))
+}}, numeric(nrow(Xn)))
+write.table(predictions, file='{pred_path}', sep=',', row.names=FALSE, col.names=FALSE)
+"""
+
+
 class _KernelPlsKernlabReference(RAdapter):
     """Kernel PLS via `kernlab::kernelMatrix` + `pls::plsr` on the
     centered kernel matrix.
@@ -6576,17 +6606,11 @@ class _GroupSparseNumpyReference(ReferenceAdapter):
 
 
 class _GroupSparseSgplsReference(RAdapter):
-    """R `sgPLS::gPLS` (Liquet et al. 2016), regression mode, scale=TRUE.
-
-    Kept as an external cross-check; pls4all's default Python port (see
-    ``_group_sparse_pls_python``) reproduces this kernel bit-for-bit at
-    1e-14 across the registry sizes.
-    """
+    """Run R `sgPLS::gPLS` (Liquet et al. 2016) in scaled regression mode."""
 
     library_name = "sgPLS"
     library_version = "1.8.1"
-    notes = ("R `sgPLS::gPLS` selects feature groups while fitting the latent loadings. "
-             "The separate n4m group-sparse comparison applies shrinkage to coefficients after SIMPLS.")
+    notes = "R `sgPLS::gPLS` selects feature groups while fitting the latent loadings."
 
     def __init__(self, n_components: int, keep_groups=None) -> None:
         super().__init__()
@@ -7086,23 +7110,15 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="continuum_regression",
-        description="Continuum regression (interpolates PLS / OLS)",
+        description="Stone-Brooks continuum regression (OLS, PLS and PCR)",
         pls4all_fn=_continuum_pls4all,
         cell_params={"n_samples": 200, "n_features": 50,
-                      "n_components": 4, "tau": 0.5},
-        python_reference=lambda **kw: ContinuumPyReference(
-            n_components=kw["n_components"], tau=kw["tau"]),
-        r_reference=(lambda **kw: _ContinuumJicoReference(
-            n_components=kw["n_components"], tau=kw["tau"])
+                     "n_components": 4, "alpha": 0.5},
+        r_reference=(lambda **kw: _StoneBrooksJicoReference(
+            n_components=kw["n_components"], alpha=kw["alpha"])
             if _R_HAS.get("JICO", False) else None),
         rmse_rel_tol=1e-6,
-        notes=("Canonical Stone & Brooks (1990) continuum regression. "
-               "Python `ContinuumPyReference` is a paper-faithful NumPy "
-               "implementation (no widely installable Python port exists); "
-               "the pls4all C++ kernel uses the same algorithm and matches "
-               "bit-for-bit. The optional R `JICO::continuum` adapter uses "
-               "a different (lambda, gamma, om) parameterization and is "
-               "kept as a qualitative cross-check."),
+        notes="JICO provides the continuum direction; C2beta regresses on the resulting scores.",
     ),
     MethodSpec(
         name="n_pls",
@@ -7533,21 +7549,16 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="group_sparse_pls",
-        description="Group sparse PLS (§7)",
+        description="Group PLS (gPLS)",
         pls4all_fn=_group_sparse_pls_pls4all,
         cell_params={"n_samples": 200, "n_features": 50,
-                      "n_components": 4, "group_lambda": 0.1},
-        r_reference=lambda **kw: _GroupShrinkPlsRReference(
-            n_components=kw["n_components"], group_lambda=kw["group_lambda"]),
-        extra_references=(
-            ("sgpls_numpy", lambda **kw: _GroupSparseNumpyReference(
-                n_components=kw["n_components"])),
-            ("sgpls", lambda **kw: _GroupSparseSgplsReference(n_components=kw["n_components"])
-             if _R_HAS.get("sgPLS", False) else None),
-        ),
+                     "n_components": 4, "keep_groups": 2},
+        r_reference=(lambda **kw: _GroupSparseSgplsReference(
+            n_components=kw["n_components"], keep_groups=kw["keep_groups"])
+            if _R_HAS.get("sgPLS", False) else None),
         needs_group_assignment=True,
         rmse_rel_tol=1e-8,
-        notes="Related NumPy port of sgPLS; native group shrinkage is applied after SIMPLS.",
+        notes="Groups are selected inside each latent weight using sgPLS::gPLS.",
     ),
     MethodSpec(
         name="fused_sparse_pls",
@@ -8357,7 +8368,7 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
             out[cid]["comparison"] = "diagnostic"
         elif method.name == "n_pls" and ref["role"] == "tensorly":
             out[cid]["comparison"] = "diagnostic"
-        elif method.name in {"continuum_regression", "sparse_pls_da"} and ref["role"] == "r":
+        elif method.name == "sparse_pls_da" and ref["role"] == "r":
             out[cid]["comparison"] = "diagnostic"
         elif method.name in {
             "bipls_select", "shaving_select", "variable_select_sr", "wvc_select",

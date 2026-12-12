@@ -4,9 +4,9 @@ _Group_: **Sparse** · _Registry tolerance_: `1e-08`
 
 ## Description
 
-Group sparse PLS (§7)
+Group PLS (gPLS)
 
-> **Registry note** — The role GroupSparsePLS is the gPLS of Liquet et al. (2016), as R sgPLS::gPLS: whole groups are selected inside every latent weight. The direct group_sparse_pls_fit(group_lambda) entry points keep the earlier SIMPLS fit with post-fit group shrinkage of the coefficients.
+> **Registry note** — The role and direct bindings fit the gPLS of Liquet et al. (2016), as R sgPLS::gPLS: whole groups are selected inside every latent weight. The historical C symbol with group_lambda returns N4M_ERR_UNSUPPORTED. Use n4m_estimators_group_sparse_pls_fit_v2 with keep_groups.
 
 ### Parameters
 
@@ -16,7 +16,11 @@ Group sparse PLS (§7)
 | `y` | `Any` | `required` | current public binding signature |
 | `n_components` | `int` | `2` | current public binding signature |
 | `group_assignment` | `Any` | `required` | current public binding signature |
-| `group_lambda` | `float` | `0.05` | current public binding signature |
+| `keep_groups` | `Any` | `0` | current public binding signature |
+| `mode` | `str` | `'regression'` | current public binding signature |
+| `scale` | `bool` | `True` | current public binding signature |
+| `max_iter` | `int` | `500` | current public binding signature |
+| `tol` | `float` | `1e-06` | current public binding signature |
 
 ## Explanations
 
@@ -38,7 +42,7 @@ Group selection with predefined wavelength or variable groups, where whole group
 
 `keep_groups` fixes the number of X groups kept in each component, so it is a model-selection parameter: choose it, with `n_components`, inside the training folds. By default X and Y are centred and divided by their column standard deviation (divisor $n-1$), as in `sgPLS::gPLS`; with `scale = false` they are centred only and the selection depends on the units of the columns. A constant column cannot be scaled and is refused. Groups whose score ties with the threshold are all removed, so fewer than `keep_groups` groups can remain; if every group is removed the fit is refused. The groups of Y (`keepY`, `ind.block.y` of gPLS) are not exposed: every response is kept. `keep_groups` equal to the number of groups (or 0) gives NIPALS PLS2 on the scaled data, which equals SIMPLS for one response only.
 
-Reference implementations and parity. Primary reference: R `sgPLS::gPLS` 1.8.1 with `predict.gPLS` (Liquet, Lafaye de Micheaux and Broc; Liquet et al. 2016), status within the budget. 18 cells (two seeds; 40 calibration rows of raw spectra, 15 held-out rows; 12 features in 3 groups of 4 or 4 unequal groups of 2, 5, 2 and 3; 1 to 3 responses; 1 to 3 components with `keepX` from one group to all groups, varying by component; regression and canonical modes; `scale` true and false) agree to 1.2e-14 absolute and 1.5e-13 relative ($|a-b|\le10^{-12}+10^{-10}|b|$). `predict.gPLS` requires `scale = TRUE`; for the two `scale = FALSE` cells the harness applies its formula with unit scales to the package's own fit. No secondary reference is declared. Before Methods 1.7.0 the role fitted SIMPLS and then shrank the coefficient groups once (`group_lambda`); with penalties it differed from gPLS by 0.35 to 0.74. That estimator remains the ABI 1.0 `n4m_estimators_group_sparse_pls_fit` (direct `group_sparse_pls_fit` entry points) and the basis of `fused_sparse_pls`. Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.sparse.group_sparse_pls`.
+Reference implementations and parity. Primary reference: R `sgPLS::gPLS` 1.8.1 with `predict.gPLS` (Liquet, Lafaye de Micheaux and Broc; Liquet et al. 2016), status within the budget. 18 cells (two seeds; 40 calibration rows of raw spectra, 15 held-out rows; 12 features in 3 groups of 4 or 4 unequal groups of 2, 5, 2 and 3; 1 to 3 responses; 1 to 3 components with `keepX` from one group to all groups, varying by component; regression and canonical modes; `scale` true and false) agree to 1.2e-14 absolute and 1.5e-13 relative ($|a-b|\le10^{-12}+10^{-10}|b|$). `predict.gPLS` requires `scale = TRUE`; for the two `scale = FALSE` cells the harness applies its formula with unit scales to the package's own fit. No secondary reference is declared. Before Methods 1.7.0 the role fitted SIMPLS and then shrank the coefficient groups once (`group_lambda`); with penalties it differed from gPLS by 0.35 to 0.74. The historical `n4m_estimators_group_sparse_pls_fit` returns `N4M_ERR_UNSUPPORTED`. Direct bindings and the role share `n4m_estimators_group_sparse_pls_fit_v2`. Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.sparse.group_sparse_pls`.
 
 ### Implementation
 
@@ -51,7 +55,7 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_group_sparse_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L231) · [`n4m_estimators_group_sparse_pls_fit_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L257). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_estimators_group_sparse_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L227) · [`n4m_estimators_group_sparse_pls_fit_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L224). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -59,13 +63,13 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 from n4m.estimators.regression.sparse import group_sparse_pls
 ```
 
-Source signature: `group_sparse_pls(X: Any, y: Any, *, n_components: int = 2, group_assignment: Any, group_lambda: float = 0.05)` ([`n4m/estimators/regression/sparse.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/estimators/regression/sparse.py#L43)).
+Source signature: `group_sparse_pls(X: Any, y: Any, *, n_components: int = 2, group_assignment: Any, keep_groups: Any = 0, mode: str = 'regression', scale: bool = True, max_iter: int = 500, tol: float = 1e-06)` ([`n4m/estimators/regression/sparse.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/estimators/regression/sparse.py#L39)).
 
-**R (source-verified):** [`group_sparse_pls_fit(X, Y, n_components, group_assignment, group_lambda = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`group_sparse_pls_fit(X, Y, n_components, group_assignment, keep_groups = 0L, mode = "regression", scale = TRUE, max_iter = 500L, tol = 1e-6)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
 The source signature has additional required inputs, so no example call is fabricated.
 
-**MATLAB / Octave (source-verified):** [`group_sparse_pls(X, Y, n_components, group_assignment, group_lambda)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/group_sparse_pls.m).
+**MATLAB / Octave (source-verified):** [`group_sparse_pls(X, Y, n_components, group_assignment, keep_groups)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/group_sparse_pls.m).
 
 The source signature has additional required inputs, so no example call is fabricated.
 
@@ -74,11 +78,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_numpy`** (python · sgpls_numpy) — `numpy` 1.26.4 · diagnostic comparison — In-tree NumPy port of Liquet et al. 2016 group sparse PLS (R `sgPLS::gPLS`, regression mode, scale=TRUE). This diagnostic control measures the effect of using a different formulation from the Methods post-SIMPLS coefficient shrinkage.
-
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · strict (rmse_rel ≤ 1e-08) — R pls::simpls.fit followed by block soft-thresholding of its coefficients.
-
-- 📐 **`ref.r_sgpls`** (R · sgpls) — `sgPLS` 1.8.1 · diagnostic comparison — R `sgPLS::gPLS` selects feature groups while fitting the latent loadings. The separate n4m group-sparse comparison applies shrinkage to coefficients after SIMPLS.
+- 📐 **`ref.r_sgpls`** (R · r) — `sgPLS` 1.8.1 · strict (rmse_rel ≤ 1e-08) — R `sgPLS::gPLS` selects feature groups while fitting the latent loadings.
 
 :::
 

@@ -2,9 +2,19 @@
 % Please edit documentation in R/methods_extra.R
 \name{group_sparse_pls_fit}
 \alias{group_sparse_pls_fit}
-\title{Group-sparse PLS (group L1 across feature groups).}
+\title{Group PLS (gPLS).}
 \usage{
-group_sparse_pls_fit(X, Y, n_components, group_assignment, group_lambda = 0.05)
+group_sparse_pls_fit(
+  X,
+  Y,
+  n_components,
+  group_assignment,
+  keep_groups = 0L,
+  mode = "regression",
+  scale = TRUE,
+  max_iter = 500L,
+  tol = 1e-06
+)
 }
 \arguments{
 \item{X}{Numeric matrix of predictors (rows = samples, cols = features).}
@@ -13,10 +23,19 @@ group_sparse_pls_fit(X, Y, n_components, group_assignment, group_lambda = 0.05)
 
 \item{n_components}{Integer. Number of latent components.}
 
-\item{group_assignment}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{group_assignment}{One nonnegative group ID per feature.}
 
-\item{group_lambda}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{keep_groups}{Groups retained per component. Use one integer for all
+components or a vector of counts. Zero retains all groups.}
+
+\item{mode}{Deflation mode, either "regression" or "canonical".}
+
+\item{scale}{Whether to standardize predictors and responses.}
+
+\item{max_iter}{Maximum weight iterations per component.}
+
+\item{tol}{Weight convergence tolerance.}
 }
 \description{
-Group-sparse PLS (group L1 across feature groups).
+Group PLS (gPLS).
 }

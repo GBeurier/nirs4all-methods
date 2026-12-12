@@ -177,28 +177,23 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
   default output therefore changes (0.016 to 0.41 on the campaign
   scenarios). The ABI 1.0 symbol keeps the previous-spectrum rule; N4ME
   ModPoly states written before 2.29 are refused.
-- Group-sparse PLS (`models.sparse.group_sparse_pls`): the generic role is
-  now the gPLS of Liquet et al. (2016), as `sgPLS::gPLS`: whole groups are
-  selected inside every latent weight by group soft-thresholding (parameters
-  `keep_groups`, `mode`, `scale`, `max_iter`, `tol`), through the new
-  `n4m_estimators_group_sparse_pls_fit_v2`. The previous role fitted SIMPLS
-  and then shrank the coefficient groups once (`group_lambda`), 0.35 to 0.74
-  from gPLS with penalties. It now agrees with sgPLS::gPLS 1.8.1 and
-  predict.gPLS within 1.2e-14 on 18 cells. The ABI 1.0 symbol and the direct
-  `group_sparse_pls_fit` entry points keep the earlier estimator, which
-  `fused_sparse_pls` also uses. The role parameter `group_lambda` is
-  replaced; N4ME group-sparse states written before 2.29 are refused.
-- Continuum regression (`models.regularized.continuum_regression`): the
-  generic role now fits the Stone and Brooks (1990) continuum with the
-  parameter `alpha` in [0, 1) (0 = OLS, 0.5 = PLS, towards 1 = PCR), solved as
-  JICO::continuum does, through the new `n4m_estimators_continuum_regression_fit_v2`.
-  The previous role fitted (X'X)^(-tau) X'y followed by SIMPLS, which is not
-  the Stone-Brooks criterion for 0 < tau < 1 and could not reach PCR; that
-  family stays on the ABI 1.0 symbol and the direct `continuum_regression(tau)`
-  entry points. Against JICO 0.1, 93 of 96 cells agree within the budget and
-  3 differ by up to 3.4e-10 because of JICO's root tolerance (the native is
-  within 5e-15 of a 50-digit replay). The role parameter `tau` is replaced by
-  `alpha`; N4ME continuum-regression states written before 2.29 are refused.
+- Group-sparse PLS (`models.sparse.group_sparse_pls`) and its direct bindings
+  fit the gPLS of Liquet et al. (2016) through
+  `n4m_estimators_group_sparse_pls_fit_v2`. The fit selects groups inside each
+  latent weight using `keep_groups`, `mode`, `scale`, `max_iter` and `tol`.
+  It agrees with `sgPLS::gPLS` 1.8.1 and `predict.gPLS` within 1.2e-14 on
+  18 cells. The historical C symbol returns `N4M_ERR_UNSUPPORTED` and names
+  its replacement. Choose `keep_groups` in place of `group_lambda`. N4ME
+  group-sparse states written before 2.29 are refused.
+- Continuum regression (`models.regularized.continuum_regression`) and its
+  direct bindings fit the Stone and Brooks (1990) continuum through
+  `n4m_estimators_continuum_regression_fit_v2`. The parameter `alpha` is in
+  [0, 1) (0 = OLS, 0.5 = PLS, towards 1 = PCR). Against JICO 0.1, 93 of 96
+  cells agree within the budget and 3 differ by up to 3.4e-10 because of
+  JICO's root tolerance (the native is within 5e-15 of a 50-digit replay).
+  The historical C symbol returns `N4M_ERR_UNSUPPORTED` and names its
+  replacement. Choose `alpha` in place of `tau`. N4ME continuum-regression
+  states written before 2.29 are refused.
 - Sparse PLS-DA (`models.sparse.sparse_pls_da`) follows `spls::splsda`: each
   step searches the sparse direction on X1'Yc, with the active columns of X
   projected off the current SIMPLS projection (`select = "simpls"`), instead

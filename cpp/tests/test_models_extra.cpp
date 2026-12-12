@@ -27,6 +27,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -249,8 +250,8 @@ void test_lw_pls() {
     }
 }
 
-void test_group_sparse_penalty() {
-    // Two targets and non-contiguous group ids exercise the actual C ABI
+void test_fused_sparse_penalty() {
+    // Two targets exercise the fused sparse C ABI
     // output, including prediction from the penalized coefficient matrix.
     double x_data[] = {
         1, 0, 2, 3,  2, 1, 0, 2,  3, 2, 1, 0,  4, 1, 3, 1,
@@ -270,11 +271,10 @@ void test_group_sparse_penalty() {
     N4M_TEST_REQUIRE(n4m_context_create(&ctx) == N4M_OK);
     N4M_TEST_REQUIRE(n4m_config_create(&cfg) == N4M_OK);
     N4M_TEST_REQUIRE(n4m_config_set_n_components(cfg, 2) == N4M_OK);
-    const std::int32_t groups[] = {2, 2, 9, 9};
     auto fit = [&](double lambda) {
         n4m_method_result_t* result = nullptr;
-        N4M_TEST_REQUIRE(n4m_estimators_group_sparse_pls_fit(
-            ctx, cfg, &X, &Y, groups, 4, lambda, &result) == N4M_OK);
+        N4M_TEST_REQUIRE(n4m_estimators_fused_sparse_pls_fit(
+            ctx, cfg, &X, &Y, lambda, 0.0, &result) == N4M_OK);
         N4M_TEST_REQUIRE(result != nullptr);
         return result;
     };
@@ -298,24 +298,16 @@ void test_group_sparse_penalty() {
     const auto ym = matrix(shrunk, "y_mean");
     double n_groups = 0;
     N4M_TEST_REQUIRE(n4m_method_result_get_scalar(shrunk, "n_groups", &n_groups) == N4M_OK);
-    N4M_TEST_REQUIRE(n_groups == 2.0);
+    N4M_TEST_REQUIRE(n_groups == 1.0);
     double max_change = 0.0;
     double max_prediction_change = 0.0;
-    for (std::size_t g = 0; g < 2; ++g) {
-        double norm_sq = 0.0;
-        for (std::size_t f = 2 * g; f < 2 * g + 2; ++f)
-            for (std::size_t t = 0; t < 2; ++t)
-                norm_sq += b0[f * 2 + t] * b0[f * 2 + t];
-        const double norm = std::sqrt(norm_sq);
-        const double factor = norm > 0.2 ? 1.0 - 0.2 / norm : 0.0;
-        for (std::size_t f = 2 * g; f < 2 * g + 2; ++f) {
-            for (std::size_t t = 0; t < 2; ++t) {
-                const auto k = f * 2 + t;
-                N4M_TEST_REQUIRE(std::fabs(b1[k] - b0[k] * factor) < 1e-10);
-                N4M_TEST_REQUIRE(bz[k] == 0.0);
-                max_change = std::max(max_change, std::fabs(b1[k] - b0[k]));
-            }
-        }
+    double norm_sq = 0.0;
+    for (double coefficient : b0) norm_sq += coefficient * coefficient;
+    const double factor = 1.0 - 0.2 / std::sqrt(norm_sq);
+    for (std::size_t k = 0; k < b0.size(); ++k) {
+        N4M_TEST_REQUIRE(std::fabs(b1[k] - b0[k] * factor) < 1e-10);
+        N4M_TEST_REQUIRE(bz[k] == 0.0);
+        max_change = std::max(max_change, std::fabs(b1[k] - b0[k]));
     }
     for (std::size_t i = 0; i < 8; ++i) {
         for (std::size_t t = 0; t < 2; ++t) {
@@ -378,33 +370,27 @@ void test_group_sparse_penalty() {
     for (std::size_t i = 0; i < 4; ++i)
         N4M_TEST_REQUIRE(std::fabs(restored_predictions[i] - heldout_predictions[i]) < 1e-12);
     n4m_model_destroy(restored);
-    n4m_method_result_t* fused_raw = nullptr;
-    n4m_method_result_t* fused_shrunk = nullptr;
-    N4M_TEST_REQUIRE(n4m_estimators_fused_sparse_pls_fit(
-        ctx, cfg, &X, &Y, 0.0, 0.0, &fused_raw) == N4M_OK);
-    N4M_TEST_REQUIRE(n4m_estimators_fused_sparse_pls_fit(
-        ctx, cfg, &X, &Y, 0.2, 0.0, &fused_shrunk) == N4M_OK);
-    const auto fused_b0 = matrix(fused_raw, "coefficients");
-    const auto fused_b1 = matrix(fused_shrunk, "coefficients");
-    double fused_change = 0.0;
-    for (std::size_t k = 0; k < fused_b0.size(); ++k)
-        fused_change = std::max(fused_change, std::fabs(fused_b1[k] - fused_b0[k]));
-    N4M_TEST_REQUIRE(fused_change > 1e-6);
-    n4m_method_result_t* invalid = nullptr;
-    N4M_TEST_REQUIRE(n4m_estimators_group_sparse_pls_fit(
-        ctx, cfg, &X, &Y, groups, 4, -0.1, &invalid) == N4M_ERR_INVALID_ARGUMENT);
-    N4M_TEST_REQUIRE(invalid == nullptr);
-    N4M_TEST_REQUIRE(n4m_estimators_group_sparse_pls_fit(
-        ctx, cfg, &X, &Y, groups, 4, std::numeric_limits<double>::quiet_NaN(),
-        &invalid) == N4M_ERR_INVALID_ARGUMENT);
-    const std::int32_t bad_groups[] = {2, -1, 9, 9};
-    N4M_TEST_REQUIRE(n4m_estimators_group_sparse_pls_fit(
-        ctx, cfg, &X, &Y, bad_groups, 4, 0.2, &invalid) == N4M_ERR_INVALID_ARGUMENT);
     n4m_method_result_destroy(zero);
     n4m_method_result_destroy(baseline);
-    n4m_method_result_destroy(fused_shrunk);
-    n4m_method_result_destroy(fused_raw);
     n4m_config_destroy(cfg);
+    n4m_context_destroy(ctx);
+}
+
+void test_superseded_regression_symbols_refuse() {
+    n4m_context_t* ctx = nullptr;
+    N4M_TEST_REQUIRE(n4m_context_create(&ctx) == N4M_OK);
+    n4m_method_result_s sentinel;
+    n4m_method_result_t* result = &sentinel;
+    N4M_TEST_REQUIRE(n4m_estimators_continuum_regression_fit(
+        ctx, nullptr, nullptr, nullptr, 0.5, &result) == N4M_ERR_UNSUPPORTED);
+    N4M_TEST_REQUIRE(result == &sentinel);
+    N4M_TEST_REQUIRE(std::strstr(n4m_context_last_error(ctx),
+        "n4m_estimators_continuum_regression_fit_v2") != nullptr);
+    N4M_TEST_REQUIRE(n4m_estimators_group_sparse_pls_fit(
+        ctx, nullptr, nullptr, nullptr, nullptr, 0, 0.05, &result) == N4M_ERR_UNSUPPORTED);
+    N4M_TEST_REQUIRE(result == &sentinel);
+    N4M_TEST_REQUIRE(std::strstr(n4m_context_last_error(ctx),
+        "n4m_estimators_group_sparse_pls_fit_v2") != nullptr);
     n4m_context_destroy(ctx);
 }
 
@@ -534,7 +520,8 @@ void register_models_extra_tests(n4m_testing::Runner& r) {
     r.run("models_extra/pls_lda",      test_pls_lda);
     r.run("models_extra/pls_logistic", test_pls_logistic);
     r.run("models_extra/lw_pls",       test_lw_pls);
-    r.run("models_extra/group_sparse_penalty", test_group_sparse_penalty);
+    r.run("models_extra/fused_sparse_penalty", test_fused_sparse_penalty);
+    r.run("models_extra/superseded_regression_symbols_refuse", test_superseded_regression_symbols_refuse);
     r.run("models_extra/affine_method_result_validation", test_affine_method_result_validation);
     r.run("models_extra/ensemble_simpls_small_spectral_gap", test_ensemble_simpls_small_spectral_gap);
 }

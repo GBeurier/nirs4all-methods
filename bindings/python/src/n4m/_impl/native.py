@@ -8870,24 +8870,18 @@ def continuum_regression(
     X,
     y,
     *,
-    tau: float = 0.5,
+    alpha: float = 0.5,
     n_components: int = 2,
 ) -> dict[str, np.ndarray | float]:
-    """Fit the fractional-power continuum family (ABI 1.0 symbol), returning MethodResult.
-
-    The first weight is (X'X)^-tau X'y and SIMPLS continues on that cross-product:
-    tau = 0 is PLS and tau = 1 OLS; for 0 < tau < 1 this is not the Stone-Brooks
-    continuum, which is the ``n4m.roles.ContinuumRegression`` role (parameter alpha).
-    """
+    """Fit Stone-Brooks continuum regression with alpha in [0, 1)."""
     return _fit_method_result(
-        "n4m_estimators_continuum_regression_fit",
+        "n4m_estimators_continuum_regression_fit_v2",
         X,
         y,
-        ctypes.c_double(float(tau)),
+        ctypes.c_double(float(alpha)),
         matrices=("coefficients", "predictions", "x_mean", "y_mean"),
-        scalars=("rmse", "tau"),
+        scalars=("rmse", "alpha"),
         n_components=n_components,
-        solver=1,  # SIMPLS selects canonical continuum; NIPALS selects legacy rescaling.
     )
 
 

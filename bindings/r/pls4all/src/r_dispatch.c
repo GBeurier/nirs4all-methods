@@ -723,8 +723,10 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
         st = n4m_estimators_ridge_pls_fit(ctx, cfg, &Xv, &Yv, l, &mr);
         if (st == N4M_OK) out = pack_result(mr, REG_DMAT, NULL, NULL, REG_SCALAR);
     } else if (strcmp(algo, "continuum_regression") == 0) {
-        double t = get_double(params, "tau", 0.5);
-        st = n4m_estimators_continuum_regression_fit(ctx, cfg, &Xv, &Yv, t, &mr);
+        if (get_list_element(params, "tau") != R_NilValue)
+            cleanup_err(ctx, cfg, "continuum_regression requires alpha in place of tau");
+        double alpha = get_double(params, "alpha", 0.5);
+        st = n4m_estimators_continuum_regression_fit_v2(ctx, cfg, &Xv, &Yv, alpha, &mr);
         if (st == N4M_OK) out = pack_result(mr, REG_DMAT, NULL, NULL, REG_SCALAR);
     } else if (strcmp(algo, "recursive_pls") == 0) {
         int w = get_int(params, "window_size", 50);
@@ -785,8 +787,36 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
         int gn = 0;
         int32_t* groups = coerce_int32_vec(g, &gn, "group_assignment", ctx, cfg);
         if (gn != p) cleanup_err(ctx, cfg, "group_assignment must have length ncol(X)");
-        double gl = get_double(params, "group_lambda", 0.05);
-        st = n4m_estimators_group_sparse_pls_fit(ctx, cfg, &Xv, &Yv, groups, gn, gl, &mr);
+        if (get_list_element(params, "group_lambda") != R_NilValue)
+            cleanup_err(ctx, cfg, "group_sparse_pls requires keep_groups in place of group_lambda");
+        SEXP keep_param = get_list_element(params, "keep_groups");
+        int32_t keep_all = 0;
+        int nk = 1;
+        const int32_t* keep = keep_param == R_NilValue ? &keep_all :
+            coerce_int32_vec(keep_param, &nk, "keep_groups", ctx, cfg);
+        if (nk < 1) cleanup_err(ctx, cfg, "keep_groups must be nonempty");
+        SEXP mode_param = get_list_element(params, "mode");
+        int mode = 0;
+        if (mode_param != R_NilValue) {
+            if (TYPEOF(mode_param) != STRSXP || XLENGTH(mode_param) != 1)
+                cleanup_err(ctx, cfg, "mode must be regression or canonical");
+            const char* value = CHAR(STRING_ELT(mode_param, 0));
+            if (strcmp(value, "canonical") == 0) mode = 1;
+            else if (strcmp(value, "regression") != 0)
+                cleanup_err(ctx, cfg, "mode must be regression or canonical");
+        }
+        SEXP scale_param = get_list_element(params, "scale");
+        int scale = scale_param == R_NilValue ? 1 : Rf_asLogical(scale_param);
+        if (scale == NA_LOGICAL) cleanup_err(ctx, cfg, "scale must be TRUE or FALSE");
+        SEXP iter_param = get_list_element(params, "max_iter");
+        int32_t max_iter = 500;
+        if (iter_param != R_NilValue) {
+            if (XLENGTH(iter_param) != 1) cleanup_err(ctx, cfg, "max_iter must be a positive integer");
+            max_iter = (int32_t)whole_entry(iter_param, 0, 1, INT32_MAX, "max_iter", ctx, cfg);
+        }
+        double tol = get_double(params, "tol", 1e-6);
+        st = n4m_estimators_group_sparse_pls_fit_v2(ctx, cfg, &Xv, &Yv, groups, gn,
+                                                  keep, nk, mode, scale, max_iter, tol, &mr);
         if (st == N4M_OK) {
             static const char* sc[] = {"rmse", "n_groups", NULL};
             out = pack_result(mr, REG_DMAT, NULL, NULL, sc);

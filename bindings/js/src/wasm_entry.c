@@ -424,8 +424,8 @@ static int n4m_wasm_model_fit_tier_b(
             break;
         }
         case MK_CONTINUUM: {
-            double tau = n_params >= 1 ? params[0] : 0.5;
-            s = n4m_estimators_continuum_regression_fit(ctx, cfg, &xv, &yv, tau, &res);
+            double alpha = n_params >= 1 ? params[0] : 0.5;
+            s = n4m_estimators_continuum_regression_fit_v2(ctx, cfg, &xv, &yv, alpha, &res);
             break;
         }
         case MK_ROBUST_PLS: {
@@ -445,9 +445,9 @@ static int n4m_wasm_model_fit_tier_b(
             break;
         }
         case MK_GROUP_SPARSE_PLS: {
-            /* The numeric JS surface carries [lambda, group_id_for_each_feature].
-             * Never silently replace the caller's partition with one group. */
-            if (n_params != p + 1 || !isfinite(params[0]) || params[0] < 0.0) {
+            /* The numeric JS surface carries [keep_groups, group_id_for_each_feature]. */
+            if (n_params != p + 1 || !isfinite(params[0]) || params[0] != floor(params[0]) ||
+                params[0] < 0.0 || params[0] > INT32_MAX) {
                 s = N4M_ERR_INVALID_ARGUMENT;
                 break;
             }
@@ -463,8 +463,9 @@ static int n4m_wasm_model_fit_tier_b(
                 groups[j] = (int32_t)value;
             }
             if (s != N4M_OK) { free(groups); break; }
-            s = n4m_estimators_group_sparse_pls_fit(ctx, cfg, &xv, &yv, groups, p,
-                                         params[0], &res);
+            const int32_t keep = (int32_t)params[0];
+            s = n4m_estimators_group_sparse_pls_fit_v2(ctx, cfg, &xv, &yv, groups, p,
+                                                       &keep, 1, 0, 1, 500, 1e-6, &res);
             free(groups);
             break;
         }

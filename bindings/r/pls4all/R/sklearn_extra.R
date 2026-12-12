@@ -75,16 +75,16 @@ ridge_pls <- function(formula, data, ncomp = 2L, ridge_lambda = 1.0,
 #'   in-sample predictions, training RMSE, and method-specific
 #'   metadata. Use `predict()` for inference and `coef()` to
 #'   extract regression coefficients.
-#' @param tau Numeric in [0, 1]. Continuum regression mixing parameter.
+#' @param alpha Continuum parameter in [0, 1), with 0 for OLS and 0.5 for PLS.
 #' @export
-continuum_regression <- function(formula, data, ncomp = 2L, tau = 0.5,
+continuum_regression <- function(formula, data, ncomp = 2L, alpha = 0.5,
                                    na.action = stats::na.omit) {
     cl <- match.call()
     d <- .n4m_method_design(formula, data, na.action)
-    res <- continuum_regression_fit(d$X, d$y, ncomp, tau)
+    res <- continuum_regression_fit(d$X, d$y, ncomp, alpha)
     .n4m_method_fit_object(formula, cl, d, res, ncomp,
                                 method = "continuum_regression",
-                                extra = list(tau = tau))
+                                extra = list(alpha = alpha))
 }
 
 #' Recursive PLS — formula entry point.

@@ -7,14 +7,14 @@
   ridge = "ridge_lambda", ridge_pls = "ridge_lambda",
   robust_pls = c("huber_k", "max_irls_iter"), cppls = "gamma",
   sparse_simpls = "sparsity_lambda", ecr = "alpha",
-  continuum_regression = "tau", mir_pls = character(),
+  continuum_regression = "alpha", mir_pls = character(),
   fused_sparse_pls = c("l1_lambda", "fusion_lambda"),
   bagging_pls = c("n_estimators", "seed"),
   boosting_pls = c("n_estimators", "learning_rate"),
   random_subspace_pls = c("n_estimators", "features_per_subspace", "seed"),
   n_pls = c("mode_j", "mode_k"), mb_pls = "block_sizes",
   di_pls = c("X_target", "di_lambda"),
-  group_sparse_pls = c("group_assignment", "group_lambda"))
+  group_sparse_pls = c("group_assignment", "keep_groups", "mode", "scale", "max_iter", "tol"))
 
 # Serialized external pointers cannot retain a C address. Every promoted fit
 # also stores native N4MM bytes, so readRDS() can rehydrate for prediction.
@@ -91,11 +91,6 @@ n4m_affine_fit <- function(method, X, Y, n_components = 2L, params = list()) {
       stop("group_assignment names must match X feature names in order",
            call. = FALSE)
     params$group_assignment <- as.integer(groups)
-    if (!is.null(params$group_lambda) &&
-        (!is.numeric(params$group_lambda) ||
-         length(params$group_lambda) != 1L ||
-         !is.finite(params$group_lambda) || params$group_lambda < 0))
-      stop("group_lambda must be finite and non-negative", call. = FALSE)
   }
   if (identical(method, "n_pls") &&
       (is.null(params$mode_j) || is.null(params$mode_k) ||

@@ -51,15 +51,6 @@ struct GroupSparsePlsResult {
     std::vector<std::int32_t> iterations;   // gPLS inner iterations per component
 };
 
-[[nodiscard]] n4m_status_t fit_group_sparse_pls(
-    Context& ctx,
-    const Config& cfg,
-    const n4m_matrix_view_t& X,
-    const n4m_matrix_view_t& Y,
-    const std::vector<std::int32_t>& group_assignment,
-    double group_lambda,
-    GroupSparsePlsResult& out);
-
 // Group PLS of Liquet et al. (2016), as sgPLS::gPLS: per component the X
 // weight is the group soft-thresholded power iteration on X_h'Y_h keeping
 // keep_groups groups (0 = all), then sgPLS deflation (regression or
@@ -153,17 +144,6 @@ struct WeightedPlsResult {
     const n4m_matrix_view_t& X,
     const n4m_matrix_view_t& Y,
     double ridge_lambda,
-    WeightedPlsResult& out);
-
-// Fractional-power continuum family (ABI 1.0 symbol): the first direction
-// is (X'X)^-tau X'y and SIMPLS continues on that cross-product; tau = 0 is
-// PLS and tau = 1 OLS. Not the Stone-Brooks continuum for 0 < tau < 1.
-[[nodiscard]] n4m_status_t fit_continuum_regression(
-    Context& ctx,
-    const Config& cfg,
-    const n4m_matrix_view_t& X,
-    const n4m_matrix_view_t& Y,
-    double tau,
     WeightedPlsResult& out);
 
 // Stone and Brooks (1990) continuum regression with continuum parameter
