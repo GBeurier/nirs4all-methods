@@ -1,32 +1,29 @@
 # Scientific article records keyed by catalogue method ID.
 model_selection.fanova:
-  purpose: ''
-  when_to_use: |-
-    Descriptive surrogate attribution of observed pipeline, component or hyperparameter responses when the host can define valid finite continuous domains, category codes and a scientifically meaningful independent product measure.
-
-    Correlated or conditional parameters can make the product measure include unsupported combinations. Fractions describe the fitted surrogate and are not causal effects. Tree sample SD is variability across normalized trees, not an SE or confidence interval. Constant trees are excluded and counted; constant responses and noninformative forests withhold attribution. Training RMSE is descriptive; optional validation RMSE and R-squared do not confer a generalization guarantee. The host owns matching and dependence policy.
+  purpose: Estimate which tuning factors and interactions drive variation in a fitted calibration score.
+  when_to_use: >-
+    Use when an independent product distribution over the tuning coordinates describes the intended comparison.
+    Conditional choices and strongly dependent controls can give the analysis weight on unsupported combinations.
   principle: >-
     A fresh bootstrap regression forest provides a surrogate surface. Under the declared independent uniform
     product measure, each tree's main variance is Var(E[f|x_j]); a pair variance is Var(E[f|x_j,x_k])
     minus both main variances. Exact integration enumerates split intervals weighted by length and categorical
     codes weighted by 1/K. Component fractions normalize each informative tree by its own total variance
     before averaging. The remainder contains all unreported interaction orders.
-  mathematics: ''
+  mathematics: >-
+    For surrogate score function $f(x)$ and independent tuning inputs $X$, the main effect of factor $j$
+    is $\mathbb E[f(X)\mid X_j]-\mathbb E[f(X)]$. Compare its variance and those of interaction effects
+    with the total variance of the surrogate.
   quantitative: true
   parameters: {}
 
 model_selection.mixed_effects:
-  purpose: ''
-  when_to_use: |-
-    Conditionally adjusted descriptive model/preprocessing parameter contrasts when the host supplies a defensible fixed design, metric scale, dataset and actual evaluation-block grouping. Crossed/nested intercept factors are supported; nested IDs must include parent context. Candidate comparisons require explicit reference coding and are not a universal causal component ranking.
-
-    Only Gaussian identity-link random-intercept LMMs are exposed. The caller adds any intercept and all contrasts. Rank-deficient, constant/perfectly explained, variance-confounded and nonconverged fits withhold all estimates with typed diagnostics. Fitted zero-variance boundaries remain flagged. Optimizer termination is not model adequacy. Conditional SEs omit variance-parameter uncertainty; no p-values, confidence intervals or Satterthwaite degrees of freedom are supplied. REML log likelihood is restricted and cannot support ordinary fixed-design ML comparisons. Hosts own matching, scale normalization and independence assumptions; repeated folds do not become independent groups merely through identifier encoding. Fixed resource caps are part of the contract.
-
-    On 55 rows in 10 unbalanced groups, REML and ML, with the native `tolerance` 1e-15 and 1e5 evaluations, the variance components differ by 8.4e-8 (REML) and 5.9e-8 (ML) relative, the fixed effects by 7.7e-10, the conditional standard errors by 4.0e-8 and the covariance by 8.1e-8 relative, while the log likelihood agrees to 3.9e-16.
-
-    These gaps are outside the budget |native − reference| ≤ 1e-12 + 1e-10 |reference| of the reference lane and inside the tolerances of the catalog profiles (fixed effects rtol 1e-5, variances rtol 5e-5): both optimizers stop near a flat optimum of the profiled criterion.
-
-    No decision is pending for this method.
+  purpose: >-
+    Estimate fixed effects while allowing grouped spectral observations to share a random intercept.
+  when_to_use: >-
+    Use for pooled comparisons when experiments supply a defensible fixed-effect design and grouping of
+    repeated validation blocks. Weakly identified variance components can make the fitted effects sensitive
+    to the design.
   principle: >-
     Fit y=X beta+sum_j Z_j b_j+epsilon with independent zero-mean Gaussian random intercepts b_j and IID
     residual. ML/REML profile the fixed effects and residual scale (the objective is the ML deviance or
@@ -37,7 +34,9 @@ model_selection.mixed_effects:
     X order; variance components preserve group order, residual first. SVD checks fixed rank. A covariance
     trace Gram in the residual space orthogonal to X rejects structurally confounded variance directions
     without allocating an n-by-n covariance matrix.
-  mathematics: ''
+  mathematics: >-
+    For fixed design $X$ and group indicator designs $Z_g$, model $y=X\beta+\sum_g Z_g u_g+e$. The independent
+    random intercepts $u_g$ and independent residual $e$ have fitted Gaussian variance components.
   quantitative: true
   parameters: {}
   reference_notes: |-
@@ -52,7 +51,7 @@ model_selection.mixed_effects:
     Reproduce with `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only model_selection.mixed_effects`.
 
 model_selection.normalize_loss:
-  purpose: ''
+  purpose: Express a calibration's prediction loss relative to a shared positive baseline.
   when_to_use: |-
     Place losses with dataset-dependent units on a dimensionless relative-baseline scale before a separately specified component analysis.
 
@@ -60,12 +59,13 @@ model_selection.normalize_loss:
   principle: >-
     For finite nonnegative loss L and finite strictly positive baseline B, return L/B. Zero loss is valid;
     zero baseline and overflowing ratios are refused.
-  mathematics: ''
+  mathematics: For loss $L\ge0$ and positive baseline loss $B$, the normalized loss is $L/B$.
   quantitative: true
   parameters: {}
 
 model_selection.ranking:
-  purpose: ''
+  purpose: >-
+    Compare candidate calibrations across shared validation blocks using ranks or pairwise skill estimates.
   when_to_use: |-
     Descriptive comparison of pipelines or host-defined model, preprocessing, parameter and split candidates. Shared candidates connect incomplete dataset panels: A/B on one dataset and B/C on another can support a transitive connected rating without a direct A/C row. The host retains identities, matching policy and dependence assumptions.
 
@@ -80,13 +80,36 @@ model_selection.ranking:
     ranks. For k candidates and N complete blocks, the Friedman statistic is $12\sum_j(R_j-N(k+1)/2)^2/[Nk(k+1)C]$,
     where R_j is a complete-block rank sum and $C=1-\sum(t^3-t)/[N(k^3-k)]$ is the tie correction. Its
     reported p-value is the chi-square upper tail with k-1 degrees of freedom.
-  mathematics: ''
+  mathematics: |-
+    A paired result $s_{ij}$ is one for a win, zero for a loss and one half when the score difference is within the tie tolerance. For ratings $r_i,r_j$, Elo predicts $p_{ij}=1/(1+10^{(r_j-r_i)/D})$ with rating scale $D$, and adds $K(s_{ij}-p_{ij})$ to $r_i$ and subtracts it from $r_j$, with update size $K$.
+
+    Bradley–Terry uses $p_{ij}=1/(1+e^{r_j-r_i})$. For $n_{ij}$ comparisons and wins plus half ties $w_{ij}$, maximize
+    $$
+    \sum_{i<j}\bigl[w_{ij}\log p_{ij}+(n_{ij}-w_{ij})\log(1-p_{ij})\bigr]
+    -\frac{\lambda}{2}\sum_i r_i^2,
+    $$
+    where $\lambda$ penalizes rating magnitude. For Bayesian updates, first inflate each rating variance $v_i$ by the dynamic variance and set $c^2=v_i+v_j+2\beta^2$, with performance scale $\beta$. TrueSkill uses moments of the Gaussian performance difference truncated by the win, loss or draw interval. If its standardized mean shift and variance reduction are $m$ and $u$, then $r_i$ changes by $v_i m/c$ and $v_i$ is multiplied by $1-v_i u/c^2$, with an opposite mean change for $j$. Weng–Lin uses logistic residual and curvature at $(r_i-r_j)/c$.
+
+    For $B$ complete blocks and $k$ candidates, let $R_i$ be the sum of within-block midranks and let $T$ sum $t^3-t$ over ties of size $t$. Friedman's statistic is $12\sum_i(R_i-B(k+1)/2)^2/[Bk(k+1)(1-T/(B(k^3-k)))]$ when its denominator is positive.
   quantitative: true
   parameters:
-    tie_tolerance: '| `method_options` | `Any` | `required`'
+    regularization: Quadratic penalty on latent ratings in the Bradley–Terry likelihood.
+    tie_tolerance: Maximum absolute score difference treated as a tied outcome.
+    draw_margin: Width control for the outcome interval interpreted as a draw.
+    convergence_tolerance: Maximum absolute likelihood gradient at which to stop Bradley–Terry fitting.
+    method: Choose between descriptive ranks, paired rating updates and a fitted paired likelihood.
+    initial_mean: Starting online skill rating before observing comparisons.
+    prior_sigma: Initial uncertainty of a candidate skill rating.
+    k_factor: Elo update magnitude.
+    max_iterations: Cap on optimization steps for the paired likelihood.
+    elo_scale: Elo rating difference corresponding to a tenfold win-odds change.
+    beta: Scale of variation in individual outcomes around a latent skill.
+    higher_is_better: Set whether large or small reported scores win comparisons.
+    dynamics: Additional skill standard deviation allowed per pairwise update.
 
 model_selection.relative_gain:
-  purpose: ''
+  purpose: >-
+    Summarize prediction improvements across scenarios using relative and multiplicative loss changes.
   when_to_use: |-
     Comparing a declared baseline and candidate through matched positive losses; optionally synthesizing independent study-level relative effects when their sampling variances, including paired covariance, are supplied in the same relative-effect units.
 
@@ -98,6 +121,8 @@ model_selection.relative_gain:
     estimate is $\tau^2=\max(0,(Q-m+1)/(\sum w_i-\sum w_i^2/\sum w_i))$. The pooled effect uses random-effects
     weights $u_i=1/(v_i+\tau^2)$, with standard error $1/\sqrt{\sum u_i}$. I-squared is the nonnegative
     fraction (Q-m+1)/Q when Q is positive, otherwise zero.
-  mathematics: ''
+  mathematics: >-
+    For paired positive baseline $b_i$ and candidate loss $c_i$, individual relative gain is $(b_i-c_i)/b_i$.
+    Geometric aggregation uses log ratios $\log(c_i/b_i)$ before converting back to a relative change.
   quantitative: true
   parameters: {}

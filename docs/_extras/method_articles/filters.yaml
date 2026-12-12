@@ -1,6 +1,6 @@
 # Scientific article records keyed by catalogue method ID.
 filters.composite:
-  purpose: Boolean composition of leverage and quality filters.
+  purpose: Combine spectral quality and leverage flags into one calibration-row decision.
   when_to_use: |-
     Combining independent leverage and spectral-quality policies into one reproducible decision.
 
@@ -9,13 +9,28 @@ filters.composite:
     Each child filter computes a binary keep mask. Mode `all` keeps row i iff every child keeps it ($m_i=\bigwedge_km_{ki}$);
     mode `any` keeps it iff at least one child does ($m_i=\bigvee_km_{ki}$). An empty child list keeps
     every row.
-  mathematics: ''
+  mathematics: >-
+    For keep masks $m_1$ and $m_2$, a row passes all policies when $m_1\land m_2$ and passes at least
+    one policy when $m_1\lor m_2$.
   quantitative: true
   parameters:
-    mode: '| `filters` | `—` | `()`'
+    leverage_method: Use the original predictor design or a reduced score space to measure leverage.
+    with_leverage: Apply the leverage acceptance rule to the spectra.
+    leverage_threshold_multiplier: Multiplier on the leverage reference level defining a row flag.
+    leverage_center: Subtract the calibration mean before estimating leverage.
+    quality_min_variance: Smallest allowable within-row population variance in squared intensity units.
+    leverage_absolute_threshold: Override the calibrated leverage reference cutoff with a fixed cutoff.
+    quality_max_nan_ratio: Largest allowable fraction of missing bands in a row.
+    quality_check_inf: Reject any row containing an infinite intensity.
+    mode: Require every enabled detector to pass a spectrum, or accept a spectrum passing at least one.
+    leverage_n_components: Number of scores used for leverage when using a PCA representation.
+    quality_max_value: Optional upper bound on the intensities of an accepted spectrum.
+    quality_min_value: Optional lower bound on the intensities of an accepted spectrum.
+    quality_max_zero_ratio: Largest allowable fraction of exactly zero intensities.
+    with_quality: Apply the row-level spectral quality acceptance rules.
 
 filters.correlation:
-  purpose: Model-agnostic feature filter by absolute correlation to ``y``.
+  purpose: Screen wavelengths by the strength of their marginal linear association with the response.
   when_to_use: |-
     Fast supervised screening of wavelengths with a strong marginal linear relation to one target.
 
@@ -24,11 +39,16 @@ filters.correlation:
     For each channel, compute the centered Pearson coefficient $r_j=\sum_i(x_{ij}-\bar x_j)(y_i-\bar y)/[\sqrt{\sum_i(x_{ij}-\bar
     x_j)^2}\sqrt{\sum_i(y_i-\bar y)^2}]$ and score it by $|r_j|$. Zero-denominator features score zero.
     Retain scores strictly above `threshold` or the `top_k` largest.
-  mathematics: ''
+  mathematics: >-
+    Keep wavelength $j$ if $|\operatorname{corr}(X_{:j},y)|>\tau$, where $X_{:j}$ is its calibration column,
+    $y$ the response and $\tau$ the cutoff. When a top count is specified, use the largest absolute correlations
+    instead of thresholding.
   quantitative: true
   parameters:
-    threshold: '| `top_k` | `int | None` | `None`'
-    top_k: Number of features to retain.
+    threshold: Strict cutoff on absolute correlation when no top count is requested.
+    top_k: >-
+      Retain this many wavelengths with the largest absolute correlations, taking precedence over the
+      threshold.
 
 filters.high_leverage:
   purpose: Hat-matrix or PCA score-space leverage filter.
@@ -41,15 +61,20 @@ filters.high_leverage:
     leverage in retained score space; `n_components<=0` selects $\min(n-1,p,50)$. Unless `absolute_threshold`
     in (0,1) is supplied, the cutoff is `threshold_multiplier` times mean training leverage. Rows at or
     below the cutoff are kept.
-  mathematics: ''
+  mathematics: >-
+    In the hat-matrix profile use leverage $h_i=x_i^\top(X^\top X+10^{-10}I)^{-1}x_i$ for calibration
+    predictor design $X$ and row $x_i$. The score-based profile computes leverage in the selected PCA
+    coordinates.
   quantitative: true
   parameters:
-    method: '| `threshold_multiplier` | `float` | `2.0`'
-    absolute_threshold: '| `n_components` | `int` | `0`'
     n_components: Number of latent components extracted (k).
+    threshold_multiplier: Multiplier on the mean leverage reference level.
+    center: Centre spectra on the calibration means before assessing leverage.
+    method: Measure leverage with the hat matrix or from retained principal component scores.
+    absolute_threshold: Use a fixed leverage cutoff instead of scaling a calibration reference level.
 
 filters.spectral_quality:
-  purpose: Stateless row-level spectrum quality filter.
+  purpose: Remove spectra with missing, flat or physically implausible signals before calibration.
   when_to_use: |-
     Rejecting empty, flat, non-finite, saturated, or out-of-range acquisitions before modeling.
 
@@ -58,15 +83,30 @@ filters.spectral_quality:
     A row is kept only if every enabled rule passes: NaN fraction $\le$ `max_nan_ratio`; no infinity when
     `check_inf`; exact-zero fraction $\le$ `max_zero_ratio`; NaN-aware population variance $\ge$ `min_variance`;
     and optional finite extrema within `min_value`/`max_value`. Fit is an idempotent no-op.
-  mathematics: ''
+  mathematics: |-
+    Use the following row-level acceptance rules for a row of $p$ channels. Ignore a magnitude bound when its value is unset.
+
+    | Statistic | Accepted when | Default |
+    |---|---|---|
+    | Fraction of NaN channels | At most the maximum missing fraction | 0.1 |
+    | Fraction of exact zero channels | At most the maximum zero fraction | 0.5 |
+    | Population variance over non-NaN channels | At least the minimum variance | $10^{-8}$ |
+    | Maximum observed intensity | At most the upper intensity bound | Unset |
+    | Minimum observed intensity | At least the lower intensity bound | Unset |
+    | Infinite values | Absent if the infinity check is enabled | Enabled |
+
+    An undefined variance fails the variance rule. Fractions use the full row width $p$.
   quantitative: true
   parameters:
-    max_nan_ratio: '| `max_zero_ratio` | `float` | `0.5`'
-    min_variance: '| `max_value` | `float | None` | `None`'
-    min_value: '| `check_inf` | `bool` | `True`'
+    min_value: Optional lower bound on the intensities of an accepted spectrum.
+    min_variance: Smallest allowable within-row population variance in squared intensity units.
+    check_inf: Reject any row containing an infinite intensity.
+    max_nan_ratio: Largest allowable fraction of missing bands in a row.
+    max_value: Optional upper bound on the intensities of an accepted spectrum.
+    max_zero_ratio: Largest allowable fraction of exactly zero intensities.
 
 filters.variance:
-  purpose: Model-agnostic feature filter by variance.
+  purpose: Remove nearly constant wavelengths before fitting a spectral calibration.
   when_to_use: |-
     Removing constant or nearly constant wavelengths before modeling.
 
@@ -76,57 +116,77 @@ filters.variance:
     no `top_k`, retain channels satisfying $v_j>\text{threshold}$ (strict inequality). With `top_k`, retain
     the k largest scores; stable ascending ranking makes original channel order the tie-break before the
     retained indices are emitted.
-  mathematics: ''
+  mathematics: >-
+    For $n$ calibration rows, retain wavelength $j$ when $n^{-1}\sum_i(x_{ij}-\bar x_j)^2>\tau$, with
+    mean $\bar x_j$ and variance cutoff $\tau$ in squared intensity units.
   quantitative: true
   parameters:
-    threshold: '| `top_k` | `int | None` | `None`'
+    threshold: Strict population-variance cutoff in squared measurement units.
     top_k: Number of features to retain.
 
 filters.x_outlier:
-  purpose: Multivariate outlier filter on the design matrix ``X``.
-  when_to_use: |-
-    Empirical and robust Mahalanobis use the exact chi-square cutoff in the effective PCA dimension. PCA residual and leverage default to their training 95th percentiles. Isolation Forest and LOF keep scores strictly below the contamination order statistic or user cutoff. An old isolation depth cutoff t becomes 2^(-t).
-
-    The primary FAST-MCD reference is robustbase 0.99-7 `covMcd`. It shares floor support and the unbiased covariance refit with the paper. The `robustbase_0_99` profile uses an unbiased raw scatter, strict reweighting, and the package's support-fraction and .975 consistency factors. Its finite-sample corrections can be disabled. Both refit factors are one when the refit uses all rows or has a zero covariance column.
-
-    Both references pass the elementwise 1e-12 + 1e-10 × |reference| budget on nonsingular multivariate fits with their final uncorrected raw support injected.
-
-    Package RNGs, partitions, convergence and ties differ.
-
-    S3's historical distance failure came from different reweighting support.
-
-    LOF uses a fixed neighbor count and stable tie breaks; the paper includes all neighbors tied at the k-distance.
-  principle: |-
-    Robust Mahalanobis defaults to `paper_1999`. Its support rounds down. FAST-MCD constructs an initial support from an elemental start, takes two C-steps and refines up to ten distinct finalists. For more than 600 rows it screens disjoint random blocks, then expands candidates to the merged and full datasets. The raw covariance divides by h and uses the median squared-distance consistency factor. Reweighting includes the chi-square 97.5% boundary and divides the refit scatter by m−1. Full support returns population scatter and the univariate search minimizes variance over sorted windows. Both cases return before reweighting. Exact fits use all observations on the fitted subspace and score zero on it and infinity off it.
-
-    Isolation Forest uses the paper score: two to the negative normalized mean path length. LOF uses up to 20 neighbors. It excludes each fitted row by index when scoring the complete fitted matrix in row order.
-  mathematics: ''
+  purpose: Flag spectra whose multivariate geometry is unusual within the calibration population.
+  when_to_use: >-
+    Use a global method for departures from the overall calibration cloud and LOF for points isolated
+    relative to their own neighbourhood. Validate flags against sample provenance and expected chemical
+    extremes.
+  principle: >-
+    The default Mahalanobis rule compares the covariance-adjusted distance with a chi-square-derived limit.
+    The robust version estimates a high-coverage low-spread subset. PCA residual and leverage modes flag
+    reconstruction error or unusual score positions. Isolation forests score ease of isolation, and LOF
+    compares local densities.
+  mathematics: >-
+    With fitted mean $\mu$ and covariance $S$, the ordinary Mahalanobis statistic is $d=\sqrt{(x-\mu)^\top
+    S^{-1}(x-\mu)}$ for spectrum $x$. Its default cutoff is the square root of the 97.5th percentile of
+    the chi-square distribution at the detector's feature dimension. The automatic robust rule works with
+    squared distances. Forest and LOF defaults estimate an upper-tail cutoff from the requested contamination.
   quantitative: true
   parameters:
-    method: '| `use_threshold` | `bool` | `False`'
-    threshold: '| `n_components` | `int` | `0`'
-    n_components: Number of latent components extracted (k).
-    contamination: '| `seed` | `int` | `0`'
+    threshold: Detector-specific cutoff on the selected outlier statistic.
+    n_components: >-
+      Number of scores retained for PCA residual or leverage detection, or for robust covariance estimated
+      in a PCA representation.
+    contamination: Expected outlying fraction used to establish a score cutoff where supported.
     seed: Seed that makes random draws reproducible.
-    n_estimators: '| `max_samples` | `int` | `256`'
+    n_estimators: Number of trees in the isolation forest.
+    mcd_profile: Minimum covariance determinant support and covariance reweighting convention.
+    mcd_kmini: Maximum number of initial screening subsets in a large-population search.
+    mcd_support_fraction: Fraction of rows in the raw robust covariance support when no exact count is
+      specified.
+    mcd_nmini: Number of rows used to define a screening subset for large populations.
+    mcd_h: Explicit number of rows in the raw robust covariance support.
+    method: Select the global or local measure of spectral outlyingness.
+    mcd_max_c_steps: Maximum number of concentration steps in robust covariance refinement.
+    mcd_finite_sample_correction: Adjust the robust covariance scale for the calibration sample size.
+    max_samples: Number of training spectra sampled for each isolation tree.
+    mcd_input: Use original predictor coordinates or reduced score coordinates for robust distances.
+    mcd_assume_centered: Use a fixed zero centre where the robust covariance profile supports it.
+    mcd_alpha: Robust support fraction used by the selected minimum covariance determinant profile.
+    mcd_nsamp: Number of random starting subsets considered by the robust covariance search.
   reference_notes: |-
     The secondary FAST-MCD reference is scikit-learn 1.9.1 `MinCovDet`. `sklearn_1_9` uses ceiling support, strict reweighting, population scatter at both stages and both normal-consistency factors.
 
     Isolation Forest matches scikit-learn on the identical-partition profile.
 
 filters.y_outlier:
-  purpose: Univariate outlier filter on the target vector ``y``.
+  purpose: >-
+    Identify unusually low or high reference values before investigating calibration sample quality.
   when_to_use: |-
     Auditable removal or flagging of extreme reference values before fitting a calibration model.
 
     Filtering y narrows the calibration domain and can bias validation. Z score assumes a meaningful mean/scale; IQR and MAD can degenerate on tied values. Fit bounds only on the training partition.
   principle: >-
-    Fit one interval on y: IQR uses $[Q_1-tIQR,Q_3+tIQR]$; z score uses $[\mu-t\sigma,\mu+t\sigma]$; percentile
-    uses configured quantiles; MAD uses $[m-t(1.4826\,MAD),m+t(1.4826\,MAD)]$. Apply keeps values inside
-    the learned bounds and returns mask plus counts. Quantiles use linear interpolation.
-  mathematics: ''
+    Test responses against IQR fences, standard-deviation or MAD-based cutoffs, or percentile bounds.
+    Flag the observation according to the chosen response rule.
+  mathematics: >-
+    With sample quartiles $Q_1,Q_3$, IQR fences are $Q_1-k(Q_3-Q_1)$ and $Q_3+k(Q_3-Q_1)$. Standardized-deviation
+    and MAD rules compare the magnitude of the centred response to their corresponding scale. Percentile
+    rules compare directly with the fitted lower and upper quantiles.
   quantitative: true
   parameters:
-    method: '| `threshold` | `float` | `1.5`'
-    threshold: Inclusion-probability cut-off below which features are dropped.
-    lower_percentile: '| `upper_percentile` | `float` | `99.0`'
+    threshold: >-
+      Multiplier for IQR fences or magnitude cutoff for the standardized deviation used by the selected
+      rule.
+    method: Select the statistic used to estimate acceptable bounds on the calibration response.
+    lower_percentile: Lowest accepted response quantile for the percentile rule.
+    upper_percentile: Highest accepted response quantile for the percentile rule.
