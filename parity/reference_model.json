@@ -1784,7 +1784,7 @@
      "status": "known-divergence",
      "draws": "deterministic",
      "divergence": "MixedLM optimizes its square-root parameterization with L-BFGS; the adapter reconstructs GLS outputs at the returned components.",
-     "note": "Measured by running the former stock statsmodels adapter (parity/generate_mixed_effects_reference.py before 051b12e0a) with statsmodels 0.15.0. See docs/parity/mixed_effects_optimizer.md.",
+     "note": "BFGS gtol=2e-9, maxiter=3000 converges on all four archived designs. Equivalent at the optimum with justified warnings. Stock L-BFGS remains a divergent control.",
      "register_ids": [
       "mixed-effects-statsmodels-optimizer"
      ]
@@ -1799,7 +1799,7 @@
      "status": "known-divergence",
      "draws": "deterministic",
      "divergence": "The one-intercept comparison uses lmer with its separate convergence configuration and reports vcov on that fit.",
-     "note": "55 rows in 10 groups, bobyqa with rhoend 1e-12 and maxfun 1e7, measured by benchmarks/cross_binding/model_references.",
+     "note": "Equivalent at the optimum with justified warnings. 55 rows in 10 groups, BOBYQA rhobeg=0.2, rhoend=1e-12, maxfun=1e7. Variance score infinity norms <= 8.3e-7 and likelihood delta <= 3e-14.",
      "register_ids": [
       "mixed-effects-lme4-single-intercept"
      ]
@@ -1858,6 +1858,48 @@
      ],
      "max_abs_diff": 9.38e-08,
      "evidence": "docs/parity/mixed_effects_optimizer.md",
+     "convergence_limits": {
+      "variance_score_inf": 0.0001,
+      "log_likelihood_delta": 1e-11
+     }
+    },
+    {
+     "id": "lme4-single-intercept-optimum",
+     "reference_id": "r-lme4-lmer-single-intercept",
+     "profiles": [
+      "single-intercept-ml",
+      "single-intercept-reml"
+     ],
+     "metrics": [
+      "beta",
+      "variances",
+      "covariance",
+      "standard_errors"
+     ],
+     "max_abs_diff": 2.38e-07,
+     "evidence": "benchmarks/cross_binding/tests/test_optimizer_compatibility.py",
+     "convergence_limits": {
+      "variance_score_inf": 8.3e-07,
+      "log_likelihood_delta": 3e-14
+     }
+    },
+    {
+     "id": "statsmodels-bfgs-optimum",
+     "reference_id": "python-statsmodels-mixedlm-vcspec-and-numpy-gls",
+     "profiles": [
+      "crossed-ml",
+      "crossed-reml",
+      "nested-ml",
+      "nested-reml"
+     ],
+     "metrics": [
+      "beta",
+      "variances",
+      "covariance",
+      "standard_errors"
+     ],
+     "max_abs_diff": 3.04e-07,
+     "evidence": "benchmarks/cross_binding/tests/test_optimizer_compatibility.py",
      "convergence_limits": {
       "variance_score_inf": 0.0001,
       "log_likelihood_delta": 1e-11

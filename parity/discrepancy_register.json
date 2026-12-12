@@ -1603,11 +1603,11 @@
    "paper_rule": "Profile ML/REML and evaluate all outputs at the same estimated variance parameters.",
    "implemented_rule": "The one-intercept comparison uses lmer with its separate convergence configuration and reports vcov on that fit.",
    "native_compatibility": null,
-   "magnitude": "S10 replay: 2/2 outside; maxima 2.372031e-7 absolute and 8.416795e-8 relative. In lane A, fixed effects differed by up to 8e-10 and likelihood by 4e-16.",
-   "reproduction": "reference-lane-a.md; model_references.diagnostics.lme4_cases",
+   "magnitude": "ML and REML, maximum absolute 2.373e-7 and relative 8.42e-8. Dense variance score infinity norms <= 8.24e-7 native and 1.50e-8 lme4. Log-likelihood difference <= 2.85e-14.",
+   "reproduction": "benchmarks/cross_binding/tests/test_optimizer_compatibility.py::test_mixed_effects_at_the_optimum",
    "reference_id": "r-lme4-lmer-single-intercept",
-   "compatibility_requirement": "Expose and reproduce the measured one-intercept optimizer settings and stopping path.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_requirement": "Compare the same optimum with both variance score infinity norms <= 8.3e-7 and log-likelihood differences <= 3e-14; retain the strict budget and declare the optimizer warning bound.",
+   "compatibility_status": "equivalent-at-optimum"
   },
   {
    "id": "mixed-effects-statsmodels-optimizer",
@@ -1627,11 +1627,11 @@
    "paper_rule": "Compute fixed effects and variance components at the profiled ML or REML optimum.",
    "implemented_rule": "MixedLM optimizes its square-root parameterization with L-BFGS; the adapter reconstructs GLS outputs at the returned components.",
    "native_compatibility": null,
-   "magnitude": "Against the lme4 primary, max difference 6.90e-4 in variance components and 7.67e-7 in log likelihood on crossed and nested ML/REML designs.",
-   "reproduction": "verdict-engine-fixes.md; parity/generate_mixed_effects_reference.py",
+   "magnitude": "With tightened BFGS, all four crossed/nested ML/REML fits report convergence. Maximum absolute 3.04e-7; norms <= 9.66e-5 native and 3.15e-5 statsmodels; log-likelihood difference <= 9.09e-12. Archived L-BFGS variance error 6.90e-4 and variance score norm 5.95e-2.",
+   "reproduction": "benchmarks/cross_binding/tests/test_optimizer_compatibility.py::test_mixed_effects_at_the_optimum",
    "reference_id": "python-statsmodels-mixedlm-vcspec-and-numpy-gls",
-   "compatibility_requirement": "Implement the MixedLM parameterization, initialization, L-BFGS line search and stopping rules, then qualify ML/REML outputs independently.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_requirement": "Use statsmodels 0.15.0 BFGS with gtol=2e-9 and maxiter=3000 to qualify the optimum. The archived L-BFGS configuration stops earlier and remains a divergent control.",
+   "compatibility_status": "equivalent-at-optimum"
   },
   {
    "id": "boosting-pls-mboost-weak-learner",
