@@ -13,6 +13,8 @@ loadNamespace(package)
 if (method == "shaving") pls::pls.options(plsralg = "simpls")
 
 top <- function(scores, k) head(order(scores, decreasing = TRUE), k) - 1L
+native_intervals <- function(limits) as.vector(t(cbind(limits[, 1] - 1L,
+                                                      limits[, 2] - limits[, 1] + 1L)))
 fit <- switch(method,
   bipls =, interval_select = function() {
     mdatools::ipls(x, y, glob.ncomp = p$ncomp, int.ncomp = p$ncomp,
@@ -69,11 +71,15 @@ if (method == "t2") {
 }
 fields <- switch(method,
   bipls = list(selected = r$var.selected - 1L,
+               intervals = native_intervals(r$int.limits),
                rmse_path = r$int.stat$RMSE,
                removed_intervals = r$int.stat$n[-1] - 1L,
                active_counts = nrow(r$int.limits) - seq_len(nrow(r$int.stat)) + 1L),
   interval_select = list(selected = r$var.selected - 1L,
+                         intervals = native_intervals(r$int.limits),
                          rmse = r$glob.stat$RMSE[-1],
+                         r2 = r$glob.stat$R2[-1],
+                         best_interval_index = r$int.selected - 1L,
                          best_rmse = r$int.stat$RMSE[2],
                          best_start = min(r$var.selected) - 1L),
   shaving = list(selected = r$variables[[r$min.red + 1L]] - 1L,
@@ -109,5 +115,13 @@ fields <- switch(method,
 versions <- setNames(list(as.character(packageVersion(package))), package)
 if (package == "plsVarSel") versions$pls <- as.character(packageVersion("pls"))
 versions$R <- as.character(getRversion())
-jsonlite::write_json(list(result = fields, elapsed_ms = elapsed, versions = versions),
+details <- switch(method,
+  bipls = list(path_components = r$int.stat$nComp),
+  interval_select = list(window_components = r$glob.stat$nComp[-1]),
+  shaving = list(subsets = lapply(r$variables, function(columns) columns - 1L)),
+  t2 = list(refit_components = unname(t2_path[, "ncomp"])),
+  NULL
+)
+jsonlite::write_json(list(result = fields, elapsed_ms = elapsed, versions = versions,
+                          details = details),
                      args[4], digits = NA)

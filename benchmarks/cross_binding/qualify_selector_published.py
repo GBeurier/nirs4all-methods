@@ -719,6 +719,7 @@ class Case:
     uses_draws: bool = True
     deterministic: bool = False
     reference_id: str | None = None
+    project_native: Callable[[dict], dict] | None = None
 
     @property
     def id(self) -> str:
@@ -1281,6 +1282,8 @@ def run_case(case: Case) -> dict:
         ref = case.runner(X, y, case.reference_params, case.data_seed)
         if case.uses_draws or case.deterministic:
             sel, fit = native_fit(case.role, case.params, X, y, ref.get("records"))
+            if case.project_native is not None:
+                fit = case.project_native(fit)
         reference_ms = list(ref.get("elapsed_ms") or [])
         if TIME_REPEATS and not reference_ms:
             # In-process Python references: time the call itself (the recorded
@@ -1347,6 +1350,7 @@ def run_case(case: Case) -> dict:
         "native_scalars": scalars,
         "outputs": outputs,
         "timing": timing,
+        **({"reference_details": ref["details"]} if ref.get("details") else {}),
     }
 
 

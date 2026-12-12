@@ -102,3 +102,51 @@ Requirements:
 
   The harness checks their SHA-256 against the values pinned in
   `benchmarks/cross_binding/qualify_selector_published.py` and refuses a modified file.
+
+## Deterministic selectors
+
+Run the same harness with `--deterministic --time-repeats 3`. It reuses all 31
+distinct seeded band designs from the stochastic lane and runs two parameter
+profiles on each. Reference and native calls consume the same binary64 arrays.
+Selection compares sorted zero-based supports exactly. Numeric outputs use the
+elementwise budget `1e-12 + 1e-10 * abs(reference)`. The receipt includes
+maximum absolute and relative differences for each comparable field. A nonzero
+difference against a reference zero has no finite relative error and is
+reported separately.
+
+R calls use mdatools 0.15.0, plsVarSel 0.10.0, and pls 2.8-5 on R 4.3.3, with
+jsonlite for transport. The Python VIP-SPA call uses auswahl 0.9.0 from the
+commit pinned in `parity/environments/env-py-registry-v1/source-references.lock`
+and scikit-learn 1.4.2. The pinned release supplies the estimator API used by
+auswahl.
+
+| Method | Published call | Matched comparison |
+|---|---|---|
+| BiPLS | `mdatools::ipls(method = "backward")` | Explicit one-based contiguous band limits, including a short tail. Native fold assignments and local centring. `int.niter` caps the deletion count at the native minimum interval count. PRIMARY FAIL. The package can choose fewer components and its final choice excludes the full model. |
+| Interval select | `mdatools::ipls(method = "forward")` | One forward iteration scans the native fixed-width windows, including overlap when appropriate. Both use the same explicit folds and local centring. PRIMARY FAIL. The package can choose fewer components per window. |
+| siPLS | mdatools 0.15.0 | No published implementation found in mdatools. The R pls exhaustive harness remains primary. MATLAB iToolbox publishes siPLS separately. |
+| Shaving | `plsVarSel::shaving` | Absolute coefficients, fixed maximum components per subset, unscaled SIMPLS and matched consecutive folds. PRIMARY FAIL. It rounds removals to nearest and sizes its path from `min.left`; native takes the ceiling and runs `n_steps`. |
+| SPA | `plsVarSel::spa_pls` | The package samples sub-windows and applies a paired Wilcoxon test. PRIMARY FAIL on exact support against the native Successive Projections chain. |
+| T² | `plsVarSel::T2_pls` | Same alpha grid and five-variable minimum. The first native fold supplies test rows to the package. PRIMARY FAIL. Reference loading weights come from its calibration fit with an internally CV-selected component count, and the final supports are evaluated on a single test set. |
+| Variable select | `plsVarSel::RC`, `SR`, `VIP` | RC and SR use `pls::plsr(method = "simpls")`, with centred X sent to SR. VIP uses the equivalent one-response kernel PLS loading weights. The package exports `RC` under that name. PASS on all 186 score and support comparisons. |
+| WVC | `plsVarSel::WVC_pls` | Sample-standardized X, matched `ncomp` and normalization flag, threshold unset. Rank the final cumulative score column, canonicalizing the joint sign of W, P and Q. PASS on all 62 cases. |
+| WVC threshold | `plsVarSel::WVC_pls(threshold = ...)` | Absolute cutoff and factor zero. PRIMARY FAIL from component two. The package thresholds weights during component extraction and deflation; native thresholds the final ordinary WVC score. |
+| VIP-SPA | `auswahl.VIP_SPA` | One and two unscaled PLS components, `top_k` and the package's fixed 0.3 VIP mask. PRIMARY FAIL in SPA after the VIP scores and mask match. The package compares chains from every eligible starting column using PLS cross-validation. |
+
+The WVC comparison includes all scores the current C ABI returns. Its
+`wvc_scores` view exposes the first `p` entries of the row-major
+`p × n_components` matrix. `final_scores` separately exposes the last
+component's cumulative scores for every variable. On the same designs the
+former R pls primaries reproduced 186 variable-selection masks and 62 WVC
+masks, respectively. Their measured status is equivalent on that domain.
+
+The campaign exporter writes deterministic scopes when the measured method
+passes and its reference ID matches the declared primary. A proposed primary
+that fails stays in the detailed qualification receipt with its original
+operands and differences. The anchored campaign gets the successful
+contributions and the existing primaries retain the verdict on other methods.
+
+Package documentation: [mdatools interval PLS](https://mda.tools/docs/ipls.html),
+[plsVarSel manual](https://cran.r-project.org/web/packages/plsVarSel/refman/plsVarSel.html),
+[auswahl wavelength selection](https://auswahl.readthedocs.io/en/latest/point_selection.html),
+[MATLAB iToolbox](https://github.com/ucph-chemometrics/iToolbox).

@@ -87,11 +87,25 @@ def run_auswahl(lane, X, y, params, seed):
     }
 
 
+def interval_r2(fit: dict) -> dict:
+    # See append_metrics_row in the native interval selector for column order.
+    return {**fit, "r2": fit["metrics_matrix"][:, 3]}
+
+
 def cases(lane):
     """Two profiles on each distinct seeded band design in the stochastic lane."""
     designs = sorted({(case.data_seed, case.shape) for case in lane.all_cases()})
 
-    def case(method, role, package, function, params, reference, fields=()):
+    def case(
+        method,
+        role,
+        package,
+        function,
+        params,
+        reference,
+        fields=(),
+        project_native=None,
+    ):
         runner = (
             partial(run_auswahl, lane)
             if package == "auswahl"
@@ -114,6 +128,7 @@ def cases(lane):
             uses_draws=False,
             deterministic=True,
             reference_id=identifier,
+            project_native=project_native,
         )
 
     for seed, shape in designs:
@@ -147,7 +162,7 @@ def cases(lane):
                     "direction": "backward",
                     "iterations": len(bounds) - min_intervals,
                 },
-                ("rmse_path", "removed_intervals", "active_counts"),
+                ("intervals", "rmse_path", "removed_intervals", "active_counts"),
             )
             starts = range(0, p - width + 1, ncomp)
             yield case(
@@ -168,7 +183,15 @@ def cases(lane):
                     "direction": "forward",
                     "iterations": 1,
                 },
-                ("rmse", "best_rmse", "best_start"),
+                (
+                    "intervals",
+                    "rmse",
+                    "r2",
+                    "best_rmse",
+                    "best_start",
+                    "best_interval_index",
+                ),
+                project_native=interval_r2,
             )
             fraction = 0.2 if ncomp == 1 else 0.35
             min_features = ncomp + 1
