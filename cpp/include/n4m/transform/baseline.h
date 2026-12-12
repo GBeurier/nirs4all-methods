@@ -82,6 +82,16 @@ typedef struct n4m_pp_modpoly_handle_t n4m_pp_modpoly_handle_t;
 N4M_API n4m_status_t n4m_transform_modpoly_create(n4m_pp_modpoly_handle_t** out,
                                             int32_t polyorder,
                                             int32_t max_iter, double tol);
+/* ABI 2.29. `reference_spectrum` 0 clips each iteration against the original
+ * row (Lieber & Mahadevan-Jansen 2003, R baseline::modpolyfit: the stop test
+ * is sum |dy / y| of the modified spectrum below `tol`); 1 clips against the
+ * previous modified spectrum (Gan, Ruan & Mo 2006, pybaselines modpoly
+ * default: relative L2 change of the baseline below `tol`). The ABI 1.0
+ * n4m_transform_modpoly_create keeps the previous-spectrum rule. */
+N4M_API n4m_status_t n4m_transform_modpoly_create_v2(n4m_pp_modpoly_handle_t** out,
+                                               int32_t polyorder,
+                                               int32_t max_iter, double tol,
+                                               int32_t reference_spectrum);
 N4M_API void         n4m_transform_modpoly_destroy(n4m_pp_modpoly_handle_t* handle);
 N4M_API n4m_status_t n4m_transform_modpoly_transform(
     const n4m_pp_modpoly_handle_t* handle,

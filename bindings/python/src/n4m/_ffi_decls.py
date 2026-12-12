@@ -829,6 +829,7 @@ SYMBOLS = (
     ("n4m_transform_log_transform_is_fitted", (c_void_p, POINTER(c_int)), c_int),
     ("n4m_transform_log_transform_transform", (c_void_p, MatrixView, MatrixView), c_int),
     ("n4m_transform_modpoly_create", (POINTER(c_void_p), c_int32, c_int32, c_double), c_int),
+    ("n4m_transform_modpoly_create_v2", (POINTER(c_void_p), c_int32, c_int32, c_double, c_int32), c_int),
     ("n4m_transform_modpoly_destroy", (c_void_p,), None),
     ("n4m_transform_modpoly_transform", (c_void_p, MatrixView, MatrixView), c_int),
     ("n4m_transform_msc_create", (POINTER(c_void_p),), c_int),

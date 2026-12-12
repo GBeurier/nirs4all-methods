@@ -121,26 +121,42 @@ class ArPLS(StatelessOperator):
 
 
 class ModPoly(StatelessOperator):
-    """Modified polynomial baseline correction."""
+    """Modified polynomial baseline correction.
+
+    ``reference_spectrum="original"`` clips every iteration against the original spectrum (Lieber and
+    Mahadevan-Jansen 2003, R ``baseline::modpolyfit``); ``"previous"`` clips against the previous modified
+    spectrum (Gan, Ruan and Mo 2006, the pybaselines default).
+    """
 
     _C_PREFIX = "n4m_transform_modpoly"
+    _REFERENCE_SPECTRA = ("original", "previous")
 
-    def __init__(self, polyorder: int = 2, max_iter: int = 250, tol: float = 1e-3):
+    def __init__(
+        self,
+        polyorder: int = 2,
+        max_iter: int = 250,
+        tol: float = 1e-3,
+        reference_spectrum: str = "original",
+    ):
         super().__init__()
+        if reference_spectrum not in self._REFERENCE_SPECTRA:
+            raise ValueError("reference_spectrum must be 'original' or 'previous'")
         self.polyorder = int(polyorder)
         self.max_iter = int(max_iter)
         self.tol = float(tol)
+        self.reference_spectrum = reference_spectrum
 
     def _create_handle(self):
         h = ctypes.c_void_p()
         check(
-            lib.n4m_transform_modpoly_create(
+            lib.n4m_transform_modpoly_create_v2(
                 ctypes.byref(h),
                 ctypes.c_int32(self.polyorder),
                 ctypes.c_int32(self.max_iter),
                 ctypes.c_double(self.tol),
+                ctypes.c_int32(self._REFERENCE_SPECTRA.index(self.reference_spectrum)),
             ),
-            "n4m_transform_modpoly_create",
+            "n4m_transform_modpoly_create_v2",
         )
         return h
 

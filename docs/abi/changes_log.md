@@ -2,7 +2,7 @@
 
 ## 2026-12-12 — ABI 2.29.0: EPO from a difference matrix, recorded draws and the published selector algorithms (unreleased)
 
-Twenty-six exported symbols, one new descriptor struct and one appended fit
+Twenty-seven exported symbols, one new descriptor struct and one appended fit
 input. `N4M_ABI_VERSION_MINOR` is 29; the Python, JavaScript and Rust bindings
 require 2.29. Seventeen of the new symbols are the `_v2` entry points of PLS
 selectors that now implement their published algorithm: eleven stochastic
@@ -20,6 +20,18 @@ argument list.
   `preprocessing.baselines.airpls` role gains the `edge_fraction` and
   `edge_weight` parameters; N4ME airPLS states written before 2.29 lack them
   and are refused at import.
+- `n4m_transform_modpoly_create_v2(out, polyorder, max_iter, tol,
+  reference_spectrum)` in `n4m/transform/baseline.h`: the ModPoly clipping
+  rule. `reference_spectrum == 0` clips every iteration against the original
+  spectrum and stops on the summed relative change of the clipped spectrum,
+  as R `baseline::modpolyfit` (Lieber and Mahadevan-Jansen 2003);
+  `reference_spectrum == 1` clips against the previous modified spectrum and
+  stops on the relative L2 change of the baseline, as the pybaselines default
+  (Gan, Ruan and Mo 2006). The ABI 1.0 `n4m_transform_modpoly_create` keeps
+  its signature and the previous-spectrum rule. The generic
+  `preprocessing.baselines.modpoly` role gains `reference_spectrum` with
+  default `original`; N4ME ModPoly states written before 2.29 lack it and are
+  refused at import.
 - `n4m_estimators_rosa_fit_v2(ctx, cfg, X_blocks, n_blocks, Y, n_components,
   canonical, out)` in `n4m/estimators/multiblock.h`: the multi-response
   candidate weight rule of ROSA. `canonical != 0` is the rule of the authors'

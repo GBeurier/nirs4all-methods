@@ -1384,8 +1384,8 @@ n4m_imodpoly <- function(polyorder = 2L, max_iter = 250L, tol = 0.001) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_modpoly <- function(polyorder = 2L, max_iter = 250L, tol = 0.001) {
-  .n4m_estimator("preprocessing.baselines.modpoly", c("transformer"), list(polyorder = polyorder, max_iter = max_iter, tol = tol))
+n4m_modpoly <- function(polyorder = 2L, max_iter = 250L, tol = 0.001, reference_spectrum = "original") {
+  .n4m_estimator("preprocessing.baselines.modpoly", c("transformer"), list(polyorder = polyorder, max_iter = max_iter, tol = tol, reference_spectrum = reference_spectrum))
 }
 
 #' @rdname n4m_estimator_role_constructors

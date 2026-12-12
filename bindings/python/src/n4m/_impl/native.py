@@ -9430,6 +9430,7 @@ def arpls(X, lam: float = 1e5, max_iter: int = 50, tol: float = 1e-3):
 
 
 def modpoly(X, polyorder: int = 2, max_iter: int = 250, tol: float = 1e-3):
+    """ABI 1.0 ModPoly: clips against the previous modified spectrum (``ModPoly(reference_spectrum="previous")``)."""
     return transform(
         "n4m_transform_modpoly",
         X,

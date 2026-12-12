@@ -2336,24 +2336,35 @@
   "preprocessing.baselines.modpoly": {
    "stochastic": false,
    "primary": {
-    "id": "python-pybaselines-baseline-modpoly",
-    "language": "Python",
-    "implementation": "pybaselines.Baseline.modpoly",
+    "id": "r-baseline-baseline-modpolyfit",
+    "language": "R",
+    "implementation": "baseline::baseline(method = 'modpolyfit')",
     "basis": "established-package",
     "draws": "deterministic",
-    "provenance": "Python pybaselines 1.2.1 (D. Erb), Baseline.modpoly with use_original=False (the default), which clips the working spectrum against the fitted polynomial at every iteration; its documentation attributes that rule to Gan, Ruan and Mo 2006 and the clip against the original spectrum (use_original=True) to Lieber and Mahadevan-Jansen 2003. polyorder, max_iter and tol map one-to-one (mask_initial_peaks False). Measured at order 2, 250 iterations, tol 1e-3: max abs difference 9.8e-14, 3.7e-14 and 5.0e-14 (budget ratio <= 0.012); at tol 1e-10: 3.5e-13, 3.8e-13 and 2.4e-13. use_original=True differs from the native by 0.43, 1.3e-3 and 0.40. The text of Lieber and Mahadevan-Jansen 2003 (Appl. Spectrosc. 57, 1363) could not be read here, so which clipping rule the paper states is not confirmed; Beier and Berger (Analyst 134, 1198, 2009), following Lieber, describe each iteration as keeping the minimum of the working spectrum and the fit, which is the previous-spectrum rule of the native."
+    "provenance": "R baseline 1.3-7 (Liland and Mevik) modpolyfit, the original-spectrum clipping rule that the pybaselines documentation attributes to Lieber and Mahadevan-Jansen 2003, against the default reference_spectrum = original with degree = polyorder, tol and rep = max_iter; the native also stops on the summed relative change of the clipped spectrum and returns the fit of the previous iterate. Order 2 (250 iterations), 4 and 5 (100 iterations) at tol 1e-3 and order 2 at a fixed 30 iterations on the three campaign scenarios: 12 cells within atol 1e-12 + rtol 1e-10, max abs 5.5e-13 (worst budget ratio 0.15); order 6 at tol 1e-6: 2.7e-12 (ratio 0.82)."
    },
    "secondaries": [
     {
-     "id": "r-baseline-baseline-modpolyfit",
-     "language": "R",
-     "implementation": "baseline::baseline(method = 'modpolyfit')",
+     "id": "python-pybaselines-baseline-modpoly-use-original",
+     "language": "Python",
+     "implementation": "pybaselines.Baseline.modpoly(use_original=True)",
      "match": [],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "note": "Measured by benchmarks/cross_binding/published_references (atol 1e-12, rtol 1e-10). baseline 1.3-7, degree 2, tol 1e-3, rep 250: max abs difference 0.41 on pls-normal-tall-v1. baseline::modpolyfit agrees with pybaselines use_original=True to 2.7e-13, 8.9e-14 and 1.0e-9 (three scenarios, tol 1e-10): both clip against the original spectrum, the rule pybaselines attributes to Lieber and Mahadevan-Jansen 2003.",
-     "divergence": "baseline::modpolyfit clips the fit against the original spectrum at every iteration (pmin(original, fit), refit on the previous iterate) and stops on a summed relative change, where the native clips against the previous modified spectrum like the pybaselines default."
+     "domain": "A fixed iteration count (tol = 0): within 2.5e-14 on the three scenarios. It clips against the original spectrum like the native but stops on the relative change of the baseline, so at tol 1e-3 it stops at another iteration (0.012 to 0.093 apart).",
+     "note": "pybaselines 1.2.1 (D. Erb), mask_initial_peaks=False. Measured by benchmarks/cross_binding/published_references (atol 1e-12, rtol 1e-10)."
+    },
+    {
+     "id": "python-pybaselines-baseline-modpoly",
+     "language": "Python",
+     "implementation": "pybaselines.Baseline.modpoly",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "reference_spectrum = previous, polynomial orders up to 5: within the budget (max abs 7.9e-13 at order 5). At order 6 and tol 1e-6 the Vandermonde conditioning reaches 1.9 times the budget (3.8e-12).",
+     "note": "Former primary. pybaselines 1.2.1 (D. Erb) with its default use_original=False, the previous-spectrum rule that its documentation attributes to Gan, Ruan and Mo 2006, mask_initial_peaks=False. Measured by benchmarks/cross_binding/published_references (atol 1e-12, rtol 1e-10)."
     }
    ]
   },

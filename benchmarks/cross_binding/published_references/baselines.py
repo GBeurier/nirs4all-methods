@@ -172,6 +172,8 @@ def pybaselines_baseline(
     iteration against the original spectrum, the rule of R ``baseline::modpolyfit``).
     """
     mapping = PYBASELINES_MAPPING[method]
+    if method == "modpoly" and "reference_spectrum" in native_options:
+        extra = {"use_original": native_options.pop("reference_spectrum") == "original", **(extra or {})}
     if method == "iasls" and native_options.pop("polyorder", 2) != 2:
         raise ValueError("pybaselines.iasls fixes the initial polynomial order at 2")
     kwargs = (

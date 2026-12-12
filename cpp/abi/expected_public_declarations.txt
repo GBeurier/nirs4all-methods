@@ -811,6 +811,7 @@ n4m_status_t n4m_transform_log_transform_fit(n4m_pp_log_handle_t* handle, n4m_ma
 n4m_status_t n4m_transform_log_transform_is_fitted(const n4m_pp_log_handle_t* handle, int* out_fitted);
 n4m_status_t n4m_transform_log_transform_transform(const n4m_pp_log_handle_t* handle, n4m_matrix_view_t X, n4m_matrix_view_t out);
 n4m_status_t n4m_transform_modpoly_create(n4m_pp_modpoly_handle_t** out, int32_t polyorder, int32_t max_iter, double tol);
+n4m_status_t n4m_transform_modpoly_create_v2(n4m_pp_modpoly_handle_t** out, int32_t polyorder, int32_t max_iter, double tol, int32_t reference_spectrum);
 void n4m_transform_modpoly_destroy(n4m_pp_modpoly_handle_t* handle);
 n4m_status_t n4m_transform_modpoly_transform( const n4m_pp_modpoly_handle_t* handle, n4m_matrix_view_t X, n4m_matrix_view_t out);
 n4m_status_t n4m_transform_msc_create(n4m_pp_msc_handle_t** out);

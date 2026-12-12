@@ -40,16 +40,18 @@ def test_asls_matches_baseline_als_at_a_well_conditioned_penalty(scenario):
 
 
 @_requires("baseline", "jsonlite")
-def test_modpoly_departs_from_baseline_modpolyfit_where_the_clip_reference_differs():
-    """baseline::modpolyfit clips against the original spectrum, the native against the previous modified spectrum."""
-    fit, evaluate = scenario_data("pls-reflectance-wide-v1")
+@pytest.mark.parametrize("scenario", SCENARIO_IDS)
+@pytest.mark.parametrize(("degree", "tol", "rep"), [(2, 1e-3, 250), (4, 1e-3, 100), (5, 1e-3, 100), (2, 0.0, 30)])
+def test_modpoly_original_rule_matches_baseline_modpolyfit(scenario, degree, tol, rep):
+    """The default rule clips against the original spectrum and stops like baseline::modpolyfit (rep = max_iter)."""
+    fit, evaluate = scenario_data(scenario)
     native = baselines.native_baseline(
-        "ModPoly", fit, evaluate, polyorder=2, max_iter=250, tol=1e-3
+        "ModPoly", fit, evaluate, polyorder=degree, max_iter=rep, tol=tol
     )
     reference = baselines.modpoly_baseline(
-        evaluate, degree=2, tol=1e-3, rep=250
+        evaluate, degree=degree, tol=tol, rep=rep
     ).outputs["corrected"]
-    assert runtime.compare(native, reference).max_abs > 1e-3
+    assert runtime.compare(native, reference).within_budget
 
 
 @_requires("jsonlite")
@@ -134,7 +136,7 @@ POLYNOMIAL = {"max_iter": 250, "tol": 1e-3}
     [
         ("arpls", "ArPLS", {"lam": 7000.0, **ITERATIVE}),
         ("asls", "AsLS", {"lam": 100.0, "p": 0.02, **ITERATIVE}),
-        ("modpoly", "ModPoly", {"polyorder": 2, **POLYNOMIAL}),
+        ("modpoly", "ModPoly", {"polyorder": 2, "reference_spectrum": "previous", **POLYNOMIAL}),
         ("imodpoly", "IModPoly", {"polyorder": 2, **POLYNOMIAL}),
         ("snip", "SNIP", {"max_half_window": 3}),
         ("snip", "SNIP", {"max_half_window": 8}),
@@ -182,18 +184,32 @@ def test_airpls_matches_pybaselines_on_smooth_spectra():
     assert runtime.compare(native, reference).max_abs < 1e-10
 
 
-def test_native_modpoly_clips_against_the_previous_spectrum_like_the_default_of_pybaselines():
+def test_native_modpoly_previous_rule_is_the_default_of_pybaselines():
     """pybaselines documents use_original=False as the rule of Gan et al. (2006) and use_original=True as the rule of
-    Lieber and Mahadevan-Jansen (2003); R baseline::modpolyfit clips against the original spectrum."""
+    Lieber and Mahadevan-Jansen (2003); the native option reference_spectrum selects between them."""
     fit, evaluate = scenario_data("pls-reflectance-wide-v1")
     options = {"polyorder": 2, "max_iter": 250, "tol": 1e-10}
-    native = baselines.native_baseline("ModPoly", fit, evaluate, **options)
+    native = baselines.native_baseline(
+        "ModPoly", fit, evaluate, reference_spectrum="previous", **options
+    )
     previous = baselines.pybaselines_baseline("modpoly", evaluate, **options)
     original = baselines.pybaselines_baseline(
         "modpoly", evaluate, extra={"use_original": True}, **options
     )
     assert runtime.compare(native, previous).max_abs < 1e-11
     assert runtime.compare(native, original).max_abs > 1e-4
+
+
+@pytest.mark.parametrize("scenario", SCENARIO_IDS)
+def test_native_modpoly_original_rule_matches_pybaselines_use_original_at_a_fixed_iteration_count(scenario):
+    """Same iterates as pybaselines use_original=True; only the stopping test differs, so tol = 0 compares them."""
+    fit, evaluate = scenario_data(scenario)
+    options = {"polyorder": 2, "max_iter": 30, "tol": 0.0}
+    native = baselines.native_baseline("ModPoly", fit, evaluate, **options)
+    original = baselines.pybaselines_baseline(
+        "modpoly", evaluate, extra={"use_original": True}, **options
+    )
+    assert runtime.compare(native, original).within_budget
 
 
 @_requires("baseline", "jsonlite")

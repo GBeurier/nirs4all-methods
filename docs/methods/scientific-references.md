@@ -22,7 +22,7 @@ This generated index covers the scientific records rendered in the method pages.
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `8c2ce9253e62dfc5968dc961dd2bc3fc9fd532ace3c9333d3c7032a2c3029dff`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `c60278a35c22b719308235bb1c7e50a37e88c9954794c0ac148a088829350795`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `718d0eb1a55be8de47710ffcac3ee45272d7553c5fa1a38969a3a6242de3173f`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `3b487d486d1197649e4452acda6bc7c3e0ecd279317a21d6c92c1955130099d7`
 
 ## References by documentation page
 
@@ -1146,9 +1146,9 @@ No single canonical paper defines this sliding-window variant. It locally applie
 
 ### [`pp_modpoly`](pp_modpoly.md) — Modified-polynomial baseline correction (ModPoly)
 
-Lieber & Mahadevan-Jansen (2003), *Automated method for subtraction of fluorescence from biological Raman spectra*, Applied Spectroscopy 57, 1363–1367, https://doi.org/10.1366/000370203322554518.
+Lieber & Mahadevan-Jansen (2003), *Automated Method for Subtraction of Fluorescence from Biological Raman Spectra*, Applied Spectroscopy 57(11), 1363–1367, https://doi.org/10.1366/000370203322554518 (the default `reference_spectrum = "original"`). The `"previous"` option is the clipping rule that the pybaselines documentation attributes to Gan, Ruan & Mo (2006), *Baseline correction by improved iterative polynomial fitting with automatic threshold*, Chemometrics and Intelligent Laboratory Systems 82(1–2), 59–65, https://doi.org/10.1016/j.chemolab.2005.08.009. Both records were checked against Crossref.
 
-**Provenance:** https://doi.org/10.1366/000370203322554518; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/modpoly.c
+**Provenance:** https://doi.org/10.1366/000370203322554518; https://doi.org/10.1016/j.chemolab.2005.08.009; https://CRAN.R-project.org/package=baseline; https://pypi.org/project/pybaselines/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/modpoly.c
 
 ### [`pp_msc`](pp_msc.md) — Multiplicative scatter correction (MSC)
 

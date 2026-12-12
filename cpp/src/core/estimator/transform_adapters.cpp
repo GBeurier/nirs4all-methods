@@ -266,8 +266,9 @@ std::unique_ptr<Adapter> make_tr_imodpoly(const MethodSpec&) {
 std::unique_ptr<Adapter> make_tr_modpoly(const MethodSpec&) {
     return with_traits(stateless<n4m_pp_modpoly_handle_t>(
         {[](auto** h, const Params& p) {
-             return n4m_transform_modpoly_create(h, i32(p.get_int("polyorder")),
-                                                 i32(p.get_int("max_iter")), p.get_double("tol"));
+             return n4m_transform_modpoly_create_v2(h, i32(p.get_int("polyorder")),
+                                                    i32(p.get_int("max_iter")), p.get_double("tol"),
+                                                    i32(p.get_int("reference_spectrum")));
          },
          n4m_transform_modpoly_transform, n4m_transform_modpoly_destroy, {}}), kAligned);
 }

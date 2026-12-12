@@ -5039,6 +5039,8 @@ export interface ModPolyParams {
     max_iter?: number;
     /** Default 0.001. */
     tol?: number;
+    /** Default "original". */
+    reference_spectrum?: "original" | "previous";
 }
 
 /** Native `preprocessing.baselines.modpoly` (transformer). */
@@ -5048,6 +5050,7 @@ export class ModPoly extends NativeEstimator implements Transformer {
         polyorder: "int",
         max_iter: "int",
         tol: "double",
+        reference_spectrum: "enum",
     } as const;
 
     constructor(params: ModPolyParams = {}) {

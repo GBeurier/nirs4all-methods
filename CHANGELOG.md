@@ -167,6 +167,16 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
 
 ### Fixed
 
+- ModPoly (`preprocessing.baselines.modpoly`): the generic role gains
+  `reference_spectrum` (`original` | `previous`) through the new
+  `n4m_transform_modpoly_create_v2`. The default `original` clips every
+  iteration against the original spectrum (Lieber and Mahadevan-Jansen 2003)
+  and stops like R `baseline::modpolyfit`, which it now matches within
+  5.5e-13 on 12 cells; `previous` is the former behaviour, the rule that
+  pybaselines attributes to Gan, Ruan and Mo (2006) and uses by default. The
+  default output therefore changes (0.016 to 0.41 on the campaign
+  scenarios). The ABI 1.0 symbol keeps the previous-spectrum rule; N4ME
+  ModPoly states written before 2.29 are refused.
 - Group-sparse PLS (`models.sparse.group_sparse_pls`): the generic role is
   now the gPLS of Liquet et al. (2016), as `sgPLS::gPLS`: whole groups are
   selected inside every latent weight by group soft-thresholding (parameters

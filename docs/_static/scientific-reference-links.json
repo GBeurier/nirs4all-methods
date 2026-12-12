@@ -3513,7 +3513,19 @@
       "links": [
         {
           "kind": "doi",
+          "value": "10.1016/j.chemolab.2005.08.009"
+        },
+        {
+          "kind": "doi",
           "value": "10.1366/000370203322554518"
+        },
+        {
+          "kind": "url",
+          "value": "https://CRAN.R-project.org/package=baseline"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1016/j.chemolab.2005.08.009"
         },
         {
           "kind": "url",
@@ -3522,6 +3534,10 @@
         {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/modpoly.c"
+        },
+        {
+          "kind": "url",
+          "value": "https://pypi.org/project/pybaselines/"
         }
       ],
       "page": "pp_modpoly"
@@ -5098,6 +5114,6 @@
     "docs/_extras/scientific_aom.py": "1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf",
     "docs/_extras/scientific_augmentation_filter_split.py": "8c2ce9253e62dfc5968dc961dd2bc3fc9fd532ace3c9333d3c7032a2c3029dff",
     "docs/_extras/scientific_legacy.py": "c60278a35c22b719308235bb1c7e50a37e88c9954794c0ac148a088829350795",
-    "docs/_extras/scientific_remaining.py": "718d0eb1a55be8de47710ffcac3ee45272d7553c5fa1a38969a3a6242de3173f"
+    "docs/_extras/scientific_remaining.py": "3b487d486d1197649e4452acda6bc7c3e0ecd279317a21d6c92c1955130099d7"
   }
 }

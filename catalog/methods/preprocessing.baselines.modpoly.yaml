@@ -6,6 +6,7 @@ subcategory: "baselines"
 since_abi: "1.0.0"
 abi_symbols:
   - "n4m_transform_modpoly_create"
+  - "n4m_transform_modpoly_create_v2"
   - "n4m_transform_modpoly_destroy"
   - "n4m_transform_modpoly_transform"
 tu:
@@ -20,27 +21,50 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "baseline (R)"
+      version: "1.3-7"
+      function: "baseline(method = 'modpolyfit'), degree = polyorder, tol, rep = max_iter; primary; reference_spectrum = original"
+      doi_or_url: "https://CRAN.R-project.org/package=baseline"
+    - library: "pybaselines (Python)"
+      version: "1.2.1"
+      function: "Baseline.modpoly(use_original=True, mask_initial_peaks=False); reference_spectrum = original at a fixed iteration count (tol = 0)"
+      doi_or_url: "https://pypi.org/project/pybaselines/"
+    - library: "pybaselines (Python)"
+      version: "1.2.1"
+      function: "Baseline.modpoly(use_original=False, mask_initial_peaks=False), the default; reference_spectrum = previous"
+      doi_or_url: "https://pypi.org/project/pybaselines/"
   tolerances: []
   profiles:
-    - id: "modpoly_pybaselines_v1"
+    - id: "modpoly_baseline_modpolyfit_v1"
       operation: "transform"
       kind: "independent_reference"
-      reference: "Primary reference: Python pybaselines 1.2.1 Baseline.modpoly with use_original=False (clip against the previous modified spectrum). R baseline 1.3-7 modpolyfit and pybaselines use_original=True clip against the original spectrum and are a documented divergence."
-      scenario: "Polynomial order 2, 250 iterations, tol 1e-3, on pls-normal-tall-v1, pls-reflectance-wide-v1 and pcr-heavy-square-v1 of benchmarks/cross_binding/published_references/scenarios.py."
+      reference: "Primary reference: R baseline 1.3-7 baseline(method = 'modpolyfit') (Liland and Mevik), the original-spectrum rule of Lieber and Mahadevan-Jansen (2003), against the default reference_spectrum = original with degree = polyorder and rep = max_iter."
+      scenario: "Polynomial order 2 (250 iterations), 4 and 5 (100 iterations) at tol 1e-3, and order 2 at a fixed 30 iterations (tol 0), on pls-normal-tall-v1, pls-reflectance-wide-v1 and pcr-heavy-square-v1 of benchmarks/cross_binding/published_references/scenarios.py."
       output: "The complete baseline-corrected sample-by-feature matrix."
-      metric: "Per-element absolute tolerance 1e-12 plus relative tolerance 1e-10 (the published-reference budget)."
-      test: "benchmarks/cross_binding/tests/test_published_references_baselines.py:test_native_modpoly_clips_against_the_previous_spectrum_like_the_default_of_pybaselines"
+      metric: "Per-element absolute tolerance 1e-12 plus relative tolerance 1e-10; 12 cells, maximum 5.5e-13 absolute (worst budget ratio 0.15)."
+      test: "benchmarks/cross_binding/tests/test_published_references_baselines.py:test_modpoly_original_rule_matches_baseline_modpolyfit"
+    - id: "modpoly_pybaselines_previous_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "Secondary reference: Python pybaselines 1.2.1 Baseline.modpoly with its default use_original=False, the previous-spectrum rule that its documentation attributes to Gan, Ruan and Mo (2006), against reference_spectrum = previous."
+      scenario: "Polynomial order 2, 250 iterations, tol 1e-3 and 1e-10, on the three campaign scenarios."
+      output: "The complete baseline-corrected sample-by-feature matrix."
+      metric: "Per-element absolute tolerance 1e-12 plus relative tolerance 1e-10."
+      test: "benchmarks/cross_binding/tests/test_published_references_baselines.py:test_native_modpoly_previous_rule_is_the_default_of_pybaselines"
 bench:
   bench_id: "preprocessing.baselines.modpoly"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Lieber, C. A. and Mahadevan-Jansen, A. (2003). Automated Method for Subtraction of Fluorescence from Biological Raman Spectra. Applied Spectroscopy 57(11), 1363-1367. https://doi.org/10.1366/000370203322554518"
+  - "Gan, F., Ruan, G. and Mo, J. (2006). Baseline correction by improved iterative polynomial fitting with automatic threshold. Chemometrics and Intelligent Laboratory Systems 82(1-2), 59-65. https://doi.org/10.1016/j.chemolab.2005.08.009"
+notes: "Modified polynomial baseline. reference_spectrum = original (default) clips every iteration against the original spectrum and stops when the summed relative change of the clipped spectrum is below tol, as R baseline::modpolyfit (primary, within the budget, max absolute 5.5e-13 on 12 cells); pybaselines 1.2.1 modpoly(use_original=True) produces the same iterates and is equivalent at a fixed iteration count (it stops on the baseline change). reference_spectrum = previous clips against the previous modified spectrum and stops on the relative L2 change of the baseline, as the pybaselines default (secondary, equivalent for orders up to 5). Releases before 1.7.0 used the previous-spectrum rule only; the parameter is not elided, so N4ME ModPoly states written before 2.29 are refused rather than read with the new default."
 c_surface:
   - "n4m_transform_modpoly_create"
+  - "n4m_transform_modpoly_create_v2"
   - "n4m_transform_modpoly_destroy"
   - "n4m_transform_modpoly_transform"
 estimator:
@@ -63,6 +87,10 @@ estimator:
       type: "double"
       default: 0.001
       min: 0.0
+    - name: "reference_spectrum"
+      type: "enum"
+      default: "original"
+      choices: "[original, previous]"
 fq_name: "n4m.transform.baseline.modpoly"
 leaf: "modpoly"
 legacy_ids:

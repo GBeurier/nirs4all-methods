@@ -4184,6 +4184,13 @@ class ModPoly(NativeTransformer):
         "polyorder": "int",
         "max_iter": "int",
         "tol": "double",
+        "reference_spectrum": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "reference_spectrum": (
+            "original",
+            "previous",
+        ),
     }
 
     def __init__(
@@ -4192,10 +4199,12 @@ class ModPoly(NativeTransformer):
         polyorder=2,
         max_iter=250,
         tol=0.001,
+        reference_spectrum="original",
     ) -> None:
         self.polyorder = polyorder
         self.max_iter = max_iter
         self.tol = tol
+        self.reference_spectrum = reference_spectrum
 
 
 class RollingBall(NativeTransformer):
