@@ -10,13 +10,13 @@
 \alias{n4m_run_typed.n4m_procedure}
 \title{Generic native procedures}
 \usage{
-n4m_split(object, X, y = NULL, groups = NULL)
+n4m_split(object, X, y = NULL, groups = NULL, draws = NULL)
 
-\method{n4m_split}{n4m_splitter}(object, X, y = NULL, groups = NULL)
+\method{n4m_split}{n4m_splitter}(object, X, y = NULL, groups = NULL, draws = NULL)
 
-n4m_augment(object, X, y = NULL, axis = NULL)
+n4m_augment(object, X, y = NULL, axis = NULL, draws = NULL)
 
-\method{n4m_augment}{n4m_augmenter}(object, X, y = NULL, axis = NULL)
+\method{n4m_augment}{n4m_augmenter}(object, X, y = NULL, axis = NULL, draws = NULL)
 
 n4m_run(object, X, y = NULL, ...)
 
@@ -34,6 +34,9 @@ n4m_run_typed(object, X, y = NULL, ...)
 \item{groups}{Optional sample groups for group-aware splitters.}
 \item{axis}{Optional spectral axis for axis-dependent augmenters
 (wavelengths in nm for the augmenters with nanometre constants).}
+\item{draws}{Optional recorded random draws (methods declaring the
+\code{draws} input): a list of numeric vectors, one record per random
+call, replayed instead of the seeded stream.}
 \item{...}{Further named inputs (\code{X_target}, \code{fold_ids}, ...).}
 }
 \value{

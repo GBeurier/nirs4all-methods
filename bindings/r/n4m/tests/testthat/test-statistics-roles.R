@@ -200,3 +200,37 @@ test_that("variance components follow the dedicated function", {
   expect_error(n4m_run(n4m_variance_components(valid_mask = rep(1L, 35)), x, groups = groups),
                "valid_mask")
 })
+
+testthat::test_that("draws replay recorded draws of augmenters, permutation tests and ensembles", {
+  set.seed(7)
+  X <- matrix(stats::rnorm(60), 12, 5)
+  # gaussian_noise: one record of rows x cols standard normals, row-major.
+  z <- stats::rnorm(length(X))
+  scale <- 0.1 * apply(X, 1L, function(r) sqrt(mean((r - mean(r))^2)))
+  noisy <- n4m_augment(n4m_gaussian_noise(sigma = 0.1), X,
+                       draws = list(z))
+  testthat::expect_equal(noisy, X + matrix(z, nrow(X), byrow = TRUE) * scale,
+                         tolerance = 1e-14)
+  testthat::expect_error(n4m_augment(n4m_gaussian_noise(), X, draws = list(z[-1])),
+                         "values, expected")
+  # permanova: one permutation of 0..n-1 per draw; identity permutations
+  # reproduce the observed statistic, so every draw is an exceedance.
+  labels <- rep(0:2, 4L)
+  identity <- rep(list(as.double(0:11)), 9L)
+  out <- n4m_run(n4m_permanova(n_permutations = 9L), X, labels = labels,
+                 draws = identity)
+  testthat::expect_equal(out$p_value, 1)
+  testthat::expect_error(n4m_run(n4m_permanova(n_permutations = 9L), X,
+                                 labels = labels, draws = identity[-1]),
+                         "exhausted")
+  # bagging_pls: one record of n row indices per member.
+  y <- X[, 1] - X[, 2] + 0.1 * stats::rnorm(12)
+  rows <- lapply(1:3, function(i) as.double(sample(0:11, 12, replace = TRUE)))
+  fitted <- n4m_estimator_fit(n4m_bagging_pls(n_components = 2L, n_estimators = 3L),
+                              X, y, draws = rows)
+  testthat::expect_length(predict(fitted, X), 12L)
+  testthat::expect_error(n4m_estimator_fit(n4m_bagging_pls(n_components = 2L,
+                                                           n_estimators = 3L),
+                                           X, y, draws = rows[-1]),
+                         "exhausted")
+})

@@ -451,6 +451,9 @@ print.n4m_method <- function(x, ...) {
 #' @param groups Optional sample groups for group-aware splitters.
 #' @param axis Optional spectral axis for axis-dependent augmenters
 #'   (wavelengths in nm for the augmenters with nanometre constants).
+#' @param draws Optional recorded random draws (methods declaring the
+#'   \code{draws} input): a list of numeric vectors, one record per random
+#'   call, replayed instead of the seeded stream.
 #' @param ... Further named inputs (\code{X_target}, \code{fold_ids}, ...).
 #' @return \code{n4m_split()} a list of folds, each \code{list(train, test)}
 #'   of 1-based row indices; \code{n4m_augment()} the augmented matrix, or
@@ -483,23 +486,23 @@ NULL
 
 #' @rdname n4m_procedures
 #' @export
-n4m_split <- function(object, X, y = NULL, groups = NULL) UseMethod("n4m_split")
+n4m_split <- function(object, X, y = NULL, groups = NULL, draws = NULL) UseMethod("n4m_split")
 
 #' @rdname n4m_procedures
 #' @export
-n4m_split.n4m_splitter <- function(object, X, y = NULL, groups = NULL) {
-  out <- .n4m_procedure_run(object, X, y, list(groups = groups))
+n4m_split.n4m_splitter <- function(object, X, y = NULL, groups = NULL, draws = NULL) {
+  out <- .n4m_procedure_run(object, X, y, list(groups = groups, draws = draws))
   lapply(out[[".folds"]], function(f) list(train = f[[1L]] + 1, test = f[[2L]] + 1))
 }
 
 #' @rdname n4m_procedures
 #' @export
-n4m_augment <- function(object, X, y = NULL, axis = NULL) UseMethod("n4m_augment")
+n4m_augment <- function(object, X, y = NULL, axis = NULL, draws = NULL) UseMethod("n4m_augment")
 
 #' @rdname n4m_procedures
 #' @export
-n4m_augment.n4m_augmenter <- function(object, X, y = NULL, axis = NULL) {
-  out <- .n4m_procedure_run(object, X, y, list(axis = axis))
+n4m_augment.n4m_augmenter <- function(object, X, y = NULL, axis = NULL, draws = NULL) {
+  out <- .n4m_procedure_run(object, X, y, list(axis = axis, draws = draws))
   if (is.null(out[["Y"]])) return(out[["X"]])
   Y <- out[["Y"]]
   if (is.null(dim(y))) Y <- as.vector(Y)

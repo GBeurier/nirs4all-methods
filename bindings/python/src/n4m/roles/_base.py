@@ -1150,8 +1150,9 @@ class NativeSplitter(_ProcedureBase):
     arrays, so an instance can be passed as ``cv=``.
     """
 
-    def _folds(self, X, y=None, groups=None) -> list[tuple[np.ndarray, np.ndarray]]:
-        inputs = {} if groups is None else {"groups": groups}
+    def _folds(self, X, y=None, groups=None, draws=None) -> list[tuple[np.ndarray, np.ndarray]]:
+        inputs = {"groups": groups, "draws": draws}
+        inputs = {k: v for k, v in inputs.items() if v is not None}
 
         def read(result):
             n = ctypes.c_int32()
@@ -1186,9 +1187,13 @@ class NativeSplitter(_ProcedureBase):
 
         return self._call(read, X, y, **inputs)
 
-    def split(self, X, y=None, groups=None):
-        """Yield ``(train, test)`` zero-based row indices for each fold."""
-        yield from self._folds(X, y, groups)
+    def split(self, X, y=None, groups=None, draws=None):
+        """Yield ``(train, test)`` zero-based row indices for each fold.
+
+        ``draws`` (splitters declaring the ``draws`` input) replays recorded
+        random draws instead of the seeded stream, one record per random call.
+        """
+        yield from self._folds(X, y, groups, draws)
 
     def get_n_splits(self, X=None, y=None, groups=None) -> int:
         """Number of folds for this data (the native splitter decides)."""
@@ -1206,13 +1211,15 @@ class NativeAugmenter(NativeProcedure):
     ``partner_indices`` and the input row's ``primary_weights``.
     """
 
-    def augment(self, X, y=None, *, axis=None):
+    def augment(self, X, y=None, *, axis=None, draws=None):
         """Augmented rows, or ``(X, y)`` augmented for the methods that mix targets.
 
         Seeds are parameters, so a run is reproducible. The mixed targets keep
-        the dimensionality of ``y``.
+        the dimensionality of ``y``. ``draws`` (augmenters declaring the
+        ``draws`` input) replays recorded random draws, one record per random
+        call, instead of the seeded stream.
         """
-        inputs = {} if axis is None else {"axis": axis}
+        inputs = {k: v for k, v in (("axis", axis), ("draws", draws)) if v is not None}
 
         def read(result):
             out = _result_dict(result)
