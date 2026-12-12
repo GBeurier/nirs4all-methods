@@ -18,7 +18,17 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "spls"
+      version: "2.3.2"
+      function: "spls (select = pls2, fit = simpls) on the one-hot response"
+      doi_or_url: "https://doi.org/10.1111/j.1467-9868.2009.00723.x"
+      publication_ref: "Chun and Keleş 2010"
+    - library: "spls"
+      version: "2.3.2"
+      function: "splsda (equivalent on the domain of one component; select = simpls with an LDA head)"
+      doi_or_url: "https://doi.org/10.1111/j.1467-9868.2009.00723.x"
+      publication_ref: "Chun and Keleş 2010"
   tolerances: []
 bench:
   bench_id: "models.sparse.sparse_pls_da"
@@ -27,8 +37,11 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications:
-  - "https://doi.org/10.1111/j.1467-9868.2009.00723.x"
-notes: "Sparse PLS discriminant analysis: Chun and Keles (2010) sparse PLS with the spls::spls defaults (select='pls2', fit='simpls', kappa=0.5, scale.x=TRUE, scale.y=FALSE, eps=1e-4, maxstep=100) on dummy-coded classes; sparsity_lambda is eta. Decision scores are the regression predictions and the class is their argmax (spls::splsda instead fits an LDA or logistic head)."
+  - "Chun, H. & Keleş, S. (2010). Sparse partial least squares regression for simultaneous dimension reduction and variable selection. Journal of the Royal Statistical Society: Series B 72(1), 3-25. https://doi.org/10.1111/j.1467-9868.2009.00723.x"
+  - "Barker, M. & Rayens, W. (2003). Partial least squares for discrimination. Journal of Chemometrics 17(3), 166-173. https://doi.org/10.1002/cem.785"
+  - "Lê Cao, K.-A., Rossouw, D., Robert-Granié, C. & Besse, P. (2008). A sparse PLS for variable selection when integrating omics data. Statistical Applications in Genetics and Molecular Biology 7(1). https://doi.org/10.2202/1544-6115.1390 (related sparse PLS, not implemented)"
+  - "Lê Cao, K.-A., Boitard, S. & Besse, P. (2011). Sparse PLS discriminant analysis: biologically relevant feature selection and graphical displays for multiclass problems. BMC Bioinformatics 12, 253. https://doi.org/10.1186/1471-2105-12-253 (related, not implemented)"
+notes: "Sparse PLS discriminant analysis: the sparse PLS of Chun and Keleş (2010) with the spls::spls defaults (select='pls2', fit='simpls', kappa=0.5, scale.x=TRUE, scale.y=FALSE, eps=1e-4, maxstep=100) on the dummy-coded classes; sparsity_lambda is eta. X is centred and divided by the sample standard deviation, Y is centred. Decision scores are the regression predictions and the class is their argmax (spls::splsda fixes select='simpls' and fits an LDA or logistic head). Primary reference: NumPy sparse SIMPLS of Chun and Keleş (composed from the published algorithm; identical on 2 campaign scopes). Secondary: spls::spls 2.3.2 (equivalent, 5.2e-14 absolute) and spls::splsda 2.3.2 (equivalent on the domain of one component; 0.13-0.49 apart for two or more)."
 c_surface:
   - "n4m_estimators_sparse_pls_da_fit"
 estimator:

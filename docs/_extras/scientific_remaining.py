@@ -35,24 +35,66 @@ def _entry(
 SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     "mb_pls_standardized_simpls": {
         "title": "Multi-block PLS with standardized SIMPLS",
-        "paper": LEGACY_SCIENCE["mb_pls"]["paper"],
-        "principle": "Center and standardize each predictor column on the calibration rows. Divide "
-        "each block by the square root of its feature count, concatenate the blocks and fit "
-        "SIMPLS. Use the same calibration transformation for every prediction batch.",
+        "paper": "Westerhuis, J. A., Kourti, T. & MacGregor, J. F. (1998). *Analysis of "
+        "multiblock and hierarchical PCA and PLS models*. Journal of Chemometrics 12(5), "
+        "301–321, https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S. "
+        "The paper shows that multiblock PLS results can be computed from standard PLS on the "
+        "concatenated blocks when the same variable scalings are applied; the block scaling "
+        "and the SIMPLS solver (de Jong (1993), *SIMPLS: an alternative approach to partial "
+        "least squares regression*, Chemometrics and Intelligent Laboratory Systems 18(3), "
+        "251–263, https://doi.org/10.1016/0169-7439(93)85002-X) are choices of this profile.\n\n"
+        "Reference implementations: R `multiblock::mbpls` 0.8.10, Liland (2025), *multiblock: "
+        "Multiblock Data Fusion in Statistics and Machine Learning*, R package version 0.8.10, "
+        "https://CRAN.R-project.org/package=multiblock, which supports Smilde, Næs & Liland, "
+        "*Multiblock Data Fusion in Statistics and Machine Learning*, Wiley, "
+        "https://doi.org/10.1002/9781119600978; Python `mbpls` 1.0.3, Baum & Vermue (2019), "
+        "*Multiblock PLS: Block dependent prediction modeling for Python*, Journal of Open "
+        "Source Software 4(34), 1190, https://doi.org/10.21105/joss.01190; R `ade4::mbpls` "
+        "1.7.24, Bougeard & Dray (2018), *Supervised Multiblock Analysis in R with the ade4 "
+        "Package*, Journal of Statistical Software 86(1), https://doi.org/10.18637/jss.v086.i01; "
+        "R `MBAnalysis::MBPLS` 2.1.1, Mahieu, Tchandao Mangamana, Vigneau & Cariou (2025), "
+        "*MBAnalysis: Multiblock Exploratory and Predictive Data Analysis*, R package version "
+        "2.1.1, https://CRAN.R-project.org/package=MBAnalysis.",
+        "principle": "On the calibration rows, center each predictor column and divide it by its "
+        "sample standard deviation (a constant column keeps scale one), divide each block by the "
+        "square root of its column count, concatenate the blocks, center the responses (they are "
+        "not scaled) and fit SIMPLS on the concatenation. Super scores, X weights and "
+        "regression coefficients are then those of the single-block PLS; block weights and block "
+        "scores are by-products that this profile does not return. The model is stored as an "
+        "affine predictor in the original feature coordinates, and the same calibration "
+        "transformation applies to every prediction batch.",
         "use_cases": "Joint calibration with blocks of different widths and units, such as spectral "
         "ranges or different instruments. Use fixed, explicitly declared feature order and block widths.",
-        "limitations": "Preserve the block partition and calibration fit scope. The component count "
-        "depends on calibration rank. A match with this profile does not establish equivalence to "
-        "other MB-PLS weighting or deflation rules.",
-        "implementation": "The generic `models.multiblock.mb_pls_standardized_simpls` role uses "
-        "`n4m_estimators_mb_pls_fit` with predictor scaling and the SIMPLS solver. It stores an "
-        "affine predictor in the original feature coordinates. The independent R comparison uses "
-        "`multiblock::mbpls` with `scale=TRUE`, `blockScale='sqrtnvar'` and `method='simpls'`.\n\n"
-        "The SDK comparisons configure `MBAnalysis::MBPLS` with column and block scaling and "
-        "`ade4::mbpls` with column scaling and uniform block inertia. Each archived recipe records "
-        "the exact call and the block widths for a calibration refit and held-out prediction. The "
-        "comparison table reports their measured differences from `multiblock::mbpls`.",
-        "provenance": _REPO + "cpp/src/core/mb_pls.cpp",
+        "limitations": "Preserve the block partition and calibration fit scope; the block sizes "
+        "must sum to the number of columns. The component count depends on calibration rank. A "
+        "match with this profile does not establish equivalence to other MB-PLS weighting or "
+        "deflation rules.\n\n"
+        "Reference implementations and parity. Primary: R `multiblock::mbpls` 0.8.10 (R 4.3.3, "
+        "authors' code, deterministic) with `scale=TRUE`, `blockScale='sqrtnvar'` and "
+        "`method='simpls'`, scaling fitted on the calibration rows only. Four cells (three "
+        "equal blocks of 8 columns, one or two responses, two or three components, held-out "
+        "predictions) agree with a maximum absolute difference of 1.1e-12 and a maximum "
+        "relative difference of 1.6e-11, "
+        "inside the budget |native − reference| ≤ 1e-12 + 1e-10 |reference|; the catalog "
+        "profile compares held-out predictions on six calibration designs. Secondaries, all "
+        "equivalent-on-domain: Python `mbpls` 1.0.3 (package metadata 1.0.4; NIPALS, "
+        "`standardize=True`), `ade4::mbpls(option='uniform', scale=TRUE)` 1.7.24 and "
+        "`MBAnalysis::MBPLS(scale=TRUE, scale.block=TRUE, scale.Y=FALSE)` 2.1.1 agree for one "
+        "response (1.8e-15, 2.7e-13 and 1.3e-15 maximum absolute difference). With two "
+        "responses they differ by up to 1.3 (`mbpls`) and 0.057 (`ade4`, `MBAnalysis`), outside "
+        "the budget: they deflate by NIPALS, and `mbpls` also standardizes the responses, "
+        "while the native centers them and uses SIMPLS. No decision is pending for this "
+        "method. Reproduce with `python -m benchmarks.cross_binding.model_references.run "
+        "--library build/dev-release/cpp/src/libn4m.so --out <dir> --only "
+        "models.multiblock.mb_pls_standardized_simpls`.",
+        "implementation": "The generic `models.multiblock.mb_pls_standardized_simpls` role "
+        "(Python `n4m.roles.MBPLSStandardizedSIMPLS`, parameter `n_components`, default 2) uses "
+        "`n4m_estimators_mb_pls_fit` with predictor standardization and the SIMPLS solver; the "
+        "block widths are an input of the fit. It stores an affine predictor in the original "
+        "feature coordinates (coefficients and intercept), in `cpp/src/core/mb_pls.cpp`; the "
+        "unscaled sibling `models.multiblock.mb_pls` shares the code with `scale_x` off.",
+        "provenance": "https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S; "
+        "https://doi.org/10.1016/0169-7439(93)85002-X; " + _REPO + "cpp/src/core/mb_pls.cpp",
     },
     "preprocessing_scaling_block_rms": _entry(
         "Train-fitted block RMS scaling",
@@ -216,26 +258,95 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     "models_pls_pls_regression": _entry(
         "PLS regression with a selectable solver",
         "Wold, Sjöström & Eriksson (2001), *PLS-regression: a basic tool of "
-        "chemometrics*, Chemometrics and Intelligent Laboratory Systems 58, 109–130, "
-        "https://doi.org/10.1016/S0169-7439(01)00155-1; de Jong (1993), *SIMPLS: an "
-        "alternative approach to partial least squares regression*, https://doi.org/10.1016/0169-7439(93)85002-X.",
-        "PLS regression extracts $k$ latent components $t_a = X w_a$ whose weights "
-        "maximize the covariance between the (centered, optionally scaled) predictors and "
-        "responses, deflates, and regresses $Y$ on the scores. The fitted model is the "
-        "affine predictor $\\hat Y = \\bar y + (X-\\bar x) B$ with $B = W(P^T W)^{-1} Q^T$; "
-        "Multi-response fits use the converged leading direction for the selected solver's "
-        "deflation scheme. The default scikit-learn NIPALS tolerance of `1e-6` can stop "
-        "at an earlier iterate and yield different coefficients.",
+        "chemometrics*, Chemometrics and Intelligent Laboratory Systems 58(2), 109–130, "
+        "https://doi.org/10.1016/S0169-7439(01)00155-1 (the PLS regression model); Geladi & "
+        "Kowalski (1986), *Partial least-squares regression: a tutorial*, Analytica Chimica "
+        "Acta 185, 1–17, https://doi.org/10.1016/0003-2670(86)80028-9 (the NIPALS algorithm); "
+        "de Jong (1993), *SIMPLS: an alternative approach to partial least squares "
+        "regression*, Chemometrics and Intelligent Laboratory Systems 18(3), 251–263, "
+        "https://doi.org/10.1016/0169-7439(93)85002-X; Lindgren, Geladi & Wold (1993), *The "
+        "kernel algorithm for PLS*, Journal of Chemometrics 7(1), 45–59, "
+        "https://doi.org/10.1002/cem.1180070104 and Rännar, Lindgren, Geladi & Wold (1994), "
+        "*A PLS kernel algorithm for data sets with many variables and fewer objects. Part 1: "
+        "Theory and algorithm*, Journal of Chemometrics 8(2), 111–125, "
+        "https://doi.org/10.1002/cem.1180080204 (the kernel solvers). The `svd`, `power` and "
+        "`randomized_svd` solvers are n4m variants of NIPALS and cite no separate paper.\n\n"
+        "Reference implementations: R `pls::plsr`, Mevik & Wehrens (2007), *The pls Package: "
+        "Principal Component and Partial Least Squares Regression in R*, Journal of "
+        "Statistical Software 18(2), https://doi.org/10.18637/jss.v018.i02, and Liland, Mevik "
+        "& Wehrens (2024), *pls: Partial Least Squares and Principal Component Regression*, R "
+        "package version 2.8-5, https://CRAN.R-project.org/package=pls; R `mixOmics::pls` "
+        "6.26.0, Rohart, Gautier, Singh & Lê Cao (2017), *mixOmics: An R package for 'omics "
+        "feature selection and multiple data integration*, PLOS Computational Biology 13(11), "
+        "e1005752, https://doi.org/10.1371/journal.pcbi.1005752; Python `ikpls` 6.3.0, "
+        "Engstrøm, Dreier, Jespersen & Pedersen (2024), *IKPLS: Improved Kernel Partial Least "
+        "Squares and Fast Cross-Validation Algorithms for Python with CPU and GPU "
+        "Implementations Using NumPy and JAX*, Journal of Open Source Software 9(99), 6533, "
+        "https://doi.org/10.21105/joss.06533; scikit-learn 1.9.1 `PLSRegression`, Pedregosa et "
+        "al. (2011), *Scikit-learn: Machine Learning in Python*, Journal of Machine Learning "
+        "Research 12, 2825–2830, https://jmlr.org/papers/v12/pedregosa11a.html.",
+        "PLS regression centers and (optionally) scales $X$ and $Y$ to unit sample standard "
+        "deviation on the training rows, then extracts $k$ latent components $t_a = X_a w_a$ "
+        "whose weights maximize the covariance between predictors and responses, deflates, and "
+        "regresses $Y$ on the scores. The fitted model is the affine predictor "
+        "$\\hat Y = \\bar y + (X-\\bar x) B$ with $B = W(P^T W)^{-1} Q^T$. The `solver` selects "
+        "how each component is found. `nipals` and `orthogonal_scores` alternate between an X "
+        "score and a Y score and deflate $X$ by the score. `simpls` takes the dominant left "
+        "singular vector of the deflated cross-product $X^T Y$ and deflates only that "
+        "cross-product. `kernel_algorithm` and `wide_kernel` run the same alternation on the "
+        "score kernel $X X^T u$, formed matrix-free as $X(X^T u)$. `svd`, `power` and "
+        "`randomized_svd` take the dominant singular pair of $X_a^T Y$ by exact SVD, power "
+        "iteration or a seeded random-start iteration, then deflate $X$. With several "
+        "responses the iterated direction is accepted only when it is certified against the "
+        "dominant singular pair of the deflated cross-covariance, which replaces it otherwise, "
+        "so the result does not depend on an early stop of the inner iteration.",
         "General multivariate calibration of spectra to one or several responses, as the "
         "reference linear model and as a latent-score feature extractor ahead of another "
         "estimator.",
         "The component count must be chosen by validation on held-out data; solvers can "
         "differ at the last digits and SIMPLS deflates only the cross-covariance, so "
         "multi-response scores are not identical across solvers. Scaling choices change "
-        "the fitted subspace.",
-        "Generic role estimator `models.pls.pls_regression` (regressor and transformer) "
-        "over `n4m_model_fit`; state is an N4MM model inside the N4ME format.",
+        "the fitted subspace. The fit needs at least two rows and `n_components` at most "
+        "min(rows, columns); a component whose cross-covariance does not exceed the numerical "
+        "resolution is published as a flagged null component (zero columns, no contribution to "
+        "the coefficients) and every later component is null as well.\n\n"
+        "Reference implementations and parity. Primary: R `pls::plsr` 2.8-5 (R 4.3.3, "
+        "established package, deterministic), with the native solver mapped to the package "
+        "method: `simpls` to `simpls`; `nipals` and `orthogonal_scores` to `oscorespls` "
+        "(tolerance set to machine epsilon squared and 1e5 iterations, because its default "
+        "tolerance limits several-response agreement to about 1e-10); `kernel_algorithm` to "
+        "`kernelpls`; `wide_kernel` to `widekernelpls`. `pls::plsr` scales $X$ only, so the "
+        "adapter divides the responses by their standard deviation before the fit and "
+        "multiplies back. The `svd`, `power` and `randomized_svd` solvers have no counterpart "
+        "in the package and no reference cell. 39 cells (tall and wide designs, one and "
+        "several responses, `scale_x` and `scale_y` on and off, predictions and, where "
+        "available, scores; `wide_kernel` only on the wide one-response design) agree with a "
+        "maximum absolute difference of 1.0e-12 and a maximum relative difference of 1.0e-11, "
+        "inside the budget |native − reference| ≤ 1e-12 + 1e-10 |reference|. Secondaries: "
+        "mixOmics 6.26.0 `pls` (NIPALS, X and Y scaled together), equivalent, 5.3e-15 on 6 "
+        "cells; ikpls 6.3.0 `ikpls.numpy.PLS(algorithm=1)` (NIPALS, one or several responses), "
+        "equivalent, 6.7e-15 on 9 cells; scikit-learn 1.9.1 `PLSRegression`, "
+        "equivalent-on-domain (NIPALS solver): with one response it agrees at the package "
+        "defaults, and with several responses only when `tol` and `max_iter` are tightened "
+        "(1e-30 and 1e5, 4.8e-14 on 6 cells), because at its defaults (`tol` 1e-6, `max_iter` "
+        "500) the power iteration stops early and the two results differ by 3.9e-5 to 6.0e-4 "
+        "absolute (the two default-convergence cells, outside the budget). No decision is "
+        "pending for this method. Reproduce with `python -m "
+        "benchmarks.cross_binding.model_references.run --library "
+        "build/dev-release/cpp/src/libn4m.so --out <dir> --only models.pls.pls_regression`.",
+        "Generic role estimator `models.pls.pls_regression` (regressor and transformer, Python "
+        "`n4m.roles.PLSRegression`) over `n4m_model_fit` with algorithm PLS regression; state "
+        "is an N4MM model inside the N4ME format. Parameters: `n_components` (default 2), "
+        "`solver` (`nipals` default, `simpls`, `orthogonal_scores`, `kernel_algorithm`, "
+        "`wide_kernel`, `svd`, `power`, `randomized_svd`), and `center_x`, `scale_x`, "
+        "`center_y`, `scale_y` (all true by default; scaling divides by the sample standard "
+        "deviation, ddof 1). The iterative solvers run at the configuration defaults `tol` "
+        "1e-6 and 500 iterations, which the role does not expose.",
         "https://doi.org/10.1016/S0169-7439(01)00155-1; "
+        "https://doi.org/10.1016/0003-2670(86)80028-9; "
+        "https://doi.org/10.1016/0169-7439(93)85002-X; "
+        "https://doi.org/10.1002/cem.1180070104; "
+        "https://doi.org/10.1002/cem.1180080204; "
         + _REPO
         + "cpp/src/core/model.cpp",
     ),
@@ -328,72 +439,38 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "pp_arpls": _entry(
         "Asymmetrically reweighted penalized least squares (arPLS)",
-        "Baek, Park, Ahn & Choo (2015), *Baseline correction using asymmetrically reweighted "
-        "penalized least squares smoothing*, The Analyst 140(1), 250–257, "
+        "Baek et al. (2015), *Baseline correction using asymmetrically reweighted "
+        "penalized least squares smoothing*, Analyst 140, 250–257, "
         "https://doi.org/10.1039/C4AN01061B.",
-        "arPLS alternates a Whittaker smoothness solve $(W+\\lambda D^2{}^{T}D^2)z=Wy$ with a logistic "
-        "update of the weights from the statistics of the negative residuals $d=y-z$: with $m$ and "
-        "$s$ their mean and sample standard deviation, $w_i=1/(1+\\exp(2(d_i-(2s-m))/s))$. Positive "
-        "peak residuals are progressively downweighted without a fixed asymmetry parameter. Iteration "
-        "stops when the relative L2 change of the weights is below `tol`, when fewer than two "
-        "residuals are negative, or after `max_iter + 1` solves.",
-        "Automatic baseline removal for spectra with positive peaks and slowly varying backgrounds, "
-        "especially when a fixed AsLS asymmetry is hard to choose.",
-        "The negative-residual distribution must represent baseline noise. Very broad bands, negative "
-        "peaks, or an ill-chosen smoothness penalty bias the estimate. For large $\\lambda$ the "
-        "penalty system is ill-conditioned (condition number up to 2e8 for the Whittaker systems "
-        "measured): against the primary reference lam 100 and 1000 are inside the budget, lam 7000 is "
-        "at the budget limit and lam 1e5 reaches 6 to 35 budget units.",
-        "`n4m.transform.baseline.ArPLS` calls `n4m_transform_arpls_*`; the iterative reweighting and "
-        "penalized solver are in `preprocessing/baselines/arpls.c`. Primary reference: Python "
-        "`pybaselines.Baseline.arpls` (pybaselines 1.2.1, D. Erb, established package; Baek et al. "
-        "logistic weights and relative weight-change stop), `lam`, `max_iter` and `tol` mapped "
-        "one-to-one; R baseline has no arPLS. At lam 7000, 50 iterations, tol 1e-3 the max abs "
-        "difference is 1.3e-12, 1.6e-12 and 6.0e-12 on the three campaign scenarios (budget ratios "
-        "0.47, 1.2 and 0.40, atol 1e-12 + rtol 1e-10; the smooth reflectance scenario sits 1.2 times "
-        "the budget). Parity test: "
-        "`benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget`.",
-        "https://doi.org/10.1039/C4AN01061B; https://pypi.org/project/pybaselines/; "
-        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/arpls.c",
+        "arPLS alternates a Whittaker smoothness solve with a logistic update of weights "
+        "estimated from negative residual statistics. Positive peak residuals are "
+        "progressively downweighted without requiring a fixed asymmetry parameter.",
+        "Automatic baseline removal for spectra with positive peaks and slowly varying "
+        "backgrounds, especially when a fixed AsLS asymmetry is hard to choose.",
+        "The negative-residual distribution must represent baseline noise. Very broad "
+        "bands, negative peaks, or an ill-chosen smoothness penalty bias the estimate.",
+        "`n4m.transform.baseline.ArPLS` calls `n4m_transform_arpls_*`; the iterative "
+        "reweighting and penalized solver are in `preprocessing/baselines/arpls.c`.",
+        "https://doi.org/10.1039/C4AN01061B; "
+        + _REPO
+        + "cpp/src/core/preprocessing/baselines/arpls.c",
     ),
     "pp_asls": _entry(
         "Asymmetric least-squares baseline correction (AsLS)",
-        "Eilers & Boelens (2005), *Baseline correction with asymmetric least squares smoothing*, "
-        "technical report, Leiden University Medical Centre (no DOI). It builds on the Whittaker "
-        "smoother of Eilers (2003), *A Perfect Smoother*, Analytical Chemistry 75(14), 3631–3636, "
-        "https://doi.org/10.1021/ac034173t.",
-        "AsLS alternates minimization of $\\sum_j w_j(y_j-z_j)^2+\\lambda\\|D^2z\\|^2$ with $w_j=p$ for "
-        "positive residuals and $w_j=1-p$ otherwise, starting from $w=1$. Each solve is a "
-        "pentadiagonal system, and iteration stops when the relative L2 change of the weights is "
-        "below `tol` or after `max_iter + 1` solves. The corrected spectrum is $y-z$, so narrow peaks "
-        "are preserved while background curvature is suppressed.",
-        "Baseline correction for Raman/NIR-like traces when the sign of analyte peaks is known and a "
-        "controllable smoothness/asymmetry trade-off is wanted.",
-        "Both $\\lambda$ and $p$ require tuning; broad peaks may enter the baseline and the binary "
-        "residual weighting can converge slowly near ambiguous points. For large $\\lambda$ the "
-        "penalty system is ill-conditioned (condition number up to 2e8 for the Whittaker systems "
-        "measured), so independent double-precision solvers agree with each other only to about 1e-10 "
-        "(see the primary reference below), not to the 1e-12 budget used for well-conditioned "
-        "operations.",
-        "`n4m.transform.baseline.AsLS` wraps `n4m_transform_asls_*`; the Whittaker system and weight "
-        "updates live in `preprocessing/baselines/asls.c`. Primary reference: Python "
-        "`pybaselines.Baseline.asls` (pybaselines 1.2.1, D. Erb, established package), with the same "
-        "weights, second-difference penalty and relative weight-change stop; `lam`, `p`, `max_iter` "
-        "and `tol` map one-to-one. Inside the budget (atol 1e-12 + rtol 1e-10) for lam up to 100 "
-        "(worst ratio 0.38 on the three campaign scenarios); at the campaign setting lam 5e4 the max "
-        "abs difference is 4.3e-10, 8.6e-11 and 1.6e-10 (ratios 54, 68 and 20). An exact-arithmetic "
-        "replay (60 digits) of one row's weight trajectory puts the native 2.3e-10, pybaselines "
-        "2.9e-10 and R `baseline::als` 1.3e-10 from the exact solution, so no independent "
-        "double-precision solver meets the budget at that penalty. Secondary reference: R "
-        "`baseline::baseline(method = 'als')` (baseline 1.3-7, K. H. Liland), `equivalent-on-domain` "
-        "(lam up to 100). Parity tests: "
-        "`benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget`, "
-        "`benchmarks/cross_binding/tests/test_published_references_baselines.py::test_whittaker_baselines_at_the_campaign_penalty_are_limited_by_conditioning` "
-        "and "
-        "`benchmarks/cross_binding/tests/test_published_references_baselines.py::test_asls_matches_baseline_als_at_a_well_conditioned_penalty`.",
-        "https://doi.org/10.1021/ac034173t; https://pypi.org/project/pybaselines/; "
-        "https://CRAN.R-project.org/package=baseline; "
-        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/asls.c",
+        "Eilers & Boelens (2005), *Baseline correction with asymmetric least squares "
+        "smoothing*, Leiden University Medical Centre technical report; algorithmic source "
+        "also summarized at https://doi.org/10.1039/C4AN01061B.",
+        "AsLS alternates minimization of $\\sum_j w_j(y_j-z_j)^2+\\lambda\\|D^2z\\|^2$ "
+        "with $w_j=p$ for positive residuals and $w_j=1-p$ otherwise. Subtracting the "
+        "smooth $z$ preserves narrow peaks while suppressing background curvature.",
+        "Baseline correction for Raman/NIR-like traces when the sign of analyte peaks is "
+        "known and a controllable smoothness/asymmetry trade-off is wanted.",
+        "Both $\\lambda$ and $p$ require tuning; broad peaks may enter the baseline and the "
+        "binary residual weighting can converge slowly near ambiguous points.",
+        "`n4m.transform.baseline.AsLS` wraps `n4m_transform_asls_*`; the Whittaker system "
+        "and weight updates live in `preprocessing/baselines/asls.c`.",
+        _REPO + "cpp/src/core/preprocessing/baselines/asls.c; "
+        "https://doi.org/10.1039/C4AN01061B",
     ),
     "pp_baseline": _entry(
         "Training-set column mean centering",
@@ -435,27 +512,26 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "pp_cow_align": _entry(
         "Correlation optimized warping (COW)",
-        "Nielsen, Carstensen & Smedsgaard (1998), *Aligning of single and multiple wavelength "
-        "chromatographic profiles for chemometric data analysis using correlation optimised warping*, "
-        "Journal of Chromatography A 805(1–2), 17–35, https://doi.org/10.1016/S0021-9673(98)00021-1. "
-        "Tomasi, van den Berg & Andersson (2004), *Correlation optimized warping and dynamic time "
-        "warping as preprocessing methods for chromatographic data*, Journal of Chemometrics 18(5), "
-        "231–241, https://doi.org/10.1002/cem.859, describe the MATLAB implementation used as the "
-        "published reference.",
-        "The reference is divided into fixed intervals. A dynamic program moves internal sample "
-        "boundaries within a slack derived from `max_shift`, tries admissible segment lengths, "
-        "linearly resamples each candidate to the reference interval width, and maximizes cumulative "
-        "centered correlation before backtracking the best warping path.",
-        "Correcting local wavelength-axis displacement while preserving a common output grid, for "
-        "example before multivariate calibration across instrument sessions.",
-        "This compact API couples slack to `max_shift` and fixes other classical COW choices. Setting "
-        "`max_shift=0` preserves the input spectrum, including when several segments are fitted. "
+        "Nielsen et al. (1998), *Alignment of single and multiple wavelength "
+        "chromatographic profiles for chemometric data analysis using correlation optimised "
+        "warping*, Journal of Chemometrics 12, 521–538, "
+        "https://doi.org/10.1002/(SICI)1099-128X(199811/12)12:6%3C521::AID-CEM515%3E3.0.CO;2-Z.",
+        "The reference is divided into fixed intervals. A dynamic program moves internal "
+        "sample boundaries within a slack derived from `max_shift`, tries admissible segment "
+        "lengths, linearly resamples each candidate to the reference interval width, and "
+        "maximizes cumulative centered correlation before backtracking the best warping path.",
+        "Correcting local wavelength-axis displacement while preserving a common output "
+        "grid, for example before multivariate calibration across instrument sessions.",
+        "This compact API couples slack to `max_shift` and fixes other classical COW choices. "
+        "Setting `max_shift=0` preserves the input spectrum, including when several segments are fitted. "
         "Piecewise linear resampling can smooth narrow peaks, short spectra fall back to global "
         "cross-correlation shifting, and a poor reference can induce an incorrect path.",
-        "`n4m.transform.alignment.CorrelationOptimizedWarping` uses `n4m_transform_cow_align_*`; the "
-        "current algorithm is implemented in `cpp/src/c_api/c_api_advanced.cpp`.",
-        "https://doi.org/10.1016/S0021-9673(98)00021-1; https://doi.org/10.1002/cem.859; "
-        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp",
+        "`n4m.transform.alignment.CorrelationOptimizedWarping` uses "
+        "`n4m_transform_cow_align_*`; the current algorithm is implemented in "
+        "`cpp/src/c_api/c_api_advanced.cpp`.",
+        "https://doi.org/10.1002/(SICI)1099-128X(199811/12)12:6%3C521::AID-CEM515%3E3.0.CO;2-Z; "
+        + _REPO
+        + "cpp/src/c_api/c_api_advanced.cpp",
     ),
     "pp_crop": _entry(
         "Wavelength-column cropping",
@@ -490,26 +566,21 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "pp_detrend": _entry(
         "Polynomial spectral detrending",
-        "Barnes, Dhanoa & Lister (1989), *Standard Normal Variate Transformation and De-Trending of "
-        "Near-Infrared Diffuse Reflectance Spectra*, Applied Spectroscopy 43(5), 772–777, "
-        "https://doi.org/10.1366/0003702894202201.",
-        "For each row, least squares fits a polynomial of degree `polyorder` against the channel "
-        "position (0, 1, …, n−1) by Householder QR on the descending-power Vandermonde matrix and "
-        "subtracts the fitted curve. Degree zero removes the row mean, degree one removes offset and "
-        "slope, and higher degrees remove progressively curved backgrounds.",
-        "Removing smooth per-spectrum baseline drift before calibration, often after or alongside "
-        "scatter normalization.",
-        "A high polynomial degree can remove broad chemical bands or oscillate near edges; channel "
-        "positions are treated as equally spaced unless the data were resampled.",
-        "`n4m.transform.baseline.Detrend` uses `n4m_transform_detrend_*`; the row-wise least-squares "
-        "fit is implemented in `preprocessing/baselines/detrend.c`. Primary reference: "
-        "`scipy.signal.detrend` (established package). Secondary reference: Python "
-        "`pybaselines.Baseline.poly` (pybaselines 1.2.1, D. Erb, established package, `poly_order = "
-        "polyorder`), `equivalent`: max abs difference 1.2e-14 (worst budget ratio 0.001, atol 1e-12 "
-        "+ rtol 1e-10) for polynomial orders 0 to 3 on the three campaign scenarios. Parity test: "
-        "`benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget`.",
-        "https://doi.org/10.1366/0003702894202201; https://pypi.org/project/pybaselines/; "
-        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/detrend.c",
+        "Barnes, Dhanoa & Lister (1989), *Standard Normal Variate Transformation and "
+        "De-trending of Near-Infrared Diffuse Reflectance Spectra*, Applied Spectroscopy "
+        "43, 772–777, https://doi.org/10.1366/0003702894202201.",
+        "For each row, least squares fits a polynomial of degree `polyorder` against channel "
+        "position and subtracts the fitted curve. Degree one removes offset and slope; higher "
+        "degrees remove progressively curved backgrounds.",
+        "Removing smooth per-spectrum baseline drift before calibration, often after or "
+        "alongside scatter normalization.",
+        "A high polynomial degree can remove broad chemical bands or oscillate near edges; "
+        "channel positions are treated as equally spaced unless the data were resampled.",
+        "`n4m.transform.baseline.Detrend` uses `n4m_transform_detrend_*`; the row-wise normal "
+        "equations are implemented in `preprocessing/baselines/detrend.c`.",
+        "https://doi.org/10.1366/0003702894202201; "
+        + _REPO
+        + "cpp/src/core/preprocessing/baselines/detrend.c",
     ),
     "pp_direct_standardization": _entry(
         "Direct standardization (DS)",
@@ -547,37 +618,20 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     "pp_dtw_align": _entry(
         "Dynamic time warping spectral alignment",
         "Sakoe & Chiba (1978), *Dynamic programming algorithm optimization for spoken word "
-        "recognition*, IEEE Transactions on Acoustics, Speech, and Signal Processing 26(1), 43–49, "
-        "https://doi.org/10.1109/TASSP.1978.1163055. The R implementation used as reference is "
-        "described in Giorgino (2009), *Computing and Visualizing Dynamic Time Warping Alignments in "
-        "R: The dtw Package*, Journal of Statistical Software 31(7), "
-        "https://doi.org/10.18637/jss.v031.i07.",
-        "With reference $r$ and a row $x$ of the same length, the cumulative cost is "
-        "$D(i,j)=|r_i-x_j|+\\min(D(i-1,j),D(i,j-1),D(i-1,j-1))$ over the full grid, with unit step "
-        "weights and no band constraint (the `symmetric1` step pattern of the R dtw package). The "
-        "warping path is traced back from the last cell, preferring the diagonal step on ties, then "
-        "the reference step, then the row step. Each reference index receives the mean of the row "
-        "values the path maps to it, so the output has the reference's length.",
-        "Aligning spectra with nonlinear local wavelength shifts that cannot be represented by one "
-        "global offset.",
-        "Unconstrained DTW can align unrelated bands and is quadratic in spectrum length. Amplitude "
-        "differences affect the path, and the result depends on the reference. The reference and the "
-        "rows must have the same number of channels. Exact ties between equal-cost paths are resolved "
-        "by the order above; the comparison with R dtw uses real-valued random and smooth spectra "
-        "without such ties.",
-        "`n4m.transform.alignment.DynamicTimeWarpingAlignment` wraps `n4m_transform_dtw_align_*`; the "
-        "native path computation is in `cpp/src/c_api/c_api_advanced.cpp`. Primary reference: R "
-        "`dtw::dtw` (dtw 1.23-3, T. Giorgino, established package) with `step.pattern = symmetric1` "
-        "and absolute-difference cost, each reference index taking the mean of the row values its "
-        "warping path maps to it: max abs difference 2.2e-16 on random rows of 5, 6 and 30 channels "
-        "and on smooth shifted spectra. Secondary reference: NumPy exhaustive monotone paths on small "
-        "widths (the former primary), `equivalent`. Parity tests: "
-        "`benchmarks/cross_binding/tests/test_published_references_alignment.py::test_dtw_matches_r_dtw_with_unit_steps` "
-        "and "
-        "`bindings/python/tests/test_catalog_preprocessing_references.py::test_dtw_exhaustive_absolute_distance`.",
-        "https://doi.org/10.1109/TASSP.1978.1163055; https://doi.org/10.18637/jss.v031.i07; "
-        "https://CRAN.R-project.org/package=dtw; "
-        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp",
+        "recognition*, IEEE TASSP 26, 43–49, https://doi.org/10.1109/TASSP.1978.1163055.",
+        "A dynamic program finds a minimum-cost monotone path through pairwise sample/reference "
+        "distances. The path maps local stretches and compressions to the reference grid; "
+        "multiple matched input points are aggregated to keep a fixed output length.",
+        "Aligning spectra with nonlinear local wavelength shifts that cannot be represented "
+        "by one global offset.",
+        "Unconstrained DTW can align unrelated bands and is quadratic in spectrum length. "
+        "Amplitude differences affect the path, and the result depends on the reference.",
+        "`n4m.transform.alignment.DynamicTimeWarpingAlignment` wraps "
+        "`n4m_transform_dtw_align_*`; the native path computation is in "
+        "`cpp/src/c_api/c_api_advanced.cpp`.",
+        "https://doi.org/10.1109/TASSP.1978.1163055; "
+        + _REPO
+        + "cpp/src/c_api/c_api_advanced.cpp",
     ),
     "pp_emsc": _entry(
         "Extended multiplicative scatter correction (EMSC)",
@@ -608,42 +662,28 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "pp_epo": _entry(
         "External parameter orthogonalization (EPO)",
-        "Roger, Chauchard & Bellon-Maurel (2003), *EPO–PLS external parameter orthogonalisation of "
-        "PLS application to temperature-independent measurement of sugar content of intact fruits*, "
-        "Chemometrics and Intelligent Laboratory Systems 66(2), 191–204, "
-        "https://doi.org/10.1016/S0169-7439(03)00051-0.",
-        "EPO estimates the leading right singular vectors $P$ of a nuisance difference matrix $D$ and "
-        "applies $(X-m)(I-PP^T)+m$. Here $m$ is the calibration mean when `scale` is enabled and zero "
-        "otherwise. Groups mode forms $D$ by subtracting each sample's group mean from its repeated "
-        "spectra. Regression mode estimates a single direction from the regression of X on a measured "
-        "external parameter.",
-        "Removing measured instrument, temperature, moisture, or batch variation before a calibration "
-        "is fitted.",
-        "The nuisance experiment must span unwanted variation without confounding analyte signal. "
-        "Removing too many components deletes predictive information; EPO is stateful and must be fit "
-        "within validation folds.",
-        "The generic role accepts `differences='groups'` with group codes and optional `y`. "
-        "Regression mode requires `y` and takes the measured values from `external_parameter` when "
-        "supplied or a univariate `y` otherwise. The Python handle also accepts an explicit "
-        "difference matrix. New rows use the fitted projection, including when a regression transform "
-        "receives `external_parameter`. Primary reference: R `rchemo::eposvd` (rchemo 0.1-4, M. "
-        "Brandolini-Bunlon, B. Jaillais, J.-M. Roger and M. Lesnoff; EPO by SVD of the difference "
-        "matrix, corrected = X M, as in Roger et al. 2003): max abs difference 2.5e-14 (atol 1e-12 + "
-        "rtol 1e-10) for `differences='groups'`, one to three components, `scale` False and True "
-        "(centred around the calibration mean), on the three campaign scenarios. Secondary "
-        "references: Python `pycaltransfer.caltransfer.epo_fit` (pycaltransfer 0.1.8, which cites "
-        "Roger et al. 2003 and Zeaiter et al. 2006) on the same difference rows, `equivalent` "
-        "(2.5e-14); scikit-learn regression of the spectra on the measured external parameter (the "
-        "former primary), `equivalent-on-domain` for `differences='regression'` with a measured "
-        "external parameter and one component, a mode with no published function. A NumPy "
-        "implementation written from Roger et al. 2003 is the paper-derived witness "
-        "(`bindings/python/tests/test_epo_roger.py`). Parity tests: "
-        "`benchmarks/cross_binding/tests/test_published_references_orthogonalization.py::test_epo_matches_rchemo_eposvd` "
-        "and "
-        "`benchmarks/cross_binding/tests/test_published_references_orthogonalization.py::test_epo_matches_pycaltransfer`.",
-        "https://doi.org/10.1016/S0169-7439(03)00051-0; https://CRAN.R-project.org/package=rchemo; "
-        "https://pypi.org/project/pycaltransfer/; "
-        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/orthogonalization/epo.c",
+        "Roger, Chauchard & Bellon-Maurel (2003), *EPO-PLS external parameter "
+        "orthogonalisation of PLS application to temperature-independent measurement of "
+        "sugar content of intact fruits*, Chemometrics and Intelligent Laboratory Systems "
+        "66, 191–204, https://doi.org/10.1016/S0169-7439(03)00051-0.",
+        "EPO estimates the leading right singular vectors $P$ of a nuisance difference "
+        "matrix $D$ and applies $(X-m)(I-PP^T)+m$. Here $m$ is the calibration mean when "
+        "`scale` is enabled and zero otherwise. Groups mode forms $D$ by subtracting each "
+        "sample's group mean from its repeated spectra. Regression mode estimates a single "
+        "direction from the regression of X on a measured external parameter.",
+        "Removing measured instrument, temperature, moisture, or batch variation before a "
+        "calibration is fitted.",
+        "The nuisance experiment must span unwanted variation without confounding analyte "
+        "signal. Removing too many components deletes predictive information; EPO is "
+        "stateful and must be fit within validation folds.",
+        "The generic role accepts `differences='groups'` with group codes and optional "
+        "`y`. Regression mode requires `y` and takes the measured values from "
+        "`external_parameter` when supplied or a univariate `y` otherwise. The Python "
+        "handle also accepts an explicit difference matrix. New rows use the fitted "
+        "projection, including when a regression transform receives `external_parameter`.",
+        "https://doi.org/10.1016/S0169-7439(03)00051-0; "
+        + _REPO
+        + "cpp/src/core/preprocessing/orthogonalization/epo.c",
     ),
     "pp_fck_static": _entry(
         "Static fractional convolutional-kernel bank",
@@ -795,39 +835,21 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "pp_iasls": _entry(
         "Improved asymmetric least-squares baseline correction (IAsLS)",
-        "He, Zhang, Liu, Huang, He, Xie, Wu & Du (2014), *Baseline correction for Raman spectra using "
-        "an improved asymmetric least squares method*, Analytical Methods 6(12), 4402–4407, "
+        "He et al. (2014), *Baseline correction for Raman spectra using an improved "
+        "asymmetric least squares method*, Analytical Methods 6, 4402–4407, "
         "https://doi.org/10.1039/C4AY00068D.",
-        "IAsLS minimizes $\\sum_i w_i^2(y_i-z_i)^2+\\lambda\\|D_2z\\|^2+\\lambda_1\\|D_1(y-z)\\|^2$, which "
-        "adds a first-difference fidelity term controlled by `lam_1` to AsLS. The initial weights "
-        "come from a polynomial fit of order `polyorder` ($w=p$ above it, $1-p$ below); each "
-        "iteration solves $(\\mathrm{diag}(w^2)+\\lambda "
-        "D_2^TD_2+\\lambda_1D_1^TD_1)z=w^2y+\\lambda_1D_1^TD_1y$, resets $w=p$ where $y>z$ and $1-p$ "
-        "otherwise, and stops when the relative L2 change of the weights is below `tol` or after "
-        "`max_iter + 1` solves. Only the second-difference order (`diff_order=2`) is implemented.",
+        "IAsLS augments asymmetric Whittaker fitting with a derivative fidelity penalty "
+        "controlled by `lam_1`; it estimates an initial polynomial background, then iterates "
+        "asymmetric weights while penalizing the configured baseline difference order.",
         "Baseline correction when ordinary AsLS leaves peak-dependent distortion and a "
         "derivative-aware smoothness term is useful.",
         "The result is sensitive to two penalties, asymmetry, polynomial order, and stopping "
-        "criteria. Published IAsLS variants differ, so this page describes the shipped kernel. For "
-        "large $\\lambda$ the penalty system is ill-conditioned (condition number up to 2e8 for the "
-        "Whittaker systems measured): against the primary reference even lam 100 is 5 to 27 budget "
-        "units apart, and the difference is solver rounding, not a different algorithm (see below).",
-        "`n4m.transform.baseline.IAsLS` uses `n4m_transform_iasls_*`; the polynomial initialization "
-        "and weighted solve are in `preprocessing/baselines/iasls.c`. Primary reference: Python "
-        "`pybaselines.Baseline.iasls` (pybaselines 1.2.1, D. Erb, established package; He et al. "
-        "weights, `lam_1` first-difference term), with `lam`, `p`, `lam_1`, `max_iter` and `tol` "
-        "mapped one-to-one; pybaselines fixes the initial polynomial order at 2, so a native "
-        "`polyorder` other than 2 is not covered. R baseline has no IAsLS (`baseline::irls` is a "
-        "different method). At lam 5000, p 0.02, lam_1 1e-4 the max abs difference is 2.4e-9, 2.3e-10 "
-        "and 4.7e-9 on the three campaign scenarios (budget ratios 35, 160 and 290, atol 1e-12 + rtol "
-        "1e-10); at lam 100 it is 7.3e-11, 1.2e-11 and 8.4e-11 (ratios 27, 5 and 5.4). An "
-        "exact-arithmetic replay (60 digits) of the first row of pls-normal-tall-v1 (5 solves, "
-        "condition number 2e8) places the native 1.7e-9 and pybaselines 4.1e-9 from the exact "
-        "solution: both follow the same weight trajectory and differ by rounding, so no independent "
-        "double-precision solver meets the budget here. Parity test: "
-        "`benchmarks/cross_binding/tests/test_published_references_baselines.py::test_whittaker_baselines_at_the_campaign_penalty_are_limited_by_conditioning`.",
-        "https://doi.org/10.1039/C4AY00068D; https://pypi.org/project/pybaselines/; "
-        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/iasls.c",
+        "criteria. Published IAsLS variants differ, so this page describes the shipped kernel.",
+        "`n4m.transform.baseline.IAsLS` uses `n4m_transform_iasls_*`; the exact polynomial "
+        "initialization and weighted solve are in `preprocessing/baselines/iasls.c`.",
+        "https://doi.org/10.1039/C4AY00068D; "
+        + _REPO
+        + "cpp/src/core/preprocessing/baselines/iasls.c",
     ),
     "pp_icoshift_align": _entry(
         "Interval correlation optimized shifting (icoshift)",
@@ -867,34 +889,22 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "pp_imodpoly": _entry(
         "Improved modified-polynomial baseline correction (IModPoly)",
-        "Zhao, Lui, McLean & Zeng (2007), *Automated Autofluorescence Background Subtraction "
-        "Algorithm for Biomedical Raman Spectroscopy*, Applied Spectroscopy 61(11), 1225–1232, "
-        "https://doi.org/10.1366/000370207782597003. It extends the modified polynomial fit of Lieber "
-        "& Mahadevan-Jansen (2003) (see ModPoly); the improved iterative polynomial fitting with an "
-        "automatic threshold of Gan, Ruan & Mo (2006), *Baseline correction by improved iterative "
-        "polynomial fitting with automatic threshold*, Chemometrics and Intelligent Laboratory "
-        "Systems 82(1–2), 59–65, https://doi.org/10.1016/j.chemolab.2005.08.009, is the related "
-        "method.",
-        "A polynomial $z$ of order `polyorder` is fitted to the spectrum and the residual standard "
-        "deviation $\\sigma=\\mathrm{std}(y-z)$ (`ddof=0`) is taken. Each iteration clips the working "
-        "spectrum to $z+\\sigma$, refits the polynomial, recomputes $\\sigma$ and stops when the "
-        "relative change of $\\sigma$ is below `tol` or after `max_iter` iterations. The output is the "
-        "original spectrum minus the last polynomial; no initial peak masking is applied.",
-        "Automatic subtraction of smooth fluorescence backgrounds under positive Raman-like bands.",
-        "Polynomial order controls bias and edge behaviour; broad or negative peaks violate the "
-        "clipping model. Iterative variants differ (the threshold, the stopping quantity and the "
-        "initial masking), so parity claims apply to this kernel.",
-        "`n4m.transform.baseline.IModPoly` wraps `n4m_transform_imodpoly_*`; the clipping and "
-        "convergence rules are in `preprocessing/baselines/imodpoly.c`. Primary reference: Python "
-        "`pybaselines.Baseline.imodpoly` (pybaselines 1.2.1, D. Erb, established package; threshold "
-        "of one residual standard deviation, `mask_initial_peaks=False`), `polyorder`, `max_iter` and "
-        "`tol` mapped one-to-one; R baseline has no IModPoly. At order 2, 250 iterations, tol 1e-3 "
-        "the max abs difference is 3.6e-15, 3.8e-15 and 5.1e-15 on the three campaign scenarios, "
-        "inside the budget (atol 1e-12 + rtol 1e-10). Parity test: "
-        "`benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget`.",
-        "https://doi.org/10.1366/000370207782597003; https://doi.org/10.1016/j.chemolab.2005.08.009; "
-        "https://pypi.org/project/pybaselines/; "
-        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/imodpoly.c",
+        "Gan, Ruan & Mo (2006), *Baseline correction by improved iterative polynomial fitting "
+        "with automatic threshold*, Chemometrics and Intelligent Laboratory Systems 82, "
+        "59–65, https://doi.org/10.1016/j.chemolab.2005.08.009.",
+        "A polynomial is repeatedly fit to a working spectrum; points identified as peaks "
+        "relative to the current baseline and residual spread are replaced/downweighted "
+        "before refitting. IModPoly uses a residual-noise criterion to reduce the systematic "
+        "underfit of basic ModPoly.",
+        "Automatic subtraction of smooth fluorescence backgrounds under positive Raman-like "
+        "bands.",
+        "Polynomial order controls bias and edge behaviour; broad or negative peaks violate "
+        "the clipping model. Iterative variants differ, so parity claims apply to this kernel.",
+        "`n4m.transform.baseline.IModPoly` wraps `n4m_transform_imodpoly_*`; the exact clipping "
+        "and convergence rules are in `preprocessing/baselines/imodpoly.c`.",
+        "https://doi.org/10.1016/j.chemolab.2005.08.009; "
+        + _REPO
+        + "cpp/src/core/preprocessing/baselines/imodpoly.c",
     ),
     "pp_kbins_disc": _entry(
         "Per-feature integer k-bin discretization",
@@ -1108,82 +1118,48 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "pp_modpoly": _entry(
         "Modified-polynomial baseline correction (ModPoly)",
-        "Lieber & Mahadevan-Jansen (2003), *Automated Method for Subtraction of Fluorescence from "
-        "Biological Raman Spectra*, Applied Spectroscopy 57(11), 1363–1367, "
-        "https://doi.org/10.1366/000370203322554518. The previous-spectrum clipping rule implemented "
-        "here is attributed by the pybaselines documentation to Gan, Ruan & Mo (2006), *Baseline "
-        "correction by improved iterative polynomial fitting with automatic threshold*, Chemometrics "
-        "and Intelligent Laboratory Systems 82(1–2), 59–65, "
-        "https://doi.org/10.1016/j.chemolab.2005.08.009.",
-        "A polynomial $z$ of order `polyorder` is fitted to the spectrum. Each iteration clips the "
-        "working spectrum to the fitted baseline, $y\\leftarrow\\min(y,z)$, refits the polynomial, and "
-        "stops when the relative L2 change of $z$ is below `tol` or after `max_iter` iterations. The "
-        "clip is against the previous modified spectrum, so positive peaks lose influence "
-        "cumulatively; the output is the original spectrum minus the last polynomial.",
-        "Subtracting smooth fluorescence from spectra containing mostly positive, relatively narrow "
-        "peaks.",
-        "Broad peaks can be clipped into the baseline and high polynomial orders are unstable at "
-        "edges. Negative bands violate the one-sided clipping assumption. Published ModPoly "
-        "implementations differ in the clipping rule: R `baseline::modpolyfit` and pybaselines with "
-        "`use_original=True` clip against the original spectrum at every iteration (the rule "
-        "pybaselines attributes to Lieber and Mahadevan-Jansen), whereas this kernel and the "
-        "pybaselines default clip against the previous modified spectrum. The paper's own text could "
-        "not be read during this review, so which rule it states is not confirmed; Beier & Berger "
-        "(2009), *Method for automated background subtraction from Raman spectra containing known "
-        "contaminants*, The Analyst 134, 1198–1202, https://doi.org/10.1039/b821856k, describe the "
-        "clipping as keeping the minimum of the working spectrum and the fit, the previous-spectrum "
-        "rule.",
-        "`n4m.transform.baseline.ModPoly` wraps `n4m_transform_modpoly_*`; iterative clipping and "
-        "polynomial fitting are in `preprocessing/baselines/modpoly.c`. Primary reference: Python "
-        "`pybaselines.Baseline.modpoly` (pybaselines 1.2.1, D. Erb, established package) with "
-        "`use_original=False` (the default), `polyorder`, `max_iter` and `tol` mapped one-to-one: max "
-        "abs difference 9.8e-14, 3.7e-14 and 5.0e-14 on the three campaign scenarios (order 2, 250 "
-        "iterations, tol 1e-3), inside the budget (atol 1e-12 + rtol 1e-10). `use_original=True` "
-        "differs from the native by 0.43, 1.3e-3 and 0.40. Secondary reference: R "
-        "`baseline::baseline(method = 'modpolyfit')` (baseline 1.3-7), `known-divergence`: it clips "
-        "against the original spectrum and agrees with pybaselines `use_original=True` to 2.7e-13, "
-        "8.9e-14 and 1.0e-9. Parity tests: "
-        "`benchmarks/cross_binding/tests/test_published_references_baselines.py::test_native_modpoly_clips_against_the_previous_spectrum_like_the_default_of_pybaselines` "
-        "and "
-        "`benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baseline_modpolyfit_clips_against_the_original_spectrum`.",
-        "https://doi.org/10.1366/000370203322554518; https://doi.org/10.1016/j.chemolab.2005.08.009; "
-        "https://doi.org/10.1039/b821856k; https://pypi.org/project/pybaselines/; "
-        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/modpoly.c",
+        "Lieber & Mahadevan-Jansen (2003), *Automated method for subtraction of fluorescence "
+        "from biological Raman spectra*, Applied Spectroscopy 57, 1363–1367, "
+        "https://doi.org/10.1366/000370203322554518.",
+        "A polynomial baseline is fit iteratively. After each fit, samples above the fitted "
+        "baseline are clipped to it in the working spectrum, so positive peaks have decreasing "
+        "influence on the next polynomial estimate; iteration stops by tolerance or budget.",
+        "Subtracting smooth fluorescence from spectra containing mostly positive, relatively "
+        "narrow peaks.",
+        "Broad peaks can be clipped into the baseline and high polynomial orders are unstable "
+        "at edges. Negative bands violate the one-sided clipping assumption.",
+        "`n4m.transform.baseline.ModPoly` wraps `n4m_transform_modpoly_*`; iterative clipping "
+        "and polynomial fitting are in `preprocessing/baselines/modpoly.c`.",
+        "https://doi.org/10.1366/000370203322554518; "
+        + _REPO
+        + "cpp/src/core/preprocessing/baselines/modpoly.c",
     ),
     "pp_msc": _entry(
         "Multiplicative scatter correction (MSC)",
-        "Geladi, MacDougall & Martens (1985), *Linearization and Scatter-Correction for Near-Infrared "
-        "Reflectance Spectra of Meat*, Applied Spectroscopy 39(3), 491–500, "
+        "Geladi, MacDougall & Martens (1985), *Linearization and Scatter-Correction for "
+        "Near-Infrared Reflectance Spectra of Meat*, Applied Spectroscopy 39, 491–500, "
         "https://doi.org/10.1366/0003702854248656.",
-        "Fit stores the training mean reference $r$. Each row is fit as $x_i=a_i+b_i r+e_i$ by "
-        "ordinary least squares and corrected to $(x_i-a_i)/b_i$, removing row-wise additive and "
-        "multiplicative scatter.",
-        "Diffuse-reflectance calibration where particle size or path length mainly changes offset and "
-        "scale.",
-        "MSC assumes a linear relation to a representative reference and becomes unstable when the "
-        "fitted slope is near zero; n4m refuses a row with a numerically zero slope. "
-        "Training-reference estimation must stay within folds, and chemical variation correlated with "
-        "scatter can be altered. The primary reference, R `prospectr::msc` (0.2.8) with "
-        "`ref_spectrum` set to the calibration mean, has a documented precision limit: its compiled "
-        "`get_msc_coeff` regresses each row on the reference and R then subtracts the offset and "
-        "divides by the slope, so under a large calibration offset (+500 on a reference with standard "
-        "deviation 0.19, condition number about 1.4e6) it differs from a centred two-pass "
-        "least-squares solve and from a QR solve by 6.1e-8, where n4m differs by 2.3e-13 and 8.1e-11. "
-        "That offset case is outside the agreement domain below, and the tolerance is not widened for "
-        "it.",
-        "`n4m.transform.scatter.MSC` uses `n4m_transform_msc_*`; reference fitting and row-wise OLS "
-        "correction are in `preprocessing/scatter/msc.c`. Primary reference: R `prospectr::msc` "
-        "(prospectr 0.2.8, A. Stevens and L. Ramirez-Lopez, established package) with the calibration "
-        "mean as reference spectrum: max abs difference 6.5e-12 (worst budget ratio 0.047, atol 1e-12 "
-        "+ rtol 1e-10) on the three campaign scenarios. Secondary references: R `pls::msc` (pls "
-        "2.8-5, K. H. Liland, B.-H. Mevik and R. Wehrens), `equivalent` (7.8e-12, ratio 0.057); NumPy "
-        "mean with SciPy `lstsq` (LAPACK `gelsd`, the former primary), `equivalent`. Parity tests: "
-        "`benchmarks/cross_binding/tests/test_published_references_scatter.py::test_msc_matches_prospectr_msc`, "
-        "`benchmarks/cross_binding/tests/test_published_references_scatter.py::test_msc_matches_pls_msc` "
-        "and `bindings/python/tests/test_catalog_preprocessing_references.py`.",
-        "https://doi.org/10.1366/0003702854248656; https://CRAN.R-project.org/package=prospectr; "
-        "https://CRAN.R-project.org/package=pls; "
-        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/msc.c",
+        "Fit stores the training mean reference $r$. Each row is fit as "
+        "$x_i=a_i+b_i r+e_i$ by ordinary least squares and corrected to "
+        "$(x_i-a_i)/b_i$, removing row-wise additive and multiplicative scatter.",
+        "Diffuse-reflectance calibration where particle size or path length mainly changes "
+        "offset and scale.",
+        "MSC assumes a linear relation to a representative reference and becomes unstable when "
+        "the fitted slope is near zero. Training-reference estimation must stay within folds, "
+        "and chemical variation correlated with scatter can be altered. The selected "
+        "validation reference is NumPy's training mean with SciPy `lstsq` (LAPACK `gelsd`) "
+        "and an intercept, in the CLI and in SDK pipelines. R `prospectr::msc` (0.2.8) with "
+        "`ref_spectrum` set to the calibration mean is measured beside it as a secondary reference: "
+        "its compiled `get_msc_coeff` regresses each row on the reference, then R subtracts "
+        "the offset and divides by the slope. Under a large offset (+500, reference "
+        "SD 0.19) it differs from a centred two-pass least-squares solve and from QR by "
+        "6.1e-8, where n4m differs by 2.3e-13 and 8.1e-11, so it is not the reference. "
+        "n4m refuses a row with a numerically zero slope.",
+        "`n4m.transform.scatter.MSC` uses `n4m_transform_msc_*`; reference fitting and row-wise "
+        "OLS correction are in `preprocessing/scatter/msc.c`.",
+        "https://doi.org/10.1366/0003702854248656; "
+        + _REPO
+        + "cpp/src/core/preprocessing/scatter/msc.c",
     ),
     "pp_normalize": _entry(
         "Column-wise normalization",
@@ -1222,48 +1198,23 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "https://www.cerealsgrains.org/publications/cc/backissues/1984/Documents/61_158.pdf",
     ),
     "pp_osc": _entry(
-        "Orthogonal signal correction (O-PLS orthogonal filter)",
-        "Trygg & Wold (2002), *Orthogonal projections to latent structures (O-PLS)*, Journal of "
-        "Chemometrics 16(3), 119–128, https://doi.org/10.1002/cem.695. The earlier orthogonal signal "
-        "correction of Wold, Antti, Lindgren & Öhman (1998), *Orthogonal signal correction of "
-        "near-infrared spectra*, Chemometrics and Intelligent Laboratory Systems 44(1–2), 175–185, "
-        "https://doi.org/10.1016/S0169-7439(98)00109-9, is the historical method; it is not the "
-        "algorithm implemented here.",
-        "For a univariate response $y$, with $X$ and $y$ centred and scaled when `scale=True`, the "
-        "predictive weight is $w=X^{T}y/\\lVert X^{T}y\\rVert$. Each orthogonal component takes the "
-        "score $t=Xw$ and loading $p=X^{T}t/(t^{T}t)$, removes the part of $p$ along $w$ to give "
-        "$w_\\perp=(p-(p^{T}w)w)/\\lVert\\cdot\\rVert$, then $t_\\perp=Xw_\\perp$, "
-        "$p_\\perp=X^{T}t_\\perp/(t_\\perp^{T}t_\\perp)$, and deflates $X\\leftarrow X-t_\\perp "
-        "p_\\perp^{T}$. The weights and loadings of the retained components are stored; a new row is "
-        "deflated by the same sequence ($t_\\perp=xw_\\perp$, $x\\leftarrow x-t_\\perp p_\\perp$) and "
-        "returned on the input scale. At most $\\min(n_{features}-1,\\,n_{samples}-2)$ components are "
-        "fitted, and fitting stops early when a direction vanishes.",
-        "Supervised removal of structured spectral variation known to be unrelated to the calibration "
-        "target.",
+        "Orthogonal signal correction (OSC)",
+        "Wold et al. (1998), *Orthogonal signal correction of near-infrared spectra*, "
+        "Chemometrics and Intelligent Laboratory Systems 44, 175–185, "
+        "https://doi.org/10.1016/S0169-7439(98)00109-9.",
+        "OSC extracts directions in $X$ with high variance constrained to be orthogonal to "
+        "the response $Y$, then removes their score-loading reconstructions from $X$. The "
+        "native fit repeats this deflation for `n_components`, optionally after scaling.",
+        "Supervised removal of structured spectral variation known to be unrelated to the "
+        "calibration target.",
         "OSC uses the response and therefore must be fit inside every validation fold. If the "
-        "calibration set is small or confounded, it can remove transferable analyte signal; component "
-        "count needs validation. With `scale=True` the columns of $X$ and $y$ are centred and scaled "
-        "by their sample standard deviation (a deviation below 1e-10 is replaced by 1) and the "
-        "corrected spectra are returned on the input scale. With `scale=False` nothing is centred or "
-        "scaled, so the filter acts on the raw, uncentred matrix; pyopls with `scale=False` still "
-        "centres, so that setting has no published reference. A centred $X$ of rank one has no "
-        "orthogonal variation: the native returns $X$ unchanged, where pyopls normalises rounding "
-        "noise. The response must be univariate, a response with no covariance with $X$ is refused, "
-        "and the operator is not invertible.",
-        "`n4m.transform.orthogonalization.OSC` wraps `n4m_transform_osc_*`; the O-PLS component "
-        "extraction and deflation are in `preprocessing/orthogonalization/osc.c`. Primary reference: "
-        "Python `pyopls.OPLS` (pyopls 20.3.post1, BiRG at Wright State University; the O-PLS "
-        "orthogonal filter of Trygg and Wold, stated equal to the libPLS MATLAB code), `scale=True`, "
-        "output returned on the input scale: max abs difference 1e-13 (budget ratio 0.014, atol 1e-12 "
-        "+ rtol 1e-10) for one to three components on the three campaign scenarios; domain "
-        "`scale=True` and a centred rank above `n_components`. Secondary reference: scikit-learn PLS1 "
-        "weights and loadings with least squares (the former primary), `equivalent`. R `mt::osc_wold` "
-        "and `specProc::osc` implement other Wold variants and mdatools has no OSC, so none was used. "
-        "Parity test: "
-        "`benchmarks/cross_binding/tests/test_published_references_orthogonalization.py::test_osc_matches_pyopls`.",
-        "https://doi.org/10.1002/cem.695; https://doi.org/10.1016/S0169-7439(98)00109-9; "
-        "https://github.com/BiRG/pyopls; "
-        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/orthogonalization/osc.c",
+        "calibration set is small or confounded, it can remove transferable analyte signal; "
+        "component count needs validation.",
+        "`n4m.transform.orthogonalization.OSC` wraps `n4m_transform_osc_*`; supervised "
+        "component extraction and deflation are in `preprocessing/orthogonalization/osc.c`.",
+        "https://doi.org/10.1016/S0169-7439(98)00109-9; "
+        + _REPO
+        + "cpp/src/core/preprocessing/orthogonalization/osc.c",
     ),
     "pp_pct_to_frac": _entry(
         "Percent-to-fraction signal conversion",
@@ -1284,39 +1235,24 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "pp_piecewise_direct_standardization": _entry(
         "Piecewise direct standardization (PDS)",
-        "Bouveresse & Massart (1996), *Improvement of the piecewise direct standardisation procedure "
-        "for the transfer of NIR spectra for multivariate calibration*, Chemometrics and Intelligent "
-        "Laboratory Systems 32(2), 201–213, https://doi.org/10.1016/0169-7439(95)00074-7. The direct "
-        "standardization it extends is Wang, Veltkamp & Kowalski (1991), *Multivariate instrument "
-        "standardization*, Analytical Chemistry 63(23), 2750–2756, "
-        "https://doi.org/10.1021/ac00023a016; the piecewise variant applied to NIR spectrometers is "
-        "described in Wang & Kowalski (1992), *Calibration Transfer and Measurement Stability of "
-        "Near-Infrared Spectrometers*, Applied Spectroscopy 46(5), 764–771, "
-        "https://doi.org/10.1366/0003702924124808.",
-        "For target channel $j$, the paired target values are regressed by least squares, with an "
-        "intercept (`fit_intercept`) and optional `ridge`, on the source channels of the window "
-        "$[j-h,\\,j+h]$ with $h=\\lfloor \\mathrm{window\\_size}/2\\rfloor$, clipped at the spectrum ends. "
-        "The local coefficients form a banded transfer map applied to new source spectra.",
-        "Instrument transfer when wavelength-local response differences make one dense global DS map "
-        "unnecessarily flexible.",
-        "Requires aligned paired standards. Window width trades locality against conditioning; edge "
-        "windows differ in size and local linear maps cannot correct nonlinear detector effects. An "
-        "even `window_size` spans `window_size + 1` channels. The agreement with the published "
-        "implementation below holds for odd `window_size` and windows of at most n_pairs − 1 "
-        "channels.",
+        "Bouveresse & Massart (1996), *Improvement of the piecewise direct standardization "
+        "procedure for the transfer of NIR spectra for multivariate calibration*, "
+        "Chemometrics and Intelligent Laboratory Systems 32, 201–213, "
+        "https://doi.org/10.1016/0169-7439(95)00074-7.",
+        "For target wavelength $j$, PDS fits a local affine regression from a source window "
+        "around $j$ to the paired target value at $j$. The fitted local coefficients form a "
+        "banded transfer map; optional ridge regularization stabilizes each window solve.",
+        "Instrument transfer when wavelength-local response differences make one dense global "
+        "DS map unnecessarily flexible.",
+        "Requires aligned paired standards. Window width trades locality against conditioning; "
+        "edge windows differ in size and local linear maps cannot correct nonlinear detector "
+        "effects.",
         "`n4m.domain_adaptation.standardization.PiecewiseDirectStandardization` uses "
         "`n4m_domain_adaptation_piecewise_direct_standardization_*`; window regressions are "
-        "implemented in `cpp/src/c_api/c_api_advanced.cpp`. Primary reference: Python "
-        "`pycaltransfer.caltransfer.pds_pls_transfer_fit` (pycaltransfer 0.1.8, which cites "
-        "Bouveresse and Massart 1996) with a full-rank PLS per window (`max_ncp` = window width, "
-        "equal to least squares) and `ww = (window_size - 1) / 2`: max abs difference 1.4e-14 for "
-        "`window_size` 1, 3, 5 and 7 on planted and noisy targets. The package needs scikit-learn < "
-        "1.3 and runs in its own environment (`.qualification-envs/pycaltransfer`). Secondary "
-        "reference: scikit-learn ordinary least squares per window (the former primary), "
-        "`equivalent`. Parity test: "
-        "`benchmarks/cross_binding/tests/test_published_references_transfer.py::test_piecewise_matches_pycaltransfer`.",
-        "https://doi.org/10.1016/0169-7439(95)00074-7; https://pypi.org/project/pycaltransfer/; "
-        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp",
+        "implemented in `cpp/src/c_api/c_api_advanced.cpp`.",
+        "https://doi.org/10.1016/0169-7439(95)00074-7; "
+        + _REPO
+        + "cpp/src/c_api/c_api_advanced.cpp",
     ),
     "pp_piecewise_msc": _entry(
         "Piecewise multiplicative scatter correction",
@@ -1488,29 +1424,20 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     "pp_rolling_ball": _entry(
         "Rolling-ball morphological baseline correction",
         "Kneen & Annegarn (1996), *Algorithm for fitting XRF, SEM and PIXE X-ray spectra "
-        "backgrounds*, Nuclear Instruments and Methods in Physics Research B 109–110, 209–213, "
+        "backgrounds*, Nuclear Instruments and Methods in Physics Research B 109, 209–213, "
         "https://doi.org/10.1016/0168-583X(95)00908-6.",
-        "A lower morphological envelope is estimated with a structuring radius `half_window`: a "
-        "minimum filter followed by a maximum filter on centred windows clipped at the array ends. "
-        "When `smooth_half_window` is positive the envelope is smoothed by a centred moving average "
-        "over the available window (0 disables smoothing), and the result is subtracted from the "
-        "spectrum.",
+        "A lower morphological envelope is estimated with a structuring radius "
+        "`half_window` (erosion followed by dilation/rolling-ball analogue), optionally "
+        "smoothed, and subtracted from the spectrum.",
         "Removing slowly varying positive backgrounds without fitting a global polynomial.",
-        "Features wider than the structuring element may enter the baseline, while too large a window "
-        "underfits drift. Morphological operations can create edge artifacts and are not "
-        "differentiable. At the first and last `smooth_half_window` channels the moving average uses "
-        "the available window, where pybaselines pads the envelope, so those channels differ from it "
-        "by up to 9.4e-2 on the campaign spectra.",
+        "Features wider than the structuring element may enter the baseline, while too large a "
+        "window underfits drift. Morphological operations can create edge artifacts and are "
+        "not differentiable.",
         "`n4m.transform.baseline.RollingBall` uses `n4m_transform_rolling_ball_*`; the 1-D "
-        "morphological envelope is in `preprocessing/baselines/rolling_ball.c`. Primary reference: "
-        "composed SciPy morphology (`scipy.ndimage.grey_opening` and `uniform_filter1d`, established "
-        "primitives). Secondary reference: Python `pybaselines.Baseline.rolling_ball` (pybaselines "
-        "1.2.1, D. Erb, established package), `equivalent-on-domain` (channels at least `half_window "
-        "+ smooth_half_window` from either end, or `smooth_half_window=0`): max abs difference "
-        "1.1e-15 on the interior and exact equality everywhere without smoothing. Parity test: "
-        "`benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget`.",
-        "https://doi.org/10.1016/0168-583X(95)00908-6; https://pypi.org/project/pybaselines/; "
-        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/rolling_ball.c",
+        "morphological envelope is in `preprocessing/baselines/rolling_ball.c`.",
+        "https://doi.org/10.1016/0168-583X(95)00908-6; "
+        + _REPO
+        + "cpp/src/core/preprocessing/baselines/rolling_ball.c",
     ),
     "pp_saps": _entry(
         "Score-augmented projection standardization (SAPS)",
@@ -1613,95 +1540,79 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "pp_snip": _entry(
         "Statistics-sensitive nonlinear iterative peak clipping (SNIP)",
-        "Ryan, Clayton, Griffin, Sie & Cousens (1988), *SNIP, a statistics-sensitive background "
-        "treatment for the quantitative analysis of PIXE spectra in geoscience applications*, Nuclear "
-        "Instruments and Methods in Physics Research B 34(3), 396–402, "
+        "Ryan et al. (1988), *SNIP, a statistics-sensitive background treatment for the "
+        "quantitative analysis of PIXE spectra in geoscience applications*, Nuclear "
+        "Instruments and Methods B 34, 396–402, "
         "https://doi.org/10.1016/0168-583X(88)90063-8.",
-        "Starting from the spectrum extended by $m=$`max_half_window` linearly extrapolated points at "
-        "both ends, for $w=1,\\dots,m$ every point is replaced by $\\min(b_i,(b_{i-w}+b_{i+w})/2)$ for "
-        "the whole slice, so peaks narrower than the window are clipped downward. The baseline is the "
-        "unpadded result and is subtracted from the original spectrum. No variance-stabilising "
-        "transform is applied; the optional log-log-square transform of the data is a pre-step the "
-        "caller applies.",
-        "Background removal for spectra dominated by positive peaks with a characteristic maximum "
-        "peak width.",
-        "`max_half_window` sets which structures are treated as peaks; broad bands can be removed and "
-        "boundaries rely on the linear extrapolation. Published SNIP variants differ in transform and "
-        "window order; this is the second-order (`filter_order=2`) clipping on raw data.",
-        "`n4m.transform.baseline.SNIP` uses `n4m_transform_snip_*`; the clipping schedule and edge "
-        "extrapolation are in `preprocessing/baselines/snip.c`. Primary reference: Python "
-        "`pybaselines.Baseline.snip` (pybaselines 1.2.1, D. Erb, established package; Ryan et al. "
-        "clipping as adapted by Morháč et al. (1997, 2008, 2009) according to its documentation) with "
-        "`filter_order=2`, `decreasing=False` and no smoothing, `max_half_window` mapped one-to-one; "
-        "R baseline has no SNIP. Max abs difference at most 3.1e-15 for `max_half_window` 3 and 8 on "
-        "the three campaign scenarios, inside the budget (atol 1e-12 + rtol 1e-10). Parity test: "
-        "`benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget`.",
-        "https://doi.org/10.1016/0168-583X(88)90063-8; https://pypi.org/project/pybaselines/; "
-        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/snip.c",
+        "After a stabilizing transform, iterative half-windows compare each center with a "
+        "symmetric neighborhood estimate and clip peaks downward; reversing the transform "
+        "yields a slowly varying baseline that is subtracted.",
+        "Background removal for spectra dominated by positive peaks with a characteristic "
+        "maximum peak width.",
+        "`max_half_window` sets which structures are treated as peaks; broad bands can be "
+        "removed and boundaries receive fewer symmetric comparisons. Published SNIP variants "
+        "differ in transform and window order.",
+        "`n4m.transform.baseline.SNIP` uses `n4m_transform_snip_*`; the exact transform and "
+        "clipping schedule are in `preprocessing/baselines/snip.c`.",
+        "https://doi.org/10.1016/0168-583X(88)90063-8; "
+        + _REPO
+        + "cpp/src/core/preprocessing/baselines/snip.c",
     ),
     "pp_snv": _entry(
         "Standard normal variate (SNV)",
-        "Barnes, Dhanoa & Lister (1989), *Standard Normal Variate Transformation and De-Trending of "
-        "Near-Infrared Diffuse Reflectance Spectra*, Applied Spectroscopy 43(5), 772–777, "
-        "https://doi.org/10.1366/0003702894202201.",
-        "Each spectrum is independently centered and scaled: $x'_i=(x_i-\\bar{x}_i)/s_i$, with "
-        "optional centering, scaling, and configurable `ddof` (default 1, the sample standard "
-        "deviation). Row statistics make the transform stateless across samples.",
+        "Barnes, Dhanoa & Lister (1989), *Standard Normal Variate Transformation and "
+        "De-trending of Near-Infrared Diffuse Reflectance Spectra*, Applied Spectroscopy "
+        "43, 772–777, https://doi.org/10.1366/0003702894202201.",
+        "Each spectrum is independently centered and scaled: "
+        "$x'_i=(x_i-\\bar{x}_i)/s_i$, with optional centering, scaling, and configurable "
+        "`ddof`. Row statistics make the transform stateless across samples.",
         "Reducing additive and multiplicative scatter caused by particle size or optical path "
         "variation in diffuse-reflectance spectra.",
-        "Near-constant spectra have unstable scale, and SNV removes absolute row amplitude that may "
-        "contain analyte information. It does not remove wavelength-dependent baselines. For nonempty "
-        "input, scaling requires `0 <= ddof < n_features`; an invalid denominator is refused before "
-        "output or bound writes, even for constant or non-finite rows. A valid constant row keeps the "
-        "zero-standard-deviation fallback and returns an exact zero row, where R "
-        "`prospectr::standardNormalVariate` returns NaN (0 / 0). With `with_std=False`, variance is "
-        "unused and any nonnegative C-int `ddof` remains valid. With centering disabled but scaling "
-        "enabled, SD is still computed about the row mean. prospectr has a single option set, centre "
-        "and scale with the sample standard deviation (`ddof=1`); `ddof=0`, centre-only and "
-        "scale-only have no published counterpart and are covered by the NumPy secondary only.\n\n"
+        "Near-constant spectra have unstable scale, and SNV removes absolute row amplitude that "
+        "may contain analyte information. It does not remove wavelength-dependent baselines. "
+        "For nonempty input, scaling requires `0 <= ddof < n_features`; an invalid "
+        "denominator is refused before output or bound writes, even for constant or non-finite "
+        "rows. A valid constant row keeps the zero-standard-deviation fallback. With "
+        "`with_std=False`, variance is unused and any nonnegative C-int `ddof` remains valid. "
+        "With centering disabled but scaling enabled, SD is still computed about the row mean. "
+        "The validation reference is the NumPy row formula with the chosen `ddof`, in the CLI "
+        "and in SDK pipelines. R `prospectr::standardNormalVariate` (0.2.8) is measured beside "
+        "it as a secondary reference for the single option set it has: centre and scale with the "
+        "sample standard deviation (`ddof=1`). It has no `ddof=0`, centre-only or scale-only "
+        "form, so those option sets never carry a prospectr claim, and on an exactly "
+        "constant row it is NaN (0 / 0) where n4m returns an exact zero row.\n\n"
         "The SDK suite separates the constant-row test from the nonconstant spectra used to compare "
         "`prospectr`. Both use tall, wide, and square matrices with an isolated outlier. The release "
         "matrix derives the applicability of `prospectr` from the archived parameters and input rows. "
         "When a scenario uses options the R function cannot express, the matrix records the reason "
         "and the archive identity.",
-        "`n4m.transform.scatter.SNV` wraps `n4m_transform_snv_*`; row mean/variance and flags are in "
-        "`preprocessing/scatter/snv.c`. Primary reference: R `prospectr::standardNormalVariate` "
-        "(prospectr 0.2.8, A. Stevens and L. Ramirez-Lopez, established package): max abs difference "
-        "1.3e-15 on the three campaign scenarios (tall, wide and square matrices), inside the budget "
-        "(atol 1e-12 + rtol 1e-10); domain `ddof=1`, centre and scale. Secondary reference: NumPy row "
-        "`mean`/`std` (the former primary), `equivalent`, the only reference for `ddof=0`, "
-        "centre-only and scale-only. Parity tests: "
-        "`benchmarks/cross_binding/tests/test_published_references_scatter.py::test_snv_matches_prospectr_standard_normal_variate` "
-        "and `bindings/python/tests/test_catalog_preprocessing_references.py`.",
-        "https://doi.org/10.1366/0003702894202201; https://CRAN.R-project.org/package=prospectr; "
-        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/snv.c",
+        "`n4m.transform.scatter.SNV` wraps `n4m_transform_snv_*`; row mean/variance and flags "
+        "are in `preprocessing/scatter/snv.c`.",
+        "https://doi.org/10.1366/0003702894202201; "
+        + _REPO
+        + "cpp/src/core/preprocessing/scatter/snv.c",
     ),
     "pp_to_absorbance": _entry(
         "Reflectance/transmittance-to-absorbance conversion",
-        "Beer (1852), *Bestimmung der Absorption des rothen Lichts in farbigen Flüssigkeiten*, "
-        "Annalen der Physik 162(5), 78–88, https://doi.org/10.1002/andp.18521620505.",
-        "Percent inputs are first divided by 100. The operator then computes "
-        "$A=-\\log_{10}(\\max(v,\\epsilon))$ on the fraction $v$, flooring values below `epsilon` "
-        "(negative values included) before the logarithm. `clip_negative` is kept for compatibility "
-        "and does not change the result, because the floor applies in either setting.",
-        "Converting reflectance or transmittance into a log scale closer to additive optical density "
-        "before calibration.",
-        "The transform assumes correct input units and positive signals. The floor hides invalid "
-        "measurements: a zero or negative signal returns the finite absorbance of `epsilon`, not an "
-        "error. Reflectance absorbance is an empirical pseudo-absorbance rather than a guaranteed "
-        "Beer–Lambert quantity.",
-        "`n4m.transform.signal_conversion.ToAbsorbance` uses `n4m_transform_to_absorbance_*`; unit "
-        "handling and guards are in `signal_conversion/to_absorbance.c`. Primary reference: Python "
-        "`astropy.units` decadic logarithmic unit (`u.Dex`, astropy 7.2.0, established package) "
-        "applied to the floored fraction and negated, percent inputs converted with `u.percent`: max "
-        "abs difference 4.4e-16 over `is_percent` × `epsilon` (1e-10 to 0.15) × `clip_negative`, "
-        "including transmittance at or below zero. Divergence: stock astropy has no floor (a signal "
-        "at or below zero gives −inf or NaN), so the floor is applied by the caller and the unfloored "
-        "form is a secondary with status `known-divergence`. External-reference parity (project "
-        "1.5.2, parity/spectral_conversions): photobiology `T2A` within 3e-15 relative. Parity test: "
-        "`benchmarks/cross_binding/tests/test_published_references_conversion.py::test_to_absorbance_matches_floored_astropy_dex`.",
-        "https://doi.org/10.1002/andp.18521620505; https://pypi.org/project/astropy/; "
-        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/signal_conversion/to_absorbance.c",
+        "Beer (1852), *Bestimmung der Absorption des rothen Lichts in farbigen "
+        "Flüssigkeiten*, Annalen der Physik 162, 78–88, "
+        "https://doi.org/10.1002/andp.18521620505.",
+        "Percent inputs are first divided by 100, then the operator computes "
+        "$A=-\\log_{10}(\\max(R,\\epsilon))$. With `clip_negative`, negative signals are guarded "
+        "before the logarithm according to the implementation contract.",
+        "Converting reflectance or transmittance into a log scale closer to additive optical "
+        "density before calibration.",
+        "The transform assumes correct input units and positive signals. Clipping hides invalid "
+        "measurements, and reflectance absorbance is an empirical pseudo-absorbance rather than "
+        "a guaranteed Beer–Lambert quantity.",
+        "`n4m.transform.signal_conversion.ToAbsorbance` uses "
+        "`n4m_transform_to_absorbance_*`; unit handling and guards are in "
+        "`signal_conversion/to_absorbance.c`. "
+        "External-reference parity (project 1.5.2, parity/spectral_conversions): "
+        "photobiology `T2A` within 3e-15 relative.",
+        "https://doi.org/10.1002/andp.18521620505; "
+        + _REPO
+        + "cpp/src/core/preprocessing/signal_conversion/to_absorbance.c",
     ),
     "pp_vsn": _entry(
         "Variable-sorting normalization (VSN-style weighted SNV)",
@@ -1962,37 +1873,68 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "diagnostics_pls_diagnostics": _entry(
         "PLS model diagnostics: Hotelling T², Q residuals, and DModX",
-        "Hotelling (1931), *The Generalization of Student's Ratio*, "
-        "https://doi.org/10.1214/aoms/1177732979; Jackson & Mudholkar (1979), *Control "
-        "Procedures for Residuals Associated With Principal Component Analysis*, "
-        "https://doi.org/10.1080/00401706.1979.10489779; Wold et al. (2001), *PLS-regression: "
-        "a basic tool of chemometrics*, https://doi.org/10.1016/S0169-7439(01)00155-1.",
-        "Rows are centered by the fitted PLS $X$ mean and projected with the model rotations. "
-        "$T^2_i=\\sum_a t_{ia}^2/s_a^2$ measures score-space distance; "
-        "$Q_i=\\|x_i-\\hat{x}_i\\|^2$ measures reconstruction residual; DModX scales "
-        "$\\sqrt{Q_i}$ by residual degrees of freedom and, when supplied, a reference residual "
-        "scale. One call returns all three vectors plus model dimensions.",
+        "Hotelling (1931), *The Generalization of Student's Ratio*, The Annals of Mathematical "
+        "Statistics 2(3), 360–378, https://doi.org/10.1214/aoms/1177732979 (the $T^2$ "
+        "statistic); Jackson & Mudholkar (1979), *Control Procedures for Residuals Associated "
+        "With Principal Component Analysis*, Technometrics 21(3), 341–349, "
+        "https://doi.org/10.1080/00401706.1979.10489779 (the squared-residual statistic $Q$; "
+        "its control limit is not computed here); Wold, Sjöström & Eriksson (2001), "
+        "*PLS-regression: a basic tool of chemometrics*, Chemometrics and Intelligent "
+        "Laboratory Systems 58(2), 109–130, https://doi.org/10.1016/S0169-7439(01)00155-1 (the "
+        "PLS model whose scores and loadings are used). No publisher record was found to "
+        "verify the DModX normalization against a named paper, so none is cited for it.\n\n"
+        "Reference implementation: R `mdatools::pls` 0.15.0, Kucheryavskiy (2020), *mdatools – "
+        "R package for chemometrics*, Chemometrics and Intelligent Laboratory Systems 198, "
+        "103937, https://doi.org/10.1016/j.chemolab.2020.103937.",
+        "The procedure fits a PLS regression on the supplied rows (`n_components`, default "
+        "solver, stored scores) and evaluates the diagnostics on those rows. A row is brought "
+        "to the model's $X$ space (the fitted SNV/Savitzky–Golay pipeline when the model owns "
+        "one, then centering and scaling with the model's mean and scale) and projected with "
+        "the model rotations $R$, $t=xR$. $T^2_i=\\sum_a t_{ia}^2/s_a^2$ runs over the latent "
+        "directions the model kept, with $s_a^2$ the centered sample variance ($n-1$) of the "
+        "scores of the reference rows; $Q_i=\\|x_i-Pt_i\\|^2$ is the squared residual after "
+        "reconstruction with the loadings $P$; $\\mathrm{DModX}_i=\\sqrt{Q_i/(p-k)}/\\sigma$ with "
+        "$p$ features and $k$ latent directions, where $\\sigma=1$ without reference rows and "
+        "$\\sigma=\\sqrt{\\sum Q_{ref}/((p-k)(n_{ref}-k-1))}$ with them. When the reference "
+        "residual norm does not exceed the numerical resolution, DModX is NaN and a degenerate "
+        "flag is set; $Q$ stays available. One call returns the three vectors plus model "
+        "dimensions.",
         "Diagnosing extrapolation, leverage, and spectral lack of fit for observations evaluated "
         "against one fitted PLS model.",
-        "Statistics are model-relative and component-count dependent. T² needs stored training "
-        "scores or an explicit reference; DModX scaling is unreliable with too few residual "
-        "degrees of freedom. This is distinct from the standalone PCA utilities below.\n\n"
-        "The full operation uses n4m C++ as its baseline. The independent R comparison uses "
-        "`mdatools::pls` (0.15.0) with one PLS component and matching X and y preprocessing. "
-        "The two measured profiles share the fit and the Q values. Both derive DModX from Q "
-        "and the calibration residual variance. Stock mdatools uses the PLS score eigenvalue "
-        "to normalize T². The adapted profile uses the centered sample variance of the "
-        "calibration scores, as n4m does.\n\n"
-        "The adapted profile passed both matched fixtures in CLI and n4a, with maximum "
-        "absolute field differences of approximately `2.7e-15` and `6.2e-15`. Stock T² "
-        "differed by up to `6.15` on the fixture with uncentered scores. This comparison "
-        "qualifies the stated one-component profile. The interactive results expose the "
-        "per-fixture numbers, the original pipelines, and the audited n4m CPU builds.",
-        "The C ABI entry is `n4m_metrics_pls_diagnostics_compute`, producing an "
-        "`n4m_method_result_t`. The current public Python `n4m.metrics.diagnostics` module does "
-        "not yet expose a wrapper; formulas are in `cpp/src/core/pls_diagnostics.cpp`.",
+        "Statistics are model-relative and component-count dependent. $T^2$ needs a reference "
+        "of at least two rows or stored training scores, and a nonzero score variance; DModX "
+        "needs more features than latent directions and, with a reference, at least $k+2$ "
+        "reference rows. The generic procedure uses the training rows as their own reference, "
+        "so their $T^2$ and DModX are in-sample values. This is distinct from the standalone "
+        "PCA utilities below.\n\n"
+        "Reference implementations and parity. Primary: an independent rank-one PLS direction, "
+        "projection and normalized residual geometry (NumPy, one component, in "
+        "`benchmarks/cross_binding/diagnostic_live_cases.py`; composed primitives, "
+        "deterministic, not a published package); the reference lane measured no new cell "
+        "against it. Secondary: R `mdatools::pls` 0.15.0 (R 4.3.3, SIMPLS), equivalent-on-domain, "
+        "with the native centering and scaling flags set equal to mdatools' (the native "
+        "defaults standardize; $Q$ alone is then off by up to 15.6). On centered $X$ and $y$, "
+        "scaled or not, with one to three components, $Q$, DModX and $T^2$ agree to 1.4e-14 "
+        "(4 cells, within the budget |native − reference| ≤ 1e-12 + 1e-10 |reference|); "
+        "mdatools has no DModX, so it is computed from the package $Q$. Without centering $Q$ "
+        "and DModX still agree (1.8e-15), but stock mdatools $T^2$ divides the scores by the "
+        "PLS score eigenvalue instead of their centered variance and differs by up to 35 "
+        "(1 outside-domain cell). No decision is pending for this method. Reproduce with "
+        "`python -m benchmarks.cross_binding.model_references.run --library "
+        "build/dev-release/cpp/src/libn4m.so --out <dir> --only diagnostics.pls_diagnostics`.",
+        "The C ABI entry `n4m_metrics_pls_diagnostics_compute` (since ABI 1.0.0) takes a fitted "
+        "model, the rows and optional reference rows and returns an `n4m_method_result_t` with "
+        "`t2`, `q` and `dmodx` (one row of $n$ values), `n_components`, `n_latent_directions`, "
+        "`n_features` and `dmodx_reference_degenerate`. The generic procedure "
+        "`diagnostics.pls_diagnostics` (Python `n4m.roles.PLSDiagnostics`; `n_components` 2, "
+        "`center_x`, `scale_x`, `center_y`, `scale_y` true by default; `y` required) fits the "
+        "model with `n4m_model_fit` (default solver) and passes the training rows as both rows "
+        "and reference. The public Python `n4m.metrics.diagnostics` module exposes no wrapper; "
+        "formulas are in `cpp/src/core/pls_diagnostics.cpp`.",
         "https://doi.org/10.1214/aoms/1177732979; "
         "https://doi.org/10.1080/00401706.1979.10489779; "
+        "https://doi.org/10.1016/S0169-7439(01)00155-1; "
+        "https://doi.org/10.1016/j.chemolab.2020.103937; "
         + _REPO
         + "cpp/src/core/pls_diagnostics.cpp",
     ),
@@ -2070,20 +2012,49 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     "diagnostics_holm_adjust": _entry(
         "Holm step-down adjusted p-values",
         "Holm (1979), *A Simple Sequentially Rejective Multiple Test Procedure*, Scandinavian "
-        "Journal of Statistics 6(2), 65–70, https://www.jstor.org/stable/4615733.",
-        "For one family of $m$ p-values sorted ascending as $p_{(1)}\\le\\dots\\le p_{(m)}$, "
-        "the adjusted value of the hypothesis of rank $i$ is "
-        "$\\min(1,\\max_{j\\le i}(m-j+1)p_{(j)})$. The sort is stable, so tied p-values keep "
-        "their input order, as in R `p.adjust(method = \"holm\")`.",
+        "Journal of Statistics 6, 65–70, https://www.jstor.org/stable/4615733 (the step-down "
+        "procedure and its family-wise error guarantee under arbitrary dependence; the paper has "
+        "no DOI, so volume and pages were checked against the OpenAlex and zbMATH records; the "
+        "JSTOR identifier comes from a secondary reference listing because the JSTOR page is "
+        "not machine-readable).\n\n"
+        "Reference implementations: R `stats::p.adjust(method = \"holm\")`, R Core Team (2024), "
+        "*R: A Language and Environment for Statistical Computing*, R Foundation for "
+        "Statistical Computing, Vienna, https://www.R-project.org/ (R 4.3.3); statsmodels "
+        "0.15.0 `multipletests(method=\"holm\")`, Seabold & Perktold (2010), *Statsmodels: "
+        "Econometric and Statistical Modeling with Python*, Proceedings of the 9th Python in "
+        "Science Conference, 92–96, https://doi.org/10.25080/Majora-92bf1922-011.",
+        "For one family of $m$ p-values sorted ascending (stable sort) as "
+        "$p_{(1)}\\le\\dots\\le p_{(m)}$, the adjusted value of the hypothesis of rank $i$ is "
+        "$\\min(1,\\max_{j\\le i}(m-j+1)p_{(j)})$: the running maximum of the step-down "
+        "multipliers, capped at one. Tied p-values receive the same adjusted value whatever "
+        "their input order, as in R `p.adjust(method = \"holm\")`. The result is returned in the "
+        "input order; hypothesis $i$ is rejected at family-wise level $\\alpha$ when its "
+        "adjusted value is at most $\\alpha$.",
         "Controlling the family-wise error rate when several Preflight factor-association tests "
         "are reported together, without assuming independence between the tests.",
         "Holm controls the family-wise error rate, not the false discovery rate, and is "
         "conservative for many correlated tests. The caller defines the family. Inputs must lie "
-        "in $[0,1]$ and $m\\ge 1$.",
-        "The ABI-2 symbol `n4m_preflight_holm_adjust` in `n4m/metrics.h` is implemented in "
-        "`cpp/src/c_api/c_api_preflight.cpp` and wrapped in JS/WASM by `preflightHolmAdjust`. "
-        "R `p.adjust` reference values are pinned in `cpp/tests/test_preflight.cpp`.",
+        "in $[0,1]$ and $m\\ge 1$ (otherwise `N4M_ERR_INVALID_ARGUMENT`); nonzero p-values below "
+        "$2^{-1022}$ (subnormal) are refused with `N4M_ERR_UNSUPPORTED`.\n\n"
+        "Reference implementations and parity. Primary: R `stats::p.adjust(method = \"holm\")` "
+        "(R 4.3.3, established package, deterministic). Six p-value vectors (ties, 0 and 1, "
+        "tiny values, singleton, n up to 500) agree with the native result with maximum absolute "
+        "and relative difference 0, inside the budget |native − reference| ≤ 1e-12 + 1e-10 "
+        "|reference|. Secondaries: statsmodels 0.15.0 `multipletests(method=\"holm\")`, "
+        "equivalent, maximum absolute difference 0 on the same six vectors; NumPy sort with a "
+        "monotone cumulative adjustment, equivalent (campaign record, kept as an analytic "
+        "control). No divergence or domain restriction is declared. Reproduce with `python -m "
+        "benchmarks.cross_binding.model_references.run --library "
+        "build/dev-release/cpp/src/libn4m.so --out <dir> --only diagnostics.holm_adjust`.",
+        "The ABI-2 symbol `n4m_preflight_holm_adjust` (`n4m/metrics.h`, since ABI 2.19.0) takes "
+        "one family of $m\\ge 1$ binary64 p-values and writes $m$ adjusted values; it has no "
+        "parameters or defaults. It sorts a stable index permutation ascending and sweeps the "
+        "ranks upward with a running maximum, in `cpp/src/c_api/c_api_preflight.cpp`. It is "
+        "wrapped in Python as `n4m.metrics.diagnostics.holm_adjust`, in JS/WASM as "
+        "`preflightHolmAdjust` and in the R binding. Hand-computed R `p.adjust` values are "
+        "pinned in `cpp/tests/test_preflight.cpp`.",
         "https://www.jstor.org/stable/4615733; "
+        "https://doi.org/10.25080/Majora-92bf1922-011; "
         + _REPO
         + "cpp/src/c_api/c_api_preflight.cpp; "
         + _REPO
@@ -2160,25 +2131,54 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     "diagnostics_bh_adjust": _entry(
         "Benjamini–Hochberg adjusted p-values",
         "Benjamini & Hochberg (1995), *Controlling the False Discovery Rate: A Practical and "
-        "Powerful Approach to Multiple Testing*, Journal of the Royal Statistical Society B "
-        "57(1), 289–300, https://doi.org/10.1111/j.2517-6161.1995.tb02031.x; Benjamini & "
+        "Powerful Approach to Multiple Testing*, Journal of the Royal Statistical Society "
+        "Series B 57(1), 289–300, https://doi.org/10.1111/j.2517-6161.1995.tb02031.x (the "
+        "step-up procedure and its guarantee for independent test statistics); Benjamini & "
         "Yekutieli (2001), *The control of the false discovery rate in multiple testing under "
-        "dependency*, Annals of Statistics 29(4), 1165–1188, "
-        "https://doi.org/10.1214/aos/1013699998.",
-        "For one family of $m$ p-values sorted ascending as $p_{(1)}\\le\\dots\\le p_{(m)}$, "
-        "the adjusted value of rank $i$ is $\\min(1,\\min_{j\\ge i} m\\,p_{(j)}/j)$, as R "
-        "`p.adjust(method = \"BH\")` and statsmodels `multipletests(method=\"fdr_bh\")`.",
+        "dependency*, The Annals of Statistics 29(4), 1165–1188, "
+        "https://doi.org/10.1214/aos/1013699998 (the same procedure keeps the guarantee under "
+        "positive regression dependency; the harmonic-sum correction for arbitrary dependence "
+        "of that paper is not implemented).\n\n"
+        "Reference implementations: R `stats::p.adjust(method = \"BH\")`, R Core Team (2024), "
+        "*R: A Language and Environment for Statistical Computing*, R Foundation for "
+        "Statistical Computing, Vienna, https://www.R-project.org/ (R 4.3.3); statsmodels "
+        "0.15.0 `multipletests(method=\"fdr_bh\")`, Seabold & Perktold (2010), *Statsmodels: "
+        "Econometric and Statistical Modeling with Python*, Proceedings of the 9th Python in "
+        "Science Conference, 92–96, https://doi.org/10.25080/Majora-92bf1922-011.",
+        "For one family of $m$ p-values sorted ascending (stable sort) as "
+        "$p_{(1)}\\le\\dots\\le p_{(m)}$, the adjusted value of rank $i$ is "
+        "$\\min(1,\\min_{j\\ge i} m\\,p_{(j)}/j)$. The suffix minimum runs from the largest "
+        "rank down in binary64, so tied p-values receive the same adjusted value whatever their "
+        "input order, the adjusted values are monotone in the rank and p = 0 stays 0. The result "
+        "is returned in the input order; hypothesis $i$ is rejected at false discovery level $q$ "
+        "when its adjusted value is at most $q$.",
         "Publishing an exploratory false-discovery-rate view of a hypothesis family next to a "
         "family-wise (Holm) decision rule.",
         "BH controls the false discovery rate under independence or positive regression "
         "dependence (PRDS) of the test statistics, not the family-wise error rate. The caller "
-        "defines the family. Inputs must lie in $[0,1]$ and $m\\ge 1$.",
-        "The ABI-2 symbol `n4m_stats_bh_adjust` in `n4m/metrics.h` is implemented in "
-        "`cpp/src/c_api/c_api_preflight.cpp` and wrapped in JS/WASM by `statsBhAdjust`. "
-        "statsmodels and SciPy `false_discovery_control` reference values are pinned in "
-        "`cpp/tests/test_preflight.cpp`.",
+        "defines the family. Inputs must lie in $[0,1]$ and $m\\ge 1$ (otherwise "
+        "`N4M_ERR_INVALID_ARGUMENT`); nonzero p-values below $2^{-1022}$ (subnormal) are refused "
+        "with `N4M_ERR_UNSUPPORTED` rather than carried at reduced precision.\n\n"
+        "Reference implementations and parity. Primary: R `stats::p.adjust(method = \"BH\")` "
+        "(R 4.3.3, established package, deterministic). Six p-value vectors (ties, 0 and 1, "
+        "tiny values, singleton, n up to 500) agree with the native result with maximum absolute "
+        "and relative difference 0, inside the budget |native − reference| ≤ 1e-12 + 1e-10 "
+        "|reference|. Secondaries: statsmodels 0.15.0 `multipletests(method=\"fdr_bh\")`, "
+        "equivalent, maximum absolute difference 1.1e-16 on the same six vectors; NumPy sort "
+        "with a monotone cumulative adjustment, equivalent (campaign record, kept as an analytic "
+        "control). No divergence or domain restriction is declared. Reproduce with `python -m "
+        "benchmarks.cross_binding.model_references.run --library "
+        "build/dev-release/cpp/src/libn4m.so --out <dir> --only diagnostics.bh_adjust`.",
+        "The ABI-2 symbol `n4m_stats_bh_adjust` (`n4m/metrics.h`, since ABI 2.20.0) takes one "
+        "family of $m\\ge 1$ binary64 p-values and writes $m$ adjusted values; it has no "
+        "parameters or defaults. It sorts a stable index permutation ascending and sweeps the "
+        "ranks downward with a running minimum, in `cpp/src/c_api/c_api_preflight.cpp`. It is "
+        "wrapped in Python as `n4m.metrics.diagnostics.bh_adjust`, in JS/WASM as `statsBhAdjust` "
+        "and in the R binding. Hand-computed, statsmodels 0.15.0 and SciPy 1.15.3 "
+        "`false_discovery_control` values are pinned in `cpp/tests/test_preflight.cpp`.",
         "https://doi.org/10.1111/j.2517-6161.1995.tb02031.x; "
         "https://doi.org/10.1214/aos/1013699998; "
+        "https://doi.org/10.25080/Majora-92bf1922-011; "
         + _REPO
         + "cpp/src/c_api/c_api_preflight.cpp; "
         + _REPO
@@ -2283,31 +2283,76 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     "diagnostics_hdbscan": _entry(
         "HDBSCAN* density-based hierarchical clustering",
         "Campello, Moulavi & Sander (2013), *Density-Based Clustering Based on Hierarchical "
-        "Density Estimates*, PAKDD 2013, LNCS 7819, 160–172, "
-        "https://doi.org/10.1007/978-3-642-37456-2_14; McInnes & Healy (2017), *Accelerated "
-        "Hierarchical Density Based Clustering*, ICDMW 2017, 33–42, "
-        "https://doi.org/10.1109/ICDMW.2017.12.",
+        "Density Estimates*, in Advances in Knowledge Discovery and Data Mining (PAKDD 2013), "
+        "Lecture Notes in Computer Science 7819, 160–172, "
+        "https://doi.org/10.1007/978-3-642-37456-2_14 (HDBSCAN*, mutual reachability and the "
+        "cluster hierarchy); Campello, Moulavi, Zimek & Sander (2015), *Hierarchical Density "
+        "Estimates for Data Clustering, Visualization, and Outlier Detection*, ACM Transactions "
+        "on Knowledge Discovery from Data 10(1), 1–51, https://doi.org/10.1145/2733381 "
+        "(cluster stability, optimal flat extraction by excess of mass, and the GLOSH outlier "
+        "score); McInnes & Healy (2017), *Accelerated Hierarchical Density Based Clustering*, "
+        "2017 IEEE International Conference on Data Mining Workshops (ICDMW), 33–42, "
+        "https://doi.org/10.1109/ICDMW.2017.12 (the accelerated algorithm of the `hdbscan` "
+        "package; the accelerated tree search is not ported, the native code runs Prim on the "
+        "implicit mutual-reachability graph as scikit-learn does).\n\n"
+        "Reference implementations: Python `hdbscan` 0.8.44, McInnes, Healy & Astels (2017), "
+        "*hdbscan: Hierarchical density based clustering*, The Journal of Open Source Software "
+        "2(11), 205, https://doi.org/10.21105/joss.00205; scikit-learn 1.9.1 "
+        "`sklearn.cluster.HDBSCAN`, Pedregosa et al. (2011), *Scikit-learn: Machine Learning in "
+        "Python*, Journal of Machine Learning Research 12, 2825–2830, "
+        "https://jmlr.org/papers/v12/pedregosa11a.html.",
         "The core distance of a row is the Euclidean distance to its `min_samples`-th nearest "
         "row, counting the row itself. The mutual-reachability distance is "
         "$d_m(a,b)=\\max(\\mathrm{core}(a),\\mathrm{core}(b),d(a,b))$. A minimum spanning tree "
-        "over $d_m$ gives a single-linkage hierarchy. It is condensed with `min_cluster_size`, "
-        "and clusters are selected by excess of mass (EOM) or as leaves. The result has labels "
-        "(-1 for noise), membership strengths, GLOSH outlier scores, cluster persistence and the "
-        "condensed tree.",
+        "over $d_m$ (Prim on the implicit graph) gives a single-linkage hierarchy. It is "
+        "condensed with `min_cluster_size`, with density $\\lambda=1/d$, and clusters are "
+        "selected by excess of mass (EOM, a node is replaced by its children only when their "
+        "summed stability is strictly larger) or as leaves. The result has labels (-1 for "
+        "noise, clusters numbered by increasing condensed-tree node), membership strengths "
+        "(scikit-learn `probabilities_`), GLOSH outlier scores in $[0,1]$, cluster persistence "
+        "and the condensed tree (parent, size, label, birth and death $\\lambda$, stability).",
         "Exploratory detection of dense sample groups and outliers in spectral or score spaces, "
         "without fixing the number of clusters in advance.",
-        "Results depend on `min_cluster_size`, `min_samples` and the metric, here Euclidean on "
-        "the supplied features. Membership is a relative strength, not a probability. Cost is "
-        "quadratic in rows, and workloads above 2.5e9 distance products are refused. "
-        "Equal-weight MST edges keep Prim insertion order, which scikit-learn leaves unspecified.",
-        "The ABI-2 symbol `n4m_cluster_hdbscan` in `n4m/metrics.h` is a C++ port of "
-        "scikit-learn 1.9.1 `sklearn.cluster.HDBSCAN`, with GLOSH scores and persistence from "
-        "scikit-learn-contrib/hdbscan 0.8.44 (BSD-3-Clause), in "
-        "`cpp/src/core/clustering/_vendored/hdbscan.cpp`. `parity/generators/hdbscan_v1.py` "
-        "writes the reference fixture `parity/fixtures/hdbscan_v1.json`, which "
-        "`cpp/tests/test_hdbscan.cpp` checks. JS/WASM wraps it as `clusterHdbscan`.",
+        "Results depend on `min_cluster_size`, `min_samples`, `selection_method` and "
+        "`allow_single_cluster`, and on the metric, here Euclidean on the supplied features. "
+        "Membership is a relative strength, not a probability. Cost is quadratic in rows, and "
+        "workloads above 2.5e9 distance products are refused; finite inputs with nonzero "
+        "|x| in [2^-256, 2^256] and spread at most 2^32 are required. Equal-weight MST edges "
+        "keep Prim insertion order, which scikit-learn leaves unspecified, so designs with "
+        "tied mutual-reachability weights have a hierarchy that depends on row order.\n\n"
+        "Reference implementations and parity. Primary: scikit-learn 1.9.1 stable minimum "
+        "spanning tree and the `hdbscan` 0.8.44 condensed tree (composed primitives, "
+        "deterministic; MST edges sorted stably because the scikit-learn order of equal "
+        "weights is unspecified). The reference lane measured no new cell against it; the "
+        "frozen fixture `parity/fixtures/hdbscan_v1.json` and the live test "
+        "`test_hdbscan_live_pinned_c_abi` of the catalog profiles are its evidence. Secondary: "
+        "Python `hdbscan` 0.8.44 `HDBSCAN`, equivalent-on-domain, with `algorithm='generic'` "
+        "(exact all-pairs MST) and `min_samples` equal to the native value minus one (the "
+        "native counts the row itself). On designs without tied mutual-reachability weights "
+        "(separated blobs, varying density with EOM and leaf selection, pure noise) labels, "
+        "membership, GLOSH scores, persistence and the condensed tree agree to 6.7e-14 absolute "
+        "(4 cells, inside the budget |native − reference| ≤ 1e-12 + 1e-10 |reference|). With "
+        "tied weights (a continuum, duplicated rows) the hierarchies differ by tie order "
+        "(2 outside-domain cells), and the package's default KD-tree algorithms already give "
+        "another partition on all three tie-free designs. No decision is pending for this "
+        "method. Reproduce with `python -m benchmarks.cross_binding.model_references.run "
+        "--library build/dev-release/cpp/src/libn4m.so --out <dir> --only diagnostics.hdbscan`.",
+        "The ABI-2 symbol `n4m_cluster_hdbscan` (`n4m/metrics.h`, since ABI 2.19.0) is a C++ "
+        "port of scikit-learn 1.9.1 `sklearn.cluster.HDBSCAN` (`alpha` 1, no "
+        "`cluster_selection_epsilon` or `max_cluster_size`), with GLOSH scores and persistence "
+        "from scikit-learn-contrib/hdbscan 0.8.44 (BSD-3-Clause), in "
+        "`cpp/src/core/clustering/_vendored/hdbscan.cpp`. Parameters of the generic procedure "
+        "`diagnostics.hdbscan` (role `n4m.roles.Hdbscan`): `min_cluster_size` (default 5, at "
+        "least 2), `min_samples` (unset means `min_cluster_size`, the scikit-learn convention; "
+        "between 1 and the row count), `selection_method` (`eom` default, `leaf`; `selection` "
+        "in the Python function), `allow_single_cluster` (default false). "
+        "`parity/generators/hdbscan_v1.py` writes the "
+        "reference fixture `parity/fixtures/hdbscan_v1.json`, which `cpp/tests/test_hdbscan.cpp` "
+        "checks. Python `n4m.metrics.diagnostics.hdbscan`, JS/WASM `clusterHdbscan`.",
         "https://doi.org/10.1007/978-3-642-37456-2_14; "
+        "https://doi.org/10.1145/2733381; "
         "https://doi.org/10.1109/ICDMW.2017.12; "
+        "https://doi.org/10.21105/joss.00205; "
         + _REPO
         + "cpp/src/core/clustering/_vendored/hdbscan.cpp; "
         + _REPO
@@ -2461,10 +2506,23 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     "diagnostics_variance_components": _entry(
         "One-way random-effects variance components (REML) and their intervals",
         "Patterson & Thompson (1971), *Recovery of inter-block information when block sizes are "
-        "unequal*, Biometrika 58(3), 545–554, https://doi.org/10.1093/biomet/58.3.545; Harville "
-        "(1977), *Maximum Likelihood Approaches to Variance Component Estimation and to Related "
-        "Problems*, JASA 72(358), 320–338, https://doi.org/10.1080/01621459.1977.10480998; Searle "
-        "(1971), *Linear Models*, Wiley, for the exact balanced ICC interval.",
+        "unequal*, Biometrika 58(3), 545–554, https://doi.org/10.1093/biomet/58.3.545 (the "
+        "restricted likelihood); Harville (1977), *Maximum Likelihood Approaches to Variance "
+        "Component Estimation and to Related Problems*, Journal of the American Statistical "
+        "Association 72(358), 320–338, https://doi.org/10.1080/01621459.1977.10480998 (the "
+        "score equations); Searle (1971), *Linear Models*, Wiley, New York (ISBN 0471769509), "
+        "to which the exact balanced ICC interval is attributed in the ABI header (the book has "
+        "no DOI and the section was not verified).\n\n"
+        "Reference implementations: R `lme4::lmer` 2.0.1, Bates, Mächler, Bolker & Walker "
+        "(2015), *Fitting Linear Mixed-Effects Models Using lme4*, Journal of Statistical "
+        "Software 67(1), https://doi.org/10.18637/jss.v067.i01; statsmodels 0.15.0 `MixedLM`, "
+        "Seabold & Perktold (2010), *Statsmodels: Econometric and Statistical Modeling with "
+        "Python*, Proceedings of the 9th Python in Science Conference, 92–96, "
+        "https://doi.org/10.25080/Majora-92bf1922-011; SciPy `chi2.ppf` and `f.ppf`, Virtanen "
+        "et al. (2020), *SciPy 1.0: fundamental algorithms for scientific computing in Python*, "
+        "Nature Methods 17(3), 261–272, https://doi.org/10.1038/s41592-019-0686-2; R "
+        "`stats::qchisq` and balanced one-way ANOVA, R Core Team (2024), *R: A Language and "
+        "Environment for Statistical Computing*, https://www.R-project.org/ (R 4.3.3).",
         "For $x_{ij}=\\mu+u_i+e_{ij}$ with $u_i\\sim N(0,\\sigma_b^2)$ and "
         "$e_{ij}\\sim N(0,\\sigma_w^2)$, REML maximises the restricted likelihood. With "
         "$\\gamma=\\sigma_b^2/\\sigma_w^2$ and $a_i=\\gamma+1/r_i$, $\\sigma_w^2$ profiles "
@@ -2487,16 +2545,37 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "With K distinct group sizes the score has the sign of a polynomial of degree at most "
         "4K-3, so balanced designs are unimodal; for unbalanced designs a likelihood maximum "
         "lying inside one grid cell (1/8 decade of gamma) can be missed. Supported domain: "
-        "nonzero |x| in [2^-256, 2^256] with spread <= 2^32; outside it the call is refused.",
+        "nonzero |x| in [2^-256, 2^256] with spread <= 2^32; outside it the call is refused.\n\n"
+        "Reference implementations and parity. Primary: NumPy one-way balanced REML with "
+        "`scipy.stats.chi2.ppf` for the intervals (composed primitives, deterministic, not a "
+        "published package; the reference lane measured no new cell against it). Secondaries: "
+        "base R balanced one-way ANOVA with `stats::qchisq` (R 4.3.3), equivalent (campaign "
+        "record); R `lme4::lmer(x ~ 1 + (1 | group), REML = TRUE)` 2.0.1 with `bobyqa` "
+        "(`rhoend` 1e-12), known-divergence. On a balanced 8 x 5 design and an unbalanced "
+        "10-group design the between-group variance differs from lme4 by up to 6.0e-10 "
+        "relative (3.4e-9 absolute), the within-group variance by 1.3e-10 and the ICC by "
+        "2.4e-10 relative, outside the budget |native − reference| ≤ 1e-12 + 1e-10 "
+        "|reference|. The native estimate equals the closed-form balanced REML to about 5e-16 "
+        "and the restricted log-likelihoods agree to 1e-15, so the difference is lme4's "
+        "numerical optimizer stopping about 1e-9 from the optimum of a flat criterion. No "
+        "decision is pending for this method. Reproduce with `python -m "
+        "benchmarks.cross_binding.model_references.run --library "
+        "build/dev-release/cpp/src/libn4m.so --out <dir> --only diagnostics.variance_components`.",
         "The ABI-2 symbols `n4m_stats_variance_components_reml` and "
-        "`n4m_stats_variance_components_intervals` in `n4m/metrics.h` are implemented in "
-        "`cpp/src/c_api/c_api_variance_components.cpp` and `cpp/src/core/variance_components.cpp`, "
-        "with chi-square and F quantiles in `cpp/src/core/common/distributions.cpp`. Bootstrap "
-        "draws follow `numpy.random.default_rng(seed).integers`. `cpp/tests/test_variance_components.cpp` "
+        "`n4m_stats_variance_components_intervals` (`n4m/metrics.h`, since ABI 2.20.0) are "
+        "implemented in `cpp/src/c_api/c_api_variance_components.cpp` and "
+        "`cpp/src/core/variance_components.cpp`, with chi-square and F quantiles in "
+        "`cpp/src/core/common/distributions.cpp`. The generic procedure "
+        "`diagnostics.variance_components` (Python `n4m.roles.VarianceComponents`) takes the "
+        "group identifiers as input, an optional `valid_mask` and `within_sd_confidence` "
+        "(default 0, meaning no interval); the Python function is "
+        "`n4m.metrics.diagnostics.variance_components`. Bootstrap draws follow "
+        "`numpy.random.default_rng(seed).integers`. `cpp/tests/test_variance_components.cpp` "
         "pins dense-REML, statsmodels 0.15.0 and SciPy 1.18.1 references. JS/WASM wraps them as "
         "`statsVarianceComponentsReml` and `statsVarianceComponentsIntervals`.",
         "https://doi.org/10.1093/biomet/58.3.545; "
         "https://doi.org/10.1080/01621459.1977.10480998; "
+        "https://doi.org/10.18637/jss.v067.i01; "
         + _REPO
         + "cpp/src/core/variance_components.cpp; "
         + _REPO

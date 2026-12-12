@@ -19,8 +19,25 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "pls (R)"
+      version: "2.8.5"
+      function: "pcr (ncomp, center = TRUE, scale = scale_x), R 4.3.3"
+      doi_or_url: "https://doi.org/10.18637/jss.v018.i02"
+    - library: "scikit-learn"
+      version: "1.9.1"
+      function: "Pipeline(StandardScaler, PCA(svd_solver='full'), LinearRegression)"
+      doi_or_url: "https://jmlr.org/papers/v12/pedregosa11a.html"
   tolerances: []
+  profiles:
+    - id: "r_pls_pcr_held_out_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "R pls 2.8.5 pcr(), centring on, scale = scale_x, no response scaling (the native scale_y is false)."
+      scenario: "Tall 60x10 and wide 25x40 single-response designs and a 50x15 three-response design, 3 or 4 components, scale_x false and true, 15 held-out rows each."
+      output: "Held-out predictions and held-out latent scores (after sign alignment) of the generic PCR regressor."
+      metric: "Per-element absolute tolerance 1e-12 plus relative tolerance 1e-10; measured maximum 3.6e-14 absolute and 1.8e-12 relative."
+      test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
 bench:
   bench_id: "models.pls.pcr"
   registry_entry: "benchmarks/cross_binding/bench_direct_moment_heads_timing.py"
@@ -32,8 +49,9 @@ bindings:
     class: "pcr"
     legacy_aliases: []
 publications:
-  - "Massy, W. F. (1965). Principal Components Regression in Exploratory Statistical Research."
-notes: "Direct native Principal Components Regression MethodResult ABI. Added during AOM/moment product integration so PCR follows the same n4m.python and sklearn wrapper pattern as Ridge/CPPLS/continuum/ECR."
+  - "Massy, W. F. (1965). Principal Components Regression in Exploratory Statistical Research. Journal of the American Statistical Association 60(309), 234-256. https://doi.org/10.1080/01621459.1965.10480787"
+  - "Mevik, B.-H. and Wehrens, R. (2007). The pls Package: Principal Component and Partial Least Squares Regression in R. Journal of Statistical Software 18(2). https://doi.org/10.18637/jss.v018.i02"
+notes: "Principal components regression: the preprocessed predictors (centred, by default scaled to unit sample standard deviation) are decomposed by a compact SVD, the responses are regressed on the k leading scores and the coefficients are returned in input units; directions beyond the resolved rank are null components. The primary reference is R pls::pcr 2.8.5 (established package), with scikit-learn Pipeline(StandardScaler, PCA, LinearRegression) as an equivalent secondary; both agree within 1e-12 + 1e-10 relative on six held-out cells (max absolute 3.6e-14)."
 c_surface:
   - "n4m_estimators_pcr_fit"
 estimator:

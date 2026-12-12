@@ -11,8 +11,8 @@ This generated index covers the scientific records rendered in the method pages.
 - `docs/_extras/methods_bibliography.py` — SHA-256 `9b39fe123d072fa871cb446b98caec599d678cd1c3dec7f660aa198243fe20ae`
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `8c2ce9253e62dfc5968dc961dd2bc3fc9fd532ace3c9333d3c7032a2c3029dff`
-- `docs/_extras/scientific_legacy.py` — SHA-256 `fff26b312dc212e03486d4a5cd97fbbf3a07514802530b01561babe4217cce65`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `65793931c3a1063038d86edd50369816a9afd4e46710898df72bd21194a3a5c6`
+- `docs/_extras/scientific_legacy.py` — SHA-256 `fe796490b5793c37c093ecb2c1df0f17df90566faf6d01c9f72f7926e4862f8a`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `3053bd35f0293a798446dfba5f68fba0ea020f518fb9dacf0337372b8aaacb0d`
 
 ## References by documentation page
 
@@ -402,7 +402,9 @@ Leardi, R. & Nørgaard, L. (2004). *Sequential application of backward interval 
 
 ### [`boosting_pls`](boosting_pls.md) — Boosting PLS
 
-Friedman, J. H. (2001). *Greedy function approximation: a gradient boosting machine*. Annals of Statistics 29(5), 1189–1232. — adapted for PLS as a base learner. Verified primary link: [https://doi.org/10.1214/aos/1013203451](https://doi.org/10.1214/aos/1013203451).
+Zhang, M. H., Xu, Q. S. & Massart, D. L. (2005). *Boosting partial least squares*. Analytical Chemistry 77(5), 1423--1431. DOI [10.1021/ac048561m](https://doi.org/10.1021/ac048561m). Their boosting PLS combines shrunken PLS models, each with one component, fitted iteratively to the residuals; the shrinkage value and the number of iterations are its two tuning parameters.
+
+Related stagewise fitting of residuals with shrinkage: Friedman, J. H. (2001). *Greedy function approximation: a gradient boosting machine*. Annals of Statistics 29(5), 1189--1232. DOI [10.1214/aos/1013203451](https://doi.org/10.1214/aos/1013203451). Bühlmann, P. & Yu, B. (2003). *Boosting with the L2 loss: regression and classification*. Journal of the American Statistical Association 98(462), 324--339. DOI [10.1198/016214503000125](https://doi.org/10.1198/016214503000125).
 
 **Provenance:** Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
@@ -418,9 +420,11 @@ Li, H., Liang, Y., Xu, Q. & Cao, D. (2009). *Key wavelengths screening using com
 
 **Provenance:** Current implementation: [cpp/src/core/cars_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/cars_selection.cpp).
 
-### [`continuum_regression`](continuum_regression.md) — Continuum Regression (Stone & Brooks 1990)
+### [`continuum_regression`](continuum_regression.md) — Continuum regression (fractional covariance power family)
 
-Stone, M. & Brooks, R. J. (1990). *Continuum regression: Cross-validated sequentially constructed prediction embracing ordinary least squares, partial least squares and principal components regression*. Journal of the Royal Statistical Society: Series B 52(2), 237--269. DOI [10.1111/j.2517-6161.1990.tb01786.x](https://doi.org/10.1111/j.2517-6161.1990.tb01786.x).
+Stone, M. & Brooks, R. J. (1990). *Continuum regression: cross-validated sequentially constructed prediction embracing ordinary least squares, partial least squares and principal components regression*. Journal of the Royal Statistical Society: Series B 52(2), 237--258. DOI [10.1111/j.2517-6161.1990.tb01786.x](https://doi.org/10.1111/j.2517-6161.1990.tb01786.x). In that paper one objective criterion, indexed by a parameter $\alpha\in[0,1]$, places ordinary least squares and principal components regression at opposite ends of a continuous spectrum with partial least squares in between. The family implemented here is indexed by $\tau\in[0,1]$ through the weight $(\mathbf X^\top\mathbf X)^{-\tau}\mathbf X^\top\mathbf y$; its relation to that criterion is stated under Limits and validation.
+
+Comparison package: Wang, P., Wang, H., Li, Q., Shen, D. & Liu, Y. (2024). *Joint and individual component regression*. Journal of Computational and Graphical Statistics 33(3), 763--773. DOI [10.1080/10618600.2023.2284227](https://doi.org/10.1080/10618600.2023.2284227). It uses continuum regression to estimate latent scores; its R package `JICO` 0.1 (Wang, 2025, [CRAN](https://CRAN.R-project.org/package=JICO)) exports the function `continuum`.
 
 **Provenance:** Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
@@ -444,9 +448,11 @@ Hubert & Arabie (1985), *Comparing partitions*, Journal of Classification 2, 193
 
 ### [`diagnostics_bh_adjust`](diagnostics_bh_adjust.md) — Benjamini–Hochberg adjusted p-values
 
-Benjamini & Hochberg (1995), *Controlling the False Discovery Rate: A Practical and Powerful Approach to Multiple Testing*, Journal of the Royal Statistical Society B 57(1), 289–300, https://doi.org/10.1111/j.2517-6161.1995.tb02031.x; Benjamini & Yekutieli (2001), *The control of the false discovery rate in multiple testing under dependency*, Annals of Statistics 29(4), 1165–1188, https://doi.org/10.1214/aos/1013699998.
+Benjamini & Hochberg (1995), *Controlling the False Discovery Rate: A Practical and Powerful Approach to Multiple Testing*, Journal of the Royal Statistical Society Series B 57(1), 289–300, https://doi.org/10.1111/j.2517-6161.1995.tb02031.x (the step-up procedure and its guarantee for independent test statistics); Benjamini & Yekutieli (2001), *The control of the false discovery rate in multiple testing under dependency*, The Annals of Statistics 29(4), 1165–1188, https://doi.org/10.1214/aos/1013699998 (the same procedure keeps the guarantee under positive regression dependency; the harmonic-sum correction for arbitrary dependence of that paper is not implemented).
 
-**Provenance:** https://doi.org/10.1111/j.2517-6161.1995.tb02031.x; https://doi.org/10.1214/aos/1013699998; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_preflight.cpp
+Reference implementations: R `stats::p.adjust(method = "BH")`, R Core Team (2024), *R: A Language and Environment for Statistical Computing*, R Foundation for Statistical Computing, Vienna, https://www.R-project.org/ (R 4.3.3); statsmodels 0.15.0 `multipletests(method="fdr_bh")`, Seabold & Perktold (2010), *Statsmodels: Econometric and Statistical Modeling with Python*, Proceedings of the 9th Python in Science Conference, 92–96, https://doi.org/10.25080/Majora-92bf1922-011.
+
+**Provenance:** https://doi.org/10.1111/j.2517-6161.1995.tb02031.x; https://doi.org/10.1214/aos/1013699998; https://doi.org/10.25080/Majora-92bf1922-011; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_preflight.cpp
 
 ### [`diagnostics_cluster_jaccard_matrix`](diagnostics_cluster_jaccard_matrix.md) — Jaccard overlap between the clusters of two partitions
 
@@ -468,7 +474,9 @@ Székely & Rizzo (2004), *Testing for equal distributions in high dimension*, In
 
 ### [`diagnostics_explain_linear_shap`](diagnostics_explain_linear_shap.md) — Exact interventional SHAP of affine models
 
-Lundberg and Lee (2017), A Unified Approach to Interpreting Model Predictions, Advances in Neural Information Processing Systems 30 (Linear SHAP under feature independence), https://arxiv.org/abs/1705.07874. The interventional value function follows Janzing, Minorics and Bloebaum (2020), AISTATS, PMLR 108, 2907-2916, https://proceedings.mlr.press/v108/janzing20a.html.
+Lundberg and Lee (2017), A Unified Approach to Interpreting Model Predictions, Advances in Neural Information Processing Systems 30 (Corollary 1, Linear SHAP under input feature independence), https://proceedings.neurips.cc/paper/2017/hash/8a20a8621978632d76c43dfd28b67767-Abstract.html and https://arxiv.org/abs/1705.07874 (the paper has no DOI; title, authors and volume were checked against the proceedings record and the corollary against the arXiv text). The interventional value function follows Janzing, Minorics and Bloebaum (2020), Feature relevance quantification in explainable AI: A causal problem, Proceedings of the Twenty Third International Conference on Artificial Intelligence and Statistics, PMLR 108, 2907-2916, https://proceedings.mlr.press/v108/janzing20a.html.
+
+Reference implementations: `shap.LinearExplainer` 0.51.0, the authors' package, cited as Lundberg and Lee (2017) above; scikit-learn 1.9.1 Ridge for the explained model, Pedregosa et al. (2011), Scikit-learn: Machine Learning in Python, Journal of Machine Learning Research 12, 2825-2830, https://jmlr.org/papers/v12/pedregosa11a.html.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/explain/linear_shap.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/explain/explain_common.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_explain.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_explain.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_explain.py; https://github.com/GBeurier/nirs4all-methods/blob/main/docs/EXPLAIN.md
 
@@ -498,15 +506,19 @@ Arithmetic mean of replicate measurements, summed with the error-free TwoSum tra
 
 ### [`diagnostics_hdbscan`](diagnostics_hdbscan.md) — HDBSCAN* density-based hierarchical clustering
 
-Campello, Moulavi & Sander (2013), *Density-Based Clustering Based on Hierarchical Density Estimates*, PAKDD 2013, LNCS 7819, 160–172, https://doi.org/10.1007/978-3-642-37456-2_14; McInnes & Healy (2017), *Accelerated Hierarchical Density Based Clustering*, ICDMW 2017, 33–42, https://doi.org/10.1109/ICDMW.2017.12.
+Campello, Moulavi & Sander (2013), *Density-Based Clustering Based on Hierarchical Density Estimates*, in Advances in Knowledge Discovery and Data Mining (PAKDD 2013), Lecture Notes in Computer Science 7819, 160–172, https://doi.org/10.1007/978-3-642-37456-2_14 (HDBSCAN*, mutual reachability and the cluster hierarchy); Campello, Moulavi, Zimek & Sander (2015), *Hierarchical Density Estimates for Data Clustering, Visualization, and Outlier Detection*, ACM Transactions on Knowledge Discovery from Data 10(1), 1–51, https://doi.org/10.1145/2733381 (cluster stability, optimal flat extraction by excess of mass, and the GLOSH outlier score); McInnes & Healy (2017), *Accelerated Hierarchical Density Based Clustering*, 2017 IEEE International Conference on Data Mining Workshops (ICDMW), 33–42, https://doi.org/10.1109/ICDMW.2017.12 (the accelerated algorithm of the `hdbscan` package; the accelerated tree search is not ported, the native code runs Prim on the implicit mutual-reachability graph as scikit-learn does).
 
-**Provenance:** https://doi.org/10.1007/978-3-642-37456-2_14; https://doi.org/10.1109/ICDMW.2017.12; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/clustering/_vendored/hdbscan.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/fixtures/hdbscan_v1.json; https://github.com/GBeurier/nirs4all-methods/blob/main/docs/dev/hdbscan.md
+Reference implementations: Python `hdbscan` 0.8.44, McInnes, Healy & Astels (2017), *hdbscan: Hierarchical density based clustering*, The Journal of Open Source Software 2(11), 205, https://doi.org/10.21105/joss.00205; scikit-learn 1.9.1 `sklearn.cluster.HDBSCAN`, Pedregosa et al. (2011), *Scikit-learn: Machine Learning in Python*, Journal of Machine Learning Research 12, 2825–2830, https://jmlr.org/papers/v12/pedregosa11a.html.
+
+**Provenance:** https://doi.org/10.1007/978-3-642-37456-2_14; https://doi.org/10.1145/2733381; https://doi.org/10.1109/ICDMW.2017.12; https://doi.org/10.21105/joss.00205; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/clustering/_vendored/hdbscan.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/fixtures/hdbscan_v1.json; https://github.com/GBeurier/nirs4all-methods/blob/main/docs/dev/hdbscan.md
 
 ### [`diagnostics_holm_adjust`](diagnostics_holm_adjust.md) — Holm step-down adjusted p-values
 
-Holm (1979), *A Simple Sequentially Rejective Multiple Test Procedure*, Scandinavian Journal of Statistics 6(2), 65–70, https://www.jstor.org/stable/4615733.
+Holm (1979), *A Simple Sequentially Rejective Multiple Test Procedure*, Scandinavian Journal of Statistics 6, 65–70, https://www.jstor.org/stable/4615733 (the step-down procedure and its family-wise error guarantee under arbitrary dependence; the paper has no DOI, so volume and pages were checked against the OpenAlex and zbMATH records; the JSTOR identifier comes from a secondary reference listing because the JSTOR page is not machine-readable).
 
-**Provenance:** https://www.jstor.org/stable/4615733; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_preflight.cpp
+Reference implementations: R `stats::p.adjust(method = "holm")`, R Core Team (2024), *R: A Language and Environment for Statistical Computing*, R Foundation for Statistical Computing, Vienna, https://www.R-project.org/ (R 4.3.3); statsmodels 0.15.0 `multipletests(method="holm")`, Seabold & Perktold (2010), *Statsmodels: Econometric and Statistical Modeling with Python*, Proceedings of the 9th Python in Science Conference, 92–96, https://doi.org/10.25080/Majora-92bf1922-011.
+
+**Provenance:** https://www.jstor.org/stable/4615733; https://doi.org/10.25080/Majora-92bf1922-011; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_preflight.cpp
 
 ### [`diagnostics_linear_sum_assignment`](diagnostics_linear_sum_assignment.md) — Rectangular linear sum assignment
 
@@ -516,7 +528,9 @@ Crouse (2016), *On implementing 2D rectangular assignment algorithms*, IEEE Tran
 
 ### [`diagnostics_local_density`](diagnostics_local_density.md) — Native fixed-neighborhood Local Outlier Factor
 
-Breunig, Kriegel, Ng and Sander (2000), LOF: Identifying Density-Based Local Outliers. https://doi.org/10.1145/335191.335388.
+Breunig, Kriegel, Ng and Sander (2000), *LOF: identifying density-based local outliers*, ACM SIGMOD Record 29(2), 93–104, https://doi.org/10.1145/335191.335388.
+
+Reference implementations: scikit-learn 1.9.1 `sklearn.neighbors.LocalOutlierFactor`, Pedregosa et al. (2011), *Scikit-learn: Machine Learning in Python*, Journal of Machine Learning Research 12, 2825–2830, https://jmlr.org/papers/v12/pedregosa11a.html; R `dbscan::lof` 1.3.0, Hahsler, Piekenbrock and Doran (2019), *dbscan: Fast Density-Based Clustering with R*, Journal of Statistical Software 91(1), 1–30, https://doi.org/10.18637/jss.v091.i01.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/intrinsic_diagnostics.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_intrinsic_diagnostics.py; https://github.com/GBeurier/nirs4all-methods/blob/main/docs/intrinsic_diagnostics_contract.v1.json
 
@@ -546,9 +560,11 @@ Anderson (2006), *Distance-based tests for homogeneity of multivariate dispersio
 
 ### [`diagnostics_pls_diagnostics`](diagnostics_pls_diagnostics.md) — PLS model diagnostics: Hotelling T², Q residuals, and DModX
 
-Hotelling (1931), *The Generalization of Student's Ratio*, https://doi.org/10.1214/aoms/1177732979; Jackson & Mudholkar (1979), *Control Procedures for Residuals Associated With Principal Component Analysis*, https://doi.org/10.1080/00401706.1979.10489779; Wold et al. (2001), *PLS-regression: a basic tool of chemometrics*, https://doi.org/10.1016/S0169-7439(01)00155-1.
+Hotelling (1931), *The Generalization of Student's Ratio*, The Annals of Mathematical Statistics 2(3), 360–378, https://doi.org/10.1214/aoms/1177732979 (the $T^2$ statistic); Jackson & Mudholkar (1979), *Control Procedures for Residuals Associated With Principal Component Analysis*, Technometrics 21(3), 341–349, https://doi.org/10.1080/00401706.1979.10489779 (the squared-residual statistic $Q$; its control limit is not computed here); Wold, Sjöström & Eriksson (2001), *PLS-regression: a basic tool of chemometrics*, Chemometrics and Intelligent Laboratory Systems 58(2), 109–130, https://doi.org/10.1016/S0169-7439(01)00155-1 (the PLS model whose scores and loadings are used). No publisher record was found to verify the DModX normalization against a named paper, so none is cited for it.
 
-**Provenance:** https://doi.org/10.1214/aoms/1177732979; https://doi.org/10.1080/00401706.1979.10489779; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/pls_diagnostics.cpp
+Reference implementation: R `mdatools::pls` 0.15.0, Kucheryavskiy (2020), *mdatools – R package for chemometrics*, Chemometrics and Intelligent Laboratory Systems 198, 103937, https://doi.org/10.1016/j.chemolab.2020.103937.
+
+**Provenance:** https://doi.org/10.1214/aoms/1177732979; https://doi.org/10.1080/00401706.1979.10489779; https://doi.org/10.1016/S0169-7439(01)00155-1; https://doi.org/10.1016/j.chemolab.2020.103937; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/pls_diagnostics.cpp
 
 ### [`diagnostics_preflight_qualification`](diagnostics_preflight_qualification.md) — Preflight dataset-qualification diagnostics
 
@@ -594,9 +610,11 @@ This descriptive protocol fixes the reference, valid coordinates, OLS normalizat
 
 ### [`diagnostics_variance_components`](diagnostics_variance_components.md) — One-way random-effects variance components (REML) and their intervals
 
-Patterson & Thompson (1971), *Recovery of inter-block information when block sizes are unequal*, Biometrika 58(3), 545–554, https://doi.org/10.1093/biomet/58.3.545; Harville (1977), *Maximum Likelihood Approaches to Variance Component Estimation and to Related Problems*, JASA 72(358), 320–338, https://doi.org/10.1080/01621459.1977.10480998; Searle (1971), *Linear Models*, Wiley, for the exact balanced ICC interval.
+Patterson & Thompson (1971), *Recovery of inter-block information when block sizes are unequal*, Biometrika 58(3), 545–554, https://doi.org/10.1093/biomet/58.3.545 (the restricted likelihood); Harville (1977), *Maximum Likelihood Approaches to Variance Component Estimation and to Related Problems*, Journal of the American Statistical Association 72(358), 320–338, https://doi.org/10.1080/01621459.1977.10480998 (the score equations); Searle (1971), *Linear Models*, Wiley, New York (ISBN 0471769509), to which the exact balanced ICC interval is attributed in the ABI header (the book has no DOI and the section was not verified).
 
-**Provenance:** https://doi.org/10.1093/biomet/58.3.545; https://doi.org/10.1080/01621459.1977.10480998; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/variance_components.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_variance_components.cpp
+Reference implementations: R `lme4::lmer` 2.0.1, Bates, Mächler, Bolker & Walker (2015), *Fitting Linear Mixed-Effects Models Using lme4*, Journal of Statistical Software 67(1), https://doi.org/10.18637/jss.v067.i01; statsmodels 0.15.0 `MixedLM`, Seabold & Perktold (2010), *Statsmodels: Econometric and Statistical Modeling with Python*, Proceedings of the 9th Python in Science Conference, 92–96, https://doi.org/10.25080/Majora-92bf1922-011; SciPy `chi2.ppf` and `f.ppf`, Virtanen et al. (2020), *SciPy 1.0: fundamental algorithms for scientific computing in Python*, Nature Methods 17(3), 261–272, https://doi.org/10.1038/s41592-019-0686-2; R `stats::qchisq` and balanced one-way ANOVA, R Core Team (2024), *R: A Language and Environment for Statistical Computing*, https://www.R-project.org/ (R 4.3.3).
+
+**Provenance:** https://doi.org/10.1093/biomet/58.3.545; https://doi.org/10.1080/01621459.1977.10480998; https://doi.org/10.18637/jss.v067.i01; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/variance_components.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_variance_components.cpp
 
 ### [`ds`](ds.md) — Direct Standardisation
 
@@ -676,9 +694,15 @@ Bishop, C. M. (2006). *Pattern Recognition and Machine Learning*, §6.4 (Gaussia
 
 **Provenance:** Current implementation: [cpp/src/core/gpr_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/gpr_pls.cpp).
 
-### [`group_sparse_pls`](group_sparse_pls.md) — Group-sparse PLS (Liquet 2016)
+### [`group_sparse_pls`](group_sparse_pls.md) — Group-sparse PLS (post-fit group shrinkage)
 
-Liquet, B., de Micheaux, P. L., Hejblum, B. P. & Thiébaut, R. (2016). *Group and sparse group partial least squares approaches applied in genomics context*. Bioinformatics 32(1), 35–42. Verified primary link: [https://doi.org/10.1093/bioinformatics/btv535](https://doi.org/10.1093/bioinformatics/btv535).
+This estimator combines SIMPLS with the proximal map of the group-lasso penalty; no single publication defines the combination. Components:
+
+de Jong, S. (1993). *SIMPLS: an alternative approach to partial least squares regression*. Chemometrics and Intelligent Laboratory Systems 18(3), 251--263. DOI [10.1016/0169-7439(93)85002-X](https://doi.org/10.1016/0169-7439(93)85002-X).
+
+Yuan, M. & Lin, Y. (2006). *Model selection and estimation in regression with grouped variables*. Journal of the Royal Statistical Society: Series B 68(1), 49--67. DOI [10.1111/j.1467-9868.2005.00532.x](https://doi.org/10.1111/j.1467-9868.2005.00532.x).
+
+Related method, not implemented here: Liquet, B., Lafaye de Micheaux, P., Hejblum, B. P. & Thiébaut, R. (2016). *Group and sparse group partial least square approaches applied in genomics context*. Bioinformatics 32(1), 35--42. DOI [10.1093/bioinformatics/btv535](https://doi.org/10.1093/bioinformatics/btv535). Their gPLS and sgPLS penalize groups inside the latent loading vectors, which this estimator does not do.
 
 **Provenance:** Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
@@ -718,23 +742,29 @@ Rosipal, R. & Trejo, L. J. (2001). *Kernel partial least squares regression in r
 
 **Provenance:** Current implementation: [cpp/src/core/kernel_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/kernel_pls.cpp).
 
-### [`lw_pls`](lw_pls.md) — Locally-Weighted PLS (LW-PLS)
+### [`lw_pls`](lw_pls.md) — Locally weighted PLS (LW-PLS)
 
-Centner, V. & Massart, D. L. (1998). *Optimization in locally weighted regression*. Analytical Chemistry 70(19), 4206--4211. DOI [10.1021/ac980208r](https://doi.org/10.1021/ac980208r).
+Kim, S., Kano, M., Nakagawa, H. & Hasebe, S. (2011). *Estimation of active pharmaceutical ingredients content using locally weighted partial least squares and statistical wavelength selection*. International Journal of Pharmaceutics 421(2), 269--274. DOI [10.1016/j.ijpharm.2011.10.007](https://doi.org/10.1016/j.ijpharm.2011.10.007). The similarity weight $\exp(-d_i/(\sigma_d\phi))$ used below is quoted from the documentation of the R package `lwpls` 0.3.0, which attributes the method to this paper and credits H. Kaneko's reference LW-PLS implementation; the paper itself was not read for this page.
 
-**Provenance:** Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
+Comparison of the two strategies of locally weighted PLS (weights on every calibration row, and weights on preselected nearest neighbours only): Lesnoff, M., Metz, M. & Roger, J.-M. (2020). *Comparison of locally weighted PLS strategies for regression and discrimination on agronomic NIR data*. Journal of Chemometrics 34(5), e3209. DOI [10.1002/cem.3209](https://doi.org/10.1002/cem.3209).
+
+Reference package: Goueguel, C. L. (2026). *lwpls: locally-weighted partial least squares for 'tidymodels'*. R package version 0.3.0, <https://CRAN.R-project.org/package=lwpls>. The article records were checked against Crossref; the package citation is the output of R `citation("lwpls")`.
+
+**Provenance:** Current implementation: [cpp/src/core/lw_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/lw_pls.cpp).
 
 ### [`mb_pls`](mb_pls.md) — Multi-block PLS (Westerhuis 1998)
 
-Westerhuis, J. A., Kourti, T. & MacGregor, J. F. (1998). *Analysis of multiblock and hierarchical PCA and PLS models*. Journal of Chemometrics 12(5), 301–321. Verified primary link: [https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S](https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S).
+Westerhuis, J. A., Kourti, T. & MacGregor, J. F. (1998). *Analysis of multiblock and hierarchical PCA and PLS models*. Journal of Chemometrics 12(5), 301–321. DOI link: [https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S](https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S). Reference package: Liland, K. H. (2025). *multiblock: Multiblock Data Fusion in Statistics and Machine Learning*. R package version 0.8.10, <https://CRAN.R-project.org/package=multiblock>. The article record was checked against Crossref; the package citation is the output of R `citation("multiblock")`.
 
 **Provenance:** Current implementation: [cpp/src/core/mb_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/mb_pls.cpp).
 
 ### [`mb_pls_standardized_simpls`](mb_pls_standardized_simpls.md) — Multi-block PLS with standardized SIMPLS
 
-Westerhuis, J. A., Kourti, T. & MacGregor, J. F. (1998). *Analysis of multiblock and hierarchical PCA and PLS models*. Journal of Chemometrics 12(5), 301–321. Verified primary link: [https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S](https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S).
+Westerhuis, J. A., Kourti, T. & MacGregor, J. F. (1998). *Analysis of multiblock and hierarchical PCA and PLS models*. Journal of Chemometrics 12(5), 301–321, https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S. The paper shows that multiblock PLS results can be computed from standard PLS on the concatenated blocks when the same variable scalings are applied; the block scaling and the SIMPLS solver (de Jong (1993), *SIMPLS: an alternative approach to partial least squares regression*, Chemometrics and Intelligent Laboratory Systems 18(3), 251–263, https://doi.org/10.1016/0169-7439(93)85002-X) are choices of this profile.
 
-**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/mb_pls.cpp
+Reference implementations: R `multiblock::mbpls` 0.8.10, Liland (2025), *multiblock: Multiblock Data Fusion in Statistics and Machine Learning*, R package version 0.8.10, https://CRAN.R-project.org/package=multiblock, which supports Smilde, Næs & Liland, *Multiblock Data Fusion in Statistics and Machine Learning*, Wiley, https://doi.org/10.1002/9781119600978; Python `mbpls` 1.0.3, Baum & Vermue (2019), *Multiblock PLS: Block dependent prediction modeling for Python*, Journal of Open Source Software 4(34), 1190, https://doi.org/10.21105/joss.01190; R `ade4::mbpls` 1.7.24, Bougeard & Dray (2018), *Supervised Multiblock Analysis in R with the ade4 Package*, Journal of Statistical Software 86(1), https://doi.org/10.18637/jss.v086.i01; R `MBAnalysis::MBPLS` 2.1.1, Mahieu, Tchandao Mangamana, Vigneau & Cariou (2025), *MBAnalysis: Multiblock Exploratory and Predictive Data Analysis*, R package version 2.1.1, https://CRAN.R-project.org/package=MBAnalysis.
+
+**Provenance:** https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S; https://doi.org/10.1016/0169-7439(93)85002-X; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/mb_pls.cpp
 
 ### [`mir_pls`](mir_pls.md) — MIR-PLS inverse-regression variant
 
@@ -756,7 +786,7 @@ Hutter, Hoos and Leyton-Brown (2014), An Efficient Approach for Assessing Hyperp
 
 ### [`model_selection_mixed_effects`](model_selection_mixed_effects.md) — Gaussian ML/REML with explicit fixed designs and random-intercept factors
 
-Bates, Maechler, Bolker and Walker (2015), Fitting Linear Mixed-Effects Models Using lme4, Journal of Statistical Software 67(1): https://doi.org/10.18637/jss.v067.i01. Pinned independent Rust implementation: https://github.com/bbuchsbaum/mixeff-rs/tree/696e5e74623301280142e73cbb6bf7f2650647d7. The independent R reference uses `lme4::lmer` 2.0.1 with the `bobyqa` optimizer.
+Bates, Mächler, Bolker and Walker (2015), *Fitting Linear Mixed-Effects Models Using lme4*, Journal of Statistical Software 67(1), 1–48, https://doi.org/10.18637/jss.v067.i01 (the profiled ML and REML criteria over the relative covariance factor, which the engine follows). Engine: mixeff-rs 1.0.0-rc.5, a Rust implementation of that penalized-least-squares formulation (MIT, https://github.com/bbuchsbaum/mixeff-rs/tree/696e5e74623301280142e73cbb6bf7f2650647d7; no paper of its own was found, so the pinned repository is cited). Reference implementations: R `lme4::lmer` 2.0.1 with the `bobyqa` optimizer, cited above; statsmodels 0.15.0 `MixedLM`, Seabold & Perktold (2010), *Statsmodels: Econometric and Statistical Modeling with Python*, Proceedings of the 9th Python in Science Conference, 92–96, https://doi.org/10.25080/Majora-92bf1922-011.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/backends/mixeff/src/lib.rs; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/backends/mixeff/Cargo.lock; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/mixed_effects.h; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_mixed_effects.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_mixed_effects.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/fixtures/mixed_effects_reference_v1.json; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/generate_mixed_effects_reference.py; https://github.com/GBeurier/nirs4all-methods/blob/main/docs/MIXED_EFFECTS.md
 
@@ -792,9 +822,11 @@ Implementation-specific compact architecture; no single canonical paper is asser
 
 ### [`models_pls_pls_regression`](models_pls_pls_regression.md) — PLS regression with a selectable solver
 
-Wold, Sjöström & Eriksson (2001), *PLS-regression: a basic tool of chemometrics*, Chemometrics and Intelligent Laboratory Systems 58, 109–130, https://doi.org/10.1016/S0169-7439(01)00155-1; de Jong (1993), *SIMPLS: an alternative approach to partial least squares regression*, https://doi.org/10.1016/0169-7439(93)85002-X.
+Wold, Sjöström & Eriksson (2001), *PLS-regression: a basic tool of chemometrics*, Chemometrics and Intelligent Laboratory Systems 58(2), 109–130, https://doi.org/10.1016/S0169-7439(01)00155-1 (the PLS regression model); Geladi & Kowalski (1986), *Partial least-squares regression: a tutorial*, Analytica Chimica Acta 185, 1–17, https://doi.org/10.1016/0003-2670(86)80028-9 (the NIPALS algorithm); de Jong (1993), *SIMPLS: an alternative approach to partial least squares regression*, Chemometrics and Intelligent Laboratory Systems 18(3), 251–263, https://doi.org/10.1016/0169-7439(93)85002-X; Lindgren, Geladi & Wold (1993), *The kernel algorithm for PLS*, Journal of Chemometrics 7(1), 45–59, https://doi.org/10.1002/cem.1180070104 and Rännar, Lindgren, Geladi & Wold (1994), *A PLS kernel algorithm for data sets with many variables and fewer objects. Part 1: Theory and algorithm*, Journal of Chemometrics 8(2), 111–125, https://doi.org/10.1002/cem.1180080204 (the kernel solvers). The `svd`, `power` and `randomized_svd` solvers are n4m variants of NIPALS and cite no separate paper.
 
-**Provenance:** https://doi.org/10.1016/S0169-7439(01)00155-1; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model.cpp
+Reference implementations: R `pls::plsr`, Mevik & Wehrens (2007), *The pls Package: Principal Component and Partial Least Squares Regression in R*, Journal of Statistical Software 18(2), https://doi.org/10.18637/jss.v018.i02, and Liland, Mevik & Wehrens (2024), *pls: Partial Least Squares and Principal Component Regression*, R package version 2.8-5, https://CRAN.R-project.org/package=pls; R `mixOmics::pls` 6.26.0, Rohart, Gautier, Singh & Lê Cao (2017), *mixOmics: An R package for 'omics feature selection and multiple data integration*, PLOS Computational Biology 13(11), e1005752, https://doi.org/10.1371/journal.pcbi.1005752; Python `ikpls` 6.3.0, Engstrøm, Dreier, Jespersen & Pedersen (2024), *IKPLS: Improved Kernel Partial Least Squares and Fast Cross-Validation Algorithms for Python with CPU and GPU Implementations Using NumPy and JAX*, Journal of Open Source Software 9(99), 6533, https://doi.org/10.21105/joss.06533; scikit-learn 1.9.1 `PLSRegression`, Pedregosa et al. (2011), *Scikit-learn: Machine Learning in Python*, Journal of Machine Learning Research 12, 2825–2830, https://jmlr.org/papers/v12/pedregosa11a.html.
+
+**Provenance:** https://doi.org/10.1016/S0169-7439(01)00155-1; https://doi.org/10.1016/0003-2670(86)80028-9; https://doi.org/10.1016/0169-7439(93)85002-X; https://doi.org/10.1002/cem.1180070104; https://doi.org/10.1002/cem.1180080204; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model.cpp
 
 ### [`models_regularized_ridge`](models_regularized_ridge.md) — Ridge regression
 
@@ -802,15 +834,19 @@ Hoerl, A. E. & Kennard, R. W. (1970). *Ridge Regression: Biased Estimation for N
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/ridge.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/estimators/regression/regularized.py
 
-### [`n_pls`](n_pls.md) — N-way PLS (Trilinear PLS, Bro 1996)
+### [`n_pls`](n_pls.md) — N-way PLS (trilinear PLS, Bro 1996)
 
-Bro, R. (1996). *Multiway calibration. Multilinear PLS*. Journal of Chemometrics 10(1), 47–61. Verified primary link: [https://doi.org/10.1002/(SICI)1099-128X(199601)10:1%3C47::AID-CEM400%3E3.0.CO;2-C](https://doi.org/10.1002/(SICI)1099-128X(199601)10:1%3C47::AID-CEM400%3E3.0.CO;2-C).
+Bro, R. (1996). *Multiway calibration. Multilinear PLS*. Journal of Chemometrics 10(1), 47--61. DOI [10.1002/(SICI)1099-128X(199601)10:1%3C47::AID-CEM400%3E3.0.CO;2-C](https://doi.org/10.1002/(SICI)1099-128X(199601)10:1%3C47::AID-CEM400%3E3.0.CO;2-C). The paper presents N-way PLS with the emphasis on the three-way (tri-PLS) version and states that its algorithm consists of solving eigenvalue problems.
+
+Reference code: Andersson, C. A. & Bro, R. (2000). *The N-way Toolbox for MATLAB*. Chemometrics and Intelligent Laboratory Systems 52(1), 1--4. DOI [10.1016/S0169-7439(00)00071-X](https://doi.org/10.1016/S0169-7439(00)00071-X). The toolbox function `npls` is the authors' implementation of the algorithm. Version 3.5 is distributed under the GNU General Public License, version 2 or later (copyright 1995--2006 Rasmus Bro and Claus Andersson, header of `npls.m`).
+
+Comparison package: Kossaifi, J., Panagakis, Y., Anandkumar, A. & Pantic, M. (2019). *TensorLy: tensor learning in Python*. Journal of Machine Learning Research 20(26), 1--6, <https://jmlr.org/papers/v20/18-277.html>. The article records were checked against Crossref and the JMLR page.
 
 **Provenance:** Current implementation: [cpp/src/core/tensor_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/tensor_pls.cpp).
 
 ### [`o2pls`](o2pls.md) — O2-PLS (two-way orthogonal)
 
-Trygg, J. & Wold, S. (2003). *O2-PLS, a two-block (X–Y) latent variable regression method with an integral OSC filter*. Journal of Chemometrics 17(1), 53–64. Verified primary link: [https://doi.org/10.1002/cem.775](https://doi.org/10.1002/cem.775).
+Trygg, J. & Wold, S. (2003). *O2-PLS, a two-block (X–Y) latent variable regression (LVR) method with an integral OSC filter*. Journal of Chemometrics 17(1), 53–64. DOI [10.1002/cem.775](https://doi.org/10.1002/cem.775). Implemented formulation and reference package: Bouhaddani, S. el, Uh, H.-W., Jongbloed, G., Hayward, C., Klarić, L., Kiełbasa, S. M. & Houwing-Duistermaat, J. (2018). *Integrating omics datasets with the OmicsPLS package*. BMC Bioinformatics 19, 371. DOI [10.1186/s12859-018-2371-3](https://doi.org/10.1186/s12859-018-2371-3). Both records were checked against the Crossref entry of their DOI.
 
 **Provenance:** Current implementation: [cpp/src/core/multiblock_extensions.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/multiblock_extensions.cpp).
 
@@ -834,7 +870,7 @@ Trygg, J. & Wold, S. (2002). *Orthogonal projections to latent structures (O-PLS
 
 ### [`pcr`](pcr.md) — Principal Components Regression
 
-Massy, W. F. (1965). *Principal components regression in exploratory statistical research*. Journal of the American Statistical Association 60(309), 234--256. DOI [10.1080/01621459.1965.10480787](https://doi.org/10.1080/01621459.1965.10480787).
+Massy, W. F. (1965). *Principal Components Regression in Exploratory Statistical Research*. Journal of the American Statistical Association 60(309), 234–256. DOI [10.1080/01621459.1965.10480787](https://doi.org/10.1080/01621459.1965.10480787). Reference package: Mevik, B.-H. & Wehrens, R. (2007). *The pls Package: Principal Component and Partial Least Squares Regression in R*. Journal of Statistical Software 18(2). DOI [10.18637/jss.v018.i02](https://doi.org/10.18637/jss.v018.i02). Both records were checked against the Crossref entry of their DOI.
 
 **Provenance:** Current implementation: [cpp/src/core/model.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model.cpp).
 
@@ -853,6 +889,10 @@ de Jong, S. (1993). *SIMPLS: an alternative approach to partial least squares re
 ### [`pls_cox`](pls_cox.md) — Deviance-residual PLS-Cox regression
 
 Bastien, P. (2008). *Deviance residuals based PLS regression for censored data in high dimensional setting*. Chemometrics and Intelligent Laboratory Systems 91(1), 78--86. DOI [10.1016/j.chemolab.2007.09.009](https://doi.org/10.1016/j.chemolab.2007.09.009).
+
+Reference package: Bastien, P., Bertrand, F., Meyer, N. & Maumy-Bertrand, M. (2015). *Deviance residuals-based sparse PLS and sparse kernel PLS regression for censored data*. Bioinformatics 31(3), 397--404. DOI [10.1093/bioinformatics/btu660](https://doi.org/10.1093/bioinformatics/btu660). The documentation of `plsRcox::coxplsDR` cites it for the deviance-residual route. R package `plsRcox` 1.8.2: Bertrand, F. & Maumy-Bertrand, M. (2026). *Partial Least Squares Regression for Cox Models and Related Techniques*. DOI [10.32614/CRAN.package.plsRcox](https://doi.org/10.32614/CRAN.package.plsRcox).
+
+Cox model and Breslow ties: Cox, D. R. (1972). *Regression models and life-tables*. Journal of the Royal Statistical Society: Series B 34(2), 187--202. DOI [10.1111/j.2517-6161.1972.tb00899.x](https://doi.org/10.1111/j.2517-6161.1972.tb00899.x). Breslow, N. (1974). *Covariance analysis of censored survival data*. Biometrics 30(1), 89--99. DOI [10.2307/2529620](https://doi.org/10.2307/2529620). The article records were checked against Crossref (the abstract of Bastien 2008 could not be retrieved); the package citation is the output of R `citation("plsRcox")`.
 
 **Provenance:** Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
@@ -892,9 +932,11 @@ Bastien, P., Esposito Vinzi, V. & Tenenhaus, M. (2005). *PLS generalised linear 
 
 **Provenance:** Current implementation: [cpp/src/core/pls_logistic.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/pls_logistic.cpp).
 
-### [`pls_monitoring`](pls_monitoring.md) — PLS monitoring (T² + Q with control limits)
+### [`pls_monitoring`](pls_monitoring.md) — PLS monitoring (Hotelling T² and Q with empirical limits)
 
-Kourti, T. & MacGregor, J. F. (1996). *Multivariate SPC methods for process and product monitoring and control*. Journal of Quality Technology 28(4), 409–428. Verified primary link: [https://doi.org/10.1080/00224065.1996.11979699](https://doi.org/10.1080/00224065.1996.11979699).
+Kourti, T. & MacGregor, J. F. (1996). *Multivariate SPC methods for process and product monitoring*. Journal of Quality Technology 28(4), 409--428. DOI [10.1080/00224065.1996.11979699](https://doi.org/10.1080/00224065.1996.11979699). The paper covers $T^2$ control charts and monitoring based on principal component analysis and partial least squares. The control limits implemented here are empirical quantiles of the reference statistics, not limits derived from a distributional approximation.
+
+Reference package: Kucheryavskiy, S. (2020). *mdatools -- R package for chemometrics*. Chemometrics and Intelligent Laboratory Systems 198, 103937. DOI [10.1016/j.chemolab.2020.103937](https://doi.org/10.1016/j.chemolab.2020.103937). The article records were checked against Crossref; the package citation is the output of R `citation("mdatools")` (version 0.15.0).
 
 **Provenance:** Current implementation: [cpp/src/core/pls_monitoring.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/pls_monitoring.cpp).
 
@@ -924,15 +966,15 @@ No single canonical paper: total-area normalization is a direct normalization ru
 
 ### [`pp_arpls`](pp_arpls.md) — Asymmetrically reweighted penalized least squares (arPLS)
 
-Baek, Park, Ahn & Choo (2015), *Baseline correction using asymmetrically reweighted penalized least squares smoothing*, The Analyst 140(1), 250–257, https://doi.org/10.1039/C4AN01061B.
+Baek et al. (2015), *Baseline correction using asymmetrically reweighted penalized least squares smoothing*, Analyst 140, 250–257, https://doi.org/10.1039/C4AN01061B.
 
-**Provenance:** https://doi.org/10.1039/C4AN01061B; https://pypi.org/project/pybaselines/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/arpls.c
+**Provenance:** https://doi.org/10.1039/C4AN01061B; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/arpls.c
 
 ### [`pp_asls`](pp_asls.md) — Asymmetric least-squares baseline correction (AsLS)
 
-Eilers & Boelens (2005), *Baseline correction with asymmetric least squares smoothing*, technical report, Leiden University Medical Centre (no DOI). It builds on the Whittaker smoother of Eilers (2003), *A Perfect Smoother*, Analytical Chemistry 75(14), 3631–3636, https://doi.org/10.1021/ac034173t.
+Eilers & Boelens (2005), *Baseline correction with asymmetric least squares smoothing*, Leiden University Medical Centre technical report; algorithmic source also summarized at https://doi.org/10.1039/C4AN01061B.
 
-**Provenance:** https://doi.org/10.1021/ac034173t; https://pypi.org/project/pybaselines/; https://CRAN.R-project.org/package=baseline; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/asls.c
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/asls.c; https://doi.org/10.1039/C4AN01061B
 
 ### [`pp_baseline`](pp_baseline.md) — Training-set column mean centering
 
@@ -948,9 +990,9 @@ Ning, Selesnick & Duval (2014), *Chromatogram baseline estimation and denoising 
 
 ### [`pp_cow_align`](pp_cow_align.md) — Correlation optimized warping (COW)
 
-Nielsen, Carstensen & Smedsgaard (1998), *Aligning of single and multiple wavelength chromatographic profiles for chemometric data analysis using correlation optimised warping*, Journal of Chromatography A 805(1–2), 17–35, https://doi.org/10.1016/S0021-9673(98)00021-1. Tomasi, van den Berg & Andersson (2004), *Correlation optimized warping and dynamic time warping as preprocessing methods for chromatographic data*, Journal of Chemometrics 18(5), 231–241, https://doi.org/10.1002/cem.859, describe the MATLAB implementation used as the published reference.
+Nielsen et al. (1998), *Alignment of single and multiple wavelength chromatographic profiles for chemometric data analysis using correlation optimised warping*, Journal of Chemometrics 12, 521–538, https://doi.org/10.1002/(SICI)1099-128X(199811/12)12:6%3C521::AID-CEM515%3E3.0.CO;2-Z.
 
-**Provenance:** https://doi.org/10.1016/S0021-9673(98)00021-1; https://doi.org/10.1002/cem.859; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
+**Provenance:** https://doi.org/10.1002/(SICI)1099-128X(199811/12)12:6%3C521::AID-CEM515%3E3.0.CO;2-Z; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
 ### [`pp_crop`](pp_crop.md) — Wavelength-column cropping
 
@@ -966,9 +1008,9 @@ No unique canonical paper: this is repeated forward finite differencing. For the
 
 ### [`pp_detrend`](pp_detrend.md) — Polynomial spectral detrending
 
-Barnes, Dhanoa & Lister (1989), *Standard Normal Variate Transformation and De-Trending of Near-Infrared Diffuse Reflectance Spectra*, Applied Spectroscopy 43(5), 772–777, https://doi.org/10.1366/0003702894202201.
+Barnes, Dhanoa & Lister (1989), *Standard Normal Variate Transformation and De-trending of Near-Infrared Diffuse Reflectance Spectra*, Applied Spectroscopy 43, 772–777, https://doi.org/10.1366/0003702894202201.
 
-**Provenance:** https://doi.org/10.1366/0003702894202201; https://pypi.org/project/pybaselines/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/detrend.c
+**Provenance:** https://doi.org/10.1366/0003702894202201; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/detrend.c
 
 ### [`pp_direct_standardization`](pp_direct_standardization.md) — Direct standardization (DS)
 
@@ -978,9 +1020,9 @@ Wang, Y., Veltkamp, D. J. & Kowalski, B. R. (1991), *Multivariate instrument sta
 
 ### [`pp_dtw_align`](pp_dtw_align.md) — Dynamic time warping spectral alignment
 
-Sakoe & Chiba (1978), *Dynamic programming algorithm optimization for spoken word recognition*, IEEE Transactions on Acoustics, Speech, and Signal Processing 26(1), 43–49, https://doi.org/10.1109/TASSP.1978.1163055. The R implementation used as reference is described in Giorgino (2009), *Computing and Visualizing Dynamic Time Warping Alignments in R: The dtw Package*, Journal of Statistical Software 31(7), https://doi.org/10.18637/jss.v031.i07.
+Sakoe & Chiba (1978), *Dynamic programming algorithm optimization for spoken word recognition*, IEEE TASSP 26, 43–49, https://doi.org/10.1109/TASSP.1978.1163055.
 
-**Provenance:** https://doi.org/10.1109/TASSP.1978.1163055; https://doi.org/10.18637/jss.v031.i07; https://CRAN.R-project.org/package=dtw; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
+**Provenance:** https://doi.org/10.1109/TASSP.1978.1163055; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
 ### [`pp_emsc`](pp_emsc.md) — Extended multiplicative scatter correction (EMSC)
 
@@ -990,9 +1032,9 @@ Martens, H. & Stark, E. (1991), *Extended multiplicative signal correction and s
 
 ### [`pp_epo`](pp_epo.md) — External parameter orthogonalization (EPO)
 
-Roger, Chauchard & Bellon-Maurel (2003), *EPO–PLS external parameter orthogonalisation of PLS application to temperature-independent measurement of sugar content of intact fruits*, Chemometrics and Intelligent Laboratory Systems 66(2), 191–204, https://doi.org/10.1016/S0169-7439(03)00051-0.
+Roger, Chauchard & Bellon-Maurel (2003), *EPO-PLS external parameter orthogonalisation of PLS application to temperature-independent measurement of sugar content of intact fruits*, Chemometrics and Intelligent Laboratory Systems 66, 191–204, https://doi.org/10.1016/S0169-7439(03)00051-0.
 
-**Provenance:** https://doi.org/10.1016/S0169-7439(03)00051-0; https://CRAN.R-project.org/package=rchemo; https://pypi.org/project/pycaltransfer/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/orthogonalization/epo.c
+**Provenance:** https://doi.org/10.1016/S0169-7439(03)00051-0; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/orthogonalization/epo.c
 
 ### [`pp_fck_static`](pp_fck_static.md) — Static fractional convolutional-kernel bank
 
@@ -1044,9 +1086,9 @@ Haar (1910), *Zur Theorie der orthogonalen Funktionensysteme*, Mathematische Ann
 
 ### [`pp_iasls`](pp_iasls.md) — Improved asymmetric least-squares baseline correction (IAsLS)
 
-He, Zhang, Liu, Huang, He, Xie, Wu & Du (2014), *Baseline correction for Raman spectra using an improved asymmetric least squares method*, Analytical Methods 6(12), 4402–4407, https://doi.org/10.1039/C4AY00068D.
+He et al. (2014), *Baseline correction for Raman spectra using an improved asymmetric least squares method*, Analytical Methods 6, 4402–4407, https://doi.org/10.1039/C4AY00068D.
 
-**Provenance:** https://doi.org/10.1039/C4AY00068D; https://pypi.org/project/pybaselines/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/iasls.c
+**Provenance:** https://doi.org/10.1039/C4AY00068D; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/iasls.c
 
 ### [`pp_icoshift_align`](pp_icoshift_align.md) — Interval correlation optimized shifting (icoshift)
 
@@ -1056,9 +1098,9 @@ Savorani, F., Tomasi, G. & Engelsen, S. B. (2010), *icoshift: A versatile tool f
 
 ### [`pp_imodpoly`](pp_imodpoly.md) — Improved modified-polynomial baseline correction (IModPoly)
 
-Zhao, Lui, McLean & Zeng (2007), *Automated Autofluorescence Background Subtraction Algorithm for Biomedical Raman Spectroscopy*, Applied Spectroscopy 61(11), 1225–1232, https://doi.org/10.1366/000370207782597003. It extends the modified polynomial fit of Lieber & Mahadevan-Jansen (2003) (see ModPoly); the improved iterative polynomial fitting with an automatic threshold of Gan, Ruan & Mo (2006), *Baseline correction by improved iterative polynomial fitting with automatic threshold*, Chemometrics and Intelligent Laboratory Systems 82(1–2), 59–65, https://doi.org/10.1016/j.chemolab.2005.08.009, is the related method.
+Gan, Ruan & Mo (2006), *Baseline correction by improved iterative polynomial fitting with automatic threshold*, Chemometrics and Intelligent Laboratory Systems 82, 59–65, https://doi.org/10.1016/j.chemolab.2005.08.009.
 
-**Provenance:** https://doi.org/10.1366/000370207782597003; https://doi.org/10.1016/j.chemolab.2005.08.009; https://pypi.org/project/pybaselines/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/imodpoly.c
+**Provenance:** https://doi.org/10.1016/j.chemolab.2005.08.009; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/imodpoly.c
 
 ### [`pp_kbins_disc`](pp_kbins_disc.md) — Per-feature integer k-bin discretization
 
@@ -1098,15 +1140,15 @@ No single canonical paper defines this sliding-window variant. It locally applie
 
 ### [`pp_modpoly`](pp_modpoly.md) — Modified-polynomial baseline correction (ModPoly)
 
-Lieber & Mahadevan-Jansen (2003), *Automated Method for Subtraction of Fluorescence from Biological Raman Spectra*, Applied Spectroscopy 57(11), 1363–1367, https://doi.org/10.1366/000370203322554518. The previous-spectrum clipping rule implemented here is attributed by the pybaselines documentation to Gan, Ruan & Mo (2006), *Baseline correction by improved iterative polynomial fitting with automatic threshold*, Chemometrics and Intelligent Laboratory Systems 82(1–2), 59–65, https://doi.org/10.1016/j.chemolab.2005.08.009.
+Lieber & Mahadevan-Jansen (2003), *Automated method for subtraction of fluorescence from biological Raman spectra*, Applied Spectroscopy 57, 1363–1367, https://doi.org/10.1366/000370203322554518.
 
-**Provenance:** https://doi.org/10.1366/000370203322554518; https://doi.org/10.1016/j.chemolab.2005.08.009; https://doi.org/10.1039/b821856k; https://pypi.org/project/pybaselines/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/modpoly.c
+**Provenance:** https://doi.org/10.1366/000370203322554518; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/modpoly.c
 
 ### [`pp_msc`](pp_msc.md) — Multiplicative scatter correction (MSC)
 
-Geladi, MacDougall & Martens (1985), *Linearization and Scatter-Correction for Near-Infrared Reflectance Spectra of Meat*, Applied Spectroscopy 39(3), 491–500, https://doi.org/10.1366/0003702854248656.
+Geladi, MacDougall & Martens (1985), *Linearization and Scatter-Correction for Near-Infrared Reflectance Spectra of Meat*, Applied Spectroscopy 39, 491–500, https://doi.org/10.1366/0003702854248656.
 
-**Provenance:** https://doi.org/10.1366/0003702854248656; https://CRAN.R-project.org/package=prospectr; https://CRAN.R-project.org/package=pls; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/msc.c
+**Provenance:** https://doi.org/10.1366/0003702854248656; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/msc.c
 
 ### [`pp_normalize`](pp_normalize.md) — Column-wise normalization
 
@@ -1120,11 +1162,11 @@ Norris & Williams (1984), *Optimization of mathematical treatments of raw near-i
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/derivatives/norris_williams.c; https://www.cerealsgrains.org/publications/cc/backissues/1984/Documents/61_158.pdf
 
-### [`pp_osc`](pp_osc.md) — Orthogonal signal correction (O-PLS orthogonal filter)
+### [`pp_osc`](pp_osc.md) — Orthogonal signal correction (OSC)
 
-Trygg & Wold (2002), *Orthogonal projections to latent structures (O-PLS)*, Journal of Chemometrics 16(3), 119–128, https://doi.org/10.1002/cem.695. The earlier orthogonal signal correction of Wold, Antti, Lindgren & Öhman (1998), *Orthogonal signal correction of near-infrared spectra*, Chemometrics and Intelligent Laboratory Systems 44(1–2), 175–185, https://doi.org/10.1016/S0169-7439(98)00109-9, is the historical method; it is not the algorithm implemented here.
+Wold et al. (1998), *Orthogonal signal correction of near-infrared spectra*, Chemometrics and Intelligent Laboratory Systems 44, 175–185, https://doi.org/10.1016/S0169-7439(98)00109-9.
 
-**Provenance:** https://doi.org/10.1002/cem.695; https://doi.org/10.1016/S0169-7439(98)00109-9; https://github.com/BiRG/pyopls; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/orthogonalization/osc.c
+**Provenance:** https://doi.org/10.1016/S0169-7439(98)00109-9; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/orthogonalization/osc.c
 
 ### [`pp_pct_to_frac`](pp_pct_to_frac.md) — Percent-to-fraction signal conversion
 
@@ -1134,9 +1176,9 @@ No canonical paper: this is exactly the unit conversion $x=x_{\%}/100$.
 
 ### [`pp_piecewise_direct_standardization`](pp_piecewise_direct_standardization.md) — Piecewise direct standardization (PDS)
 
-Bouveresse & Massart (1996), *Improvement of the piecewise direct standardisation procedure for the transfer of NIR spectra for multivariate calibration*, Chemometrics and Intelligent Laboratory Systems 32(2), 201–213, https://doi.org/10.1016/0169-7439(95)00074-7. The direct standardization it extends is Wang, Veltkamp & Kowalski (1991), *Multivariate instrument standardization*, Analytical Chemistry 63(23), 2750–2756, https://doi.org/10.1021/ac00023a016; the piecewise variant applied to NIR spectrometers is described in Wang & Kowalski (1992), *Calibration Transfer and Measurement Stability of Near-Infrared Spectrometers*, Applied Spectroscopy 46(5), 764–771, https://doi.org/10.1366/0003702924124808.
+Bouveresse & Massart (1996), *Improvement of the piecewise direct standardization procedure for the transfer of NIR spectra for multivariate calibration*, Chemometrics and Intelligent Laboratory Systems 32, 201–213, https://doi.org/10.1016/0169-7439(95)00074-7.
 
-**Provenance:** https://doi.org/10.1016/0169-7439(95)00074-7; https://pypi.org/project/pycaltransfer/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
+**Provenance:** https://doi.org/10.1016/0169-7439(95)00074-7; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
 ### [`pp_piecewise_msc`](pp_piecewise_msc.md) — Piecewise multiplicative scatter correction
 
@@ -1182,9 +1224,9 @@ No single canonical paper defines this implementation. It robustifies direct sta
 
 ### [`pp_rolling_ball`](pp_rolling_ball.md) — Rolling-ball morphological baseline correction
 
-Kneen & Annegarn (1996), *Algorithm for fitting XRF, SEM and PIXE X-ray spectra backgrounds*, Nuclear Instruments and Methods in Physics Research B 109–110, 209–213, https://doi.org/10.1016/0168-583X(95)00908-6.
+Kneen & Annegarn (1996), *Algorithm for fitting XRF, SEM and PIXE X-ray spectra backgrounds*, Nuclear Instruments and Methods in Physics Research B 109, 209–213, https://doi.org/10.1016/0168-583X(95)00908-6.
 
-**Provenance:** https://doi.org/10.1016/0168-583X(95)00908-6; https://pypi.org/project/pybaselines/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/rolling_ball.c
+**Provenance:** https://doi.org/10.1016/0168-583X(95)00908-6; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/rolling_ball.c
 
 ### [`pp_saps`](pp_saps.md) — Score-augmented projection standardization (SAPS)
 
@@ -1218,21 +1260,21 @@ No single canonical paper defines this two-parameter post-calibration operation.
 
 ### [`pp_snip`](pp_snip.md) — Statistics-sensitive nonlinear iterative peak clipping (SNIP)
 
-Ryan, Clayton, Griffin, Sie & Cousens (1988), *SNIP, a statistics-sensitive background treatment for the quantitative analysis of PIXE spectra in geoscience applications*, Nuclear Instruments and Methods in Physics Research B 34(3), 396–402, https://doi.org/10.1016/0168-583X(88)90063-8.
+Ryan et al. (1988), *SNIP, a statistics-sensitive background treatment for the quantitative analysis of PIXE spectra in geoscience applications*, Nuclear Instruments and Methods B 34, 396–402, https://doi.org/10.1016/0168-583X(88)90063-8.
 
-**Provenance:** https://doi.org/10.1016/0168-583X(88)90063-8; https://pypi.org/project/pybaselines/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/snip.c
+**Provenance:** https://doi.org/10.1016/0168-583X(88)90063-8; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/snip.c
 
 ### [`pp_snv`](pp_snv.md) — Standard normal variate (SNV)
 
-Barnes, Dhanoa & Lister (1989), *Standard Normal Variate Transformation and De-Trending of Near-Infrared Diffuse Reflectance Spectra*, Applied Spectroscopy 43(5), 772–777, https://doi.org/10.1366/0003702894202201.
+Barnes, Dhanoa & Lister (1989), *Standard Normal Variate Transformation and De-trending of Near-Infrared Diffuse Reflectance Spectra*, Applied Spectroscopy 43, 772–777, https://doi.org/10.1366/0003702894202201.
 
-**Provenance:** https://doi.org/10.1366/0003702894202201; https://CRAN.R-project.org/package=prospectr; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/snv.c
+**Provenance:** https://doi.org/10.1366/0003702894202201; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/snv.c
 
 ### [`pp_to_absorbance`](pp_to_absorbance.md) — Reflectance/transmittance-to-absorbance conversion
 
-Beer (1852), *Bestimmung der Absorption des rothen Lichts in farbigen Flüssigkeiten*, Annalen der Physik 162(5), 78–88, https://doi.org/10.1002/andp.18521620505.
+Beer (1852), *Bestimmung der Absorption des rothen Lichts in farbigen Flüssigkeiten*, Annalen der Physik 162, 78–88, https://doi.org/10.1002/andp.18521620505.
 
-**Provenance:** https://doi.org/10.1002/andp.18521620505; https://pypi.org/project/astropy/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/signal_conversion/to_absorbance.c
+**Provenance:** https://doi.org/10.1002/andp.18521620505; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/signal_conversion/to_absorbance.c
 
 ### [`pp_vsn`](pp_vsn.md) — Variable-sorting normalization (VSN-style weighted SNV)
 
@@ -1380,9 +1422,9 @@ Serneels, S., Croux, C., Filzmoser, P. & Van Espen, P. J. (2005). *Partial robus
 
 ### [`rosa`](rosa.md) — ROSA (Response-Oriented Sequential Alternation)
 
-Liland, K. H., Næs, T. & Indahl, U. G. (2016). *ROSA---a fast extension of partial least squares regression for multiblock data analysis*. Journal of Chemometrics 30(11), 651--662. DOI [10.1002/cem.2824](https://doi.org/10.1002/cem.2824).
+Liland, K. H., Næs, T. & Indahl, U. G. (2016). *ROSA—a fast extension of partial least squares regression for multiblock data analysis*. Journal of Chemometrics 30(11), 651–662. DOI [10.1002/cem.2824](https://doi.org/10.1002/cem.2824). Reference package: Liland, K. H. (2025). *multiblock: Multiblock Data Fusion in Statistics and Machine Learning*. R package version 0.8.10, <https://CRAN.R-project.org/package=multiblock>. The article record was checked against Crossref; the package citation is the output of R `citation("multiblock")`.
 
-**Provenance:** Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
+**Provenance:** Current implementation: [cpp/src/core/multiblock_extensions.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/multiblock_extensions.cpp).
 
 ### [`scars_select`](scars_select.md) — SCARS — Stability-CARS
 
@@ -1404,9 +1446,9 @@ Nørgaard, L., Saudland, A., Wagner, J., Nielsen, J. P., Munck, L. & Engelsen, S
 
 ### [`so_pls`](so_pls.md) — Sequential and Orthogonalised PLS (SO-PLS)
 
-Næs, T., Tomic, O., Mevik, B.-H. & Martens, H. (2011). *Path modelling by sequential PLS regression*. Journal of Chemometrics 25(1), 28–40. Verified primary link: [https://doi.org/10.1002/cem.1357](https://doi.org/10.1002/cem.1357).
+Næs, T., Tomic, O., Mevik, B.-H. & Martens, H. (2011). *Path modelling by sequential PLS regression*. Journal of Chemometrics 25(1), 28–40. DOI [10.1002/cem.1357](https://doi.org/10.1002/cem.1357). Reference package: Liland, K. H. (2025). *multiblock: Multiblock Data Fusion in Statistics and Machine Learning*. R package version 0.8.10, <https://CRAN.R-project.org/package=multiblock>. The article record was checked against Crossref (online 2010-12-29, issue 25(1) of January 2011); the package citation is the output of R `citation("multiblock")`.
 
-**Provenance:** Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
+**Provenance:** Current implementation: [cpp/src/core/multiblock_extensions.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/multiblock_extensions.cpp).
 
 ### [`spa_select`](spa_select.md) — SPA — Successive Projections Algorithm
 
@@ -1414,11 +1456,17 @@ Araújo, M. C. U., Saldanha, T. C. B., Galvão, R. K. H., Yoneyama, T., Chame, H
 
 **Provenance:** Current implementation: [cpp/src/core/spa_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/spa_selection.cpp).
 
-### [`sparse_pls_da`](sparse_pls_da.md) — Sparse PLS-DA (Lê Cao 2008)
+### [`sparse_pls_da`](sparse_pls_da.md) — Sparse PLS-DA (Chun and Keleş sparse PLS on dummy-coded classes)
 
-Lê Cao, K.-A., Rossouw, D., Robert-Granié, C. & Besse, P. (2008). *A sparse PLS for variable selection when integrating omics data*. Statistical Applications in Genetics and Molecular Biology 7(1). Verified primary link: [https://doi.org/10.2202/1544-6115.1390](https://doi.org/10.2202/1544-6115.1390).
+Chun, H. & Keleş, S. (2010). *Sparse partial least squares regression for simultaneous dimension reduction and variable selection*. Journal of the Royal Statistical Society: Series B 72(1), 3--25. DOI [10.1111/j.1467-9868.2009.00723.x](https://doi.org/10.1111/j.1467-9868.2009.00723.x).
 
-**Provenance:** Current implementation: [cpp/src/c_api/c_api_method_result.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_method_result.cpp).
+PLS used for discrimination: Barker, M. & Rayens, W. (2003). *Partial least squares for discrimination*. Journal of Chemometrics 17(3), 166--173. DOI [10.1002/cem.785](https://doi.org/10.1002/cem.785). The paper relates PLS to canonical correlation analysis and linear discriminant analysis to explain why PLS locates group structure.
+
+Related sparse PLS formulations, not implemented here: Lê Cao, K.-A., Rossouw, D., Robert-Granié, C. & Besse, P. (2008). *A sparse PLS for variable selection when integrating omics data*. Statistical Applications in Genetics and Molecular Biology 7(1). DOI [10.2202/1544-6115.1390](https://doi.org/10.2202/1544-6115.1390); its sparsity is a Lasso penalization of the PLS loading vectors in the singular value decomposition. Lê Cao, K.-A., Boitard, S. & Besse, P. (2011). *Sparse PLS discriminant analysis: biologically relevant feature selection and graphical displays for multiclass problems*. BMC Bioinformatics 12, 253. DOI [10.1186/1471-2105-12-253](https://doi.org/10.1186/1471-2105-12-253).
+
+Reference package: Chung, D., Chun, H. & Keleş, S. (2025). *spls: sparse partial least squares (SPLS) regression and classification*. R package version 2.3-2, <https://CRAN.R-project.org/package=spls>. The article records were checked against Crossref (the abstracts of Barker and Rayens and of both Lê Cao papers were read); the package citation is the output of R `citation("spls")`.
+
+**Provenance:** Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
 ### [`sparse_simpls`](sparse_simpls.md) — Sparse SIMPLS (Chun & Keleş 2010)
 

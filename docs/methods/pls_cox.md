@@ -6,7 +6,7 @@ _Group_: **Classification & GLM** · _Registry tolerance_: `1e-06`
 
 PLS-Cox (§5) — Cox PH on PLS scores
 
-> **Registry note** — Strict parity uses R pls and survival with Breslow ties. Strictly separated risk sets require a typed refusal.
+> **Registry note** — The independent reference is R `plsRcox::coxplsDR` 1.8.2 (deviance-residual PLS-Cox, Breslow ties). Strictly separated risk sets return `N4M_ERR_CONVERGENCE_FAILED`.
 
 ### Parameters
 
@@ -21,9 +21,13 @@ PLS-Cox (§5) — Cox PH on PLS scores
 
 Bastien, P. (2008). *Deviance residuals based PLS regression for censored data in high dimensional setting*. Chemometrics and Intelligent Laboratory Systems 91(1), 78--86. DOI [10.1016/j.chemolab.2007.09.009](https://doi.org/10.1016/j.chemolab.2007.09.009).
 
+Reference package: Bastien, P., Bertrand, F., Meyer, N. & Maumy-Bertrand, M. (2015). *Deviance residuals-based sparse PLS and sparse kernel PLS regression for censored data*. Bioinformatics 31(3), 397--404. DOI [10.1093/bioinformatics/btu660](https://doi.org/10.1093/bioinformatics/btu660). The documentation of `plsRcox::coxplsDR` cites it for the deviance-residual route. R package `plsRcox` 1.8.2: Bertrand, F. & Maumy-Bertrand, M. (2026). *Partial Least Squares Regression for Cox Models and Related Techniques*. DOI [10.32614/CRAN.package.plsRcox](https://doi.org/10.32614/CRAN.package.plsRcox).
+
+Cox model and Breslow ties: Cox, D. R. (1972). *Regression models and life-tables*. Journal of the Royal Statistical Society: Series B 34(2), 187--202. DOI [10.1111/j.2517-6161.1972.tb00899.x](https://doi.org/10.1111/j.2517-6161.1972.tb00899.x). Breslow, N. (1974). *Covariance analysis of censored survival data*. Biometrics 30(1), 89--99. DOI [10.2307/2529620](https://doi.org/10.2307/2529620). The article records were checked against Crossref (the abstract of Bastien 2008 could not be retrieved); the package citation is the output of R `citation("plsRcox")`.
+
 ### Mathematical principle
 
-The deviance residuals $d_i$ of the null Cox model (Breslow cumulative hazard $\hat H_0$, martingale residual $m_i=\delta_i-\hat H_0(t_i)$) summarize the censored response. PLS components $\mathbf T=\mathbf X_s\mathbf W(\mathbf P^\top\mathbf W)^{-1}$ are extracted from the standardized predictors against $d$, and a Cox model $\lambda(t\mid\mathbf t)=\lambda_0(t)\exp(\mathbf t^\top\boldsymbol\beta)$ is fitted on the scores. The risk score of a new row is its linear predictor.
+Let $t_i$ be the follow-up times and $\delta_i$ the event indicators. The null Cox model (no covariate) has the Breslow cumulative hazard $\hat H_0(t_i)=\sum_{s\le t_i}d_s/n_s$ ($d_s$ events and $n_s$ rows at risk at each distinct time $s$), the martingale residual $m_i=\delta_i-\hat H_0(t_i)$ and the deviance residual $d_i=\operatorname{sign}(m_i)\sqrt{-2\,[m_i+\delta_i\log(\delta_i-m_i)]}$. These residuals summarize the censored response. After centring, NIPALS PLS1 extracts $k$ components $\mathbf T=\mathbf X_s\mathbf W(\mathbf P^\top\mathbf W)^{-1}$ from the standardized predictors $\mathbf X_s$ against the deviance residuals. A Cox model $\lambda(t\mid\mathbf t)=\lambda_0(t)\exp(\mathbf t^\top\boldsymbol\beta)$ is fitted on the scores by maximizing the Breslow partial likelihood. The risk score of a new row is the linear predictor $(\mathbf x-\bar{\mathbf x})^\top\mathbf b$, with $\mathbf b$ the input-scale coefficients $\mathbf W(\mathbf P^\top\mathbf W)^{-1}\boldsymbol\beta$ divided by the column standard deviations.
 
 ### Appropriate uses
 
@@ -31,11 +35,13 @@ Risk scores for right-censored survival times from high-dimensional spectra, whe
 
 ### Limits and validation
 
-Predictions are linear risk scores. Ties use the Breslow risk sets. When an event direction strictly orders every nontrivial risk set, the unpenalized likelihood has no finite optimum and the fit returns N4M_ERR_CONVERGENCE_FAILED.
+Predictions are linear risk scores, not survival times, and only right-censored data are handled (Y has the time and the event indicator; no weights, strata or time-dependent covariates). Ties use the Breslow risk sets. When an event direction strictly orders every nontrivial risk set, the unpenalized likelihood has no finite optimum and the fit returns `N4M_ERR_CONVERGENCE_FAILED`. The Newton-Raphson iteration is undamped. The number of components, chosen inside the training folds, is capped at $\min(n-1,p)$.
+
+Reference implementations and parity. Primary reference: R `plsRcox::coxplsDR` 1.8.2 (Bertrand and Maumy-Bertrand; established package) with `survival` 3.8.3 and `mixOmics` 6.26.0 on R 4.3.3. It fits PLS to the deviance residuals of the null Cox model and then a Cox model on the components, the method documented here; the package function `plsRcox::plsRcox` is a different partial-Cox method and is not used. The adapter sets Breslow ties, `scaleY = FALSE` and the `coxph` tolerances `eps = 1e-12`, `iter.max = 200`. Status within the budget $|a-b|\le10^{-12}+10^{-10}|b|$: 6 cells (70 rows, 16 columns, continuous and tied event times, 1 to 3 components) agree on the calibration and held-out linear predictors to 2.3e-12 absolute and 2.5e-10 relative. Secondary reference: `survival::coxph` (Breslow) on the scores of `pls::oscorespls.fit` applied to the null-model deviance residuals (`survival` 3.8.3, `pls` 2.8.5), the earlier registry reference, status equivalent; the anchored campaign compared it with the SDK results in 2 scopes, largest difference 5.4e-16. Strictly separated risk sets are a refusal here and have no counterpart in these references. No open decision. Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.heads.pls_cox`.
 
 ### Implementation
 
-X is standardized with the population standard deviation, the null-model deviance residuals are centred and regressed on it by NIPALS PLS1, and the Breslow partial likelihood is maximized on the scores by Newton-Raphson (at most `max_iter` steps, tolerance `tol`). The estimator role takes Y = (time, event) and keeps input-scale coefficients and the X mean. Strict parity uses R pls and survival with Breslow ties. Qualification of the separated test case uses a risk-set ordering certificate.
+`n4m_estimators_pls_cox_fit` (role regressor, state `pls_cox`). Parameters: `n_components` (default 2), `max_iter` (default 50) and `tol` (default $10^{-10}$). Y has two columns: the survival time, then the event indicator (non-zero = event); the times must be finite and at least one event is required. X is centred and divided by its population standard deviation (divisor $n$; a zero-variance column keeps scale 1). The centred deviance residuals are regressed on X by NIPALS PLS1 with at most $\min(k,n-1,p)$ components (the loop stops early when a weight or score vanishes). The Breslow partial likelihood is maximized on the scores by undamped Newton-Raphson, at most `max_iter` steps, stopping when the largest step is below `tol` or, if a step is not finite, on the last finite coefficients. The fit then tests whether the scores give every event a strictly larger linear predictor than the other members of its risk set and returns `N4M_ERR_CONVERGENCE_FAILED` if so. The state holds the input-scale coefficients and the X mean, and prediction returns $(\mathbf x-\bar{\mathbf x})^\top\mathbf b$. The Breslow baseline hazard at the event times is computed at the fitted risk scores.
 
 ### Sources and provenance
 

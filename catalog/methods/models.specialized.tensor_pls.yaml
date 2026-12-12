@@ -18,16 +18,43 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "N-way Toolbox (GNU Octave 10.3.0)"
+      version: "3.5"
+      function: "npls and npred"
+      doi_or_url: "https://doi.org/10.1002/(SICI)1099-128X(199601)10:1<47::AID-CEM400>3.0.CO;2-C"
+      publication_ref: "Bro 1996"
+    - library: "numpy_reference.NPLS"
+      version: "in-repository"
+      function: "NPLS (analytical control, same two-SVD construction)"
+      doi_or_url: "https://doi.org/10.1016/S0169-7439(00)00071-X"
+      publication_ref: "Andersson and Bro 2000"
+    - library: "tensorly"
+      version: "0.10.0"
+      function: "parafac followed by least squares on the sample factors (known divergence: the factors ignore the response)"
+      doi_or_url: "https://jmlr.org/papers/v20/18-277.html"
+      publication_ref: "Kossaifi et al. 2019"
   tolerances: []
+  profiles:
+    - id: "nway_toolbox_npls_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "N-way Toolbox 3.5 (Bro and Andersson, GNU General Public License v2 or later) npls and npred in GNU Octave 10.3.0; the archive is fetched by SHA-256 ea55dfe017c94eabcaccb82256dac60b085a28209ae977be5953a8885bace2a7 into a cache outside the repository."
+      scenario: "40 x 6 x 5 arrays from two seeds, 1 to 3 components, one response, 12 held-out samples; X centred across samples on the calibration set, y centred and restored after npred."
+      output: "Predictions of the 12 held-out samples."
+      metric: "Per-element absolute 1e-12 plus relative 1e-10 of the reference. Largest measured difference 1.8e-15 absolute and 3.0e-14 relative; every cell is inside the budget. Several responses are not compared: the toolbox deflates only Y and extracts jointly, the native extracts with two successive SVDs."
+      test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
 bench:
   bench_id: "models.specialized.tensor_pls"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Bro, R. (1996). Multiway calibration. Multilinear PLS. Journal of Chemometrics 10(1), 47-61. https://doi.org/10.1002/(SICI)1099-128X(199601)10:1<47::AID-CEM400>3.0.CO;2-C"
+  - "Andersson, C. A. & Bro, R. (2000). The N-way Toolbox for MATLAB. Chemometrics and Intelligent Laboratory Systems 52(1), 1-4. https://doi.org/10.1016/S0169-7439(00)00071-X"
+  - "Kossaifi, J., Panagakis, Y., Anandkumar, A. & Pantic, M. (2019). TensorLy: tensor learning in Python. Journal of Machine Learning Research 20(26), 1-6. https://jmlr.org/papers/v20/18-277.html"
+notes: "N-way (trilinear) PLS of Bro (1996) for three-way arrays flattened to a matrix with mode_j and mode_k. X is centred across samples, Y by its mean; the scale flags are unused. Each component takes the leading singular vectors of the two-mode weight matrix, with X and Y deflated; for one response the predictions equal the N-way Toolbox 3.5 npls and npred, for several responses the native extraction (two successive SVDs) has not been compared with the toolbox. Primary reference: N-way Toolbox 3.5 in GNU Octave 10.3.0 (authors' code, GPL v2 or later, not stored in the repository; within the budget, largest difference 1.8e-15). Secondary: in-repository NumPy NPLS (equivalent), TensorLy 0.10.0 PARAFAC plus least squares (known divergence, unsupervised factors)."
 c_surface:
   - "n4m_estimators_n_pls_fit"
 estimator:

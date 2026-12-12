@@ -18,7 +18,23 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "scikit-learn"
+      version: "1.9.1"
+      function: "cross_decomposition.PLSRegression(scale=True); one response on the cross-binding cells, 1.4.2 in the held-out profile"
+      doi_or_url: "https://jmlr.org/papers/v12/pedregosa11a.html"
+    - library: "ikpls (Python)"
+      version: "6.3.0"
+      function: "numpy.PLS(algorithm=1) on centred and standardised X and Y; one response"
+      doi_or_url: "https://doi.org/10.21105/joss.06533"
+    - library: "mixOmics (R)"
+      version: "6.26.0"
+      function: "pls(mode = 'regression', scale = TRUE); one response"
+      doi_or_url: "https://doi.org/10.1371/journal.pcbi.1005752"
+    - library: "pls (R)"
+      version: "2.8.5"
+      function: "plsr(method = 'simpls') on centred X and standardised X and Y; one and several responses"
+      doi_or_url: "https://doi.org/10.18637/jss.v018.i02"
   tolerances: []
   profiles:
     - id: "scaled_pls1_held_out_v1"
@@ -39,8 +55,10 @@ bindings:
     module: "n4m.estimators.regression.latent"
     class: "pls"
     legacy_aliases: []
-publications: []
-notes: "Added in Phase-B ABI reconciliation - exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md). Python binding refined during AOM/moment product integration as the direct moment PLS surface backed by n4m_model_selection_sweep_run."
+publications:
+  - "de Jong, S. (1993). SIMPLS: An alternative approach to partial least squares regression. Chemometrics and Intelligent Laboratory Systems 18(3), 251-263. https://doi.org/10.1016/0169-7439(93)85002-X"
+  - "Mevik, B.-H. and Wehrens, R. (2007). The pls Package: Principal Component and Partial Least Squares Regression in R. Journal of Statistical Software 18(2). https://doi.org/10.18637/jss.v018.i02"
+notes: "SIMPLS (de Jong 1993) on X and Y both centred and scaled to unit sample standard deviation, all responses fitted together, coefficients returned in input units with the calibration means. The primary is scikit-learn PLSRegression(scale=True), equivalent for one response (max absolute 5.3e-15) and outside the domain with several responses (3.2e-2: NIPALS PLS2 against SIMPLS); ikpls 6.3.0 and mixOmics 6.26.0 behave the same, and R pls::plsr(method = 'simpls') 2.8.5 agrees for one and several responses (max absolute 5.9e-14)."
 c_surface:
   - "n4m_estimators_pls_fit"
 estimator:

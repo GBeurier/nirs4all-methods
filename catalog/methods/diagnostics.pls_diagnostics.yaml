@@ -18,7 +18,17 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "numpy"
+      version: "2.4.6"
+      function: "independent rank-one PLS direction, projection and normalized residual geometry (benchmarks/cross_binding/diagnostic_live_cases.py)"
+      doi_or_url: null
+      publication_ref: "https://doi.org/10.1214/aoms/1177732979"
+    - library: "R mdatools"
+      version: "0.15.0"
+      function: "pls"
+      doi_or_url: "https://doi.org/10.1016/j.chemolab.2020.103937"
+      publication_ref: null
   tolerances: []
 bench:
   bench_id: "diagnostics.pls_diagnostics"
@@ -26,8 +36,11 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Hotelling, H. (1931). The generalization of Student's ratio. The Annals of Mathematical Statistics 2(3), 360-378. https://doi.org/10.1214/aoms/1177732979"
+  - "Jackson, J. E., Mudholkar, G. S. (1979). Control Procedures for Residuals Associated With Principal Component Analysis. Technometrics 21(3), 341-349. https://doi.org/10.1080/00401706.1979.10489779"
+  - "Wold, S., Sjostrom, M., Eriksson, L. (2001). PLS-regression: a basic tool of chemometrics. Chemometrics and Intelligent Laboratory Systems 58(2), 109-130. https://doi.org/10.1016/S0169-7439(01)00155-1"
+notes: "PLS model-space diagnostics for a fitted PLS model: Hotelling T2 as the sum of squared scores over their centered ddof-1 variance, the squared residual Q of x minus P t in the model X space, and DModX = sqrt(Q / (p - k)) divided by a reference residual standard deviation (1 without a reference, flagged degenerate when the reference residual is numerically zero). The exact DModX normalization is the implemented convention; no paper confirming it was verified. The primary reference is an independent NumPy rank-one geometry (composed primitives, not re-measured by the reference lane); R mdatools 0.15.0 is an equivalent-on-domain secondary that agrees to 1.4e-14 on centered data and differs on T2 by up to 35 on uncentered data, where it divides the scores by the PLS score eigenvalue."
 c_surface:
   - "n4m_metrics_pls_diagnostics_compute"
 estimator:

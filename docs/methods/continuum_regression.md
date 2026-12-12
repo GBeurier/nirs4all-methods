@@ -1,4 +1,4 @@
-# `continuum_regression` — Continuum Regression (Stone & Brooks 1990)
+# `continuum_regression` — Continuum regression (fractional covariance power family)
 
 _Group_: **Nonlinear / local** · _Registry tolerance_: `1e-06`
 
@@ -6,7 +6,7 @@ _Group_: **Nonlinear / local** · _Registry tolerance_: `1e-06`
 
 Continuum regression (interpolates PLS / OLS)
 
-> **Registry note** — The portable n4m C++ implementation defines the comparison basis for the fractional covariance profile. The in-repository NumPy calculation is an analytical control. The stock R `JICO::continuum` call is an external comparison with its own parameterization.
+> **Registry note** — The native weight family (X'X)^(-tau) X'y is defined by the C++ implementation. The in-repository NumPy calculation is an analytical control with the same definition. R `JICO::continuum` is an external comparison that coincides with it only at tau = 0.5 (gamma = 1).
 
 ### Parameters
 
@@ -21,11 +21,13 @@ Continuum regression (interpolates PLS / OLS)
 
 ### Bibliographic source
 
-Stone, M. & Brooks, R. J. (1990). *Continuum regression: Cross-validated sequentially constructed prediction embracing ordinary least squares, partial least squares and principal components regression*. Journal of the Royal Statistical Society: Series B 52(2), 237--269. DOI [10.1111/j.2517-6161.1990.tb01786.x](https://doi.org/10.1111/j.2517-6161.1990.tb01786.x).
+Stone, M. & Brooks, R. J. (1990). *Continuum regression: cross-validated sequentially constructed prediction embracing ordinary least squares, partial least squares and principal components regression*. Journal of the Royal Statistical Society: Series B 52(2), 237--258. DOI [10.1111/j.2517-6161.1990.tb01786.x](https://doi.org/10.1111/j.2517-6161.1990.tb01786.x). In that paper one objective criterion, indexed by a parameter $\alpha\in[0,1]$, places ordinary least squares and principal components regression at opposite ends of a continuous spectrum with partial least squares in between. The family implemented here is indexed by $\tau\in[0,1]$ through the weight $(\mathbf X^\top\mathbf X)^{-\tau}\mathbf X^\top\mathbf y$; its relation to that criterion is stated under Limits and validation.
+
+Comparison package: Wang, P., Wang, H., Li, Q., Shen, D. & Liu, Y. (2024). *Joint and individual component regression*. Journal of Computational and Graphical Statistics 33(3), 763--773. DOI [10.1080/10618600.2023.2284227](https://doi.org/10.1080/10618600.2023.2284227). It uses continuum regression to estimate latent scores; its R package `JICO` 0.1 (Wang, 2025, [CRAN](https://CRAN.R-project.org/package=JICO)) exports the function `continuum`.
 
 ### Mathematical principle
 
-The first direction uses the fractional covariance power $(\mathbf X^T\mathbf X)^{-\tau}\mathbf X^T\mathbf y$. Subsequent components use SIMPLS deflation. At $\tau=0$ the direction is PLS-like. At $\tau=1$ it is OLS-like on full-rank data.
+Centre $\mathbf X$ and $\mathbf Y$ and write $\mathbf S=\mathbf X^\top\mathbf X=\mathbf V\boldsymbol\Lambda\mathbf V^\top$ and $\mathbf s=\mathbf X^\top\mathbf Y$ ($p\times q$). The modified cross-product is $\mathbf S^{-\tau}\mathbf s=\mathbf V\boldsymbol\Lambda^{-\tau}\mathbf V^\top\mathbf s$, computed on the eigenvalues above the rank cut (a pseudo-inverse power; the dual decomposition of $\mathbf X\mathbf X^\top$ is used when $p>n$). For one response the first weight is $\mathbf w_1\propto\mathbf S^{-\tau}\mathbf s$: $\tau=0$ gives the PLS weight $\mathbf s$ and $\tau=1$ the OLS direction $\mathbf S^{-1}\mathbf s$ on full-rank data. The power $-\tau$ is applied once, to the undeflated cross-product. Components are then extracted by the SIMPLS recursion on that matrix: dominant left singular direction $\mathbf w$ of the current matrix (power iteration), score $\mathbf t=\mathbf X\mathbf w$ normalized, loading $\mathbf p=\mathbf X^\top\mathbf t$, Gram-Schmidt basis $\mathbf v$ of the loadings, and deflation of the matrix by $\mathbf v\mathbf v^\top$. The coefficients are $\mathbf R\,\mathrm{diag}(\mathbf b)\,\mathbf Q^\top$ with $\mathbf R=\mathbf W(\mathbf P^\top\mathbf W)^{-1}$. The range $\tau\in[0,1]$ covers the PLS-to-OLS part of the continuum; the principal-components end is not reachable.
 
 ### Appropriate uses
 
@@ -33,11 +35,13 @@ Exploring the continuum between covariance-driven PLS and inverse-covariance/OLS
 
 ### Limits and validation
 
-The package archives record tau and the solver with each comparison. JICO defines gamma values of 0 for OLS and 0.5 for PLS, with large gamma values approaching PCR. A measured difference at equal numeric tau and gamma describes the two documented profiles.
+`tau` is in $[0,1]$ and X and Y are centred but not scaled, so the result depends on the units of the columns. The number of components is capped at $\min(n-1,p)$. For $0<\tau<1$ the first direction $\mathbf S^{-\tau}\mathbf s$ is the definition of this estimator: the independent `JICO` implementation reproduces it only at $\tau=0.5$ (see below), and the correspondence between $\tau$ and the parameter $\alpha$ of Stone and Brooks (1990) is not established here. At the end points the first direction is the PLS weight ($\tau=0$) and the OLS direction ($\tau=1$), which belong to the Stone-Brooks spectrum.
+
+Reference implementations and parity. Primary reference: the in-repository NumPy `numpy_reference.ContinuumRegression` (the same definition: first weight $(\mathbf X^\top\mathbf X)^{-\tau}\mathbf X^\top\mathbf y$ from the centred-X decomposition, then SIMPLS deflation of the modified cross-product). It is an analytical control composed from primitives, not an independent package. The anchored campaign compared it with the SDK results in 8 scopes, all within the budget $|a-b|\le10^{-12}+10^{-10}|b|$, with a largest difference of 3.5e-14. No Stone-Brooks implementation other than `JICO::continuum` was found on CRAN or PyPI. Secondary reference: R `JICO::continuum` 0.1 (Wang, CRAN; Wang et al. 2024), status equivalent on a domain. JICO returns latent weights only, so the response is regressed on its latent scores by least squares. At $\tau=0.5$ with `gam = 1` and `lambda = 0` (6 cells, 45 rows, 8 columns, 15 held-out rows, 1 to 3 components) the predictions agree to 2.7e-14 absolute and 4.2e-13 relative. JICO's weights are $\mathbf S^{-1/2}(\gamma\rho\mathbf I+(1-\gamma)\mathbf S)^{-1}\mathbf s$ against the native $\mathbf S^{-\tau}\mathbf s$, so the two coincide at $\tau=0.5$ only: at $\tau=0.25$ and $\tau=1$ (12 cells, compared at `gam` 1 and 0.5) the predictions differ by 0.007 to 0.25 absolute, and a scan over `gam` on the same fixture did not reproduce either $\tau$. JICO's own help page labels `gam = 0` as OLS, 0.5 as PLS and `gam` of $10^{10}$ or more as PCR. Open decision: whether the $\mathbf S^{-\tau}$ family is the Stone-Brooks continuum is not settled; the primary was not swapped. Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.regularized.continuum_regression`.
 
 ### Implementation
 
-The default eigensystem path applies the fractional covariance power. The explicit NIPALS solver rescales scores and has its own comparison profile.
+`n4m_estimators_continuum_regression_fit` (role regressor, state `n4mm`). Parameters: `n_components` (default 2) and `tau` (default 0.5, in $[0,1]$). X and Y are centred and not scaled. The estimator role selects the SIMPLS solver, which is the eigensystem path described above: a cyclic Jacobi decomposition of $\mathbf X^\top\mathbf X$ (of $\mathbf X\mathbf X^\top$ when $p>n$; at most 64 sweeps, tolerance $10^{-14}$, `N4M_ERR_CONVERGENCE_FAILED` if it does not converge), eigenvalues below $10^{-14}\max(\lambda_{\max},1)$ dropped, then the SIMPLS recursion on the modified cross-product. The C function also has an opt-in NIPALS solver that divides each centred column by its standard deviation to the power $\tau$, runs plain SIMPLS and rescales the coefficients; its source comment states that it is a different, non-canonical interpolation. The estimator role does not expose it and no reference covers it.
 
 ### Sources and provenance
 

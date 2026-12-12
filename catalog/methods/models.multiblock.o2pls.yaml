@@ -18,16 +18,35 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "OmicsPLS (R)"
+      version: "2.1.0"
+      function: "o2m (stripped = TRUE, uncentred blocks) with predict(XorY = 'X'), R 4.3.3"
+      doi_or_url: "https://doi.org/10.1186/s12859-018-2371-3"
+    - library: "nirs4all-methods NumPy reference"
+      version: "in-repository"
+      function: "numpy_reference.O2PLS (analytical control)"
+      doi_or_url: "https://doi.org/10.1002/cem.775"
   tolerances: []
+  profiles:
+    - id: "r_omicspls_o2m_held_out_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "R OmicsPLS 2.1.0 o2m(stripped = TRUE) on uncentred blocks, Bouhaddani et al. (2018)."
+      scenario: "Forty calibration rows and fifteen held-out rows, 24 X columns, Y with 2, 3, 4, 6 and 6 columns, (joint, X-orthogonal, Y-orthogonal) counts (1,0,0), (1,1,1), (2,1,1), (2,2,2) and (2,1,2). The native refuses orthogonal counts above min(columns - s, s), s = joint + max(orthogonal counts), which OmicsPLS accepts."
+      output: "Held-out predictions of Y from X (predict with XorY = 'X') of the generic O2PLS regressor."
+      metric: "Per-element absolute tolerance 1e-12 plus relative tolerance 1e-10; measured maximum 6.5e-13 absolute and 3.0e-11 relative."
+      test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
 bench:
   bench_id: "models.multiblock.o2pls"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Added in Phase-B ABI reconciliation \u2014 exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md)."
+publications:
+  - "Trygg, J. and Wold, S. (2003). O2-PLS, a two-block (X-Y) latent variable regression (LVR) method with an integral OSC filter. Journal of Chemometrics 17(1), 53-64. https://doi.org/10.1002/cem.775"
+  - "El Bouhaddani, S., Uh, H.-W., Jongbloed, G., Hayward, C., Klaric, L., Kielbasa, S. M. and Houwing-Duistermaat, J. (2018). Integrating omics datasets with the OmicsPLS package. BMC Bioinformatics 19, 371. https://doi.org/10.1186/s12859-018-2371-3"
+notes: "O2-PLS in the joint-SVD formulation of the R package OmicsPLS (Trygg and Wold 2003; Bouhaddani et al. 2018): uncentred blocks, orthogonal components removed from X and Y after an SVD of Y'X, a final SVD giving the joint weights and the inner regression, and a single coefficient matrix for the prediction of Y from X. The primary is R OmicsPLS::o2m 2.1.0 (5 held-out configurations, max absolute 6.5e-13); the in-repository NumPy control is an equivalent secondary. The native refuses orthogonal counts that OmicsPLS accepts, which bounds the domain of the comparison."
 c_surface:
   - "n4m_estimators_o2pls_fit"
 estimator:

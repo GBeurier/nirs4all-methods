@@ -20,7 +20,22 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "R stats"
+      version: "4.3.3"
+      function: "p.adjust(method = \"BH\")"
+      doi_or_url: "https://stat.ethz.ch/R-manual/R-patched/library/stats/html/p.adjust.html"
+      publication_ref: "https://doi.org/10.1111/j.2517-6161.1995.tb02031.x"
+    - library: "statsmodels"
+      version: "0.15.0"
+      function: "stats.multitest.multipletests(method='fdr_bh')"
+      doi_or_url: "https://www.statsmodels.org/stable/generated/statsmodels.stats.multitest.multipletests.html"
+      publication_ref: "https://doi.org/10.1111/j.2517-6161.1995.tb02031.x"
+    - library: "numpy"
+      version: "2.4.6"
+      function: "stable sort with a monotone cumulative adjustment (analytic control)"
+      doi_or_url: null
+      publication_ref: "https://doi.org/10.1111/j.2517-6161.1995.tb02031.x"
   tolerances: []
   profiles:
     - id: "hand_ranked_adjustment_v1"
@@ -39,14 +54,24 @@ parity:
       output: "Adjusted probabilities in the original order for every input vector."
       metric: "Maximum absolute error reported; elementwise relative tolerance of four binary64 epsilons and no absolute tolerance."
       test: "benchmarks/cross_binding/adjustment_evidence.py:adjustment_results"
+    - id: "r_p_adjust_reference_cells_v1"
+      operation: "adjust_pvalues"
+      kind: "independent_reference"
+      reference: "R 4.3.3, stats 4.3.3, stats::p.adjust with method = BH, the primary reference of the reference model."
+      scenario: "Six p-value vectors: ties with zero and one (8 values), a singleton, uniform random (500), small and large values (200), tiny values (6) and a vector with a zero (5)."
+      output: "Adjusted probabilities in the original order for every vector."
+      metric: "Elementwise absolute difference at most 1e-12 plus 1e-10 times the reference; measured maximum absolute and relative difference 0 on all six vectors."
+      test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
 bench:
   bench_id: "diagnostics.bh_adjust"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Benjamini-Hochberg step-up adjusted p-values for one hypothesis family, matching R p.adjust(method = \"BH\") and statsmodels multipletests(method = \"fdr_bh\")."
+publications:
+  - "Benjamini, Y., Hochberg, Y. (1995). Controlling the False Discovery Rate: A Practical and Powerful Approach to Multiple Testing. Journal of the Royal Statistical Society Series B 57(1), 289-300. https://doi.org/10.1111/j.2517-6161.1995.tb02031.x"
+  - "Benjamini, Y., Yekutieli, D. (2001). The control of the false discovery rate in multiple testing under dependency. The Annals of Statistics 29(4), 1165-1188. https://doi.org/10.1214/aos/1013699998"
+notes: "Benjamini-Hochberg step-up adjusted p-values for one hypothesis family: with p(1) <= ... <= p(m) in a stable ascending order, adjusted p(i) = min(1, min over j >= i of m p(j) / j), returned in the input order. Inputs must lie in [0, 1] and nonzero values below 2^-1022 are refused. The primary reference is R stats::p.adjust(method = \"BH\") 4.3.3, which agrees exactly on six vectors; statsmodels 0.15.0 multipletests(method = \"fdr_bh\") is an equivalent secondary (1.1e-16)."
 c_surface:
   - "n4m_stats_bh_adjust"
 estimator:

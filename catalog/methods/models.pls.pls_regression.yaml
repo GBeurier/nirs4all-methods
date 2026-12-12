@@ -19,8 +19,37 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "R pls"
+      version: "2.8-5"
+      function: "plsr (methods simpls, oscorespls, kernelpls, widekernelpls)"
+      doi_or_url: "https://doi.org/10.18637/jss.v018.i02"
+      publication_ref: "https://doi.org/10.1016/0169-7439(93)85002-X"
+    - library: "R mixOmics"
+      version: "6.26.0"
+      function: "pls"
+      doi_or_url: "https://doi.org/10.1371/journal.pcbi.1005752"
+      publication_ref: "https://doi.org/10.1016/0003-2670(86)80028-9"
+    - library: "ikpls"
+      version: "6.3.0"
+      function: "numpy.PLS(algorithm=1)"
+      doi_or_url: "https://doi.org/10.21105/joss.06533"
+      publication_ref: "https://doi.org/10.1016/0003-2670(86)80028-9"
+    - library: "scikit-learn"
+      version: "1.9.1"
+      function: "cross_decomposition.PLSRegression"
+      doi_or_url: "https://jmlr.org/papers/v12/pedregosa11a.html"
+      publication_ref: "https://doi.org/10.1016/0003-2670(86)80028-9"
   tolerances: []
+  profiles:
+    - id: "pls_plsr_reference_cells_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "R 4.3.3 pls 2.8-5 plsr, the primary reference of the reference model: simpls, oscorespls (tolerance machine epsilon squared, 1e5 iterations), kernelpls and widekernelpls mapped from the solver."
+      scenario: "Tall and wide designs with one and several responses, scaling of the predictors and of the responses switched on and off, for the simpls, nipals, orthogonal_scores, kernel_algorithm and wide_kernel solvers (39 cells; wide_kernel on the wide one-response design only). The svd, power and randomized_svd solvers have no counterpart."
+      output: "Fitted predictions on the calibration rows and, where the package returns them, the scores."
+      metric: "Elementwise absolute difference at most 1e-12 plus 1e-10 times the reference; measured maximum 1.0e-12 absolute and 1.0e-11 relative over the 39 cells."
+      test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
 bench:
   bench_id: "models.pls.pls_regression"
   registry_entry: null
@@ -28,8 +57,12 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications:
-  - "Wold, S., Sjostrom, M., Eriksson, L. (2001). PLS-regression: a basic tool of chemometrics."
-notes: "PLS regression through the N4MM model life cycle (n4m_model_fit) with a selectable solver; the general PLS estimator of the generic role surface."
+  - "Wold, S., Sjostrom, M., Eriksson, L. (2001). PLS-regression: a basic tool of chemometrics. Chemometrics and Intelligent Laboratory Systems 58(2), 109-130. https://doi.org/10.1016/S0169-7439(01)00155-1"
+  - "Geladi, P., Kowalski, B. R. (1986). Partial least-squares regression: a tutorial. Analytica Chimica Acta 185, 1-17. https://doi.org/10.1016/0003-2670(86)80028-9"
+  - "de Jong, S. (1993). SIMPLS: an alternative approach to partial least squares regression. Chemometrics and Intelligent Laboratory Systems 18(3), 251-263. https://doi.org/10.1016/0169-7439(93)85002-X"
+  - "Lindgren, F., Geladi, P., Wold, S. (1993). The kernel algorithm for PLS. Journal of Chemometrics 7(1), 45-59. https://doi.org/10.1002/cem.1180070104"
+  - "Rannar, S., Lindgren, F., Geladi, P., Wold, S. (1994). A PLS kernel algorithm for data sets with many variables and fewer objects. Part 1: Theory and algorithm. Journal of Chemometrics 8(2), 111-125. https://doi.org/10.1002/cem.1180080204"
+notes: "PLS regression through the N4MM model life cycle (n4m_model_fit) with a selectable solver (nipals default, simpls, orthogonal_scores, kernel_algorithm, wide_kernel, svd, power, randomized_svd); centering and optional standard-deviation scaling of X and Y on the training rows, then an affine predictor with B = W (P^T W)^-1 Q^T. The primary reference is R pls::plsr 2.8-5, which agrees with the five solvers it covers to 1.0e-12 absolute over 39 cells; mixOmics 6.26.0, ikpls 6.3.0 and scikit-learn 1.9.1 are secondaries (scikit-learn agrees for several responses only with a tightened tolerance)."
 c_surface:
   - "n4m_model_fit"
 estimator:

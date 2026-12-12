@@ -22,7 +22,17 @@ parity:
   fixtures:
     - "parity/fixtures/hdbscan_v1.json"
   divergence_id: null
-  references: []
+  references:
+    - library: "scikit-learn"
+      version: "1.9.1"
+      function: "cluster.HDBSCAN (stable minimum spanning tree), with the hdbscan 0.8.44 condensed tree"
+      doi_or_url: "https://jmlr.org/papers/v12/pedregosa11a.html"
+      publication_ref: "https://doi.org/10.1007/978-3-642-37456-2_14"
+    - library: "hdbscan"
+      version: "0.8.44"
+      function: "HDBSCAN(algorithm='generic', min_samples = native - 1)"
+      doi_or_url: "https://doi.org/10.21105/joss.00205"
+      publication_ref: "https://doi.org/10.1145/2733381"
   tolerances: []
   profiles:
     - id: "stable_tree_external_v1"
@@ -52,8 +62,11 @@ bindings:
     module: "n4m.metrics.diagnostics"
     class: "hdbscan"
     legacy_aliases: []
-publications: []
-notes: "Euclidean HDBSCAN* ported from scikit-learn 1.9.1 sklearn.cluster.HDBSCAN, with GLOSH outlier scores and cluster persistence from scikit-learn-contrib/hdbscan 0.8.44 (BSD-3-Clause, cpp/src/core/clustering/_vendored). Reference gate: parity/generators/hdbscan_v1.py -> parity/fixtures/hdbscan_v1.json, cpp/tests/test_hdbscan.cpp; reuse assessment in docs/dev/hdbscan.md."
+publications:
+  - "Campello, R. J. G. B., Moulavi, D., Sander, J. (2013). Density-Based Clustering Based on Hierarchical Density Estimates. Advances in Knowledge Discovery and Data Mining (PAKDD 2013), Lecture Notes in Computer Science 7819, 160-172. https://doi.org/10.1007/978-3-642-37456-2_14"
+  - "Campello, R. J. G. B., Moulavi, D., Zimek, A., Sander, J. (2015). Hierarchical Density Estimates for Data Clustering, Visualization, and Outlier Detection. ACM Transactions on Knowledge Discovery from Data 10(1), 1-51. https://doi.org/10.1145/2733381"
+  - "McInnes, L., Healy, J. (2017). Accelerated Hierarchical Density Based Clustering. 2017 IEEE International Conference on Data Mining Workshops (ICDMW), 33-42. https://doi.org/10.1109/ICDMW.2017.12"
+notes: "Euclidean HDBSCAN* ported from scikit-learn 1.9.1 sklearn.cluster.HDBSCAN (mutual reachability, Prim minimum spanning tree with stable ties, condensed tree, excess-of-mass or leaf selection), with GLOSH outlier scores and cluster persistence from scikit-learn-contrib/hdbscan 0.8.44 (BSD-3-Clause, cpp/src/core/clustering/_vendored). The primary reference is composed from scikit-learn primitives and the hdbscan condensed tree with a stable MST edge order (frozen fixture and live test in the catalog profiles); hdbscan 0.8.44 with algorithm='generic' is an equivalent-on-domain secondary that agrees to 6.7e-14 on tie-free designs and differs by tie order on designs with tied mutual-reachability weights. Reference gate: parity/generators/hdbscan_v1.py -> parity/fixtures/hdbscan_v1.json, cpp/tests/test_hdbscan.cpp; reuse assessment in docs/dev/hdbscan.md."
 c_surface:
   - "n4m_cluster_hdbscan"
 estimator:

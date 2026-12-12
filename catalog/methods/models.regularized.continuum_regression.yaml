@@ -18,7 +18,17 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "numpy_reference.ContinuumRegression"
+      version: "in-repository"
+      function: "ContinuumRegression (same weight definition, analytical control)"
+      doi_or_url: "https://doi.org/10.1111/j.2517-6161.1990.tb01786.x"
+      publication_ref: "Stone and Brooks 1990"
+    - library: "JICO"
+      version: "0.1"
+      function: "continuum (equivalent on the domain tau = 0.5 with gam = 1 and lambda = 0)"
+      doi_or_url: "https://doi.org/10.1080/10618600.2023.2284227"
+      publication_ref: "Wang et al. 2024"
   tolerances: []
 bench:
   bench_id: "models.regularized.continuum_regression"
@@ -30,8 +40,10 @@ bindings:
     module: "n4m.estimators.regression.latent"
     class: "continuum_regression"
     legacy_aliases: []
-publications: []
-notes: "Added in Phase-B ABI reconciliation - exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md). Python binding refined during AOM/moment product integration."
+publications:
+  - "Stone, M. & Brooks, R. J. (1990). Continuum regression: cross-validated sequentially constructed prediction embracing ordinary least squares, partial least squares and principal components regression. Journal of the Royal Statistical Society: Series B 52(2), 237-258. https://doi.org/10.1111/j.2517-6161.1990.tb01786.x"
+  - "Wang, P., Wang, H., Li, Q., Shen, D. & Liu, Y. (2024). Joint and individual component regression. Journal of Computational and Graphical Statistics 33(3), 763-773. https://doi.org/10.1080/10618600.2023.2284227"
+notes: "Continuum regression family: the first PLS direction is replaced by (X'X)^(-tau) X'y, computed once from the Jacobi eigendecomposition of the centred cross-product (dual form when p > n), then the SIMPLS recursion runs on that modified cross-product. tau is in [0, 1]: tau = 0 is PLS and tau = 1 is OLS for the first direction; the PCR end of the Stone-Brooks spectrum is not reachable. X and Y are centred, not scaled. Relation of the intermediate values to the Stone-Brooks criterion is not established by an independent implementation. Primary reference: in-repository NumPy implementation of the same definition (analytical control, within the budget, largest difference 3.5e-14). Secondary: JICO::continuum 0.1 (equivalent on the domain tau = 0.5 with gam = 1, 2.7e-14; 0.007-0.25 apart at tau = 0.25 and tau = 1). Python binding refined during AOM/moment product integration."
 c_surface:
   - "n4m_estimators_continuum_regression_fit"
 estimator:

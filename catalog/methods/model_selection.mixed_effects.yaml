@@ -17,7 +17,17 @@ parity:
     - "parity/fixtures/mixed_effects_reference_v1.json"
   tolerance_row: "component_analysis_v1"
   divergence_id: null
-  references: []
+  references:
+    - library: "statsmodels"
+      version: "0.15.0"
+      function: "regression.mixed_linear_model.MixedLM with variance-component specifications, with NumPy generalized least squares"
+      doi_or_url: "https://doi.org/10.25080/Majora-92bf1922-011"
+      publication_ref: "https://doi.org/10.1080/01621459.1977.10480998"
+    - library: "R lme4"
+      version: "2.0.1"
+      function: "lmer(y ~ 0 + x1 + x2 + x3 + (1 | group)), bobyqa"
+      doi_or_url: "https://doi.org/10.18637/jss.v067.i01"
+      publication_ref: "https://doi.org/10.18637/jss.v067.i01"
   tolerances: []
   profiles:
     - id: "lme4_crossed_nested_ml_reml_v1"
@@ -54,8 +64,9 @@ bindings:
   r:
     function: "mixed_effects"
     legacy_aliases: []
-publications: []
-notes: "Explicit fixed design and crossed or nested group intercepts; pinned static mixeff-rs with no NLopt. ML or REML; rank, identifiability, optimizer and boundary diagnostics; conditional plug-in SE only. Optional compile-time backend, explicit unavailable state."
+publications:
+  - "Bates, D., Maechler, M., Bolker, B., Walker, S. (2015). Fitting Linear Mixed-Effects Models Using lme4. Journal of Statistical Software 67(1), 1-48. https://doi.org/10.18637/jss.v067.i01"
+notes: "Gaussian random-intercept linear mixed model with an explicit fixed design and crossed or nested group intercepts, fitted by ML or REML with the pinned static mixeff-rs 1.0.0-rc.5 engine (penalized-least-squares formulation of lme4, no NLopt); rank, identifiability, optimizer and boundary diagnostics; conditional plug-in SE only. Optional compile-time backend, explicit unavailable state. The primary reference is statsmodels 0.15.0 MixedLM with NumPy generalized least squares (composed primitives); lme4 2.0.1 is a known-divergence secondary, with variance components 8.4e-8 (REML) and 5.9e-8 (ML) relative apart on 55 rows in 10 unbalanced groups because both optimizers stop near a flat optimum."
 c_surface:
   - "n4m_mixed_effects_options_init_v1"
   - "n4m_mixed_effects_backend_available_v1"

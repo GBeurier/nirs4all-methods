@@ -15,7 +15,17 @@ headers:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "shap"
+      version: "0.51.0"
+      function: "LinearExplainer(feature_perturbation='interventional')"
+      doi_or_url: "https://proceedings.neurips.cc/paper/2017/hash/8a20a8621978632d76c43dfd28b67767-Abstract.html"
+      publication_ref: "https://proceedings.mlr.press/v108/janzing20a.html"
+    - library: "numpy"
+      version: "2.4.6"
+      function: "affine contributions from background column means (analytic control)"
+      doi_or_url: "https://doi.org/10.1038/s41586-020-2649-2"
+      publication_ref: null
   tolerances: []
   profiles:
     - id: "affine_attributions_v1"
@@ -29,11 +39,19 @@ parity:
     - id: "interventional_affine_shap_v1"
       operation: "explain"
       kind: "independent_reference"
-      reference: "SHAP 0.48.0 LinearExplainer with the same feature game and background. https://shap.readthedocs.io/en/stable/generated/shap.LinearExplainer.html"
+      reference: "SHAP LinearExplainer as installed in the test environment (the profile was first written against SHAP 0.48.0; the reference lane measures 0.51.0 in linear_shap_reference_cells_v1) with the same feature game and background. https://shap.readthedocs.io/en/stable/generated/shap.LinearExplainer.html"
       scenario: "Fitted Ridge and PLS models with eight features, five explanation rows and forty background rows."
       output: "Attributions and expected value for the same affine predictor and background mean."
       metric: "Absolute tolerance 1e-10."
       test: "bindings/python/tests/test_explain.py:test_linear_parity_with_shap"
+    - id: "linear_shap_reference_cells_v1"
+      operation: "explain"
+      kind: "independent_reference"
+      reference: "Python shap 0.51.0 LinearExplainer with feature_perturbation = 'interventional', the primary reference of the reference model (the authors' implementation of Linear SHAP)."
+      scenario: "Three cells with 50 background rows and 12 explained rows: one output, three outputs given as (n_outputs, n_features) coefficients, and a fitted scikit-learn 1.9.1 Ridge model with three outputs."
+      output: "Attributions per feature and output and the expected value (coefficients times background column mean plus intercept)."
+      metric: "Elementwise absolute difference at most 1e-12 plus 1e-10 times the reference; measured maximum 8.9e-16 absolute and 7.5e-15 relative. The correlation_dependent perturbation is a different estimator and is outside the domain (1.0 absolute)."
+      test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
 bench:
   bench_id: "diagnostics.explain.linear_shap"
   registry_entry: null
@@ -47,8 +65,10 @@ bindings:
   js:
     function: "linearShap"
     legacy_aliases: []
-publications: []
-notes: "Exact interventional SHAP of an affine model against background column means; group sums are exact group Shapley values."
+publications:
+  - "Lundberg, S. M., Lee, S.-I. (2017). A Unified Approach to Interpreting Model Predictions. Advances in Neural Information Processing Systems 30 (NIPS 2017). https://proceedings.neurips.cc/paper/2017/hash/8a20a8621978632d76c43dfd28b67767-Abstract.html (no DOI)"
+  - "Janzing, D., Minorics, L., Bloebaum, P. (2020). Feature relevance quantification in explainable AI: A causal problem. Proceedings of the 23rd International Conference on Artificial Intelligence and Statistics, PMLR 108, 2907-2916. https://proceedings.mlr.press/v108/janzing20a.html"
+notes: "Exact interventional SHAP of an affine model against background column means: the attribution of a feature group is the sum over its features of the coefficient times the deviation from the reference, and the expected value is the reference times the coefficients plus the intercept; group sums are exact group Shapley values. The primary reference is shap.LinearExplainer 0.51.0 (the authors' implementation, interventional), which agrees to 8.9e-16 absolute on three cells; the correlation-dependent estimator of the package is a different method and is not claimed. An independent NumPy restatement of the affine contributions is kept as an equivalent secondary."
 c_surface:
   - "n4m_explain_linear_v1"
 fq_name: "n4m.explain.linear_shap"

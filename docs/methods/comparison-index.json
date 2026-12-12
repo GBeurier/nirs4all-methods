@@ -630,7 +630,7 @@
     "id": "diagnostics.pls_monitoring",
     "family": "diagnostics",
     "page": "pls_monitoring",
-    "name": "PLS monitoring (T\u00b2 + Q with control limits)"
+    "name": "PLS monitoring (Hotelling T\u00b2 and Q with empirical limits)"
   },
   {
     "id": "diagnostics.preflight_qualification",
@@ -819,7 +819,7 @@
     "id": "models.local.lw_pls",
     "family": "models",
     "page": "lw_pls",
-    "name": "Locally-Weighted PLS (LW-PLS)"
+    "name": "Locally weighted PLS (LW-PLS)"
   },
   {
     "id": "models.multiblock.mb_pls",
@@ -912,7 +912,7 @@
     "id": "models.regularized.continuum_regression",
     "family": "models",
     "page": "continuum_regression",
-    "name": "Continuum Regression (Stone & Brooks 1990)"
+    "name": "Continuum regression (fractional covariance power family)"
   },
   {
     "id": "models.regularized.ridge",
@@ -948,13 +948,13 @@
     "id": "models.sparse.group_sparse_pls",
     "family": "models",
     "page": "group_sparse_pls",
-    "name": "Group-sparse PLS (Liquet 2016)"
+    "name": "Group-sparse PLS (post-fit group shrinkage)"
   },
   {
     "id": "models.sparse.sparse_pls_da",
     "family": "models",
     "page": "sparse_pls_da",
-    "name": "Sparse PLS-DA (L\u00ea Cao 2008)"
+    "name": "Sparse PLS-DA (Chun and Kele\u015f sparse PLS on dummy-coded classes)"
   },
   {
     "id": "models.sparse.sparse_simpls",
@@ -990,7 +990,7 @@
     "id": "models.specialized.tensor_pls",
     "family": "models",
     "page": "n_pls",
-    "name": "N-way PLS (Trilinear PLS, Bro 1996)"
+    "name": "N-way PLS (trilinear PLS, Bro 1996)"
   },
   {
     "id": "models.transfer.di_pls",
@@ -1158,7 +1158,7 @@
     "id": "preprocessing.orthogonalization.osc",
     "family": "preprocessing",
     "page": "pp_osc",
-    "name": "Orthogonal signal correction (O-PLS orthogonal filter)"
+    "name": "Orthogonal signal correction (OSC)"
   },
   {
     "id": "preprocessing.resampling.axis_unit_conversion",

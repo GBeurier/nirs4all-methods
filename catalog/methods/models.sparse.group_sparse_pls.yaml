@@ -18,7 +18,17 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "pls"
+      version: "2.8.5"
+      function: "simpls.fit (followed by the same group shrinkage)"
+      doi_or_url: "https://CRAN.R-project.org/package=pls"
+      publication_ref: "de Jong 1993"
+    - library: "sgPLS"
+      version: "1.8.1"
+      function: "gPLS (equivalent on the domain without penalty; selects groups inside the latent loadings)"
+      doi_or_url: "https://doi.org/10.1093/bioinformatics/btv535"
+      publication_ref: "Liquet et al. 2016"
   tolerances: []
 bench:
   bench_id: "models.sparse.group_sparse_pls"
@@ -26,8 +36,11 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Added in Phase-B ABI reconciliation \u2014 exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md)."
+publications:
+  - "de Jong, S. (1993). SIMPLS: an alternative approach to partial least squares regression. Chemometrics and Intelligent Laboratory Systems 18(3), 251-263. https://doi.org/10.1016/0169-7439(93)85002-X"
+  - "Yuan, M. & Lin, Y. (2006). Model selection and estimation in regression with grouped variables. Journal of the Royal Statistical Society: Series B 68(1), 49-67. https://doi.org/10.1111/j.1467-9868.2005.00532.x"
+  - "Liquet, B., Lafaye de Micheaux, P., Hejblum, B. P. & Thi\u00e9baut, R. (2016). Group and sparse group partial least square approaches applied in genomics context. Bioinformatics 32(1), 35-42. https://doi.org/10.1093/bioinformatics/btv535"
+notes: "Group-sparse PLS as post-fit group shrinkage: SIMPLS (de Jong 1993) on centred X and Y, then one proximal group step B_g <- max(0, 1 - group_lambda / ||B_g||_F) B_g over the groups of group_assignment (group lasso penalty of Yuan and Lin 2006 applied to the finished coefficients, no refit). This is not the gPLS/sgPLS of Liquet et al. (2016), which select groups inside every latent loading. Primary reference: R pls::simpls.fit 2.8.5 plus the same shrinkage (composed from a published primitive, within the budget, largest difference 2.2e-15). Secondary: sgPLS::gPLS 1.8.1 (equivalent on the domain without penalty, 7.1e-15; differs by 0.35-0.74 with penalties)."
 c_surface:
   - "n4m_estimators_group_sparse_pls_fit"
 estimator:

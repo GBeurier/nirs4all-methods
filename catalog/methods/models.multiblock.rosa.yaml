@@ -18,16 +18,35 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "multiblock (R)"
+      version: "0.8.10"
+      function: "rosa (canonical = TRUE, validation = 'none'), R 4.3.3; verified domain: one response"
+      doi_or_url: "https://doi.org/10.1002/cem.2824"
+    - library: "nirs4all-methods NumPy reference"
+      version: "in-repository"
+      function: "numpy_reference.ROSA (analytical control, each response centred by its own mean)"
+      doi_or_url: "https://doi.org/10.1002/cem.2824"
   tolerances: []
+  profiles:
+    - id: "r_multiblock_rosa_one_response_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "R multiblock 0.8.10 rosa(canonical = TRUE, validation = 'none'), authors' package of Liland, Naes and Indahl (2016)."
+      scenario: "Three 8-column blocks, 40 calibration rows, 15 held-out rows, one response, 2, 3 and 4 components. With two responses the package centres the response matrix with cycled column means (rep(colMeans(y), nrow(y))), so those cells are recorded outside the domain."
+      output: "Held-out predictions of the generic ROSA regressor."
+      metric: "Per-element absolute tolerance 1e-12 plus relative tolerance 1e-10; measured maximum 4.2e-15 absolute and 8.5e-14 relative."
+      test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
 bench:
   bench_id: "models.multiblock.rosa"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Added in Phase-B ABI reconciliation \u2014 exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md)."
+publications:
+  - "Liland, K. H., Naes, T. and Indahl, U. G. (2016). ROSA - a fast extension of partial least squares regression for multiblock data analysis. Journal of Chemometrics 30(11), 651-662. https://doi.org/10.1002/cem.2824"
+  - "Liland, K. H. (2025). multiblock: Multiblock Data Fusion in Statistics and Machine Learning. R package version 0.8.10. https://CRAN.R-project.org/package=multiblock"
+notes: "Response-oriented sequential alternation over centred, unscaled blocks: at each component the block whose candidate score, orthogonalised against the earlier scores, most reduces the residual sum of squares of Y is selected and deflated, and the selected block per component is returned. The primary is R multiblock::rosa(canonical = TRUE) 0.8.10 on its verified domain of one response (max absolute 4.2e-15 over 3 cells); with several responses the package centres with cycled column means, so those cells are recorded outside the domain, and the in-repository NumPy control (each response centred by its own mean) is an equivalent secondary."
 c_surface:
   - "n4m_estimators_rosa_fit"
 estimator:

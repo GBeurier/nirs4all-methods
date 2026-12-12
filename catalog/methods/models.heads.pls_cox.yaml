@@ -18,16 +18,44 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "plsRcox"
+      version: "1.8.2"
+      function: "coxplsDR"
+      doi_or_url: "https://doi.org/10.1093/bioinformatics/btu660"
+      publication_ref: "Bastien et al. 2015"
+    - library: "survival"
+      version: "3.8.3"
+      function: "coxph (ties = breslow) on the scores of pls::oscorespls.fit"
+      doi_or_url: "https://CRAN.R-project.org/package=survival"
+      publication_ref: "Breslow 1974"
+    - library: "pls"
+      version: "2.8.5"
+      function: "oscorespls.fit"
+      doi_or_url: "https://CRAN.R-project.org/package=pls"
+      publication_ref: null
   tolerances: []
+  profiles:
+    - id: "coxplsdr_breslow_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "R 4.3.3 plsRcox 1.8.2 coxplsDR (deviance-residual PLS-Cox) with survival 3.8.3 and mixOmics 6.26.0: ties = breslow, scaleY = FALSE, coxph eps = 1e-12 and iter.max = 200 against the native tol = 1e-14 and max_iter = 200."
+      scenario: "70-row, 16-column designs with continuous and with tied event times, 1 to 3 components, 15 held-out rows."
+      output: "Linear predictor (risk score) of the 70 calibration rows and of the 15 held-out rows."
+      metric: "Per-element absolute 1e-12 plus relative 1e-10 of the reference. Largest measured difference 2.3e-12 absolute and 2.5e-10 relative; every cell is inside the budget."
+      test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
 bench:
   bench_id: "models.heads.pls_cox"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Deviance-residual PLS-Cox (Bastien 2008; plsRcox::coxplsDR with Breslow ties): standardized X, NIPALS PLS1 on the null-model deviance residuals, Breslow Cox Newton-Raphson on the scores. Estimator role: Y has two columns, survival time then event indicator (1 = event, 0 = censored); predict returns the risk score (x - x_mean) . coefficients; state = coefficients + x_mean."
+publications:
+  - "Bastien, P. (2008). Deviance residuals based PLS regression for censored data in high dimensional setting. Chemometrics and Intelligent Laboratory Systems 91(1), 78-86. https://doi.org/10.1016/j.chemolab.2007.09.009"
+  - "Bastien, P., Bertrand, F., Meyer, N. & Maumy-Bertrand, M. (2015). Deviance residuals-based sparse PLS and sparse kernel PLS regression for censored data. Bioinformatics 31(3), 397-404. https://doi.org/10.1093/bioinformatics/btu660"
+  - "Cox, D. R. (1972). Regression models and life-tables. Journal of the Royal Statistical Society: Series B 34(2), 187-202. https://doi.org/10.1111/j.2517-6161.1972.tb00899.x"
+  - "Breslow, N. (1974). Covariance analysis of censored survival data. Biometrics 30(1), 89-99. https://doi.org/10.2307/2529620"
+notes: "Deviance-residual PLS-Cox (Bastien 2008): X is centred and divided by its population standard deviation, NIPALS PLS1 is run on the centred null-model deviance residuals, and the Breslow partial likelihood is maximised on the scores by undamped Newton-Raphson; strictly separated risk sets return N4M_ERR_CONVERGENCE_FAILED. Estimator role: Y has two columns, survival time then event indicator (1 = event, 0 = censored); predict returns the risk score (x - x_mean) . coefficients; state = coefficients + x_mean. Primary reference: R plsRcox::coxplsDR 1.8.2 with Breslow ties (established package, within the budget, largest difference 2.3e-12 absolute); secondary: survival::coxph + pls::oscorespls.fit (equivalent)."
 c_surface:
   - "n4m_estimators_pls_cox_fit"
 estimator:

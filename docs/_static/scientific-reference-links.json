@@ -821,7 +821,23 @@
       "links": [
         {
           "kind": "doi",
+          "value": "10.1021/ac048561m"
+        },
+        {
+          "kind": "doi",
+          "value": "10.1198/016214503000125"
+        },
+        {
+          "kind": "doi",
           "value": "10.1214/aos/1013203451"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1021/ac048561m"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1198/016214503000125"
         },
         {
           "kind": "url",
@@ -880,7 +896,19 @@
       "links": [
         {
           "kind": "doi",
+          "value": "10.1080/10618600.2023.2284227"
+        },
+        {
+          "kind": "doi",
           "value": "10.1111/j.2517-6161.1990.tb01786.x"
+        },
+        {
+          "kind": "url",
+          "value": "https://CRAN.R-project.org/package=JICO"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1080/10618600.2023.2284227"
         },
         {
           "kind": "url",
@@ -959,6 +987,10 @@
           "value": "10.1214/aos/1013699998"
         },
         {
+          "kind": "doi",
+          "value": "10.25080/Majora-92bf1922-011"
+        },
+        {
           "kind": "url",
           "value": "https://doi.org/10.1111/j.2517-6161.1995.tb02031.x"
         },
@@ -968,11 +1000,19 @@
         },
         {
           "kind": "url",
+          "value": "https://doi.org/10.25080/Majora-92bf1922-011"
+        },
+        {
+          "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp"
         },
         {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_preflight.cpp"
+        },
+        {
+          "kind": "url",
+          "value": "https://www.R-project.org/"
         }
       ],
       "page": "diagnostics_bh_adjust"
@@ -1108,7 +1148,15 @@
         },
         {
           "kind": "url",
+          "value": "https://jmlr.org/papers/v12/pedregosa11a.html"
+        },
+        {
+          "kind": "url",
           "value": "https://proceedings.mlr.press/v108/janzing20a.html"
+        },
+        {
+          "kind": "url",
+          "value": "https://proceedings.neurips.cc/paper/2017/hash/8a20a8621978632d76c43dfd28b67767-Abstract.html"
         }
       ],
       "page": "diagnostics_explain_linear_shap"
@@ -1300,12 +1348,28 @@
           "value": "10.1109/ICDMW.2017.12"
         },
         {
+          "kind": "doi",
+          "value": "10.1145/2733381"
+        },
+        {
+          "kind": "doi",
+          "value": "10.21105/joss.00205"
+        },
+        {
           "kind": "url",
           "value": "https://doi.org/10.1007/978-3-642-37456-2_14"
         },
         {
           "kind": "url",
           "value": "https://doi.org/10.1109/ICDMW.2017.12"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1145/2733381"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.21105/joss.00205"
         },
         {
           "kind": "url",
@@ -1318,6 +1382,10 @@
         {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/parity/fixtures/hdbscan_v1.json"
+        },
+        {
+          "kind": "url",
+          "value": "https://jmlr.org/papers/v12/pedregosa11a.html"
         }
       ],
       "page": "diagnostics_hdbscan"
@@ -1325,12 +1393,24 @@
     {
       "links": [
         {
+          "kind": "doi",
+          "value": "10.25080/Majora-92bf1922-011"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.25080/Majora-92bf1922-011"
+        },
+        {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp"
         },
         {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_preflight.cpp"
+        },
+        {
+          "kind": "url",
+          "value": "https://www.R-project.org/"
         },
         {
           "kind": "url",
@@ -1375,8 +1455,16 @@
           "value": "10.1145/335191.335388"
         },
         {
+          "kind": "doi",
+          "value": "10.18637/jss.v091.i01"
+        },
+        {
           "kind": "url",
           "value": "https://doi.org/10.1145/335191.335388"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.18637/jss.v091.i01"
         },
         {
           "kind": "url",
@@ -1389,6 +1477,10 @@
         {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/docs/intrinsic_diagnostics_contract.v1.json"
+        },
+        {
+          "kind": "url",
+          "value": "https://jmlr.org/papers/v12/pedregosa11a.html"
         }
       ],
       "page": "diagnostics_local_density"
@@ -1517,6 +1609,10 @@
         },
         {
           "kind": "doi",
+          "value": "10.1016/j.chemolab.2020.103937"
+        },
+        {
+          "kind": "doi",
           "value": "10.1080/00401706.1979.10489779"
         },
         {
@@ -1526,6 +1622,10 @@
         {
           "kind": "url",
           "value": "https://doi.org/10.1016/S0169-7439(01)00155-1"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1016/j.chemolab.2020.103937"
         },
         {
           "kind": "url",
@@ -1705,11 +1805,27 @@
       "links": [
         {
           "kind": "doi",
+          "value": "10.1038/s41592-019-0686-2"
+        },
+        {
+          "kind": "doi",
           "value": "10.1080/01621459.1977.10480998"
         },
         {
           "kind": "doi",
           "value": "10.1093/biomet/58.3.545"
+        },
+        {
+          "kind": "doi",
+          "value": "10.18637/jss.v067.i01"
+        },
+        {
+          "kind": "doi",
+          "value": "10.25080/Majora-92bf1922-011"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1038/s41592-019-0686-2"
         },
         {
           "kind": "url",
@@ -1721,11 +1837,23 @@
         },
         {
           "kind": "url",
+          "value": "https://doi.org/10.18637/jss.v067.i01"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.25080/Majora-92bf1922-011"
+        },
+        {
+          "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/variance_components.cpp"
         },
         {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_variance_components.cpp"
+        },
+        {
+          "kind": "url",
+          "value": "https://www.R-project.org/"
         }
       ],
       "page": "diagnostics_variance_components"
@@ -1935,11 +2063,27 @@
       "links": [
         {
           "kind": "doi",
+          "value": "10.1016/0169-7439(93)85002-X"
+        },
+        {
+          "kind": "doi",
           "value": "10.1093/bioinformatics/btv535"
+        },
+        {
+          "kind": "doi",
+          "value": "10.1111/j.1467-9868.2005.00532.x"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1016/0169-7439(93)85002-X"
         },
         {
           "kind": "url",
           "value": "https://doi.org/10.1093/bioinformatics/btv535"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1111/j.1467-9868.2005.00532.x"
         },
         {
           "kind": "url",
@@ -2042,15 +2186,27 @@
       "links": [
         {
           "kind": "doi",
-          "value": "10.1021/ac980208r"
+          "value": "10.1002/cem.3209"
+        },
+        {
+          "kind": "doi",
+          "value": "10.1016/j.ijpharm.2011.10.007"
         },
         {
           "kind": "url",
-          "value": "https://doi.org/10.1021/ac980208r"
+          "value": "https://CRAN.R-project.org/package=lwpls"
         },
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp"
+          "value": "https://doi.org/10.1002/cem.3209"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1016/j.ijpharm.2011.10.007"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/lw_pls.cpp"
         }
       ],
       "page": "lw_pls"
@@ -2060,6 +2216,10 @@
         {
           "kind": "doi",
           "value": "10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S"
+        },
+        {
+          "kind": "url",
+          "value": "https://CRAN.R-project.org/package=multiblock"
         },
         {
           "kind": "url",
@@ -2079,8 +2239,48 @@
           "value": "10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S"
         },
         {
+          "kind": "doi",
+          "value": "10.1002/9781119600978"
+        },
+        {
+          "kind": "doi",
+          "value": "10.1016/0169-7439(93)85002-X"
+        },
+        {
+          "kind": "doi",
+          "value": "10.18637/jss.v086.i01"
+        },
+        {
+          "kind": "doi",
+          "value": "10.21105/joss.01190"
+        },
+        {
+          "kind": "url",
+          "value": "https://CRAN.R-project.org/package=MBAnalysis"
+        },
+        {
+          "kind": "url",
+          "value": "https://CRAN.R-project.org/package=multiblock"
+        },
+        {
           "kind": "url",
           "value": "https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1002/9781119600978"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1016/0169-7439(93)85002-X"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.18637/jss.v086.i01"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.21105/joss.01190"
         },
         {
           "kind": "url",
@@ -2163,8 +2363,16 @@
           "value": "10.18637/jss.v067.i01"
         },
         {
+          "kind": "doi",
+          "value": "10.25080/Majora-92bf1922-011"
+        },
+        {
           "kind": "url",
           "value": "https://doi.org/10.18637/jss.v067.i01"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.25080/Majora-92bf1922-011"
         },
         {
           "kind": "url",
@@ -2362,11 +2570,51 @@
       "links": [
         {
           "kind": "doi",
+          "value": "10.1002/cem.1180070104"
+        },
+        {
+          "kind": "doi",
+          "value": "10.1002/cem.1180080204"
+        },
+        {
+          "kind": "doi",
+          "value": "10.1016/0003-2670(86)80028-9"
+        },
+        {
+          "kind": "doi",
           "value": "10.1016/0169-7439(93)85002-X"
         },
         {
           "kind": "doi",
           "value": "10.1016/S0169-7439(01)00155-1"
+        },
+        {
+          "kind": "doi",
+          "value": "10.1371/journal.pcbi.1005752"
+        },
+        {
+          "kind": "doi",
+          "value": "10.18637/jss.v018.i02"
+        },
+        {
+          "kind": "doi",
+          "value": "10.21105/joss.06533"
+        },
+        {
+          "kind": "url",
+          "value": "https://CRAN.R-project.org/package=pls"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1002/cem.1180070104"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1002/cem.1180080204"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1016/0003-2670(86)80028-9"
         },
         {
           "kind": "url",
@@ -2378,7 +2626,23 @@
         },
         {
           "kind": "url",
+          "value": "https://doi.org/10.1371/journal.pcbi.1005752"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.18637/jss.v018.i02"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.21105/joss.06533"
+        },
+        {
+          "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model.cpp"
+        },
+        {
+          "kind": "url",
+          "value": "https://jmlr.org/papers/v12/pedregosa11a.html"
         }
       ],
       "page": "models_pls_pls_regression"
@@ -2411,12 +2675,24 @@
           "value": "10.1002/(SICI)1099-128X(199601)10:1%3C47::AID-CEM400%3E3.0.CO;2-C"
         },
         {
+          "kind": "doi",
+          "value": "10.1016/S0169-7439(00)00071-X"
+        },
+        {
           "kind": "url",
           "value": "https://doi.org/10.1002/(SICI)1099-128X(199601)10:1%3C47::AID-CEM400%3E3.0.CO;2-C"
         },
         {
           "kind": "url",
+          "value": "https://doi.org/10.1016/S0169-7439(00)00071-X"
+        },
+        {
+          "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/tensor_pls.cpp"
+        },
+        {
+          "kind": "url",
+          "value": "https://jmlr.org/papers/v20/18-277.html"
         }
       ],
       "page": "n_pls"
@@ -2428,8 +2704,16 @@
           "value": "10.1002/cem.775"
         },
         {
+          "kind": "doi",
+          "value": "10.1186/s12859-018-2371-3"
+        },
+        {
           "kind": "url",
           "value": "https://doi.org/10.1002/cem.775"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1186/s12859-018-2371-3"
         },
         {
           "kind": "url",
@@ -2496,8 +2780,16 @@
           "value": "10.1080/01621459.1965.10480787"
         },
         {
+          "kind": "doi",
+          "value": "10.18637/jss.v018.i02"
+        },
+        {
           "kind": "url",
           "value": "https://doi.org/10.1080/01621459.1965.10480787"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.18637/jss.v018.i02"
         },
         {
           "kind": "url",
@@ -2547,8 +2839,40 @@
           "value": "10.1016/j.chemolab.2007.09.009"
         },
         {
+          "kind": "doi",
+          "value": "10.1093/bioinformatics/btu660"
+        },
+        {
+          "kind": "doi",
+          "value": "10.1111/j.2517-6161.1972.tb00899.x"
+        },
+        {
+          "kind": "doi",
+          "value": "10.2307/2529620"
+        },
+        {
+          "kind": "doi",
+          "value": "10.32614/CRAN.package.plsRcox"
+        },
+        {
           "kind": "url",
           "value": "https://doi.org/10.1016/j.chemolab.2007.09.009"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1093/bioinformatics/btu660"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1111/j.2517-6161.1972.tb00899.x"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.2307/2529620"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.32614/CRAN.package.plsRcox"
         },
         {
           "kind": "url",
@@ -2659,7 +2983,15 @@
       "links": [
         {
           "kind": "doi",
+          "value": "10.1016/j.chemolab.2020.103937"
+        },
+        {
+          "kind": "doi",
           "value": "10.1080/00224065.1996.11979699"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1016/j.chemolab.2020.103937"
         },
         {
           "kind": "url",
@@ -2741,10 +3073,6 @@
         {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/arpls.c"
-        },
-        {
-          "kind": "url",
-          "value": "https://pypi.org/project/pybaselines/"
         }
       ],
       "page": "pp_arpls"
@@ -2753,23 +3081,15 @@
       "links": [
         {
           "kind": "doi",
-          "value": "10.1021/ac034173t"
+          "value": "10.1039/C4AN01061B"
         },
         {
           "kind": "url",
-          "value": "https://CRAN.R-project.org/package=baseline"
-        },
-        {
-          "kind": "url",
-          "value": "https://doi.org/10.1021/ac034173t"
+          "value": "https://doi.org/10.1039/C4AN01061B"
         },
         {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/asls.c"
-        },
-        {
-          "kind": "url",
-          "value": "https://pypi.org/project/pybaselines/"
         }
       ],
       "page": "pp_asls"
@@ -2804,19 +3124,11 @@
       "links": [
         {
           "kind": "doi",
-          "value": "10.1002/cem.859"
-        },
-        {
-          "kind": "doi",
-          "value": "10.1016/S0021-9673(98)00021-1"
+          "value": "10.1002/(SICI)1099-128X(199811/12)12:6%3C521::AID-CEM515%3E3.0.CO;2-Z"
         },
         {
           "kind": "url",
-          "value": "https://doi.org/10.1002/cem.859"
-        },
-        {
-          "kind": "url",
-          "value": "https://doi.org/10.1016/S0021-9673(98)00021-1"
+          "value": "https://doi.org/10.1002/(SICI)1099-128X(199811/12)12:6%3C521::AID-CEM515%3E3.0.CO;2-Z"
         },
         {
           "kind": "url",
@@ -2856,10 +3168,6 @@
         {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/detrend.c"
-        },
-        {
-          "kind": "url",
-          "value": "https://pypi.org/project/pybaselines/"
         }
       ],
       "page": "pp_detrend"
@@ -2892,20 +3200,8 @@
           "value": "10.1109/TASSP.1978.1163055"
         },
         {
-          "kind": "doi",
-          "value": "10.18637/jss.v031.i07"
-        },
-        {
-          "kind": "url",
-          "value": "https://CRAN.R-project.org/package=dtw"
-        },
-        {
           "kind": "url",
           "value": "https://doi.org/10.1109/TASSP.1978.1163055"
-        },
-        {
-          "kind": "url",
-          "value": "https://doi.org/10.18637/jss.v031.i07"
         },
         {
           "kind": "url",
@@ -2943,19 +3239,11 @@
         },
         {
           "kind": "url",
-          "value": "https://CRAN.R-project.org/package=rchemo"
-        },
-        {
-          "kind": "url",
           "value": "https://doi.org/10.1016/S0169-7439(03)00051-0"
         },
         {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/orthogonalization/epo.c"
-        },
-        {
-          "kind": "url",
-          "value": "https://pypi.org/project/pycaltransfer/"
         }
       ],
       "page": "pp_epo"
@@ -3089,10 +3377,6 @@
         {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/iasls.c"
-        },
-        {
-          "kind": "url",
-          "value": "https://pypi.org/project/pybaselines/"
         }
       ],
       "page": "pp_iasls"
@@ -3125,24 +3409,12 @@
           "value": "10.1016/j.chemolab.2005.08.009"
         },
         {
-          "kind": "doi",
-          "value": "10.1366/000370207782597003"
-        },
-        {
           "kind": "url",
           "value": "https://doi.org/10.1016/j.chemolab.2005.08.009"
         },
         {
           "kind": "url",
-          "value": "https://doi.org/10.1366/000370207782597003"
-        },
-        {
-          "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/imodpoly.c"
-        },
-        {
-          "kind": "url",
-          "value": "https://pypi.org/project/pybaselines/"
         }
       ],
       "page": "pp_imodpoly"
@@ -3233,23 +3505,7 @@
       "links": [
         {
           "kind": "doi",
-          "value": "10.1016/j.chemolab.2005.08.009"
-        },
-        {
-          "kind": "doi",
-          "value": "10.1039/b821856k"
-        },
-        {
-          "kind": "doi",
           "value": "10.1366/000370203322554518"
-        },
-        {
-          "kind": "url",
-          "value": "https://doi.org/10.1016/j.chemolab.2005.08.009"
-        },
-        {
-          "kind": "url",
-          "value": "https://doi.org/10.1039/b821856k"
         },
         {
           "kind": "url",
@@ -3258,10 +3514,6 @@
         {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/modpoly.c"
-        },
-        {
-          "kind": "url",
-          "value": "https://pypi.org/project/pybaselines/"
         }
       ],
       "page": "pp_modpoly"
@@ -3271,14 +3523,6 @@
         {
           "kind": "doi",
           "value": "10.1366/0003702854248656"
-        },
-        {
-          "kind": "url",
-          "value": "https://CRAN.R-project.org/package=pls"
-        },
-        {
-          "kind": "url",
-          "value": "https://CRAN.R-project.org/package=prospectr"
         },
         {
           "kind": "url",
@@ -3317,23 +3561,11 @@
       "links": [
         {
           "kind": "doi",
-          "value": "10.1002/cem.695"
-        },
-        {
-          "kind": "doi",
           "value": "10.1016/S0169-7439(98)00109-9"
         },
         {
           "kind": "url",
-          "value": "https://doi.org/10.1002/cem.695"
-        },
-        {
-          "kind": "url",
           "value": "https://doi.org/10.1016/S0169-7439(98)00109-9"
-        },
-        {
-          "kind": "url",
-          "value": "https://github.com/BiRG/pyopls"
         },
         {
           "kind": "url",
@@ -3358,32 +3590,12 @@
           "value": "10.1016/0169-7439(95)00074-7"
         },
         {
-          "kind": "doi",
-          "value": "10.1021/ac00023a016"
-        },
-        {
-          "kind": "doi",
-          "value": "10.1366/0003702924124808"
-        },
-        {
           "kind": "url",
           "value": "https://doi.org/10.1016/0169-7439(95)00074-7"
         },
         {
           "kind": "url",
-          "value": "https://doi.org/10.1021/ac00023a016"
-        },
-        {
-          "kind": "url",
-          "value": "https://doi.org/10.1366/0003702924124808"
-        },
-        {
-          "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp"
-        },
-        {
-          "kind": "url",
-          "value": "https://pypi.org/project/pycaltransfer/"
         }
       ],
       "page": "pp_piecewise_direct_standardization"
@@ -3508,10 +3720,6 @@
         {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/rolling_ball.c"
-        },
-        {
-          "kind": "url",
-          "value": "https://pypi.org/project/pybaselines/"
         }
       ],
       "page": "pp_rolling_ball"
@@ -3586,10 +3794,6 @@
         {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/snip.c"
-        },
-        {
-          "kind": "url",
-          "value": "https://pypi.org/project/pybaselines/"
         }
       ],
       "page": "pp_snip"
@@ -3599,10 +3803,6 @@
         {
           "kind": "doi",
           "value": "10.1366/0003702894202201"
-        },
-        {
-          "kind": "url",
-          "value": "https://CRAN.R-project.org/package=prospectr"
         },
         {
           "kind": "url",
@@ -3628,10 +3828,6 @@
         {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/signal_conversion/to_absorbance.c"
-        },
-        {
-          "kind": "url",
-          "value": "https://pypi.org/project/astropy/"
         }
       ],
       "page": "pp_to_absorbance"
@@ -4084,11 +4280,15 @@
         },
         {
           "kind": "url",
+          "value": "https://CRAN.R-project.org/package=multiblock"
+        },
+        {
+          "kind": "url",
           "value": "https://doi.org/10.1002/cem.2824"
         },
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp"
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/multiblock_extensions.cpp"
         }
       ],
       "page": "rosa"
@@ -4152,11 +4352,15 @@
         },
         {
           "kind": "url",
+          "value": "https://CRAN.R-project.org/package=multiblock"
+        },
+        {
+          "kind": "url",
           "value": "https://doi.org/10.1002/cem.1357"
         },
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp"
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/multiblock_extensions.cpp"
         }
       ],
       "page": "so_pls"
@@ -4182,7 +4386,35 @@
       "links": [
         {
           "kind": "doi",
+          "value": "10.1002/cem.785"
+        },
+        {
+          "kind": "doi",
+          "value": "10.1111/j.1467-9868.2009.00723.x"
+        },
+        {
+          "kind": "doi",
+          "value": "10.1186/1471-2105-12-253"
+        },
+        {
+          "kind": "doi",
           "value": "10.2202/1544-6115.1390"
+        },
+        {
+          "kind": "url",
+          "value": "https://CRAN.R-project.org/package=spls"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1002/cem.785"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1111/j.1467-9868.2009.00723.x"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1186/1471-2105-12-253"
         },
         {
           "kind": "url",
@@ -4190,7 +4422,7 @@
         },
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_method_result.cpp"
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp"
         }
       ],
       "page": "sparse_pls_da"
@@ -4715,7 +4947,7 @@
     "docs/_extras/methods_bibliography.py": "9b39fe123d072fa871cb446b98caec599d678cd1c3dec7f660aa198243fe20ae",
     "docs/_extras/scientific_aom.py": "1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf",
     "docs/_extras/scientific_augmentation_filter_split.py": "8c2ce9253e62dfc5968dc961dd2bc3fc9fd532ace3c9333d3c7032a2c3029dff",
-    "docs/_extras/scientific_legacy.py": "fff26b312dc212e03486d4a5cd97fbbf3a07514802530b01561babe4217cce65",
-    "docs/_extras/scientific_remaining.py": "65793931c3a1063038d86edd50369816a9afd4e46710898df72bd21194a3a5c6"
+    "docs/_extras/scientific_legacy.py": "fe796490b5793c37c093ecb2c1df0f17df90566faf6d01c9f72f7926e4862f8a",
+    "docs/_extras/scientific_remaining.py": "3053bd35f0293a798446dfba5f68fba0ea020f518fb9dacf0337372b8aaacb0d"
   }
 }

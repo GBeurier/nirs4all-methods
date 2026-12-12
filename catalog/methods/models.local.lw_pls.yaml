@@ -20,7 +20,17 @@ parity:
     - "parity/fixtures/synthetic_lw_pls_local_window_v1.json"
   tolerance_row: "sklearn/PLSRegression-local-window-LWPLS"
   divergence_id: null
-  references: []
+  references:
+    - library: "sklearn_reference.WeightedLocalPLS"
+      version: "in-repository"
+      function: "WeightedLocalPLS (query-local weighted centring and scikit-learn PLSRegression, composed from a published primitive)"
+      doi_or_url: "https://doi.org/10.1016/j.ijpharm.2011.10.007"
+      publication_ref: "Kim et al. 2011"
+    - library: "lwpls"
+      version: "0.3.0"
+      function: "lwpls_fit (weighted mode; num_comp = n_components, localization = max(1, n_neighbors / 2), neighbors = NULL, scale = FALSE, robust = FALSE, sparsity = 0)"
+      doi_or_url: "https://doi.org/10.1016/j.ijpharm.2011.10.007"
+      publication_ref: "Kim et al. 2011"
   tolerances:
     - row_key: "sklearn/PLSRegression-local-window-LWPLS"
       reference: "Gaussian-weighted local PLS on raw rows (lambda = max(1, 0.5 * n_neighbors)), mirroring nirs4all lwpls.py::_lwpls_predict"
@@ -34,8 +44,10 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Kim, S., Kano, M., Nakagawa, H. & Hasebe, S. (2011). Estimation of active pharmaceutical ingredients content using locally weighted partial least squares and statistical wavelength selection. International Journal of Pharmaceutics 421(2), 269-274. https://doi.org/10.1016/j.ijpharm.2011.10.007"
+  - "Lesnoff, M., Metz, M. & Roger, J.-M. (2020). Comparison of locally weighted PLS strategies for regression and discrimination on agronomic NIR data. Journal of Chemometrics 34(5), e3209. https://doi.org/10.1002/cem.3209"
+notes: "Locally weighted PLS. Mode weighted (default): one weighted PLS1 model per query on all training rows, with Gaussian weights exp(-d_i / (s_d * phi)) on the Euclidean distances to the query (s_d the standard deviation of the distances, phi = max(1, n_neighbors / 2)); mode knn: unweighted PLS on the n_neighbors nearest rows of the standardized training matrix, a separate variant with no cited publication and no independent reference. The fitted state is the training set; n_neighbors must be in [n_components + 1, n_samples]. Primary reference: in-repository query-local weighted PLS built on scikit-learn PLSRegression (composed from a primitive, within the budget, largest difference 6.6e-16). Secondary: lwpls::lwpls_fit 0.3.0 (equivalent in weighted mode, 8.9e-15 absolute)."
 c_surface:
   - "n4m_estimators_lw_pls_fit"
 estimator:

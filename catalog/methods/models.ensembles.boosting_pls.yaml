@@ -18,7 +18,17 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "pls"
+      version: "2.8.5"
+      function: "simpls.fit (applied to centred successive residuals with the same shrinkage update)"
+      doi_or_url: "https://CRAN.R-project.org/package=pls"
+      publication_ref: "Zhang, Xu and Massart 2005"
+    - library: "mboost"
+      version: "2.9.11"
+      function: "glmboost (family Gaussian; known divergence, componentwise boosting)"
+      doi_or_url: "https://doi.org/10.1214/07-STS242"
+      publication_ref: "B\u00fchlmann and Hothorn 2007"
   tolerances: []
 bench:
   bench_id: "models.ensembles.boosting_pls"
@@ -26,8 +36,12 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Added in Phase-B ABI reconciliation \u2014 exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md)."
+publications:
+  - "Zhang, M. H., Xu, Q. S. & Massart, D. L. (2005). Boosting partial least squares. Analytical Chemistry 77(5), 1423-1431. https://doi.org/10.1021/ac048561m"
+  - "Friedman, J. H. (2001). Greedy function approximation: a gradient boosting machine. Annals of Statistics 29(5), 1189-1232. https://doi.org/10.1214/aos/1013203451"
+  - "B\u00fchlmann, P. & Yu, B. (2003). Boosting with the L2 loss: regression and classification. Journal of the American Statistical Association 98(462), 324-339. https://doi.org/10.1198/016214503000125"
+  - "B\u00fchlmann, P. & Hothorn, T. (2007). Boosting algorithms: regularization, prediction and model fitting. Statistical Science 22(4), 477-505. https://doi.org/10.1214/07-STS242"
+notes: "Boosting PLS (Zhang, Xu and Massart 2005): stagewise fitting of shrunken PLS models to the residuals. X and Y are centred (not scaled); each of n_estimators stages fits SIMPLS with n_components (capped at min(n-1, p)) to the current residual, adds learning_rate times its coefficients and subtracts learning_rate times the fitted values. Primary reference: R pls::simpls.fit 2.8.5 on the centred successive residuals (composed from a published primitive, within the budget, largest difference 9.1e-16). Secondary: mboost::glmboost 2.9.11 (known divergence: componentwise boosting, no counterpart of n_components)."
 c_surface:
   - "n4m_ensemble_boosting_pls_fit"
 estimator:
