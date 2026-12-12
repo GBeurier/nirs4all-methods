@@ -1401,7 +1401,18 @@
     "basis": "composed-primitives",
     "draws": "deterministic"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "r-lwpls",
+     "language": "R",
+     "implementation": "lwpls::lwpls_fit",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent",
+     "draws": "deterministic",
+     "note": "CRAN lwpls 0.3.0 (Kim et al. 2011), weighted mode: localization = max(1, n_neighbors / 2), every calibration row, Euclidean similarity, scale = FALSE: max abs difference 9e-15 for one to three components. The nearest-neighbour mode has no counterpart. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+    }
+   ]
   },
   "models.multiblock.mb_pls": {
    "stochastic": false,
@@ -1794,9 +1805,11 @@
      "implementation": "JICO::continuum",
      "match": [],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "divergence": "R `JICO::continuum` (Stone & Brooks 1990). Different parameterization than pls4all — JICO uses (lambda, gamma, om) while pls4all maps a single τ. Predictions are reconstructed by regressing Y on JICO's latent scores."
+     "domain": "tau = 0.5 with gamma = 1 and lambda = 0 (max abs difference 3e-14 for one to three components).",
+     "divergence": "JICO's weights are S^(-1/2)(gamma rho I + (1 - gamma) S)^(-1) s, the native S^(-tau) s: they coincide at tau = 0.5 only and no gamma reproduces another tau (0.007 to 0.25 apart).",
+     "note": "JICO returns latent weights only: the response is regressed on the latent scores by least squares. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
     }
    ]
   },
@@ -1872,9 +1885,11 @@
      "implementation": "sgPLS::gPLS",
      "match": [],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "divergence": "R `sgPLS::gPLS` selects feature groups while fitting the latent loadings. The separate n4m group-sparse comparison applies shrinkage to coefficients after SIMPLS."
+     "domain": "No group penalty: group_lambda = 0 against keepX equal to the number of groups, on inputs the caller standardizes (gPLS standardizes internally; max abs difference 7e-15).",
+     "divergence": "gPLS selects groups inside every latent loading, the native shrinks the coefficient groups of a finished SIMPLS fit: with penalties the held-out predictions differ by 0.35 to 0.74 and no mapping between keepX and group_lambda exists.",
+     "note": "Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
     }
    ]
   },
@@ -1894,9 +1909,21 @@
      "implementation": "spls::splsda",
      "match": [],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "divergence": "R `spls::splsda` (Chun & Keles) fits an LDA classifier on sparse scores. The reported difference compares one-hot class labels."
+     "domain": "One component (max abs difference 1.4e-14 on decision scores, two to four classes).",
+     "divergence": "splsda fixes select='simpls' (deflation of x), the native uses the spls default select='pls2' (deflation of the response): for two or more components the decision scores differ by 0.13 to 0.49.",
+     "note": "Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+    },
+    {
+     "id": "r-spls-spls",
+     "language": "R",
+     "implementation": "spls::spls (select = 'pls2', fit = 'simpls')",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent",
+     "draws": "deterministic",
+     "note": "The same sparse PLS regression on the one-hot response coded by the caller (two classes: the second level); decision scores agree to 5e-14 for one to three components, eta 0.3 to 0.7, two to four classes. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
     }
    ]
   },
@@ -1973,13 +2000,26 @@
   "models.specialized.tensor_pls": {
    "stochastic": false,
    "primary": {
-    "id": "python-numpy-reference-npls",
-    "language": "Python",
-    "implementation": "numpy_reference.NPLS",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "octave-n-way-toolbox",
+    "language": "Octave",
+    "implementation": "N-way Toolbox 3.5 npls + npred",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "provenance": "Bro and Andersson, N-way Toolbox 3.5 (University of Copenhagen, GPL), run in GNU Octave 10.3.0; archive fetched from ucphchemometrics.com and pinned by SHA-256"
    },
    "secondaries": [
+    {
+     "id": "python-numpy-reference-npls",
+     "language": "Python",
+     "implementation": "numpy_reference.NPLS",
+     "match": [
+      "numpy_reference.NPLS"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
+     "draws": "deterministic",
+     "note": "Former primary. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+    },
     {
      "id": "python-tensorly",
      "language": "Python",
@@ -1988,7 +2028,8 @@
      "evidence": "registry",
      "status": "known-divergence",
      "draws": "deterministic",
-     "divergence": "Related Python tensorly PARAFAC + OLS on sample loadings. The native N-PLS projection is supervised."
+     "divergence": "TensorLy PARAFAC ignores the response and regresses it on the sample factors afterwards, the N-PLS components are supervised: held-out predictions differ by 0.003 to 2.8 (absolute) on 40 x 6 x 5 fixtures.",
+     "note": "Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
     }
    ]
   },
@@ -2993,35 +3034,24 @@
   "selection.bve": {
    "stochastic": false,
    "primary": {
-    "id": "r-pls-simpls-fit-backwardplsreference",
+    "id": "r-plsvarsel-bve-pls",
     "language": "R",
-    "implementation": "pls::simpls.fit (_BackwardPlsReference)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "implementation": "plsVarSel::bve_pls",
+    "basis": "established-package",
+    "draws": "injection-required",
+    "provenance": "R plsVarSel 0.10.0 (Liland, Mehmood, Saebo) on pls 2.8-5: bve_pls with its calibration/test split recorded (base::sample)"
    },
-   "secondaries": [
-    {
-     "id": "r-plsvarsel-bve",
-     "language": "R",
-     "implementation": "plsVarSel · bve",
-     "match": [
-      "plsVarSel · bve"
-     ],
-     "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "The stock package uses its own variable-selection policy.",
-     "draws": "deterministic"
-    }
-   ]
+   "secondaries": []
   },
   "selection.cars": {
    "stochastic": true,
    "primary": {
-    "id": "r-pls-simpls-fit-carspathplsreference",
-    "language": "R",
-    "implementation": "pls::simpls.fit (_CarsPathPlsReference)",
-    "basis": "composed-primitives",
-    "draws": "injection-required"
+    "id": "gnu-octave-libpls-1-95-carspls",
+    "language": "GNU Octave",
+    "implementation": "libPLS 1.95 carspls",
+    "basis": "authors-code",
+    "draws": "injection-required",
+    "provenance": "libPLS 1.95 (H. D. Li) carspls, originalVersion 1, GNU Octave 10.3; rand/randn/randperm/randsample recorded"
    },
    "secondaries": [
     {
@@ -3031,21 +3061,9 @@
      "match": [
       "enpls · cars"
      ],
-     "evidence": "campaign",
+     "evidence": "registry",
      "status": "known-divergence",
-     "divergence": "The stock package uses its own variable-selection policy.",
-     "draws": "injection-required"
-    },
-    {
-     "id": "gnu-octave-libpls-carspls",
-     "language": "GNU Octave",
-     "implementation": "libPLS::carspls",
-     "match": [
-      "libPLS::carspls"
-     ],
-     "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "Octave-bridged libPLS CARS uses simplified competitive elimination, five-fold validation, and MT19937 seed 0. The canonical R pls procedure differs in elimination, validation and random draws.",
+     "divergence": "enpls.fs ranks variables by Monte Carlo ensemble importance; it has no CARS elimination schedule.",
      "draws": "injection-required"
     },
     {
@@ -3055,9 +3073,19 @@
      "match": [
       "carsAlgo::fit"
      ],
-     "evidence": "campaign",
+     "evidence": "registry",
      "status": "known-divergence",
-     "divergence": "Stock carsAlgo uses weighted Monte Carlo sampling, a different exponential feature budget and its own kernel-PLS cross-validation folds. Methods uses a coefficient-ranked elimination path with a minim",
+     "divergence": "carsAlgo uses its own exponential feature budget and coefficient-weighted draws instead of the libPLS EDF schedule and adaptive reweighted sampling.",
+     "draws": "injection-required"
+    },
+    {
+     "id": "python-auswahl-cars",
+     "language": "Python",
+     "implementation": "auswahl::CARS",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "divergence": "auswahl CARS uses its own sampling and fold design; it is not run.",
      "draws": "injection-required"
     }
    ]
@@ -3065,11 +3093,12 @@
   "selection.emcuve": {
    "stochastic": true,
    "primary": {
-    "id": "r-pls-simpls-fit-emcuvenoiseplsreference",
-    "language": "R",
-    "implementation": "pls::simpls.fit (_EmcuveNoisePlsReference)",
+    "id": "python-paper-derived-emcuve",
+    "language": "Python",
+    "implementation": "paper-derived EMCUVE",
     "basis": "composed-primitives",
-    "draws": "injection-required"
+    "draws": "injection-required",
+    "provenance": "Han et al. 2008: an ensemble of the paper-derived UVE members, one noise record per member, majority vote"
    },
    "secondaries": [
     {
@@ -3079,9 +3108,9 @@
      "match": [
       "plsVarSel · emcuve"
      ],
-     "evidence": "campaign",
+     "evidence": "registry",
      "status": "known-divergence",
-     "divergence": "The stock package uses its own variable-selection policy.",
+     "divergence": "plsVarSel has no ensemble UVE; the former comparison used mcuve_pls, a different procedure. It is not run.",
      "draws": "injection-required"
     }
    ]
@@ -3089,11 +3118,12 @@
   "selection.ga": {
    "stochastic": true,
    "primary": {
-    "id": "r-pls-simpls-fit-gapathplsreference",
-    "language": "R",
-    "implementation": "pls::simpls.fit (_GaPathPlsReference)",
-    "basis": "composed-primitives",
-    "draws": "injection-required"
+    "id": "gnu-octave-leardi-gapls",
+    "language": "GNU Octave",
+    "implementation": "Leardi gapls.m",
+    "basis": "authors-code",
+    "draws": "injection-required",
+    "provenance": "R. Leardi's gapls.m (genpls.zip, files pinned by SHA-256, not redistributed), GNU Octave 10.3"
    },
    "secondaries": [
     {
@@ -3103,9 +3133,9 @@
      "match": [
       "plsVarSel · ga"
      ],
-     "evidence": "campaign",
+     "evidence": "registry",
      "status": "known-divergence",
-     "divergence": "The stock package uses its own variable-selection policy.",
+     "divergence": "plsVarSel ga_pls runs a genalg genetic algorithm with its own design (population, fitness and stopping), not the hybrid GA with backward stepwise of gapls.m; it is not run.",
      "draws": "injection-required"
     }
    ]
@@ -3148,26 +3178,14 @@
   "selection.ipw": {
    "stochastic": false,
    "primary": {
-    "id": "r-pls-simpls-fit-ipwpathplsreference",
+    "id": "r-plsvarsel-ipw-pls",
     "language": "R",
-    "implementation": "pls::simpls.fit (_IpwPathPlsReference)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "implementation": "plsVarSel::ipw_pls",
+    "basis": "established-package",
+    "draws": "injection-required",
+    "provenance": "R plsVarSel 0.10.0 (Liland, Mehmood, Saebo) on pls 2.8-5: ipw_pls with the regression-coefficient filter, CV segment draws recorded"
    },
-   "secondaries": [
-    {
-     "id": "r-plsvarsel-ipw",
-     "language": "R",
-     "implementation": "plsVarSel · ipw",
-     "match": [
-      "plsVarSel · ipw"
-     ],
-     "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "The stock package uses its own variable-selection policy.",
-     "draws": "deterministic"
-    }
-   ]
+   "secondaries": []
   },
   "selection.irf": {
    "stochastic": true,
@@ -3232,49 +3250,41 @@
   "selection.pso": {
    "stochastic": true,
    "primary": {
-    "id": "r-pls-simpls-fit-psopathplsreference",
-    "language": "R",
-    "implementation": "pls::simpls.fit (_PsoPathPlsReference)",
+    "id": "python-paper-derived-binary-pso",
+    "language": "Python",
+    "implementation": "paper-derived binary PSO",
     "basis": "composed-primitives",
-    "draws": "injection-required"
+    "draws": "injection-required",
+    "provenance": "Kennedy and Eberhart 1997 synchronous binary PSO with the declared minimum-size repair (run_pso_paper), NumPy Generator draws recorded"
    },
    "secondaries": [
     {
      "id": "python-pyswarms-binarypso",
      "language": "Python",
-     "implementation": "pyswarms::BinaryPSO",
+     "implementation": "pyswarms 1.3.0 BinaryPSO",
      "match": [
-      "pyswarms::BinaryPSO"
+      "pyswarms::BinaryPSO",
+      "pyswarms 1.3.0 BinaryPSO"
      ],
      "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "Stock pyswarms BinaryPSO is only the particle optimizer: its ring neighbourhood and velocity update draw from NumPy's global generator seeded with the case seed, and the fitness is harness code (conti",
-     "draws": "injection-required"
+     "status": "equivalent-on-domain",
+     "draws": "injection-required",
+     "domain": "Positions that keep at least n_components variables, so that the declared repair never triggers: exact with the recorded pyswarms draws (its shared position uniforms repeated per particle).",
+     "note": "Measured by benchmarks/cross_binding/qualify_selector_published.py (recorded draws injected; atol 1e-12, rtol 1e-10)."
     }
    ]
   },
   "selection.random_frog": {
    "stochastic": true,
    "primary": {
-    "id": "r-pls-simpls-fit-randomfrogpathplsreference",
-    "language": "R",
-    "implementation": "pls::simpls.fit (_RandomFrogPathPlsReference)",
-    "basis": "composed-primitives",
-    "draws": "injection-required"
+    "id": "gnu-octave-libpls-1-95-randomfrog-pls",
+    "language": "GNU Octave",
+    "implementation": "libPLS 1.95 randomfrog_pls",
+    "basis": "authors-code",
+    "draws": "injection-required",
+    "provenance": "libPLS 1.95 (H. D. Li, co-author of Random Frog) randomfrog_pls with the regression-coefficient criterion, GNU Octave 10.3"
    },
    "secondaries": [
-    {
-     "id": "gnu-octave-libpls-randomfrog-pls",
-     "language": "GNU Octave",
-     "implementation": "libPLS::randomfrog_pls",
-     "match": [
-      "libPLS::randomfrog_pls"
-     ],
-     "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "Stock libPLS Random Frog uses Gaussian proposals and its component-selection policy. The canonical R pls procedure uses a bounded proposal size, fixed components and a different random stream.",
-     "draws": "injection-required"
-    },
     {
      "id": "python-auswahl-randomfrog",
      "language": "Python",
@@ -3282,9 +3292,9 @@
      "match": [
       "auswahl::RandomFrog"
      ],
-     "evidence": "campaign",
+     "evidence": "registry",
      "status": "known-divergence",
-     "divergence": "Stock auswahl RandomFrog draws its initial subset, proposal sizes and acceptance from a NumPy RandomState seeded with the case seed, scores candidates with three internal cross-validation folds and re",
+     "divergence": "auswahl RandomFrog runs its own proposal chain and internal cross-validation; it is not run.",
      "draws": "injection-required"
     }
    ]
@@ -3303,35 +3313,24 @@
   "selection.rep": {
    "stochastic": false,
    "primary": {
-    "id": "r-pls-simpls-fit-reppathplsreference",
+    "id": "r-plsvarsel-rep-pls",
     "language": "R",
-    "implementation": "pls::simpls.fit (_RepPathPlsReference)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "implementation": "plsVarSel::rep_pls",
+    "basis": "authors-code",
+    "draws": "injection-required",
+    "provenance": "R plsVarSel 0.10.0 (Liland, Mehmood, Saebo) on pls 2.8-5: rep_pls (Mehmood et al. 2011), split draws recorded"
    },
-   "secondaries": [
-    {
-     "id": "r-plsvarsel-rep",
-     "language": "R",
-     "implementation": "plsVarSel · rep",
-     "match": [
-      "plsVarSel · rep"
-     ],
-     "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "The stock package uses its own variable-selection policy.",
-     "draws": "deterministic"
-    }
-   ]
+   "secondaries": []
   },
   "selection.scars": {
    "stochastic": true,
    "primary": {
-    "id": "r-pls-simpls-fit-scarspathplsreference",
-    "language": "R",
-    "implementation": "pls::simpls.fit (_ScarsPathPlsReference)",
+    "id": "gnu-octave-scars-ref-paper-derived",
+    "language": "GNU Octave",
+    "implementation": "paper-derived scars_ref.m on libPLS 1.95",
     "basis": "composed-primitives",
-    "draws": "injection-required"
+    "draws": "injection-required",
+    "provenance": "Zheng et al. 2012 published no code; benchmarks/cross_binding/selector_references/octave/scars_ref.m follows the paper on libPLS 1.95 pls/plscv"
    },
    "secondaries": []
   },
@@ -3397,26 +3396,14 @@
   "selection.st": {
    "stochastic": false,
    "primary": {
-    "id": "r-pls-simpls-fit-stthresholdplsreference",
+    "id": "r-plsvarsel-stpls",
     "language": "R",
-    "implementation": "pls::simpls.fit (_StThresholdPlsReference)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "implementation": "plsVarSel::stpls",
+    "basis": "authors-code",
+    "draws": "injection-required",
+    "provenance": "R plsVarSel 0.10.0 (Liland, Mehmood, Saebo) on pls 2.8-5: stpls (Saebo et al. 2008), CV segment draws recorded"
    },
-   "secondaries": [
-    {
-     "id": "r-plsvarsel-st",
-     "language": "R",
-     "implementation": "plsVarSel · st",
-     "match": [
-      "plsVarSel · st"
-     ],
-     "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "The stock package uses its own variable-selection policy.",
-     "draws": "deterministic"
-    }
-   ]
+   "secondaries": []
   },
   "selection.stability": {
    "stochastic": true,
@@ -3469,24 +3456,27 @@
   "selection.uve": {
    "stochastic": true,
    "primary": {
-    "id": "r-pls-simpls-fit-uvenoiseplsreference",
-    "language": "R",
-    "implementation": "pls::simpls.fit (_UveNoisePlsReference)",
+    "id": "python-paper-derived-uve",
+    "language": "Python",
+    "implementation": "paper-derived UVE",
     "basis": "composed-primitives",
-    "draws": "injection-required"
+    "draws": "injection-required",
+    "provenance": "Centner et al. 1996: jackknife PLS coefficients of [X, noise_scale U(0, 1)], stability |mean|/sd, threshold the largest artificial stability (run_uve_paper)"
    },
    "secondaries": [
     {
      "id": "r-plsvarsel-uve",
      "language": "R",
-     "implementation": "plsVarSel · uve",
+     "implementation": "plsVarSel::mcuve_pls",
      "match": [
-      "plsVarSel · uve"
+      "plsVarSel · uve",
+      "plsVarSel::mcuve_pls"
      ],
      "evidence": "campaign",
      "status": "known-divergence",
-     "divergence": "The stock package uses its own variable-selection policy.",
-     "draws": "injection-required"
+     "divergence": "mcuve_pls draws Monte Carlo calibration subsets (N = 3, ratio 0.75) and unit-amplitude noise instead of the leave-one-out jackknife on noise_scale U(0, 1); the opt-in N4M_RNG_MT_R native path reproduces it (ctest test_uve_r_exact).",
+     "draws": "deterministic",
+     "note": "Measured by benchmarks/cross_binding/qualify_selector_published.py (recorded draws injected; atol 1e-12, rtol 1e-10). Run on its own R stream, timed."
     }
    ]
   },
@@ -3541,11 +3531,12 @@
   "selection.vissa": {
    "stochastic": true,
    "primary": {
-    "id": "r-pls-simpls-fit-vissapathplsreference",
-    "language": "R",
-    "implementation": "pls::simpls.fit (_VissaPathPlsReference)",
-    "basis": "composed-primitives",
-    "draws": "injection-required"
+    "id": "gnu-octave-deng-vissa-2014",
+    "language": "GNU Octave",
+    "implementation": "Deng et al. vissa.m (2014)",
+    "basis": "authors-code",
+    "draws": "injection-required",
+    "provenance": "The authors' VISSA code of 3 April 2014 (SourceForge VISSA.rar, the version the paper links; pinned by SHA-256, not redistributed), GNU Octave 10.3"
    },
    "secondaries": [
     {
@@ -3555,9 +3546,9 @@
      "match": [
       "auswahl::VISSA"
      ],
-     "evidence": "campaign",
+     "evidence": "registry",
      "status": "known-divergence",
-     "divergence": "Stock auswahl VISSA fixes the number of returned columns, weights binary submodel sampling by selection frequency of the best submodel fraction and stops when its cross-validation score stalls, with N",
+     "divergence": "auswahl VISSA fixes the number of returned variables, does not optimise the number of components and truncates the frequencies; it is not run.",
      "draws": "injection-required"
     }
    ]
