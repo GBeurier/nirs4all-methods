@@ -60,6 +60,19 @@ The ABI-2 implementation is the `n4m_augmentation_spline_y_perturbations_*` life
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/splines/spline_y_perturbations.h
 
 
+## Qualification
+
+No published implementation verified.
+
+- Secondary: nirs4all.operators.augmentation.splines.Spline_Y_Perturbations 1.7.0 (`unqualified`).
+
+
+---
+
+---
+
+---
+
 ---
 
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

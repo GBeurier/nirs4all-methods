@@ -869,6 +869,37 @@ def render_published_references(entry: dict, cat: dict) -> list[str]:
     return lines
 
 
+def catalog_qualification(cat: dict | None) -> list[str]:
+    """Render the declared reference and exact scope for the live stochastic profiles."""
+    if cat is None:
+        return []
+    entry = _reference_model().get(cat["method_id"], {})
+    profiles = [
+        profile for profile in cat.get("parity", {}).get("profiles", [])
+        if profile["id"] in {"published_stochastic_v1", "draws_published_reference_v1",
+                             "plsvarsel_compatibility_v1"}
+    ]
+    reason = entry.get("no_reference", "")
+    if not profiles and not reason.startswith("No published implementation verified"):
+        return []
+    lines = ["## Qualification", ""]
+    primary = entry.get("primary")
+    if primary:
+        lines.append(f"Primary reference: {primary['implementation']} {primary.get('version', '')}.")
+        if primary.get("domain"):
+            lines.append(primary["domain"])
+    else:
+        lines.append(reason)
+    for secondary in entry.get("secondaries", []):
+        detail = secondary.get("domain") or secondary.get("divergence") or ""
+        version = secondary.get("version", "")
+        lines.extend(["", f"- Secondary: {secondary['implementation']} {version} "
+                          f"(`{secondary['status']}`). {detail}".rstrip()])
+    for profile in profiles:
+        lines.extend(["", profile["metric"], f"`{profile['test']}`"])
+    return [*lines, ""]
+
+
 def usage_section(method: str, spec: dict, cat: dict | None,
                   public_api: Any,
                   cross_bindings: dict[str, dict[str, Any]],
@@ -931,10 +962,12 @@ def usage_section(method: str, spec: dict, cat: dict | None,
         parts.append("- **Original Methods operation**. The qualification protocol below records its analytic tests.\n")
     elif published_reference(spec, cat):
         parts.extend(render_published_references(published_reference(spec, cat), cat))
+    elif catalog_qualification(cat):
+        parts.append("- Qualification is declared in the method's qualification section.\n")
     elif spec.get("paper_only"):
         parts.append(f"- {PAPER_ONLY_ICON} **Paper-only** — no executable parity reference; "
                      "the paper citation is recorded in *Bibliographic source*.\n")
-    if truth_sources and not _stock_selector_profile(cat or {}):
+    if truth_sources and not _stock_selector_profile(cat or {}) and not catalog_qualification(cat):
         for cid in sorted(truth_sources):
             meta = truth_sources[cid]
             label = _truth_source_label(meta)
@@ -944,7 +977,7 @@ def usage_section(method: str, spec: dict, cat: dict | None,
                          f"({meta.get('language', '?')} · {meta.get('role', '?')}) — "
                          f"`{meta.get('library', '?')}` {meta.get('version', '')} · "
                          f"{label}{note_clause}\n")
-    elif not spec.get("paper_only") and not original and not published_reference(spec, cat):
+    elif not spec.get("paper_only") and not original and not published_reference(spec, cat) and not catalog_qualification(cat):
         parts.append("- No executable parity reference was resolved in this build; consult the "
                      "registry metadata and the bibliographic source above.\n")
     parts.append(":::\n")
@@ -1082,6 +1115,8 @@ def render_method_page(spec: dict, cat: dict | None,
         )
         parts.append(f" · _Parity reference_: **{scope}** "
                      f"({published_reference(spec, cat)['primary']['implementation']})")
+    elif catalog_qualification(cat):
+        parts.append(" · [Qualification](#qualification)")
     elif spec.get("paper_only"):
         parts.append(f" · _Parity reference_: **paper-only** "
                       f"({spec['paper_only']})")
@@ -1111,6 +1146,7 @@ def render_method_page(spec: dict, cat: dict | None,
         else:
             bib["implementation"] = "Python-only reference; no exported C symbol."
     _append_scientific_sections(parts, bib)
+    parts.extend(catalog_qualification(cat))
 
     # R and MATLAB role pages remain linked from the verified API section.
     # We deliberately do not promote their historical wrapper docstrings into
@@ -1526,6 +1562,7 @@ def render_catalog_stub_page(method: dict, science: dict[str, str],
                 markdown_table_cell(rendered_default)))
         parts.append("")
     _append_scientific_sections(parts, science)
+    parts.extend(catalog_qualification(method))
     if notes and not notes.startswith("Auto-discovered"):
         parts.append("## Catalog note\n")
         parts.append(f"{notes}\n")
@@ -2130,6 +2167,7 @@ def render_operator_page(spec: dict, science: dict[str, str],
     if conditioning and cat.get("publications"):
         record["paper"] = "\n".join(f"- {citation}" for citation in cat["publications"])
     _append_scientific_sections(p, record)
+    p.extend(catalog_qualification(cat))
     if conditioning:
         p.extend(["### Agreement at large smoothing penalties\n", cat["notes"], ""])
 

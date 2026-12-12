@@ -69,6 +69,19 @@ The ABI-2 implementation is the `n4m_augmentation_moisture_*` lifecycle in libn4
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/environmental/moisture.h
 
 
+## Qualification
+
+No published implementation verified.
+
+- Secondary: nirs4all.operators.augmentation.environmental.MoistureAugmenter 1.7.0 (`unqualified`).
+
+
+---
+
+---
+
+---
+
 ---
 
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

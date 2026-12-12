@@ -61,6 +61,22 @@ The ABI-2 implementation is the `n4m_augmentation_gaussian_noise_*` lifecycle in
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/noise/gaussian_noise.h; https://arxiv.org/abs/1710.01927
 
 
+## Qualification
+
+No published implementation verified for per-row standard-deviation-scaled Gaussian noise with this profile.
+
+- Secondary: nirs4all.operators.augmentation.spectral.GaussianAdditiveNoise 1.7.0 (`equivalent-on-domain`). Sample scope without smoothing and shared standard-normal draw record.
+
+atol 1e-12 + rtol 1e-10 (the reference-model equivalence budget).
+`benchmarks/cross_binding/tests/test_qualify_draws_published.py:test_gaussian_noise_replays_nirs4all`
+
+
+---
+
+---
+
+---
+
 ---
 
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

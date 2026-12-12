@@ -38,7 +38,7 @@ Zhang, Cisse, Dauphin & Lopez-Paz (2018), *mixup: Beyond Empirical Risk Minimiza
 
 ### Mathematical principle
 
-A random permutation $\pi$ pairs rows and independent weights are drawn as $\lambda_i\sim\operatorname{Beta}(\alpha,\alpha)$. The operator returns $X'_i=\lambda_iX_i+(1-\lambda_i)X_{\pi(i)}$. `alpha` below one favors near-endpoint mixtures; larger values concentrate around one half.
+A random permutation pairs rows. The role applies the same convex interpolation to spectra and targets. By default, an independent Beta(alpha, alpha) weight is sampled per row. Set per_batch to share a single weight across the minibatch, as the paper's training code does.
 
 ### Appropriate uses
 
@@ -46,11 +46,11 @@ Regularizing models by filling linear neighborhoods between observed spectra.
 
 ### Limits and validation
 
-This transformer returns only mixed X. It does not mix target labels, although the original mixup method requires the same convex combination of y; callers must preserve label consistency themselves. Pairing is restricted to the batch.
+Pairing is restricted to the batch. The published Keras profile uses numeric targets that can be interpolated and compares the per-row weights on float64 input.
 
 ### Implementation
 
-Python role API `n4m.augmentation.mixup.MixupAugmenter`; ABI 2 family `n4m_augmentation_mixup_{create,apply,destroy}`.
+Use the generic Mixup augmenter to return mixed targets and optionally lineage. The dedicated ABI-2 augmenter retains its per-row draw profile.
 
 The ABI-2 implementation is the `n4m_augmentation_mixup_*` lifecycle in libn4m.
 
@@ -58,6 +58,25 @@ The ABI-2 implementation is the `n4m_augmentation_mixup_*` lifecycle in libn4m.
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/mixup/mixup.h; https://arxiv.org/abs/1710.09412
 
+
+## Qualification
+
+Primary reference: Keras MixUp 3.13.2.
+Dense float64 features and numeric targets with a beta weight per row.
+
+- Secondary: facebookresearch/mixup-cifar10 mixup_data eaff31ab397a90fbc0a4aac71fb5311144b3608b (`equivalent-on-domain`). per_batch=true, torch 2.10.0+cpu, numeric labels mixed with the returned loss coefficient.
+
+- Secondary: nirs4all.operators.augmentation.spectral.MixupAugmenter 1.7.0 (`known-divergence`). The SDK transform accepts X and returns mixed spectra without targets or parent records.
+
+atol 1e-12 + rtol 1e-10 elementwise; row indices compare exactly.
+`benchmarks/cross_binding/tests/test_stochastic_augmentation_references.py:test_mixup_published_draws`
+
+
+---
+
+---
+
+---
 
 ---
 

@@ -63,6 +63,19 @@ The ABI-2 implementation is the `n4m_augmentation_detector_rolloff_*` lifecycle 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/edge_artifacts/detector_rolloff.h
 
 
+## Qualification
+
+No published implementation verified.
+
+- Secondary: nirs4all.operators.augmentation.edge_artifacts.DetectorRollOffAugmenter 1.7.0 (`unqualified`).
+
+
+---
+
+---
+
+---
+
 ---
 
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

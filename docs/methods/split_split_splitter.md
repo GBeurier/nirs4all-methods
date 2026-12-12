@@ -33,7 +33,7 @@ Source signature: [`DataTwinning(test_size: float = 0.25, seed: int = 0)`](https
 
 ### Bibliographic source
 
-Vakayil & Joseph (2022), *Data Twinning*. The external reference is [R twinning::twin](https://cran.r-project.org/web/packages/twinning/refman/twinning.html) with the same starting row. The earlier support-points split was published separately as [SPlit](https://doi.org/10.1080/00401706.2021.1921037).
+Vakayil, A. & Joseph, V. R. (2022). *Data Twinning*. Statistical Analysis and Data Mining 15(5), 598–610. https://doi.org/10.1002/sam.11574. The external reference is [R twinning::twin](https://cran.r-project.org/web/packages/twinning/refman/twinning.html) with the same starting row. The earlier support-points split was published separately as [SPlit](https://doi.org/10.1080/00401706.2021.1921037).
 
 ### Mathematical principle
 
@@ -57,6 +57,23 @@ The ABI-2 implementation is the `n4m_model_selection_data_twinning_*` lifecycle 
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/split_splitter.h; https://doi.org/10.1080/00401706.2021.1921037
 
+
+## Qualification
+
+Primary reference: twinning::twin 1.1.
+At least one varying column and no ambiguous distance ties, with test count ceil(n/r) for the corresponding integer r.
+
+- Secondary: nirs4all.operators.splitters.splitters.SPlitSplitter 1.7.0 (`known-divergence`). The SDK accepts only the reciprocal of an integer r and selects ceil(n/r) rows.
+
+atol 1e-12 + rtol 1e-10 elementwise; row indices compare exactly.
+`benchmarks/cross_binding/tests/test_stochastic_splitter_references.py:test_r_twinning_draws`
+
+
+---
+
+---
+
+---
 
 ---
 

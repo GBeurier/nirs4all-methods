@@ -60,6 +60,19 @@ The ABI-2 implementation is the `n4m_augmentation_local_mixup_*` lifecycle in li
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/mixup/local_mixup.h; https://arxiv.org/abs/1710.09412
 
 
+## Qualification
+
+No published implementation verified.
+
+- Secondary: nirs4all.operators.augmentation.spectral.LocalMixupAugmenter 1.7.0 (`known-divergence`). The SDK skips the first nearest neighbour by position, can query a separately fitted pool and returns only mixed X.
+
+
+---
+
+---
+
+---
+
 ---
 
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

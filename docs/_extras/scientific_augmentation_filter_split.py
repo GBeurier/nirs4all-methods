@@ -69,9 +69,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     "aug_multiplicative_noise": {
         "title": "Per-spectrum multiplicative gain noise",
         "paper": (
-            "No publication uniquely defines this implementation. It belongs to the family "
-            f"of spectral offset/slope/gain augmentation discussed by Bjerrum et al. (2017), "
-            f"arXiv:1710.01927 ({_BJERRUM})."
+            "Iwana, B. K. & Uchida, S. (2021). *An empirical survey of data augmentation for "
+            "time series classification with neural networks*. PLOS ONE 16(7), e0254841. "
+            "https://doi.org/10.1371/journal.pone.0254841."
         ),
         "principle": (
             "One draw is made per row: $g_i=1+\\sigma_g Z_i$, "
@@ -450,20 +450,19 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             f"Minimization*, ICLR, arXiv:1710.09412 ({_MIXUP})."
         ),
         "principle": (
-            "A random permutation $\\pi$ pairs rows and independent weights are drawn as "
-            "$\\lambda_i\\sim\\operatorname{Beta}(\\alpha,\\alpha)$. The operator returns "
-            "$X'_i=\\lambda_iX_i+(1-\\lambda_i)X_{\\pi(i)}$. `alpha` below one favors "
-            "near-endpoint mixtures; larger values concentrate around one half."
+            "A random permutation pairs rows. The role applies the same convex interpolation "
+            "to spectra and targets. By default, an independent Beta(alpha, alpha) weight is "
+            "sampled per row. Set per_batch to share a single weight across the minibatch, "
+            "as the paper's training code does."
         ),
         "use_cases": "Regularizing models by filling linear neighborhoods between observed spectra.",
         "limitations": (
-            "This transformer returns only mixed X. It does not mix target labels, although "
-            "the original mixup method requires the same convex combination of y; callers "
-            "must preserve label consistency themselves. Pairing is restricted to the batch."
+            "Pairing is restricted to the batch. The published Keras profile uses numeric targets "
+            "that can be interpolated and compares the per-row weights on float64 input."
         ),
         "implementation": (
-            "Python role API `n4m.augmentation.mixup.MixupAugmenter`; ABI 2 family "
-            "`n4m_augmentation_mixup_{create,apply,destroy}`."
+            "Use the generic Mixup augmenter to return mixed targets and optionally lineage. The "
+            "dedicated ABI-2 augmenter retains its per-row draw profile."
         ),
         "provenance": _SRC + "cpp/src/core/augmentation/mixup/mixup.h; " + _MIXUP,
     },
@@ -1393,7 +1392,8 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     "split_split_splitter": {
         "title": "Sequential data-twinning split",
         "paper": (
-            "Vakayil & Joseph (2022), *Data Twinning*. The external reference is "
+            "Vakayil, A. & Joseph, V. R. (2022). *Data Twinning*. Statistical Analysis and Data "
+            "Mining 15(5), 598–610. https://doi.org/10.1002/sam.11574. The external reference is "
             "[R twinning::twin](https://cran.r-project.org/web/packages/twinning/refman/twinning.html) with the same "
             "starting row. The earlier support-points split was published separately as "
             f"[SPlit]({_SPLIT})."

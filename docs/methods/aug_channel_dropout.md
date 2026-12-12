@@ -60,6 +60,19 @@ The ABI-2 implementation is the `n4m_augmentation_channel_dropout_*` lifecycle i
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/spectral/channel_dropout.h
 
 
+## Qualification
+
+No published implementation verified.
+
+- Secondary: nirs4all.operators.augmentation.spectral.ChannelDropout 1.7.0 (`unqualified`).
+
+
+---
+
+---
+
+---
+
 ---
 
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

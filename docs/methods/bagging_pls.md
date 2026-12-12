@@ -1,6 +1,6 @@
 # `bagging_pls` — Bagging PLS
 
-_Group_: **Ensemble** · _Registry tolerance_: `1e-06`
+_Group_: **Ensemble** · _Registry tolerance_: `1e-06` · [Qualification](#qualification)
 
 ## Description
 
@@ -20,15 +20,11 @@ Bagging PLS (§20)
 
 ### Bibliographic source
 
-Breiman, L. (1996). *Bagging predictors*. Machine Learning 24(2), 123–140. — adapted for PLS by various chemometric authors. Verified primary link: [https://doi.org/10.1023/A:1018054314350](https://doi.org/10.1023/A:1018054314350).
+Breiman, L. (1996). *Bagging predictors*. Machine Learning 24(2), 123–140. https://doi.org/10.1007/BF00058655.
 
 ### Mathematical principle
 
-Bootstrap aggregating draws $B$ bootstrap samples $\{(\mathbf{X}^{(b)}, \mathbf{y}^{(b)})\}_{b=1}^{B}$ from the calibration set (sampling with replacement, $n$ rows each), fits a PLS model on each, and averages the predictions: $\hat{y}_{\mathrm{bag}}(\mathbf{x}) = \frac{1}{B}\sum_b \hat{y}^{(b)}(\mathbf{x})$.
-
-PLS is a high-bias / low-variance learner, so bagging rarely beats a single well-tuned PLS in pure RMSE. Its real value is **inferential**: the bootstrap distribution of coefficients gives non-parametric standard errors and confidence intervals that are otherwise inaccessible. The per-bag $\mathbf{B}^{(b)}$ matrices form an empirical distribution from which posterior intervals on each feature's contribution can be read off.
-
-Computational cost: $B$ times a single fit, embarrassingly parallel. Use $B \in [50, 500]$ depending on how stable the CIs need to be.
+Each member fits an unscaled, centered SIMPLS model on a full-size bootstrap sample. The ensemble predicts the arithmetic mean of the member predictions, including the intercepts.
 
 ### Appropriate uses
 
@@ -36,13 +32,11 @@ Reducing variance by averaging PLS models fitted to bootstrap samples.
 
 ### Limits and validation
 
-Bootstrap averaging does not correct systematic bias, and training cost grows with the number of estimators. X and Y are centred once on the training means and the members are fitted on the bootstrap rows of the centred data without recentring, whereas Breiman's bagging refits the whole learner, centring included, on each bootstrap sample.
-
-Reference implementations and parity. Primary reference: R `pls::simpls.fit` 2.8.5 applied to the globally centred bootstrap rows (composed from a published SIMPLS primitive). The bootstrap rows are recorded from scikit-learn `BaggingRegressor` (`RandomState.randint(0, n, n)` per member) and replayed through the `draws` input: 2 cells (30x12 with 10 members, 45x20 with 25 members, 9 held-out rows) agree to 6.9e-15 absolute, inside $|a-b|\le10^{-12}+10^{-10}|b|$. Secondary reference: scikit-learn 1.9.1 `BaggingRegressor(PLSRegression(scale=False))` on the same rows, status known divergence: it recentres every member on its bootstrap sample, and held-out predictions differ by up to 1.8e-2 (a per-member-centred PLS on the recorded rows reproduces it to 2.2e-16). Re-run: `python -m benchmarks.cross_binding.qualify_draws_published --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.ensembles.bagging_pls`.
+Each SIMPLS member estimates the X and Y means on its bootstrap sample. Predictions average the fitted intercepts and slopes. Single-response scikit-learn NIPALS predictions agreed within 2.7e-15 absolute on two designs with recorded bootstrap rows. R pls SIMPLS agreed within 5.4e-15. Multi-response SIMPLS can differ from scikit-learn multi-response NIPALS.
 
 ### Implementation
 
-`n4m_ensemble_bagging_pls_fit`. Centers the training data once, then fits SIMPLS members on bootstrap rows of the centered data without recentering. Seeded rows come from a portable mt19937_64 stream; the optional `draws` input replaces them with one record of $n$ row indices per member (the values of scikit-learn BaggingRegressor's `RandomState.randint(0, n, n)`).
+`n4m_ensemble_bagging_pls_fit` averages the member slopes and predictions at the training X mean into one affine model. The draws fit input takes one record of bootstrap row indices per member.
 
 ### Sources and provenance
 
@@ -68,17 +62,23 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_scikit_learn`** (python · python) — `scikit-learn` 1.4.2 · strict (rmse_rel ≤ 1e-06) — Matched portable row or feature draws and global centering. Symmetric training rows enforce zero centering in PLSRegression.
-
-- 📐 **`ref.python_scikit_learn_baggingregressor`** (python · stock_bagging) — `scikit-learn BaggingRegressor` 1.4.2 · diagnostic comparison — Stock BaggingRegressor with the library's bootstrap draws and per-member centering is a distinct diagnostic comparison.
-
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · strict (rmse_rel ≤ 1e-06) — R pls::simpls.fit fits each globally centered bootstrap or feature subspace without recentering. Portable draws match the native seed and ensemble recipe.
+- Qualification is declared in the method's qualification section.
 
 :::
 
 ### Benchmarks
 
 _This source page has no benchmark results. Qualified documentation builds add the recorded scenarios here._
+
+## Qualification
+
+Primary reference: scikit-learn BaggingRegressor(PLSRegression(scale=False)) 1.9.1.
+Single-response SIMPLS and unscaled NIPALS with matched component counts and rows or columns.
+
+- Secondary: R pls::simpls.fit with per-member centering 2.8-5 (`equivalent-on-domain`). SIMPLS members fit to the same bootstrap rows with per-member centering and matched component counts.
+
+atol 1e-12 + rtol 1e-10 elementwise.
+`benchmarks/cross_binding/tests/test_qualify_draws_published.py:test_pls_ensemble_replays_sklearn`
 
 ---
 

@@ -1,7 +1,6 @@
 # `emcuve_select` — EMCUVE — Ensemble MC-UVE
 
-_Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference, recorded draws** (paper-derived EMCUVE)
+_Group_: **Variable selector** · _Registry tolerance_: `0.0` · [Qualification](#qualification)
 
 ## Description
 
@@ -39,7 +38,7 @@ Members inherit the UVE cutoff caveats; the vote threshold sets the subset size,
 
 ### Implementation
 
-`cpp/src/core/emcuve_selection.cpp`, on the UVE kernel above; one noise draw record per member, in member order. Primary reference: the paper-derived ensemble of the harness UVE (`run_uve_paper`), comparing the vote frequencies and mean stabilities. No secondary reference. The native result is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
+Each member receives its own record of artificial variables. The native kernel returns vote frequencies and mean stability in addition to the selected support.
 
 ### Sources and provenance
 
@@ -74,17 +73,17 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **Primary** — paper-derived EMCUVE (Python, composed-primitives): Han et al. 2008: an ensemble of the paper-derived UVE members, one noise record per member, majority vote. Native output compared with the recorded reference draws injected.
-
-- **Secondary** — plsVarSel 0.10.0 (no ensemble UVE) (R) · `known-divergence` · not run: plsVarSel has no ensemble UVE; the former comparison used mcuve_pls, a different procedure. It is not run.
-
-- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_emcuve_paper_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
+- Qualification is declared in the method's qualification section.
 
 :::
 
 ### Benchmarks
 
 _This source page has no benchmark results. Qualified documentation builds add the recorded scenarios here._
+
+## Qualification
+
+No published implementation verified for this ensemble UVE procedure.
 
 ---
 

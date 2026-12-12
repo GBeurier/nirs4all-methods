@@ -660,6 +660,7 @@
     "pop_pls": {},
     "pso_select": {},
     "random_frog_select": {},
+    "randomization_select": {},
     "random_subspace_pls": {
       "ref.python_scikit_learn": {
         "id": "python_scikit_learn",
@@ -957,6 +958,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "e3a31febdb1d260f3a7a92c45f9201d0776a15e07a714bfa3f8f08f696abea7e"
+    "sha256": "e3a614c0c272ab1f459c7469e6a3f238be971af0c5681ff1ebd5ecaf1513bdba"
   }
 }

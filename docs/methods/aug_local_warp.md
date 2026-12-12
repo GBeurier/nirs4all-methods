@@ -61,6 +61,19 @@ The ABI-2 implementation is the `n4m_augmentation_local_warp_*` lifecycle in lib
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/wavelength/local_warp.h
 
 
+## Qualification
+
+No published implementation verified.
+
+- Secondary: nirs4all.operators.augmentation.spectral.LocalWavelengthWarp 1.7.0 (`known-divergence`). The SDK interpolates its displacement field with a cubic spline when more than three points are supplied.
+
+
+---
+
+---
+
+---
+
 ---
 
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

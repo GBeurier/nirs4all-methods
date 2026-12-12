@@ -1,6 +1,6 @@
 # `randomization_select` — Randomisation test (Y-permutation)
 
-_Group_: **Variable selector** · _Registry tolerance_: `0.0`
+_Group_: **Variable selector** · _Registry tolerance_: `0.0` · [Qualification](#qualification)
 
 ## Description
 
@@ -67,13 +67,17 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- No executable parity reference was resolved in this build; consult the registry metadata and the bibliographic source above.
+- Qualification is declared in the method's qualification section.
 
 :::
 
 ### Benchmarks
 
 _This source page has no benchmark results. Qualified documentation builds add the recorded scenarios here._
+
+## Qualification
+
+No published implementation verified for the per-variable PLS coefficient permutation selector. Null calibration is tested independently.
 
 ---
 

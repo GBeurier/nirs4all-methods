@@ -61,6 +61,19 @@ The ABI-2 implementation is the `n4m_model_selection_binned_strat_group_kfold_*`
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/binned_strat_group_kfold.h
 
 
+## Qualification
+
+No published implementation verified.
+
+- Secondary: nirs4all.operators.splitters.splitters.BinnedStratifiedGroupKFold 1.7.0 (`known-divergence`). The SDK delegates discretized row labels and group identities to scikit-learn StratifiedGroupKFold.
+
+
+---
+
+---
+
+---
+
 ---
 
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

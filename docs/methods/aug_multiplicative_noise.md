@@ -34,7 +34,7 @@ Source signature: [`MultiplicativeNoise(sigma_gain: float = 0.01, rng: Optional[
 
 ### Bibliographic source
 
-No publication uniquely defines this implementation. It belongs to the family of spectral offset/slope/gain augmentation discussed by Bjerrum et al. (2017), arXiv:1710.01927 (https://arxiv.org/abs/1710.01927).
+Iwana, B. K. & Uchida, S. (2021). *An empirical survey of data augmentation for time series classification with neural networks*. PLOS ONE 16(7), e0254841. https://doi.org/10.1371/journal.pone.0254841.
 
 ### Mathematical principle
 
@@ -58,6 +58,21 @@ The ABI-2 implementation is the `n4m_augmentation_multiplicative_noise_*` lifecy
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/noise/multiplicative_noise.h; https://arxiv.org/abs/1710.01927
 
+
+## Qualification
+
+Primary reference: time_series_augmentation.scaling 656318d18c0945080c969ce2bf839760880b8d30.
+One channel per spectrum, equivalent to one Gaussian gain per row.
+
+atol 1e-12 + rtol 1e-10 elementwise; row indices compare exactly.
+`benchmarks/cross_binding/tests/test_stochastic_augmentation_references.py:test_multiplicative_noise_published_draws`
+
+
+---
+
+---
+
+---
 
 ---
 

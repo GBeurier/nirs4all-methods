@@ -113,12 +113,11 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     ),
     "bagging_pls": (
         "Reducing variance by averaging PLS models fitted to bootstrap samples.",
-        r"Bootstrap averaging does not correct systematic bias, and training cost grows with the number of estimators. "
-        r"X and Y are centred once on the training means and the members are fitted on the bootstrap rows of the centred data without recentring, whereas Breiman's bagging refits the whole learner, centring included, on each bootstrap sample." "\n\n"
-        r"Reference implementations and parity. Primary reference: R `pls::simpls.fit` 2.8.5 applied to the globally centred bootstrap rows (composed from a published SIMPLS primitive). "
-        r"The bootstrap rows are recorded from scikit-learn `BaggingRegressor` (`RandomState.randint(0, n, n)` per member) and replayed through the `draws` input: 2 cells (30x12 with 10 members, 45x20 with 25 members, 9 held-out rows) agree to 6.9e-15 absolute, inside $|a-b|\le10^{-12}+10^{-10}|b|$. "
-        r"Secondary reference: scikit-learn 1.9.1 `BaggingRegressor(PLSRegression(scale=False))` on the same rows, status known divergence: it recentres every member on its bootstrap sample, and held-out predictions differ by up to 1.8e-2 (a per-member-centred PLS on the recorded rows reproduces it to 2.2e-16). "
-        r"Re-run: `python -m benchmarks.cross_binding.qualify_draws_published --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.ensembles.bagging_pls`.",
+        "Each SIMPLS member estimates the X and Y means on its bootstrap sample. "
+        "Predictions average the fitted intercepts and slopes. Single-response "
+        "scikit-learn NIPALS predictions agreed within 2.7e-15 absolute on two "
+        "designs with recorded bootstrap rows. R pls SIMPLS agreed within 5.4e-15. "
+        "Multi-response SIMPLS can differ from scikit-learn multi-response NIPALS.",
         _src("cpp/src/core/extra_pls.cpp"),
     ),
     "boosting_pls": (
@@ -136,7 +135,9 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     ),
     "random_subspace_pls": (
         "Ensembling PLS fits across random wavelength subsets to reduce dependence on any one correlated region.",
-        "Small subspaces can omit important bands and large ensembles increase fitting cost; the random seed affects the selected subsets.",
+        "Members use all training rows, so training means can be computed once. "
+        "With the sampled columns recorded from scikit-learn, single-response predictions "
+        "agreed within 1.8e-15 absolute. Multi-response SIMPLS and NIPALS can differ.",
         _src("cpp/src/core/extra_pls.cpp"),
     ),
     "weighted_pls": (
@@ -447,7 +448,7 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     ),
     "scars_select": (
         "CARS with coefficient stability over Monte Carlo fits, rather than coefficient magnitude, as the competition weight.",
-        "No published implementation exists and the paper leaves choices open (documented here); the subset of least RMSECV is optimistic.",
+        "The paper leaves choices about scheduling and defaults open. The lowest observed RMSECV over the search can be optimistic.",
         _src("cpp/src/core/scars_selection.cpp"),
     ),
     "ga_select": (
@@ -570,10 +571,16 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                     'count. This is direct LOO PRESS rather than a hat-matrix '
                                     'shortcut.',
                        'title': 'PRESS by leave-one-out refitting'},
- 'bagging_pls': {'paper': 'Breiman, L. (1996). *Bagging predictors*. Machine Learning 24(2), '
-                          '123–140. — adapted for PLS by various chemometric authors. Verified '
-                          'primary link: '
-                          '[https://doi.org/10.1023/A:1018054314350](https://doi.org/10.1023/A:1018054314350).'},
+ 'bagging_pls': {
+     'paper': 'Breiman, L. (1996). *Bagging predictors*. Machine Learning 24(2), '
+              '123–140. https://doi.org/10.1007/BF00058655.',
+     'principle': 'Each member fits an unscaled, centered SIMPLS model on a full-size '
+                  'bootstrap sample. The ensemble predicts the arithmetic mean of '
+                  'the member predictions, including the intercepts.',
+     'implementation': '`n4m_ensemble_bagging_pls_fit` averages the member slopes '
+                       'and predictions at the training X mean into one affine model. '
+                       'The draws fit input takes one record of bootstrap row indices per member.',
+ },
  'bipls_select': {'paper': 'Leardi, R. & Nørgaard, L. (2004). *Sequential application of backward '
                            'interval partial least squares and genetic algorithms for the '
                            'selection of relevant spectral regions*. Journal of Chemometrics '
@@ -777,16 +784,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                       'takes its dominant eigenvector, computes the corresponding scores and '
                       'loadings, and sequentially deflates X and Y. alpha therefore interpolates '
                       'the implemented variance and squared-covariance criteria.'},
- 'emcuve_select': {'implementation': '`cpp/src/core/emcuve_selection.cpp`, on the UVE kernel '
-                                     'above; one noise draw record per member, in member order. '
-                                     'Primary reference: the paper-derived ensemble of the harness '
-                                     'UVE (`run_uve_paper`), comparing the vote frequencies and '
-                                     'mean stabilities. No secondary reference. The native result '
-                                     'is proven against the primary reference with its recorded '
-                                     'random draws injected through the `draws` fit input: the '
-                                     'selected variables and the exposed criteria agree within '
-                                     'atol 1e-12 + rtol 1e-10 ([selector published '
-                                     'references](../parity/selector_published_references.md)).',
+ 'emcuve_select': {'implementation': 'Each member receives its own record of artificial variables. The native kernel returns vote frequencies and mean stability in addition to the selected support.',
                    'paper': 'Han, Q.-J., Wu, H.-L., Cai, C.-B., Xu, L. & Yu, R.-Q. (2008). *An '
                             'ensemble of Monte Carlo uninformative variable elimination for '
                             'wavelength selection*. Analytica Chimica Acta 612(2), 121–125. '
@@ -1555,10 +1553,16 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                      'counted; the selection probability is the count over the '
                                      'iterations, and the selection is the `top_k` most probable '
                                      'variables.'},
- 'random_subspace_pls': {'paper': 'Ho, T. K. (1998). *The random subspace method for constructing '
-                                  'decision forests*. IEEE TPAMI 20(8), 832–844. — adapted for PLS '
-                                  'regressors. Verified primary link: '
-                                  '[https://doi.org/10.1109/34.709601](https://doi.org/10.1109/34.709601).'},
+ 'random_subspace_pls': {
+     'paper': 'Ho, T. K. (1998). *The random subspace method for constructing decision '
+              'forests*. IEEE Transactions on Pattern Analysis and Machine Intelligence '
+              '20(8), 832–844. https://doi.org/10.1109/34.709601.',
+     'principle': 'Each member fits SIMPLS on all training rows and a random subset of '
+                  'columns drawn without replacement. X and Y are centered over the '
+                  'same rows for every member, and the full-width slopes are averaged.',
+     'implementation': '`n4m_ensemble_random_subspace_pls_fit` stores the combined affine '
+                       'predictor. The draws fit input takes one ordered subset per member.',
+ },
  'randomization_select': {'implementation': 'The native selector uses a continuous seeded '
                                             'SplitMix64 stream. The null calibration checks a '
                                             'coarse Kolmogorov–Smirnov bound across independent '
@@ -1693,21 +1697,8 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                             'coefficients over the concatenated blocks, the per-block '
                             'coefficient rows `block_coefficients_<b>`, `x_mean`, `y_mean`, '
                             '`selected_block_per_component` and the in-sample predictions.')},
- 'scars_select': {'implementation': '`cpp/src/core/scars_selection.cpp`. No implementation of the '
-                                    "paper was published; H. D. Li's `scarspls.m` is a simplified "
-                                    'CARS, a different method. Primary reference: the '
-                                    'paper-derived '
-                                    '`benchmarks/cross_binding/selector_references/octave/scars_ref.m`, '
-                                    'written as a sibling of libPLS 1.95 `carspls` so that every '
-                                    'shared step is libPLS, run in GNU Octave. The choices the '
-                                    'paper leaves open (schedule index, defaults) are listed in '
-                                    'the source header. No secondary reference. The native result '
-                                    'is proven against the primary reference with its recorded '
-                                    'random draws injected through the `draws` fit input: the '
-                                    'selected variables and the exposed criteria agree within atol '
-                                    '1e-12 + rtol 1e-10 ([selector published '
-                                    'references](../parity/selector_published_references.md)).',
-                  'paper': 'Zheng, K., Li, Q., Wang, J., Geng, J., Cao, P., Sui, T., Wang, X. & '
+ 'scars_select': {'implementation': 'The native kernel uses one draw stream for calibration subsets and adaptive resampling. The source header records the native schedule and defaults.',
+                   'paper': 'Zheng, K., Li, Q., Wang, J., Geng, J., Cao, P., Sui, T., Wang, X. & '
                            'Du, Y. (2012). *Stability competitive adaptive reweighted sampling '
                            '(SCARS) and its applications to multivariate calibration of NIR '
                            'spectra*. Chemometrics and Intelligent Laboratory Systems 112, 48–54. '
@@ -1940,22 +1931,8 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                             'subset, and reports both `selected_indices_best_error` (smallest CV '
                             'RMSE) and `selected_indices_min_set` (fewest variables, then CV-RMSE '
                             'tie-break).'},
- 'uve_select': {'implementation': '`cpp/src/core/uve_selection.cpp`; the noise amplitude is the '
-                                  'declared parameter `noise_scale` (after `noise_features` in the '
-                                  'direct C function). Primary reference: the paper-derived '
-                                  'shared-draw UVE of the published-reference harness '
-                                  '(`run_uve_paper`). Secondary reference: R plsVarSel '
-                                  '`mcuve_pls`, known-divergence (Monte Carlo resampling and '
-                                  'unit-amplitude noise); the opt-in `N4M_RNG_MT_R` path still '
-                                  'reproduces it and is checked by the ctest `test_uve_r_exact`. '
-                                  'The selector role completes a short selection to `min_features` '
-                                  'with the most stable real variables (unchanged). The native '
-                                  'result is proven against the primary reference with its '
-                                  'recorded random draws injected through the `draws` fit input: '
-                                  'the selected variables and the exposed criteria agree within '
-                                  'atol 1e-12 + rtol 1e-10 ([selector published '
-                                  'references](../parity/selector_published_references.md)).',
-                'paper': 'Centner, V., Massart, D. L., de Noord, O. E., de Jong, S., Vandeginste, '
+ 'uve_select': {'implementation': 'The selector reports raw_selected_indices before any minimum-size completion. On the default profile, min_features=-1 completes short supports to n_components and min_features=0 returns the raw support. The plsvarsel profile also supports both raw and package-completed support and uses matched Monte Carlo calibration rows and unit-amplitude noise.',
+                   'paper': 'Centner, V., Massart, D. L., de Noord, O. E., de Jong, S., Vandeginste, '
                          'B. M. & Sterna, C. (1996). *Elimination of uninformative variables for '
                          'multivariate calibration*. Analytical Chemistry 68(21), 3851–3858. '
                          'Verified primary link: '

@@ -64,6 +64,19 @@ The ABI-2 implementation is the `n4m_augmentation_instrument_broaden_*` lifecycl
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/scattering/instrument_broaden.h
 
 
+## Qualification
+
+No published implementation verified.
+
+- Secondary: nirs4all.operators.augmentation.synthesis.InstrumentalBroadeningAugmenter 1.7.0 (`unqualified`).
+
+
+---
+
+---
+
+---
+
 ---
 
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

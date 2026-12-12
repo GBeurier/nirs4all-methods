@@ -57,6 +57,19 @@ The ABI-2 implementation is the `n4m_model_selection_spxy_*` lifecycle in libn4m
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/spxy.h; https://doi.org/10.1016/j.talanta.2005.03.025
 
 
+## Qualification
+
+No published implementation verified for this native split contract. The SPXY.py research script in MTL_Unet_PAofCoal uses rounded training counts and writes to fixed experiment paths.
+
+- Secondary: nirs4all.operators.splitters.splitters.SPXYSplitter 1.7.0 (`unqualified`).
+
+
+---
+
+---
+
+---
+
 ---
 
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

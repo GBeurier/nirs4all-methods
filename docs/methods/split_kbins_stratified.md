@@ -60,6 +60,21 @@ The ABI-2 implementation is the `n4m_model_selection_kbins_stratified_*` lifecyc
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/kbins_stratified.h; https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.StratifiedShuffleSplit.html
 
 
+## Qualification
+
+Primary reference: sklearn KBinsDiscretizer and StratifiedShuffleSplit 1.9.1.
+One finite response column. Uniform bins or quantile bins with quantile_method=linear and subsample=None.
+
+atol 1e-12 + rtol 1e-10 elementwise; row indices compare exactly.
+`benchmarks/cross_binding/tests/test_stochastic_splitter_references.py:test_sklearn_kbins_draws`
+
+
+---
+
+---
+
+---
+
 ---
 
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

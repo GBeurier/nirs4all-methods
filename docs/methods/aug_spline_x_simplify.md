@@ -63,6 +63,19 @@ The ABI-2 implementation is the `n4m_augmentation_spline_x_simplification_*` lif
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/splines/spline_simplify_common.h
 
 
+## Qualification
+
+No published implementation verified.
+
+- Secondary: nirs4all.operators.augmentation.splines.Spline_X_Simplification 1.7.0 (`known-divergence`). The SDK calls SciPy splrep without a fallback and may raise when no cubic fit is possible.
+
+
+---
+
+---
+
+---
+
 ---
 
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

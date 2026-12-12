@@ -58,6 +58,21 @@ The ABI-2 implementation is the `n4m_augmentation_spline_smoothing_*` lifecycle 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/splines/spline_smoothing.h; https://doi.org/10.1007/BF02162161
 
 
+## Qualification
+
+Primary reference: SciPy UnivariateSpline 1.17.1.
+Finite spectra with at least four channels.
+
+atol 1e-12 + rtol 1e-10 elementwise; row indices compare exactly.
+`benchmarks/cross_binding/tests/test_stochastic_augmentation_references.py:test_scipy_spline_smoothing`
+
+
+---
+
+---
+
+---
+
 ---
 
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

@@ -689,6 +689,12 @@ def _check_timing_reference(identifier, key, pair, timing):
 
 
 def _cli_timing_pairs(identifier, rows, timings, *, reviewed=False):
+    superseded = {
+        (row["fixture"], row["fixture_sha256"], frozenset({row["left"]["id"], row["right"]["id"]}))
+        for row in rows
+        if row["mode"] == "cli"
+        and row["relation"] in {reference_model.SECONDARY, reference_model.UNQUALIFIED}
+    }
     references = {
         (row["fixture"], row["fixture_sha256"], row["left"]["id"], row["right"]["id"]):
         (row["left"], row["right"])
@@ -699,6 +705,8 @@ def _cli_timing_pairs(identifier, rows, timings, *, reviewed=False):
         if pair.get("native_binding") or "binding" in pair.get("native_route", "").lower():
             raise ValueError(f"{identifier} has a CLI receipt timed through a binding")
         key = pair["fixture"], pair["fixture_sha256"], pair["native"], pair["reference"]
+        if key not in references and (*key[:2], frozenset(key[2:])) in superseded:
+            continue
         if key in pairs or key not in references:
             raise ValueError(f"No unique reference comparison for {identifier}/{key}")
         native, reference = references[key]

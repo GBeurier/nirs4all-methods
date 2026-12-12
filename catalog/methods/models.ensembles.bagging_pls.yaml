@@ -36,7 +36,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications:
-  - "Breiman, L. (1996). Bagging predictors. Machine Learning 24(2), 123-140. https://doi.org/10.1023/A:1018054314350"
+  - "Breiman, L. (1996). Bagging predictors. Machine Learning 24(2), 123-140. https://doi.org/10.1007/BF00058655"
 notes: "Fits SIMPLS on each full-size bootstrap sample after centering X and Y within the member. Averages member predictions, including their fitted intercepts. Supply one record of bootstrap row indices per member. The scikit-learn parity profile covers single-response PLS. Native multi-response SIMPLS and scikit-learn multi-response NIPALS can produce different predictions."
 c_surface:
   - "n4m_ensemble_bagging_pls_fit"

@@ -59,6 +59,19 @@ The ABI-2 implementation is the `n4m_model_selection_kmeans_*` lifecycle in libn
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/kmeans.h; https://dl.acm.org/doi/10.5555/1283383.1283494; https://doi.org/10.1109/TIT.1982.1056489
 
 
+## Qualification
+
+No published implementation verified. The qualified scikit-learn Lloyd profile covers clustering with matched initial centers. The complete representative-selection splitter has no published implementation verified.
+
+- Secondary: nirs4all.operators.splitters.splitters.KMeansSplitter 1.7.0 (`known-divergence`). The SDK marks each representative as used before choosing the next one and uses multiple KMeans initializations.
+
+
+---
+
+---
+
+---
+
 ---
 
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

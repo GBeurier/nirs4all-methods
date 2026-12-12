@@ -62,7 +62,7 @@ def fixture_sha256(method: str, seed: int, shape) -> str:
 
 def reference_run(method: str, cell: dict, scope: str) -> dict:
     declared = reference_model.declaration(method)
-    if declared["primary"]["id"] == cell["reference_id"]:
+    if declared["primary"] and declared["primary"]["id"] == cell["reference_id"]:
         entry, identifier, role = (
             declared["primary"],
             PRIMARY_ID,
@@ -116,7 +116,8 @@ def scopes(artifact: dict) -> dict[tuple, list[dict]]:
 
 def case(key, cells, artifact) -> dict:
     method, seed, shape, parameters = key
-    primary_id = reference_model.declaration(method)["primary"]["id"]
+    primary = reference_model.declaration(method)["primary"]
+    primary_id = primary["id"] if primary else None
     # The native output replays the primary's draws, or a secondary's when the
     # scope has no primary cell.
     anchors = [c for c in cells if c["reference_id"] == primary_id] or cells

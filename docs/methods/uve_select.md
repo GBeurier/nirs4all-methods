@@ -1,7 +1,6 @@
 # `uve_select` — UVE — Uninformative Variable Elimination
 
-_Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference, recorded draws** (paper-derived UVE)
+_Group_: **Variable selector** · _Registry tolerance_: `0.0` · [Qualification](#qualification)
 
 ## Description
 
@@ -38,7 +37,7 @@ The cutoff depends on the folds and on the number of artificial variables; UVE m
 
 ### Implementation
 
-`cpp/src/core/uve_selection.cpp`; the noise amplitude is the declared parameter `noise_scale` (after `noise_features` in the direct C function). Primary reference: the paper-derived shared-draw UVE of the published-reference harness (`run_uve_paper`). Secondary reference: R plsVarSel `mcuve_pls`, known-divergence (Monte Carlo resampling and unit-amplitude noise); the opt-in `N4M_RNG_MT_R` path still reproduces it and is checked by the ctest `test_uve_r_exact`. The selector role completes a short selection to `min_features` with the most stable real variables (unchanged). The native result is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
+The selector reports raw_selected_indices before any minimum-size completion. On the default profile, min_features=-1 completes short supports to n_components and min_features=0 returns the raw support. The plsvarsel profile also supports both raw and package-completed support and uses matched Monte Carlo calibration rows and unit-amplitude noise.
 
 ### Sources and provenance
 
@@ -73,17 +72,22 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **Primary** — paper-derived UVE (Python, composed-primitives): Centner et al. 1996: jackknife PLS coefficients of [X, noise_scale U(0, 1)], stability |mean|/sd, threshold the largest artificial stability (run_uve_paper). Native output compared with the recorded reference draws injected.
-
-- **Secondary** — plsVarSel 0.10.0 mcuve_pls (R) · `known-divergence` · measured in the campaign: mcuve_pls draws Monte Carlo calibration subsets (N = 3, ratio 0.75) and unit-amplitude noise instead of the leave-one-out jackknife on noise_scale U(0, 1); the opt-in N4M_RNG_MT_R native path reproduces it (ctest test_uve_r_exact).
-
-- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_uve_paper_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
+- Qualification is declared in the method's qualification section.
 
 :::
 
 ### Benchmarks
 
 _This source page has no benchmark results. Qualified documentation builds add the recorded scenarios here._
+
+## Qualification
+
+No published implementation verified for the Centner jackknife profile. plsVarSel mcuve_pls is a Monte Carlo compatibility reference.
+
+- Secondary: plsVarSel::mcuve_pls 0.10.0 (`equivalent-on-domain`). profile=plsvarsel on nondegenerate single-response fits, N=3, ratio=0.75, package-default threshold. Compare the raw support and the package's completed support separately.
+
+Exact support sets and atol 1e-12 + rtol 1e-10 elementwise for numeric scores.
+`benchmarks/cross_binding/tests/test_uve_published_reference.py:test_plsvarsel_raw_and_completed_uve`
 
 ---
 

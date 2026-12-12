@@ -1,7 +1,6 @@
 # `scars_select` — SCARS — Stability-CARS
 
-_Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference, recorded draws** (paper-derived scars_ref.m on libPLS 1.95)
+_Group_: **Variable selector** · _Registry tolerance_: `0.0` · [Qualification](#qualification)
 
 ## Description
 
@@ -37,11 +36,11 @@ CARS with coefficient stability over Monte Carlo fits, rather than coefficient m
 
 ### Limits and validation
 
-No published implementation exists and the paper leaves choices open (documented here); the subset of least RMSECV is optimistic.
+The paper leaves choices about scheduling and defaults open. The lowest observed RMSECV over the search can be optimistic.
 
 ### Implementation
 
-`cpp/src/core/scars_selection.cpp`. No implementation of the paper was published; H. D. Li's `scarspls.m` is a simplified CARS, a different method. Primary reference: the paper-derived `benchmarks/cross_binding/selector_references/octave/scars_ref.m`, written as a sibling of libPLS 1.95 `carspls` so that every shared step is libPLS, run in GNU Octave. The choices the paper leaves open (schedule index, defaults) are listed in the source header. No secondary reference. The native result is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
+The native kernel uses one draw stream for calibration subsets and adaptive resampling. The source header records the native schedule and defaults.
 
 ### Sources and provenance
 
@@ -76,15 +75,17 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **Primary** — paper-derived scars_ref.m on libPLS 1.95 (GNU Octave, composed-primitives): Zheng et al. 2012 published no code; benchmarks/cross_binding/selector_references/octave/scars_ref.m follows the paper on libPLS 1.95 pls/plscv. Native output compared with the recorded reference draws injected.
-
-- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_scars_paper_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
+- Qualification is declared in the method's qualification section.
 
 :::
 
 ### Benchmarks
 
 _This source page has no benchmark results. Qualified documentation builds add the recorded scenarios here._
+
+## Qualification
+
+No published implementation verified for Zheng et al.'s stability-weighted resampling procedure. The libPLS CARS implementations rank by coefficient magnitude.
 
 ---
 

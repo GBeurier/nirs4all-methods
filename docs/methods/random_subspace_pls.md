@@ -1,6 +1,6 @@
 # `random_subspace_pls` — Random-subspace PLS
 
-_Group_: **Ensemble** · _Registry tolerance_: `1e-06`
+_Group_: **Ensemble** · _Registry tolerance_: `1e-06` · [Qualification](#qualification)
 
 ## Description
 
@@ -21,15 +21,11 @@ Random-subspace PLS (§20)
 
 ### Bibliographic source
 
-Ho, T. K. (1998). *The random subspace method for constructing decision forests*. IEEE TPAMI 20(8), 832–844. — adapted for PLS regressors. Verified primary link: [https://doi.org/10.1109/34.709601](https://doi.org/10.1109/34.709601).
+Ho, T. K. (1998). *The random subspace method for constructing decision forests*. IEEE Transactions on Pattern Analysis and Machine Intelligence 20(8), 832–844. https://doi.org/10.1109/34.709601.
 
 ### Mathematical principle
 
-Each ensemble member fits PLS on a random subset of $m \ll p$ features. Compared to bagging (which randomises rows), random subspaces randomise **columns**, which is a much stronger variance-reduction mechanism for high-dimensional collinear data like NIR spectra: different subsets pick up different bands of the spectrum, and averaging across them smooths out band-specific noise.
-
-Variance per member is higher than a full-feature PLS (less information per fit), but the ensemble average outperforms a single fit when the underlying truth is spread across many weakly-correlated features. Choosing $m \approx \sqrt{p}$ is a Breiman-style default; for spectra a more informed choice respects band widths.
-
-Note that prediction on a new sample requires evaluating every member on **its own subset** of features, so the feature-index map must be stored per member.
+Each member fits SIMPLS on all training rows and a random subset of columns drawn without replacement. X and Y are centered over the same rows for every member, and the full-width slopes are averaged.
 
 ### Appropriate uses
 
@@ -37,11 +33,11 @@ Ensembling PLS fits across random wavelength subsets to reduce dependence on any
 
 ### Limits and validation
 
-Small subspaces can omit important bands and large ensembles increase fitting cost; the random seed affects the selected subsets.
+Members use all training rows, so training means can be computed once. With the sampled columns recorded from scikit-learn, single-response predictions agreed within 1.8e-15 absolute. Multi-response SIMPLS and NIPALS can differ.
 
 ### Implementation
 
-`n4m_ensemble_random_subspace_pls_fit`. Independent scikit-learn PLS1 and R SIMPLS compare the same portable feature draws.
+`n4m_ensemble_random_subspace_pls_fit` stores the combined affine predictor. The draws fit input takes one ordered subset per member.
 
 ### Sources and provenance
 
@@ -67,17 +63,21 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_scikit_learn`** (python · python) — `scikit-learn` 1.4.2 · strict (rmse_rel ≤ 1e-06) — Matched portable row or feature draws and global centering. Symmetric training rows enforce zero centering in PLSRegression.
-
-- 📐 **`ref.python_scikit_learn_baggingregressor`** (python · stock_bagging) — `scikit-learn BaggingRegressor` 1.4.2 · diagnostic comparison — Stock BaggingRegressor with full sample rows and the library's feature draws is a distinct diagnostic comparison.
-
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · strict (rmse_rel ≤ 1e-06) — R pls::simpls.fit fits each globally centered bootstrap or feature subspace without recentering. Portable draws match the native seed and ensemble recipe.
+- Qualification is declared in the method's qualification section.
 
 :::
 
 ### Benchmarks
 
 _This source page has no benchmark results. Qualified documentation builds add the recorded scenarios here._
+
+## Qualification
+
+Primary reference: scikit-learn BaggingRegressor(PLSRegression(scale=False)) 1.9.1.
+Single-response SIMPLS and unscaled NIPALS with matched component counts and rows or columns.
+
+atol 1e-12 + rtol 1e-10 elementwise.
+`benchmarks/cross_binding/tests/test_qualify_draws_published.py:test_pls_ensemble_replays_sklearn`
 
 ---
 

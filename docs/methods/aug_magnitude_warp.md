@@ -62,6 +62,19 @@ The ABI-2 implementation is the `n4m_augmentation_magnitude_warp_*` lifecycle in
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/spectral/magnitude_warp.h
 
 
+## Qualification
+
+No published implementation verified.
+
+- Secondary: nirs4all.operators.augmentation.spectral.SmoothMagnitudeWarp 1.7.0 (`known-divergence`). The SDK uses cubic interpolation when more than three control points are supplied.
+
+
+---
+
+---
+
+---
+
 ---
 
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

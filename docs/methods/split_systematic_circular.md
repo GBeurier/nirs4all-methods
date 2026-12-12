@@ -58,6 +58,19 @@ The ABI-2 implementation is the `n4m_model_selection_systematic_circular_*` life
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/systematic_circular.h
 
 
+## Qualification
+
+No published implementation verified.
+
+- Secondary: nirs4all.operators.splitters.splitters.SystematicCircularSplitter 1.7.0 (`known-divergence`). The SDK uses random.Random.randint with an inclusive upper bound and NumPy argsort without a stable sort requirement.
+
+
+---
+
+---
+
+---
+
 ---
 
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)
