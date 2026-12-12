@@ -84,9 +84,10 @@
     const icon = (lang, label) => lang
         ? `<img class="n4mc-lang" src="${assets}method-languages/${escape(lang)}.svg" alt="${escape(label)}" width="15" height="15">` : "";
     const logo = () => `<img class="n4c-logo" src="${assets}brand/methods-icon.svg" alt="n4m" width="15" height="15">`;
-    const badge = key => {
-        const [mark, label] = VERDICTS[key];
-        return `<span class="n4c-badge is-${escape(key)}"><span aria-hidden="true">${mark}</span> ${escape(label)}</span>`;
+    const badge = (key, label = VERDICTS[key][1]) => {
+        const [mark, plain] = VERDICTS[key];
+        const qualified = label === plain ? "" : " is-qualified";
+        return `<span class="n4c-badge is-${escape(key)}${qualified}"><span aria-hidden="true">${mark}</span> ${escape(label)}</span>`;
     };
     const filterButton = (value, label, style = "n4c-chip") =>
         `<button type="button" class="${style}" data-value="${escape(value)}" aria-pressed="false">${label}</button>`;
@@ -123,6 +124,10 @@
         renderHeader(card, data.rows.some(row => row.initial));
 
         const rows = data.rows.map((row, index) => describe(row, index, labels));
+        const conditioningColumns = rows.some(row => row.validation?.weights_source);
+        for (const header of runSection.querySelectorAll("[data-conditioning-column]")) {
+            header.hidden = !conditioningColumns;
+        }
         const unpaired = data.unpaired.map((run, index) => describeRun(run, index, labels));
         const sdkTimings = data.sdk_timing_pairs || [];
         const cliTimings = data.cli_timing_pairs || [];
@@ -268,7 +273,7 @@
             if (unpaired.length) parts.push(`${others.length} of ${unpaired.length} other executed runs`);
             if (plot.covered) parts.push(`${plot.covered.size} linked to the selected baseline`);
             status.textContent = parts.join(" · ");
-            renderRuns(selected, others, plot.covered);
+            renderRuns(selected, others, plot.covered, conditioningColumns);
             renderTimingPairs(pairs);
             renderChart(plot);
             countChips();
@@ -430,7 +435,8 @@
             for (const row of items) {
                 if (row.metric !== shownMetric || !Number.isFinite(row.delta)) continue;
                 marks.push({ id: row.id, series: chartSeries(row).id, mode: row.mode, fixture: row.fixture, panel: "difference",
-                    value: row.delta, outcome: VERDICTS[row.status] ? row.status : "measured" });
+                    value: row.delta, outcome: VERDICTS[row.status] ? row.status : "measured",
+                    detail: row.validation?.qualifier ? row.verdict : undefined });
             }
             const timed = new Set();
             let runsTimed = 0;
@@ -476,7 +482,8 @@
                 if (row.metric !== shownMetric || !Number.isFinite(row.delta)) continue;
                 covered.add(row.id);
                 marks.push({ id: row.id, series: "anchor", mode: row.mode, fixture: row.fixture, panel: "difference", value: row.delta,
-                    outcome: VERDICTS[row.status] ? row.status : "measured" });
+                    outcome: VERDICTS[row.status] ? row.status : "measured",
+                    detail: row.validation?.qualifier ? row.verdict : undefined });
             }
             for (const pair of pairs) {
                 const hasRatio = Number.isFinite(pair.ratio) && !pair.reference_limit;
@@ -624,11 +631,12 @@
         const reason = explanation ? `<small class="n4c-reason">${escape(explanation)}</small>` : "";
         const mark = row.relation === "secondary"
             ? `<span class="n4c-executed">No verdict · ${escape(EQUIVALENCE[row.equivalence] || "Measured")}</span>`
-            : row.status === "measured" ? '<span class="n4c-executed">Outside parity scope</span>' : badge(row.status);
+            : row.status === "measured" ? '<span class="n4c-executed">Outside parity scope</span>' : badge(row.status, row.verdict);
         return `<td class="n4c-verdict">${mark}${reason}</td>`;
     }
-    function renderRuns(selected, others, covered) {
+    function renderRuns(selected, others, covered, conditioningColumns) {
         const table = runSection.querySelector(".n4c-compare");
+        const columns = conditioningColumns ? 8 : 6;
         for (const body of [...table.tBodies]) body.remove();
         const byFixture = new Map();
         for (const item of [...selected, ...others]) {
@@ -651,14 +659,14 @@
             const counts = {};
             for (const item of items) if (VERDICTS[item.status]) counts[item.status] = (counts[item.status] || 0) + 1;
             const hardware = items.find(item => item.hardware)?.hardware;
-            let html = `<tr class="n4c-fixture-row"><th colspan="6" scope="rowgroup"><span class="n4c-run-mode is-${mode}">${MODES[mode]}</span> ${fixtureTitle(name)}`
+            let html = `<tr class="n4c-fixture-row"><th colspan="${columns}" scope="rowgroup"><span class="n4c-run-mode is-${mode}">${MODES[mode]}</span> ${fixtureTitle(name)}`
                 + (hardware ? `<span class="n4c-fixture-meta">${escape(hardware)}</span>` : "")
                 + `<span class="n4c-fixture-counts">${Object.entries(counts).map(([key, count]) => `<span class="n4c-mini is-${key}"><span aria-hidden="true">${VERDICTS[key][0]}</span> ${count} ${escape(VERDICTS[key][1].toLowerCase())}</span>`).join("")}</span></th></tr>`;
             for (const anchor of anchors.values()) {
                 const id = `${mode}-anchor-${fixtureIndex}-${anchor.id}`;
                 const label = { label: implementationLabel(anchor, "anchor", {}), type: "anchor", mode, implementation: { ...anchor, hardware } };
                 html += `<tr class="n4c-row is-anchor" id="${escape(id)}">${implementationCell(label, 1, ["the baseline for this mode and fixture"])}`
-                    + `<td class="n4c-anchor-note" colspan="2">Baseline for this mode and fixture</td>`
+                    + `<td class="n4c-anchor-note" colspan="${columns - 4}">Baseline for this mode and fixture</td>`
                     + `<td class="n4c-num n4c-ms"><b>${milliseconds(anchor.elapsed_ms)}</b></td><td class="n4c-num n4c-ratio is-baseline">baseline</td>`
                     + `<td class="n4c-verdict"><span class="n4c-executed">Executed</span></td></tr>`;
             }
@@ -671,7 +679,7 @@
             const ordered = [...groups.entries()].sort(([a], [b]) => (GROUP_ORDER.indexOf(a) + 1 || 99) - (GROUP_ORDER.indexOf(b) + 1 || 99) || a.localeCompare(b));
             for (const [group, members] of ordered) {
                 if (group !== "portable") {
-                    html += `<tr class="n4c-build-row"><th colspan="6" scope="rowgroup"><span class="n4c-build">${escape(BUILDS[group] || group)}</span> build · compared with the portable C++ anchor</th></tr>`;
+                    html += `<tr class="n4c-build-row"><th colspan="${columns}" scope="rowgroup"><span class="n4c-build">${escape(BUILDS[group] || group)}</span> build · compared with the portable C++ anchor</th></tr>`;
                 }
                 const implementations = new Map();
                 for (const item of members) {
@@ -687,7 +695,7 @@
                     const id = `${mode}-${first.unpaired ? "run" : "row"}-${first.index}`;
                     if (first.unpaired) {
                         html += `<tr class="n4c-row is-${first.type}" id="${id}">${implementationCell(first, 1)}`
-                            + `<td class="n4c-anchor-note" colspan="2">No comparison recorded for this run</td>`
+                            + `<td class="n4c-anchor-note" colspan="${columns - 4}">No comparison recorded for this run</td>`
                             + `<td class="n4c-num n4c-ms">${milliseconds(first.implementation.elapsed_ms)}</td><td class="n4c-num n4c-ratio is-unpaired">—</td>`
                             + `<td class="n4c-verdict"><span class="n4c-executed">Executed</span></td></tr>`;
                         continue;
@@ -697,10 +705,13 @@
                         html += `<tr class="n4c-row is-${row.type}${position ? " is-continued" : ""}${outside}" id="${row.id}">`;
                         if (!position) html += implementationCell(row, metrics.length);
                         const check = row.validation;
-                        const relative = Number.isFinite(check?.relative_error)
+                        const relative = Number.isFinite(check?.max_rel_diff)
+                            ? `<small>${percentage(check.max_rel_diff)} maximum relative difference</small>`
+                            : Number.isFinite(check?.relative_error)
                             ? `<small>${percentage(check.relative_error)} ${escape(check.relative_metric)}</small>`
                             : check?.relative_unavailable ? `<small>${escape(check.relative_unavailable)}</small>` : "";
-                        html += `<td class="n4c-num n4c-delta"><b>${number(row.delta)}</b><small>${escape(row.metric)}</small>${relative}</td>`
+                        html += `<td class="n4c-num n4c-delta"><b>${number(check?.max_abs_diff ?? row.delta)}</b><small>${escape(row.metric)}</small>${relative}</td>`
+                            + (conditioningColumns ? conditioningCells(check) : "")
                             + validationCell(row);
                         if (!position) {
                             html += `<td class="n4c-num n4c-ms"${metrics.length > 1 ? ` rowspan="${metrics.length}"` : ""}>${sameClock(row) ? milliseconds(row.implementation.elapsed_ms) : `<span title="${escape(`Not comparable with the baseline clock: ${row.implementation.timing_scope || "unknown boundary"}`)}">—</span>`}</td>`
@@ -723,7 +734,7 @@
         const family = root.querySelector("#method-result-family");
         family.textContent = card.family_label || card.family;
         family.href = `${root.dataset.catalog}?family=${encodeURIComponent(card.family)}`;
-        root.querySelector("#method-result-badge").innerHTML = badge(card.status);
+        root.querySelector("#method-result-badge").innerHTML = badge(card.status, card.verdict_label);
         if (card.identity) {
             const identity = root.querySelector("#method-result-identity");
             const packageLabel = card.identity.package ? `<span class="n4c-pkg">${escape(card.identity.package)}</span>` : "";
@@ -905,6 +916,16 @@
         }).join("");
         container.innerHTML = `<h3>Declared fixture parameters</h3>${rows || "<p>No parameter values recorded for this selection.</p>"}`;
         container.dataset.fixture = fixture.value;
+    }
+    function conditioningCells(check) {
+        const source = check?.kappa == null
+            ? (check?.weights_source ? "Finite bound unavailable" : "")
+            : check.kappa_method === "exact" ? "Exact"
+                : check.weights_source === "final" ? "Bound from final weights" : "Bound from parameter floor";
+        return `<td class="n4c-num"><b>${number(check?.kappa)}</b>${source ? `<small>${source}</small>` : ""}</td>`
+            + `<td class="n4c-num"><b>${number(check?.achievable_accuracy)}</b>`
+            + (check?.tol_cond == null ? "" : `<small>κ × u · absolute budget ${number(check.tol_cond)}</small>`)
+            + "</td>";
     }
     function validationCell(row) {
         const check = row.validation;

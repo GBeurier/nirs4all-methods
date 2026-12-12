@@ -38,6 +38,7 @@ body { background: var(--n4-color-bg, #faf7f0); }
 .n4c-badge > span[aria-hidden] { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: rgb(255 255 255 / .24); font-size: 11px; letter-spacing: 0; }
 .n4c-badge.is-warning { background: var(--c-warn); }
 .n4c-badge.is-fail { background: var(--c-fail); }
+.n4c-badge.is-qualified { text-transform: none; letter-spacing: normal; }
 .n4c-badge.is-compact { padding: 3px 8px 3px 3px; font-size: 10px; }
 .n4c-badge.is-compact > span[aria-hidden] { width: 14px; height: 14px; font-size: 10px; }
 .n4c-badge[data-tip] { cursor: help; }

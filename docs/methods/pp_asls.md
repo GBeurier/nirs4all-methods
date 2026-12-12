@@ -59,6 +59,10 @@ The ABI-2 implementation is the `n4m_transform_asls_*` lifecycle in libn4m.
 
 https://doi.org/10.1021/ac034173t; https://pypi.org/project/pybaselines/; https://CRAN.R-project.org/package=baseline; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/asls.c
 
+### Conditioning and parity
+
+AsLS solves $(W + \lambda D_2^\top D_2)z = Wy$ for the baseline $z$. Increasing $\lambda$ stiffens the curvature penalty while leaving the weight term to constrain constant and linear trends. This increases the condition number $\kappa$ and brings the attainable float64 relative accuracy to the scale of $\kappa u$, where $u=2^{-53}$. At $\lambda=50{,}000$ and $p=0.02$, the three lane B comparisons with pybaselines 1.2.1 differ by at most $8.6\times10^{-11}$ to $4.3\times10^{-10}$. The 60-digit lane B replay of the same weight trajectory measured errors of $2.3\times10^{-10}$ for n4m and $2.9\times10^{-10}$ for pybaselines, placing the native solver at the same accuracy as the primary reference on that replay. R baseline 1.3-7, equivalent on the declared domain $\lambda\le100$, differed from the replay by $1.3\times10^{-10}$. The campaign uses the parameter bound on $\kappa$, about $4.0\times10^7$ on these cells.
+
 
 ---
 

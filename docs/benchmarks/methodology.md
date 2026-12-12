@@ -23,6 +23,17 @@ Predictions also check `RMS(a − b) / (atol + rms_rtol × RMS(b))`, where `rms_
 
 Class labels, indices, memberships and other discrete results are compared exactly under their declared structure. Designated deterministic binding checks can require bitwise agreement when the native library digest and storage type match. Statistical and structural protocols retain their own rules, such as Monte Carlo attribution uncertainty, HDBSCAN partition and tree equivalence, or covariance and likelihood agreement between independent mixed-effects optimizers.
 
+### How verdicts are computed
+
+[AsLS](../methods/pp_asls.md), [IAsLS](../methods/pp_iasls.md), [arPLS](../methods/pp_arpls.md) and [airPLS](../methods/pp_airpls.md) declare a conditioning budget for the primary reference comparison. For each fixture and mode, a difference within the standard elementwise budget earns **Pass**. Otherwise, a maximum absolute difference within the budget below earns **Pass — limited by conditioning**. An excess earns **Fail**, and a reviewed iteration-path or reference discrepancy retains its **Warning**.
+
+$$
+\mathrm{tol}_{\mathrm{cond}} = 4\kappa u\max(\|y\|_\infty,\|\mathrm{ref}\|_\infty),
+\qquad u=2^{-53}.
+$$
+
+The campaign uses the largest condition number across the fixture's native spectra for the declared Whittaker system $W+\lambda D_d^\top D_d$. With final weights and up to 4096 channels it computes the 2-norm condition number on the dense system. For wider systems it uses $(\max(w)+\lambda4^d)/\min(w)$. When only a positive parameter floor for the weights is available, the numerator uses $1+\lambda4^d$. An unavailable or unbounded estimate gives no additional allowance. Run details display the estimate, the scale of achievable relative accuracy $\kappa u$, the absolute conditioning budget and the measured difference. The standard budgets also govern bindings, build variants and reference equivalence.
+
 ### Shared fixtures
 
 A fixture pairs the same data and settings across implementations. Small, reproducible cases make it practical to check the full outputs and to isolate a disagreement to one operation.

@@ -58,6 +58,10 @@ The ABI-2 implementation is the `n4m_transform_arpls_*` lifecycle in libn4m.
 
 https://doi.org/10.1039/C4AN01061B; https://pypi.org/project/pybaselines/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/arpls.c
 
+### Conditioning and parity
+
+arPLS solves $(W + \lambda D_2^\top D_2)z = Wy$ with logistic weights. Increasing $\lambda$ makes the curvature modes stiffer while the weights constrain constant and linear trends. The condition number $\kappa$ grows, and the attainable float64 relative accuracy for a backward-stable solve has scale $\kappa u$, where $u=2^{-53}$. At $\lambda=7{,}000$, the differences from pybaselines 1.2.1 on the three lane B cells were $1.3\times10^{-12}$, $1.6\times10^{-12}$ and $6.0\times10^{-12}$. The native and published outputs agree within the standard budget on two cells. The reflectance-wide cell is at 1.2 times that budget. Native logistic weights can be zero, and this result does not expose them, so the campaign has no finite bound to qualify that cell.
+
 
 ---
 

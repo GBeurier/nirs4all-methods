@@ -203,9 +203,22 @@ def upgrade_scope(scope):
     known only when two output digests are identical.
     """
     runs = scope["runs"]
+    # This sealed campaign qualified airPLS against pybaselines. Keep the
+    # archived stopping verdict when the current model uses the authors' code.
+    historical_primary = [
+        run for run in runs
+        if scope["method"] == "preprocessing.baselines.airpls"
+        and run["role"] == "reference"
+        and run["implementation"] == "pybaselines.Baseline.airpls"
+    ]
     assign_reference_roles(scope["method"], runs)
+    for run in historical_primary:
+        run["reference_role"] = PRIMARY
     by_id = {run["id"]: run for run in runs}
     declared = {item["id"]: item for item in scope_references(scope["method"], runs)}
+    for run in historical_primary:
+        declared[run["reference_id"]]["basis"] = "established-package"
+        scope["historical_primary"] = declared[run["reference_id"]]
     for edge in scope["comparisons"]:
         left, right = by_id[edge["left"]], by_id[edge["right"]]
         if left["role"] == "native" and right["role"] == "reference" and right["reference_role"] == SECONDARY:

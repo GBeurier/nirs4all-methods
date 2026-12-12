@@ -81,7 +81,7 @@
       <h3 class="n4c-card-title"><a class="method-link" href="{{ method.documentation | e }}">{{ method.name | e }}</a></h3>
       {% set badge = badges[method.status] %}
       <div class="n4c-card-verdict">
-        <span class="n4c-badge is-{{ method.status }}"><span aria-hidden="true">{{ badge[0] }}</span> {{ badge[1] }}</span>
+        <span class="n4c-badge is-{{ method.status }}{% if method.verdict_label != badge[1] %} is-qualified{% endif %}"><span aria-hidden="true">{{ badge[0] }}</span> {{ method.verdict_label | e }}</span>
         {% if method.verdict_summary %}
         <button type="button" class="n4c-verdict-help" data-verdict-dialog="verdict-{{ uid }}" aria-haspopup="dialog" aria-controls="verdict-{{ uid }}" aria-label="Explain the {{ badge[1] | lower }} for {{ method.name | e }}">?</button>
         <dialog class="n4c-verdict-dialog" id="verdict-{{ uid }}" aria-labelledby="verdict-title-{{ uid }}" aria-describedby="verdict-summary-{{ uid }}">

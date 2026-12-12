@@ -2128,6 +2128,9 @@ def render_operator_page(spec: dict, science: dict[str, str],
     ).strip()
     _append_scientific_sections(p, record)
 
+    if cat and _reference_model().get(cat["method_id"], {}).get("conditioning"):
+        p.extend(["### Conditioning and parity\n", cat["notes"], ""])
+
     p.append("")
     p.append("---")
     p.append("\n_See also_: [methods index](index.md) · "

@@ -71,6 +71,12 @@ The ABI-2 implementation is the `n4m_transform_airpls_*` lifecycle in libn4m.
 
 https://doi.org/10.1039/B922045C; https://github.com/zmzhang/airPLS; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/airpls.c
 
+### Conditioning and parity
+
+airPLS follows the authors' airPLS.m with at most `max_iter + 1` Whittaker solves. It stops when the magnitude of the sum of negative residuals drops below `tol` times the sum of absolute input values. The next weights are zero for nonnegative residuals except on the edge channels, which receive `edge_weight`. Negative residuals receive exponential weights. Zero edge parameters select the paper rule, also used by pybaselines. The native solver refuses singular systems.
+
+Each solve uses $(W+\lambda D_2^\top D_2)z=Wy$. Increasing $\lambda$ stiffens the curvature modes while leaving constant and linear trends constrained by the weights. This raises the condition number $\kappa$, and float64 relative accuracy for a backward-stable solve has scale $\kappa u$, where $u=2^{-53}$. The historical lane B differences from pybaselines 1.2.1 at $\lambda=4{,}000$ ranged from $2.6\times10^{-12}$ to $2.6\times10^{-10}$. For converged rows compared with the current primary, the authors' airPLS.m under Octave 10.3, both implementations were within $10^{-12}$ to $6\times10^{-11}$ of a 50-digit replay. The native is as accurate as the primary on those rows. The [stopping study](../parity/airpls_stopping.md) documents a separate iteration-path Warning. Zero weights give no finite bound from the weight floor. pybaselines is equivalent on the declared paper-rule domain, and the authors' R airPLS 3.0.0 has a known divergence in its endpoint weighting.
+
 
 ---
 

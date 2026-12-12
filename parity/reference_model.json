@@ -2166,6 +2166,12 @@
    "secondaries": []
   },
   "preprocessing.baselines.airpls": {
+   "conditioning": {
+    "system": "whittaker",
+    "difference_order": 2,
+    "lambda_param": "lam",
+    "weights": "final"
+   },
    "stochastic": false,
    "primary": {
     "id": "octave-authors-airpls-m",

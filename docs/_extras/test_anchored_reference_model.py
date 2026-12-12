@@ -5,11 +5,17 @@ import json
 from pathlib import Path
 
 import pytest
-from benchmarks.cross_binding import reference_model
-from benchmarks.cross_binding.report_anchored_campaign import VERSION
-
-from anchored_campaign import PUBLIC_DATA, build_catalog
+from anchored_campaign import (
+    CONDITIONING_PASS,
+    PUBLIC_DATA,
+    build_catalog,
+    campaign_summary,
+)
 from comparison_site import presentation
+
+from benchmarks.cross_binding import reference_model
+from benchmarks.cross_binding.conditioning_budget import QUALIFIER
+from benchmarks.cross_binding.report_anchored_campaign import VERSION
 
 DOCS = Path(__file__).resolve().parents[1]
 
@@ -33,7 +39,7 @@ def test_secondary_references_are_measured_without_a_verdict(published):
     assert secondaries["sklearn"]["status"] == "equivalent-on-domain"
     rows = details[card["id"]]["rows"]
     assert {row["status"] for row in rows if row["relation"] == "secondary"} == {"measured"}
-    assert not any(row["relation"] == "third_party" for row in rows)
+    assert not any(row["relation"] == reference_model.LEGACY_SECONDARY_ROLE for row in rows)
     agreement = details[card["id"]]["reference_agreement"]["cli"]
     assert [node["role"] for node in agreement["nodes"]][:2] == ["native", "primary"]
     assert {node["role"] for node in agreement["nodes"]} == {"native", "primary", "secondary"}
@@ -43,9 +49,9 @@ def test_justified_reference_warnings_keep_their_verdict(published):
     cards, _ = published
     status = {card["id"]: card["status"] for card in cards}
     assert status["preprocessing.baselines.beads"] == "warning"
-    # airPLS: Methods 1.7.0 anchors it on the authors' airPLS.m. Its justified Warning is recorded in the reference
-    # model and benchmarks/cross_binding/tests/test_published_references_baselines.py; the recorded campaign has no
-    # row for the new primary yet, so its card waits for the next campaign run.
+    assert status["preprocessing.baselines.airpls"] == "warning"
+    card = next(card for card in cards if card["id"] == "preprocessing.baselines.airpls")
+    assert card["references"]["primary"]["display"]["library"] == "pybaselines"
 
 
 def test_a_pending_mode_has_no_verdict_and_no_coverage_gap(tmp_path, monkeypatch, methods):
@@ -67,3 +73,28 @@ def test_a_pending_mode_has_no_verdict_and_no_coverage_gap(tmp_path, monkeypatch
     assert card["scores"]["sdk"]["pending"] == card["pending"]["sdk"] == "Pending: SDK update"
     assert "sdk" not in card["matrix"]
     assert not any("n4a" in str(gap.get("profile", "")) for gap in details[card["id"]]["gaps"])
+
+
+def test_conditioning_qualifier_reaches_the_card_and_run_details(tmp_path, monkeypatch, methods):
+    identifier = "preprocessing.baselines.asls"
+    data = json.loads(gzip.decompress((DOCS / "benchmarks" / PUBLIC_DATA).read_bytes()))
+    scopes = [
+        reference_model.upgrade_scope(scope)
+        for scope in data["scopes"]
+        if scope["method"] == identifier
+    ]
+    edge = next(row for row in scopes[0]["comparisons"] if row["relation"] == "primary")
+    edge["validation"].update(qualifier=QUALIFIER, kappa=4e7, achievable_accuracy=4.4e-9)
+    campaign = tmp_path / "campaign.json"
+    campaign.write_text(json.dumps({"schema": VERSION, "scopes": scopes}))
+    monkeypatch.setenv("N4M_ANCHORED_CAMPAIGN", str(campaign))
+    cards, details = build_catalog(DOCS, methods, {})
+    card = next(card for card in cards if card["id"] == identifier)
+    assert card["status"] == "pass"
+    assert CONDITIONING_PASS in campaign_summary(card)
+    [qualified] = [
+        row for row in details[identifier]["rows"]
+        if row.get("validation", {}).get("qualifier") == QUALIFIER
+    ]
+    assert qualified["verdict"] == card["verdict_label"] == CONDITIONING_PASS
+    assert qualified["validation"]["kappa"] == 4e7

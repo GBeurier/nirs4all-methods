@@ -19,6 +19,7 @@ from benchmarks.cross_binding.category_timing_receipts import (
     cli_spread as reviewed_cli_spread,
 )
 from benchmarks.cross_binding.category_timing_receipts import verify_reviews
+from benchmarks.cross_binding.conditioning_budget import QUALIFIER
 from benchmarks.cross_binding.pair_reference_sdk_timings import (
     SCHEMA as SDK_TIMING_SCHEMA,
 )
@@ -85,6 +86,7 @@ STATUS = {
     "fail": "Fail",
     "measured": "Outside parity scope",
 }
+CONDITIONING_PASS = "Pass — limited by conditioning"
 NATIVE_CELL = (
     "Portable C++ anchor runs. They are validated against the primary reference, and every "
     "binding and build is validated against them."
@@ -794,7 +796,8 @@ PRIMARY_BASIS = {
 def reference_summary(identifier, canonical, versions, rows, cases):
     """The primary reference and every declared or measured secondary reference of one method."""
     declared = reference_model.declaration(identifier)
-    primary = declared.get("primary")
+    historical = next((case["historical_primary"] for case in cases if "historical_primary" in case), None)
+    primary = historical or declared.get("primary")
     measured = defaultdict(lambda: {"comparisons": 0, "within": 0, "outside": 0, "contradicted": 0, "fixtures": set()})
     executed = {}
     for row in rows:
@@ -819,7 +822,7 @@ def reference_summary(identifier, canonical, versions, rows, cases):
          "evidence": "campaign", "draws": "deterministic"}
         for key, run in executed.items()
     )]:
-        if item["id"] in seen:
+        if item["id"] in seen or (historical and item["id"] == historical["id"]):
             continue
         seen.add(item["id"])
         run = executed.get(item["id"])
@@ -909,6 +912,12 @@ def _measurement_line(row):
     delta = f"Δ {_number(row['delta'])}" if row["delta"] is not None else "Δ unavailable"
     timing = f"Recorded run clocks {_milliseconds(implementation['elapsed_ms'])} and C++ {_milliseconds(anchor['elapsed_ms'])}"
     return f"{row['fixture']} · {row['metric']} {delta} · {timing} · {row['verdict']}"
+
+
+def verdict_label(status, validation):
+    if status == "pass" and validation.get("qualifier") == QUALIFIER:
+        return CONDITIONING_PASS
+    return STATUS[status]
 
 
 TOOLTIP_LINES = 14
@@ -1076,7 +1085,7 @@ def build_catalog(docs, methods, timing_reviews):
                     row["recorded_status"], row["status"] = row["status"], "measured"
                     row["verdict"] = SECONDARY_EQUIVALENCE[edge.get("equivalence", "not-scored")]
                 else:
-                    row["verdict"] = STATUS[row["status"]]
+                    row["verdict"] = verdict_label(row["status"], row.get("validation", {}))
                 if row["status"] == "warning" and row.get("reason") in WARNING_EXPLANATIONS:
                     row["explanation"] = WARNING_EXPLANATIONS[row["reason"]]
                 rows.append(row)
@@ -1145,6 +1154,9 @@ def build_catalog(docs, methods, timing_reviews):
             ),
             "pass" if cases and not coverage_gaps else "fail",
         )
+        conditioning_limited = status == "pass" and any(
+            row["verdict"] == CONDITIONING_PASS for row in verdict_rows
+        )
         for mode, reason in pending.items():
             modes[mode] = {**modes[mode], "pending": PENDING_LABEL.format(reason=reason)}
         versions = sorted({
@@ -1170,6 +1182,7 @@ def build_catalog(docs, methods, timing_reviews):
             "study": None,
             "reference": canonical,
             "status": status,
+            "verdict_label": CONDITIONING_PASS if conditioning_limited else STATUS[status],
             "original": original,
             "original_reason": original_reason,
             "scores": modes,
@@ -1192,6 +1205,11 @@ def build_catalog(docs, methods, timing_reviews):
                 "Some fixture comparisons are missing. See the run details for their scope."
                 if coverage_gaps and not card["notes"]
                 else "A recorded comparison has a numerical discrepancy. Open the run details to see the affected outputs."
+            )
+        elif conditioning_limited:
+            card["verdict_summary"] = (
+                "At least one primary comparison exceeds the standard budget and "
+                "passes within the estimated float64 error budget for its linear system."
             )
         catalog.append(card)
         if len(counts) > 1 and canonical is None:
@@ -1299,7 +1317,9 @@ def campaign_summary(card, prefix="../"):
     """Folded campaign summary for a scientific page, with the catalog's delta and time rhythm."""
     from html import escape
 
-    mark, label = STATUS_BADGES[card["status"]]
+    mark, default_label = STATUS_BADGES[card["status"]]
+    label = card.get("verdict_label", default_label)
+    qualified = " is-qualified" if label == CONDITIONING_PASS else ""
     reference = card.get("reference_display")
     if reference:
         icon = (
@@ -1383,7 +1403,7 @@ def campaign_summary(card, prefix="../"):
     return (
         f'<details class="n4c-doc-campaign" data-status="{card["status"]}">'
         f'<summary><span class="n4c-doc-title">Reference campaign</span> '
-        f'<span class="n4c-doc-badge is-{card["status"]}"><span aria-hidden="true">{mark}</span> '
+        f'<span class="n4c-doc-badge is-{card["status"]}{qualified}"><span aria-hidden="true">{mark}</span> '
         f'{label}</span> '
         f'{against}</summary><div class="n4c-doc-body">'
         '<table class="n4c-doc-modes" aria-label="Reference comparison summary"><thead><tr>'
