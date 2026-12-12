@@ -964,11 +964,13 @@
   "diagnostics.pls_diagnostics": {
    "stochastic": false,
    "primary": {
-    "id": "python-independent-rank-one-pls-direction-projection-and-nor",
-    "language": "Python",
-    "implementation": "Independent rank-one PLS direction, projection and normalized residual geometry",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-mdatools-pls-diagnostic",
+    "language": "R",
+    "implementation": "mdatools::pls and predict.pls (PLS diagnostics)",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Centered X and Y, equal scaling flags, one to three components. Calibration and independent held-out rows. DModX is derived from package Q under the Methods calibration normalization.",
+    "provenance": "mdatools 0.15.0 SIMPLS and its X decomposition. Max absolute 1.07e-13, max relative 1.46e-14 on named outputs."
    },
    "secondaries": [
     {
@@ -979,8 +981,8 @@
      "evidence": "registry",
      "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "domain": "Centered X and y (any scaling, one to three components): Q, DModX and T2 agree to 1.4e-14. Without centering Q and DModX still agree (1.8e-15) but stock mdatools T2 differs by up to 35, because it divides the scores by the PLS score eigenvalue instead of their centered variance.",
-     "note": "mdatools 0.15.0 SIMPLS, centered data: T2 and Q from the package decomposition; DModX (not an mdatools output) is computed from the package Q. Native called with the same centering and scaling (the native defaults standardize). Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+     "domain": "Uncentered X and Y: Q and adapter-derived DModX agree; stock T2 uses eigenvalues and falls outside this domain.",
+     "note": "mdatools 0.15.0. See pls-diagnostics-mdatools-uncentered-t2 and pls-diagnostics-mdatools-dmodx in the discrepancy register."
     }
    ]
   },

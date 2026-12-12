@@ -66,25 +66,42 @@ def pls_preprocessing(center: bool, scale: bool) -> dict:
 
 
 def pls_diagnostics_case(
-    scenario, n_components, center, scale, keys, domain_note=""
+    scenario, n_components, center, scale, keys, domain_note="", *, holdout=False
 ) -> Case:
     X, y = pls_data()
+    Xt = monitored_rows() if holdout else None
     params = {"n_components": n_components, **pls_preprocessing(center, scale)}
 
     def native():
         from n4m import roles
+        from pls4all import Algorithm, Config, Context, Deflation, Model, Solver
+        from pls4all._methods import pls_diagnostics_compute
 
-        return roles.PLSDiagnostics(**params).run(X, y)
+        if Xt is None:
+            return roles.PLSDiagnostics(**params).run(X, y)
+        with Context() as ctx, Config() as cfg:
+            cfg.algorithm = Algorithm.PLS_REGRESSION
+            cfg.deflation = Deflation.REGRESSION
+            cfg.solver = Solver.SIMPLS
+            cfg.store_scores = True
+            for key, value in params.items():
+                setattr(cfg, key, value)
+            with Model.fit(ctx, cfg, X, y) as fitted:
+                result = pls_diagnostics_compute(ctx, fitted, Xt, X_reference=X)
+                try:
+                    return {key: result.matrix(key).ravel() for key in keys}
+                finally:
+                    result.close()
 
     return Case(
         method="diagnostics.pls_diagnostics",
-        reference_id="r-mdatools",
-        role="secondary",
-        implementation=MDATOOLS,
+        reference_id="r-mdatools-pls-diagnostic" if center else "r-mdatools",
+        role="primary" if center else "secondary",
+        implementation="mdatools::pls and predict.pls (PLS diagnostics)" if center else MDATOOLS,
         scenario=scenario,
         reference=lambda: run_r(
             "mdatools_pls.R",
-            {"X": X, "y": y},
+            {"X": X, "y": y, **({"Xt": Xt} if holdout else {})},
             {
                 "mode": "diagnostics",
                 "n_components": n_components,
@@ -112,6 +129,8 @@ def pls_diagnostics_cases():
     yield pls_diagnostics_case("centered-nc2", 2, True, False, stat)
     yield pls_diagnostics_case("centered-nc1", 1, True, False, stat)
     yield pls_diagnostics_case("standardized-nc3", 3, True, True, stat)
+    yield pls_diagnostics_case("centered-nc2-holdout", 2, True, False, stat, holdout=True)
+    yield pls_diagnostics_case("standardized-nc3-holdout", 3, True, True, stat, holdout=True)
     yield pls_diagnostics_case(
         "uncentered-q-dmodx", 2, False, False, {"q": "q", "dmodx": "dmodx"}
     )

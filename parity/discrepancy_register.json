@@ -512,6 +512,44 @@
    },
    "magnitude": "Max absolute 1.15 for the stock truncated native option vs the extrapolated reference (smoothing half-window 3). Across thirteen full-spectrum compatibility cells, max absolute 2.67e-15.",
    "reproduction": "benchmarks/cross_binding/model_references/rolling_ball.py::cases"
+  },
+  {
+   "id": "pls-diagnostics-mdatools-uncentered-t2",
+   "method_id": "diagnostics.pls_diagnostics",
+   "implementation": {
+    "package": "mdatools (R)",
+    "version": "0.15.0",
+    "function": "pls/predict.pls"
+   },
+   "cited_paper": "https://doi.org/10.1016/j.chemolab.2020.103937",
+   "aspect": "score distance with uncentered data",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The mdatools manual describes squared-score normalization by the corresponding eigenvalue and links the PLS X distance to the PCA distance definition. https://mda.tools/docs/pca--distances-and-limits.html and https://mda.tools/docs/pls--distances-and-outliers.html",
+   "paper_rule": "In the Methods diagnostic contract, T2 uses the sample variance of the centered calibration scores, even when model centering is disabled.",
+   "implemented_rule": "mdatools computes score distance from the origin with the fitted PLS eigenvalues. The denominators agree for centered scores.",
+   "native_compatibility": null,
+   "magnitude": "Max absolute 35.0 on the uncentered diagnostic design, with Q still within budget.",
+   "reproduction": "benchmarks/cross_binding/model_references/diagnostics.py::pls_diagnostics_cases, uncentered-stock-t2"
+  },
+  {
+   "id": "pls-diagnostics-mdatools-dmodx",
+   "method_id": "diagnostics.pls_diagnostics",
+   "implementation": {
+    "package": "mdatools (R)",
+    "version": "0.15.0",
+    "function": "pls/predict.pls"
+   },
+   "cited_paper": "https://doi.org/10.1016/j.chemolab.2020.103937",
+   "aspect": "orthogonal residual distance and DModX normalization",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The mdatools PLS distances documentation refers to its explicit squared orthogonal Euclidean Q distance and does not report a separate DModX field. https://mda.tools/docs/pls--distances-and-outliers.html and https://mda.tools/docs/pca--distances-and-limits.html",
+   "paper_rule": "The Methods DModX contract is the root residual Q normalized by the calibration residual standard deviation and residual degrees of freedom.",
+   "implemented_rule": "mdatools exposes Q as squared orthogonal Euclidean distance. The adapter computes sqrt(Q_query * (n_cal - k - 1) / sum(Q_cal)).",
+   "native_compatibility": null,
+   "magnitude": "Within the elementwise budget after the explicit conversion, including held-out observations.",
+   "reproduction": "benchmarks/cross_binding/model_references/diagnostics.py::pls_diagnostics_cases, centered-nc2-holdout and standardized-nc3-holdout"
   }
  ]
 }

@@ -17,11 +17,13 @@ fit <- function(alpha) {
 if (identical(job$params$mode, "diagnostics")) {
   model <- fit(0.05)
   cal <- model$res$cal$xdecomp
-  q <- as.numeric(cal$Q[, ncomp])
-  # mdatools has no DModX: it is derived from the package Q with the residual
-  # degrees of freedom of the Methods definition, sqrt(Q (n - a - 1) / sum(Q)).
-  outputs <- list(q = q, dmodx = sqrt(q * (nrow(X) - ncomp - 1) / sum(q)),
-                  t2 = as.numeric(cal$T2[, ncomp]))
+  evaluated <- if (is.null(job$arrays$Xt)) cal else stats::predict(model, job$arrays$Xt)$xdecomp
+  cal_q <- as.numeric(cal$Q[, ncomp])
+  q <- as.numeric(evaluated$Q[, ncomp])
+  # Convert the package's squared orthogonal distance to the native
+  # calibration-normalized DModX convention.
+  outputs <- list(q = q, dmodx = sqrt(q * (nrow(X) - ncomp - 1) / sum(cal_q)),
+                  t2 = as.numeric(evaluated$T2[, ncomp]))
 } else {
   alpha <- as.numeric(job$params$alpha)
   model <- fit(alpha)
