@@ -1395,22 +1395,25 @@
   "models.local.lw_pls": {
    "stochastic": false,
    "primary": {
-    "id": "python-sklearn-reference-weightedlocalpls",
-    "language": "Python",
-    "implementation": "sklearn_reference.WeightedLocalPLS",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-lwpls",
+    "language": "R",
+    "implementation": "lwpls::lwpls_fit",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "provenance": "CRAN lwpls 0.3.0 lwpls_fit (Kim et al. 2011), weighted mode: localization = max(1, n_neighbors / 2), every calibration row, Euclidean similarity, scale = FALSE, robust = FALSE, sparsity = 0. 6 cells (two seeds, 50 x 12, 1 to 3 components): max abs 8.9e-15, max rel 4.8e-13, within atol 1e-12 + rtol 1e-10. No code of Kim et al. was found; lwpls is an independent published implementation that cites the paper. The nearest-neighbour mode has no counterpart."
    },
    "secondaries": [
     {
-     "id": "r-lwpls",
-     "language": "R",
-     "implementation": "lwpls::lwpls_fit",
-     "match": [],
-     "evidence": "registry",
+     "id": "python-sklearn-reference-weightedlocalpls",
+     "language": "Python",
+     "implementation": "sklearn_reference.WeightedLocalPLS",
+     "match": [
+      "sklearn_reference.WeightedLocalPLS"
+     ],
+     "evidence": "campaign",
      "status": "equivalent",
      "draws": "deterministic",
-     "note": "CRAN lwpls 0.3.0 (Kim et al. 2011), weighted mode: localization = max(1, n_neighbors / 2), every calibration row, Euclidean similarity, scale = FALSE: max abs difference 9e-15 for one to three components. The nearest-neighbour mode has no counterpart. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+     "note": "Former primary, composed from scikit-learn primitives: the anchored campaign compared it with the SDK results, all within the budget."
     }
    ]
   },

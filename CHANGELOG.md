@@ -48,6 +48,10 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
 
 ### Changed
 
+- The primary reference of `models.local.lw_pls` is CRAN `lwpls::lwpls_fit`
+  0.3.0 in weighted mode (8.9e-15 on 6 cells), replacing the in-repository
+  adapter built on scikit-learn PLSRegression, which becomes a secondary. The
+  native is unchanged.
 - `selection.variable_select` and `n4m_feature_selection_variable_select_rank`
   compute the VIP of Wold on the loading weights W for every solver (a SIMPLS
   model orthonormalises its projection weights R in component order), as

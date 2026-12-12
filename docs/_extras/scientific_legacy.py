@@ -174,14 +174,11 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
         r"Each query gets a separate weighted model, and the fitted state is the training set, so prediction cost grows with the number of training rows. "
         r"Distance scaling, the bandwidth and poor neighbourhood coverage can dominate predictions. In `weighted` mode the distances use the rows as given, so the caller must scale the columns; `n_neighbors` only sets the bandwidth and has to lie between `n_components` + 1 and the number of training rows. "
         r"If all weights are negligible the fit falls back to uniform weights. Several responses are fitted one at a time with the same weights." "\n\n"
-        r"Reference implementations and parity. Primary reference: `sklearn_reference.WeightedLocalPLS`, an in-repository adapter that applies query-local weighted centring and square-root row scaling and then scikit-learn `PLSRegression` for each response. "
-        r"It is composed from a published primitive and is not an independent LW-PLS implementation. "
-        r"The anchored campaign compared it with the SDK results in 8 scopes, all within the budget $|a-b|\le10^{-12}+10^{-10}|b|$, with a largest difference of 6.6e-16. "
-        r"Secondary reference: R `lwpls::lwpls_fit` 0.3.0 (Goueguel, CRAN; its documentation cites Kim et al. 2011), status equivalent, weighted mode. "
+        r"Reference implementations and parity. Primary reference: R `lwpls::lwpls_fit` 0.3.0 (Goueguel, CRAN; its documentation cites Kim et al. 2011), an independent published implementation, weighted mode, status within the budget $|a-b|\le10^{-12}+10^{-10}|b|$. "
         r"The mapping is `num_comp = n_components`, `localization = max(1, n_neighbors / 2)`, `neighbors = NULL` (every calibration row), `similarity = euclidean`, `scale = FALSE`, `robust = FALSE`, `sparsity = 0`. "
         r"6 cells (50 calibration rows, 12 columns, one response, `n_neighbors` 4, 10 and 24, 1 to 3 components, 15 held-out rows) agree to 8.9e-15 absolute and 4.8e-13 relative. "
         r"The `knn` mode has no reference counterpart and is not qualified against an independent implementation. The authors' code was not found. "
-        r"Open decision: whether `lwpls` (a recent package, not by the authors of the method) is accepted as the primary reference; with it the native passes. "
+        r"Secondary reference: `sklearn_reference.WeightedLocalPLS`, the former primary, an in-repository adapter that applies query-local weighted centring and square-root row scaling and then scikit-learn `PLSRegression` for each response (composed from a published primitive, not an independent LW-PLS implementation), status equivalent: the anchored campaign compared it with the SDK results in 8 scopes, all within the budget, with a largest difference of 6.6e-16. "
         r"Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.local.lw_pls`. "
         r"[Package reference](https://cran.r-project.org/web/packages/lwpls/refman/lwpls.html)",
         _src("cpp/src/core/lw_pls.cpp"),

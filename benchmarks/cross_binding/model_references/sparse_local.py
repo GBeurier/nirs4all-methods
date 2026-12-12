@@ -243,7 +243,7 @@ def lw_pls_cases():
             yield Case(
                 method,
                 "r-lwpls",
-                "secondary",
+                "primary",
                 "R lwpls::lwpls_fit (Euclidean, all calibration rows)",
                 f"50x12-seed{seed}-k{ncomp}-nn{neighbors}",
                 lambda X=X, y=y, Xt=Xt, k=ncomp, loc=localization: run_r(
