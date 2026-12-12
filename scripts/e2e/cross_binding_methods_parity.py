@@ -122,7 +122,6 @@ def _prepend_r_library_env(env: dict[str, str], r_lib: Path) -> None:
 
 def _base_env(r_lib: Path | None = None) -> dict[str, str]:
     env = os.environ.copy()
-    _configure_libn4m_env(env)
     env["PYTHONPATH"] = ":".join(
         part
         for part in (
@@ -140,6 +139,7 @@ def _base_env(r_lib: Path | None = None) -> dict[str, str]:
             "LD_LIBRARY_PATH",
             [r_env / "lib"],
         )
+    _configure_libn4m_env(env)
     if r_lib is not None:
         r_lib.mkdir(parents=True, exist_ok=True)
         env["N4M_R_GATE_LIB"] = str(r_lib)

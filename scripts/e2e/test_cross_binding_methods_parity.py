@@ -92,10 +92,14 @@ def test_base_env_prepends_r_gate_library_without_hiding_imports(
     lib_dir = repo / "build/dev-release/cpp/src"
     lib_dir.mkdir(parents=True)
     r_lib = tmp_path / "r-lib"
+    r_env = tmp_path / "r-env"
+    (r_env / "lib").mkdir(parents=True)
     monkeypatch.setattr(gate, "REPO", repo)
     monkeypatch.setattr(gate, "DEV_RELEASE_LIB_DIR", lib_dir)
     monkeypatch.setenv("R_LIBS", "/opt/site-r-lib")
     monkeypatch.setenv("R_LIBS_USER", "/home/runner/R/library")
+    monkeypatch.setenv("N4M_R_ENV", str(r_env))
+    monkeypatch.setenv("LD_LIBRARY_PATH", "/opt/site-native-lib")
 
     env = gate._base_env(r_lib)
 
@@ -104,7 +108,11 @@ def test_base_env_prepends_r_gate_library_without_hiding_imports(
     assert env["N4M_R_GATE_LIB"] == str(r_lib)
     assert env["R_LIBS"].split(os.pathsep)[:2] == [str(r_lib), "/opt/site-r-lib"]
     assert env["R_LIBS_USER"].split(os.pathsep)[:2] == [str(r_lib), "/home/runner/R/library"]
-    assert env["LD_LIBRARY_PATH"].split(os.pathsep)[0] == str(lib_dir)
+    assert env["LD_LIBRARY_PATH"].split(os.pathsep) == [
+        str(lib_dir),
+        str(r_env / "lib"),
+        "/opt/site-native-lib",
+    ]
 
 
 def test_configure_libn4m_env_overrides_stale_loader_paths(
