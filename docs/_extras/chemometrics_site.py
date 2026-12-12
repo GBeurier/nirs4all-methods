@@ -361,6 +361,9 @@ def configure_site(app, docs: Path) -> None:
                 references.get(identifier, {}),
                 divergences.get(identifier, []),
             )
+            source[0] = source[0].replace(
+                "benchmarks/methodology.md", "benchmarks/protocol.md"
+            )
             if missing:
                 LOGGER.warning(
                     "Missing scientific content (%s) for %s",

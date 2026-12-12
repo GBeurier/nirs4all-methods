@@ -67,6 +67,10 @@ def test_catalogue_articles_have_structured_fields():
         assert isinstance(record["parameters"], dict)
 
 
+def test_all_catalogue_articles_pass_quality_audit():
+    assert not audit_articles()
+
+
 def test_parameter_cells_preserve_unions_optional_and_arrays():
     method = {
         "params": [

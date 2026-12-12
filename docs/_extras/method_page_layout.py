@@ -231,10 +231,16 @@ def layout_method(
     use = science["when_to_use"]
     principle = science["principle"]
     mathematics = science.get("mathematics", "")
-    paper = science.get("references") or sections.pop("Bibliographic source", "")
+    paper = science.get("references") or sections.get("Bibliographic source", "")
     if not paper:
         paper = "\n\n".join(method.get("publications") or [])
     parameters = parameter_table(method, science.get("parameters", {}))
+    description = sections.get("Description", "")
+    registry_note = "\n".join(
+        line
+        for line in description.splitlines()
+        if line.startswith("> **Registry note**")
+    )
     # Older checked-in Markdown retains these headings for as long as it is
     # used as the input for binding and reference sections.
     for heading in (
@@ -258,7 +264,8 @@ def layout_method(
             + registry
         )
     qualification = sections.pop("Qualification", "")
-    catalog_note = sections.pop("Catalog note", "") or method.get("notes", "")
+    catalog_note = method.get("notes", "") or sections.get("Catalog note", "")
+    sections.pop("Catalog note", None)
     if catalog_note.startswith("Auto-discovered"):
         catalog_note = ""
     implementation = science.get("implementation") or sections.pop("Implementation", "")
@@ -310,10 +317,13 @@ def layout_method(
                 generic_api,
                 _api_additions(method),
                 science.get("interface_notes", ""),
-                parameter_notes(method),
+                ("### Catalogue parameter notes\n\n" + notes)
+                if (notes := parameter_notes(method))
+                else "",
                 "## Validation",
                 _aliases("Benchmarks"),
                 science.get("validation", ""),
+                registry_note,
                 registry,
                 ("### Qualification\n\n" + qualification) if qualification else "",
                 *[
