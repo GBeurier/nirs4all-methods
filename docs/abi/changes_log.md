@@ -2,7 +2,7 @@
 
 ## 2026-12-12 — ABI 2.29.0: EPO from a difference matrix, recorded draws and the published selector algorithms (unreleased)
 
-Sixteen exported symbols, one new descriptor struct and one appended fit
+Seventeen exported symbols, one new descriptor struct and one appended fit
 input. `N4M_ABI_VERSION_MINOR` is 29; the Python, JavaScript and Rust bindings
 require 2.29. Eleven of the new symbols are the `_v2` entry points of the
 stochastic PLS selectors that now implement their published algorithm. Their
@@ -10,6 +10,15 @@ ABI 2.28 entry points keep their exact 2.28 signatures and refuse, so a caller
 built on the 2.28 header gets a clean error instead of a call with the wrong
 argument list.
 
+- `n4m_transform_airpls_create_v2(out, lam, max_iter, tol, edge_fraction,
+  edge_weight)` in `n4m/transform/baseline.h`: the authors' airPLS.m edge
+  weights (wep, p; `edge_fraction` in [0, 0.5], `edge_weight` >= 0). The
+  ABI 2.0 `n4m_transform_airpls_create` keeps its signature and applies the
+  authors' defaults 0.1 and 0.05. Both now follow airPLS.m and refuse a
+  singular system with `N4M_ERR_NUMERICAL_FAILURE`. The generic
+  `preprocessing.baselines.airpls` role gains the `edge_fraction` and
+  `edge_weight` parameters; N4ME airPLS states written before 2.29 lack them
+  and are refused at import.
 - Fit input `N4M_FIT_INPUT_DRAWS` (10; `N4M_FIT_INPUT_COUNT` is now 11):
   `draws`, `n_draws`, `draw_lengths` and `n_draw_calls` are appended to
   `n4m_fit_inputs_v1_t`; a caller with the shorter 2.28 struct passes them as

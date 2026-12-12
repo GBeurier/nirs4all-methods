@@ -23,9 +23,13 @@ AIRPLS_MAPPING = {
     "differences": "second-order penalty (order = 2)",
     "max_iter": "itermax = max_iter + 1 (number of solves)",
     "tol": "fixed 0.001 in the authors' code (the native default)",
-    "edge weights": "the authors' MATLAB code weights the first and last wep*n channels with p; wep = 0 and p = 0 "
-    "leave Eq. 9 of the paper (the native rule). The authors' R code always sets w[1] = w[m] = exp(i max(d-) / |d-|).",
+    "edge_fraction": "wep (authors' default 0.1, the native default)",
+    "edge_weight": "p (authors' default 0.05, the native default); wep = p = 0 is Eq. 9 of the paper",
 }
+AIRPLS_R_DIVERGENCE = (
+    "The authors' R airPLS (airPLS 3.0.0) has no edge-weight arguments and always sets w[1] = w[m] = "
+    "exp(i max(d-) / |sum(d-)|), a rule neither the authors' MATLAB code nor the paper uses"
+)
 ASLS_MAPPING = {"lam": "lambda = log10(lam)", "p": "p", "max_iter": "maxit = max_iter"}
 MODPOLY_MAPPING = {"polyorder": "degree", "tol": "tol", "max_iter": "rep"}
 
@@ -46,6 +50,7 @@ PYBASELINES_MAPPING = {
         "tol": "tol",
         "fixed": {"diff_order": 2},
     },
+    # pybaselines has no edge weights: it matches the native paper-rule option (edge_fraction = edge_weight = 0).
     "airpls": {
         "lam": "lam",
         "max_iter": "max_iter",

@@ -17,7 +17,7 @@ Score-augmented projection standardization inspired by SA-PBS.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_saps_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L165) · [`n4m_transform_saps_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L168) · [`n4m_transform_saps_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L169) · [`n4m_transform_saps_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L175) · [`n4m_transform_saps_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L172). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_transform_saps_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L179) · [`n4m_transform_saps_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L182) · [`n4m_transform_saps_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L183) · [`n4m_transform_saps_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L189) · [`n4m_transform_saps_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L186). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 

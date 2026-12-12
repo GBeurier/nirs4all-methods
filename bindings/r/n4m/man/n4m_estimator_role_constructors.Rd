@@ -391,7 +391,7 @@ n4m_cow_align(reference = c(), interval_size = 32L, max_shift = 5L)
 n4m_dtw_align(reference = c())
 n4m_icoshift_align(reference = c(), interval_size = 32L, max_shift = 5L)
 n4m_xcorr_align(reference = c(), max_shift = 5L)
-n4m_airpls(lam = 1000000.0, max_iter = 50L, tol = 0.001)
+n4m_airpls(lam = 1000000.0, max_iter = 50L, tol = 0.001, edge_fraction = 0.1, edge_weight = 0.05)
 n4m_arpls(lam = 100000.0, max_iter = 50L, tol = 0.001)
 n4m_asls(lam = 1000000.0, p = 0.01, max_iter = 50L, tol = 0.001)
 n4m_beads(lam_0 = 100.0, lam_1 = 0.5, lam_2 = 0.5, max_iter = 50L, tol = 0.001)
@@ -593,7 +593,9 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{edge_curvature}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{edge_enhancement}{Native parameter (double); defaults come from the n4m manifest.}
 \item{edge_focus}{Native parameter (double); defaults come from the n4m manifest.}
+\item{edge_fraction}{Native parameter (double); defaults come from the n4m manifest.}
 \item{edge_order}{Native parameter (int); defaults come from the n4m manifest.}
+\item{edge_weight}{Native parameter (double); defaults come from the n4m manifest.}
 \item{edge_width}{Native parameter (double); defaults come from the n4m manifest.}
 \item{edges}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{effect_strength}{Native parameter (double); defaults come from the n4m manifest.}

@@ -56,26 +56,41 @@ class AsLS(StatelessOperator):
 
 
 class AirPLS(StatelessOperator):
-    """Adaptive iteratively reweighted PLS (Zhang 2010)."""
+    """airPLS as the authors' airPLS.m (Zhang, Chen and Liang 2010).
+
+    ``edge_fraction`` and ``edge_weight`` are the authors' edge weights (wep, p);
+    0 and 0 give Eq. 9 of the paper.
+    """
 
     _C_PREFIX = "n4m_transform_airpls"
 
-    def __init__(self, lam: float = 1e6, max_iter: int = 50, tol: float = 1e-3):
+    def __init__(
+        self,
+        lam: float = 1e6,
+        max_iter: int = 50,
+        tol: float = 1e-3,
+        edge_fraction: float = 0.1,
+        edge_weight: float = 0.05,
+    ):
         super().__init__()
         self.lam = float(lam)
         self.max_iter = int(max_iter)
         self.tol = float(tol)
+        self.edge_fraction = float(edge_fraction)
+        self.edge_weight = float(edge_weight)
 
     def _create_handle(self):
         h = ctypes.c_void_p()
         check(
-            lib.n4m_transform_airpls_create(
+            lib.n4m_transform_airpls_create_v2(
                 ctypes.byref(h),
                 ctypes.c_double(self.lam),
                 ctypes.c_int32(self.max_iter),
                 ctypes.c_double(self.tol),
+                ctypes.c_double(self.edge_fraction),
+                ctypes.c_double(self.edge_weight),
             ),
-            "n4m_transform_airpls_create",
+            "n4m_transform_airpls_create_v2",
         )
         return h
 

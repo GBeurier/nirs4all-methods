@@ -1,37 +1,25 @@
 /* SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later */
 /*
- * AirPLS — Zhang 2010.
+ * airPLS (Zhang, Chen and Liang 2010), as the authors' airPLS.m
+ * (github.com/zmzhang/airPLS, 2011-03-30) with a second-order penalty.
  *
- * Internal parity fixture: parity/python_generator/src/n4m_parity_pybaselines_ref/airpls.py
+ *   w := ones(n); edge := [1 .. ceil(n*wep)] u [floor(n - n*wep) .. n] (1-based)
+ *   for j = 1 .. max_iter + 1:                 // the authors' itermax counts solves
+ *       z    := solve((diag(w) + lam D2' D2), w .* y)
+ *       d    := y - z
+ *       dssn := |sum(d[d < 0])|
+ *       if dssn < tol * sum|y|: break          // tol is 0.001 in the authors' code
+ *       w[d >= 0] := 0
+ *       w[edge]   := p                          // the authors' edge weights
+ *       w[d < 0]  := exp(j * |d| / dssn)
+ *   out := y - z
  *
- * Iterative loop:
- *
- *   y_l1 := sum |y|
- *   w    := ones(N)
- *   for i = 1 .. max_iter+1:
- *       z := banded5_solve((diag(w) + lam D2^T D2), w * y)
- *       d := y - z
- *       neg_mask := d < 0
- *       neg_residual := d[neg_mask]
- *       if size(neg_residual) < 2: break               // exit_early
- *       l1neg := sum(neg_residual)                     // signed (<= 0)
- *       log_max := log(DBL_MAX)
- *       inner[neg_mask] := clip( (min(i, 50) / l1neg) * neg_residual,
- *                                0, log_max - spacing(log_max) )
- *       new_w := zeros(N)
- *       new_w[neg_mask] := exp(inner[neg_mask])
- *       if |l1neg| / y_l1 < tol: break
- *       w := new_w
- *   out[i] := y[i] - z[i]
- *
- * Note: NaN's never appear because if (i / l1neg) * neg_residual is +0
- * (when l1neg is non-zero) we always exponentiate a non-negative number.
- * If l1neg == 0 we already have exit_early. Edge case: if y_l1 == 0 the
- * convergence test is undefined; we skip it (the data is all zero and the
- * baseline is zero too).
- *
- * Phase 5b refactor: shared penalty builder + in-place factor; the L/D
- * scratch buffers are lifted to row scope.
+ * edge_fraction = edge_weight = 0 leave only the last channel in `edge` with
+ * weight 0: Eq. 9 of the paper (as corrected by the authors). The exponent is
+ * at most j, so the overflow guard (clip at log(DBL_MAX)) only acts past
+ * j = 709. A system with fewer than two positive weights is singular (the
+ * authors' chol fails) and is refused with N4M_ERR_NUMERICAL_FAILURE, as is a
+ * non-positive pivot.
  */
 
 #include "airpls.h"
@@ -46,18 +34,25 @@ struct n4m_pp_airpls_state_t {
     double  lam;
     int32_t max_iter;
     double  tol;
+    double  edge_fraction;
+    double  edge_weight;
 };
 
 n4m_pp_airpls_state_t* n4m_pp_airpls_state_new(double lam, int32_t max_iter,
-                                                 double tol) {
-    if (!(lam > 0.0) || max_iter < 0 || !(tol >= 0.0)) {
+                                                 double tol, double edge_fraction,
+                                                 double edge_weight) {
+    if (!(lam > 0.0) || max_iter < 0 || !(tol >= 0.0) ||
+        !(edge_fraction >= 0.0 && edge_fraction <= 0.5) || !(edge_weight >= 0.0) ||
+        !isfinite(edge_weight)) {
         return NULL;
     }
     n4m_pp_airpls_state_t* s = (n4m_pp_airpls_state_t*)malloc(sizeof(*s));
     if (s == NULL) return NULL;
-    s->lam      = lam;
-    s->max_iter = max_iter;
-    s->tol      = tol;
+    s->lam           = lam;
+    s->max_iter      = max_iter;
+    s->tol           = tol;
+    s->edge_fraction = edge_fraction;
+    s->edge_weight   = edge_weight;
     return s;
 }
 
@@ -105,76 +100,52 @@ n4m_status_t n4m_pp_airpls_state_apply(const n4m_pp_airpls_state_t* state,
     }
 
     n4m_second_diff_penalty_pent5(n, lam, pen_main, pen_sup1, pen_sup2);
-    /* Match pybaselines' clip upper bound: log(DBL_MAX) - spacing(log(DBL_MAX)).
-     * spacing(x) here is the gap to the next representable double. */
-    const double log_max         = log(DBL_MAX);
-    const double spacing_log_max = nextafter(log_max, HUGE_VAL) - log_max;
-    const double clip_hi         = log_max - spacing_log_max;
+    const double clip_hi = log(DBL_MAX);
+    /* airPLS.m: wi = [1:ceil(n*wep) floor(n-n*wep):n], here 0-based. */
+    const double n_d       = (double)n;
+    const int64_t head_end = (int64_t)ceil(n_d * state->edge_fraction);   /* [0, head_end) */
+    const int64_t tail_beg = (int64_t)floor(n_d - n_d * state->edge_fraction) - 1;
+    const double edge_w    = state->edge_weight;
+    n4m_status_t status    = N4M_OK;
 
-    for (int64_t r = 0; r < rows; ++r) {
+    for (int64_t r = 0; r < rows && status == N4M_OK; ++r) {
         const double* y = X + (size_t)r * (size_t)cols;
-        /* Compute y_l1. */
         double y_l1 = 0.0;
         for (int64_t i = 0; i < n; ++i) y_l1 += fabs(y[i]);
         for (int64_t i = 0; i < n; ++i) w[i] = 1.0;
 
-        for (int32_t i_iter = 1; i_iter <= max_iter + 1; ++i_iter) {
+        for (int32_t j = 1; j <= max_iter + 1; ++j) {
+            int64_t positive = 0;
             for (int64_t i = 0; i < n; ++i) {
                 main_d[i] = pen_main[i] + w[i];
                 rhs[i]    = w[i] * y[i];
+                positive += w[i] > 0.0;
             }
-            const n4m_status_t fst = n4m_banded5_factor_into(
-                L_buf, D_buf, main_d, pen_sup1, pen_sup2, n);
-            if (fst != N4M_OK) {
-                free(pen_main); free(pen_sup1); free(pen_sup2);
-                free(main_d); free(w); free(z); free(rhs);
-                free(L_buf); free(D_buf);
-                return fst;
+            if (positive < 2) {
+                status = N4M_ERR_NUMERICAL_FAILURE;  /* singular system */
+                break;
             }
-            const n4m_status_t sst = n4m_banded5_solve_into(
-                L_buf, D_buf, n, rhs, z);
-            if (sst != N4M_OK) {
-                free(pen_main); free(pen_sup1); free(pen_sup2);
-                free(main_d); free(w); free(z); free(rhs);
-                free(L_buf); free(D_buf);
-                return sst;
+            status = n4m_banded5_factor_into(L_buf, D_buf, main_d, pen_sup1, pen_sup2, n);
+            for (int64_t i = 0; status == N4M_OK && i < n; ++i) {
+                if (!(D_buf[i] > 0.0)) status = N4M_ERR_NUMERICAL_FAILURE;
             }
-            /* Compute residual d, count negatives, sum negatives. */
-            int64_t neg_count = 0;
-            double signed_neg_sum = 0.0;
+            if (status == N4M_OK) status = n4m_banded5_solve_into(L_buf, D_buf, n, rhs, z);
+            if (status != N4M_OK) break;
+            double dssn = 0.0;
+            for (int64_t i = 0; i < n; ++i) {
+                const double d = y[i] - z[i];
+                if (d < 0.0) dssn += d;
+            }
+            dssn = fabs(dssn);
+            if (dssn < tol * y_l1) break;
             for (int64_t i = 0; i < n; ++i) {
                 const double d = y[i] - z[i];
                 if (d < 0.0) {
-                    ++neg_count;
-                    signed_neg_sum += d;
-                }
-            }
-            if (neg_count < 2) {
-                /* exit_early — pybaselines silently breaks and returns the
-                 * current baseline; we do the same. */
-                break;
-            }
-            /* Update weights. Scaling factor = min(iter, 50) / signed_neg_sum.
-             * Sign is negative / negative = positive. */
-            const int32_t capped = (i_iter < 50) ? i_iter : 50;
-            const double scale = (double)capped / signed_neg_sum;
-            /* For convergence check we need |signed_neg_sum| / y_l1 < tol;
-             * we have signed_neg_sum < 0, so abs is -signed_neg_sum. */
-            const double conv_metric = (y_l1 > 0.0)
-                ? (-signed_neg_sum / y_l1)
-                : 0.0;
-            if (conv_metric < tol) {
-                /* Don't update weights this iteration — we're done. */
-                break;
-            }
-            /* Update w in place. */
-            for (int64_t i = 0; i < n; ++i) {
-                const double d = y[i] - z[i];
-                if (d < 0.0) {
-                    double inner = scale * d;
-                    if (inner < 0.0)             inner = 0.0;
-                    else if (inner > clip_hi)    inner = clip_hi;
+                    double inner = ((double)j * fabs(d)) / dssn;
+                    if (inner > clip_hi) inner = clip_hi;
                     w[i] = exp(inner);
+                } else if (i < head_end || i >= tail_beg) {
+                    w[i] = edge_w;
                 } else {
                     w[i] = 0.0;
                 }
@@ -189,5 +160,5 @@ n4m_status_t n4m_pp_airpls_state_apply(const n4m_pp_airpls_state_t* state,
     free(pen_main); free(pen_sup1); free(pen_sup2);
     free(main_d); free(w); free(z); free(rhs);
     free(L_buf); free(D_buf);
-    return N4M_OK;
+    return status;
 }

@@ -239,11 +239,14 @@ def baseline_cases(x, profile: str):
         rolling_ball,
         {"half_window": 5, "smooth_half_window": 3},
     )
+    # pybaselines airPLS has no edge weights: compare on the paper-rule option of the native.
+    native_extras = {"airpls": {"edge_fraction": 0.0, "edge_weight": 0.0}}
     for method, (params, extras) in settings.items():
         ref_params = {
             "poly_order" if k == "polyorder" else k: v for k, v in params.items()
         }
         ref_params.update(extras)
+        params = {**params, **native_extras.get(method, {})}
         donor = getattr(Baseline(), method)
         yield Case(
             prefix + method,

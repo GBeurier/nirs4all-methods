@@ -117,6 +117,19 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
 
 ### Fixed
 
+- airPLS (`preprocessing.baselines.airpls`) follows the authors' airPLS.m
+  (Zhang, Chen and Liang 2010) instead of the pybaselines rule: no early
+  exit with fewer than two negative residuals, no weight exponent cap at
+  50, and the authors' edge weights. New parameters `edge_fraction`
+  (default 0.1, the authors' wep) and `edge_weight` (default 0.05, p);
+  `edge_fraction = edge_weight = 0` keeps Eq. 9 of the paper and the
+  pybaselines rule. A row whose next system is singular (fewer than two
+  positive weights or a non-positive pivot) is refused with
+  `N4M_ERR_NUMERICAL_FAILURE`. Parity with airPLS.m under Octave is
+  limited by the conditioning of the reweighted systems (both 1e-12 to
+  6e-11 from a 50-digit replay on converging rows; chaotic on rows that
+  do not converge): a justified Warning. N4ME airPLS states written
+  before ABI 2.29 lack the new parameters and are refused at import.
 - Correlation optimized warping (`preprocessing.alignment.cow_align`)
   implements the authors' cow.m (Nielsen, Carstensen and Smedsgaard 1998;
   Tomasi, van den Berg and Andersson 2004): segments of `interval_size`

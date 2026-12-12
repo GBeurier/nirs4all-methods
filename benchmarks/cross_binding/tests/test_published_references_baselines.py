@@ -1,5 +1,6 @@
 """The native baselines against the authors' airPLS and the R baseline package."""
 
+import numpy as np
 import pytest
 
 from benchmarks.cross_binding.published_references import baselines, runtime, sources
@@ -11,6 +12,10 @@ from benchmarks.cross_binding.published_references.scenarios import (
 pytest.importorskip("n4m")
 
 AIRPLS = {"lam": 4000.0, "max_iter": 50, "tol": 1e-3}
+PAPER_RULE = {**AIRPLS, "edge_fraction": 0.0, "edge_weight": 0.0}
+# Rounding of the reweighted Whittaker systems: on rows that converge in 2 to 11 solves the native and the authors' code
+# are each 1e-12 to 6e-11 from a 50-digit replay of the authors' algorithm (lam 4000). See the airPLS Warning.
+AIRPLS_CONDITIONING = 1e-10
 
 
 def _requires(*packages):
@@ -52,11 +57,7 @@ def test_modpoly_departs_from_baseline_modpolyfit_where_the_clip_reference_diffe
     not sources.available("airpls/airPLS.R"),
     reason="the authors' airPLS.R is not in the published sources directory",
 )
-@pytest.mark.xfail(
-    strict=True,
-    reason="The authors' R airPLS always sets the end weights w[1] = w[m] = exp(i max(d-)/sum(d-)); Eq. 9 of the paper and "
-    "the native have no end rule. Reproduction: pls-reflectance-wide-v1, lam 4000, differences 2, max abs difference 0.0101.",
-)
+@pytest.mark.xfail(strict=True, reason=baselines.AIRPLS_R_DIVERGENCE)
 def test_airpls_matches_the_authors_r_code():
     fit, evaluate = scenario_data("pls-reflectance-wide-v1")
     run = baselines.airpls_authors_r(evaluate, lam=4000.0, itermax=51)
@@ -69,22 +70,58 @@ def test_airpls_matches_the_authors_r_code():
     not sources.available("airpls/airPLS.m"),
     reason="the authors' airPLS.m is not in the published sources directory",
 )
-@pytest.mark.xfail(
-    strict=True,
-    reason="With the authors' edge weights off (wep = 0, p = 0: the paper's rule) the native stays 2.4 times outside the "
-    "1e-12/1e-10 budget on pls-reflectance-wide-v1 (max abs difference 4.2e-12) and the iteration path flips on noisy rows.",
+@pytest.mark.parametrize(
+    ("scenario", "edges"),
+    [
+        ("pls-reflectance-wide-v1", {"wep": 0.1, "p": 0.05}),
+        ("pls-reflectance-wide-v1", {"wep": 0.0, "p": 0.0}),
+        ("pcr-heavy-square-v1", {"wep": 0.1, "p": 0.05}),
+    ],
 )
-def test_airpls_matches_the_authors_matlab_code_without_edge_weights():
-    fit, evaluate = scenario_data("pls-reflectance-wide-v1")
+def test_airpls_follows_the_authors_matlab_code(scenario, edges):
+    fit, evaluate = scenario_data(scenario)
+    if scenario == "pcr-heavy-square-v1":
+        evaluate = evaluate[
+            :5
+        ]  # row 5 does not converge in 51 solves: its path flips with the solver rounding
+    run = baselines.airpls_authors_matlab(evaluate, lam=4000.0, itermax=51, **edges)
+    native = baselines.native_baseline(
+        "AirPLS",
+        fit,
+        evaluate,
+        **AIRPLS,
+        edge_fraction=edges["wep"],
+        edge_weight=edges["p"],
+    )
+    assert baselines.rows_solved(run).all()
+    assert (
+        runtime.compare(native, run.outputs["corrected"]).max_abs < AIRPLS_CONDITIONING
+    )
+
+
+@pytest.mark.skipif(not runtime.octave_available(), reason="GNU Octave is absent")
+@pytest.mark.skipif(
+    not sources.available("airpls/airPLS.m"),
+    reason="the authors' airPLS.m is not in the published sources directory",
+)
+def test_airpls_refuses_every_singular_system_the_authors_refuse():
+    """Without edge weights a single negative residual leaves one positive weight: the next system is singular. The
+    authors' chol refuses some of these rows and returns a rounding-determined result for the others; the native refuses
+    all of them."""
+    from n4m._errors import N4MError
+
+    fit, evaluate = scenario_data("pls-normal-tall-v1")
     run = baselines.airpls_authors_matlab(
         evaluate, lam=4000.0, itermax=51, wep=0.0, p=0.0
     )
-    native = baselines.native_baseline("AirPLS", fit, evaluate, **AIRPLS)
-    solved = baselines.rows_solved(run)
-    assert solved.all()
-    assert runtime.compare(
-        native[solved], run.outputs["corrected"][solved]
-    ).within_budget
+    refused = set()
+    for i, row in enumerate(evaluate):
+        try:
+            baselines.native_baseline("AirPLS", fit, row[None, :], **PAPER_RULE)
+        except N4MError as error:
+            assert "NUMERICAL_FAILURE" in str(error)
+            refused.add(i)
+    assert set(np.flatnonzero(~baselines.rows_solved(run))) <= refused
 
 
 ITERATIVE = {"max_iter": 50, "tol": 1e-3}
@@ -140,7 +177,7 @@ def test_whittaker_baselines_at_the_campaign_penalty_are_limited_by_conditioning
 
 def test_airpls_matches_pybaselines_on_smooth_spectra():
     fit, evaluate = scenario_data("pls-reflectance-wide-v1")
-    native = baselines.native_baseline("AirPLS", fit, evaluate, **AIRPLS)
+    native = baselines.native_baseline("AirPLS", fit, evaluate, **PAPER_RULE)
     reference = baselines.pybaselines_baseline("airpls", evaluate, **AIRPLS)
     assert runtime.compare(native, reference).max_abs < 1e-10
 

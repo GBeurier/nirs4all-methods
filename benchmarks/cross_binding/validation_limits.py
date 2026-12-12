@@ -97,7 +97,8 @@ SDK_LIMITS = {
             {"pybaselines": "1.2.1", "scipy": "1.17.1"},
             {"pybaselines": "1.2.1", "scipy": "1.18.1", "numpy": "2.5.5", "python": "3.14.3"},
         ),
-        {"lam": 4000, "max_iter": 50, "tol": 0.001},
+        # The native paper-rule option (no edge weights), as pybaselines.
+        {"lam": 4000, "max_iter": 50, "tol": 0.001, "edge_fraction": 0.0, "edge_weight": 0.0},
         {"lam": 4000, "max_iter": 50, "tol": 0.001, "diff_order": 2, "normalize_weights": False},
         5e-7, 0.094,
         "Roundoff changes the reference stopping iteration on a spectrum with two zero residuals. See the AirPLS precision study.",

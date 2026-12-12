@@ -6,6 +6,7 @@ subcategory: "baselines"
 since_abi: "1.0.0"
 abi_symbols:
   - "n4m_transform_airpls_create"
+  - "n4m_transform_airpls_create_v2"
   - "n4m_transform_airpls_destroy"
   - "n4m_transform_airpls_transform"
 tu:
@@ -22,16 +23,35 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "published_reference_airpls_m_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "Primary reference: the authors' airPLS.m (2011-03-30, github.com/zmzhang/airPLS) under GNU Octave 10.3.0, order 2, itermax = max_iter + 1, wep = edge_fraction, p = edge_weight."
+      scenario: "Campaign scenarios pls-reflectance-wide-v1 (default edge weights and the paper rule) and the five converging rows of pcr-heavy-square-v1; lam 4000, 50 iterations, tol 1e-3."
+      output: "Entire corrected spectra."
+      metric: "Max abs difference below 1e-10 (justified Warning: both are 1e-12 to 6e-11 from a 50-digit replay; strict budget ratio up to 2.4)."
+      test: "benchmarks/cross_binding/tests/test_published_references_baselines.py:test_airpls_follows_the_authors_matlab_code"
+    - id: "singular_system_refusal_v1"
+      operation: "transform"
+      kind: "analytic_witness"
+      reference: "Without edge weights a single negative residual leaves one positive weight: the next Whittaker system is singular."
+      scenario: "pls-normal-tall-v1 with edge_fraction = edge_weight = 0; a zero row (C++)."
+      output: "N4M_ERR_NUMERICAL_FAILURE on every row the authors' chol refuses and on the singular rows it returns."
+      metric: "Exact status."
+      test: "benchmarks/cross_binding/tests/test_published_references_baselines.py:test_airpls_refuses_every_singular_system_the_authors_refuse"
 bench:
   bench_id: "preprocessing.baselines.airpls"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Zhang, Z.-M., Chen, S. & Liang, Y.-Z. (2010). Baseline correction using adaptive iteratively reweighted penalized least squares. Analyst 135(5), 1138-1146. https://doi.org/10.1039/B922045C"
+notes: "The authors' airPLS.m: at most max_iter + 1 Whittaker solves with a second-order penalty; stop when |sum of negative residuals| < tol |y|_1; next weights 0 where d >= 0, edge_weight on the first ceil(n edge_fraction) and last channels from floor(n - n edge_fraction), exp(j |d| / s) where d < 0. edge_fraction = edge_weight = 0 is Eq. 9 of the paper and the pybaselines rule. Singular systems are refused. Primary reference: airPLS.m under Octave (justified Warning: conditioning of the reweighted systems). Secondaries: pybaselines airpls (equivalent on the paper-rule option) and the authors' R airPLS (known divergence: end-point weights). Methods 1.7.0 replaced the former pybaselines rule."
 c_surface:
   - "n4m_transform_airpls_create"
+  - "n4m_transform_airpls_create_v2"
   - "n4m_transform_airpls_destroy"
   - "n4m_transform_airpls_transform"
 estimator:
@@ -53,6 +73,15 @@ estimator:
     - name: "tol"
       type: "double"
       default: 0.001
+      min: 0.0
+    - name: "edge_fraction"
+      type: "double"
+      default: 0.1
+      min: 0.0
+      max: 0.5
+    - name: "edge_weight"
+      type: "double"
+      default: 0.05
       min: 0.0
 fq_name: "n4m.transform.baseline.airpls"
 leaf: "airpls"

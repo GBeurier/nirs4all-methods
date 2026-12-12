@@ -211,8 +211,9 @@ std::unique_ptr<Adapter> stateless(Kernel<H> kernel) {
 std::unique_ptr<Adapter> make_tr_airpls(const MethodSpec&) {
     return with_traits(stateless<n4m_pp_airpls_handle_t>(
         {[](auto** h, const Params& p) {
-             return n4m_transform_airpls_create(h, p.get_double("lam"), i32(p.get_int("max_iter")),
-                                                p.get_double("tol"));
+             return n4m_transform_airpls_create_v2(h, p.get_double("lam"), i32(p.get_int("max_iter")),
+                                                   p.get_double("tol"), p.get_double("edge_fraction"),
+                                                   p.get_double("edge_weight"));
          },
          n4m_transform_airpls_transform, n4m_transform_airpls_destroy, {}}), kAligned);
 }

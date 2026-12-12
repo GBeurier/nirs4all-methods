@@ -4793,6 +4793,10 @@ export interface AirPLSParams {
     max_iter?: number;
     /** Default 0.001. */
     tol?: number;
+    /** Default 0.1. */
+    edge_fraction?: number;
+    /** Default 0.05. */
+    edge_weight?: number;
 }
 
 /** Native `preprocessing.baselines.airpls` (transformer). */
@@ -4802,6 +4806,8 @@ export class AirPLS extends NativeEstimator implements Transformer {
         lam: "double",
         max_iter: "int",
         tol: "double",
+        edge_fraction: "double",
+        edge_weight: "double",
     } as const;
 
     constructor(params: AirPLSParams = {}) {

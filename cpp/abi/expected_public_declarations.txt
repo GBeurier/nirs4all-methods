@@ -692,6 +692,7 @@ n4m_status_t n4m_stats_variance_components_intervals( n4m_context_t* ctx, const 
 n4m_status_t n4m_stats_variance_components_reml( n4m_context_t* ctx, const n4m_matrix_view_t* X, const int64_t* group_ids, const uint8_t* valid_mask, double* out, int32_t* band_status);
 const char* n4m_status_to_string(n4m_status_t s);
 n4m_status_t n4m_transform_airpls_create(n4m_pp_airpls_handle_t** out, double lam, int32_t max_iter, double tol);
+n4m_status_t n4m_transform_airpls_create_v2(n4m_pp_airpls_handle_t** out, double lam, int32_t max_iter, double tol, double edge_fraction, double edge_weight);
 void n4m_transform_airpls_destroy(n4m_pp_airpls_handle_t* handle);
 n4m_status_t n4m_transform_airpls_transform( const n4m_pp_airpls_handle_t* handle, n4m_matrix_view_t X, n4m_matrix_view_t out);
 n4m_status_t n4m_transform_area_normalization_create(n4m_pp_area_handle_t** out, int32_t method);

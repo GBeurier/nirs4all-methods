@@ -3047,6 +3047,10 @@
         {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/airpls.c"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/zmzhang/airPLS"
         }
       ],
       "page": "pp_airpls"
@@ -5070,6 +5074,6 @@
     "docs/_extras/scientific_aom.py": "1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf",
     "docs/_extras/scientific_augmentation_filter_split.py": "8c2ce9253e62dfc5968dc961dd2bc3fc9fd532ace3c9333d3c7032a2c3029dff",
     "docs/_extras/scientific_legacy.py": "fe796490b5793c37c093ecb2c1df0f17df90566faf6d01c9f72f7926e4862f8a",
-    "docs/_extras/scientific_remaining.py": "ac0697dcf840231d0e5b96f00bbc67aff4886b62644c998c952b8ab83db8fe42"
+    "docs/_extras/scientific_remaining.py": "718d0eb1a55be8de47710ffcac3ee45272d7553c5fa1a38969a3a6242de3173f"
   }
 }

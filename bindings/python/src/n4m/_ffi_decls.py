@@ -710,6 +710,7 @@ SYMBOLS = (
     ("n4m_stats_variance_components_reml", (c_void_p, POINTER(MatrixView), POINTER(c_int64), POINTER(c_uint8), POINTER(c_double), POINTER(c_int32)), c_int),
     ("n4m_status_to_string", (c_int,), c_void_p),
     ("n4m_transform_airpls_create", (POINTER(c_void_p), c_double, c_int32, c_double), c_int),
+    ("n4m_transform_airpls_create_v2", (POINTER(c_void_p), c_double, c_int32, c_double, c_double, c_double), c_int),
     ("n4m_transform_airpls_destroy", (c_void_p,), None),
     ("n4m_transform_airpls_transform", (c_void_p, MatrixView, MatrixView), c_int),
     ("n4m_transform_area_normalization_create", (POINTER(c_void_p), c_int32), c_int),

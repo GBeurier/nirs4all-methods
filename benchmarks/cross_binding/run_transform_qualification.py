@@ -2134,7 +2134,16 @@ def collect_baselines(output: Path, core_sdk: Path, node: str) -> None:
                 f"pybaselines.Baseline.{method}",
                 {**params, **reference_extras},
                 f"n4m.roles.{binding}",
-                {**params, **({"polyorder": 2} if method.endswith("poly") else {})},
+                {
+                    **params,
+                    **({"polyorder": 2} if method.endswith("poly") else {}),
+                    # pybaselines airPLS has no edge weights: the paper-rule option.
+                    **(
+                        {"edge_fraction": 0.0, "edge_weight": 0.0}
+                        if method == "airpls"
+                        else {}
+                    ),
+                },
                 versions,
                 input_domain=(
                     "finite same-width spectra on a regular grid; each row is corrected "

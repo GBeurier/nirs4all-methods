@@ -126,6 +126,19 @@ void test_airpls_smoke() {
     n4m_transform_airpls_destroy(h);
     N4M_TEST_REQUIRE(n4m_transform_airpls_create(&h, /*lam=*/0.0, 50, 1e-3)
                      == N4M_ERR_INVALID_ARGUMENT);
+    N4M_TEST_REQUIRE(n4m_transform_airpls_create_v2(&h, 1e6, 50, 1e-3, 0.6, 0.05)
+                     == N4M_ERR_INVALID_ARGUMENT);
+    // A zero row leaves every residual at 0: the authors' next system keeps
+    // only the edge weights. With edge_weight = 0 it is singular and refused.
+    double zero[10] = {0};
+    n4m_matrix_view_t Zv = make_rowmajor_view(zero, 1, 10);
+    N4M_TEST_REQUIRE(n4m_transform_airpls_create_v2(&h, 1e6, 50, 1e-3, 0.1, 0.05) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_transform_airpls_transform(h, Zv, Yv) == N4M_OK);
+    for (int i = 0; i < 10; ++i) N4M_TEST_REQUIRE(Y[i] == 0.0);
+    n4m_transform_airpls_destroy(h);
+    N4M_TEST_REQUIRE(n4m_transform_airpls_create_v2(&h, 1e6, 50, 1e-3, 0.0, 0.0) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_transform_airpls_transform(h, Zv, Yv) == N4M_ERR_NUMERICAL_FAILURE);
+    n4m_transform_airpls_destroy(h);
 }
 
 void test_arpls_smoke() {
@@ -360,7 +373,9 @@ void verify_airpls_parity() {
         const double tol    = params_get_double(c.params_json, "tol",     1e-3);
 
         n4m_pp_airpls_handle_t* h = nullptr;
-        N4M_TEST_REQUIRE(n4m_transform_airpls_create(&h, lam, max_it, tol) == N4M_OK);
+        // The pybaselines fixture has no edge weights: the paper rule
+        // (edge_fraction = edge_weight = 0) of the authors' airPLS.m.
+        N4M_TEST_REQUIRE(n4m_transform_airpls_create_v2(&h, lam, max_it, tol, 0.0, 0.0) == N4M_OK);
         std::vector<double> in = fx.input;
         std::vector<double> out(in.size(), 0.0);
         n4m_matrix_view_t Xv = make_rowmajor_view(in.data(),  fx.rows, fx.cols);

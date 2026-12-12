@@ -22,7 +22,7 @@ This generated index covers the scientific records rendered in the method pages.
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `8c2ce9253e62dfc5968dc961dd2bc3fc9fd532ace3c9333d3c7032a2c3029dff`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `fe796490b5793c37c093ecb2c1df0f17df90566faf6d01c9f72f7926e4862f8a`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `ac0697dcf840231d0e5b96f00bbc67aff4886b62644c998c952b8ab83db8fe42`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `718d0eb1a55be8de47710ffcac3ee45272d7553c5fa1a38969a3a6242de3173f`
 
 ## References by documentation page
 
@@ -964,9 +964,9 @@ Beurier, G., Reiter, R., Noûs, C., Rouan, L. & Cornet, D. (2026). *Reframing pr
 
 ### [`pp_airpls`](pp_airpls.md) — Adaptive iteratively reweighted penalized least squares (airPLS)
 
-Zhang, Chen & Liang (2010), *Baseline correction using adaptive iteratively reweighted penalized least squares*, Analyst 135, 1138–1146, https://doi.org/10.1039/B922045C.
+Zhang, Z.-M., Chen, S. & Liang, Y.-Z. (2010), *Baseline correction using adaptive iteratively reweighted penalized least squares*, Analyst 135(5), 1138–1146, https://doi.org/10.1039/B922045C.
 
-**Provenance:** https://doi.org/10.1039/B922045C; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/airpls.c
+**Provenance:** https://doi.org/10.1039/B922045C; https://github.com/zmzhang/airPLS; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/airpls.c
 
 ### [`pp_area`](pp_area.md) — Area normalization
 

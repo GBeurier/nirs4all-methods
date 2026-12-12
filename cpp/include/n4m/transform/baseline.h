@@ -33,14 +33,28 @@ N4M_API n4m_status_t n4m_transform_asls_transform(const n4m_pp_asls_handle_t* ha
                                             n4m_matrix_view_t X,
                                             n4m_matrix_view_t out);
 
-/* ---------- AirPLS (Zhang 2010) ----------------------------------------- */
+/* ---------- airPLS (Zhang, Chen and Liang 2010) ------------------------- */
+/* The authors' airPLS.m: max_iter + 1 solves at most; stop when
+ * |sum(neg residuals)| < tol |y|_1; next weights 0 where d >= 0, `edge_weight`
+ * on the first ceil(n edge_fraction) and the last channels from
+ * floor(n - n edge_fraction) (1-based), exp(j |d| / |sum(neg residuals)|)
+ * where d < 0. edge_fraction = edge_weight = 0 is the paper's Eq. 9. A row
+ * whose system is singular (fewer than two positive weights or a
+ * non-positive pivot) is refused with N4M_ERR_NUMERICAL_FAILURE. */
 typedef struct n4m_pp_airpls_handle_t n4m_pp_airpls_handle_t;
 /* `lam`      > 0 (default 1e6).
  * `max_iter` >= 0 (default 50).
- * `tol`      >= 0 (default 1e-3, |sum(neg residuals)| / |y|_1). */
+ * `tol`      >= 0 (default 1e-3, |sum(neg residuals)| / |y|_1).
+ * Uses the authors' edge weights edge_fraction = 0.1, edge_weight = 0.05. */
 N4M_API n4m_status_t n4m_transform_airpls_create(n4m_pp_airpls_handle_t** out,
                                            double lam,
                                            int32_t max_iter, double tol);
+/* ABI 2.29. `edge_fraction` in [0, 0.5] (the authors' wep, default 0.1),
+ * `edge_weight` >= 0 (the authors' p, default 0.05). */
+N4M_API n4m_status_t n4m_transform_airpls_create_v2(n4m_pp_airpls_handle_t** out,
+                                              double lam, int32_t max_iter,
+                                              double tol, double edge_fraction,
+                                              double edge_weight);
 N4M_API void         n4m_transform_airpls_destroy(n4m_pp_airpls_handle_t* handle);
 N4M_API n4m_status_t n4m_transform_airpls_transform(
     const n4m_pp_airpls_handle_t* handle,

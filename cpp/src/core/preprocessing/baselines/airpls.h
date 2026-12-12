@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later */
 /*
- * AirPLS — Adaptive Iteratively Reweighted Penalized Least Squares
- *   (Zhang 2010).
- *
- * Same skeleton as AsLS: iteratively solve (diag(w) + lam D2^T D2) z = w y.
- * Weight update is exponential of clipped negative residuals; convergence
- * test is |sum of negative residuals| / |y|_1 < tol.
+ * airPLS — adaptive iteratively reweighted penalized least squares
+ *   (Zhang, Chen and Liang 2010), as the authors' airPLS.m: iteratively solve
+ *   (diag(w) + lam D2^T D2) z = w y; stop when |sum of negative residuals| <
+ *   tol |y|_1; otherwise w = 0 where d >= 0, edge_weight on the first
+ *   ceil(n edge_fraction) and last channels from floor(n - n edge_fraction),
+ *   exp(j |d| / dssn) where d < 0. Singular systems are refused.
  */
 #ifndef N4M_CORE_PREPROCESSING_BASELINES_AIRPLS_H
 #define N4M_CORE_PREPROCESSING_BASELINES_AIRPLS_H
@@ -21,7 +21,9 @@ extern "C" {
 typedef struct n4m_pp_airpls_state_t n4m_pp_airpls_state_t;
 
 n4m_pp_airpls_state_t* n4m_pp_airpls_state_new(double lam,
-                                                int32_t max_iter, double tol);
+                                                int32_t max_iter, double tol,
+                                                double edge_fraction,
+                                                double edge_weight);
 void                    n4m_pp_airpls_state_free(n4m_pp_airpls_state_t* state);
 
 n4m_status_t n4m_pp_airpls_state_apply(const n4m_pp_airpls_state_t* state,

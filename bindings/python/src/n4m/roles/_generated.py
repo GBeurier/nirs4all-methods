@@ -3982,6 +3982,8 @@ class AirPLS(NativeTransformer):
         "lam": "double",
         "max_iter": "int",
         "tol": "double",
+        "edge_fraction": "double",
+        "edge_weight": "double",
     }
 
     def __init__(
@@ -3990,10 +3992,14 @@ class AirPLS(NativeTransformer):
         lam=1000000,
         max_iter=50,
         tol=0.001,
+        edge_fraction=0.1,
+        edge_weight=0.05,
     ) -> None:
         self.lam = lam
         self.max_iter = max_iter
         self.tol = tol
+        self.edge_fraction = edge_fraction
+        self.edge_weight = edge_weight
 
 
 class ArPLS(NativeTransformer):

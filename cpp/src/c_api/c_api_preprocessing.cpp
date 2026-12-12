@@ -28,6 +28,7 @@
 //   - Stateful `_transform` and `_inverse_transform` return
 //     N4M_ERR_NOT_FITTED when the underlying state has not yet been fit.
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -1720,16 +1721,25 @@ N4M_API n4m_status_t n4m_transform_asls_transform(const n4m_pp_asls_handle_t* h,
 N4M_API n4m_status_t n4m_transform_airpls_create(n4m_pp_airpls_handle_t** out,
                                            double lam,
                                            int32_t max_iter, double tol) {
+    return n4m_transform_airpls_create_v2(out, lam, max_iter, tol, 0.1, 0.05);
+}
+
+N4M_API n4m_status_t n4m_transform_airpls_create_v2(n4m_pp_airpls_handle_t** out,
+                                              double lam, int32_t max_iter,
+                                              double tol, double edge_fraction,
+                                              double edge_weight) {
     if (out == nullptr) {
         return N4M_ERR_NULL_POINTER;
     }
     *out = nullptr;
-    if (!(lam > 0.0) || max_iter < 0 || !(tol >= 0.0)) {
+    if (!(lam > 0.0) || max_iter < 0 || !(tol >= 0.0) ||
+        !(edge_fraction >= 0.0 && edge_fraction <= 0.5) || !(edge_weight >= 0.0) ||
+        !std::isfinite(edge_weight)) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
     try {
         n4m_pp_airpls_state_t* s =
-            n4m_pp_airpls_state_new(lam, max_iter, tol);
+            n4m_pp_airpls_state_new(lam, max_iter, tol, edge_fraction, edge_weight);
         if (s == nullptr) {
             return N4M_ERR_OUT_OF_MEMORY;
         }

@@ -1342,8 +1342,8 @@ n4m_xcorr_align <- function(reference = c(), max_shift = 5L) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_airpls <- function(lam = 1000000.0, max_iter = 50L, tol = 0.001) {
-  .n4m_estimator("preprocessing.baselines.airpls", c("transformer"), list(lam = lam, max_iter = max_iter, tol = tol))
+n4m_airpls <- function(lam = 1000000.0, max_iter = 50L, tol = 0.001, edge_fraction = 0.1, edge_weight = 0.05) {
+  .n4m_estimator("preprocessing.baselines.airpls", c("transformer"), list(lam = lam, max_iter = max_iter, tol = tol, edge_fraction = edge_fraction, edge_weight = edge_weight))
 }
 
 #' @rdname n4m_estimator_role_constructors
