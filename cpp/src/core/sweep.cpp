@@ -2178,6 +2178,29 @@ n4m_status_t run_moment_sweep(Context& ctx,
             st = subtract_moments(ctx, all_stats, heldout_stats[fold_ix],
                                   train_stats[fold_ix]);
             if (st != N4M_OK) return st;
+            // A held-out high-leverage row can erase significant digits in
+            // the training Gram diagonal. Rebuild that fold from its rows
+            // before the subtraction error enters scaling and prediction.
+            constexpr double retained_energy_floor = 1.0 / 1024.0;
+            const auto& train = train_stats[fold_ix];
+            bool lost_energy = false;
+            for (std::size_t col = 0; col < p && !lost_energy; ++col) {
+                const auto diagonal = col * (p + 1U);
+                lost_energy = train.xtx[diagonal] <
+                    retained_energy_floor * all_stats.xtx[diagonal];
+            }
+            for (std::size_t col = 0; col < q && !lost_energy; ++col) {
+                const auto diagonal = col * (q + 1U);
+                lost_energy = train.yty[diagonal] <
+                    retained_energy_floor * all_stats.yty[diagonal];
+            }
+            if (lost_energy) {
+                const auto& retained_rows = train_rows[fold_ix];
+                st = compute_moments_subset(ctx, X, Y, retained_rows.data(),
+                                            static_cast<std::int64_t>(retained_rows.size()),
+                                            train_stats[fold_ix]);
+                if (st != N4M_OK) return st;
+            }
         }
     }
 

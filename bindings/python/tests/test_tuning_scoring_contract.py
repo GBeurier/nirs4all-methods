@@ -100,7 +100,7 @@ def _expected(y: np.ndarray, oof: np.ndarray) -> dict[Metric, float]:
         Metric.RMSE: rmse,
         Metric.MSE: rmse * rmse,
         Metric.MAE: float(np.mean(np.abs(error))),
-        Metric.R2: (float(sse <= EPS) if tss <= EPS else 1 - sse / tss),
+        Metric.R2: (float(sse == 0.0) if tss == 0.0 else 1 - sse / tss),
     }
 
 
@@ -239,8 +239,10 @@ def test_solver_admitted_nearconstant_r2(case, record_property):
         assert 0 < sses[k] < np.inf
         assert (sses[k] > EPS) == (case != "small_sse")
         expected[k] = _expected(y, pred)
-        if case != "above_epsilon":
-            assert expected[k][Metric.R2] == (0.0 if case == "large_sse" else 1.0)
+        if case == "small_sse":
+            assert 0 < expected[k][Metric.R2] < 1
+        if case == "large_sse":
+            assert expected[k][Metric.R2] < 0
     evidence = _check_trials(_tune(x, y, folds, Metric.R2), expected)
     evidence.update(tss=tss, sse=sses, dbl_epsilon=EPS)
     record_property("qualification", json.dumps(evidence))

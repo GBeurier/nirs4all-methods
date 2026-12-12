@@ -12,6 +12,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   ensemble averages the fitted member predictions, including their intercepts.
   Newly fitted models can produce different predictions for the same seed.
 
+### Fixed
+
+- Moment-based component cross-validation recomputes training moments when
+  held-out rows account for nearly all the energy in a feature or response.
+  This preserves the precision of held-out predictions for high-leverage rows.
+
 ## [1.7.0] - 2026-12-12
 
 Methods 1.7.0 changes numerical results for the profiles below. The release
