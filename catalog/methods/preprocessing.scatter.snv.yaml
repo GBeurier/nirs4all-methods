@@ -36,18 +36,18 @@ parity:
       operation: "transform"
       kind: "independent_reference"
       reference: "Secondary SciPy 1.17.1 zscore(axis=1, ddof=0) for default centering and population variance."
-      scenario: "Two widths with varying row offsets and scales. A separate constant row records the zero-versus-NaN divergence."
+      scenario: "Two widths with varying row offsets and scales, and a constant row with zero_spread=nan."
       output: "Full centered and scaled rows."
-      metric: "Elementwise atol 1e-12 + rtol 1e-10, max absolute 8.9e-16 on finite nonconstant rows."
+      metric: "Elementwise atol 1e-12 + rtol 1e-10, maximum absolute 8.88e-16 and relative 9.05e-15, with matching NaN positions."
       test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
     - id: "snv_r_prospectr_v1"
       operation: "transform"
       kind: "independent_reference"
-      reference: "Primary reference: R 4.3.3 prospectr 0.2.8 standardNormalVariate, which centres each row and divides by its sample standard deviation (ddof 1). It has no ddof 0, centre-only or scale-only form, and it returns NaN on an exactly constant row where this method returns a zero row, so it is compared only at ddof 1 on non-constant rows."
-      scenario: "Two widths, with held-out spectra having different row offsets and scales. No row is constant."
+      reference: "Primary reference: R prospectr 0.2.8 standardNormalVariate, with centering, sample standard deviation (ddof 1) and zero_spread=nan for constant rows."
+      scenario: "Two widths with varying offsets and scales, and a 1 by 7 constant row."
       output: "The complete held-out sample-by-feature matrix."
-      metric: "Per-element absolute tolerance 2e-12 and relative tolerance 2e-11."
-      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_snv_r_prospectr"
+      metric: "Elementwise atol 1e-12 + rtol 1e-10, maximum absolute 4.44e-16 and relative 9.12e-15, with matching NaN positions."
+      test: "benchmarks/cross_binding/tests/test_snv_compatibility.py:test_published_constant_row"
     - id: "snv_numpy_options_v1"
       operation: "transform"
       kind: "independent_reference"
@@ -64,7 +64,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Barnes, R. J., Dhanoa, M. S. and Lister, S. J. (1989). Standard Normal Variate Transformation and De-Trending of Near-Infrared Diffuse Reflectance Spectra. Applied Spectroscopy 43(5), 772-777. https://doi.org/10.1366/0003702894202201"
-notes: "Rowwise centering and standard-deviation scaling. The default uses population variance (ddof 0); the sample-variance profile uses ddof 1. Primary prospectr standardNormalVariate 0.2.8 qualifies ddof 1 and secondary SciPy zscore 1.17.1 qualifies ddof 0 on nonconstant rows. Both packages produce NaN for constant rows where default Methods produces zeros; both differences are recorded in the discrepancy register."
+notes: "Rowwise centering and standard-deviation scaling. The default uses population variance (ddof 0) and leaves constant rows unscaled. Use zero_spread=nan to emit NaN when scaling a constant row. The option reproduces prospectr standardNormalVariate 0.2.8 with ddof 1 and SciPy zscore 1.17.1 with ddof 0."
 c_surface:
   - "n4m_transform_snv_create"
   - "n4m_transform_snv_destroy"
@@ -87,6 +87,11 @@ estimator:
       type: "int"
       default: 0
       min: 0
+    - name: "zero_spread"
+      type: "enum"
+      choices: "[unscaled, nan]"
+      default: "unscaled"
+      elided: true
 fq_name: "n4m.transform.scatter.snv"
 leaf: "snv"
 legacy_ids:

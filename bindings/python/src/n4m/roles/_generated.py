@@ -5181,6 +5181,13 @@ class SNV(NativeTransformer):
         "with_mean": "bool",
         "with_std": "bool",
         "ddof": "int",
+        "zero_spread": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "zero_spread": (
+            "unscaled",
+            "nan",
+        ),
     }
 
     def __init__(
@@ -5189,10 +5196,12 @@ class SNV(NativeTransformer):
         with_mean=True,
         with_std=True,
         ddof=0,
+        zero_spread="unscaled",
     ) -> None:
         self.with_mean = with_mean
         self.with_std = with_std
         self.ddof = ddof
+        self.zero_spread = zero_spread
 
 
 class VariableSortingNormalization(NativeTransformer):

@@ -110,7 +110,7 @@ def compare(reference, native) -> dict:
         return {"within_budget": True, "max_abs_diff": 0.0, "max_rel_diff": 0.0, "n": 0}
     both_nan = np.isnan(a) & np.isnan(b)
     diff = np.where(both_nan, 0.0, np.abs(a - b))
-    scale = np.abs(a)
+    scale = np.where(both_nan, 0.0, np.abs(a))
     with np.errstate(divide="ignore", invalid="ignore"):
         rel = np.where(scale > 0, diff / scale, np.where(diff > 0, np.inf, 0.0))
     ok = bool(

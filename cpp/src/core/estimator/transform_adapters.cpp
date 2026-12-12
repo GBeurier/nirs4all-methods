@@ -19,6 +19,7 @@
 #include "core/estimator/state_io.hpp"
 #include "core/preprocessing/baselines/airpls.h"
 #include "core/preprocessing/baselines/rolling_ball.h"
+#include "core/preprocessing/scatter/snv.h"
 #include "core/preprocessing/scaling/row_l2_normalize.hpp"
 #include "core/preprocessing/signal_conversion/reference_conversions.hpp"
 
@@ -457,13 +458,20 @@ std::unique_ptr<Adapter> make_tr_robust_snv(const MethodSpec&) {
 }
 
 std::unique_ptr<Adapter> make_tr_snv(const MethodSpec&) {
-    return with_traits(stateless<n4m_pp_snv_handle_t>(
+    return with_traits(stateless<n4m_pp_snv_state_t>(
         {[](auto** h, const Params& p) {
-             return n4m_transform_snv_create(h, p.get_bool("with_mean") ? 1 : 0,
-                                             p.get_bool("with_std") ? 1 : 0,
-                                             i32(p.get_int("ddof")));
+             const auto ddof = i32(p.get_int("ddof"));
+             if (ddof < 0) return N4M_ERR_INVALID_ARGUMENT;
+             *h = n4m_pp_snv_state_new_with_policy(
+                 p.get_bool("with_mean"), p.get_bool("with_std"), ddof,
+                 p.get_int("zero_spread") == 1);
+             return *h ? N4M_OK : N4M_ERR_OUT_OF_MEMORY;
          },
-         n4m_transform_snv_transform, n4m_transform_snv_destroy, {}}), kAligned);
+         [](const auto* h, n4m_matrix_view_t x, n4m_matrix_view_t out) {
+             return n4m_pp_snv_apply(h, static_cast<const double*>(x.data), x.rows, x.cols,
+                                     static_cast<double*>(out.data));
+         },
+         n4m_pp_snv_state_free, {}}), kAligned);
 }
 
 // ---- row scaling -----------------------------------------------------------

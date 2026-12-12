@@ -1608,8 +1608,8 @@ n4m_robust_snv <- function(with_center = TRUE, with_scale = TRUE, k = 1.4826) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_snv <- function(with_mean = TRUE, with_std = TRUE, ddof = 0L) {
-  .n4m_estimator("preprocessing.scatter.snv", c("transformer"), list(with_mean = with_mean, with_std = with_std, ddof = ddof))
+n4m_snv <- function(with_mean = TRUE, with_std = TRUE, ddof = 0L, zero_spread = "unscaled") {
+  .n4m_estimator("preprocessing.scatter.snv", c("transformer"), list(with_mean = with_mean, with_std = with_std, ddof = ddof, zero_spread = zero_spread))
 }
 
 #' @rdname n4m_estimator_role_constructors

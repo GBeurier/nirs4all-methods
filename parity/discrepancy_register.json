@@ -481,12 +481,14 @@
    "announcement": "Checked the SciPy 1.17 zscore API Parameters, Returns, Notes and examples (https://docs.scipy.org/doc/scipy-1.17.0/reference/generated/scipy.stats.zscore.html). Its nan_policy covers NaN inputs; no zero-spread output is specified.",
    "paper_rule": "Barnes et al. standardize each spectrum by its row standard deviation. At zero spread the quotient is undefined; Methods chooses a zero centered row.",
    "implemented_rule": "The package returns NaN in every column of the constant row.",
-   "native_compatibility": null,
-   "magnitude": "Zero versus NaN on a 1 by 7 row of 3.25; no finite numerical difference is defined.",
+   "native_compatibility": {
+    "ddof": 0,
+    "zero_spread": "nan"
+   },
+   "magnitude": "All seven channels agree as NaN on the constant row. Maximum absolute 8.88e-16 and relative 9.05e-15 across the two varying-row cases.",
    "reproduction": "benchmarks/cross_binding/model_references/snv.py::snv_case, constant=True",
    "implementation_kind": "third-party",
-   "compatibility_requirement": "Add an explicit undefined-row policy with IEEE NaN.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_status": "reproducible"
   },
   {
    "id": "snv-prospectr-constant-row",
@@ -504,12 +506,14 @@
    "announcement": "Checked prospectr 0.2.8 help(standardNormalVariate), Details and Value. It presents the normalization equation and gives no zero-spread policy.",
    "paper_rule": "Barnes et al. standardize each spectrum by its row standard deviation. At zero spread the quotient is undefined; Methods chooses a zero centered row.",
    "implemented_rule": "The package returns NaN in every column of the constant row.",
-   "native_compatibility": null,
-   "magnitude": "Zero versus NaN on a 1 by 7 row of 3.25; no finite numerical difference is defined.",
+   "native_compatibility": {
+    "ddof": 1,
+    "zero_spread": "nan"
+   },
+   "magnitude": "All seven channels agree as NaN on the constant row. Maximum absolute 4.44e-16 and relative 9.12e-15 across the two varying-row cases.",
    "reproduction": "benchmarks/cross_binding/model_references/snv.py::snv_case, constant=True",
    "implementation_kind": "third-party",
-   "compatibility_requirement": "Add an explicit undefined-row policy with IEEE NaN.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_status": "reproducible"
   },
   {
    "id": "missing-nipals-mixomics-iteration-defaults",

@@ -1886,10 +1886,13 @@ const ParamSpec kParams_preprocessing_scatter_robust_snv[] = {
     {"with_scale", N4M_METHOD_PARAM_BOOL, true, kDefault_preprocessing_scatter_robust_snv_with_scale, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
     {"k", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_preprocessing_scatter_robust_snv_k, 1, 0.0, kNaN, nullptr, 0, false, false},
 };
+const std::int64_t kDefault_preprocessing_scatter_snv_zero_spread[] = {0};
+const char* const kChoices_preprocessing_scatter_snv_zero_spread[] = {"unscaled", "nan"};
 const std::int64_t kDefault_preprocessing_scatter_snv_with_mean[] = {1};
 const std::int64_t kDefault_preprocessing_scatter_snv_with_std[] = {1};
 const std::int64_t kDefault_preprocessing_scatter_snv_ddof[] = {0};
 const ParamSpec kParams_preprocessing_scatter_snv[] = {
+    {"zero_spread", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_snv_zero_spread, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_snv_zero_spread, 2, false, false, true},
     {"with_mean", N4M_METHOD_PARAM_BOOL, true, kDefault_preprocessing_scatter_snv_with_mean, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
     {"with_std", N4M_METHOD_PARAM_BOOL, true, kDefault_preprocessing_scatter_snv_with_std, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
     {"ddof", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_scatter_snv_ddof, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
@@ -2734,7 +2737,7 @@ const MethodSpec kMethods[] = {
     {"preprocessing.scatter.piecewise_msc", "n4m.transform.scatter.piecewise_msc", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_piecewise_msc, 3, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "reference", &make_tr_piecewise_msc, nullptr},
     {"preprocessing.scatter.piecewise_snv", "n4m.transform.scatter.piecewise_snv", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_piecewise_snv, 3, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_piecewise_snv, nullptr},
     {"preprocessing.scatter.robust_snv", "n4m.transform.scatter.robust_snv", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_robust_snv, 3, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_robust_snv, nullptr},
-    {"preprocessing.scatter.snv", "n4m.transform.scatter.snv", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_snv, 3, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_snv, nullptr},
+    {"preprocessing.scatter.snv", "n4m.transform.scatter.snv", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_snv, 4, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_snv, nullptr},
     {"preprocessing.scatter.vsn", "n4m.transform.scatter.vsn", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_vsn, 1, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "weights", &make_tr_vsn, nullptr},
     {"preprocessing.scatter.weighted_snv", "n4m.transform.scatter.weighted_snv", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_weighted_snv, 3, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_weighted_snv, nullptr},
     {"preprocessing.signal_conversion.fraction_to_percent", "n4m.transform.signal_conversion.fraction_to_percent", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, nullptr, 0, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_fraction_to_percent, nullptr},

@@ -6182,6 +6182,8 @@ export interface SNVParams {
     with_std?: boolean;
     /** Default 0. */
     ddof?: number;
+    /** Default "unscaled". */
+    zero_spread?: "unscaled" | "nan";
 }
 
 /** Native `preprocessing.scatter.snv` (transformer). */
@@ -6191,6 +6193,7 @@ export class SNV extends NativeEstimator implements Transformer {
         with_mean: "bool",
         with_std: "bool",
         ddof: "int",
+        zero_spread: "enum",
     } as const;
 
     constructor(params: SNVParams = {}) {

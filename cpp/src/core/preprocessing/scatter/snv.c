@@ -38,9 +38,15 @@ struct n4m_pp_snv_state_t {
     int with_mean;
     int with_std;
     int ddof;
+    int nan_on_zero_spread;
 };
 
 n4m_pp_snv_state_t* n4m_pp_snv_state_new(int with_mean, int with_std, int ddof) {
+    return n4m_pp_snv_state_new_with_policy(with_mean, with_std, ddof, 0);
+}
+
+n4m_pp_snv_state_t* n4m_pp_snv_state_new_with_policy(
+    int with_mean, int with_std, int ddof, int nan_on_zero_spread) {
     n4m_pp_snv_state_t* s = (n4m_pp_snv_state_t*)malloc(sizeof(*s));
     if (s == NULL) {
         return NULL;
@@ -48,6 +54,7 @@ n4m_pp_snv_state_t* n4m_pp_snv_state_new(int with_mean, int with_std, int ddof) 
     s->with_mean = with_mean ? 1 : 0;
     s->with_std  = with_std  ? 1 : 0;
     s->ddof      = ddof;
+    s->nan_on_zero_spread = nan_on_zero_spread;
     return s;
 }
 
@@ -207,8 +214,11 @@ n4m_status_t n4m_pp_snv_apply_bounded(const n4m_pp_snv_state_t* state,
         int constant = 1;
         for (int64_t j = 1; j < cols && constant; ++j) constant = row_in[j] == row_in[0];
         if (constant) {
-            for (int64_t j = 0; j < cols; ++j) row_out[j] = state->with_mean ? 0.0 : row_in[j];
-            if (bound && state->with_mean) *bound = 0.0;
+            const int undefined = state->with_std && state->nan_on_zero_spread;
+            const double value = undefined ? (double)NAN : state->with_mean ? 0.0 : row_in[0];
+            for (int64_t j = 0; j < cols; ++j)
+                row_out[j] = undefined || state->with_mean ? value : row_in[j];
+            if (bound && state->with_mean && !undefined) *bound = 0.0;
             continue;
         }
         if (!state->with_mean && !state->with_std) {

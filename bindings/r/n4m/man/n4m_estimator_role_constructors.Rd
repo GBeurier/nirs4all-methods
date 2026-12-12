@@ -436,7 +436,7 @@ n4m_msc()
 n4m_piecewise_msc(window_size = 32L, reference = c(), eps = 1e-12)
 n4m_piecewise_snv(window_size = 32L, ddof = 0L, eps = 1e-12)
 n4m_robust_snv(with_center = TRUE, with_scale = TRUE, k = 1.4826)
-n4m_snv(with_mean = TRUE, with_std = TRUE, ddof = 0L)
+n4m_snv(with_mean = TRUE, with_std = TRUE, ddof = 0L, zero_spread = "unscaled")
 n4m_vsn(eps = 1e-12)
 n4m_weighted_snv(weights = c(), ddof = 0L, eps = 1e-12)
 n4m_fraction_to_percent()
@@ -939,6 +939,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{within_sd_confidence}{Native parameter (double); defaults come from the n4m manifest.}
 \item{y_factor}{Native parameter (double); defaults come from the n4m manifest.}
 \item{y_metric}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{zero_spread}{Native parameter (enum); defaults come from the n4m manifest.}
 }
 \value{An unfitted estimator whose classes are its role interfaces;
 fit it with \code{\link{n4m_estimator_fit}}.}

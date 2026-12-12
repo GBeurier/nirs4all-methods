@@ -25,7 +25,7 @@ def snv_case(width: int, ddof: int, constant: bool = False) -> Case:
     x = rng.normal(size=(8, width)) * np.arange(1, 9)[:, None] + np.arange(8)[:, None]
     if constant:
         x = np.full((1, width), 3.25)
-    params = {"ddof": ddof}
+    params = {"ddof": ddof, "zero_spread": "nan"}
     stock = ddof == 0
 
     def native():
@@ -44,10 +44,7 @@ def snv_case(width: int, ddof: int, constant: bool = False) -> Case:
         {"spectra": "spectra"},
         params,
         "Mean-centering and scaling by row. scipy zscore(axis=1, ddof=0); "
-        "prospectr uses sample variance (ddof=1).",
-        domain_note="Published zero-spread row yields NaN; Methods returns zero."
-        if constant
-        else "",
+        "prospectr uses sample variance (ddof=1). Use zero_spread=nan.",
     )
 
 
