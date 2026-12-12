@@ -8,7 +8,7 @@ from benchmarks.cross_binding.published_references import runtime, transfer
 pytest.importorskip("n4m")
 pytestmark = pytest.mark.skipif(
     not transfer.available(),
-    reason="N4M_PYCALTRANSFER_PYTHON (pycaltransfer, scikit-learn < 1.3) is not set",
+    reason="the pycaltransfer environment (scikit-learn < 1.3) is absent",
 )
 
 

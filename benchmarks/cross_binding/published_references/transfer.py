@@ -12,7 +12,6 @@ an interpreter of an environment with scikit-learn < 1.3, and does not rewrite t
 from __future__ import annotations
 
 import os
-import shutil
 
 import numpy as np
 
@@ -38,9 +37,17 @@ PDS_DOMAIN = "odd window_size, windows of at most n_pairs - 1 channels"
 
 
 def interpreter() -> str | None:
-    """The Python of an environment with pycaltransfer and scikit-learn < 1.3."""
-    return os.environ.get("N4M_PYCALTRANSFER_PYTHON") or shutil.which(
-        "python3-pycaltransfer"
+    """The Python of an environment with pycaltransfer and scikit-learn < 1.3.
+
+    ``N4M_PYCALTRANSFER_PYTHON`` names it; the default is ``pycaltransfer/bin/python`` of the qualification directory
+    (``runtime.qualification_root()``), created with::
+
+        uv venv --python 3.11 ROOT/pycaltransfer
+        uv pip install --python ROOT/pycaltransfer/bin/python "scikit-learn==1.2.2" "numpy<2" "scipy<1.14" pycaltransfer==0.1.8
+    """
+    explicit = os.environ.get("N4M_PYCALTRANSFER_PYTHON")
+    return explicit or str(
+        runtime.qualification_root() / "pycaltransfer" / "bin" / "python"
     )
 
 
