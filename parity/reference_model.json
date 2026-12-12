@@ -989,11 +989,13 @@
   "diagnostics.pls_monitoring": {
    "stochastic": false,
    "primary": {
-    "id": "python-independent-rank-one-pls-geometry-and-empirical-phase",
-    "language": "Python",
-    "implementation": "Independent rank-one PLS geometry and empirical phase-one quantiles",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-mdatools-pls-empirical",
+    "language": "R",
+    "implementation": "mdatools::pls and predict.pls (empirical PLS limits)",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Centered X and Y, equal scaling flags, one to three components and independent monitoring rows. Type-7 empirical limits are applied to the package calibration distances.",
+    "provenance": "mdatools 0.15.0 SIMPLS supplies the calibration and held-out geometry. stats::quantile(type=7) supplies Methods empirical phase-one limits. Four cells passed for tail probabilities 0.01, 0.05 and 0.10."
    },
    "secondaries": [
     {
@@ -1004,8 +1006,8 @@
      "evidence": "registry",
      "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "domain": "Centered X and y (any scaling, two or three components): T2 and Q of the monitored rows, the reference statistics, the empirical (1 - alpha) quantile limits and the alarms agree to 2.5e-14. The stock mdatools control limits are moment based and differ (up to 3.8 at alpha 0.05), and without centering stock T2 differs by up to 35.",
-     "note": "mdatools 0.15.0, monitored rows through predict(); the empirical limits are applied by stats::quantile (type 7) to the package statistics of the calibration rows. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+     "domain": "Stock package geometry is comparable on centered inputs; uncentered Q also agrees. The stock limits and uncentered score distance use other conventions.",
+     "note": "Use the primary empirical adapter for the native alarm contract. See the discrepancy register for stock limits and uncentered T2."
     }
    ]
   },

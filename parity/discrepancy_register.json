@@ -550,6 +550,44 @@
    "native_compatibility": null,
    "magnitude": "Within the elementwise budget after the explicit conversion, including held-out observations.",
    "reproduction": "benchmarks/cross_binding/model_references/diagnostics.py::pls_diagnostics_cases, centered-nc2-holdout and standardized-nc3-holdout"
+  },
+  {
+   "id": "pls-monitoring-mdatools-uncentered-t2",
+   "method_id": "diagnostics.pls_monitoring",
+   "implementation": {
+    "package": "mdatools (R)",
+    "version": "0.15.0",
+    "function": "pls/predict.pls"
+   },
+   "cited_paper": "https://doi.org/10.1016/j.chemolab.2020.103937",
+   "aspect": "score distance with uncentered data",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The mdatools manual links PLS X distance to PCA and specifies normalization of squared scores by fitted eigenvalues. https://mda.tools/docs/pls--distances-and-outliers.html and https://mda.tools/docs/pca--distances-and-limits.html",
+   "paper_rule": "The Methods contract uses centered sample variance of reference scores for T2.",
+   "implemented_rule": "mdatools uses the fitted score eigenvalue. Centering the fit makes the two denominators agree.",
+   "native_compatibility": null,
+   "magnitude": "Max absolute 35.0 on the uncentered monitoring design; Q stays within budget.",
+   "reproduction": "benchmarks/cross_binding/model_references/diagnostics.py::pls_monitoring_cases, uncentered-stock-t2"
+  },
+  {
+   "id": "pls-monitoring-mdatools-control-limits",
+   "method_id": "diagnostics.pls_monitoring",
+   "implementation": {
+    "package": "mdatools (R)",
+    "version": "0.15.0",
+    "function": "pls(lim.type = ddmoments)"
+   },
+   "cited_paper": "https://doi.org/10.1016/j.chemolab.2020.103937",
+   "aspect": "calibration control limits",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "mdatools help(pls) documents alpha and lim.type; the distance-limit help describes ddmoments and other supported parametric limits. https://mda.tools/docs/pls--distances-and-outliers.html",
+   "paper_rule": "The native monitoring contract uses empirical type-7 calibration quantiles at 1 - alpha, alarming only for a strictly greater value.",
+   "implemented_rule": "Stock mdatools uses data-driven distributional moment estimates for the default limits. The parity adapter applies type-7 quantiles to the package calibration distances.",
+   "native_compatibility": null,
+   "magnitude": "Max absolute 3.82 on stock Q/T2 limits at alpha=0.05. Matched empirical limits and held-out alarms are within budget in four cells.",
+   "reproduction": "benchmarks/cross_binding/model_references/diagnostics.py::pls_monitoring_cases, stock-limits"
   }
  ]
 }

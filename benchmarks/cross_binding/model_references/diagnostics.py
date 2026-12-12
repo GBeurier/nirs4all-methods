@@ -140,11 +140,22 @@ def pls_diagnostics_cases():
 
 
 def pls_monitoring_case(
-    scenario, n_components, center, scale, keys, domain_note=""
+    scenario, n_components, center, scale, keys, domain_note="", *, alpha=0.05,
+    shifted_design=False,
 ) -> Case:
-    X, y = pls_data()
-    Xt = monitored_rows()
-    alpha = 0.05
+    if shifted_design:
+        # New rows from the same population and two controlled shifts. One
+        # follows a calibration direction and one lies outside the signal space.
+        all_x, all_y = pls_data(rows=68, columns=16)
+        X, y = all_x[:56], all_y[:56]
+        Xt = all_x[56:].copy()
+        directions = np.linalg.svd(X - X.mean(axis=0), full_matrices=False)[2]
+        Xt[0] += 7 * directions[0]
+        Xt[1] += 3 * directions[-1]
+    else:
+        X, y = pls_data()
+        Xt = monitored_rows()
+    primary = center and not domain_note
     params = {
         "n_components": n_components,
         "alpha": alpha,
@@ -158,9 +169,9 @@ def pls_monitoring_case(
 
     return Case(
         method="diagnostics.pls_monitoring",
-        reference_id="r-mdatools",
-        role="secondary",
-        implementation=MDATOOLS,
+        reference_id="r-mdatools-pls-empirical" if primary else "r-mdatools",
+        role="primary" if primary else "secondary",
+        implementation="mdatools::pls and predict.pls (empirical PLS limits)" if primary else MDATOOLS,
         scenario=scenario,
         reference=lambda: run_r(
             "mdatools_pls.R",
@@ -211,6 +222,14 @@ def pls_monitoring_cases():
     }
     yield pls_monitoring_case("centered-nc2", 2, True, False, statistics)
     yield pls_monitoring_case("standardized-nc3", 3, True, True, statistics)
+    yield pls_monitoring_case(
+        "holdout-leverage-and-residual-nc1", 1, True, False, statistics,
+        alpha=0.10, shifted_design=True,
+    )
+    yield pls_monitoring_case(
+        "holdout-leverage-and-residual-nc3", 3, True, True, statistics,
+        alpha=0.01, shifted_design=True,
+    )
     yield pls_monitoring_case(
         "stock-limits",
         2,
