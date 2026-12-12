@@ -1,6 +1,7 @@
 # Scientific article records keyed by catalogue method ID.
 aom_pop.aom_chain_fixed_fit:
-  purpose: ''
+  purpose: >-
+    Fit an already selected preprocessing chain and calibration head on the available training spectra.
   when_to_use: |-
     Materializing a model selected by a prior, recorded search or by an external validation protocol.
 
@@ -9,17 +10,26 @@ aom_pop.aom_chain_fixed_fit:
     Fit one already-selected strict AOM chain and head on the supplied calibration data. The operation
     separates candidate choice from the final refit, preserving the selected chain's configuration and
     prediction surface.
-  mathematics: ''
+  mathematics: >-
+    For a declared sequence of linear preprocessing operators $A_1,\ldots,A_s$, fit the selected head
+    on their composed spectral view. A ridge head with penalty $\lambda$ minimizes calibration squared
+    error plus $\lambda\|b\|_2^2$, with $b$ the head coefficient vector.
   quantitative: true
   parameters:
-    param: '| `center_x` | `bool | None` | `None`'
+    param: Ridge penalty or PLS component count, according to the final head.
     center_x: Subtract the column mean of X before fitting.
-    scale_x: '| `center_y` | `bool | None` | `None`'
     center_y: Subtract the column mean of y before fitting.
-    scale_y: '| `moment_policy` | `str | int` | `''auto''`'
+    head: Type of final regression fit for the declared preprocessing chain.
+    scale_x: Divide centred predictors by their calibration standard deviations when enabled.
+    moment_policy: Controls use of cross-product summaries when scoring eligible linear calibrations.
+    param_offsets: Boundaries separating the controls for successive preprocessing operations.
+    op_kinds: >-
+      Linear preprocessing operations available to the calibration search or applied by the selected chain.
+    scale_y: Scale response columns using variation in the calibration set.
+    chain_params: Ordered settings for the preprocessing operations in the chain or bank.
 
 aom_pop.aom_chain_ridge_pls:
-  purpose: ''
+  purpose: Compare ridge-regularized latent calibrations across a fixed bank of spectral chains.
   when_to_use: |-
     Selecting among a small, auditable set of linear preprocessing chains while retaining a single coefficient vector for deployment.
 
@@ -28,51 +38,70 @@ aom_pop.aom_chain_ridge_pls:
     For every declared strict-linear chain, PLS component count, and Ridge penalty, fit within each CV
     fold and select the lowest validation RMSE. Composition of linear chain maps permits the final Ridge-PLS
     coefficients to be expressed in raw input space.
-  mathematics: ''
+  mathematics: >-
+    Compare each triple of chain, component count and ridge penalty on the same folds. Use the pooled
+    held-out prediction error across the folds to choose one triple and then refit it.
   quantitative: true
   parameters:
-    pls_components: '| `ridge_lambda` | `float | None` | `None`'
-    ridge_lambdas: '| `cv` | `int` | `5`'
+    ridge_lambdas: Candidate strengths of ridge shrinkage in the latent calibration.
     center_x: Subtract the column mean of X before fitting.
     center_y: Subtract the column mean of y before fitting.
+    chain_offsets: Boundaries separating complete preprocessing chains in the candidate bank.
+    param_offsets: Boundaries separating the controls for successive preprocessing operations.
+    op_kinds: >-
+      Linear preprocessing operations available to the calibration search or applied by the selected chain.
+    chain_params: Ordered settings for the preprocessing operations in the chain or bank.
+    cv: Number of validation folds used to compare calibration candidates.
+    pls_components: Candidate numbers of PLS components to evaluate.
 
 aom_pop.aom_chain_scores:
-  purpose: ''
-  when_to_use: |-
-    Score finite preprocessing banks while leaving candidate retention, exact rescoring, and final refit to the campaign scheduler.
-
-    Proxy screening can change retention. The role leaves fitted coefficients and both prediction fields empty. A named original control checks two chains and two Ridge strengths against independently fitted training folds.
+  purpose: >-
+    Estimate the predictive error of competing preprocessing chains without choosing or refitting a final
+    model.
+  when_to_use: >-
+    Use to compare a large finite bank on the same calibration set. Approximate GCV is useful for screening
+    candidates before a common exact cross-validation comparison.
   principle: >-
-    Given explicit chain descriptors, Ridge or PLS candidate grids, and fold IDs for the calibration population,
-    return candidate observations ordered by chain and grid. The candidate score table contains candidate
-    ID, chain ID, head ID, head parameter, and loss. Exact CV scores and PLS GCV proxy scores have separate
-    declared policies.
-  mathematics: ''
+    Compare candidate preprocessing chains crossed with their declared head settings on the same calibration
+    population. Exact cross-validation estimates prediction error on held-out folds. A GCV option approximates
+    prediction error for screening the PLS candidates.
+  mathematics: >-
+    Given observed $y_i$ and fold-held-out predictions $\hat y_{i,-f(i)}$ for candidate $c$, the exact
+    squared-error score is $\sum_i(y_i-\hat y_{i,-f(i)}(c))^2$. The alternative approximate GCV score
+    is used to screen, followed by exact validation of survivors when requested.
   quantitative: true
   parameters:
-    chain_offsets: '| `op_kinds` | `—` | `None`'
-    param_offsets: '| `chain_params` | `—` | `()`'
-    cv: '| `ridge_lambdas` | `—` | `(0.01, 0.1, 1, 10)`'
-    pls_components: '| `heads` | `—` | `''ridge''`'
-    center_x: '| `scale_x` | `—` | `True`'
     scale_x: Standardize X columns to unit variance before fitting.
-    center_y: '| `scale_y` | `—` | `True`'
     scale_y: Standardize y columns to unit variance before fitting.
-    moment_policy: '| `pls_score_mode` | `—` | `''cv''`'
+    pls_score_mode: >-
+      Select exact fold-wise cross-validation or approximate generalized cross-validation for screening.
+    heads: Regression head or family of regression heads to evaluate.
+    center_y: Subtract calibration response means before fitting.
+    chain_offsets: Boundaries separating complete preprocessing chains in the candidate bank.
+    moment_policy: Controls use of cross-product summaries when scoring eligible linear calibrations.
+    param_offsets: Boundaries separating the controls for successive preprocessing operations.
+    op_kinds: >-
+      Linear preprocessing operations available to the calibration search or applied by the selected chain.
+    center_x: Subtract calibration predictor means before fitting.
+    ridge_lambdas: Candidate strengths of squared-coefficient shrinkage.
+    chain_params: Ordered settings for the preprocessing operations in the chain or bank.
+    cv: Number of validation folds used to compare calibration candidates.
+    pls_components: Candidate numbers of PLS components to evaluate.
 
 aom_pop.aom_chain_screen_refit:
-  purpose: ''
-  when_to_use: |-
-    Large but finite strict-chain searches where an auditable two-stage reduction is needed before costly exact validation.
-
-    A screening score is not the final selection metric.
-
-    The retained-pool policy changes the chance of losing the optimum and needs external assessment.
+  purpose: >-
+    Reduce a large preprocessing search to a manageable set of candidates for exact validation and refitting.
+  when_to_use: >-
+    Use when exact cross-validation for every candidate would be expensive. Screening can discard a genuinely
+    strong candidate, so test how sensitive the result is to retention quotas.
   principle: >-
     Screen a declared strict-linear candidate pool using the configured inexpensive criterion, retain
     the candidates prescribed by the policy, then refit those candidates with exact CV before choosing
     the final model.
-  mathematics: ''
+  mathematics: >-
+    Let $C$ be the complete search bank and $S\subseteq C$ be the subset retained by the screening scores
+    and quotas. Choose the member of $S$ minimizing exact cross-validation error and fit the chosen calibration
+    on all available training rows.
   quantitative: true
   parameters: {}
   validation: >-
@@ -80,7 +109,8 @@ aom_pop.aom_chain_screen_refit:
     covers explicit chains, head grids and retention quotas.
 
 aom_pop.aom_chain_sweep:
-  purpose: ''
+  purpose: >-
+    Compare a grid of preprocessing chains and regression settings using fold-local prediction errors.
   when_to_use: |-
     Reproducible comparison of transparent, finite AOM candidate sets where ranking diagnostics are as important as the selected model.
 
@@ -88,62 +118,56 @@ aom_pop.aom_chain_sweep:
   principle: >-
     Enumerate a declared bank of strict-linear preprocessing chains and head hyperparameters, score each
     by fold-local CV, and return a ranked result table with a refitted winner.
-  mathematics: ''
+  mathematics: >-
+    A candidate $c$ combines a chain and a regression setting. On fold $f$, estimate all calibration statistics
+    and the head on rows outside $f$ before predicting $y_i$ for rows inside it. Compare candidates using
+    the collected held-out residuals $y_i-\hat y_{i,-f}(c)$.
   quantitative: true
   parameters:
-    pls_components: '| `heads` | `—` | `(''ridge'',)`'
-    center_x: '| `scale_x` | `bool | None` | `None`'
     scale_x: Standardize X columns to unit variance before fitting.
-    center_y: '| `scale_y` | `bool | None` | `None`'
     scale_y: Standardize y columns to unit variance before fitting.
-    moment_policy: '| `pls_score_mode` | `str | int` | `''cv''`'
+    heads: Regression head or family of regression heads to evaluate.
+    center_y: Subtract calibration response means before fitting.
+    chain_offsets: Boundaries separating complete preprocessing chains in the candidate bank.
+    moment_policy: Controls use of cross-product summaries when scoring eligible linear calibrations.
+    param_offsets: Boundaries separating the controls for successive preprocessing operations.
+    op_kinds: >-
+      Linear preprocessing operations available to the calibration search or applied by the selected chain.
+    center_x: Subtract calibration predictor means before fitting.
+    ridge_lambdas: Candidate strengths of squared-coefficient shrinkage.
+    chain_params: Ordered settings for the preprocessing operations in the chain or bank.
+    cv: Number of validation folds used to compare calibration candidates.
+    pls_components: Candidate numbers of PLS components to evaluate.
 
 aom_pop.aom_pls:
-  purpose: AOM-PLS — global adaptive operator selection.
-  when_to_use: |-
-    Joint automated choice of preprocessing and PLS complexity for a defined calibration task.
-
-    The selected pipeline is conditional on the candidate grid and validation split and needs an untouched external assessment.
+  purpose: >-
+    Choose a single spectral preprocessing operator and a PLS model size together by cross-validation.
+  when_to_use: >-
+    Use when an interpretable, single-preprocessing calibration is needed. Compare candidates on the same
+    folds and estimate the performance of the entire search on independent data or outer folds.
   principle: >-
-    AOM-PLS treats spectroscopic preprocessing as a learnable step *inside* the PLS calibration. Let $\mathbf{X}
-    \in \mathbb{R}^{n\times p}$ be the centered spectral matrix (rows = samples), $\mathbf{Y} \in \mathbb{R}^{n\times
-    q}$ the centered response, and $\{\mathbf{A}_b\}_{b=1}^{B} \subset \mathbb{R}^{p\times p}$ a finite
-    bank of **strict-linear** spectral operators. An operator is strict-linear when its action $\mathbf{X}_b
-    = \mathbf{X}\mathbf{A}_b^{\top}$ depends only on the fixed wavelength grid (identity, Savitzky–Golay
-    smoothing and derivatives, finite differences, polynomial detrending, Norris–Williams gap derivatives,
-    Whittaker smoothing); SNV, MSC, EMSC, ASLS and OSC are *not* strict-linear and are handled as fold-local
-    branches in `nirs4all`.
-  mathematics: |-
-    **Cross-covariance identity** (Eq. 2 of the paper). For centered $\mathbf{X}, \mathbf{Y}$ and any strict-linear $\mathbf{A}$,
-
-    $$\bigl(\mathbf{X}\mathbf{A}^{\top}\bigr)^{\top}\mathbf{Y} \;=\; \mathbf{A}\,\mathbf{X}^{\top}\mathbf{Y}.$$
-
-    Writing $\mathbf{S} = \mathbf{X}^{\top}\mathbf{Y}$, every operator can therefore be *screened* by the cheap left action $\mathbf{S}_b = \mathbf{A}_b\mathbf{S}$ ($O(p q)$ per candidate) instead of materializing $\mathbf{X}_b$ ($O(n p)$).
-
-    **Global selection (the AOM in AOM-PLS).** A single operator index $b^{\star}$ is chosen for *all* $K$ components by minimising a selection criterion $\mathcal{C}$ over $b$:
-
-    $$b^{\star} \;=\; \operatorname*{arg\,min}_{b\in\{1,\dots,B\}} \; \mathcal{C}\!\bigl(\text{SIMPLS}(\mathbf{X}_b, \mathbf{Y}; K)\bigr).$$
-
-    The default criterion is K-fold CV-RMSE (`criterion='cv'`); alternatives include the covariance proxy $-\lVert\mathbf{A}_b\mathbf{S}\rVert$ (fast prescreen), leverage-corrected approximate PRESS, and a hybrid covariance-then-CV refinement. The optimal prefix length $k \le K$ is selected jointly when `auto_prefix=True`.
-
-    **SIMPLS-covariance engine.** With $\mathbf{S}_b = \mathbf{A}_b\mathbf{S}$ precomputed, SIMPLS extracts component $a$ from the leading left singular vector $\mathbf{r}_a = \mathbf{u}_1(\mathbf{S}_b)$ and maps it back to the original wavelength grid through the operator's adjoint:
-
-    $$\mathbf{z}_a \;=\; \mathbf{A}_{b^{\star}}^{\top}\,\mathbf{r}_a, \qquad \mathbf{t}_a = \mathbf{X}\mathbf{z}_a.$$
-
-    Stacking $\mathbf{Z} = [\mathbf{z}_1\;\cdots\;\mathbf{z}_K]$, with original-space loadings $\mathbf{P} = \mathbf{X}^{\top}\mathbf{T}\,\operatorname{diag}(1/\lVert\mathbf{t}_a\rVert^{2})$ and $\mathbf{Q} = \mathbf{Y}^{\top}\mathbf{T}\,\operatorname{diag}(1/\lVert\mathbf{t}_a\rVert^{2})$, the recovered coefficient matrix is
-
-    $$\mathbf{B} \;=\; \mathbf{Z}\,\bigl(\mathbf{P}^{\top}\mathbf{Z}\bigr)^{+}\mathbf{Q}^{\top}, \qquad \hat{\mathbf{Y}}(\mathbf{X}^{\star}) = \mathbf{X}^{\star}\mathbf{B}.$$
-
-    Because $\mathbf{B}$ lives in the *original* feature space, **the fitted model is a single linear calibration on the raw wavelength grid: there is no preprocessing stage to replay at predict time** — the operator has been absorbed into the coefficients (paper §3.2). Computationally the bank exploration cost is roughly that of a single SIMPLS fit on $\mathbf{S}$ plus $B$ tiny left actions, which is the algorithmic gain that makes AOM-PLS comparable to vanilla PLS even with a $\sim$77-operator default bank.
+    Fit PLS for each operator in the bank and score each allowable component prefix. Refit the operator
+    and prefix with the lowest cross-validation error on the full calibration set. The default bank contains
+    nine operators, with up to three components and three folds.
+  mathematics: >-
+    For each candidate transform $A_b$ and component count $a$, let $\hat y_{i,-f(i)}(b,a)$ be the prediction
+    for calibration row $i$ from the model fitted without its fold $f(i)$. Choose the pair minimizing
+    the pooled squared prediction error.
   quantitative: true
   parameters:
     center_x: Subtract the column mean of X before fitting.
     scale_x: Standardize X columns to unit variance before fitting.
     center_y: Subtract the column mean of y before fitting.
     scale_y: Standardize y columns to unit variance before fitting.
+    cv: Number of folds shared by all operator and component candidates.
+    max_components: Largest PLS prefix evaluated for each candidate operator.
+    param_offsets: Boundaries separating the controls for successive preprocessing operations.
+    op_kinds: >-
+      Linear preprocessing operations available to the calibration search or applied by the selected chain.
+    op_params: Ordered settings for the preprocessing operations in the bank.
 
 aom_pop.aom_pls_superblock:
-  purpose: ''
+  purpose: Build a PLS calibration from several preprocessed views of the same spectra.
   when_to_use: |-
     Multi-block spectroscopy where distinct preprocessing branches are intentionally retained as model inputs.
 
@@ -152,48 +176,49 @@ aom_pop.aom_pls_superblock:
     For $B$ declared operators, form outputs $Z_b\in\mathbb{R}^{n\times p}$ and concatenate $Z=[Z_1|\cdots|Z_B]\in\mathbb{R}^{n\times
     Bp}$. Columns are centered and each block can be RMS-scaled before PLS is fitted on $Z$; the component-count
     grid is evaluated fold-locally and the selected head is refit on the full training rows.
-  mathematics: ''
+  mathematics: >-
+    For a centred block $Z$ with $n$ spectra and $p$ columns, optional RMS scaling divides the block by
+    $\sqrt{\sum_{ij} Z_{ij}^2/(np)}$ before concatenation. Select the PLS component count from the declared
+    candidates by fold-wise prediction error.
   quantitative: true
   parameters:
-    pls_components: '| `cv` | `int` | `5`'
-    center_x: '| `center_y` | `bool` | `True`'
     center_y: Subtract the column mean of y before fitting.
+    block_scaling: >-
+      Scale each preprocessing view by its calibration RMS before concatenation, or keep its original
+      magnitude.
+    param_offsets: Boundaries separating the controls for successive preprocessing operations.
+    op_kinds: >-
+      Linear preprocessing operations available to the calibration search or applied by the selected chain.
+    center_x: Subtract calibration predictor means before fitting.
+    op_params: Ordered settings for the preprocessing operations in the bank.
+    cv: Number of validation folds used to compare calibration candidates.
+    pls_components: Candidate numbers of PLS components to evaluate.
 
 aom_pop.aom_preprocessing:
-  purpose: AOM preprocessing pipeline.
-  when_to_use: |-
-    Automated comparison of candidate spectral preprocessing chains under an explicit validation protocol.
-
-    Searching many chains increases selection bias; every fitted transform and chain choice must be confined to training folds.
+  purpose: Produce a single spectral view from a fixed bank of linear preprocessing operators.
+  when_to_use: >-
+    Use to apply a declared linear preprocessing bank to a common wavelength grid. For supervised preprocessing
+    choice, evaluate candidate views in the calibration folds.
   principle: >-
-    `aom_preprocess` is the **operator-bank primitive** that AOM-PLS and POP-PLS build on. Given the centered
-    spectral matrix $\mathbf{X} \in \mathbb{R}^{n\times p}$ and a finite bank of strict-linear operators
-    $\{\mathbf{A}_b\}_{b=1}^{M} \subset \mathbb{R}^{p\times p}$ — matrices fully determined by the wavelength
-    grid (identity, Savitzky–Golay smooth/derivative, finite difference, polynomial detrending, Norris–Williams,
-    Whittaker; SNV / MSC / EMSC / ASLS / OSC are excluded because they depend on $\mathbf{y}$ or on a
-    reference spectrum) — `aom_preprocess` materializes the $M$ preprocessed views $\mathbf{X}_b = \mathbf{X}\mathbf{A}_b^{\top}$
-    and gates them.
+    Soft mode averages all transformed views uniformly. Hard mode applies the first operator in the bank.
+    The transforms are fixed linear maps on the wavelength grid. Row-adaptive SNV, for example, depends
+    on the spectrum being corrected.
   mathematics: |-
-    Two gating modes are supported:
-
-    * **soft** ($\texttt{gating\_mode}=1$): equal-weight average
-
-    $$\mathbf{X}_{\text{AOM}}^{\text{soft}} \;=\; \frac{1}{M}\sum_{b=1}^{M}\mathbf{X}\mathbf{A}_b^{\top}.$$
-
-    * **hard** ($\texttt{gating\_mode}=0$): deterministic first-operator selection,
-
-    $$\mathbf{X}_{\text{AOM}}^{\text{hard}} \;=\; \mathbf{X}\mathbf{A}_{1}^{\top}.$$
-
-    Both modes preserve the **cross-covariance identity** exploited by the AOM/POP selectors: with $\mathbf{S} = \mathbf{X}^{\top}\mathbf{Y}$ and any $\mathbf{A}_b$ in the bank,
-
-    $$\bigl(\mathbf{X}\mathbf{A}_b^{\top}\bigr)^{\top}\mathbf{Y} \;=\; \mathbf{A}_b\,\mathbf{S},$$
-
-    so a downstream PLS step can score the whole bank by $M$ cheap $O(pq)$ left actions instead of $M$ full $O(np)$ matrix products. The motivation is that **no single preprocessing is best on all calibrations** — different wavelength regions favour different transforms — and the AOM-PLS / POP-PLS selectors exploit that by picking, respectively, a global operator (one $b^{\star}$ for the whole model) or a per-component operator (one $b_a$ for each latent direction). Predictions on new spectra reuse the absorbed operator(s) through the recovered original-space coefficients — **no preprocessing replay at predict time**.
+    For an $n$-spectrum matrix $X$ and a bank of $M$ square wavelength operators $A_b$, the two outputs are
+    $$
+    X_{\mathrm{soft}}=\frac{1}{M}\sum_{b=1}^{M}XA_b^\top,\qquad
+    X_{\mathrm{hard}}=XA_1^\top.
+    $$
   quantitative: true
-  parameters: {}
+  parameters:
+    gating_mode: Use either the uniformly averaged bank or its first candidate.
+    param_offsets: Boundaries separating the controls for successive preprocessing operations.
+    op_kinds: >-
+      Linear preprocessing operations available to the calibration search or applied by the selected chain.
+    op_params: Ordered settings for the preprocessing operations in the bank.
 
 aom_pop.aom_ridge_pls_superblock:
-  purpose: ''
+  purpose: Stabilize a latent calibration built from several correlated preprocessing views.
   when_to_use: |-
     Correlated multi-branch spectral representations where a linear, coefficient-exporting head is required.
 
@@ -203,15 +228,25 @@ aom_pop.aom_ridge_pls_superblock:
     and optionally RMS-scale each block. Ridge-PLS is then fitted on $Z$ while CV evaluates the declared
     component-count and $\lambda$ grids; the winning preprocessing and head are refit on all training
     rows.
-  mathematics: ''
+  mathematics: >-
+    Concatenate the views after any block RMS scaling and fit ridge PLS on the combined design. Compare
+    component count and ridge strength by cross-validation.
   quantitative: true
   parameters:
-    pls_components: '| `ridge_lambda` | `float | None` | `None`'
-    ridge_lambdas: '| `cv` | `int` | `5`'
     center_x: Subtract the column mean of X before fitting.
+    block_scaling: Use calibration RMS to balance the preprocessing views before fitting the joint latent
+      model.
+    param_offsets: Boundaries separating the controls for successive preprocessing operations.
+    op_kinds: >-
+      Linear preprocessing operations available to the calibration search or applied by the selected chain.
+    ridge_lambdas: Candidate strengths of squared-coefficient shrinkage.
+    op_params: Ordered settings for the preprocessing operations in the bank.
+    cv: Number of validation folds used to compare calibration candidates.
+    pls_components: Candidate numbers of PLS components to evaluate.
 
 aom_pop.aom_staged_chain_campaign:
-  purpose: ''
+  purpose: >-
+    Screen and deduplicate preprocessing candidates before exact cross-validation and final calibration.
   when_to_use: |-
     Campaigns that need resumable, auditable search across compact, wide, or focused strict-linear banks.
 
@@ -220,7 +255,9 @@ aom_pop.aom_staged_chain_campaign:
     Run several declared score-only strict-chain screens, merge and deduplicate their retained candidates,
     then exact-CV-refit the retained union. Optional impact and rank diagnostics compare screen and refit
     evidence.
-  mathematics: ''
+  mathematics: >-
+    If screening stages retain sets $S_1,\ldots,S_J$, exact cross-validation considers their union $\bigcup_j
+    S_j$, scoring each distinct candidate once under the agreed split plan.
   quantitative: true
   parameters: {}
   validation: >-
@@ -228,7 +265,7 @@ aom_pop.aom_staged_chain_campaign:
     covers a complete sequence of explicitly declared stages.
 
 aom_pop.aom_sweep:
-  purpose: ''
+  purpose: Identify a linear preprocessing and regression configuration from a predefined candidate bank.
   when_to_use: |-
     A bounded, reproducible comparison of the built-in strict-linear AOM chain bank with Ridge and compatible PLS heads.
 
@@ -237,33 +274,48 @@ aom_pop.aom_sweep:
     Build the internal compact or wide bank of supported strict-linear preprocessing chains, including
     selected two-operator chains, score each chain/head/parameter configuration by fold-local CV, and
     refit the selected configuration on all training rows while returning its descriptor and diagnostics.
-  mathematics: ''
+  mathematics: >-
+    For a chain and head candidate $c$ and fold $f$, let $r_f(c)$ be the vector of held-out residuals.
+    Compare candidates using their fold-local prediction errors $\|r_f(c)\|_2^2$ before refitting the
+    winner.
   quantitative: true
   parameters:
-    profile: '| `cv` | `int` | `5`'
-    pls_components: '| `heads` | `—` | `(''ridge'',)`'
-    center_x: '| `scale_x` | `bool | None` | `None`'
+    profile: Compact bank with 12 chains or wide bank with 31 chains.
     scale_x: Standardize X columns to unit variance before fitting.
-    center_y: '| `scale_y` | `bool | None` | `None`'
     scale_y: Standardize y columns to unit variance before fitting.
-    moment_policy: '| `pls_score_mode` | `str | int` | `''cv''`'
+    heads: Regression head or family of regression heads to evaluate.
+    center_y: Subtract calibration response means before fitting.
+    moment_policy: Controls use of cross-product summaries when scoring eligible linear calibrations.
+    center_x: Subtract calibration predictor means before fitting.
+    ridge_lambdas: Candidate strengths of squared-coefficient shrinkage.
+    cv: Number of validation folds used to compare calibration candidates.
+    pls_components: Candidate numbers of PLS components to evaluate.
 
 aom_pop.calibration:
-  purpose: ''
-  when_to_use: |-
-    Reproducible global or screened AOM calibration when branch state, candidate identity, and the final refit must share one versioned native contract.
-
-    The fast protocol screens candidates and does not prove that discarded candidates are inferior. Selection scores require an outer assessment, and sample-adaptive SNV or MSC branches cannot be reduced to one raw-input affine map.
+  purpose: Compare raw, scatter-corrected and transformed spectral views to select a calibration.
+  when_to_use: >-
+    Use when raw spectra, SNV and MSC branches are all plausible. Re-evaluate the selected workflow in
+    outer validation to include search variability.
   principle: >-
-    Evaluate the declared raw, SNV, and MSC branches fold-locally with the strict10 operator bank, select
-    the branch, chain, and PLS component or Ridge penalty by training-fold RMSE, then refit the selected
-    configuration on every calibration row.
-  mathematics: ''
+    Compare raw, SNV and MSC branches and a ten-operator bank. The accelerated search can screen with
+    a reduced-rank representation before committing to a calibration on the selected view.
+  mathematics: >-
+    A candidate combines a spectral branch, a preprocessing chain and a model setting. Compare responses
+    predicted by each candidate on the rows excluded from its training fold and refit the selected branch,
+    chain and setting on the full training set.
   quantitative: true
-  parameters: {}
+  parameters:
+    head: Regression head fitted after the selected preprocessing.
+    rank: Rank of the reduced representation used by the accelerated search.
+    max_components: Largest PLS rank considered during calibration.
+    branches: Raw or scatter-corrected calibration branches eligible for comparison.
+    alphas: Candidate strengths of squared-coefficient shrinkage.
+    max_depth: Largest number of successive preprocessing operations explored in one chain.
+    fast: Screen the candidate space using the accelerated calibration search.
+    cv: Number of validation folds used to compare calibration candidates.
 
 aom_pop.linear_ridge_grid:
-  purpose: ''
+  purpose: Generate ridge penalties scaled to the total spectral variation of the calibration rows.
   when_to_use: |-
     Construct a fold-local grid for the prescribed raw or out-of-fold training rows.
 
@@ -271,12 +323,14 @@ aom_pop.linear_ridge_grid:
   principle: >-
     Sum the population variances of the raw training columns, floor the trace at `1e-12`, and multiply
     by 50 logarithmically spaced values from `1e-6` to `1e6`.
-  mathematics: ''
+  mathematics: >-
+    Let $s_j^2$ be the population variance of wavelength $j$ in the training rows. Multiply the 50 log-spaced
+    grid factors by $\max(10^{-12},\sum_j s_j^2)$ to obtain the penalty candidates.
   quantitative: true
   parameters: {}
 
 aom_pop.linear_ridge_stack:
-  purpose: ''
+  purpose: Combine linear calibrations whose preprocessing views make complementary prediction errors.
   when_to_use: |-
     Combining complementary strict-linear AOM views while retaining an auditable OOF training path and a compact deployment representation.
 
@@ -287,7 +341,10 @@ aom_pop.linear_ridge_stack:
     Tune every affine base route inside each outer training fold, assemble only its out-of-fold predictions,
     fit a Ridge meta-head on that OOF design, refit the bases on all calibration rows, and compose the
     fitted stack into one affine predictor.
-  mathematics: ''
+  mathematics: >-
+    Tune base models within training folds, form out-of-fold predictions for the meta-fit, and select
+    the meta ridge penalty using those predictions. Refit the base models on the full calibration data
+    before using the fitted combination.
   quantitative: true
   parameters: {}
   validation: >-
@@ -295,7 +352,7 @@ aom_pop.linear_ridge_stack:
     for the qualified singleton-grid profile and the scope of its evidence.
 
 aom_pop.linear_stack_compress:
-  purpose: ''
+  purpose: Collapse a fitted affine stack into one linear calibration with an intercept.
   when_to_use: |-
     Collapsing an already fitted fully affine stack into one portable coefficient matrix and intercept vector for lower-cost replay.
 
@@ -304,72 +361,74 @@ aom_pop.linear_stack_compress:
     Given base coefficient columns B, base intercepts b, meta weights w, and a meta intercept c, compute
     the deployment predictor with coefficients B w and intercept b w + c, preserving every output column
     without refitting.
-  mathematics: ''
+  mathematics: >-
+    If the base predictions are $xB+b^\top$ for input row $x$, base coefficients $B$ and intercept vector
+    $b$, and the meta-model has weight vector $w$ and intercept $c$, the combined coefficients are $Bw$
+    and the intercept is $b^\top w+c$.
   quantitative: true
   parameters:
-    meta_weights: '| `meta_intercept` | `—` | `required`'
+    meta_weights: Coefficients applied to the base predictions by the fitted linear meta-model.
+    base_intercepts: >-
+      Intercepts from the fitted base calibrations, aligned with the columns of the base coefficient matrix.
+    meta_intercept: Additive intercept of the fitted linear meta-model.
 
 aom_pop.operator_pls_stack:
-  purpose: ''
-  when_to_use: |-
-    Combining complementary strict AOM views through a compact supervised latent design for a univariate response.
-
-    The implementation supports one response and relies on each view's PLS1 score projection. OOF predictions are used to score candidate component/penalty settings, not as the columns of the final Ridge design. Correlated views can still make the Ridge weights unstable and selection needs an outer assessment.
+  purpose: Combine supervised latent scores from several spectral preprocessing views in one calibration.
+  when_to_use: >-
+    Use complementary strict-linear spectral views for a univariate calibration. Correlated view scores
+    can make the final ridge weights unstable. Use outer assessment for settings chosen on out-of-fold
+    error.
   principle: >-
     For each declared strict AOM view, standardize its $n\times p$ matrix, fit a PLS1 projector with $k_{eff}$
     retained components, and concatenate the resulting latent scores into an $n\times\sum_b k_{eff,b}$
     design. A Ridge head is fitted on that design. Cross-validation scores and selects the component count
     and Ridge penalty; it does not use base-model prediction stacking.
-  mathematics: ''
+  mathematics: >-
+    Concatenate scores from the candidate views and fit a ridge meta-model. Candidate selection can penalize
+    the variability of fold losses and the gap between validation and training losses in addition to mean
+    validation loss.
   quantitative: true
   parameters:
-    profile: '| `cv` | `int` | `5`'
-    alphas: '| `std_penalty` | `float` | `0.0`'
-    gap_penalty: '| `center_x` | `bool | None` | `None`'
+    gap_penalty: Weight on the gap between validation and calibration loss.
     center_x: Subtract the column mean of X before fitting.
-    scale_x: '| `center_y` | `bool | None` | `None`'
     center_y: Subtract the column mean of y before fitting.
     scale_y: Standardize y columns to unit variance before fitting.
+    std_penalty: Weight on the variability of validation loss across folds.
+    scale_x: Divide centred predictors by their calibration standard deviations when enabled.
+    profile: Preset governing which preprocessing chains are included in the search.
+    components: Candidate numbers of latent scores contributed by each view.
+    alphas: Candidate strengths of squared-coefficient shrinkage.
+    cv: Number of validation folds used to compare calibration candidates.
 
 aom_pop.pop_pls:
-  purpose: POP-PLS — per-component adaptive operator selection.
-  when_to_use: |-
-    Population-based search over PLS model configurations when exhaustive enumeration is impractical.
-
-    Stochastic search has no guarantee of the global optimum and must evaluate candidates on leakage-free validation data.
+  purpose: >-
+    Build a PLS calibration that can use a different spectral preprocessing operator at each component.
+  when_to_use: >-
+    Use when different latent directions may benefit from different spectral views. The greedy search
+    explores a finite bank and can miss the best jointly chosen sequence.
   principle: >-
-    POP-PLS (Per-Operator PLS) is the per-component ablation of AOM-PLS: each latent component may pick
-    a *different* operator from the bank, rather than committing to one global operator. The setting is
-    the same — centered $\mathbf{X} \in \mathbb{R}^{n\times p}$, response $\mathbf{Y}$, strict-linear
-    bank $\{\mathbf{A}_b\}_{b=1}^{B}$, cross-covariance matrix $\mathbf{S} = \mathbf{X}^{\top}\mathbf{Y}$
-    — but the selection rule is local to each component.
-  mathematics: |-
-    **Per-component greedy selection.** Initialise $\mathbf{S}^{(0)} \leftarrow \mathbf{S}$. For $a = 1, \dots, K$:
-
-    1. **Score the bank** on the *current* deflated cross-covariance: for every $b$ evaluate the criterion $\mathcal{C}_a(b)$ of the SIMPLS-covariance step that would result from picking operator $b$ at component $a$ (covariance proxy $\lVert\mathbf{A}_b\mathbf{S}^{(a-1)}\rVert$, K-fold CV-RMSE on the resulting prefix, or approximate PRESS — same family of criteria as AOM-PLS).
-    2. **Pick the local minimiser** $b_a = \operatorname*{arg\,min}_b \mathcal{C}_a(b)$.
-    3. **Extract the component** $\mathbf{r}_a = \mathbf{u}_1\!\bigl(\mathbf{A}_{b_a}\mathbf{S}^{(a-1)}\bigr)$ in transformed space and lift it back through the *component-specific* adjoint:
-
-    $$\mathbf{z}_a \;=\; \mathbf{A}_{b_a}^{\top}\,\mathbf{r}_a, \qquad \mathbf{t}_a = \mathbf{X}\mathbf{z}_a.$$
-
-    4. **Deflate in the original space** so that the next component sees a residual cross-covariance free of $\mathbf{t}_a$:
-
-    $$\mathbf{S}^{(a)} \;=\; \bigl(\mathbf{I}_p - \mathbf{v}_a\mathbf{v}_a^{\top}\bigr)\mathbf{S}^{(a-1)}, \quad \mathbf{v}_a = \mathbf{p}_a / \lVert\mathbf{p}_a\rVert, \quad \mathbf{p}_a = \mathbf{X}^{\top}\mathbf{t}_a / \lVert\mathbf{t}_a\rVert^{2}.$$
-
-    **Closed-form coefficient.** With the selected sequence $(b_1, \dots, b_K)$ the model coefficients use exactly the same SIMPLS recovery formula as AOM-PLS, only with a *component-dependent* adjoint:
-
-    $$\mathbf{Z} = \bigl[\mathbf{A}_{b_1}^{\top}\mathbf{r}_1\;\cdots\;\mathbf{A}_{b_K}^{\top}\mathbf{r}_K\bigr], \qquad \mathbf{B} = \mathbf{Z}\bigl(\mathbf{P}^{\top}\mathbf{Z}\bigr)^{+}\mathbf{Q}^{\top}.$$
-
-    $\mathbf{B}$ lives in the original wavelength space, so — exactly as for AOM-PLS — predictions are a single dot product $\hat{\mathbf{Y}}(\mathbf{X}^{\star}) = \mathbf{X}^{\star}\mathbf{B}$, **with no preprocessing replay at predict time**. The relaxation buys wavelength-region adaptivity (the model can pick a smoother for one component and a derivative for the next), at the cost of $B$ extra cheap left actions per component.
+    At each component, evaluate each operator on the current continuation by cross-validation and commit
+    the best extension. Compare the resulting prefixes by cross-validation and retain the best prefix
+    for the final fit.
+  mathematics: >-
+    Given the already selected operators $(b_1,\ldots,b_{a-1})$, append the operator $b$ minimizing the
+    validation prediction error for prefix $(b_1,\ldots,b_{a-1},b)$. After growing the path, select its
+    lowest-error prefix.
   quantitative: true
   parameters:
     center_x: Subtract the column mean of X before fitting.
     scale_x: Standardize X columns to unit variance before fitting.
     center_y: Subtract the column mean of y before fitting.
     scale_y: Standardize y columns to unit variance before fitting.
+    cv: Number of folds used to compare extensions and prefixes.
+    max_components: Maximum length of the greedy component path.
+    param_offsets: Boundaries separating the controls for successive preprocessing operations.
+    op_kinds: >-
+      Linear preprocessing operations available to the calibration search or applied by the selected chain.
+    op_params: Ordered settings for the preprocessing operations in the bank.
 
 aom_pop.ridge_active_superblock:
-  purpose: ''
+  purpose: Select useful and nonredundant spectral views before fitting a combined ridge calibration.
   when_to_use: |-
     Sparse or constrained superblock workflows that need a linear Ridge prediction surface and branch diagnostics.
 
@@ -379,18 +438,30 @@ aom_pop.ridge_active_superblock:
     signature $s_b=c_bZ_b^\top Y_c$ and default activity score $\lVert s_b\rVert_F^2$ (KTA and blend scores
     are optional). The selector keeps top-$M$ candidates while pruning highly correlated signatures, enforcing
     family caps/identity, then fits Ridge on the selected concatenated superblock.
-  mathematics: ''
+  mathematics: >-
+    If $Z_b$ is a centred candidate block and $Y_c$ the centred response, its signature is $s_b=c_bZ_b^\top
+    Y_c$, with $c_b$ the optional inverse RMS block scale. The default activity is $\|s_b\|_F^2$. Rank
+    by the configured activity criterion, prune strongly correlated signatures and apply family limits
+    before fitting ridge.
   quantitative: true
   parameters:
-    alphas: '| `cv` | `int` | `5`'
-    active_diversity_threshold: '| `active_score_method` | `str` | `''norm''`'
-    active_max_per_family: '| `keep_identity` | `bool` | `True`'
-    block_scaling: '| `center_x` | `bool` | `True`'
+    active_diversity_threshold: Similarity above which a candidate view is redundant with a retained view.
+    active_max_per_family: Maximum retained views per preprocessing family, with zero disabling this limit.
     center_x: Subtract the column mean of X before fitting.
     center_y: Subtract the column mean of y before fitting.
+    active_top_m: Maximum number of active views to retain for the joint calibration.
+    active_score_method: Criterion used to rank views before testing for redundancy.
+    block_scaling: Relative scaling of each spectral view before concatenation.
+    param_offsets: Boundaries separating the controls for successive preprocessing operations.
+    op_kinds: >-
+      Linear preprocessing operations available to the calibration search or applied by the selected chain.
+    alphas: Candidate strengths of squared-coefficient shrinkage.
+    keep_identity: Keep the raw spectral view in the final feature block.
+    op_params: Ordered settings for the preprocessing operations in the bank.
+    cv: Number of validation folds used to compare calibration candidates.
 
 aom_pop.ridge_blender:
-  purpose: ''
+  purpose: Average complementary ridge calibrations using weights estimated from held-out predictions.
   when_to_use: |-
     Stable combination of several plausible strict AOM Ridge candidates while retaining a replayable linear predictor.
 
@@ -398,18 +469,22 @@ aom_pop.ridge_blender:
   principle: >-
     Generate OOF predictions for every strict-linear AOM Ridge candidate, solve non-negative weights constrained
     to sum to one, refit each candidate on all rows, and blend their raw-space linear coefficients.
-  mathematics: ''
+  mathematics: >-
+    For predictions $P$ and target vector $y$, fit weights $w_b\ge0$ with $\sum_b w_b=1$ using prediction
+    error and shrinkage toward uniform weights.
   quantitative: true
   parameters:
-    profile: '| `cv` | `int` | `5`'
-    regularizer: '| `center_x` | `bool | None` | `None`'
+    regularizer: Strength of the blending penalty toward equal weights.
     center_x: Subtract the column mean of X before fitting.
-    scale_x: '| `center_y` | `bool | None` | `None`'
     center_y: Subtract the column mean of y before fitting.
     scale_y: Standardize y columns to unit variance before fitting.
+    scale_x: Divide centred predictors by their calibration standard deviations when enabled.
+    profile: Preset governing which preprocessing chains are included in the search.
+    ridge_lambdas: Candidate strengths of squared-coefficient shrinkage.
+    cv: Number of validation folds used to compare calibration candidates.
 
 aom_pop.ridge_global:
-  purpose: ''
+  purpose: Select one preprocessing view and ridge penalty for the entire spectral calibration.
   when_to_use: |-
     A concise, auditable global preprocessing choice for Ridge calibration models.
 
@@ -417,16 +492,26 @@ aom_pop.ridge_global:
   principle: >-
     Treat each declared strict AOM operator as a one-step chain, choose the operator and positive Ridge
     penalty by CV RMSE, then export the selected linear predictor in original input coordinates.
-  mathematics: ''
+  mathematics: >-
+    Compare pairs $(A_b,\lambda)$ of a fixed spectral transform and a positive ridge penalty by validation
+    RMSE. The chosen ridge fit is based on the single transformed view $XA_b^\top$ for the calibration
+    spectra $X$.
   quantitative: true
   parameters:
-    center_x: '| `scale_x` | `bool | None` | `None`'
     scale_x: Standardize X columns to unit variance before fitting.
-    center_y: '| `scale_y` | `bool | None` | `None`'
     scale_y: Standardize y columns to unit variance before fitting.
+    ridge_lambdas: Ridge penalty strengths compared for each candidate preprocessing view.
+    center_y: Subtract calibration response means before fitting.
+    moment_policy: Controls use of cross-product summaries when scoring eligible linear calibrations.
+    param_offsets: Boundaries separating the controls for successive preprocessing operations.
+    op_kinds: >-
+      Linear preprocessing operations available to the calibration search or applied by the selected chain.
+    center_x: Subtract calibration predictor means before fitting.
+    op_params: Ordered settings for the preprocessing operations in the bank.
+    cv: Number of validation folds used to compare calibration candidates.
 
 aom_pop.ridge_mkl_superblock:
-  purpose: ''
+  purpose: Weight spectral views by response alignment before fitting a joint ridge calibration.
   when_to_use: |-
     Comparing a small collection of complementary strict spectral representations with a controlled linear head.
 
@@ -436,16 +521,27 @@ aom_pop.ridge_mkl_superblock:
     K_b\rVert_F\lVert Y_cY_c^\top\rVert_F)$. The top-$k$ blocks receive simplex weights $w_b=\max(A_b,0)/\sum_b\max(A_b,0)$;
     multiplying each retained block by $\sqrt{w_b}$ before Ridge yields the final weighted superblock.
     If every retained alignment is nonpositive, the implementation uses uniform weights $1/k$ instead.
-  mathematics: ''
+  mathematics: >-
+    For each centred block $Z_b$ and centred response $Y_c$, compare $K_b=Z_bZ_b^\top$ with $Y_cY_c^\top$
+    using their Frobenius inner product divided by their Frobenius norms. Retain up to six views by default.
+    Normalize the nonnegative alignments of selected views to weights $w_b$ summing to one, or use equal
+    weights when none is positive. Multiply each retained feature block by $\sqrt{w_b}$ before the ridge
+    fit.
   quantitative: true
   parameters:
-    alphas: '| `cv` | `int` | `5`'
-    block_scaling: '| `center_x` | `bool` | `True`'
     center_x: Subtract the column mean of X before fitting.
     center_y: Subtract the column mean of y before fitting.
+    mkl_top_k: Maximum number of aligned views retained, with six used by default.
+    block_scaling: Relative scaling of each spectral view before concatenation.
+    param_offsets: Boundaries separating the controls for successive preprocessing operations.
+    op_kinds: >-
+      Linear preprocessing operations available to the calibration search or applied by the selected chain.
+    alphas: Candidate strengths of squared-coefficient shrinkage.
+    op_params: Ordered settings for the preprocessing operations in the bank.
+    cv: Number of validation folds used to compare calibration candidates.
 
 aom_pop.ridge_superblock:
-  purpose: ''
+  purpose: Fit one ridge calibration on several complementary views of the same spectra.
   when_to_use: |-
     Linear calibration from multiple explicitly declared preprocessing branches.
 
@@ -454,24 +550,35 @@ aom_pop.ridge_superblock:
     Create $B$ branch outputs $Z_b\in\mathbb{R}^{n\times p}$, concatenate $Z=[Z_1|\cdots|Z_B]\in\mathbb{R}^{n\times
     Bp}$, center columns, optionally RMS-scale each block, then fit Ridge on the resulting superblock.
     Its penalty is selected and refit within the declared CV protocol.
-  mathematics: ''
+  mathematics: >-
+    Centre each block and optionally divide it by its calibration RMS, concatenate the blocks and fit
+    a joint ridge model with a shared penalty.
   quantitative: true
   parameters:
-    alphas: '| `cv` | `int` | `5`'
-    center_x: '| `center_y` | `bool` | `True`'
     center_y: Subtract the column mean of y before fitting.
+    block_scaling: Relative scaling of each spectral view before concatenation.
+    param_offsets: Boundaries separating the controls for successive preprocessing operations.
+    op_kinds: >-
+      Linear preprocessing operations available to the calibration search or applied by the selected chain.
+    center_x: Subtract calibration predictor means before fitting.
+    alphas: Candidate strengths of squared-coefficient shrinkage.
+    op_params: Ordered settings for the preprocessing operations in the bank.
+    cv: Number of validation folds used to compare calibration candidates.
 
 aom_pop.robust_hpo:
-  purpose: ''
-  when_to_use: |-
-    Fast, reproducible comparison of a declared preprocessing bank when the final model must remain a replayable linear predictor.
-
-    Candidate selection must be nested inside external validation. Native v1 excludes stateful, sample-fitted, nonlinear, and source-routed transformations; a CUDA build does not make the complete candidate bank a fused GPU search.
+  purpose: Select a spectral preprocessing and model configuration by a declared calibration search.
+  when_to_use: >-
+    Use for a bounded search in which all candidates can be compared on the same contiguous folds. Interpret
+    the selected candidate using outer validation or an independent test set.
   principle: >-
     Evaluate a finite bank of strict-linear spectral chains with Ridge and/or PLS heads by contiguous-fold
     CV RMSE, select the minimum-score tuple, refit on all calibration rows, and fold its linear coefficients
     back to the original feature space.
-  mathematics: ''
+  mathematics: >-
+    Compare candidate configurations using the arithmetic mean of their contiguous-fold RMSEs. Candidate
+    restrictions bound the search space and can exclude a better calibration outside the bank.
   quantitative: true
   parameters:
-    profile: '| `cv` | `int` | `5`'
+    profile: Preset governing which preprocessing chains are included in the search.
+    heads: Regression head or family of regression heads to evaluate.
+    cv: Number of validation folds used to compare calibration candidates.
